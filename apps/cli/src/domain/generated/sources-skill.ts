@@ -25,12 +25,15 @@ export const sourcesSkillName = (namespace: Namespace) =>
   namespace._tag === "project" ? projectSourcesSkillName : userSourcesSkillName;
 
 /**
- * The description of every sources skill. It is fixed, whatever the sources, so it stays well
- * under the 1,024 characters that the Agent Skills format allows, and it tells an agent to load
- * the skill before it edits a linked file, which is the moment the skill matters.
+ * The description of a namespace's sources skill. It is fixed, whatever the sources, so it stays
+ * well under the 1,024 characters that the Agent Skills format allows. It tells an agent to load
+ * the skill before it reads, edits or adds a linked resource, the moments the skill matters, and
+ * the project's one names the docs mounts that a plain file search misses.
  */
-export const sourcesSkillDescription =
-  "The Tack sources behind the skills, commands and docs linked here - what each one holds, where it lives, who maintains it and its guidance for reading, using and editing it. Use before reading, using or editing any file in an agent's skills or commands folder (such as .claude/skills or .agents/skills) or in .tack/docs: these are links into shared Tack sources, each with its own maintainers and guidance.";
+export const sourcesSkillDescription = (namespace: Namespace) =>
+  namespace._tag === "project"
+    ? "The Tack sources behind the skills, commands and docs this project links - what each source holds, where it lives, who maintains it and its guidance. Use before reading, following, editing or adding a skill, command or doc in this project's agent folders (such as .claude/skills or .agents/skills) or in .tack/docs: each is a link into a shared Tack source, with its own maintainers and guidance. The docs in .tack/docs are symbolic links that find -type f, grep -r and git ls-files do not enter; this skill names each one."
+    : "The Tack sources behind the skills and commands linked for the user, in every project - what each source holds, where it lives, who maintains it and its guidance. Use before reading, following, editing or adding a skill, command or personal preference in the user's agent folders (such as ~/.claude/skills or ~/.agents/skills): each is a link into a Tack source, with its own maintainers and guidance.";
 
 /** The UTF-8 bytes the body of a sources skill keeps to, past which it shows less of each source. */
 export const sourcesSkillBodyLimit = 8192;
@@ -44,6 +47,8 @@ export type SourcesSkillSource = {
   readonly path: string;
   readonly maintainers: ReadonlyArray<string>;
   readonly guidance?: Guidance;
+  /** The docs mounts of the source in a project: each name, and its path from the project root. */
+  readonly docs?: ReadonlyArray<{ readonly name: string; readonly path: string }>;
 };
 
 /** Everything a sources skill is rendered from: one namespace and the sources it links. */
@@ -52,8 +57,12 @@ export type SourcesSkillInputs = {
   readonly sources: ReadonlyArray<SourcesSkillSource>;
 };
 
-/** How much of each source the body shows: all of it, its guidance bodies by reference, or one line. */
-type Detail = "full" | "guidance-by-reference" | "compact";
+/**
+ * How much of one source the body shows, from most to least: all of it, its guidance bodies by
+ * reference, one line with its `when` lines, or one bare line.
+ */
+const details = ["full", "guidance-by-reference", "compact", "line"] as const;
+type Detail = (typeof details)[number];
 
 const declarationOf = (source: SourcesSkillSource) => `${source.path}/tack.yaml`;
 
@@ -93,28 +102,81 @@ const guidanceBlock = (source: SourcesSkillSource, detail: Detail): ReadonlyArra
   ];
 };
 
-const sourceSection = (source: SourcesSkillSource, detail: Detail): ReadonlyArray<string> =>
-  detail === "compact"
-    ? [
-        `- **${source.label}**: \`${source.path}\`. Guidance: ${source.guidance === undefined ? "none" : "read `guidance` in its `tack.yaml`"}.`,
-      ]
-    : [
-        `### ${source.label}`,
-        "",
-        source.description === undefined
-          ? "No description: read the files at its path to learn what it holds."
-          : oneLine(source.description),
-        "",
-        `- Path: \`${source.path}\``,
-        `- Maintainers: ${source.maintainers.length === 0 ? "none listed" : source.maintainers.join(", ")}`,
-        "",
-        ...guidanceBlock(source, detail),
-      ];
+const docsMounts = (source: SourcesSkillSource) =>
+  source.docs === undefined || source.docs.length === 0
+    ? undefined
+    : source.docs.map((mount) => `\`${mount.name}\` at \`${mount.path}\``).join(", ");
+
+/** One source and how much of it the body shows. */
+type Shown = { readonly source: SourcesSkillSource; readonly detail: Detail };
+
+/** The one line of a source that shows less than its section: its label, path and docs mounts. */
+const headLine = (source: SourcesSkillSource) => {
+  const mounts = docsMounts(source);
+  return `- **${source.label}**: \`${source.path}\`.${mounts === undefined ? "" : ` Docs mounts: ${mounts}.`}`;
+};
+
+const sectionWithHeading = ({ source, detail }: Shown): ReadonlyArray<string> => {
+  const mounts = docsMounts(source);
+  return [
+    `### ${source.label}`,
+    "",
+    source.description === undefined
+      ? "No description: read the files at its path to learn what it holds."
+      : oneLine(source.description),
+    "",
+    `- Path: \`${source.path}\``,
+    `- Maintainers: ${source.maintainers.length === 0 ? "none listed" : source.maintainers.join(", ")}`,
+    ...(mounts === undefined ? [] : [`- Docs mounts: ${mounts}`]),
+    "",
+    ...guidanceBlock(source, detail),
+  ];
+};
+
+const sections = {
+  full: sectionWithHeading,
+  "guidance-by-reference": sectionWithHeading,
+  compact: ({ source }) =>
+    source.guidance === undefined
+      ? [`${headLine(source)} Guidance: none.`]
+      : [
+          `${headLine(source)} Guidance: read each body in \`guidance\` of its \`tack.yaml\` when it applies:`,
+          ...source.guidance.map((entry) => `  - ${oneLine(entry.when)}`),
+        ],
+  line: ({ source }) => [
+    `${headLine(source)} Guidance: ${source.guidance === undefined ? "none" : "read `guidance` in its `tack.yaml`"}.`,
+  ],
+} satisfies Record<Detail, (shown: Shown) => ReadonlyArray<string>>;
+
+const sourceSection = (shown: Shown) => sections[shown.detail](shown);
 
 /** The hash of everything a sources skill is rendered from, as 16 hexadecimal characters. */
 const inputsHash = (inputs: SourcesSkillInputs) => sha256(JSON.stringify(inputs)).slice(0, 16);
 
-const bodyOf = (inputs: SourcesSkillInputs, detail: Detail) =>
+/** What an agent does before it reads, uses, edits or adds a linked resource. */
+const steps = [
+  "1. Find its source: `realpath FILE` prints the real file, inside one of the paths below. For a new one, choose the source that should hold it from the descriptions below.",
+  "2. Read that source's guidance below and follow each entry that applies.",
+  "3. To change the file, edit the real file in the source. Never replace a link with a copy. To add one, write it in the source: the `manage-tack-sources` skill says how to declare and link it.",
+];
+
+const projectIntro = [
+  "The skills and commands in this project's agent folders and its docs mounts are links into these sources. Editing a file through a link changes the source, not this repository, and reaches everyone who links that source. Before you read, use, edit or add a skill, command or doc:",
+  "",
+  ...steps,
+  "",
+  "Each docs mount is a symbolic link to a folder of its source, in a folder named after the source's registration ID: `find -type f`, `grep -r` and `git ls-files` do not enter it. Each source below names its mounts. List one with `find -L MOUNT -type f`, and search the real folder that `realpath MOUNT` prints.",
+  "",
+  "The skills and commands linked for the user come from the sources of the `tack-user-sources` skill.",
+];
+
+const userIntro = [
+  "The skills and commands in the user's agent folders are links into these sources, and reach every project. Editing a file through a link changes the source and reaches everyone who links that source. Before you read, use, edit or add a skill or command:",
+  "",
+  ...steps,
+];
+
+const bodyOf = (inputs: SourcesSkillInputs, shown: ReadonlyArray<Shown>) =>
   [
     inputs.namespace._tag === "project"
       ? `# Tack sources of project ${inputs.namespace.projectName}`
@@ -122,25 +184,45 @@ const bodyOf = (inputs: SourcesSkillInputs, detail: Detail) =>
     "",
     `Tack wrote this skill at the last \`tack sync\`, from the \`tack.yaml\` of each source below. Do not edit it: the next sync rewrites it. Inputs: \`${inputsHash(inputs)}\`.`,
     "",
-    "The skills and commands in the agents' folders and the docs in `.tack/docs` are links into these sources. Editing a file through a link changes the source, not this repository, and reaches everyone who links that source. Before you read, use or edit a linked file:",
-    "",
-    "1. Find its source: `realpath FILE` prints the real file, inside one of the paths below.",
-    "2. Read that source's guidance below and follow each entry that applies.",
-    "3. To change the file, edit the real file in the source. Never replace a link with a copy.",
+    ...(inputs.namespace._tag === "project" ? projectIntro : userIntro),
     "",
     "## Sources",
     "",
-    ...inputs.sources.flatMap((source) => sourceSection(source, detail)),
+    ...shown.flatMap(sourceSection),
   ]
     .join("\n")
     .trimEnd()
     .concat("\n");
 
 /**
- * The `SKILL.md` of a namespace's sources skill, and the hash of its inputs: a fixed frontmatter, then each source by label
- * with its description, path, maintainers and guidance. It records the hash of its inputs, so the
- * same inputs always render the same text. When the body passes {@link sourcesSkillBodyLimit} it
- * points to each source's `tack.yaml` for its guidance bodies, and past that lists one line per source.
+ * The body that fits {@link sourcesSkillBodyLimit}, showing less of one source at a time: each
+ * step takes every source down to the next detail, the largest section first and, among equal
+ * ones, the last source first, until the body fits. When one bare line per source still passes
+ * the limit, that is the body.
+ */
+const fittingBody = (inputs: SourcesSkillInputs) => {
+  const fits = (body: string) => byteLength(body) <= sourcesSkillBodyLimit;
+  let shown: ReadonlyArray<Shown> = inputs.sources.map((source) => ({ source, detail: "full" }));
+  let body = bodyOf(inputs, shown);
+  for (const detail of details.slice(1)) {
+    const largestFirst = shown
+      .map((entry, index) => ({ index, size: byteLength(sourceSection(entry).join("\n")) }))
+      .sort((left, right) => right.size - left.size || right.index - left.index);
+    for (const { index } of largestFirst) {
+      if (fits(body)) return body;
+      shown = shown.map((entry, at) => (at === index ? { ...entry, detail } : entry));
+      body = bodyOf(inputs, shown);
+    }
+  }
+  return body;
+};
+
+/**
+ * The `SKILL.md` of a namespace's sources skill, and the hash of its inputs: a fixed frontmatter,
+ * then each source by label with its description, path, maintainers, docs mounts and guidance. It
+ * records the hash of its inputs, so the same inputs always render the same text. When the body
+ * passes {@link sourcesSkillBodyLimit} it shows less of its largest sources first: their guidance
+ * bodies by reference to the `tack.yaml`, then one line with their `when` lines, then one line.
  */
 export const renderSourcesSkill = (
   inputs: SourcesSkillInputs,
@@ -152,18 +234,14 @@ export const renderSourcesSkill = (
         compareCodeUnits(left.label, right.label) || compareCodeUnits(left.path, right.path),
     ),
   };
-  const fits = (body: string) => byteLength(body) <= sourcesSkillBodyLimit;
-  const full = bodyOf(sorted, "full");
-  const byReference = fits(full) ? full : bodyOf(sorted, "guidance-by-reference");
-  const body = fits(byReference) ? byReference : bodyOf(sorted, "compact");
   return {
     text: [
       "---",
       `name: ${sourcesSkillName(inputs.namespace)}`,
-      `description: ${JSON.stringify(sourcesSkillDescription)}`,
+      `description: ${JSON.stringify(sourcesSkillDescription(inputs.namespace))}`,
       "---",
       "",
-      body,
+      fittingBody(sorted),
     ].join("\n"),
     inputs: inputsHash(sorted),
   };

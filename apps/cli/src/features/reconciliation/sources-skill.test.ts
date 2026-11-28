@@ -43,10 +43,7 @@ const fixture = Effect.gen(function* () {
     yield* fs.makeDirectory(folder);
   const writeHandbook = writeUnder(handbook);
   yield* writeHandbook("tack.yaml", handbookYaml("Branch first."));
-  yield* writeHandbook(
-    "skills/deploy/SKILL.md",
-    bareSkillText("deploy", { tack: ["user-activation: default"] }),
-  );
+  yield* writeHandbook("skills/deploy/SKILL.md", bareSkillText("deploy"));
   yield* writeHandbook("runbooks/deploy.md", "# Deploy\n");
   yield* writeUnder(kit)("tack.yaml", "version: 1\nname: kit\nskills: [{ path: skills }]\n");
   yield* writeUnder(kit)("skills/lint/SKILL.md", bareSkillText("lint"));
@@ -85,7 +82,31 @@ const fixture = Effect.gen(function* () {
     projectSourcesSkillName,
     "SKILL.md",
   );
-  return { fs, path, root, home, project, handbook, kit, wiki, options, sync, status, skillFile };
+  const syncUser = () =>
+    runSyncCommand(options, {
+      apply: true,
+      cwd: home,
+      includeOptional: false,
+      noDocs: true,
+      selector: { _tag: "user" },
+    });
+  const userSkillFile = path.join(home, ".claude", "skills", userSourcesSkillName, "SKILL.md");
+  return {
+    fs,
+    path,
+    root,
+    home,
+    project,
+    handbook,
+    kit,
+    wiki,
+    options,
+    sync,
+    syncUser,
+    status,
+    skillFile,
+    userSkillFile,
+  };
 });
 
 it.layer(LiveTestLayer)("the sources skill", (test) => {
@@ -194,21 +215,50 @@ it.layer(LiveTestLayer)("the sources skill", (test) => {
   test.effect("writes the user's skill under its own name", () =>
     Effect.gen(function* () {
       const f = yield* fixture;
-      const applied = yield* runSyncCommand(f.options, {
-        apply: true,
-        cwd: f.home,
-        includeOptional: false,
-        noDocs: true,
-        selector: { _tag: "user" },
-      });
+      yield* f.fs.writeFileString(
+        f.path.join(f.handbook, "skills/deploy/SKILL.md"),
+        bareSkillText("deploy", { tack: ["user-activation: default"] }),
+      );
+      const applied = yield* f.syncUser();
       expect(applied.plan.sourcesSkills).toMatchObject([
         { namespace: { _tag: "user" }, state: "missing" },
       ]);
-      const link = f.path.join(f.home, ".claude", "skills", userSourcesSkillName);
-      expect(yield* f.fs.readFileString(f.path.join(link, "SKILL.md"))).toContain(
-        "# Tack sources linked for the user",
-      );
+      const text = yield* f.fs.readFileString(f.userSkillFile);
+      expect(text).toContain("# Tack sources linked for the user");
+      expect(text).toContain("### team-handbook");
     }).pipe(Effect.scoped),
+  );
+
+  test.effect(
+    "leaves a source linked only for the user out of the project's skill, until the project mounts its docs",
+    () =>
+      Effect.gen(function* () {
+        const f = yield* fixture;
+        // The deploy skill is linked for the user, so the project leaves it to the user's link.
+        yield* f.fs.writeFileString(
+          f.path.join(f.handbook, "skills/deploy/SKILL.md"),
+          bareSkillText("deploy", { tack: ["user-activation: default"] }),
+        );
+        yield* f.syncUser();
+        yield* f.sync(true);
+        const text = yield* f.fs.readFileString(f.skillFile);
+        expect(text).toContain("### kit");
+        expect(text).not.toContain("team-handbook");
+        expect(yield* f.fs.readFileString(f.userSkillFile)).toContain("### team-handbook");
+
+        const attached = yield* attachDocs(
+          f.options,
+          { projectName: "shop" },
+          { reference: "team-handbook:runbooks" },
+        );
+        yield* f.sync(true);
+        const mounted = yield* f.fs.readFileString(f.skillFile);
+        expect(mounted).toContain("### team-handbook");
+        expect(mounted).toContain(
+          `- Docs mounts: \`runbooks\` at \`.tack/docs/${attached.attachments[0]?.sourceRegistrationId}/runbooks\``,
+        );
+        expect((yield* f.status()).sourcesSkills).toMatchObject([{ state: "current" }]);
+      }).pipe(Effect.scoped),
   );
 
   test.effect(

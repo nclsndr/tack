@@ -91,7 +91,7 @@ Run these against your change and read the code, not the skill, to decide what i
 
 ## Writing rules for the skills
 
-- Never hard-wrap skill prose to a line length, in built-in or `.ai/skills` skills: editors soft-wrap, so a paragraph or list item is one line.
+- Never hard-wrap skill prose to a line length, in built-in or `.ai/skills` skills: editors soft-wrap, so a paragraph or list item is one line. The same holds for the text that `apps/cli/src/domain/generated/sources-skill.ts` writes into the generated `tack-sources` and `tack-user-sources` skills; it quotes the guidance bodies of sources as their authors wrote them.
 - Keep every built-in `SKILL.md` at 7,000 bytes or less, frontmatter included, and every reference at 20 KiB or less: Codex and Cline cut a skill body at 8,000, and `builtin-skill-size.repo.test.ts` enforces both. The body holds the triggers, the safety rules and the core procedure. A branch, operator-only help such as the `tack explore` keys, and a wide table go to a reference behind a pointer that says when to read it.
 - Tack commands in a skill carry no `--json`: agents read the text view, and `--json` is for exact state fields or a structured answer (stable payloads: `status`, `sync`, `init`, `doctor`, `upgrade`, `--version`). Preview before `--apply`, and say which commands change state immediately.
 - Describe what Tack does now. Skills ship with the package the operator installed, so they describe that version: no retired layout, removed flag or future release.

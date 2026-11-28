@@ -318,8 +318,8 @@ it.layer(LiveTestLayer)("explorer editor", (test) => {
       yield* user.editor.apply([{ kind: "choice", address: user.review, decision: "include" }]);
       const { editor } = yield* editorFor({ _tag: "project", projectName: "demo" });
       const preview = yield* editor.preview([]);
-      // The project still links its own sources skill, which lists the source of the skipped skill.
-      expect(preview).toContain("claude → demo: 1 to link, 1 linked for the user");
+      // The project links no source of its own, so it gets no sources skill: the user's one lists it.
+      expect(preview).toContain("claude → demo: 1 linked for the user");
       expect(preview).toContain("  skip        skill source:review (linked for the user)");
     }).pipe(Effect.provideService(Git, fakeGit("/tmp", []))),
   );

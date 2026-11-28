@@ -10,6 +10,12 @@ import {
 } from "./sources-skill.ts";
 
 const project = { _tag: "project", projectName: "shop" } as const;
+const user = { _tag: "user" } as const;
+
+const docs = [
+  { name: "runbooks", path: ".tack/docs/0b7e4c1a/runbooks" },
+  { name: "guides", path: ".tack/docs/0b7e4c1a/guides" },
+];
 
 const handbook: SourcesSkillSource = {
   label: "team-handbook",
@@ -40,13 +46,40 @@ const partsOf = (text: string) => {
   return { frontmatter: parseDocument(frontmatter).toJS() as unknown, body };
 };
 
-it("names the skill and gives it the fixed description in its frontmatter", () => {
-  const { frontmatter } = partsOf(textOf({ namespace: project, sources: [vendor] }));
-  expect(frontmatter).toEqual({
-    name: sourcesSkillName(project),
-    description: sourcesSkillDescription,
-  });
-  expect(sourcesSkillDescription.length).toBeLessThanOrEqual(1024);
+it.each([project, user])(
+  "names the $_tag skill and gives it its fixed description",
+  (namespace) => {
+    const { frontmatter } = partsOf(textOf({ namespace, sources: [vendor] }));
+    expect(frontmatter).toEqual({
+      name: sourcesSkillName(namespace),
+      description: sourcesSkillDescription(namespace),
+    });
+    expect(sourcesSkillDescription(namespace).length).toBeLessThanOrEqual(1024);
+    // The description asks for the skill before an agent adds a resource, not only before it edits.
+    expect(sourcesSkillDescription(namespace)).toMatch(/editing or adding a skill, command/);
+  },
+);
+
+it("tells the project skill from the user's one by their descriptions", () => {
+  expect(sourcesSkillDescription(project)).not.toBe(sourcesSkillDescription(user));
+  expect(sourcesSkillDescription(project)).toContain(".tack/docs");
+  expect(sourcesSkillDescription(project)).toContain("find -type f, grep -r and git ls-files");
+  expect(sourcesSkillDescription(user)).not.toContain(".tack/docs");
+  expect(sourcesSkillDescription(user)).toContain("linked for the user");
+});
+
+it("names each docs mount of a project source, and how to reach the files behind it", () => {
+  const { body } = partsOf(textOf({ namespace: project, sources: [{ ...handbook, docs }] }));
+  expect(body).toContain(
+    "- Docs mounts: `runbooks` at `.tack/docs/0b7e4c1a/runbooks`, `guides` at `.tack/docs/0b7e4c1a/guides`",
+  );
+  expect(body).toContain(
+    "Each docs mount is a symbolic link to a folder of its source, in a folder named after the source's registration ID: `find -type f`, `grep -r` and `git ls-files` do not enter it.",
+  );
+  expect(body).toContain("`tack-user-sources`");
+  const { body: userBody } = partsOf(textOf({ namespace: user, sources: [handbook] }));
+  expect(userBody).not.toContain(".tack/docs");
+  expect(userBody).not.toContain("Docs mounts");
 });
 
 it("lists each source with its description, path, maintainers and a Guidance block", () => {
@@ -120,7 +153,7 @@ it("keeps every when line and points to the tack.yaml when the bodies are too lo
 });
 
 it("titles the user's skill after the user", () => {
-  const { body } = partsOf(textOf({ namespace: { _tag: "user" }, sources: [vendor] }));
+  const { body } = partsOf(textOf({ namespace: user, sources: [vendor] }));
   expect(body).toContain("# Tack sources linked for the user");
 });
 
@@ -138,7 +171,7 @@ it("records the hash of its inputs, which changes with any input", () => {
   expect(textOf({ namespace: project, sources: [handbook] })).toBe(base);
 });
 
-it("keeps the body under its limit: first without guidance bodies, then one line per source", () => {
+it("keeps the body under its limit, showing less of the largest sources first", () => {
   const many = (count: number, bodySize: number) =>
     Array.from({ length: count }, (_unused, index) => ({
       ...handbook,
@@ -148,20 +181,78 @@ it("keeps the body under its limit: first without guidance bodies, then one line
     }));
   const size = (text: string) => new TextEncoder().encode(partsOf(text).body).length;
 
-  const withoutBodies = textOf({ namespace: project, sources: many(6, 2000) });
-  expect(size(withoutBodies)).toBeLessThanOrEqual(sourcesSkillBodyLimit);
-  expect(withoutBodies).not.toContain("rrrr");
-  expect(withoutBodies).toContain(
-    "read each one in `guidance` of `/Users/ada/src/source-5/tack.yaml`",
-  );
-  expect(withoutBodies).toContain("**Before any edit.**");
-  expect(withoutBodies).toContain("The team handbook");
+  // Only the largest source goes by reference; the others keep their bodies.
+  const [large = handbook] = many(1, 2000);
+  const others = many(5, 0)
+    .slice(1)
+    .map((source) => ({
+      ...source,
+      guidance: [{ when: "Before any read.", body: "s".repeat(1200) }],
+    }));
+  const mixed = textOf({ namespace: project, sources: [large, ...others] });
+  expect(size(mixed)).toBeLessThanOrEqual(sourcesSkillBodyLimit);
+  expect(mixed).not.toContain("rrrr");
+  expect(mixed).toContain("read each one in `guidance` of `/Users/ada/src/source-0/tack.yaml`");
+  expect(mixed.split("s".repeat(1200)).length - 1).toBe(4);
 
-  const compact = textOf({ namespace: project, sources: [...many(40, 10), vendor] });
+  // Among equal sources, the last ones show less first.
+  const equal = textOf({ namespace: project, sources: many(6, 2000) });
+  expect(size(equal)).toBeLessThanOrEqual(sourcesSkillBodyLimit);
+  expect(equal).toContain("read each one in `guidance` of `/Users/ada/src/source-5/tack.yaml`");
+  expect(equal).not.toContain("read each one in `guidance` of `/Users/ada/src/source-0/tack.yaml`");
+  expect(equal).toContain("**Before any edit.**");
+  expect(equal).toContain("The team handbook");
+
+  // Past that, a source shows one line and its when lines, and its docs mounts.
+  const compact = textOf({
+    namespace: project,
+    sources: [...many(40, 10), vendor],
+  });
   expect(size(compact)).toBeLessThanOrEqual(sourcesSkillBodyLimit);
-  expect(compact).not.toContain("The team handbook");
   expect(compact).toContain(
-    "- **source-039**: `/Users/ada/src/source-39`. Guidance: read `guidance` in its `tack.yaml`.",
+    [
+      "- **source-039**: `/Users/ada/src/source-39`. Guidance: read each body in `guidance` of its `tack.yaml` when it applies:",
+      "  - Before any edit.",
+    ].join("\n"),
   );
-  expect(compact).toContain("- **vendor-kit**: `/Users/ada/lib/vendor-kit`. Guidance: none.");
+  // The smallest source keeps its section.
+  expect(compact).toContain("### vendor-kit");
+
+  // Only when the when lines themselves do not fit does a source keep one bare line.
+  const crowded = textOf({
+    namespace: project,
+    sources: [
+      ...many(30, 10).map((source) => ({
+        ...source,
+        docs: docs.slice(0, 1),
+        guidance: Array.from({ length: 4 }, (_unused, index) => ({
+          when: `Before you edit file ${index} of this source, which it keeps for the team.`,
+          body: "Branch first.",
+        })),
+      })),
+      { ...vendor, description: "A vendor kit. ".repeat(80) },
+    ],
+  });
+  expect(crowded).toContain("- **vendor-kit**: `/Users/ada/lib/vendor-kit`. Guidance: none.");
+  expect(size(crowded)).toBeLessThanOrEqual(sourcesSkillBodyLimit);
+  expect(crowded).toContain(
+    [
+      "- **source-000**: `/Users/ada/src/source-0`. Docs mounts: `runbooks` at `.tack/docs/0b7e4c1a/runbooks`. Guidance: read each body in `guidance` of its `tack.yaml` when it applies:",
+      "  - Before you edit file 0 of this source, which it keeps for the team.",
+    ].join("\n"),
+  );
+  expect(crowded).toContain(
+    "- **source-029**: `/Users/ada/src/source-29`. Docs mounts: `runbooks` at `.tack/docs/0b7e4c1a/runbooks`. Guidance: read `guidance` in its `tack.yaml`.",
+  );
+
+  // Past that, every source keeps its bare line, the one body that names them all.
+  const most = textOf({
+    namespace: project,
+    sources: [...many(80, 10).map((source) => ({ ...source, docs })), vendor],
+  });
+  expect(most).toContain("- **vendor-kit**: `/Users/ada/lib/vendor-kit`. Guidance: none.");
+  expect(size(most)).toBeGreaterThan(sourcesSkillBodyLimit);
+  expect(most).toContain(
+    "- **source-000**: `/Users/ada/src/source-0`. Docs mounts: `runbooks` at `.tack/docs/0b7e4c1a/runbooks`, `guides` at `.tack/docs/0b7e4c1a/guides`. Guidance: read `guidance` in its `tack.yaml`.",
+  );
 });

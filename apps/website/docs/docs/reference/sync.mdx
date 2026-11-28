@@ -86,19 +86,26 @@ edit them. A project gets `tack-sources`; the user's own links get `tack-user-so
 each one in its state directory, under `generated/`, never in a source or a project, and links it
 into every enabled adapter's skills folder like a selected skill. A namespace gets one once it links
 at least one skill, command or docs resource of a healthy source, and an enabled adapter links
-skills there.
+skills there. A project's skill leaves out a skill or command that the project leaves to the user's
+link ([How links are written](#how-links-are-written)), so a source linked only for the user is listed in
+`tack-user-sources` alone, unless the project also mounts its docs.
 
-The skill's description is fixed: it asks an agent to load the skill before it reads, uses or edits
-any linked file. Its body lists each source with a linked resource, by name:
+Each skill has its own fixed description. Both ask an agent to load the skill before it reads,
+follows, edits or adds a linked skill or command. The project's one also covers the docs in
+`.tack/docs`, and says that its mounts are symbolic links that `find -type f`, `grep -r` and
+`git ls-files` do not enter. The body lists each source with a linked resource, by name:
 
 - its `description` from `tack.yaml`, or a line that says it has none;
 - its real path, where the `tack.yaml` is, and its `maintainers`;
+- in a project, each of its docs mounts by name and path, such as
+  `.tack/docs/<registration-id>/runbooks`;
 - a Guidance block: every `guidance` entry in declaration order, its `when` in bold and its body as
   a quote, or a line that says the source declares none.
 
 When a source's guidance bodies pass 2,048 bytes together, its block keeps every `when` and names
-the `tack.yaml` that holds the bodies. Past about 8 KB in all, the skill does that for every
-source, and past that lists one line per source. [Source format](./tack-yaml#description-and-guidance)
+the `tack.yaml` that holds the bodies. Past about 8 KB in all, the skill shows less of one source at
+a time, the largest first: its bodies by reference, then one line with its path, docs mounts and
+`when` lines, then one bare line, until the body fits. [Source format](./tack-yaml#description-and-guidance)
 describes both keys.
 
 The plan's `sourcesSkills` lists each skill with its `namespace`, its `path`, the hash of its

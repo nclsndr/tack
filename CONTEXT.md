@@ -94,8 +94,8 @@ _Avoid_: rules, policy, contribution guide, source instructions
 **Sources skill**:
 The skill Tack generates at each sync, in its state directory, never in a source: `tack-sources` for
 a project and `tack-user-sources` for the user. It lists each source with a linked resource in that
-namespace, with its description, real path, maintainers and guidance, and Tack links it like a
-selected skill. It is not a resource: no source declares it, no choice selects it, and its names are
+namespace, with its description, real path, maintainers, docs mounts and guidance, and Tack links
+it like a selected skill. A project's one leaves out what the project leaves to the user's link. It is not a resource: no source declares it, no choice selects it, and its names are
 reserved. `status` reports a copy whose text a sync would change as stale.
 _Avoid_: rules skill, guidance skill, source map, generated map
 
