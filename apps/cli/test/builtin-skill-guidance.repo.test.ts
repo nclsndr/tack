@@ -30,7 +30,11 @@ it("documents every executable command of the command tree in the use-tack skill
   const { commands } = await readContracts();
   const commandPaths = commands.map(({ commandPath }) => commandPath);
   const skill = resolve(dirname(entrypoint), "builtins/skills/use-tack");
-  const text = ["SKILL.md", "references/operations.md"]
+  // The body and every reference it links: setup, selection, imports, docs, scripts and more.
+  const text = [
+    "SKILL.md",
+    ...readdirSync(join(skill, "references")).map((name) => `references/${name}`),
+  ]
     .map((file) => readFileSync(join(skill, file), "utf8"))
     .join("\n");
 
@@ -64,10 +68,12 @@ it("ships manage-tack-sources as one short skill that matches the commands", asy
   const { commands } = await readContracts();
   const known = new Set(commands.map(({ commandPath }) => commandPath.join(" ")));
   const directory = resolve(dirname(entrypoint), "builtins/skills/manage-tack-sources");
-  // One short skill, plus the references it links: the rules of each declaration entry, the
-  // resource metadata, dependency rules, the script API and a complete worked source.
+  // One short skill, plus the references it links: the fix for each catalog issue, the rules of
+  // each declaration entry, the resource metadata, dependency rules, the script API and a complete
+  // worked source. `builtin-skill-size.repo.test.ts` holds the body to its byte budget.
   expect(readdirSync(directory).toSorted()).toEqual(["SKILL.md", "references"]);
   expect(readdirSync(join(directory, "references")).toSorted()).toEqual([
+    "catalog-issues.md",
     "metadata.md",
     "scripts.md",
     "tack-yaml.md",
@@ -77,7 +83,6 @@ it("ships manage-tack-sources as one short skill that matches the commands", asy
   const description = /^description: (.+)$/m.exec(text)?.[1] ?? "";
   expect(description.length).toBeGreaterThan(100);
   expect(description.length).toBeLessThanOrEqual(300);
-  expect(text.split("\n").length).toBeLessThan(200);
 
   // Every Tack call reads the text view, and names a command the release publishes.
   expect(text).not.toMatch(/(?<![\w-])(?:bun )?tack (?:--[\w-]+ )*--json\b/);
@@ -164,7 +169,7 @@ it("ships the guides `tack guide` prints, and points agents at the command, not 
     "A skill everywhere",
   ])
     expect(dayTwo).toContain(`## ${heading}`);
-  expect(read("references/operations.md").replaceAll(/\s+/g, " ")).toContain(
+  expect(read("references/setup.md").replaceAll(/\s+/g, " ")).toContain(
     "After an upgrade, `tack init` relinks them to the new version.",
   );
 });

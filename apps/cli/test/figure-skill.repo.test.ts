@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { expect, it } from "vitest";
 import { figureReference } from "@tackup/reader/figure-reference";
@@ -7,8 +7,16 @@ const skill = resolve(import.meta.dirname, "../src/builtins/skills/write-reader-
 
 it("ships the component reference generated from the reader's contracts", () => {
   // Run `bun run figures:reference` after changing a contract in packages/reader.
-  expect(readFileSync(join(skill, "references/figure-components.md"), "utf8")).toBe(
-    figureReference(),
+  const pages = figureReference();
+  for (const page of pages)
+    expect(readFileSync(join(skill, "references", page.path), "utf8"), page.path).toBe(page.text);
+  // A component page that the contracts no longer generate must not stay behind.
+  expect(readdirSync(join(skill, "references/figures")).toSorted()).toEqual(
+    pages
+      .map((page) => page.path)
+      .filter((path) => path.startsWith("figures/"))
+      .map((path) => path.slice("figures/".length))
+      .toSorted(),
   );
 });
 
@@ -24,11 +32,15 @@ it("teaches the catalog that exists, the figure check, and grounds as a default"
     "`tree` block",
     "Walkthrough",
     "Chart",
-    "## 8. Authored figures",
     "tack check",
   ])
     expect(text, name).toContain(name);
   // Removed components must not come back through the guidance.
   expect(text).not.toMatch(/\b(?:Flow)?Diagram\b/);
   expect(text.replaceAll(/\s+/g, " ")).toContain("It is a default the reader picks");
+  // Authored figures, icons, callouts, tabs and terms are a reference the skill links.
+  expect(text).toContain("references/page-components.md");
+  expect(readFileSync(join(skill, "references/page-components.md"), "utf8")).toContain(
+    "## Authored figures",
+  );
 });

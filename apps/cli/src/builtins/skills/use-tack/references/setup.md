@@ -1,0 +1,125 @@
+# Set up and upgrade Tack
+
+Setting up a machine, its sources and projects, upgrading Tack and running a Tack checkout. The
+`use-tack` skill owns the output rule, the executable, state and scope.
+
+Replace uppercase arguments with values obtained from inspection. Examples use the installed
+`tack`; a source run swaps in the form `use-tack` gives. Read the text view; add `--json` only
+when a program parses a stable payload.
+
+## Set up Tack and its built-in skills
+
+The operator installs Tack with `npm install --global @tackup/cli` (Node 22.12 or later), or
+with `bun add --global @tackup/cli` and runs it with `bun --bun`. The package manager owns the
+executable and its upgrades. On first use Tack copies its built-in skills into
+`~/.tack/builtins/<version>/` (`TACK_BUILTINS_DIR` moves it; `--state-dir` never does), so agent
+links never point into the package manager's folder. After a sync, Tack removes older copies that
+no link of the state uses, keeping the newest older one for other states.
+
+Tack ships `use-tack`, `manage-tack-sources`, `author-tack-profiles`, `write-reader-figures` and
+`prepare-tack-checkout` through a built-in source, visible in `source` and `catalog` without registration. Built-in skills are locked in
+`tack explore` for both `--user` and `--project`. `pick include`, `pick exclude` and
+`pick remove` refuse them with `builtin-skill-locked`. Built-in skills are always delivered at user scope: `sync --user --apply` links
+each one once per user into the user skill directory of every enabled adapter, such as
+`~/.claude/skills`. Tack needs them, so they cannot be opted out. After an upgrade,
+`tack init` relinks them to the new version.
+
+Set up a machine. `init` writes at once and has no `--apply`:
+
+```sh
+tack init
+tack init --adapter claude --adapter cursor # these agents instead of the detected ones
+```
+
+`init` plans, then applies, in order: the state and its `.env` when absent (it keeps an existing state, and a
+state this release cannot read fails it before anything is planned); the adapters to enable, which
+are the agents whose home exists (`claude` from `~/.claude`, `cline` from `~/.cline` or
+`~/Documents/Cline`, `codex` from `~/.codex` or `~/.agents`, `copilot` from `~/.copilot`, `cursor`
+from `~/.cursor`, `gemini` from `~/.gemini`, `opencode` from `~/.config/opencode`, `pi` from `~/.pi`)
+unless `--adapter` names them, never disabling one; and the plan
+`sync --user` makes once they are enabled, which on a new machine links the built-in skills. It also
+lists, as information, the hand-made entries in those agents' user skill and command folders: files,
+folders and links Tack has no record of. It leaves them untouched; one at a built-in's path is that
+link's `foreign-destination` conflict, and everything else still applies. It creates the state when
+absent, then plans and, under one writer lock, enables the adapters and applies that plan. Its view
+says what it created, enabled, linked and removed, with every link action. On a set-up machine it
+writes nothing and says so, so rerun it after every upgrade. It never touches sources, projects or
+picks.
+
+A first `init`, the one that creates the state, names `tack guide onboarding` first under Next. With
+no agent home found and no `--adapter`, `init` sets up the state only and is partial with
+`agent-home-not-found`; its Next then names `tack init --adapter claude`. Its JSON is stable:
+`plan` is an `init-plan` with `state` (`create` or `exists`), `adapters` (`enabled`, `toEnable`,
+`detection` and `source`), `user` (the `sync-plan` of `sync --user`) and `handMade`; `applied` is
+an `init-application` with `state` (`created` or `existed`), `adaptersEnabled` and `user` (the
+`sync-application`). Both are always present.
+
+`tack guide` lists the guides of the running Tack, and `tack guide TOPIC` prints one as it ships:
+`onboarding`, `agent-instructions` or `day-two`. It reads no state, needs no setup and writes
+nothing, so it works before `init`. A topic it does not have fails with `guide-topic-unknown`.
+
+`--help`, `--version` and `doctor` work before Tack is set up and change nothing.
+
+## Set up sources and projects
+
+```sh
+tack check /absolute/path/to/source
+tack init # if the machine is not set up
+tack source add /absolute/path/to/source  # preview a source that has tack.yaml
+tack source add /absolute/path/to/source --apply  # register it
+tack source add /absolute/path/to/skills --config '{"version": 1, "name": "skills", "skills": [{"path": "."}]}'  # preview its tack.yaml
+tack guide tack-yaml  # every key a tack.yaml takes
+tack project add PROJECT --repository-cwd /absolute/path/to/repository
+tack catalog --details
+```
+
+`tack state init` creates state and an operator-owned `.env` without overwriting existing files,
+and nothing else; `init` uses it. Without state, the first `source add`, `project add` or other
+registration initializes the default state and enables the agents found in the home, and its
+`state-initialized` note names them; run `tack init` to link the built-in skills too. Projects are Git repositories; registration records the repository
+and its reachable non-bare worktrees. `project add` registers at once, with no preview, and lists, as
+information, the hand-made entries in the enabled agents' project skill and command folders of every
+worktree; `project refresh` lists them for the worktrees it adds. Both leave them untouched. `tack adapter enable claude codex cursor` adds adapters to the
+enabled list; it never removes one. Use `adapter disable` to remove an adapter and its managed links.
+
+Move a registered source with `tack source relocate SOURCE_ID /absolute/path/to/new/location`.
+This preserves its registration identity. Reconcile affected skill and docs links afterward.
+
+Retire a source with `tack source remove SOURCE` (a label, or the registration ID of a source whose
+directory is gone) and a whole project with `tack project remove PROJECT`. Both preview first. The
+source preview lists its links and docs mounts everywhere, the picks and docs attachments that go,
+the fixed profile applications it drops or leaves with unresolved members, and the sources whose
+`depends-on` still names it. The project preview lists its links, docs mounts, picks, docs
+attachments and fixed profile application. `--apply` removes them and the registration. Neither
+touches the source directory or the worktrees. Built-in and bundle-provided sources cannot be
+removed. Run them only when the operator asks to retire that source or project.
+
+## Upgrade Tack
+
+```sh
+tack upgrade
+tack upgrade status
+```
+
+Tack never upgrades itself. `upgrade` and `upgrade status` are the same read-only report: the
+running version, how Tack was installed (`npm`, `bun` or `source`) and the command that upgrades
+it, such as `npm install --global @tackup/cli@latest`; a source checkout upgrades by pulling. Running
+the command is the operator's decision. Afterwards, `tack init` relinks the built-in skills to the
+new version.
+
+Run it only when the operator asks, or when a command the task needs is missing and the operator
+agrees.
+
+## State format
+
+This release reads and writes state format 1 only, under the envelope key `format`.
+`state-format-unsupported` means a newer Tack wrote the state file: `tack upgrade` names the command
+that installs it.
+
+## Run a Tack checkout
+
+Source runs of a Tack checkout (branch, clone, worktree) use `bun run --cwd <checkout> tack ...`
+with an isolated `TACK_STATE_DIR` or `--state-dir`, so testing Tack itself never touches the
+installed Tack's state. State defaults to
+`~/.tack`; `TACK_STATE_DIR` selects another location and a root `--state-dir PATH` wins over it.
+Keep one state directory throughout a workflow.

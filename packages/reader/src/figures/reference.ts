@@ -643,7 +643,7 @@ export const figureContracts: readonly Contract[] = [
       {
         name: "raw SVG",
         shape:
-          "Any other SVG element, such as `<path>`, for the one thing no element covers. Paint it with the token classes below.",
+          "Any other SVG element, such as `<path>`, for the one thing no element covers. Paint it with the token classes of `figure-components.md`.",
       },
     ],
     draws: [
@@ -720,49 +720,73 @@ const table = (contract: Contract): readonly string[] => [
   ...contract.entries.map((entry) => `| ${entry.name} | | ${entry.shape} |`),
 ];
 
-/** The component reference of the `write-reader-figures` skill, as Markdown. */
-export function figureReference(): string {
-  return [
+/** One generated page of the component reference, at its path inside the skill's `references`. */
+type ReferencePage = { readonly path: string; readonly text: string };
+
+const generatedNote = "Generated from the reader's component contracts. Do not edit by hand.";
+
+/** The page of one component: `ArchitectureMap` lives at `figures/architecture-map.md`. */
+const pagePath = (contract: Contract): string =>
+  `figures/${contract.name.replaceAll(/(?<=[a-z])(?=[A-Z])/g, "-").toLowerCase()}.md`;
+
+const componentPage = (contract: Contract): ReferencePage => ({
+  path: pagePath(contract),
+  text: [
+    `# \`${contract.name}\``,
+    "",
+    generatedNote,
+    "No prop takes a position, a size or a colour: the reader draws every figure from meaning.",
+    "",
+    `Answers: ${contract.question}`,
+    "",
+    ...table(contract),
+    "",
+    "What the reader draws:",
+    "",
+    ...contract.draws.map((line) => `- ${line}`),
+    "",
+    "Budget, checked by `tack check`:",
+    "",
+    ...contract.budget.map((line) => `- ${line}`),
+    "",
+    ...[
+      { name: undefined, plan: contract.plan, example: contract.example },
+      ...(contract.more ?? []),
+    ].flatMap((worked) => [
+      worked.name === undefined ? "## Worked example" : `## Worked example: ${worked.name}`,
+      "",
+      "The plan, five lines kept out of the page:",
+      "",
+      ...worked.plan.map((line, index) => `${index + 1}. ${line}`),
+      "",
+      "The figure:",
+      "",
+      worked.example.includes("```") ? "````mdx" : "```mdx",
+      worked.example,
+      worked.example.includes("```") ? "````" : "```",
+      "",
+    ]),
+  ].join("\n"),
+});
+
+/**
+ * The component reference of the `write-reader-figures` skill, as Markdown pages: an index that
+ * links one page per component and lists the token classes, then the component pages. A page per
+ * component keeps each file small enough for every agent to read whole.
+ */
+export function figureReference(): readonly ReferencePage[] {
+  const pages = figureContracts.map(componentPage);
+  const index = [
     "# Figure components",
     "",
-    "Generated from the reader's component contracts. Do not edit by hand.",
+    generatedNote,
     "No prop takes a position, a size or a colour: the reader draws every figure from meaning.",
-    ...figureContracts.flatMap((contract) => [
-      "",
-      `## \`${contract.name}\``,
-      "",
-      `Answers: ${contract.question}`,
-      "",
-      ...table(contract),
-      "",
-      "What the reader draws:",
-      "",
-      ...contract.draws.map((line) => `- ${line}`),
-      "",
-      "Budget, checked by `tack check`:",
-      "",
-      ...contract.budget.map((line) => `- ${line}`),
-      "",
-      ...[
-        { name: undefined, plan: contract.plan, example: contract.example },
-        ...(contract.more ?? []),
-      ]
-        .flatMap((worked) => [
-          worked.name === undefined ? "### Worked example" : `### Worked example: ${worked.name}`,
-          "",
-          "The plan, five lines kept out of the page:",
-          "",
-          ...worked.plan.map((line, index) => `${index + 1}. ${line}`),
-          "",
-          "The figure:",
-          "",
-          worked.example.includes("```") ? "````mdx" : "```mdx",
-          worked.example,
-          worked.example.includes("```") ? "````" : "```",
-          "",
-        ])
-        .slice(0, -1),
-    ]),
+    "Each component has a page with its props, what the reader draws, its budget and a worked",
+    "example. Read the page of the component you write.",
+    "",
+    ...figureContracts.map(
+      (contract, at) => `- [\`${contract.name}\`](${pages[at]?.path}): ${contract.question}`,
+    ),
     "",
     "## Token classes",
     "",
@@ -778,6 +802,7 @@ export function figureReference(): string {
     `- Tints, inside a figure: ${tintClasses.map((name) => `\`${name}\``).join(", ")}. Pick one with \`tack-tint-N\` and paint with \`tack-tint-fill\` and \`tack-tint-edge\`.`,
     "",
   ].join("\n");
+  return [{ path: "figure-components.md", text: index }, ...pages];
 }
 
 /** The worked example of each contract, for the test that runs the figure check on it. */
