@@ -47,6 +47,8 @@ docs:
 | Key              | Meaning                                                                                                                                                                                                                                                                                                        |
 | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `name`           | Required. The source label: up to 64 characters of lowercase letters, digits and single hyphens, never shaped like a registration ID. Operators and other sources write it as `quality-tools:review`. `tack` is reserved for the built-in source; generated `bundle-` labels are reserved for profile bundles. |
+| `description`    | One sentence, about 200 characters, that says what the source holds. The generated sources skill shows it to agents. See [Description and guidance](#description-and-guidance).                                                                                                                                |
+| `guidance`       | A list of `{ when, body }` entries: when each applies, and what agents do then, to read, use or edit the source. The generated sources skill inlines them. See [Description and guidance](#description-and-guidance).                                                                                          |
 | `maintainers`    | A list of descriptive contacts. Tack shows it in `tack source` and `tack catalog` and never interprets it: it does not affect identity, selection, delivery, dependencies or editing.                                                                                                                          |
 | `depends-on`     | Labels of the sources whose resources this source's resources may depend on.                                                                                                                                                                                                                                   |
 | `skills`         | Entries with a `path` to a folder, or to one skill, and optional `include` and `exclude` patterns. Every folder below a declared folder that holds `SKILL.md` is a skill.                                                                                                                                      |
@@ -71,6 +73,46 @@ everywhere. A `tack.yaml` without `name` makes the source unhealthy with
 sources with one label cannot qualify a reference until one changes; each stays reachable by
 registration ID. Labels are typed, never stored: state, picks, docs mount paths, reader routes and
 run history use the registration ID.
+
+## Description and guidance
+
+Two optional keys tell agents what a source holds and how to read, use and edit it. They take effect
+at the next `tack sync`, which writes them into the `tack-sources` skill of every project that links
+the source ([The sources skill](./sync#the-sources-skill)).
+
+```yaml
+version: 1
+name: team-handbook
+description: The team handbook - deploy, incident and review skills, and the runbooks.
+guidance:
+  - when: Before you read or use any runbook.
+    body: Runbooks assume the staging cluster.
+  - when: Before you edit any skill or runbook of this source.
+    body: |
+      1. Create a `handbook/` branch before the first edit, never commit on `main`.
+      2. Add a line to `CHANGELOG.md` for every skill you change.
+maintainers:
+  - platform-team
+skills:
+  - path: skills
+docs:
+  - name: runbooks
+    path: runbooks
+```
+
+`description` is one sentence that names what the source holds, such as its skills or runbooks: an
+agent chooses the source by it. `guidance` is a list of entries, in the order agents read them. Each
+entry's `when` is one trigger line that says when it applies, and its `body` says what to do, in
+Markdown addressed to agents. Guidance can say how to read the source, such as which parts are a
+team's and which are personal, as well as how to change it.
+
+An empty `description`, an empty `guidance` list, or an entry whose `when` or `body` is empty or
+missing makes the source unhealthy with `declaration-schema-invalid`, at the entry's field, such as
+`guidance[1].body`. `tack check` warns with `source-description-long` for a description over 200
+characters, and with `source-guidance-long` when a source's bodies pass 2,048 bytes together,
+naming the size of each entry: the skill then keeps every `when` and points to the `tack.yaml` for
+the bodies. A Tack release older than these keys refuses a source that uses them with
+`declaration-schema-invalid`.
 
 ## The source folder as one entry
 

@@ -50,6 +50,29 @@ const MaintainerSchema = Schema.String.check(
   ),
 );
 
+/** A string that must hold more than white space, refused with `message` otherwise. */
+const nonBlank = (message: string) =>
+  Schema.String.check(Schema.makeFilter((value) => (value.trim().length === 0 ? [message] : [])));
+
+/**
+ * One piece of a source's guidance for agents: `when` it applies, as one trigger line, and its
+ * `body`. Tack inlines each entry in the sources skill it generates for each project.
+ */
+export const GuidanceEntrySchema = Schema.Struct({
+  when: nonBlank("A guidance when must not be empty: say when the guidance applies."),
+  body: nonBlank("A guidance body must not be empty."),
+});
+
+/**
+ * What a source tells agents about reading, using and editing it, in declaration order. A source
+ * with nothing to say leaves the key out, so an empty list is refused.
+ */
+export const SourceGuidanceSchema = Schema.Array(GuidanceEntrySchema).check(
+  Schema.makeFilter((entries) =>
+    entries.length === 0 ? ["guidance needs at least one entry; leave the key out instead."] : [],
+  ),
+);
+
 /**
  * The resource keys of a declaration. `docs` is a resource key, but a source that declares only
  * `docs` still has its resource folders checked.
@@ -116,8 +139,10 @@ export const oneKindAtSourceFolder = Schema.makeFilter(
 export const DeclarationSchema = Schema.Struct({
   version: Schema.Literal(sourceDeclarationVersion),
   name: SourceLabelSchema,
+  description: Schema.optionalKey(nonBlank("A source description must not be empty.")),
   maintainers: Schema.optionalKey(Schema.Array(MaintainerSchema)),
   "depends-on": Schema.optionalKey(Schema.Array(SourceLabelSchema)),
+  guidance: Schema.optionalKey(SourceGuidanceSchema),
   // Resource keys are decoded as unknown here and validated entry by entry by discovery, so one
   // bad entry never makes the whole source unhealthy.
   skills: Schema.optionalKey(Schema.Unknown),
@@ -237,7 +262,10 @@ export const declarationIssues = (
         if (message === leafMarkers.unexpected)
           return {
             field,
-            message: `Unknown key "${field}". A tack.yaml takes: ${Object.keys(DeclarationSchema.fields).join(", ")}.`,
+            message:
+              path?.[0] === "guidance" && path.length === 3
+                ? `Unknown key "${field}". A guidance entry takes: ${Object.keys(GuidanceEntrySchema.fields).join(", ")}.`
+                : `Unknown key "${field}". A tack.yaml takes: ${Object.keys(DeclarationSchema.fields).join(", ")}.`,
           };
         if (message === leafMarkers.missing)
           return {
@@ -250,7 +278,13 @@ export const declarationIssues = (
 
 /** A heads-up about a healthy source, which never changes its health or an exit code. */
 export const SourceWarningSchema = Schema.Struct({
-  code: Schema.Literal("source-declares-no-resources"),
+  code: Schema.Literals([
+    "source-declares-no-resources",
+    "source-description-long",
+    "source-guidance-long",
+  ]),
+  /** The declaration field the warning concerns, when it concerns one. */
+  field: Schema.optionalKey(Schema.String),
   message: Schema.String,
 });
 

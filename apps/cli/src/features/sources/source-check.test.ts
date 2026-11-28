@@ -83,6 +83,23 @@ it.layer(LiveTestLayer)("source check", (test) => {
     }),
   );
 
+  test.effect("warns at its line about a description or guidance too long to show", () =>
+    Effect.gen(function* () {
+      const { path, root, write } = yield* folders;
+      yield* write(
+        "long/tack.yaml",
+        `version: 1\nname: long\ndescription: ${"d".repeat(201)}\nguidance:\n  - when: Always.\n    body: ${"b".repeat(1500)}\n  - when: On review.\n    body: ${"b".repeat(549)}\ndocs: []\n`,
+      );
+      const report = yield* checkSource(path.join(root, "long"));
+      expect(
+        report.findings.filter(({ code }) => code !== "source-declares-no-resources"),
+      ).toMatchObject([
+        { code: "source-description-long", severity: "warning", field: "description" },
+        { code: "source-guidance-long", severity: "warning", field: "guidance" },
+      ]);
+    }),
+  );
+
   test.effect("points each declaration problem at its entry in the declaration", () =>
     Effect.gen(function* () {
       const { path, root, write } = yield* folders;
