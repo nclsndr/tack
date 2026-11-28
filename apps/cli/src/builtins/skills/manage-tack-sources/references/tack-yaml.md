@@ -203,7 +203,7 @@ from a guess. The value of `--config` is the declaration itself, as JSON: the sa
 as `tack.yaml`. `--config -` reads it from standard input instead, which
 suits a long declaration in a heredoc. A value is never read as a path, and YAML or any other text
 fails with `config-not-json`. `tack guide tack-yaml` lists every key a declaration and each entry takes,
-and prints the JSON Schema of the whole declaration. The `imports` key is refused with
+and `tack guide tack-yaml-schema` prints the JSON Schema of the whole declaration. The `imports` key is refused with
 `config-imports-not-allowed`: only `tack import add` writes it.
 
 ```sh

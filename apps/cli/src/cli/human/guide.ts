@@ -1,4 +1,5 @@
 import { Option } from "effect";
+import { guideSequels } from "../../domain/guides/guide-schema.ts";
 import { commandLine } from "../envelope/command-line.ts";
 import type { HumanView } from "./human-view.ts";
 import type { Style } from "./style.ts";
@@ -24,7 +25,8 @@ const readAllLines = (topic: string, lineCount: number, style: Style) => [
 
 /**
  * `tack guide`: the guides by title, then the onboarding guide as the next command. `tack guide
- * TOPIC`: the guide as it ships, after a header that names the running version. The guide keeps its
+ * TOPIC`: the guide as it ships, after a header that names the running version, then the next part
+ * of a split guide as the next command. The guide keeps its
  * own line breaks at any width, so that what an agent reads is the file the skill reads.
  */
 export const renderGuide: HumanView<"guide"> = (envelope, { result }, style) => {
@@ -33,10 +35,12 @@ export const renderGuide: HumanView<"guide"> = (envelope, { result }, style) => 
   const guide = result.value;
   if (guide.kind === "guide") {
     const lines = guide.markdown.replace(/\n$/, "").split("\n");
+    const sequel = guideSequels[guide.topic];
     return sections(
       headerLines(envelope, `${guide.topic} · tack ${guide.version}`, style),
       readAllLines(guide.topic, lines.length, style),
       lines,
+      hintLines(sequel === undefined ? [] : [commandLine("guide", sequel)], style),
     );
   }
   return sections(

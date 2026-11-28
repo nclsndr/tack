@@ -11,10 +11,13 @@ const markdown = [
   "",
 ].join("\n");
 
-const guide = envelopeOf({
-  command: "guide",
-  result: { kind: "guide", topic: "onboarding", version: "0.5.0+dev", markdown },
-});
+const guideOf = (topic: "onboarding" | "onboarding-3") =>
+  envelopeOf({
+    command: "guide",
+    result: { kind: "guide", topic, version: "0.5.0+dev", markdown },
+  });
+
+const guide = guideOf("onboarding-3");
 
 const index = envelopeOf({
   command: "guide",
@@ -32,16 +35,26 @@ describe("guide view", () => {
     const { hints, style } = hintRecorder(styleOf({ width: 80 }));
     expect(renderDedicated(guide, style)).toBe(
       [
-        "tack guide · onboarding · tack 0.5.0+dev · ✓ success",
+        "tack guide · onboarding-3 · tack 0.5.0+dev · ✓ success",
         "",
         "Read all 5 lines of this guide before you act. If your tool shortened this",
         "output, print the lines you missed:",
-        "  tack guide onboarding | sed -n 'FIRST,LASTp'",
+        "  tack guide onboarding-3 | sed -n 'FIRST,LASTp'",
         "",
         markdown,
       ].join("\n"),
     );
     expect(hints).toEqual([]);
+  });
+
+  it("names the next part of a split guide after the guide", () => {
+    const { hints, style } = hintRecorder(styleOf({ width: 80 }));
+    expect(
+      renderDedicated(guideOf("onboarding"), style)?.endsWith(
+        `\n\n${markdown}\nNext\n  tack guide onboarding-2\n`,
+      ),
+    ).toBe(true);
+    expect(hints).toEqual(["tack guide onboarding-2"]);
   });
 
   it("wraps only its own lines: the guide keeps the line breaks it ships with", () => {

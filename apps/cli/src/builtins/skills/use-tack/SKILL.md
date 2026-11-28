@@ -13,7 +13,8 @@ metadata:
 Tack links skills and commands from registered sources into supported agents, attaches docs to
 projects and runs declared scripts. Source files stay in their original directories.
 
-- First-time setup, or a request to set up Tack: run `tack guide onboarding` and follow it.
+- First-time setup, or a request to set up Tack: run `tack guide onboarding` and follow it, through
+  the part each part names last.
 - A new project, worktree, clone, source, skill, script or docs after setup: `tack guide day-two`.
 - Start of work in a repository that uses Tack: the `prepare-tack-checkout` skill.
 - Creating or changing a source: `manage-tack-sources`. Profiles and bundles: `author-tack-profiles`.

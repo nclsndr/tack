@@ -131,11 +131,14 @@ it("ships the guides `tack guide` prints, and points agents at the command, not 
   }
   expect(skill).toContain("`tack guide onboarding`");
   expect(skill).toContain("`tack guide day-two`");
-  for (const topic of ["onboarding", "day-two"])
+  for (const topic of ["onboarding-3", "day-two"])
     expect(read(`references/${topic}.md`), topic).toContain("`tack guide agent-instructions`");
   expect(skill.replaceAll(/\s+/g, " ")).toContain("`doctor`, except during onboarding");
 
-  const guide = read("references/onboarding.md");
+  // The onboarding guide is printed in parts: read whole, they are one guide.
+  const guide = ["onboarding", "onboarding-2", "onboarding-3"]
+    .map((topic) => read(`references/${topic}.md`))
+    .join("\n");
   const flat = guide.replaceAll(/\s+/g, " ");
   const steps = [...guide.matchAll(/^## (\d\w?)\. /gm)].map(([, step]) => step);
   expect(steps).toEqual(["1", "2", "3", "4", "5", "6", "6b", "7"]);

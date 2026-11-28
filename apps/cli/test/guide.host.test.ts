@@ -1,12 +1,12 @@
 import { expect, it } from "@effect/vitest";
-import { Effect, FileSystem } from "effect";
+import { Effect, FileSystem, Schema } from "effect";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { TerminalContextShape } from "../src/cli/human/terminal-context.ts";
 import { exitCodeForEnvelope } from "../src/cli/envelope/public-outcome.ts";
-import { guideTopics } from "../src/domain/guides/guide-schema.ts";
+import { GuideSchema, guideSequels, guideTopics } from "../src/domain/guides/guide-schema.ts";
 import { Source } from "../src/features/sources/source.ts";
-import { tackYamlGuide } from "../src/features/guides/tack-yaml-guide.ts";
+import { tackYamlGuide, tackYamlSchemaGuide } from "../src/features/guides/tack-yaml-guide.ts";
 import { builtInSource } from "../src/release.ts";
 import { StateStore } from "../src/services/state-store.ts";
 import { currentVersionReport } from "../src/version.ts";
@@ -63,7 +63,9 @@ it.layer(LiveTestLayer)("tack guide", (guideIt) => {
         expect(stdout.startsWith(`tack guide · onboarding · tack ${stamp} · ✓ success\n`)).toBe(
           true,
         );
-        expect(stdout.endsWith(`\n\n${shipped("onboarding")}`)).toBe(true);
+        expect(
+          stdout.endsWith(`\n\n${shipped("onboarding")}\nNext\n  tack guide onboarding-2\n`),
+        ).toBe(true);
 
         const envelope = yield* json(["guide", "agent-instructions"]);
         expect(exitCodeForEnvelope(envelope)).toBe(0);
@@ -92,6 +94,28 @@ it.layer(LiveTestLayer)("tack guide", (guideIt) => {
       }),
   );
 
+  guideIt.effect(
+    "prints each guide in under 8,000 characters, and ends each part with the command for the next",
+    () =>
+      Effect.gen(function* () {
+        // Cline cuts the middle of a shell result past 8,000 characters, and Codex near it.
+        for (const topic of guideTopics) {
+          const { stdout } = yield* tack(["guide", topic]);
+          // UTF-16 units: at least the characters a tool counts.
+          expect(stdout.length, topic).toBeLessThan(8000);
+          const envelope = yield* json(["guide", topic]);
+          const { markdown } = Schema.decodeUnknownSync(GuideSchema)(envelope.result);
+          const sequel = guideSequels[topic];
+          expect(envelope.next, topic).toEqual(
+            sequel === undefined ? [] : [`tack guide ${sequel}`],
+          );
+          const lastLine = markdown.trimEnd().split("\n").at(-1);
+          if (sequel === undefined) expect(lastLine, topic).not.toContain("tack guide");
+          else expect(lastLine, topic).toBe(`Next: run \`tack guide ${sequel}\` and follow it.`);
+        }
+      }),
+  );
+
   guideIt.effect("lists every guide by its title, and names the onboarding guide next", () =>
     Effect.gen(function* () {
       const envelope = yield* json(["guide"]);
@@ -100,7 +124,13 @@ it.layer(LiveTestLayer)("tack guide", (guideIt) => {
         kind: "guide-index",
         guides: guideTopics.map((topic) => ({
           topic,
-          title: /^# (.+)$/m.exec(topic === "tack-yaml" ? tackYamlGuide() : shipped(topic))?.[1],
+          title: /^# (.+)$/m.exec(
+            topic === "tack-yaml"
+              ? tackYamlGuide()
+              : topic === "tack-yaml-schema"
+                ? tackYamlSchemaGuide()
+                : shipped(topic),
+          )?.[1],
         })),
       });
       const { stdout } = yield* tack(["guide"]);
