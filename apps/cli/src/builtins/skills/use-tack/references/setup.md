@@ -55,7 +55,9 @@ an `init-application` with `state` (`created` or `existed`), `adaptersEnabled` a
 `sync-application`). Both are always present.
 
 `tack guide` lists the guides of the running Tack, and `tack guide TOPIC` prints one as it ships:
-`onboarding`, `agent-instructions` or `day-two`. It reads no state, needs no setup and writes
+`onboarding`, `agent-instructions` or `day-two`. A guide longer than an agent tool prints whole
+comes in parts, `onboarding-2` after `onboarding`, and each part ends with the command for the
+next. It reads no state, needs no setup and writes
 nothing, so it works before `init`. A topic it does not have fails with `guide-topic-unknown`.
 
 `--help`, `--version` and `doctor` work before Tack is set up and change nothing.

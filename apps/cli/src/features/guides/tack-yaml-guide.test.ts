@@ -6,7 +6,7 @@ import { BundleSupportEntrySchema } from "../profiles/bundle-support.ts";
 import { docsEntrySchema } from "../sources/docs-discovery.ts";
 import { decodeEntry } from "../sources/resource-declarations.ts";
 import { authoringJsonSchema } from "./authoring-schema.ts";
-import { tackYamlExample, tackYamlGuide } from "./tack-yaml-guide.ts";
+import { tackYamlExample, tackYamlGuide, tackYamlSchemaGuide } from "./tack-yaml-guide.ts";
 
 const guide = tackYamlGuide();
 
@@ -154,9 +154,11 @@ it("prints an example that decodes as a declaration whose every entry decodes", 
 });
 
 it("prints the JSON Schema of the authoring schema, which reads back as built", () => {
-  const blocks = [...guide.matchAll(/```json\n([\s\S]*?)```/g)].map((match) => match[1] ?? "");
-  expect(blocks).toHaveLength(2);
-  expect(JSON.parse(blocks[1] ?? "")).toEqual(authoringJsonSchema());
+  const blocks = [...tackYamlSchemaGuide().matchAll(/```json\n([\s\S]*?)```/g)].map(
+    (match) => match[1] ?? "",
+  );
+  expect(blocks).toHaveLength(1);
+  expect(JSON.parse(blocks[0] ?? "")).toEqual(authoringJsonSchema());
   // A short value stays on one line, so the schema reads without a line per bracket.
-  expect(blocks[1]).toContain('"required": ["version","name"],');
+  expect(blocks[0]).toContain('"required": ["version","name"],');
 });

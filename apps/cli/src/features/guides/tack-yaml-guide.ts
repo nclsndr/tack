@@ -147,7 +147,7 @@ export const tackYamlExample = {
 };
 
 /**
- * The `tack guide tack-yaml` text. Its key tables are built from the schemas that `tack check` and
+ * The `tack guide tack-yaml` text, the first of its two parts. Its key tables are built from the schemas that `tack check` and
  * `source add --config` decode a declaration and its entries with, in their order, so the guide
  * names every key this release takes and no other.
  */
@@ -193,6 +193,20 @@ export const tackYamlGuide = (): string =>
     "Two entries of any kind, docs included, may not overlap: when their paths are equal or one lies inside the other, `tack check` refuses both with `declaration-path-overlap`. Only an `exclude` on the outer folder entry that prunes the inner path ends an overlap; a docs entry takes none.",
     "",
     "The `manage-tack-sources` skill holds the rules each entry follows: paths, patterns, overlap and the edge case of a nested source.",
+    "",
+    "Next: run `tack guide tack-yaml-schema` and follow it.",
+    "",
+  ].join("\n");
+
+/**
+ * The `tack guide tack-yaml-schema` text, the second part of `tack guide tack-yaml`: the JSON
+ * Schema of a declaration, built from the same entry schemas.
+ */
+export const tackYamlSchemaGuide = (): string =>
+  [
+    "# Write a tack.yaml, part 2: its JSON Schema",
+    "",
+    "Part 2 of 2 of the tack-yaml guide, after `tack guide tack-yaml`.",
     "",
     "## JSON Schema",
     "",

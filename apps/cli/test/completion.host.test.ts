@@ -167,7 +167,7 @@ it.layer(LiveTestLayer)("tack completion", (completionIt) => {
       const { complete } = yield* fixture;
 
       expect(yield* complete(["guide"], "")).toEqual([...guideTopics]);
-      expect(yield* complete(["guide"], "o")).toEqual(["onboarding"]);
+      expect(yield* complete(["guide"], "t")).toEqual(["tack-yaml", "tack-yaml-schema"]);
       expect(yield* complete(["guide", "onboarding"], "")).toEqual([]);
     }),
   );
