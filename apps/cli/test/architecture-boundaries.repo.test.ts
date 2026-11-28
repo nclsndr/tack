@@ -297,24 +297,33 @@ describe("CLI architecture boundaries", () => {
     expect(violations).toEqual([]);
   });
 
-  it("adds no throw: a failure goes through the Effect error channel", () => {
-    // Each file that throws today, and how often. The script worker and its protocol run outside
-    // Effect, and the release facts are plain functions. Lower
-    // a count when a throw goes; a new one needs a reason to throw rather than fail an Effect.
+  it("adds no throw: a failure is a typed Result or an Effect failure", () => {
+    // Pure code returns a `Result` and an Effect fails its error channel. These files are the
+    // boundaries that throw, each for its reason, and how often. Lower a count when a throw goes;
+    // a new one needs a reason to throw rather than return a typed failure.
     const allowed = {
-      "domain/agents/agent-layout.ts": 1,
-      "domain/links/link-record-schema.ts": 1,
-      "platform/execution/execution-platform.ts": 7,
-      "platform/execution/history.ts": 10,
-      "platform/execution/input.ts": 9,
+      // The script worker and its protocol run outside Effect: each throw is local control flow
+      // that a frame decoder or a process callback catches a few lines up.
       "platform/execution/protocol.ts": 8,
-      "platform/execution/script-api-adapter.ts": 3,
-      "platform/execution/script-api-hooks.ts": 1,
-      "platform/execution/script-api-loader.ts": 1,
-      "platform/execution/secrets.ts": 4,
       "platform/execution/shell.ts": 2,
       "platform/execution/supervisor.ts": 3,
       "platform/execution/worker.ts": 3,
+      // The parent-side adapters are promise and stream code over node:fs. Each throws its own
+      // failure class, which execution-platform.ts maps once into ExecutionError.
+      "platform/execution/execution-platform.ts": 7,
+      "platform/execution/history.ts": 10,
+      "platform/execution/input.ts": 9,
+      "platform/execution/secrets.ts": 4,
+      // The script API throws into the author's code: a failed exec() rejects, fail() never returns.
+      "platform/execution/script-api-adapter.ts": 3,
+      // A Node module resolve hook rethrows what next() raises for a specifier it does not handle.
+      "platform/execution/script-api-hooks.ts": 1,
+      "platform/execution/script-api-loader.ts": 1,
+      // Invariants: managed-link evidence names a delivered kind, and a link record that owes a
+      // removal refuses different evidence.
+      "domain/agents/agent-layout.ts": 1,
+      "domain/links/link-record-schema.ts": 1,
+      // The build constants and the built-in copy are checked before the Effect runtime starts.
       "release.ts": 1,
       "version.ts": 2,
     };
