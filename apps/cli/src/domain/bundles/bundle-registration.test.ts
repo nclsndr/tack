@@ -1,18 +1,20 @@
 import { expect, it } from "vitest";
-import { Schema } from "effect";
+import { Schema, Result } from "effect";
 import { SourceLabelSchema } from "../sources/source-schema.ts";
-import { bundleRegistrationsFor, bundleSourceLabel } from "./bundle-registration.ts";
-import { makeBundleManifest } from "./bundle-codec.ts";
+import { bundleRegistrations, bundleSourceLabel } from "./bundle-registration.ts";
+import { buildBundleManifest } from "./bundle-codec.ts";
 import { refusalOf } from "./bundle-refusal.test-support.ts";
-const manifest = makeBundleManifest({
-  version: 1,
-  profile: { sourceKey: "source-0", name: "ci", path: "ci.yaml" },
-  sources: [
-    { key: "source-0", bindings: { team: "source-1" }, resources: [], prerequisites: [] },
-    { key: "source-1", bindings: {}, resources: [], prerequisites: [] },
-  ],
-  files: [],
-});
+const manifest = Result.getOrThrow(
+  buildBundleManifest({
+    version: 1,
+    profile: { sourceKey: "source-0", name: "ci", path: "ci.yaml" },
+    sources: [
+      { key: "source-0", bindings: { team: "source-1" }, resources: [], prerequisites: [] },
+      { key: "source-1", bindings: {}, resources: [], prerequisites: [] },
+    ],
+    files: [],
+  }),
+);
 it("gives every artifact/key a usable bounded portable local qualifier", () => {
   const source = {
     identity: manifest.identity,
@@ -41,18 +43,21 @@ it.each([
     "Unknown source binding team → source-1.",
   ],
 ])("refuses to construct registrations when %s", (_case, ids, message) => {
-  expect(
-    refusalOf(() => bundleRegistrationsFor(manifest, ids, (key) => `/payload/${key}`)),
-  ).toEqual({ code: "profile-bundle-identity", message });
+  expect(refusalOf(bundleRegistrations(manifest, ids, (key) => `/payload/${key}`))).toEqual({
+    code: "profile-bundle-identity",
+    message,
+  });
 });
 it("binds every source to its fresh recipient identity", () => {
-  const registrations = bundleRegistrationsFor(
-    manifest,
-    new Map([
-      ["source-0", "one"],
-      ["source-1", "two"],
-    ]),
-    (key) => `/payload/${key}`,
+  const registrations = Result.getOrThrow(
+    bundleRegistrations(
+      manifest,
+      new Map([
+        ["source-0", "one"],
+        ["source-1", "two"],
+      ]),
+      (key) => `/payload/${key}`,
+    ),
   );
   expect(registrations[0]?.bundle?.bindings).toEqual({ team: "two" });
 });

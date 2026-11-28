@@ -1,7 +1,7 @@
 import { skillText } from "./support/source-tree.ts";
 import { expect, it } from "@effect/vitest";
-import { Effect } from "effect";
-import { bundleDigest, makeBundleManifest } from "../src/domain/bundles/bundle-codec.ts";
+import { Effect, Result } from "effect";
+import { bundleDigest, buildBundleManifest } from "../src/domain/bundles/bundle-codec.ts";
 import type { BundleManifest } from "../src/domain/bundles/bundle-schema.ts";
 import type { ArchiveEntry } from "../src/domain/bundles/tar.ts";
 import { checkBundleProjection } from "../src/features/profiles/bundle-check.ts";
@@ -49,19 +49,21 @@ const tamper = (archive: Archive, files: Readonly<Record<string, string>>): Arch
   const { identity: _identity, ...content } = archive.manifest;
   return {
     entries,
-    manifest: makeBundleManifest({
-      ...content,
-      files: entries
-        .filter((entry) => entry.path !== "manifest.json")
-        .map((entry) => ({
-          path: entry.path,
-          kind: entry.kind,
-          size: entry.bytes.length,
-          mode: entry.mode,
-          sha256: bundleDigest(entry.bytes),
-        }))
-        .sort((left, right) => (left.path < right.path ? -1 : left.path > right.path ? 1 : 0)),
-    }),
+    manifest: Result.getOrThrow(
+      buildBundleManifest({
+        ...content,
+        files: entries
+          .filter((entry) => entry.path !== "manifest.json")
+          .map((entry) => ({
+            path: entry.path,
+            kind: entry.kind,
+            size: entry.bytes.length,
+            mode: entry.mode,
+            sha256: bundleDigest(entry.bytes),
+          }))
+          .sort((left, right) => (left.path < right.path ? -1 : left.path > right.path ? 1 : 0)),
+      }),
+    ),
   };
 };
 

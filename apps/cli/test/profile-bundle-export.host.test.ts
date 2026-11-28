@@ -2,15 +2,15 @@ import { skillText } from "./support/source-tree.ts";
 import { checkPaths } from "../src/features/check/check-paths.ts";
 import { readBoundedBundleFile } from "../src/features/sources/bundle-file-read.ts";
 import { expect, it } from "@effect/vitest";
-import { Effect } from "effect";
+import { Effect, Result } from "effect";
 import { LiveTestLayer } from "./support/live-test-layer.ts";
 import { profileFixture } from "./support/profile-fixture.ts";
 import { runBundleExport, inspectBundle } from "../src/features/profiles/bundle-export.ts";
 import {
   bundleDigest,
-  decodeBundle,
-  encodeBundle,
-  makeBundleManifest,
+  unpackBundle,
+  packBundle,
+  buildBundleManifest,
 } from "../src/domain/bundles/bundle-codec.ts";
 import { bundleLimits } from "../src/domain/bundles/tar.ts";
 import { filesDigest } from "../src/domain/imports/import-record.ts";
@@ -78,9 +78,11 @@ it.layer(LiveTestLayer)("bundle export completeness", (test) => {
         const request = { reference: "tools:ci", output: file, apply: true };
         yield* write("source/skills/review/.env", "SECRET=never export");
         const sensitive = yield* runBundleExport(options, request);
-        expect(sensitive.plan.findings.map((finding) => finding.code)).toContain(
-          "profile-bundle-sensitive",
-        );
+        expect(sensitive.plan.findings).toContainEqual({
+          code: "profile-bundle-sensitive",
+          message:
+            "Refused sensitive operator/configuration path: skills/review/.env. Remove it from resource/support content before export.",
+        });
         expect(sensitive.exported).toBe(false);
         expect(JSON.stringify(sensitive.plan.manifest)).not.toContain("SECRET");
         expect(yield* fs.exists(file)).toBe(false);
@@ -341,7 +343,7 @@ it.layer(LiveTestLayer)("bundle export completeness", (test) => {
             apply: true,
           })).exported,
         ).toBe(true);
-        const archive = decodeBundle(nodeGzip, yield* f.fs.readFile(original));
+        const archive = Result.getOrThrow(unpackBundle(nodeGzip, yield* f.fs.readFile(original)));
         const { identity: _identity, ...content } = archive.manifest;
         for (const [index, text] of [
           'import "./missing.ts";\n\n# Guide\n',
@@ -351,16 +353,21 @@ it.layer(LiveTestLayer)("bundle export completeness", (test) => {
           const entries = archive.entries.map((entry) =>
             entry.path.endsWith("/guide.mdx") === true ? { ...entry, bytes } : entry,
           );
-          const manifest = makeBundleManifest({
-            ...content,
-            files: content.files.map((file) =>
-              file.path.endsWith("/guide.mdx") === true
-                ? { ...file, size: bytes.length, sha256: bundleDigest(bytes) }
-                : file,
-            ),
-          });
+          const manifest = Result.getOrThrow(
+            buildBundleManifest({
+              ...content,
+              files: content.files.map((file) =>
+                file.path.endsWith("/guide.mdx") === true
+                  ? { ...file, size: bytes.length, sha256: bundleDigest(bytes) }
+                  : file,
+              ),
+            }),
+          );
           const received = f.path.join(f.root, `received-${index}.tar.gz`);
-          yield* f.fs.writeFile(received, encodeBundle(nodeGzip, manifest, entries));
+          yield* f.fs.writeFile(
+            received,
+            Result.getOrThrow(packBundle(nodeGzip, manifest, entries)),
+          );
           expect((yield* checkPaths([received])).findings).toContainEqual(
             expect.objectContaining({
               code: "profile-bundle-incomplete",

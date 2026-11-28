@@ -1,6 +1,6 @@
 import { Effect, FileSystem, Schema } from "effect";
 import { readBoundedBundleFile } from "../sources/bundle-file-read.ts";
-import { decodeBundle } from "../../domain/bundles/bundle-codec.ts";
+import { unpackBundle } from "../../domain/bundles/bundle-codec.ts";
 import { BundleError } from "../../domain/bundles/bundle-error.ts";
 import { BundleManifestSchema } from "../../domain/bundles/bundle-schema.ts";
 import { bundleLimits } from "../../domain/bundles/tar.ts";
@@ -26,13 +26,7 @@ export const readBundleArchive = Effect.fn("profiles.readBundleArchive")(functio
     Effect.catchTag("PlatformError", (error) => Effect.fail(unreadable(error))),
   );
   const codec = yield* Compression;
-  return yield* Effect.try({
-    try: () => decodeBundle(codec, bytes),
-    catch: (error) =>
-      error instanceof BundleError
-        ? error
-        : new BundleError({ code: "profile-bundle-invalid", message: String(error) }),
-  });
+  return yield* Effect.fromResult(unpackBundle(codec, bytes));
 });
 
 /** The `profile inspect-bundle` payload: the artifact path and its manifest, read without checks. */

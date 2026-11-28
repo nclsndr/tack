@@ -299,15 +299,11 @@ describe("CLI architecture boundaries", () => {
 
   it("adds no throw: a failure goes through the Effect error channel", () => {
     // Each file that throws today, and how often. The script worker and its protocol run outside
-    // Effect, and the bundle codec, the YAML reader and the release facts are plain functions. Lower
+    // Effect, and the YAML reader and the release facts are plain functions. Lower
     // a count when a throw goes; a new one needs a reason to throw rather than fail an Effect.
     const allowed = {
       "cli/explorer/profile-editor.ts": 2,
       "domain/agents/agent-layout.ts": 1,
-      "domain/bundles/bundle-codec.ts": 4,
-      "domain/bundles/bundle-path.ts": 3,
-      "domain/bundles/bundle-registration.ts": 2,
-      "domain/bundles/tar.ts": 2,
       "domain/links/link-record-schema.ts": 1,
       "domain/runtime-neutral.ts": 2,
       "platform/execution/execution-platform.ts": 7,
