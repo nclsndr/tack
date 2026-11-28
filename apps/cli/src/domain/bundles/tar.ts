@@ -18,6 +18,8 @@ export const bundleLimits = {
 const block = 512;
 const utf8 = new TextEncoder();
 const decoder = new TextDecoder("utf-8", { fatal: true });
+// A number field decodes leniently: a byte that is not UTF-8 becomes U+FFFD, which no octal matches.
+const lenient = new TextDecoder("utf-8");
 function invalid(message: string): never {
   throw new BundleError({ code: "profile-bundle-invalid", message });
 }
@@ -37,7 +39,7 @@ const text = (bytes: Uint8Array, start: number, size: number) => {
   }
 };
 const octal = (bytes: Uint8Array, start: number, size: number) => {
-  const value = decoder
+  const value = lenient
     .decode(bytes.subarray(start, start + size))
     .replace(/[\0 ]+$/g, "")
     .trimStart();

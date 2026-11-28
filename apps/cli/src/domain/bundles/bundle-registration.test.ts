@@ -3,6 +3,7 @@ import { Schema } from "effect";
 import { SourceLabelSchema } from "../sources/source-schema.ts";
 import { bundleRegistrationsFor, bundleSourceLabel } from "./bundle-registration.ts";
 import { makeBundleManifest } from "./bundle-codec.ts";
+import { refusalOf } from "./bundle-refusal.test-support.ts";
 const manifest = makeBundleManifest({
   version: 1,
   profile: { sourceKey: "source-0", name: "ci", path: "ci.yaml" },
@@ -28,11 +29,23 @@ it("gives every artifact/key a usable bounded portable local qualifier", () => {
     bundleSourceLabel({ ...source, identity: "0".repeat(64) }),
   );
 });
-it("requires a complete fresh local mapping before constructing any registration authority", () => {
-  expect(() => bundleRegistrationsFor(manifest, new Map(), (key) => `/payload/${key}`)).toThrow();
-  expect(() =>
-    bundleRegistrationsFor(manifest, new Map([["source-0", "one"]]), (key) => `/payload/${key}`),
-  ).toThrow();
+it.each([
+  [
+    "a source has no recipient identity",
+    new Map<string, string>(),
+    "Missing recipient identity for source-0.",
+  ],
+  [
+    "a binding names a source without one",
+    new Map([["source-0", "one"]]),
+    "Unknown source binding team → source-1.",
+  ],
+])("refuses to construct registrations when %s", (_case, ids, message) => {
+  expect(
+    refusalOf(() => bundleRegistrationsFor(manifest, ids, (key) => `/payload/${key}`)),
+  ).toEqual({ code: "profile-bundle-identity", message });
+});
+it("binds every source to its fresh recipient identity", () => {
   const registrations = bundleRegistrationsFor(
     manifest,
     new Map([

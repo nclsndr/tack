@@ -8,9 +8,10 @@ import {
   encodeBundle,
   makeBundleManifest,
 } from "./bundle-codec.ts";
-import type { BundleContent, BundleManifest } from "./bundle-schema.ts";
+import type { BundleContent } from "./bundle-schema.ts";
 import { encodeTar, type ArchiveEntry } from "./tar.ts";
 import { nodeGzip } from "../../platform/compression/compression.ts";
+import { refusalOf } from "./bundle-refusal.test-support.ts";
 const text = new TextEncoder();
 const entries: ArchiveEntry[] = [
   {
@@ -62,43 +63,109 @@ it("validates a readable independently versioned manifest and deterministic byte
     }).identity,
   ).toBe(manifest.identity);
 });
-it("rejects unsupported versions, unknown authority, altered identity and mismatched digests", () => {
-  const manifest = makeBundleManifest(content);
-  for (const bad of [
-    { ...manifest, version: 99 },
-    { ...manifest, senderOwnership: [] },
-    { ...manifest, identity: "0".repeat(64) },
-    makeBundleManifest({
-      ...content,
-      files: content.files.map((file) => ({ ...file, sha256: "0".repeat(64) })),
-    }),
-  ])
-    expect(() => decodeBundle(nodeGzip, raw(bad))).toThrow();
+const listedEntries = (bad: BundleContent) => {
+  const listed = new Set(bad.files.map((file) => file.path));
+  return entries.filter((entry) => listed.has(entry.path));
+};
+const factsOf = (files: ReadonlyArray<ArchiveEntry>) =>
+  files.map((entry) => ({
+    path: entry.path,
+    kind: entry.kind,
+    mode: entry.mode,
+    size: entry.bytes.length,
+    sha256: bundleDigest(entry.bytes),
+  }));
+const nested = [
+  ...entries,
+  {
+    path: "sources/source-0/folder/file",
+    kind: "file" as const,
+    mode: 0o644,
+    bytes: text.encode("content"),
+  },
+];
+const extra = {
+  path: "elsewhere",
+  kind: "file" as const,
+  mode: 0o644,
+  bytes: text.encode("not a projection"),
+};
+it("refuses an unsupported bundle version before reading its facts", () => {
+  expect(
+    refusalOf(() => decodeBundle(nodeGzip, raw({ ...makeBundleManifest(content), version: 99 }))),
+  ).toEqual({
+    code: "profile-bundle-version",
+    message:
+      "Unsupported bundle version. Use a release that supports this bundle or export bundle version 1.",
+  });
 });
-it("rejects conflicting keys, missing sources/files and unlisted payloads", () => {
-  const manifest = makeBundleManifest(content);
-  expect(() =>
-    decodeBundle(
-      nodeGzip,
+it.each([
+  [
+    "a manifest that is not JSON",
+    () =>
+      gzipSync(
+        encodeTar([
+          { path: "manifest.json", kind: "file", mode: 0o644, bytes: text.encode("{") },
+          ...entries,
+        ]),
+      ),
+  ],
+  [
+    "unknown manifest authority",
+    () => raw({ ...makeBundleManifest(content), senderOwnership: [] }),
+  ],
+])("refuses %s as an invalid manifest", (_case, bytes) => {
+  expect(refusalOf(() => decodeBundle(nodeGzip, bytes()))).toEqual({
+    code: "profile-bundle-invalid",
+    message: expect.stringMatching(/^Invalid bundle manifest: /),
+  });
+});
+it.each([
+  ["no manifest", () => gzipSync(encodeTar(entries)), "Missing regular manifest.json."],
+  [
+    "an altered identity",
+    () => raw({ ...makeBundleManifest(content), identity: "0".repeat(64) }),
+    "Bundle identity does not match its manifest facts.",
+  ],
+  [
+    "a mismatched digest",
+    () =>
+      raw(
+        makeBundleManifest({
+          ...content,
+          files: content.files.map((file) => ({ ...file, sha256: "0".repeat(64) })),
+        }),
+      ),
+    "Payload facts/digest mismatch: sources/source-0/tack.yaml",
+  ],
+  [
+    "duplicate source keys",
+    () =>
       raw(makeBundleManifest({ ...content, sources: [...content.sources, ...content.sources] })),
-    ),
-  ).toThrow();
-  expect(() =>
-    decodeBundle(nodeGzip, raw(makeBundleManifest({ ...content, sources: [] }))),
-  ).toThrow();
-  expect(() => decodeBundle(nodeGzip, raw(manifest, entries.slice(1)))).toThrow();
-  expect(() =>
-    decodeBundle(
-      nodeGzip,
-      raw(manifest, [
+    "Duplicate/conflicting source keys or missing defining source.",
+  ],
+  [
+    "a missing defining source",
+    () => raw(makeBundleManifest({ ...content, sources: [] })),
+    "Duplicate/conflicting source keys or missing defining source.",
+  ],
+  [
+    "a listed file the archive lacks",
+    () => raw(makeBundleManifest(content), entries.slice(1)),
+    "Payload facts/digest mismatch: sources/source-0/tack.yaml",
+  ],
+  [
+    "unlisted payload content",
+    () =>
+      raw(makeBundleManifest(content), [
         ...entries,
         { path: "sources/source-0/extra", kind: "file", mode: 0o644, bytes: text.encode("extra") },
       ]),
-    ),
-  ).toThrow();
-  expect(() =>
-    decodeBundle(
-      nodeGzip,
+    "Archive contains unlisted payload content.",
+  ],
+  [
+    "a binding to an undeclared source",
+    () =>
       raw(
         makeBundleManifest({
           ...content,
@@ -107,53 +174,49 @@ it("rejects conflicting keys, missing sources/files and unlisted payloads", () =
           ],
         }),
       ),
-    ),
-  ).toThrow();
-});
-it("requires explicit facts for projection parent directories", () => {
-  const nested = [
-    ...entries,
-    {
-      path: "sources/source-0/folder/file",
-      kind: "file" as const,
-      mode: 0o644,
-      bytes: text.encode("content"),
-    },
-  ];
-  const manifest: BundleManifest = makeBundleManifest({
-    ...content,
-    files: nested.map((entry) => ({
-      path: entry.path,
-      kind: entry.kind,
-      mode: entry.mode,
-      size: entry.bytes.length,
-      sha256: bundleDigest(entry.bytes),
-    })),
+    "Unknown source key in bindings for source-0.",
+  ],
+  [
+    "a projection parent without directory facts",
+    () => raw(makeBundleManifest({ ...content, files: factsOf(nested) }), nested),
+    "Missing explicit directory facts for sources/source-0/folder/file.",
+  ],
+  [
+    "a payload outside every source projection",
+    () =>
+      raw(makeBundleManifest({ ...content, files: factsOf([...entries, extra]) }), [
+        ...entries,
+        extra,
+      ]),
+    "Payload is outside a declared source projection: elsewhere",
+  ],
+])("refuses %s before any projection can be used", (_case, bytes, message) => {
+  expect(refusalOf(() => decodeBundle(nodeGzip, bytes()))).toEqual({
+    code: "profile-bundle-invalid",
+    message,
   });
-  expect(() => decodeBundle(nodeGzip, raw(manifest, nested))).toThrow();
 });
-
-it("refuses incomplete or contradictory readable inventories before any projection can be used", () => {
-  const manifest = makeBundleManifest(content);
-  expect(() => decodeBundle(nodeGzip, gzipSync(encodeTar(entries)))).toThrow();
-  expect(() =>
-    decodeBundle(
-      nodeGzip,
-      gzipSync(
-        encodeTar([
-          { path: "manifest.json", kind: "file", mode: 0o644, bytes: text.encode("{") },
-          ...entries,
-        ]),
-      ),
-    ),
-  ).toThrow();
-  const variants: BundleContent[] = [
+it.each([
+  [
+    "a duplicate file fact",
     { ...content, files: [...content.files, ...content.files.slice(0, 1)] },
+    "Duplicate manifest file: sources/source-0/tack.yaml",
+  ],
+  [
+    "a source without its declaration",
     {
       ...content,
       files: content.files.filter((file) => file.path.endsWith("tack.yaml") === false),
     },
+    "Missing projected declaration for source-0.",
+  ],
+  [
+    "a missing defining profile file",
     { ...content, profile: { ...content.profile, path: "missing.yaml" } },
+    "The defining profile file is missing.",
+  ],
+  [
+    "a resource without content",
     {
       ...content,
       sources: [
@@ -161,10 +224,14 @@ it("refuses incomplete or contradictory readable inventories before any projecti
           key: "source-0",
           bindings: {},
           prerequisites: [],
-          resources: [{ kind: "command", name: "ghost", path: "ghost.md", direct: true }],
+          resources: [{ kind: "command" as const, name: "ghost", path: "ghost.md", direct: true }],
         },
       ],
     },
+    "Missing command:ghost content in source source-0.",
+  ],
+  [
+    "a duplicate resource identity",
     {
       ...content,
       sources: [
@@ -173,46 +240,23 @@ it("refuses incomplete or contradictory readable inventories before any projecti
           bindings: {},
           prerequisites: [],
           resources: [
-            { kind: "command", name: "same", path: "ci.yaml", direct: true },
-            { kind: "command", name: "same", path: "ci.yaml", direct: true },
+            { kind: "command" as const, name: "same", path: "ci.yaml", direct: true },
+            { kind: "command" as const, name: "same", path: "ci.yaml", direct: true },
           ],
         },
       ],
     },
-  ];
-  for (const bad of variants) {
-    const listed = new Set(bad.files.map((file) => file.path));
-    expect(() =>
-      decodeBundle(
-        nodeGzip,
-        raw(
-          makeBundleManifest(bad),
-          entries.filter((entry) => listed.has(entry.path)),
-        ),
-      ),
-    ).toThrow();
-  }
-  const extra = {
-    path: "elsewhere",
-    kind: "file" as const,
-    mode: 0o644,
-    bytes: text.encode("not a projection"),
-  };
-  const foreign = makeBundleManifest({
-    ...content,
-    files: [
-      ...content.files,
-      {
-        path: extra.path,
-        kind: extra.kind,
-        mode: extra.mode,
-        size: extra.bytes.length,
-        sha256: bundleDigest(extra.bytes),
-      },
-    ],
-  });
-  expect(() => decodeBundle(nodeGzip, raw(foreign, [...entries, extra]))).toThrow();
-  expect(manifest.version).toBe(1);
+    "Duplicate resource identity in source source-0: command:same",
+  ],
+])("refuses an inventory with %s", (_case, bad: BundleContent, message) => {
+  expect(
+    refusalOf(() => decodeBundle(nodeGzip, raw(makeBundleManifest(bad), listedEntries(bad)))),
+  ).toEqual({ code: "profile-bundle-invalid", message });
+});
+it("refuses manifest content that is not a bundle", () => {
+  expect(() =>
+    makeBundleManifest({ ...content, profile: { ...content.profile, name: "Not A Name" } }),
+  ).toThrow();
 });
 
 it("rejects a received Git credential store even when its manifest identity and digests match", () => {
@@ -233,9 +277,11 @@ it("rejects a received Git credential store even when its manifest identity and 
       sha256: bundleDigest(entry.bytes),
     })),
   });
-  expect(() => decodeBundle(nodeGzip, raw(manifest, files))).toThrow(
-    "Refused sensitive operator/configuration path",
-  );
+  expect(refusalOf(() => decodeBundle(nodeGzip, raw(manifest, files)))).toEqual({
+    code: "profile-bundle-sensitive",
+    message:
+      "Refused sensitive operator/configuration path: sources/source-0/.git-credentials. Remove it from resource/support content before export.",
+  });
 });
 
 it("digests bundle facts independently of property order", () => {
@@ -264,7 +310,8 @@ it("refuses to export content whose compressed archive exceeds the bundle limit"
     })),
   });
 
-  expect(() => encodeBundle(nodeGzip, manifest, all)).toThrow(
-    "Compressed artifact exceeds the bundle limit. Narrow content before export.",
-  );
+  expect(refusalOf(() => encodeBundle(nodeGzip, manifest, all))).toEqual({
+    code: "profile-bundle-limit",
+    message: "Compressed artifact exceeds the bundle limit. Narrow content before export.",
+  });
 });

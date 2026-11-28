@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 import { gzipSync } from "node:zlib";
 import { decodeTarGzip, encodeTar, type ArchiveEntry } from "./tar.ts";
 import { nodeGzip } from "../../platform/compression/compression.ts";
+import { refusalOf } from "./bundle-refusal.test-support.ts";
 
 const entry = (path: string, kind: "file" | "directory" = "file"): ArchiveEntry => ({
   path,
@@ -32,116 +33,131 @@ it("round trips bounded ustar files, directories, executable modes and prefix pa
   expect(decodeTarGzip(nodeGzip, gzipSync(encodeTar(entries)))).toEqual(entries);
 });
 it.each([
-  "../escape",
-  "/absolute",
-  "C:/windows",
-  "a/../b",
-  "a//b",
-  "a\\b",
-  ".env",
-  "a/.git/config",
-  "a/.local/state",
-  "a/credentials.json",
-])("refuses unsafe or sensitive path %s", (path) => {
-  expect(() => encodeTar([entry(path)])).toThrow();
+  ["../escape", "profile-bundle-invalid"],
+  ["/absolute", "profile-bundle-invalid"],
+  ["C:/windows", "profile-bundle-invalid"],
+  ["a/../b", "profile-bundle-invalid"],
+  ["a//b", "profile-bundle-invalid"],
+  ["a\\b", "profile-bundle-invalid"],
+  [".env", "profile-bundle-sensitive"],
+  ["a/.git/config", "profile-bundle-sensitive"],
+  ["a/.local/state", "profile-bundle-sensitive"],
+  ["a/credentials.json", "profile-bundle-sensitive"],
+])("refuses unsafe or sensitive path %s", (path, code) => {
+  expect(refusalOf(() => encodeTar([entry(path)]))).toMatchObject({ code });
 });
-it("rejects case/Unicode conflicts, duplicate entries and files used as parents", () => {
-  for (const names of [
-    ["A/x", "a/y"],
-    ["é", "é"],
-    ["same", "same"],
-    ["a", "a/b"],
-  ])
-    expect(() => encodeTar(names.map((name) => entry(name)))).toThrow();
+it.each([
+  [["A/x", "a/y"], "Case/Unicode-conflicting archive paths: A, a"],
+  [["\u00e9", "e\u0301"], "Case/Unicode-conflicting archive paths: \u00e9, e\u0301"],
+  [["same", "same"], "Duplicate archive path: same"],
+  [["a", "a/b"], "File used as an archive parent: a"],
+])("refuses the conflicting archive paths %j", (names, message) => {
+  expect(refusalOf(() => encodeTar(names.map((name) => entry(name))))).toEqual({
+    code: "profile-bundle-invalid",
+    message,
+  });
 });
-it("rejects malicious headers, checksums, links, special files, unsafe names and truncation before extraction", () => {
-  for (const type of ["1", "2", "3", "4", "6", "x", "g", "L"])
-    expect(() =>
-      decodeTarGzip(
-        nodeGzip,
-        mutate((header) => (header[156] = type.charCodeAt(0))),
+it.each(["1", "2", "3", "4", "6", "x", "g", "L"])(
+  "refuses the link, special or extended header type %s before extraction",
+  (type) => {
+    expect(
+      refusalOf(() =>
+        decodeTarGzip(
+          nodeGzip,
+          mutate((header) => (header[156] = type.charCodeAt(0))),
+        ),
       ),
-    ).toThrow();
-  expect(() =>
-    decodeTarGzip(
-      nodeGzip,
-      mutate((header) => {
-        header.fill(0, 0, 100);
-        header.set(new TextEncoder().encode("../escape"), 0);
-      }),
-    ),
-  ).toThrow();
-  expect(() =>
-    decodeTarGzip(
-      nodeGzip,
-      mutate((header) => (header[257] = 0)),
-    ),
-  ).toThrow();
-  expect(() =>
-    decodeTarGzip(
-      nodeGzip,
-      mutate((header) => (header[124] = 128)),
-    ),
-  ).toThrow();
-  const broken = encodeTar([entry("safe")]);
-  broken[0] = 1;
-  expect(() => decodeTarGzip(nodeGzip, gzipSync(broken))).toThrow();
-  expect(() =>
-    decodeTarGzip(nodeGzip, gzipSync(encodeTar([entry("safe")]).subarray(0, 700))),
-  ).toThrow();
+    ).toEqual({
+      code: "profile-bundle-invalid",
+      message:
+        "Links, special files and extended archive headers are not supported; materialize regular content first.",
+    });
+  },
+);
+const archive = encodeTar([entry("safe")]);
+const damagedEnd = archive.slice();
+damagedEnd[damagedEnd.length - 1] = 1;
+const unsigned = archive.slice();
+unsigned[0] = 1;
+it.each([
+  [
+    "an unsafe member name",
+    mutate((header) => {
+      header.fill(0, 0, 100);
+      header.set(new TextEncoder().encode("../escape"), 0);
+    }),
+    "Unsafe relative bundle path: ../escape",
+  ],
+  [
+    "bytes after a field terminator",
+    mutate((header) => (header[257] = 0)),
+    "Nonzero bytes after a header field terminator.",
+  ],
+  [
+    "a nonzero byte after the name terminator",
+    mutate((header) => (header[50] = 1)),
+    "Nonzero bytes after a header field terminator.",
+  ],
+  [
+    "a number that is not UTF-8",
+    mutate((header) => (header[124] = 128)),
+    "Only unsigned octal ustar numbers are supported.",
+  ],
+  ["an altered header", gzipSync(unsigned), "Archive header checksum mismatch."],
+  ["a partial block", gzipSync(archive.subarray(0, 700)), "Truncated archive block."],
+  [
+    "a name that is not UTF-8",
+    mutate((header) => (header[0] = 255)),
+    "Archive names must use valid UTF-8.",
+  ],
+  ["a link target", mutate((header) => (header[157] = 65)), "Archive link targets are forbidden."],
+  [
+    "a directory that carries data",
+    mutate((header) => (header[156] = 53)),
+    "Directory carries data: safe",
+  ],
+  [
+    "a member larger than the archive",
+    mutate((header) => {
+      header.fill(0, 124, 136);
+      header.set(new TextEncoder().encode("00000004000"), 124);
+    }),
+    "Truncated archive member.",
+  ],
+  [
+    "no end-of-archive blocks",
+    gzipSync(archive.subarray(0, archive.length - 1024)),
+    "Missing end-of-archive blocks.",
+  ],
+  ["a damaged end-of-archive block", gzipSync(damagedEnd), "Invalid end-of-archive blocks."],
+  ["a lone zero block", gzipSync(new Uint8Array(512)), "Invalid end-of-archive blocks."],
+])("refuses %s before extraction", (_case, compressed, message) => {
+  expect(refusalOf(() => decodeTarGzip(nodeGzip, compressed))).toEqual({
+    code: "profile-bundle-invalid",
+    message,
+  });
 });
-it("bounds compressed input, expansion, files and entry counts", () => {
-  const compressed = gzipSync(encodeTar([entry("safe")]));
-  expect(() => decodeTarGzip(nodeGzip, compressed, { compressedBytes: 1 })).toThrow();
-  expect(() => decodeTarGzip(nodeGzip, compressed, { expandedBytes: 512 })).toThrow();
-  expect(() => decodeTarGzip(nodeGzip, compressed, { fileBytes: 1 })).toThrow();
-  expect(() => decodeTarGzip(nodeGzip, compressed, { entries: 0 })).toThrow();
+it.each([
+  [{ compressedBytes: 1 }, "Compressed bundle exceeds the input limit."],
+  [{ expandedBytes: 512 }, "Invalid gzip input or expanded bundle exceeds the limit."],
+  [{ fileBytes: 1 }, "Archive member exceeds the file limit."],
+  [{ entries: 0 }, "Too many archive entries."],
+])("bounds the read archive by %j", (overrides, message) => {
+  expect(refusalOf(() => decodeTarGzip(nodeGzip, gzipSync(archive), overrides))).toEqual({
+    code: "profile-bundle-limit",
+    message,
+  });
 });
-
-it("rejects malformed field terminators, invalid UTF-8, link targets and damaged end records", () => {
-  expect(() =>
-    decodeTarGzip(
-      nodeGzip,
-      mutate((header) => (header[50] = 1)),
-    ),
-  ).toThrow();
-  expect(() =>
-    decodeTarGzip(
-      nodeGzip,
-      mutate((header) => (header[0] = 255)),
-    ),
-  ).toThrow();
-  expect(() =>
-    decodeTarGzip(
-      nodeGzip,
-      mutate((header) => (header[157] = 65)),
-    ),
-  ).toThrow();
-  expect(() =>
-    decodeTarGzip(
-      nodeGzip,
-      mutate((header) => (header[156] = 53)),
-    ),
-  ).toThrow();
-  expect(() =>
-    decodeTarGzip(
-      nodeGzip,
-      mutate((header) => {
-        header.fill(0, 124, 136);
-        header.set(new TextEncoder().encode("00000004000"), 124);
-      }),
-    ),
-  ).toThrow();
-  const archive = encodeTar([entry("safe")]);
-  expect(() =>
-    decodeTarGzip(nodeGzip, gzipSync(archive.subarray(0, archive.length - 1024))),
-  ).toThrow();
-  const end = archive.slice();
-  end[end.length - 1] = 1;
-  expect(() => decodeTarGzip(nodeGzip, gzipSync(end))).toThrow();
-  expect(() => decodeTarGzip(nodeGzip, gzipSync(new Uint8Array(512)))).toThrow();
-  expect(() => encodeTar([{ ...entry("safe"), mode: 0o4755 }])).toThrow();
-  expect(() => encodeTar([entry("a".repeat(256))])).toThrow();
+it.each([
+  [{ ...entry("safe"), mode: 0o4755 }, "Unsafe mode for safe."],
+  [entry("a".repeat(256)), `Path is too long for ustar: ${"a".repeat(256)}`],
+])("refuses to write the entry %#", (written, message) => {
+  expect(refusalOf(() => encodeTar([written]))).toEqual({
+    code: "profile-bundle-invalid",
+    message,
+  });
+});
+it("reads a regular file whose type flag is the NUL byte", () => {
   expect(
     decodeTarGzip(
       nodeGzip,
@@ -150,48 +166,56 @@ it("rejects malformed field terminators, invalid UTF-8, link targets and damaged
   ).toBe("file");
 });
 
-it("refuses headers that are not POSIX ustar version 00", () => {
-  const ascii = new TextEncoder();
-  expect(() =>
-    decodeTarGzip(
-      nodeGzip,
-      mutate((header) => header.set(ascii.encode("ustaX\0"), 257)),
+it.each([
+  ["magic", "ustaX\0", 257],
+  ["version", "01", 263],
+])("refuses a header whose ustar %s is not POSIX ustar 00", (_field, value, offset) => {
+  expect(
+    refusalOf(() =>
+      decodeTarGzip(
+        nodeGzip,
+        mutate((header) => header.set(new TextEncoder().encode(value), offset)),
+      ),
     ),
-  ).toThrow("Only POSIX ustar bundle headers are supported.");
-  expect(() =>
-    decodeTarGzip(
-      nodeGzip,
-      mutate((header) => header.set(ascii.encode("01"), 263)),
-    ),
-  ).toThrow("Only POSIX ustar bundle headers are supported.");
+  ).toEqual({
+    code: "profile-bundle-invalid",
+    message: "Only POSIX ustar bundle headers are supported.",
+  });
 });
 
 it("refuses header numbers that are not unsigned octal", () => {
-  expect(() =>
-    decodeTarGzip(
-      nodeGzip,
-      mutate((header) => header.set(new TextEncoder().encode("0000698\0"), 100)),
+  expect(
+    refusalOf(() =>
+      decodeTarGzip(
+        nodeGzip,
+        mutate((header) => header.set(new TextEncoder().encode("0000698\0"), 100)),
+      ),
     ),
-  ).toThrow("Only unsigned octal ustar numbers are supported.");
+  ).toEqual({
+    code: "profile-bundle-invalid",
+    message: "Only unsigned octal ustar numbers are supported.",
+  });
 });
 
-it("refuses to write more entries than a bundle may hold", () => {
-  const entries = Array.from({ length: 5001 }, (_, index) => entry(`file-${index}`));
-
-  expect(() => encodeTar(entries)).toThrow("Too many archive entries.");
-});
-
-it("refuses to write a file larger than a bundle member may be", () => {
-  const large = { ...entry("large"), bytes: new Uint8Array(8 * 1024 * 1024 + 1) };
-
-  expect(() => encodeTar([large])).toThrow("File exceeds the bundle limit: large");
-});
-
-it("refuses to write files whose total expands past the bundle limit", () => {
-  const files = Array.from({ length: 5 }, (_, index) => ({
-    ...entry(`part-${index}`),
-    bytes: new Uint8Array(7 * 1024 * 1024),
-  }));
-
-  expect(() => encodeTar(files)).toThrow("Expanded archive exceeds the bundle limit.");
+it.each([
+  [
+    "more entries than a bundle may hold",
+    Array.from({ length: 5001 }, (_, index) => entry(`file-${index}`)),
+    "Too many archive entries.",
+  ],
+  [
+    "a file larger than a bundle member may be",
+    [{ ...entry("large"), bytes: new Uint8Array(8 * 1024 * 1024 + 1) }],
+    "File exceeds the bundle limit: large",
+  ],
+  [
+    "files whose total expands past the bundle limit",
+    Array.from({ length: 5 }, (_, index) => ({
+      ...entry(`part-${index}`),
+      bytes: new Uint8Array(7 * 1024 * 1024),
+    })),
+    "Expanded archive exceeds the bundle limit.",
+  ],
+])("refuses to write %s", (_case, entries, message) => {
+  expect(refusalOf(() => encodeTar(entries))).toEqual({ code: "profile-bundle-limit", message });
 });
