@@ -302,7 +302,6 @@ describe("CLI architecture boundaries", () => {
     // Effect, and the YAML reader and the release facts are plain functions. Lower
     // a count when a throw goes; a new one needs a reason to throw rather than fail an Effect.
     const allowed = {
-      "cli/explorer/profile-editor.ts": 2,
       "domain/agents/agent-layout.ts": 1,
       "domain/links/link-record-schema.ts": 1,
       "domain/runtime-neutral.ts": 2,
