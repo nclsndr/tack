@@ -192,3 +192,54 @@ it("names a missing key other than the name", () => {
 it("reports an issue with the whole declaration without a field", () => {
   expect(issuesOf("brain")).toEqual([{ message: expect.stringContaining("Expected object") }]);
 });
+
+it("decodes a source description and its guidance, one entry or several", () => {
+  const read = { when: "Before you read or use any runbook.", body: "Runbooks assume staging." };
+  const edit = { when: "Before you edit any skill.", body: "Branch first." };
+  for (const guidance of [[read], [read, edit]]) {
+    const value = { version: 1, name: "handbook", description: "The team handbook.", guidance };
+    expect(decode(value)).toEqual({ declaration: value });
+  }
+});
+
+it.each([
+  [{ description: "" }, "description", "description: A source description must not be empty."],
+  [{ description: "  " }, "description", "description: A source description must not be empty."],
+  [
+    { guidance: [] },
+    "guidance",
+    "guidance: guidance needs at least one entry; leave the key out instead.",
+  ],
+  [
+    {
+      guidance: [
+        { when: "Always.", body: "Branch first." },
+        { when: "Always.", body: " " },
+      ],
+    },
+    "guidance[1].body",
+    "guidance[1].body: A guidance body must not be empty.",
+  ],
+  [
+    { guidance: [{ when: "", body: "Branch first." }] },
+    "guidance[0].when",
+    "guidance[0].when: A guidance when must not be empty: say when the guidance applies.",
+  ],
+  [
+    { guidance: [{ body: "Branch first." }] },
+    "guidance[0].when",
+    'Missing key "guidance[0].when".',
+  ],
+  [
+    { guidance: [{ when: "Always.", body: "Branch first.", description: "x" }] },
+    "guidance[0].description",
+    'Unknown key "guidance[0].description". A guidance entry takes: when, body.',
+  ],
+  [
+    { rules: { description: "Always.", body: "Branch first." } },
+    "rules",
+    expect.stringContaining('Unknown key "rules".'),
+  ],
+])("refuses an unusable description or guidance: %j", (change, field, message) => {
+  expect(issuesOf({ version: 1, name: "brain", ...change })).toEqual([{ field, message }]);
+});

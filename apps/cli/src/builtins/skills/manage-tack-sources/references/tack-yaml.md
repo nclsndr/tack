@@ -56,6 +56,51 @@ A key a `tack.yaml` mapping names twice, anywhere in the file, is refused with
 `declaration-malformed`, which names the key and both of its lines. Keep one of them, or merge two
 lists into one.
 
+## Description and guidance
+
+A source tells agents what it holds and how to read, use and edit it in two optional keys:
+
+```yaml
+version: 1
+name: team-handbook
+description: The team handbook - deploy, incident and review skills, and the runbooks.
+guidance:
+  - when: Before you read or use any runbook.
+    body: |
+      Runbooks assume the staging cluster. The `personal/` folder holds one engineer's drafts:
+      do not follow them as team practice.
+  - when: Before you edit any skill or runbook of this source.
+    body: |
+      1. Create a `handbook/` branch before the first edit, never commit on `main`.
+      2. Add a line to `CHANGELOG.md` for every skill you change.
+maintainers:
+  - platform-team
+skills:
+  - path: skills
+docs:
+  - name: runbooks
+    path: runbooks
+```
+
+- `description` is one sentence of about 200 characters that names what the source holds, such as
+  its skills or runbooks. An agent picks the right source by it.
+- `guidance` is a list of entries. Each `when` is one trigger line that says when the entry
+  applies; each `body` says what to do, in Markdown addressed to agents. Guidance can say how to
+  read the source, such as which parts are a team's and which are personal, as well as how to
+  change it. Put first what must happen before the first edit.
+
+`tack sync` writes one `tack-sources` skill per project in Tack's state, never in a source, and
+links it into every enabled agent's skills folder; the user's links get `tack-user-sources`. It
+lists each source with a linked resource: its name, description, real path, maintainers and a
+Guidance block with every entry, its `when` in bold and its body quoted, in declaration order.
+When a source's bodies pass 2,048 bytes together, the skill keeps each `when` and points to the
+`tack.yaml` for the bodies, and `tack check` warns with `source-guidance-long`, naming the size of
+each entry. A description over 200 characters warns with `source-description-long`. An empty
+`description`, an empty `guidance` list, or an entry with an empty or missing `when` or `body` makes
+the source unhealthy with `declaration-schema-invalid`, at the entry's field such as
+`guidance[1].body`. After an edit, `tack status` reports the skill as stale until the next
+`tack sync`.
+
 ## Entries
 
 The main skill shows the shape of a declaration and the names it produces. This reference holds the
