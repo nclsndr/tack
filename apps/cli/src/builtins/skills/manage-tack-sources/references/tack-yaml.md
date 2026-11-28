@@ -10,6 +10,23 @@ non-secret setup prerequisites. Read `author-tack-profiles` before authoring tha
 A `tack.yaml` names folders and files in resource keys; the rules below are its rules. The path
 `.` names the folder that holds the `tack.yaml` itself.
 
+**The label.** `name` is the label operators and other sources write, as in
+`quality-tools:review`: up to 64 lowercase letters, digits and single hyphens. Every `tack.yaml`
+declares it: the label never comes from the folder. `tack` and generated `bundle-` labels are
+reserved, a registration-ID-shaped value is rejected, and two sources with one label cannot qualify
+a reference until one changes. Picks store IDs, never labels.
+
+**Resource keys.** Every key but `version` and `name` is optional, so a source may declare only
+what it holds, such as `docs` alone. Each resource key is a list and may be empty: `skills: []`. A
+kind with no entries has no resources, whatever folders exist, so name every folder that holds
+resources. Group folders, the folders between a declared folder and a resource, organize a source
+and never change a name. `skills`, `commands` and `context` entries have a `path` to a folder or one
+resource, `.` for the source folder (never for `context`), and optional `include` and `exclude`
+globs that need a folder. `scripts` entries have `name`, `path` to one `.ts` file and a non-empty
+`description`. `docs` entries have `name`, `path` to a folder and an optional `reader`. Neither
+takes patterns. Add `exclude` patterns only for what must stay out, such as archives:
+`exclude: ["**/_*/**"]`.
+
 ## The source folder
 
 ```yaml

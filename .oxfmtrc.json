@@ -7,6 +7,7 @@
   "ignorePatterns": [
     "packages/reader/fixtures/figures/*.mdx",
     "apps/cli/src/builtins/skills/write-reader-figures/references/figure-components.md",
+    "apps/cli/src/builtins/skills/write-reader-figures/references/figures/*.md",
     "packages/reader/src/icons/catalog.generated.ts"
   ]
 }

@@ -97,7 +97,7 @@ it("keeps every diagnostic code a skill or reference page names defined by the e
 
 it("keeps the stable JSON paragraph in step with the commands that publish payload schemas", () => {
   // The skills tell agents which commands have a stable, schema-backed payload. When this set
-  // changes, update `use-tack` and its operations reference.
+  // changes, update `use-tack` and its output reference.
   const stable = published
     .filter((contract) =>
       contract.responses.some((response) =>
@@ -114,9 +114,9 @@ it("keeps the stable JSON paragraph in step with the commands that publish paylo
   }
 });
 
-it("documents the adapter table in the operations reference row for row", () => {
-  const operations = read("apps/cli/src/builtins/skills/use-tack/references/operations.md");
-  const lines = operations.split("\n");
+it("documents the adapter table in the selection reference row for row", () => {
+  const selection = read("apps/cli/src/builtins/skills/use-tack/references/selection.md");
+  const lines = selection.split("\n");
   const header = lines.findIndex((line) => line.startsWith("| Adapter "));
   const rows = lines.slice(header + 2);
   const documented = rows
@@ -148,6 +148,7 @@ it("documents every source declaration key and declaration quarantine code", () 
   const guide = [
     "apps/cli/src/builtins/skills/manage-tack-sources/SKILL.md",
     "apps/cli/src/builtins/skills/manage-tack-sources/references/tack-yaml.md",
+    "apps/cli/src/builtins/skills/manage-tack-sources/references/catalog-issues.md",
   ]
     .map(read)
     .join("\n");
