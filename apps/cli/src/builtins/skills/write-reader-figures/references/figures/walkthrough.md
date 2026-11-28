@@ -1,7 +1,6 @@
 # `Walkthrough`
 
-Generated from the reader's component contracts. Do not edit by hand.
-No prop takes a position, a size or a colour: the reader draws every figure from meaning.
+Generated from the reader's component contracts. Do not edit by hand. No prop takes a position, a size or a colour: the reader draws every figure from meaning.
 
 Answers: In what order do steps or decisions apply, when a reader follows them one at a time?
 

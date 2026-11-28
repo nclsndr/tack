@@ -1,7 +1,6 @@
 # `System`
 
-Generated from the reader's component contracts. Do not edit by hand.
-No prop takes a position, a size or a colour: the reader draws every figure from meaning.
+Generated from the reader's component contracts. Do not edit by hand. No prop takes a position, a size or a colour: the reader draws every figure from meaning.
 
 Answers: Which parts run and what do they send each other? What happens when one fails?
 

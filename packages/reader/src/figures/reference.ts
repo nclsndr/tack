@@ -724,6 +724,8 @@ const table = (contract: Contract): readonly string[] => [
 type ReferencePage = { readonly path: string; readonly text: string };
 
 const generatedNote = "Generated from the reader's component contracts. Do not edit by hand.";
+const noPositionNote =
+  "No prop takes a position, a size or a colour: the reader draws every figure from meaning.";
 
 /** The page of one component: `ArchitectureMap` lives at `figures/architecture-map.md`. */
 const pagePath = (contract: Contract): string =>
@@ -734,8 +736,7 @@ const componentPage = (contract: Contract): ReferencePage => ({
   text: [
     `# \`${contract.name}\``,
     "",
-    generatedNote,
-    "No prop takes a position, a size or a colour: the reader draws every figure from meaning.",
+    `${generatedNote} ${noPositionNote}`,
     "",
     `Answers: ${contract.question}`,
     "",
@@ -779,10 +780,7 @@ export function figureReference(): readonly ReferencePage[] {
   const index = [
     "# Figure components",
     "",
-    generatedNote,
-    "No prop takes a position, a size or a colour: the reader draws every figure from meaning.",
-    "Each component has a page with its props, what the reader draws, its budget and a worked",
-    "example. Read the page of the component you write.",
+    `${generatedNote} ${noPositionNote} Each component has a page with its props, what the reader draws, its budget and a worked example. Read the page of the component you write.`,
     "",
     ...figureContracts.map(
       (contract, at) => `- [\`${contract.name}\`](${pages[at]?.path}): ${contract.question}`,
@@ -790,8 +788,7 @@ export function figureReference(): readonly ReferencePage[] {
     "",
     "## Token classes",
     "",
-    "Classes a source may use in its own components, its MDX and the raw SVG of an authored figure.",
-    "The reader styles them in both appearances. Never write a colour value.",
+    "Classes a source may use in its own components, its MDX and the raw SVG of an authored figure. The reader styles them in both appearances. Never write a colour value.",
     "",
     `- Colours, for \`bg\`, \`text\`, \`border\`, \`fill\` and \`stroke\`: ${tokenUtilities
       .filter((name) => name.startsWith("fill-"))

@@ -2,9 +2,7 @@
 
 Running the scripts a source declares, and their run history.
 
-Replace uppercase arguments with values obtained from inspection. Examples use the installed
-`tack`; a source run swaps in the form `use-tack` gives. Read the text view; add `--json` only
-when a program parses a stable payload.
+Replace uppercase arguments with values obtained from inspection. Examples use the installed `tack`; a source run swaps in the form `use-tack` gives. Read the text view; add `--json` only when a program parses a stable payload.
 
 ## Run scripts
 
@@ -20,18 +18,4 @@ tack script history clear
 tack script history clear --apply
 ```
 
-A source declares scripts in its `tack.yaml` (see `manage-tack-sources`). A script reference is
-its declared `name`, qualified with `source:` when ambiguous. A run has exactly one target: `--user`, `--project PROJECT` (one active root only), `--root PATH`, or the deepest
-registered root containing the current directory or `--cwd PATH`. `script show` lists the
-arguments and secrets a script declares; it loads the script but never runs it. Pass arguments
-after `--`, as `--name value`, `--name=value`, `--flag` or `--no-flag`, repeating a list argument;
-or pass one JSON object with `--input-json`, `--input-file` or `--input-stdin`, never both. Every
-argument problem is reported at once (`invalid_args`). With none, Tack supplies `{}`. `types`
-previews, and with `--apply` writes, a source's editor types for its scripts (see
-`manage-tack-sources`). `--timeout MS` is
-a positive integer in milliseconds that interrupts the run, and `--quiet` stops mirroring script
-logs to standard error while the result and history keep them. The source supplies its own
-dependencies, so only `script run` finds a broken script. Run outcome codes use snake_case, unlike the
-kebab-case codes of other diagnostics. A run returns a `script-run` payload and `script history` a
-`run-history` payload. Every run leaves a history record; `script history clear` previews how many records
-`--apply` deletes.
+A source declares scripts in its `tack.yaml` (see `manage-tack-sources`). A script reference is its declared `name`, qualified with `source:` when ambiguous. A run has exactly one target: `--user`, `--project PROJECT` (one active root only), `--root PATH`, or the deepest registered root containing the current directory or `--cwd PATH`. `script show` lists the arguments and secrets a script declares; it loads the script but never runs it. Pass arguments after `--`, as `--name value`, `--name=value`, `--flag` or `--no-flag`, repeating a list argument; or pass one JSON object with `--input-json`, `--input-file` or `--input-stdin`, never both. Every argument problem is reported at once (`invalid_args`). With none, Tack supplies `{}`. `types` previews, and with `--apply` writes, a source's editor types for its scripts (see `manage-tack-sources`). `--timeout MS` is a positive integer in milliseconds that interrupts the run, and `--quiet` stops mirroring script logs to standard error while the result and history keep them. The source supplies its own dependencies, so only `script run` finds a broken script. Run outcome codes use snake_case, unlike the kebab-case codes of other diagnostics. A run returns a `script-run` payload and `script history` a `run-history` payload. Every run leaves a history record; `script history clear` previews how many records `--apply` deletes.

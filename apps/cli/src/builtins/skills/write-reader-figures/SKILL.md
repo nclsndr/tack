@@ -10,24 +10,14 @@ metadata:
 
 # Write reader figures
 
-The Tack docs reader renders figure components in `.mdx` documents, and `tree` blocks in `.md`
-and `.mdx`. You write meaning: tiers, boxes, links, entries, steps, values. The reader owns every
-position, size, colour and interaction, so no component prop takes a coordinate. Every figure gets
-the same frame: a numbered caption with your claim, an optional summary, the drawing, a panel, a
-legend and, when something is wrong, its issues. The components are available in every document
-without an import.
+The Tack docs reader renders figure components in `.mdx` documents, and `tree` blocks in `.md` and `.mdx`. You write meaning: tiers, boxes, links, entries, steps, values. The reader owns every position, size, colour and interaction, so no component prop takes a coordinate. Every figure gets the same frame: a numbered caption with your claim, an optional summary, the drawing, a panel, a legend and, when something is wrong, its issues. The components are available in every document without an import.
 
-- [references/figure-components.md](references/figure-components.md): the props, the budget the
-  check enforces and a worked example of every component and kit element, and the token classes.
-  It is generated from the reader's contracts: read it before writing a component.
-- [references/page-components.md](references/page-components.md): authored figures, for the rare
-  figure no component fits, and icons, callouts, tabs and terms. Read it before using any of them.
+- [references/figure-components.md](references/figure-components.md): the props, the budget the check enforces and a worked example of every component and kit element, and the token classes. It is generated from the reader's contracts: read it before writing a component.
+- [references/page-components.md](references/page-components.md): authored figures, for the rare figure no component fits, and icons, callouts, tabs and terms. Read it before using any of them.
 
 ## 1. Plan first
 
-A figure earns its place when it shows a mechanism the viewer would otherwise assemble from
-prose: what may use what, what a command passes through, what changes when a part fails. If a
-sentence or a table says it faster, write the sentence or the table.
+A figure earns its place when it shows a mechanism the viewer would otherwise assemble from prose: what may use what, what a command passes through, what changes when a part fails. If a sentence or a table says it faster, write the sentence or the table.
 
 Write these five lines for yourself before the figure. Do not put them in the page.
 
@@ -47,37 +37,23 @@ Write these five lines for yourself before the figure. Do not put them in the pa
 - How much, how many? `Chart`, or numbers in a Markdown table. Not: A diagram.
 - Which values compare along several attributes? A Markdown table. Not: A figure that restates the table.
 
-For anything else, such as a pipeline across two places on disk or a process tree, write an
-authored figure (in the page components reference), or a Markdown table or a list when that says it faster. Do not draw ASCII art: an ASCII tree
-becomes a figure by changing its fence to `tree` and marking its comments with `#`. The fence line
-carries the id and the claim: ` ```tree id="release-on-disk" title="Each release is one immutable directory" `.
+For anything else, such as a pipeline across two places on disk or a process tree, write an authored figure (in the page components reference), or a Markdown table or a list when that says it faster. Do not draw ASCII art: an ASCII tree becomes a figure by changing its fence to `tree` and marking its comments with `#`. The fence line carries the id and the claim: ` ```tree id="release-on-disk" title="Each release is one immutable directory" `.
 
 ## 3. Rules
 
-- State how to read it. An `ArchitectureMap` needs its `rule` ("Imports point down"), two to four
-  `startWith` entry points, and at least one replay of a real command or request.
-- One claim per figure. The `title` is the claim as a sentence ("A page never reads the database"),
-  never a topic ("Data flow"). The check rejects titles under four words.
-- Draw the mechanism, not the names. If the drawing would mean the same with the labels shuffled,
-  it is a list.
+- State how to read it. An `ArchitectureMap` needs its `rule` ("Imports point down"), two to four `startWith` entry points, and at least one replay of a real command or request.
+- One claim per figure. The `title` is the claim as a sentence ("A page never reads the database"), never a topic ("Data flow"). The check rejects titles under four words.
+- Draw the mechanism, not the names. If the drawing would mean the same with the labels shuffled, it is a list.
 - Show real artefacts: real module paths, command names, column names. No "Service A".
-- Give a link a specific verb when it is not plain use (`implements`, `wires`, `INSERT`). "Uses",
-  "calls" and "handles" say nothing. In a `System` every link needs its label.
-- Links follow the data in a `System`, and a role is a lens in a `Schema`: read
-  [the form rules](references/rules.md) before drawing either.
-- Respect the budget of the form (in the reference). A map holds up to 60 boxes because links stay
-  hidden until a box is in focus: show the real modules, not five summary boxes.
-- Replay, do not repeat. A command, a failure or a role is a replay or a lens on the same drawing,
-  not a second figure. A failure is a lens: `focus` names what keeps working, `broken` what is
-  down. A table of failures becomes one lens per row.
+- Give a link a specific verb when it is not plain use (`implements`, `wires`, `INSERT`). "Uses", "calls" and "handles" say nothing. In a `System` every link needs its label.
+- Links follow the data in a `System`, and a role is a lens in a `Schema`: read [the form rules](references/rules.md) before drawing either.
+- Respect the budget of the form (in the reference). A map holds up to 60 boxes because links stay hidden until a box is in focus: show the real modules, not five summary boxes.
+- Replay, do not repeat. A command, a failure or a role is a replay or a lens on the same drawing, not a second figure. A failure is a lens: `focus` names what keeps working, `broken` what is down. A table of failures becomes one lens per row.
 - Do not restate a neighbouring table as a figure. Keep the one that answers the question.
 - Introduce each figure with one sentence that says what to look for.
-- The ground behind a drawing depends on what it shows (quad-ruled paper for an architecture). It
-  is a default the reader picks, not something to set or fight.
-- Make the resting state, before any click, answer the main question, and spend boldness on the one
-  thing the viewer must see ([be bold where it pays](references/rules.md#be-bold-where-it-pays)).
-- Derive, do not type: relations that exist in code or data come from a script, as a literal data
-  module the page imports. Read [derive, do not type](references/rules.md#derive-do-not-type) first.
+- The ground behind a drawing depends on what it shows (quad-ruled paper for an architecture). It is a default the reader picks, not something to set or fight.
+- Make the resting state, before any click, answer the main question, and spend boldness on the one thing the viewer must see ([be bold where it pays](references/rules.md#be-bold-where-it-pays)).
+- Derive, do not type: relations that exist in code or data come from a script, as a literal data module the page imports. Read [derive, do not type](references/rules.md#derive-do-not-type) first.
 
 ## 4. Check the page
 
@@ -87,8 +63,4 @@ Run the figure check on the document, or on its folder, and repeat until clean:
 tack check docs/architecture.mdx
 ```
 
-It needs no registered state or browser, and prints file:line findings with the reader's own
-figure, icon and author-component rules: `icon-unknown`, `component-issue`. Errors exit 1; warnings
-exit 0. `figure-not-checked` means a prop is computed at runtime: make it literal or import it from
-a static data module. Then open the page in the reader (`tack docs serve`), point at a box, pin one,
-and run each replay once to see that the steps read in order.
+It needs no registered state or browser, and prints file:line findings with the reader's own figure, icon and author-component rules: `icon-unknown`, `component-issue`. Errors exit 1; warnings exit 0. `figure-not-checked` means a prop is computed at runtime: make it literal or import it from a static data module. Then open the page in the reader (`tack docs serve`), point at a box, pin one, and run each replay once to see that the steps read in order.

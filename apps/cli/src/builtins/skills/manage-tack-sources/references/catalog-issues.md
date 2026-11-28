@@ -1,26 +1,16 @@
 # Catalog issues and their fixes
 
-The fix for each issue `catalog` and `source` report. Run `tack catalog --details` and `tack source`
-after each fix, and repeat until both are clean.
+The fix for each issue `catalog` and `source` report. Run `tack catalog --details` and `tack source` after each fix, and repeat until both are clean.
 
 ## Read `source` and `catalog`
 
 Read the text views of `source` and `catalog`; their JSON has no stable schema.
 
-`source` shows a `label` and `maintainers` for every registered source, and for a healthy one its
-`declarations`: each entry's kind, `path`, `include` and `exclude` patterns, the number of
-`resources` it contributes and its `problems`, each with a reason code. A declaration that finds
-nothing shows `0` and is valid. `catalog` lists issues with the exact fix in each message, and with
-`--details` each resource carries `declaredPath`, the entry that found it. Read both before changing
-anything. `catalog` exits 1 while any issue remains, and `source` stays healthy when a declaration
-has problems: read `issues` and every declaration's `problems` before you report success.
+`source` shows a `label` and `maintainers` for every registered source, and for a healthy one its `declarations`: each entry's kind, `path`, `include` and `exclude` patterns, the number of `resources` it contributes and its `problems`, each with a reason code. A declaration that finds nothing shows `0` and is valid. `catalog` lists issues with the exact fix in each message, and with `--details` each resource carries `declaredPath`, the entry that found it. Read both before changing anything. `catalog` exits 1 while any issue remains, and `source` stays healthy when a declaration has problems: read `issues` and every declaration's `problems` before you report success.
 
 ## Faults in the file
 
-A fault in the file makes the whole source unhealthy: `declaration-missing`, `declaration-malformed`
-(broken YAML, or a key twice in one mapping), `declaration-version-unsupported`, and
-`declaration-schema-invalid` for an unknown top-level key such as `kind`, another resource key
-beside a `.` entry, or a bad `name`, `maintainers` or `depends-on`. A bad entry is quarantined alone.
+A fault in the file makes the whole source unhealthy: `declaration-missing`, `declaration-malformed` (broken YAML, or a key twice in one mapping), `declaration-version-unsupported`, and `declaration-schema-invalid` for an unknown top-level key such as `kind`, another resource key beside a `.` entry, or a bad `name`, `maintainers` or `depends-on`. A bad entry is quarantined alone.
 
 ## Issues
 
@@ -46,9 +36,4 @@ beside a `.` entry, or a bad `name`, `maintainers` or `depends-on`. A bad entry 
 
 ## Bundle-provided sources
 
-Bundle-provided sources are verified retained projections, identified separately from authored
-sources and release-owned built-ins. They contribute no ordinary defaults to unrelated contexts;
-explicit adoption can copy members into daily selection. Their bytes/mappings are immutable, and
-`source-bundle-changed` requires restoring retained integrity or another dedicated context. Do not
-relocate a projection or edit it as an authored source. Existing `import add` semantics remain
-separate: profile export records current imported bytes/provenance without running import or fetching.
+Bundle-provided sources are verified retained projections, identified separately from authored sources and release-owned built-ins. They contribute no ordinary defaults to unrelated contexts; explicit adoption can copy members into daily selection. Their bytes/mappings are immutable, and `source-bundle-changed` requires restoring retained integrity or another dedicated context. Do not relocate a projection or edit it as an authored source. Existing `import add` semantics remain separate: profile export records current imported bytes/provenance without running import or fetching.

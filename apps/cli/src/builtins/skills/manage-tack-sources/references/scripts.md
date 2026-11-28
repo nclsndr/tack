@@ -1,10 +1,6 @@
 # Write a Tack script
 
-A script is a TypeScript module declared under `scripts` in the source's `tack.yaml`. It
-default-exports one `defineScript` definition imported from `@tackup/cli`. Tack provides that
-import at run time, from the Tack that runs the script: **never install `@tackup/cli`** (or the
-unrelated `tack` package) in a source, and do not add a `package.json` only for it. An installed
-copy is ignored when the script runs.
+A script is a TypeScript module declared under `scripts` in the source's `tack.yaml`. It default-exports one `defineScript` definition imported from `@tackup/cli`. Tack provides that import at run time, from the Tack that runs the script: **never install `@tackup/cli`** (or the unrelated `tack` package) in a source, and do not add a `package.json` only for it. An installed copy is ignored when the script runs.
 
 ```ts
 import { defineScript } from "@tackup/cli";
@@ -30,8 +26,7 @@ export default defineScript({
 
 ## The definition
 
-`defineScript` takes three options and checks them when the module loads. A typo such as `arg:`
-fails the run with `invalid_definition` and names the fix.
+`defineScript` takes three options and checks them when the module loads. A typo such as `arg:` fails the run with `invalid_definition` and names the fix.
 
 | Option    | Shape                                                                                                             |
 | --------- | ----------------------------------------------------------------------------------------------------------------- |
@@ -39,17 +34,9 @@ fails the run with `invalid_definition` and names the fix.
 | `secrets` | Names such as `["GITHUB_TOKEN"]`: uppercase, without the `TACK_` prefix                                           |
 | `run`     | `async (context) => result`; return JSON data or nothing                                                          |
 
-An argument is required unless it has a `default` or `optional: true`; `choices` restrict a string
-argument; `multiple: true` takes a list. A `default` must be a value the argument takes: of its
-type, one of its `choices`, and a list when `multiple: true`, or `defineScript` throws when the
-module loads. TypeScript infers `args` exactly from the declarations. Argument names are lower camel
-or kebab case.
+An argument is required unless it has a `default` or `optional: true`; `choices` restrict a string argument; `multiple: true` takes a list. A `default` must be a value the argument takes: of its type, one of its `choices`, and a list when `multiple: true`, or `defineScript` throws when the module loads. TypeScript infers `args` exactly from the declarations. Argument names are lower camel or kebab case.
 
-An operator passes arguments after `--`:
-`tack script run report --project demo -- --repo nclsndr/tack --limit 5 --labels bug --labels ui`.
-A boolean takes `--dry-run` or `--no-dry-run`, and a camel-case name also answers to its kebab
-spelling. `tack script show report` prints the arguments, their defaults and the secrets, so write
-a `description` for every argument that is not obvious.
+An operator passes arguments after `--`: `tack script run report --project demo -- --repo nclsndr/tack --limit 5 --labels bug --labels ui`. A boolean takes `--dry-run` or `--no-dry-run`, and a camel-case name also answers to its kebab spelling. `tack script show report` prints the arguments, their defaults and the secrets, so write a `description` for every argument that is not obvious.
 
 ## The context
 
@@ -64,8 +51,7 @@ a `description` for every argument that is not obvious.
 | `signal`  | An `AbortSignal`, aborted when the operator cancels or the run times out. Clean up in `try`/`finally`: Tack waits for it.                                                                                                                                  |
 | `fail`    | `fail(message, details?)` ends the run with an expected failure the operator should read.                                                                                                                                                                  |
 
-Tack replaces every declared secret value with `<redacted>` in logs, results and messages. A value
-the script writes to a file, or passes to a command, is the author's responsibility.
+Tack replaces every declared secret value with `<redacted>` in logs, results and messages. A value the script writes to a file, or passes to a command, is the author's responsibility.
 
 ## Outcomes
 
@@ -81,19 +67,10 @@ the script writes to a file, or passes to a command, is the author's responsibil
 
 ## Editor types
 
-Run `tack types --apply` in the source folder (or `tack types PATH --apply`). It writes
-`tack-env.d.ts`, the types of the API this Tack provides, and a `tsconfig.json` when the source has
-none, so the editor knows `@tackup/cli` and infers `args` and `secrets`. Commit both files, and
-run it again after upgrading Tack. An existing `tsconfig.json` is never changed: when it does not
-include `tack-env.d.ts`, the command warns (`types-stub-out-of-scope`) and you add it to `include`.
-Without `--apply`, it only previews.
+Run `tack types --apply` in the source folder (or `tack types PATH --apply`). It writes `tack-env.d.ts`, the types of the API this Tack provides, and a `tsconfig.json` when the source has none, so the editor knows `@tackup/cli` and infers `args` and `secrets`. Commit both files, and run it again after upgrading Tack. An existing `tsconfig.json` is never changed: when it does not include `tack-env.d.ts`, the command warns (`types-stub-out-of-scope`) and you add it to `include`. Without `--apply`, it only previews.
 
 ## Dependencies and TypeScript
 
-A script needs no `package.json`. When it imports other packages, give the source a `package.json`
-listing them and install them in the source; Tack checks that each declared dependency is installed
-before it runs a script, and never installs anything itself. A script that imports `node:` modules
-needs `@types/node` installed for editor types only.
+A script needs no `package.json`. When it imports other packages, give the source a `package.json` listing them and install them in the source; Tack checks that each declared dependency is installed before it runs a script, and never installs anything itself. A script that imports `node:` modules needs `@types/node` installed for editor types only.
 
-Scripts run on Node or Bun with the same TypeScript: a type imported as a value, extensionless
-relative imports, enums and JSON imports all work.
+Scripts run on Node or Bun with the same TypeScript: a type imported as a value, extensionless relative imports, enums and JSON imports all work.

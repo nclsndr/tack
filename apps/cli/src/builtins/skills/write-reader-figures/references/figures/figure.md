@@ -1,7 +1,6 @@
 # `Figure`
 
-Generated from the reader's component contracts. Do not edit by hand.
-No prop takes a position, a size or a colour: the reader draws every figure from meaning.
+Generated from the reader's component contracts. Do not edit by hand. No prop takes a position, a size or a colour: the reader draws every figure from meaning.
 
 Answers: Anything no component fits: a pipeline, a process tree, a one-off mechanism.
 

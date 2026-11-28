@@ -1,9 +1,6 @@
 # Figure components
 
-Generated from the reader's component contracts. Do not edit by hand.
-No prop takes a position, a size or a colour: the reader draws every figure from meaning.
-Each component has a page with its props, what the reader draws, its budget and a worked
-example. Read the page of the component you write.
+Generated from the reader's component contracts. Do not edit by hand. No prop takes a position, a size or a colour: the reader draws every figure from meaning. Each component has a page with its props, what the reader draws, its budget and a worked example. Read the page of the component you write.
 
 - [`ArchitectureMap`](figures/architecture-map.md): How is the code organised, what may use what, and which parts does a command pass through?
 - [`FileTree`](figures/file-tree.md): What is on disk, what points where, and what is temporary?
@@ -15,8 +12,7 @@ example. Read the page of the component you write.
 
 ## Token classes
 
-Classes a source may use in its own components, its MDX and the raw SVG of an authored figure.
-The reader styles them in both appearances. Never write a colour value.
+Classes a source may use in its own components, its MDX and the raw SVG of an authored figure. The reader styles them in both appearances. Never write a colour value.
 
 - Colours, for `bg`, `text`, `border`, `fill` and `stroke`: `paper`, `sheet`, `rule`, `rule-strong`, `ink`, `body`, `muted`, `faint`, `pen`, `pen-wash`, `red`, `red-wash`. For example `stroke-muted` or `fill-sheet`.
 - Fonts: `font-mono`, `font-sans`.

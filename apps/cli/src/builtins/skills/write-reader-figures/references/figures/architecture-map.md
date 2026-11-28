@@ -1,7 +1,6 @@
 # `ArchitectureMap`
 
-Generated from the reader's component contracts. Do not edit by hand.
-No prop takes a position, a size or a colour: the reader draws every figure from meaning.
+Generated from the reader's component contracts. Do not edit by hand. No prop takes a position, a size or a colour: the reader draws every figure from meaning.
 
 Answers: How is the code organised, what may use what, and which parts does a command pass through?
 
