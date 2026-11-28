@@ -82,3 +82,16 @@ it("refuses to edit a declaration that is not valid", () => {
       "Cannot safely edit this source declaration. Repair its YAML and check the source before saving.",
   });
 });
+
+it.each([
+  ["that does not parse", "version: [\n"],
+  [
+    "whose edit drops an anchor another key aliases",
+    "version: 1\nprofiles:\n  - name: &shared ci\n    path: ci.yaml\nname: *shared\n",
+  ],
+])("refuses to edit a declaration %s", (_case, text) => {
+  expect(publishProfileText(text, [{ name: "fresh", path: "profiles/fresh.yaml" }])).toEqual({
+    error:
+      "Cannot safely edit this source declaration. Repair its YAML and check the source before saving.",
+  });
+});

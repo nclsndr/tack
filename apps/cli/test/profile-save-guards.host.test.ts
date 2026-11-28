@@ -1,12 +1,12 @@
 import { expect, it } from "@effect/vitest";
-import { Effect } from "effect";
+import { Effect, FileSystem } from "effect";
 import { runBundleApply } from "../src/features/profiles/bundle-apply.ts";
 import { checkProfileInContext, profileContext } from "../src/features/profiles/profile-check.ts";
 import { runProfileSaveSelection } from "../src/features/profiles/profile-copy.ts";
 import { saveProfile } from "../src/features/profiles/profile-save.ts";
 import { readState } from "../src/services/state-store.ts";
 import { bundleFixture } from "./support/bundle-fixture.ts";
-import { LiveTestLayer } from "./support/live-test-layer.ts";
+import { LiveTestLayer, provideTestFileSystem } from "./support/live-test-layer.ts";
 import { profileFixture } from "./support/profile-fixture.ts";
 
 it.layer(LiveTestLayer)("profile save guards", (test) => {
@@ -34,6 +34,43 @@ it.layer(LiveTestLayer)("profile save guards", (test) => {
     }),
   );
 
+  test.effect("a declaration that stops parsing during the save is refused as changed", () =>
+    Effect.gen(function* () {
+      const { fs, path, source, options } = yield* profileFixture;
+      const live = yield* FileSystem.FileSystem;
+      const declaration = path.join(source, "tack.yaml");
+      const lock = path.join(source, ".tack-profile-save.lock");
+      const before = yield* fs.readFileString(declaration);
+      // Once the save holds its lock, the declaration it reads again no longer parses.
+      const edited: FileSystem.FileSystem = {
+        ...live,
+        readFileString: (file, encoding) =>
+          file === declaration
+            ? Effect.flatMap(live.exists(lock), (locked) =>
+                locked === true
+                  ? Effect.succeed("version: [\n")
+                  : live.readFileString(file, encoding),
+              )
+            : live.readFileString(file, encoding),
+      };
+      const result = yield* provideTestFileSystem(
+        saveProfile(options, {
+          sourcePath: source,
+          profile: { version: 1, name: "fresh", members: [] },
+        }),
+        edited,
+      );
+      expect(result.saved).toBe(false);
+      expect(result.report.findings).toContainEqual(
+        expect.objectContaining({
+          code: "profile-save-conflict",
+          message: "The source declaration changed after validation.",
+        }),
+      );
+      expect(yield* fs.exists(path.join(source, "profiles/fresh.yaml"))).toBe(false);
+      expect(yield* fs.readFileString(declaration)).toBe(before);
+    }),
+  );
   test.effect("a profile the source does not publish checks as invalid and unlinked", () =>
     Effect.gen(function* () {
       const { source, options } = yield* profileFixture;

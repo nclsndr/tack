@@ -1,5 +1,5 @@
 import { Yaml } from "../../domain/runtime-neutral.ts";
-import { Effect, FileSystem, Path, Schema } from "effect";
+import { Effect, FileSystem, Path, Result, Schema } from "effect";
 import {
   ProfileSchema,
   type ProfilePublication,
@@ -57,10 +57,7 @@ export const readProfileFile = Effect.fnUntraced(function* (
     );
   return yield* Effect.gen(function* () {
     const content = yield* fs.readFileString(resolved.resolved);
-    const raw: unknown = yield* Effect.try({
-      try: () => Yaml.parse(content),
-      catch: (cause) => String(cause),
-    });
+    const raw = yield* Effect.fromResult(Result.mapError(Yaml.read(content), String));
     if (checkDeclarationVersion(raw, [1]) === false)
       return fail(
         "profile-version-unsupported",

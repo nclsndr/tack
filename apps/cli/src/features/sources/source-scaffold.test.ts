@@ -1,5 +1,5 @@
 import { expect, it } from "@effect/vitest";
-import { Effect, FileSystem, Path } from "effect";
+import { Effect, FileSystem, Path, Result } from "effect";
 import { LiveTestLayer } from "../../../test/support/live-test-layer.ts";
 import { seedSource, skillText } from "../../../test/support/source-tree.ts";
 import { Yaml } from "../../domain/runtime-neutral.ts";
@@ -81,7 +81,7 @@ it.layer(LiveTestLayer)("source declaration creation", (test) => {
             "",
           ].join("\n"),
         );
-        expect(Yaml.parse(plan?.content ?? "")).toEqual(declaration);
+        expect(Yaml.read(plan?.content ?? "")).toEqual(Result.succeed(declaration));
         expect(
           plan?.entries.map(({ kind, path: at, resources }) => ({ kind, at, resources })),
         ).toEqual([

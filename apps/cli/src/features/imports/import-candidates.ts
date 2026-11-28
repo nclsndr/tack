@@ -1,5 +1,5 @@
 import { Yaml } from "../../domain/runtime-neutral.ts";
-import { Effect, FileSystem, Path, Predicate, Schema } from "effect";
+import { Effect, FileSystem, Path, Predicate, Result, Schema } from "effect";
 import type {
   FetchSession,
   ImportFetchError,
@@ -35,13 +35,9 @@ const readIdentity = (bytes: Uint8Array): SkillIdentity => {
   if (lines[0] !== "---") return none;
   const closing = lines.findIndex((line, index) => index > 0 && line === "---");
   if (closing === -1) return none;
-  let parsed: unknown;
-  try {
-    parsed = Yaml.parse(lines.slice(1, closing).join("\n"));
-  } catch {
-    return none;
-  }
-  const record = asRecord(parsed);
+  const parsed = Yaml.read(lines.slice(1, closing).join("\n"));
+  if (Result.isFailure(parsed)) return none;
+  const record = asRecord(parsed.success);
   if (record === undefined) return none;
   const metadata = asRecord(record["metadata"]) ?? {};
   const internal =

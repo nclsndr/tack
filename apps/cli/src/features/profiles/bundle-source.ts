@@ -152,20 +152,19 @@ export const collectBundleSource = Effect.fnUntraced(function* (request: {
           yield* include(declared.reader);
           const config = sourceEntries.get(prefix + declared.reader);
           if (config !== undefined) {
-            try {
-              findings.push(
-                ...inspectReaderBundleSupport(
-                  Yaml.parse(new TextDecoder().decode(config.bytes)),
-                  prefix,
-                  [...sourceEntries.values()],
-                ),
-              );
-            } catch {
-              findings.push({
-                code: "profile-bundle-incomplete",
-                message: `Repair data-only reader settings at ${declared.reader}.`,
-              });
-            }
+            const settings = Yaml.read(new TextDecoder().decode(config.bytes));
+            findings.push(
+              ...(Result.isFailure(settings)
+                ? [
+                    {
+                      code: "profile-bundle-incomplete",
+                      message: `Repair data-only reader settings at ${declared.reader}.`,
+                    },
+                  ]
+                : inspectReaderBundleSupport(settings.success, prefix, [
+                    ...sourceEntries.values(),
+                  ])),
+            );
           }
         } else if (declared?.reader !== undefined)
           findings.push(

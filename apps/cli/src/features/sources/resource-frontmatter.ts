@@ -1,5 +1,5 @@
 import { Yaml } from "../../domain/runtime-neutral.ts";
-import { Effect, Predicate, Schema } from "effect";
+import { Effect, Predicate, Result, Schema } from "effect";
 import { checkDeclarationVersion } from "./declaration-file.ts";
 import {
   SkillFrontmatterSchema,
@@ -71,10 +71,11 @@ const parseYamlMapping = Effect.fnUntraced(function* (
   codes: YamlMappingErrorCodes,
   firstLine?: number,
 ) {
-  const parsed: unknown = yield* Effect.try({
-    catch: (cause) => candidateError(codes.malformed, Yaml.failure(cause)),
-    try: (): unknown => Yaml.parse(encoded, firstLine),
-  });
+  const parsed = yield* Effect.fromResult(
+    Result.mapError(Yaml.read(encoded, firstLine), (failure) =>
+      candidateError(codes.malformed, Yaml.failure(failure)),
+    ),
+  );
 
   if (Predicate.isObject(parsed) === false) {
     return yield* candidateError(codes.root, "The YAML document root must be a mapping.");

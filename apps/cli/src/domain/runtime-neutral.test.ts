@@ -1,26 +1,53 @@
 import { describe, expect, it } from "vitest";
+import { Result } from "effect";
 import { Glob, Yaml } from "./runtime-neutral.ts";
+
+/** Why a text did not parse, in the words a diagnostic shows; `undefined` when it parsed. */
+const refusalOf = (text: string, firstLine?: number) =>
+  Result.match(Yaml.read(text, firstLine), {
+    onFailure: Yaml.failure,
+    onSuccess: () => undefined,
+  });
 
 describe("runtime-neutral YAML", () => {
   it("parses a mapping and refuses a repeated key, naming it and both of its lines", () => {
-    expect(Yaml.parse("name: first\nlist: [1, 2]\n")).toEqual({ name: "first", list: [1, 2] });
-    expect(() => Yaml.parse("name: first\nname: last\n")).toThrow(
+    expect(Yaml.read("name: first\nlist: [1, 2]\n")).toEqual(
+      Result.succeed({ name: "first", list: [1, 2] }),
+    );
+    expect(refusalOf("name: first\nname: last\n")).toBe(
       'The key "name" appears twice, at lines 1 and 2. Keep one of them.',
     );
   });
 
+  it("counts a repeated key's lines from the line the text starts at", () => {
+    expect(refusalOf("name: first\nname: last\n", 5)).toBe(
+      'The key "name" appears twice, at lines 5 and 6. Keep one of them.',
+    );
+  });
+
   it("asks to merge a repeated key whose value is a list", () => {
-    expect(() => Yaml.parse("skills:\n  - path: a\nskills:\n  - path: b\n")).toThrow(
+    expect(refusalOf("skills:\n  - path: a\nskills:\n  - path: b\n")).toBe(
       'The key "skills" appears twice, at lines 1 and 3. Merge them into one list.',
     );
   });
 
   it("passes over a key that is no scalar, which names no key to repeat", () => {
-    expect(Yaml.parse("? [a, b]\n: 1\nname: x\n")).toEqual({ "[ a, b ]": 1, name: "x" });
+    expect(Yaml.read("? [a, b]\n: 1\nname: x\n")).toEqual(
+      Result.succeed({ "[ a, b ]": 1, name: "x" }),
+    );
   });
 
-  it("rejects malformed YAML", () => {
-    expect(() => Yaml.parse("key: [unclosed\n")).toThrow();
+  it.each([
+    ["malformed YAML", "key: [unclosed\n"],
+    ["two documents", "version: 1\n---\nversion: 1\n"],
+  ])("refuses %s with the parser's error, named by its class", (_case, text) => {
+    expect(refusalOf(text)).toMatch(/^YAMLParseError: /);
+  });
+
+  it("refuses an alias whose anchor the document never sets", () => {
+    expect(refusalOf("origin: *missing\n")).toBe(
+      "ReferenceError: Unresolved alias (the anchor must be set before the alias): missing",
+    );
   });
 
   it("writes block YAML with two-space indentation that parses back to the same value", () => {
@@ -30,7 +57,7 @@ describe("runtime-neutral YAML", () => {
     expect(text).toBe(
       'version: 1\nskills:\n  - path: skills\n    include:\n      - "*"\nempty: []\n',
     );
-    expect(Yaml.parse(text)).toEqual(value);
+    expect(Yaml.read(text)).toEqual(Result.succeed(value));
   });
 });
 

@@ -3,6 +3,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { readReaderYaml } from "../../../packages/reader/src/config.ts";
+import { Result } from "effect";
 import { Yaml } from "../src/domain/runtime-neutral.ts";
 
 /**
@@ -25,14 +26,14 @@ const directory = await mkdtemp(join(tmpdir(), "tack-yaml-agree-"));
 afterAll(() => rm(directory, { recursive: true, force: true }));
 
 /** A parser's verdict: the value, the repeated key's sentence, or that the text is malformed. */
-const verdict = (parse: () => unknown) => {
-  try {
-    return { parsed: parse() };
-  } catch (cause) {
-    const message = Yaml.failure(cause);
-    return message.startsWith("The key ") ? { repeated: message } : { malformed: true };
-  }
-};
+const verdict = (text: string) =>
+  Result.match(Yaml.read(text), {
+    onSuccess: (parsed) => ({ parsed }),
+    onFailure: (failure) => {
+      const message = Yaml.failure(failure);
+      return message.startsWith("The key ") ? { repeated: message } : { malformed: true };
+    },
+  });
 
 const readerVerdict = async (file: string) => {
   try {
@@ -49,12 +50,10 @@ it.each(documents)(
   async (name, text) => {
     const file = join(directory, `${name.replaceAll(" ", "-")}.yaml`);
     await writeFile(file, text);
-    expect(await readerVerdict(file)).toEqual(verdict(() => Yaml.parse(text)));
+    expect(await readerVerdict(file)).toEqual(verdict(text));
   },
 );
 
 it("refuses every repeated key the matrix holds in both parsers", () => {
-  expect(documents.filter(([, text]) => "repeated" in verdict(() => Yaml.parse(text))).length).toBe(
-    4,
-  );
+  expect(documents.filter(([, text]) => "repeated" in verdict(text)).length).toBe(4);
 });

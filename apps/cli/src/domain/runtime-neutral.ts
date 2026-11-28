@@ -3,6 +3,7 @@
  * the same under Node and under Bun.
  */
 import picomatch from "picomatch";
+import { Result } from "effect";
 import {
   isScalar,
   isSeq,
@@ -38,6 +39,13 @@ export class RepeatedYamlKeyError extends Error {
   }
 }
 
+/**
+ * Why a text is not one YAML document: the parser's own error, a key a mapping repeats
+ * ({@link RepeatedYamlKeyError}), or the error the parser raises while building the value, such as
+ * the `ReferenceError` of an alias whose anchor the document never sets.
+ */
+export type YamlFailure = Error;
+
 /** A scalar key with the range the parser gives it, which locates it in the text. */
 type LocatedKey = Scalar & { readonly range: Range };
 
@@ -46,15 +54,15 @@ const isLocatedKey = (key: unknown): key is LocatedKey =>
   isScalar(key) && key.range !== null && key.range !== undefined;
 
 /**
- * Parses one document: malformed YAML or several documents throw the parser's error, and a mapping
- * that names a key twice throws {@link RepeatedYamlKeyError} for the first one, its lines counted
- * from `firstLine`.
+ * Parses one document: malformed YAML or several documents fail with the parser's error, and a
+ * mapping that names a key twice fails with {@link RepeatedYamlKeyError} for the first one, its
+ * lines counted from `firstLine`.
  */
-const parseYaml = (text: string, firstLine = 1): unknown => {
+const parseYaml = (text: string, firstLine = 1): Result.Result<unknown, YamlFailure> => {
   const lineCounter = new LineCounter();
   const document = parseDocument(text, { lineCounter, uniqueKeys: false });
   const [error] = document.errors;
-  if (error !== undefined) throw error;
+  if (error !== undefined) return Result.fail(error);
   const lineOf = (key: LocatedKey) => lineCounter.linePos(key.range[0]).line + firstLine - 1;
   let repeated: RepeatedYamlKeyError | undefined;
   visit(document, {
@@ -76,8 +84,13 @@ const parseYaml = (text: string, firstLine = 1): unknown => {
       return undefined;
     },
   });
-  if (repeated !== undefined) throw repeated;
-  return document.toJS();
+  if (repeated !== undefined) return Result.fail(repeated);
+  return Result.try({
+    try: (): unknown => document.toJS(),
+    // Coverage skip: the parser raises only Error instances while it builds a value.
+    /* v8 ignore next -- @preserve */
+    catch: (cause) => (cause instanceof Error ? cause : new Error(String(cause))),
+  });
 };
 
 /** Reads and writes YAML documents. */
@@ -86,10 +99,11 @@ export const Yaml = {
    * Parses one document as the docs reader does: a key repeated in one mapping is refused with
    * both of its lines, counted from `firstLine`, the file line the text starts at.
    */
-  parse: (text: string, firstLine?: number): unknown => parseYaml(text, firstLine),
+  read: (text: string, firstLine?: number): Result.Result<unknown, YamlFailure> =>
+    parseYaml(text, firstLine),
   /** Why a text did not parse: a repeated key's own sentence, or the parser's error. */
-  failure: (cause: unknown): string =>
-    cause instanceof RepeatedYamlKeyError ? cause.message : String(cause),
+  failure: (failure: YamlFailure): string =>
+    failure instanceof RepeatedYamlKeyError ? failure.message : String(failure),
   /** Writes block YAML with two-space indentation and a final newline. */
   stringify: (value: unknown): string => stringify(value, { indent: 2 }),
 };
