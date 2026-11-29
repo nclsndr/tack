@@ -1,8 +1,6 @@
 # Layers and import order
 
-The rules live in `apps/cli/test/architecture-boundaries.repo.test.ts`: `layerImports`,
-`cliFolders` and `packageImports` hold the order, and the comments above them give each layer's
-purpose. Read them there; this page says which test guards what, and how to read a failure.
+The rules live in `apps/cli/test/architecture-boundaries.repo.test.ts`: `layerImports`, `cliFolders` and `packageImports` hold the order, and the comments above them give each layer's purpose. Read them there; this page says which test guards what, and how to read a failure.
 
 ## What each test asserts
 
@@ -23,24 +21,13 @@ purpose. Read them there; this page says which test guards what, and how to read
 
 ## Reading a failure
 
-- **A cycle between two `domain` or `features` folders** means a file sits in the wrong folder.
-  Move the file to the folder that owns its concept; do not merge the folders. A plan, report or
-  result schema that one feature produces moves beside that feature.
-- **An upward import in `cli`** means the module belongs lower. A text view goes to `human`, a
-  mapping onto the public envelope goes to `envelope`. Place a module by what it is, never by who
-  calls it.
-- **A view that imports `render.ts`** closes a cycle through every view, because the registry
-  imports them all. Take the `HumanView` types from `cli/human/human-view.ts` instead.
-- **A feature that needs a CLI command line** takes it as a parameter, as `pickChoice` in
-  `features/choices/pick.ts` takes the user exclude command. A feature never imports `cli`.
+- **A cycle between two `domain` or `features` folders** means a file sits in the wrong folder. Move the file to the folder that owns its concept; do not merge the folders. A plan, report or result schema that one feature produces moves beside that feature.
+- **An upward import in `cli`** means the module belongs lower. A text view goes to `human`, a mapping onto the public envelope goes to `envelope`. Place a module by what it is, never by who calls it.
+- **A view that imports `render.ts`** closes a cycle through every view, because the registry imports them all. Take the `HumanView` types from `cli/human/human-view.ts` instead.
+- **A feature that needs a CLI command line** takes it as a parameter, as `pickChoice` in `features/choices/pick.ts` takes the user exclude command. A feature never imports `cli`.
 - **A new workspace package entry** fails until it gets a row in `packageImports`.
-- **A new `throw`** fails the count. Return a typed failure instead; a plain function outside
-  Effect (a codec, the script worker) raises the count with a reason in the same commit.
+- **A new `throw`** fails the count. Return a typed failure instead; a plain function outside Effect (a codec, the script worker) raises the count with a reason in the same commit.
 
 ## Services
 
-The comment above `layerImports` holds the service rule: add a `Context.Service` only to replace an
-external action in tests, to choose a live implementation, or to share a resource lifecycle. Name it
-for the feature's intent, keep it small, and put no generic infrastructure or file-operation service
-in front of `FileSystem`. A service a feature implements itself, such as `Source`, keeps its tag and
-live layer in that feature. `services/exclusive-lock.ts` is the one implementation in `services`.
+The comment above `layerImports` holds the service rule: add a `Context.Service` only to replace an external action in tests, to choose a live implementation, or to share a resource lifecycle. Name it for the feature's intent, keep it small, and put no generic infrastructure or file-operation service in front of `FileSystem`. A service a feature implements itself, such as `Source`, keeps its tag and live layer in that feature. `services/exclusive-lock.ts` is the one implementation in `services`.

@@ -35,8 +35,7 @@ Return the array transformation directly, never a synchronous `for` loop that po
 - Use `filter` when selecting unchanged inputs.
 - Use `flatMap` (or `filter` followed by `map`) when an input may produce zero or one output.
 - Use `reduce` when folding many inputs into one accumulated value or structure.
-- Keep a loop when iteration requires asynchronous sequencing, early termination, or state that cannot
-  be expressed clearly as an array transformation.
+- Keep a loop when iteration requires asynchronous sequencing, early termination, or state that cannot be expressed clearly as an array transformation.
 
 ```typescript
 // ✅ — every artifact produces one result
@@ -119,9 +118,7 @@ Use `as const` for config/constant objects so members keep their literal types.
 
 Discriminated unions beat optional-property blobs and make future refactors compile-time errors.
 
-In Effect modules, prefer `Match` for exhaustive dispatch. It provides compile-time exhaustiveness
-without a `default` arm. Use the `switch` plus `const exhaustive: never` guard below for modules
-that do not depend on Effect.
+In Effect modules, prefer `Match` for exhaustive dispatch. It provides compile-time exhaustiveness without a `default` arm. Use the `switch` plus `const exhaustive: never` guard below for modules that do not depend on Effect.
 
 ```typescript
 type State =
@@ -181,11 +178,9 @@ In order of preference:
 
 `unused`, `complete`, `failed`, `total`, `count` each assert something. Check the inputs can guarantee the claim; if they cannot see everything that would falsify it, either derive the value from what can, or weaken the name.
 
-For Tack, apply this to CLI results, package APIs, and install plans. For example, a plan's
-summary must derive its counts and status from the same selected-skill results it displays.
+For Tack, apply this to CLI results, package APIs, and install plans. For example, a plan's summary must derive its counts and status from the same selected-skill results it displays.
 
-Scope: mandatory in `apps/` and `packages/`. For scripts, keep a single source of truth for
-reported values and assert any required duplicate representation in the script's test.
+Scope: mandatory in `apps/` and `packages/`. For scripts, keep a single source of truth for reported values and assert any required duplicate representation in the script's test.
 
 ## JSDoc
 
@@ -235,23 +230,15 @@ Use `@param` / `@returns` for **what** a value means or **how** it is interprete
 
 ## Lint and format
 
-The repo uses `oxlint` and `oxfmt`, configured at the root in `.oxlintrc.json` and
-`.oxfmtrc.json`.
+The repo uses `oxlint` and `oxfmt`, configured at the root in `.oxlintrc.json` and `.oxfmtrc.json`.
 
 The `package.json` scripts list the commands (`check`, `format`, `lint`, `typecheck`).
 
-- Run the relevant commands before committing, and `bun run check` when a change affects more than
-  one quality gate.
-- CI's `static` job also runs `bun run deadcode` (`knip`, configured in `knip.json`). It fails on a
-  file nothing imports, an unused or unlisted dependency, an unresolved import, and an export or
-  exported type that no other file imports. `check` does not run it, so run it after deleting or
-  moving files or exports, or changing dependencies.
-- Export only what another file imports. A helper that only tests need lives in a
-  `*.test-support.ts` file next to the module it serves (for example `route.test-support.ts`), so
-  production code never carries it; coverage skips those files.
+- Run the relevant commands before committing, and `bun run check` when a change affects more than one quality gate.
+- CI's `static` job also runs `bun run deadcode` (`knip`, configured in `knip.json`). It fails on a file nothing imports, an unused or unlisted dependency, an unresolved import, and an export or exported type that no other file imports. `check` does not run it, so run it after deleting or moving files or exports, or changing dependencies.
+- Export only what another file imports. A helper that only tests need lives in a `*.test-support.ts` file next to the module it serves (for example `route.test-support.ts`), so production code never carries it; coverage skips those files.
 - The configuration makes correctness and suspicious findings errors and enables type-aware linting.
-- Suppress a lint rule only with `// oxlint-disable-next-line <rule> -- <reason>`; a suppression
-  without a reason is a bug.
+- Suppress a lint rule only with `// oxlint-disable-next-line <rule> -- <reason>`; a suppression without a reason is a bug.
 
 ## Test-driven loop
 
@@ -269,58 +256,36 @@ Why test-first and not tests-in-the-same-change: most code here is written by LL
 Scope:
 
 - **Mandatory** for production code in `apps/` and `packages/`, including thin adapters.
-- **Exempt**: a short-lived exploratory spike. Promoting it into the product means restarting
-  test-first. The spike is a draft of the specification, not the deliverable.
+- **Exempt**: a short-lived exploratory spike. Promoting it into the product means restarting test-first. The spike is a draft of the specification, not the deliverable.
 
 ## Testing
 
-Place tests beside or near the source they cover, with names that state the observable behavior.
-Run them with `bun run test:unit`; measure coverage with `bun run test:coverage` when the change adds
-meaningful branching or a new package boundary. It runs the same tests as CI's shards, in one process,
-and enforces the same gate. Add `--coverage.reporter=html` to see which lines are uncovered. Do not pass
-`--coverage` to `bun run test`: the flag only reaches its last command, the release system tests.
+Place tests beside or near the source they cover, with names that state the observable behavior. Run them with `bun run test:unit`; measure coverage with `bun run test:coverage` when the change adds meaningful branching or a new package boundary. It runs the same tests as CI's shards, in one process, and enforces the same gate. Add `--coverage.reporter=html` to see which lines are uncovered. Do not pass `--coverage` to `bun run test`: the flag only reaches its last command, the release system tests.
 
 **Coverage must stay very close to 100%.** New code ships with tests in the same change. A drop in coverage is treated like a failing test.
 
-The gate is an uncovered-items budget: `maxUncovered` in `vitest.config.mts` caps how many statements,
-branches, functions and lines of production source (`apps/*/src`, `packages/*/src`, `evals/src`) may stay
-uncovered, including files no test imports. CI's `coverage` job fails when any count exceeds it.
-Keep the budget tight by hand:
+The gate is an uncovered-items budget: `maxUncovered` in `vitest.config.mts` caps how many statements, branches, functions and lines of production source (`apps/*/src`, `packages/*/src`, `evals/src`) may stay uncovered, including files no test imports. CI's `coverage` job fails when any count exceeds it. Keep the budget tight by hand:
 
 - A change that lowers an uncovered count lowers the matching budget number by the same amount.
 - Raising a number needs a stated reason in the PR.
 
 ### One home per tested rule
 
-Each rule is asserted once per test level, in one home. A second test of the same rule at the same
-level is duplication to delete, after naming the test that still asserts it.
+Each rule is asserted once per test level, in one home. A second test of the same rule at the same level is duplication to delete, after naming the test that still asserts it.
 
-1. A schema or codec rejection is asserted once, in the schema or codec test of its domain module
-   (`domain/**/*-schema.test.ts`, `domain/state/state-codec.test.ts`). A feature test does not
-   re-assert it.
-2. A store failure mode (busy lock, corrupt file, nothing mutated) is asserted in
-   `platform/state/state.test.ts` and `services/exclusive-lock.test.ts`. A feature keeps at most one
-   wiring test that the failure reaches its outcome.
-3. A caller's test uses one representative input of the callee's matrix and asserts what the caller
-   adds: selector resolution, classification, rendering. It does not re-run the callee's cases.
+1. A schema or codec rejection is asserted once, in the schema or codec test of its domain module (`domain/**/*-schema.test.ts`, `domain/state/state-codec.test.ts`). A feature test does not re-assert it.
+2. A store failure mode (busy lock, corrupt file, nothing mutated) is asserted in `platform/state/state.test.ts` and `services/exclusive-lock.test.ts`. A feature keeps at most one wiring test that the failure reaches its outcome.
+3. A caller's test uses one representative input of the callee's matrix and asserts what the caller adds: selector resolution, classification, rendering. It does not re-run the callee's cases.
 4. Two tests that differ by one literal or one fixture slot are one `it.each` table.
-5. Fixtures and fakes come from the shared support modules. A new local `withFixture`, skill-text
-   builder, `evidenceFor`, process spawner or host harness is a review rejection.
-6. A test enters through the function production calls. A function that only tests call is deleted,
-   not tested.
+5. Fixtures and fakes come from the shared support modules. A new local `withFixture`, skill-text builder, `evidenceFor`, process spawner or host harness is a review rejection.
+6. A test enters through the function production calls. A function that only tests call is deleted, not tested.
 
 ### Test support
 
 Shared test code lives in two places, and nowhere else:
 
-- `apps/cli/test/support/` holds the CLI's shared support modules: the process runner
-  (`tack-process.ts`), the in-process host runner (`host-runner.ts`), the source-tree builder
-  (`source-tree.ts`: `write`, `skillText`, `seedSource`), state and link-evidence builders
-  (`state-fixture.ts`: `withStateFixture`, `evidenceFor`), file-system faults and stalls
-  (`faults.ts`), the Git fake (`fake-git.ts`) and the live test layer (`live-test-layer.ts`). Extend
-  the module that owns a helper instead of copying it into a test file.
-- A helper that only one module's tests need lives in a `*.test-support.ts` file beside that
-  module, as § _Lint and format_ says.
+- `apps/cli/test/support/` holds the CLI's shared support modules: the process runner (`tack-process.ts`), the in-process host runner (`host-runner.ts`), the source-tree builder (`source-tree.ts`: `write`, `skillText`, `seedSource`), state and link-evidence builders (`state-fixture.ts`: `withStateFixture`, `evidenceFor`), file-system faults and stalls (`faults.ts`), the Git fake (`fake-git.ts`) and the live test layer (`live-test-layer.ts`). Extend the module that owns a helper instead of copying it into a test file.
+- A helper that only one module's tests need lives in a `*.test-support.ts` file beside that module, as § _Lint and format_ says.
 
 Coverage is necessary, not sufficient: it measures whether a line ran, never whether two answers agree. When a change leaves two places responsible for one fact, the test that matters is the one comparing them — see § _Derive, don't recompute_.
 
@@ -337,7 +302,6 @@ Example:
 process.exitCode = 1;
 ```
 
-The v8 provider only reads directives that start with `v8`, `c8`, `istanbul` or `node:coverage`; keep
-`-- @preserve` so the transform does not strip the comment.
+The v8 provider only reads directives that start with `v8`, `c8`, `istanbul` or `node:coverage`; keep `-- @preserve` so the transform does not strip the comment.
 
 A skip without a real rationale is a bug, not a passing test.

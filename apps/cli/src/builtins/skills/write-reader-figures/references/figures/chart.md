@@ -1,7 +1,6 @@
 # `Chart`
 
-Generated from the reader's component contracts. Do not edit by hand.
-No prop takes a position, a size or a colour: the reader draws every figure from meaning.
+Generated from the reader's component contracts. Do not edit by hand. No prop takes a position, a size or a colour: the reader draws every figure from meaning.
 
 Answers: How much, how many, when comparing sizes is the point?
 

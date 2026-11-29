@@ -1,7 +1,6 @@
 # `Schema`
 
-Generated from the reader's component contracts. Do not edit by hand.
-No prop takes a position, a size or a colour: the reader draws every figure from meaning.
+Generated from the reader's component contracts. Do not edit by hand. No prop takes a position, a size or a colour: the reader draws every figure from meaning.
 
 Answers: Which tables or entities exist, how do they relate at the level of a column, and which role may read or write what?
 
