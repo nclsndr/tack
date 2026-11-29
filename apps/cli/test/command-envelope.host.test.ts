@@ -992,6 +992,14 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
           }
           const catalog = envelope(yield* hostTack(fixture, ["catalog"]));
           const status = envelope(yield* hostTack(fixture, ["status", "--user"]));
+          // The source declares a script while scripts is off: both name the switch.
+          const readded = envelope(
+            yield* hostTack(fixture, ["source", "add", fixture.sourceDirectory, "--apply"]),
+          );
+          for (const listed of [catalog, readded])
+            expect(listed.diagnostics).toContainEqual(
+              expect.objectContaining({ code: "tools-off", details: { tools: ["scripts"] } }),
+            );
           const decodeReport = Schema.decodeUnknownSync(CatalogReportSchema, {
             onExcessProperty: "error",
           });

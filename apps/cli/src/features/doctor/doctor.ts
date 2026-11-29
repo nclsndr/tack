@@ -171,7 +171,9 @@ export const runDoctor = Effect.fn("doctor.runDoctor")(function* (
           ...identityChecks(status, nextWith),
           projectsCheck(status, yield* observeCheckout(snapshot.state, cwd), nextWith),
           linksCheck(status, nextWith),
-          yield* docsCheck(stateOptions, status, nextWith),
+          ...[yield* docsCheck(stateOptions, status, nextWith)].filter(
+            (check) => check !== undefined,
+          ),
         ];
       })
     : [

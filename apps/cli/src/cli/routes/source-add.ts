@@ -10,6 +10,10 @@ import {
 import { SourceRegistrationPlanSchema } from "../../features/sources/source.ts";
 import type { StateOptions } from "../../services/state-store.ts";
 import { appliedAs, toJson } from "../envelope/outcomes.ts";
+import { toolsOffNote } from "../envelope/tools-note.ts";
+import { offToolsUsedBy, type ToolId } from "../../domain/tools/tools.ts";
+import { ResourceKindSchema, type ResourceKind } from "../../domain/resources/kinds.ts";
+import { switchedOnTools } from "../../features/tools/switched-on.ts";
 import type { PublicOutcome } from "../envelope/public-outcome.ts";
 
 /** Diagnostic details without the ones a finding or an issue leaves out. */
@@ -106,6 +110,14 @@ const initializationNotice = (initialization: PlannedInitialization | undefined)
 
 const encodeRegistrationPlan = Schema.encodeSync(SourceRegistrationPlanSchema);
 
+/** The kinds a checked source counts at least one resource of. */
+const countedKinds = (counts: Readonly<Record<ResourceKind, number>>) =>
+  ResourceKindSchema.literals.filter((kind) => counts[kind] > 0);
+
+/** The note for the switched-off tools whose resources a source provides. */
+const sourceToolsNote = (kinds: ReadonlyArray<ResourceKind>, enabled: ReadonlyArray<ToolId>) =>
+  toolsOffNote(offToolsUsedBy(kinds, enabled));
+
 /**
  * Previews registering a source, and registers it with --apply, as `addSource` does. A config that
  * does not validate reports each of its issues.
@@ -126,12 +138,17 @@ export const sourceAddOutcome = Effect.fnUntraced(
       apply: invocation.apply === true,
       config,
     });
+    const enabled = yield* switchedOnTools(stateOptions);
     return Match.valueTags(addition, {
       "registration-preview": ({ plan, initialization, linking }) => {
         const problems = findingProblems(plan.inspection.findings);
         return {
           classification: problems.length === 0 ? ("success" as const) : ("partial" as const),
-          diagnostics: [...problems, ...initializationNotice(initialization)],
+          diagnostics: [
+            ...problems,
+            ...initializationNotice(initialization),
+            ...sourceToolsNote(countedKinds(plan.inspection.counts), enabled),
+          ],
           next:
             linking === undefined
               ? [["tack", "source", "add", plan.sourcePath, "--apply"]]
@@ -146,7 +163,14 @@ export const sourceAddOutcome = Effect.fnUntraced(
         return loadsNothing === undefined
           ? {
               classification: problems.length === 0 ? ("success" as const) : ("partial" as const),
-              diagnostics: [...problems, ...initializationNotice(initialization)],
+              diagnostics: [
+                ...problems,
+                ...initializationNotice(initialization),
+                ...sourceToolsNote(
+                  plan.entries.flatMap((entry) => (entry.resources.length > 0 ? [entry.kind] : [])),
+                  enabled,
+                ),
+              ],
               next: [],
               plan: toJson(scaffoldPlanJson(plan)),
             }
@@ -164,17 +188,24 @@ export const sourceAddOutcome = Effect.fnUntraced(
               plan: toJson(scaffoldPlanJson(plan)),
             };
       },
-      registered: ({ source, scaffold, linking }) => ({
-        // Problems the check found come first; then where the new resources go.
-        next: [
-          ...(source.inspection.findings.length === 0
-            ? []
-            : [["tack", "check", source.registration.canonicalPath]]),
-          linking,
-        ],
-        ...appliedAs("source-add")(source),
-        ...(scaffold === undefined ? {} : { plan: toJson(scaffoldPlanJson(scaffold)) }),
-      }),
+      registered: ({ source, scaffold, linking }) => {
+        const applied = appliedAs("source-add")(source);
+        return {
+          // Problems the check found come first; then where the new resources go.
+          next: [
+            ...(source.inspection.findings.length === 0
+              ? []
+              : [["tack", "check", source.registration.canonicalPath]]),
+            linking,
+          ],
+          ...applied,
+          diagnostics: [
+            ...applied.diagnostics,
+            ...sourceToolsNote(countedKinds(source.inspection.counts), enabled),
+          ],
+          ...(scaffold === undefined ? {} : { plan: toJson(scaffoldPlanJson(scaffold)) }),
+        };
+      },
     });
   },
   Effect.catchTag("SourceConfigInvalidError", (error) => Effect.succeed(invalidConfig(error))),

@@ -1,3 +1,4 @@
+import { enabledToolsOf } from "../../domain/tools/tools.ts";
 import { Effect, FileSystem, Path } from "effect";
 import { choiceNamespaceIdentity, type Namespace } from "../../domain/choices/choice-schema.ts";
 import { selectedDependencyAddresses } from "../../domain/choices/dependency-resolution.ts";
@@ -134,7 +135,10 @@ const plannedSourcesSkills = (
 ): ReadonlyArray<SourcesSkill> =>
   input.selections.flatMap(({ namespace, resolution }): ReadonlyArray<SourcesSkill> => {
     const ids = linkedSourceIds(input, { namespace, resolution });
-    const mounts = docsMountsOf(input.state, namespace);
+    // With docs switched off the source stays listed, without the mounts that teach docs.
+    const mounts = enabledToolsOf(input.state.data).includes("docs")
+      ? docsMountsOf(input.state, namespace)
+      : [];
     const sources = input.sources.flatMap((inspection) =>
       inspection.status === "healthy" && ids.has(inspection.registration.id)
         ? [

@@ -4,6 +4,7 @@ import { Effect, FileSystem, Path, PlatformError, Sink, Stdio, Stream } from "ef
 import { LiveTestLayer } from "../../../test/support/live-test-layer.ts";
 import { routeOutcome } from "./route.test-support.ts";
 import { sourceRoutes } from "./sources.ts";
+import { registerSource } from "../../features/sources/source.ts";
 
 it.layer(LiveTestLayer)("source add route", (test) => {
   test.effect(
@@ -90,6 +91,68 @@ it.layer(LiveTestLayer)("source add route", (test) => {
         expect(yield* fs.exists(path.join(home, ".tack"))).toBe(false);
       }),
   );
+  test.effect(
+    "names the switch for the tools a source declares while they are off, in source add and catalog",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const root = yield* fs.realPath(
+          yield* fs.makeTempDirectoryScoped({ prefix: "tack-source-add-" }),
+        );
+        const home = path.join(root, "home");
+        const folder = path.join(root, "handbook");
+        yield* fs.makeDirectory(home);
+        yield* fs.makeDirectory(path.join(folder, "guides"), { recursive: true });
+        yield* fs.makeDirectory(path.join(folder, "scripts"));
+        yield* fs.writeFileString(path.join(folder, "guides", "start.md"), "# Start\n");
+        yield* fs.writeFileString(
+          path.join(folder, "scripts", "hello.ts"),
+          'import { defineScript } from "@tackup/cli";\nexport default defineScript({ run: () => "hi" });\n',
+        );
+        const config = JSON.stringify({
+          version: 1,
+          name: "handbook",
+          docs: [{ name: "guides", path: "guides" }],
+          scripts: [{ name: "hello", path: "scripts/hello.ts", description: "Say hello." }],
+        });
+        const note = {
+          code: "tools-off",
+          severity: "info",
+          message:
+            "docs and scripts are off, so help, guides and skills leave them out; their resources stay listed and healthy. tack init --tool docs --tool scripts switches them on.",
+          details: { tools: ["docs", "scripts"] },
+        };
+        const options = { homeDirectory: home };
+        const preview = (withConfig: boolean) =>
+          routeOutcome(
+            sourceRoutes["source-add"].run(
+              {
+                _tag: "source-add",
+                sourcePath: folder,
+                apply: false,
+                ...(withConfig ? { config } : {}),
+              },
+              options,
+            ),
+          );
+
+        // The scaffold preview of a source without a tack.yaml, then the one of a declared source.
+        expect((yield* preview(true)).diagnostics).toContainEqual(note);
+        yield* fs.writeFileString(
+          path.join(folder, "tack.yaml"),
+          "version: 1\nname: handbook\ndocs: [{ name: guides, path: guides }]\nscripts: [{ name: hello, path: scripts/hello.ts, description: Say hello. }]\n",
+        );
+        expect((yield* preview(false)).diagnostics).toContainEqual(note);
+        yield* registerSource({ homeDirectory: home }, { sourcePath: folder });
+        const catalog = yield* routeOutcome(
+          sourceRoutes.catalog.run({ _tag: "catalog", details: false }, options),
+        );
+        expect(catalog.classification).toBe("success");
+        expect(catalog.diagnostics).toEqual([note]);
+      }),
+  );
+
   test.effect("refuses a --config - whose standard input cannot be read", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;

@@ -55,6 +55,7 @@ const fixture = Effect.gen(function* () {
     ...state,
     data: {
       ...state.data,
+      enabledTools: ["docs"],
       projects: [
         { name: "shop", gitCommonDirectory: path.join(root, "git"), roots: [project] },
         { name: "blog", gitCommonDirectory: path.join(root, "blog-git"), roots: [home] },
@@ -258,6 +259,16 @@ it.layer(LiveTestLayer)("the sources skill", (test) => {
           `- Docs mounts: \`runbooks\` at \`.tack/docs/${attached.attachments[0]?.sourceRegistrationId}/runbooks\``,
         );
         expect((yield* f.status()).sourcesSkills).toMatchObject([{ state: "current" }]);
+
+        // With docs switched off, the source stays listed and its mounts are left out.
+        yield* mutateStateFixture(f.options, (state) => ({
+          ...state,
+          data: { ...state.data, enabledTools: [] },
+        }));
+        yield* f.sync(true);
+        const off = yield* f.fs.readFileString(f.skillFile);
+        expect(off).toContain("### team-handbook");
+        expect(off).not.toContain("Docs mounts");
       }).pipe(Effect.scoped),
   );
 

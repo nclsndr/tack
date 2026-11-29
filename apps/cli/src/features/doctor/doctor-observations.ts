@@ -1,3 +1,4 @@
+import { enabledToolsOf } from "../../domain/tools/tools.ts";
 import { sourceQualifier } from "../sources/resource-reference.ts";
 import { Effect } from "effect";
 import { inspectDocs } from "../docs/docs.ts";
@@ -343,7 +344,8 @@ export const linksCheck = (status: StatusReport, next: NextCommand): DoctorCheck
  * Attached docs per project: resources or documents that fail to load and conflicting mounts fail
  * the check; mounts still to create or settle only warn. A project whose root cannot be used is
  * left to the `projects` check. Any other failure to observe a project's docs fails the check with
- * its cause: an observation that did not happen is never reported as healthy.
+ * its cause: an observation that did not happen is never reported as healthy. With docs switched
+ * off and nothing attached there is no check; attached docs are checked whatever the switch.
  */
 export const docsCheck = Effect.fnUntraced(function* (
   stateOptions: StateOptions,
@@ -357,7 +359,9 @@ export const docsCheck = Effect.fnUntraced(function* (
       status.projects.some((project) => project.name === settings.projectName),
   );
   if (attached.length === 0)
-    return skippedCheck("docs", "No docs resource is attached to a project.");
+    return enabledToolsOf(state.data).includes("docs")
+      ? skippedCheck("docs", "No docs resource is attached to a project.")
+      : undefined;
   const findings = yield* Effect.forEach(attached, ({ projectName }) =>
     inspectDocs(stateOptions, { projectName }).pipe(
       Effect.map((docs) => ({

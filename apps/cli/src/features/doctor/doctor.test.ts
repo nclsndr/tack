@@ -196,6 +196,12 @@ it.layer(LiveTestLayer)("doctor", (doctorIt) => {
   doctorIt.effect("follows attached docs from unmounted to mounted to failing to load", () =>
     Effect.gen(function* () {
       const { options, home, sourceId, stateDirectory, declare } = yield* docsWorld;
+      // With docs off and nothing attached, doctor has no docs to check and leaves the check out.
+      expect(checkOf(yield* doctorIn(options, home), "docs")).toBeUndefined();
+      yield* mutateStateFixture(options, (state) => ({
+        ...state,
+        data: { ...state.data, enabledTools: ["docs"] },
+      }));
       const withoutDocs = yield* doctorIn(options, home);
       expect(checkOf(withoutDocs, "docs")).toEqual({
         id: "docs",

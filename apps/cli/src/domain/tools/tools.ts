@@ -69,6 +69,17 @@ export const withToolLines = (text: string, enabled: ReadonlyArray<ToolId>): str
     })
     .join("\n");
 
+/** The tools that resources of `kinds` belong to and `enabled` leaves off, in canonical order. */
+export const offToolsUsedBy = (
+  kinds: ReadonlyArray<ResourceKind>,
+  enabled: ReadonlyArray<ToolId>,
+): ReadonlyArray<ToolId> =>
+  toolIds.filter(
+    (tool) =>
+      enabled.includes(tool) === false &&
+      toolTable[tool].kinds.some((kind: ResourceKind) => kinds.includes(kind)),
+  );
+
 /** The tool that uses a resource kind, or `undefined` for a kind every Tack shows. */
 export const toolOfKind = (kind: ResourceKind): ToolId | undefined =>
   toolIds.find((tool) => toolTable[tool].kinds.some((toolKind) => toolKind === kind));
