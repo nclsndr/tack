@@ -1,6 +1,6 @@
 # Run scripts
 
-Running the scripts a source declares, and their run history.
+Running the scripts a source declares, and their run history. Scripts are a tool, off until `tack init --tool scripts` switches them on; their commands work either way.
 
 Replace uppercase arguments with values obtained from inspection. Examples use the installed `tack`; a source run swaps in the form `use-tack` gives. Read the text view; add `--json` only when a program parses a stable payload.
 

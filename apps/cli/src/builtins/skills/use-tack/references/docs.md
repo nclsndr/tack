@@ -1,6 +1,6 @@
 # Attach, search and write documentation
 
-Attaching docs to a project, searching them, writing to the verified destination and checking pages.
+Attaching docs to a project, searching them, writing to the verified destination and checking pages. Docs is a tool, off until `tack init --tool docs` switches it on (`tack init` does when the docs reader is installed); its commands work either way.
 
 Replace uppercase arguments with values obtained from inspection. Examples use the installed `tack`; a source run swaps in the form `use-tack` gives. Read the text view; add `--json` only when a program parses a stable payload.
 

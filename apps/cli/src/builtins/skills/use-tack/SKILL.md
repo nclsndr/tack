@@ -22,8 +22,7 @@ Read the reference for the topic of the task:
 - [setup](references/setup.md): `init`, built-in skills, sources and projects, upgrade, state.
 - [selection](references/selection.md): defaults, picks, `sync`, adapters and delivery paths.
 - [imports](references/imports.md): copy skills from GitHub into a source.
-- [docs](references/docs.md): attach, search and write docs.
-- [scripts](references/scripts.md): run scripts and their history.
+- Tools, off until `tack init --tool NAME` switches one on: [docs](references/docs.md) to attach, search and write docs; [scripts](references/scripts.md) to run scripts.
 - [maintenance](references/maintenance.md): refresh, cleanup, removals, links in the way, checks.
 - [output](references/output.md): the JSON envelope and exit codes.
 - [explore](references/explore.md): `tack explore`, the operator's terminal editor. It fails with `terminal-required` under an agent: inspect with `tack catalog` and `tack status`, and change picks with `tack pick`.

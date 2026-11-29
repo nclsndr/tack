@@ -27,9 +27,12 @@ It plans the whole setup, then applies it:
    `~/.config/opencode`, `pi` from `~/.pi`. The output lists each one as found or not found.
    `--adapter ID`, repeatable, names the agents instead. It only adds adapters and never disables
    one.
-3. **User links.** It applies the plan `tack sync --user` makes once those agents are enabled. On a
-   new machine that links the built-in skills; after an upgrade it points them at the new version.
-4. **Hand-made entries.** It lists the files, folders and links in those agents' user skill and
+3. **Tools.** It switches docs on when the docs reader is installed. `--tool docs` or
+   `--tool scripts`, repeatable, names the tools instead. It only switches tools on.
+4. **User links.** It applies the plan `tack sync --user` makes once those agents and tools are on.
+   On a new machine that links the built-in skills; after an upgrade it points them at the new
+   version.
+5. **Hand-made entries.** It lists the files, folders and links in those agents' user skill and
    command folders that Tack has no record of, and leaves them untouched. One at a built-in skill's
    path is that link's `foreign-destination` conflict; everything else still applies.
 
@@ -141,6 +144,29 @@ After a package upgrade, run `tack init` to point the built-in skills at the new
 package install, `tack upgrade` names both commands under `Next`. When the docs reader is installed,
 the upgrade command names both packages, such as
 `npm install --global @tackup/cli@latest @tackup/docs@latest`, so they stay at one version.
+
+## Tools
+
+Docs and scripts are tools: what agents use, beside the skills, commands and context they read.
+Each is off until you switch it on, so a setup for skills and commands shows nothing else.
+
+```sh
+tack init --tool docs --tool scripts
+```
+
+`tack init` switches docs on by itself when it finds the docs reader. The state records the tools
+that are on in `enabledTools`; `tack init` never switches one off.
+
+While a tool is off:
+
+- `tack --help` and Tab completion leave out its commands, and `tack guide` leaves out the lines
+  that teach it.
+- `tack sync --user` does not link its built-in skill: `write-reader-figures` for docs.
+- The generated sources skill leaves out docs mounts, and `tack doctor` skips docs when no project
+  attaches any.
+- Its commands still run, its links stay managed, and a source that declares its resources stays
+  healthy. `tack source add` and `tack catalog` add a `tools-off` note that names the command
+  that switches it on.
 
 ## Install the docs reader
 

@@ -134,6 +134,14 @@ One source contribution of a supported kind. Its content remains in the source w
 it available elsewhere.
 _Avoid_: copied content, installed package
 
+**Tool**:
+What agents use, beside the resources they read: today docs, to read and search, and scripts, to
+run. Each is off until the operator switches it on with `tack init --tool`, or `tack init` finds
+the docs reader; the state records it in `enabledTools`. A tool that is off leaves help,
+completion, guides, its built-in skill and the sources skill's docs mounts; its commands still
+run and a source that declares its resources stays healthy.
+_Avoid_: plugin, extension, add-on
+
 **Resource identity**:
 The source registration, the kind, and the name of one resource. It applies to skills, commands,
 context items, script entrypoints and docs resources alike. The same kind and name in two sources
