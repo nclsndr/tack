@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { buildCommit, isShippedFile } from "./build-recipe.ts";
+import { buildCommit, isShippedFile, type Lockfile, lockedVersion } from "./build-recipe.ts";
 
 const checkout = dirname(import.meta.dirname);
 const refusal = "Set TACK_BUILD_COMMIT to the exported commit's 7–40 character hash.";
@@ -67,6 +67,34 @@ describe("isShippedFile", () => {
   it("ships production source and the folders that hold it", () => {
     for (const path of ["/src", "/src/routes.ts", "/src/test-data.json", "/src/testing.ts"])
       expect(isShippedFile(path), path).toBe(true);
+  });
+});
+
+describe("lockedVersion", () => {
+  const lockfile = {
+    packages: {
+      yaml: ["yaml@2.8.3", "", {}, "sha512-a"],
+      "@tackup/reader/yaml": ["yaml@2.9.1", "", {}, "sha512-b"],
+      "@babel/parser": ["@babel/parser@7.29.9", "", {}, "sha512-c"],
+    },
+  } satisfies Lockfile;
+
+  it("pins the workspace's own entry before the hoisted one", () => {
+    expect(lockedVersion(lockfile, "@tackup/reader", "yaml", "2.9.1")).toBe("2.9.1");
+    expect(lockedVersion(lockfile, "@tackup/cli", "yaml", "2.8.3")).toBe("2.8.3");
+    expect(lockedVersion(lockfile, "@tackup/cli", "@babel/parser", "7.29.9")).toBe("7.29.9");
+  });
+
+  it("refuses an install that differs from the lockfile, naming both versions", () => {
+    expect(() => lockedVersion(lockfile, "@tackup/reader", "yaml", "2.8.3")).toThrow(
+      "yaml 2.8.3 is installed for @tackup/reader, but bun.lock pins 2.9.1. Run bun install --frozen-lockfile.",
+    );
+  });
+
+  it("refuses a dependency the lockfile does not resolve", () => {
+    expect(() => lockedVersion(lockfile, "@tackup/cli", "zod", "4.6.7")).toThrow(
+      "bun.lock resolves no zod for @tackup/cli. Run bun install.",
+    );
   });
 });
 
