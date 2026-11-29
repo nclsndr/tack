@@ -52,6 +52,23 @@ export const switchOn = (
 export const switchedOffBuiltInSkills = (enabled: ReadonlyArray<ToolId>): ReadonlyArray<string> =>
   toolIds.flatMap((tool) => (enabled.includes(tool) ? [] : toolTable[tool].builtInSkills));
 
+/** A line's trailing marker naming the tool it teaches, such as `<!-- tool: docs -->`. */
+const toolLine = /^(.*?)\s*<!-- tool: ([a-z]+) -->$/;
+
+/**
+ * Text for the tools switched on: a line that ends with a tool's marker stays, without it, only
+ * while that tool is on. Guidance marks the lines that teach a tool this way.
+ */
+export const withToolLines = (text: string, enabled: ReadonlyArray<ToolId>): string =>
+  text
+    .split("\n")
+    .flatMap((line) => {
+      const marked = toolLine.exec(line);
+      if (marked === null) return [line];
+      return enabled.some((tool) => tool === marked[2]) ? [marked[1] ?? ""] : [];
+    })
+    .join("\n");
+
 /** The tool that uses a resource kind, or `undefined` for a kind every Tack shows. */
 export const toolOfKind = (kind: ResourceKind): ToolId | undefined =>
   toolIds.find((tool) => toolTable[tool].kinds.some((toolKind) => toolKind === kind));

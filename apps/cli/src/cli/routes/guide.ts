@@ -6,6 +6,8 @@ import {
   listGuides,
   readGuide,
 } from "../../features/guides/guides.ts";
+import { withToolLines } from "../../domain/tools/tools.ts";
+import { switchedOnTools } from "../../features/tools/switched-on.ts";
 import { currentVersionReport } from "../../version.ts";
 import { invocation } from "../envelope/command-line.ts";
 import { resultOutcome } from "../envelope/outcomes.ts";
@@ -39,24 +41,27 @@ const unreadable = (error: GuideUnreadableError): PublicOutcome => ({
   ],
 });
 
-/** The guides of the running Tack. They need no HOME and no state, so they work before setup. */
+/**
+ * The guides of the running Tack. They need no HOME and no state, so they work before setup; a
+ * state, when there is one, leaves out the lines that teach a switched-off tool.
+ */
 export const guideRoutes: RoutesFor<"guide"> = {
   guide: {
     needsHome: false,
-    stateless: true,
-    run: ({ topic }) => {
+    stateOptional: true,
+    run: ({ topic }, stateOptions) => {
       if (topic !== undefined && isGuideTopic(topic) === false)
         return Effect.succeed(unknownTopic(topic));
       const outcome =
         topic === undefined
           ? listGuides.pipe(Effect.map((guides) => resultOutcome({ kind: "guide-index", guides })))
-          : readGuide(topic).pipe(
-              Effect.map((markdown) =>
+          : Effect.all([readGuide(topic), switchedOnTools(stateOptions)]).pipe(
+              Effect.map(([markdown, tools]) =>
                 resultOutcome({
                   kind: "guide",
                   topic,
                   version: currentVersionReport().stamp,
-                  markdown,
+                  markdown: withToolLines(markdown, tools),
                 }),
               ),
             );

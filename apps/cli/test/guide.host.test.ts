@@ -11,7 +11,7 @@ import { builtInSource } from "../src/release.ts";
 import { StateStore } from "../src/services/state-store.ts";
 import { currentVersionReport } from "../src/version.ts";
 import { outsideRepositoryGit } from "./support/fake-git.ts";
-import { runHost } from "./support/host-runner.ts";
+import { runHost, runTackInProcess } from "./support/host-runner.ts";
 import { LiveTestLayer } from "./support/live-test-layer.ts";
 import { decodeEnvelope } from "./support/tack-process.ts";
 
@@ -55,6 +55,29 @@ const json = (args: ReadonlyArray<string>, builtIns?: string | null) =>
   tack(["--json", ...args], builtIns).pipe(Effect.map(({ stdout }) => decodeEnvelope(stdout)));
 
 it.layer(LiveTestLayer)("tack guide", (guideIt) => {
+  guideIt.effect("prints the lines that teach a tool only while the state switches it on", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const root = yield* fileSystem.makeTempDirectoryScoped({ prefix: "tack-guide-tools-" });
+      const machine = { cwd: root, home: join(root, "home"), state: join(root, "state") };
+      yield* fileSystem.makeDirectory(join(machine.home, ".claude"), { recursive: true });
+      const tackIn = (args: ReadonlyArray<string>) =>
+        runTackInProcess(["--json", "--state-dir", machine.state, ...args], machine).pipe(
+          Effect.map(({ stdout }) => decodeEnvelope(stdout)),
+        );
+      const dayTwo = tackIn(["guide", "day-two"]).pipe(
+        Effect.map(({ result }) => Schema.decodeUnknownSync(GuideSchema)(result).markdown),
+      );
+
+      expect(yield* dayTwo).not.toMatch(/^- (Script|Docs):/m);
+      expect((yield* tackIn(["init", "--tool", "scripts"])).status).toBe("success");
+      const scripts = yield* dayTwo;
+      expect(scripts).toMatch(/^- Script: follow `manage-tack-sources`.* need no sync\.$/m);
+      expect(scripts).not.toMatch(/^- Docs:/m);
+      expect(scripts).not.toContain("<!-- tool");
+    }),
+  );
+
   guideIt.effect(
     "prints a guide verbatim under a header that names the running version, without HOME or state",
     () =>
