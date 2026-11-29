@@ -1,14 +1,14 @@
 import { readBoundedBundleFile } from "./bundle-file-read.ts";
-import { Effect, FileSystem, Path, Option, Schema } from "effect";
+import { Effect, FileSystem, Path, Option, Result, Schema } from "effect";
 import { BundleManifestSchema } from "../../domain/bundles/bundle-schema.ts";
 import { bundleLimits } from "../../domain/bundles/tar.ts";
 import { BundleError } from "../../domain/bundles/bundle-error.ts";
 import {
   bundleDigest,
   bundleFactsDigest,
-  makeBundleManifest,
+  buildBundleManifest,
 } from "../../domain/bundles/bundle-codec.ts";
-import { validateBundlePath } from "../../domain/bundles/bundle-path.ts";
+import { checkBundlePath } from "../../domain/bundles/bundle-path.ts";
 import type { SourceRegistration } from "../../domain/sources/source-schema.ts";
 
 /** Observes retained projection bytes/modes and binding identities before cataloging them. */
@@ -69,7 +69,7 @@ export const bundleIntegrityIssue = Effect.fnUntraced(function* (
       .map((file) => ({ ...file, path: file.path.slice(prefix.length) }));
     if (
       identity !== bundle.identity ||
-      makeBundleManifest(content).identity !== identity ||
+      Result.getOrUndefined(buildBundleManifest(content))?.identity !== identity ||
       declared === undefined ||
       bundleFactsDigest(declared.bindings) !== bundleFactsDigest(bundle.sourceKeys) ||
       bundleFactsDigest(files) !== bundleFactsDigest(bundle.files)
@@ -85,11 +85,8 @@ export const bundleIntegrityIssue = Effect.fnUntraced(function* (
     > {
       const absolute = path.join(registration.canonicalPath, relative);
       if (relative.length > 0) {
-        try {
-          validateBundlePath(relative);
-        } catch {
+        if (Result.isFailure(checkBundlePath(relative)))
           return `Unsafe retained bundle path: ${relative}`;
-        }
         const fact = expected.get(relative.normalize("NFC"));
         if (Option.isSome(yield* fs.readLink(absolute).pipe(Effect.option)))
           return `Retained bundle path became a link: ${absolute}`;

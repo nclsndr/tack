@@ -16,7 +16,7 @@ The rules live in `apps/cli/test/architecture-boundaries.repo.test.ts`: `layerIm
 | The state document is read only through the command snapshot          | `reads the state document only through the command snapshot`  |
 | `cli/commands` never imports `platform`                               | `keeps CLI command declarations independent from platform …`  |
 | One function builds a resource identity key                           | `builds a resource identity key in one place …`               |
-| No new `throw`: failures go through the Effect error channel          | `adds no throw`                                               |
+| No new `throw`: a failure is a typed `Result` or an Effect failure    | `adds no throw`                                               |
 | A service identifier spells its declaring module's path               | `names every service identifier after the path …`             |
 
 ## Reading a failure
@@ -26,7 +26,7 @@ The rules live in `apps/cli/test/architecture-boundaries.repo.test.ts`: `layerIm
 - **A view that imports `render.ts`** closes a cycle through every view, because the registry imports them all. Take the `HumanView` types from `cli/human/human-view.ts` instead.
 - **A feature that needs a CLI command line** takes it as a parameter, as `pickChoice` in `features/choices/pick.ts` takes the user exclude command. A feature never imports `cli`.
 - **A new workspace package entry** fails until it gets a row in `packageImports`.
-- **A new `throw`** fails the count. Return a typed failure instead; a plain function outside Effect (a codec, the script worker) raises the count with a reason in the same commit.
+- **A new `throw`** fails the count. Pure code returns a `Result`, as the bundle codec and the YAML reader do, and an Effect fails its error channel. Only the boundaries the test's comment groups throw: the script worker, the execution adapters behind one mapping, the script API and module-loader contracts, two invariants and the checks that run before the Effect runtime. A new boundary raises the count with its reason in the same commit.
 
 ## Services
 

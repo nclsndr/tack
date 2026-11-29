@@ -62,17 +62,13 @@ const lineEndingOf = (text: string): string => (/\r?\n/.exec(text)?.[0] === "\r\
 const parseDocument = (
   text: string,
 ): Result.Result<Record<string, unknown>, ImportsSectionError> => {
-  try {
-    const parsed: unknown = Yaml.parse(text);
-    return typeof parsed === "object" && parsed !== null && Array.isArray(parsed) === false
-      ? Result.succeed(Object.fromEntries(Object.entries(parsed)))
-      : failure(1, "tack.yaml must be a mapping at its top level.");
-  } catch (error) {
-    return failure(
-      1,
-      `tack.yaml does not parse as YAML: ${error instanceof Error ? error.message : "unknown error"}`,
-    );
-  }
+  const parsed = Yaml.read(text);
+  if (Result.isFailure(parsed))
+    return failure(1, `tack.yaml does not parse as YAML: ${parsed.failure.message}`);
+  const value = parsed.success;
+  return typeof value === "object" && value !== null && Array.isArray(value) === false
+    ? Result.succeed(Object.fromEntries(Object.entries(value)))
+    : failure(1, "tack.yaml must be a mapping at its top level.");
 };
 
 /** Lines that belong to the section after its key: indented content and column-0 `-` items. */
@@ -183,15 +179,13 @@ const flowPattern = /^[A-Za-z0-9_./][A-Za-z0-9_./:@+-]*$/;
 /** Writes a string plain when it round-trips as the same string in block and flow context. */
 const scalar = (value: string): string => {
   if (flowPattern.test(value) === false) return JSON.stringify(value);
-  try {
-    const asValue = (parsed: unknown) =>
-      typeof parsed === "object" && parsed !== null && "k" in parsed ? parsed.k : undefined;
-    const block = asValue(Yaml.parse(`k: ${value}`));
-    const flow = asValue(Yaml.parse(`{k: ${value}}`));
-    return block === value && flow === value ? value : JSON.stringify(value);
-  } catch {
-    return JSON.stringify(value);
-  }
+  const asValue = (parsed: Result.Result<unknown, unknown>) => {
+    const read = Result.getOrUndefined(parsed);
+    return typeof read === "object" && read !== null && "k" in read ? read.k : undefined;
+  };
+  const block = asValue(Yaml.read(`k: ${value}`));
+  const flow = asValue(Yaml.read(`{k: ${value}}`));
+  return block === value && flow === value ? value : JSON.stringify(value);
 };
 
 const renderRecord = (record: ImportRecord): ReadonlyArray<string> => [

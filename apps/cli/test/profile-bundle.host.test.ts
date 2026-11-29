@@ -1,9 +1,9 @@
 import { projectSourcesSkillName } from "../src/domain/generated/sources-skill.ts";
 import { skillText } from "./support/source-tree.ts";
-import { encodeBundle, makeBundleManifest } from "../src/domain/bundles/bundle-codec.ts";
+import { packBundle, buildBundleManifest } from "../src/domain/bundles/bundle-codec.ts";
 import { registerSource } from "../src/features/sources/source.ts";
 import { expect, it } from "@effect/vitest";
-import { Effect } from "effect";
+import { Effect, Result } from "effect";
 import { LiveTestLayer } from "./support/live-test-layer.ts";
 import { profileFixture } from "./support/profile-fixture.ts";
 import { initializeState, readState } from "../src/services/state-store.ts";
@@ -58,15 +58,20 @@ it.layer(LiveTestLayer)("content-only profile bundles", (test) => {
         yield* runBundleExport(options, { reference: "tools:ci", output: file, apply: true });
         const archive = yield* inspectBundle(file);
         const { identity: _identity, ...content } = archive.manifest;
-        const changed = makeBundleManifest({
-          ...content,
-          sources: content.sources.map((source) => ({
-            ...source,
-            resources: source.resources.map((resource) => ({ ...resource, direct: false })),
-          })),
-        });
+        const changed = Result.getOrThrow(
+          buildBundleManifest({
+            ...content,
+            sources: content.sources.map((source) => ({
+              ...source,
+              resources: source.resources.map((resource) => ({ ...resource, direct: false })),
+            })),
+          }),
+        );
         const misleading = path.join(root, "misleading.tar.gz");
-        yield* fs.writeFile(misleading, encodeBundle(nodeGzip, changed, archive.entries));
+        yield* fs.writeFile(
+          misleading,
+          Result.getOrThrow(packBundle(nodeGzip, changed, archive.entries)),
+        );
         expect((yield* Effect.result(inspectBundle(misleading)))["_tag"]).toBe("Failure");
         const before = yield* readState(options);
         expect(

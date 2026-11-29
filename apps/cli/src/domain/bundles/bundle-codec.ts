@@ -1,4 +1,4 @@
-import { Schema } from "effect";
+import { Result, Schema } from "effect";
 import { sha256 } from "../identity/portable.ts";
 import {
   BundleContentSchema,
@@ -7,14 +7,8 @@ import {
   type BundleManifest,
 } from "./bundle-schema.ts";
 import { BundleError } from "./bundle-error.ts";
-import { validateBundlePath } from "./bundle-path.ts";
-import {
-  bundleLimits,
-  decodeTarGzip,
-  encodeTar,
-  type ArchiveEntry,
-  type GzipCodec,
-} from "./tar.ts";
+import { checkBundlePath } from "./bundle-path.ts";
+import { bundleLimits, packTar, unpackTarGzip, type ArchiveEntry, type GzipCodec } from "./tar.ts";
 
 /** SHA-256 describes current bytes, without authenticating a publisher. */
 export const bundleDigest = (bytes: Uint8Array | string): string => sha256(bytes);
@@ -29,123 +23,134 @@ const canonical = (value: unknown): string => {
 };
 /** Stable digest for JSON-shaped bundle facts, independent of property ordering. */
 export const bundleFactsDigest = (value: unknown): string => bundleDigest(canonical(value));
-function invalid(message: string): never {
-  throw new BundleError({ code: "profile-bundle-invalid", message });
-}
+const invalid = (message: string) =>
+  Result.fail(new BundleError({ code: "profile-bundle-invalid", message }));
+const decodeContent = Schema.decodeUnknownResult(BundleContentSchema, {
+  onExcessProperty: "error",
+});
+const decodeManifest = Schema.decodeUnknownResult(BundleManifestSchema, {
+  onExcessProperty: "error",
+});
+const invalidManifest = (error: unknown) =>
+  new BundleError({
+    code: "profile-bundle-invalid",
+    message: `Invalid bundle manifest: ${String(error)}`,
+  });
 
 /** Builds a deterministic identity over the readable manifest and all recorded payload facts. */
-export const makeBundleManifest = (content: BundleContent): BundleManifest => {
-  const decoded = Schema.decodeUnknownSync(BundleContentSchema, { onExcessProperty: "error" })(
-    content,
-  );
-  return { ...decoded, identity: bundleFactsDigest(decoded) };
-};
+export const buildBundleManifest = (
+  content: BundleContent,
+): Result.Result<BundleManifest, BundleError> =>
+  Result.mapBoth(decodeContent(content), {
+    onFailure: invalidManifest,
+    onSuccess: (decoded) => ({ ...decoded, identity: bundleFactsDigest(decoded) }),
+  });
 
 /** Validates manifest authority, complete file inventory and every digest before extraction. */
-const validateBundleEntries = (entries: ReadonlyArray<ArchiveEntry>) => {
-  const manifestEntry = entries.find((entry) => entry.path === "manifest.json");
-  if (manifestEntry === undefined || manifestEntry.kind !== "file")
-    invalid("Missing regular manifest.json.");
-  let manifest: BundleManifest;
-  try {
-    const parsed: unknown = JSON.parse(
-      new TextDecoder("utf-8", { fatal: true }).decode(manifestEntry.bytes),
-    );
+const validateBundleEntries = (entries: ReadonlyArray<ArchiveEntry>) =>
+  Result.gen(function* () {
+    const manifestEntry = entries.find((entry) => entry.path === "manifest.json");
+    if (manifestEntry === undefined || manifestEntry.kind !== "file")
+      return yield* invalid("Missing regular manifest.json.");
+    const parsed = yield* Result.try({
+      try: (): unknown =>
+        JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(manifestEntry.bytes)),
+      catch: invalidManifest,
+    });
     if (typeof parsed !== "object" || parsed === null || Reflect.get(parsed, "version") !== 1)
-      throw new BundleError({
-        code: "profile-bundle-version",
-        message:
-          "Unsupported bundle version. Use a release that supports this bundle or export bundle version 1.",
-      });
-    manifest = Schema.decodeUnknownSync(BundleManifestSchema, { onExcessProperty: "error" })(
-      parsed,
-    );
-  } catch (error) {
-    if (error instanceof BundleError) throw error;
-    return invalid(`Invalid bundle manifest: ${String(error)}`);
-  }
-  const { identity, ...content } = manifest;
-  if (makeBundleManifest(content).identity !== identity)
-    invalid("Bundle identity does not match its manifest facts.");
-  const keys = new Set(manifest.sources.map((source) => source.key));
-  if (keys.size !== manifest.sources.length || keys.has(manifest.profile.sourceKey) === false)
-    invalid("Duplicate/conflicting source keys or missing defining source.");
-  const paths = new Set<string>();
-  for (const fact of manifest.files) {
-    validateBundlePath(fact.path);
-    if (paths.has(fact.path)) invalid(`Duplicate manifest file: ${fact.path}`);
-    paths.add(fact.path);
-    const parts = fact.path.split("/");
-    if (parts[0] !== "sources" || keys.has(parts[1] ?? "") === false || parts.length < 3)
-      invalid(`Payload is outside a declared source projection: ${fact.path}`);
-    const entry = entries.find((candidate) => candidate.path === fact.path);
-    if (
-      entry === undefined ||
-      entry.kind !== fact.kind ||
-      entry.mode !== fact.mode ||
-      entry.bytes.length !== fact.size ||
-      bundleDigest(entry.bytes) !== fact.sha256
-    )
-      invalid(`Payload facts/digest mismatch: ${fact.path}`);
-  }
-  const facts = new Map(manifest.files.map((file) => [file.path, file]));
-  for (const file of manifest.files) {
-    const parts = file.path.split("/");
-    for (let count = 3; count < parts.length; count += 1)
-      if (facts.get(parts.slice(0, count).join("/"))?.kind !== "directory")
-        invalid(`Missing explicit directory facts for ${file.path}.`);
-  }
-  if (entries.some((entry) => entry.path !== "manifest.json" && paths.has(entry.path) === false))
-    invalid("Archive contains unlisted payload content.");
-  for (const source of manifest.sources) {
-    if (Object.values(source.bindings).some((key) => keys.has(key) === false))
-      invalid(`Unknown source key in bindings for ${source.key}.`);
-    if (paths.has(`sources/${source.key}/tack.yaml`) === false)
-      invalid(`Missing projected declaration for ${source.key}.`);
-    const resources = new Set<string>();
-    for (const resource of source.resources) {
-      // A docs resource declared at "." is its source's whole folder, written as the empty path.
-      const wholeSource = resource.kind === "docs" && resource.path === "";
-      if (wholeSource === false) validateBundlePath(resource.path);
-      const key = `${resource.kind}:${resource.name}`;
-      if (resources.has(key))
-        invalid(`Duplicate resource identity in source ${source.key}: ${key}`);
-      resources.add(key);
-      if (wholeSource === false && paths.has(`sources/${source.key}/${resource.path}`) === false)
-        invalid(`Missing ${key} content in source ${source.key}.`);
+      return yield* Result.fail(
+        new BundleError({
+          code: "profile-bundle-version",
+          message:
+            "Unsupported bundle version. Use a release that supports this bundle or export bundle version 1.",
+        }),
+      );
+    const manifest = yield* Result.mapError(decodeManifest(parsed), invalidManifest);
+    const { identity, ...content } = manifest;
+    if ((yield* buildBundleManifest(content)).identity !== identity)
+      return yield* invalid("Bundle identity does not match its manifest facts.");
+    const keys = new Set(manifest.sources.map((source) => source.key));
+    if (keys.size !== manifest.sources.length || keys.has(manifest.profile.sourceKey) === false)
+      return yield* invalid("Duplicate/conflicting source keys or missing defining source.");
+    const paths = new Set<string>();
+    for (const fact of manifest.files) {
+      yield* checkBundlePath(fact.path);
+      if (paths.has(fact.path)) return yield* invalid(`Duplicate manifest file: ${fact.path}`);
+      paths.add(fact.path);
+      const parts = fact.path.split("/");
+      if (parts[0] !== "sources" || keys.has(parts[1] ?? "") === false || parts.length < 3)
+        return yield* invalid(`Payload is outside a declared source projection: ${fact.path}`);
+      const entry = entries.find((candidate) => candidate.path === fact.path);
+      if (
+        entry === undefined ||
+        entry.kind !== fact.kind ||
+        entry.mode !== fact.mode ||
+        entry.bytes.length !== fact.size ||
+        bundleDigest(entry.bytes) !== fact.sha256
+      )
+        return yield* invalid(`Payload facts/digest mismatch: ${fact.path}`);
     }
-  }
-  validateBundlePath(manifest.profile.path);
-  if (paths.has(`sources/${manifest.profile.sourceKey}/${manifest.profile.path}`) === false)
-    invalid("The defining profile file is missing.");
-  return { manifest, entries: entries.filter((entry) => entry.path !== "manifest.json") };
-};
+    const facts = new Map(manifest.files.map((file) => [file.path, file]));
+    for (const file of manifest.files) {
+      const parts = file.path.split("/");
+      for (let count = 3; count < parts.length; count += 1)
+        if (facts.get(parts.slice(0, count).join("/"))?.kind !== "directory")
+          return yield* invalid(`Missing explicit directory facts for ${file.path}.`);
+    }
+    if (entries.some((entry) => entry.path !== "manifest.json" && paths.has(entry.path) === false))
+      return yield* invalid("Archive contains unlisted payload content.");
+    for (const source of manifest.sources) {
+      if (Object.values(source.bindings).some((key) => keys.has(key) === false))
+        return yield* invalid(`Unknown source key in bindings for ${source.key}.`);
+      if (paths.has(`sources/${source.key}/tack.yaml`) === false)
+        return yield* invalid(`Missing projected declaration for ${source.key}.`);
+      const resources = new Set<string>();
+      for (const resource of source.resources) {
+        // A docs resource declared at "." is its source's whole folder, written as the empty path.
+        const wholeSource = resource.kind === "docs" && resource.path === "";
+        if (wholeSource === false) yield* checkBundlePath(resource.path);
+        const key = `${resource.kind}:${resource.name}`;
+        if (resources.has(key))
+          return yield* invalid(`Duplicate resource identity in source ${source.key}: ${key}`);
+        resources.add(key);
+        if (wholeSource === false && paths.has(`sources/${source.key}/${resource.path}`) === false)
+          return yield* invalid(`Missing ${key} content in source ${source.key}.`);
+      }
+    }
+    yield* checkBundlePath(manifest.profile.path);
+    if (paths.has(`sources/${manifest.profile.sourceKey}/${manifest.profile.path}`) === false)
+      return yield* invalid("The defining profile file is missing.");
+    return { manifest, entries: entries.filter((entry) => entry.path !== "manifest.json") };
+  });
 
-/** Encodes the versioned manifest and validated content as a content-only tar.gz. */
-export const encodeBundle = (
+/** Encodes the versioned manifest and validated content as a content-only tar.gz, in memory. */
+export const packBundle = (
   codec: GzipCodec,
   manifest: BundleManifest,
   entries: ReadonlyArray<ArchiveEntry>,
-): Uint8Array => {
-  const all = [
-    {
-      path: "manifest.json",
-      kind: "file" as const,
-      mode: 0o644,
-      bytes: new TextEncoder().encode(JSON.stringify(manifest, null, 2) + "\n"),
-    },
-    ...entries,
-  ];
-  validateBundleEntries(all);
-  const compressed = codec.gzip(encodeTar(all));
-  if (compressed.length > bundleLimits.compressedBytes)
-    throw new BundleError({
-      code: "profile-bundle-limit",
-      message: "Compressed artifact exceeds the bundle limit. Narrow content before export.",
-    });
-  return compressed;
-};
+): Result.Result<Uint8Array, BundleError> =>
+  Result.gen(function* () {
+    const all = [
+      {
+        path: "manifest.json",
+        kind: "file" as const,
+        mode: 0o644,
+        bytes: new TextEncoder().encode(JSON.stringify(manifest, null, 2) + "\n"),
+      },
+      ...entries,
+    ];
+    yield* validateBundleEntries(all);
+    const compressed = codec.gzip(yield* packTar(all));
+    if (compressed.length > bundleLimits.compressedBytes)
+      return yield* Result.fail(
+        new BundleError({
+          code: "profile-bundle-limit",
+          message: "Compressed artifact exceeds the bundle limit. Narrow content before export.",
+        }),
+      );
+    return compressed;
+  });
 
 /** Performs offline, in-memory archive and manifest validation; supplied code never runs. */
-export const decodeBundle = (codec: GzipCodec, bytes: Uint8Array) =>
-  validateBundleEntries(decodeTarGzip(codec, bytes));
+export const unpackBundle = (codec: GzipCodec, bytes: Uint8Array) =>
+  Result.flatMap(unpackTarGzip(codec, bytes), validateBundleEntries);

@@ -198,10 +198,13 @@ it.layer(LiveTestLayer)("browse destinations", (test) => {
         )?.address;
         if (external === undefined) throw new Error("Expected audit fixture.");
         const pending = [{ kind: "member", address: external, included: true }] as const;
-        expect((yield* opened.editor.preview(pending)).join("\n")).toContain(
-          "distinct portable names",
-        );
-        expect((yield* opened.editor.apply(pending)).entries).toBeUndefined();
+        const collision =
+          "command audit needs distinct portable names for its external sources. Repair duplicate or reserved names in tack.yaml; registration IDs are not portable qualifiers.";
+        expect(yield* opened.editor.preview(pending)).toEqual([collision]);
+        expect(yield* opened.editor.apply(pending)).toEqual({
+          lines: [`Cannot save profile: ${collision}`],
+          entries: undefined,
+        });
         expect(yield* fs.exists(path.join(sourcePath, "profiles/ci.yaml"))).toBe(false);
         for (const directory of ["one", "two"])
           yield* fs.writeFileString(

@@ -4,7 +4,16 @@ import { bundleSourceLabel } from "../../domain/bundles/bundle-registration.ts";
 import { bundleIntegrityIssue } from "./bundle-integrity.ts";
 import { fileAccessFailure } from "../file-access.ts";
 import { constFalse } from "effect/Function";
-import { Context, Effect, FileSystem, Path, PlatformError, Predicate, Schema } from "effect";
+import {
+  Context,
+  Effect,
+  FileSystem,
+  Path,
+  PlatformError,
+  Predicate,
+  Result,
+  Schema,
+} from "effect";
 import type { SecureRandom } from "effect/crypto";
 import {
   SourceHealthErrorCodeSchema,
@@ -287,19 +296,21 @@ const validateSource = Effect.fnUntraced(function* (
           ),
     ),
   );
-  const parsedDeclaration: unknown = yield* Effect.try({
-    catch: (cause) =>
-      new SourceValidationError({
-        code: "declaration-malformed",
-        message: Yaml.failure(cause),
-        sourcePath: canonicalPath,
-        // A repeated key is located at its second occurrence, which is the one to remove.
-        ...(cause instanceof RepeatedYamlKeyError
-          ? { issues: [{ message: cause.message, line: cause.lines[1] }] }
-          : {}),
-      }),
-    try: (): unknown => Yaml.parse(encodedDeclaration),
-  });
+  const parsedDeclaration = yield* Effect.fromResult(
+    Result.mapError(
+      Yaml.read(encodedDeclaration),
+      (failure) =>
+        new SourceValidationError({
+          code: "declaration-malformed",
+          message: Yaml.failure(failure),
+          sourcePath: canonicalPath,
+          // A repeated key is located at its second occurrence, which is the one to remove.
+          ...(failure instanceof RepeatedYamlKeyError
+            ? { issues: [{ message: failure.message, line: failure.lines[1] }] }
+            : {}),
+        }),
+    ),
+  );
   return yield* validateDeclaration(canonicalPath, {
     text: encodedDeclaration,
     parsed: parsedDeclaration,

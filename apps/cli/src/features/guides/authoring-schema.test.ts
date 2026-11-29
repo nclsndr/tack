@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { Effect, Exit, Schema } from "effect";
+import { Effect, Exit, Schema, Result } from "effect";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -77,7 +77,7 @@ const fixtures = (() => {
     );
   return [...files, ...examples].map(({ name, text }) => ({
     name,
-    parsed: Yaml.parse(text),
+    parsed: Result.getOrThrow(Yaml.read(text)),
   }));
 })();
 

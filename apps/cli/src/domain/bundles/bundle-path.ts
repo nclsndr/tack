@@ -1,12 +1,16 @@
+import { Result } from "effect";
 import { BundleError } from "./bundle-error.ts";
 
 /** Refuses nonportable paths and known operator/configuration/credential content. */
-export const validateBundlePath = (path: string): void => {
+export const checkBundlePath = (path: string): Result.Result<void, BundleError> => {
   if (path.length > 256 || new TextEncoder().encode(path).length > 256)
-    throw new BundleError({
-      code: "profile-bundle-invalid",
-      message: "Bundle paths must fit 256 UTF-8 bytes; shorten the authored layout before export.",
-    });
+    return Result.fail(
+      new BundleError({
+        code: "profile-bundle-invalid",
+        message:
+          "Bundle paths must fit 256 UTF-8 bytes; shorten the authored layout before export.",
+      }),
+    );
   const parts = path.split("/");
   if (
     path.length === 0 ||
@@ -17,10 +21,12 @@ export const validateBundlePath = (path: string): void => {
     ) ||
     parts.some((part) => part.length === 0 || part === "." || part === "..")
   )
-    throw new BundleError({
-      code: "profile-bundle-invalid",
-      message: `Unsafe relative bundle path: ${path}`,
-    });
+    return Result.fail(
+      new BundleError({
+        code: "profile-bundle-invalid",
+        message: `Unsafe relative bundle path: ${path}`,
+      }),
+    );
   if (
     parts.some((part) =>
       /^(?:\.env(?:\..*)?|\.git|\.git-credentials|\.tack|\.local|\.config|\.ssh|\.aws|\.codex|\.claude|\.cursor|\.npmrc|\.netrc|credentials?(?:\..*)?|id_(?:rsa|ed25519)(?:\..*)?|state\.json|journal(?:\..*)?|history(?:\..*)?)$/i.test(
@@ -28,8 +34,11 @@ export const validateBundlePath = (path: string): void => {
       ),
     )
   )
-    throw new BundleError({
-      code: "profile-bundle-sensitive",
-      message: `Refused sensitive operator/configuration path: ${path}. Remove it from resource/support content before export.`,
-    });
+    return Result.fail(
+      new BundleError({
+        code: "profile-bundle-sensitive",
+        message: `Refused sensitive operator/configuration path: ${path}. Remove it from resource/support content before export.`,
+      }),
+    );
+  return Result.void;
 };

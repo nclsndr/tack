@@ -3,8 +3,8 @@ import { membershipEntries } from "./membership-entries.ts";
 import { builtinProfileSourceIds } from "../../domain/profiles/profile-policy.ts";
 import { profileHasErrors } from "../../domain/profiles/profile-policy.ts";
 import { profileDeliveryCollisions } from "../../domain/profiles/inventory-collisions.ts";
-import { Effect, FileSystem, type Context } from "effect";
-import type { Profile } from "../../domain/profiles/profile-schema.ts";
+import { Effect, FileSystem, Result, type Context } from "effect";
+import type { Profile, ProfileMember } from "../../domain/profiles/profile-schema.ts";
 import { portableProfile } from "../../domain/profiles/portable-profile.ts";
 import { openSelectionCopy } from "./copy-editor.ts";
 import { resolveProfile } from "../../domain/profiles/profile-resolution.ts";
@@ -223,7 +223,7 @@ export const makeExplorerDestinations = Effect.fnUntraced(function* (options: {
         };
       });
     };
-    const portableMember = (address: ResourceAddress) => {
+    const portableMember = (address: ResourceAddress): Result.Result<ProfileMember, string> => {
       const portable = portableProfile(
         profile.name,
         current.registration.id,
@@ -231,10 +231,11 @@ export const makeExplorerDestinations = Effect.fnUntraced(function* (options: {
         current.catalog,
       );
       if (portable.findings.length > 0)
-        throw new Error(portable.findings.map((finding) => finding.message).join(" "));
+        return Result.fail(portable.findings.map((finding) => finding.message).join(" "));
       const member = portable.profile.members[0];
-      if (member === undefined) throw new Error("Cannot resolve portable member.");
-      return member;
+      return member === undefined
+        ? Result.fail("Cannot resolve portable member.")
+        : Result.succeed(member);
     };
     if (destination.seed !== undefined) {
       const portable = portableProfile(
@@ -247,7 +248,7 @@ export const makeExplorerDestinations = Effect.fnUntraced(function* (options: {
         return yield* Effect.fail(portable.findings.map((finding) => finding.message).join(" "));
       profile = portable.profile;
     }
-    const staged = (pending: ReadonlyArray<PendingChange>): Profile => {
+    const staged = (pending: ReadonlyArray<PendingChange>): Result.Result<Profile, string> => {
       const changes = pending.filter(
         (change): change is Extract<PendingChange, { kind: "member" }> =>
           change.kind === "member" &&
@@ -262,53 +263,56 @@ export const makeExplorerDestinations = Effect.fnUntraced(function* (options: {
           file,
         ).direct.every((address) => touched.has(resourceAddressIdentity(address)) === false),
       );
-      const members = [
-        ...retained,
-        ...changes.flatMap((change) => (change.included ? [portableMember(change.address)] : [])),
-      ];
-      const requiredSources = [
-        ...new Set(
-          members.flatMap((member) =>
-            typeof member === "string" || member.source === undefined ? [] : [member.source],
-          ),
+      return Result.map(
+        Result.all(
+          changes.flatMap((change) => (change.included ? [portableMember(change.address)] : [])),
         ),
-      ];
-      return {
-        ...profile,
-        members,
-        "depends-on": [...new Set([...(profile["depends-on"] ?? []), ...requiredSources])],
-      };
+        (added): Profile => {
+          const members = [...retained, ...added];
+          const requiredSources = [
+            ...new Set(
+              members.flatMap((member) =>
+                typeof member === "string" || member.source === undefined ? [] : [member.source],
+              ),
+            ),
+          ];
+          return {
+            ...profile,
+            members,
+            "depends-on": [...new Set([...(profile["depends-on"] ?? []), ...requiredSources])],
+          };
+        },
+      );
     };
     const editor: ExplorerEditor = {
       preview: (pending) =>
-        Effect.try({
-          try: () => [
-            ...profileCheckLines(report(staged(pending)), style),
-            ...(destination.seed ?? []).map(
-              (member) =>
-                `${member.address.kind} ${member.address.name} · ${member.origins.join(", ")}`,
-            ),
-            "",
-            `File: ${file}`,
-            "--- before",
-            ...(expectedContent ?? "(new file)").split(/\r?\n/),
-            "+++ after",
-            ...Yaml.stringify(staged(pending)).trimEnd().split(/\r?\n/),
-            publication === undefined
-              ? `Publication: add ${destination.profileName} → profiles/${destination.profileName}.yaml to tack.yaml`
-              : "Publication unchanged; explicit membership edit.",
-            "",
-            "Save writes only this profile and its publication. No picks, registration or delivery changes.",
-          ],
-          catch: (error) => String(error),
-        }).pipe(Effect.catch((error) => Effect.succeed([error]))),
+        Effect.succeed(
+          Result.match(staged(pending), {
+            onFailure: (message) => [message],
+            onSuccess: (next) => [
+              ...profileCheckLines(report(next), style),
+              ...(destination.seed ?? []).map(
+                (member) =>
+                  `${member.address.kind} ${member.address.name} · ${member.origins.join(", ")}`,
+              ),
+              "",
+              `File: ${file}`,
+              "--- before",
+              ...(expectedContent ?? "(new file)").split(/\r?\n/),
+              "+++ after",
+              ...Yaml.stringify(next).trimEnd().split(/\r?\n/),
+              publication === undefined
+                ? `Publication: add ${destination.profileName} → profiles/${destination.profileName}.yaml to tack.yaml`
+                : "Publication unchanged; explicit membership edit.",
+              "",
+              "Save writes only this profile and its publication. No picks, registration or delivery changes.",
+            ],
+          }),
+        ),
       apply: (pending) =>
         run(
           Effect.gen(function* () {
-            const next = yield* Effect.try({
-              try: () => staged(pending),
-              catch: (error) => String(error),
-            });
+            const next = yield* Effect.fromResult(staged(pending));
             if (destination.seed !== undefined) {
               const inventory = report(next);
               const portable = portableProfile(

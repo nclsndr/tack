@@ -1,6 +1,6 @@
 import { BunServices } from "@effect/platform-bun";
 import { expect, it } from "@effect/vitest";
-import { Effect } from "effect";
+import { Effect, Result } from "effect";
 import { parseInvocation } from "../src/cli/commands/index.ts";
 
 it.effect("parses one variadic read-only checker and removes every older checker spelling", () =>
@@ -37,7 +37,7 @@ import { decodeEnvelope } from "./support/tack-process.ts";
 import { StateStore } from "../src/services/state-store.ts";
 import { runBundleExport } from "../src/features/profiles/bundle-export.ts";
 import { readBundleArchive } from "../src/features/profiles/bundle-read.ts";
-import { encodeBundle, makeBundleManifest } from "../src/domain/bundles/bundle-codec.ts";
+import { packBundle, buildBundleManifest } from "../src/domain/bundles/bundle-codec.ts";
 import { nodeGzip } from "../src/platform/compression/compression.ts";
 
 const capture = (args: ReadonlyArray<string>) =>
@@ -78,14 +78,19 @@ it.layer(LiveTestLayer)("unified checker public results", (test) => {
         yield* runBundleExport(f.options, { reference: "tools:ci", output: file, apply: true });
         const archive = yield* readBundleArchive(file);
         const { identity: _identity, ...content } = archive.manifest;
-        const changed = makeBundleManifest({
-          ...content,
-          sources: content.sources.map((source) => ({
-            ...source,
-            resources: source.resources.map((resource) => ({ ...resource, direct: false })),
-          })),
-        });
-        yield* f.fs.writeFile(file, encodeBundle(nodeGzip, changed, archive.entries));
+        const changed = Result.getOrThrow(
+          buildBundleManifest({
+            ...content,
+            sources: content.sources.map((source) => ({
+              ...source,
+              resources: source.resources.map((resource) => ({ ...resource, direct: false })),
+            })),
+          }),
+        );
+        yield* f.fs.writeFile(
+          file,
+          Result.getOrThrow(packBundle(nodeGzip, changed, archive.entries)),
+        );
         const inspected = yield* f.run(capture(["profile", "inspect-bundle", file]));
         expect(exitCodeForEnvelope(inspected)).toBe(0);
         expect(inspected.result).toMatchObject({ kind: "profile-bundle-inspection" });

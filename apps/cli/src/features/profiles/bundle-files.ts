@@ -1,8 +1,8 @@
 import { readBoundedBundleFile } from "../sources/bundle-file-read.ts";
-import { Effect, FileSystem, Option, Path } from "effect";
+import { Effect, FileSystem, Option, Path, Result } from "effect";
 import { bundleDigest } from "../../domain/bundles/bundle-codec.ts";
 import { BundleError } from "../../domain/bundles/bundle-error.ts";
-import { validateBundlePath } from "../../domain/bundles/bundle-path.ts";
+import { checkBundlePath } from "../../domain/bundles/bundle-path.ts";
 import { bundleLimits, type ArchiveEntry } from "../../domain/bundles/tar.ts";
 import type { ProfilePlanFinding } from "../../domain/profiles/profile-schema.ts";
 
@@ -61,13 +61,9 @@ export const makeBundleFileCollector = Effect.fnUntraced(function* (
     FileSystem.FileSystem
   > {
     if (budget.exhausted === true) return;
-    try {
-      validateBundlePath(relative);
-    } catch (error) {
-      findings.push({
-        code: error instanceof BundleError ? error.code : "profile-bundle-invalid",
-        message: String(error),
-      });
+    const refusal = checkBundlePath(relative);
+    if (Result.isFailure(refusal)) {
+      findings.push({ code: refusal.failure.code, message: refusal.failure.message });
       return;
     }
     const parts = relative.split("/");

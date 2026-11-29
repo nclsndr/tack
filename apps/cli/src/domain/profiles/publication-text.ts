@@ -1,10 +1,15 @@
 import { Yaml } from "../runtime-neutral.ts";
-import { Schema } from "effect";
+import { Result, Schema } from "effect";
 import { deepStrictEqual } from "../identity/portable.ts";
 import { isMap, isScalar, isSeq, parseDocument, stringify } from "yaml";
 import type { ProfilePublication } from "./profile-schema.ts";
 import { applyDeclarationTextEdit, type DeclarationTextEdit } from "../sources/declaration-text.ts";
 import { DeclarationSchema } from "../sources/source-schema.ts";
+
+const unsafeEdit = {
+  error:
+    "Cannot safely edit this source declaration. Repair its YAML and check the source before saving.",
+} as const;
 
 /** Edits YAML node ranges, preserving unrelated authored bytes and validating the complete result. */
 export const publishProfileText = (
@@ -15,7 +20,9 @@ export const publishProfileText = (
   | { readonly error: string; readonly text?: never } => {
   try {
     const decode = Schema.decodeUnknownSync(DeclarationSchema, { onExcessProperty: "error" });
-    const before = decode(Yaml.parse(text));
+    const parsedBefore = Yaml.read(text);
+    if (Result.isFailure(parsedBefore)) return unsafeEdit;
+    const before = decode(parsedBefore.success);
     const document = parseDocument(text);
     if (
       document.errors.length > 0 ||
@@ -62,7 +69,9 @@ export const publishProfileText = (
             text: `${text.endsWith(newline) === true ? newline : newline + newline}${section}`,
           };
     const edited = applyDeclarationTextEdit(text, profilesEdit);
-    const after = decode(Yaml.parse(edited));
+    const parsedAfter = Yaml.read(edited);
+    if (Result.isFailure(parsedAfter)) return unsafeEdit;
+    const after = decode(parsedAfter.success);
     if (deepStrictEqual(after, { ...before, profiles: publications }) === false)
       return {
         error:
@@ -70,9 +79,6 @@ export const publishProfileText = (
       };
     return { text: edited };
   } catch {
-    return {
-      error:
-        "Cannot safely edit this source declaration. Repair its YAML and check the source before saving.",
-    };
+    return unsafeEdit;
   }
 };

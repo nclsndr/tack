@@ -5,7 +5,7 @@ import type { BundleManifest } from "../../domain/bundles/bundle-schema.ts";
 import type { ArchiveEntry } from "../../domain/bundles/tar.ts";
 import {
   bundleSourceLabel,
-  bundleRegistrationsFor,
+  bundleRegistrations,
 } from "../../domain/bundles/bundle-registration.ts";
 import { BundleError } from "../../domain/bundles/bundle-error.ts";
 import type { State } from "../../domain/state/state-schema.ts";
@@ -63,8 +63,8 @@ export const planBundleRetention = Effect.fnUntraced(function* (
     const existing = prior.find((candidate) => candidate.bundle?.sourceKey === source.key);
     ids.set(source.key, existing?.id ?? (yield* random.uuidV4()));
   }
-  const registrations = bundleRegistrationsFor(manifest, ids, (key) =>
-    path.join(directory, "sources", key),
+  const registrations = yield* Effect.fromResult(
+    bundleRegistrations(manifest, ids, (key) => path.join(directory, "sources", key)),
   );
   for (const registration of registrations) {
     const previous = prior.find((candidate) => candidate.id === registration.id);

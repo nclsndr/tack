@@ -4,8 +4,8 @@ export { inspectBundle } from "./bundle-check.ts";
 import { Effect, FileSystem, Path, Schema } from "effect";
 import {
   bundleDigest,
-  encodeBundle,
-  makeBundleManifest,
+  buildBundleManifest,
+  packBundle,
 } from "../../domain/bundles/bundle-codec.ts";
 import { BundleError } from "../../domain/bundles/bundle-error.ts";
 import { type ArchiveEntry } from "../../domain/bundles/tar.ts";
@@ -148,7 +148,11 @@ const planExport = Effect.fnUntraced(function* (options: StateOptions, reference
       sha256: bundleDigest(entry.bytes),
     })),
   };
-  return { manifest: makeBundleManifest(content), entries: files, findings };
+  return {
+    manifest: yield* Effect.fromResult(buildBundleManifest(content)),
+    entries: files,
+    findings,
+  };
 });
 
 /**
@@ -192,13 +196,7 @@ export const runBundleExport = Effect.fn("profiles.runBundleExport")(
     if (manifest !== undefined && findings.length === 0) {
       const codec = yield* Compression;
       const encoded = yield* Effect.gen(function* () {
-        const bytes = yield* Effect.try({
-          try: () => encodeBundle(codec, manifest, content.entries),
-          catch: (error) =>
-            error instanceof BundleError
-              ? error
-              : new BundleError({ code: "profile-bundle-invalid", message: String(error) }),
-        });
+        const bytes = yield* Effect.fromResult(packBundle(codec, manifest, content.entries));
         yield* checkBundleProjection({ manifest, entries: content.entries });
         return bytes;
       }).pipe(

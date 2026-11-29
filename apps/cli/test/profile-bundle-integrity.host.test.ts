@@ -67,7 +67,23 @@ it.layer(LiveTestLayer)("retained bundle integrity", (test) => {
         else if (alteration === "unsafe-name")
           yield* fs.writeFileString(path.join(source.canonicalPath, "unsafe\\name"), "foreign");
         else yield* fs.writeFileString(path.join(source.canonicalPath, "foreign"), "foreign");
-        expect(yield* bundleIntegrityIssue(source, state.data.sources)).toBeDefined();
+        expect(yield* bundleIntegrityIssue(source, state.data.sources)).toEqual(
+          {
+            "source-link": "Retained bundle root became a link.",
+            "source-file": "Retained bundle root changed or became a link.",
+            "manifest-link": "Retained bundle manifest became a link.",
+            "manifest-mode": "Retained bundle manifest changed its bounded regular-file facts.",
+            "manifest-json":
+              "Retained bundle source is unavailable: Retained bundle manifest is invalid.",
+            "manifest-identity": `Retained manifest/mapping identity changed for ${source.bundle?.sourceKey}.`,
+            "member-link": `Retained bundle path became a link: ${member}`,
+            "member-mode": `Retained bundle content/mode changed: ${member}`,
+            "member-missing": "Retained bundle member missing: skills/review/SKILL.md",
+            "unsafe-name": "Unsafe retained bundle path: unsafe\\name",
+            "foreign-file": `Retained bundle content/mode changed: ${path.join(source.canonicalPath, "foreign")}`,
+            unavailable: expect.stringMatching(/^Retained bundle source is unavailable: /),
+          }[alteration],
+        );
         expect(yield* readState(options)).toEqual(state);
       }),
     );

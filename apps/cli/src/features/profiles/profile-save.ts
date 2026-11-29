@@ -5,7 +5,7 @@ import {
   type LockProtocol,
 } from "../../services/exclusive-lock.ts";
 import { profileHasErrors } from "../../domain/profiles/profile-policy.ts";
-import { Effect, FileSystem, Path, Schema } from "effect";
+import { Effect, FileSystem, Path, Result, Schema } from "effect";
 import {
   ProfileSchema,
   type Profile,
@@ -117,10 +117,15 @@ export const saveProfile = Effect.fnUntraced(function* (
             return refused("profile-save-conflict", "The unpublished destination already exists.");
           const declarationFile = path.join(sourcePath, declarationFileName);
           const declarationBefore = yield* readDeclarationText(sourcePath);
-          const observed = yield* decodeDeclaration(Yaml.parse(declarationBefore)).pipe(
-            Effect.orDie,
-          );
-          if (JSON.stringify(observed) !== JSON.stringify(context.source.declaration))
+          // A declaration that no longer parses changed after validation, as an edited one did.
+          const parsedBefore = Yaml.read(declarationBefore);
+          const observed = Result.isFailure(parsedBefore)
+            ? undefined
+            : yield* decodeDeclaration(parsedBefore.success).pipe(Effect.orDie);
+          if (
+            observed === undefined ||
+            JSON.stringify(observed) !== JSON.stringify(context.source.declaration)
+          )
             return refused(
               "profile-save-conflict",
               "The source declaration changed after validation.",
