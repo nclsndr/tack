@@ -3,6 +3,7 @@
     "kind": "init-application",
     "state": "created",
     "adaptersEnabled": ["claude", "codex"],
+    "toolsEnabled": ["docs"],
     "user": {
       "docs": [],
       "kind": "sync-application",
@@ -243,6 +244,12 @@
       "enabled": [],
       "source": "detected",
       "toEnable": ["claude", "codex"]
+    },
+    "tools": {
+      "enabled": [],
+      "toEnable": ["docs"],
+      "source": "detected",
+      "docsReader": "found"
     },
     "handMade": [
       {

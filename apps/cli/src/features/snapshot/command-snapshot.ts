@@ -1,3 +1,4 @@
+import { enabledToolsOf } from "../../domain/tools/tools.ts";
 import { Context, Effect, type FileSystem, Option, type Path } from "effect";
 import { readState, type StateOptions } from "../../services/state-store.ts";
 import { type State } from "../../domain/state/state-schema.ts";
@@ -31,16 +32,23 @@ export type CommandSnapshot = {
 };
 
 /**
- * Snapshots `state`. The registered sources are the only part of the document the catalog depends
- * on, so a snapshot of a document with the same sources as `previous` shares its source
- * inspection and catalog instead of resolving them again.
+ * Whether two documents give the same catalog: the registered sources and the switched-on tools,
+ * which decide the built-in skills, are the only parts of the document it depends on.
+ */
+const sameCatalogInputs = (left: State, right: State) =>
+  left.data.sources === right.data.sources &&
+  enabledToolsOf(left.data).join() === enabledToolsOf(right.data).join();
+
+/**
+ * Snapshots `state`. A snapshot of a document with the same catalog inputs as `previous` shares
+ * its source inspection and catalog instead of resolving them again.
  */
 export const makeCommandSnapshot = Effect.fnUntraced(function* (
   state: State,
   previous?: CommandSnapshot,
 ) {
   const projectInspections = yield* Effect.cached(inspectProjects(state));
-  if (previous !== undefined && previous.state.data.sources === state.data.sources)
+  if (previous !== undefined && sameCatalogInputs(previous.state, state))
     return {
       state,
       sourceInspections: previous.sourceInspections,
@@ -55,7 +63,8 @@ export const makeCommandSnapshot = Effect.fnUntraced(function* (
 /**
  * Holds the running invocation's snapshot so a command and the host's rendering share one decoded
  * document and one catalog. A write to the state document makes the held snapshot stale; a stale
- * snapshot is never returned as current, only offered for its catalog when the sources still match.
+ * snapshot is never returned as current, only offered for its catalog when the sources and the
+ * switched-on tools still match.
  */
 export type SnapshotCell = {
   /** The held snapshot, unless a write has outdated it. */
@@ -110,7 +119,7 @@ export const readInvocationSnapshot = Effect.fnUntraced(function* (stateOptions:
 
 /**
  * Snapshots the document a writer session holds, sharing the catalog with the invocation's last
- * snapshot when the registered sources did not change.
+ * snapshot when the registered sources and the switched-on tools did not change.
  */
 export const writerInvocationSnapshot = Effect.fnUntraced(function* (state: State) {
   const cell = yield* Effect.serviceOption(InvocationSnapshot);

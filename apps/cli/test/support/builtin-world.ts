@@ -5,6 +5,7 @@ import { Effect } from "effect";
 import { afterEach, expect } from "vitest";
 import { runTackInProcess } from "./host-runner.ts";
 import { decodeEnvelope, runTack, type TackRun } from "./tack-process.ts";
+import { switchedOffBuiltInSkills } from "../../src/domain/tools/tools.ts";
 
 const roots: Array<string> = [];
 
@@ -15,14 +16,17 @@ afterEach(() => {
 /** Whether a {@link builtinWorld} runs `tack` as a child process or in the test process. */
 export type TackRunner = "process" | "in-process";
 
-/** The bundled skills that every catalog lists. */
+/**
+ * The bundled skills a catalog lists with every tool off, as in a world no `init` switched one on:
+ * the skills of a switched-off tool, such as docs' figure skill, are left out.
+ */
 export const builtinSkills = [
   "author-tack-profiles",
   "manage-tack-sources",
   "prepare-tack-checkout",
   "use-tack",
   "write-reader-figures",
-] as const;
+].filter((name) => switchedOffBuiltInSkills([]).includes(name) === false);
 
 /**
  * A throwaway home and state with the Claude Code, Codex and Cursor adapters enabled and no source

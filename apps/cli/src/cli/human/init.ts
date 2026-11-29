@@ -10,6 +10,7 @@ import type { HumanView } from "./human-view.ts";
 import { handMadeLines } from "./hand-made.ts";
 import { attentionOf, repeatedByRows, unitSections, workOf } from "./plan.ts";
 import type { Style } from "./style.ts";
+import { toolIds } from "../../domain/tools/tools.ts";
 import { cell, wrapText } from "./text.ts";
 import {
   diagnosticLines,
@@ -38,6 +39,22 @@ const detectionCells = ({ adapters }: InitPlan, style: Style) =>
           found === true ? undefined : style.dim,
         ),
       );
+
+/** Each tool, on or off once the run applied. */
+const toolCells = ({ tools }: InitPlan, applied: InitApplication) =>
+  toolIds.map((tool, index) =>
+    cell(
+      `${tool} ${tools.enabled.includes(tool) || applied.toolsEnabled.includes(tool) ? "on" : "off"}${index < toolIds.length - 1 ? "," : ""}`,
+    ),
+  );
+
+/** What the run switched on, and why when init detected it. */
+const switchedText = ({ tools }: InitPlan, applied: InitApplication) =>
+  applied.toolsEnabled.length === 0
+    ? []
+    : [
+        `Switched on ${applied.toolsEnabled.join(", ")}${tools.source === "detected" ? ": its reader is installed" : ""}.`,
+      ];
 
 /** What the run linked, by kind, what it removed and what failed. */
 const linkedText = (applied: ReconciliationApplyResult | null) => {
@@ -73,6 +90,7 @@ const statement = (plan: InitPlan, applied: InitApplication, attention: number, 
     ...(applied.adaptersEnabled.length === 0
       ? []
       : [`Enabled ${applied.adaptersEnabled.join(", ")}.`]),
+    ...switchedText(plan, applied),
     ...linkedText(applied.user.resources),
   ];
   return [
@@ -116,7 +134,13 @@ export const renderInit: HumanView<"init"> = (envelope, payloads, style) => {
     wrapText(statement(plan, applied, attention, style), style.width).map((line) =>
       style.dim(line),
     ),
-    factRows([["found", detectionCells(plan, style)]], style),
+    factRows(
+      [
+        ["found", detectionCells(plan, style)],
+        ["tools", toolCells(plan, applied)],
+      ],
+      style,
+    ),
     ...(resources === null || (work === 0 && attention === 0)
       ? []
       : unitSections(resources, applied.user.resources ?? undefined, style)),

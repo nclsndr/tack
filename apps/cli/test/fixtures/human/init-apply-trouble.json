@@ -1,6 +1,7 @@
 {
   "applied": {
     "adaptersEnabled": ["cursor"],
+    "toolsEnabled": ["docs"],
     "kind": "init-application",
     "state": "created",
     "user": {
@@ -139,6 +140,12 @@
       "enabled": [],
       "source": "detected",
       "toEnable": ["cursor"]
+    },
+    "tools": {
+      "enabled": [],
+      "toEnable": ["docs"],
+      "source": "detected",
+      "docsReader": "found"
     },
     "handMade": [
       {

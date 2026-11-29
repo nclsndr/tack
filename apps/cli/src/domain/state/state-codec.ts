@@ -71,6 +71,9 @@ export const encodeState = (input: State): Effect.Effect<State, Schema.SchemaErr
       format: state.format,
       data: {
         enabledAdapters: [...state.data.enabledAdapters].sort(compareCodeUnits),
+        ...(state.data.enabledTools === undefined
+          ? {}
+          : { enabledTools: [...state.data.enabledTools].sort(compareCodeUnits) }),
         sources: byKey(state.data.sources, (source) => source.id),
         ...(state.data.profileApplications === undefined
           ? {}

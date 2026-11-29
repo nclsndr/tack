@@ -1,5 +1,5 @@
 import { skillText } from "../../../test/support/source-tree.ts";
-import { withStateFixture } from "../../../test/support/state-fixture.ts";
+import { mutateStateFixture, withStateFixture } from "../../../test/support/state-fixture.ts";
 import { inspectSourcesAt, resolveCatalogAt } from "../../../test/support/snapshot-helpers.ts";
 
 import { catalogReport } from "../../domain/sources/catalog-report.ts";
@@ -18,7 +18,7 @@ import {
   SourceStorageError,
   SourceValidationError,
 } from "./source.ts";
-import { readState, StateStore } from "../../services/state-store.ts";
+import { initializeState, readState, StateStore } from "../../services/state-store.ts";
 
 const declarationFileName = "tack.yaml";
 const stateFileName = "state.json";
@@ -68,6 +68,51 @@ const createSource = Effect.fnUntraced(function* (
 });
 
 it.layer(LiveTestLayer)("source registration", (sourceIt) => {
+  sourceIt.effect(
+    "leaves a switched-off tool's built-in skill out of the catalog, keeping each entry's own excludes",
+    () =>
+      withStateFixture(({ options, root }) =>
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          const random = yield* SecureRandom.SecureRandom;
+          const builtinPath = yield* createSource(
+            root,
+            "builtin",
+            "version: 1\nname: tack\nskills:\n  - path: skills\n    exclude: [draft/]\n  - odd\n",
+          );
+          for (const name of ["use-tack", "draft", "write-reader-figures"]) {
+            yield* fs.makeDirectory(path.join(builtinPath, "skills", name), { recursive: true });
+            yield* fs.writeFileString(
+              path.join(builtinPath, "skills", name, "SKILL.md"),
+              skillText(name, { description: `The ${name} skill.`, body: "" }),
+            );
+          }
+          const builtin = {
+            canonicalPath: yield* fs.realPath(builtinPath),
+            id: "00000000-0000-4000-8000-000000000010",
+          };
+          const builtInSkills = resolveCatalogAt(options).pipe(
+            Effect.provideService(Source, makeSourceService(random, fs, path, [builtin])),
+            Effect.map((catalog) =>
+              catalog.entries.flatMap((entry) =>
+                entry.address.sourceRegistrationId === builtin.id ? [entry.address.name] : [],
+              ),
+            ),
+          );
+
+          yield* initializeState(options);
+          // Docs is off: its skill is excluded beside the entry's own exclude, and `odd` stays.
+          expect(yield* builtInSkills).toEqual(["use-tack"]);
+          yield* mutateStateFixture(options, (state) => ({
+            ...state,
+            data: { ...state.data, enabledTools: ["docs"] },
+          }));
+          expect(yield* builtInSkills).toEqual(["use-tack", "write-reader-figures"]);
+        }),
+      ),
+  );
+
   sourceIt.effect("reports declared, reserved, and clashing source labels", () =>
     withStateFixture(({ options, root }) =>
       Effect.gen(function* () {

@@ -3,6 +3,9 @@ import type { HandMadeEntry } from "../../domain/agents/hand-made-entry.ts";
 import { agentAdapterIds } from "../../domain/agents/agent-adapter.ts";
 import type { AgentAdapterId } from "../../domain/agents/agent-adapter-schema.ts";
 import type { AgentDetection } from "../../domain/setup/machine-init-schema.ts";
+import type { State } from "../../domain/state/state-schema.ts";
+import { enabledToolsOf, switchOn, type ToolId } from "../../domain/tools/tools.ts";
+import { Installation } from "../../services/installation.ts";
 import {
   initializeState,
   resolveStateDirectory,
@@ -68,10 +71,18 @@ const foundAdapters = (detection: ReadonlyArray<AgentDetection>) =>
  */
 export const agentsFoundIn = (home: string) => detectAgents(home).pipe(Effect.map(foundAdapters));
 
+/** The state with `tools` switched on beside its own; a state that switches none on records none. */
+const withToolsOn = (state: State, tools: ReadonlyArray<ToolId>): State => {
+  const enabledTools = switchOn(enabledToolsOf(state.data), tools);
+  return enabledTools.length === 0 ? state : { ...state, data: { ...state.data, enabledTools } };
+};
+
 /** What one `tack init` asks for. */
 export type MachineInitRequest = {
   /** The adapters `--adapter` named; they replace detection. Absent, detection decides. */
   readonly adapters?: ReadonlyArray<AgentAdapterId>;
+  /** The tools `--tool` named; they replace detection. Absent, detection decides. */
+  readonly tools?: ReadonlyArray<ToolId>;
   readonly cwd: string;
 };
 
@@ -87,7 +98,13 @@ export type MachineInitPlan = {
     readonly detection: ReadonlyArray<AgentDetection>;
     readonly source: "detected" | "requested";
   };
-  /** The user sync of the state once the adapters are enabled. */
+  readonly tools: {
+    readonly enabled: ReadonlyArray<ToolId>;
+    readonly toEnable: ReadonlyArray<ToolId>;
+    readonly source: "detected" | "requested";
+    readonly docsReader: "found" | "missing";
+  };
+  /** The user sync of the state once the adapters are enabled and the tools on. */
   readonly sync: SyncPlan;
   readonly handMade: ReadonlyArray<HandMadeEntry>;
 };
@@ -96,6 +113,7 @@ export type MachineInitPlan = {
 type MachineInitApplication = {
   readonly state: "created" | "existed";
   readonly adaptersEnabled: ReadonlyArray<AgentAdapterId>;
+  readonly toolsEnabled: ReadonlyArray<ToolId>;
   readonly sync: SyncApplication;
 };
 
@@ -106,8 +124,9 @@ export type MachineInitExecution = {
 };
 
 /**
- * Plans the setup from `snapshot`: the adapters to enable, the user sync of the state once they are
- * enabled, and the hand-made entries in their user folders. It writes nothing.
+ * Plans the setup from `snapshot`: the adapters to enable, the tools to switch on (docs when its
+ * reader is installed, unless `--tool` names them), the user sync of the state once both are on,
+ * and the hand-made entries in their user folders. It writes nothing.
  */
 const planMachineInit = Effect.fnUntraced(function* (
   stateOptions: StateOptions,
@@ -129,6 +148,13 @@ const planMachineInit = Effect.fnUntraced(function* (
   const wanted = request.adapters ?? foundAdapters(detection);
   const enabling = yield* enableAdaptersIn(snapshot.state, wanted);
   const adapters = enabling.state.data.enabledAdapters;
+  const engine = yield* (yield* Installation).readerEngine;
+  const docsReader = engine._tag === "missing" ? "missing" : "found";
+  const toolsBefore = enabledToolsOf(snapshot.state.data);
+  const switched = withToolsOn(
+    enabling.state,
+    request.tools ?? (docsReader === "found" ? ["docs"] : []),
+  );
   const sync = yield* planSync(
     stateOptions,
     {
@@ -138,7 +164,7 @@ const planMachineInit = Effect.fnUntraced(function* (
       noDocs: false,
       selector: { _tag: "user" },
     },
-    yield* makeCommandSnapshot(enabling.state, snapshot),
+    yield* makeCommandSnapshot(switched, snapshot),
   );
   return {
     home: user.canonicalPath,
@@ -150,6 +176,14 @@ const planMachineInit = Effect.fnUntraced(function* (
       detection,
       source: request.adapters === undefined ? "detected" : "requested",
     },
+    tools: {
+      enabled: toolsBefore,
+      toEnable: enabledToolsOf(switched.data).filter(
+        (tool) => toolsBefore.includes(tool) === false,
+      ),
+      source: request.tools === undefined ? "detected" : "requested",
+      docsReader,
+    },
     sync,
     handMade: yield* observeHandMadeEntries(snapshot.state.data.links, user, adapters),
   } satisfies MachineInitPlan;
@@ -157,7 +191,8 @@ const planMachineInit = Effect.fnUntraced(function* (
 
 /**
  * Sets up this machine: the state, the agents found in the operator home (or the ones requested),
- * and their user links, which on a new machine are the built-in skills. It creates the state when
+ * the tools (docs when its reader is installed, or the ones requested) and their user links, which
+ * on a new machine are the built-in skills. It creates the state when
  * absent, then, under one writer session, plans from what it finds, enables the adapters and applies
  * the user sync. A rerun on a set-up machine writes nothing. Sources, projects and picks are never
  * touched, and hand-made entries are only reported.
@@ -177,11 +212,16 @@ export const runMachineInit = Effect.fn("setup.runMachineInit")(function* (
       );
       if (plan.adapters.toEnable.length > 0)
         yield* writer.checkpoint((state) => enableAdaptersIn(state, plan.adapters.toEnable));
+      if (plan.tools.toEnable.length > 0)
+        yield* writer.checkpoint((state) =>
+          Effect.succeed({ state: withToolsOn(state, plan.tools.toEnable), value: undefined }),
+        );
       const execution: MachineInitExecution = {
         plan,
         applied: {
           state: initialization.alreadyInitialized === true ? "existed" : "created",
           adaptersEnabled: plan.adapters.toEnable,
+          toolsEnabled: plan.tools.toEnable,
           sync: yield* applySyncPlan(writer, plan.sync),
         },
       };

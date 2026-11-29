@@ -6,6 +6,7 @@ import { ProjectPathSchema, ProjectRecordSchema } from "../projects/project-sche
 import { SelectableAddressSchema } from "../sources/catalog-schema.ts";
 import { SourceRegistrationSchema } from "../sources/source-schema.ts";
 import { EnabledAdaptersSchema } from "../agents/agent-adapter-schema.ts";
+import { EnabledToolsSchema } from "../tools/tools.ts";
 import {
   LinkEvidenceSchema,
   LinkRecordsSchema,
@@ -135,6 +136,8 @@ const JournalSchema = Schema.Array(JournalEntrySchema).check(
  */
 const StateDataSchema = Schema.Struct({
   enabledAdapters: EnabledAdaptersSchema,
+  /** The tools the operator switched on; absent until one is, which shows none. */
+  enabledTools: Schema.optionalKey(EnabledToolsSchema),
   userChoices: ChoicesSchema,
   links: LinkRecordsSchema,
   journal: Schema.optionalKey(JournalSchema),

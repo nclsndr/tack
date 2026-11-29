@@ -133,3 +133,19 @@ it("accepts a bundle-provided source", () => {
 it.each([0, 2, 3])("refuses state format %i: the model holds format 1 only", (format) => {
   expect(() => decode(withData({}, format))).toThrow();
 });
+
+it("accepts switched-on tools, and a state that records none", () => {
+  expect(decode(withData({ enabledTools: ["docs", "scripts"] })).data.enabledTools).toEqual([
+    "docs",
+    "scripts",
+  ]);
+  expect(decode(withData({})).data.enabledTools).toBeUndefined();
+});
+
+it.each([
+  [["scripts", "docs"], "Enabled tools must use canonical code-unit ordering."],
+  [["docs", "docs"], "Enabled tools must be unique."],
+  [["plugins"], 'Expected "docs" | "scripts"'],
+])("refuses switched-on tools %j", (enabledTools, message) => {
+  expect(() => decode(withData({ enabledTools }))).toThrow(message);
+});

@@ -37,6 +37,7 @@ import type {
 import { SourceCheckReportSchema } from "../../domain/sources/source-check.ts";
 import { mutateState, type StateMutation, type StateOptions } from "../../services/state-store.ts";
 import { type State } from "../../domain/state/state-schema.ts";
+import { enabledToolsOf, switchedOffBuiltInSkills } from "../../domain/tools/tools.ts";
 import { compareCodeUnits } from "../../domain/identity/ordering.ts";
 import { discoverSourceDocs } from "./resource-declarations.ts";
 import { kindFoldersAt, undeclaredFoldersMessage } from "./undeclared-folders.ts";
@@ -713,6 +714,35 @@ export const prospectiveSourceLabel = (
   return resolved?.labelOrigin === "clashing" ? undefined : resolved?.label;
 };
 
+/**
+ * The built-in source's declaration without the skills of the tools a state leaves off: each one
+ * becomes an exclude of every skills entry, so the catalog, selection and sync never see it. The
+ * built-in `tack.yaml` declares its skills as folder entries, which this keeps.
+ */
+const withoutSkills = (
+  inspection: DeclaredSourceInspection,
+  names: ReadonlyArray<string>,
+): DeclaredSourceInspection => {
+  const skills = inspection.status === "healthy" ? inspection.declaration.skills : undefined;
+  if (inspection.status === "unhealthy" || names.length === 0 || Array.isArray(skills) === false)
+    return inspection;
+  const excluded = names.map((name) => `${name}/`);
+  return {
+    ...inspection,
+    declaration: {
+      ...inspection.declaration,
+      skills: skills.map((entry: unknown) =>
+        Predicate.isObject(entry)
+          ? {
+              ...entry,
+              exclude: [...(Array.isArray(entry["exclude"]) ? entry["exclude"] : []), ...excluded],
+            }
+          : entry,
+      ),
+    },
+  };
+};
+
 /** Inspects sources retained by one validated state snapshot, keeping healthy declarations. */
 export const inspectSources = Effect.fnUntraced(function* (state: State) {
   const sourceService = yield* Source;
@@ -739,7 +769,10 @@ export const inspectSources = Effect.fnUntraced(function* (state: State) {
         Effect.map((inspection): DeclaredSourceInspection =>
           builtInSources.find((builtin) => builtin.canonicalPath === registration.canonicalPath) !==
           undefined
-            ? { ...inspection, origin: "builtin" }
+            ? withoutSkills(
+                { ...inspection, origin: "builtin" },
+                switchedOffBuiltInSkills(enabledToolsOf(state.data)),
+              )
             : inspection,
         ),
       ),

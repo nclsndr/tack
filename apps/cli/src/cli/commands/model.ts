@@ -1,3 +1,4 @@
+import type { ToolId } from "../../domain/tools/tools.ts";
 import { Record, Schema } from "effect";
 import { NextCommandsSchema } from "../../domain/hints/next-commands.ts";
 import { commandDeclarations, type CommandDeclaration } from "./declarations.ts";
@@ -121,6 +122,8 @@ export type Invocation =
       readonly _tag: "init";
       /** The adapters `--adapter` named, replacing detection; absent when none was given. */
       readonly adapters?: ReadonlyArray<AgentAdapterId>;
+      /** The tools `--tool` named, replacing detection; absent when none was given. */
+      readonly tools?: ReadonlyArray<ToolId>;
     }
   | {
       readonly _tag: "import-add";

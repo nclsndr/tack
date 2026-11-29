@@ -54,6 +54,7 @@ const machineInitOutcome = ({ plan, applied }: MachineInitExecution): PublicOutc
         stateDirectory: plan.stateDirectory,
         state: plan.state,
         adapters: plan.adapters,
+        tools: plan.tools,
         user: sync.plan,
         handMade: plan.handMade,
       }),
@@ -63,6 +64,7 @@ const machineInitOutcome = ({ plan, applied }: MachineInitExecution): PublicOutc
         kind: "init-application",
         state: applied.state,
         adaptersEnabled: applied.adaptersEnabled,
+        toolsEnabled: applied.toolsEnabled,
         user: sync.applied,
       }),
     ),
@@ -79,6 +81,7 @@ export const initRoutes: RoutesFor<"init"> = {
           runMachineInit(stateOptions, {
             cwd,
             ...(invocation.adapters === undefined ? {} : { adapters: invocation.adapters }),
+            ...(invocation.tools === undefined ? {} : { tools: invocation.tools }),
           }),
         ),
         Effect.tap(() => afterSync(stateOptions, true)),

@@ -70,7 +70,6 @@ it.each(locations)(
       "prepare-tack-checkout",
       "use-tack",
       "use-tack",
-      "write-reader-figures",
     ]);
     expect(resources.filter(({ sourcePath }) => sourcePath === source)).toHaveLength(1);
     expect(resources.filter(({ sourcePath }) => sourcePath !== source)).toHaveLength(

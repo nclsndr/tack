@@ -32,10 +32,10 @@ describe("init view", () => {
     );
     const { flatText, hints } = render(fresh);
     expect(flatText).toContain(
-      `Created ~/.tack. Enabled claude, codex. Linked ${links} skills at user scope.`,
+      `Created ~/.tack. Enabled claude, codex. Switched on docs: its reader is installed. Linked ${links} skills at user scope.`,
     );
     expect(flatText).toContain(
-      "found claude ~/.claude, codex ~/.codex, cursor not found (~/.cursor)",
+      "found claude ~/.claude, codex ~/.codex, cursor not found (~/.cursor) tools docs on, scripts off",
     );
     expect(flatText).toContain("applied create .claude/skills/use-tack");
     expect(flatText).toContain(
@@ -105,6 +105,7 @@ describe("init view", () => {
       ...plan,
       state: "exists",
       adapters: { ...plan.adapters, enabled: plan.adapters.toEnable, toEnable: [] },
+      tools: { ...plan.tools, enabled: plan.tools.toEnable, toEnable: [] },
       user: { ...plan.user, resources: null },
     };
     const again = {
@@ -114,6 +115,7 @@ describe("init view", () => {
         ...applied,
         state: "existed",
         adaptersEnabled: [],
+        toolsEnabled: [],
         user: { ...applied.user, resources: null },
       },
       next: ["tack doctor"],
@@ -131,11 +133,13 @@ describe("init view", () => {
           ...conflicted,
           state: "exists",
           adapters: { ...conflicted.adapters, enabled: ["cursor"], toEnable: [] },
+          tools: { ...conflicted.tools, enabled: ["docs"], toEnable: [] },
         },
         applied: {
           ...applied,
           state: "existed",
           adaptersEnabled: [],
+          toolsEnabled: [],
           user: { ...applied.user, resources: { ...applied.user.resources, units: [] } },
         },
       }).flatText,

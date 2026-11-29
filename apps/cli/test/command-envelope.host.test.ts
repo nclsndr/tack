@@ -996,11 +996,11 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
             onExcessProperty: "error",
           });
           const facts = decodeReport(catalog.result);
+          // Four built-in skills: the docs figure skill stays out while docs is off.
           expect(facts.resources.map((resource) => resource.kind).sort()).toEqual([
             "command",
             "context",
             "script",
-            "skill",
             "skill",
             "skill",
             "skill",

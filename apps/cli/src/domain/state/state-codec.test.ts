@@ -320,3 +320,15 @@ it.effect("refuses a state that its own schema rejects instead of writing it", (
     expect(yield* failsEncoding(Object.assign(emptyState(), { format: 3 }))).toBe(true);
   }),
 );
+
+it.effect(
+  "keeps the switched-on tools through a round trip, and records none when none is on",
+  () =>
+    Effect.gen(function* () {
+      const document = yield* encodeState(withData({ enabledTools: ["docs", "scripts"] }));
+
+      expect(document.data.enabledTools).toEqual(["docs", "scripts"]);
+      expect(yield* decodeState(JSON.parse(JSON.stringify(document)))).toEqual(document);
+      expect("enabledTools" in (yield* encodeState(emptyState())).data).toBe(false);
+    }),
+);

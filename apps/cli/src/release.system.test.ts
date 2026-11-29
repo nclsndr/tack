@@ -1,3 +1,4 @@
+import { switchedOffBuiltInSkills } from "./domain/tools/tools.ts";
 import { afterAll, expect, it } from "vitest";
 import {
   cp,
@@ -220,7 +221,10 @@ it("builds a movable release from a clean export and runs its complete flow", as
   expect(json(invoke(["catalog"]))["classification"]).toBe("success");
   expect(json(invoke(["adapter", "enable", "claude"]))["classification"]).toBe("success");
   expect(json(invoke(["sync", "--user", "--apply"]))["classification"]).toBe("success");
-  for (const name of builtinSkillNames)
+  // Docs is off in this state, so its figures skill is not linked.
+  for (const name of builtinSkillNames.filter(
+    (skill) => switchedOffBuiltInSkills([]).includes(skill) === false,
+  ))
     expect((await lstat(join(home, ".claude/skills", name))).isSymbolicLink()).toBe(true);
 
   const fixture = join(scratch, "fixture");

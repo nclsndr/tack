@@ -9,6 +9,8 @@ import { InitApplicationSchema, InitPlanSchema } from "../src/domain/setup/machi
 import type { PublicEnvelope } from "../src/cli/envelope/public-outcome.ts";
 import { Source } from "../src/features/sources/source.ts";
 import { builtInSource } from "../src/release.ts";
+import type { ReaderEngine } from "../src/domain/self/reader-engine.ts";
+import { Installation } from "../src/services/installation.ts";
 
 const pipe: TerminalContextShape = {
   columns: 120,
@@ -37,7 +39,10 @@ const appliedOf = (envelope: PublicEnvelope) =>
  * A temporary machine whose home holds the given folders and no Tack state yet. `json` and `text`
  * run `tack` against it from its home, with an explicit state directory.
  */
-const machine = Effect.fnUntraced(function* (folders: ReadonlyArray<string>) {
+const machine = Effect.fnUntraced(function* (
+  folders: ReadonlyArray<string>,
+  readerEngine: ReaderEngine = { _tag: "included" },
+) {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const root = yield* fileSystem.realPath(
@@ -58,7 +63,14 @@ const machine = Effect.fnUntraced(function* (folders: ReadonlyArray<string>) {
       git: outsideRepositoryGit,
       env: { HOME: home },
       ...(terminal === undefined ? {} : { terminal }),
-    }).pipe(Effect.provideService(Source, { ...source, builtInSources: [builtInSource] }));
+    }).pipe(
+      Effect.provideService(Source, { ...source, builtInSources: [builtInSource] }),
+      Effect.provideService(Installation, {
+        kind: "source",
+        readerEngine: Effect.succeed(readerEngine),
+        crashPoint: () => Effect.void,
+      }),
+    );
   return {
     at,
     fileSystem,
@@ -76,7 +88,7 @@ it.layer(LiveTestLayer)("tack init", (initIt) => {
       const { at, fileSystem, state, text } = yield* machine([".claude/skills/my-own", ".agents"]);
       const output = yield* text(["init"]);
       expect(output.replaceAll(/\s+/g, " ")).toContain(
-        `Created ${state}. Enabled claude, codex. Linked ${linkedPerAdapter * 2} skills at user scope.`,
+        `Created ${state}. Enabled claude, codex. Switched on docs: its reader is installed. Linked ${linkedPerAdapter * 2} skills at user scope.`,
       );
       expect(output).toContain("applied  create  .claude/skills/use-tack");
       expect(output).toContain("Hand-made, left untouched\n");
@@ -124,6 +136,7 @@ it.layer(LiveTestLayer)("tack init", (initIt) => {
           ],
           source: "detected",
         },
+        tools: { enabled: [], toEnable: ["docs"], source: "detected", docsReader: "found" },
         handMade: [
           {
             adapter: "claude",
@@ -136,6 +149,7 @@ it.layer(LiveTestLayer)("tack init", (initIt) => {
       expect(appliedOf(envelope)).toMatchObject({
         state: "created",
         adaptersEnabled: ["claude", "codex"],
+        toolsEnabled: ["docs"],
         user: { kind: "sync-application" },
       });
       const plan = planOf(envelope);
@@ -155,6 +169,7 @@ it.layer(LiveTestLayer)("tack init", (initIt) => {
       expect(planOf(rerun)).toMatchObject({
         state: "exists",
         adapters: { enabled: ["claude", "codex"], toEnable: [] },
+        tools: { enabled: ["docs"], toEnable: [] },
         handMade: [{ path: at(".claude/skills/my-own") }],
       });
       expect(appliedOf(rerun)).toMatchObject({ state: "existed", adaptersEnabled: [] });
@@ -172,6 +187,47 @@ it.layer(LiveTestLayer)("tack init", (initIt) => {
         classification: "invalid-invocation",
       });
       expect(yield* fileSystem.exists(state)).toBe(false);
+    }),
+  );
+
+  initIt.effect("switches on only the tools --tool names, and never switches one off", () =>
+    Effect.gen(function* () {
+      const { at, fileSystem, json, text } = yield* machine([".claude"]);
+      const named = yield* json(["init", "--tool", "scripts"]);
+      expect(planOf(named).tools).toEqual({
+        enabled: [],
+        toEnable: ["scripts"],
+        source: "requested",
+        docsReader: "found",
+      });
+      expect(appliedOf(named)).toMatchObject({ toolsEnabled: ["scripts"] });
+      // Docs is off, so its built-in skill is not linked.
+      expect(yield* fileSystem.exists(at(".claude/skills/write-reader-figures"))).toBe(false);
+      expect(yield* text(["init", "--tool", "scripts"])).toContain("tools  docs off, scripts on");
+      // Detection adds docs beside the requested tool, which stays on, and links its skill.
+      expect(planOf(yield* json(["init"])).tools).toMatchObject({
+        enabled: ["scripts"],
+        toEnable: ["docs"],
+      });
+      expect(yield* fileSystem.readLink(at(".claude/skills/write-reader-figures"))).toContain(
+        "write-reader-figures",
+      );
+    }),
+  );
+
+  initIt.effect("leaves docs off when it finds no docs reader", () =>
+    Effect.gen(function* () {
+      const { at, fileSystem, json } = yield* machine([".claude"], { _tag: "missing" });
+      const envelope = yield* json(["init"]);
+      expect(planOf(envelope).tools).toEqual({
+        enabled: [],
+        toEnable: [],
+        source: "detected",
+        docsReader: "missing",
+      });
+      expect(appliedOf(envelope)).toMatchObject({ toolsEnabled: [] });
+      expect(yield* fileSystem.exists(at(".claude/skills/write-reader-figures"))).toBe(false);
+      expect(yield* fileSystem.readLink(at(".claude/skills/use-tack"))).toContain("use-tack");
     }),
   );
 
