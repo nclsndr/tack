@@ -1,14 +1,14 @@
 /**
  * The module hooks that give scripts on Node the script API and Bun's TypeScript dialect: the
- * published name resolves to the running Tack's API, TypeScript compiles with Rspack's SWC (a type
- * imported without `import type`, enums, decorators, TSX), an extensionless relative import finds its
- * file, and a JSON import needs no attribute. Node 22.15 and later run these hooks in the worker's
- * thread; earlier versions load this module on a hooks thread with `module.register`, so it imports
- * only Node built-ins and loads Rspack on the first TypeScript file.
+ * published name resolves to the running Tack's API, TypeScript compiles with Sucrase (a type
+ * imported without `import type`, enums, parameter properties, TSX), an extensionless relative
+ * import finds its file, and a JSON import needs no attribute. Node 22.15 and later run these hooks
+ * in the worker's thread; earlier versions load this module on a hooks thread with `module.register`.
+ * Sucrase is plain JavaScript that the package bundles, so a script needs no installed compiler.
  */
 import { existsSync, readFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
+import { transform } from "sucrase";
 
 /** What the hooks need to know: the name scripts import and the API module it stands for. */
 export type ScriptApiLoaderData = { readonly specifier: string; readonly apiUrl: string };
@@ -26,24 +26,17 @@ type LoadResult = {
 const typeScript = /\.(?:[cm]?ts|tsx)$/;
 const extensionSuffixes = [".ts", ".tsx", "/index.ts", "/index.tsx", ".js"] as const;
 
-/** Rspack's SWC, loaded on the first TypeScript file; it ships with Tack for the reader. */
-let swc: typeof import("@rspack/core").experiments.swc | undefined;
-const loadSwc = () =>
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- `require` is untyped; the import type names the module it loads.
-  (swc ??= (createRequire(import.meta.url)("@rspack/core") as typeof import("@rspack/core"))
-    .experiments.swc);
-
-/** Compiles one TypeScript module to JavaScript, keeping its imports as written. */
+/**
+ * Compiles one TypeScript module to JavaScript, keeping its imports as written and its syntax as
+ * modern as the runtime reads it: only types, enums, parameter properties and JSX are rewritten.
+ */
 export const compileTypeScript = (source: string, path: string): string =>
-  loadSwc().transformSync(source, {
-    filename: path,
-    jsc: {
-      parser: { syntax: "typescript", tsx: path.endsWith("x"), decorators: true },
-      target: "es2022",
-      transform: { react: { runtime: "automatic" }, legacyDecorator: true },
-    },
-    module: { type: "es6" },
-    isModule: true,
+  transform(source, {
+    filePath: path,
+    transforms: path.endsWith("x") ? ["typescript", "jsx"] : ["typescript"],
+    jsxRuntime: "automatic",
+    production: true,
+    disableESTransforms: true,
   }).code;
 
 /** The file an extensionless relative import names, trying the extensions Bun would. */
