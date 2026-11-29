@@ -7,6 +7,12 @@ import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { agentMarkers } from "../../src/cli/human/terminal-context.ts";
 import {
+  gitReach,
+  noDestinationRefusal,
+  refusalOutsideTemporary,
+  withoutGitVariables,
+} from "./git-isolation.ts";
+import {
   PublicEnvelopeSchema,
   type PublicEnvelope,
 } from "../../src/cli/envelope/public-outcome.ts";
@@ -217,10 +223,12 @@ export const expectProcessSuccess = (result: {
 };
 
 /**
- * Git without the machine's configuration and with a fixed identity: a system git-lfs filter, a
- * default branch or a signing rule of the operator must not touch a fixture repository.
+ * Git without the machine's configuration, without any inherited `GIT_*` variable and with a fixed
+ * identity: a system git-lfs filter, a default branch, a signing rule of the operator, or a
+ * `GIT_DIR` that a hook or `git rebase --exec` exported must not touch a fixture repository.
  */
-const gitEnvironment = {
+const gitEnvironment = () => ({
+  ...withoutGitVariables(),
   GIT_CONFIG_NOSYSTEM: "1",
   GIT_CONFIG_GLOBAL: "/dev/null",
   GIT_LFS_SKIP_SMUDGE: "1",
@@ -228,11 +236,48 @@ const gitEnvironment = {
   GIT_AUTHOR_EMAIL: "fixture@example.com",
   GIT_COMMITTER_NAME: "Fixture",
   GIT_COMMITTER_EMAIL: "fixture@example.com",
-};
+});
 
-/** Runs Git against an isolated fixture and requires a zero exit status. */
+/** Why this Git command must not run, or `undefined` when it stays inside the temporary folder. */
+const gitRefusal = Effect.fnUntraced(function* (cwd: string, arguments_: ReadonlyArray<string>) {
+  const reach = gitReach(arguments_);
+  switch (reach._tag) {
+    case "local":
+      return undefined;
+    case "no-destination":
+      return noDestinationRefusal;
+    case "locations":
+      return refusalOutsideTemporary(reach.verb, reach.locations);
+    case "remote-or-location": {
+      const remote = yield* runProcess(
+        "git",
+        ["remote", "get-url", "--push", "--all", reach.name],
+        {
+          cwd,
+          environment: gitEnvironment(),
+        },
+      );
+      const locations =
+        remote.exitCode === ChildProcessSpawner.ExitCode(0)
+          ? remote.stdout.split("\n").filter((line) => line !== "")
+          : [reach.name];
+      return refusalOutsideTemporary("pushes to", locations);
+    }
+    default: {
+      const exhaustive: never = reach;
+      return exhaustive;
+    }
+  }
+});
+
+/**
+ * Runs Git against an isolated fixture and requires a zero exit status. It refuses a push, a
+ * remote or a clone whose location is not a local folder under the temporary directory.
+ */
 export const runGit = Effect.fnUntraced(function* (cwd: string, arguments_: ReadonlyArray<string>) {
-  const result = yield* runProcess("git", arguments_, { cwd, environment: gitEnvironment });
+  const refusal = yield* gitRefusal(cwd, arguments_);
+  if (refusal !== undefined) return yield* Effect.die(new Error(refusal));
+  const result = yield* runProcess("git", arguments_, { cwd, environment: gitEnvironment() });
   expectProcessSuccess(result);
   return result;
 });

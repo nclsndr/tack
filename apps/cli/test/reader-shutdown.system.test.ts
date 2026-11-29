@@ -3,7 +3,7 @@ import { createConnection, createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
-import { runTackSync, sourceEntrypoint, tackEnvironment } from "./support/tack-process.ts";
+import { git, runTackSync, sourceEntrypoint, tackEnvironment } from "./support/tack-process.ts";
 
 async function until(check: () => boolean | Promise<boolean>, description: string) {
   const deadline = Date.now() + 20_000;
@@ -119,8 +119,7 @@ it.each<Stop>([
     );
     const isolation = { home, state, temporary };
     const env = tackEnvironment(isolation);
-    const git = Bun.spawnSync(["git", "init", project], { env });
-    expect(git.exitCode).toBe(0);
+    await git(project, ["init", "--quiet"]);
     await writeFile(
       join(source, "tack.yaml"),
       "version: 1\nname: source\ndocs:\n  - name: handbook\n    path: knowledge\n",
