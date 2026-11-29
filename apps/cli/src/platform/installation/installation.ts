@@ -6,6 +6,7 @@ import {
   linkedBuiltIns,
   packageRun,
   pruneBuiltIns,
+  readerEngine,
 } from "../../release.ts";
 import { crashAtVariable, Installation } from "../../services/installation.ts";
 import { currentVersionReport } from "../../version.ts";
@@ -13,6 +14,7 @@ import { currentVersionReport } from "../../version.ts";
 /** The facts of the process's own install, read from `release.ts`. */
 export const InstallationLive = Layer.succeed(Installation, {
   kind: installKind(),
+  readerEngine: Effect.sync(readerEngine),
   // Coverage skip: only the packaged bundle, which the package gate runs, keeps built-ins copies.
   /* v8 ignore start -- @preserve */
   ...(packageRun === true

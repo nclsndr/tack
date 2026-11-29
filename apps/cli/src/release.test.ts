@@ -5,6 +5,8 @@ import {
   entryPointOf,
   installKind,
   installKindOf,
+  readerEngine,
+  readerEngineOf,
   releaseSidecar,
   resolveBuiltIns,
   resolveSidecar,
@@ -47,4 +49,14 @@ it("a worker re-runs main.ts beside this module in a source run, and the bundle'
   expect(entryPointOf("file:///package/dist/chunk-A1B2.js", "./main.js")).toBe(
     "/package/dist/main.js",
   );
+});
+
+it("finds the docs reader in a run, beside a package at its version, or missing from it", () => {
+  expect(readerEngineOf(undefined, () => "0.1.0")).toEqual({ _tag: "included" });
+  expect(readerEngineOf("@tackup/docs", () => "0.0.9")).toEqual({
+    _tag: "installed",
+    version: "0.0.9",
+  });
+  expect(readerEngineOf("@tackup/docs", () => undefined)).toEqual({ _tag: "missing" });
+  expect(readerEngine()).toEqual({ _tag: "included" });
 });

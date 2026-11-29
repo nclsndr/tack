@@ -3,6 +3,7 @@ import {
   existsSync,
   mkdirSync,
   readdirSync,
+  readFileSync,
   readlinkSync,
   realpathSync,
   renameSync,
@@ -12,7 +13,8 @@ import {
 } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { InstallKind } from "./domain/self/upgrade-guide.ts";
+import type { InstallKind } from "./domain/self/packages.ts";
+import type { ReaderEngine } from "./domain/self/reader-engine.ts";
 import { currentVersionReport } from "./version.ts";
 
 /**
@@ -24,6 +26,20 @@ export const installKindOf = (run: {
   readonly entryPoint: string;
 }): InstallKind =>
   run.packageRun ? (run.entryPoint.includes("/.bun/install/global/") ? "bun" : "npm") : "source";
+
+/**
+ * The docs reader engine of a run: a package build names the package that holds it, which the
+ * package manager installs beside Tack; a checkout and a compiled release include it.
+ * `installedVersion` reads that package's version, or `undefined` when it is not installed.
+ */
+export const readerEngineOf = (
+  packageName: string | undefined,
+  installedVersion: (packageName: string) => string | undefined,
+): ReaderEngine => {
+  if (packageName === undefined) return { _tag: "included" };
+  const version = installedVersion(packageName);
+  return version === undefined ? { _tag: "missing" } : { _tag: "installed", version };
+};
 
 /** Finds a file in the release, independent of the caller's directory or executable link. */
 export const resolveSidecar = (moduleUrl: string, executablePath: string, name: string): string =>
@@ -166,6 +182,42 @@ const bundleEntry = typeof __TACK_ENTRY_POINT__ === "string" ? __TACK_ENTRY_POIN
 
 /** Whether this process runs from an installed npm package rather than a checkout or a release. */
 export const packageRun = typeof __TACK_PACKAGE__ === "string";
+
+// A package build names the package that holds the docs reader engine, installed beside it.
+// oxlint-disable-next-line eslint/no-underscore-dangle -- The package build injects this constant by its reserved name.
+declare const __TACK_READER_PACKAGE__: string | undefined;
+
+/**
+ * The version of a package Node resolution finds from this module, as a global package manager
+ * installs a sibling of Tack; `undefined` when none resolves or its manifest has no version.
+ */
+// Coverage skip: only a package build, which the package gate runs, looks for the reader package.
+/* v8 ignore start -- @preserve */
+const siblingVersion = (packageName: string): string | undefined => {
+  try {
+    const manifest: unknown = JSON.parse(
+      readFileSync(fileURLToPath(import.meta.resolve(`${packageName}/package.json`)), "utf8"),
+    );
+    return typeof manifest === "object" &&
+      manifest !== null &&
+      "version" in manifest &&
+      typeof manifest.version === "string"
+      ? manifest.version
+      : undefined;
+  } catch {
+    return undefined;
+  }
+};
+/* v8 ignore stop -- @preserve */
+
+/** The docs reader engine this run finds, read again on each call. */
+export const readerEngine = (): ReaderEngine =>
+  readerEngineOf(
+    // Coverage skip: only a package build names the reader package.
+    /* v8 ignore next -- @preserve */
+    typeof __TACK_READER_PACKAGE__ === "string" ? __TACK_READER_PACKAGE__ : undefined,
+    siblingVersion,
+  );
 
 /** Whether this process is running from a compiled release. */
 export const compiledRelease = import.meta.url.includes("$bunfs");

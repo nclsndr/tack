@@ -9,7 +9,11 @@ import type { RoutesFor } from "./route.ts";
 const guide = () => {
   const { version, stamp } = currentVersionReport();
   return Installation.use((installation) =>
-    Effect.succeed(resultOutcome(upgradeGuide(installation.kind, version, stamp))),
+    installation.readerEngine.pipe(
+      Effect.map((engine) =>
+        resultOutcome(upgradeGuide(installation.kind, version, stamp, engine)),
+      ),
+    ),
   );
 };
 

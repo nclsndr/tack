@@ -179,6 +179,20 @@ const storageFailureMessage = "Tack could not safely access persisted data.";
  */
 const unresolvedTarget: Classification = "invalid-configuration";
 
+/** Reader startup failures by kind: the code each reports and who must act on it. */
+const readerStartupFailures: {
+  readonly [K in ReaderStartupError["kind"]]: {
+    readonly code: string;
+    readonly classification: Classification;
+  };
+} = {
+  configuration: { code: "reader-configuration", classification: "invalid-configuration" },
+  "not-installed": { code: "reader-not-installed", classification: "invalid-configuration" },
+  "version-mismatch": { code: "reader-version-mismatch", classification: "invalid-configuration" },
+  "port-in-use": { code: "reader-port-in-use", classification: "domain" },
+  engine: { code: "reader-startup", classification: "domain" },
+};
+
 /**
  * Docs failures by code: selection and settings problems are configuration; conditions observed in
  * the filesystem at run time are domain failures. Codes added later default to configuration.
@@ -361,15 +375,9 @@ export const errorRegistry: ErrorRegistry = {
     details: false,
   },
   ReaderStartupError: {
-    classification: (error) =>
-      error.kind === "configuration" ? "invalid-configuration" : "domain",
-    code: (error) =>
-      error.kind === "configuration"
-        ? "reader-configuration"
-        : error.kind === "port-in-use"
-          ? "reader-port-in-use"
-          : "reader-startup",
-    details: false,
+    classification: (error) => readerStartupFailures[error.kind].classification,
+    code: (error) => readerStartupFailures[error.kind].code,
+    details: (error) => (error.command === undefined ? {} : { command: error.command }),
   },
   ResourceReferenceError: {
     classification: "invalid-configuration",

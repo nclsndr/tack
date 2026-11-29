@@ -17,12 +17,22 @@ type ReaderSession = {
   readonly closed?: Effect.Effect<void, ReaderStartupError>;
 };
 
-/** An actionable startup error safe for the CLI's public diagnostics. */
+/**
+ * An actionable startup error safe for the CLI's public diagnostics. A docs reader engine that is
+ * not installed, or at another version than Tack, carries the command that installs the right one.
+ */
 export class ReaderStartupError extends Schema.TaggedError<ReaderStartupError>()(
   "ReaderStartupError",
   {
-    kind: Schema.Literals(["configuration", "port-in-use", "engine"]),
+    kind: Schema.Literals([
+      "configuration",
+      "port-in-use",
+      "engine",
+      "not-installed",
+      "version-mismatch",
+    ]),
     message: Schema.String,
+    command: Schema.optional(Schema.Array(Schema.String)),
   },
 ) {}
 

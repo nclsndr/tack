@@ -13,6 +13,8 @@ import { Git } from "../src/services/git.ts";
 import { captureStdio } from "./support/host-runner.ts";
 import { readerCacheDirectory } from "../src/features/reader/reader-cache.ts";
 import { existsSync } from "node:fs";
+import { Installation } from "../src/services/installation.ts";
+import type { ReaderEngine } from "../src/domain/self/reader-engine.ts";
 
 const unusedGit = Git.of({
   resolveCommonDirectory: () => Effect.die("Reader must not discover project registrations."),
@@ -251,4 +253,56 @@ it.effect("renders actionable reader startup failures without initializing state
       });
     }
   }),
+);
+
+it.effect.each<readonly [ReaderEngine, string, string]>([
+  [
+    { _tag: "missing" },
+    "reader-not-installed",
+    "tack docs serve needs the docs reader, which installs apart from Tack: run npm install --global @tackup/docs@",
+  ],
+  [
+    { _tag: "installed", version: "0.0.1" },
+    "reader-version-mismatch",
+    "The docs reader is @tackup/docs 0.0.1, but Tack is ",
+  ],
+])(
+  "refuses to serve with a docs reader that is %o, naming its install command, before the engine starts",
+  ([engine, code, message]) =>
+    Effect.gen(function* () {
+      const fixture = yield* hostFixture(["docs", "serve"]);
+      yield* Effect.exit(
+        runCli().pipe(
+          Effect.provideService(Reader, {
+            start: () => Effect.die("The engine must not start."),
+          }),
+          Effect.provideService(Installation, {
+            kind: "npm",
+            readerEngine: Effect.succeed(engine),
+            crashPoint: () => Effect.void,
+          }),
+          Effect.provideService(Stdio.Stdio, fixture.stdio),
+          Effect.provideService(Git, unusedGit),
+          Effect.provide(LiveTestLayer),
+        ),
+      );
+      const envelope = JSON.parse(yield* fixture.stdout);
+
+      expect(envelope).toMatchObject({
+        command: "docs serve",
+        classification: "invalid-configuration",
+        diagnostics: [
+          {
+            code,
+            message: expect.stringContaining(message),
+            details: {
+              command: ["npm", "install", "--global", expect.stringMatching(/^@tackup\/docs@/)],
+            },
+          },
+        ],
+      });
+      expect(
+        existsSync(readerCacheDirectory(fixture.root, { name: "demo", root: fixture.root })),
+      ).toBe(false);
+    }),
 );

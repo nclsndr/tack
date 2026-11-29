@@ -115,9 +115,13 @@ export const nonInteractiveTerminal = Terminal.make({
   display: () => Effect.void,
 });
 
-/** A browser install reads as an npm one, keeps no built-ins copies and never crashes on purpose. */
+/**
+ * A browser install reads as an npm one without the docs reader, keeps no built-ins copies and never
+ * crashes on purpose.
+ */
 export const browserInstallation = {
   kind: "npm",
+  readerEngine: Effect.succeed({ _tag: "missing" }),
   crashPoint: () => Effect.void,
 } satisfies Installation["Service"];
 

@@ -496,6 +496,17 @@ const cases: ReadonlyArray<Case> = [
     message: "Port 4321 is in use.",
   },
   {
+    error: new ReaderStartupError({
+      kind: "not-installed",
+      message: "Install the docs reader.",
+      command: ["npm", "install", "--global", "@tackup/docs@0.1.0"],
+    }),
+    classification: "invalid-configuration",
+    code: "reader-not-installed",
+    message: "Install the docs reader.",
+    details: { command: ["npm", "install", "--global", "@tackup/docs@0.1.0"] },
+  },
+  {
     error: new RemovalProjectNotFoundError({ projectName: "nope" }),
     classification: "invalid-configuration",
     code: "project-not-found",
