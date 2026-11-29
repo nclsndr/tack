@@ -2,7 +2,13 @@ import { spawnSync } from "node:child_process";
 import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join } from "node:path";
 import { build, type BuildOptions, type Plugin } from "esbuild";
-import { buildCommit, isShippedFile, shippedWorkspaces } from "./build-recipe.ts";
+import {
+  buildCommit,
+  isShippedFile,
+  type Lockfile,
+  lockedVersion,
+  shippedWorkspaces,
+} from "./build-recipe.ts";
 import { publishedPackageName as packageName } from "../apps/cli/src/domain/execution/published-name.ts";
 import { scriptApiDeclarations } from "../apps/cli/src/domain/execution/script-api-declarations.ts";
 import { typesStub } from "../apps/cli/src/features/execution/script-types.ts";
@@ -11,7 +17,8 @@ import { typesStub } from "../apps/cli/src/features/execution/script-types.ts";
  * Builds Tack as one plain npm package that runs on Node or Bun, into an empty directory:
  *
  * - `dist/main.js`, the CLI with `@tackup/core`, the reader's host code and the script worker inlined;
- *   every other package stays an npm dependency, pinned to the version installed here;
+ *   every other package stays an npm dependency, pinned to the version `bun.lock` resolves, and the
+ *   build refuses an install that differs from it;
  * - `dist/reader/`, the reader files Rspack compiles at serve time, with prebuilt `engine.js` and
  *   `watcher.js` process entry points (Node refuses to strip types under `node_modules`);
  * - `dist/builtins/`, the built-in source, which the CLI copies to `TACK_BUILTINS_DIR` per version;
@@ -29,6 +36,7 @@ if (output === undefined || isAbsolute(output) === false || existsSync(output) =
 const checkout = dirname(import.meta.dirname);
 
 type Manifest = {
+  readonly name?: string;
   readonly version?: string;
   readonly description?: string;
   readonly dependencies?: Readonly<Record<string, string>>;
@@ -44,7 +52,10 @@ const version = readManifest(join(checkout, "package.json")).version ?? "0.0.0";
 const commit = buildCommit(checkout, 12);
 const ahead = Number.parseInt(git(["rev-list", "--count", "origin/main..HEAD"]) || "0", 10);
 
-/** The version of a dependency installed for one workspace, which the package then pins exactly. */
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- `bun.lock` is Bun's own JSONC format; `lockedVersion` checks each entry it reads.
+const lockfile = Bun.JSONC.parse(readFileSync(join(checkout, "bun.lock"), "utf8")) as Lockfile;
+
+/** The version of a dependency installed for one workspace. */
 const installedVersion = (workspace: string, name: string) => {
   const candidates = [
     join(checkout, workspace, "node_modules"),
@@ -55,14 +66,29 @@ const installedVersion = (workspace: string, name: string) => {
   return readManifest(found).version ?? "";
 };
 
-/** Every npm dependency of the shipped workspaces, pinned, with the first workspace's version winning. */
+/**
+ * Every npm dependency of the shipped workspaces, pinned to `bun.lock`, with the first workspace's
+ * version winning.
+ */
 const dependencies = Object.fromEntries(
   shippedWorkspaces
-    .flatMap((workspace) =>
-      Object.keys(readManifest(join(checkout, workspace, "package.json")).dependencies ?? {})
+    .flatMap((workspace) => {
+      const manifest = readManifest(join(checkout, workspace, "package.json"));
+      return Object.keys(manifest.dependencies ?? {})
         .filter((name) => name.startsWith("@tackup/") === false)
-        .map((name) => [name, installedVersion(workspace, name)] as const),
-    )
+        .map(
+          (name) =>
+            [
+              name,
+              lockedVersion(
+                lockfile,
+                manifest.name ?? workspace,
+                name,
+                installedVersion(workspace, name),
+              ),
+            ] as const,
+        );
+    })
     .filter(([name], index, all) => all.findIndex(([other]) => other === name) === index)
     .sort(([left], [right]) => left.localeCompare(right)),
 );
