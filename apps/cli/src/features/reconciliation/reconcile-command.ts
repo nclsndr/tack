@@ -132,6 +132,7 @@ export const prepareReconciliation = Effect.fnUntraced(function* (
   const sourcesSkills = yield* sourcesSkillsFor({
     adapters: enabledAdapters,
     state,
+    userLinks,
     sources: yield* snapshot.sourceInspections,
     selections: plannedResolutions,
     stateDirectory: yield* resolveStateDirectory(stateOptions),

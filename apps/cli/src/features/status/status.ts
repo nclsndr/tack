@@ -705,6 +705,7 @@ export const statusFromSnapshot = Effect.fn("status.statusFromSnapshot")(functio
   const sourcesSkills = yield* sourcesSkillsFor({
     adapters: state.data.enabledAdapters,
     state,
+    userLinks,
     sources: sourceInspections,
     selections: namespaces.filter((namespace) => namespace.lifecycle === "active"),
     stateDirectory,

@@ -1,7 +1,11 @@
 import { Effect, FileSystem, Path } from "effect";
 import { choiceNamespaceIdentity, type Namespace } from "../../domain/choices/choice-schema.ts";
 import { selectedDependencyAddresses } from "../../domain/choices/dependency-resolution.ts";
-import { isLinkableAddress, type SkillCatalogEntry } from "../../domain/sources/catalog-schema.ts";
+import {
+  isLinkableAddress,
+  resourceAddressIdentity,
+  type SkillCatalogEntry,
+} from "../../domain/sources/catalog-schema.ts";
 import type { NamespaceDependencyResolution } from "../../domain/reconciliation/reconciliation-schema.ts";
 import {
   generatedSkillRegistrationId,
@@ -20,6 +24,8 @@ import { agentAdapterDescriptor } from "../../domain/agents/agent-adapter.ts";
 import { deliversKind } from "../../domain/agents/agent-layout.ts";
 import { StateStorageError } from "../../services/state-store.ts";
 import { fileAccessFailure } from "../file-access.ts";
+import { docsMountDirectory } from "../docs/docs-resource.ts";
+import { linkedForUser, type UserLink } from "./linked-for-user.ts";
 import type { NamespacePlanInput } from "./reconciliation.ts";
 
 /** The folder of Tack's state directory that holds the skills Tack generates. */
@@ -50,31 +56,64 @@ const skillFolder = (path: Path.Path, stateDirectory: string, namespace: Namespa
       )
     : path.join(stateDirectory, generatedFolder, "user", sourcesSkillName(namespace));
 
+/** What decides which sources one namespace links. */
+type LinkedSourcesInput = {
+  readonly adapters: ReadonlyArray<AgentAdapterId>;
+  readonly state: State;
+  readonly userLinks: ReadonlyArray<UserLink>;
+};
+
 /**
  * The registration IDs of the sources one namespace links: the source of each selected skill and
- * command, and for a project the source of each docs resource it attaches.
+ * command, and for a project the source of each docs resource it attaches. A project leaves out a
+ * resource that every adapter leaves to the user's link, as the planner does, so a source linked
+ * only for the user is in the user's skill alone.
  */
-const linkedSourceIds = (state: State, selection: NamespaceDependencyResolution) =>
-  new Set([
-    ...selectedDependencyAddresses(selection.resolution)
-      .filter(isLinkableAddress)
-      .map((address) => address.sourceRegistrationId),
-    ...(selection.namespace._tag === "project"
-      ? (docsSettingsFor(state, selection.namespace.projectName)?.attachments ?? []).map(
-          (attachment) => attachment.sourceRegistrationId,
-        )
-      : []),
+const linkedSourceIds = (
+  input: LinkedSourcesInput,
+  { namespace, resolution }: NamespaceDependencyResolution,
+) => {
+  const selected = selectedDependencyAddresses(resolution).filter(isLinkableAddress);
+  const leftToUser = input.adapters.map(
+    (adapter) =>
+      new Set(linkedForUser(selected, input.userLinks, adapter).map(resourceAddressIdentity)),
+  );
+  const linked =
+    namespace._tag === "user"
+      ? selected
+      : selected.filter((address) =>
+          leftToUser.some((forUser) => forUser.has(resourceAddressIdentity(address)) === false),
+        );
+  return new Set([
+    ...linked.map((address) => address.sourceRegistrationId),
+    ...docsMountsOf(input.state, namespace).map((mount) => mount.sourceRegistrationId),
   ]);
+};
 
-/** What the sources skill shows about one healthy source. */
+/** The docs mounts of a project, each with its path from the project root; none for the user. */
+const docsMountsOf = (state: State, namespace: Namespace) => {
+  const settings =
+    namespace._tag === "project" ? docsSettingsFor(state, namespace.projectName) : undefined;
+  return settings === undefined
+    ? []
+    : settings.attachments.map((attachment) => ({
+        sourceRegistrationId: attachment.sourceRegistrationId,
+        name: attachment.name,
+        path: `${docsMountDirectory(settings)}/${attachment.sourceRegistrationId}/${attachment.name}`,
+      }));
+};
+
+/** What the sources skill shows about one healthy source, with its docs mounts in `mounts`. */
 const skillSource = (
   inspection: Extract<SourceInspection, { status: "healthy" }>,
+  mounts: ReadonlyArray<{ readonly name: string; readonly path: string }>,
 ): SourcesSkillSource => ({
   label: inspection.label ?? inspection.registration.id,
   ...(inspection.description === undefined ? {} : { description: inspection.description }),
   path: inspection.registration.canonicalPath,
   maintainers: inspection.maintainers ?? [],
   ...(inspection.guidance === undefined ? {} : { guidance: inspection.guidance }),
+  ...(mounts.length === 0 ? {} : { docs: mounts }),
 });
 
 /**
@@ -85,18 +124,29 @@ const skillSource = (
  * @param stateDirectory - The real path of the state directory, so a link's recorded target is the
  *   path the operating system resolves it to.
  */
-const plannedSourcesSkills = (input: {
-  readonly path: Path.Path;
-  readonly state: State;
-  readonly sources: ReadonlyArray<SourceInspection>;
-  readonly selections: ReadonlyArray<NamespaceDependencyResolution>;
-  readonly stateDirectory: string;
-}): ReadonlyArray<SourcesSkill> =>
+const plannedSourcesSkills = (
+  input: LinkedSourcesInput & {
+    readonly path: Path.Path;
+    readonly sources: ReadonlyArray<SourceInspection>;
+    readonly selections: ReadonlyArray<NamespaceDependencyResolution>;
+    readonly stateDirectory: string;
+  },
+): ReadonlyArray<SourcesSkill> =>
   input.selections.flatMap(({ namespace, resolution }): ReadonlyArray<SourcesSkill> => {
-    const ids = linkedSourceIds(input.state, { namespace, resolution });
+    const ids = linkedSourceIds(input, { namespace, resolution });
+    const mounts = docsMountsOf(input.state, namespace);
     const sources = input.sources.flatMap((inspection) =>
       inspection.status === "healthy" && ids.has(inspection.registration.id)
-        ? [skillSource(inspection)]
+        ? [
+            skillSource(
+              inspection,
+              mounts.flatMap((mount) =>
+                mount.sourceRegistrationId === inspection.registration.id
+                  ? [{ name: mount.name, path: mount.path }]
+                  : [],
+              ),
+            ),
+          ]
         : [],
     );
     if (sources.length === 0) return [];
@@ -112,9 +162,9 @@ const plannedSourcesSkills = (input: {
           activation: "default",
           address: { kind: "skill", name, sourceRegistrationId: generatedSkillRegistrationId },
           dependencies: [],
-          description: sourcesSkillDescription,
+          description: sourcesSkillDescription(namespace),
           directoryPath,
-          frontmatter: { name, description: sourcesSkillDescription },
+          frontmatter: { name, description: sourcesSkillDescription(namespace) },
           projects: [],
           skillFilePath: input.path.join(directoryPath, "SKILL.md"),
           sourcePath: input.path.join(input.stateDirectory, generatedFolder),
@@ -140,6 +190,8 @@ export const sourcesSkillsFor = Effect.fnUntraced(function* (input: {
   /** The adapters the command links through; a namespace none of them links skills for gets none. */
   readonly adapters: ReadonlyArray<AgentAdapterId>;
   readonly state: State;
+  /** What a user sync links, which a project leaves to the user's link. */
+  readonly userLinks: ReadonlyArray<UserLink>;
   readonly sources: ReadonlyArray<SourceInspection>;
   readonly selections: ReadonlyArray<NamespaceDependencyResolution>;
   readonly stateDirectory: string;
