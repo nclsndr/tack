@@ -32,6 +32,11 @@ export type Route<I extends Invocation> = {
   readonly needsHome: boolean | ((invocation: I) => boolean);
   /** Set when the operation never reads Tack state, so the host resolves no state location. */
   readonly stateless?: true;
+  /**
+   * Set when the operation reads Tack state only when it can: a state location the host cannot
+   * resolve, such as with no home, leaves it no location instead of failing it.
+   */
+  readonly stateOptional?: true;
   /** Set when the operation owns interruption until its own terminal output settles. */
   readonly ownsInterruption?: true;
   readonly run: (

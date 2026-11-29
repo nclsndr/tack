@@ -1,6 +1,7 @@
 /** The payload schemas of the results the CLI itself produces: help pages and explorer sessions. */
 import { Schema } from "effect";
 import { MutationModeSchema } from "./operation-contract.ts";
+import { ToolIdSchema } from "../../domain/tools/tools.ts";
 
 /** One positional operand, in declaration order. */
 export const CommandArgumentSchema = Schema.Struct({
@@ -57,6 +58,8 @@ export const HelpPayloadSchema = Schema.Struct({
   subcommands: Schema.Array(
     Schema.Struct({ name: Schema.String, description: Schema.String, executable: Schema.Boolean }),
   ),
+  /** On the root help only: the tools switched off, whose rows the operation map leaves out. */
+  toolsOff: Schema.optionalKey(Schema.Array(ToolIdSchema)),
 });
 
 /** A help result. */

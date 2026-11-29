@@ -78,6 +78,26 @@ it("documents --version through root help and publishes no version or help contr
   expect(contracts.payloads["help"]).toBeUndefined();
 });
 
+it("leaves the tools a state switches off out of root help, all of them without a state", async () => {
+  const { root, run } = fixture();
+  expect(decodeHelp((await run(["--help"])).envelope.result).toolsOff).toEqual(["docs", "scripts"]);
+  const machine = { cwd: root, home: join(root, "home"), state: join(root, "state") };
+  const inMachine = async (args: ReadonlyArray<string>) =>
+    decodeEnvelope(
+      (
+        await Effect.runPromise(
+          runTackInProcess(["--json", "--state-dir", machine.state, ...args], machine),
+        )
+      ).stdout,
+    );
+  expect((await inMachine(["init", "--tool", "scripts"])).classification).not.toBe("internal");
+  expect(decodeHelp((await inMachine(["--help"])).result).toolsOff).toEqual(["docs"]);
+  // A command's own help is always there, whatever the switches.
+  expect(decodeHelp((await inMachine(["docs", "serve", "--help"])).result)).not.toHaveProperty(
+    "toolsOff",
+  );
+});
+
 it("leaves the envelope version and the other format versions unchanged", async () => {
   const { run } = fixture();
   expect((await run(["--version"])).envelope.version).toBe(1);

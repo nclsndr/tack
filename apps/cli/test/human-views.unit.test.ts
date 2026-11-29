@@ -513,6 +513,23 @@ it("renders the root help as the operation map, grouped by task, with no schema 
   expect(text).not.toContain("Commands");
 });
 
+it("leaves the rows of switched-off tools out of the root help and names the switch", () => {
+  const root = fixture("help-root");
+  const result = Schema.decodeUnknownSync(HelpPayloadSchema)(root.result);
+  const text = renderHuman(
+    { ...root, result: { ...result, toolsOff: ["docs", "scripts"] } },
+    plainStyle(100),
+  );
+  const lines = linesOf(text);
+  expect(lines).not.toContain("Docs");
+  expect(lines).not.toContain("Scripts");
+  expect(lines.some((line) => /^ {2}(docs|script|types)\b/.test(line))).toBe(false);
+  expect(lines).toContain("Select and deliver");
+  expect(text.replaceAll(/\s+/g, " ")).toContain(
+    "Tools docs and scripts are off: tack init --tool docs --tool scripts shows them",
+  );
+});
+
 it("keeps every line of the root help within a narrow terminal", () => {
   for (const width of [40, 60, 80])
     expect(

@@ -116,10 +116,10 @@ export const operationMap: ReadonlyArray<MapGroup> = [
         summary: "bare, list what is registered or enabled",
       },
       {
-        operations: ["pick", "import", "docs"],
-        usage: "pick | import | docs",
+        operations: ["pick", "import"],
+        usage: "pick | import",
         mode: "read-only",
-        summary: "bare, list choices, imported skills or attached docs",
+        summary: "bare, list choices or imported skills",
       },
     ],
   },
@@ -163,6 +163,12 @@ export const operationMap: ReadonlyArray<MapGroup> = [
   {
     title: "Docs",
     rows: [
+      {
+        operations: ["docs"],
+        usage: "docs",
+        mode: "read-only",
+        summary: "bare, list the attached docs and their settings",
+      },
       {
         operations: ["docs attach", "docs detach"],
         usage: "docs attach|detach <reference>",

@@ -206,7 +206,19 @@ export const runCli = Effect.fnUntraced(function* () {
                 > =
                   route.stateless === true
                     ? Effect.succeed({})
-                    : resolveStateOptions(route, invocation, stateDirectory, noticeCollector.sink);
+                    : route.stateOptional === true
+                      ? resolveStateOptions(
+                          route,
+                          invocation,
+                          stateDirectory,
+                          noticeCollector.sink,
+                        ).pipe(Effect.orElseSucceed((): StateOptions => ({})))
+                      : resolveStateOptions(
+                          route,
+                          invocation,
+                          stateDirectory,
+                          noticeCollector.sink,
+                        );
                 const operation = stateOptions.pipe(
                   Effect.tap((options) => {
                     if (route.stateless !== true) output = { ...output, stateOptions: options };

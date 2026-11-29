@@ -1,6 +1,8 @@
 import { Option } from "effect";
 import type { HelpPayloadSchema } from "../commands/index.ts";
 import { argvLine } from "../../domain/hints/next-commands.ts";
+import type { ToolId } from "../../domain/tools/tools.ts";
+import { toolOfCommandPath } from "../commands/model.ts";
 import type { HumanView } from "./human-view.ts";
 import type { Style } from "./style.ts";
 import { mapModes, mapModeWords, operationMap } from "./help-map.ts";
@@ -52,8 +54,33 @@ const nextCommands = (help: Help): ReadonlyArray<string> =>
     ? []
     : help.subcommands.map(({ name }) => argvLine(["tack", ...help.commandPath, name, "--help"]));
 
+/** The operation map without the rows of switched-off tools, and without a group they empty. */
+const shownMap = (toolsOff: ReadonlyArray<ToolId>) =>
+  operationMap.flatMap(({ title, rows }) => {
+    const shown = rows.filter(({ operations }) => {
+      const tool = toolOfCommandPath(operations[0]?.split(" ") ?? []);
+      return tool === undefined || toolsOff.includes(tool) === false;
+    });
+    return shown.length === 0 ? [] : [{ title, rows: shown }];
+  });
+
+/** The line that names the switch for the tools the map leaves out. */
+const toolsOffRows = (toolsOff: ReadonlyArray<ToolId>) =>
+  toolsOff.length === 0
+    ? []
+    : ([
+        [
+          "Tools",
+          [
+            cell(
+              `${toolsOff.join(" and ")} ${toolsOff.length === 1 ? "is" : "are"} off: ${argvLine(["tack", "init", ...toolsOff.flatMap((tool) => ["--tool", tool])])} shows ${toolsOff.length === 1 ? "it" : "them"}`,
+            ),
+          ],
+        ],
+      ] as const);
+
 /** The root help page body after the description: usage, the legend and the operation map. */
-const mapLines = (style: Style): ReadonlyArray<string> => [
+const mapLines = (style: Style, toolsOff: ReadonlyArray<ToolId>): ReadonlyArray<string> => [
   ...factRows(
     [
       ["Usage", [cell("tack [--json] [--state-dir <dir>] <command> [flags]")]],
@@ -67,7 +94,7 @@ const mapLines = (style: Style): ReadonlyArray<string> => [
     mapModes.map(({ word, meaning }) => [cell(word), cell(meaning)]),
     { width: style.width },
   ),
-  ...operationMap.flatMap(({ title, rows }) => [
+  ...shownMap(toolsOff).flatMap(({ title, rows }) => [
     "",
     style.bold(title),
     ...table(
@@ -98,6 +125,7 @@ const mapLines = (style: Style): ReadonlyArray<string> => [
           ),
         ],
       ],
+      ...toolsOffRows(toolsOff),
     ],
     style,
   ),
@@ -125,7 +153,7 @@ export const renderHelp: HumanView<"help"> = (envelope, { result }, style) =>
         headerLines(envelope, isRoot ? "root" : help.commandPath.join(" "), style),
         paragraph(help.description, { width: style.width }),
         isRoot
-          ? mapLines(style)
+          ? mapLines(style, help.toolsOff ?? [])
           : factRows(
               [
                 ["Usage", [cell(help.usage)]],

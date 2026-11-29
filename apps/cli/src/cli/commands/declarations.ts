@@ -91,6 +91,7 @@ import { StateInitializationPayloadSchema } from "../../services/state-store.ts"
 import { VersionReportSchema } from "../../version.ts";
 import { ExploreSessionSchema, HelpPayloadSchema } from "./command-payloads.ts";
 import type { FlagRequestTag, Invocation } from "./model.ts";
+import type { ToolId } from "../../domain/tools/tools.ts";
 import type { MutationMode } from "./operation-contract.ts";
 
 /** The envelope slots a successful or partial run can fill. */
@@ -130,11 +131,13 @@ export type PayloadSchemas<S extends PayloadSchema = PayloadSchema> = {
  * The public contract of one command: how it changes state and the schema of each payload slot. A
  * stable command's payloads are part of the stable `--json` contract, so each of its schemas names
  * a stable kind. The path is declared only where the tag's words do not spell it (see
- * `commandPathOf`), and the mode only where {@link modeOf} would not read it from the slots.
+ * `commandPathOf`), and the mode only where {@link modeOf} would not read it from the slots. A
+ * command of a tool names it: help and completion leave it out while that tool is off.
  */
 export type CommandDeclaration = {
   readonly path?: readonly [string, ...Array<string>];
   readonly mode?: MutationMode;
+  readonly tool?: ToolId;
 } & (
   | ({ readonly stable?: false } & PayloadSchemas)
   | ({ readonly stable: true } & PayloadSchemas<StablePayloadSchema>)
@@ -173,14 +176,14 @@ export const commandDeclarations = {
   "adapter-list": { result: AdapterListPayloadSchema },
   catalog: { result: CatalogReportSchema },
   check: { result: CheckReportSchema },
-  "docs-attach": { applied: DocsSettingsPayloadSchema },
-  "docs-configure": { applied: DocsSettingsPayloadSchema },
-  "docs-detach": { applied: DocsSettingsPayloadSchema },
-  "docs-icons": { result: DocsIconsPayloadSchema },
-  "docs-list": { result: DocsListPayloadSchema },
-  "docs-search": { result: ReaderSearchPayloadSchema },
-  "docs-serve": { result: ReaderSessionPayloadSchema },
-  "docs-target": { result: DocsTargetPayloadSchema },
+  "docs-attach": { tool: "docs", applied: DocsSettingsPayloadSchema },
+  "docs-configure": { tool: "docs", applied: DocsSettingsPayloadSchema },
+  "docs-detach": { tool: "docs", applied: DocsSettingsPayloadSchema },
+  "docs-icons": { tool: "docs", result: DocsIconsPayloadSchema },
+  "docs-list": { tool: "docs", result: DocsListPayloadSchema },
+  "docs-search": { tool: "docs", result: ReaderSearchPayloadSchema },
+  "docs-serve": { tool: "docs", result: ReaderSessionPayloadSchema },
+  "docs-target": { tool: "docs", result: DocsTargetPayloadSchema },
   doctor: { stable: true, result: DoctorReportSchema },
   explore: { mode: "conditional", result: ExploreSessionSchema },
   guide: { result: Schema.Union([GuideIndexSchema, GuideSchema]) },
@@ -213,11 +216,15 @@ export const commandDeclarations = {
     applied: ProjectRefreshCommandResultSchema,
   },
   "project-remove": { plan: ProjectRemovalPlanSchema, applied: ProjectRemovalResultSchema },
-  "script-history-clear": { plan: HistoryClearPlanSchema, applied: HistoryClearApplicationSchema },
-  "script-history-list": { result: HistoryListPayloadSchema },
-  "script-history-show": { result: HistoryRecordSchema },
-  "script-run": { mode: "execute", result: ScriptRunPayloadSchema },
-  "script-show": { result: ScriptShowPayloadSchema },
+  "script-history-clear": {
+    tool: "scripts",
+    plan: HistoryClearPlanSchema,
+    applied: HistoryClearApplicationSchema,
+  },
+  "script-history-list": { tool: "scripts", result: HistoryListPayloadSchema },
+  "script-history-show": { tool: "scripts", result: HistoryRecordSchema },
+  "script-run": { tool: "scripts", mode: "execute", result: ScriptRunPayloadSchema },
+  "script-show": { tool: "scripts", result: ScriptShowPayloadSchema },
   "source-add": {
     // A preview registers a source or scaffolds its tack.yaml; an application publishes the
     // scaffold it wrote, if any, beside the registration.
@@ -235,7 +242,7 @@ export const commandDeclarations = {
   status: { stable: true, result: StatusPayloadSchema },
   sync: { stable: true, plan: SyncPlanSchema, applied: SyncApplicationSchema },
   // `--apply` publishes the plan it wrote as `applied`, so both slots hold the same plan.
-  types: { plan: TypesPlanSchema, applied: TypesPlanSchema },
+  types: { tool: "scripts", plan: TypesPlanSchema, applied: TypesPlanSchema },
   upgrade: { stable: true, result: UpgradeGuideSchema },
   "upgrade-status": { stable: true, result: UpgradeGuideSchema },
 } as const satisfies Record<Exclude<Invocation["_tag"], FlagRequestTag>, CommandDeclaration>;

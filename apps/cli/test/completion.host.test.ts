@@ -53,7 +53,14 @@ const fixture = Effect.gen(function* () {
       Effect.map((candidates) => candidates.map((candidate) => candidate.value)),
       Effect.provideService(HostEnvironment, { HOME: root }),
     );
-  return { root, complete };
+  /** Switches tools on, as `tack init --tool` does in this home. */
+  const switchOn = (tools: ReadonlyArray<string>) =>
+    runHost({
+      args: ["--state-dir", stateDirectory, "init", ...tools.flatMap((tool) => ["--tool", tool])],
+      git,
+      env: { HOME: root },
+    });
+  return { root, complete, switchOn };
 });
 
 it.layer(LiveTestLayer)("tack completion", (completionIt) => {
@@ -62,13 +69,29 @@ it.layer(LiveTestLayer)("tack completion", (completionIt) => {
       const { complete } = yield* fixture;
       const described = yield* completeTack(["source"], "re");
 
-      expect(yield* complete([], "s")).toEqual(["script", "source", "sync", "status", "state"]);
+      expect(yield* complete([], "s")).toEqual(["source", "sync", "status", "state"]);
       expect(yield* complete(["source"], "")).toEqual(["add", "relocate", "remove"]);
       expect(yield* complete(["script", "history"], "")).toEqual(["show", "clear"]);
       expect(described.map((candidate) => candidate.description)).toEqual([
         expect.stringContaining("new directory"),
         expect.stringContaining("Preview removing a registered source"),
       ]);
+    }),
+  );
+
+  completionIt.effect("offers a tool's commands at the root only once the tool is on", () =>
+    Effect.gen(function* () {
+      const { complete, switchOn } = yield* fixture;
+      const root = yield* complete([], "");
+
+      expect(root).not.toContain("docs");
+      expect(root).not.toContain("script");
+      expect(root).not.toContain("types");
+      // A typed group still completes: the command works whatever the switch.
+      expect(yield* complete(["docs"], "se")).toEqual(["search", "serve"]);
+      yield* switchOn(["scripts"]);
+      expect(yield* complete([], "s")).toEqual(["script", "source", "sync", "status", "state"]);
+      expect(yield* complete([], "d")).toEqual(["doctor"]);
     }),
   );
 
@@ -220,6 +243,11 @@ it.layer(LiveTestLayer)("tack completion", (completionIt) => {
       expect(yield* offered(["--state-dir", `${root}/missing`, "sync", "--project"])).toEqual([]);
       // Without --state-dir, completion reads the default state under the home, which is absent.
       expect(yield* offered(["sync", "--project"])).toEqual([]);
+      // With no home to find a state in, every tool is off, so the root offers no script command.
+      const rootWords = yield* completeTack([], "s").pipe(
+        Effect.provideService(HostEnvironment, {}),
+      );
+      expect(rootWords.map(({ value }) => value)).toEqual(["source", "sync", "status", "state"]);
     }),
   );
 

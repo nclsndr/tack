@@ -7,6 +7,9 @@ import { catalogSelectableEntries, type Catalog } from "../../domain/sources/cat
 import { readInvocationSnapshot } from "../../features/snapshot/command-snapshot.ts";
 import { shortestReference, sourceQualifier } from "../../features/sources/resource-reference.ts";
 import { describeTree } from "../commands/manifest.ts";
+import { toolOfCommandPath } from "../commands/model.ts";
+import { toolIds, type ToolId } from "../../domain/tools/tools.ts";
+import { switchedOnTools } from "../../features/tools/switched-on.ts";
 import { HostEnvironment } from "./host-environment.ts";
 import { hostStateOptions } from "./host-state-options.ts";
 
@@ -268,13 +271,24 @@ export const completeTack = Effect.fnUntraced(function* (
   const matching = (candidates: ReadonlyArray<CompletionCandidate>) =>
     candidates.filter((candidate) => candidate.value.startsWith(partial));
   if (slot.kind === "none") return [];
-  if (slot.kind === "subcommands")
+  if (slot.kind === "subcommands") {
+    // At the root, a switched-off tool's commands stay out, as they do from the root help.
+    const on =
+      slot.node.grammar.commandPath.length === 0
+        ? yield* hostStateOptions(stateDirectoryOf(words), false).pipe(
+            Effect.flatMap(switchedOnTools),
+            Effect.orElseSucceed((): ReadonlyArray<ToolId> => []),
+          )
+        : toolIds;
     return matching(
-      slot.node.subcommands.map((subcommand) => ({
-        value: subcommand.name,
-        description: subcommand.description,
-      })),
+      slot.node.subcommands
+        .filter((subcommand) => {
+          const tool = toolOfCommandPath([...slot.node.grammar.commandPath, subcommand.name]);
+          return tool === undefined || on.includes(tool);
+        })
+        .map((subcommand) => ({ value: subcommand.name, description: subcommand.description })),
     );
+  }
   if (slot.kind === "flags")
     return matching(
       slot.node.grammar.flags

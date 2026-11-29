@@ -301,6 +301,26 @@ export const commandPathOf = (tag: Invocation["_tag"]): ReadonlyArray<string> =>
 };
 
 /**
+ * The tool every command at or under `path` belongs to, or `undefined` when no command is there or
+ * one of them belongs to no tool or another. A switched-off tool hides the path from help and
+ * completion.
+ */
+export const toolOfCommandPath = (path: ReadonlyArray<string>): ToolId | undefined => {
+  const tools = new Set(
+    Record.toEntries(commandDeclarations)
+      .filter(
+        ([tag]) =>
+          path.length > 0 && path.every((word, index) => commandPathOf(tag)[index] === word),
+      )
+      .map(([, declaration]): ToolId | undefined =>
+        "tool" in declaration ? declaration.tool : undefined,
+      ),
+  );
+  const [only] = tools;
+  return tools.size === 1 ? only : undefined;
+};
+
+/**
  * Names the public operation that produces one invocation: its space-joined command path, or the
  * tag itself for a {@link FlagRequestTag}.
  */
