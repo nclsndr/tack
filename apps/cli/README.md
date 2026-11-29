@@ -19,7 +19,8 @@ bun run --cwd apps/cli typecheck
 bun --bun vitest run apps/cli      # this package's tests
 ```
 
-`bun run install:local` at the root builds, packs and installs a checkout as the global `tack`.
+`bun run install:local` at the root builds, packs and installs a checkout as the global `tack`,
+with the docs reader package `@tackup/docs` beside it.
 
 ## Layout
 

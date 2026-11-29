@@ -138,7 +138,26 @@ running version, how Tack was installed (`npm`, `bun` or `source`) and the comma
 | A checkout     | none: pull it and run `bun install`       |
 
 After a package upgrade, run `tack init` to point the built-in skills at the new version. For a
-package install, `tack upgrade` names both commands under `Next`.
+package install, `tack upgrade` names both commands under `Next`. When the docs reader is installed,
+the upgrade command names both packages, such as
+`npm install --global @tackup/cli@latest @tackup/docs@latest`, so they stay at one version.
+
+## Install the docs reader
+
+`tack docs serve` starts the docs reader, which ships apart from Tack as the package `@tackup/docs`:
+Rspress and the packages it builds pages with. Install it with the package manager that installed
+Tack, at the version `tack --version` prints:
+
+| Installed with | Docs reader install command                   |
+| -------------- | --------------------------------------------- |
+| npm            | `npm install --global @tackup/docs@VERSION`   |
+| Bun            | `bun add --global @tackup/docs@VERSION`       |
+| A checkout     | none: `bun install` installs it with the rest |
+
+Without it, `tack docs serve` fails with `reader-not-installed`. At another version than Tack's, it
+fails with `reader-version-mismatch`. Both name the exact command, which `--json` also gives as
+`details.command`. Every other docs command works without the reader: attaching and mounting docs,
+`tack docs search`, `tack docs icons`, `tack check` on pages and `tack doctor`.
 
 ## Next
 

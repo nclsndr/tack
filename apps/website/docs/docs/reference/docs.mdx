@@ -82,8 +82,9 @@ tack docs serve --cwd /path/to/registered/worktree --no-open --port 0
 tack docs serve --project demo --open
 ```
 
-The reader needs initialized state, a registered project and registered sources for its
-attachments. `--cwd` defaults to the current directory; `--project` names a registered project. The
+The reader needs initialized state, a registered project, registered sources for its attachments
+and the docs reader package, which installs apart from Tack: see
+[Install the docs reader](./setup#install-the-docs-reader). `--cwd` defaults to the current directory; `--project` names a registered project. The
 reader shows every attached resource of the project in one view, with a separate root per source and
 one shared search.
 

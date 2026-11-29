@@ -513,6 +513,13 @@ The saved documents selected from a project's attached docs resources for readin
 Resource issues can leave a corpus explicitly incomplete.
 _Avoid_: entire source tree, current working directory, copied documentation
 
+**Docs reader**:
+The package `@tackup/docs` that `tack docs serve` starts: the reader engine, Rspress and the packages
+it builds pages with. It installs apart from Tack, with the package manager that installed Tack and
+at Tack's version; `tack upgrade` names it beside the CLI. Mounts, search, `tack check` and
+`doctor` work without it. A checkout and a compiled release include it.
+_Avoid_: reader plugin, docs plugin, docs add-on
+
 **Reader cache**:
 The reader's build cache for one project root, at `cache/reader/<project>-<root hash>` in the state
 directory. One `docs serve` session holds it at a time and keeps its compiled pages for the next

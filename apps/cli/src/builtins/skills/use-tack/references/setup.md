@@ -6,7 +6,7 @@ Replace uppercase arguments with values obtained from inspection. Examples use t
 
 ## Set up Tack and its built-in skills
 
-The operator installs Tack with `npm install --global @tackup/cli` (Node 22.12 or later), or with `bun add --global @tackup/cli` and runs it with `bun --bun`. The package manager owns the executable and its upgrades. On first use Tack copies its built-in skills into `~/.tack/builtins/<version>/` (`TACK_BUILTINS_DIR` moves it; `--state-dir` never does), so agent links never point into the package manager's folder. After a sync, Tack removes older copies that no link of the state uses, keeping the newest older one for other states.
+The operator installs Tack with `npm install --global @tackup/cli` (Node 22.12 or later), or with `bun add --global @tackup/cli` and runs it with `bun --bun`. The package manager owns the executable and its upgrades. `tack docs serve` alone needs a second package, the docs reader `@tackup/docs`, installed the same way at Tack's version (`npm install --global @tackup/docs@VERSION`); without it, or at another version, `docs serve` fails with `reader-not-installed` or `reader-version-mismatch` and names the exact command, and every other command works. On first use Tack copies its built-in skills into `~/.tack/builtins/<version>/` (`TACK_BUILTINS_DIR` moves it; `--state-dir` never does), so agent links never point into the package manager's folder. After a sync, Tack removes older copies that no link of the state uses, keeping the newest older one for other states.
 
 Tack ships `use-tack`, `manage-tack-sources`, `author-tack-profiles`, `write-reader-figures` and `prepare-tack-checkout` through a built-in source, visible in `source` and `catalog` without registration. Built-in skills are locked in `tack explore` for both `--user` and `--project`. `pick include`, `pick exclude` and `pick remove` refuse them with `builtin-skill-locked`. Built-in skills are always delivered at user scope: `sync --user --apply` links each one once per user into the user skill directory of every enabled adapter, such as `~/.claude/skills`. Tack needs them, so they cannot be opted out. After an upgrade, `tack init` relinks them to the new version.
 
@@ -51,7 +51,7 @@ tack upgrade
 tack upgrade status
 ```
 
-Tack never upgrades itself. `upgrade` and `upgrade status` are the same read-only report: the running version, how Tack was installed (`npm`, `bun` or `source`) and the command that upgrades it, such as `npm install --global @tackup/cli@latest`; a source checkout upgrades by pulling. Running the command is the operator's decision. Afterwards, `tack init` relinks the built-in skills to the new version.
+Tack never upgrades itself. `upgrade` and `upgrade status` are the same read-only report: the running version, how Tack was installed (`npm`, `bun` or `source`) and the command that upgrades it, such as `npm install --global @tackup/cli@latest`, which also names `@tackup/docs@latest` when the docs reader is installed; a source checkout upgrades by pulling. Running the command is the operator's decision. Afterwards, `tack init` relinks the built-in skills to the new version.
 
 Run it only when the operator asks, or when a command the task needs is missing and the operator agrees.
 

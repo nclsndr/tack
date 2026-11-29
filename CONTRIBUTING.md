@@ -37,8 +37,9 @@ HOME="$scratch" bun tack --state-dir "$scratch/state" catalog
 ```
 
 To install a checkout as the global `tack`, run `bun run install:local` in it. On a clean `main` it
-fast-forwards from `origin` first. It then builds the npm package, packs it and installs the tarball
-with `npm install --global`, exactly as npm users get it. `npm_config_prefix` selects another global
+fast-forwards from `origin` first. It then builds the npm packages, packs `@tackup/cli` and the docs
+reader `@tackup/docs` and installs both tarballs with `npm install --global`, exactly as npm users
+get them. `npm_config_prefix` selects another global
 prefix. The script is for maintainers and is not part of the package.
 
 ## Checks
