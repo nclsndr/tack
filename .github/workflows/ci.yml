@@ -147,12 +147,18 @@ jobs:
           export GATE_PATH="$tools:/usr/bin:/bin"
           : > "$RUNNER_TEMP/empty-bunfig.toml"
           bun scripts/gate-runtime.ts bun -- "$tools/bun" --no-env-file --config="$RUNNER_TEMP/empty-bunfig.toml" "$PWD/apps/cli/src/main.ts"
-      # Builds and packs the npm package, installs the tarball into a throwaway prefix, and gates it.
-      # `GATE_ROOT` is set per step: the `runner` context is not available in a job-level `env`.
+      # Builds and packs the npm packages, installs the tarballs into a throwaway prefix, and gates
+      # them: the CLI with the docs reader, and once on Node 24 the CLI alone, which must name the
+      # reader's install command. `GATE_ROOT` is set per step: the `runner` context is not available
+      # in a job-level `env`.
       - name: package gate (node-24)
         env:
           GATE_ROOT: ${{ runner.temp }}
         run: bun scripts/gate-package.ts node "$(command -v node)"
+      - name: package gate (node-24, core only)
+        env:
+          GATE_ROOT: ${{ runner.temp }}
+        run: bun scripts/gate-package.ts node "$(command -v node)" core
       - name: package gate (bun)
         env:
           GATE_ROOT: ${{ runner.temp }}

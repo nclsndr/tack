@@ -6,8 +6,9 @@
  * 1. On `main` with a clean working tree, it fetches `origin` and fast-forwards `main`. Otherwise it
  *    says why it skipped that step and installs the checkout as it is.
  * 2. It installs the workspace dependencies from the lockfile.
- * 3. It builds the npm package, packs it with `npm pack`, and installs the tarball with
- *    `npm install --global`, so the global `tack` is exactly what npm users get.
+ * 3. It builds the npm packages, packs `@tackup/cli` and `@tackup/docs` with `npm pack`, and installs
+ *    both tarballs with one `npm install --global`, so the global `tack` is exactly what npm users
+ *    get with the docs reader.
  *
  * The next `tack` run copies its built-ins into `TACK_BUILTINS_DIR` (default `~/.tack/builtins`),
  * and `tack init` relinks agents to them.
@@ -67,16 +68,27 @@ else {
 
 run("bun", ["install", "--frozen-lockfile"]);
 const work = mkdtempSync(join(tmpdir(), "tack-install-"));
-const built: { readonly version: string; readonly commit: string } = JSON.parse(
+const built: {
+  readonly version: string;
+  readonly commit: string;
+  readonly packages: Readonly<Record<string, string>>;
+} = JSON.parse(
   // The build reports itself as JSON on its last line.
-  run("bun", [join(checkout, "scripts/build-package.ts"), join(work, "package")])
+  run("bun", [join(checkout, "scripts/build-package.ts"), join(work, "packages")])
     .split("\n")
     .at(-1) ?? "",
 );
-run("npm", ["pack", "--silent", "--pack-destination", work], join(work, "package"));
-const tarball = readdirSync(work).find((name) => name.endsWith(".tgz"));
-if (tarball === undefined) throw new Error(`npm pack wrote no tarball in ${work}.`);
-run("npm", ["install", "--global", join(work, tarball)], checkout, npmEnv);
+for (const directory of Object.values(built.packages))
+  run("npm", ["pack", "--silent", "--pack-destination", work], directory);
+const tarballs = readdirSync(work).filter((name) => name.endsWith(".tgz"));
+if (tarballs.length !== Object.keys(built.packages).length)
+  throw new Error(`npm pack wrote ${tarballs.length} tarballs in ${work}.`);
+run(
+  "npm",
+  ["install", "--global", ...tarballs.map((tarball) => join(work, tarball))],
+  checkout,
+  npmEnv,
+);
 if (existsSync(bin) === false)
   throw new Error(`npm install --global succeeded but wrote no tack at ${bin}.`);
 console.log(describeInstall({ ...built, bin, onPath: Bun.which("tack") ?? undefined }));

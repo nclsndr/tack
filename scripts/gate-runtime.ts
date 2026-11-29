@@ -24,6 +24,8 @@ import { delimiter, join } from "node:path";
  * `GATE_ROOT` names the directory for the scratch tree; it defaults to the system temporary directory.
  * `GATE_RUNTIME` (`node` or `bun`) fails the script check when the worker ran under another runtime.
  * `GATE_PACKAGE=1` checks that an installed package links its built-ins from `~/.tack/builtins`.
+ * `GATE_READER=absent` checks that `docs serve` without `@tackup/docs` names its install command,
+ * instead of serving a page.
  * `GATE_TSC` (a `tsc`) checks that `tack types --apply` lets it type a script.
  */
 const [label, separator, ...command] = process.argv.slice(2);
@@ -406,7 +408,20 @@ await check("reader-search", () => {
   )["hits"];
   if (Array.isArray(hits) === false || hits.length !== 1) throw new Error("No search hit.");
 });
-await check("reader-http", readerServesPage);
+if (process.env["GATE_READER"] === "absent")
+  await check("reader-absent", () => {
+    const envelope = tack(["docs", "serve", "--project", "gate", "--no-open", "--port", "0"]);
+    const [diagnostic] = Array.isArray(envelope["diagnostics"]) ? envelope["diagnostics"] : [];
+    const details = record(record(diagnostic)["details"]);
+    const install = Array.isArray(details["command"]) ? details["command"] : [];
+    if (
+      record(diagnostic)["code"] !== "reader-not-installed" ||
+      install.some((word) => typeof word === "string" && word.startsWith("@tackup/docs@")) === false
+    )
+      throw new Error(`docs serve did not name the reader install: ${JSON.stringify(envelope)}`);
+    return install;
+  });
+else await check("reader-http", readerServesPage);
 
 const failed = results.filter((result) => result.ok === false);
 process.stdout.write(
