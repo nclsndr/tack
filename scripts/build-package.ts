@@ -16,7 +16,8 @@ import { typesStub } from "../apps/cli/src/features/execution/script-types.ts";
 /**
  * Builds Tack as one plain npm package that runs on Node or Bun, into an empty directory:
  *
- * - `dist/main.js`, the CLI with `@tackup/core`, the reader's host code and the script worker inlined;
+ * - `dist/main.js` and the chunks it loads late, the CLI with `@tackup/core`, the reader's host code
+ *   and the script worker inlined;
  *   every other package stays an npm dependency, pinned to the version `bun.lock` resolves, and the
  *   build refuses an install that differs from it;
  * - `dist/reader/`, the reader files Rspack compiles at serve time, with prebuilt `engine.js` and
@@ -113,12 +114,15 @@ const shared = {
 } satisfies BuildOptions;
 
 const dist = join(output, "dist");
+// Code splitting keeps each command's modules in chunks beside `main.js` that load on first use.
 await build({
   ...shared,
-  entryPoints: [join(checkout, "apps/cli/src/main.ts")],
-  outfile: join(dist, "main.js"),
+  entryPoints: { main: join(checkout, "apps/cli/src/main.ts") },
+  outdir: dist,
+  splitting: true,
   define: {
     __TACK_PACKAGE__: JSON.stringify(packageName),
+    __TACK_ENTRY_POINT__: JSON.stringify("./main.js"),
     __TACK_BUILD_INFO__: JSON.stringify({ commit, ahead }),
     __TACK_READER_DIR__: JSON.stringify("./reader/"),
     __TACK_READER_ENTRY_EXTENSION__: JSON.stringify(".js"),

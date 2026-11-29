@@ -41,11 +41,18 @@ export const resolveBuiltIns = (moduleUrl: string, executablePath: string): stri
 export const workerCommand = "__tack-worker";
 
 /**
- * The module that starts this Tack: `main.ts` beside this file in a source run. A bundle inlines
- * this module, so its own URL is already the entry point.
+ * The module that starts this Tack: `main.ts` beside this file in a source run. A split bundle may
+ * place this module in a chunk, so its build names the entry point relative to it (`bundleEntry`);
+ * a bundle without that name inlines this module, so its own URL is already the entry point.
  */
-export const entryPointOf = (moduleUrl: string): string =>
-  fileURLToPath(moduleUrl.endsWith("/release.ts") ? new URL("./main.ts", moduleUrl) : moduleUrl);
+export const entryPointOf = (moduleUrl: string, bundleEntry: string | undefined): string =>
+  fileURLToPath(
+    moduleUrl.endsWith("/release.ts")
+      ? new URL("./main.ts", moduleUrl)
+      : bundleEntry === undefined
+        ? moduleUrl
+        : new URL(bundleEntry, moduleUrl),
+  );
 
 /**
  * Where an npm package keeps one copy of its built-ins per version: `TACK_BUILTINS_DIR`, else
@@ -150,6 +157,12 @@ export const pruneBuiltIns = (
 // An npm package build injects its published name; a source run and a compiled release have none.
 // oxlint-disable-next-line eslint/no-underscore-dangle -- The package build injects this constant by its reserved name.
 declare const __TACK_PACKAGE__: string | undefined;
+// A split package build names its entry point relative to the chunk that holds this module.
+// oxlint-disable-next-line eslint/no-underscore-dangle -- The package build injects this constant by its reserved name.
+declare const __TACK_ENTRY_POINT__: string | undefined;
+// Coverage skip: only a split package build, which the package gate runs, names its entry point.
+/* v8 ignore next -- @preserve */
+const bundleEntry = typeof __TACK_ENTRY_POINT__ === "string" ? __TACK_ENTRY_POINT__ : undefined;
 
 /** Whether this process runs from an installed npm package rather than a checkout or a release. */
 export const packageRun = typeof __TACK_PACKAGE__ === "string";
@@ -160,7 +173,7 @@ const executablePath = compiledRelease ? realpathSync(process.execPath) : proces
 
 /** How the running Tack was installed. */
 export const installKind = (): InstallKind =>
-  installKindOf({ packageRun, entryPoint: entryPointOf(import.meta.url) });
+  installKindOf({ packageRun, entryPoint: entryPointOf(import.meta.url, bundleEntry) });
 
 /** Where the built-in source lives: a package's versioned copy, else beside a release or checkout. */
 const builtInsPath = (): string => {
@@ -184,7 +197,7 @@ export const builtInSource = {
 };
 
 /** The entry point a worker re-runs. */
-export const cliEntryPoint = entryPointOf(import.meta.url);
+export const cliEntryPoint = entryPointOf(import.meta.url, bundleEntry);
 
 /** Locates a compiled release sidecar, or its source checkout counterpart. */
 export const releaseSidecar = (name: string) =>
