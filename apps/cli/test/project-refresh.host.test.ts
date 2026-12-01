@@ -15,7 +15,8 @@ import {
   successfulEnvelope,
   withTackWorld,
 } from "#test/support/tack-world.ts";
-import { decodeEnvelope, runGit } from "#test/support/tack-process.ts";
+import { decodeEnvelope } from "#test/support/envelope.ts";
+import { runGit } from "#test/support/git.ts";
 
 // Real Git, and Tack in process. The process-level smoke test is in
 // `project-refresh.system.test.ts`.

@@ -3,7 +3,7 @@ import { Effect, FileSystem, Path } from "effect";
 import type { GitService } from "../src/services/git.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { runHost } from "#test/support/host-runner.ts";
-import { decodeEnvelope } from "#test/support/tack-process.ts";
+import { decodeEnvelope } from "#test/support/envelope.ts";
 
 /** Git discovery that fails with a defect, as a bug in Tack would. */
 const brokenGit = {

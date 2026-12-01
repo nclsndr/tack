@@ -1,5 +1,5 @@
 import { skillText } from "#test/support/source-tree.ts";
-import { git } from "#test/support/tack-process.ts";
+import { git } from "#test/support/git.ts";
 import { afterAll, expect, it } from "vitest";
 import { lstat, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";

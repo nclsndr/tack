@@ -33,7 +33,7 @@ import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { profileFixture } from "#test/support/profile-fixture.ts";
 import { exitCodeForEnvelope } from "../src/cli/envelope/public-outcome.ts";
 import { runHost } from "#test/support/host-runner.ts";
-import { decodeEnvelope } from "#test/support/tack-process.ts";
+import { decodeEnvelope } from "#test/support/envelope.ts";
 import { StateStore } from "../src/services/state-store.ts";
 import { runBundleExport } from "../src/features/profiles/bundle-export.ts";
 import { readBundleArchive } from "../src/features/profiles/bundle-read.ts";

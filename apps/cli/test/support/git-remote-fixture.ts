@@ -1,5 +1,5 @@
 import { Effect, FileSystem, Path } from "effect";
-import { runGit } from "./tack-process.ts";
+import { runGit } from "./git.ts";
 
 /** One path in a fixture commit. A `null` entry deletes the path. */
 type FixtureEntry =

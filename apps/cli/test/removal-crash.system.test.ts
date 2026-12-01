@@ -1,5 +1,6 @@
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
-import { repositoryRoot, tackEnvironment } from "#test/support/tack-process.ts";
+import { repositoryRoot } from "#test/support/paths.ts";
+import { tackEnvironment } from "#test/support/tack-process.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
 import { ChildProcess } from "effect/process";

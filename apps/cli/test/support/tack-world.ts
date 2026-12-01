@@ -5,15 +5,11 @@ import { rm } from "node:fs/promises";
 import type { PublicEnvelope } from "../../src/cli/envelope/public-outcome.ts";
 import type { StateOptions } from "../../src/services/state-store.ts";
 import { runTackInProcess } from "./host-runner.ts";
-import {
-  decodeEnvelope,
-  expectProcessSuccess,
-  repositoryRoot,
-  runGit,
-  sourceEntrypoint,
-  tackProcess,
-  type ProcessResult,
-} from "./tack-process.ts";
+import { decodeEnvelope } from "./envelope.ts";
+import { expectProcessSuccess, type ProcessResult } from "./process.ts";
+import { repositoryRoot, sourceEntrypoint } from "./paths.ts";
+import { runGit } from "./git.ts";
+import { tackProcess } from "./tack-process.ts";
 import { stateOptionsAt } from "./state-fixture.ts";
 
 export type TackWorld = {

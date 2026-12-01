@@ -5,7 +5,8 @@ import { join } from "node:path";
 import { Effect, Schema } from "effect";
 import { afterEach, describe, expect, it } from "vitest";
 import { runTackInProcess } from "#test/support/host-runner.ts";
-import { decodeEnvelope, git } from "#test/support/tack-process.ts";
+import { decodeEnvelope } from "#test/support/envelope.ts";
+import { git } from "#test/support/git.ts";
 
 const roots: Array<string> = [];
 

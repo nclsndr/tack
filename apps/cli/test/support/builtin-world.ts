@@ -4,7 +4,8 @@ import { join } from "node:path";
 import { Effect } from "effect";
 import { afterEach, expect } from "vitest";
 import { runTackInProcess } from "./host-runner.ts";
-import { decodeEnvelope, runTack, type TackRun } from "./tack-process.ts";
+import { decodeEnvelope } from "./envelope.ts";
+import { runTack, type TackRun } from "./tack-process.ts";
 
 const roots: Array<string> = [];
 

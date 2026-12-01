@@ -3,7 +3,7 @@ import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
 import { ChildProcessSpawner } from "effect/process";
 import { hostTack, withTackWorld } from "#test/support/tack-world.ts";
-import { decodeEnvelope } from "#test/support/tack-process.ts";
+import { decodeEnvelope } from "#test/support/envelope.ts";
 
 it.layer(LiveTestLayer)("corrupt state", (corruptIt) => {
   corruptIt.effect("classifies corrupt persisted state with the stable persistence exit", () =>

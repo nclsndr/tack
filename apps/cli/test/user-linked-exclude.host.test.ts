@@ -4,7 +4,7 @@ import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
 import { runHost } from "#test/support/host-runner.ts";
-import { decodeEnvelope } from "#test/support/tack-process.ts";
+import { decodeEnvelope } from "#test/support/envelope.ts";
 
 /**
  * A source with `user-wide`, which the user namespace links by default, and `plain`, which only

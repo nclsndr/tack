@@ -6,7 +6,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { makeRemoteFixture, type FixtureCommit } from "./git-remote-fixture.ts";
 import { runTackInProcess } from "./host-runner.ts";
-import { git, runTack } from "./tack-process.ts";
+import { git } from "./git.ts";
+import { runTack } from "./tack-process.ts";
 
 /** The result of one Tack process run. */
 type TackRun = {

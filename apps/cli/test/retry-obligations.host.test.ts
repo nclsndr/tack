@@ -1,4 +1,4 @@
-import { runGit } from "#test/support/tack-process.ts";
+import { runGit } from "#test/support/git.ts";
 import { pendingRemovalsOf } from "../src/domain/links/link-record-schema.ts";
 import { managedDocsLinksOf } from "../src/domain/docs/docs-schema.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";

@@ -14,7 +14,9 @@ import {
   type TackWorld,
   withTackWorld,
 } from "#test/support/tack-world.ts";
-import { decodeEnvelope, sourceEntrypoint, tackEnvironment } from "#test/support/tack-process.ts";
+import { decodeEnvelope } from "#test/support/envelope.ts";
+import { sourceEntrypoint } from "#test/support/paths.ts";
+import { tackEnvironment } from "#test/support/tack-process.ts";
 
 /** Many links in one directory: the apply is fast, so a long batch gives the kill a window. */
 const interruptionLinkCount = 2000;
