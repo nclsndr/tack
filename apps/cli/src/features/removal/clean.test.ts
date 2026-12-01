@@ -9,8 +9,8 @@ import {
   targetProject,
   targetUser,
   fixtureSourceId,
-} from "../../../test/support/state-fixture.ts";
-import { LiveTestLayer } from "../../../test/support/live-test-layer.ts";
+} from "#test/support/state-fixture.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
 

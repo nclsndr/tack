@@ -1,4 +1,4 @@
-import { stallAt } from "../../../test/support/faults.ts";
+import { stallAt } from "#test/support/faults.ts";
 import {
   LinkRecordsSchema,
   managedLinksOf,
@@ -15,8 +15,8 @@ import {
   setupLink,
   fixtureSourceId,
   targetProject,
-} from "../../../test/support/state-fixture.ts";
-import { LiveTestLayer, provideTestFileSystem } from "../../../test/support/live-test-layer.ts";
+} from "#test/support/state-fixture.ts";
+import { LiveTestLayer, provideTestFileSystem } from "#test/support/live-test-layer.ts";
 import { expect, it } from "@effect/vitest";
 import { Deferred, Effect, FileSystem, Fiber, Path, PlatformError, Schema } from "effect";
 import { PendingRemovalSchema } from "../../domain/links/pending-removal-schema.ts";
@@ -28,7 +28,7 @@ import {
   removeProject,
   removeProjectRoot,
   retryPendingRemovals,
-} from "../../../test/support/removal.ts";
+} from "#test/support/removal.ts";
 import { readState } from "../../services/state-store.ts";
 import { StateSchema } from "../../domain/state/state-schema.ts";
 import { docsPendingRemovalsOf, reportDocsManagedLink } from "../../domain/docs/docs-schema.ts";
@@ -42,7 +42,7 @@ import {
   syncDocsReport,
   withDocsWorld,
   type DocsWorld,
-} from "../../../test/support/docs-world.ts";
+} from "#test/support/docs-world.ts";
 
 const project = (root: string) => ({
   gitCommonDirectory: `${root}/.git`,

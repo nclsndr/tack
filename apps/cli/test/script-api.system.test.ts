@@ -4,8 +4,8 @@ import { join } from "node:path";
 import { Schema } from "effect";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { RunResultSchema } from "../src/domain/execution/execution-schema.ts";
-import { encodeStateFixture } from "./support/state-fixture.ts";
-import { builtEntrypoint, decodeEnvelope, runTack } from "./support/tack-process.ts";
+import { encodeStateFixture } from "#test/support/state-fixture.ts";
+import { builtEntrypoint, decodeEnvelope, runTack } from "#test/support/tack-process.ts";
 
 const decodeRun = Schema.decodeUnknownSync(RunResultSchema);
 

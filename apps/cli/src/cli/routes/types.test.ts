@@ -1,6 +1,6 @@
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
-import { LiveTestLayer } from "../../../test/support/live-test-layer.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { renderHuman } from "../human/render.ts";
 import { makeStyle } from "../human/style.ts";
 import { createPublicEnvelope, type PublicOutcome } from "../envelope/public-outcome.ts";

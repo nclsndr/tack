@@ -3,9 +3,9 @@ import {
   expectWriterGuarded,
   mutateStateFixture,
   stateOptionsAt,
-} from "../../../test/support/state-fixture.ts";
-import { LiveTestLayer, provideTestFileSystem } from "../../../test/support/live-test-layer.ts";
-import { faultyFileSystem, platformTestError, stallAt } from "../../../test/support/faults.ts";
+} from "#test/support/state-fixture.ts";
+import { LiveTestLayer, provideTestFileSystem } from "#test/support/live-test-layer.ts";
+import { faultyFileSystem, platformTestError, stallAt } from "#test/support/faults.ts";
 import { expect, it } from "@effect/vitest";
 import { Deferred, Effect, FileSystem, Fiber, Path, Schema } from "effect";
 import { agentAdapterDescriptor } from "../../domain/agents/agent-adapter.ts";
@@ -26,7 +26,7 @@ import {
 import {
   applyReconciliationPlan,
   planAndApplyReconciliation,
-} from "../../../test/support/reconciliation.ts";
+} from "#test/support/reconciliation.ts";
 
 import type { SkillCatalogEntry } from "../../domain/sources/catalog-schema.ts";
 import {

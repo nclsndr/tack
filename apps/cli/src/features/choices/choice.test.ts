@@ -1,11 +1,11 @@
-import { listChoices, removeChoice, setChoice } from "../../../test/support/snapshot-helpers.ts";
+import { listChoices, removeChoice, setChoice } from "#test/support/snapshot-helpers.ts";
 import {
   mutateStateFixture,
   withStateFixture,
   type StateFixture,
-} from "../../../test/support/state-fixture.ts";
-import { LiveTestLayer, provideTestFileSystem } from "../../../test/support/live-test-layer.ts";
-import { faultyFileSystem, platformTestError } from "../../../test/support/faults.ts";
+} from "#test/support/state-fixture.ts";
+import { LiveTestLayer, provideTestFileSystem } from "#test/support/live-test-layer.ts";
+import { faultyFileSystem, platformTestError } from "#test/support/faults.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
 import {

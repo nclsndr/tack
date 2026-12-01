@@ -35,7 +35,7 @@ import {
   unavailable,
   user,
   viaUser,
-} from "./support/explorer.ts";
+} from "#test/support/explorer.ts";
 
 const decide = (decision: "include" | "exclude" | "unset") => (name: string) =>
   ({ kind: "choice", address: skillAddress(name), decision }) satisfies PendingChange;

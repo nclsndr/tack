@@ -1,9 +1,9 @@
 /* oxlint-disable typescript/no-unsafe-type-assertion -- Tests read JSON envelopes whose shape each test asserts. */
-import { skillText } from "./support/source-tree.ts";
+import { skillText } from "#test/support/source-tree.ts";
 import { readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { makeSystemWorld, treeSnapshot, type SystemWorld } from "./support/import-system.ts";
+import { makeSystemWorld, treeSnapshot, type SystemWorld } from "#test/support/import-system.ts";
 
 /** A real SIGKILL at each step of the safe write order, then the next command converges. */
 

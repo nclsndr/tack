@@ -1,10 +1,10 @@
-import { encodeStateFixture } from "./support/state-fixture.ts";
+import { encodeStateFixture } from "#test/support/state-fixture.ts";
 import { mkdtemp, mkdir, realpath, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
-import { builtEntrypoint, runTack } from "./support/tack-process.ts";
+import { builtEntrypoint, runTack } from "#test/support/tack-process.ts";
 
 /** Runs the built CLI. Stdin is closed: any prompt or read in human output would fail the run. */
 const spawnCli = async (

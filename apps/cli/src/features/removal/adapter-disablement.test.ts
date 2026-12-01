@@ -7,8 +7,8 @@ import {
   evidenceFor,
   setupLink,
   fixtureSourceId,
-} from "../../../test/support/state-fixture.ts";
-import { LiveTestLayer, provideTestFileSystem } from "../../../test/support/live-test-layer.ts";
+} from "#test/support/state-fixture.ts";
+import { LiveTestLayer, provideTestFileSystem } from "#test/support/live-test-layer.ts";
 import { expect, it } from "@effect/vitest";
 import { Deferred, Effect, FileSystem, Fiber, Path, Schema } from "effect";
 

@@ -1,10 +1,10 @@
-import { fakeGit } from "./support/fake-git.ts";
-import { skillText } from "./support/source-tree.ts";
-import { LiveTestLayer } from "./support/live-test-layer.ts";
+import { fakeGit } from "#test/support/fake-git.ts";
+import { skillText } from "#test/support/source-tree.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
-import { runHost } from "./support/host-runner.ts";
-import { decodeEnvelope } from "./support/tack-process.ts";
+import { runHost } from "#test/support/host-runner.ts";
+import { decodeEnvelope } from "#test/support/tack-process.ts";
 
 /**
  * A source with `user-wide`, which the user namespace links by default, and `plain`, which only

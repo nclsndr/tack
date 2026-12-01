@@ -19,7 +19,7 @@ import {
   type HistoryRecord,
   type OperatorRunResult,
 } from "../../domain/execution/execution-schema.ts";
-import { hintsIn, parseHintsIn } from "../../../test/support/hints.ts";
+import { hintsIn, parseHintsIn } from "#test/support/hints.ts";
 
 const terminal = { homeDirectory: "/Users/ada" } as const;
 const render = (envelope: PublicEnvelope, width = 80) =>

@@ -1,5 +1,5 @@
-import { mutateStateFixture, stateOptionsAt } from "../../../test/support/state-fixture.ts";
-import { LiveTestLayer } from "../../../test/support/live-test-layer.ts";
+import { mutateStateFixture, stateOptionsAt } from "#test/support/state-fixture.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
 import { ExecutionPlatformLive } from "../../platform/execution/execution-platform.ts";
@@ -7,12 +7,12 @@ import { ImportFetchError, ImportRemote } from "../../services/import-remote.ts"
 import { initializeState, type StateOptions } from "../../services/state-store.ts";
 import { registerSource } from "../sources/source.ts";
 import { attachDocs } from "../docs/docs.ts";
-import { syncDocs } from "../../../test/support/reconciliation.ts";
+import { syncDocs } from "#test/support/reconciliation.ts";
 import { runDoctor } from "./doctor.ts";
 import { BunServices } from "@effect/platform-bun";
 import { parseInvocation } from "../../cli/commands/index.ts";
 import { Git } from "../../services/git.ts";
-import { outsideRepositoryGit } from "../../../test/support/fake-git.ts";
+import { outsideRepositoryGit } from "#test/support/fake-git.ts";
 
 /** Every command a report names, so the last test can parse each one. */
 const named: Array<ReadonlyArray<string>> = [];

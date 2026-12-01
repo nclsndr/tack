@@ -1,4 +1,4 @@
-import { mutateStateFixture, stateOptionsAt } from "../support/state-fixture.ts";
+import { mutateStateFixture, stateOptionsAt } from "#test/support/state-fixture.ts";
 import { BunCrypto, BunRuntime, BunServices } from "@effect/platform-bun";
 import { Effect, FileSystem, Path } from "effect";
 import { SecureRandom } from "effect/crypto";

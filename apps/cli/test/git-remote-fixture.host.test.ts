@@ -1,4 +1,4 @@
-import { skillText } from "./support/source-tree.ts";
+import { skillText } from "#test/support/source-tree.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Layer } from "effect";
 import { vi } from "vitest";
@@ -7,8 +7,8 @@ import { discoverSkillFolders } from "../src/features/imports/import-discovery.t
 import { fixtureRemotesVariable, ImportRemoteLive } from "../src/platform/git/import-remote.ts";
 import { ImportRemote } from "../src/services/import-remote.ts";
 import { type RemoteTarget } from "../src/domain/imports/remote-target.ts";
-import { LiveTestLayer } from "./support/live-test-layer.ts";
-import { makeRemoteFixture } from "./support/git-remote-fixture.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
+import { makeRemoteFixture } from "#test/support/git-remote-fixture.ts";
 
 const target: RemoteTarget = githubProvider.remote({
   repository: "acme/skills",

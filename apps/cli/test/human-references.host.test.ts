@@ -1,9 +1,9 @@
-import { fakeGit } from "./support/fake-git.ts";
-import { skillText, write } from "./support/source-tree.ts";
-import { LiveTestLayer } from "./support/live-test-layer.ts";
+import { fakeGit } from "#test/support/fake-git.ts";
+import { skillText, write } from "#test/support/source-tree.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
-import { runHost } from "./support/host-runner.ts";
+import { runHost } from "#test/support/host-runner.ts";
 
 /*
  * Two sources, `team` and `me`, both provide the skill `review`; `team` also provides `lint`, which

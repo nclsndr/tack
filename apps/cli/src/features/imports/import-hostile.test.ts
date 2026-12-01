@@ -1,16 +1,16 @@
-import { declare, skillText } from "../../../test/support/source-tree.ts";
+import { declare, skillText } from "#test/support/source-tree.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
 import { ChildProcessSpawner } from "effect/process";
 import { vi } from "vitest";
-import { LiveTestLayer } from "../../../test/support/live-test-layer.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import {
   importRequest,
   snapshotTree,
   changedPaths,
   withImportWorld,
   type ImportWorld,
-} from "../../../test/support/import-world.ts";
+} from "#test/support/import-world.ts";
 import {
   defaultImportLimits,
   ImportRemote,

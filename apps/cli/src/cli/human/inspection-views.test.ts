@@ -1,5 +1,5 @@
-import { fakeGit } from "../../../test/support/fake-git.ts";
-import { write } from "../../../test/support/source-tree.ts";
+import { fakeGit } from "#test/support/fake-git.ts";
+import { write } from "#test/support/source-tree.ts";
 import { beforeAll, describe, expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path, Record } from "effect";
 import {
@@ -19,10 +19,10 @@ import {
   resultOutcome,
   sourcesOutcome,
 } from "../envelope/outcomes.ts";
-import { runHost } from "../../../test/support/host-runner.ts";
-import { LiveTestLayer } from "../../../test/support/live-test-layer.ts";
-import { hintsIn, parseHintsIn } from "../../../test/support/hints.ts";
-import { decodeEnvelope } from "../../../test/support/tack-process.ts";
+import { runHost } from "#test/support/host-runner.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
+import { hintsIn, parseHintsIn } from "#test/support/hints.ts";
+import { decodeEnvelope } from "#test/support/tack-process.ts";
 
 type Captured = {
   readonly envelopes: Readonly<Record<string, PublicEnvelope>>;

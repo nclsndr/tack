@@ -34,7 +34,7 @@ import { mutationViews } from "./mutation-views.ts";
 import { renderDedicated, renderHuman } from "./render.ts";
 import { commandNameOf } from "../commands/index.ts";
 import { createPublicEnvelope, type PublicEnvelope } from "../envelope/public-outcome.ts";
-import { hintsIn, parseHintsIn } from "../../../test/support/hints.ts";
+import { hintsIn, parseHintsIn } from "#test/support/hints.ts";
 
 /** The catalog the views read their shortest references from: `review` is unique, `reveiw` is not in it. */
 const references = {

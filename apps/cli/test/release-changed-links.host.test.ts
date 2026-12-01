@@ -1,6 +1,6 @@
 import { generatedSkillRegistrationId } from "../src/domain/generated/sources-skill.ts";
 import type { ReconciliationAction } from "../src/domain/reconciliation/reconciliation-schema.ts";
-import { skillText } from "./support/source-tree.ts";
+import { skillText } from "#test/support/source-tree.ts";
 import { managedLinksOf } from "../src/domain/links/link-record-schema.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path, Schema } from "effect";
@@ -15,9 +15,9 @@ import {
   successfulEnvelope,
   withTackWorld,
   type TackWorld,
-} from "./support/tack-world.ts";
-import { LiveTestLayer } from "./support/live-test-layer.ts";
-import { runTackInProcess } from "./support/host-runner.ts";
+} from "#test/support/tack-world.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
+import { runTackInProcess } from "#test/support/host-runner.ts";
 
 const resourcePlan = (payload: unknown) => {
   const combined = Schema.decodeUnknownSync(SyncPlanSchema)(payload);

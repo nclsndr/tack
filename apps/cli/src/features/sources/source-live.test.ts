@@ -3,7 +3,7 @@ import { Effect, FileSystem, PlatformError } from "effect";
 import { Source } from "./source.ts";
 import { builtInSource } from "../../release.ts";
 import { SourceLive } from "./source-live.ts";
-import { LiveTestLayer } from "../../../test/support/live-test-layer.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 
 const configuredSources = (fs: FileSystem.FileSystem) =>
   Effect.gen(function* () {

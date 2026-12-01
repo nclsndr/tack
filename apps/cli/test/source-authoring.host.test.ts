@@ -1,13 +1,13 @@
-import { skillText } from "./support/source-tree.ts";
-import { fakeGit } from "./support/fake-git.ts";
-import { writeUnder } from "./support/source-tree.ts";
-import { LiveTestLayer } from "./support/live-test-layer.ts";
+import { skillText } from "#test/support/source-tree.ts";
+import { fakeGit } from "#test/support/fake-git.ts";
+import { writeUnder } from "#test/support/source-tree.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path, Schema } from "effect";
 import { exitCodeForEnvelope } from "../src/cli/envelope/public-outcome.ts";
 import { SourceRegistrationPayloadSchema } from "../src/features/sources/source.ts";
-import { runHost } from "./support/host-runner.ts";
-import { decodeEnvelope } from "./support/tack-process.ts";
+import { runHost } from "#test/support/host-runner.ts";
+import { decodeEnvelope } from "#test/support/tack-process.ts";
 
 const git = (root: string) => fakeGit(root, [{ path: root }]);
 

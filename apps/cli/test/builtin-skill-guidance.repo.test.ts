@@ -2,8 +2,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { expect, it } from "vitest";
 import { referenceGuideTopics } from "../src/domain/guides/guide-schema.ts";
-import { readContracts } from "./support/contracts.ts";
-import { sourceEntrypoint as entrypoint } from "./support/tack-process.ts";
+import { readContracts } from "#test/support/contracts.ts";
+import { sourceEntrypoint as entrypoint } from "#test/support/tack-process.ts";
 
 /**
  * A path counts as documented by `tack <path>` only when the next word is not a

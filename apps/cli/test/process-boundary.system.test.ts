@@ -1,7 +1,7 @@
 import { isMinimalRecoveryState } from "../src/features/removal/removal-apply.ts";
 import { pendingRemovalsOf } from "../src/domain/links/link-record-schema.ts";
-import { mutateStateFixture } from "./support/state-fixture.ts";
-import { LiveTestLayer } from "./support/live-test-layer.ts";
+import { mutateStateFixture } from "#test/support/state-fixture.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, Fiber, FileSystem, Path, Stream } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
@@ -13,8 +13,8 @@ import {
   successfulEnvelope,
   type TackWorld,
   withTackWorld,
-} from "./support/tack-world.ts";
-import { decodeEnvelope, sourceEntrypoint, tackEnvironment } from "./support/tack-process.ts";
+} from "#test/support/tack-world.ts";
+import { decodeEnvelope, sourceEntrypoint, tackEnvironment } from "#test/support/tack-process.ts";
 
 /** Many links in one directory: the apply is fast, so a long batch gives the kill a window. */
 const interruptionLinkCount = 2000;

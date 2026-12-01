@@ -1,5 +1,5 @@
-import { LiveTestLayer } from "./support/live-test-layer.ts";
-import { repositoryRoot, tackEnvironment } from "./support/tack-process.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
+import { repositoryRoot, tackEnvironment } from "#test/support/tack-process.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
 import { ChildProcess } from "effect/process";
@@ -7,7 +7,7 @@ import { stateManagedLinks, statePendingRemovals } from "../src/features/removal
 import { readState } from "../src/services/state-store.ts";
 import { managedLinkDestinationPath } from "../src/domain/agents/agent-layout.ts";
 import { projectSourcesSkillName } from "../src/domain/generated/sources-skill.ts";
-import { runTack, successfulEnvelope, withTackWorld } from "./support/tack-world.ts";
+import { runTack, successfulEnvelope, withTackWorld } from "#test/support/tack-world.ts";
 
 /** Real SIGKILL during a removal, then journal recovery, then retry: the record rows of one destination. */
 it.layer(LiveTestLayer)("a killed removal recovers and retries", (crashIt) => {

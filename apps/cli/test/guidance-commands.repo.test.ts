@@ -12,7 +12,7 @@ import {
 import { declaredPathSyntaxIssue } from "../src/features/sources/declared-path.ts";
 import { docsEntrySchema } from "../src/features/sources/docs-discovery.ts";
 import { Effect, Schema } from "effect";
-import { readContracts } from "./support/contracts.ts";
+import { readContracts } from "#test/support/contracts.ts";
 import { decodeEntry, declarationKinds } from "../src/features/sources/resource-declarations.ts";
 
 const repository = resolve(import.meta.dirname, "../../..");

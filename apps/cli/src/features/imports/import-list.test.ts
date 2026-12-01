@@ -1,7 +1,7 @@
-import { declare, skillText } from "../../../test/support/source-tree.ts";
+import { declare, skillText } from "#test/support/source-tree.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Result } from "effect";
-import { LiveTestLayer } from "../../../test/support/live-test-layer.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import {
   addSource,
   changedPaths,
@@ -9,7 +9,7 @@ import {
   snapshotTree,
   withImportWorld,
   type ImportWorld,
-} from "../../../test/support/import-world.ts";
+} from "#test/support/import-world.ts";
 import { readState } from "../../services/state-store.ts";
 import { applyImport, previewImport } from "./import.ts";
 import { inspectImports, observeImports } from "./import-inspect.ts";

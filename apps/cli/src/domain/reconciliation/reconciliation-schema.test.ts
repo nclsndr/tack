@@ -1,4 +1,4 @@
-import { evidenceFor, targetProject } from "../../../test/support/state-fixture.ts";
+import { evidenceFor, targetProject } from "#test/support/state-fixture.ts";
 import { expect, it } from "@effect/vitest";
 import { Schema } from "effect";
 import { ReconciliationActionSchema } from "./reconciliation-schema.ts";

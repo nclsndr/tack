@@ -1,14 +1,14 @@
-import { bareSkillText, declare, writeUnder } from "../../../test/support/source-tree.ts";
-import { resolveCatalogAt, setChoice } from "../../../test/support/snapshot-helpers.ts";
+import { bareSkillText, declare, writeUnder } from "#test/support/source-tree.ts";
+import { resolveCatalogAt, setChoice } from "#test/support/snapshot-helpers.ts";
 
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path, PlatformError, Schema } from "effect";
 import { CatalogQuarantineSchema } from "../../domain/sources/catalog-schema.ts";
-import { LiveTestLayer, provideTestFileSystem } from "../../../test/support/live-test-layer.ts";
+import { LiveTestLayer, provideTestFileSystem } from "#test/support/live-test-layer.ts";
 import { initializeState, readState, type StateOptions } from "../../services/state-store.ts";
 import { registerSource, inspectSources } from "./source.ts";
 import { resolveCatalog } from "./catalog.ts";
-import { stateOptionsAt } from "../../../test/support/state-fixture.ts";
+import { stateOptionsAt } from "#test/support/state-fixture.ts";
 
 const withSource = <A, E, R>(
   use: (fixture: { root: string; options: StateOptions }) => Effect.Effect<A, E, R>,

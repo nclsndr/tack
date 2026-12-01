@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { runtimeFixture } from "../../../test/support/state-fixture.ts";
+import { runtimeFixture } from "#test/support/state-fixture.ts";
 import type { ManagedLinkEvidence } from "../../domain/links/managed-link-schema.ts";
 import { unaccountedProjectEvidenceRoots } from "./project-refresh-diff.ts";
 

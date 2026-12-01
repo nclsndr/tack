@@ -1,7 +1,7 @@
-import { runGit } from "./support/tack-process.ts";
+import { runGit } from "#test/support/tack-process.ts";
 import { pendingRemovalsOf } from "../src/domain/links/link-record-schema.ts";
 import { managedDocsLinksOf } from "../src/domain/docs/docs-schema.ts";
-import { LiveTestLayer } from "./support/live-test-layer.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path, Schema } from "effect";
 import { readState } from "../src/services/state-store.ts";
@@ -12,7 +12,7 @@ import {
   successfulEnvelope,
   withTackWorld,
   type TackWorld,
-} from "./support/tack-world.ts";
+} from "#test/support/tack-world.ts";
 
 /** Attaches one docs resource to the fixture project and mounts it with a real reconcile. */
 const mountDocs = Effect.fnUntraced(function* (fixture: TackWorld) {

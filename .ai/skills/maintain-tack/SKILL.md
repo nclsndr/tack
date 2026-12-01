@@ -108,6 +108,7 @@ Every package in this repository uses the npm organization `@tackup`, published 
 ## Writing tests
 
 - Name a file in `apps/cli/test` after the behavior it tests and its level: `.system.test.ts` spawns the CLI, `.host.test.ts` runs the host or a feature in-process on live layers, `.unit.test.ts` touches neither, and `.repo.test.ts` checks repository files. A test of another level goes to a file of that level. Never name a file after a project phase. A test beside its module in `src` keeps the plain `.test.ts`.
+- Import the shared test kit through the `#test/*` alias (`#test/support/state-fixture.ts`), at any depth.
 - Keep `bun run test` warning-free. Fix each new stderr warning at its root cause; the fix is never stderr filtering, console suppression, a longer timeout or a global sleep.
 - Treat a warning as a possible product bug: a missing `Drawer.Viewport` once broke swipe-to-close and touch scroll on mobile. A product fix ships with a regression test that goes red without it.
 - Test a text view beside it in `apps/cli/src/cli/human/`, on the helpers of `human.test-support.ts`. `render.test.ts` holds every operation to the view contract (fits 40, 80 and 120 columns, no ANSI without color); a view test passes its long or wide samples to `expectViewContract` instead of checking widths or escapes itself.

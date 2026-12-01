@@ -3,7 +3,7 @@ import { cpSync, existsSync, mkdtempSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { expect, it } from "vitest";
-import { unpinnedBunReason } from "./support/tack-process.ts";
+import { unpinnedBunReason } from "#test/support/tack-process.ts";
 
 const repository = resolve(import.meta.dirname, "../../..");
 

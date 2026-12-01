@@ -1,5 +1,5 @@
-import { git } from "./support/tack-process.ts";
-import { skillText } from "./support/source-tree.ts";
+import { git } from "#test/support/tack-process.ts";
+import { skillText } from "#test/support/source-tree.ts";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -10,7 +10,7 @@ import {
   shimCalls,
   treeSnapshot,
   type SystemWorld,
-} from "./support/import-system.ts";
+} from "#test/support/import-system.ts";
 
 /** Credentials, the network, and version control: what an import must never touch or reveal. */
 

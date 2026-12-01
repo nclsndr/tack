@@ -1,6 +1,6 @@
 import { pendingRemovalsOf } from "../../domain/links/link-record-schema.ts";
-import { mutateStateFixture, withStateFixture } from "../../../test/support/state-fixture.ts";
-import { LiveTestLayer } from "../../../test/support/live-test-layer.ts";
+import { mutateStateFixture, withStateFixture } from "#test/support/state-fixture.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path, Schema } from "effect";
 import {

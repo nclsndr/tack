@@ -1,18 +1,18 @@
-import { skillText } from "../../../test/support/source-tree.ts";
+import { skillText } from "#test/support/source-tree.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
-import { LiveTestLayer } from "../../../test/support/live-test-layer.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { managedLinksOf } from "../../domain/links/link-record-schema.ts";
 import { initializeState, readState, type StateOptions } from "../../services/state-store.ts";
 import { disableAdapter } from "../removal/adapter-disablement.ts";
 import { registerSource } from "../sources/source.ts";
 import { runStatus } from "../status/status.ts";
 import { enableAdapters } from "./agent.ts";
-import { syncResources } from "../../../test/support/reconciliation.ts";
+import { syncResources } from "#test/support/reconciliation.ts";
 import { planReconciliation, reconciliationNamespaces } from "./reconciliation.ts";
 import { agentAdapterDescriptor } from "../../domain/agents/agent-adapter.ts";
 import type { SkillCatalogEntry } from "../../domain/sources/catalog-schema.ts";
-import { stateOptionsAt } from "../../../test/support/state-fixture.ts";
+import { stateOptionsAt } from "#test/support/state-fixture.ts";
 import { generatedSkillRegistrationId } from "../../domain/generated/sources-skill.ts";
 
 /** Whether a link, an action or a destination is about the `valid` skill, not the sources skill. */

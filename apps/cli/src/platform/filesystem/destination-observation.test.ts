@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path, PlatformError } from "effect";
-import { LiveTestLayer } from "../../../test/support/live-test-layer.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { makeDestinationService } from "./destination-observation.ts";
 
 const notFound = (target: string) =>

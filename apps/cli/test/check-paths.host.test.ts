@@ -1,9 +1,9 @@
-import { writeUnder, seedSource, profileSourceFiles } from "./support/source-tree.ts";
+import { writeUnder, seedSource, profileSourceFiles } from "#test/support/source-tree.ts";
 import { Source } from "../src/features/sources/source.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path, PlatformError } from "effect";
-import { LiveTestLayer } from "./support/live-test-layer.ts";
-import { profileFixture } from "./support/profile-fixture.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
+import { profileFixture } from "#test/support/profile-fixture.ts";
 import { StateStore } from "../src/services/state-store.ts";
 import { checkPaths } from "../src/features/check/check-paths.ts";
 import { profileDefinitionsCheck } from "../src/features/doctor/profile-definitions.ts";

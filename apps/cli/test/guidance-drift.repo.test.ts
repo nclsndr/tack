@@ -2,7 +2,7 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { expect, it } from "vitest";
 import { describeDrift, scanGuidance } from "../../../scripts/guidance-drift.ts";
-import { readContracts } from "./support/contracts.ts";
+import { readContracts } from "#test/support/contracts.ts";
 
 const repository = resolve(import.meta.dirname, "../../..");
 

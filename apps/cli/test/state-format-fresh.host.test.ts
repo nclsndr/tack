@@ -1,11 +1,11 @@
-import { skillText } from "./support/source-tree.ts";
-import { git } from "./support/tack-process.ts";
+import { skillText } from "#test/support/source-tree.ts";
+import { git } from "#test/support/tack-process.ts";
 import { afterAll, expect, it } from "vitest";
 import { lstat, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Effect } from "effect";
-import { runTackInProcess } from "./support/host-runner.ts";
+import { runTackInProcess } from "#test/support/host-runner.ts";
 
 let scratch: string | undefined;
 afterAll(async () => {

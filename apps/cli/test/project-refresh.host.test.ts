@@ -1,9 +1,9 @@
 import { projectSourcesSkillName } from "../src/domain/generated/sources-skill.ts";
-import { skillText } from "./support/source-tree.ts";
+import { skillText } from "#test/support/source-tree.ts";
 import { pendingRemovalsOf } from "../src/domain/links/link-record-schema.ts";
-import { projectRecords } from "./support/state-fixture.ts";
+import { projectRecords } from "#test/support/state-fixture.ts";
 import { allChoices } from "../src/domain/state/state-intent.ts";
-import { LiveTestLayer } from "./support/live-test-layer.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path, Schema } from "effect";
 import { ChildProcessSpawner } from "effect/process";
@@ -14,8 +14,8 @@ import {
   hostTack,
   successfulEnvelope,
   withTackWorld,
-} from "./support/tack-world.ts";
-import { decodeEnvelope, runGit } from "./support/tack-process.ts";
+} from "#test/support/tack-world.ts";
+import { decodeEnvelope, runGit } from "#test/support/tack-process.ts";
 
 // Real Git, and Tack in process. The process-level smoke test is in
 // `project-refresh.system.test.ts`.

@@ -9,14 +9,14 @@ import { stagingPathOf } from "../src/features/imports/import-write.ts";
 import { runBundleApply } from "../src/features/profiles/bundle-apply.ts";
 import { runBundleExport } from "../src/features/profiles/bundle-export.ts";
 import { runProfileSaveSelection } from "../src/features/profiles/profile-copy.ts";
-import { faultyFileSystem } from "./support/faults.ts";
-import { outsideRepositoryGit } from "./support/fake-git.ts";
-import { runHost } from "./support/host-runner.ts";
-import { importRequest, withImportWorld } from "./support/import-world.ts";
-import { LiveTestLayer, provideTestFileSystem } from "./support/live-test-layer.ts";
-import { profileFixture } from "./support/profile-fixture.ts";
-import { declare, skillText } from "./support/source-tree.ts";
-import { decodeEnvelope } from "./support/tack-process.ts";
+import { faultyFileSystem } from "#test/support/faults.ts";
+import { outsideRepositoryGit } from "#test/support/fake-git.ts";
+import { runHost } from "#test/support/host-runner.ts";
+import { importRequest, withImportWorld } from "#test/support/import-world.ts";
+import { LiveTestLayer, provideTestFileSystem } from "#test/support/live-test-layer.ts";
+import { profileFixture } from "#test/support/profile-fixture.ts";
+import { declare, skillText } from "#test/support/source-tree.ts";
+import { decodeEnvelope } from "#test/support/tack-process.ts";
 
 const pipe: TerminalContextShape = {
   columns: 120,

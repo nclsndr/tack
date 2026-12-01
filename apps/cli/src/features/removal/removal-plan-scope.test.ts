@@ -1,12 +1,12 @@
-import { mutateStateFixture } from "../../../test/support/state-fixture.ts";
-import { LiveTestLayer } from "../../../test/support/live-test-layer.ts";
-import { planRemovalAt } from "../../../test/support/removal.ts";
+import { mutateStateFixture } from "#test/support/state-fixture.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
+import { planRemovalAt } from "#test/support/removal.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
 import { docsLink } from "../../domain/docs/docs-schema.ts";
 import { initializeState, type StateOptions } from "../../services/state-store.ts";
 import { attachDocs } from "../docs/docs.ts";
-import { docsRequest, syncDocsReport, withDocsWorld } from "../../../test/support/docs-world.ts";
+import { docsRequest, syncDocsReport, withDocsWorld } from "#test/support/docs-world.ts";
 
 const sourceId = "00000000-0000-4000-8000-000000000001";
 

@@ -1,6 +1,6 @@
-import { skillText } from "./support/source-tree.ts";
-import { fakeGit } from "./support/fake-git.ts";
-import { LiveTestLayer } from "./support/live-test-layer.ts";
+import { skillText } from "#test/support/source-tree.ts";
+import { fakeGit } from "#test/support/fake-git.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { BunServices } from "@effect/platform-bun";
 import { expect, it } from "@effect/vitest";
 import { Cause, Effect, FileSystem, Option, Path, Queue, Ref, Terminal } from "effect";
@@ -19,7 +19,7 @@ import { enableAdapters } from "../src/features/reconciliation/agent.ts";
 import type { RouteServices } from "../src/cli/envelope/route-services.ts";
 import { loadExplorer, makeExplorerEditor } from "../src/cli/explorer/editor.ts";
 import { Source, makeSourceService, registerSource } from "../src/features/sources/source.ts";
-import { mutateStateFixture, stateOptionsAt } from "./support/state-fixture.ts";
+import { mutateStateFixture, stateOptionsAt } from "#test/support/state-fixture.ts";
 import {
   choice,
   key,
@@ -27,7 +27,7 @@ import {
   press,
   sourceRegistrationId,
   unwatchedTerminalSize,
-} from "./support/explorer.ts";
+} from "#test/support/explorer.ts";
 import { initializeState, readState } from "../src/services/state-store.ts";
 import { type State } from "../src/domain/state/state-schema.ts";
 import { makeExplorerDestinations } from "../src/cli/explorer/profile-editor.ts";

@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { expect, it } from "vitest";
 import { Schema } from "effect";
-import { builtinSkills, builtinWorld } from "./support/builtin-world.ts";
+import { builtinSkills, builtinWorld } from "#test/support/builtin-world.ts";
 
 const CatalogViewSchema = Schema.Struct({
   complete: Schema.Boolean,

@@ -1,13 +1,13 @@
-import { skillText } from "../../../test/support/source-tree.ts";
+import { skillText } from "#test/support/source-tree.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
-import { LiveTestLayer } from "../../../test/support/live-test-layer.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { registerSource } from "../../features/sources/source.ts";
 import { initializeState, readState } from "../../services/state-store.ts";
 import { envelopeOf } from "./human.test-support.ts";
 import { loadReferenceIndex } from "./reference-index.ts";
 import { TerminalContext, TerminalContextLive } from "./terminal-context.ts";
-import { stateOptionsAt } from "../../../test/support/state-fixture.ts";
+import { stateOptionsAt } from "#test/support/state-fixture.ts";
 
 const naming = (sourceRegistrationId: string) =>
   envelopeOf({

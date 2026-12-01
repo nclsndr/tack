@@ -11,18 +11,21 @@ import { initializeState, readState } from "../src/services/state-store.ts";
 import { type State } from "../src/domain/state/state-schema.ts";
 import { managedLinksOf, pendingRemovalsOf } from "../src/domain/links/link-record-schema.ts";
 import type { ManagedLinkEvidence } from "../src/domain/links/managed-link-schema.ts";
-import { LiveTestLayer } from "./support/live-test-layer.ts";
-import { repositoryRoot, tackEnvironment, type TackIsolation } from "./support/tack-process.ts";
-import { mutateStateFixture, stateOptionsAt } from "./support/state-fixture.ts";
-import { retryPendingRemovals } from "./support/removal.ts";
-import { planAndApplyReconciliation } from "./support/reconciliation.ts";
-import { applyCatalogEntries, crashApplyRegistrationId } from "./support/crash-apply-catalog.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
+import { repositoryRoot, tackEnvironment, type TackIsolation } from "#test/support/tack-process.ts";
+import { mutateStateFixture, stateOptionsAt } from "#test/support/state-fixture.ts";
+import { retryPendingRemovals } from "#test/support/removal.ts";
+import { planAndApplyReconciliation } from "#test/support/reconciliation.ts";
+import {
+  applyCatalogEntries,
+  crashApplyRegistrationId,
+} from "#test/support/crash-apply-catalog.ts";
 import {
   mixedDocsMounts,
   mixedDocsPlan,
   mixedDocsSource,
   mixedProjectRoot,
-} from "./support/crash-mixed-world.ts";
+} from "#test/support/crash-mixed-world.ts";
 import { managedDocsLinksOf } from "../src/domain/docs/docs-schema.ts";
 import { applyDocsActions, docsPreparedBatchOf } from "../src/features/docs/docs-links.ts";
 import { runPreparedBatch } from "../src/features/links/link-engine.ts";

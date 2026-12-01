@@ -1,4 +1,4 @@
-import { encodeStateFixture } from "./support/state-fixture.ts";
+import { encodeStateFixture } from "#test/support/state-fixture.ts";
 import { mkdtemp, mkdir, writeFile, rm, realpath } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -13,9 +13,9 @@ import {
 import { ReaderCorpusLive } from "../src/platform/reader/search.ts";
 import { Git } from "../src/services/git.ts";
 
-import { runHost } from "./support/host-runner.ts";
-import { LiveTestLayer } from "./support/live-test-layer.ts";
-import { decodeEnvelope } from "./support/tack-process.ts";
+import { runHost } from "#test/support/host-runner.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
+import { decodeEnvelope } from "#test/support/tack-process.ts";
 
 const unusedGit = Git.of({
   resolveCommonDirectory: () => Effect.die("Search must not discover registrations"),

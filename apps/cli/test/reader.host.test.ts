@@ -1,8 +1,8 @@
-import { encodeStateFixture } from "./support/state-fixture.ts";
+import { encodeStateFixture } from "#test/support/state-fixture.ts";
 import { mkdir, mkdtemp, realpath, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { LiveTestLayer } from "./support/live-test-layer.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { expect, it } from "@effect/vitest";
 import { Cause, Deferred, Effect, Exit, Fiber, Ref, Stdio } from "effect";
 import { runCli } from "../src/cli/host/run.ts";
@@ -10,7 +10,7 @@ import { Reader, ReaderStartupError, type ReaderService } from "../src/services/
 import { makeReaderService } from "../src/platform/reader/reader.ts";
 import { TestClock } from "effect/testing";
 import { Git } from "../src/services/git.ts";
-import { captureStdio } from "./support/host-runner.ts";
+import { captureStdio } from "#test/support/host-runner.ts";
 import { readerCacheDirectory } from "../src/features/reader/reader-cache.ts";
 import { existsSync } from "node:fs";
 

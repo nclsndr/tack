@@ -1,6 +1,6 @@
 import { isMinimalRecoveryState } from "../src/features/removal/removal-apply.ts";
 import { pendingRemovalsOf } from "../src/domain/links/link-record-schema.ts";
-import { LiveTestLayer } from "./support/live-test-layer.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
 import { ChildProcessSpawner } from "effect/process";
@@ -11,8 +11,8 @@ import {
   hostTack,
   successfulEnvelope,
   withTackWorld,
-} from "./support/tack-world.ts";
-import { decodeEnvelope } from "./support/tack-process.ts";
+} from "#test/support/tack-world.ts";
+import { decodeEnvelope } from "#test/support/tack-process.ts";
 
 const reconcile = (selector: ReadonlyArray<string>) => ["sync", ...selector, "--apply"];
 

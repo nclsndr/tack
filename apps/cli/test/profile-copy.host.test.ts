@@ -1,5 +1,5 @@
-import { skillText } from "./support/source-tree.ts";
-import { fakeGit } from "./support/fake-git.ts";
+import { skillText } from "#test/support/source-tree.ts";
+import { fakeGit } from "#test/support/fake-git.ts";
 import { stageChange } from "../src/cli/explorer/edit.ts";
 import { checkPaths } from "../src/features/check/check-paths.ts";
 import { Git } from "../src/services/git.ts";
@@ -10,9 +10,9 @@ import { makeStyle } from "../src/cli/human/style.ts";
 import type { RouteServices } from "../src/cli/envelope/route-services.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect } from "effect";
-import { profileFixture } from "./support/profile-fixture.ts";
-import { LiveTestLayer } from "./support/live-test-layer.ts";
-import { mutateStateFixture } from "./support/state-fixture.ts";
+import { profileFixture } from "#test/support/profile-fixture.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
+import { mutateStateFixture } from "#test/support/state-fixture.ts";
 import { readState } from "../src/services/state-store.ts";
 import {
   collectProfileInput,

@@ -269,6 +269,23 @@ describe("CLI architecture boundaries", () => {
     expect(violations).toEqual([]);
   });
 
+  it("keeps the test kit out of production: only tests import apps/cli/test", () => {
+    // Tests reach the kit through the `#test/*` alias of apps/cli/package.json, at any depth.
+    const testRoot = resolve(sourceRoot, "../test");
+    const importers = productionSourceFiles()
+      .filter((path) => !path.endsWith(".test-support.ts"))
+      .filter((path) =>
+        importsOf(path).some(
+          (specifier) =>
+            specifier.startsWith("#test/") ||
+            (specifier.startsWith(".") &&
+              !relative(testRoot, resolve(dirname(path), specifier)).startsWith("..")),
+        ),
+      );
+
+    expect(importers.map(modulePath)).toEqual([]);
+  });
+
   it("keeps the browser core out of the binary: no production module imports it", () => {
     const importers = productionSourceFiles().filter((path) =>
       localImportsOf(path).includes("bootstrap/core.ts"),

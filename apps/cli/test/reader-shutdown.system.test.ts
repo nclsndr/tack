@@ -3,7 +3,7 @@ import { createConnection, createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
-import { git, runTackSync, sourceEntrypoint, tackEnvironment } from "./support/tack-process.ts";
+import { git, runTackSync, sourceEntrypoint, tackEnvironment } from "#test/support/tack-process.ts";
 
 async function until(check: () => boolean | Promise<boolean>, description: string) {
   const deadline = Date.now() + 20_000;

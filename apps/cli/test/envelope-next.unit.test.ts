@@ -9,7 +9,7 @@ import {
   renderPublicEnvelope,
   type PublicEnvelope,
 } from "../src/cli/envelope/public-outcome.ts";
-import { hintsIn } from "./support/hints.ts";
+import { hintsIn } from "#test/support/hints.ts";
 
 const fixtures = new URL("./fixtures/human/", import.meta.url);
 const decode = Schema.decodeUnknownSync(PublicEnvelopeSchema);

@@ -18,8 +18,8 @@ import {
 import { makeDestinationService } from "../../src/platform/filesystem/destination-observation.ts";
 import { initializeState, StateStore } from "../../src/services/state-store.ts";
 import { makeStateStoreService } from "../../src/platform/state/state.ts";
-import { applyCatalogEntries } from "../support/crash-apply-catalog.ts";
-import { mixedDocsMounts, mixedDocsPlan } from "../support/crash-mixed-world.ts";
+import { applyCatalogEntries } from "#test/support/crash-apply-catalog.ts";
+import { mixedDocsMounts, mixedDocsPlan } from "#test/support/crash-mixed-world.ts";
 
 const stateDirectory = process.env["TACK_STATE_DIR"];
 const homeDirectory = process.env["HOME"];

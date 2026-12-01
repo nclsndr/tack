@@ -1,5 +1,5 @@
 import { expect, it } from "@effect/vitest";
-import { readContracts } from "./support/contracts.ts";
+import { readContracts } from "#test/support/contracts.ts";
 
 const descriptionsOf = (schema: unknown): ReadonlyArray<string> => {
   if (Array.isArray(schema)) return schema.flatMap(descriptionsOf);

@@ -5,7 +5,7 @@ import {
   parseImportLocation,
   type ParsedImportLocation,
 } from "./import-location.ts";
-import { forgeProvider } from "../../../test/support/forge-provider.ts";
+import { forgeProvider } from "#test/support/forge-provider.ts";
 import { githubProvider } from "../../domain/imports/providers/github.ts";
 
 const summarize = (parsed: ParsedImportLocation) =>

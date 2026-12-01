@@ -1,5 +1,5 @@
 import { expect, it } from "@effect/vitest";
-import { stallAt } from "../../../test/support/faults.ts";
+import { stallAt } from "#test/support/faults.ts";
 import { Deferred, Effect, Fiber, FileSystem, Path, PlatformError } from "effect";
 import { agentAdapterDescriptor } from "../../domain/agents/agent-adapter.ts";
 import {
@@ -10,8 +10,8 @@ import {
 } from "../../services/state-store.ts";
 import { agentLink, managedLinksOf } from "../../domain/links/link-record-schema.ts";
 import type { ManagedLinkEvidence } from "../../domain/links/managed-link-schema.ts";
-import { LiveTestLayer, provideTestFileSystem } from "../../../test/support/live-test-layer.ts";
-import { mutateStateFixture } from "../../../test/support/state-fixture.ts";
+import { LiveTestLayer, provideTestFileSystem } from "#test/support/live-test-layer.ts";
+import { mutateStateFixture } from "#test/support/state-fixture.ts";
 import type { Namespace } from "../../domain/choices/choice-schema.ts";
 import type { DependencyResolution } from "../../domain/choices/dependency-resolution.ts";
 import { withRecoveredWriter } from "../writer/recovered-writer.ts";

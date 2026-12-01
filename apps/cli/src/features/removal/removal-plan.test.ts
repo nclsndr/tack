@@ -3,7 +3,7 @@ import { Effect, FileSystem, Layer, Path } from "effect";
 import { managedLinkDestinationPath } from "../../domain/agents/agent-layout.ts";
 import { decodeState, encodeState } from "../../domain/state/state-codec.ts";
 import type { State } from "../../domain/state/state-schema.ts";
-import { runtimeFixture } from "../../../test/support/state-fixture.ts";
+import { runtimeFixture } from "#test/support/state-fixture.ts";
 import { docsLink, type DocsManagedLink } from "../../domain/docs/docs-schema.ts";
 import type { ProjectRecord } from "../../domain/projects/project-schema.ts";
 import { Destination } from "../../services/destination.ts";

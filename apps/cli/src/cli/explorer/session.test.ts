@@ -1,7 +1,7 @@
 import { expect, it } from "@effect/vitest";
 import { Cause, Effect, FileSystem, Option, Path, Queue, Ref, Terminal } from "effect";
-import { LiveTestLayer } from "../../../test/support/live-test-layer.ts";
-import { unwatchedTerminalSize } from "../../../test/support/explorer.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
+import { unwatchedTerminalSize } from "#test/support/explorer.ts";
 import { ReaderCorpusLive } from "../../platform/reader/search.ts";
 import { makeStyle } from "../human/style.ts";
 import { initialExplorerState, type ExplorerEntry, type ExplorerState } from "./model.ts";

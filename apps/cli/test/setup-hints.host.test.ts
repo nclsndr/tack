@@ -1,10 +1,10 @@
-import { skillText } from "./support/source-tree.ts";
-import { LiveTestLayer } from "./support/live-test-layer.ts";
-import { mutateStateFixture, stateOptionsAt } from "./support/state-fixture.ts";
-import { fakeGit, outsideRepositoryGit } from "./support/fake-git.ts";
-import { inDirectory, runHost } from "./support/host-runner.ts";
-import { decodeEnvelope } from "./support/tack-process.ts";
-import { hintsIn } from "./support/hints.ts";
+import { skillText } from "#test/support/source-tree.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
+import { mutateStateFixture, stateOptionsAt } from "#test/support/state-fixture.ts";
+import { fakeGit, outsideRepositoryGit } from "#test/support/fake-git.ts";
+import { inDirectory, runHost } from "#test/support/host-runner.ts";
+import { decodeEnvelope } from "#test/support/tack-process.ts";
+import { hintsIn } from "#test/support/hints.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path, Schema } from "effect";
 import { ExecutionPlatformLive } from "../src/platform/execution/execution-platform.ts";

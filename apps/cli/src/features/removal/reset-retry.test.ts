@@ -1,5 +1,5 @@
 import { pendingRemovalsOf } from "../../domain/links/link-record-schema.ts";
-import { stallAt } from "../../../test/support/faults.ts";
+import { stallAt } from "#test/support/faults.ts";
 import { allChoices } from "../../domain/state/state-intent.ts";
 import {
   mutateStateFixture,
@@ -8,8 +8,8 @@ import {
   evidenceFor,
   setupLink,
   fixtureSourceId,
-} from "../../../test/support/state-fixture.ts";
-import { LiveTestLayer, provideTestFileSystem } from "../../../test/support/live-test-layer.ts";
+} from "#test/support/state-fixture.ts";
+import { LiveTestLayer, provideTestFileSystem } from "#test/support/live-test-layer.ts";
 import { expect, it } from "@effect/vitest";
 import { Deferred, Effect, Exit, FileSystem, Fiber, Path, PlatformError, Schema } from "effect";
 
@@ -34,7 +34,7 @@ import {
   reportDocsManagedLink,
 } from "../../domain/docs/docs-schema.ts";
 import { attachDocs } from "../docs/docs.ts";
-import { retryPendingRemovals } from "../../../test/support/removal.ts";
+import { retryPendingRemovals } from "#test/support/removal.ts";
 import {
   docsEvidence,
   docsJournal,
@@ -42,7 +42,7 @@ import {
   replaceDocsLinks,
   syncDocsReport,
   withDocsWorld,
-} from "../../../test/support/docs-world.ts";
+} from "#test/support/docs-world.ts";
 
 const retryOptions = (
   cwd: string,

@@ -1,4 +1,4 @@
-import { LiveTestLayer } from "./support/live-test-layer.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path, Stream } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
@@ -8,14 +8,14 @@ import {
   isolationOf,
   withFixture,
   type CliFixture,
-} from "./support/envelope-fixture.ts";
+} from "#test/support/envelope-fixture.ts";
 import {
   builtEntrypoint,
   repositoryRoot,
   sourceEntrypoint,
   tackEnvironment,
   tackProcess,
-} from "./support/tack-process.ts";
+} from "#test/support/tack-process.ts";
 
 /** Runs one Tack entrypoint with `--json` against the fixture's isolated home and state. */
 const runTack = (

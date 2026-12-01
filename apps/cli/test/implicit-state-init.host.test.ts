@@ -3,8 +3,8 @@ import { lstat, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Effect } from "effect";
-import { runTackInProcess } from "./support/host-runner.ts";
-import { decodeEnvelope } from "./support/tack-process.ts";
+import { runTackInProcess } from "#test/support/host-runner.ts";
+import { decodeEnvelope } from "#test/support/tack-process.ts";
 
 let scratch: string | undefined;
 afterAll(async () => {

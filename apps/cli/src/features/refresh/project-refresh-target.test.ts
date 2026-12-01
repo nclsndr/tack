@@ -1,6 +1,6 @@
-import { mutateStateFixture, stateOptionsAt } from "../../../test/support/state-fixture.ts";
-import { fakeGit } from "../../../test/support/fake-git.ts";
-import { LiveTestLayer } from "../../../test/support/live-test-layer.ts";
+import { mutateStateFixture, stateOptionsAt } from "#test/support/state-fixture.ts";
+import { fakeGit } from "#test/support/fake-git.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
 import { Git, GitCommandError, type GitService } from "../../services/git.ts";

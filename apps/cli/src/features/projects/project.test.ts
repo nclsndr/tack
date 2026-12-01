@@ -1,12 +1,8 @@
-import { inspectProjectsAt, selectTargetsAt } from "../../../test/support/snapshot-helpers.ts";
-import {
-  fakeGit,
-  notARepositoryError,
-  outsideRepositoryGit,
-} from "../../../test/support/fake-git.ts";
-import { faultyFileSystem, platformTestError } from "../../../test/support/faults.ts";
-import { mutateStateFixture, withStateFixture } from "../../../test/support/state-fixture.ts";
-import { LiveTestLayer, provideTestFileSystem } from "../../../test/support/live-test-layer.ts";
+import { inspectProjectsAt, selectTargetsAt } from "#test/support/snapshot-helpers.ts";
+import { fakeGit, notARepositoryError, outsideRepositoryGit } from "#test/support/fake-git.ts";
+import { faultyFileSystem, platformTestError } from "#test/support/faults.ts";
+import { mutateStateFixture, withStateFixture } from "#test/support/state-fixture.ts";
+import { LiveTestLayer, provideTestFileSystem } from "#test/support/live-test-layer.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
 import { Git } from "../../services/git.ts";

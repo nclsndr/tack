@@ -1,7 +1,7 @@
-import { skillText } from "../../../test/support/source-tree.ts";
+import { skillText } from "#test/support/source-tree.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
-import { LiveTestLayer } from "../../../test/support/live-test-layer.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { initializeState, readState, type StateOptions } from "../../services/state-store.ts";
 import { catalogReport } from "../../domain/sources/catalog-report.ts";
 import { resolveCatalog } from "../sources/catalog.ts";
@@ -11,7 +11,7 @@ import { recordFilesOf, type SkillFile } from "./import-files.ts";
 import type { ImportRecord } from "../../domain/imports/import-record.ts";
 import { writeImports } from "./import-write.ts";
 import { stagingPathOf } from "./import-write.ts";
-import { stateOptionsAt } from "../../../test/support/state-fixture.ts";
+import { stateOptionsAt } from "#test/support/state-fixture.ts";
 
 const text = new TextEncoder();
 const skillFiles = (name: string): ReadonlyArray<SkillFile> => [
