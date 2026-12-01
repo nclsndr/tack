@@ -1,8 +1,6 @@
-import { expect } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
-import { ChildProcessSpawner } from "effect/process";
-import { decodeEnvelope } from "./envelope.ts";
-import { type TackIsolation, type TackRun } from "./tack-process.ts";
+import { declare, seedSource, skillText } from "./source-tree.ts";
+import type { TackIsolation } from "./tack-process.ts";
 
 /** One machine without state: a home, an empty repository folder and a source with one skill. */
 export type CliFixture = {
@@ -12,20 +10,6 @@ export type CliFixture = {
   readonly sourceDirectory: string;
   readonly stateDirectory: string;
   readonly worktreeDirectory: string;
-};
-
-/** The public envelope a run printed. */
-export const envelope = (result: TackRun) => decodeEnvelope(result.stdout);
-
-/** Asserts a run exited 0 with a successful format 1 envelope and nothing on stderr. */
-export const expectSuccess = (result: TackRun) => {
-  expect(result.exitCode).toBe(ChildProcessSpawner.ExitCode(0));
-  expect(result.stderr).toBe("");
-  expect(envelope(result)).toMatchObject({
-    classification: "success",
-    status: "success",
-    version: 1,
-  });
 };
 
 /** Creates a {@link CliFixture} under a scoped temporary root. */
@@ -43,18 +27,14 @@ export const withFixture = <A, E, R>(use: (fixture: CliFixture) => Effect.Effect
     const destinationSentinelPath = path.join(homeDirectory, "destination-sentinel.txt");
     yield* fileSystem.makeDirectory(homeDirectory, { recursive: true });
     yield* fileSystem.makeDirectory(repositoryDirectory, { recursive: true });
-    yield* fileSystem.makeDirectory(sourceDirectory, { recursive: true });
-    yield* fileSystem.writeFileString(
-      path.join(sourceDirectory, "tack.yaml"),
-      "version: 1\nname: source\nskills:\n  - path: skills\n",
-    );
-    yield* fileSystem.makeDirectory(path.join(sourceDirectory, "skills", "valid"), {
-      recursive: true,
+    yield* seedSource(sourceDirectory, {
+      "tack.yaml": declare("source", "skills:", "  - path: skills"),
+      "skills/valid/SKILL.md": skillText("valid", {
+        description: "Valid skill",
+        tack: ["user-activation: default"],
+        body: "",
+      }),
     });
-    yield* fileSystem.writeFileString(
-      path.join(sourceDirectory, "skills", "valid", "SKILL.md"),
-      "---\nname: valid\ndescription: Valid skill\nmetadata:\n  tack: |\n    version: 1\n    user-activation: default\n---\n",
-    );
     yield* fileSystem.writeFileString(destinationSentinelPath, "operator-owned\n");
 
     return yield* use({

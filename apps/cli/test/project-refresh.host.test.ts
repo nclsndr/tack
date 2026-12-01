@@ -9,13 +9,8 @@ import { Effect, FileSystem, Path, Schema } from "effect";
 import { ChildProcessSpawner } from "effect/process";
 import { SyncPlanSchema } from "../src/domain/reconciliation/sync-schema.ts";
 import { readState } from "../src/services/state-store.ts";
-import {
-  partialEnvelope,
-  hostTack,
-  successfulEnvelope,
-  withTackWorld,
-} from "#test/support/tack-world.ts";
-import { decodeEnvelope } from "#test/support/envelope.ts";
+import { hostTack, withTackWorld } from "#test/support/tack-world.ts";
+import { decodeEnvelope, expectPartial, expectSuccess } from "#test/support/envelope.ts";
 import { runGit } from "#test/support/git.ts";
 
 // Real Git, and Tack in process. The process-level smoke test is in
@@ -31,7 +26,7 @@ it.layer(LiveTestLayer)("project refresh against real Git", (refreshIt) => {
           const fixtureRoot = path.dirname(fixture.primaryRoot);
           const otherRoot = path.join(fixtureRoot, "other");
           yield* runGit(fixtureRoot, ["clone", path.join(fixtureRoot, "remote.git"), otherRoot]);
-          successfulEnvelope(
+          expectSuccess(
             yield* hostTack(fixture, ["project", "add", "other", "--repository-cwd", otherRoot]),
           );
           // The user gets a skill of its own: a project leaves a skill the user links to that link.
@@ -44,18 +39,18 @@ it.layer(LiveTestLayer)("project refresh against real Git", (refreshIt) => {
               body: "",
             }),
           );
-          successfulEnvelope(
+          expectSuccess(
             yield* hostTack(fixture, ["pick", "include", "valid", "--project", "other"]),
           );
-          successfulEnvelope(yield* hostTack(fixture, ["pick", "include", "personal", "--user"]));
-          successfulEnvelope(yield* hostTack(fixture, ["adapter", "enable", "codex"]));
+          expectSuccess(yield* hostTack(fixture, ["pick", "include", "personal", "--user"]));
+          expectSuccess(yield* hostTack(fixture, ["adapter", "enable", "codex"]));
           const destination = (root: string, name = "valid") =>
             path.join(root, ".agents", "skills", name);
           const workspaceLink = destination(fixture.primaryRoot);
           const otherLink = destination(otherRoot);
           const userLink = destination(fixture.homeDirectory, "personal");
 
-          const bare = successfulEnvelope(yield* hostTack(fixture, ["sync", "--apply"]));
+          const bare = expectSuccess(yield* hostTack(fixture, ["sync", "--apply"]));
           expect(bare.plan).toMatchObject({
             resources: {
               selection: {
@@ -68,12 +63,12 @@ it.layer(LiveTestLayer)("project refresh against real Git", (refreshIt) => {
           expect(yield* fileSystem.exists(otherLink)).toBe(false);
           expect(yield* fileSystem.exists(userLink)).toBe(false);
 
-          successfulEnvelope(
+          expectSuccess(
             yield* hostTack(fixture, ["sync", "--all", "--apply"], fixture.homeDirectory),
           );
           expect(yield* fileSystem.exists(otherLink)).toBe(true);
           expect(yield* fileSystem.exists(userLink)).toBe(true);
-          successfulEnvelope(yield* hostTack(fixture, ["state", "clean", "--apply"]));
+          expectSuccess(yield* hostTack(fixture, ["state", "clean", "--apply"]));
           expect(yield* fileSystem.exists(workspaceLink)).toBe(false);
           expect(yield* fileSystem.exists(otherLink)).toBe(true);
           expect(yield* fileSystem.exists(userLink)).toBe(true);
@@ -134,7 +129,7 @@ it.layer(LiveTestLayer)("project refresh against real Git", (refreshIt) => {
                   : envelope.plan;
             expect(payload).toMatchObject({ selection: { selector: { _tag: "all" } } });
           }
-          const fromCwd = successfulEnvelope(
+          const fromCwd = expectSuccess(
             yield* hostTack(
               fixture,
               ["project", "refresh", "--cwd", fixture.primaryRoot],
@@ -146,7 +141,7 @@ it.layer(LiveTestLayer)("project refresh against real Git", (refreshIt) => {
           });
           const nestedRepo = path.join(fixture.primaryRoot, "unregistered");
           yield* runGit(fixture.primaryRoot, ["init", nestedRepo]);
-          const fallback = successfulEnvelope(
+          const fallback = expectSuccess(
             yield* hostTack(fixture, ["project", "refresh"], nestedRepo),
           );
           expect(fallback.plan).toMatchObject({
@@ -178,7 +173,7 @@ it.layer(LiveTestLayer)("project refresh against real Git", (refreshIt) => {
           const canonicalWorktree = yield* fileSystem.realPath(fixture.worktreeRoot);
           const statePath = path.join(fixture.stateDirectory, "state.json");
           const beforeAdditionPlan = yield* fileSystem.readFileString(statePath);
-          const additionPlan = successfulEnvelope(
+          const additionPlan = expectSuccess(
             yield* hostTack(fixture, ["project", "refresh"], fixture.worktreeRoot),
           );
           expect(yield* fileSystem.readFileString(statePath)).toBe(beforeAdditionPlan);
@@ -200,7 +195,7 @@ it.layer(LiveTestLayer)("project refresh against real Git", (refreshIt) => {
               version: 1,
             },
           });
-          const added = successfulEnvelope(
+          const added = expectSuccess(
             yield* hostTack(fixture, ["project", "refresh", "--apply"], fixture.worktreeRoot),
           );
           expect(added.plan).toEqual(additionPlan.plan);
@@ -220,7 +215,7 @@ it.layer(LiveTestLayer)("project refresh against real Git", (refreshIt) => {
             fixture.worktreeRoot,
           ]);
           const beforeRemovalPlan = yield* fileSystem.readFileString(statePath);
-          const removalPlan = successfulEnvelope(
+          const removalPlan = expectSuccess(
             yield* hostTack(fixture, ["project", "refresh", "--project", "workspace"]),
           );
           expect(yield* fileSystem.readFileString(statePath)).toBe(beforeRemovalPlan);
@@ -242,7 +237,7 @@ it.layer(LiveTestLayer)("project refresh against real Git", (refreshIt) => {
             },
             removals: [],
           });
-          const removed = successfulEnvelope(
+          const removed = expectSuccess(
             yield* hostTack(fixture, ["project", "refresh", "--project", "workspace", "--apply"]),
           );
           expect(removed.plan).toEqual(removalPlan.plan);
@@ -290,7 +285,7 @@ it.layer(LiveTestLayer)("project refresh against real Git", (refreshIt) => {
             "main",
           ]);
           const canonicalFinalRoot = yield* fileSystem.realPath(finalRoot);
-          successfulEnvelope(
+          expectSuccess(
             yield* hostTack(fixture, [
               "project",
               "add",
@@ -299,11 +294,11 @@ it.layer(LiveTestLayer)("project refresh against real Git", (refreshIt) => {
               canonicalFinalRoot,
             ]),
           );
-          successfulEnvelope(
+          expectSuccess(
             yield* hostTack(fixture, ["pick", "include", "valid", "--project", "final-project"]),
           );
-          successfulEnvelope(yield* hostTack(fixture, ["adapter", "enable", "codex"]));
-          successfulEnvelope(
+          expectSuccess(yield* hostTack(fixture, ["adapter", "enable", "codex"]));
+          expectSuccess(
             yield* hostTack(fixture, ["sync", "--project", "final-project", "--apply"]),
           );
           const destination = path.join(canonicalFinalRoot, ".agents", "skills", "valid");
@@ -325,7 +320,7 @@ it.layer(LiveTestLayer)("project refresh against real Git", (refreshIt) => {
 
           const statePath = path.join(fixture.stateDirectory, "state.json");
           const beforeDryRun = yield* fileSystem.readFileString(statePath);
-          const dryRun = partialEnvelope(
+          const dryRun = expectPartial(
             yield* hostTack(fixture, ["project", "refresh", "--project", "final-project"]),
           );
           expect(yield* fileSystem.readFileString(statePath)).toBe(beforeDryRun);
@@ -377,7 +372,7 @@ it.layer(LiveTestLayer)("project refresh against real Git", (refreshIt) => {
               },
             ],
           });
-          const applied = partialEnvelope(
+          const applied = expectPartial(
             yield* hostTack(fixture, [
               "project",
               "refresh",
@@ -419,7 +414,7 @@ it.layer(LiveTestLayer)("project refresh against real Git", (refreshIt) => {
             }),
           ]);
           const beforeStatus = yield* fileSystem.readFileString(statePath);
-          const status = partialEnvelope(
+          const status = expectPartial(
             yield* hostTack(fixture, ["status", "--project", "final-project"]),
           );
           expect(status.result).toMatchObject({
@@ -442,7 +437,7 @@ it.layer(LiveTestLayer)("project refresh against real Git", (refreshIt) => {
           expect(yield* fileSystem.readFileString(statePath)).toBe(beforeStatus);
 
           yield* fileSystem.remove(destination);
-          const retried = successfulEnvelope(
+          const retried = expectSuccess(
             yield* hostTack(fixture, [
               "state",
               "clean",
@@ -483,7 +478,7 @@ it.layer(LiveTestLayer)("project refresh against real Git", (refreshIt) => {
           const fixtureRoot = path.dirname(fixture.primaryRoot);
           const otherRoot = path.join(fixtureRoot, "other");
           yield* runGit(fixtureRoot, ["clone", path.join(fixtureRoot, "remote.git"), otherRoot]);
-          successfulEnvelope(
+          expectSuccess(
             yield* hostTack(fixture, [
               "project",
               "add",
@@ -500,7 +495,7 @@ it.layer(LiveTestLayer)("project refresh against real Git", (refreshIt) => {
             "scope-feature",
             nestedWorktree,
           ]);
-          const bareNested = successfulEnvelope(
+          const bareNested = expectSuccess(
             yield* hostTack(fixture, ["project", "refresh"], nestedWorktree),
           );
           expect(bareNested.plan).toMatchObject({
@@ -514,7 +509,7 @@ it.layer(LiveTestLayer)("project refresh against real Git", (refreshIt) => {
               matchedBy: { _tag: "git-directory" },
             },
           });
-          successfulEnvelope(
+          expectSuccess(
             yield* hostTack(fixture, ["project", "refresh", "--apply"], nestedWorktree),
           );
           expect(
@@ -525,7 +520,7 @@ it.layer(LiveTestLayer)("project refresh against real Git", (refreshIt) => {
           const statePath = path.join(fixture.stateDirectory, "state.json");
           const before = yield* fileSystem.readFileString(statePath);
 
-          const preview = successfulEnvelope(
+          const preview = expectSuccess(
             yield* hostTack(fixture, ["project", "refresh", "--all"], fixture.homeDirectory),
           );
           expect(preview).toMatchObject({ command: "project refresh" });
@@ -540,7 +535,7 @@ it.layer(LiveTestLayer)("project refresh against real Git", (refreshIt) => {
           });
           expect(yield* fileSystem.readFileString(statePath)).toBe(before);
 
-          const applied = successfulEnvelope(
+          const applied = expectSuccess(
             yield* hostTack(
               fixture,
               ["project", "refresh", "--all", "--apply"],
@@ -550,7 +545,7 @@ it.layer(LiveTestLayer)("project refresh against real Git", (refreshIt) => {
           expect(applied.plan).toEqual(preview.plan);
           expect(applied.applied).not.toBeNull();
 
-          const explicit = successfulEnvelope(
+          const explicit = expectSuccess(
             yield* hostTack(
               fixture,
               ["project", "refresh", "--project", "workspace"],
@@ -578,7 +573,7 @@ it.layer(LiveTestLayer)("project refresh against real Git", (refreshIt) => {
             "version: 1\nname: source\nskills:\n  - path: skills\ndocs:\n  - name: handbook\n    path: knowledge\n",
           );
           const sourceId = (yield* readState(fixture.options)).data.sources?.at(0)?.id ?? "";
-          successfulEnvelope(
+          expectSuccess(
             yield* hostTack(fixture, [
               "docs",
               "attach",
@@ -587,7 +582,7 @@ it.layer(LiveTestLayer)("project refresh against real Git", (refreshIt) => {
               "workspace",
             ]),
           );
-          successfulEnvelope(
+          expectSuccess(
             yield* hostTack(fixture, [
               "sync",
               "--no-adapters",
@@ -606,7 +601,7 @@ it.layer(LiveTestLayer)("project refresh against real Git", (refreshIt) => {
           const canonicalWorktree = yield* fileSystem.realPath(fixture.worktreeRoot);
           const mount = path.join(canonicalWorktree, ".tack/docs", sourceId, "handbook");
 
-          const preview = successfulEnvelope(
+          const preview = expectSuccess(
             yield* hostTack(fixture, ["project", "refresh", "--project", "workspace"]),
           );
           expect(preview.plan).toMatchObject({
@@ -620,7 +615,7 @@ it.layer(LiveTestLayer)("project refresh against real Git", (refreshIt) => {
           });
 
           yield* fileSystem.makeDirectory(mount, { recursive: true });
-          const applied = partialEnvelope(
+          const applied = expectPartial(
             yield* hostTack(fixture, ["project", "refresh", "--project", "workspace", "--apply"]),
           );
           expect(applied.applied).toMatchObject({

@@ -2,13 +2,6 @@ import { expect } from "@effect/vitest";
 import { Effect, Stream } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
-/** What one external process printed and how it exited. */
-export type ProcessResult = {
-  readonly exitCode: ChildProcessSpawner.ExitCode;
-  readonly stderr: string;
-  readonly stdout: string;
-};
-
 /** Runs one external command through Effect's child-process capability. */
 export const runProcess = Effect.fnUntraced(function* (
   executable: string,

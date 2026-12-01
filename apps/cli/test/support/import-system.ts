@@ -1,26 +1,18 @@
 import { skillText } from "./source-tree.ts";
 import { BunServices } from "@effect/platform-bun";
 import { Effect } from "effect";
-import { chmod, mkdir, mkdtemp, readFile, readdir, realpath, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, realpath, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { makeRemoteFixture, type FixtureCommit } from "./git-remote-fixture.ts";
 import { runTackInProcess } from "./host-runner.ts";
 import { git } from "./git.ts";
-import { runTack } from "./tack-process.ts";
-
-/** The result of one Tack process run. */
-type TackRun = {
-  readonly code: number;
-  readonly stdout: string;
-  readonly stderr: string;
-};
+import { decodeEnvelope } from "./envelope.ts";
+import type { PublicEnvelope } from "../../src/cli/envelope/public-outcome.ts";
+import { runTack, type TackRun } from "./tack-process.ts";
 
 /** A run whose stdout is one public JSON envelope. */
-type TackJson = TackRun & {
-  // oxlint-disable-next-line typescript/no-explicit-any -- Test assertions read arbitrary envelope fields.
-  readonly envelope: any;
-};
+type TackJson = TackRun & { readonly envelope: PublicEnvelope };
 
 /** Extra process settings for one run. */
 type RunOptions = {
@@ -43,46 +35,30 @@ export type SystemWorld = {
   readonly json: (args: ReadonlyArray<string>, options?: RunOptions) => Promise<TackJson>;
 };
 
-const decodeJson = (run: TackRun): TackJson => ({
-  ...run,
-  envelope: run.stdout.trim().length === 0 ? undefined : JSON.parse(run.stdout),
-});
-
 /**
- * Starts one Tack source process with the world's isolated home and state and its fixture remotes,
- * in the world's root unless told otherwise, and collects its output.
+ * Runs Tack with the world's isolated home and state and its fixture remotes, in the world's root
+ * unless told otherwise: as a process, or in the test process when `inProcess` is set. A run that
+ * must be killed needs a process.
  */
-const spawnTack = async (
+const runIn = async (
   world: Pick<SystemWorld, "home" | "state" | "remotes" | "root">,
+  inProcess: boolean,
   args: ReadonlyArray<string>,
   options: RunOptions = {},
 ): Promise<TackRun> => {
-  const { exitCode, stdout, stderr } = await runTack(args, {
+  const isolation = {
     home: world.home,
     state: world.state,
     cwd: options.cwd ?? world.root,
     env: { TACK_IMPORT_FIXTURE_REMOTES: world.remotes, ...options.env },
-    ...(options.timeoutMillis === undefined ? {} : { timeoutMillis: options.timeoutMillis }),
-  });
-  return { code: exitCode, stdout, stderr };
-};
-
-/** {@link spawnTack} in the test process; a run that must be killed needs a process. */
-const hostTack = async (
-  world: Pick<SystemWorld, "home" | "state" | "remotes" | "root">,
-  args: ReadonlyArray<string>,
-  options: RunOptions = {},
-): Promise<TackRun> => {
+  };
+  if (inProcess === false)
+    return runTack(args, {
+      ...isolation,
+      ...(options.timeoutMillis === undefined ? {} : { timeoutMillis: options.timeoutMillis }),
+    });
   if (options.timeoutMillis !== undefined) throw new Error("A run with a timeout needs a process.");
-  const { exitCode, stdout, stderr } = await Effect.runPromise(
-    runTackInProcess(args, {
-      home: world.home,
-      state: world.state,
-      cwd: options.cwd ?? world.root,
-      env: { TACK_IMPORT_FIXTURE_REMOTES: world.remotes, ...options.env },
-    }),
-  );
-  return { code: exitCode, stdout, stderr };
+  return Effect.runPromise(runTackInProcess(args, isolation));
 };
 
 /** Creates a git repository with one commit, for registering a project. */
@@ -137,14 +113,16 @@ export const makeSystemWorld = async (input: {
   );
   const base = { root, home, state, remotes };
   const run = (args: ReadonlyArray<string>, options?: RunOptions) =>
-    input.inProcess === true ? hostTack(base, args, options) : spawnTack(base, args, options);
-  const json = async (args: ReadonlyArray<string>, options?: RunOptions) =>
-    decodeJson(await run(["--json", ...args], options));
+    runIn(base, input.inProcess === true, args, options);
+  const json = async (args: ReadonlyArray<string>, options?: RunOptions): Promise<TackJson> => {
+    const result = await run(["--json", ...args], options);
+    return { ...result, envelope: decodeEnvelope(result.stdout) };
+  };
   const initialized = await run(["state", "init"]);
-  if (initialized.code !== 0) throw new Error(initialized.stderr);
+  if (initialized.exitCode !== 0) throw new Error(initialized.stderr);
   if (input.register !== false) {
     const registered = await run(["source", "add", brain, "--apply"]);
-    if (registered.code !== 0) throw new Error(registered.stdout + registered.stderr);
+    if (registered.exitCode !== 0) throw new Error(registered.stdout + registered.stderr);
   }
   return { ...base, brain, revisions: fixture.revisions, run, json };
 };
@@ -153,7 +131,7 @@ export const makeSystemWorld = async (input: {
 export const addProject = async (world: SystemWorld, name: string): Promise<string> => {
   const repository = await makeRepository(join(world.root, "projects"), name);
   const added = await world.json(["project", "add", name, "--repository-cwd", repository]);
-  if (added.code !== 0) throw new Error(added.stdout + added.stderr);
+  if (added.exitCode !== 0) throw new Error(added.stdout + added.stderr);
   return repository;
 };
 
@@ -176,39 +154,3 @@ export const treeSnapshot = async (
   await walk("");
   return out;
 };
-
-/**
- * Creates a `git` shim that logs the working directory and arguments. `logging` then runs the real
- * git, `failing` fails the calls that reach a remote (`ls-remote`, `fetch`, `clone`) as an unreachable network would, and runs the rest, and `slow`
- * logs, touches `ls-remote.started` and pauses before the first `ls-remote`, then runs the real git.
- */
-export const makeGitShim = async (
-  parent: string,
-  mode: "logging" | "failing" | "slow",
-  pauseSeconds = 3,
-): Promise<{
-  readonly directory: string;
-  readonly log: string;
-  readonly started: string;
-  readonly env: Record<string, string>;
-}> => {
-  const directory = await mkdtemp(join(parent, "shim-"));
-  const log = join(directory, "git.log");
-  const started = join(directory, "ls-remote.started");
-  const real = Bun.which("git") ?? "/usr/bin/git";
-  const record = `printf '%s\\t%s\\n' "$PWD" "$*" >> '${log}'\n`;
-  const script =
-    mode === "failing"
-      ? `#!/bin/sh\n${record}case " $* " in *" ls-remote "*|*" fetch "*|*" clone "*) echo 'fatal: unable to access: Could not resolve host: github.com' >&2; exit 128;; esac\nexec '${real}' "$@"\n`
-      : mode === "slow"
-        ? `#!/bin/sh\n${record}case " $* " in *" ls-remote "*) touch '${started}'; sleep ${pauseSeconds};; esac\nexec '${real}' "$@"\n`
-        : `#!/bin/sh\n${record}exec '${real}' "$@"\n`;
-  await writeFile(join(directory, "git"), script);
-  await chmod(join(directory, "git"), 0o755);
-  await writeFile(log, "");
-  return { directory, log, started, env: { PATH: `${directory}:${process.env["PATH"] ?? ""}` } };
-};
-
-/** The lines a git shim logged. */
-export const shimCalls = async (log: string): Promise<ReadonlyArray<string>> =>
-  (await readFile(log, "utf8")).split("\n").filter((line) => line.length > 0);

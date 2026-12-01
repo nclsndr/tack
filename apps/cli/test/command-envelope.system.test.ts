@@ -1,14 +1,9 @@
+import { decodeEnvelope, expectSuccess } from "#test/support/envelope.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path, Stream } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
-import {
-  envelope,
-  expectSuccess,
-  isolationOf,
-  withFixture,
-  type CliFixture,
-} from "#test/support/envelope-fixture.ts";
+import { isolationOf, withFixture, type CliFixture } from "#test/support/envelope-fixture.ts";
 import { builtEntrypoint, repositoryRoot, sourceEntrypoint } from "#test/support/paths.ts";
 import { tackEnvironment, tackProcess } from "#test/support/tack-process.ts";
 
@@ -57,7 +52,7 @@ it.layer(LiveTestLayer)("command envelope at the process boundary", (cliIt) => {
 
         expect(result.exitCode).toBe(ChildProcessSpawner.ExitCode(1));
         expect(result.stderr).toBe("");
-        expect(envelope(result)).toMatchObject({
+        expect(decodeEnvelope(result.stdout)).toMatchObject({
           classification: "domain",
           diagnostics: [
             expect.objectContaining({
@@ -202,7 +197,7 @@ it.layer(LiveTestLayer)("command envelope at the process boundary", (cliIt) => {
         const driftCommand = ["status", "--user"];
         const drift = yield* runTack(sourceEntrypoint, fixture, driftCommand);
         expect(drift.exitCode).toBe(ChildProcessSpawner.ExitCode(1));
-        expect(envelope(drift).status).toBe("partial");
+        expect(decodeEnvelope(drift.stdout).status).toBe("partial");
         capture(driftCommand, drift.stdout);
         const resetCommand = ["state", "reset", "--apply"];
         const reset = yield* runTack(sourceEntrypoint, fixture, resetCommand);
@@ -278,7 +273,7 @@ it.layer(LiveTestLayer)("command envelope at the process boundary", (cliIt) => {
           yield* fs.rename(path.join(upgraded, "builtins"), path.join(upgraded, "unavailable"));
           const unavailable = yield* runTack(upgradedEntrypoint, fixture, ["catalog"]);
           expect(unavailable.exitCode).toBe(ChildProcessSpawner.ExitCode(1));
-          expect(envelope(unavailable).result).toMatchObject({
+          expect(decodeEnvelope(unavailable.stdout).result).toMatchObject({
             complete: false,
             issues: [{ code: "source-missing", subject: { _tag: "source", origin: "builtin" } }],
           });

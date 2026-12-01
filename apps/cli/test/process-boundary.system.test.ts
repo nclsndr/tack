@@ -8,13 +8,8 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import type { ManagedLinkEvidence } from "../src/domain/links/managed-link-schema.ts";
 import { readState } from "../src/services/state-store.ts";
-import {
-  runTack,
-  successfulEnvelope,
-  type TackWorld,
-  withTackWorld,
-} from "#test/support/tack-world.ts";
-import { decodeEnvelope } from "#test/support/envelope.ts";
+import { spawnTack, type TackWorld, withTackWorld } from "#test/support/tack-world.ts";
+import { decodeEnvelope, expectSuccess } from "#test/support/envelope.ts";
 import { sourceEntrypoint } from "#test/support/paths.ts";
 import { tackEnvironment } from "#test/support/tack-process.ts";
 
@@ -131,7 +126,7 @@ const interruptResetAt = Effect.fnUntraced(function* (
   const fileSystem = yield* FileSystem.FileSystem;
   expect(retainedPending.length).toBeGreaterThanOrEqual(yield* linksOnDisk(fixture));
 
-  const recovered = successfulEnvelope(yield* runTack(fixture, ["state", "reset", "--apply"]));
+  const recovered = expectSuccess(yield* spawnTack(fixture, ["state", "reset", "--apply"]));
   expect(recovered.applied).toMatchObject({ pendingRemovals: [] });
   const path = yield* Path.Path;
   expect(yield* fileSystem.exists(path.join(fixture.stateDirectory, "state.json"))).toBe(false);

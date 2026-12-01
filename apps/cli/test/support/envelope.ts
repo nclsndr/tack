@@ -1,11 +1,37 @@
+import { expect } from "@effect/vitest";
 import { Schema } from "effect";
 import {
   PublicEnvelopeSchema,
   type PublicEnvelope,
 } from "../../src/cli/envelope/public-outcome.ts";
+import type { TackRun } from "./tack-process.ts";
 
 const decodePublicEnvelope = Schema.decodeUnknownSync(PublicEnvelopeSchema);
 
 /** Decodes printed text as the one public JSON envelope it must be. */
 export const decodeEnvelope = (text: string): PublicEnvelope =>
   decodePublicEnvelope(JSON.parse(text));
+
+/**
+ * Asserts a run, spawned or in process, exited 0 with nothing on stderr and a successful format 1
+ * envelope, and returns that envelope.
+ */
+export const expectSuccess = (result: TackRun): PublicEnvelope => {
+  expect(result.exitCode, result.stderr).toBe(0);
+  expect(result.stderr).toBe("");
+  const envelope = decodeEnvelope(result.stdout);
+  expect(envelope).toMatchObject({ classification: "success", status: "success", version: 1 });
+  return envelope;
+};
+
+/**
+ * Asserts a run exited 1 with nothing on stderr and a completed partial format 1 envelope, and
+ * returns that envelope.
+ */
+export const expectPartial = (result: TackRun): PublicEnvelope => {
+  expect(result.exitCode).toBe(1);
+  expect(result.stderr).toBe("");
+  const envelope = decodeEnvelope(result.stdout);
+  expect(envelope).toMatchObject({ classification: "partial", status: "partial", version: 1 });
+  return envelope;
+};

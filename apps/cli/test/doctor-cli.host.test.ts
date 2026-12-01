@@ -1,24 +1,19 @@
 import { bareSkillText, skillText } from "#test/support/source-tree.ts";
-import { decodeEnvelope } from "#test/support/envelope.ts";
-import { type ProcessResult } from "#test/support/process.ts";
+import { decodeEnvelope, expectSuccess } from "#test/support/envelope.ts";
+import { type TackRun } from "#test/support/tack-process.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path, Schema } from "effect";
 import { DoctorReportSchema } from "../src/domain/doctor/doctor-schema.ts";
 import { recordFilesOf, type SkillFile } from "../src/features/imports/import-files.ts";
 import { writeImports } from "../src/features/imports/import-write.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
-import {
-  hostTack,
-  successfulEnvelope,
-  withTackWorld,
-  type TackWorld,
-} from "#test/support/tack-world.ts";
+import { hostTack, withTackWorld, type TackWorld } from "#test/support/tack-world.ts";
 
 const decodeReport = Schema.decodeUnknownSync(DoctorReportSchema, { onExcessProperty: "error" });
-const doctorOf = (result: ProcessResult) => {
+const doctorOf = (result: TackRun) => {
   expect(result.stderr).toBe("");
   const envelope = decodeEnvelope(result.stdout);
-  return { envelope, report: decodeReport(envelope.result), exitCode: Number(result.exitCode) };
+  return { envelope, report: decodeReport(envelope.result), exitCode: result.exitCode };
 };
 
 const outcomeOf = (report: ReturnType<typeof decodeReport>, id: string) =>
@@ -48,11 +43,9 @@ it.layer(LiveTestLayer)("doctor", (doctorIt) => {
     () =>
       withTackWorld((fixture) =>
         Effect.gen(function* () {
-          successfulEnvelope(yield* hostTack(fixture, ["adapter", "enable", "codex"]));
-          successfulEnvelope(
-            yield* hostTack(fixture, ["sync", "--project", "workspace", "--apply"]),
-          );
-          successfulEnvelope(yield* hostTack(fixture, ["sync", "--user", "--apply"]));
+          expectSuccess(yield* hostTack(fixture, ["adapter", "enable", "codex"]));
+          expectSuccess(yield* hostTack(fixture, ["sync", "--project", "workspace", "--apply"]));
+          expectSuccess(yield* hostTack(fixture, ["sync", "--user", "--apply"]));
           const before = yield* snapshot(fixture);
           const { report, exitCode } = doctorOf(yield* hostTack(fixture, ["doctor"]));
           expect(exitCode).toBe(0);
@@ -206,7 +199,7 @@ it.layer(LiveTestLayer)("doctor", (doctorIt) => {
         Effect.gen(function* () {
           const fs = yield* FileSystem.FileSystem;
           const path = yield* Path.Path;
-          successfulEnvelope(
+          expectSuccess(
             yield* hostTack(fixture, ["pick", "include", "valid", "--project", "workspace"]),
           );
           yield* fs.writeFileString(
@@ -236,9 +229,9 @@ it.layer(LiveTestLayer)("doctor", (doctorIt) => {
       Effect.gen(function* () {
         const fileSystem = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
-        successfulEnvelope(yield* hostTack(fixture, ["adapter", "enable", "codex"]));
-        successfulEnvelope(yield* hostTack(fixture, ["sync", "--project", "workspace", "--apply"]));
-        successfulEnvelope(yield* hostTack(fixture, ["sync", "--user", "--apply"]));
+        expectSuccess(yield* hostTack(fixture, ["adapter", "enable", "codex"]));
+        expectSuccess(yield* hostTack(fixture, ["sync", "--project", "workspace", "--apply"]));
+        expectSuccess(yield* hostTack(fixture, ["sync", "--user", "--apply"]));
         const link = path.join(fixture.primaryRoot, ".agents", "skills", "valid");
         yield* fileSystem.remove(link);
         yield* fileSystem.symlink(fixture.repositoryRoot, link);
@@ -277,7 +270,7 @@ it.layer(LiveTestLayer)("doctor", (doctorIt) => {
           path.join(fixture.sourceDirectory, "tack.yaml"),
           "version: 1\nname: source\nskills:\n  - path: skills\ndocs:\n  - name: notes\n    path: notes\n",
         );
-        successfulEnvelope(
+        expectSuccess(
           yield* hostTack(fixture, ["docs", "--project", "workspace", "attach", "notes"]),
         );
         const { report, exitCode } = doctorOf(yield* hostTack(fixture, ["doctor"]));
@@ -311,7 +304,7 @@ it.layer(LiveTestLayer)("doctor", (doctorIt) => {
           path.join(fixture.sourceDirectory, "tack.yaml"),
           "version: 1\nname: source\nskills:\n  - path: skills\ndocs:\n  - name: broken\n    path: broken\n    reader: broken.reader.yaml\n",
         );
-        successfulEnvelope(
+        expectSuccess(
           yield* hostTack(fixture, ["docs", "--project", "workspace", "attach", "broken"]),
         );
         const { report, exitCode } = doctorOf(yield* hostTack(fixture, ["doctor"]));
@@ -354,7 +347,7 @@ it.layer(LiveTestLayer)("doctor", (doctorIt) => {
           '{"format":1,',
         );
         const result = yield* hostTack(fixture, ["doctor"]);
-        expect(Number(result.exitCode)).toBe(3);
+        expect(result.exitCode).toBe(3);
         expect(decodeEnvelope(result.stdout)).toMatchObject({
           classification: "persistence",
           result: null,

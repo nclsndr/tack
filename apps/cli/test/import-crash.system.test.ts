@@ -47,7 +47,10 @@ const readStateBytes = (world: SystemWorld) => readFile(join(world.state, "state
 
 const importList = async (world: SystemWorld) =>
   (await world.json(["import"])).envelope.result as {
-    readonly imports: ReadonlyArray<{ readonly reference: string }>;
+    readonly imports: ReadonlyArray<{
+      readonly reference: string;
+      readonly local: { readonly state: string };
+    }>;
     readonly problems: ReadonlyArray<{ readonly code: string; readonly source: string }>;
   };
 
@@ -66,7 +69,7 @@ describe("a killed import add", () => {
       const yamlBefore = await readFile(join(world.brain, "tack.yaml"), "utf8");
 
       const crashed = await world.run(addPdf, { env: { TACK_IMPORT_CRASH_AT: step } });
-      expect(crashed.code).not.toBe(0);
+      expect(crashed.exitCode).not.toBe(0);
       expect(crashed.stdout).toBe("");
 
       // State is never written by import, so a kill cannot change it.
@@ -92,7 +95,7 @@ describe("a killed import add", () => {
       // The next import for the source settles it first, then does its own work.
       const next = await world.json(addDocx);
       expect(next.envelope).toMatchObject({ classification: "success" });
-      expect(next.envelope.applied.recovered).toEqual([
+      expect(next.envelope.applied).toHaveProperty("recovered", [
         moved
           ? "Finished the interrupted import of skills/pdf."
           : "Rolled back the interrupted import of skills/pdf.",
@@ -111,7 +114,7 @@ describe("a killed import add", () => {
       const again = await world.json(addPdf);
       if (moved) {
         expect(again.envelope.classification).toBe("invalid-configuration");
-        expect(again.envelope.diagnostics[0].message).toContain("already imported");
+        expect(again.envelope.diagnostics[0]?.message).toContain("already imported");
       } else {
         expect(again.envelope.classification).toBe("success");
         expect((await importList(world)).imports.map((item) => item.reference)).toEqual([
@@ -120,11 +123,8 @@ describe("a killed import add", () => {
         ]);
       }
       expect(await exists(join(world.brain, staging))).toBe(false);
-      const status = await world.json(["import"]);
       expect(
-        status.envelope.result.imports.every(
-          (item: { local: { state: string } }) => item.local.state === "unchanged",
-        ),
+        (await importList(world)).imports.every((item) => item.local.state === "unchanged"),
       ).toBe(true);
     }, 60_000);
   }
@@ -163,7 +163,7 @@ describe("a killed import remove", () => {
       const crashed = await world.run(["import", "remove", "personal-brain:pdf", "--apply"], {
         env: { TACK_IMPORT_CRASH_AT: step },
       });
-      expect(crashed.code).not.toBe(0);
+      expect(crashed.exitCode).not.toBe(0);
       expect(await readStateBytes(world)).toBe(stateBefore);
       expect(await exists(join(world.brain, staging))).toBe(true);
       expect(await exists(join(world.brain, "skills", "pdf"))).toBe(!finished);
@@ -175,12 +175,12 @@ describe("a killed import remove", () => {
       expect(await exists(join(world.brain, staging))).toBe(false);
       if (finished) {
         expect(next.envelope.classification).toBe("success");
-        expect(next.envelope.applied.recovered).toEqual([
+        expect(next.envelope.applied).toHaveProperty("recovered", [
           "Finished the interrupted removal of skills/pdf.",
         ]);
       } else {
         expect(next.envelope.classification).toBe("success");
-        expect(next.envelope.applied.recovered).toEqual([
+        expect(next.envelope.applied).toHaveProperty("recovered", [
           "Rolled back the interrupted removal of skills/pdf.",
         ]);
       }

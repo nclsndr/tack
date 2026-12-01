@@ -1,3 +1,4 @@
+import { expectSuccess } from "#test/support/envelope.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { repositoryRoot } from "#test/support/paths.ts";
 import { tackEnvironment } from "#test/support/tack-process.ts";
@@ -8,7 +9,7 @@ import { stateManagedLinks, statePendingRemovals } from "../src/features/removal
 import { readState } from "../src/services/state-store.ts";
 import { managedLinkDestinationPath } from "../src/domain/agents/agent-layout.ts";
 import { projectSourcesSkillName } from "../src/domain/generated/sources-skill.ts";
-import { runTack, successfulEnvelope, withTackWorld } from "#test/support/tack-world.ts";
+import { spawnTack, withTackWorld } from "#test/support/tack-world.ts";
 
 /** Real SIGKILL during a removal, then journal recovery, then retry: the record rows of one destination. */
 it.layer(LiveTestLayer)("a killed removal recovers and retries", (crashIt) => {
@@ -23,10 +24,8 @@ it.layer(LiveTestLayer)("a killed removal recovers and retries", (crashIt) => {
           Effect.gen(function* () {
             const fileSystem = yield* FileSystem.FileSystem;
             const path = yield* Path.Path;
-            successfulEnvelope(yield* runTack(fixture, ["adapter", "enable", "codex"]));
-            successfulEnvelope(
-              yield* runTack(fixture, ["sync", "--project", "workspace", "--apply"]),
-            );
+            expectSuccess(yield* spawnTack(fixture, ["adapter", "enable", "codex"]));
+            expectSuccess(yield* spawnTack(fixture, ["sync", "--project", "workspace", "--apply"]));
             const link = path.join(fixture.primaryRoot, ".agents", "skills", "valid");
             expect(yield* fileSystem.exists(link)).toBe(true);
             // The project's skill and its sources skill: the kill lands on the first unlink.
@@ -76,8 +75,8 @@ it.layer(LiveTestLayer)("a killed removal recovers and retries", (crashIt) => {
               expect.arrayContaining(owned.map((evidence) => ({ cause: "clean", evidence }))),
             );
 
-            const retried = successfulEnvelope(
-              yield* runTack(fixture, [
+            const retried = expectSuccess(
+              yield* spawnTack(fixture, [
                 "state",
                 "clean",
                 "--pending",

@@ -1,15 +1,13 @@
-import { afterAll, expect } from "@effect/vitest";
+import { afterAll } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
-import { ChildProcessSpawner } from "effect/process";
 import { rm } from "node:fs/promises";
-import type { PublicEnvelope } from "../../src/cli/envelope/public-outcome.ts";
 import type { StateOptions } from "../../src/services/state-store.ts";
 import { runTackInProcess } from "./host-runner.ts";
-import { decodeEnvelope } from "./envelope.ts";
-import { expectProcessSuccess, type ProcessResult } from "./process.ts";
+import { expectSuccess } from "./envelope.ts";
 import { repositoryRoot, sourceEntrypoint } from "./paths.ts";
 import { runGit } from "./git.ts";
 import { tackProcess } from "./tack-process.ts";
+import { declare, seedSource, skillText } from "./source-tree.ts";
 import { stateOptionsAt } from "./state-fixture.ts";
 
 export type TackWorld = {
@@ -23,8 +21,8 @@ export type TackWorld = {
   readonly worktreeRoot: string;
 };
 
-/** Runs Tack's source entrypoint with `--json` against the isolated fixture state and home. */
-export const runTack = (
+/** Spawns Tack's source entrypoint with `--json` against the isolated fixture state and home. */
+export const spawnTack = (
   fixture: TackWorld,
   arguments_: ReadonlyArray<string>,
   cwd: string = fixture.primaryRoot,
@@ -34,15 +32,10 @@ export const runTack = (
     entrypoint: fixture.entrypoint,
     home: fixture.homeDirectory,
     state: fixture.stateDirectory,
-  }).pipe(
-    Effect.map((run): ProcessResult => ({
-      ...run,
-      exitCode: ChildProcessSpawner.ExitCode(run.exitCode),
-    })),
-  );
+  });
 
 /**
- * {@link runTack} in the test process: the same arguments, home, state and working directory, and
+ * {@link spawnTack} in the test process: the same arguments, home, state and working directory, and
  * the same result. A test that asserts only an envelope, an exit status and files uses it.
  */
 export const hostTack = (
@@ -54,30 +47,7 @@ export const hostTack = (
     cwd,
     home: fixture.homeDirectory,
     state: fixture.stateDirectory,
-  }).pipe(
-    Effect.map((run): ProcessResult => ({
-      ...run,
-      exitCode: ChildProcessSpawner.ExitCode(run.exitCode),
-    })),
-  );
-
-/** Decodes and verifies a successful public CLI envelope. */
-export const successfulEnvelope = (result: ProcessResult): PublicEnvelope => {
-  expectProcessSuccess(result);
-  expect(result.stderr).toBe("");
-  const envelope = decodeEnvelope(result.stdout);
-  expect(envelope).toMatchObject({ classification: "success", status: "success", version: 1 });
-  return envelope;
-};
-
-/** Decodes and verifies a completed partial public CLI envelope. */
-export const partialEnvelope = (result: ProcessResult): PublicEnvelope => {
-  expect(result.exitCode).toBe(ChildProcessSpawner.ExitCode(1));
-  expect(result.stderr).toBe("");
-  const envelope = decodeEnvelope(result.stdout);
-  expect(envelope).toMatchObject({ classification: "partial", status: "partial", version: 1 });
-  return envelope;
-};
+  });
 
 /**
  * The Git half of a world, made once per test file: a bare `remote.git` and its clone `primary`,
@@ -148,17 +118,10 @@ export const withTackWorld = <A, E, R>(use: (fixture: TackWorld) => Effect.Effec
     const worktreeRoot = path.join(root, "worktree");
     yield* fileSystem.makeDirectory(homeDirectory, { recursive: true });
     yield* fileSystem.makeDirectory(sourceDirectory, { recursive: true });
-    yield* fileSystem.writeFileString(
-      path.join(sourceDirectory, "tack.yaml"),
-      "version: 1\nname: source\nskills:\n  - path: skills\n",
-    );
-    yield* fileSystem.makeDirectory(path.join(sourceDirectory, "skills", "valid"), {
-      recursive: true,
+    yield* seedSource(sourceDirectory, {
+      "tack.yaml": declare("source", "skills:", "  - path: skills"),
+      "skills/valid/SKILL.md": skillText("valid", { description: "Valid skill", body: "" }),
     });
-    yield* fileSystem.writeFileString(
-      path.join(sourceDirectory, "skills", "valid", "SKILL.md"),
-      "---\nname: valid\ndescription: Valid skill\n---\n",
-    );
 
     yield* copyGitTemplate(root);
 
@@ -173,9 +136,9 @@ export const withTackWorld = <A, E, R>(use: (fixture: TackWorld) => Effect.Effec
       stateDirectory,
       worktreeRoot,
     } satisfies TackWorld;
-    successfulEnvelope(yield* hostTack(fixture, ["state", "init"]));
-    successfulEnvelope(yield* hostTack(fixture, ["source", "add", sourceDirectory, "--apply"]));
-    successfulEnvelope(
+    expectSuccess(yield* hostTack(fixture, ["state", "init"]));
+    expectSuccess(yield* hostTack(fixture, ["source", "add", sourceDirectory, "--apply"]));
+    expectSuccess(
       yield* hostTack(fixture, [
         "project",
         "add",
@@ -184,8 +147,6 @@ export const withTackWorld = <A, E, R>(use: (fixture: TackWorld) => Effect.Effec
         fixture.primaryRoot,
       ]),
     );
-    successfulEnvelope(
-      yield* hostTack(fixture, ["pick", "include", "valid", "--project", "workspace"]),
-    );
+    expectSuccess(yield* hostTack(fixture, ["pick", "include", "valid", "--project", "workspace"]));
     return yield* use(fixture);
   });
