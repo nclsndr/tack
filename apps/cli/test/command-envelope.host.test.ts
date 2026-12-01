@@ -1,4 +1,8 @@
-import { decodeEnvelope, expectSuccess } from "#test/support/envelope.ts";
+import {
+  decodeEnvelope,
+  expectRegisteredWithoutAgents,
+  expectSuccess,
+} from "#test/support/envelope.ts";
 import { writeUnder } from "#test/support/source-tree.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { expect, it } from "@effect/vitest";
@@ -57,9 +61,9 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
           );
           for (const args of [
             ["state", "init"],
+            ["adapter", "enable", "cursor"],
             ["source", "add", fixture.sourceDirectory, "--apply"],
             ["source", "add", independent, "--apply"],
-            ["adapter", "enable", "cursor"],
             ["sync", "--user", "--apply"],
           ]) {
             expectSuccess(yield* hostTack(fixture, args));
@@ -224,8 +228,8 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
 
           for (const args of [
             ["state", "init"],
-            ["source", "add", fixture.sourceDirectory, "--apply"],
             ["adapter", "enable", "codex"],
+            ["source", "add", fixture.sourceDirectory, "--apply"],
           ] satisfies ReadonlyArray<ReadonlyArray<string>>) {
             expectSuccess(yield* hostTack(fixture, args));
           }
@@ -581,9 +585,9 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
 
           for (const args of [
             ["state", "init"],
+            ["adapter", "enable", "cursor", "codex"],
             ["source", "add", fixture.sourceDirectory, "--apply"],
             ["project", "add", "workspace", "--repository-cwd", fixture.repositoryDirectory],
-            ["adapter", "enable", "cursor", "codex"],
             ["pick", "include", "valid", "--project", "workspace"],
           ] satisfies ReadonlyArray<ReadonlyArray<string>>) {
             expectSuccess(yield* hostTack(fixture, args));
@@ -646,7 +650,7 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
             "source",
           ]);
           expectSuccess(oneSource);
-          expect(envelope(oneSource)).toMatchObject({
+          expect(decodeEnvelope(oneSource.stdout)).toMatchObject({
             plan: {
               options: {
                 adapters: ["cursor"],
@@ -739,7 +743,10 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
           ["source", "add", fixture.sourceDirectory, "--apply"],
           ["adapter", "enable", "codex", "cursor"],
         ] satisfies ReadonlyArray<ReadonlyArray<string>>) {
-          expectSuccess(yield* hostTack(fixture, args));
+          const result = yield* hostTack(fixture, args);
+          // No agent is enabled yet, so registering links nothing.
+          if (args[0] === "source") expectRegisteredWithoutAgents(result);
+          else expectSuccess(result);
         }
         const cursorDestinationDirectory = path.join(fixture.homeDirectory, ".cursor", "skills");
         const codexDestinationDirectory = path.join(fixture.homeDirectory, ".agents", "skills");
@@ -791,7 +798,10 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
           ["source", "add", fixture.sourceDirectory, "--apply"],
           ["adapter", "enable", "codex", "cursor"],
         ] satisfies ReadonlyArray<ReadonlyArray<string>>) {
-          expectSuccess(yield* hostTack(fixture, args));
+          const result = yield* hostTack(fixture, args);
+          // No agent is enabled yet, so registering links nothing.
+          if (args[0] === "source") expectRegisteredWithoutAgents(result);
+          else expectSuccess(result);
         }
 
         const result = yield* hostTack(fixture, ["sync", "--user", "--apply"]);
@@ -841,7 +851,11 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
           ["pick", "include", "private-source:valid", "--user"],
           ["pick", "include", "source:valid", "--user"],
         ] satisfies ReadonlyArray<ReadonlyArray<string>>) {
-          expectSuccess(yield* hostTack(fixture, args));
+          const result = yield* hostTack(fixture, args);
+          // No agent is enabled yet, so the source whose skill the user selects is not delivered;
+          // the private skill is selected nowhere until it is picked.
+          if (args[2] === fixture.sourceDirectory) expectRegisteredWithoutAgents(result);
+          else expectSuccess(result);
         }
 
         const result = yield* hostTack(fixture, ["sync", "--user", "--apply"]);
@@ -908,7 +922,10 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
           // The skill is a default for the user too; out of the user's folders, the project links it.
           ["pick", "exclude", "source:valid", "--user"],
         ] satisfies ReadonlyArray<ReadonlyArray<string>>) {
-          expectSuccess(yield* hostTack(fixture, args));
+          const result = yield* hostTack(fixture, args);
+          // No agent is enabled yet, so registering links nothing.
+          if (args[0] === "source") expectRegisteredWithoutAgents(result);
+          else expectSuccess(result);
         }
         const conflictingDestination = path.join(
           fixture.repositoryDirectory,
@@ -1007,7 +1024,10 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
             ["pick", "include", "personal", "--user"],
             ["pick", "include", "blocked", "--user"],
           ]) {
-            expectSuccess(yield* hostTack(fixture, args));
+            const result = yield* hostTack(fixture, args);
+            // No agent is enabled yet, so registering links nothing.
+            if (args[0] === "source") expectRegisteredWithoutAgents(result);
+            else expectSuccess(result);
           }
           const catalog = decodeEnvelope((yield* hostTack(fixture, ["catalog"])).stdout);
           const status = decodeEnvelope((yield* hostTack(fixture, ["status", "--user"])).stdout);

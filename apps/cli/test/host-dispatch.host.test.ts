@@ -1,3 +1,4 @@
+import { dirname } from "node:path";
 import { skillText } from "#test/support/source-tree.ts";
 import { fakeGit } from "#test/support/fake-git.ts";
 import { mutateStateFixture, stateOptionsAt } from "#test/support/state-fixture.ts";
@@ -54,7 +55,14 @@ const runHostRaw = (
   fileSystemOverride?: FileSystem.FileSystem,
   terminal?: TerminalContextShape,
 ) => {
-  const run = runHost({ args, git, ...(terminal === undefined ? {} : { terminal }) });
+  // A test's state directory sits in its own temporary root, which stands in for the home.
+  const stateDirectory = args[args.indexOf("--state-dir") + 1];
+  const run = runHost({
+    args,
+    git,
+    ...(terminal === undefined ? {} : { terminal }),
+    ...(stateDirectory === undefined ? {} : { env: { HOME: dirname(stateDirectory) } }),
+  });
   return fileSystemOverride === undefined
     ? run
     : run.pipe(Effect.provideService(FileSystem.FileSystem, fileSystemOverride));
@@ -889,13 +897,17 @@ it.layer(LiveTestLayer)("CLI host dispatch", (hostIt) => {
           yield* runJson(["--state-dir", state, "state", "init"], fakeGit(root, [{ path: root }])),
         ),
       ).toMatchObject({ status: "success" });
+      // Run without the helper, which names the test's root as the home.
       for (const argv of [
         ["sync", "--user", "--apply"],
         ["status", "--user"],
       ])
         expect(
           envelopeFrom(
-            yield* runJson(["--state-dir", state, ...argv], fakeGit(root, [{ path: root }])),
+            yield* runHost({
+              args: ["--json", "--state-dir", state, ...argv],
+              git: fakeGit(root, [{ path: root }]),
+            }),
           ),
         ).toMatchObject({ diagnostics: [{ code: "home-directory-unavailable" }] });
       expect(process.env["HOME"]).toBe(home);

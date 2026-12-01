@@ -69,7 +69,8 @@ const fixture = (skillCount: number, withDocs = false) =>
         return { output: stdout, stateWrites };
       });
     yield* tack(["state", "init"]);
-    yield* tack(["source", "add", source, "--apply"]);
+    // Registered before any agent or project, so its delivery links nothing yet.
+    yield* tack(["source", "add", source, "--apply"], homeDirectory);
     yield* tack(["adapter", "enable", "claude"]);
     yield* tack(["project", "add", "p1", "--repository-cwd", projectRoot]);
     if (withDocs) yield* tack(["docs", "attach", "handbook", "--project", "p1"]);

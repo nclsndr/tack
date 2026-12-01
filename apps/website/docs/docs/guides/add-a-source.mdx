@@ -35,6 +35,10 @@ export const previewOutput = [
   "docs handbook · 1 docs",
   "  handbook",
   "",
+  "Delivery",
+  "Nothing to link: no enabled agent or registered project takes a resource of this",
+  "source.",
+  "",
   "Run the same command again with --apply to write tack.yaml and register the",
   "  source.",
 ].join("\n");
@@ -46,6 +50,9 @@ export const applyOutput = [
   "",
   "  id    e71e644c-e9f8-42ac-b638-3b7504635ced",
   "  docs  handbook",
+  "",
+  "Delivery",
+  "Nothing was linked.",
   "",
   "2 skills · 1 command · 0 context · 0 scripts · 1 docs",
   "",
@@ -59,6 +66,9 @@ export const teamOutput = [
   "Registered source acme (~/code/acme-agent-skills).",
   "",
   "  id  46879f27-1f77-4d63-a6b3-8f028bd4cd9b",
+  "",
+  "Delivery",
+  "Nothing was linked.",
   "",
   "2 skills · 0 commands · 0 context · 0 scripts · 0 docs",
   "",
@@ -134,8 +144,8 @@ Check that every skill, command and docs folder you expect is listed. A file tha
 left out: the preview then reads `! partial` and lists the file under `Problems`. A mistake in the
 JSON, such as an unknown key or a missing `name`, fails the preview: Tack lists every problem at
 once, each with its field and its line in the JSON. Then run the same command with `--apply`:
-Tack reads the JSON again, writes the `tack.yaml` and registers the source. It never writes over a
-`tack.yaml` that exists.
+Tack reads the JSON again, writes the `tack.yaml`, registers the source and links it, as
+[Deliver it](#deliver-it) says. It never writes over a `tack.yaml` that exists.
 
 <Terminal commands={[`${sourceAddCommand} --apply`]} output={applyOutput} />
 
@@ -183,8 +193,8 @@ its own:
 ## A folder that already has a tack.yaml
 
 A folder with a `tack.yaml` previews like any other: `tack source add ~/code/acme-agent-skills`
-shows the name the source takes and what it holds. Apply it to register the source; registering
-writes nothing into the folder and links nothing. This is how you add a team repository you cloned.
+shows the name the source takes, what it holds and what it links. Apply it to register the source;
+registering writes nothing into the folder. This is how you add a team repository you cloned.
 `--config` on such a folder fails with `declaration-exists`: edit its `tack.yaml` instead.
 
 <Terminal commands={["tack source add ~/code/acme-agent-skills --apply"]} output={teamOutput} />
@@ -217,26 +227,25 @@ Once the source is registered, edit its `tack.yaml` directly. Your agent's built
 
 ## Deliver it
 
-Registering links nothing. Links go into a project, so Tack needs one: if you have not registered a
-project yet, do it from inside the repository. It writes no link either:
+`--apply` links the source as well as registering it: each skill and command that is on by default
+goes into every registered project, and a skill picked for you into your home folders, as
+`tack sync --all --source agent-setup` plans them. The preview lists those links under `Delivery`,
+and nothing of your other sources changes. Here no project is registered yet, so nothing is linked:
+at user level a skill is opt-in until you pick it. With no agent enabled, nothing is linked either
+and the result warns `no-adapters-enabled`: run `tack init` to enable the agents it finds.
+
+A project you register after the source gets its links from a sync. Register it from inside the
+repository, which writes no link, then preview the links and apply them:
 
 ```sh
 cd ~/code/app
 tack project add app
+tack sync --project app
+tack sync --project app --apply
 ```
 
-A source's skills and commands are on by default for every project, so preview the links for every
-project and for you, then apply:
-
-```sh
-tack sync --all
-tack sync --all --apply
-```
-
-With no project registered, the preview plans nothing: at user level a skill is opt-in until you
-pick it. With no agent enabled, it plans nothing either, and warns `no-adapters-enabled`: run
-`tack init` to enable the agents it finds. A skill can be opt-in for projects too: it then reaches a project only once you pick it.
-See [Choose what each project gets](./choose-skills). The `handbook` docs are not linked by a sync
+A skill can be opt-in for projects too: it then reaches a project only once you pick it. See
+[Choose what each project gets](./choose-skills). The `handbook` docs are not linked by a sync
 alone: attach them first, as [Link docs into a project](./link-docs) shows.
 
 ## Next

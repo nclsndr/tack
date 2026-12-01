@@ -41,6 +41,7 @@ import {
 import type { CommandSnapshot } from "../snapshot/command-snapshot.ts";
 import { userLinkedExcludes, userLinksOf } from "./linked-for-user.ts";
 import { resolveSourceReference } from "../sources/source-reference.ts";
+import { managedLinksOf } from "../../domain/links/link-record-schema.ts";
 
 /** Invocation-scoped inputs for one complete Phase 2 reconciliation command. */
 export type ReconcileCommandOptions = {
@@ -143,7 +144,7 @@ export const prepareReconciliation = Effect.fnUntraced(function* (
   const plannedResolutions = namespaceResolutions.filter(
     (entry) => blocked.has(choiceNamespaceIdentity(entry.namespace)) === false,
   );
-  const sourcesSkills = yield* sourcesSkillsFor({
+  const everySourcesSkill = yield* sourcesSkillsFor({
     adapters: enabledAdapters,
     state,
     userLinks,
@@ -151,6 +152,24 @@ export const prepareReconciliation = Effect.fnUntraced(function* (
     selections: plannedResolutions,
     stateDirectory: yield* resolveStateDirectory(stateOptions),
   });
+  // A sync of one source rewrites and links the sources skill of a namespace that lists that
+  // source or still holds a link of it, and leaves every other namespace's as it is.
+  const sourcesSkills =
+    sourceRegistrationId === undefined
+      ? everySourcesSkill
+      : {
+          ...everySourcesSkill,
+          skills: everySourcesSkill.skills.filter(
+            (skill) =>
+              skill.sourceRegistrationIds.includes(sourceRegistrationId) ||
+              managedLinksOf(state.data.links).some(
+                (link) =>
+                  link.sourceRegistrationId === sourceRegistrationId &&
+                  choiceNamespaceIdentity(managedLinkTargetNamespace(link.target)) ===
+                    choiceNamespaceIdentity(skill.namespace),
+              ),
+          ),
+        };
   const plan = yield* planReconciliation({
     ...plannerInputCore({
       adapters: enabledAdapters,
@@ -166,12 +185,17 @@ export const prepareReconciliation = Effect.fnUntraced(function* (
     ...(sourceRegistrationId === undefined ? {} : { sourceRegistrationId }),
   });
   // Without an explicit `--adapter` or `--no-adapters`, an empty enabled list delivers nothing
-  // that the selection asks for.
+  // that the selection asks for, or that it asks for of the one source a sync names.
   const deliversNothing =
     options.adapterOverride === undefined &&
     enabledAdapters.length === 0 &&
     namespaceResolutions.some(({ resolution }) =>
-      selectedDependencyAddresses(resolution).some((address) => address.kind !== "context"),
+      selectedDependencyAddresses(resolution).some(
+        (address) =>
+          address.kind !== "context" &&
+          (sourceRegistrationId === undefined ||
+            address.sourceRegistrationId === sourceRegistrationId),
+      ),
     );
 
   const projectNames = [

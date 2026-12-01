@@ -42,7 +42,7 @@ const prepare = Effect.fnUntraced(function* (prefix: string) {
   );
   const git = fakeGit(project, [{ path: project }]);
   const run = (arguments_: ReadonlyArray<string>, terminal: TerminalContextShape = pipe) =>
-    runHost({ args: ["--state-dir", state, ...arguments_], git, terminal });
+    runHost({ args: ["--state-dir", state, ...arguments_], git, terminal, env: { HOME: home } });
   for (const setup of [
     ["state", "init"],
     ["source", "add", source, "--apply"],

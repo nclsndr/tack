@@ -53,6 +53,22 @@ export const makeCommandSnapshot = Effect.fnUntraced(function* (
 });
 
 /**
+ * Snapshots a state document that is not written, with its sources already inspected, such as the
+ * state a preview stages: a source registration whose `tack.yaml` may not exist on disk yet.
+ */
+export const stagedCommandSnapshot = Effect.fnUntraced(function* (
+  state: State,
+  inspections: Effect.Success<SourceInspections>,
+) {
+  return {
+    state,
+    sourceInspections: Effect.succeed(inspections),
+    catalog: yield* Effect.cached(resolveCatalog(inspections)),
+    projectInspections: yield* Effect.cached(inspectProjects(state)),
+  } satisfies CommandSnapshot;
+});
+
+/**
  * Holds the running invocation's snapshot so a command and the host's rendering share one decoded
  * document and one catalog. A write to the state document makes the held snapshot stale; a stale
  * snapshot is never returned as current, only offered for its catalog when the sources still match.

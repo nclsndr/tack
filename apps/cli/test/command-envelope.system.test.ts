@@ -183,8 +183,8 @@ it.layer(LiveTestLayer)("command envelope at the process boundary", (cliIt) => {
         };
         for (const command of [
           ["state", "init"],
-          ["source", "add", fixture.sourceDirectory, "--apply"],
           ["adapter", "enable", "codex"],
+          ["source", "add", fixture.sourceDirectory, "--apply"],
           ["sync", "--user"],
           ["sync", "--user", "--apply"],
           ["status", "--user"],

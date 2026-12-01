@@ -98,7 +98,8 @@ const fixture = Effect.gen(function* () {
       };
     });
   yield* tack(["state", "init"]);
-  yield* tack(["source", "add", source, "--apply"]);
+  // Registered before any agent or project, so its delivery links nothing yet.
+  yield* tack(["source", "add", source, "--apply"], homeDirectory);
   yield* tack(["adapter", "enable", "claude"]);
   yield* Effect.forEach(projectNames, (name) =>
     tack(["project", "add", name, "--repository-cwd", projectRoot(name)]),

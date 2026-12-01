@@ -42,7 +42,7 @@ const fixture = Effect.gen(function* () {
   yield* write(path.join(me, "skills", "notes", "SKILL.md"), skillText("notes"));
   const git = fakeGit(anchor, [{ path: projectRoot }]);
   const tack = (arguments_: ReadonlyArray<string>) =>
-    runHost({ args: ["--state-dir", stateDirectory, ...arguments_], git });
+    runHost({ args: ["--state-dir", stateDirectory, ...arguments_], git, env: { HOME: root } });
   yield* tack(["state", "init"]);
   yield* tack(["source", "add", team, "--apply"]);
   yield* tack(["source", "add", me, "--apply"]);

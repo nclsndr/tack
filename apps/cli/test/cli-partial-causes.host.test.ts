@@ -34,9 +34,11 @@ const fixture = Effect.gen(function* () {
   );
   const git = fakeGit(anchor, [{ path: projectRoot }]);
   const run = (flags: ReadonlyArray<string>, arguments_: ReadonlyArray<string>) =>
-    runHost({ args: [...flags, "--state-dir", stateDirectory, ...arguments_], git }).pipe(
-      Effect.map(({ stdout }) => stdout),
-    );
+    runHost({
+      args: [...flags, "--state-dir", stateDirectory, ...arguments_],
+      git,
+      env: { HOME: root },
+    }).pipe(Effect.map(({ stdout }) => stdout));
   const tack = (arguments_: ReadonlyArray<string>) =>
     run(["--json"], arguments_).pipe(Effect.map(decodeEnvelope));
   /** The human view of a command, as an operator reads it. */

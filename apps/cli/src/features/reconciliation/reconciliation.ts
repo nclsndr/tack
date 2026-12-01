@@ -113,10 +113,10 @@ export type PlanReconciliationInput = {
   readonly requiredCapability?: AgentCapability;
   /**
    * The one source whose destinations are planned, as `sync --source` names it: a destination is
-   * planned when a resource of this source or a skill Tack generates wants its name, or when Tack's
-   * evidence there is of one of them. Every other destination is left as it is, and each decision
-   * is still made from the whole selection, so a name two sources want still collides. Absent,
-   * every destination is planned.
+   * planned when a resource of this source wants its name, or a skill Tack generates for a
+   * namespace that is given one, or when Tack's evidence there is of one of them. Every other
+   * destination is left as it is, and each decision is still made from the whole selection, so a
+   * name two sources want still collides. Absent, every destination is planned.
    */
   readonly sourceRegistrationId?: string;
   /**
@@ -592,7 +592,7 @@ const planKind = Effect.fnUntraced(function* (
   const inScope = (address: { readonly sourceRegistrationId: string }) =>
     input.sourceRegistrationId === undefined ||
     address.sourceRegistrationId === input.sourceRegistrationId ||
-    address.sourceRegistrationId === generatedSkillRegistrationId;
+    (address.sourceRegistrationId === generatedSkillRegistrationId && generated.length > 0);
   const blockersByAddress = new Map<string, Blockers>(
     resolution.groups.flatMap((group) =>
       group._tag === "blocked"

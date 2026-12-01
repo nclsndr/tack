@@ -1359,6 +1359,27 @@ it.layer(LiveTestLayer)("reconciliation planning", (planningIt) => {
             "link-create tack-sources",
           ]);
           expect(other.units[0]?.summary.blocked).toBe(1);
+
+          // A namespace given no sources skill keeps the one it links when a source is named.
+          const withoutSkill = {
+            ...input,
+            managedLinks: [...input.managedLinks, evidence("cursor", targetUser(home), generated)],
+            namespaces: input.namespaces.map(
+              ({ generated: _generated, ...namespace }) => namespace,
+            ),
+          };
+          const retired = (result: typeof whole) =>
+            result.units[0]?.actions.some(
+              (action) =>
+                action._tag === "evidence-retire" &&
+                action.evidence.address.name === "tack-sources",
+            );
+          expect(retired(yield* planReconciliation(withoutSkill))).toBe(true);
+          expect(
+            retired(
+              yield* planReconciliation({ ...withoutSkill, sourceRegistrationId: registrationId }),
+            ),
+          ).toBe(false);
         }),
       ),
   );

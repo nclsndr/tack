@@ -123,7 +123,7 @@ it.layer(LiveTestLayer)("combined sync", (test) => {
       const project = path.join(root, "project");
       yield* fs.makeDirectory(home);
       yield* fs.makeDirectory(project);
-      const writeSource = (name: string) =>
+      const writeSource = (name: string, activation = "default") =>
         Effect.gen(function* () {
           const source = path.join(root, name);
           yield* fs.makeDirectory(path.join(source, "skills", `${name}-skill`), {
@@ -138,7 +138,7 @@ it.layer(LiveTestLayer)("combined sync", (test) => {
             path.join(source, "skills", `${name}-skill`, "SKILL.md"),
             skillText(`${name}-skill`, {
               description: name,
-              tack: ["activation: default"],
+              tack: [`activation: ${activation}`],
               body: "",
             }),
           );
@@ -147,6 +147,8 @@ it.layer(LiveTestLayer)("combined sync", (test) => {
         });
       const first = yield* writeSource("first");
       const second = yield* writeSource("second");
+      // A source the project selects nothing of.
+      const idle = yield* writeSource("idle", "opt-in");
       // A skill of the second source that no longer validates is quarantined.
       yield* fs.makeDirectory(path.join(second, "skills", "broken"));
       yield* fs.writeFileString(
@@ -164,11 +166,11 @@ it.layer(LiveTestLayer)("combined sync", (test) => {
           ],
         },
       }));
-      yield* registerSource(options, { sourcePath: first });
+      const firstId = (yield* registerSource(options, { sourcePath: first })).registration.id;
       yield* registerSource(options, { sourcePath: second });
+      yield* registerSource(options, { sourcePath: idle });
       yield* attachDocs(options, { projectName: "demo" }, { reference: "first-docs" });
       yield* attachDocs(options, { projectName: "demo" }, { reference: "second-docs" });
-      yield* enableAdapters(options, ["codex"]);
       const everySource = {
         apply: false,
         cwd: project,
@@ -189,6 +191,16 @@ it.layer(LiveTestLayer)("combined sync", (test) => {
           .toSorted();
       const causes = (plan: Effect.Success<ReturnType<typeof runSyncCommand>>["plan"]) =>
         plan.resources?.causes.map((cause) => cause.code);
+
+      // With no agent enabled, a source whose resources the project selects is not delivered.
+      for (const [source, missing] of [
+        ["first", ["no-adapters-enabled"]],
+        ["idle", []],
+      ] as const)
+        expect(causes((yield* runSyncCommand(options, { ...request, source })).plan)).toEqual(
+          missing,
+        );
+      yield* enableAdapters(options, ["codex"]);
 
       const whole = yield* runSyncCommand(options, everySource);
       expect(linked(whole.plan)).toEqual(["first-skill", "second-skill", projectSourcesSkillName]);
@@ -230,6 +242,39 @@ it.layer(LiveTestLayer)("combined sync", (test) => {
         runSyncCommand(options, { ...request, source: "missing" }),
       );
       expect(unknown).toMatchObject({ _tag: "SourceReferenceError", code: "source-not-found" });
+
+      // Excluded and detached, the first source leaves the project's sources skill, which still holds
+      // its link: a sync of that source rewrites the sources skill, and a sync of another does not.
+      yield* mutateStateFixture(options, (state) => ({
+        ...state,
+        data: {
+          ...state.data,
+          projects: state.data.projects.map((entry) => ({
+            ...entry,
+            ...(entry.docs === undefined
+              ? {}
+              : {
+                  docs: {
+                    ...entry.docs,
+                    attachments: entry.docs.attachments.filter(
+                      (attachment) => attachment.sourceRegistrationId !== firstId,
+                    ),
+                  },
+                }),
+            choices: [
+              {
+                address: { kind: "skill", name: "first-skill", sourceRegistrationId: firstId },
+                decision: "exclude",
+              },
+            ],
+          })),
+        },
+      }));
+      const excluded = yield* runSyncCommand(options, request);
+      expect(excluded.plan.sourcesSkills.map((report) => report.state)).toEqual(["stale"]);
+      expect(
+        (yield* runSyncCommand(options, { ...request, source: "idle" })).plan.sourcesSkills,
+      ).toEqual([]);
     }).pipe(Effect.scoped),
   );
 });

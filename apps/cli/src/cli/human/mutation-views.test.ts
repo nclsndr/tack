@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
-import { Effect, Record } from "effect";
+import { Effect, Record, Schema } from "effect";
+import { SyncApplicationSchema, SyncPlanSchema } from "../../domain/reconciliation/sync-schema.ts";
 import { catalogAddressCandidates } from "../../features/choices/choice.ts";
 import type { SetChoiceResult } from "../../features/choices/choice.ts";
 import type { RegisterProjectResult } from "../../features/projects/project.ts";
@@ -69,11 +70,77 @@ const failed = (command: string, error: Parameters<typeof outcomeForError>[0]) =
 const registrationId = "00000000-0000-4000-8000-000000000001";
 const sourcePath = "/home/me/code/skills";
 
+const userHome = { _tag: "user", canonicalPath: testHome } as const;
+
+/** The link `source add` makes for the skill `review` through `adapter` at user level. */
+const reviewLink = (adapter: "claude" | "codex") => ({
+  _tag: "link-create",
+  destinationPath: `${testHome}/.${adapter === "codex" ? "agents" : adapter}/skills/review`,
+  evidence: {
+    adapter,
+    address: { kind: "skill", name: "review", sourceRegistrationId: registrationId },
+    sourceDirectoryPath: `${sourcePath}/review`,
+    sourceRegistrationId: registrationId,
+    target: userHome,
+  },
+  relativeTarget: "../../code/skills/review",
+});
+
+/** The delivery a `source add` reports: one user unit per adapter, each linking what it is given. */
+const deliveryOf = (units: Partial<Record<"claude" | "codex", ReadonlyArray<unknown>>>) => {
+  const entries = Object.entries(units);
+  return {
+    delivery: Schema.decodeUnknownSync(SyncPlanSchema)({
+      kind: "sync-plan",
+      docs: [],
+      resources: {
+        kind: "skill-reconciliation-plan",
+        version: 1,
+        namespaceResolutions: [],
+        selection: { selector: { _tag: "all" }, targets: [userHome] },
+        units: entries.map(([adapter, actions]) => ({
+          adapter,
+          target: userHome,
+          actions,
+          collisions: [],
+          conflicts: [],
+          delivery: { command: "unsupported", skill: "delivered" },
+          summary: {
+            adopt: 0,
+            blocked: 0,
+            collision: 0,
+            conflict: 0,
+            create: actions?.length ?? 0,
+            release: 0,
+            remove: 0,
+            retire: 0,
+          },
+        })),
+      },
+    }),
+    delivered: Schema.decodeUnknownSync(SyncApplicationSchema)({
+      kind: "sync-application",
+      docs: [],
+      resources: {
+        kind: "skill-reconciliation-application",
+        version: 1,
+        units: entries.map(([adapter, actions]) => ({
+          adapter,
+          target: userHome,
+          status: "success",
+          actions: (actions ?? []).map((action) => ({ _tag: "applied", action })),
+        })),
+      },
+    }),
+  };
+};
+
 /** A registration `source add` reports, named `skills` unless `name` says otherwise. */
 const sourceAdded = (
   alreadyRegistered: boolean,
   docs: SourceMutationResult["docs"] = [],
   extra: { readonly name?: string; readonly scaffolded?: string } = {},
+  delivery = deliveryOf({}),
 ) =>
   applied("source-add", {
     ...({
@@ -82,6 +149,7 @@ const sourceAdded = (
       registration: { canonicalPath: sourcePath, id: registrationId },
     } satisfies SourceMutationResult),
     name: "skills",
+    ...delivery,
     ...extra,
   });
 
@@ -169,23 +237,127 @@ describe("init", () => {
 describe("source add", () => {
   it.effect("confirms a registration, lists declared docs and names where they go next", () =>
     Effect.gen(function* () {
-      // The route names the next commands: a source with problems is checked, then linked.
+      // The route names the next commands: a source with problems is checked, a project registered.
       const output = view({
         ...sourceAdded(false, [{ name: "handbook" }, { name: "notes" }]),
-        next: ["tack check /home/me/code/skills", "tack sync --project demo"],
+        next: ["tack check /home/me/code/skills", "tack project add demo"],
       });
       expect(lines(output)[0]).toBe("tack source add · ✓ success");
       expect(lines(output)[2]).toBe("Registered source skills (~/code/skills).");
       expect(lines(output)).toContain(`  id    ${registrationId}`);
       expect(lines(output)).toContain("  docs  handbook");
       expect(lines(output)).toContain("        notes");
-      expect(hintsIn(output)).toEqual([
-        "tack check /home/me/code/skills",
-        "tack sync --project demo",
-      ]);
-      expect(yield* parseHintsIn(output)).toEqual(["check", "sync"]);
+      expect(lines(output)).toContain("Nothing was linked.");
+      expect(hintsIn(output)).toEqual(["tack check /home/me/code/skills", "tack project add demo"]);
+      expect(yield* parseHintsIn(output)).toEqual(["check", "project add"]);
     }),
   );
+
+  it("shows what a registration linked, leaving out each agent that had nothing to do", () => {
+    const envelope = sourceAdded(
+      false,
+      [],
+      {},
+      deliveryOf({ claude: [], codex: [reviewLink("codex")] }),
+    );
+    const output = view(envelope);
+    expect(lines(output).slice(2)).toEqual([
+      "Registered source skills (~/code/skills).",
+      "",
+      `  id  ${registrationId}`,
+      "",
+      "Delivery",
+      "Linked for this source in every project and for the user:",
+      "",
+      "codex → user · 1 to link",
+      "  applied  create  .agents/skills/review  skill skills:review",
+      "",
+    ]);
+    expectViewContract(envelope, terminal);
+  });
+
+  it("previews what a registration links, naming the new source by the name it would take", () => {
+    const otherSource = "00000000-0000-4000-8000-000000000002";
+    // The ID a source not registered yet is planned with, which no catalog labels.
+    const provisional = "00000000-0000-4000-8000-00000000000a";
+    const delivery = Schema.decodeUnknownSync(SyncPlanSchema)(
+      JSON.parse(
+        JSON.stringify(deliveryOf({ codex: [reviewLink("codex")] }).delivery).replaceAll(
+          registrationId,
+          provisional,
+        ),
+      ),
+    );
+    const [unit] = delivery.resources?.units ?? [];
+    const preview = (name: string | undefined, resources = delivery.resources) =>
+      createPublicEnvelope("source add", {
+        classification: "partial",
+        // The collision row already says what the first warning says; the second has no row.
+        diagnostics: [
+          { code: "selection-collision", message: "Two sources want review.", severity: "warning" },
+          { code: "pending-removal", message: "A removal is still owed.", severity: "warning" },
+        ],
+        next: [["tack", "source", "add", sourcePath, "--apply"]],
+        plan: {
+          kind: "source-registration-plan",
+          sourcePath,
+          ...(name === undefined ? {} : { name }),
+          alreadyRegistered: false,
+          inspection: {
+            kind: "source-check",
+            sourcePath,
+            counts: { skill: 1, command: 0, context: 0, script: 0, docs: 0 },
+            findings: [],
+          },
+          registrationId: provisional,
+          delivery: {
+            ...delivery,
+            resources:
+              resources === null || unit === undefined
+                ? null
+                : {
+                    ...resources,
+                    // A name the new source shares with another selected resource collides.
+                    units: [
+                      {
+                        ...unit,
+                        collisions: [
+                          {
+                            name: "review",
+                            addresses: [
+                              {
+                                ...reviewLink("codex").evidence.address,
+                                sourceRegistrationId: provisional,
+                              },
+                              {
+                                ...reviewLink("codex").evidence.address,
+                                sourceRegistrationId: otherSource,
+                              },
+                            ],
+                          },
+                        ],
+                        summary: { ...unit.summary, collision: 1 },
+                      },
+                    ],
+                  },
+          },
+        },
+      });
+    const output = view(preview("skills"), 120);
+    expect(lines(output)).toContain("Would register source skills (~/code/skills).");
+    expect(lines(output)).toContain("  create     .agents/skills/review  skill skills:review");
+    // The other source keeps the label its catalog gives it, here none.
+    expect(output).toContain(`needed by skill skills:review, skill ${otherSource}:review`);
+    expect(hintsIn(output)).toEqual(["tack source add /home/me/code/skills --apply"]);
+    // Without a name, a reference needs the registration ID.
+    expect(view(preview(undefined), 120)).toContain(`skill ${provisional}:review`);
+    expect(output).not.toContain("Two sources want review.");
+    expect(output).toContain("A removal is still owed.");
+    // A delivery without an agent-link plan links nothing.
+    expect(lines(view(preview("skills", null), 120))).toContain(
+      "Nothing to link: no enabled agent or registered project takes a resource of this source.",
+    );
+  });
 
   it("previews the tack.yaml its config declares and what each entry finds", () => {
     const brain = `${testHome}/brain`;
@@ -749,6 +921,7 @@ describe("layout", () => {
       } satisfies SourceMutationResult),
       // A source without a label: the confirmation names it by its long path alone.
       name: registrationId,
+      ...deliveryOf({ codex: [reviewLink("codex")] }),
     }),
     "pick include": choiceSet(true, typo),
     "project add": applied("project-add", {

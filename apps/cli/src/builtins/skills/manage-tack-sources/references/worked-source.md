@@ -123,7 +123,7 @@ Within `quality-tools`, adding `vendor/skills/review/SKILL.md` would instead dup
 
 ## Check the authored source
 
-Create the files before registration. Write each `tack.yaml` by hand, or give its declaration as JSON to `tack source add PATH --config '<json>'`, which previews the `tack.yaml` it writes and checks it as `tack check` does. `source add` previews each existing `tack.yaml` as it is; `--apply` registers it. Check each source before registration, repair local findings, then initialize state if absent. Use absolute paths for the three source directories:
+Create the files before registration. Write each `tack.yaml` by hand, or give its declaration as JSON to `tack source add PATH --config '<json>'`, which previews the `tack.yaml` it writes and checks it as `tack check` does. `source add` previews each existing `tack.yaml` as it is, with the links its `--apply` makes; `--apply` registers it and links its default resources in every registered project and for the user. Check each source before registration, repair local findings, then initialize state if absent. Use absolute paths for the three source directories:
 
 ```sh
 tack check /absolute/path/base-skills

@@ -18,11 +18,15 @@ const importPdf = [
   "personal-brain",
 ];
 
-/** Registers another source that holds the skills, as a plain directory. */
+/**
+ * Registers another source that holds the skills, as a plain directory, and delivers it as
+ * `source add --apply` does: its outcome is `classification`.
+ */
 const addSource = async (
   world: SystemWorld,
   name: string,
   skills: Readonly<Record<string, string>>,
+  classification: "success" | "partial" = "success",
 ) => {
   const directory = join(world.root, name);
   await mkdir(directory, { recursive: true });
@@ -34,8 +38,8 @@ const addSource = async (
     await mkdir(join(directory, "skills", skill), { recursive: true });
     await writeFile(join(directory, "skills", skill, "SKILL.md"), text);
   }
-  const added = await world.run(["source", "add", directory, "--apply"]);
-  expect(added.exitCode).toBe(0);
+  const added = await world.json(["source", "add", directory, "--apply"]);
+  expect(added.envelope.classification).toBe(classification);
   return directory;
 };
 
@@ -93,9 +97,19 @@ describe("parity with source add", () => {
     if (how === "import") {
       const applied = await world.json([...importPdf, "--apply"]);
       expect(applied.envelope.classification).toBe("success");
+      // An import delivers nothing; this is the sync of its destination that registering runs.
+      const delivered = await world.json([
+        "sync",
+        "--all",
+        "--source",
+        "personal-brain",
+        "--apply",
+      ]);
+      expect(delivered.envelope.classification).toBe("partial");
     } else {
-      // The equivalent: a second source that holds a skill of the same name.
-      await addSource(world, "brain2", { pdf: skillText("pdf") });
+      // The equivalent: a second source that holds a skill of the same name. Registering it
+      // delivers it, and the collision it makes is partial.
+      await addSource(world, "brain2", { pdf: skillText("pdf") }, "partial");
     }
     return world;
   };
@@ -107,11 +121,11 @@ describe("parity with source add", () => {
     const registeredRows = await syncRows(registered, "pdf");
     expect(importedRows).toEqual(registeredRows);
     const demo = importedRows.find((row) => row.target === "demo");
-    // A collision row, no create, and the existing link is removed with reason collision.
+    // A collision row and no link: the delivery already removed the existing one.
     expect(demo).toMatchObject({
       collisions: ["pdf"],
-      actions: [["link-remove", "collision"]],
-      summary: { collision: 1, create: 0, remove: 1 },
+      actions: [],
+      summary: { collision: 1, create: 0, remove: 0 },
     });
 
     const excluded = await imported.json([
@@ -132,9 +146,10 @@ describe("parity with source add", () => {
     expect(excludedEqual.envelope.classification).toBe("success");
     const resolved = await syncRows(imported, "pdf");
     expect(resolved).toEqual(await syncRows(registered, "pdf"));
+    // The other source's pdf is linked again.
     expect(resolved.find((row) => row.target === "demo")).toMatchObject({
       collisions: [],
-      actions: [],
+      actions: [["link-create", ""]],
     });
   }, 120_000);
 });

@@ -142,26 +142,15 @@ export const withCheckoutHint = (state: State, error: TargetSelectionError) => {
 };
 
 /**
- * Where newly cataloged resources go next: in a Git repository no project registers, register it,
- * as `project add` does from there; with no project registered, register one by name and path;
- * otherwise preview the sync of the project that holds the directory, or of the only project.
- * Several projects and none holding the directory leave the choice to the operator, so the command
- * lists them.
+ * The project to register next, once a source's resources reached every registered project: in a
+ * Git repository no project registers, register it, as `project add` does from there; with no
+ * project registered, register one by name and path. Undefined otherwise.
  */
-export const linkingNext = Effect.fnUntraced(function* (state: State, cwd: string) {
-  const projects = state.data.projects.filter((project) => projectLifecycle(project) === "active");
+export const projectRegistrationNext = Effect.fnUntraced(function* (state: State, cwd: string) {
   const checkout = yield* observeCheckout(state, cwd);
   if (checkout._tag === "unregistered-repository")
     return ["tack", "project", "add", checkout.suggestedName];
-  if (projects.length === 0) return ["tack", "project", "add", "NAME", "--repository-cwd", "PATH"];
-  const [only] = projects;
-  const projectName =
-    checkout._tag === "registered-root" || checkout._tag === "unregistered-worktree"
-      ? checkout.projectName
-      : projects.length === 1
-        ? only?.name
-        : undefined;
-  return projectName === undefined
-    ? ["tack", "project"]
-    : ["tack", "sync", "--project", projectName];
+  return state.data.projects.some((project) => projectLifecycle(project) === "active")
+    ? undefined
+    : ["tack", "project", "add", "NAME", "--repository-cwd", "PATH"];
 });

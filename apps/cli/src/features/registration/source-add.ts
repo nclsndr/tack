@@ -1,13 +1,27 @@
 import { Effect, Path } from "effect";
 import type { SourceCheckReport } from "../../domain/sources/source-check.ts";
+import type { SourceDeclaration } from "../../domain/sources/source-schema.ts";
+import type { DeclaredSourceInspection } from "../../domain/sources/source-inspection.ts";
 import { emptyState, type State } from "../../domain/state/state-schema.ts";
 import {
   resolveStateDirectory,
   stateAutoInitializes,
   type StateOptions,
 } from "../../services/state-store.ts";
-import { linkingNext } from "../projects/checkout.ts";
-import { readInvocationSnapshot } from "../snapshot/command-snapshot.ts";
+import { projectRegistrationNext } from "../projects/checkout.ts";
+import {
+  applySyncPlan,
+  planSync,
+  type SyncApplication,
+  type SyncPlan,
+} from "../reconciliation/sync-command.ts";
+import { withCommandWriter } from "../writer/recovered-writer.ts";
+import {
+  makeCommandSnapshot,
+  readInvocationSnapshot,
+  stagedCommandSnapshot,
+  type CommandSnapshot,
+} from "../snapshot/command-snapshot.ts";
 import { sourceQualifier } from "../sources/resource-reference.ts";
 import { checkSource } from "../sources/source-check.ts";
 import {
@@ -22,6 +36,9 @@ import {
   planSourceRegistration,
   prospectiveSourceLabel,
   registerSource,
+  registrationHolding,
+  resolveSourceLabels,
+  Source,
   type SourceMutationResult,
   type SourceRegistrationPlanSchema,
 } from "../sources/source.ts";
@@ -37,27 +54,35 @@ export type PlannedInitialization = {
 
 /**
  * What `source add` did or would do:
- * - `registration-preview`: a source that has its tack.yaml, previewed. `linking` is where its
- *   resources go next, present only when the source is registered already.
+ * - `registration-preview`: a source that has its tack.yaml, previewed.
  * - `scaffold-preview`: the tack.yaml a config declares, previewed. `loadsNothing` is why it would
- *   never be written.
- * - `registered`: the source registered, after writing the tack.yaml its config declared, if any.
+ *   never be written, and then nothing is delivered either.
+ * - `registered`: the source registered, after writing the tack.yaml its config declared, if any,
+ *   then delivered. `projectToRegister` is the project to register next, if any.
  *
  * A preview's `initialization` is the state its `--apply` would create, absent when it creates none.
+ * Its `delivery` is the sync its `--apply` runs after registering: the source's links and docs
+ * mounts in every project and for the user, and no other source's.
  */
 type SourceAddition =
   | {
       readonly _tag: "registration-preview";
-      readonly plan: typeof SourceRegistrationPlanSchema.Type;
+      readonly plan: Omit<typeof SourceRegistrationPlanSchema.Type, "delivery" | "registrationId">;
       readonly initialization: PlannedInitialization | undefined;
-      readonly linking: ReadonlyArray<string> | undefined;
+      readonly delivery: StagedDelivery;
     }
-  | {
-      readonly _tag: "scaffold-preview";
-      readonly plan: ScaffoldPlan;
-      readonly loadsNothing: SourceAddRequestError | undefined;
-      readonly initialization: PlannedInitialization | undefined;
-    }
+  | ({ readonly _tag: "scaffold-preview"; readonly plan: ScaffoldPlan } & (
+      | {
+          readonly loadsNothing: SourceAddRequestError;
+          readonly initialization: undefined;
+          readonly delivery: undefined;
+        }
+      | {
+          readonly loadsNothing: undefined;
+          readonly initialization: PlannedInitialization | undefined;
+          readonly delivery: StagedDelivery;
+        }
+    ))
   | {
       readonly _tag: "registered";
       readonly source: SourceMutationResult & {
@@ -66,12 +91,68 @@ type SourceAddition =
         readonly scaffolded?: string;
       };
       readonly scaffold: ScaffoldPlan | undefined;
-      readonly linking: ReadonlyArray<string>;
+      readonly delivery: { readonly plan: SyncPlan; readonly applied: SyncApplication };
+      readonly projectToRegister: ReadonlyArray<string> | undefined;
     };
 
-/** Where newly cataloged resources go next, seen from the current directory. */
-const linkingFromHere = Effect.fnUntraced(function* (state: State) {
-  return yield* linkingNext(state, (yield* Path.Path).resolve("."));
+/** A preview's delivery, and the registration ID it names the source by. */
+type StagedDelivery = { readonly plan: SyncPlan; readonly registrationId: string };
+
+/**
+ * The sync that delivers one source: its links and docs mounts in every project and for the user,
+ * as `sync --all --source` plans them, and no other source's.
+ */
+const deliveryOf = (cwd: string, sourceRegistrationId: string) => ({
+  apply: false,
+  cwd,
+  includeOptional: false,
+  noDocs: false,
+  selector: { _tag: "all" } as const,
+  source: sourceRegistrationId,
+});
+
+/**
+ * Plans the delivery of a source that is not registered yet, or whose `tack.yaml` is not written
+ * yet, against `base` with the source staged in it: the registration it has, or one with a
+ * provisional ID, and the declaration it has or would have.
+ */
+const planStagedDelivery = Effect.fnUntraced(function* (
+  stateOptions: StateOptions,
+  base: CommandSnapshot,
+  source: { readonly canonicalPath: string; readonly declaration: SourceDeclaration },
+) {
+  const existing = yield* registrationHolding(base.state, source.canonicalPath);
+  const registration = existing ?? {
+    id: yield* (yield* Source).nextRegistrationId,
+    canonicalPath: source.canonicalPath,
+  };
+  const state =
+    existing === undefined
+      ? {
+          ...base.state,
+          data: { ...base.state.data, sources: [...base.state.data.sources, registration] },
+        }
+      : base.state;
+  const staged = {
+    status: "healthy",
+    declaration: source.declaration,
+    registration,
+  } satisfies DeclaredSourceInspection;
+  // A registered source takes the declaration it has or would have.
+  const inspections = resolveSourceLabels([
+    ...(yield* base.sourceInspections).map((inspection) =>
+      inspection.registration.id === registration.id ? staged : inspection,
+    ),
+    ...(existing === undefined ? [staged] : []),
+  ]);
+  return {
+    plan: yield* planSync(
+      stateOptions,
+      deliveryOf((yield* Path.Path).resolve("."), registration.id),
+      yield* stagedCommandSnapshot(state, inspections),
+    ),
+    registrationId: registration.id,
+  } satisfies StagedDelivery;
 });
 
 /** The state a preview's `--apply` would initialize, as plain registration does. */
@@ -83,60 +164,68 @@ const plannedInitialization = Effect.fnUntraced(function* (stateOptions: StateOp
 });
 
 /**
+ * What a preview reads: the snapshot of the state, or, with no state yet, of the empty state its
+ * `--apply` initializes with the agents it would enable. `initialization` is that state, absent when
+ * the state exists or would not be initialized.
+ */
+const previewBase = Effect.fnUntraced(function* (stateOptions: StateOptions) {
+  const current = yield* readInvocationSnapshot(stateOptions).pipe(
+    Effect.map((snapshot) => ({ snapshot, stateExists: true })),
+    Effect.catchTag("StateNotInitializedError", () =>
+      Effect.succeed({ snapshot: undefined, stateExists: false }),
+    ),
+  );
+  if (current.snapshot !== undefined)
+    return { snapshot: current.snapshot, initialization: undefined, stateExists: true };
+  const initializes = stateAutoInitializes(stateOptions);
+  const initialization = initializes ? yield* plannedInitialization(stateOptions) : undefined;
+  const enabledAdapters =
+    initializes && stateOptions.initialAdapters !== undefined
+      ? [...(yield* stateOptions.initialAdapters)]
+      : [];
+  const state = emptyState();
+  const snapshot = yield* makeCommandSnapshot({
+    ...state,
+    data: { ...state.data, enabledAdapters },
+  } satisfies State);
+  return { snapshot, initialization, stateExists: false };
+});
+
+/**
  * Places a planned declaration among the registered sources: refuses one that a registered source
  * reaches, and names the source by the label it would take beside them.
  */
 const placeScaffold = Effect.fnUntraced(function* (
-  stateOptions: StateOptions,
+  base: Effect.Success<ReturnType<typeof previewBase>>,
   scaffold: ScaffoldPlan,
 ) {
-  // Without state no source is registered, so a preview still needs none.
-  const inspections = yield* readInvocationSnapshot(stateOptions).pipe(
-    Effect.flatMap((snapshot) => snapshot.sourceInspections),
-    Effect.map((found) => ({ stateExists: true, found })),
-    Effect.catchTag("StateNotInitializedError", () =>
-      Effect.succeed({ stateExists: false, found: [] }),
-    ),
-  );
-  yield* refuseScaffoldInsideSources(scaffold.sourcePath, inspections.found);
-  const name = prospectiveSourceLabel(inspections.found, {
+  const found = base.stateExists ? yield* base.snapshot.sourceInspections : [];
+  yield* refuseScaffoldInsideSources(scaffold.sourcePath, found);
+  const name = prospectiveSourceLabel(found, {
     canonicalPath: scaffold.sourcePath,
     declaration: scaffold.declaration,
   });
-  return {
-    plan: name === undefined ? scaffold : { ...scaffold, name },
-    stateExists: inspections.stateExists,
-  };
+  return name === undefined ? scaffold : { ...scaffold, name };
 });
 
 /**
  * Previews registering a source that has its tack.yaml: the name it would take, whether it is
- * registered already, its check, and the state its `--apply` would initialize. It writes nothing.
+ * registered already, its check, the state its `--apply` would initialize, and the delivery its
+ * `--apply` runs. It writes nothing.
  */
 const previewRegistration = Effect.fnUntraced(function* (
   stateOptions: StateOptions,
   sourcePath: string,
 ) {
-  // Without state no source is registered, so a preview still needs none.
-  const known = yield* readInvocationSnapshot(stateOptions).pipe(
-    Effect.flatMap((snapshot) =>
-      Effect.map(snapshot.sourceInspections, (inspections) => ({
-        stateExists: true,
-        state: snapshot.state,
-        inspections,
-      })),
-    ),
-    Effect.catchTag("StateNotInitializedError", () =>
-      Effect.succeed({ stateExists: false, state: emptyState(), inspections: [] }),
-    ),
-  );
-  const { source, existing } = yield* planSourceRegistration(known.state, sourcePath);
+  const base = yield* previewBase(stateOptions);
+  const { source, existing } = yield* planSourceRegistration(base.snapshot.state, sourcePath);
   const inspection = yield* checkSource(source.canonicalPath);
+  // Without state no source is registered, so the name it would take clashes with none.
+  const known = base.stateExists ? yield* base.snapshot.sourceInspections : [];
   const name =
     existing === undefined
-      ? prospectiveSourceLabel(known.inspections, source)
-      : sourceQualifier({ sources: known.inspections }, existing.id);
-  const initializes = known.stateExists === false && stateAutoInitializes(stateOptions);
+      ? prospectiveSourceLabel(known, source)
+      : sourceQualifier({ sources: known }, existing.id);
   return {
     _tag: "registration-preview",
     plan: {
@@ -146,18 +235,19 @@ const previewRegistration = Effect.fnUntraced(function* (
       alreadyRegistered: existing !== undefined,
       inspection,
     },
-    initialization: initializes ? yield* plannedInitialization(stateOptions) : undefined,
-    // A registered source has nothing to apply: its resources go where the next step links them.
-    linking: existing === undefined ? undefined : yield* linkingFromHere(known.state),
+    initialization: base.initialization,
+    delivery: yield* planStagedDelivery(stateOptions, base.snapshot, source),
   } satisfies SourceAddition;
 });
 
 /**
- * Previews registering a source, and registers it with `apply`. A source that has its tack.yaml
- * previews its check; for a folder without one, the preview shows the tack.yaml its config
- * declares, and `apply` writes it before registering. A config that does not validate fails with
- * each of its issues. A tack.yaml that a registered source's declaration reaches is refused before
- * either. A declaration in which every entry has a problem and finds no resource is never written.
+ * Previews registering a source, and registers it with `apply`, then delivers it: its links and
+ * docs mounts in every project and for the user, and no other source's. A source that has its
+ * tack.yaml previews its check; for a folder without one, the preview shows the tack.yaml its
+ * config declares, and `apply` writes it before registering. Either preview shows the delivery.
+ * A config that does not validate fails with each of its issues. A tack.yaml that a registered
+ * source's declaration reaches is refused before either. A declaration in which every entry has a
+ * problem and finds no resource is never written.
  */
 export const addSource = Effect.fnUntraced(function* (
   stateOptions: StateOptions,
@@ -170,33 +260,53 @@ export const addSource = Effect.fnUntraced(function* (
   const scaffold = yield* planSourceScaffold(request.sourcePath, request.config);
   if (scaffold === undefined && request.apply === false)
     return yield* previewRegistration(stateOptions, request.sourcePath);
-  const placed = scaffold === undefined ? undefined : yield* placeScaffold(stateOptions, scaffold);
-  const plan = placed?.plan;
+  const base = scaffold === undefined ? undefined : yield* previewBase(stateOptions);
+  const plan =
+    scaffold === undefined || base === undefined ? undefined : yield* placeScaffold(base, scaffold);
   // A declaration that would load nothing previews as partial and never applies.
   const loadsNothing = plan === undefined ? undefined : scaffoldLoadsNothing(plan);
-  // Applying initializes absent default state, as plain registration does.
-  const initializes = placed?.stateExists === false && stateAutoInitializes(stateOptions);
-  if (plan !== undefined && request.apply === false)
-    return {
-      _tag: "scaffold-preview",
-      plan,
-      loadsNothing,
-      initialization:
-        loadsNothing === undefined && initializes
-          ? yield* plannedInitialization(stateOptions)
-          : undefined,
-    } satisfies SourceAddition;
+  if (plan !== undefined && base !== undefined && request.apply === false)
+    return loadsNothing === undefined
+      ? ({
+          _tag: "scaffold-preview",
+          plan,
+          loadsNothing,
+          initialization: base.initialization,
+          delivery: yield* planStagedDelivery(stateOptions, base.snapshot, {
+            canonicalPath: plan.sourcePath,
+            declaration: plan.declaration,
+          }),
+        } satisfies SourceAddition)
+      : ({
+          _tag: "scaffold-preview",
+          plan,
+          loadsNothing,
+          initialization: undefined,
+          delivery: undefined,
+        } satisfies SourceAddition);
   if (loadsNothing !== undefined) return yield* loadsNothing;
   if (plan !== undefined) {
     // State that cannot be read refuses before the tack.yaml is written; absent default state is
     // initialized by the registration.
-    if (initializes === false) yield* readInvocationSnapshot(stateOptions);
+    if (base?.stateExists === false && stateAutoInitializes(stateOptions) === false)
+      yield* readInvocationSnapshot(stateOptions);
     yield* writeSourceScaffold(plan);
   }
   const registered = yield* registerSource(stateOptions, { sourcePath: request.sourcePath });
   const inspection = yield* checkSource(registered.registration.canonicalPath);
+  const cwd = (yield* Path.Path).resolve(".");
+  // Planned again under the writer from the registered state, as `sync --apply` replans.
+  const delivery = yield* withCommandWriter(stateOptions, (writer, snapshot) =>
+    Effect.gen(function* () {
+      const deliveryPlan = yield* planSync(
+        stateOptions,
+        deliveryOf(cwd, registered.registration.id),
+        snapshot,
+      );
+      return { plan: deliveryPlan, applied: yield* applySyncPlan(writer, deliveryPlan) };
+    }),
+  );
   const snapshot = yield* readInvocationSnapshot(stateOptions);
-  const linking = yield* linkingFromHere(snapshot.state);
   const name = sourceQualifier(
     { sources: yield* snapshot.sourceInspections },
     registered.registration.id,
@@ -210,6 +320,7 @@ export const addSource = Effect.fnUntraced(function* (
       ...(plan === undefined ? {} : { scaffolded: plan.declarationPath }),
     },
     scaffold: plan,
-    linking,
+    delivery,
+    projectToRegister: yield* projectRegistrationNext(snapshot.state, cwd),
   } satisfies SourceAddition;
 });

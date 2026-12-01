@@ -19,6 +19,7 @@ import {
   SourceHealthErrorCodeSchema,
   SourceStorageErrorCodeSchema,
   SourceValidationErrorCodeSchema,
+  SourceRegistrationIdSchema,
   SourceRegistrationSchema,
   declarationResourceKeys,
   keysAtSourceFolder,
@@ -35,6 +36,7 @@ import type {
   SourceWarning,
 } from "../../domain/sources/source-inspection.ts";
 import { SourceCheckReportSchema } from "../../domain/sources/source-check.ts";
+import { SyncApplicationSchema, SyncPlanSchema } from "../../domain/reconciliation/sync-schema.ts";
 import { mutateState, type StateMutation, type StateOptions } from "../../services/state-store.ts";
 import { type State } from "../../domain/state/state-schema.ts";
 import { compareCodeUnits } from "../../domain/identity/ordering.ts";
@@ -120,7 +122,7 @@ const SourceRegistrationKindSchema = Schema.Literal("source-registration");
 
 /**
  * The `source add` payload: the registration, the healthy docs resources the source declares, its
- * check, and the declaration file it created when there was none.
+ * check, the declaration file it created when there was none, and the delivery of its resources.
  */
 export const SourceRegistrationPayloadSchema = Schema.Struct({
   kind: SourceRegistrationKindSchema,
@@ -131,12 +133,32 @@ export const SourceRegistrationPayloadSchema = Schema.Struct({
   name: Schema.String,
   inspection: Schema.optionalKey(SourceCheckReportSchema),
   scaffolded: Schema.optionalKey(Schema.String),
+  delivery: SyncPlanSchema.annotate({
+    description:
+      "The sync that delivered the source after registering it, as `sync --all --source` plans it: its links and docs mounts in every project and for the user, and no other source's.",
+  }),
+  delivered: SyncApplicationSchema.annotate({
+    description: "What applying that delivery changed.",
+  }),
+});
+
+/** The registration ID a `source add` preview's delivery names the source by. */
+export const SourceDeliveryIdSchema = SourceRegistrationIdSchema.annotate({
+  description:
+    "The registration ID the delivery names the source by: its own when it is registered already, otherwise a provisional one that --apply replaces.",
+});
+
+/** The delivery a `source add` preview shows: what its `--apply` links for the source, and nothing else. */
+export const SourceDeliveryPlanSchema = SyncPlanSchema.annotate({
+  description:
+    "The links and docs mounts --apply makes for the source in every project and for the user, as `sync --all --source` plans them; no other source's. A source not registered yet carries a provisional registration ID, which --apply replaces.",
 });
 
 /**
  * The `source add` preview for a source that has its tack.yaml: where it is, the name a
  * `SOURCE:NAME` reference would type (absent when it would need the registration ID), whether it is
- * registered already, and its check. Nothing is written until `--apply`.
+ * registered already, its check, and the delivery its `--apply` runs. Nothing is written until
+ * `--apply`.
  */
 export const SourceRegistrationPlanSchema = Schema.Struct({
   kind: Schema.Literal("source-registration-plan"),
@@ -144,12 +166,14 @@ export const SourceRegistrationPlanSchema = Schema.Struct({
   name: Schema.optionalKey(Schema.String),
   alreadyRegistered: Schema.Boolean,
   inspection: SourceCheckReportSchema,
+  delivery: SourceDeliveryPlanSchema,
+  registrationId: SourceDeliveryIdSchema,
 });
 
-/** What registering one source reports, before its name, check and scaffold are added. */
+/** What registering one source reports, before its name, check, scaffold and delivery are added. */
 export type SourceMutationResult = Omit<
   typeof SourceRegistrationPayloadSchema.Type,
-  "kind" | "name" | "inspection" | "scaffolded"
+  "kind" | "name" | "inspection" | "scaffolded" | "delivery" | "delivered"
 >;
 
 /** Lists the healthy docs a validated declaration provides. */
@@ -446,6 +470,14 @@ const registrationAt = (
   [...(sourceService.builtInSources ?? []), ...registrations].find(
     (registration) => registration.canonicalPath === canonicalPath,
   );
+
+/** The registration, built-in or registered in `state`, that already holds `canonicalPath`, if any. */
+export const registrationHolding = Effect.fnUntraced(function* (
+  state: State,
+  canonicalPath: string,
+) {
+  return registrationAt(yield* Source, registrationsFrom(state), canonicalPath);
+});
 
 /**
  * What registering a declared source would do, without writing: the validated source, and the

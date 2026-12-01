@@ -12,7 +12,8 @@ export const sourceRoutes: RoutesFor<
   "catalog" | "source-add" | "source-list" | "source-relocate" | "source-remove"
 > = {
   "source-add": {
-    needsHome: false,
+    // Its delivery reaches the user target as well as every project.
+    needsHome: true,
     run: (invocation, stateOptions) => sourceAddOutcome(stateOptions, invocation),
   },
   "source-relocate": {
