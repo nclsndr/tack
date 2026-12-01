@@ -40,10 +40,10 @@ tack sync --project tack --no-adapters
 tack sync --project tack --no-docs
 ```
 
-These also preview before they write: `tack project refresh`, `tack project remove`,
-`tack source remove`, `tack adapter disable`, `tack state clean`, `tack state clean --pending` and
-`tack state reset`. Registering a source that has a `tack.yaml`, picks, adapter settings and docs
-attachments and settings take effect at once.
+These also preview before they write: `tack source add`, `tack project refresh`,
+`tack project remove`, `tack source remove`, `tack adapter disable`, `tack state clean`,
+`tack state clean --pending` and `tack state reset`. Registering a project, picks, adapter settings
+and docs attachments and settings take effect at once.
 
 [Projects and selection](./selection#selectors) describes which targets a sync covers.
 `tack sync --adapter claude --user --apply` limits one sync to an enabled adapter; sync refuses an
