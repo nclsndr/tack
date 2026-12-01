@@ -228,6 +228,26 @@ it.layer(LiveTestLayer)("state", (stateIt) => {
 
         expect(excessDataError).toBeInstanceOf(StateCorruptError);
 
+        yield* fileSystem.writeFileString(
+          statePath,
+          JSON.stringify({ ...JSON.parse(validState), extension: {} }),
+        );
+        const newerError = yield* Effect.flip(readState(options));
+
+        expect(newerError).toMatchObject({
+          _tag: "StateCorruptError",
+          writtenByNewerTack: true,
+        });
+
+        yield* fileSystem.writeFileString(
+          statePath,
+          JSON.stringify({ ...JSON.parse(validState), extension: {}, data: null }),
+        );
+        const mixedError = yield* Effect.flip(readState(options));
+
+        expect(mixedError).toBeInstanceOf(StateCorruptError);
+        expect(mixedError).not.toHaveProperty("writtenByNewerTack");
+
         yield* fileSystem.writeFileString(statePath, validState);
         const mutationError = yield* Effect.flip(
           mutateStateFixture(options, (state) => ({

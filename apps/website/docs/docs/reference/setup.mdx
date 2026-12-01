@@ -63,7 +63,8 @@ mistyped directory is never created.
 
 State is written as format 1, under the key `format` as the file's first field. This release reads
 and writes format 1 only. A format above 1 fails with `state-format-unsupported`; anything else
-fails with `state-corrupt`. Every pick names its source registration: there is no pick without a
+fails with `state-corrupt`. When the only fault is fields this release does not know, the message says a newer
+Tack most likely wrote the file and asks you to upgrade. Every pick names its source registration: there is no pick without a
 source. `tack source relocate` changes the registration at once, while existing links keep their
 recorded source until the next sync replaces them. If a release rejects valid state because it cannot read its format or
 does not support a recorded adapter, use a compatible release. Do not reset valid state or remove

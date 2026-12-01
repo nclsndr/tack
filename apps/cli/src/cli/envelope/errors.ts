@@ -422,7 +422,10 @@ export const errorRegistry: ErrorRegistry = {
     classification: "persistence",
     code: "state-corrupt",
     message: (error) =>
-      `The state file ${error.statePath} is corrupt: ${oneLine(error.message).replace(/\.$/, "")}. Tack changed nothing in it. Repair the file by hand, or move it aside and run \`${argvLine(initializeState(error.statePath))}\` to start empty: links it recorded stay on disk, and \`${argvLine(previewSync)}\` reports them as foreign-destination until you remove them.`,
+      error.writtenByNewerTack === true
+        ? `The state file ${error.statePath} holds fields this release does not know, so a newer tack most likely wrote it: ${oneLine(error.message).replace(/\.$/, "")}. Tack changed nothing in it. Run \`${argvLine(update)}\`.`
+        : `The state file ${error.statePath} is corrupt: ${oneLine(error.message).replace(/\.$/, "")}. Tack changed nothing in it. Repair the file by hand, or move it aside and run \`${argvLine(initializeState(error.statePath))}\` to start empty: links it recorded stay on disk, and \`${argvLine(previewSync)}\` reports them as foreign-destination until you remove them.`,
+    next: (error) => (error.writtenByNewerTack === true ? [update] : []),
   },
   StateFormatUnsupportedError: {
     classification: "persistence",
