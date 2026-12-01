@@ -1,4 +1,4 @@
-# After setup: add a project, a source or docs
+# After setup: projects, sources, docs and agents
 
 Show the previews of a change together and wait for the person's yes before `--apply` (worker mode: your instructions are the approval). Name every command that writes at once before you run it.
 
@@ -23,3 +23,11 @@ Declare and register it with the `manage-tack-sources` skill. Then `tack sync --
 ## A skill everywhere
 
 `tack pick include SOURCE:NAME --user` (writes at once), then `tack sync --user` and `--apply`. A project that also selects the skill keeps no link of its own: its sync preview shows the skill as `skip … linked for the user`, and removes a link the project already had.
+
+## Turn an agent on or off
+
+An adapter is machine-wide: `tack adapter enable ID` and `tack adapter disable ID` change the user target and every project. No setting turns an agent on or off for one project.
+
+- Off for every project: `tack adapter disable ID` previews. Its Scope line, one count per target and the actions are what you report before the yes: the change is machine-wide, it reaches the user target too (the built-in skills in that agent's user folder), and it removes only links Tack made, never hand-made files. When only the user target has removals, say that no project had links. When it removes commands, name the enabled agents that still get commands: `claude`, `codex`, `copilot` and `gemini` get none, so a fixed profile's command can reach no agent afterwards. After the yes, `--apply`, then `tack status --all` as its Next says. Reply with the counts and the way back: `tack adapter enable ID`, then `tack sync --all` and `--apply`.
+- On for every project: `tack adapter enable ID` writes at once (say so first) and names `tack sync --all`; preview it and `--apply` after the yes. A hand-made entry in the agent's folder is kept as a `foreign-destination` conflict and the rest links. `tack status --all` then names a `tack pick exclude` for it: offer it with its cost, since it unlinks that resource for every agent in the project, or offer to move the hand-made entry and sync again. Run neither without a yes.
+- On or off for one project only: write nothing. Say that Tack turns an agent on or off for the whole machine, that the user target's links still reach this project, and that removing this project's links another way does not last: the next sync links them again. Then ask: change it for every project, or keep it? Stop for that answer even when you could run the machine-wide command: the request named one project. Never emulate the scope with `tack state clean` (it removes every agent's links in the project), `tack sync --adapter` (it narrows a sync to enabled adapters, removes nothing, and refuses a disabled one with `adapter-not-enabled`), `tack pick exclude` (it unlinks the resource for every agent) or by deleting links by hand.

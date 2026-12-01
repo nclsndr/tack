@@ -85,6 +85,10 @@ bun run evals regrade /absolute/path/saved-campaign
 
 Regrading starts only a networkless task container on the retained world with the original image and suite digest. It never calls a model or logs in. It writes separate `regraded.json` and `regraded.md`; original records remain intact. Required criterion failures or any invariant violation fail a task even when the native process exited zero. Infrastructure failures and unstarted cells are excluded. Every result remains visible; one pair is only a smoke signal. Use at least three fresh paired repetitions before drawing tentative comparisons.
 
+## Golden paths
+
+[golden-paths/](golden-paths/README.md) holds one record per user intent: the ideal tool calls from each starting state, the call budget and the end state a grader checks. A record is the specification of the eval tasks that will verify it; those tasks carry the record's `golden:<id>` tag.
+
 ## Extend and verify
 
 See [CONTRACT.md](CONTRACT.md) and [src/contract.ts](src/contract.ts) for the versioned task interface. A suite exports `suite` from `tasks/index.ts`; reviewed local development suites can use `--suite /absolute/path/index.ts`. Never load downloaded task code or an agent-authored grader. Tasks and graders have no provider imports. Add OpenCode or Pi by implementing the `AgentDriver` contract in `src/drivers.ts`, supplying verified native login/launch behavior, event normalization, its capabilities and containment checks. Do not assume they report usage or native turn limits.
