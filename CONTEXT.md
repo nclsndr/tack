@@ -413,8 +413,10 @@ _Avoid_: log, transaction, write-ahead log
 ### Commands and outcomes
 
 **Plan and apply**:
-The mutation mode of a command that changes links or state. Without `--apply` it previews its plan
-and writes nothing; with `--apply` it applies the plan it made. `--help` names each command's
+The mutation mode of a command that changes links, writes into a source, or removes records, such as
+`sync`, `source add` and `project remove`. Without `--apply` it previews its plan and writes nothing;
+with `--apply` it applies the plan it made. A command that only records intent, such as `pick include`
+or `project add`, is `immediate` instead. `--help` names each command's
 mutation mode: `read-only`, `immediate` (persists at once, such as `pick include`), `preview-apply`,
 `execute` (runs a script) or `conditional`; the text help map shortens them to `read`, `now`,
 `plan`, `run` and `conditional`.
