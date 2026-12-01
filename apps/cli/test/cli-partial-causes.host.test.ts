@@ -8,7 +8,7 @@ import { SyncPlanSchema } from "../src/domain/reconciliation/sync-schema.ts";
 import { partialCauseRegistry } from "../src/cli/envelope/partial-causes.ts";
 import { type PublicEnvelope } from "../src/cli/envelope/public-outcome.ts";
 import { runHost } from "#test/support/host-runner.ts";
-import { decodeEnvelope } from "#test/support/tack-process.ts";
+import { decodeEnvelope } from "#test/support/envelope.ts";
 
 /** A registered source and one registered project whose root is `projectRoot`. */
 const fixture = Effect.gen(function* () {

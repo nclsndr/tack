@@ -284,7 +284,20 @@ Each rule is asserted once per test level, in one home. A second test of the sam
 
 Shared test code lives in two places, and nowhere else:
 
-- `apps/cli/test/support/` holds the CLI's shared support modules: the process runner (`tack-process.ts`), the in-process host runner (`host-runner.ts`), the source-tree builder (`source-tree.ts`: `write`, `skillText`, `seedSource`), state and link-evidence builders (`state-fixture.ts`: `withStateFixture`, `evidenceFor`), file-system faults and stalls (`faults.ts`), the fixture Git runner (`runGit` and `git` in `tack-process.ts`, which drop inherited `GIT_*` variables and refuse a push or remote outside the temporary folder, through `git-isolation.ts`), the Git fake (`fake-git.ts`) and the live test layer (`live-test-layer.ts`). Extend the module that owns a helper instead of copying it into a test file. Tests in `src` and `test` import the kit through the `#test/*` alias of `apps/cli/package.json` (`#test/support/live-test-layer.ts`), never a relative `../../test/` path, and production code never imports it.
+- `apps/cli/test/support/` holds the CLI's shared support modules. Extend the module that owns a helper instead of copying it into a test file. Tests in `src` and `test` import the kit through the `#test/*` alias of `apps/cli/package.json` (`#test/support/live-test-layer.ts`), never a relative `../../test/` path, and production code never imports it. Each module owns one job:
+  - Suite setup in `setup/`, which Vitest runs before any test: `build-cli.ts` builds `apps/cli/dist` once, and `git-isolation.ts` drops inherited `GIT_*` variables and decides where fixture Git may push, add a remote or clone.
+  - Paths: `paths.ts` (`repositoryRoot`, `sourceEntrypoint`, `builtEntrypoint`, `unpinnedBunReason`).
+  - Running the CLI: `tack-process.ts` spawns an isolated Tack process (`runTack`, `runTackSync`, `tackProcess`, `tackEnvironment`); `host-runner.ts` runs it in process (`runHost`, `runTackInProcess`).
+  - Any other process: `process.ts` (`runProcess`, `expectProcessSuccess`).
+  - The public envelope: `envelope.ts` (`decodeEnvelope`).
+  - Git: `git.ts` is the fixture Git runner (`runGit`, `git`), which drops inherited `GIT_*` variables and refuses a push, remote or clone outside the temporary folder; `fake-git.ts` is the Git fake; `git-remote-fixture.ts` builds a fixture remote.
+  - Service layers and fakes: `live-test-layer.ts` (the live test layer), `faults.ts` (file-system faults and stalls), `forge-provider.ts`, and `file-system-contract.ts`, which the website imports through the package export.
+  - Source and state builders: `source-tree.ts` (`write`, `skillText`, `seedSource`), `state-fixture.ts` (`withStateFixture`, `evidenceFor`), `profile-fixture.ts`, `bundle-fixture.ts`.
+  - Machine worlds: `tack-world.ts`, `envelope-fixture.ts`, `import-world.ts`, `import-system.ts`, `docs-world.ts`, `builtin-world.ts`.
+  - Feature calls: `snapshot-helpers.ts`, `reconciliation.ts`, `removal.ts`.
+  - Contracts and test vocabulary: `contracts.ts`, `declared-payloads.ts`, `hints.ts`, `explorer.ts`.
+  - Data for the child scripts in `test/fixtures`: `crash-apply-catalog.ts`, `crash-mixed-world.ts`.
+  - Terminal drivers: `explorer-pty.py`, `hangup-terminal.py`.
 - A helper that only one module's tests need lives in a `*.test-support.ts` file beside that module, as § _Lint and format_ says.
 
 Coverage is necessary, not sufficient: it measures whether a line ran, never whether two answers agree. When a change leaves two places responsible for one fact, the test that matters is the one comparing them — see § _Derive, don't recompute_.

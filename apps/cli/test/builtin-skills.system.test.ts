@@ -2,7 +2,7 @@ import { existsSync, lstatSync, readFileSync, readlinkSync, realpathSync } from 
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { expect, it } from "vitest";
 import { builtinSkills, builtinWorld } from "#test/support/builtin-world.ts";
-import { sourceEntrypoint as entrypoint } from "#test/support/tack-process.ts";
+import { sourceEntrypoint as entrypoint } from "#test/support/paths.ts";
 
 // The process-level smoke test of the built-in skills, and of `pick`, `sync`, `status` and
 // `state reset` on them. The other cases run in process, in `builtin-skills.host.test.ts`.

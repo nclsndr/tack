@@ -12,7 +12,7 @@ import {
   successfulEnvelope,
   withTackWorld,
 } from "#test/support/tack-world.ts";
-import { decodeEnvelope } from "#test/support/tack-process.ts";
+import { decodeEnvelope } from "#test/support/envelope.ts";
 
 const reconcile = (selector: ReadonlyArray<string>) => ["sync", ...selector, "--apply"];
 

@@ -9,7 +9,7 @@ import { validatePublicEnvelope } from "../src/cli/host/run.ts";
 import { exitCodeForEnvelope } from "../src/cli/envelope/public-outcome.ts";
 import { type TerminalContextShape } from "../src/cli/human/terminal-context.ts";
 import { runHost } from "#test/support/host-runner.ts";
-import { decodeEnvelope } from "#test/support/tack-process.ts";
+import { decodeEnvelope } from "#test/support/envelope.ts";
 import { ExecutionWorker } from "../src/services/execution-platform.ts";
 import { makeRunCancellation } from "../src/platform/execution/execution-platform.ts";
 import { initializeState, readState } from "../src/services/state-store.ts";

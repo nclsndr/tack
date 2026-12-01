@@ -18,7 +18,7 @@ import { managedDocsLinksOf } from "../src/domain/docs/docs-schema.ts";
 import { runHost } from "#test/support/host-runner.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { mutateStateFixture, stateOptionsAt } from "#test/support/state-fixture.ts";
-import { decodeEnvelope } from "#test/support/tack-process.ts";
+import { decodeEnvelope } from "#test/support/envelope.ts";
 import { write } from "#test/support/source-tree.ts";
 
 const registrationOf = Schema.decodeUnknownSync(SourceRegistrationPayloadSchema);

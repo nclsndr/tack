@@ -5,7 +5,7 @@ import { fakeGit } from "#test/support/fake-git.ts";
 import { runHost } from "#test/support/host-runner.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { declare, skillText, write } from "#test/support/source-tree.ts";
-import { decodeEnvelope } from "#test/support/tack-process.ts";
+import { decodeEnvelope } from "#test/support/envelope.ts";
 import { projectSourcesSkillName } from "../src/domain/generated/sources-skill.ts";
 
 const pipe: TerminalContextShape = {

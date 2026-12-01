@@ -12,7 +12,8 @@ import { join, resolve } from "node:path";
 import { Schema } from "effect";
 import { afterEach, expect, it } from "vitest";
 import { tackVersion, VersionReportSchema } from "../src/version.ts";
-import { decodeEnvelope, runTackSync } from "#test/support/tack-process.ts";
+import { decodeEnvelope } from "#test/support/envelope.ts";
+import { runTackSync } from "#test/support/tack-process.ts";
 
 const roots: Array<string> = [];
 const versionModule = resolve(import.meta.dirname, "../src/version.ts");

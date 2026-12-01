@@ -1,5 +1,6 @@
 import { bareSkillText, skillText } from "#test/support/source-tree.ts";
-import { decodeEnvelope, type ProcessResult } from "#test/support/tack-process.ts";
+import { decodeEnvelope } from "#test/support/envelope.ts";
+import { type ProcessResult } from "#test/support/process.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path, Schema } from "effect";
 import { DoctorReportSchema } from "../src/domain/doctor/doctor-schema.ts";

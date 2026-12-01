@@ -22,7 +22,7 @@ import {
 import { runHost } from "#test/support/host-runner.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { hintsIn, parseHintsIn } from "#test/support/hints.ts";
-import { decodeEnvelope } from "#test/support/tack-process.ts";
+import { decodeEnvelope } from "#test/support/envelope.ts";
 
 type Captured = {
   readonly envelopes: Readonly<Record<string, PublicEnvelope>>;

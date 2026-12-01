@@ -10,7 +10,7 @@ export default function buildCli() {
   // The build stamps the commit with Git, and the workers start from this environment.
   dropInheritedGitVariables();
   const result = spawnSync("bun", ["run", "--filter", "@tackup/cli", "build"], {
-    cwd: resolve(import.meta.dirname, "../../../.."),
+    cwd: resolve(import.meta.dirname, "../../../../.."),
     encoding: "utf8",
   });
   if (result.status !== 0)

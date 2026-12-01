@@ -18,7 +18,8 @@ import {
   type CliFixture,
 } from "#test/support/envelope-fixture.ts";
 import { runTackInProcess } from "#test/support/host-runner.ts";
-import { runGit, type TackRun } from "#test/support/tack-process.ts";
+import { runGit } from "#test/support/git.ts";
+import { type TackRun } from "#test/support/tack-process.ts";
 
 const resourcePlan = (result: TackRun) => {
   const plan = Schema.decodeUnknownSync(SyncPlanSchema)(envelope(result).plan);

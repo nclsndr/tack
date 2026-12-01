@@ -25,12 +25,9 @@ import {
   HistoryRecordSchema,
   RunResultSchema,
 } from "../src/domain/execution/execution-schema.ts";
-import {
-  builtEntrypoint,
-  decodeEnvelope,
-  runTack,
-  tackEnvironment,
-} from "#test/support/tack-process.ts";
+import { builtEntrypoint } from "#test/support/paths.ts";
+import { decodeEnvelope } from "#test/support/envelope.ts";
+import { runTack, tackEnvironment } from "#test/support/tack-process.ts";
 
 const decodeRun = Schema.decodeUnknownSync(RunResultSchema);
 /** `--timeout` argument for tests that need the deadline to fire only after the script is running. */

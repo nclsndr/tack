@@ -10,7 +10,7 @@ import {
   describeContracts,
 } from "../src/cli/commands/manifest.test-support.ts";
 import { runTackInProcess } from "#test/support/host-runner.ts";
-import { runGit } from "#test/support/tack-process.ts";
+import { runGit } from "#test/support/git.ts";
 
 const contracts = (commandPath: ReadonlyArray<string> = []) =>
   describeContracts(commandPath).pipe(Effect.provide(BunServices.layer));

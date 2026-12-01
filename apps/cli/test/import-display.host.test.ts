@@ -10,7 +10,7 @@ import type { ImportRecord } from "../src/domain/imports/import-record.ts";
 import { stagingPathOf, writeImports } from "../src/features/imports/import-write.ts";
 import { runHost } from "#test/support/host-runner.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
-import { decodeEnvelope } from "#test/support/tack-process.ts";
+import { decodeEnvelope } from "#test/support/envelope.ts";
 
 const decodeCatalog = Schema.decodeUnknownSync(CatalogReportSchema);
 const encoder = new TextEncoder();

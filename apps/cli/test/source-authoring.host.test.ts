@@ -7,7 +7,7 @@ import { Effect, FileSystem, Path, Schema } from "effect";
 import { exitCodeForEnvelope } from "../src/cli/envelope/public-outcome.ts";
 import { SourceRegistrationPayloadSchema } from "../src/features/sources/source.ts";
 import { runHost } from "#test/support/host-runner.ts";
-import { decodeEnvelope } from "#test/support/tack-process.ts";
+import { decodeEnvelope } from "#test/support/envelope.ts";
 
 const git = (root: string) => fakeGit(root, [{ path: root }]);
 

@@ -9,13 +9,8 @@ import {
   withFixture,
   type CliFixture,
 } from "#test/support/envelope-fixture.ts";
-import {
-  builtEntrypoint,
-  repositoryRoot,
-  sourceEntrypoint,
-  tackEnvironment,
-  tackProcess,
-} from "#test/support/tack-process.ts";
+import { builtEntrypoint, repositoryRoot, sourceEntrypoint } from "#test/support/paths.ts";
+import { tackEnvironment, tackProcess } from "#test/support/tack-process.ts";
 
 /** Runs one Tack entrypoint with `--json` against the fixture's isolated home and state. */
 const runTack = (

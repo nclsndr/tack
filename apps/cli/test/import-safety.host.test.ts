@@ -1,4 +1,4 @@
-import { git } from "#test/support/tack-process.ts";
+import { git } from "#test/support/git.ts";
 import { skillText } from "#test/support/source-tree.ts";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";

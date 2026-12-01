@@ -1,4 +1,4 @@
-import { runGit } from "#test/support/tack-process.ts";
+import { runGit } from "#test/support/git.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path, Schema } from "effect";

@@ -16,9 +16,9 @@ export default defineConfig({
       "evals/tasks/**/*.test.ts",
       "scripts/*.test.ts",
     ],
-    globalSetup: ["./apps/cli/test/support/build-cli.ts"],
+    globalSetup: ["./apps/cli/test/support/setup/build-cli.ts"],
     // Drops inherited GIT_* variables in every worker, so no test runs Git against this clone.
-    setupFiles: ["./apps/cli/test/support/git-isolation.ts"],
+    setupFiles: ["./apps/cli/test/support/setup/git-isolation.ts"],
     testTimeout: 20_000,
     coverage: {
       // Production source, counted even when no test imports it.

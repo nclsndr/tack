@@ -1,7 +1,8 @@
 import { expect } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
 import { ChildProcessSpawner } from "effect/process";
-import { decodeEnvelope, type TackIsolation, type TackRun } from "./tack-process.ts";
+import { decodeEnvelope } from "./envelope.ts";
+import { type TackIsolation, type TackRun } from "./tack-process.ts";
 
 /** One machine without state: a home, an empty repository folder and a source with one skill. */
 export type CliFixture = {
