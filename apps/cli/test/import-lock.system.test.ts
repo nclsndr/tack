@@ -2,9 +2,9 @@ import { skillText } from "#test/support/source-tree.ts";
 import { readFile, stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { expect, it } from "vitest";
+import { makeGitShim } from "#test/support/git-shim.ts";
 import {
   addProject,
-  makeGitShim,
   makeSystemWorld,
   treeSnapshot,
   type SystemWorld,

@@ -3,11 +3,10 @@ import { skillText } from "#test/support/source-tree.ts";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { makeGitShim, shimCalls } from "#test/support/git-shim.ts";
 import {
   addProject,
-  makeGitShim,
   makeSystemWorld,
-  shimCalls,
   treeSnapshot,
   type SystemWorld,
 } from "#test/support/import-system.ts";
@@ -67,7 +66,7 @@ describe("credentials", () => {
       }),
       await world.run(["import"], { env }),
     ];
-    expect(outputs[1]?.code).toBe(0);
+    expect(outputs[1]?.exitCode).toBe(0);
     for (const run of outputs) {
       expect(run.stdout).not.toContain(token);
       expect(run.stderr).not.toContain(token);
@@ -90,7 +89,7 @@ describe("credentials", () => {
       "personal-brain",
       "--apply",
     ]);
-    expect(human.code).not.toBe(0);
+    expect(human.exitCode).not.toBe(0);
     expect(json.envelope).toMatchObject({
       classification: "invalid-configuration",
       diagnostics: [{ code: "import-location-invalid" }],
@@ -129,7 +128,7 @@ describe("offline", () => {
   it("every local command works without git reaching a remote, and import add fails changing nothing", async () => {
     const world = await makeSystemWorld({ inProcess: true, commits: [commit] });
     await addProject(world, "demo");
-    expect((await world.json(["adapter", "enable", "codex"])).code).toBe(0);
+    expect((await world.json(["adapter", "enable", "codex"])).exitCode).toBe(0);
     expect((await world.json(addPdf)).envelope.classification).toBe("success");
     // Delivered, so doctor finds the links as Tack expects them.
     expect((await world.json(["sync", "--all", "--apply"])).envelope.classification).toBe(
@@ -150,7 +149,7 @@ describe("offline", () => {
     ];
     for (const args of local) {
       const run = await world.json(args, { env });
-      expect([0, 1], `${args.join(" ")}: ${run.stdout.slice(0, 300)}`).toContain(run.code);
+      expect([0, 1], `${args.join(" ")}: ${run.stdout.slice(0, 300)}`).toContain(run.exitCode);
       expect(run.envelope.classification, args.join(" ")).toMatch(/^(success|partial)$/);
     }
     // Local commands may look at their own repositories, but never at a remote.
@@ -172,7 +171,7 @@ describe("offline", () => {
       ],
       { env },
     );
-    expect(failed.code).not.toBe(0);
+    expect(failed.exitCode).not.toBe(0);
     expect(failed.envelope).toMatchObject({
       classification: "domain",
       status: "failure",
@@ -182,7 +181,7 @@ describe("offline", () => {
       ["import", "add", "github:acme/skills", "--skill", "docx", "--into", "personal-brain"],
       { env },
     );
-    expect(preview.envelope.diagnostics[0].code).toBe("import-network-failed");
+    expect(preview.envelope.diagnostics[0]?.code).toBe("import-network-failed");
     expect(await treeSnapshot(world.brain)).toEqual(treeBefore);
     expect(await readFile(join(world.state, "state.json"), "utf8")).toBe(stateBefore);
   }, 120_000);

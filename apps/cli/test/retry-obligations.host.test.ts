@@ -1,3 +1,4 @@
+import { expectPartial, expectSuccess } from "#test/support/envelope.ts";
 import { runGit } from "#test/support/git.ts";
 import { pendingRemovalsOf } from "../src/domain/links/link-record-schema.ts";
 import { managedDocsLinksOf } from "../src/domain/docs/docs-schema.ts";
@@ -6,13 +7,7 @@ import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path, Schema } from "effect";
 import { readState } from "../src/services/state-store.ts";
 import { managedLinkDestinationPath } from "../src/domain/agents/agent-layout.ts";
-import {
-  partialEnvelope,
-  hostTack,
-  successfulEnvelope,
-  withTackWorld,
-  type TackWorld,
-} from "#test/support/tack-world.ts";
+import { hostTack, withTackWorld, type TackWorld } from "#test/support/tack-world.ts";
 
 /** Attaches one docs resource to the fixture project and mounts it with a real reconcile. */
 const mountDocs = Effect.fnUntraced(function* (fixture: TackWorld) {
@@ -24,14 +19,14 @@ const mountDocs = Effect.fnUntraced(function* (fixture: TackWorld) {
     "version: 1\nname: source\nskills:\n  - path: skills\ndocs:\n  - name: handbook\n    path: knowledge\n",
   );
   const sourceId = (yield* readState(fixture.options)).data.sources?.at(0)?.id ?? "";
-  successfulEnvelope(yield* hostTack(fixture, ["adapter", "enable", "codex"]));
-  successfulEnvelope(
+  expectSuccess(yield* hostTack(fixture, ["adapter", "enable", "codex"]));
+  expectSuccess(
     yield* hostTack(fixture, ["docs", "attach", `${sourceId}:handbook`, "--project", "workspace"]),
   );
-  successfulEnvelope(
+  expectSuccess(
     yield* hostTack(fixture, ["sync", "--no-adapters", "--project", "workspace", "--apply"]),
   );
-  successfulEnvelope(yield* hostTack(fixture, ["sync", "--project", "workspace", "--apply"]));
+  expectSuccess(yield* hostTack(fixture, ["sync", "--project", "workspace", "--apply"]));
   return {
     mountFor: (root: string) => path.join(root, ".tack/docs", sourceId, "handbook"),
     skillFor: (root: string) => path.join(root, ".agents", "skills", "valid"),
@@ -70,11 +65,11 @@ it.layer(LiveTestLayer)("retry settles only obligations", (retryIt) => {
           const statePath = path.join(fixture.stateDirectory, "state.json");
           const stateBefore = yield* fileSystem.readFileString(statePath);
 
-          const preview = successfulEnvelope(
+          const preview = expectSuccess(
             yield* hostTack(fixture, ["state", "clean", "--pending", "--project", "workspace"]),
           );
           expect(yield* fileSystem.readFileString(statePath)).toBe(stateBefore);
-          const applied = successfulEnvelope(
+          const applied = expectSuccess(
             yield* hostTack(fixture, [
               "state",
               "clean",
@@ -93,9 +88,7 @@ it.layer(LiveTestLayer)("retry settles only obligations", (retryIt) => {
           expect(applied.plan).toEqual(preview.plan);
           expect(applied.applied).toMatchObject({ actions: [] });
           expect(applied.applied).not.toHaveProperty("docsActions");
-          successfulEnvelope(
-            yield* hostTack(fixture, ["docs", "target", "--project", "workspace"]),
-          );
+          expectSuccess(yield* hostTack(fixture, ["docs", "target", "--project", "workspace"]));
         }),
       ),
     { timeout: 40_000 },
@@ -116,7 +109,7 @@ it.layer(LiveTestLayer)("retry settles only obligations", (retryIt) => {
             fixture.worktreeRoot,
           ]);
           const worktree = yield* fileSystem.realPath(fixture.worktreeRoot);
-          successfulEnvelope(
+          expectSuccess(
             yield* hostTack(fixture, ["project", "refresh", "--project", "workspace", "--apply"]),
           );
           const { mountFor, skillFor } = yield* mountDocs(fixture);
@@ -143,7 +136,7 @@ it.layer(LiveTestLayer)("retry settles only obligations", (retryIt) => {
               destination,
             );
           }
-          partialEnvelope(
+          expectPartial(
             yield* hostTack(fixture, ["project", "refresh", "--project", "workspace", "--apply"]),
           );
           const retained = yield* readState(fixture.options);
@@ -155,7 +148,7 @@ it.layer(LiveTestLayer)("retry settles only obligations", (retryIt) => {
             ),
           ).toEqual([worktreeSkill]);
 
-          const blockedPreview = partialEnvelope(
+          const blockedPreview = expectPartial(
             yield* hostTack(fixture, ["state", "clean", "--pending", "--project", "workspace"]),
           );
           expect(planDocsRoots(blockedPreview.plan)).toEqual([worktree]);
@@ -163,10 +156,10 @@ it.layer(LiveTestLayer)("retry settles only obligations", (retryIt) => {
           // Clear the blockers, then retry settles the removing root.
           yield* fileSystem.remove(worktreeSkill);
           yield* fileSystem.remove(worktreeMount);
-          const preview = successfulEnvelope(
+          const preview = expectSuccess(
             yield* hostTack(fixture, ["state", "clean", "--pending", "--project", "workspace"]),
           );
-          const applied = successfulEnvelope(
+          const applied = expectSuccess(
             yield* hostTack(fixture, [
               "state",
               "clean",
@@ -188,9 +181,7 @@ it.layer(LiveTestLayer)("retry settles only obligations", (retryIt) => {
           expect(docsLinkRoots(managedDocsLinksOf(settled.data.links))).toEqual([
             fixture.primaryRoot,
           ]);
-          successfulEnvelope(
-            yield* hostTack(fixture, ["docs", "target", "--project", "workspace"]),
-          );
+          expectSuccess(yield* hostTack(fixture, ["docs", "target", "--project", "workspace"]));
         }),
       ),
     { timeout: 60_000 },
@@ -220,7 +211,7 @@ it.layer(LiveTestLayer)("retry settles only obligations", (retryIt) => {
           ]);
           const canonicalFinalRoot = yield* fileSystem.realPath(finalRoot);
           const sourceId = (yield* readState(fixture.options)).data.sources?.at(0)?.id ?? "";
-          successfulEnvelope(
+          expectSuccess(
             yield* hostTack(fixture, [
               "project",
               "add",
@@ -229,10 +220,10 @@ it.layer(LiveTestLayer)("retry settles only obligations", (retryIt) => {
               canonicalFinalRoot,
             ]),
           );
-          successfulEnvelope(
+          expectSuccess(
             yield* hostTack(fixture, ["pick", "include", "valid", "--project", "final-project"]),
           );
-          successfulEnvelope(
+          expectSuccess(
             yield* hostTack(fixture, [
               "docs",
               "attach",
@@ -241,7 +232,7 @@ it.layer(LiveTestLayer)("retry settles only obligations", (retryIt) => {
               "final-project",
             ]),
           );
-          successfulEnvelope(
+          expectSuccess(
             yield* hostTack(fixture, [
               "sync",
               "--no-adapters",
@@ -250,7 +241,7 @@ it.layer(LiveTestLayer)("retry settles only obligations", (retryIt) => {
               "--apply",
             ]),
           );
-          successfulEnvelope(
+          expectSuccess(
             yield* hostTack(fixture, ["sync", "--project", "final-project", "--apply"]),
           );
           const skill = skillFor(canonicalFinalRoot);
@@ -268,7 +259,7 @@ it.layer(LiveTestLayer)("retry settles only obligations", (retryIt) => {
           yield* fileSystem.makeDirectory(foreign, { recursive: true });
           yield* fileSystem.makeDirectory(path.dirname(skill), { recursive: true });
           yield* fileSystem.symlink(path.relative(path.dirname(skill), foreign), skill);
-          partialEnvelope(
+          expectPartial(
             yield* hostTack(fixture, [
               "project",
               "refresh",
@@ -283,7 +274,7 @@ it.layer(LiveTestLayer)("retry settles only obligations", (retryIt) => {
           ).toMatchObject({ removingRoots: [canonicalFinalRoot], roots: [] });
 
           yield* fileSystem.remove(skill);
-          const retried = successfulEnvelope(
+          const retried = expectSuccess(
             yield* hostTack(fixture, [
               "state",
               "clean",
@@ -315,11 +306,11 @@ it.layer(LiveTestLayer)("retry settles only obligations", (retryIt) => {
           const mount = mountFor(fixture.primaryRoot);
           const skill = skillFor(fixture.primaryRoot);
 
-          successfulEnvelope(yield* hostTack(fixture, ["state", "clean", "--pending", "--apply"]));
+          expectSuccess(yield* hostTack(fixture, ["state", "clean", "--pending", "--apply"]));
           expect(yield* fileSystem.exists(mount)).toBe(true);
           expect(yield* fileSystem.exists(skill)).toBe(true);
 
-          successfulEnvelope(
+          expectSuccess(
             yield* hostTack(fixture, ["state", "clean", "--project", "workspace", "--apply"]),
           );
           expect(yield* fileSystem.exists(mount)).toBe(false);

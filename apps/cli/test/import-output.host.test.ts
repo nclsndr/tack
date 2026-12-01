@@ -73,7 +73,7 @@ describe("discovery", () => {
     );
 
     const help = await world.run(["import", "add", "--help"]);
-    expect(help.code).toBe(0);
+    expect(help.exitCode).toBe(0);
     for (const word of ["--into", "--skill", "--all", "--full-depth", "--apply", "location"])
       expect(help.stdout).toContain(word);
     const removeHelp = await world.run(["import", "remove", "--help"]);
@@ -99,7 +99,7 @@ describe("envelopes", () => {
       result: null,
       status: "failure",
     });
-    expect(run.code).not.toBe(0);
+    expect(run.exitCode).not.toBe(0);
     return run.envelope as {
       classification: string;
       diagnostics: ReadonlyArray<{ code: string; message: string; details?: unknown }>;
@@ -127,10 +127,12 @@ describe("envelopes", () => {
       },
     });
     // The preview lists the candidates with the catalog's own reason for the one it rejects.
-    const candidates = previewRun.envelope.plan.candidates as ReadonlyArray<{
-      name: string;
-      verdict: { importable: boolean; code?: string };
-    }>;
+    const { candidates } = previewRun.envelope.plan as {
+      readonly candidates: ReadonlyArray<{
+        name: string;
+        verdict: { importable: boolean; code?: string };
+      }>;
+    };
     expect(candidates.map((entry) => [entry.name, entry.verdict.importable])).toEqual([
       ["Bad Name", false],
       ["docx", true],
@@ -203,7 +205,7 @@ describe("envelopes", () => {
       classification: "success",
       applied: { kind: "import-removal-application", removed: ["skills/pdf/", "tack.yaml"] },
     });
-    expect((await world.json(["import"])).envelope.result.imports).toEqual([]);
+    expect((await world.json(["import"])).envelope.result).toHaveProperty("imports", []);
     expect(await readFile(join(world.state, "state.json"), "utf8")).toBe(stateBefore);
   }, 90_000);
 
@@ -219,7 +221,10 @@ describe("envelopes", () => {
       outcome: "refused",
       refusal: { code: "import-destination-invalid" },
     });
-    expect(refused.envelope.plan.refusal.message).toContain("skills: [{ path: skills }]");
+    expect(refused.envelope.plan).toHaveProperty(
+      "refusal.message",
+      expect.stringContaining("skills: [{ path: skills }]"),
+    );
     const failure = await fails(world, [...preview, "--apply"]);
     expect(failure.classification).toBe("invalid-configuration");
     expect(failure.diagnostics[0]?.code).toBe("import-destination-invalid");
@@ -263,7 +268,7 @@ describe("envelopes", () => {
       "--into",
       "personal-brain",
     ]);
-    expect(human.code).not.toBe(0);
+    expect(human.exitCode).not.toBe(0);
     expect(human.stdout).toContain("Name the provider: github:acme/skills");
     expect(human.stdout).toMatch(
       /Next\n\s+tack import add github:acme\/skills --skill pdf --into personal-brain\n/,
@@ -283,7 +288,7 @@ describe("envelopes", () => {
       "--into",
       "personal-brain",
     ]);
-    expect(url.code).toBe(0);
+    expect(url.exitCode).toBe(0);
     expect(url.stdout).toMatch(
       /Location\s+github:acme\/skills\/skills · tracking main \(from https URL\)/,
     );
@@ -427,7 +432,9 @@ describe("envelopes", () => {
     expect(blockedApply.diagnostics[0]?.code).toBe("import-removal-blocked");
     expect(await readFile(join(world.brain, "skills", "pdf", "notes.md"), "utf8")).toBe("mine\n");
 
-    const listed = (await world.json(["import"])).envelope.result.imports[0];
+    const [listed] = (
+      (await world.json(["import"])).envelope.result as { readonly imports: ReadonlyArray<unknown> }
+    ).imports;
     expect(listed).toMatchObject({
       local: { state: "changed", changed: ["SKILL.md"], added: ["notes.md"] },
       conditions: [{ code: "import-locally-changed" }],
@@ -444,6 +451,6 @@ describe("envelopes", () => {
     const done = await world.json(["import", "remove", "personal-brain:pdf", "--force", "--apply"]);
     expect(done.envelope.classification).toBe("success");
     expect((await treeSnapshot(world.brain))["skills/pdf/"]).toBeUndefined();
-    expect((await world.json(["import"])).envelope.result.imports).toEqual([]);
+    expect((await world.json(["import"])).envelope.result).toHaveProperty("imports", []);
   }, 90_000);
 });

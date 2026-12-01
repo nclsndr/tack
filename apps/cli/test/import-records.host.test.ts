@@ -25,15 +25,17 @@ describe("records written before the provider prefix", () => {
       commits: [commit],
     });
     const listed = await world.json(["import"]);
-    expect(listed.code).toBe(0);
-    expect(listed.envelope.result.imports).toMatchObject([
-      {
-        name: "pdf",
-        location: "github:anthropics/skills",
-        transport: "https",
-        local: { state: "unchanged" },
-      },
-    ]);
+    expect(listed.exitCode).toBe(0);
+    expect(listed.envelope.result).toMatchObject({
+      imports: [
+        {
+          name: "pdf",
+          location: "github:anthropics/skills",
+          transport: "https",
+          local: { state: "unchanged" },
+        },
+      ],
+    });
     for (const args of [["status", "--all"], ["doctor"]]) {
       const run = await world.json(args);
       const codes = run.envelope.diagnostics.map((entry: { code: string }) => entry.code);
@@ -48,7 +50,7 @@ describe("records written before the provider prefix", () => {
       folderPresent: true,
     });
     const removed = await world.json(["import", "remove", "personal-brain:pdf", "--apply"]);
-    expect(removed.code).toBe(0);
+    expect(removed.exitCode).toBe(0);
     expect(await readFile(join(world.brain, "tack.yaml"), "utf8")).not.toContain("imports:");
   }, 60_000);
 
@@ -61,10 +63,13 @@ describe("records written before the provider prefix", () => {
     });
     await Bun.write(join(world.brain, "skills/pdf/SKILL.md"), "edited\n");
     const listed = await world.json(["import"]);
-    expect(listed.envelope.result.imports[0].local).toMatchObject({
-      state: "changed",
-      changed: ["SKILL.md"],
-    });
+    expect(listed.envelope.result).toHaveProperty(
+      "imports.0.local",
+      expect.objectContaining({
+        state: "changed",
+        changed: ["SKILL.md"],
+      }),
+    );
   }, 60_000);
 });
 
@@ -80,10 +85,10 @@ describe("a record from a provider this release lacks", () => {
       commits: [commit],
     });
     const listed = await world.json(["import"]);
-    expect(listed.code).toBe(0);
-    expect(listed.envelope.result.imports).toMatchObject([
-      { name: "pdf", location: "forge:acme/repo", local: { state: "unchanged" } },
-    ]);
+    expect(listed.exitCode).toBe(0);
+    expect(listed.envelope.result).toMatchObject({
+      imports: [{ name: "pdf", location: "forge:acme/repo", local: { state: "unchanged" } }],
+    });
     for (const args of [["status", "--all"], ["doctor"]]) {
       const run = await world.json(args);
       expect(run.envelope.diagnostics.map((entry: { code: string }) => entry.code)).not.toContain(
@@ -91,7 +96,7 @@ describe("a record from a provider this release lacks", () => {
       );
     }
     const removed = await world.json(["import", "remove", "personal-brain:pdf", "--apply"]);
-    expect(removed.code).toBe(0);
+    expect(removed.exitCode).toBe(0);
   }, 60_000);
 
   it("is another location to import add: the verdict names the record", async () => {
@@ -113,7 +118,7 @@ describe("a record from a provider this release lacks", () => {
     expect(preview.envelope.diagnostics[0]).toMatchObject({
       code: "import-candidate-not-importable",
     });
-    const message = preview.envelope.diagnostics[0].message as string;
+    const message = preview.envelope.diagnostics[0]?.message;
     expect(message).toContain("import-imported-elsewhere");
     expect(message).toContain("forge:acme/repo");
   }, 60_000);

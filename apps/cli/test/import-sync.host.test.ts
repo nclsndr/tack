@@ -35,7 +35,7 @@ const addSource = async (
     await writeFile(join(directory, "skills", skill, "SKILL.md"), text);
   }
   const added = await world.run(["source", "add", directory, "--apply"]);
-  expect(added.code).toBe(0);
+  expect(added.exitCode).toBe(0);
   return directory;
 };
 
@@ -52,10 +52,22 @@ type Unit = {
   }>;
 };
 
+/** The registration ID of the source with this label; the test fails when no source has it. */
+const registrationIdOf = async (world: SystemWorld, label: string) => {
+  const { sources } = (await world.json(["source"])).envelope.result as {
+    readonly sources: ReadonlyArray<{ label?: string; registration: { id: string } }>;
+  };
+  const id = sources.find((source) => source.label === label)?.registration.id;
+  expect(id, label).toBeTypeOf("string");
+  return id ?? "";
+};
+
 /** The sync plan's units, in a form that does not depend on paths or registration IDs. */
 const syncRows = async (world: SystemWorld, name: string) => {
   const run = await world.json(["sync", "--all"]);
-  const units: ReadonlyArray<Unit> = run.envelope.plan.resources.units;
+  const { units } = (
+    run.envelope.plan as { readonly resources: { readonly units: ReadonlyArray<Unit> } }
+  ).resources;
   return units
     .map((unit) => ({
       target: unit.target.projectName ?? unit.target._tag,
@@ -74,8 +86,8 @@ describe("parity with source add", () => {
     const world = await makeSystemWorld({ inProcess: true, commits: [pdfCommit] });
     await addSource(world, "other", { pdf: skillText("pdf") });
     await addProject(world, "demo");
-    expect((await world.json(["adapter", "enable", "codex"])).code).toBe(0);
-    expect((await world.json(["sync", "--all", "--apply"])).code).toBe(0);
+    expect((await world.json(["adapter", "enable", "codex"])).exitCode).toBe(0);
+    expect((await world.json(["sync", "--all", "--apply"])).exitCode).toBe(0);
     const link = join(world.root, "projects", "demo", ".agents", "skills", "pdf");
     expect(await readlink(link)).toContain("other/skills/pdf");
     if (how === "import") {
@@ -142,27 +154,36 @@ describe("reach equals sync", () => {
       ],
     });
     for (const name of ["alpha", "beta", "gamma"]) await addProject(world, name);
-    expect((await world.json(["adapter", "enable", "codex"])).code).toBe(0);
+    expect((await world.json(["adapter", "enable", "codex"])).exitCode).toBe(0);
     // Another source already delivers a pdf to the projects that select it by default.
     await addSource(world, "other", { pdf: skillText("pdf") });
     // beta keeps the other source's pdf out, so the imported one does not collide there.
-    const otherPdf = (await world.json(["catalog"])).envelope.result.resources.find(
-      (resource: { address: { name: string }; sourceRegistrationId: string }) =>
-        resource.address.name === "pdf",
-    ).sourceRegistrationId as string;
+    const otherPdf = (
+      (await world.json(["catalog"])).envelope.result as {
+        readonly resources: ReadonlyArray<{
+          address: { name: string };
+          sourceRegistrationId: string;
+        }>;
+      }
+    ).resources.find((resource) => resource.address.name === "pdf")?.sourceRegistrationId;
     expect(
-      (await world.json(["pick", "exclude", `${otherPdf}:pdf`, "--project", "beta"])).code,
+      (await world.json(["pick", "exclude", `${otherPdf}:pdf`, "--project", "beta"])).exitCode,
     ).toBe(0);
-    expect((await world.json(["sync", "--all", "--apply"])).code).toBe(0);
+    expect((await world.json(["sync", "--all", "--apply"])).exitCode).toBe(0);
 
     const preview = await world.json(importPdf);
     expect(preview.envelope.classification).toBe("success");
-    const reach = preview.envelope.plan.reach[0] as {
-      readonly projects: ReadonlyArray<{ project: string; receives: boolean; reason?: string }>;
-      readonly user: { receives: boolean };
-      readonly collisions: ReadonlyArray<{ namespace: string; with: string }>;
-    };
-    const received = (project: string) => reach.projects.find((entry) => entry.project === project);
+    const [reach] = (
+      preview.envelope.plan as {
+        readonly reach: ReadonlyArray<{
+          readonly projects: ReadonlyArray<{ project: string; receives: boolean; reason?: string }>;
+          readonly user: { receives: boolean };
+          readonly collisions: ReadonlyArray<{ namespace: string; with: string }>;
+        }>;
+      }
+    ).reach;
+    const received = (project: string) =>
+      reach?.projects.find((entry) => entry.project === project);
     // alpha receives it, and collides with other:pdf; beta receives it because it excludes
     // other:pdf; gamma is outside the skill's own project list; the user namespace takes it by
     // upstream metadata. A pick always names its source, so none is ever ambiguous.
@@ -170,15 +191,15 @@ describe("reach equals sync", () => {
     expect(received("beta")).toMatchObject({ receives: true });
     expect(received("gamma")).toMatchObject({ receives: false });
     expect(received("gamma")?.reason).toContain("metadata.tack.projects");
-    expect(reach.user.receives).toBe(true);
-    expect(reach.collisions).toEqual([{ namespace: "project alpha", with: "other:pdf" }]);
+    expect(reach?.user.receives).toBe(true);
+    expect(reach?.collisions).toEqual([{ namespace: "project alpha", with: "other:pdf" }]);
 
     expect((await world.json([...importPdf, "--apply"])).envelope.classification).toBe("success");
     const run = await world.json(["sync", "--all"]);
-    const units: ReadonlyArray<Unit> = run.envelope.plan.resources.units;
-    const brain = (await world.json(["source"])).envelope.result.sources.find(
-      (source: { label?: string }) => source.label === "personal-brain",
-    ).registration.id as string;
+    const { units } = (
+      run.envelope.plan as { readonly resources: { readonly units: ReadonlyArray<Unit> } }
+    ).resources;
+    const brain = await registrationIdOf(world, "personal-brain");
     const unit = (target: string) =>
       units.find((entry) => (entry.target.projectName ?? entry.target._tag) === target);
     const involvesBrain = (entry: Unit | undefined) =>
@@ -209,22 +230,22 @@ describe("delivery after import", () => {
   it("catalogs the skill under the destination and sync links the folder, live for later edits", async () => {
     const world = await makeSystemWorld({ inProcess: true, commits: [pdfCommit] });
     const project = await addProject(world, "demo");
-    expect((await world.json(["adapter", "enable", "codex"])).code).toBe(0);
+    expect((await world.json(["adapter", "enable", "codex"])).exitCode).toBe(0);
     expect((await world.json([...importPdf, "--apply"])).envelope.classification).toBe("success");
 
     const catalog = await world.json(["catalog", "--kind", "skill"]);
-    const brainId = (await world.json(["source"])).envelope.result.sources.find(
-      (source: { label?: string }) => source.label === "personal-brain",
-    ).registration.id as string;
+    const brainId = await registrationIdOf(world, "personal-brain");
     const entry = (
-      catalog.envelope.result.resources as ReadonlyArray<{
-        address: { name: string; sourceRegistrationId: string };
-        directoryPath: string;
-      }>
-    ).find((resource) => resource.address.name === "pdf");
+      catalog.envelope.result as {
+        readonly resources: ReadonlyArray<{
+          address: { name: string; sourceRegistrationId: string };
+          directoryPath: string;
+        }>;
+      }
+    ).resources.find((resource) => resource.address.name === "pdf");
     expect(entry?.address.sourceRegistrationId).toBe(brainId);
     expect(entry?.directoryPath).toBe(join(world.brain, "skills", "pdf"));
-    expect(catalog.envelope.result.issues).toEqual([]);
+    expect(catalog.envelope.result).toHaveProperty("issues", []);
 
     const rows = await syncRows(world, "pdf");
     expect(rows.find((row) => row.target === "demo")).toMatchObject({
@@ -243,9 +264,13 @@ describe("delivery after import", () => {
     );
     expect(await readFile(join(link, "SKILL.md"), "utf8")).toContain("license: MIT");
     // And the edit is a local change the listing reports.
-    const listed = (await world.json(["import"])).envelope.result.imports as ReadonlyArray<{
-      local: { state: string; changed: ReadonlyArray<string> };
-    }>;
+    const listed = (
+      (await world.json(["import"])).envelope.result as {
+        readonly imports: ReadonlyArray<{
+          local: { state: string; changed: ReadonlyArray<string> };
+        }>;
+      }
+    ).imports;
     expect(listed[0]?.local).toMatchObject({ state: "changed", changed: ["SKILL.md"] });
   }, 120_000);
 });

@@ -6,13 +6,8 @@ import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path, Schema } from "effect";
 import { readState } from "../src/services/state-store.ts";
 import { StatusPayloadSchema } from "../src/domain/status/status-schema.ts";
-import { decodeEnvelope } from "#test/support/envelope.ts";
-import {
-  partialEnvelope,
-  hostTack,
-  successfulEnvelope,
-  withTackWorld,
-} from "#test/support/tack-world.ts";
+import { decodeEnvelope, expectPartial, expectSuccess } from "#test/support/envelope.ts";
+import { hostTack, withTackWorld } from "#test/support/tack-world.ts";
 
 const adapterDestination = (adapter: "codex" | "cursor", projectRoot: string, path: Path.Path) =>
   path.join(projectRoot, adapter === "codex" ? ".agents" : ".cursor", "skills", "valid");
@@ -32,8 +27,8 @@ it.layer(LiveTestLayer)("maintenance commands", (maintenanceIt) => {
         Effect.gen(function* () {
           const fileSystem = yield* FileSystem.FileSystem;
           const path = yield* Path.Path;
-          successfulEnvelope(yield* hostTack(fixture, ["adapter", "enable", "cursor", "codex"]));
-          successfulEnvelope(yield* hostTack(fixture, reconcileProject(["--apply"])));
+          expectSuccess(yield* hostTack(fixture, ["adapter", "enable", "cursor", "codex"]));
+          expectSuccess(yield* hostTack(fixture, reconcileProject(["--apply"])));
           const codexDestination = adapterDestination("codex", fixture.primaryRoot, path);
           const cursorDestination = adapterDestination("cursor", fixture.primaryRoot, path);
           expect(yield* fileSystem.exists(codexDestination)).toBe(true);
@@ -41,12 +36,10 @@ it.layer(LiveTestLayer)("maintenance commands", (maintenanceIt) => {
 
           const statePath = path.join(fixture.stateDirectory, "state.json");
           const beforeDryRun = yield* fileSystem.readFileString(statePath);
-          const dryRun = successfulEnvelope(
-            yield* hostTack(fixture, ["adapter", "disable", "cursor"]),
-          );
+          const dryRun = expectSuccess(yield* hostTack(fixture, ["adapter", "disable", "cursor"]));
           expect(yield* fileSystem.readFileString(statePath)).toBe(beforeDryRun);
           expect(yield* fileSystem.exists(cursorDestination)).toBe(true);
-          const applied = successfulEnvelope(
+          const applied = expectSuccess(
             yield* hostTack(fixture, ["adapter", "disable", "cursor", "--apply"]),
           );
           expect(applied.plan).toEqual(dryRun.plan);
@@ -56,7 +49,7 @@ it.layer(LiveTestLayer)("maintenance commands", (maintenanceIt) => {
           expect(yield* fileSystem.exists(codexDestination)).toBe(true);
           expect(yield* fileSystem.exists(path.dirname(cursorDestination))).toBe(true);
           expect(yield* fileSystem.exists(path.dirname(codexDestination))).toBe(true);
-          expect(successfulEnvelope(yield* hostTack(fixture, ["adapter", "list"])).result).toEqual({
+          expect(expectSuccess(yield* hostTack(fixture, ["adapter", "list"])).result).toEqual({
             kind: "adapters",
             enabledAdapters: ["codex"],
           });
@@ -71,7 +64,7 @@ it.layer(LiveTestLayer)("maintenance commands", (maintenanceIt) => {
             diagnostics: [{ code: "adapter-not-enabled" }],
           });
           expect(yield* fileSystem.exists(cursorDestination)).toBe(false);
-          expect(successfulEnvelope(yield* hostTack(fixture, ["adapter", "list"])).result).toEqual({
+          expect(expectSuccess(yield* hostTack(fixture, ["adapter", "list"])).result).toEqual({
             kind: "adapters",
             enabledAdapters: ["codex"],
           });
@@ -88,22 +81,22 @@ it.layer(LiveTestLayer)("maintenance commands", (maintenanceIt) => {
           const fileSystem = yield* FileSystem.FileSystem;
           const path = yield* Path.Path;
           const outside = fixture.homeDirectory;
-          successfulEnvelope(yield* hostTack(fixture, ["adapter", "enable", "cursor", "codex"]));
-          successfulEnvelope(yield* hostTack(fixture, reconcileProject(["--apply"])));
+          expectSuccess(yield* hostTack(fixture, ["adapter", "enable", "cursor", "codex"]));
+          expectSuccess(yield* hostTack(fixture, reconcileProject(["--apply"])));
           const cursorDestination = adapterDestination("cursor", fixture.primaryRoot, path);
           expect(yield* fileSystem.exists(cursorDestination)).toBe(true);
 
-          const dryRun = successfulEnvelope(
+          const dryRun = expectSuccess(
             yield* hostTack(fixture, ["adapter", "disable", "cursor"], outside),
           );
-          const applied = successfulEnvelope(
+          const applied = expectSuccess(
             yield* hostTack(fixture, ["adapter", "disable", "cursor", "--apply"], outside),
           );
 
           expect(applied.plan).toEqual(dryRun.plan);
           expect(yield* fileSystem.exists(cursorDestination)).toBe(false);
           expect(
-            successfulEnvelope(yield* hostTack(fixture, ["adapter", "list"], outside)).result,
+            expectSuccess(yield* hostTack(fixture, ["adapter", "list"], outside)).result,
           ).toEqual({ kind: "adapters", enabledAdapters: ["codex"] });
         }),
       ),
@@ -127,8 +120,8 @@ it.layer(LiveTestLayer)("maintenance commands", (maintenanceIt) => {
             path.join(fixture.sourceDirectory, "tack.yaml"),
             "version: 1\nname: source\nskills:\n  - path: skills\ncommands:\n  - path: commands\n",
           );
-          successfulEnvelope(yield* hostTack(fixture, ["adapter", "enable", "cursor"]));
-          successfulEnvelope(yield* hostTack(fixture, reconcileProject(["--apply"])));
+          expectSuccess(yield* hostTack(fixture, ["adapter", "enable", "cursor"]));
+          expectSuccess(yield* hostTack(fixture, reconcileProject(["--apply"])));
           const commandDestination = path.join(
             fixture.primaryRoot,
             ".cursor",
@@ -139,17 +132,15 @@ it.layer(LiveTestLayer)("maintenance commands", (maintenanceIt) => {
           expect(yield* fileSystem.exists(commandDestination)).toBe(true);
           expect(yield* fileSystem.exists(skillDestination)).toBe(true);
 
-          const dryRun = successfulEnvelope(
-            yield* hostTack(fixture, ["adapter", "disable", "cursor"]),
-          );
-          const applied = successfulEnvelope(
+          const dryRun = expectSuccess(yield* hostTack(fixture, ["adapter", "disable", "cursor"]));
+          const applied = expectSuccess(
             yield* hostTack(fixture, ["adapter", "disable", "cursor", "--apply"]),
           );
 
           expect(applied.plan).toEqual(dryRun.plan);
           expect(yield* fileSystem.exists(commandDestination)).toBe(false);
           expect(yield* fileSystem.exists(skillDestination)).toBe(false);
-          expect(successfulEnvelope(yield* hostTack(fixture, ["adapter", "list"])).result).toEqual({
+          expect(expectSuccess(yield* hostTack(fixture, ["adapter", "list"])).result).toEqual({
             kind: "adapters",
             enabledAdapters: [],
           });
@@ -165,8 +156,8 @@ it.layer(LiveTestLayer)("maintenance commands", (maintenanceIt) => {
         Effect.gen(function* () {
           const fileSystem = yield* FileSystem.FileSystem;
           const path = yield* Path.Path;
-          successfulEnvelope(yield* hostTack(fixture, ["adapter", "enable", "cursor", "codex"]));
-          successfulEnvelope(yield* hostTack(fixture, reconcileProject(["--apply"])));
+          expectSuccess(yield* hostTack(fixture, ["adapter", "enable", "cursor", "codex"]));
+          expectSuccess(yield* hostTack(fixture, reconcileProject(["--apply"])));
           const codexDestination = adapterDestination("codex", fixture.primaryRoot, path);
           const cursorDestination = adapterDestination("cursor", fixture.primaryRoot, path);
           const codexSentinel = path.join(path.dirname(codexDestination), "operator.txt");
@@ -181,13 +172,13 @@ it.layer(LiveTestLayer)("maintenance commands", (maintenanceIt) => {
           const statePath = path.join(fixture.stateDirectory, "state.json");
           const beforeDryRun = yield* fileSystem.readFileString(statePath);
 
-          const dryRun = successfulEnvelope(
+          const dryRun = expectSuccess(
             yield* hostTack(fixture, ["state", "clean", "--project", "workspace"]),
           );
           expect(yield* fileSystem.readFileString(statePath)).toBe(beforeDryRun);
           expect(yield* fileSystem.exists(codexDestination)).toBe(true);
           expect(yield* fileSystem.exists(cursorDestination)).toBe(true);
-          const applied = successfulEnvelope(
+          const applied = expectSuccess(
             yield* hostTack(fixture, ["state", "clean", "--project", "workspace", "--apply"]),
           );
           expect(applied.plan).toEqual(dryRun.plan);
@@ -207,7 +198,7 @@ it.layer(LiveTestLayer)("maintenance commands", (maintenanceIt) => {
           expect(after.data.sources).toEqual(before.data.sources);
           expect(managedLinksOf(after.data.links)).toEqual([]);
 
-          successfulEnvelope(yield* hostTack(fixture, reconcileProject(["--apply"])));
+          expectSuccess(yield* hostTack(fixture, reconcileProject(["--apply"])));
           expect(yield* fileSystem.exists(codexDestination)).toBe(true);
           expect(yield* fileSystem.exists(cursorDestination)).toBe(true);
         }),
@@ -227,12 +218,12 @@ it.layer(LiveTestLayer)("maintenance commands", (maintenanceIt) => {
           yield* writeSkill(fixture.sourceDirectory, "matching");
           yield* writeSkill(fixture.sourceDirectory, "retired");
           for (const name of ["matching", "retired"]) {
-            successfulEnvelope(
+            expectSuccess(
               yield* hostTack(fixture, ["pick", "include", name, "--project", "workspace"]),
             );
           }
-          successfulEnvelope(yield* hostTack(fixture, ["adapter", "enable", "cursor", "codex"]));
-          successfulEnvelope(yield* hostTack(fixture, reconcileProject(["--apply"])));
+          expectSuccess(yield* hostTack(fixture, ["adapter", "enable", "cursor", "codex"]));
+          expectSuccess(yield* hostTack(fixture, reconcileProject(["--apply"])));
 
           yield* writeSkill(fixture.sourceDirectory, "foreign");
           yield* writeSkill(fixture.sourceDirectory, "collision");
@@ -256,9 +247,7 @@ it.layer(LiveTestLayer)("maintenance commands", (maintenanceIt) => {
             "version: 1\nname: alternate-source\nskills:\n  - path: skills\n",
           );
           yield* writeSkill(alternateSource, "collision");
-          successfulEnvelope(
-            yield* hostTack(fixture, ["source", "add", alternateSource, "--apply"]),
-          );
+          expectSuccess(yield* hostTack(fixture, ["source", "add", alternateSource, "--apply"]));
           const unhealthySource = path.join(
             path.dirname(fixture.sourceDirectory),
             "unhealthy-source",
@@ -269,17 +258,15 @@ it.layer(LiveTestLayer)("maintenance commands", (maintenanceIt) => {
             "version: 1\nname: unhealthy-source\nskills:\n  - path: skills\n",
           );
           yield* writeSkill(unhealthySource, "gone");
-          successfulEnvelope(
-            yield* hostTack(fixture, ["source", "add", unhealthySource, "--apply"]),
-          );
+          expectSuccess(yield* hostTack(fixture, ["source", "add", unhealthySource, "--apply"]));
           yield* fileSystem.remove(unhealthySource, { recursive: true });
 
           for (const name of ["foreign"]) {
-            successfulEnvelope(
+            expectSuccess(
               yield* hostTack(fixture, ["pick", "include", name, "--project", "workspace"]),
             );
           }
-          successfulEnvelope(
+          expectSuccess(
             yield* hostTack(fixture, ["pick", "exclude", "retired", "--project", "workspace"]),
           );
 
@@ -301,7 +288,7 @@ it.layer(LiveTestLayer)("maintenance commands", (maintenanceIt) => {
 
           const statePath = path.join(fixture.stateDirectory, "state.json");
           const before = yield* fileSystem.readFileString(statePath);
-          const status = partialEnvelope(
+          const status = expectPartial(
             yield* hostTack(fixture, ["status", "--project", "workspace"]),
           );
           expect(yield* fileSystem.readFileString(statePath)).toBe(before);

@@ -1,13 +1,9 @@
+import { expectPartial, expectSuccess } from "#test/support/envelope.ts";
 import { writeUnder } from "#test/support/source-tree.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path, Schema } from "effect";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
-import {
-  partialEnvelope,
-  hostTack,
-  successfulEnvelope,
-  withTackWorld,
-} from "#test/support/tack-world.ts";
+import { hostTack, withTackWorld } from "#test/support/tack-world.ts";
 
 const SearchResult = Schema.Struct({
   complete: Schema.Boolean,
@@ -84,12 +80,12 @@ it.layer(LiveTestLayer)("reader isolation through the CLI host", (readerIt) => {
           yield* write("broken/hidden.md", "# Hidden\n\nuniqueneedle hidden\n");
           yield* write("healthy/visible.md", "# Visible\n\nuniqueneedle visible\n");
           for (const name of ["guides", "broken", "healthy"]) {
-            successfulEnvelope(
+            expectSuccess(
               yield* hostTack(fixture, ["docs", "attach", name, "--project", "workspace"]),
             );
           }
 
-          const search = partialEnvelope(
+          const search = expectPartial(
             yield* hostTack(fixture, [
               "docs",
               "search",
@@ -118,7 +114,7 @@ it.layer(LiveTestLayer)("reader isolation through the CLI host", (readerIt) => {
           expect(resourceIssues.map((issue) => issue.resource.name)).toEqual(["broken"]);
           expect(resourceIssues[0]?.message).not.toContain("at line");
 
-          const listed = partialEnvelope(
+          const listed = expectPartial(
             yield* hostTack(fixture, ["docs", "list", "--project", "workspace"]),
           );
           expect(listed.result).toMatchObject({ complete: false, documents: 4 });
@@ -138,7 +134,7 @@ it.layer(LiveTestLayer)("reader isolation through the CLI host", (readerIt) => {
           path.join(fixture.sourceDirectory, "tack.yaml"),
           "version: 1\nname: source\nskills:\n  - path: skills\ndocs:\n  - name: notes\n    path: notes\n",
         );
-        const search = partialEnvelope(
+        const search = expectPartial(
           yield* hostTack(fixture, ["docs", "search", "anything", "--project", "workspace"]),
         );
         const result = decodeSearch(search.result);
@@ -148,8 +144,8 @@ it.layer(LiveTestLayer)("reader isolation through the CLI host", (readerIt) => {
         expect(next).toBe("tack docs attach notes --project workspace");
         // The suggested step is valid as written.
         const [, ...args] = next.split(" ");
-        successfulEnvelope(yield* hostTack(fixture, args));
-        const attached = successfulEnvelope(
+        expectSuccess(yield* hostTack(fixture, args));
+        const attached = expectSuccess(
           yield* hostTack(fixture, ["docs", "list", "--project", "workspace"]),
         );
         expect(attached.result).toMatchObject({ complete: true, documents: 0 });

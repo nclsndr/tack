@@ -1,5 +1,6 @@
 import { generatedSkillRegistrationId } from "../src/domain/generated/sources-skill.ts";
 import type { ReconciliationAction } from "../src/domain/reconciliation/reconciliation-schema.ts";
+import { expectSuccess } from "#test/support/envelope.ts";
 import { skillText } from "#test/support/source-tree.ts";
 import { managedLinksOf } from "../src/domain/links/link-record-schema.ts";
 import { expect, it } from "@effect/vitest";
@@ -10,12 +11,7 @@ import { ReconciliationPlanSchema } from "../src/domain/reconciliation/reconcili
 import { ReconciliationApplyResultSchema } from "../src/domain/reconciliation/reconciliation-application-schema.ts";
 import { SyncApplicationSchema, SyncPlanSchema } from "../src/domain/reconciliation/sync-schema.ts";
 import { StatusPayloadSchema } from "../src/domain/status/status-schema.ts";
-import {
-  hostTack,
-  successfulEnvelope,
-  withTackWorld,
-  type TackWorld,
-} from "#test/support/tack-world.ts";
+import { hostTack, withTackWorld, type TackWorld } from "#test/support/tack-world.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { runTackInProcess } from "#test/support/host-runner.ts";
 
@@ -65,9 +61,9 @@ it.layer(LiveTestLayer)("releasing links changed outside Tack", (releaseIt) => {
             ),
           );
 
-          successfulEnvelope(yield* hostTack(fixture, ["adapter", "enable", "claude", "codex"]));
-          successfulEnvelope(yield* hostTack(fixture, ["adapter", "enable", "cursor"]));
-          successfulEnvelope(yield* hostTack(fixture, ["sync", ...project, "--apply"]));
+          expectSuccess(yield* hostTack(fixture, ["adapter", "enable", "claude", "codex"]));
+          expectSuccess(yield* hostTack(fixture, ["adapter", "enable", "cursor"]));
+          expectSuccess(yield* hostTack(fixture, ["sync", ...project, "--apply"]));
           expect(yield* validRecords).toHaveLength(3);
 
           // The operator moves the skill into the repository and points every agent link at it.
@@ -80,9 +76,9 @@ it.layer(LiveTestLayer)("releasing links changed outside Tack", (releaseIt) => {
             yield* fileSystem.remove(link);
             yield* fileSystem.symlink("../../.ai/skills/valid", link);
           }
-          successfulEnvelope(yield* hostTack(fixture, ["pick", "exclude", "valid", ...project]));
+          expectSuccess(yield* hostTack(fixture, ["pick", "exclude", "valid", ...project]));
 
-          const preview = successfulEnvelope(yield* hostTack(fixture, ["sync", ...project]));
+          const preview = expectSuccess(yield* hostTack(fixture, ["sync", ...project]));
           const planned = resourcePlan(preview.plan).units.filter(
             (unit) => unit.actions.length > 0 || unit.conflicts.length > 0,
           );
@@ -121,9 +117,7 @@ it.layer(LiveTestLayer)("releasing links changed outside Tack", (releaseIt) => {
               `release ${directory}/skills/valid skill source:valid · changed outside Tack, no longer managed`,
             );
 
-          const applied = successfulEnvelope(
-            yield* hostTack(fixture, ["sync", ...project, "--apply"]),
-          );
+          const applied = expectSuccess(yield* hostTack(fixture, ["sync", ...project, "--apply"]));
           expect(
             resourceApplication(applied.applied)
               .units.flatMap((unit) => unit.actions)
@@ -136,11 +130,11 @@ it.layer(LiveTestLayer)("releasing links changed outside Tack", (releaseIt) => {
             expect(yield* fileSystem.realPath(link)).toBe(moved);
           }
 
-          const second = successfulEnvelope(yield* hostTack(fixture, ["sync", ...project]));
+          const second = expectSuccess(yield* hostTack(fixture, ["sync", ...project]));
           expect(
             resourcePlan(second.plan).units.flatMap((unit) => [...unit.actions, ...unit.conflicts]),
           ).toEqual([]);
-          const status = successfulEnvelope(yield* hostTack(fixture, ["status", ...project]));
+          const status = expectSuccess(yield* hostTack(fixture, ["status", ...project]));
           expect(
             Schema.decodeUnknownSync(StatusPayloadSchema)(status.result).destinations.filter(
               (destination) => links.includes(destination.destinationPath),

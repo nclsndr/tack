@@ -5,15 +5,10 @@ import { runDoctor } from "../src/features/doctor/doctor.ts";
 import type { DoctorReport } from "../src/domain/doctor/doctor-schema.ts";
 import { ReaderCorpus, ReaderSearchError } from "../src/services/reader-corpus.ts";
 import { ExecutionPlatformLive } from "../src/platform/execution/execution-platform.ts";
+import { expectPartial, expectSuccess } from "#test/support/envelope.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { GitLive } from "../src/platform/git/git.ts";
-import {
-  partialEnvelope,
-  hostTack,
-  successfulEnvelope,
-  withTackWorld,
-  type TackWorld,
-} from "#test/support/tack-world.ts";
+import { hostTack, withTackWorld, type TackWorld } from "#test/support/tack-world.ts";
 
 const outcomeOf = (report: DoctorReport, id: string) =>
   report.checks.find((check) => check.id === id);
@@ -30,9 +25,7 @@ it.layer(LiveTestLayer)("doctor in process", (doctorIt) => {
       path.join(fixture.sourceDirectory, "tack.yaml"),
       "version: 1\nname: source\nskills:\n  - path: skills\ndocs:\n  - name: notes\n    path: notes\n",
     );
-    successfulEnvelope(
-      yield* hostTack(fixture, ["docs", "--project", "workspace", "attach", "notes"]),
-    );
+    expectSuccess(yield* hostTack(fixture, ["docs", "--project", "workspace", "attach", "notes"]));
   });
   // The fixture's project is a real repository, so doctor asks the real Git where it runs.
   const doctorIn = (fixture: TackWorld) =>
@@ -78,10 +71,10 @@ it.layer(LiveTestLayer)("doctor in process", (doctorIt) => {
           const own = path.join(fixture.primaryRoot, ".claude", "skills", "valid");
           yield* fileSystem.makeDirectory(own, { recursive: true });
           yield* fileSystem.writeFileString(path.join(own, "SKILL.md"), "mine\n");
-          successfulEnvelope(yield* hostTack(fixture, ["adapter", "enable", "claude", "codex"]));
+          expectSuccess(yield* hostTack(fixture, ["adapter", "enable", "claude", "codex"]));
           yield* hostTack(fixture, ["sync", "--project", "workspace", "--apply"]);
 
-          const status = partialEnvelope(
+          const status = expectPartial(
             yield* hostTack(fixture, ["status", "--project", "workspace"]),
           );
           expect(status.result).toMatchObject({

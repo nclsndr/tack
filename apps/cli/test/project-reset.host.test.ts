@@ -6,13 +6,8 @@ import { Effect, FileSystem, Path } from "effect";
 import { ChildProcessSpawner } from "effect/process";
 import { decodeState } from "../src/domain/state/state-codec.ts";
 import { managedLinkDestinationPath } from "../src/domain/agents/agent-layout.ts";
-import {
-  partialEnvelope,
-  hostTack,
-  successfulEnvelope,
-  withTackWorld,
-} from "#test/support/tack-world.ts";
-import { decodeEnvelope } from "#test/support/envelope.ts";
+import { hostTack, withTackWorld } from "#test/support/tack-world.ts";
+import { decodeEnvelope, expectPartial, expectSuccess } from "#test/support/envelope.ts";
 
 const reconcile = (selector: ReadonlyArray<string>) => ["sync", ...selector, "--apply"];
 
@@ -24,11 +19,11 @@ it.layer(LiveTestLayer)("project reset and retry", (resetIt) => {
         Effect.gen(function* () {
           const fileSystem = yield* FileSystem.FileSystem;
           const path = yield* Path.Path;
-          successfulEnvelope(yield* hostTack(fixture, ["adapter", "enable", "cursor", "codex"]));
+          expectSuccess(yield* hostTack(fixture, ["adapter", "enable", "cursor", "codex"]));
           // Picked for the user after the project sync, so the project keeps the link it made.
-          successfulEnvelope(yield* hostTack(fixture, reconcile(["--project", "workspace"])));
-          successfulEnvelope(yield* hostTack(fixture, ["pick", "include", "valid", "--user"]));
-          successfulEnvelope(yield* hostTack(fixture, reconcile(["--user"])));
+          expectSuccess(yield* hostTack(fixture, reconcile(["--project", "workspace"])));
+          expectSuccess(yield* hostTack(fixture, ["pick", "include", "valid", "--user"]));
+          expectSuccess(yield* hostTack(fixture, reconcile(["--user"])));
 
           const managedDestinations = [
             path.join(fixture.primaryRoot, ".agents", "skills", "valid"),
@@ -55,7 +50,7 @@ it.layer(LiveTestLayer)("project reset and retry", (resetIt) => {
           yield* fileSystem.makeDirectory(path.dirname(historyPath), { recursive: true });
           yield* fileSystem.writeFileString(historyPath, "retained run evidence");
 
-          const dryRun = successfulEnvelope(yield* hostTack(fixture, ["state", "reset"]));
+          const dryRun = expectSuccess(yield* hostTack(fixture, ["state", "reset"]));
           expect(yield* fileSystem.readFileString(statePath)).toBe(beforeDryRun);
           expect(yield* fileSystem.readFileString(historyPath)).toBe("retained run evidence");
           expect(
@@ -63,9 +58,7 @@ it.layer(LiveTestLayer)("project reset and retry", (resetIt) => {
               fileSystem.exists(destination),
             ),
           ).toEqual([true, true, true, true]);
-          const applied = successfulEnvelope(
-            yield* hostTack(fixture, ["state", "reset", "--apply"]),
-          );
+          const applied = expectSuccess(yield* hostTack(fixture, ["state", "reset", "--apply"]));
           expect(applied.plan).toEqual(dryRun.plan);
           expect(yield* fileSystem.exists(historyPath)).toBe(false);
           expect(yield* fileSystem.exists(statePath)).toBe(false);
@@ -110,11 +103,11 @@ it.layer(LiveTestLayer)("project reset and retry", (resetIt) => {
         Effect.gen(function* () {
           const fileSystem = yield* FileSystem.FileSystem;
           const path = yield* Path.Path;
-          successfulEnvelope(yield* hostTack(fixture, ["adapter", "enable", "codex"]));
+          expectSuccess(yield* hostTack(fixture, ["adapter", "enable", "codex"]));
           // Picked for the user after the project sync, so the project keeps the link it made.
-          successfulEnvelope(yield* hostTack(fixture, reconcile(["--project", "workspace"])));
-          successfulEnvelope(yield* hostTack(fixture, ["pick", "include", "valid", "--user"]));
-          successfulEnvelope(yield* hostTack(fixture, reconcile(["--user"])));
+          expectSuccess(yield* hostTack(fixture, reconcile(["--project", "workspace"])));
+          expectSuccess(yield* hostTack(fixture, ["pick", "include", "valid", "--user"]));
+          expectSuccess(yield* hostTack(fixture, reconcile(["--user"])));
           const projectDestination = path.join(fixture.primaryRoot, ".agents", "skills", "valid");
           const userDestination = path.join(fixture.homeDirectory, ".agents", "skills", "valid");
           const foreignTarget = path.join(path.dirname(fixture.stateDirectory), "foreign");
@@ -128,8 +121,8 @@ it.layer(LiveTestLayer)("project reset and retry", (resetIt) => {
           const historyPath = path.join(fixture.stateDirectory, "history", "retained.json");
           yield* fileSystem.makeDirectory(path.dirname(historyPath), { recursive: true });
           yield* fileSystem.writeFileString(historyPath, "retained run evidence");
-          const dryRun = partialEnvelope(yield* hostTack(fixture, ["state", "reset"]));
-          const applied = partialEnvelope(yield* hostTack(fixture, ["state", "reset", "--apply"]));
+          const dryRun = expectPartial(yield* hostTack(fixture, ["state", "reset"]));
+          const applied = expectPartial(yield* hostTack(fixture, ["state", "reset", "--apply"]));
           expect(applied.plan).toEqual(dryRun.plan);
           expect(yield* fileSystem.exists(userDestination)).toBe(false);
           expect(yield* fileSystem.readLink(projectDestination)).toBe(
@@ -164,7 +157,7 @@ it.layer(LiveTestLayer)("project reset and retry", (resetIt) => {
             ),
           ).toEqual([projectDestination]);
 
-          const stillBlocked = partialEnvelope(
+          const stillBlocked = expectPartial(
             yield* hostTack(fixture, [
               "state",
               "clean",
@@ -184,7 +177,7 @@ it.layer(LiveTestLayer)("project reset and retry", (resetIt) => {
 
           expect(yield* fileSystem.exists(historyPath)).toBe(true);
           yield* fileSystem.remove(projectDestination);
-          const converged = successfulEnvelope(
+          const converged = expectSuccess(
             yield* hostTack(fixture, [
               "state",
               "clean",

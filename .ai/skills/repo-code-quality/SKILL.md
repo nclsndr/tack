@@ -289,11 +289,11 @@ Shared test code lives in two places, and nowhere else:
   - Paths: `paths.ts` (`repositoryRoot`, `sourceEntrypoint`, `builtEntrypoint`, `unpinnedBunReason`).
   - Running the CLI: `tack-process.ts` spawns an isolated Tack process (`runTack`, `runTackSync`, `tackProcess`, `tackEnvironment`); `host-runner.ts` runs it in process (`runHost`, `runTackInProcess`).
   - Any other process: `process.ts` (`runProcess`, `expectProcessSuccess`).
-  - The public envelope: `envelope.ts` (`decodeEnvelope`).
-  - Git: `git.ts` is the fixture Git runner (`runGit`, `git`), which drops inherited `GIT_*` variables and refuses a push, remote or clone outside the temporary folder; `fake-git.ts` is the Git fake; `git-remote-fixture.ts` builds a fixture remote.
+  - The public envelope: `envelope.ts` (`decodeEnvelope`, and `expectSuccess` and `expectPartial`, which assert the exit status, an empty stderr and the classification of any run, spawned or in process, and return its envelope).
+  - Git: `git.ts` is the fixture Git runner (`runGit`, `git`), which drops inherited `GIT_*` variables and refuses a push, remote or clone outside the temporary folder; `fake-git.ts` is the Git fake; `git-remote-fixture.ts` builds a fixture remote; `git-shim.ts` puts a logging, failing or slow `git` on a spawned Tack's `PATH`.
   - Service layers and fakes: `live-test-layer.ts` (the live test layer), `faults.ts` (file-system faults and stalls), `forge-provider.ts`, and `file-system-contract.ts`, which the website imports through the package export.
   - Source and state builders: `source-tree.ts` (`write`, `skillText`, `seedSource`), `state-fixture.ts` (`withStateFixture`, `evidenceFor`), `profile-fixture.ts`, `bundle-fixture.ts`.
-  - Machine worlds: `tack-world.ts`, `envelope-fixture.ts`, `import-world.ts`, `import-system.ts`, `docs-world.ts`, `builtin-world.ts`.
+  - Machine worlds, which seed their sources through `seedSource` and run Tack through the runners above: `tack-world.ts` (`withTackWorld`, `spawnTack`, `hostTack`), `envelope-fixture.ts`, `import-world.ts`, `import-system.ts`, `docs-world.ts`, `builtin-world.ts`.
   - Feature calls: `snapshot-helpers.ts`, `reconciliation.ts`, `removal.ts`.
   - Contracts and test vocabulary: `contracts.ts`, `declared-payloads.ts`, `hints.ts`, `explorer.ts`.
   - Data for the child scripts in `test/fixtures`: `crash-apply-catalog.ts`, `crash-mixed-world.ts`.

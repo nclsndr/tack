@@ -1,3 +1,4 @@
+import { decodeEnvelope, expectSuccess } from "#test/support/envelope.ts";
 import { writeUnder } from "#test/support/source-tree.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { expect, it } from "@effect/vitest";
@@ -10,19 +11,13 @@ import {
   ReconciliationPlanSchema,
 } from "../src/domain/reconciliation/reconciliation-schema.ts";
 import { CatalogReportSchema } from "../src/domain/sources/catalog-report.ts";
-import {
-  envelope,
-  expectSuccess,
-  isolationOf,
-  withFixture,
-  type CliFixture,
-} from "#test/support/envelope-fixture.ts";
+import { isolationOf, withFixture, type CliFixture } from "#test/support/envelope-fixture.ts";
 import { runTackInProcess } from "#test/support/host-runner.ts";
 import { runGit } from "#test/support/git.ts";
 import { type TackRun } from "#test/support/tack-process.ts";
 
 const resourcePlan = (result: TackRun) => {
-  const plan = Schema.decodeUnknownSync(SyncPlanSchema)(envelope(result).plan);
+  const plan = Schema.decodeUnknownSync(SyncPlanSchema)(decodeEnvelope(result.stdout).plan);
   if (plan.resources === null) throw new Error("Expected resource plan.");
   return plan.resources;
 };
@@ -85,7 +80,7 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
           for (const result of [catalog, inspected]) {
             expect(result.exitCode).toBe(ChildProcessSpawner.ExitCode(1));
             expect(result.stderr).toBe("");
-            expect(envelope(result)).toMatchObject({
+            expect(decodeEnvelope(result.stdout)).toMatchObject({
               status: "partial",
               classification: "partial",
             });
@@ -93,7 +88,7 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
             expect(result.stdout).not.toContain('"cause"');
             expect(result.stdout).not.toContain('"_tag":"Source');
           }
-          expect(envelope(catalog)).toMatchObject({
+          expect(decodeEnvelope(catalog.stdout)).toMatchObject({
             diagnostics: [{ code: "catalog-partial", details: { issues: 1 }, severity: "warning" }],
             result: {
               kind: "catalog",
@@ -119,7 +114,7 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
               ],
             },
           });
-          expect(envelope(inspected)).toMatchObject({
+          expect(decodeEnvelope(inspected.stdout)).toMatchObject({
             diagnostics: [
               {
                 code: "source-unhealthy",
@@ -134,7 +129,7 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
             ],
             result: { kind: "source-inspections" },
           });
-          expect(envelope(inspected).result).toMatchObject({
+          expect(decodeEnvelope(inspected.stdout).result).toMatchObject({
             sources: expect.arrayContaining([
               expect.objectContaining({ origin: "builtin", status: "healthy" }),
               expect.objectContaining({
@@ -151,7 +146,7 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
               }),
             ]),
           });
-          expect(envelope(inspected).result).toMatchObject({ sources: { length: 3 } });
+          expect(decodeEnvelope(inspected.stdout).result).toMatchObject({ sources: { length: 3 } });
           for (const args of [
             ["status", "--user"],
             ["sync", "--user"],
@@ -159,7 +154,7 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
           ]) {
             const result = yield* hostTack(fixture, args);
             expect(result.exitCode).toBe(ChildProcessSpawner.ExitCode(1));
-            expect(envelope(result)).toMatchObject({ classification: "partial" });
+            expect(decodeEnvelope(result.stdout)).toMatchObject({ classification: "partial" });
           }
           expect(yield* fs.readFileString(statePath)).toBe(before);
           expect(yield* fs.readLink(path.join(destination, "valid"))).toBe(linkText);
@@ -183,7 +178,7 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
         const result = yield* hostTack(fixture, ["state", "init"]);
 
         expectSuccess(result);
-        expect(envelope(result)).toMatchObject({
+        expect(decodeEnvelope(result.stdout)).toMatchObject({
           applied: { stateDirectory: fixture.stateDirectory },
           command: "state init",
         });
@@ -196,7 +191,7 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
         ]);
 
         expect(missingProject.exitCode).toBe(ChildProcessSpawner.ExitCode(2));
-        expect(envelope(missingProject)).toMatchObject({
+        expect(decodeEnvelope(missingProject.stdout)).toMatchObject({
           classification: "invalid-configuration",
           diagnostics: [
             expect.objectContaining({
@@ -206,7 +201,7 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
           ],
         });
         expect(invalidSelector.exitCode).toBe(ChildProcessSpawner.ExitCode(2));
-        expect(envelope(invalidSelector)).toMatchObject({
+        expect(decodeEnvelope(invalidSelector.stdout)).toMatchObject({
           classification: "invalid-invocation",
           diagnostics: [expect.objectContaining({ code: "invalid-selector" })],
         });
@@ -267,7 +262,7 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
             yield* fileSystem.realPath(fixture.repositoryDirectory),
             yield* fileSystem.realPath(fixture.worktreeDirectory),
           ].sort();
-          expect(envelope(projectAdd).applied).toMatchObject({
+          expect(decodeEnvelope(projectAdd.stdout).applied).toMatchObject({
             alreadyRegistered: false,
             project: {
               gitCommonDirectory: yield* fileSystem.realPath(
@@ -285,7 +280,9 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
           const reinitialized = yield* hostTack(fixture, ["state", "init"]);
 
           expectSuccess(reinitialized);
-          expect(envelope(reinitialized).applied).toMatchObject({ alreadyInitialized: true });
+          expect(decodeEnvelope(reinitialized.stdout).applied).toMatchObject({
+            alreadyInitialized: true,
+          });
           expect(yield* fileSystem.readFileString(statePath)).toBe(stateBeforeReinitialize);
           expect(yield* fileSystem.readFileString(dotenvPath)).toBe(dotenvBeforeReinitialize);
           expect((yield* fileSystem.stat(dotenvPath)).mode).toBe(dotenvModeBeforeReinitialize);
@@ -338,18 +335,18 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
             expectSuccess(result);
           }
           expect(repeatedBarePlan.stdout).toBe(barePlan.stdout);
-          expect(envelope(sourceInspection).result).toMatchObject({
+          expect(decodeEnvelope(sourceInspection.stdout).result).toMatchObject({
             kind: "source-inspections",
             sources: [
               { origin: "builtin", status: "healthy" },
               { registration: { canonicalPath: expect.stringMatching(/\/source$/) } },
             ],
           });
-          expect(envelope(projectInspection).result).toMatchObject({
+          expect(decodeEnvelope(projectInspection.stdout).result).toMatchObject({
             kind: "project-inspections",
             projects: [{ project: { name: "workspace" } }],
           });
-          expect(envelope(catalog).result).toMatchObject({
+          expect(decodeEnvelope(catalog.stdout).result).toMatchObject({
             complete: true,
             issues: [],
             resources: expect.arrayContaining([
@@ -364,7 +361,7 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
             Schema.decodeUnknownSync(ReconciliationPlanSchema)(resourcePlan(result)).units.map(
               (unit) => unit.target,
             );
-          expect(envelope(barePlan)).toMatchObject({
+          expect(decodeEnvelope(barePlan.stdout)).toMatchObject({
             command: "sync",
             plan: { kind: "sync-plan", resources: { kind: "skill-reconciliation-plan" } },
           });
@@ -413,10 +410,12 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
             },
           });
           expect(resourcePlan(projectPlan)).not.toHaveProperty("selection.containingRoot");
-          expect(JSON.stringify(envelope(projectPlan).plan)).not.toContain(fixture.homeDirectory);
+          expect(JSON.stringify(decodeEnvelope(projectPlan.stdout).plan)).not.toContain(
+            fixture.homeDirectory,
+          );
           expect(unauthorizedBarePlan.exitCode).toBe(ChildProcessSpawner.ExitCode(2));
           expect(unauthorizedBarePlan.stderr).toBe("");
-          expect(envelope(unauthorizedBarePlan)).toMatchObject({
+          expect(decodeEnvelope(unauthorizedBarePlan.stdout)).toMatchObject({
             classification: "invalid-configuration",
             diagnostics: [
               expect.objectContaining({
@@ -474,13 +473,13 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
           ] as const) {
             expect(result.exitCode).toBe(ChildProcessSpawner.ExitCode(1));
             expect(result.stderr).toBe("");
-            expect(envelope(result)).toMatchObject({
+            expect(decodeEnvelope(result.stdout)).toMatchObject({
               classification: "partial",
               diagnostics: expect.arrayContaining([expect.objectContaining({ code })]),
               status: "partial",
             });
           }
-          expect(envelope(partialCatalog).result).toMatchObject({
+          expect(decodeEnvelope(partialCatalog.stdout).result).toMatchObject({
             complete: false,
             resources: expect.arrayContaining([
               expect.objectContaining({
@@ -533,7 +532,7 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
         for (const failure of [result, plan]) {
           expect(failure.exitCode).toBe(ChildProcessSpawner.ExitCode(3));
           expect(failure.stderr).toBe("");
-          expect(envelope(failure)).toMatchObject({
+          expect(decodeEnvelope(failure.stdout)).toMatchObject({
             classification: "persistence",
             diagnostics: [expect.objectContaining({ code: "state-corrupt" })],
             status: "failure",
@@ -607,7 +606,7 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
           const dryRun = yield* hostTack(fixture, reconciliationArguments);
 
           expectSuccess(dryRun);
-          expect(envelope(dryRun)).toMatchObject({
+          expect(decodeEnvelope(dryRun.stdout)).toMatchObject({
             applied: null,
             command: "sync",
             plan: {
@@ -646,14 +645,14 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
 
           const applied = yield* hostTack(fixture, [...reconciliationArguments, "--apply"]);
           expectSuccess(applied);
-          expect(envelope(applied)).toMatchObject({
+          expect(decodeEnvelope(applied.stdout)).toMatchObject({
             applied: {
               kind: "sync-application",
               resources: { kind: "skill-reconciliation-application" },
             },
             plan: { kind: "sync-plan", resources: { kind: "skill-reconciliation-plan" } },
           });
-          expect(envelope(applied).plan).toEqual(envelope(dryRun).plan);
+          expect(decodeEnvelope(applied.stdout).plan).toEqual(decodeEnvelope(dryRun.stdout).plan);
           for (const name of ["optional", "valid"]) {
             const destination = path.join(cursorSkillDirectory, name);
             expect(path.isAbsolute(yield* fileSystem.readLink(destination))).toBe(false);
@@ -667,11 +666,13 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
           const choicesAfterOptional = yield* hostTack(fixture, ["pick", "--project", "workspace"]);
           expectSuccess(adaptersAfterOverride);
           expectSuccess(choicesAfterOptional);
-          expect(envelope(adaptersAfterOverride).result).toEqual({
+          expect(decodeEnvelope(adaptersAfterOverride.stdout).result).toEqual({
             kind: "adapters",
             enabledAdapters: ["codex", "cursor"],
           });
-          expect(envelope(choicesAfterOptional).result).toEqual(envelope(choicesBefore).result);
+          expect(decodeEnvelope(choicesAfterOptional.stdout).result).toEqual(
+            decodeEnvelope(choicesBefore.stdout).result,
+          );
 
           const ordinaryApply = yield* hostTack(fixture, [
             "sync",
@@ -705,7 +706,7 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
           const beforeMissingPick = yield* fileSystem.readFileString(statePath);
           const missing = yield* hostTack(fixture, ["pick", "include", "missing", "--user"]);
           expect(missing.exitCode).toBe(ChildProcessSpawner.ExitCode(2));
-          expect(envelope(missing).classification).toBe("invalid-configuration");
+          expect(decodeEnvelope(missing.stdout).classification).toBe("invalid-configuration");
           expect(yield* fileSystem.readFileString(statePath)).toBe(beforeMissingPick);
         }),
       ),
@@ -746,7 +747,7 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
         const present = yield* hostTack(fixture, reconcileArguments);
         expectSuccess(present);
 
-        expect(envelope(present).plan).toEqual(envelope(absent).plan);
+        expect(decodeEnvelope(present.stdout).plan).toEqual(decodeEnvelope(absent.stdout).plan);
         expect(
           Schema.decodeUnknownSync(ReconciliationPlanSchema)(resourcePlan(present)).units.map(
             (unit) => unit.adapter,
@@ -779,7 +780,7 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
         const result = yield* hostTack(fixture, ["sync", "--user", "--apply"]);
 
         expect(result.exitCode).toBe(ChildProcessSpawner.ExitCode(1));
-        expect(envelope(result)).toMatchObject({
+        expect(decodeEnvelope(result.stdout)).toMatchObject({
           applied: {
             kind: "sync-application",
             resources: { kind: "skill-reconciliation-application" },
@@ -829,7 +830,7 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
         const result = yield* hostTack(fixture, ["sync", "--user", "--apply"]);
 
         expect(result.exitCode).toBe(ChildProcessSpawner.ExitCode(1));
-        expect(envelope(result)).toMatchObject({
+        expect(decodeEnvelope(result.stdout)).toMatchObject({
           classification: "partial",
           diagnostics: [expect.objectContaining({ code: "selection-collision" })],
           plan: {
@@ -906,7 +907,7 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
         const result = yield* hostTack(fixture, ["sync", "--project", "workspace", "--apply"]);
 
         expect(result.exitCode).toBe(ChildProcessSpawner.ExitCode(1));
-        const output = envelope(result);
+        const output = decodeEnvelope(result.stdout);
         expect(output).toMatchObject({
           classification: "partial",
           diagnostics: [expect.objectContaining({ code: "foreign-destination" })],
@@ -951,7 +952,7 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
         expectSuccess(choices);
         // The user target is the operator home, so a selector that reaches it still needs HOME.
         expect(userStatus.exitCode).toBe(ChildProcessSpawner.ExitCode(2));
-        expect(envelope(userStatus)).toMatchObject({
+        expect(decodeEnvelope(userStatus.stdout)).toMatchObject({
           classification: "invalid-configuration",
           command: "status",
           diagnostics: [{ code: "home-directory-unavailable" }],
@@ -991,8 +992,8 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
           ]) {
             expectSuccess(yield* hostTack(fixture, args));
           }
-          const catalog = envelope(yield* hostTack(fixture, ["catalog"]));
-          const status = envelope(yield* hostTack(fixture, ["status", "--user"]));
+          const catalog = decodeEnvelope((yield* hostTack(fixture, ["catalog"])).stdout);
+          const status = decodeEnvelope((yield* hostTack(fixture, ["status", "--user"])).stdout);
           const decodeReport = Schema.decodeUnknownSync(CatalogReportSchema, {
             onExcessProperty: "error",
           });
@@ -1024,7 +1025,7 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
             },
           });
           const detailed = decodeReport(
-            envelope(yield* hostTack(fixture, ["catalog", "--details"])).result,
+            decodeEnvelope((yield* hostTack(fixture, ["catalog", "--details"])).stdout).result,
           );
           expect(
             detailed.resources.map((resource) => {
@@ -1051,7 +1052,8 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
             frontmatter: { metadata: { tack: expect.stringContaining("dependencies:") } },
           });
           const scripts = decodeReport(
-            envelope(yield* hostTack(fixture, ["catalog", "--kind", "script"])).result,
+            decodeEnvelope((yield* hostTack(fixture, ["catalog", "--kind", "script"])).stdout)
+              .result,
           );
           expect(scripts).toMatchObject({
             complete: true,
@@ -1072,7 +1074,9 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
             expect(rejected.exitCode).toBe(ChildProcessSpawner.ExitCode(2));
             expect(yield* fs.readFileString(statePath)).toBe(before);
           }
-          const reconciled = envelope(yield* hostTack(fixture, ["sync", "--user", "--apply"]));
+          const reconciled = decodeEnvelope(
+            (yield* hostTack(fixture, ["sync", "--user", "--apply"])).stdout,
+          );
           expect(reconciled).toMatchObject({ classification: "success" });
           const destination = path.join(fixture.homeDirectory, ".cursor", "skills");
           expect(yield* fs.realPath(path.join(destination, "valid"))).toBe(
@@ -1088,7 +1092,9 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
             ),
           ).toBe(path.join(fixture.sourceDirectory, "commands", "review.md"));
           expectSuccess(yield* hostTack(fixture, ["pick", "include", "notes.md", "--user"]));
-          const selectedContext = envelope(yield* hostTack(fixture, ["status", "--user"]));
+          const selectedContext = decodeEnvelope(
+            (yield* hostTack(fixture, ["status", "--user"])).stdout,
+          );
           expect(selectedContext).toMatchObject({
             result: {
               namespaces: [
@@ -1104,7 +1110,9 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
             },
           });
           expectSuccess(yield* hostTack(fixture, ["pick", "exclude", "review", "--user"]));
-          const excluded = envelope(yield* hostTack(fixture, ["sync", "--user", "--apply"]));
+          const excluded = decodeEnvelope(
+            (yield* hostTack(fixture, ["sync", "--user", "--apply"])).stdout,
+          );
           expect(excluded).toMatchObject({ classification: "partial" });
           expect(
             yield* fs.exists(path.join(fixture.homeDirectory, ".cursor", "commands", "review.md")),
@@ -1154,7 +1162,7 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
           ]) {
             const result = yield* hostTack(fixture, args);
             expect(result.exitCode).toBe(ChildProcessSpawner.ExitCode(3));
-            expect(envelope(result)).toMatchObject({ classification: "persistence" });
+            expect(decodeEnvelope(result.stdout)).toMatchObject({ classification: "persistence" });
             expect(yield* fs.readFileString(statePath)).toBe(encoded);
             expect(yield* fs.realPath(destination)).toBe(target);
             expect(yield* fs.exists(path.join(fixture.stateDirectory, ".env"))).toBe(false);

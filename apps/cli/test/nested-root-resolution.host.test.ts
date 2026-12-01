@@ -1,13 +1,9 @@
+import { expectPartial, expectSuccess } from "#test/support/envelope.ts";
 import { runGit } from "#test/support/git.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path, Schema } from "effect";
-import {
-  partialEnvelope,
-  hostTack,
-  successfulEnvelope,
-  withTackWorld,
-} from "#test/support/tack-world.ts";
+import { hostTack, withTackWorld } from "#test/support/tack-world.ts";
 
 const decodeRunId = Schema.decodeUnknownSync(Schema.Struct({ runId: Schema.String }));
 
@@ -40,7 +36,7 @@ it.layer(LiveTestLayer)("nested registered roots", (nestedIt) => {
           const deeper = path.join(innerRoot, "deeper");
           yield* runGit(fixture.primaryRoot, ["init", innerRoot]);
           yield* fileSystem.makeDirectory(deeper, { recursive: true });
-          successfulEnvelope(
+          expectSuccess(
             yield* hostTack(fixture, [
               "project",
               "add",
@@ -52,15 +48,15 @@ it.layer(LiveTestLayer)("nested registered roots", (nestedIt) => {
 
           for (const cwd of [innerRoot, deeper]) {
             // Nothing is attached, so the docs setup is incomplete rather than failed.
-            const docs = partialEnvelope(yield* hostTack(fixture, ["docs", "list"], cwd));
+            const docs = expectPartial(yield* hostTack(fixture, ["docs", "list"], cwd));
             // No adapter is enabled, so status is partial only because nothing is delivered.
-            const status = partialEnvelope(yield* hostTack(fixture, ["status"], cwd));
+            const status = expectPartial(yield* hostTack(fixture, ["status"], cwd));
             expect(status.diagnostics.map(({ code }) => code)).toEqual(["no-adapters-enabled"]);
-            const run = successfulEnvelope(
+            const run = expectSuccess(
               yield* hostTack(fixture, ["script", "run", "run", "--input-json", "{}"], cwd),
             );
             const { runId } = decodeRunId(run.result);
-            const history = successfulEnvelope(
+            const history = expectSuccess(
               yield* hostTack(fixture, ["script", "history", "show", runId], cwd),
             );
             expect({
@@ -86,7 +82,7 @@ it.layer(LiveTestLayer)("nested registered roots", (nestedIt) => {
             });
           }
 
-          const outer = partialEnvelope(
+          const outer = expectPartial(
             yield* hostTack(fixture, ["docs", "list"], fixture.primaryRoot),
           );
           expect(outer.result).toMatchObject({
