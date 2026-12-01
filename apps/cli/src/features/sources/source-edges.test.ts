@@ -1,11 +1,11 @@
-import { LiveTestLayer } from "../../../test/support/live-test-layer.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
 import type { SourceRegistration } from "../../domain/sources/source-schema.ts";
 import { initializeState } from "../../services/state-store.ts";
 import { bundleIntegrityIssue } from "./bundle-integrity.ts";
 import { registerSource } from "./source.ts";
-import { stateOptionsAt } from "../../../test/support/state-fixture.ts";
+import { stateOptionsAt } from "#test/support/state-fixture.ts";
 
 const identity = "a".repeat(64);
 

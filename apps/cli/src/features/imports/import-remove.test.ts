@@ -1,10 +1,10 @@
-import { declare, skillText } from "../../../test/support/source-tree.ts";
-import { resolveCatalogAt } from "../../../test/support/snapshot-helpers.ts";
+import { declare, skillText } from "#test/support/source-tree.ts";
+import { resolveCatalogAt } from "#test/support/snapshot-helpers.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, Exit, FileSystem, Result } from "effect";
 import { vi } from "vitest";
 import { chmod, cp, readFile, rename, symlink, unlink, writeFile } from "node:fs/promises";
-import { LiveTestLayer } from "../../../test/support/live-test-layer.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import {
   addSource,
   changedPaths,
@@ -12,7 +12,7 @@ import {
   snapshotTree,
   withImportWorld,
   type ImportWorld,
-} from "../../../test/support/import-world.ts";
+} from "#test/support/import-world.ts";
 import { mutateState, readState } from "../../services/state-store.ts";
 
 import { agentLink } from "../../domain/links/link-record-schema.ts";

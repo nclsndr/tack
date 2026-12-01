@@ -1,4 +1,4 @@
-import { skillText } from "../../../test/support/source-tree.ts";
+import { skillText } from "#test/support/source-tree.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { parseCommandDocument, parseSkillDocument } from "./resource-frontmatter.ts";

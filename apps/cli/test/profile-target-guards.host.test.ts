@@ -3,9 +3,9 @@ import { Effect } from "effect";
 import { agentLink } from "../src/domain/links/link-record-schema.ts";
 import { runProfileApply } from "../src/features/profiles/profile-apply.ts";
 import { readState } from "../src/services/state-store.ts";
-import { LiveTestLayer } from "./support/live-test-layer.ts";
-import { profileFixture } from "./support/profile-fixture.ts";
-import { mutateStateFixture } from "./support/state-fixture.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
+import { profileFixture } from "#test/support/profile-fixture.ts";
+import { mutateStateFixture } from "#test/support/state-fixture.ts";
 
 it.layer(LiveTestLayer)("profile target guards", (test) => {
   test.effect("saved user picks need --force before a user profile replaces them", () =>

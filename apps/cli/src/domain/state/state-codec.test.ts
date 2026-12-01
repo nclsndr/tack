@@ -1,6 +1,6 @@
 import { expect, it } from "@effect/vitest";
 import { Effect } from "effect";
-import { runtimeFixture } from "../../../test/support/state-fixture.ts";
+import { runtimeFixture } from "#test/support/state-fixture.ts";
 import { docsLink } from "../docs/docs-schema.ts";
 import { agentLink } from "../links/link-record-schema.ts";
 import type { ManagedLinkEvidence } from "../links/managed-link-schema.ts";

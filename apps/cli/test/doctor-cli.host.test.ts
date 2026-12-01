@@ -1,17 +1,17 @@
-import { bareSkillText, skillText } from "./support/source-tree.ts";
-import { decodeEnvelope, type ProcessResult } from "./support/tack-process.ts";
+import { bareSkillText, skillText } from "#test/support/source-tree.ts";
+import { decodeEnvelope, type ProcessResult } from "#test/support/tack-process.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path, Schema } from "effect";
 import { DoctorReportSchema } from "../src/domain/doctor/doctor-schema.ts";
 import { recordFilesOf, type SkillFile } from "../src/features/imports/import-files.ts";
 import { writeImports } from "../src/features/imports/import-write.ts";
-import { LiveTestLayer } from "./support/live-test-layer.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import {
   hostTack,
   successfulEnvelope,
   withTackWorld,
   type TackWorld,
-} from "./support/tack-world.ts";
+} from "#test/support/tack-world.ts";
 
 const decodeReport = Schema.decodeUnknownSync(DoctorReportSchema, { onExcessProperty: "error" });
 const doctorOf = (result: ProcessResult) => {

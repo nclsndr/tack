@@ -1,9 +1,9 @@
-import { declare, skillText } from "../../../test/support/source-tree.ts";
+import { declare, skillText } from "#test/support/source-tree.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Result } from "effect";
 import { execFileSync } from "node:child_process";
-import { LiveTestLayer } from "../../../test/support/live-test-layer.ts";
-import { importRequest, withImportWorld } from "../../../test/support/import-world.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
+import { importRequest, withImportWorld } from "#test/support/import-world.ts";
 import { applyImport, previewImport } from "./import.ts";
 import { filesDigest, sha256Hex } from "../../domain/imports/import-record.ts";
 import { readImportsSection } from "./imports-section.ts";

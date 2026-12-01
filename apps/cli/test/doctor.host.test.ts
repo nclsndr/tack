@@ -5,7 +5,7 @@ import { runDoctor } from "../src/features/doctor/doctor.ts";
 import type { DoctorReport } from "../src/domain/doctor/doctor-schema.ts";
 import { ReaderCorpus, ReaderSearchError } from "../src/services/reader-corpus.ts";
 import { ExecutionPlatformLive } from "../src/platform/execution/execution-platform.ts";
-import { LiveTestLayer } from "./support/live-test-layer.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { GitLive } from "../src/platform/git/git.ts";
 import {
   partialEnvelope,
@@ -13,7 +13,7 @@ import {
   successfulEnvelope,
   withTackWorld,
   type TackWorld,
-} from "./support/tack-world.ts";
+} from "#test/support/tack-world.ts";
 
 const outcomeOf = (report: DoctorReport, id: string) =>
   report.checks.find((check) => check.id === id);

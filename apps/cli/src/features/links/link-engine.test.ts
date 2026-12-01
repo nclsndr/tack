@@ -1,7 +1,7 @@
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path, PlatformError, Schema } from "effect";
-import { LiveTestLayer } from "../../../test/support/live-test-layer.ts";
-import { mutateStateFixture, stateOptionsAt } from "../../../test/support/state-fixture.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
+import { mutateStateFixture, stateOptionsAt } from "#test/support/state-fixture.ts";
 import {
   initializeState,
   readState,

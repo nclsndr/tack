@@ -1,13 +1,13 @@
 import { projectSourcesSkillName } from "../src/domain/generated/sources-skill.ts";
-import { skillText } from "./support/source-tree.ts";
+import { skillText } from "#test/support/source-tree.ts";
 import { packBundle, buildBundleManifest } from "../src/domain/bundles/bundle-codec.ts";
 import { registerSource } from "../src/features/sources/source.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, Result } from "effect";
-import { LiveTestLayer } from "./support/live-test-layer.ts";
-import { profileFixture } from "./support/profile-fixture.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
+import { profileFixture } from "#test/support/profile-fixture.ts";
 import { initializeState, readState } from "../src/services/state-store.ts";
-import { mutateStateFixture, stateOptionsAt } from "./support/state-fixture.ts";
+import { mutateStateFixture, stateOptionsAt } from "#test/support/state-fixture.ts";
 import { runBundleExport, inspectBundle } from "../src/features/profiles/bundle-export.ts";
 import { runBundleApply } from "../src/features/profiles/bundle-apply.ts";
 import { runSyncCommand } from "../src/features/reconciliation/sync-command.ts";

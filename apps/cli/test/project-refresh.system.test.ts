@@ -1,9 +1,9 @@
-import { LiveTestLayer } from "./support/live-test-layer.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { ChildProcessSpawner } from "effect/process";
-import { withTackWorld } from "./support/tack-world.ts";
-import { decodeEnvelope, tackProcess } from "./support/tack-process.ts";
+import { withTackWorld } from "#test/support/tack-world.ts";
+import { decodeEnvelope, tackProcess } from "#test/support/tack-process.ts";
 
 // The process-level smoke test of `tack status` and `tack project refresh`, without HOME. The
 // other cases run in process, in `project-refresh.host.test.ts`.

@@ -4,8 +4,8 @@ import { join } from "node:path";
 import { BunServices } from "@effect/platform-bun";
 import { expect, it } from "@effect/vitest";
 import { Effect, Option, Queue, Ref, Terminal } from "effect";
-import { LiveTestLayer } from "./support/live-test-layer.ts";
-import { unwatchedTerminalSize } from "./support/explorer.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
+import { unwatchedTerminalSize } from "#test/support/explorer.ts";
 import { renderExplorerFrame } from "../src/cli/explorer/frame.ts";
 import { runExplorer } from "../src/cli/explorer/session.ts";
 import {

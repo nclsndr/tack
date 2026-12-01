@@ -1,5 +1,5 @@
-import { fakeGit } from "./support/fake-git.ts";
-import { skillText } from "./support/source-tree.ts";
+import { fakeGit } from "#test/support/fake-git.ts";
+import { skillText } from "#test/support/source-tree.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path, Schema } from "effect";
 import { renderHuman } from "../src/cli/human/render.ts";
@@ -8,9 +8,9 @@ import { CatalogReportSchema } from "../src/domain/sources/catalog-report.ts";
 import { recordFilesOf, type SkillFile } from "../src/features/imports/import-files.ts";
 import type { ImportRecord } from "../src/domain/imports/import-record.ts";
 import { stagingPathOf, writeImports } from "../src/features/imports/import-write.ts";
-import { runHost } from "./support/host-runner.ts";
-import { LiveTestLayer } from "./support/live-test-layer.ts";
-import { decodeEnvelope } from "./support/tack-process.ts";
+import { runHost } from "#test/support/host-runner.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
+import { decodeEnvelope } from "#test/support/tack-process.ts";
 
 const decodeCatalog = Schema.decodeUnknownSync(CatalogReportSchema);
 const encoder = new TextEncoder();

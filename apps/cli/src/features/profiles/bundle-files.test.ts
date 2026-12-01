@@ -1,7 +1,7 @@
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
 import { execFileSync } from "node:child_process";
-import { LiveTestLayer } from "../../../test/support/live-test-layer.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { bundleLimits } from "../../domain/bundles/tar.ts";
 import { makeBundleFileCollector, type BundleBudget } from "./bundle-files.ts";
 import { readBundleArchive } from "./bundle-read.ts";

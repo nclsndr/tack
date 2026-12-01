@@ -1,7 +1,7 @@
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path, Result } from "effect";
-import { LiveTestLayer } from "../../../test/support/live-test-layer.ts";
-import { seedSource, skillText } from "../../../test/support/source-tree.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
+import { seedSource, skillText } from "#test/support/source-tree.ts";
 import { Yaml } from "../../domain/runtime-neutral.ts";
 import type { SourceDeclaration } from "../../domain/sources/source-schema.ts";
 import { checkSource } from "./source-check.ts";

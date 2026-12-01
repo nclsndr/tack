@@ -1,6 +1,6 @@
-import { fakeGit, outsideRepositoryGit } from "../../../test/support/fake-git.ts";
-import { runtimeFixture } from "../../../test/support/state-fixture.ts";
-import { LiveTestLayer } from "../../../test/support/live-test-layer.ts";
+import { fakeGit, outsideRepositoryGit } from "#test/support/fake-git.ts";
+import { runtimeFixture } from "#test/support/state-fixture.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
 import { Git, type GitService } from "../../services/git.ts";

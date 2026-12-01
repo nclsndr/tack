@@ -1,5 +1,5 @@
 import { generatedSkillRegistrationId } from "../src/domain/generated/sources-skill.ts";
-import { encodeStateFixture } from "./support/state-fixture.ts";
+import { encodeStateFixture } from "#test/support/state-fixture.ts";
 import { spawn } from "node:child_process";
 import {
   mkdtemp,
@@ -30,7 +30,7 @@ import {
   decodeEnvelope,
   runTack,
   tackEnvironment,
-} from "./support/tack-process.ts";
+} from "#test/support/tack-process.ts";
 
 const decodeRun = Schema.decodeUnknownSync(RunResultSchema);
 /** `--timeout` argument for tests that need the deadline to fire only after the script is running. */

@@ -1,8 +1,8 @@
-import { mutateStateFixture, stateOptionsAt } from "../../../test/support/state-fixture.ts";
+import { mutateStateFixture, stateOptionsAt } from "#test/support/state-fixture.ts";
 import { Effect, FileSystem, Path } from "effect";
 import { expect, it } from "@effect/vitest";
 import { TestClock } from "effect/testing";
-import { LiveTestLayer } from "../../../test/support/live-test-layer.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { ExecutionError, ExecutionWorker, RunHistory } from "../../services/execution-platform.ts";
 import { ExecutionPlatformLive } from "../../platform/execution/execution-platform.ts";
 import {

@@ -23,7 +23,7 @@ import {
   project,
   unavailable,
   user,
-} from "./support/explorer.ts";
+} from "#test/support/explorer.ts";
 
 /** The `00_effect` folder of a choice session over the nested folders. */
 const initial = (label = "00_effect"): ExplorerState => on(editing(nestedFolders, user), label);

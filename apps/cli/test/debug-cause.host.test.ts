@@ -1,9 +1,9 @@
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
 import type { GitService } from "../src/services/git.ts";
-import { LiveTestLayer } from "./support/live-test-layer.ts";
-import { runHost } from "./support/host-runner.ts";
-import { decodeEnvelope } from "./support/tack-process.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
+import { runHost } from "#test/support/host-runner.ts";
+import { decodeEnvelope } from "#test/support/tack-process.ts";
 
 /** Git discovery that fails with a defect, as a bug in Tack would. */
 const brokenGit = {

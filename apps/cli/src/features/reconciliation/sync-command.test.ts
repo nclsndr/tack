@@ -1,8 +1,8 @@
-import { skillText } from "../../../test/support/source-tree.ts";
+import { skillText } from "#test/support/source-tree.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
-import { LiveTestLayer } from "../../../test/support/live-test-layer.ts";
-import { mutateStateFixture, stateOptionsAt } from "../../../test/support/state-fixture.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
+import { mutateStateFixture, stateOptionsAt } from "#test/support/state-fixture.ts";
 import { initializeState, type StateOptions } from "../../services/state-store.ts";
 import { attachDocs } from "../docs/docs.ts";
 import { enableAdapters } from "./agent.ts";

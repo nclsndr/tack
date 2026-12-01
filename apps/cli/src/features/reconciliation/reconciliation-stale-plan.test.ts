@@ -1,7 +1,7 @@
 import { managedLinksOf } from "../../domain/links/link-record-schema.ts";
-import { mutateStateFixture, stateOptionsAt } from "../../../test/support/state-fixture.ts";
-import { LiveTestLayer, provideTestFileSystem } from "../../../test/support/live-test-layer.ts";
-import { applyReconciliationPlan } from "../../../test/support/reconciliation.ts";
+import { mutateStateFixture, stateOptionsAt } from "#test/support/state-fixture.ts";
+import { LiveTestLayer, provideTestFileSystem } from "#test/support/live-test-layer.ts";
+import { applyReconciliationPlan } from "#test/support/reconciliation.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
 import { agentAdapterDescriptor } from "../../domain/agents/agent-adapter.ts";

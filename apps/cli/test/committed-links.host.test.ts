@@ -1,11 +1,11 @@
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
 import type { TerminalContextShape } from "../src/cli/human/terminal-context.ts";
-import { fakeGit } from "./support/fake-git.ts";
-import { runHost } from "./support/host-runner.ts";
-import { LiveTestLayer } from "./support/live-test-layer.ts";
-import { declare, skillText, write } from "./support/source-tree.ts";
-import { decodeEnvelope } from "./support/tack-process.ts";
+import { fakeGit } from "#test/support/fake-git.ts";
+import { runHost } from "#test/support/host-runner.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
+import { declare, skillText, write } from "#test/support/source-tree.ts";
+import { decodeEnvelope } from "#test/support/tack-process.ts";
 import { projectSourcesSkillName } from "../src/domain/generated/sources-skill.ts";
 
 const pipe: TerminalContextShape = {

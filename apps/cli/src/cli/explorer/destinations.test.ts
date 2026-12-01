@@ -1,9 +1,9 @@
-import { skillText } from "../../../test/support/source-tree.ts";
-import { fakeGit } from "../../../test/support/fake-git.ts";
+import { skillText } from "#test/support/source-tree.ts";
+import { fakeGit } from "#test/support/fake-git.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
-import { LiveTestLayer } from "../../../test/support/live-test-layer.ts";
-import { mutateStateFixture, stateOptionsAt } from "../../../test/support/state-fixture.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
+import { mutateStateFixture, stateOptionsAt } from "#test/support/state-fixture.ts";
 import type { ResourceAddress } from "../../domain/sources/catalog-schema.ts";
 import { enableAdapters } from "../../features/reconciliation/agent.ts";
 import { registerSource } from "../../features/sources/source.ts";

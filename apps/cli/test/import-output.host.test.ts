@@ -1,11 +1,11 @@
 /* oxlint-disable typescript/no-unsafe-type-assertion -- Tests read JSON envelopes whose shape each test asserts. */
-import { skillText } from "./support/source-tree.ts";
+import { skillText } from "#test/support/source-tree.ts";
 import { locationHelpText } from "../src/domain/imports/providers/registry.ts";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { makeSystemWorld, treeSnapshot, type SystemWorld } from "./support/import-system.ts";
-import { readContracts } from "./support/contracts.ts";
+import { makeSystemWorld, treeSnapshot, type SystemWorld } from "#test/support/import-system.ts";
+import { readContracts } from "#test/support/contracts.ts";
 
 /** The grammar and the JSON envelopes of the import group. */
 

@@ -1,7 +1,7 @@
 import { managedLinksOf, pendingRemovalsOf } from "../../domain/links/link-record-schema.ts";
-import { mutateStateFixture } from "../../../test/support/state-fixture.ts";
-import { LiveTestLayer } from "../../../test/support/live-test-layer.ts";
-import { planRemovalAt, retryPendingRemovals } from "../../../test/support/removal.ts";
+import { mutateStateFixture } from "#test/support/state-fixture.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
+import { planRemovalAt, retryPendingRemovals } from "#test/support/removal.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
 import type { ProfileApplication } from "../../domain/state/profile-application-schema.ts";

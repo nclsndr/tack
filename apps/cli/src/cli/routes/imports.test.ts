@@ -1,9 +1,9 @@
-import { declare, skillText } from "../../../test/support/source-tree.ts";
+import { declare, skillText } from "#test/support/source-tree.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, Exit, FileSystem } from "effect";
 import { vi } from "vitest";
-import { LiveTestLayer } from "../../../test/support/live-test-layer.ts";
-import { withImportWorld, type ImportWorld } from "../../../test/support/import-world.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
+import { withImportWorld, type ImportWorld } from "#test/support/import-world.ts";
 import { stagingPathOf } from "../../features/imports/import-write.ts";
 import { crashAtVariable } from "../../services/installation.ts";
 import { importRoutes } from "./imports.ts";

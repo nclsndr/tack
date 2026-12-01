@@ -1,17 +1,17 @@
-import { skillText } from "../../../test/support/source-tree.ts";
-import { fakeGit } from "../../../test/support/fake-git.ts";
-import { writeUnder } from "../../../test/support/source-tree.ts";
-import { setChoice } from "../../../test/support/snapshot-helpers.ts";
+import { skillText } from "#test/support/source-tree.ts";
+import { fakeGit } from "#test/support/fake-git.ts";
+import { writeUnder } from "#test/support/source-tree.ts";
+import { setChoice } from "#test/support/snapshot-helpers.ts";
 import {
   agentLink,
   managedLinksOf,
   pendingRemovalsOf,
 } from "../../domain/links/link-record-schema.ts";
 import { allChoices } from "../../domain/state/state-intent.ts";
-import { mutateStateFixture, stateOptionsAt } from "../../../test/support/state-fixture.ts";
+import { mutateStateFixture, stateOptionsAt } from "#test/support/state-fixture.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path, PlatformError, Schema } from "effect";
-import { LiveTestLayer, provideTestFileSystem } from "../../../test/support/live-test-layer.ts";
+import { LiveTestLayer, provideTestFileSystem } from "#test/support/live-test-layer.ts";
 import { initializeState, readState, type StateOptions } from "../../services/state-store.ts";
 import { registerSource } from "../sources/source.ts";
 
@@ -21,7 +21,7 @@ import { cleanManagedLinks, resetTack } from "../removal/selected-removal.ts";
 import { disableAdapter } from "../removal/adapter-disablement.ts";
 import { runProjectRefreshCommand } from "../refresh/project-refresh.ts";
 import { ManagedLinkEvidenceSchema } from "../../domain/links/managed-link-schema.ts";
-import { applyReconciliationPlan, syncResources } from "../../../test/support/reconciliation.ts";
+import { applyReconciliationPlan, syncResources } from "#test/support/reconciliation.ts";
 import { Git } from "../../services/git.ts";
 import { generatedSkillRegistrationId } from "../../domain/generated/sources-skill.ts";
 import type { ReconciliationAction } from "../../domain/reconciliation/reconciliation-schema.ts";

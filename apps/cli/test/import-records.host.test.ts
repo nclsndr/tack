@@ -1,9 +1,9 @@
 /* oxlint-disable typescript/no-unsafe-type-assertion -- Tests read JSON envelopes whose shape each test asserts. */
-import { skillText } from "./support/source-tree.ts";
+import { skillText } from "#test/support/source-tree.ts";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { makeSystemWorld } from "./support/import-system.ts";
+import { makeSystemWorld } from "#test/support/import-system.ts";
 
 /**
  * A `tack.yaml` exactly as import phase 1 (#83, merged as f006a73) wrote it: the writer has not

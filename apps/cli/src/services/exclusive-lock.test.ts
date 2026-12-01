@@ -1,7 +1,7 @@
 import { expect, it } from "@effect/vitest";
 import { Deferred, Effect, FileSystem, Fiber, Path, PlatformError, Result } from "effect";
 import { spawnSync } from "node:child_process";
-import { LiveTestLayer } from "../../test/support/live-test-layer.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import {
   acquireExclusiveLock,
   LockBusyError,

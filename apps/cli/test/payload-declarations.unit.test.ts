@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { undeclaredPayloads } from "./support/declared-payloads.ts";
+import { undeclaredPayloads } from "#test/support/declared-payloads.ts";
 
 const fixtureDirectory = new URL("./fixtures/human/", import.meta.url);
 

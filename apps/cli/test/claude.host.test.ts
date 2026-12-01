@@ -10,8 +10,8 @@ import {
   hostTack,
   successfulEnvelope,
   withTackWorld,
-} from "./support/tack-world.ts";
-import { LiveTestLayer } from "./support/live-test-layer.ts";
+} from "#test/support/tack-world.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 
 const reconciliationPlan = (payload: unknown) => {
   const combined = Schema.decodeUnknownSync(SyncPlanSchema)(payload);

@@ -4,9 +4,9 @@ import { join } from "node:path";
 import { Effect, Schema } from "effect";
 import { afterEach, expect, it } from "vitest";
 import { HelpPayloadSchema } from "../src/cli/commands/index.ts";
-import { readContracts } from "./support/contracts.ts";
-import { runTackInProcess } from "./support/host-runner.ts";
-import { decodeEnvelope } from "./support/tack-process.ts";
+import { readContracts } from "#test/support/contracts.ts";
+import { runTackInProcess } from "#test/support/host-runner.ts";
+import { decodeEnvelope } from "#test/support/tack-process.ts";
 
 const roots: Array<string> = [];
 const strict = { onExcessProperty: "error" } as const;

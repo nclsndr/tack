@@ -1,13 +1,13 @@
-import { fakeGit } from "./support/fake-git.ts";
+import { fakeGit } from "#test/support/fake-git.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
 import { describeTree } from "../src/cli/commands/manifest.ts";
 import { choicesOf, completeTack, valueSourceOf } from "../src/cli/host/completion.ts";
 import { HostEnvironment } from "../src/cli/host/host-environment.ts";
 import { guideTopics } from "../src/domain/guides/guide-schema.ts";
-import { runHost } from "./support/host-runner.ts";
-import { LiveTestLayer } from "./support/live-test-layer.ts";
-import { skillText, write } from "./support/source-tree.ts";
+import { runHost } from "#test/support/host-runner.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
+import { skillText, write } from "#test/support/source-tree.ts";
 
 /*
  * Two sources, `team` and `me`, both provide the skill `review`; `team` also provides `lint` and the

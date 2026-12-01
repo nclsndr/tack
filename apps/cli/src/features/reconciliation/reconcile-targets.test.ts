@@ -1,10 +1,10 @@
-import { mutateStateFixture, stateOptionsAt } from "../../../test/support/state-fixture.ts";
-import { LiveTestLayer } from "../../../test/support/live-test-layer.ts";
+import { mutateStateFixture, stateOptionsAt } from "#test/support/state-fixture.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
 import { initializeState } from "../../services/state-store.ts";
 import { enableAdapters } from "./agent.ts";
-import { syncResources } from "../../../test/support/reconciliation.ts";
+import { syncResources } from "#test/support/reconciliation.ts";
 
 it.layer(LiveTestLayer)("reconcile targets", (test) => {
   test.effect("plans links only for the selected home, not for a removal owed elsewhere", () =>

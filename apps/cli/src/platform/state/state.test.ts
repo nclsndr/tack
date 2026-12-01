@@ -1,5 +1,5 @@
-import { LiveTestLayer, provideTestFileSystem } from "../../../test/support/live-test-layer.ts";
-import { faultyFileSystem, platformTestError } from "../../../test/support/faults.ts";
+import { LiveTestLayer, provideTestFileSystem } from "#test/support/live-test-layer.ts";
+import { faultyFileSystem, platformTestError } from "#test/support/faults.ts";
 import { expect, it } from "@effect/vitest";
 import { Deferred, Effect, FileSystem, Fiber, Path, Schema } from "effect";
 import { SecureRandom } from "effect/crypto";
@@ -25,11 +25,7 @@ import { makeStateStoreService } from "./state.ts";
 import { decodeState, encodeState } from "../../domain/state/state-codec.ts";
 import { agentLink } from "../../domain/links/link-record-schema.ts";
 import { docsLink } from "../../domain/docs/docs-schema.ts";
-import {
-  mutateStateFixture,
-  runtimeFixture,
-  stateOptionsAt,
-} from "../../../test/support/state-fixture.ts";
+import { mutateStateFixture, runtimeFixture, stateOptionsAt } from "#test/support/state-fixture.ts";
 
 it("keeps the pure replacement helper out of the production state module", async () => {
   const production = await import("./state.ts");

@@ -1,18 +1,18 @@
-import { write, bareSkillText } from "./support/source-tree.ts";
+import { write, bareSkillText } from "#test/support/source-tree.ts";
 import { managedLinksOf } from "../src/domain/links/link-record-schema.ts";
 import { allChoices } from "../src/domain/state/state-intent.ts";
-import { LiveTestLayer } from "./support/live-test-layer.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path, Schema } from "effect";
 import { readState } from "../src/services/state-store.ts";
 import { StatusPayloadSchema } from "../src/domain/status/status-schema.ts";
-import { decodeEnvelope } from "./support/tack-process.ts";
+import { decodeEnvelope } from "#test/support/tack-process.ts";
 import {
   partialEnvelope,
   hostTack,
   successfulEnvelope,
   withTackWorld,
-} from "./support/tack-world.ts";
+} from "#test/support/tack-world.ts";
 
 const adapterDestination = (adapter: "codex" | "cursor", projectRoot: string, path: Path.Path) =>
   path.join(projectRoot, adapter === "codex" ? ".agents" : ".cursor", "skills", "valid");

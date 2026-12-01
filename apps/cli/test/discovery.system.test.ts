@@ -5,8 +5,8 @@ import { BunServices } from "@effect/platform-bun";
 import { afterEach, expect, it } from "vitest";
 import { Effect, Schema } from "effect";
 import { describeHelp, HelpPayloadSchema } from "../src/cli/commands/index.ts";
-import { readContracts } from "./support/contracts.ts";
-import { decodeEnvelope, runTackSync } from "./support/tack-process.ts";
+import { readContracts } from "#test/support/contracts.ts";
+import { decodeEnvelope, runTackSync } from "#test/support/tack-process.ts";
 
 const roots: Array<string> = [];
 const strict = { onExcessProperty: "error" } as const;

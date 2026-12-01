@@ -1,5 +1,5 @@
 import { expect, it } from "@effect/vitest";
-import { stallAt } from "../../../test/support/faults.ts";
+import { stallAt } from "#test/support/faults.ts";
 import { Deferred, Effect, Fiber, FileSystem, Path, PlatformError } from "effect";
 import { managedLinkDestinationPath } from "../../domain/agents/agent-layout.ts";
 import {
@@ -10,18 +10,14 @@ import {
 } from "../../services/state-store.ts";
 import { managedLinksOf, pendingRemovalsOf } from "../../domain/links/link-record-schema.ts";
 import type { ManagedLinkEvidence } from "../../domain/links/managed-link-schema.ts";
-import { LiveTestLayer, provideTestFileSystem } from "../../../test/support/live-test-layer.ts";
-import {
-  mutateStateFixture,
-  evidenceFor,
-  targetProject,
-} from "../../../test/support/state-fixture.ts";
+import { LiveTestLayer, provideTestFileSystem } from "#test/support/live-test-layer.ts";
+import { mutateStateFixture, evidenceFor, targetProject } from "#test/support/state-fixture.ts";
 import {
   planRemovalAt,
   removeProject,
   removeProjectRoot,
   retryPendingRemovals,
-} from "../../../test/support/removal.ts";
+} from "#test/support/removal.ts";
 import { disableAdapter } from "./adapter-disablement.ts";
 import { withRecoveredWriter } from "../writer/recovered-writer.ts";
 import { cleanManagedLinks, resetTack } from "./selected-removal.ts";

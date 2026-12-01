@@ -1,7 +1,7 @@
-import { LiveTestLayer } from "./support/live-test-layer.ts";
-import { outsideRepositoryGit } from "./support/fake-git.ts";
-import { runHost } from "./support/host-runner.ts";
-import { decodeEnvelope } from "./support/tack-process.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
+import { outsideRepositoryGit } from "#test/support/fake-git.ts";
+import { runHost } from "#test/support/host-runner.ts";
+import { decodeEnvelope } from "#test/support/tack-process.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path, Schema } from "effect";
 import type { TerminalContextShape } from "../src/cli/human/terminal-context.ts";

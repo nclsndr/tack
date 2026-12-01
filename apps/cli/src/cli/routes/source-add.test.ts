@@ -1,7 +1,7 @@
-import { skillText } from "../../../test/support/source-tree.ts";
+import { skillText } from "#test/support/source-tree.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path, PlatformError, Sink, Stdio, Stream } from "effect";
-import { LiveTestLayer } from "../../../test/support/live-test-layer.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { routeOutcome } from "./route.test-support.ts";
 import { sourceRoutes } from "./sources.ts";
 

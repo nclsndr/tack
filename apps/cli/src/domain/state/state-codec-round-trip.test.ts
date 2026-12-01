@@ -8,7 +8,7 @@ import type { DocsManagedLink } from "../docs/docs-schema.ts";
 import type { ManagedLinkEvidence } from "../links/managed-link-schema.ts";
 import { managedLinkDestinationPath } from "../agents/agent-layout.ts";
 import type { State } from "./state-schema.ts";
-import { runtimeFixture, type FixtureData } from "../../../test/support/state-fixture.ts";
+import { runtimeFixture, type FixtureData } from "#test/support/state-fixture.ts";
 import {
   decodeState as decodePersistedState,
   encodeState as encodePersistedState,

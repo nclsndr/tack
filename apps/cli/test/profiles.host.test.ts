@@ -1,8 +1,8 @@
-import { skillText } from "./support/source-tree.ts";
-import { writeUnder, seedSource, bareSkillText } from "./support/source-tree.ts";
+import { skillText } from "#test/support/source-tree.ts";
+import { writeUnder, seedSource, bareSkillText } from "#test/support/source-tree.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
-import { LiveTestLayer } from "./support/live-test-layer.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { checkPaths } from "../src/features/check/check-paths.ts";
 import { checkSource } from "../src/features/sources/source-check.ts";
 import { initializeState, readState } from "../src/services/state-store.ts";
@@ -11,8 +11,8 @@ import { saveProfile } from "../src/features/profiles/profile-save.ts";
 import { profilePublications } from "../src/features/sources/profile-publications.ts";
 import { profileContext } from "../src/features/profiles/profile-check.ts";
 import { resolveProfile } from "../src/domain/profiles/profile-resolution.ts";
-import { provideTestFileSystem } from "./support/live-test-layer.ts";
-import { stateOptionsAt } from "./support/state-fixture.ts";
+import { provideTestFileSystem } from "#test/support/live-test-layer.ts";
+import { stateOptionsAt } from "#test/support/state-fixture.ts";
 
 const fixture = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;

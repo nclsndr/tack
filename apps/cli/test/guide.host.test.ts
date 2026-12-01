@@ -10,10 +10,10 @@ import { tackYamlGuide, tackYamlSchemaGuide } from "../src/features/guides/tack-
 import { builtInSource } from "../src/release.ts";
 import { StateStore } from "../src/services/state-store.ts";
 import { currentVersionReport } from "../src/version.ts";
-import { outsideRepositoryGit } from "./support/fake-git.ts";
-import { runHost } from "./support/host-runner.ts";
-import { LiveTestLayer } from "./support/live-test-layer.ts";
-import { decodeEnvelope } from "./support/tack-process.ts";
+import { outsideRepositoryGit } from "#test/support/fake-git.ts";
+import { runHost } from "#test/support/host-runner.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
+import { decodeEnvelope } from "#test/support/tack-process.ts";
 
 const pipe: TerminalContextShape = {
   columns: 120,

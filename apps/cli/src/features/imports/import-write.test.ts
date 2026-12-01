@@ -1,10 +1,10 @@
-import { skillText } from "../../../test/support/source-tree.ts";
+import { skillText } from "#test/support/source-tree.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path, Result } from "effect";
 import { symlink } from "node:fs/promises";
 import { vi } from "vitest";
 import { crashAtVariable } from "../../services/installation.ts";
-import { LiveTestLayer } from "../../../test/support/live-test-layer.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import type { ImportRecord } from "../../domain/imports/import-record.ts";
 import { isTextBytes, recordFilesOf, type SkillFile } from "./import-files.ts";
 import {

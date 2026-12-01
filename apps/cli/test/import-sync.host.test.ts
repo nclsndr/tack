@@ -1,9 +1,9 @@
 /* oxlint-disable typescript/no-unsafe-type-assertion -- Tests read JSON envelopes whose shape each test asserts; Public plans use Effect-style tagged unions. */
-import { skillText } from "./support/source-tree.ts";
+import { skillText } from "#test/support/source-tree.ts";
 import { mkdir, readFile, readlink, realpath, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { addProject, makeSystemWorld, type SystemWorld } from "./support/import-system.ts";
+import { addProject, makeSystemWorld, type SystemWorld } from "#test/support/import-system.ts";
 
 /** What the next sync does with an imported skill, against what it does for an equal source. */
 

@@ -1,13 +1,13 @@
-import { bareSkillText, declare } from "../../../test/support/source-tree.ts";
-import { resolveCatalogAt } from "../../../test/support/snapshot-helpers.ts";
+import { bareSkillText, declare } from "#test/support/source-tree.ts";
+import { resolveCatalogAt } from "#test/support/snapshot-helpers.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
-import { LiveTestLayer } from "../../../test/support/live-test-layer.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { initializeState, readState, type StateOptions } from "../../services/state-store.ts";
 
 import { inspectSources, registerSource } from "./source.ts";
 import { declaredSkillsFolders } from "./resource-declarations.ts";
-import { stateOptionsAt } from "../../../test/support/state-fixture.ts";
+import { stateOptionsAt } from "#test/support/state-fixture.ts";
 
 type Fixture = { readonly root: string; readonly options: StateOptions };
 

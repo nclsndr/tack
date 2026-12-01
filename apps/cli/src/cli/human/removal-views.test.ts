@@ -68,7 +68,7 @@ import {
 } from "../../domain/links/managed-link-schema.ts";
 import { compareCodeUnits } from "../../domain/identity/ordering.ts";
 import type { ReportedPendingRemoval as PendingRemoval } from "../../domain/links/pending-removal-schema.ts";
-import { hintsIn, parseHintsIn } from "../../../test/support/hints.ts";
+import { hintsIn, parseHintsIn } from "#test/support/hints.ts";
 
 // Rendering helpers
 

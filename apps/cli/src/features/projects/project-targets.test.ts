@@ -1,6 +1,6 @@
-import { mutateStateFixture, stateOptionsAt } from "../../../test/support/state-fixture.ts";
-import { LiveTestLayer } from "../../../test/support/live-test-layer.ts";
-import { selectTargetsAt } from "../../../test/support/snapshot-helpers.ts";
+import { mutateStateFixture, stateOptionsAt } from "#test/support/state-fixture.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
+import { selectTargetsAt } from "#test/support/snapshot-helpers.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
 import { initializeState } from "../../services/state-store.ts";

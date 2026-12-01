@@ -5,9 +5,9 @@ import { checkProfileInContext, profileContext } from "../src/features/profiles/
 import { runProfileSaveSelection } from "../src/features/profiles/profile-copy.ts";
 import { saveProfile } from "../src/features/profiles/profile-save.ts";
 import { readState } from "../src/services/state-store.ts";
-import { bundleFixture } from "./support/bundle-fixture.ts";
-import { LiveTestLayer, provideTestFileSystem } from "./support/live-test-layer.ts";
-import { profileFixture } from "./support/profile-fixture.ts";
+import { bundleFixture } from "#test/support/bundle-fixture.ts";
+import { LiveTestLayer, provideTestFileSystem } from "#test/support/live-test-layer.ts";
+import { profileFixture } from "#test/support/profile-fixture.ts";
 
 it.layer(LiveTestLayer)("profile save guards", (test) => {
   test.effect("a lock record that names no live owner still refuses the save as busy", () =>

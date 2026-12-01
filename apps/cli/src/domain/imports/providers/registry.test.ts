@@ -1,6 +1,6 @@
 import { expect, it } from "@effect/vitest";
 import { Schema } from "effect";
-import { forgeProvider } from "../../../../test/support/forge-provider.ts";
+import { forgeProvider } from "#test/support/forge-provider.ts";
 import { ImportPlanSchema } from "../import-schema.ts";
 import { githubProvider } from "./github.ts";
 import { providerNameProblem, reservedSchemes, sameLocation, splitLocation } from "./provider.ts";

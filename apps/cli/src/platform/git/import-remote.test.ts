@@ -1,4 +1,4 @@
-import { skillText } from "../../../test/support/source-tree.ts";
+import { skillText } from "#test/support/source-tree.ts";
 import { expect, it } from "@effect/vitest";
 import {
   Effect,
@@ -14,8 +14,8 @@ import {
 import { ChildProcess, ChildProcessSpawner, type CommandLine } from "effect/process";
 import { TestClock } from "effect/testing";
 import { vi } from "vitest";
-import { LiveTestLayer } from "../../../test/support/live-test-layer.ts";
-import { makeRemoteFixture } from "../../../test/support/git-remote-fixture.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
+import { makeRemoteFixture } from "#test/support/git-remote-fixture.ts";
 import {
   classifyGitFailure,
   fixtureRemotesVariable,

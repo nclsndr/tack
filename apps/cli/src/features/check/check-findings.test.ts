@@ -1,5 +1,5 @@
-import { skillText, tackMetadata, writeUnder } from "../../../test/support/source-tree.ts";
-import { LiveTestLayer } from "../../../test/support/live-test-layer.ts";
+import { skillText, tackMetadata, writeUnder } from "#test/support/source-tree.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
 import { checkPaths } from "./check-paths.ts";

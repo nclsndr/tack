@@ -1,5 +1,5 @@
-import { runGit } from "./support/tack-process.ts";
-import { LiveTestLayer } from "./support/live-test-layer.ts";
+import { runGit } from "#test/support/tack-process.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path, Schema } from "effect";
 import {
@@ -7,7 +7,7 @@ import {
   hostTack,
   successfulEnvelope,
   withTackWorld,
-} from "./support/tack-world.ts";
+} from "#test/support/tack-world.ts";
 
 const decodeRunId = Schema.decodeUnknownSync(Schema.Struct({ runId: Schema.String }));
 

@@ -1,11 +1,11 @@
 import { expect, it } from "@effect/vitest";
 import { Effect } from "effect";
-import { LiveTestLayer } from "./support/live-test-layer.ts";
-import { bundleFixture } from "./support/bundle-fixture.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
+import { bundleFixture } from "#test/support/bundle-fixture.ts";
 import { runBundleApply } from "../src/features/profiles/bundle-apply.ts";
 import { bundleIntegrityIssue } from "../src/features/sources/bundle-integrity.ts";
 import { readState } from "../src/services/state-store.ts";
-import { mutateStateFixture } from "./support/state-fixture.ts";
+import { mutateStateFixture } from "#test/support/state-fixture.ts";
 
 it.layer(LiveTestLayer)("retained bundle integrity", (test) => {
   for (const alteration of [

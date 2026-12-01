@@ -1,11 +1,11 @@
-import { fakeGit } from "./support/fake-git.ts";
-import { LiveTestLayer } from "./support/live-test-layer.ts";
+import { fakeGit } from "#test/support/fake-git.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
-import { decodeEnvelope } from "./support/tack-process.ts";
+import { decodeEnvelope } from "#test/support/tack-process.ts";
 import { type TerminalContextShape } from "../src/cli/human/terminal-context.ts";
 import { displayWidth } from "../src/cli/human/text.ts";
-import { runHost } from "./support/host-runner.ts";
+import { runHost } from "#test/support/host-runner.ts";
 
 const interactive: TerminalContextShape = {
   columns: 80,

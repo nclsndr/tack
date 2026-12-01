@@ -1,4 +1,4 @@
-import { skillText } from "./support/source-tree.ts";
+import { skillText } from "#test/support/source-tree.ts";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -9,7 +9,7 @@ import {
   runTackSync,
   tackEnvironment,
   unpinnedBunReason,
-} from "./support/tack-process.ts";
+} from "#test/support/tack-process.ts";
 
 // Python's standard pty/termios modules work on macOS and Linux CI. A real slave TTY lets us
 // inspect ICANON/ECHO while the compiled binary is running and after it exits, without a native

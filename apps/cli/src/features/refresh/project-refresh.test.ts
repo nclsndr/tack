@@ -1,5 +1,5 @@
-import { selectTargetsAt } from "../../../test/support/snapshot-helpers.ts";
-import { fakeGit } from "../../../test/support/fake-git.ts";
+import { selectTargetsAt } from "#test/support/snapshot-helpers.ts";
+import { fakeGit } from "#test/support/fake-git.ts";
 import {
   agentLink,
   managedLinksOf,
@@ -7,8 +7,8 @@ import {
 } from "../../domain/links/link-record-schema.ts";
 import type { ProfileApplication } from "../../domain/state/profile-application-schema.ts";
 import { allChoices } from "../../domain/state/state-intent.ts";
-import { mutateStateFixture, projectRecords } from "../../../test/support/state-fixture.ts";
-import { LiveTestLayer } from "../../../test/support/live-test-layer.ts";
+import { mutateStateFixture, projectRecords } from "#test/support/state-fixture.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path, Schema } from "effect";
 import { Git, type GitService } from "../../services/git.ts";
@@ -20,7 +20,7 @@ import { ProjectRecordSchema } from "../../domain/projects/project-schema.ts";
 import { ProjectRootOwnershipError } from "../projects/project.ts";
 import { projectLifecycle } from "../../domain/projects/project-schema.ts";
 import { managedLinkDestinationPath } from "../../domain/agents/agent-layout.ts";
-import { removeProjectRoot, retryPendingRemovals } from "../../../test/support/removal.ts";
+import { removeProjectRoot, retryPendingRemovals } from "#test/support/removal.ts";
 import { initializeState, readState, type StateOptions } from "../../services/state-store.ts";
 import { docsPendingRemovalsOf } from "../../domain/docs/docs-schema.ts";
 import { attachDocs } from "../docs/docs.ts";
@@ -30,7 +30,7 @@ import {
   docsRequest,
   syncDocsReport,
   withDocsWorld,
-} from "../../../test/support/docs-world.ts";
+} from "#test/support/docs-world.ts";
 
 const decodeProject = Schema.decodeUnknownSync(ProjectRecordSchema);
 

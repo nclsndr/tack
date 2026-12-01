@@ -8,7 +8,7 @@ import {
   repositoryRoot as repository,
   runTackSync,
   sourceEntrypoint as entrypoint,
-} from "./support/tack-process.ts";
+} from "#test/support/tack-process.ts";
 
 const root = realpathSync(mkdtempSync(join(tmpdir(), "tack-explore-built-")));
 const artifact = join(root, "main.js");

@@ -1,8 +1,8 @@
-import { writeUnder } from "../../../test/support/source-tree.ts";
-import { LiveTestLayer } from "../../../test/support/live-test-layer.ts";
+import { writeUnder } from "#test/support/source-tree.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
-import { bareSkillText } from "../../../test/support/source-tree.ts";
+import { bareSkillText } from "#test/support/source-tree.ts";
 import { resolveCatalog } from "./catalog.ts";
 import { checkSource, inspectDeclaration } from "./source-check.ts";
 import { Source } from "./source.ts";

@@ -1,11 +1,11 @@
-import { skillText, write } from "./support/source-tree.ts";
+import { skillText, write } from "#test/support/source-tree.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
 import { type GitService } from "../src/services/git.ts";
 import { withStateCheckpointWriter } from "../src/services/state-store.ts";
-import { runHost } from "./support/host-runner.ts";
-import { LiveTestLayer, provideTestFileSystem } from "./support/live-test-layer.ts";
-import { stateOptionsAt } from "./support/state-fixture.ts";
+import { runHost } from "#test/support/host-runner.ts";
+import { LiveTestLayer, provideTestFileSystem } from "#test/support/live-test-layer.ts";
+import { stateOptionsAt } from "#test/support/state-fixture.ts";
 
 /*
  * Fixture A of the state-format-5 spec: one source with 20 skills and one docs resource, and four

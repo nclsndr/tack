@@ -1,5 +1,5 @@
-import { skillText } from "./support/source-tree.ts";
-import { fakeGit } from "./support/fake-git.ts";
+import { skillText } from "#test/support/source-tree.ts";
+import { fakeGit } from "#test/support/fake-git.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path, Schema } from "effect";
 import { SecureRandom } from "effect/crypto";
@@ -15,11 +15,11 @@ import { exitCodeForEnvelope } from "../src/cli/envelope/public-outcome.ts";
 import { readState } from "../src/services/state-store.ts";
 import { managedLinksOf } from "../src/domain/links/link-record-schema.ts";
 import { managedDocsLinksOf } from "../src/domain/docs/docs-schema.ts";
-import { runHost } from "./support/host-runner.ts";
-import { LiveTestLayer } from "./support/live-test-layer.ts";
-import { mutateStateFixture, stateOptionsAt } from "./support/state-fixture.ts";
-import { decodeEnvelope } from "./support/tack-process.ts";
-import { write } from "./support/source-tree.ts";
+import { runHost } from "#test/support/host-runner.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
+import { mutateStateFixture, stateOptionsAt } from "#test/support/state-fixture.ts";
+import { decodeEnvelope } from "#test/support/tack-process.ts";
+import { write } from "#test/support/source-tree.ts";
 
 const registrationOf = Schema.decodeUnknownSync(SourceRegistrationPayloadSchema);
 const sourcePlanOf = Schema.decodeUnknownSync(SourceRemovalPlanSchema);

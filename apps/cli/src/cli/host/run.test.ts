@@ -1,12 +1,12 @@
-import { fakeGit } from "../../../test/support/fake-git.ts";
+import { fakeGit } from "#test/support/fake-git.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path, Ref, Sink, Stdio, Stream } from "effect";
 import { vi } from "vitest";
-import { runTackInProcess } from "../../../test/support/host-runner.ts";
-import { LiveTestLayer } from "../../../test/support/live-test-layer.ts";
-import { mutateStateFixture, stateOptionsAt } from "../../../test/support/state-fixture.ts";
+import { runTackInProcess } from "#test/support/host-runner.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
+import { mutateStateFixture, stateOptionsAt } from "#test/support/state-fixture.ts";
 import { Git } from "../../services/git.ts";
-import { decodeEnvelope } from "../../../test/support/tack-process.ts";
+import { decodeEnvelope } from "#test/support/tack-process.ts";
 import { runCli } from "./run.ts";
 const text = (chunk: string | Uint8Array) =>
   typeof chunk === "string" ? chunk : new TextDecoder().decode(chunk);

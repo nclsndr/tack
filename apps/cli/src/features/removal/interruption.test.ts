@@ -1,5 +1,5 @@
 import { pendingRemovalsOf } from "../../domain/links/link-record-schema.ts";
-import { stallAt } from "../../../test/support/faults.ts";
+import { stallAt } from "#test/support/faults.ts";
 import {
   evidenceFor,
   mutateStateFixture,
@@ -7,8 +7,8 @@ import {
   setupLink,
   targetUser,
   withStateFixture,
-} from "../../../test/support/state-fixture.ts";
-import { LiveTestLayer, provideTestFileSystem } from "../../../test/support/live-test-layer.ts";
+} from "#test/support/state-fixture.ts";
+import { LiveTestLayer, provideTestFileSystem } from "#test/support/live-test-layer.ts";
 import { expect, it } from "@effect/vitest";
 import { Deferred, Effect, Exit, FileSystem, Fiber, Path } from "effect";
 

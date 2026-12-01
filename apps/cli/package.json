@@ -8,6 +8,9 @@
     "tack": "./dist/main.js"
   },
   "type": "module",
+  "imports": {
+    "#test/*": "./test/*"
+  },
   "exports": {
     "./core": "./src/bootstrap/core.ts",
     "./test/file-system-contract": "./test/support/file-system-contract.ts"

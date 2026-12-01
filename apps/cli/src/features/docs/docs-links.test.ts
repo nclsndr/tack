@@ -1,6 +1,6 @@
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
-import { LiveTestLayer, provideTestFileSystem } from "../../../test/support/live-test-layer.ts";
+import { LiveTestLayer, provideTestFileSystem } from "#test/support/live-test-layer.ts";
 import { makeLinkLedger } from "../links/link-engine.ts";
 import { applyDocsActions, removeDocsMounts } from "./docs-links.ts";
 import {

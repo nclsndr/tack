@@ -4,9 +4,9 @@ import { ExecutionPlatformLive } from "../src/platform/execution/execution-platf
 import { checkPaths } from "../src/features/check/check-paths.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect } from "effect";
-import { LiveTestLayer } from "./support/live-test-layer.ts";
-import { profileFixture } from "./support/profile-fixture.ts";
-import { mutateStateFixture } from "./support/state-fixture.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
+import { profileFixture } from "#test/support/profile-fixture.ts";
+import { mutateStateFixture } from "#test/support/state-fixture.ts";
 import { readState } from "../src/services/state-store.ts";
 import { runProfileApply } from "../src/features/profiles/profile-apply.ts";
 import { runBundleApply } from "../src/features/profiles/bundle-apply.ts";

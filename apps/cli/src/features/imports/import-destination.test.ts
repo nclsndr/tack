@@ -1,7 +1,7 @@
-import { bareSkillText, declare } from "../../../test/support/source-tree.ts";
+import { bareSkillText, declare } from "#test/support/source-tree.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
-import { LiveTestLayer } from "../../../test/support/live-test-layer.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { initializeState, readState, type StateOptions } from "../../services/state-store.ts";
 import { inspectSources, registerSource } from "../sources/source.ts";
 import {
@@ -11,7 +11,7 @@ import {
   sourceDisplayName,
 } from "./import-destination.ts";
 import { declarationSelects } from "./import-verdict.ts";
-import { stateOptionsAt } from "../../../test/support/state-fixture.ts";
+import { stateOptionsAt } from "#test/support/state-fixture.ts";
 
 /** Registers one source built from the declaration and files, and gives its inspections. */
 const withDestination = <A, E, R>(

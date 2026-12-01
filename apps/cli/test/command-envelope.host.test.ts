@@ -1,5 +1,5 @@
-import { writeUnder } from "./support/source-tree.ts";
-import { LiveTestLayer } from "./support/live-test-layer.ts";
+import { writeUnder } from "#test/support/source-tree.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path, Schema } from "effect";
 import { ChildProcessSpawner } from "effect/process";
@@ -16,9 +16,9 @@ import {
   isolationOf,
   withFixture,
   type CliFixture,
-} from "./support/envelope-fixture.ts";
-import { runTackInProcess } from "./support/host-runner.ts";
-import { runGit, type TackRun } from "./support/tack-process.ts";
+} from "#test/support/envelope-fixture.ts";
+import { runTackInProcess } from "#test/support/host-runner.ts";
+import { runGit, type TackRun } from "#test/support/tack-process.ts";
 
 const resourcePlan = (result: TackRun) => {
   const plan = Schema.decodeUnknownSync(SyncPlanSchema)(envelope(result).plan);

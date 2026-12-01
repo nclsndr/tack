@@ -1,8 +1,8 @@
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path, Schema } from "effect";
 import { DoctorReportSchema } from "../src/domain/doctor/doctor-schema.ts";
-import { decodeEnvelope, runProcess } from "./support/tack-process.ts";
-import { LiveTestLayer } from "./support/live-test-layer.ts";
+import { decodeEnvelope, runProcess } from "#test/support/tack-process.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 
 const decodeReport = Schema.decodeUnknownSync(DoctorReportSchema, { onExcessProperty: "error" });
 const outcomeOf = (report: ReturnType<typeof decodeReport>, id: string) =>

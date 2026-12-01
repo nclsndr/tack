@@ -1,11 +1,11 @@
-import { resolveCatalogAt } from "../../../test/support/snapshot-helpers.ts";
-import { mutateStateFixture } from "../../../test/support/state-fixture.ts";
+import { resolveCatalogAt } from "#test/support/snapshot-helpers.ts";
+import { mutateStateFixture } from "#test/support/state-fixture.ts";
 import { allDocsSettings } from "../../domain/state/state-intent.ts";
 import { expect, it } from "@effect/vitest";
 import { chmodSync } from "node:fs";
 import { Effect, FileSystem, Path, Schema } from "effect";
 import { loadProjectCorpus } from "@tackup/reader/search";
-import { LiveTestLayer, provideTestFileSystem } from "../../../test/support/live-test-layer.ts";
+import { LiveTestLayer, provideTestFileSystem } from "#test/support/live-test-layer.ts";
 import { readState } from "../../services/state-store.ts";
 import { StateSchema } from "../../domain/state/state-schema.ts";
 import { registerSource } from "../sources/source.ts";
@@ -17,7 +17,7 @@ import {
 } from "../../domain/docs/docs-schema.ts";
 import { withCommandWriter } from "../writer/recovered-writer.ts";
 import { runSyncCommand } from "../reconciliation/sync-command.ts";
-import { syncDocs } from "../../../test/support/reconciliation.ts";
+import { syncDocs } from "#test/support/reconciliation.ts";
 import {
   docsEvidence,
   docsJournal,
@@ -25,7 +25,7 @@ import {
   replaceDocsLinks,
   syncDocsReport,
   withDocsWorld,
-} from "../../../test/support/docs-world.ts";
+} from "#test/support/docs-world.ts";
 
 import {
   attachDocs,

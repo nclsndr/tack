@@ -1,12 +1,12 @@
-import { skillText } from "../../../test/support/source-tree.ts";
-import { resolveCatalogAt } from "../../../test/support/snapshot-helpers.ts";
+import { skillText } from "#test/support/source-tree.ts";
+import { resolveCatalogAt } from "#test/support/snapshot-helpers.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
-import { LiveTestLayer } from "../../../test/support/live-test-layer.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { initializeState, type StateOptions } from "../../services/state-store.ts";
 
 import { registerSource } from "./source.ts";
-import { stateOptionsAt } from "../../../test/support/state-fixture.ts";
+import { stateOptionsAt } from "#test/support/state-fixture.ts";
 
 it.layer(LiveTestLayer)("source resource identity", (test) => {
   test.effect(

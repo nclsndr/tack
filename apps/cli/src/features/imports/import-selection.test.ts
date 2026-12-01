@@ -1,13 +1,13 @@
-import { declare, skillText } from "../../../test/support/source-tree.ts";
+import { declare, skillText } from "#test/support/source-tree.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem } from "effect";
-import { LiveTestLayer } from "../../../test/support/live-test-layer.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import {
   changedPaths,
   importRequest,
   snapshotTree,
   withImportWorld,
-} from "../../../test/support/import-world.ts";
+} from "#test/support/import-world.ts";
 import { applyImport, previewImport } from "./import.ts";
 
 const commit = {

@@ -28,7 +28,7 @@ import type {
 import { ImportFetchError } from "../../services/import-remote.ts";
 import { toJson } from "../envelope/outcomes.ts";
 import { createPublicEnvelope, type PublicEnvelope } from "../envelope/public-outcome.ts";
-import { parseHintsIn } from "../../../test/support/hints.ts";
+import { parseHintsIn } from "#test/support/hints.ts";
 
 const terminal = { homeDirectory: testHome, views: importViews } as const;
 const render = (envelope: PublicEnvelope, width = 80) =>

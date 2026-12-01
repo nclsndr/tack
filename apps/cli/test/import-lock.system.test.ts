@@ -1,4 +1,4 @@
-import { skillText } from "./support/source-tree.ts";
+import { skillText } from "#test/support/source-tree.ts";
 import { readFile, stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { expect, it } from "vitest";
@@ -8,8 +8,8 @@ import {
   makeSystemWorld,
   treeSnapshot,
   type SystemWorld,
-} from "./support/import-system.ts";
-import { tackEnvironment } from "./support/tack-process.ts";
+} from "#test/support/import-system.ts";
+import { tackEnvironment } from "#test/support/tack-process.ts";
 
 /** Import writes hold the state writer lock; a second writer is refused, never interleaved. */
 

@@ -2,8 +2,8 @@ import { expect, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { runBundleApply } from "../src/features/profiles/bundle-apply.ts";
 import { readState } from "../src/services/state-store.ts";
-import { bundleFixture } from "./support/bundle-fixture.ts";
-import { LiveTestLayer } from "./support/live-test-layer.ts";
+import { bundleFixture } from "#test/support/bundle-fixture.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 
 it.layer(LiveTestLayer)("bundle payload retention", (test) => {
   test.effect("a linked payload parent in the state directory refuses the apply", () =>

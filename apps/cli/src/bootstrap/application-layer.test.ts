@@ -10,7 +10,7 @@ import { Reader } from "../services/reader.ts";
 import { ReaderCorpus } from "../services/reader-corpus.ts";
 import { StateStore } from "../services/state-store.ts";
 import { ApplicationLive } from "./application-layer.ts";
-import { stateOptionsAt } from "../../test/support/state-fixture.ts";
+import { stateOptionsAt } from "#test/support/state-fixture.ts";
 
 it.effect("builds every capability the CLI resolves from the one production graph", () =>
   Effect.gen(function* () {

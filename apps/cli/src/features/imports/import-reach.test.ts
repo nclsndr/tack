@@ -1,9 +1,9 @@
-import { declare, skillText } from "../../../test/support/source-tree.ts";
+import { declare, skillText } from "#test/support/source-tree.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem } from "effect";
-import { LiveTestLayer } from "../../../test/support/live-test-layer.ts";
-import { addSource, importRequest, withImportWorld } from "../../../test/support/import-world.ts";
-import { mutateStateFixture } from "../../../test/support/state-fixture.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
+import { addSource, importRequest, withImportWorld } from "#test/support/import-world.ts";
+import { mutateStateFixture } from "#test/support/state-fixture.ts";
 import { readState } from "../../services/state-store.ts";
 import { previewImport } from "./import.ts";
 import type { Namespace } from "../../domain/choices/choice-schema.ts";

@@ -1,11 +1,11 @@
-import { skillText } from "./support/source-tree.ts";
+import { skillText } from "#test/support/source-tree.ts";
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Effect, Schema } from "effect";
 import { afterEach, describe, expect, it } from "vitest";
-import { runTackInProcess } from "./support/host-runner.ts";
-import { decodeEnvelope, git } from "./support/tack-process.ts";
+import { runTackInProcess } from "#test/support/host-runner.ts";
+import { decodeEnvelope, git } from "#test/support/tack-process.ts";
 
 const roots: Array<string> = [];
 

@@ -1,8 +1,8 @@
-import { bareSkillText, writeUnder } from "../../../test/support/source-tree.ts";
+import { bareSkillText, writeUnder } from "#test/support/source-tree.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
-import { LiveTestLayer } from "../../../test/support/live-test-layer.ts";
-import { mutateStateFixture, stateOptionsAt } from "../../../test/support/state-fixture.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
+import { mutateStateFixture, stateOptionsAt } from "#test/support/state-fixture.ts";
 import {
   generatedSkillRegistrationId,
   projectSourcesSkillName,

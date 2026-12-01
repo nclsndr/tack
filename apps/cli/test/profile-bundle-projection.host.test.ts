@@ -1,12 +1,12 @@
-import { skillText } from "./support/source-tree.ts";
+import { skillText } from "#test/support/source-tree.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, Result } from "effect";
 import { bundleDigest, buildBundleManifest } from "../src/domain/bundles/bundle-codec.ts";
 import type { BundleManifest } from "../src/domain/bundles/bundle-schema.ts";
 import type { ArchiveEntry } from "../src/domain/bundles/tar.ts";
 import { checkBundleProjection } from "../src/features/profiles/bundle-check.ts";
-import { bundleFixture } from "./support/bundle-fixture.ts";
-import { LiveTestLayer } from "./support/live-test-layer.ts";
+import { bundleFixture } from "#test/support/bundle-fixture.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 
 type Archive = { readonly manifest: BundleManifest; readonly entries: ReadonlyArray<ArchiveEntry> };
 

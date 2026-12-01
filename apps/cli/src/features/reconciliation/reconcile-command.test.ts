@@ -1,11 +1,11 @@
-import { skillText } from "../../../test/support/source-tree.ts";
+import { skillText } from "#test/support/source-tree.ts";
 import { managedLinksOf, pendingRemovalsOf } from "../../domain/links/link-record-schema.ts";
-import { mutateStateFixture, stateOptionsAt } from "../../../test/support/state-fixture.ts";
-import { LiveTestLayer, provideTestFileSystem } from "../../../test/support/live-test-layer.ts";
+import { mutateStateFixture, stateOptionsAt } from "#test/support/state-fixture.ts";
+import { LiveTestLayer, provideTestFileSystem } from "#test/support/live-test-layer.ts";
 import { expect, it } from "@effect/vitest";
 import { Deferred, Effect, FileSystem, Fiber, Path, PlatformError, Schema } from "effect";
 import { enableAdapters } from "./agent.ts";
-import { syncResources } from "../../../test/support/reconciliation.ts";
+import { syncResources } from "#test/support/reconciliation.ts";
 import { cleanManagedLinks, retrySelectedPendingRemovals } from "../removal/selected-removal.ts";
 import { ReconciliationApplyResultSchema } from "./reconciliation-application.ts";
 import { registerSource, relocateSource } from "../sources/source.ts";

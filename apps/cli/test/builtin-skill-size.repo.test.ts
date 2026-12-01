@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { expect, it } from "vitest";
-import { sourceEntrypoint as entrypoint } from "./support/tack-process.ts";
+import { sourceEntrypoint as entrypoint } from "#test/support/tack-process.ts";
 
 /**
  * Codex cuts a `$skill`-mentioned SKILL.md at 8,000 bytes, frontmatter included, and Cline cuts

@@ -1,13 +1,13 @@
-import { writeUnder } from "./support/source-tree.ts";
+import { writeUnder } from "#test/support/source-tree.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path, Schema } from "effect";
-import { LiveTestLayer } from "./support/live-test-layer.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import {
   partialEnvelope,
   hostTack,
   successfulEnvelope,
   withTackWorld,
-} from "./support/tack-world.ts";
+} from "#test/support/tack-world.ts";
 
 const SearchResult = Schema.Struct({
   complete: Schema.Boolean,

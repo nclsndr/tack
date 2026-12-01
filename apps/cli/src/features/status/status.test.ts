@@ -1,11 +1,7 @@
 import { generatedSkillRegistrationId } from "../../domain/generated/sources-skill.ts";
-import { bareSkillText } from "../../../test/support/source-tree.ts";
-import {
-  mutateStateFixture,
-  withStateFixture,
-  relativeLink,
-} from "../../../test/support/state-fixture.ts";
-import { LiveTestLayer, provideTestFileSystem } from "../../../test/support/live-test-layer.ts";
+import { bareSkillText } from "#test/support/source-tree.ts";
+import { mutateStateFixture, withStateFixture, relativeLink } from "#test/support/state-fixture.ts";
+import { LiveTestLayer, provideTestFileSystem } from "#test/support/live-test-layer.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path, PlatformError, Schema } from "effect";
 import { managedLinkDestinationPath } from "../../domain/agents/agent-layout.ts";

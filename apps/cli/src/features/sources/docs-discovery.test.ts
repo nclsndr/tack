@@ -1,11 +1,11 @@
-import { resolveCatalogAt } from "../../../test/support/snapshot-helpers.ts";
+import { resolveCatalogAt } from "#test/support/snapshot-helpers.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path, PlatformError } from "effect";
-import { LiveTestLayer, provideTestFileSystem } from "../../../test/support/live-test-layer.ts";
+import { LiveTestLayer, provideTestFileSystem } from "#test/support/live-test-layer.ts";
 import { initializeState, readState } from "../../services/state-store.ts";
 import { resolveCatalog } from "./catalog.ts";
 import { inspectSources, registerSource } from "./source.ts";
-import { stateOptionsAt } from "../../../test/support/state-fixture.ts";
+import { stateOptionsAt } from "#test/support/state-fixture.ts";
 
 const withSources = <A, E, R>(
   use: (fixture: {

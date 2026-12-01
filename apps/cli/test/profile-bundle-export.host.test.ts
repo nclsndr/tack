@@ -1,10 +1,10 @@
-import { skillText } from "./support/source-tree.ts";
+import { skillText } from "#test/support/source-tree.ts";
 import { checkPaths } from "../src/features/check/check-paths.ts";
 import { readBoundedBundleFile } from "../src/features/sources/bundle-file-read.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, Result } from "effect";
-import { LiveTestLayer } from "./support/live-test-layer.ts";
-import { profileFixture } from "./support/profile-fixture.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
+import { profileFixture } from "#test/support/profile-fixture.ts";
 import { runBundleExport, inspectBundle } from "../src/features/profiles/bundle-export.ts";
 import {
   bundleDigest,
@@ -18,7 +18,7 @@ import { makeBundleFileCollector } from "../src/features/profiles/bundle-files.t
 import type { ProfilePlanFinding } from "../src/domain/profiles/profile-schema.ts";
 import { nodeGzip } from "../src/platform/compression/compression.ts";
 import { registerSource } from "../src/features/sources/source.ts";
-import { mutateStateFixture } from "./support/state-fixture.ts";
+import { mutateStateFixture } from "#test/support/state-fixture.ts";
 
 const lowId = "00000000-0000-4000-8000-000000000001";
 const highId = "00000000-0000-4000-8000-000000000002";

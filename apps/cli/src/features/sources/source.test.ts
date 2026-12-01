@@ -1,10 +1,10 @@
-import { skillText } from "../../../test/support/source-tree.ts";
-import { withStateFixture } from "../../../test/support/state-fixture.ts";
-import { inspectSourcesAt, resolveCatalogAt } from "../../../test/support/snapshot-helpers.ts";
+import { skillText } from "#test/support/source-tree.ts";
+import { withStateFixture } from "#test/support/state-fixture.ts";
+import { inspectSourcesAt, resolveCatalogAt } from "#test/support/snapshot-helpers.ts";
 
 import { catalogReport } from "../../domain/sources/catalog-report.ts";
-import { LiveTestLayer, provideTestFileSystem } from "../../../test/support/live-test-layer.ts";
-import { faultyFileSystem, platformTestError } from "../../../test/support/faults.ts";
+import { LiveTestLayer, provideTestFileSystem } from "#test/support/live-test-layer.ts";
+import { faultyFileSystem, platformTestError } from "#test/support/faults.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path, PlatformError, Schema } from "effect";
 import { SecureRandom } from "effect/crypto";
