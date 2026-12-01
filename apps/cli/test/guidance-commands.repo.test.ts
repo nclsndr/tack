@@ -39,6 +39,11 @@ const referencePages = filesUnder(join(repository, "apps/website/docs/docs/refer
   (path) => relative(repository, path),
 );
 
+/** The golden-path records the agent evals verify: they name the commands an ideal path runs. */
+const goldenPaths = filesUnder(join(repository, "evals/golden-paths"), ".md").map((path) =>
+  relative(repository, path),
+);
+
 const { commands: published } = await readContracts();
 
 it("keeps every command and flag a skill names in the executable's own contracts", () => {
@@ -47,8 +52,9 @@ it("keeps every command and flag a skill names in the executable's own contracts
   expect(describeDrift(hits)).toBe("");
 });
 
-it("keeps every command and flag the contributor and agent guides name in the executable's contracts", () => {
-  const guides = ["AGENTS.md", "CONTRIBUTING.md"];
+it("keeps every command and flag the contributor guides and golden paths name in the executable's contracts", () => {
+  expect(goldenPaths.length).toBeGreaterThanOrEqual(1);
+  const guides = ["AGENTS.md", "CONTRIBUTING.md", ...goldenPaths];
   const hits = guides.flatMap((file) => scanCommands(file, read(file), published));
   expect(describeDrift(hits)).toBe("");
 });
@@ -85,9 +91,11 @@ const codeCorpus = ["apps/cli/src", "packages/reader/src"]
   .map((path) => readFileSync(path, "utf8"))
   .join("\n");
 
-it("keeps every diagnostic code a skill or reference page names defined by the executable", () => {
+it("keeps every diagnostic code a skill, reference page or golden path names defined by the executable", () => {
   const known = (code: string) => codeCorpus.includes(`"${code}"`);
-  const hits = [...skills, ...referencePages].flatMap((file) => scanCodes(file, read(file), known));
+  const hits = [...skills, ...referencePages, ...goldenPaths].flatMap((file) =>
+    scanCodes(file, read(file), known),
+  );
   expect(describeDrift(hits)).toBe("");
   expect(
     scanCodes("skill.md", "Fix `declaration-path-gone` and `declaration-path-missing`.", known),
