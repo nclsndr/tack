@@ -2,10 +2,12 @@ import { expect, it } from "vitest";
 import { partialCauseDiagnostic } from "../../cli/envelope/partial-causes.ts";
 import type { NamespaceDependencyResolution } from "../../domain/reconciliation/reconciliation-schema.ts";
 import {
+  concernsSource,
   reconciliationPlanCauses,
   removalCauses,
   resolutionCauses,
   selectionRootCauses,
+  type PartialCause,
 } from "./partial-cause.ts";
 
 const address = {
@@ -147,4 +149,71 @@ it("keeps a docs mount whose removal did not apply as an owed removal", () => {
       subject: { destinationPath: "/repo/.tack/docs/notes", reason: "unlink failed" },
     },
   ]);
+});
+
+type Address = {
+  readonly kind: "skill";
+  readonly name: string;
+  readonly sourceRegistrationId: string;
+};
+const other: Address = { ...address, sourceRegistrationId: "22222222-2222-4222-8222-222222222222" };
+const issue = { code: "source-unreadable", message: "Unreadable." };
+
+it.each<readonly [string, (source: Address) => PartialCause]>([
+  [
+    "catalog-quarantined",
+    (source) => ({
+      code: "catalog-quarantined",
+      subject: {
+        candidatePath: "/source/skills/review",
+        issue,
+        sourcePath: "/source",
+        sourceRegistrationId: source.sourceRegistrationId,
+      },
+    }),
+  ],
+  [
+    "source-unhealthy",
+    (source) => ({
+      code: "source-unhealthy",
+      subject: {
+        issue,
+        registration: { id: source.sourceRegistrationId, canonicalPath: "/source" },
+      },
+    }),
+  ],
+  [
+    "dependency-blocked",
+    (source) => ({
+      code: "dependency-blocked",
+      subject: { blockers: [], members: [address, source], namespace },
+    }),
+  ],
+  [
+    "unresolved-choice",
+    (source) => ({
+      code: "unresolved-choice",
+      subject: { address: source, namespace, reason: "missing" },
+    }),
+  ],
+  [
+    "project-exclude-linked-for-user",
+    (source) => ({
+      code: "project-exclude-linked-for-user",
+      subject: { address: source, projectName: "demo" },
+    }),
+  ],
+])("keeps a %s cause for a source filter only when it names that source", (_code, causeOf) => {
+  const named = other.sourceRegistrationId;
+  expect(concernsSource(causeOf(other), named)).toBe(true);
+  expect(concernsSource(causeOf(address), named)).toBe(false);
+});
+
+it("keeps a cause that names no source for every source filter", () => {
+  expect(
+    concernsSource(
+      { code: "root-missing", subject: { projectName: "demo", root: "/demo" } },
+      other.sourceRegistrationId,
+    ),
+  ).toBe(true);
 });

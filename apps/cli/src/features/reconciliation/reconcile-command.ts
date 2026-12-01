@@ -14,6 +14,7 @@ import {
 import { type Selector } from "../../domain/projects/project-schema.ts";
 import {
   catalogCauses,
+  concernsSource,
   noAdaptersCause,
   reconciliationPlanCauses,
   selectionRootCauses,
@@ -39,6 +40,7 @@ import {
 } from "./sources-skill.ts";
 import type { CommandSnapshot } from "../snapshot/command-snapshot.ts";
 import { userLinkedExcludes, userLinksOf } from "./linked-for-user.ts";
+import { resolveSourceReference } from "../sources/source-reference.ts";
 
 /** Invocation-scoped inputs for one complete Phase 2 reconciliation command. */
 export type ReconcileCommandOptions = {
@@ -49,6 +51,11 @@ export type ReconcileCommandOptions = {
   /** A capability every adapter must support; units of adapters that lack it are blocked. */
   readonly requiredCapability?: AgentCapability;
   readonly selector: Selector;
+  /**
+   * A source label or registration ID: the plan covers only this source's links and the sources
+   * skills, and reports only the causes that concern it. Absent, every source is planned.
+   */
+  readonly source?: string;
 };
 
 export type PreparedReconciliation = {
@@ -56,6 +63,8 @@ export type PreparedReconciliation = {
   readonly plan: ReconciliationPlan;
   readonly projectNames: ReadonlyArray<string>;
   readonly selection: SelectionEcho;
+  /** The registration of the source the plan is limited to; absent when it covers every source. */
+  readonly sourceRegistrationId?: string;
   /** The sources skill of each planned namespace that links a source, which the plan links. */
   readonly sourcesSkills: PlannedSourcesSkills;
 };
@@ -71,6 +80,11 @@ export const prepareReconciliation = Effect.fnUntraced(function* (
     selector: options.selector,
   });
   const catalog = yield* snapshot.catalog;
+  const sourceRegistrationId =
+    options.source === undefined
+      ? undefined
+      : (yield* resolveSourceReference(yield* snapshot.sourceInspections, options.source))
+          .registration.id;
   const targets = linkTargetsOf(selection);
   const namespaces = sortAndDedupeBy(
     targets.map(managedLinkTargetNamespace),
@@ -149,6 +163,7 @@ export const prepareReconciliation = Effect.fnUntraced(function* (
     ...(options.requiredCapability === undefined
       ? {}
       : { requiredCapability: options.requiredCapability }),
+    ...(sourceRegistrationId === undefined ? {} : { sourceRegistrationId }),
   });
   // Without an explicit `--adapter` or `--no-adapters`, an empty enabled list delivers nothing
   // that the selection asks for.
@@ -167,27 +182,32 @@ export const prepareReconciliation = Effect.fnUntraced(function* (
     ),
   ];
 
+  const causes: ReadonlyArray<PartialCause> = [
+    ...fixedIssues,
+    ...deliveryCauses,
+    ...catalogCauses(catalog.quarantined.map(quarantineIssue)),
+    ...sourceCauses(catalog.unhealthySources),
+    ...selectionRootCauses(selection),
+    ...(deliversNothing ? [noAdaptersCause] : []),
+    ...reconciliationPlanCauses(plan),
+    ...userLinkedExcludes(
+      userLinks,
+      allChoices(state).filter(
+        (choice) =>
+          choice.namespace._tag === "project" &&
+          projectNames.includes(choice.namespace.projectName),
+      ),
+    ).map((subject): PartialCause => ({ code: "project-exclude-linked-for-user", subject })),
+  ];
   return {
-    causes: [
-      ...fixedIssues,
-      ...deliveryCauses,
-      ...catalogCauses(catalog.quarantined.map(quarantineIssue)),
-      ...sourceCauses(catalog.unhealthySources),
-      ...selectionRootCauses(selection),
-      ...(deliversNothing ? [noAdaptersCause] : []),
-      ...reconciliationPlanCauses(plan),
-      ...userLinkedExcludes(
-        userLinks,
-        allChoices(state).filter(
-          (choice) =>
-            choice.namespace._tag === "project" &&
-            projectNames.includes(choice.namespace.projectName),
-        ),
-      ).map((subject): PartialCause => ({ code: "project-exclude-linked-for-user", subject })),
-    ],
+    causes:
+      sourceRegistrationId === undefined
+        ? causes
+        : causes.filter((cause) => concernsSource(cause, sourceRegistrationId)),
     plan,
     projectNames,
     selection: selectionEcho(selection),
+    ...(sourceRegistrationId === undefined ? {} : { sourceRegistrationId }),
     sourcesSkills,
   } satisfies PreparedReconciliation;
 });

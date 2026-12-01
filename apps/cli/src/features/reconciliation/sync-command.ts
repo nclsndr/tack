@@ -42,16 +42,22 @@ export type SyncApplication = {
   readonly docsPendingRemovals: ReadonlyArray<DocsPendingRemoval>;
 };
 
-/** The owed docs removals of the projects a sync covers, none when docs are left out. */
+/**
+ * The owed docs removals of the projects a sync covers, and of its one source when it names one;
+ * none when docs are left out.
+ */
 const docsPendingOf = (
   links: Parameters<typeof docsPendingRemovalsOf>[0],
-  projectNames: ReadonlyArray<string>,
+  { projectNames, sourceRegistrationId }: PreparedReconciliation,
   noDocs: boolean,
 ) =>
   noDocs
     ? []
-    : docsPendingRemovalsOf(links).filter((pending) =>
-        projectNames.includes(pending.evidence.projectName),
+    : docsPendingRemovalsOf(links).filter(
+        (pending) =>
+          projectNames.includes(pending.evidence.projectName) &&
+          (sourceRegistrationId === undefined ||
+            pending.evidence.resource.sourceRegistrationId === sourceRegistrationId),
       );
 
 /** Plans selected resources and attached docs against the supplied state without writing. */
@@ -75,7 +81,12 @@ export const planSync = Effect.fnUntraced(function* (
         ),
         (projectName) =>
           Effect.flatMap(snapshot.catalog, (catalog) =>
-            planDocsLinks(snapshot.state, catalog, { projectName }),
+            planDocsLinks(snapshot.state, catalog, {
+              projectName,
+              ...(prepared.sourceRegistrationId === undefined
+                ? {}
+                : { sourceRegistrationId: prepared.sourceRegistrationId }),
+            }),
           ),
       );
   const linksPlanned = options.adapterOverride?.length !== 0;
@@ -85,11 +96,7 @@ export const planSync = Effect.fnUntraced(function* (
       ? yield* Effect.forEach(prepared.sourcesSkills.skills, observeSourcesSkill)
       : [],
     docs,
-    docsPendingRemovals: docsPendingOf(
-      snapshot.state.data.links,
-      prepared.projectNames,
-      options.noDocs,
-    ),
+    docsPendingRemovals: docsPendingOf(snapshot.state.data.links, prepared, options.noDocs),
   } satisfies SyncPlan;
 });
 

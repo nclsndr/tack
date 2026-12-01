@@ -58,6 +58,8 @@ export type ReconcilePlanningRequest = {
   readonly noDocs: boolean;
   readonly requiredCapability?: AgentCapability;
   readonly selector: Selector;
+  /** A source label or registration ID that limits the plan to that source's links and docs mounts. */
+  readonly source?: string;
 };
 
 /** The parsed, transport-free request handled by the CLI application boundary. */

@@ -7,12 +7,13 @@ import type { SyncOptions, SyncPlanSchema } from "../../domain/reconciliation/sy
 export const syncFlagWords = (
   plan: Pick<typeof SyncPlanSchema.Type, "resources"> & { readonly options?: SyncOptions },
 ): ReadonlyArray<string> => {
-  const { adapters = [], includeOptional, noDocs, requiredCapability } = plan.options ?? {};
+  const { adapters = [], includeOptional, noDocs, requiredCapability, source } = plan.options ?? {};
   return [
     ...adapters.flatMap((adapter) => ["--adapter", adapter]),
     ...(requiredCapability === undefined ? [] : ["--require-capability", requiredCapability]),
     ...(includeOptional === true ? ["--include-optional"] : []),
     ...(plan.resources === null ? ["--no-adapters"] : []),
     ...(noDocs === true ? ["--no-docs"] : []),
+    ...(source === undefined ? [] : ["--source", source]),
   ];
 };

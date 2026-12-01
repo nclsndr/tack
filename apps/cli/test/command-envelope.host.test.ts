@@ -639,6 +639,23 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
               }),
             }),
           ]);
+          // A sync limited to one source echoes the source as it was named.
+          const oneSource = yield* hostTack(fixture, [
+            ...reconciliationArguments,
+            "--source",
+            "source",
+          ]);
+          expectSuccess(oneSource);
+          expect(envelope(oneSource)).toMatchObject({
+            plan: {
+              options: {
+                adapters: ["cursor"],
+                includeOptional: true,
+                requiredCapability: "skill-links",
+                source: "source",
+              },
+            },
+          });
           expect(yield* fileSystem.readFileString(statePath)).toBe(stateBeforeDryRun);
           expect(yield* fileSystem.exists(cursorSkillDirectory)).toBe(false);
           expect(yield* fileSystem.exists(codexSkillDirectory)).toBe(false);

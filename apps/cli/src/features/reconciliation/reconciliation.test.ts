@@ -19,6 +19,7 @@ import type { DependencyResolution } from "../../domain/choices/dependency-resol
 import type { Namespace } from "../../domain/choices/choice-schema.ts";
 import type { CatalogEntryOf, SkillCatalogEntry } from "../../domain/sources/catalog-schema.ts";
 import { Destination } from "../../services/destination.ts";
+import { generatedSkillRegistrationId } from "../../domain/generated/sources-skill.ts";
 import { makeDestinationService } from "../../platform/filesystem/destination-observation.ts";
 
 /** The address of a skill, as a catalog entry carries it. */
@@ -1237,5 +1238,128 @@ it.layer(LiveTestLayer)("reconciliation planning", (planningIt) => {
         );
       }),
     ),
+  );
+
+  planningIt.effect(
+    "plans only one source's destinations, and the generated skills, when a source is named",
+    () =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const fileSystem = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          const temporaryRoot = yield* fileSystem.makeTempDirectoryScoped({
+            prefix: "tack-plan-test-",
+          });
+          const root = yield* fileSystem.realPath(temporaryRoot);
+          const home = path.join(root, "home");
+          const skillDirectory = path.join(home, ".cursor", "skills");
+          yield* fileSystem.makeDirectory(skillDirectory, { recursive: true });
+          const directory = (name: string) => path.join(root, "source", name);
+          for (const name of ["alpha", "beta", "gamma", "gamma-private", "kept", "left", "held"])
+            yield* fileSystem.makeDirectory(directory(name), { recursive: true });
+          // The shared source is the one named; the private source is another.
+          const alpha = catalogEntry("alpha", directory("alpha"));
+          const beta = catalogEntry("beta", directory("beta"), "private");
+          const gamma = catalogEntry("gamma", directory("gamma"));
+          const gammaPrivate = catalogEntry("gamma", directory("gamma-private"), "private");
+          const kept = catalogEntry("kept", directory("kept"));
+          const left = catalogEntry("left", directory("left"), "private");
+          const held = catalogEntry("held", directory("held"), "private");
+          const generated = {
+            ...catalogEntry("tack-sources", directory("kept")),
+            address: {
+              kind: "skill",
+              name: "tack-sources",
+              sourceRegistrationId: generatedSkillRegistrationId,
+            },
+          } satisfies SkillCatalogEntry;
+          const blocker = {
+            _tag: "required-missing",
+            dependency: { kind: "skill", name: "missing" },
+            requester: held.address,
+          } as const;
+          const input = {
+            adapters: [agentAdapterDescriptor("cursor")],
+            catalogEntries: [alpha, beta, gamma, gammaPrivate, kept, left, held],
+            // Each source has a link whose resource is no longer selected.
+            managedLinks: [
+              evidence("cursor", targetUser(home), kept),
+              evidence("cursor", targetUser(home), left),
+            ],
+            namespaces: reconciliationNamespaces(
+              [
+                {
+                  namespace: userNamespace,
+                  generated: [generated],
+                  resolution: {
+                    groups: [
+                      ...[alpha, beta, gamma, gammaPrivate].map(
+                        (entry): DependencyResolution["groups"][number] => ({
+                          _tag: "selected",
+                          members: [entry.address],
+                        }),
+                      ),
+                      { _tag: "blocked", blockers: [blocker], members: [held.address] } as const,
+                    ],
+                    optionalSkips: [],
+                    requestBlockers: [],
+                  },
+                },
+              ],
+              [targetUser(home)],
+            ),
+          };
+
+          const whole = yield* planReconciliation(input);
+          const plan = yield* planReconciliation({
+            ...input,
+            sourceRegistrationId: registrationId,
+          });
+
+          const names = (unit: (typeof plan.units)[number] | undefined) =>
+            unit?.actions.map((action) =>
+              action._tag === "directory-create"
+                ? action._tag
+                : `${action._tag} ${action.evidence.address.name}`,
+            );
+          expect(names(whole.units[0])).toEqual([
+            "evidence-retire kept",
+            "evidence-retire left",
+            "link-create alpha",
+            "link-create beta",
+            "link-create tack-sources",
+          ]);
+          // The other source's resources are left as they are, whether linked, selected or blocked;
+          // a name both sources want still collides.
+          expect(names(plan.units[0])).toEqual([
+            "evidence-retire kept",
+            "link-create alpha",
+            "link-create tack-sources",
+          ]);
+          expect(plan.units[0]?.collisions).toEqual(whole.units[0]?.collisions);
+          expect(plan.units[0]?.summary).toEqual({
+            adopt: 0,
+            blocked: 0,
+            collision: 1,
+            conflict: 0,
+            create: 2,
+            release: 0,
+            remove: 0,
+            retire: 1,
+          });
+          expect(whole.units[0]?.summary.blocked).toBe(1);
+          // A plan for the other source holds only its own work.
+          const other = yield* planReconciliation({
+            ...input,
+            sourceRegistrationId: beta.address.sourceRegistrationId,
+          });
+          expect(names(other.units[0])).toEqual([
+            "evidence-retire left",
+            "link-create beta",
+            "link-create tack-sources",
+          ]);
+          expect(other.units[0]?.summary.blocked).toBe(1);
+        }),
+      ),
   );
 });

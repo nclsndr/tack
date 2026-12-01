@@ -114,6 +114,7 @@ it.layer(LiveTestLayer)("tack completion", (completionIt) => {
       expect(yield* complete(["sync", "--project"], "w")).toEqual(["workspace"]);
       expect(yield* complete(["project", "remove"], "")).toEqual(["workspace"]);
       expect(yield* complete(["source", "remove"], "")).toEqual(["me", "team"]);
+      expect(yield* complete(["sync", "--source"], "")).toEqual(["me", "team"]);
       expect(yield* complete(["pick", "include"], "")).toEqual([
         "lint",
         "me:review",

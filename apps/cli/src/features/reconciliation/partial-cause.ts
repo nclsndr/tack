@@ -283,6 +283,27 @@ export const resolutionCauses = (
     })),
   ]);
 
+/**
+ * Whether a cause can concern the source with registration `id`: a cause that names resources or
+ * sources names one of this source, and a cause about a target, a namespace or an adapter concerns
+ * every source. `sync --source` reports only the causes that concern its source.
+ */
+export const concernsSource = (cause: PartialCause, id: string): boolean => {
+  switch (cause.code) {
+    case "catalog-quarantined":
+      return cause.subject.sourceRegistrationId === id;
+    case "source-unhealthy":
+      return cause.subject.registration.id === id;
+    case "dependency-blocked":
+      return cause.subject.members.some((member) => member.sourceRegistrationId === id);
+    case "unresolved-choice":
+    case "project-exclude-linked-for-user":
+      return cause.subject.address.sourceRegistrationId === id;
+    default:
+      return true;
+  }
+};
+
 /** The cause reported when no adapter is enabled, so nothing can be delivered. */
 export const noAdaptersCause: PartialCause = {
   code: "no-adapters-enabled",
