@@ -7,12 +7,13 @@ import {
 import { Effect, Schema } from "effect";
 import type { DoctorCheck } from "../../domain/doctor/doctor-schema.ts";
 import { extensionInstallRefusal } from "../../domain/extensions/extension-install.ts";
+import { extensionNeedText, extensionNeeds } from "../../domain/extensions/extension-need.ts";
 import { NextCommandsSchema } from "../../domain/hints/next-commands.ts";
 import type { State } from "../../domain/state/state-schema.ts";
 import { Installation } from "../../services/installation.ts";
 import { mutateState, type StateOptions } from "../../services/state-store.ts";
 import { currentVersionReport } from "../../version.ts";
-import { readInvocationSnapshot } from "../snapshot/command-snapshot.ts";
+import { readInvocationSnapshot, resolveInvocationCatalog } from "../snapshot/command-snapshot.ts";
 
 /** Why an extension could not be enabled, with the command that fixes it when there is one. */
 export class ExtensionError extends Schema.TaggedError<ExtensionError>()("ExtensionError", {
@@ -190,9 +191,36 @@ export const extensionsCheck = Effect.fn("extensions.extensionsCheck")(function*
       subjects: refusals.map(({ extension }) => extension),
       ...(first.refusal.command === undefined ? {} : { next: first.refusal.command }),
     } satisfies DoctorCheck;
+  // Doctor has resolved the catalog for its status already, so this reads it from the snapshot.
+  const needs = yield* readExtensionNeeds(stateOptions);
+  const [needed] = needs;
+  if (needed !== undefined)
+    return {
+      id: "extensions",
+      outcome: "warning",
+      message: needs.map(extensionNeedText).join(" "),
+      subjects: needs.map(({ extension }) => extension),
+      next: ["tack", "extension", "enable", needed.extension],
+    } satisfies DoctorCheck;
   return {
     id: "extensions",
     outcome: "ok",
     message: enabled.length === 0 ? "No extension is enabled." : `Enabled: ${enabled.join(", ")}.`,
   } satisfies DoctorCheck;
 });
+
+/**
+ * The inferred need of each off extension, from the invocation's snapshot: the state's switches and
+ * the catalog the command resolves anyway, so reading it costs no second resolution.
+ */
+export const readExtensionNeeds = Effect.fnUntraced(function* (stateOptions: StateOptions) {
+  const { state } = yield* readInvocationSnapshot(stateOptions);
+  return extensionNeeds(yield* resolveInvocationCatalog(stateOptions), enabledExtensionsOf(state));
+});
+
+/** The extensions the state enables, or none when there is no state yet. */
+export const enabledExtensionsOrNone = (stateOptions: StateOptions) =>
+  readInvocationSnapshot(stateOptions).pipe(
+    Effect.map(({ state }) => enabledExtensionsOf(state)),
+    Effect.orElseSucceed((): ReadonlyArray<ExtensionId> => []),
+  );

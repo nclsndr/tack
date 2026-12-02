@@ -5,6 +5,7 @@ import type {
   InitApplicationSchema,
   InitPlanSchema,
 } from "../../domain/setup/machine-init-schema.ts";
+import { argvLine } from "../../domain/hints/next-commands.ts";
 import { commandLine } from "../envelope/command-line.ts";
 import type { HumanView } from "./human-view.ts";
 import { handMadeLines } from "./hand-made.ts";
@@ -94,6 +95,7 @@ const nextCommands = (plan: InitPlan, applied: InitApplication, attention: numbe
   return [
     ...first,
     ...(attention > 0 ? [commandLine("status", "--user")] : []),
+    ...plan.extensionsNeeded.map(({ command }) => argvLine(command)),
     applied.state === "created" ? commandLine("source-add", "PATH") : commandLine("doctor"),
   ];
 };

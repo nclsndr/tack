@@ -1,5 +1,6 @@
 {
   "applied": {
+    "extensionsNeeded": [],
     "kind": "init-application",
     "state": "created",
     "adaptersEnabled": ["claude", "codex"],
@@ -244,6 +245,7 @@
       "source": "detected",
       "toEnable": ["claude", "codex"]
     },
+    "extensionsNeeded": [],
     "handMade": [
       {
         "adapter": "claude",

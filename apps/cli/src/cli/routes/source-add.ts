@@ -15,7 +15,10 @@ import {
   syncPlanPayload,
   syncWarnings,
   toJson,
+  withExtensionNeeds,
 } from "../envelope/outcomes.ts";
+import { sourceExtensionNeeds } from "../../domain/extensions/extension-need.ts";
+import { enabledExtensionsOrNone } from "../../features/extensions/extensions.ts";
 import type { PublicOutcome } from "../envelope/public-outcome.ts";
 
 /** Diagnostic details without the ones a finding or an issue leaves out. */
@@ -138,6 +141,8 @@ export const sourceAddOutcome = Effect.fnUntraced(
   ) {
     const config =
       invocation.config === undefined ? undefined : yield* readConfig(invocation.config);
+    // Read before registering writes state: registering changes no switch.
+    const enabled = yield* enabledExtensionsOrNone(stateOptions);
     const addition = yield* addSource(stateOptions, {
       sourcePath: invocation.sourcePath,
       apply: invocation.apply === true,
@@ -147,19 +152,28 @@ export const sourceAddOutcome = Effect.fnUntraced(
       "registration-preview": ({ plan, initialization, delivery }) => {
         const problems = findingProblems(plan.inspection.findings);
         const warnings = warningsOf(syncWarnings({ plan: delivery.plan }));
-        return {
-          classification:
-            problems.length + warnings.length === 0 ? ("success" as const) : ("partial" as const),
-          diagnostics: [...problems, ...warnings, ...initializationNotice(initialization)],
-          next: [["tack", "source", "add", plan.sourcePath, "--apply"]],
-          plan: toJson(
-            encodeRegistrationPlan({
-              ...plan,
-              delivery: syncPlanPayload(delivery.plan, undefined),
-              registrationId: delivery.registrationId,
-            }),
-          ),
-        };
+        const needs = sourceExtensionNeeds(
+          plan.name ?? plan.sourcePath,
+          plan.inspection.counts,
+          enabled,
+        );
+        return withExtensionNeeds(
+          {
+            classification:
+              problems.length + warnings.length === 0 ? ("success" as const) : ("partial" as const),
+            diagnostics: [...problems, ...warnings, ...initializationNotice(initialization)],
+            next: [["tack", "source", "add", plan.sourcePath, "--apply"]],
+            plan: toJson(
+              encodeRegistrationPlan({
+                ...plan,
+                delivery: syncPlanPayload(delivery.plan, undefined),
+                registrationId: delivery.registrationId,
+              }),
+            ),
+          },
+          needs,
+          "info",
+        );
       },
       // The JSON is not echoed back: the view says to run the same command with --apply.
       "scaffold-preview": (preview) => {
@@ -197,23 +211,28 @@ export const sourceAddOutcome = Effect.fnUntraced(
       },
       registered: ({ source, scaffold, delivery, projectToRegister }) => {
         const warnings = warningsOf(syncWarnings(delivery));
-        return {
-          ...appliedAs("source-add")({
-            ...source,
-            delivery: syncPlanPayload(delivery.plan, undefined),
-            delivered: syncApplicationPayload(delivery.plan, delivery.applied),
-          }),
-          classification: warnings.length === 0 ? ("success" as const) : ("partial" as const),
-          diagnostics: warnings,
-          // Problems the check found come first; then the project that would receive the resources.
-          next: [
-            ...(source.inspection.findings.length === 0
-              ? []
-              : [["tack", "check", source.registration.canonicalPath]]),
-            ...(projectToRegister === undefined ? [] : [projectToRegister]),
-          ],
-          ...(scaffold === undefined ? {} : { plan: toJson(scaffoldPlanJson(scaffold)) }),
-        };
+        const needs = sourceExtensionNeeds(source.name, source.inspection.counts, enabled);
+        return withExtensionNeeds(
+          {
+            ...appliedAs("source-add")({
+              ...source,
+              delivery: syncPlanPayload(delivery.plan, undefined),
+              delivered: syncApplicationPayload(delivery.plan, delivery.applied),
+            }),
+            classification: warnings.length === 0 ? ("success" as const) : ("partial" as const),
+            diagnostics: warnings,
+            // Problems the check found come first; then the project that would receive the resources.
+            next: [
+              ...(source.inspection.findings.length === 0
+                ? []
+                : [["tack", "check", source.registration.canonicalPath]]),
+              ...(projectToRegister === undefined ? [] : [projectToRegister]),
+            ],
+            ...(scaffold === undefined ? {} : { plan: toJson(scaffoldPlanJson(scaffold)) }),
+          },
+          needs,
+          "info",
+        );
       },
     });
   },

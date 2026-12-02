@@ -239,7 +239,9 @@ never prompts, fetches or repairs, and changes no file. It runs one check per ar
 `unregistered-dependency-source`, `projects`, `links`, `docs` and `extensions`.
 
 - **`extensions`** fails when an enabled extension needs a package that is not installed beside
-  Tack, or is at another version, and names the install command.
+  Tack, or is at another version, and names the install command. It is a warning when an extension
+  is off while a registered source declares what it handles, and names
+  `tack extension enable ID`.
 - **`sources`** groups quarantined candidates per source, telling declaration problems from other
   ones, and names `tack catalog` as the next command.
 - **`projects`** reads where doctor runs: with no project registered, a Git repository there is a

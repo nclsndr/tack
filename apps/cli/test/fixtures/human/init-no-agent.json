@@ -1,5 +1,6 @@
 {
   "applied": {
+    "extensionsNeeded": [],
     "kind": "init-application",
     "state": "created",
     "adaptersEnabled": [],
@@ -56,6 +57,7 @@
       "source": "detected",
       "toEnable": []
     },
+    "extensionsNeeded": [],
     "handMade": [],
     "kind": "init-plan",
     "state": "create",

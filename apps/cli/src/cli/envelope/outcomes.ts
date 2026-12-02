@@ -46,6 +46,7 @@ import {
   type PayloadSlot,
   payloadSlots,
 } from "../commands/declarations.ts";
+import { extensionNeedText, type ExtensionNeed } from "../../domain/extensions/extension-need.ts";
 import { commandLine } from "./command-line.ts";
 import { partialCauseDiagnostic } from "./partial-causes.ts";
 import type { PublicDiagnosticSchema, PublicOutcome } from "./public-outcome.ts";
@@ -649,3 +650,33 @@ export const docsIconsOutcome = (lookup: DocsIconLookup): PublicOutcome => ({
       : [],
   result: toJson(payloadAs("docs-icons", "result", lookup)),
 });
+
+/**
+ * Adds one `extension-needed` diagnostic per need to an outcome, without changing its
+ * classification: a need never makes a command partial. `details` holds the extension, the sources,
+ * the kinds and the command that turns it on, as argv.
+ */
+export const withExtensionNeeds = (
+  outcome: PublicOutcome,
+  needs: ReadonlyArray<ExtensionNeed>,
+  severity: "info" | "warning" = "warning",
+): PublicOutcome =>
+  needs.length === 0
+    ? outcome
+    : {
+        ...outcome,
+        diagnostics: [
+          ...outcome.diagnostics,
+          ...needs.map((need) => ({
+            code: "extension-needed",
+            details: {
+              extension: need.extension,
+              sources: [...need.sources],
+              kinds: [...need.kinds],
+              next: ["tack", "extension", "enable", need.extension],
+            },
+            message: extensionNeedText(need),
+            severity,
+          })),
+        ],
+      };

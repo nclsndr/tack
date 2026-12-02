@@ -1036,6 +1036,8 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
           );
           for (const args of [
             ["state", "init"],
+            ["extension", "enable", "docs"],
+            ["extension", "enable", "scripts"],
             ["source", "add", fixture.sourceDirectory, "--apply"],
             ["pick", "include", "personal", "--user"],
             ["pick", "include", "blocked", "--user"],

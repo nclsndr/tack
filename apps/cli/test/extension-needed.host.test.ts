@@ -1,0 +1,124 @@
+import { fakeGit } from "#test/support/fake-git.ts";
+import { decodeEnvelope } from "#test/support/envelope.ts";
+import { runHost } from "#test/support/host-runner.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
+import { skillText, write } from "#test/support/source-tree.ts";
+import { expect, it } from "@effect/vitest";
+import { Effect, FileSystem, Path } from "effect";
+
+/*
+ * One source, `team`, declares the skill `review` and the docs `handbook`; one project, `app`. Docs
+ * is off until a test turns it on, so each command that reads the catalog names the need.
+ */
+const fixture = Effect.gen(function* () {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const root = yield* fileSystem.realPath(
+    yield* fileSystem.makeTempDirectoryScoped({ prefix: "tack-extension-needed-" }),
+  );
+  const projectRoot = path.join(root, "app");
+  const team = path.join(root, "team");
+  yield* fileSystem.makeDirectory(path.join(root, ".claude"), { recursive: true });
+  yield* fileSystem.makeDirectory(projectRoot, { recursive: true });
+  yield* fileSystem.makeDirectory(path.join(root, "anchor"), { recursive: true });
+  yield* write(
+    path.join(team, "tack.yaml"),
+    "version: 1\nname: team\nskills:\n  - path: skills\ndocs:\n  - name: handbook\n    path: notes\n",
+  );
+  yield* write(path.join(team, "notes", "guide.md"), "# Guide\n");
+  yield* write(path.join(team, "skills", "review", "SKILL.md"), skillText("review"));
+  const git = fakeGit(path.join(root, "anchor"), [{ path: projectRoot }]);
+  const tack = (arguments_: ReadonlyArray<string>) =>
+    runHost({
+      args: ["--json", "--state-dir", path.join(root, "state"), ...arguments_],
+      git,
+      env: { HOME: root },
+    }).pipe(Effect.map(({ stdout }) => decodeEnvelope(stdout)));
+  return { root, team, projectRoot, tack };
+});
+
+const need = {
+  code: "extension-needed",
+  details: {
+    extension: "docs",
+    sources: ["team"],
+    kinds: ["docs"],
+    next: ["tack", "extension", "enable", "docs"],
+  },
+  message:
+    "Source team declares docs, which the docs extension handles, and it is off on this machine. Run tack extension enable docs to use them.",
+};
+
+const needsOf = (envelope: { readonly diagnostics: ReadonlyArray<{ readonly code: string }> }) =>
+  envelope.diagnostics.filter(({ code }) => code === "extension-needed");
+
+it.layer(LiveTestLayer)("an extension a source needs while it is off", (test) => {
+  test.effect("is named once by init, in its plan, its application and its next commands", () =>
+    Effect.gen(function* () {
+      const { team, tack } = yield* fixture;
+      const first = yield* tack(["init"]);
+      expect(first.plan).toMatchObject({ extensionsNeeded: [] });
+      expect(needsOf(first)).toEqual([]);
+      yield* tack(["source", "add", team, "--apply"]);
+      const again = yield* tack(["init"]);
+      const listed = {
+        extension: "docs",
+        sources: ["team"],
+        kinds: ["docs"],
+        command: ["tack", "extension", "enable", "docs"],
+      };
+      expect(again.plan).toMatchObject({ extensionsNeeded: [listed] });
+      expect(again.applied).toMatchObject({ extensionsNeeded: [listed] });
+      expect(needsOf(again)).toEqual([{ ...need, severity: "info" }]);
+      expect(again.next).toContain("tack extension enable docs");
+      expect(again.status).toBe("success");
+    }),
+  );
+
+  test.effect("is an info line of source add, before and after it registers the source", () =>
+    Effect.gen(function* () {
+      const { team, tack } = yield* fixture;
+      yield* tack(["init"]);
+      expect(needsOf(yield* tack(["source", "add", team]))).toEqual([
+        { ...need, severity: "info" },
+      ]);
+      const added = yield* tack(["source", "add", team, "--apply"]);
+      expect(needsOf(added)).toEqual([{ ...need, severity: "info" }]);
+      expect(needsOf(yield* tack(["catalog"]))).toEqual([{ ...need, severity: "info" }]);
+    }),
+  );
+
+  test.effect("warns sync and status without making them partial, until docs is on", () =>
+    Effect.gen(function* () {
+      const { team, projectRoot, tack } = yield* fixture;
+      yield* tack(["init"]);
+      yield* tack(["source", "add", team, "--apply"]);
+      yield* tack(["project", "add", "app", "--repository-cwd", projectRoot]);
+      for (const command of [
+        ["sync", "--project", "app"],
+        ["sync", "--project", "app", "--apply"],
+        ["status", "--project", "app"],
+      ]) {
+        const envelope = yield* tack(command);
+        expect(needsOf(envelope), command.join(" ")).toEqual([{ ...need, severity: "warning" }]);
+        expect(envelope.status, command.join(" ")).toBe("success");
+      }
+      const doctor = yield* tack(["doctor"]);
+      expect(doctor.result).toMatchObject({
+        checks: expect.arrayContaining([
+          expect.objectContaining({
+            id: "extensions",
+            outcome: "warning",
+            message: need.message,
+            subjects: ["docs"],
+            next: ["tack", "extension", "enable", "docs"],
+          }),
+        ]),
+      });
+      yield* tack(["extension", "enable", "docs"]);
+      expect(needsOf(yield* tack(["sync", "--project", "app"]))).toEqual([]);
+      expect(needsOf(yield* tack(["status", "--project", "app"]))).toEqual([]);
+      expect(needsOf(yield* tack(["catalog"]))).toEqual([]);
+    }),
+  );
+});

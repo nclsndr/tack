@@ -361,8 +361,8 @@ it.effect("scopes payloads to command paths and keeps published schemas within s
     expect(JSON.stringify(plan.payloads["sync-plan"])).toContain('"selection"');
     expect(JSON.stringify(full.payloads["skill-status"])).toContain('"$defs"');
     // The init payloads embed the sync payloads, which are most of their size. Every mount names its
-    // owner and its kind, in each payload that lists links.
-    expect(Buffer.byteLength(JSON.stringify(full))).toBeLessThan(181_000);
+    // owner and its kind, in each payload that lists links, and init lists the extensions needed.
+    expect(Buffer.byteLength(JSON.stringify(full))).toBeLessThan(183_000);
     expect(Buffer.byteLength(JSON.stringify(status))).toBeLessThan(40_000);
   }),
 );

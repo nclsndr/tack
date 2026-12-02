@@ -6,7 +6,8 @@ import type { SyncOptions } from "../../domain/reconciliation/sync-schema.ts";
 import type { ReconcilePlanningRequest } from "../commands/model.ts";
 import { runSyncCommand } from "../../features/reconciliation/sync-command.ts";
 import type { StateOptions } from "../../services/state-store.ts";
-import { syncOutcome } from "../envelope/outcomes.ts";
+import { readExtensionNeeds } from "../../features/extensions/extensions.ts";
+import { syncOutcome, withExtensionNeeds } from "../envelope/outcomes.ts";
 import { cwdOrCurrent, type RoutesFor, onlyUserOrAllSelector } from "./route.ts";
 
 /** The narrowing flags a sync request carries, or none when it gave no such flag. */
@@ -58,6 +59,13 @@ export const afterSync = (stateOptions: StateOptions, applied: boolean) =>
 /* v8 ignore stop -- @preserve */
 
 const sync = (stateOptions: StateOptions, request: ReconcilePlanningRequest, apply: boolean) =>
+  Effect.gen(function* () {
+    const outcome = yield* syncOf(stateOptions, request, apply);
+    // A sync changes no switch and no source, so the snapshot it leaves serves the needs.
+    return withExtensionNeeds(outcome, yield* readExtensionNeeds(stateOptions));
+  });
+
+const syncOf = (stateOptions: StateOptions, request: ReconcilePlanningRequest, apply: boolean) =>
   cwdOrCurrent(request.cwd).pipe(
     Effect.flatMap((cwd) =>
       runSyncCommand(stateOptions, {

@@ -1,6 +1,7 @@
 {
   "applied": {
     "adaptersEnabled": ["cursor"],
+    "extensionsNeeded": [],
     "kind": "init-application",
     "state": "created",
     "user": {
@@ -140,6 +141,7 @@
       "source": "detected",
       "toEnable": ["cursor"]
     },
+    "extensionsNeeded": [],
     "handMade": [
       {
         "adapter": "cursor",

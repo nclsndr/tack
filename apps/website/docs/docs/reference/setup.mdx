@@ -153,6 +153,14 @@ Tack's npm package for as long as it carries the reader itself.
 `tack doctor` fails its `extensions` check when an enabled extension's package is missing or at
 another version, and names the same command.
 
+When a registered, healthy source declares what an off extension handles, such as `docs:` entries
+while docs is off, Tack says so with the diagnostic `extension-needed`, which names the sources and
+`tack extension enable ID`. `tack sync`, `tack status`, `tack profile apply` and
+`tack profile apply-bundle` give it as a warning that leaves the exit status as it was;
+`tack source add` and `tack catalog` give it as an info line; `tack doctor`'s `extensions` check is a
+warning. `tack init` lists each such extension under `extensionsNeeded` in its plan and its
+application, and its enable command under Next. Init never turns one on.
+
 While an extension is off, `tack --help` and completion leave its commands out. Typing one, or a
 flag it adds to another command such as `tack sync --no-docs`, fails with `extension-disabled`
 (exit 2), and `next` names `tack extension enable docs`. Tack reads which extensions are on from the

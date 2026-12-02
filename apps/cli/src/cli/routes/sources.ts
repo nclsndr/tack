@@ -4,7 +4,15 @@ import { catalogReport } from "../../domain/sources/catalog-report.ts";
 import { relocateSource } from "../../features/sources/source.ts";
 import { removeSource } from "../../features/removal/source-removal.ts";
 import { sourceAddOutcome } from "./source-add.ts";
-import { appliedAs, catalogOutcome, removalOutcome, sourcesOutcome } from "../envelope/outcomes.ts";
+import {
+  appliedAs,
+  catalogOutcome,
+  removalOutcome,
+  sourcesOutcome,
+  withExtensionNeeds,
+} from "../envelope/outcomes.ts";
+import { extensionNeeds } from "../../domain/extensions/extension-need.ts";
+import { enabledExtensionsOrNone } from "../../features/extensions/extensions.ts";
 import type { RoutesFor } from "./route.ts";
 
 /** Source registration and the resolved catalog. */
@@ -40,8 +48,9 @@ export const sourceRoutes: RoutesFor<
   catalog: {
     needsHome: false,
     run: (invocation, stateOptions) =>
-      resolveCatalogWithImports(stateOptions).pipe(
-        Effect.map(({ catalog, display }) =>
+      Effect.gen(function* () {
+        const { catalog, display } = yield* resolveCatalogWithImports(stateOptions);
+        return withExtensionNeeds(
           catalogOutcome(
             catalogReport(catalog, {
               details: invocation.details,
@@ -49,7 +58,9 @@ export const sourceRoutes: RoutesFor<
               ...(invocation.kind === undefined ? {} : { scope: invocation.kind }),
             }),
           ),
-        ),
-      ),
+          extensionNeeds(catalog, yield* enabledExtensionsOrNone(stateOptions)),
+          "info",
+        );
+      }),
   },
 };

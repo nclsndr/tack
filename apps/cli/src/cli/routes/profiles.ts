@@ -8,8 +8,28 @@ import { runProfileApply } from "../../features/profiles/profile-apply.ts";
 import { listProfiles } from "../../features/profiles/profile-list.ts";
 import { cwdOrCurrent } from "./route.ts";
 import { Effect } from "effect";
-import { profileApplyOutcome, profileListOutcome, resultAs, toJson } from "../envelope/outcomes.ts";
+import { readExtensionNeeds } from "../../features/extensions/extensions.ts";
+import {
+  profileApplyOutcome,
+  profileListOutcome,
+  resultAs,
+  toJson,
+  withExtensionNeeds,
+} from "../envelope/outcomes.ts";
 import type { RoutesFor } from "./route.ts";
+import type { StateOptions } from "../../services/state-store.ts";
+
+/**
+ * Presents a profile application with the extensions its sources need while they are off, read
+ * after it ran, so a bundle's new sources count. A refused application warns of nothing.
+ */
+const withNeeds =
+  (options: StateOptions) => (execution: Parameters<typeof profileApplyOutcome>[0]) =>
+    Effect.gen(function* () {
+      const outcome = profileApplyOutcome(execution);
+      if (outcome.classification === "domain") return outcome;
+      return withExtensionNeeds(outcome, yield* readExtensionNeeds(options));
+    });
 
 /** Read-only profile validation through the fixed-inventory resolver. */
 export const profileRoutes: RoutesFor<
@@ -57,7 +77,7 @@ export const profileRoutes: RoutesFor<
           ...invocation,
           cwd: yield* cwdOrCurrent(undefined),
         });
-      }).pipe(Effect.map(profileApplyOutcome)),
+      }).pipe(Effect.flatMap(withNeeds(options))),
   },
   "profile-save": {
     needsHome: false,
@@ -119,6 +139,6 @@ export const profileRoutes: RoutesFor<
           cwd: yield* cwdOrCurrent(undefined),
           ...(targetHome === undefined ? {} : { targetHome }),
         });
-      }).pipe(Effect.map(profileApplyOutcome)),
+      }).pipe(Effect.flatMap(withNeeds(options))),
   },
 };

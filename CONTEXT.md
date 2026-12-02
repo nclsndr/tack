@@ -342,7 +342,7 @@ Enabling an adapter is an operator decision, independent of installed-product de
 _Avoid_: detected agent, agent installation
 
 **Extension**:
-One first-party tool that Tack knows when it is built, `docs` or `scripts`, switched on or off per machine with `tack extension enable` and `disable`. While it is off, its commands and flags are absent from help and refused with `extension-disabled`. Its state slice stays whatever the switch.
+One first-party tool that Tack knows when it is built, `docs` or `scripts`, switched on or off per machine with `tack extension enable` and `disable`. While it is off, its commands and flags are absent from help and refused with `extension-disabled`, and a registered source that declares what it handles makes it needed: Tack warns with `extension-needed`. Its state slice stays whatever the switch.
 _Avoid_: plugin, tool, feature flag
 
 **Payload package**:

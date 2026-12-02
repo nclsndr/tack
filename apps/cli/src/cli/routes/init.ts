@@ -6,7 +6,12 @@ import {
   runMachineInit,
   type MachineInitExecution,
 } from "../../features/setup/machine-init.ts";
-import { syncOutcome, toJson } from "../envelope/outcomes.ts";
+import {
+  extensionNeededPayload,
+  type ExtensionNeed,
+} from "../../domain/extensions/extension-need.ts";
+import { readExtensionNeeds } from "../../features/extensions/extensions.ts";
+import { syncOutcome, toJson, withExtensionNeeds } from "../envelope/outcomes.ts";
 import type { PublicOutcome } from "../envelope/public-outcome.ts";
 import { afterSync } from "./sync.ts";
 import { cwdOrCurrent, type RoutesFor } from "./route.ts";
@@ -28,7 +33,10 @@ const adapterChoices = `${agentAdapterIds.slice(0, -1).join(", ")} or ${agentAda
  * named, in which case only the state is set up and the sync's own no-adapter warning is replaced
  * by one that names the agent folders looked for.
  */
-const machineInitOutcome = ({ plan, applied }: MachineInitExecution): PublicOutcome => {
+const machineInitOutcome = (
+  { plan, applied }: MachineInitExecution,
+  needs: ReadonlyArray<ExtensionNeed>,
+): PublicOutcome => {
   const sync = syncOutcome({ plan: plan.sync, applied: applied.sync }, undefined);
   const noAgent = plan.adapters.enabled.length === 0 && plan.adapters.toEnable.length === 0;
   const diagnostics = [
@@ -45,28 +53,35 @@ const machineInitOutcome = ({ plan, applied }: MachineInitExecution): PublicOutc
       (diagnostic) => noAgent === false || diagnostic.code !== "no-adapters-enabled",
     ),
   ];
-  return {
-    classification: diagnostics.length === 0 ? "success" : "partial",
-    diagnostics,
-    plan: toJson(
-      validInitPlan({
-        kind: "init-plan",
-        stateDirectory: plan.stateDirectory,
-        state: plan.state,
-        adapters: plan.adapters,
-        user: sync.plan,
-        handMade: plan.handMade,
-      }),
-    ),
-    applied: toJson(
-      validInitApplication({
-        kind: "init-application",
-        state: applied.state,
-        adaptersEnabled: applied.adaptersEnabled,
-        user: sync.applied,
-      }),
-    ),
-  };
+  const extensionsNeeded = needs.map(extensionNeededPayload);
+  return withExtensionNeeds(
+    {
+      classification: diagnostics.length === 0 ? "success" : "partial",
+      diagnostics,
+      plan: toJson(
+        validInitPlan({
+          kind: "init-plan",
+          stateDirectory: plan.stateDirectory,
+          state: plan.state,
+          adapters: plan.adapters,
+          user: sync.plan,
+          handMade: plan.handMade,
+          extensionsNeeded,
+        }),
+      ),
+      applied: toJson(
+        validInitApplication({
+          kind: "init-application",
+          state: applied.state,
+          adaptersEnabled: applied.adaptersEnabled,
+          user: sync.applied,
+          extensionsNeeded,
+        }),
+      ),
+    },
+    needs,
+    "info",
+  );
 };
 
 /** One machine setup, written at once: state, agents and their user links. */
@@ -74,15 +89,18 @@ export const initRoutes: RoutesFor<"init"> = {
   init: {
     needsHome: true,
     run: (invocation, stateOptions) =>
-      cwdOrCurrent(undefined).pipe(
-        Effect.flatMap((cwd) =>
-          runMachineInit(stateOptions, {
-            cwd,
-            ...(invocation.adapters === undefined ? {} : { adapters: invocation.adapters }),
-          }),
-        ),
-        Effect.tap(() => afterSync(stateOptions, true)),
-        Effect.map(machineInitOutcome),
-      ),
+      Effect.gen(function* () {
+        const cwd = yield* cwdOrCurrent(undefined);
+        // Read before init writes: no state yet means no source, so nothing is needed.
+        const needs = yield* readExtensionNeeds(stateOptions).pipe(
+          Effect.orElseSucceed((): ReadonlyArray<ExtensionNeed> => []),
+        );
+        const execution = yield* runMachineInit(stateOptions, {
+          cwd,
+          ...(invocation.adapters === undefined ? {} : { adapters: invocation.adapters }),
+        });
+        yield* afterSync(stateOptions, true);
+        return machineInitOutcome(execution, needs);
+      }),
   },
 };

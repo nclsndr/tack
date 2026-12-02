@@ -1,9 +1,11 @@
 import { Effect } from "effect";
+import { readExtensionNeeds } from "../../features/extensions/extensions.ts";
 import { readInvocationSnapshot } from "../../features/snapshot/command-snapshot.ts";
 import { statusFromSnapshot } from "../../features/status/status.ts";
 import { observeCheckout } from "../../features/projects/checkout.ts";
 import {
   statusOutcome,
+  withExtensionNeeds,
   withOutsidePendingDiagnostic,
   withUnregisteredWorktree,
 } from "../envelope/outcomes.ts";
@@ -30,10 +32,13 @@ export const statusRoutes: RoutesFor<"status"> = {
           report.scope._tag === "user"
             ? ({ _tag: "outside-repository" } as const)
             : yield* observeCheckout(snapshot.state, cwd);
-        return withOutsidePendingDiagnostic(
-          withUnregisteredWorktree(statusOutcome(report), checkout, report.scope),
-          snapshot.state,
-          report.selection,
+        return withExtensionNeeds(
+          withOutsidePendingDiagnostic(
+            withUnregisteredWorktree(statusOutcome(report), checkout, report.scope),
+            snapshot.state,
+            report.selection,
+          ),
+          yield* readExtensionNeeds(stateOptions),
         );
       }),
   },
