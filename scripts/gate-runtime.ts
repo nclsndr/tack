@@ -326,6 +326,7 @@ await check("source-add", () => {
   succeed(["project", "add", "gate"], project);
 });
 await check("script-run", () => {
+  succeed(["extension", "enable", "scripts"]);
   const output = JSON.stringify(succeed(["script", "run", "gate", "--user", "--input-json", "{}"]));
   const ran = /worker-ran:(node|bun)/.exec(output)?.[1];
   if (ran === undefined) throw new Error(`The script produced no output: ${output}`);

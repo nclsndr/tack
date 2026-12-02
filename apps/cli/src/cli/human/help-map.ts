@@ -50,8 +50,14 @@ export const mapModeWords = {
   },
 } as const satisfies Record<MutationMode, { readonly word: string; readonly meaning: string }>;
 
-/** The legend, one entry per mode in the order the modes are declared. */
-export const mapModes = MutationModeSchema.literals.map((mode) => mapModeWords[mode]);
+/**
+ * The legend of a map, one entry per mode in the order the modes are declared, for each mode one
+ * of its rows has: `run` shows only while a command that runs a script does.
+ */
+export const mapModesOf = (map: ReadonlyArray<MapGroup>) =>
+  MutationModeSchema.literals
+    .filter((mode) => map.some(({ rows }) => rows.some((row) => row.mode === mode)))
+    .map((mode) => mapModeWords[mode]);
 
 /** The row of a built command: the usage and summary its spec declares, and its mode. */
 const specRow = (spec: AnyCommandSpec): MapRow => ({

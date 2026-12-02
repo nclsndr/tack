@@ -974,6 +974,7 @@ it.layer(LiveTestLayer)("CLI host dispatch", (hostIt) => {
       for (const setup of [
         ["state", "init"],
         ["extension", "enable", "docs"],
+        ["extension", "enable", "scripts"],
         ["project", "add", "workspace", "--repository-cwd", projectRoot],
       ])
         expect(envelopeFrom(yield* invoke(setup))).toMatchObject({ status: "success" });

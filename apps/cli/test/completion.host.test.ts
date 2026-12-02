@@ -57,9 +57,21 @@ const fixture = Effect.gen(function* () {
 });
 
 it.layer(LiveTestLayer)("tack completion", (completionIt) => {
+  completionIt.effect("offers the script commands only once the state turns scripts on", () =>
+    Effect.gen(function* () {
+      const { complete, tack } = yield* fixture;
+      expect(yield* complete([], "s")).toEqual(["source", "sync", "status", "state"]);
+      expect(yield* complete([], "t")).toEqual([]);
+      yield* tack(["extension", "enable", "scripts"]);
+      expect(yield* complete([], "s")).toEqual(["script", "source", "sync", "status", "state"]);
+      expect(yield* complete([], "t")).toEqual(["types"]);
+    }),
+  );
+
   completionIt.effect("offers the subcommands the grammar declares, with their descriptions", () =>
     Effect.gen(function* () {
-      const { complete } = yield* fixture;
+      const { complete, tack } = yield* fixture;
+      yield* tack(["extension", "enable", "scripts"]);
       const described = yield* completeTack(["source"], "re");
 
       expect(yield* complete([], "s")).toEqual(["script", "source", "sync", "status", "state"]);
@@ -122,6 +134,7 @@ it.layer(LiveTestLayer)("tack completion", (completionIt) => {
     Effect.gen(function* () {
       const { complete, tack } = yield* fixture;
       yield* tack(["extension", "enable", "docs"]);
+      yield* tack(["extension", "enable", "scripts"]);
 
       expect(yield* complete(["sync", "--project"], "w")).toEqual(["workspace"]);
       expect(yield* complete(["project", "remove"], "")).toEqual(["workspace"]);

@@ -55,11 +55,14 @@ const plain = (text: string) => text.replaceAll(new RegExp(`${escape}\\[[0-9;]*m
 /** Each distinct command the docs pages show. */
 const commands = [...new Set(pages.flatMap((page) => commandsOf(page.text)))];
 
-/** A demo session whose machine turned docs on, so the docs commands are in its grammar. */
-const sessionWithDocs = async () => {
+/**
+ * A demo session whose machine turned docs and scripts on, so their commands are in its grammar.
+ */
+const sessionWithExtensions = async () => {
   const session = makeDemoSession();
   await session.run("tack state init", 100);
   await session.run("tack extension enable docs", 100);
+  await session.run("tack extension enable scripts", 100);
   return session;
 };
 
@@ -70,7 +73,7 @@ describe("docs page commands", () => {
 
   it.each(commands)("%s is a real command with real flags", async (command) => {
     const words = tackWords(command);
-    const session = await sessionWithDocs();
+    const session = await sessionWithExtensions();
     const help = plain((await session.run([...words, "--help"].join(" "), 100)).output);
     const header = /^tack help · (.+) · ✓ success$/mu.exec(help);
     expect(header, help).not.toBeNull();

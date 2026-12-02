@@ -3,7 +3,7 @@ import type { HelpPayloadSchema } from "../commands/index.ts";
 import { argvLine } from "../../domain/hints/next-commands.ts";
 import type { HumanView } from "./human-view.ts";
 import type { Style } from "./style.ts";
-import { mapModes, mapModeWords, operationMapFor } from "./help-map.ts";
+import { mapModesOf, mapModeWords, operationMapFor } from "./help-map.ts";
 import { cell, flow, paragraph, table, type Cell } from "./text.ts";
 import {
   diagnosticLines,
@@ -64,7 +64,7 @@ const mapLines = (style: Style, available: ReadonlySet<string>): ReadonlyArray<s
   "",
   style.bold("Modes"),
   ...table(
-    mapModes.map(({ word, meaning }) => [cell(word), cell(meaning)]),
+    mapModesOf(operationMapFor(available)).map(({ word, meaning }) => [cell(word), cell(meaning)]),
     { width: style.width },
   ),
   ...operationMapFor(available).flatMap(({ title, rows }) => [

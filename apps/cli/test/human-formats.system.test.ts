@@ -56,7 +56,10 @@ it(
         join(state, "state.json"),
         encodeStateFixture({
           version: 1,
-          data: { sources: [{ id: crypto.randomUUID(), canonicalPath: source }] },
+          data: {
+            enabledExtensions: ["scripts"],
+            sources: [{ id: crypto.randomUUID(), canonicalPath: source }],
+          },
         }),
       );
       const scriptArgs = ["script", "run", "run", "--user"];
@@ -85,7 +88,7 @@ it(
         encodeStateFixture({
           version: 1,
           data: {
-            enabledExtensions: ["docs"],
+            enabledExtensions: ["docs", "scripts"],
             projects: [{ name: "demo", gitCommonDirectory: join(root, "git"), roots: [root] }],
           },
         }),

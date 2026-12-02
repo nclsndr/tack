@@ -264,7 +264,8 @@ describe("tab completion", () => {
     expect(await tab("tack state init && tack s")).toEqual({
       line: "tack state init && tack s",
       head: "tack state init && tack ",
-      options: ["script", "source", "sync", "status", "state"],
+      // Scripts is off on a new machine, so `script` is not a choice.
+      options: ["source", "sync", "status", "state"],
     });
   });
 

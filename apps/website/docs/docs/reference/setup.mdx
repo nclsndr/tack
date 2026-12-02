@@ -152,6 +152,7 @@ off; `tack extension` lists both, which are on and the package each needs.
 tack extension                  # list the extensions
 tack extension enable docs      # switch docs on for this machine, at once
 tack extension disable docs     # switch it off; its links and data stay
+tack extension enable scripts   # switch scripts on, at once
 ```
 
 The docs reader is the package `@tackup/docs`, which installs apart from Tack, at Tack's own
@@ -178,8 +179,10 @@ application, and its enable command under Next. Init never turns one on.
 
 While an extension is off, `tack --help` and completion leave its commands out. Typing one, or a
 flag it adds to another command such as `tack sync --no-docs`, fails with `extension-disabled`
-(exit 2), and `next` names `tack extension enable docs`. Tack reads which extensions are on from the
-state before it parses the command, so before `tack init` none is.
+(exit 2), and `next` names `tack extension enable ID`. While scripts is off, `tack script` and
+`tack types` are left out, and so is the `run` mode from the legend of `tack --help`. Tack reads
+which extensions are on from the state before it parses the command, so before `tack init` none
+is.
 
 An off extension keeps what it made. While docs is off, `tack sync` and `tack project refresh`
 neither create nor remove its mounts, which stay where they are, and the attachments stay in state.

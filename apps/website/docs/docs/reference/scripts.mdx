@@ -10,7 +10,9 @@ default-exports a `defineScript` definition imported from `@tackup/cli`, which t
 provides: a source never installs it. A source needs a root `package.json` only for the packages its
 scripts import; Tack checks they are installed and never installs them. Listing scripts never
 imports them. [Run a script](../guides/run-a-script) is the step-by-step version, and the built-in
-`manage-tack-sources` skill holds the script API for authors.
+`manage-tack-sources` skill holds the script API for authors. Scripts is an
+[extension](./setup#extensions): run `tack extension enable scripts` once per machine. While it is
+off, `tack script` and `tack types` are left out of help and fail with `extension-disabled`.
 
 ```sh
 tack catalog --kind script

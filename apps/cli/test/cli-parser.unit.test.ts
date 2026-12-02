@@ -1347,6 +1347,7 @@ it.effect("keeps every public command path in agreement with the declared comman
 );
 
 describe("a command of an extension that is off", () => {
+  // Both extensions are off.
   const parseWithDocsOff = (arguments_: ReadonlyArray<string>) =>
     parseInvocationEffect(arguments_).pipe(
       Effect.provideService(EnabledExtensions, new Set()),
@@ -1369,6 +1370,24 @@ describe("a command of an extension that is off", () => {
         message:
           "tack docs belongs to the docs extension, which is off on this machine. Run tack extension enable docs to use it.",
         next: [["tack", "extension", "enable", "docs"]],
+      });
+    }),
+  );
+
+  it.effect.each(
+    labelled([
+      [["script", "run", "report", "--project", "demo"], "script"],
+      [["script", "history", "clear", "--apply"], "script"],
+      [["script", "--help"], "script"],
+      [["types", "--apply"], "types"],
+    ]),
+  )("refuses `%s` and names the command that turns scripts on", ([, [argv, word]]) =>
+    Effect.gen(function* () {
+      expect(yield* Effect.flip(parseWithDocsOff(argv))).toMatchObject({
+        code: "extension-disabled",
+        command: word,
+        message: `tack ${word} belongs to the scripts extension, which is off on this machine. Run tack extension enable scripts to use it.`,
+        next: [["tack", "extension", "enable", "scripts"]],
       });
     }),
   );

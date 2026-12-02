@@ -77,7 +77,11 @@ const fixture = async (use: (f: Fixture) => Promise<void>) => {
       join(state, "state.json"),
       encodeStateFixture({
         version: 1,
-        data: { sources: [{ id: crypto.randomUUID(), canonicalPath: source }] },
+        // The fixture runs scripts, so it turns the scripts extension on as an operator does.
+        data: {
+          enabledExtensions: ["scripts"],
+          sources: [{ id: crypto.randomUUID(), canonicalPath: source }],
+        },
       }),
     );
     const run: Fixture["run"] = async (args, input) => {
@@ -227,13 +231,10 @@ describe("operator CLI execution", () => {
         ["script", "history", "clear"],
       ]) {
         const refused = await f.run(["--state-dir", typo, ...args]);
+        // Without state no extension is on, so the script commands are refused before any read.
         expect(refused.envelope).toMatchObject({
-          classification: "invalid-configuration",
-          diagnostics: [
-            {
-              message: `Tack state is absent at ${join(typo, "state.json")}. Run \`tack --state-dir ${typo} state init\` to initialize this exact directory.`,
-            },
-          ],
+          classification: "invalid-invocation",
+          diagnostics: [{ code: "extension-disabled" }],
         });
       }
       await expect(access(typo)).rejects.toThrow();
@@ -467,12 +468,12 @@ it("refuses a run against a mistyped state directory without creating it", () =>
     const typo = join(f.root, "stat");
     const refused = await f.run(["--state-dir", typo, "script", "run", "run", "--user"]);
     expect(refused.code).toBe(2);
+    // Without state no extension is on, so the run is refused before it reads anything.
     expect(refused.envelope).toMatchObject({
-      classification: "invalid-configuration",
-      diagnostics: [{ code: "state-not-initialized" }],
+      classification: "invalid-invocation",
+      diagnostics: [{ code: "extension-disabled" }],
       result: null,
     });
-    expect(refused.envelope.diagnostics[0]?.message).toContain("state init");
     await expect(access(typo)).rejects.toThrow();
   }));
 
@@ -792,7 +793,7 @@ it("round-trips normalized ownership across CLI restarts, roots, adapters, docs,
         data: {
           ...initial.data,
           enabledAdapters: ["codex", "cursor"],
-          enabledExtensions: ["docs"],
+          enabledExtensions: ["docs", "scripts"],
           projects: [{ name: "demo", gitCommonDirectory: join(f.root, "git"), roots }],
           choices: [
             {

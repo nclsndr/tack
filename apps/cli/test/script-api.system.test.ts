@@ -109,7 +109,11 @@ beforeAll(async () => {
     join(state, "state.json"),
     encodeStateFixture({
       version: 1,
-      data: { sources: [{ id: crypto.randomUUID(), canonicalPath: source }] },
+      // The fixture runs scripts, so it turns the scripts extension on as an operator does.
+      data: {
+        enabledExtensions: ["scripts"],
+        sources: [{ id: crypto.randomUUID(), canonicalPath: source }],
+      },
     }),
   );
 });

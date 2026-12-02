@@ -130,6 +130,11 @@ project. Each run gets a fresh worker, only the secrets the script declares, and
 history. Scripts are never linked into agent folders, so they need no sync.
 
 This guide adds the script `todo-report` to `~/agent-setup` and runs it in the project `app`.
+Scripts is an extension, so turn it on once for the machine first; it writes at once:
+
+```sh
+tack extension enable scripts
+```
 
 ## 1. Write the script
 

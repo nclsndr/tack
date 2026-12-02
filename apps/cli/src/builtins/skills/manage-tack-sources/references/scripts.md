@@ -67,7 +67,7 @@ Tack replaces every declared secret value with `<redacted>` in logs, results and
 
 ## Editor types
 
-Run `tack types --apply` in the source folder (or `tack types PATH --apply`). It writes `tack-env.d.ts`, the types of the API this Tack provides, and a `tsconfig.json` when the source has none, so the editor knows `@tackup/cli` and infers `args` and `secrets`. Commit both files, and run it again after upgrading Tack. An existing `tsconfig.json` is never changed: when it does not include `tack-env.d.ts`, the command warns (`types-stub-out-of-scope`) and you add it to `include`. Without `--apply`, it only previews.
+Run `tack types --apply` in the source folder (or `tack types PATH --apply`); it needs the scripts extension on, as `tack extension enable scripts` turns it. It writes `tack-env.d.ts`, the types of the API this Tack provides, and a `tsconfig.json` when the source has none, so the editor knows `@tackup/cli` and infers `args` and `secrets`. Commit both files, and run it again after upgrading Tack. An existing `tsconfig.json` is never changed: when it does not include `tack-env.d.ts`, the command warns (`types-stub-out-of-scope`) and you add it to `include`. Without `--apply`, it only previews.
 
 ## Dependencies and TypeScript
 

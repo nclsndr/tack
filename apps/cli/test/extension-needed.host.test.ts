@@ -175,6 +175,25 @@ it.layer(LiveTestLayer)("an extension a source needs while it is off", (test) =>
   );
 
   test.effect(
+    "leaves scripts and the run mode out of the root help while it is off, and lists them once on",
+    () =>
+      Effect.gen(function* () {
+        const { root, git, tack } = yield* fixture;
+        const rootHelp = runHost({
+          git,
+          args: ["--help", "--state-dir", `${root}/state`],
+          env: { HOME: root, NO_COLOR: "1" },
+        }).pipe(Effect.map(({ stdout }) => stdout));
+        yield* tack(["init"]);
+        expect(yield* rootHelp).not.toMatch(/\bscripts?\b|\btypes\b|\brun\b/i);
+        yield* tack(["extension", "enable", "scripts"]);
+        const on = yield* rootHelp;
+        expect(on).toMatch(/^ {2}run {10}executes a declared script$/m);
+        expect(on).toMatch(/\bscript run <reference>/);
+      }),
+  );
+
+  test.effect(
     "keeps its mounts while it is off, and leaves its part out of sync, status and doctor",
     () =>
       Effect.gen(function* () {

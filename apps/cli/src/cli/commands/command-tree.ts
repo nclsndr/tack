@@ -25,6 +25,8 @@ import { profileCommand } from "./profiles.ts";
 const extensionGroup = <Group>(owner: ExtensionId, group: Group) => ({ owner, group });
 
 const docsGroupCommand = extensionGroup("docs", groupCommand(docsList));
+const scriptGroupCommand = extensionGroup("scripts", parentCommand(scriptGroup));
+const typesLeafCommand = extensionGroup("scripts", leafCommand(types));
 
 /** The command tree for one set of enabled extensions: an off extension's commands are absent. */
 const makeTree = (enabled: ReadonlySet<ExtensionId>) =>
@@ -35,8 +37,8 @@ const makeTree = (enabled: ReadonlySet<ExtensionId>) =>
       checkCommand,
       doctorCommand,
       ...(enabled.has(docsGroupCommand.owner) ? [docsGroupCommand.group] : []),
-      parentCommand(scriptGroup),
-      leafCommand(types),
+      ...(enabled.has(scriptGroupCommand.owner) ? [scriptGroupCommand.group] : []),
+      ...(enabled.has(typesLeafCommand.owner) ? [typesLeafCommand.group] : []),
       ...sourceCommands,
       exploreCommand,
       profileCommand,
