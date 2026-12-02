@@ -1,10 +1,4 @@
-import {
-  type HistoryList,
-  type OperatorRunResult,
-  type OutcomeBuilders,
-  type OutcomeNotes,
-  type PayloadSchemas,
-} from "@tackup/definitions";
+import { type OutcomeBuilders, type OutcomeNotes, type PayloadSchemas } from "@tackup/definitions";
 import { Schema, SchemaAST } from "effect";
 import { statusPayload, type StatusReport } from "../../domain/status/status-schema.ts";
 import {
@@ -84,36 +78,63 @@ const kindOf = (schema: PayloadSchemas[PayloadSlot]): string | undefined => {
 };
 
 /**
- * The outcome builders of a built command: one per slot whose schema is led by a `kind`, which
- * fills that slot of a successful outcome with the fields it is given, led by that `kind`.
+ * The outcome of the slots a run reports: each slot led by its schema's `kind`, when it has one. A
+ * failure classifies the outcome and leads its diagnostics; otherwise a warning makes it partial,
+ * unless the notes say it does not.
+ */
+const reportOutcome = (
+  payloads: PayloadSchemas,
+  slots: { readonly [Slot in PayloadSlot]?: object },
+  notes: OutcomeNotes = {},
+): PublicOutcome => {
+  const warnings = notes.warnings ?? [];
+  const { failure } = notes;
+  return {
+    classification:
+      failure?.classification ??
+      (warnings.length === 0 || notes.partial === false ? "success" : "partial"),
+    diagnostics: [
+      ...(failure === undefined ? [] : [{ ...failure, severity: "error" as const }]),
+      ...warnings.map((warning) => ({ ...warning, severity: "warning" as const })),
+    ],
+    ...Object.fromEntries(
+      payloadSlots.flatMap((slot) => {
+        const fields = slots[slot];
+        const kind = kindOf(payloads[slot]);
+        return fields === undefined
+          ? []
+          : [[slot, toJson(kind === undefined ? fields : { kind, ...fields })]];
+      }),
+    ),
+  };
+};
+
+/**
+ * The outcome builders of a built command: one per slot its spec declares, which fills that slot
+ * with the fields it is given, led by the schema's `kind`, and `report` for several slots at once.
  */
 export const outcomeBuildersOf = <P extends PayloadSchemas>(
   payloads: P,
 ): OutcomeBuilders<P, PublicOutcome> =>
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- One builder per slot whose schema has a `kind`, which is what `OutcomeBuilders` lists.
-  Object.fromEntries(
-    payloadSlots.flatMap((slot) => {
-      const kind = kindOf(payloads[slot]);
-      return kind === undefined
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- One builder per declared slot, and `report`, which is what `OutcomeBuilders` lists.
+  Object.fromEntries([
+    ...payloadSlots.flatMap((slot) =>
+      payloads[slot] === undefined
         ? []
         : [
             [
               slot,
-              (fields: object, notes?: OutcomeNotes): PublicOutcome => ({
-                classification:
-                  notes === undefined || notes.warnings.length === 0 || notes.partial === false
-                    ? "success"
-                    : "partial",
-                diagnostics: (notes?.warnings ?? []).map((warning) => ({
-                  ...warning,
-                  severity: "warning",
-                })),
-                [slot]: toJson({ kind, ...fields }),
-              }),
+              (fields: object, notes?: OutcomeNotes) =>
+                reportOutcome(payloads, { [slot]: fields }, notes),
             ],
-          ];
-    }),
-  ) as OutcomeBuilders<P, PublicOutcome>;
+          ],
+    ),
+    [
+      "report",
+      (slots: { readonly [Slot in PayloadSlot]?: object }, notes?: OutcomeNotes) =>
+        reportOutcome(payloads, slots, notes),
+    ],
+  ]) as OutcomeBuilders<P, PublicOutcome>;
 
 type Declarations = typeof commandDeclarations;
 
@@ -542,42 +563,6 @@ export const withOutsidePendingDiagnostic = (
     ],
   };
 };
-
-/** Presents one script run; a failed run keeps its run-outcome code and its full result. */
-export const scriptRunOutcome = (result: OperatorRunResult): PublicOutcome => ({
-  classification: result.outcome.classification,
-  diagnostics:
-    result.outcome.classification === "success"
-      ? []
-      : [
-          {
-            code: result.outcome.code,
-            message: result.outcome.message,
-            severity: "error",
-            details: {
-              stage: result.outcome.stage,
-              ...(result.outcome.details === undefined ? {} : { outcome: result.outcome.details }),
-            },
-          },
-        ],
-  result: toJson(payloadAs("script-run", "result", result)),
-});
-
-/** Presents one history page, partial when some retained records could not be read. */
-export const historyListOutcome = (list: HistoryList): PublicOutcome => ({
-  ...partialWhen(
-    list.issues.length > 0
-      ? [
-          {
-            code: "history-partial",
-            details: { skipped: list.issues.length },
-            message: "Some retained run records could not be read; see the result issues.",
-          },
-        ]
-      : [],
-  ),
-  result: toJson(payloadAs("script-history-list", "result", list)),
-});
 
 /**
  * Presents the health report. A warning or a skip is a normal finding and succeeds; any failed

@@ -21,6 +21,6 @@ type RouteFailure =
 export const hostFailureOf = (error: RouteFailure): HostFailure =>
   Effect.runSync(
     Effect.flip(
-      withScriptFailures(withDocsFailures(Effect.fail(error)).pipe(Effect.mapError(asHostFailure))),
+      withScriptFailures(withDocsFailures(Effect.fail(error))).pipe(Effect.mapError(asHostFailure)),
     ),
   );

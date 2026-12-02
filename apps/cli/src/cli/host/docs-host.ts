@@ -1,5 +1,10 @@
-import type { DocsCatalogView, DocsHost, DocsStateReader, StateHandle } from "@tackup/definitions";
-import { Effect } from "effect";
+import {
+  type DocsCatalogView,
+  DocsHost,
+  type DocsStateReader,
+  type StateHandle,
+} from "@tackup/definitions";
+import { Effect, Layer } from "effect";
 import { managedMountsOf, mountLink, type MountLink } from "../../domain/links/mount-schema.ts";
 import { requireDefaultSelection } from "../../domain/profiles/profile-application.ts";
 import { projectLifecycle } from "../../domain/projects/project-schema.ts";
@@ -75,102 +80,106 @@ const linkOf = (mount: Parameters<DocsStateReader["mountParents"]>[0]): MountLin
 });
 
 /**
- * The core's side of the docs host, built inside one run so that every answer reads that run's
- * services, its state snapshot included.
+ * The core's side of the docs host. Every answer runs in the context of the run that asks it,
+ * so it reads that run's services, its state snapshot included.
  */
-export const makeDocsHost = Effect.gen(function* () {
-  const context =
-    yield* Effect.context<Effect.Services<ReturnType<typeof readInvocationSnapshot>>>();
-  const inRun = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- The run's context holds every core service the host's answers read.
-    Effect.provideContext(effect as Effect.Effect<A, E>, context);
-  const readerOf = (
-    state: State,
-    catalog: Effect.Effect<Catalog, never, unknown>,
-  ): DocsStateReader => ({
-    projects: state.data.projects.map((project) => ({
-      ...slotProjectOf(state, "docs", project),
-      active: projectLifecycle(project) === "active",
-    })),
-    sources: state.data.sources.map((source) => ({
-      id: source.id,
-      canonicalPath: source.canonicalPath,
-    })),
-    mounts: managedMountsOf(state.data.links).map((mount) => ({
-      projectName: mount.projectName,
-      root: mount.root,
-      resource: {
-        sourceRegistrationId: mount.resource.sourceRegistrationId,
-        name: mount.resource.name,
-      },
-      destinationPath: mount.destinationPath,
-      sourceDirectoryPath: mount.sourceDirectoryPath,
-    })),
-    catalog: inRun(Effect.map(catalog, docsCatalogView)),
-    containingRoot: (cwd, projectName) =>
-      inRun(
-        resolveContainingRoot(state, cwd, projectName === undefined ? {} : { projectName }),
-      ).pipe(
-        Effect.map(({ canonicalCwd, containing }) => ({
-          canonicalCwd,
-          ...(containing === undefined
-            ? {}
-            : { containing: { projectName: containing.projectName, root: containing.root } }),
-        })),
-      ),
-    projectNotFound: (projectName, canonicalCwd) =>
-      projectName === undefined
-        ? bareSelectionRefusal(["project"], canonicalCwd)
-        : new ProjectNotFoundError({ code: "project-not-found", projectName }),
-    refuseFixed: (projectName) => requireDefaultSelection(state, { _tag: "project", projectName }),
-    mountStatus: (projectName, requestsOf) =>
-      inRun(
-        Effect.flatMap(catalog, (resolved) =>
-          planRequestedMounts(state, resolved, { projectName }, "docs", requestsOf),
-        ),
-      ).pipe(
-        Effect.map((plan) =>
-          plan.actions.map((action) => ({
-            resource: {
-              sourceRegistrationId: action.evidence.resource.sourceRegistrationId,
-              name: action.evidence.resource.name,
-            },
-            destinationPath: action.evidence.destinationPath,
-            action: action.action,
-            ...(action.action === "conflict" ? { message: action.message } : {}),
+export const DocsHostLive = Layer.succeed(
+  DocsHost,
+  (() => {
+    const inRun = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- An extension asks its host only inside a core run, whose context holds every core service an answer reads.
+      effect as Effect.Effect<A, E>;
+    const readerOf = (
+      state: State,
+      catalog: Effect.Effect<Catalog, never, unknown>,
+    ): DocsStateReader => ({
+      projects: state.data.projects.map((project) => ({
+        ...slotProjectOf(state, "docs", project),
+        active: projectLifecycle(project) === "active",
+      })),
+      sources: state.data.sources.map((source) => ({
+        id: source.id,
+        canonicalPath: source.canonicalPath,
+      })),
+      mounts: managedMountsOf(state.data.links).map((mount) => ({
+        projectName: mount.projectName,
+        root: mount.root,
+        resource: {
+          sourceRegistrationId: mount.resource.sourceRegistrationId,
+          name: mount.resource.name,
+        },
+        destinationPath: mount.destinationPath,
+        sourceDirectoryPath: mount.sourceDirectoryPath,
+      })),
+      catalog: inRun(Effect.map(catalog, docsCatalogView)),
+      containingRoot: (cwd, projectName) =>
+        inRun(
+          resolveContainingRoot(state, cwd, projectName === undefined ? {} : { projectName }),
+        ).pipe(
+          Effect.map(({ canonicalCwd, containing }) => ({
+            canonicalCwd,
+            ...(containing === undefined
+              ? {}
+              : { containing: { projectName: containing.projectName, root: containing.root } }),
           })),
         ),
-      ),
-    mountParents: (mount) =>
-      inRun(checkDocsParents(mountLink(linkOf(mount)), false)).pipe(
-        Effect.asVoid,
-        Effect.mapError((error) => ({ message: error.message })),
-      ),
-    mountLinked: (mount) =>
-      inRun(
-        Effect.flatMap(observeDestination(mount.destinationPath), (observation) =>
-          classifyDestination(observation, mountLink(linkOf(mount))),
+      projectNotFound: (projectName, canonicalCwd) =>
+        projectName === undefined
+          ? bareSelectionRefusal(["project"], canonicalCwd)
+          : new ProjectNotFoundError({ code: "project-not-found", projectName }),
+      refuseFixed: (projectName) =>
+        requireDefaultSelection(state, { _tag: "project", projectName }),
+      mountStatus: (projectName, requestsOf) =>
+        inRun(
+          Effect.flatMap(catalog, (resolved) =>
+            planRequestedMounts(state, resolved, { projectName }, "docs", requestsOf),
+          ),
+        ).pipe(
+          Effect.map((plan) =>
+            plan.actions.map((action) => ({
+              resource: {
+                sourceRegistrationId: action.evidence.resource.sourceRegistrationId,
+                name: action.evidence.resource.name,
+              },
+              destinationPath: action.evidence.destinationPath,
+              action: action.action,
+              ...(action.action === "conflict" ? { message: action.message } : {}),
+            })),
+          ),
         ),
-      ).pipe(Effect.map((claim) => claim === "linked")),
-  });
-  return {
-    read: (handle) =>
-      inRun(readInvocationSnapshot(optionsOf(handle))).pipe(
-        Effect.map((snapshot) => readerOf(snapshot.state, snapshot.catalog)),
-      ),
-    mutate: (handle, change) =>
-      inRun(
-        mutateState(optionsOf(handle), (state) =>
-          Effect.gen(function* () {
-            const snapshot = yield* makeCommandSnapshot(state);
-            const { projectName, slice, value } = yield* change(readerOf(state, snapshot.catalog));
-            return { state: withProjectSlice(state, projectName, "docs", slice), value };
-          }),
+      mountParents: (mount) =>
+        inRun(checkDocsParents(mountLink(linkOf(mount)), false)).pipe(
+          Effect.asVoid,
+          Effect.mapError((error) => ({ message: error.message })),
         ),
-      ),
-    requireReaderPayload: () => inRun(requireReaderPayload()),
-    interactive: () => inRun(Effect.map(TerminalContext, interactiveAllowed)),
-    stateDirectory: (handle) => inRun(resolveStateDirectory(optionsOf(handle))),
-    lock: (path) => inRun(acquireExclusiveLock(path, processLockProtocol)),
-  } satisfies DocsHost["Service"];
-});
+      mountLinked: (mount) =>
+        inRun(
+          Effect.flatMap(observeDestination(mount.destinationPath), (observation) =>
+            classifyDestination(observation, mountLink(linkOf(mount))),
+          ),
+        ).pipe(Effect.map((claim) => claim === "linked")),
+    });
+    return {
+      read: (handle) =>
+        inRun(readInvocationSnapshot(optionsOf(handle))).pipe(
+          Effect.map((snapshot) => readerOf(snapshot.state, snapshot.catalog)),
+        ),
+      mutate: (handle, change) =>
+        inRun(
+          mutateState(optionsOf(handle), (state) =>
+            Effect.gen(function* () {
+              const snapshot = yield* makeCommandSnapshot(state);
+              const { projectName, slice, value } = yield* change(
+                readerOf(state, snapshot.catalog),
+              );
+              return { state: withProjectSlice(state, projectName, "docs", slice), value };
+            }),
+          ),
+        ),
+      requireReaderPayload: () => inRun(requireReaderPayload()),
+      interactive: () => inRun(Effect.map(TerminalContext, interactiveAllowed)),
+      stateDirectory: (handle) => inRun(resolveStateDirectory(optionsOf(handle))),
+      lock: (path) => inRun(acquireExclusiveLock(path, processLockProtocol)),
+    } satisfies DocsHost["Service"];
+  })(),
+);

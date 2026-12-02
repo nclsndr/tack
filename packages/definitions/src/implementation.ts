@@ -1,5 +1,6 @@
 import type { Effect, Option, Schema } from "effect";
 import type { AnySpec, InputOf, PayloadSchemas } from "./command.ts";
+import type { failureClassifications } from "./failure.ts";
 
 /**
  * The types a host gives every command implementation. The core is the host: it names where a run
@@ -22,13 +23,21 @@ export type Host = {
   readonly style: unknown;
 };
 
-/** The envelope slots whose schema is led by a `kind` literal, which the outcome builders fill. */
-type KindedSlot<P extends PayloadSchemas> = {
-  readonly [Slot in keyof P]-?: P[Slot] extends {
-    readonly fields: { readonly kind: Schema.Literal<string> };
-  }
-    ? Slot
+/**
+ * The fields one slot's builder takes: the payload, without the `kind` literal that leads it, which
+ * the builder adds from the schema.
+ */
+type SlotFields<Payload> = Payload extends {
+  readonly fields: { readonly kind: Schema.Literal<string> };
+}
+  ? Omit<Schema.Schema.Type<Payload>, "kind">
+  : Payload extends Schema.Top
+    ? Schema.Schema.Type<Payload>
     : never;
+
+/** The envelope slots a spec declares a schema for. */
+type DeclaredSlot<P extends PayloadSchemas> = {
+  readonly [Slot in keyof P]-?: undefined extends P[Slot] ? never : Slot;
 }[keyof P];
 
 /** One warning a run reports beside its payload. */
@@ -39,20 +48,34 @@ export type OutcomeWarning = {
   readonly details?: { readonly [key: string]: Schema.Json };
 };
 
-/** What a run reports beside its payload: its warnings, and whether they make it partial. */
+/**
+ * What a run reports beside its payload: its warnings, whether they make it partial, and the
+ * failure of a run that still reports its payload, such as a script run that ended with an error.
+ */
 export type OutcomeNotes = {
-  readonly warnings: ReadonlyArray<OutcomeWarning>;
+  readonly warnings?: ReadonlyArray<OutcomeWarning>;
   /** Whether a warning makes the run partial; absent, it does. */
   readonly partial?: boolean;
+  readonly failure?: {
+    readonly classification: (typeof failureClassifications)[number];
+    readonly code: string;
+    readonly message: string;
+    readonly details?: { readonly [key: string]: Schema.Json };
+  };
 };
 
 /**
- * One builder per kinded slot of a spec: it takes every field of the slot's payload but `kind`,
- * which the builder adds from the schema, and the run's notes. Without a warning, the run succeeds.
+ * One builder per slot the spec declares, and `report` for several slots at once, such as a
+ * preview and its application. Without a warning or a failure, the run succeeds.
  */
 export type OutcomeBuilders<P extends PayloadSchemas, Outcome> = {
-  readonly [Slot in KindedSlot<P>]: (
-    fields: Omit<Schema.Schema.Type<NonNullable<P[Slot]>>, "kind">,
+  readonly [Slot in DeclaredSlot<P>]: (
+    fields: SlotFields<P[Slot]>,
+    notes?: OutcomeNotes,
+  ) => Outcome;
+} & {
+  readonly report: (
+    slots: { readonly [Slot in DeclaredSlot<P>]?: SlotFields<P[Slot]> },
     notes?: OutcomeNotes,
   ) => Outcome;
 };

@@ -195,7 +195,10 @@ chmodSync(join(cliDist, "main.js"), 0o755);
 cpSync(join(checkout, "packages/reader/src/visuals.tsx"), join(cliDist, "reader/visuals.tsx"));
 cpSync(join(checkout, "apps/cli/src/builtins"), join(cliDist, "builtins"), { recursive: true });
 writeFileSync(join(cliDist, "script.d.ts"), scriptApiDeclarations);
-writeFileSync(join(cliDist, "tack-env.d.ts"), typesStub(version));
+writeFileSync(
+  join(cliDist, "tack-env.d.ts"),
+  typesStub({ packageName, declarations: scriptApiDeclarations, version }),
+);
 
 const docs = join(output, "docs");
 const docsDist = join(docs, "dist");

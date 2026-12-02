@@ -1,17 +1,19 @@
 import { Effect } from "effect";
-import { type NextCommand, plural, skippedCheck, type SlotDoctorCheck } from "@tackup/definitions";
-import type { StateOptions } from "../../services/state-store.ts";
+import {
+  type NextCommand,
+  plural,
+  skippedCheck,
+  type SlotDoctorCheck,
+  type StateHandle,
+} from "@tackup/definitions";
 import { listScriptHistory } from "./execution.ts";
 
 /**
  * The retained script runs: a record that cannot be read warns and names `tack script history`,
  * which lists it; a history that cannot be listed fails; without any record the check is skipped.
  */
-export const scriptsCheck = Effect.fnUntraced(function* (
-  stateOptions: StateOptions,
-  next: NextCommand,
-) {
-  const listed = yield* listScriptHistory(stateOptions, { limit: 1 }).pipe(
+export const scriptsCheck = Effect.fnUntraced(function* (state: StateHandle, next: NextCommand) {
+  const listed = yield* listScriptHistory(state, { limit: 1 }).pipe(
     Effect.map((history) => ({ history })),
     Effect.catchTag("ExecutionError", (error) => Effect.succeed({ error })),
   );

@@ -144,7 +144,7 @@ const routeOf = <S extends AnySpec>({
     run: (invocation: Invocation, stateOptions: StateOptions) =>
       implementation.run(inputOf<S>(invocation), {
         stateOptions,
-        outcome: outcomeBuildersOf(spec.payloads),
+        outcome: outcomeBuildersOf<S["payloads"]>(spec.payloads),
       }),
   };
   return implementation.stateless === true

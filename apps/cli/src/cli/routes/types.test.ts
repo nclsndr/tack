@@ -4,6 +4,7 @@ import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { renderHuman } from "../human/render.ts";
 import { makeStyle } from "../human/style.ts";
 import { createPublicEnvelope, type PublicOutcome } from "../envelope/public-outcome.ts";
+import { outcomeForError } from "../envelope/errors.ts";
 import { routeOutcome } from "./route.test-support.ts";
 import { routes, views } from "./index.ts";
 
@@ -72,7 +73,7 @@ it.layer(LiveTestLayer)("types route", (test) => {
   test.effect("refuses a folder that is not a source", () =>
     Effect.gen(function* () {
       const { path, root, types, render } = yield* scene;
-      const outcome = yield* types(true, path.join(root, "missing"));
+      const outcome = outcomeForError(yield* Effect.flip(types(true, path.join(root, "missing"))));
       expect(outcome).toMatchObject({
         classification: "invalid-configuration",
         diagnostics: [{ code: "types-not-a-source" }],

@@ -1,26 +1,30 @@
-import { Effect } from "effect";
+import { Effect, type FileSystem, type Path } from "effect";
+import {
+  ExtensionFailure,
+  type ExtensionHost,
+  implementFor,
+  ScriptsHost,
+  types,
+  type TypesPlan,
+  type ViewKit,
+} from "@tackup/definitions";
 import {
   TypesTargetError,
   typesStubName,
   writeTypes,
 } from "../../features/execution/script-types.ts";
-import { tackVersion } from "../../version.ts";
-import { toJson } from "../envelope/outcomes.ts";
-import { types, type TypesPlan } from "@tackup/definitions";
 import { typesViews } from "../human/types-view.ts";
-import { viewKit } from "../human/view-kit.ts";
-import { implement } from "./route.ts";
 
-const { typesView } = typesViews(viewKit);
+/** Pairs the `types` spec with its implementation, for the core as the scripts extension's host. */
+const implement = implementFor<ExtensionHost<ScriptsHost | FileSystem.FileSystem | Path.Path>>();
 
 /** A warning when the source's own `tsconfig.json` may leave the stub out of the editor's project. */
-const scopeDiagnostics = (plan: TypesPlan) =>
+const scopeWarnings = (plan: TypesPlan) =>
   plan.inScope === true
     ? []
     : [
         {
           code: "types-stub-out-of-scope",
-          severity: "warning" as const,
           message:
             plan.inScope === false
               ? `tsconfig.json does not include ${typesStubName}. Add "${typesStubName}" to its "include" list, or the editor will not know the "@tackup/cli" import.`
@@ -29,33 +33,31 @@ const scopeDiagnostics = (plan: TypesPlan) =>
         },
       ];
 
-/** `tack types`: editor types for a source's scripts. */
-export const typesCommand = implement(types, {
-  stateless: true,
-  view: typesView,
-  run: ({ path, apply }) =>
-    writeTypes(path ?? ".", tackVersion, apply).pipe(
-      Effect.map((plan) => {
-        const diagnostics = scopeDiagnostics(plan);
-        return {
-          classification: diagnostics.length === 0 ? ("success" as const) : ("partial" as const),
-          diagnostics,
-          plan: toJson(plan),
-          ...(apply ? { applied: toJson(plan) } : {}),
-        };
-      }),
-      Effect.catchTag("TypesTargetError", (error: TypesTargetError) =>
-        Effect.succeed({
-          classification: "invalid-configuration" as const,
-          diagnostics: [
-            {
-              code: "types-not-a-source",
-              severity: "error" as const,
-              message: `${error.directory} has no tack.yaml. Run tack types in a source folder, or pass its path.`,
-              details: { directory: error.directory },
-            },
-          ],
-        }),
+/** `tack types`: editor types for a source's scripts, with its text view over the core's kit. */
+export const typesCommand = (kit: ViewKit) => {
+  const { typesView } = typesViews(kit);
+  return implement(types, {
+    stateless: true,
+    view: typesView,
+    run: ({ path, apply }, { outcome }) =>
+      Effect.gen(function* () {
+        const plan = yield* writeTypes(path ?? ".", (yield* ScriptsHost).scriptApi, apply);
+        return outcome.report(apply ? { plan, applied: plan } : { plan }, {
+          warnings: scopeWarnings(plan),
+        });
+      }).pipe(
+        Effect.catchIf(
+          (error): error is TypesTargetError => error instanceof TypesTargetError,
+          (error) =>
+            Effect.fail(
+              new ExtensionFailure({
+                classification: "invalid-configuration",
+                code: "types-not-a-source",
+                message: `${error.directory} has no tack.yaml. Run tack types in a source folder, or pass its path.`,
+                details: { directory: error.directory },
+              }),
+            ),
+        ),
       ),
-    ),
-});
+  });
+};

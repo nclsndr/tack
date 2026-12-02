@@ -7,14 +7,10 @@ import {
   ExecutionWorker,
   RunHistory,
 } from "../../services/execution-platform.ts";
-import { resolveStateDirectory, type StateOptions } from "../../services/state-store.ts";
-import { type State } from "../../domain/state/state-schema.ts";
-import type { PreviewOrApplied } from "../../domain/plan-and-apply.ts";
-import { readInvocationSnapshot, resolveInvocationCatalog } from "../snapshot/command-snapshot.ts";
-import { isEntryOfKind, resourceAddressIdentity } from "../../domain/sources/catalog-schema.ts";
-import { resolveContainingRoot, selectTargets } from "../projects/project.ts";
-import { compareCodeUnits } from "../../domain/identity/ordering.ts";
 import {
+  compareCodeUnits,
+  ScriptsHost,
+  type StateHandle,
   HistoryClearApplicationSchema,
   HistoryClearPlanSchema,
   type HistoryList,
@@ -68,30 +64,28 @@ const targetFlags = "Choose a target with --project <name>, --root <path>, or --
  * exactly. Each refusal names the input to change and carries it in `details`.
  */
 const resolveRunTarget = Effect.fnUntraced(function* (
-  state: State,
-  stateOptions: StateOptions,
+  state: StateHandle,
   request: OperatorRunRequest,
 ) {
+  const host = yield* ScriptsHost;
   const path = yield* Path.Path;
   const selector = request.selector;
   if (selector._tag !== "bare") {
     const projectName = selector._tag === "project" ? selector.projectName : undefined;
-    const selection = yield* selectTargets(state, stateOptions, {
-      cwd: path.resolve("."),
-      selector,
-    }).pipe(
-      Effect.mapError((error) =>
-        error._tag === "ProjectNotFoundError"
-          ? executionError(
-              "resolution",
-              "run_project_not_registered",
-              `Project "${error.projectName}" is not registered. ${inspectHint}`,
-              { projectName: error.projectName },
-            )
-          : error,
-      ),
-    );
-    const targets = selection.targets.filter((candidate) => candidate._tag !== "pending-removal");
+    const targets = yield* host
+      .selectTargets(state, selector, path.resolve("."))
+      .pipe(
+        Effect.mapError((error) =>
+          error._tag === "ProjectNotFoundError" && projectName !== undefined
+            ? executionError(
+                "resolution",
+                "run_project_not_registered",
+                `Project "${projectName}" is not registered. ${inspectHint}`,
+                { projectName },
+              )
+            : error,
+        ),
+      );
     const scope = projectName === undefined ? "The run target" : `Project "${projectName}"`;
     const projectDetails = projectName === undefined ? {} : { projectName };
     const [selected] = targets;
@@ -113,7 +107,7 @@ const resolveRunTarget = Effect.fnUntraced(function* (
   }
   const explicit = request.root !== undefined;
   const lookup = path.resolve(request.root ?? request.cwd ?? ".");
-  const { canonicalCwd, containing } = yield* resolveContainingRoot(state, lookup).pipe(
+  const { canonicalCwd, containing } = yield* host.containingRoot(state, lookup).pipe(
     Effect.mapError((error) => {
       if (error._tag !== "TargetSelectionError") return error;
       return explicit === true
@@ -164,27 +158,17 @@ const resolveRunTarget = Effect.fnUntraced(function* (
  * dependencies are installed.
  */
 const declaredScript = Effect.fnUntraced(function* (
-  stateOptions: StateOptions,
+  state: StateHandle,
   address: OperatorRunRequest["address"],
 ) {
   const platform = yield* ExecutionWorker;
-  const catalog = yield* resolveInvocationCatalog(stateOptions);
-  const identity = resourceAddressIdentity(address);
-  const duplicates = catalog.quarantined.some(
-    (entry) =>
-      entry.address !== undefined &&
-      resourceAddressIdentity(entry.address) === identity &&
-      entry.code === "resource-address-duplicate",
-  );
-  if (duplicates === true)
+  const { duplicated, entries } = yield* (yield* ScriptsHost).scriptsAt(state, address);
+  if (duplicated === true)
     return yield* executionError(
       "resolution",
       "script_address_ambiguous",
       "More than one source declares the exact script address.",
     );
-  const entries = catalog.entries
-    .filter((entry) => isEntryOfKind(entry, "script"))
-    .filter((entry) => resourceAddressIdentity(entry.address) === identity);
   const entry = entries.length === 1 ? entries[0] : undefined;
   if (entry === undefined)
     return yield* executionError(
@@ -202,7 +186,7 @@ const declaredScript = Effect.fnUntraced(function* (
  * resolution or executable work.
  */
 const runWithCancellation = Effect.fnUntraced(function* (
-  stateOptions: StateOptions,
+  state: StateHandle,
   request: OperatorRunRequest,
   cancellation: import("../../services/execution-platform.ts").RunCancellation,
 ) {
@@ -210,11 +194,9 @@ const runWithCancellation = Effect.fnUntraced(function* (
   const history = yield* RunHistory;
   const random = yield* SecureRandom.SecureRandom;
   const runId = yield* random.uuidV4();
-  const stateDirectory = yield* resolveStateDirectory(stateOptions);
-  const observedState = yield* readInvocationSnapshot(stateOptions).pipe(
-    Effect.map((snapshot) => snapshot.state),
-    Effect.result,
-  );
+  const host = yield* ScriptsHost;
+  const stateDirectory = yield* host.stateDirectory(state);
+  const observedState = yield* Effect.result(host.requireState(state));
   if (observedState._tag === "Failure" && observedState.failure._tag === "StateNotInitializedError")
     return emptyResult(
       runId,
@@ -263,13 +245,10 @@ const runWithCancellation = Effect.fnUntraced(function* (
         "The run timeout must be a positive duration.",
       );
     originalInput = yield* platform.input(request, cancellation.signal);
-    const selected: RunTarget = yield* resolveRunTarget(
-      yield* Effect.fromResult(observedState),
-      stateOptions,
-      request,
-    );
+    yield* Effect.fromResult(observedState);
+    const selected: RunTarget = yield* resolveRunTarget(state, request);
     target = Schema.decodeUnknownSync(Schema.Json)(selected);
-    const entry = yield* declaredScript(stateOptions, request.address);
+    const entry = yield* declaredScript(state, request.address);
     if (interrupted() === true)
       return emptyResult(
         runId,
@@ -319,12 +298,12 @@ const runWithCancellation = Effect.fnUntraced(function* (
 
 /** Records and executes a run while owning operator cancellation through terminal history. */
 export const runOperatorScript = Effect.fn("execution.runOperatorScript")(function* (
-  stateOptions: StateOptions,
+  state: StateHandle,
   request: OperatorRunRequest,
 ) {
   return yield* Effect.acquireUseRelease(
     Effect.flatMap(ExecutionWorker, (platform) => platform.cancellation()),
-    (cancellation) => runWithCancellation(stateOptions, request, cancellation),
+    (cancellation) => runWithCancellation(state, request, cancellation),
     (cancellation) => Effect.sync(() => cancellation.close()),
   );
 });
@@ -337,13 +316,13 @@ const describeTimeoutMs = 15_000;
  * and secrets, with its catalog description and file. The script's `run` never starts.
  */
 export const describeScript = Effect.fn("execution.describeScript")(function* (
-  stateOptions: StateOptions,
+  state: StateHandle,
   address: OperatorRunRequest["address"],
 ) {
   const platform = yield* ExecutionWorker;
   const random = yield* SecureRandom.SecureRandom;
-  const stateDirectory = yield* initializedStateDirectory(stateOptions);
-  const entry = yield* declaredScript(stateOptions, address);
+  const stateDirectory = yield* initializedStateDirectory(state);
+  const entry = yield* declaredScript(state, address);
   const runId = yield* random.uuidV4();
   const executed = yield* Effect.acquireUseRelease(
     platform.cancellation(),
@@ -383,9 +362,10 @@ export class HistoryNotFoundError extends Schema.TaggedError<HistoryNotFoundErro
 ) {}
 
 /** Resolves history storage only for initialized state, so a mistyped state directory fails. */
-const initializedStateDirectory = Effect.fnUntraced(function* (stateOptions: StateOptions) {
-  yield* readInvocationSnapshot(stateOptions);
-  return yield* resolveStateDirectory(stateOptions);
+const initializedStateDirectory = Effect.fnUntraced(function* (state: StateHandle) {
+  const host = yield* ScriptsHost;
+  yield* host.requireState(state);
+  return yield* host.stateDirectory(state);
 });
 
 const newestFirst = (left: HistorySummary, right: HistorySummary) =>
@@ -396,14 +376,12 @@ const newestFirst = (left: HistorySummary, right: HistorySummary) =>
  * Unreadable or invalid record files are skipped and reported as issues.
  */
 export const listScriptHistory = Effect.fn("execution.listScriptHistory")(function* (
-  stateOptions: StateOptions,
+  state: StateHandle,
   page: { readonly limit?: number; readonly offset?: number } = {},
 ) {
   const limit = page.limit ?? historyListBounds.defaultLimit;
   const offset = page.offset ?? 0;
-  const scanned = yield* (yield* RunHistory).listHistory(
-    yield* initializedStateDirectory(stateOptions),
-  );
+  const scanned = yield* (yield* RunHistory).listHistory(yield* initializedStateDirectory(state));
   const runs = [...scanned.runs].sort(newestFirst).slice(offset, offset + limit);
   return {
     runs,
@@ -416,29 +394,29 @@ export const listScriptHistory = Effect.fn("execution.listScriptHistory")(functi
 });
 /** Reads one retained run with bounded local diagnostic evidence. */
 export const showScriptHistory = Effect.fn("execution.showScriptHistory")(function* (
-  stateOptions: StateOptions,
+  state: StateHandle,
   runId: string,
 ) {
   const record = yield* (yield* RunHistory).showHistory(
-    yield* initializedStateDirectory(stateOptions),
+    yield* initializedStateDirectory(state),
     runId,
   );
   if (record === undefined) return yield* new HistoryNotFoundError({ runId });
   return record;
 });
 /** A history clear preview, plus its application when one ran. */
-type HistoryClearExecution = PreviewOrApplied<
-  typeof HistoryClearPlanSchema.Type,
-  typeof HistoryClearApplicationSchema.Type
->;
+type HistoryClearExecution = {
+  readonly plan: typeof HistoryClearPlanSchema.Type;
+  readonly applied?: typeof HistoryClearApplicationSchema.Type;
+};
 
 /** Previews the retained record count, then removes every record file when explicitly applied. */
 export const clearScriptHistory = Effect.fn("execution.clearScriptHistory")(function* (
-  stateOptions: StateOptions,
+  state: StateHandle,
   apply = false,
 ) {
   const history = yield* RunHistory;
-  const directory = yield* initializedStateDirectory(stateOptions);
+  const directory = yield* initializedStateDirectory(state);
   const plan = {
     kind: HistoryClearPlanSchema.fields.kind.literal,
     count: yield* history.countHistory(directory),

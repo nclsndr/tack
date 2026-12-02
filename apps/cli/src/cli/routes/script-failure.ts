@@ -1,4 +1,4 @@
-import { ExtensionFailure } from "@tackup/definitions";
+import { ExtensionFailure, type HostError } from "@tackup/definitions";
 import { Effect, Predicate } from "effect";
 import type { HistoryNotFoundError } from "../../features/execution/execution.ts";
 import type { ExecutionError } from "../../services/execution-platform.ts";
@@ -31,15 +31,11 @@ const scriptFailure = (error: ScriptRunError): ExtensionFailure =>
         details: { runId: error.runId },
       });
 
-/** Ends a script run with an {@link ExtensionFailure} in place of each failure scripts own. */
-export const withScriptFailures = <A, E, R>(
-  run: Effect.Effect<A, E, R>,
-): Effect.Effect<A, Exclude<E, ScriptRunError> | ExtensionFailure, R> =>
-  run.pipe(
-    Effect.mapError((error) =>
-      isScriptRunError(error)
-        ? scriptFailure(error)
-        : // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- The guard above removed every script failure.
-          (error as Exclude<E, ScriptRunError>),
-    ),
-  );
+/**
+ * Ends a script run with an {@link ExtensionFailure} in place of each failure scripts own, and
+ * passes on what its host raised as it is.
+ */
+export const withScriptFailures = <A, R>(
+  run: Effect.Effect<A, ScriptRunError | HostError, R>,
+): Effect.Effect<A, ExtensionFailure | HostError, R> =>
+  run.pipe(Effect.mapError((error) => (isScriptRunError(error) ? scriptFailure(error) : error)));

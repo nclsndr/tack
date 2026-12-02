@@ -165,7 +165,7 @@ const safeFields = (error: object, omit: ReadonlyArray<string> = []): Details =>
 const listProjects = invocation("project-list");
 
 /** The message for a project name that no registration has. */
-export const notRegistered = (projectName: string) =>
+const notRegistered = (projectName: string) =>
   `Project "${projectName}" is not registered. Run \`${argvLine(listProjects)}\` to list registered projects and roots.`;
 
 const storageFailureMessage = "Tack could not safely access persisted data.";

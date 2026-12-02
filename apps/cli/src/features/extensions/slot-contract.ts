@@ -3,6 +3,7 @@ import type {
   ExtensionId,
   ExtensionSlots as ExtensionSlotsWith,
   PageRule as PageRuleWith,
+  ScriptsHost,
 } from "@tackup/definitions";
 import type { FileSystem, Path } from "effect";
 import type { Destination } from "../../services/destination.ts";
@@ -17,6 +18,7 @@ type SlotServices =
   | FileSystem.FileSystem
   | Path.Path
   | DocsHost
+  | ScriptsHost
   | Destination
   | RunHistory
   | Source

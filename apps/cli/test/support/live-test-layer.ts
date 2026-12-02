@@ -1,6 +1,6 @@
 import { BunCrypto, BunServices } from "@effect/platform-bun";
-import { DocsHost } from "@tackup/definitions";
-import { makeDocsHost } from "../../src/cli/host/docs-host.ts";
+import { DocsHostLive } from "../../src/cli/host/docs-host.ts";
+import { ScriptsHostLive } from "../../src/cli/host/scripts-host.ts";
 import { Effect, FileSystem, Layer, Path } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { Destination } from "../../src/services/destination.ts";
@@ -60,7 +60,7 @@ const PlatformTestLayer = Layer.mergeAll(
 ).pipe(Layer.provideMerge(Layer.mergeAll(BunServices.layer, BunCrypto.layerSecureRandom)));
 
 /** Supplies the live platform plus feature-facing adapters for integration-focused tests. */
-export const LiveTestLayer = Layer.effect(DocsHost, makeDocsHost).pipe(
+export const LiveTestLayer = Layer.mergeAll(DocsHostLive, ScriptsHostLive).pipe(
   Layer.provideMerge(PlatformTestLayer),
 );
 
@@ -74,8 +74,6 @@ export const provideTestFileSystem = <A, E, R>(
     const path = yield* Path.Path;
 
     return yield* effect.pipe(
-      // The docs host answers from the services it was made in, so it is made again over them.
-      Effect.provideServiceEffect(DocsHost, makeDocsHost),
       Effect.provideService(Destination, makeDestinationService(fileSystem, path)),
       Effect.provideService(Source, makeSourceService(random, fileSystem, path)),
       Effect.provideService(StateStore, makeStateStoreService(random, fileSystem, path)),

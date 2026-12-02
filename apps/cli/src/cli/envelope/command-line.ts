@@ -22,21 +22,7 @@ export const invocation = (
 export const commandLine = (command: CommandName, ...words: ReadonlyArray<string>): string =>
   argvLine(invocation(command, ...words));
 
-/**
- * The flags that select the same place again: `--project NAME` for anything that names a project
- * (a selector, a choice namespace or a link target), `--user`, `--all`, or none for a bare selector.
- */
-export const selectorFlags = (selector: {
-  readonly _tag: string;
-  readonly projectName?: string;
-}): ReadonlyArray<string> =>
-  selector.projectName !== undefined
-    ? ["--project", selector.projectName]
-    : selector._tag === "user"
-      ? ["--user"]
-      : selector._tag === "all"
-        ? ["--all"]
-        : [];
+export { selectorFlags } from "@tackup/definitions";
 
 /**
  * The user exclude that turns a resource off everywhere: the fix that a refused project exclude and

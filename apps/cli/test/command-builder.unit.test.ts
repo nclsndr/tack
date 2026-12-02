@@ -93,7 +93,7 @@ describe("declarationOf", () => {
 });
 
 describe("outcomeBuildersOf", () => {
-  it("fills each kinded slot with the fields it is given, led by the slot's kind", () => {
+  it("fills each declared slot with the fields it is given, led by the slot's kind if it has one", () => {
     const builders = outcomeBuildersOf({
       result: Schema.Struct({ kind: Schema.Literal("demo-result"), count: Schema.Number }),
       applied: Schema.Union([Schema.String, Schema.Number]),
@@ -103,7 +103,12 @@ describe("outcomeBuildersOf", () => {
       diagnostics: [],
       result: { kind: "demo-result", count: 2 },
     });
-    expect(Object.keys(builders)).toEqual(["result"]);
+    expect(builders.applied(3)).toMatchObject({ applied: 3 });
+    expect(builders.report({ result: { count: 1 }, applied: "done" })).toMatchObject({
+      result: { kind: "demo-result", count: 1 },
+      applied: "done",
+    });
+    expect(Object.keys(builders)).toEqual(["result", "applied", "report"]);
   });
 });
 

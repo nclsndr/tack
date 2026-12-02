@@ -1,10 +1,10 @@
+import type { ExtensionSlots, ScriptsHost } from "@tackup/definitions";
 import { Effect } from "effect";
-import type { ExtensionSlots } from "../extensions/slot-contract.ts";
+import type { RunHistory } from "../../services/execution-platform.ts";
 import { scriptsCheck } from "../execution/history-doctor.ts";
 
 /** What scripts puts in the core's slots: the `scripts` doctor check of the retained runs. */
-export const scriptsSlots: ExtensionSlots = {
+export const scriptsSlots: ExtensionSlots<"scripts", ScriptsHost | RunHistory> = {
   id: "scripts",
-  doctorChecks: (stateOptions, _status, next) =>
-    Effect.map(scriptsCheck(stateOptions, next), (check) => [check]),
+  doctorChecks: (state, _status, next) => Effect.map(scriptsCheck(state, next), (check) => [check]),
 };

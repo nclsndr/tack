@@ -1,4 +1,5 @@
-import { Effect, Schema } from "effect";
+import { Effect, type Path, Schema, type Scope } from "effect";
+import type { SecureRandom } from "effect/crypto";
 import {
   clearScriptHistory,
   describeScript,
@@ -7,42 +8,44 @@ import {
   showScriptHistory,
 } from "../../features/execution/execution.ts";
 import {
+  type ExtensionHost,
+  type HistoryList,
+  implementFor,
+  type OperatorRunResult,
+  type OutcomeBuilders,
   RunResultSchema,
   scriptHistoryClear,
   scriptHistoryList,
   scriptHistoryShow,
   scriptRun,
+  ScriptsHost,
   scriptShow,
+  selectorFlags,
+  shellWord,
+  type ViewKit,
 } from "@tackup/definitions";
-import { ExecutionError } from "../../services/execution-platform.ts";
 import {
-  readInvocationSnapshot,
-  resolveInvocationCatalog,
-} from "../../features/snapshot/command-snapshot.ts";
-import {
-  ResourceReferenceError,
-  resolveResourceReference,
-} from "../../features/sources/resource-reference.ts";
-import { commandLine, selectorFlags } from "../envelope/command-line.ts";
-import { shellWord } from "../../domain/hints/next-commands.ts";
-import { notRegistered } from "../envelope/errors.ts";
-import {
-  historyListOutcome,
-  previewOutcome,
-  resultAs,
-  resultOutcome,
-  scriptRunOutcome,
-} from "../envelope/outcomes.ts";
+  ExecutionError,
+  type ExecutionWorker,
+  type RunHistory,
+} from "../../services/execution-platform.ts";
 import { historyViews } from "../human/run-history.ts";
 import { scriptRunViews } from "../human/run-script.ts";
 import { scriptShowViews } from "../human/script-show.ts";
-import { viewKit } from "../human/view-kit.ts";
 import { withScriptFailures } from "./script-failure.ts";
-import { implement } from "./route.ts";
 
-const { historyClearView, historyListView, historyShowView } = historyViews(viewKit);
-const { scriptRunView } = scriptRunViews(viewKit);
-const { scriptShowView } = scriptShowViews(viewKit);
+/** The services a script command uses, which the core provides. */
+type ScriptServices =
+  | ScriptsHost
+  | ExecutionWorker
+  | RunHistory
+  | Path.Path
+  | Scope.Scope
+  | SecureRandom.SecureRandom;
+
+/** Pairs a script spec with its implementation, for the core as the scripts extension's host. */
+const implement = implementFor<ExtensionHost<ScriptServices>>();
+
 /** The target flags a run was asked for, quoted, so that a suggested command keeps them. */
 const scriptTargetFlags = (request: {
   readonly selector: { readonly _tag: string; readonly projectName?: string };
@@ -55,127 +58,158 @@ const scriptTargetFlags = (request: {
     ...(request.cwd === undefined ? [] : ["--cwd", request.cwd]),
   ].map(shellWord);
 
-/** `tack script show`: one declared script, loaded but never run. */
-const showCommand = implement(scriptShow, {
-  run: (invocation, { stateOptions }) =>
-    withScriptFailures(
-      Effect.gen(function* () {
-        const catalog = yield* resolveInvocationCatalog(stateOptions);
-        const entry = yield* resolveResourceReference(
-          catalog,
-          invocation.reference,
-          ["script"],
-          commandLine("script-show"),
-        );
-        // Coverage skip: the reference resolves only scripts; this narrows the type for the compiler.
-        /* v8 ignore next -- @preserve */
-        if (entry.address.kind !== "script")
-          return yield* new ResourceReferenceError({
-            code: "resource-not-found",
-            message: `No script matches ${invocation.reference}.`,
-            candidates: [],
-          });
-        return yield* describeScript(stateOptions, entry.address);
-      }).pipe(Effect.map(resultAs("script-show"))),
-    ),
-  view: scriptShowView,
-});
+/** `tack script run`: the run's result; a run that did not succeed reports its failure beside it. */
+export const scriptRunOutcome = <Built>(
+  outcome: OutcomeBuilders<typeof scriptRun.payloads, Built>,
+  result: OperatorRunResult,
+) =>
+  outcome.result(
+    result,
+    result.outcome.classification === "success"
+      ? undefined
+      : {
+          failure: {
+            classification: result.outcome.classification,
+            code: result.outcome.code,
+            message: result.outcome.message,
+            details: {
+              stage: result.outcome.stage,
+              ...(result.outcome.details === undefined ? {} : { outcome: result.outcome.details }),
+            },
+          },
+        },
+  );
 
-/** `tack script run`: one supervised run. */
-const runCommand = implement(scriptRun, {
-  // A run may target the user, and its supervisor owns signals until history settles.
-  needsHome: () => true,
-  ownsInterruption: true,
-  run: (invocation, { stateOptions }) =>
-    withScriptFailures(
-      Effect.gen(function* () {
-        const selector = invocation.request.selector;
-        if (selector._tag === "project") {
-          const { state } = yield* readInvocationSnapshot(stateOptions);
-          if (!state.data.projects.some((project) => project.name === selector.projectName))
+/** `tack script history`: one page, partial when some retained records could not be read. */
+export const historyListOutcome = <Built>(
+  outcome: OutcomeBuilders<typeof scriptHistoryList.payloads, Built>,
+  list: HistoryList,
+) =>
+  outcome.result(list, {
+    warnings:
+      list.issues.length > 0
+        ? [
+            {
+              code: "history-partial",
+              details: { skipped: list.issues.length },
+              message: "Some retained run records could not be read; see the result issues.",
+            },
+          ]
+        : [],
+  });
+
+/** The script commands, with their text views over the core's view kit, in the order of their specs. */
+export const scriptCommands = (kit: ViewKit) => {
+  const { historyClearView, historyListView, historyShowView } = historyViews(kit);
+  const { scriptRunView } = scriptRunViews(kit);
+  const { scriptShowView } = scriptShowViews(kit);
+
+  /** `tack script show`: one declared script, loaded but never run. */
+  const showCommand = implement(scriptShow, {
+    run: (invocation, { stateOptions, outcome }) =>
+      withScriptFailures(
+        Effect.gen(function* () {
+          const entry = yield* (yield* ScriptsHost).resolveScript(
+            stateOptions,
+            invocation.reference,
+            "tack script show",
+          );
+          return yield* describeScript(stateOptions, entry.address);
+        }).pipe(Effect.map((described) => outcome.result(described))),
+      ),
+    view: scriptShowView,
+  });
+
+  /** `tack script run`: one supervised run. */
+  const runCommand = implement(scriptRun, {
+    // A run may target the user, and its supervisor owns signals until history settles.
+    needsHome: () => true,
+    ownsInterruption: true,
+    run: (invocation, { stateOptions, outcome }) =>
+      withScriptFailures(
+        Effect.gen(function* () {
+          const host = yield* ScriptsHost;
+          const selector = invocation.request.selector;
+          if (
+            selector._tag === "project" &&
+            (yield* host.projectRegistered(stateOptions, selector.projectName)) === false
+          )
             return yield* new ExecutionError({
               stage: "resolution",
               code: "run_project_not_registered",
-              message: notRegistered(selector.projectName),
+              message: `Project "${selector.projectName}" is not registered. Run \`tack project\` to list registered projects and roots.`,
               classification: "invalid-configuration",
               details: { projectName: selector.projectName },
             });
-        }
-        const catalog = yield* resolveInvocationCatalog(stateOptions);
-        const entry = yield* resolveResourceReference(
-          catalog,
-          invocation.reference,
-          ["script"],
-          commandLine("script-run"),
-          undefined,
-          scriptTargetFlags(invocation.request),
-        );
-        // Coverage skip: the reference resolves only scripts; this narrows the type for the compiler.
-        /* v8 ignore next -- @preserve */
-        if (entry.address.kind !== "script")
-          return yield* new ResourceReferenceError({
-            code: "resource-not-found",
-            message: `No script matches ${invocation.reference}.`,
-            candidates: [],
+          const entry = yield* host.resolveScript(
+            stateOptions,
+            invocation.reference,
+            "tack script run",
+            scriptTargetFlags(invocation.request),
+          );
+          return yield* runOperatorScript(stateOptions, {
+            ...invocation.request,
+            address: entry.address,
           });
-        return yield* runOperatorScript(stateOptions, {
-          ...invocation.request,
-          address: entry.address,
-        });
-      }).pipe(
-        Effect.flatMap((result) =>
-          Schema.decodeUnknownEffect(RunResultSchema)(result).pipe(
-            Effect.mapError(
-              () =>
-                new ExecutionError({
-                  stage: "worker",
-                  code: "run_result_invalid",
-                  message: "The execution host returned an invalid run result.",
-                  classification: "internal",
-                }),
+        }).pipe(
+          Effect.flatMap((result) =>
+            Schema.decodeUnknownEffect(RunResultSchema)(result).pipe(
+              Effect.mapError(
+                () =>
+                  new ExecutionError({
+                    stage: "worker",
+                    code: "run_result_invalid",
+                    message: "The execution host returned an invalid run result.",
+                    classification: "internal",
+                  }),
+              ),
             ),
           ),
+          Effect.map((result) => scriptRunOutcome(outcome, result)),
         ),
-        Effect.map(scriptRunOutcome),
       ),
-    ),
-  view: scriptRunView,
-});
+    view: scriptRunView,
+  });
 
-/** `tack script history`: retained runs, newest first. */
-const historyListCommand = implement(scriptHistoryList, {
-  run: (invocation, { stateOptions }) =>
-    withScriptFailures(
-      listScriptHistory(stateOptions, { limit: invocation.limit, offset: invocation.offset }).pipe(
-        Effect.map(historyListOutcome),
+  /** `tack script history`: retained runs, newest first. */
+  const historyListCommand = implement(scriptHistoryList, {
+    run: (invocation, { stateOptions, outcome }) =>
+      withScriptFailures(
+        listScriptHistory(stateOptions, {
+          limit: invocation.limit,
+          offset: invocation.offset,
+        }).pipe(Effect.map((list) => historyListOutcome(outcome, list))),
       ),
-    ),
-  view: historyListView,
-});
+    view: historyListView,
+  });
 
-/** `tack script history show`: one retained run record. */
-const historyShowCommand = implement(scriptHistoryShow, {
-  run: (invocation, { stateOptions }) =>
-    withScriptFailures(
-      showScriptHistory(stateOptions, invocation.runId).pipe(Effect.map(resultOutcome)),
-    ),
-  view: historyShowView,
-});
+  /** `tack script history show`: one retained run record. */
+  const historyShowCommand = implement(scriptHistoryShow, {
+    run: (invocation, { stateOptions, outcome }) =>
+      withScriptFailures(
+        showScriptHistory(stateOptions, invocation.runId).pipe(
+          Effect.map((record) => outcome.result(record)),
+        ),
+      ),
+    view: historyShowView,
+  });
 
-/** `tack script history clear`: delete the retained run records with `--apply`. */
-const historyClearCommand = implement(scriptHistoryClear, {
-  run: (invocation, { stateOptions }) =>
-    withScriptFailures(
-      clearScriptHistory(stateOptions, invocation.apply).pipe(Effect.map(previewOutcome)),
-    ),
-  view: historyClearView,
-});
+  /** `tack script history clear`: delete the retained run records with `--apply`. */
+  const historyClearCommand = implement(scriptHistoryClear, {
+    run: (invocation, { stateOptions, outcome }) =>
+      withScriptFailures(
+        clearScriptHistory(stateOptions, invocation.apply).pipe(
+          Effect.map((execution) => outcome.report(execution)),
+        ),
+      ),
+    view: historyClearView,
+  });
 
-/** The script commands, in the order of their specs. */
-export const scriptCommands = [
-  runCommand,
-  showCommand,
-  historyListCommand,
-  historyShowCommand,
-  historyClearCommand,
-] as const;
+  return [
+    runCommand,
+    showCommand,
+    historyListCommand,
+    historyShowCommand,
+    historyClearCommand,
+  ] as const;
+};

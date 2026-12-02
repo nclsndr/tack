@@ -1,5 +1,6 @@
+import { historyListOutcome, scriptRunOutcome } from "../routes/script.ts";
 import { docsSearchOutcome } from "@tackup/extension-docs/commands";
-import { docsSearch } from "@tackup/definitions";
+import { docsSearch, scriptHistoryList, scriptRun } from "@tackup/definitions";
 import { outcomeBuildersOf } from "../envelope/outcomes.ts";
 import { searchDocuments, type ReaderDocument } from "@tackup/reader/search-core";
 import { expect, it } from "@effect/vitest";
@@ -8,12 +9,7 @@ import { expectViewContract, flat, lines, renderView, styleOf } from "./human.te
 import { renderDedicated } from "./render.ts";
 import { views } from "../routes/index.ts";
 import { commandNameOf } from "../commands/index.ts";
-import {
-  historyListOutcome,
-  resultAs,
-  resultOutcome,
-  scriptRunOutcome,
-} from "../envelope/outcomes.ts";
+import { resultAs, resultOutcome } from "../envelope/outcomes.ts";
 import { createPublicEnvelope, type PublicEnvelope } from "../envelope/public-outcome.ts";
 import {
   summarizeHistory,
@@ -70,7 +66,10 @@ const successCore = (encoded: Schema.Json) => ({
   truncation: [],
 });
 const runEnvelope = (result: OperatorRunResult) =>
-  createPublicEnvelope("script run", scriptRunOutcome(result));
+  createPublicEnvelope(
+    "script run",
+    scriptRunOutcome(outcomeBuildersOf(scriptRun.payloads), result),
+  );
 
 // ---------------------------------------------------------------- reader
 
@@ -506,7 +505,10 @@ const listOf = (records: ReadonlyArray<HistoryRecord>, overrides: Partial<Histor
     issues: [],
     ...overrides,
   };
-  return createPublicEnvelope("script history", historyListOutcome(list));
+  return createPublicEnvelope(
+    "script history",
+    historyListOutcome(outcomeBuildersOf(scriptHistoryList.payloads), list),
+  );
 };
 
 it.effect("pages a truncated history with the next page hint", () =>

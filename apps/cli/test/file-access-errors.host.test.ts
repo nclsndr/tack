@@ -153,7 +153,11 @@ it.layer(LiveTestLayer)("a filesystem failure in a command", (test) => {
       yield* fs.writeFileString(stub, "// stale\n");
       const error = yield* Effect.flip(
         provideTestFileSystem(
-          writeTypes(root, "0.0.0", false),
+          writeTypes(
+            root,
+            { packageName: "@tackup/cli", declarations: "", version: "0.0.0" },
+            false,
+          ),
           yield* faultyFileSystem({
             readFileString: (file) =>
               file === stub ? notFound("readFileString", stub) : undefined,
