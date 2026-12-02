@@ -163,6 +163,14 @@ it.layer(LiveTestLayer)("tack completion", (completionIt) => {
     }),
   );
 
+  completionIt.effect("offers the extensions Tack knows to enable and disable", () =>
+    Effect.gen(function* () {
+      const { complete } = yield* fixture;
+      expect(yield* complete(["extension", "enable"], "")).toEqual(["docs", "scripts"]);
+      expect(yield* complete(["extension", "disable"], "s")).toEqual(["scripts"]);
+    }),
+  );
+
   completionIt.effect("offers the guides of the running Tack, in the order it lists them", () =>
     Effect.gen(function* () {
       const { complete } = yield* fixture;

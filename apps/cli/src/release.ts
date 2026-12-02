@@ -3,6 +3,7 @@ import {
   existsSync,
   mkdirSync,
   readdirSync,
+  readFileSync,
   readlinkSync,
   realpathSync,
   renameSync,
@@ -12,7 +13,7 @@ import {
 } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { InstallKind } from "./domain/self/upgrade-guide.ts";
+import type { InstallKind, PayloadPackage, UnsupportedManager } from "./domain/self/packages.ts";
 import { currentVersionReport } from "./version.ts";
 
 /**
@@ -24,6 +25,34 @@ export const installKindOf = (run: {
   readonly entryPoint: string;
 }): InstallKind =>
   run.packageRun ? (run.entryPoint.includes("/.bun/install/global/") ? "bun" : "npm") : "source";
+
+/**
+ * The global package manager of a package run that Tack cannot extend with a payload package beside
+ * it, as its entry point's path shows it: pnpm's or Volta's global folder.
+ */
+export const unsupportedManagerOf = (run: {
+  readonly packageRun: boolean;
+  readonly entryPoint: string;
+}): UnsupportedManager | undefined => {
+  if (run.packageRun === false) return undefined;
+  if (/[\\/](?:\.?pnpm|pnpm-global)[\\/]/.test(run.entryPoint)) return "pnpm";
+  return /[\\/]\.volta[\\/]/.test(run.entryPoint) ? "volta" : undefined;
+};
+
+/**
+ * What a run finds of a payload package: a checkout or a compiled release includes every payload;
+ * a package run finds it installed beside it at some version, or missing. `installedVersion` reads
+ * an installed package's version, or `undefined` when it is not installed.
+ */
+export const payloadPackageOf = (
+  packageRun: boolean,
+  packageName: string,
+  installedVersion: (packageName: string) => string | undefined,
+): PayloadPackage => {
+  if (packageRun === false) return { _tag: "included" };
+  const version = installedVersion(packageName);
+  return version === undefined ? { _tag: "missing" } : { _tag: "installed", version };
+};
 
 /** Finds a file in the release, independent of the caller's directory or executable link. */
 export const resolveSidecar = (moduleUrl: string, executablePath: string, name: string): string =>
@@ -154,6 +183,33 @@ declare const __TACK_PACKAGE__: string | undefined;
 /** Whether this process runs from an installed npm package rather than a checkout or a release. */
 export const packageRun = typeof __TACK_PACKAGE__ === "string";
 
+/**
+ * The version of a package Node resolution finds from this module, as a global package manager
+ * installs a sibling of Tack; `undefined` when none resolves or its manifest has no version.
+ */
+// Coverage skip: only a package run, which the package gate runs, looks for a sibling package.
+/* v8 ignore start -- @preserve */
+const siblingVersion = (packageName: string): string | undefined => {
+  try {
+    const manifest: unknown = JSON.parse(
+      readFileSync(fileURLToPath(import.meta.resolve(`${packageName}/package.json`)), "utf8"),
+    );
+    return typeof manifest === "object" &&
+      manifest !== null &&
+      "version" in manifest &&
+      typeof manifest.version === "string"
+      ? manifest.version
+      : undefined;
+  } catch {
+    return undefined;
+  }
+};
+/* v8 ignore stop -- @preserve */
+
+/** What this run finds of a payload package, read again on each call. */
+export const payloadPackage = (packageName: string): PayloadPackage =>
+  payloadPackageOf(packageRun, packageName, siblingVersion);
+
 /** Whether this process is running from a compiled release. */
 export const compiledRelease = import.meta.url.includes("$bunfs");
 const executablePath = compiledRelease ? realpathSync(process.execPath) : process.execPath;
@@ -161,6 +217,10 @@ const executablePath = compiledRelease ? realpathSync(process.execPath) : proces
 /** How the running Tack was installed. */
 export const installKind = (): InstallKind =>
   installKindOf({ packageRun, entryPoint: entryPointOf(import.meta.url) });
+
+/** The global package manager of this run when Tack cannot extend its install. */
+export const unsupportedManager = (): UnsupportedManager | undefined =>
+  unsupportedManagerOf({ packageRun, entryPoint: entryPointOf(import.meta.url) });
 
 /** Where the built-in source lives: a package's versioned copy, else beside a release or checkout. */
 const builtInsPath = (): string => {

@@ -1,3 +1,4 @@
+import { ExtensionError } from "../src/features/extensions/extensions.ts";
 import { BundleError } from "../src/domain/bundles/bundle-error.ts";
 import { FixedProfileError } from "../src/domain/profiles/profile-application.ts";
 import { describe, expect, it } from "@effect/vitest";
@@ -159,6 +160,29 @@ const cases: ReadonlyArray<Case> = [
       "Adapter codex is not enabled, so sync does not link for it. Run `tack adapter enable codex` to preview enabling it and linking it on every target.",
     details: { adapters: ["codex"], enabledAdapters: ["cursor"] },
     next: [["tack", "adapter", "enable", "codex"]],
+  },
+  {
+    error: new ExtensionError({
+      code: "extension-package-missing",
+      extension: "docs",
+      command: ["npm", "install", "--global", "@tackup/docs@0.1.0"],
+      message: "The docs extension needs @tackup/docs.",
+      next: [
+        ["npm", "install", "--global", "@tackup/docs@0.1.0"],
+        ["tack", "extension", "enable", "docs"],
+      ],
+    }),
+    classification: "invalid-configuration",
+    code: "extension-package-missing",
+    message: "The docs extension needs @tackup/docs.",
+    details: {
+      extension: "docs",
+      command: ["npm", "install", "--global", "@tackup/docs@0.1.0"],
+    },
+    next: [
+      ["npm", "install", "--global", "@tackup/docs@0.1.0"],
+      ["tack", "extension", "enable", "docs"],
+    ],
   },
   {
     error: new AgentDisablementRequiredError({

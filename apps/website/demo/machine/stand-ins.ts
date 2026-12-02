@@ -115,9 +115,13 @@ export const nonInteractiveTerminal = Terminal.make({
   display: () => Effect.void,
 });
 
-/** A browser install reads as an npm one, keeps no built-ins copies and never crashes on purpose. */
+/**
+ * A browser install reads as an npm one, includes every extension's package as a release does, keeps
+ * no built-ins copies and never crashes on purpose.
+ */
 export const browserInstallation = {
   kind: "npm",
+  payloadPackage: () => Effect.succeed({ _tag: "included" }),
   crashPoint: () => Effect.void,
 } satisfies Installation["Service"];
 

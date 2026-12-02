@@ -341,6 +341,14 @@ Tack's known mapping between resource kinds and one coding agent's preferred des
 Enabling an adapter is an operator decision, independent of installed-product detection.
 _Avoid_: detected agent, agent installation
 
+**Extension**:
+One first-party tool that Tack knows when it is built, `docs` or `scripts`, switched on or off per machine with `tack extension enable` and `disable`. Its state slice stays whatever the switch.
+_Avoid_: plugin, tool, feature flag
+
+**Payload package**:
+The npm package an extension needs at run time and Tack does not carry, such as `@tackup/docs`. It installs beside Tack, at Tack's version, with the package manager that installed Tack; a checkout and a compiled release include it.
+_Avoid_: optional dependency, sidecar
+
 **Adapter capability**:
 A delivery operation supported by an agent adapter, such as skill links or command links.
 _Avoid_: script capability, capability requirement

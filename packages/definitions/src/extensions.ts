@@ -8,3 +8,54 @@ export type ExtensionId = (typeof extensionIds)[number];
 
 /** Decodes an extension ID, as a link record's owner or a state slice key spells it. */
 export const ExtensionIdSchema = Schema.Literals(extensionIds);
+
+/** What the core knows of one extension whether it is enabled or not. */
+export type ExtensionManifest = {
+  readonly id: ExtensionId;
+  /** The extension's name in text. */
+  readonly title: string;
+  /** What the extension adds, in a few words, as `tack extension` lists it. */
+  readonly summary: string;
+  /**
+   * The npm package the extension needs at run time and Tack does not carry, installed beside
+   * Tack by the package manager that installed it. Absent when the extension needs none.
+   */
+  readonly payloadPackage?: string;
+};
+
+/** The manifest of every extension, read by the core whatever the switches. */
+export const extensionManifests = {
+  docs: {
+    id: "docs",
+    title: "Docs",
+    summary: "attach, mount, search and serve documentation",
+    payloadPackage: "@tackup/docs",
+  },
+  scripts: {
+    id: "scripts",
+    title: "Scripts",
+    summary: "run the scripts sources declare",
+  },
+} as const satisfies { readonly [Id in ExtensionId]: ExtensionManifest & { readonly id: Id } };
+
+/**
+ * The state slice of each extension: one machine-wide part and one part on each project record.
+ * The core validates both, on or off, stores them in canonical order and deletes a project's part
+ * with its project. While the extension is off, nothing else changes them.
+ */
+const extensionSlices = {
+  docs: { machine: Schema.Struct({}), project: Schema.Struct({}) },
+  scripts: { machine: Schema.Struct({}), project: Schema.Struct({}) },
+} as const;
+
+/** The machine-wide parts of the extensions' slices, one optional key per extension. */
+export const MachineSlicesSchema = Schema.Struct({
+  docs: Schema.optionalKey(extensionSlices.docs.machine),
+  scripts: Schema.optionalKey(extensionSlices.scripts.machine),
+});
+
+/** The parts of the extensions' slices on one project record, one optional key per extension. */
+export const ProjectSlicesSchema = Schema.Struct({
+  docs: Schema.optionalKey(extensionSlices.docs.project),
+  scripts: Schema.optionalKey(extensionSlices.scripts.project),
+});

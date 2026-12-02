@@ -1,9 +1,7 @@
 import { Schema } from "effect";
 import { publishedPackageName } from "../execution/published-name.ts";
 
-/** How the running Tack was installed, which decides how it upgrades. */
-const InstallKindSchema = Schema.Literals(["npm", "bun", "source"]);
-export type InstallKind = typeof InstallKindSchema.Type;
+import { InstallKindSchema, type InstallKind } from "./packages.ts";
 
 /**
  * The `upgrade` and `upgrade status` result: what is running, how it was installed, and the command

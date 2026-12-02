@@ -1,4 +1,12 @@
-export { type ExtensionId, ExtensionIdSchema, extensionIds } from "./extensions.ts";
+export {
+  type ExtensionId,
+  ExtensionIdSchema,
+  extensionIds,
+  type ExtensionManifest,
+  extensionManifests,
+  MachineSlicesSchema,
+  ProjectSlicesSchema,
+} from "./extensions.ts";
 export {
   type AnyCommandSpec,
   booleanFlag,

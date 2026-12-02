@@ -1,7 +1,8 @@
 import { fakeGit } from "#test/support/fake-git.ts";
 import { write } from "#test/support/source-tree.ts";
 import { beforeAll, describe, expect, it } from "@effect/vitest";
-import { Effect, FileSystem, Path, Record } from "effect";
+import { Effect, FileSystem, Path, Record, Schema } from "effect";
+import { ExtensionListPayloadSchema } from "../../features/extensions/extensions.ts";
 import {
   expectViewContract,
   flat,
@@ -78,6 +79,12 @@ const capture = Effect.gen(function* () {
   yield* record("sourceInspectEmpty", "source");
   yield* record("choiceListEmpty", "pick");
   yield* record("adapterListEmpty", "adapter");
+  yield* record("extensionListEmpty", "extension");
+  yield* record("extensionEnable", "extension", "enable", "docs");
+  yield* record("extensionEnableAgain", "extension", "enable", "docs");
+  yield* invoke("extension", "enable", "scripts");
+  yield* record("extensionList", "extension");
+  yield* record("extensionDisable", "extension", "disable", "docs");
   yield* record("projectInspectEmpty", "project");
   yield* record("docsListNoProject", "docs", "--project", "nope");
   yield* invoke("source", "add", handbook, "--apply");
@@ -135,6 +142,11 @@ const capturedNames = [
   "sourceInspectEmpty",
   "choiceListEmpty",
   "adapterListEmpty",
+  "extensionListEmpty",
+  "extensionEnable",
+  "extensionEnableAgain",
+  "extensionList",
+  "extensionDisable",
   "projectInspectEmpty",
   "docsListNoProject",
   "projectInspect",
@@ -166,7 +178,7 @@ describe("captured envelopes", () => {
     for (const name of capturedNames) {
       const envelope = envelopeOf(name);
       expect(render(envelope).startsWith(`tack ${envelope.command}`), name).toBe(true);
-      expectViewContract(envelope);
+      expectViewContract(envelope, { views });
     }
   });
 
@@ -442,6 +454,62 @@ describe("adapter", () => {
       /Not enabled\s+claude, cline, codex, copilot, cursor, gemini, opencode, pi\n/,
     );
     expect(hintsIn(output)).toEqual(["tack adapter enable claude"]);
+  });
+});
+
+describe("extension", () => {
+  it("lists both extensions off, with the package docs needs, and offers to enable the first", () => {
+    const output = render(envelopeOf("extensionListEmpty"), wide);
+    expect(linesOf(output)[0]).toBe("tack extension · 0 of 2 enabled · ✓ success");
+    expect(output).toMatch(
+      /off\s+docs\s+attach, mount, search and serve documentation · @tackup\/docs included/,
+    );
+    expect(output).toMatch(/off\s+scripts\s+run the scripts sources declare\n/);
+    expect(hintsIn(output)).toEqual(["tack extension enable docs"]);
+  });
+
+  it.each([
+    [{ name: "@tackup/docs", state: "missing" }, "@tackup/docs not installed"],
+    [{ name: "@tackup/docs", state: "installed", version: "0.4.0" }, "@tackup/docs 0.4.0"],
+  ])("names what a package run finds of the docs package: %o", (payloadPackage, text) => {
+    const envelope = envelopeOf("extensionListEmpty");
+    const result = Schema.decodeUnknownSync(ExtensionListPayloadSchema)(envelope.result);
+    const [docs, ...rest] = result.extensions;
+    const output = render(
+      { ...envelope, result: { ...result, extensions: [{ ...docs, payloadPackage }, ...rest] } },
+      wide,
+    );
+    expect(output).toContain(`documentation · ${text}\n`);
+  });
+
+  it("leaves a refused enable to the failure view", () => {
+    const envelope = envelopeOf("extensionEnable");
+    const output = render({ ...envelope, status: "failure", applied: null });
+    expect(output).not.toContain("is now on");
+  });
+
+  it("points at status once every extension is on", () => {
+    const output = render(envelopeOf("extensionList"));
+    expect(linesOf(output)[0]).toBe("tack extension · 2 of 2 enabled · ✓ success");
+    expect(output).toMatch(/on\s+scripts/);
+    expect(hintsIn(output)).toEqual(["tack status"]);
+  });
+
+  it.each([
+    ["extensionEnable", "The docs extension is now on for this machine."],
+    ["extensionEnableAgain", "The docs extension was already on; nothing changed."],
+    ["extensionDisable", "The docs extension is now off for this machine."],
+  ])("says what %s changed", (name, sentence) => {
+    const output = render(envelopeOf(name));
+    expect(output).toContain(sentence);
+    expect(hintsIn(output)).toEqual(["tack extension"]);
+  });
+
+  it("says that disabling keeps the extension's links and data", () => {
+    expect(joined(render(envelopeOf("extensionDisable")))).toContain(
+      "Its links and data stay; tack extension enable docs uses them again.",
+    );
+    expect(render(envelopeOf("extensionEnable"))).not.toContain("Its links and data stay");
   });
 });
 

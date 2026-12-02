@@ -88,6 +88,10 @@ export const encodeState = (input: State): Effect.Effect<State, Schema.SchemaErr
       format: state.format,
       data: {
         enabledAdapters: [...state.data.enabledAdapters].sort(compareCodeUnits),
+        ...(state.data.enabledExtensions === undefined
+          ? {}
+          : { enabledExtensions: [...state.data.enabledExtensions].sort(compareCodeUnits) }),
+        ...(state.data.extensions === undefined ? {} : { extensions: state.data.extensions }),
         sources: byKey(state.data.sources, (source) => source.id),
         ...(state.data.profileApplications === undefined
           ? {}
@@ -117,6 +121,7 @@ export const encodeState = (input: State): Effect.Effect<State, Schema.SchemaErr
                     : { destination: project.docs.destination }),
                 },
               }),
+          ...(project.extensions === undefined ? {} : { extensions: project.extensions }),
         })),
         userChoices: byKey(state.data.userChoices, (choice) =>
           resourceAddressIdentity(choice.address),

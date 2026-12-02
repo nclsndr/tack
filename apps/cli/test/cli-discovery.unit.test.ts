@@ -385,6 +385,7 @@ it.effect("accepts list and ls as spellings of the bare parents without publishi
     expect(parents.map((path) => path.join(" ")).toSorted()).toEqual([
       "adapter",
       "docs",
+      "extension",
       "pick",
       "profile",
       "project",

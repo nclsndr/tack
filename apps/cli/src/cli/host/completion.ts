@@ -1,3 +1,4 @@
+import { extensionIds } from "@tackup/definitions";
 import { Effect, FileSystem, Path } from "effect";
 import { agentAdapterIds } from "../../domain/agents/agent-adapter.ts";
 import { guideTopics } from "../../domain/guides/guide-schema.ts";
@@ -26,6 +27,7 @@ type ValueSource =
   | "docs"
   | "scripts"
   | "adapters"
+  | "extensions"
   | "guides"
   | "directories"
   | "paths";
@@ -91,6 +93,8 @@ const argumentSources: Readonly<Record<string, ValueSource>> = {
   "pick remove <reference>": "selectable",
   "adapter enable <adapter>": "adapters",
   "adapter disable <adapter>": "adapters",
+  "extension enable <extension>": "extensions",
+  "extension disable <extension>": "extensions",
 };
 
 /**
@@ -289,13 +293,19 @@ export const completeTack = Effect.fnUntraced(function* (
       ? []
       : source === "adapters"
         ? agentAdapterIds
-        : source === "guides"
-          ? guideTopics
-          : source === "directories" || source === "paths"
-            ? yield* completePath(partial, source === "paths").pipe(Effect.orElseSucceed(() => []))
-            : sorted(
-                yield* stateValues(source, words).pipe(Effect.catchCause(() => Effect.succeed([]))),
-              );
+        : source === "extensions"
+          ? extensionIds
+          : source === "guides"
+            ? guideTopics
+            : source === "directories" || source === "paths"
+              ? yield* completePath(partial, source === "paths").pipe(
+                  Effect.orElseSucceed(() => []),
+                )
+              : sorted(
+                  yield* stateValues(source, words).pipe(
+                    Effect.catchCause(() => Effect.succeed([])),
+                  ),
+                );
   return matching(
     values.filter((value) => slot.taken.has(value) === false).map((value) => ({ value })),
   );

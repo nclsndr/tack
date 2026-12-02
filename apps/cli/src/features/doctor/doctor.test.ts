@@ -94,7 +94,7 @@ it.layer(LiveTestLayer)("doctor", (doctorIt) => {
         outcome: "skipped",
         message: "Not observed: there is no state to read.",
       });
-      expect(report.summary.skipped).toBe(9);
+      expect(report.summary.skipped).toBe(10);
       expect(report.summary.total).toBe(report.checks.length);
     }),
   );

@@ -10,6 +10,7 @@ import type {
   ChoiceUserLinkedError,
 } from "../../features/choices/choice.ts";
 import type { DocsError } from "../../domain/docs/docs-schema.ts";
+import type { ExtensionError } from "../../features/extensions/extensions.ts";
 import type { HistoryNotFoundError } from "../../features/execution/execution.ts";
 import type { ResourceReferenceError } from "../../features/sources/resource-reference.ts";
 import type { AdapterDisablementValidationError } from "../../features/removal/adapter-disablement.ts";
@@ -91,6 +92,7 @@ export type HostFailure =
   | ChoiceProjectRemovingError
   | ChoiceUserLinkedError
   | DocsError
+  | ExtensionError
   | ExecutionError
   | ExplorerInterruptedError
   | GitCommandError
@@ -269,6 +271,13 @@ export const errorRegistry: ErrorRegistry = {
     classification: "invalid-invocation",
     details: (error) => ({ subject: safeFields(error, ["message", "next"]) }),
     next: (error) => error.next,
+  },
+  ExtensionError: {
+    // The install a payload needs is outside Tack's reach until the operator acts.
+    classification: "invalid-configuration",
+    // The extension and the command that installs what it needs, as argv, are public.
+    details: (error) => safeFields(error, ["next"]),
+    next: (error) => error.next ?? [],
   },
   DocsError: {
     classification: (error) => docsClassifications[error.code] ?? "invalid-configuration",

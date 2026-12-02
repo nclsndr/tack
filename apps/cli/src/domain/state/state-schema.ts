@@ -1,3 +1,4 @@
+import { ExtensionIdSchema, MachineSlicesSchema, ProjectSlicesSchema } from "@tackup/definitions";
 import { Result, Schema } from "effect";
 import { ProfileApplicationSchema } from "./profile-application-schema.ts";
 import { ChoiceDecisionSchema, choiceNamespaceIdentity } from "../choices/choice-schema.ts";
@@ -14,6 +15,7 @@ import {
 import { docsResourceIdentity } from "../docs/docs-schema.ts";
 import { resourceAddressIdentity } from "../sources/catalog-schema.ts";
 import { stateFormat } from "./state-format.ts";
+import { sortedUnique } from "../identity/ordering.ts";
 
 // Project intent has the same nesting as the persisted document.
 
@@ -58,6 +60,8 @@ const ProjectSchema = Schema.Struct({
   removingRoots: Schema.Array(ProjectPathSchema),
   choices: Schema.optionalKey(ChoicesSchema),
   docs: Schema.optionalKey(DocsSettingsSchema),
+  /** The parts of the extensions' state slices that belong to this project. */
+  extensions: Schema.optionalKey(ProjectSlicesSchema),
 }).check(
   Schema.makeFilter((project) => {
     // The published record omits an empty handoff collection; the runtime always holds one.
@@ -133,8 +137,19 @@ const JournalSchema = Schema.Array(JournalEntrySchema).check(
  * except the journal that exists only while an action is prepared. Every link destination, agent
  * link or docs mount, has exactly one link record.
  */
+/** The extensions enabled on this machine, sorted and unique; absent means none. */
+const EnabledExtensionsSchema = Schema.Array(ExtensionIdSchema).check(
+  sortedUnique((extension) => extension, {
+    duplicate: "Enabled extensions must be unique.",
+    unordered: "Enabled extensions must use canonical code-unit ordering.",
+  }),
+);
+
 const StateDataSchema = Schema.Struct({
   enabledAdapters: EnabledAdaptersSchema,
+  enabledExtensions: Schema.optionalKey(EnabledExtensionsSchema),
+  /** The machine-wide parts of the extensions' state slices, kept whatever the switches. */
+  extensions: Schema.optionalKey(MachineSlicesSchema),
   userChoices: ChoicesSchema,
   links: LinkRecordsSchema,
   journal: Schema.optionalKey(JournalSchema),

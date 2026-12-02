@@ -1,0 +1,198 @@
+import {
+  ExtensionIdSchema,
+  extensionIds,
+  extensionManifests,
+  type ExtensionId,
+} from "@tackup/definitions";
+import { Effect, Schema } from "effect";
+import type { DoctorCheck } from "../../domain/doctor/doctor-schema.ts";
+import { extensionInstallRefusal } from "../../domain/extensions/extension-install.ts";
+import { NextCommandsSchema } from "../../domain/hints/next-commands.ts";
+import type { State } from "../../domain/state/state-schema.ts";
+import { Installation } from "../../services/installation.ts";
+import { mutateState, type StateOptions } from "../../services/state-store.ts";
+import { currentVersionReport } from "../../version.ts";
+import { readInvocationSnapshot } from "../snapshot/command-snapshot.ts";
+
+/** Why an extension could not be enabled, with the command that fixes it when there is one. */
+export class ExtensionError extends Schema.TaggedError<ExtensionError>()("ExtensionError", {
+  code: Schema.Literals([
+    "extension-install-unsupported",
+    "extension-package-missing",
+    "extension-package-version-mismatch",
+  ]),
+  message: Schema.String,
+  extension: ExtensionIdSchema,
+  /** The command that installs what the extension needs, as argv; absent when none exists. */
+  command: Schema.optionalKey(Schema.Array(Schema.String)),
+  next: Schema.optionalKey(NextCommandsSchema),
+}) {}
+
+/**
+ * What this run finds of one extension's payload package: part of a checkout or a release,
+ * installed beside Tack at a version, or missing.
+ */
+const PayloadStateSchema = Schema.Union([
+  Schema.Struct({ name: Schema.String, state: Schema.Literals(["included", "missing"]) }),
+  Schema.Struct({
+    name: Schema.String,
+    state: Schema.Literal("installed"),
+    version: Schema.String,
+  }),
+]);
+
+/** The `extension` payload: every extension, whether it is enabled, and the package it needs. */
+export const ExtensionListPayloadSchema = Schema.Struct({
+  kind: Schema.Literal("extensions"),
+  extensions: Schema.Array(
+    Schema.Struct({
+      id: ExtensionIdSchema,
+      title: Schema.String,
+      summary: Schema.String,
+      enabled: Schema.Boolean,
+      payloadPackage: Schema.optionalKey(PayloadStateSchema),
+    }),
+  ),
+});
+type ExtensionListPayload = typeof ExtensionListPayloadSchema.Type;
+
+/** The `extension enable` and `extension disable` payload: the switch after the command. */
+export const ExtensionChangeSchema = Schema.Struct({
+  kind: Schema.Literal("extension-change"),
+  extension: ExtensionIdSchema,
+  enabled: Schema.Boolean,
+  /** Whether the command changed the switch; false when it already was as asked. */
+  changed: Schema.Boolean,
+  enabledExtensions: Schema.Array(ExtensionIdSchema),
+});
+type ExtensionChange = typeof ExtensionChangeSchema.Type;
+
+/** The extensions a state enables, in the extensions' order. */
+const enabledExtensionsOf = (state: State): ReadonlyArray<ExtensionId> =>
+  state.data.enabledExtensions ?? [];
+
+/** The payload package an extension needs, or `undefined` when it needs none. */
+const payloadPackageOf = (extension: ExtensionId): string | undefined => {
+  const manifest = extensionManifests[extension];
+  return "payloadPackage" in manifest ? manifest.payloadPackage : undefined;
+};
+
+/** Why this run cannot enable `extension`, or `undefined` when enabling is only the switch. */
+const installRefusal = (extension: ExtensionId) =>
+  Effect.gen(function* () {
+    const installation = yield* Installation;
+    const packageName = payloadPackageOf(extension);
+    return extensionInstallRefusal(extensionManifests[extension], {
+      install: installation.kind,
+      unsupportedManager: installation.unsupportedManager,
+      payload:
+        packageName === undefined ? undefined : yield* installation.payloadPackage(packageName),
+      version: currentVersionReport().version,
+    });
+  });
+
+/** Lists every extension, whether it is enabled, and what this run finds of its payload package. */
+export const listExtensions = Effect.fn("extensions.listExtensions")(function* (
+  stateOptions: StateOptions,
+) {
+  const installation = yield* Installation;
+  const enabled = enabledExtensionsOf((yield* readInvocationSnapshot(stateOptions)).state);
+  const extensions = yield* Effect.forEach(extensionIds, (id) =>
+    Effect.gen(function* () {
+      const { title, summary } = extensionManifests[id];
+      const packageName = payloadPackageOf(id);
+      const payload =
+        packageName === undefined ? undefined : yield* installation.payloadPackage(packageName);
+      return {
+        id,
+        title,
+        summary,
+        enabled: enabled.includes(id),
+        ...(packageName === undefined || payload === undefined
+          ? {}
+          : {
+              payloadPackage:
+                payload._tag === "installed"
+                  ? { name: packageName, state: payload._tag, version: payload.version }
+                  : { name: packageName, state: payload._tag },
+            }),
+      };
+    }),
+  );
+  return { kind: "extensions" as const, extensions } satisfies ExtensionListPayload;
+});
+
+/** Sets one extension's switch in state, keeping the others and every slice. */
+const setSwitch = (stateOptions: StateOptions, extension: ExtensionId, enabled: boolean) =>
+  mutateState(stateOptions, (state) => {
+    const before = enabledExtensionsOf(state);
+    const after = extensionIds.filter((id) => (id === extension ? enabled : before.includes(id)));
+    const { enabledExtensions: _previous, ...data } = state.data;
+    return Effect.succeed({
+      state: { ...state, data: after.length === 0 ? data : { ...data, enabledExtensions: after } },
+      value: {
+        kind: "extension-change" as const,
+        extension,
+        enabled,
+        changed: before.includes(extension) !== enabled,
+        enabledExtensions: after,
+      } satisfies ExtensionChange,
+    });
+  });
+
+/**
+ * Enables an extension on this machine. It refuses, before any write, when the extension's payload
+ * package is out of this install's reach, naming the command that installs it.
+ */
+export const enableExtension = Effect.fn("extensions.enableExtension")(function* (
+  stateOptions: StateOptions,
+  extension: ExtensionId,
+) {
+  const refusal = yield* installRefusal(extension);
+  if (refusal !== undefined)
+    return yield* new ExtensionError({
+      ...refusal,
+      extension,
+      ...(refusal.command === undefined
+        ? {}
+        : { next: [refusal.command, ["tack", "extension", "enable", extension]] }),
+    });
+  return yield* setSwitch(stateOptions, extension, true);
+});
+
+/** Disables an extension on this machine at once; its links and its slice stay as they are. */
+export const disableExtension = Effect.fn("extensions.disableExtension")(function* (
+  stateOptions: StateOptions,
+  extension: ExtensionId,
+) {
+  return yield* setSwitch(stateOptions, extension, false);
+});
+
+/**
+ * The `extensions` doctor check: an enabled extension whose payload package this install cannot
+ * reach fails with the install command; otherwise it says which extensions are on.
+ */
+export const extensionsCheck = Effect.fn("extensions.extensionsCheck")(function* (
+  stateOptions: StateOptions,
+) {
+  const enabled = enabledExtensionsOf((yield* readInvocationSnapshot(stateOptions)).state);
+  const refusals = (yield* Effect.forEach(enabled, (extension) =>
+    installRefusal(extension).pipe(
+      Effect.map((refusal) => (refusal === undefined ? [] : [{ extension, refusal }])),
+    ),
+  )).flat();
+  const [first] = refusals;
+  if (first !== undefined)
+    return {
+      id: "extensions",
+      outcome: "failed",
+      message: refusals.map(({ refusal }) => refusal.message).join(" "),
+      subjects: refusals.map(({ extension }) => extension),
+      ...(first.refusal.command === undefined ? {} : { next: first.refusal.command }),
+    } satisfies DoctorCheck;
+  return {
+    id: "extensions",
+    outcome: "ok",
+    message: enabled.length === 0 ? "No extension is enabled." : `Enabled: ${enabled.join(", ")}.`,
+  } satisfies DoctorCheck;
+});

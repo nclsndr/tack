@@ -5,6 +5,7 @@
  */
 import { type AnyCommandSpec, commandPathOf, helpGroupTitles, modeOf } from "@tackup/definitions";
 import { adapterDisable, adapterEnable, adapterList } from "../commands/adapter.ts";
+import { extensionDisable, extensionEnable, extensionList } from "../commands/extension.ts";
 import { MutationModeSchema, type MutationMode } from "../commands/operation-contract.ts";
 
 /** One map row: the operations it covers, as `tack` command paths, and how it is written. */
@@ -85,6 +86,7 @@ export const operationMap: ReadonlyArray<MapGroup> = [
         summary: "register the Git project in the current directory",
       },
       specRow(adapterEnable),
+      specRow(extensionEnable),
     ],
   },
   {
@@ -125,6 +127,7 @@ export const operationMap: ReadonlyArray<MapGroup> = [
         ...specRow(adapterList),
         operations: ["source", "project", ...specRow(adapterList).operations],
       },
+      specRow(extensionList),
       {
         operations: ["pick", "import", "docs"],
         usage: "pick | import | docs",
@@ -280,6 +283,7 @@ export const operationMap: ReadonlyArray<MapGroup> = [
         summary: "unregister a source or project, its links, docs mounts and picks",
       },
       specRow(adapterDisable),
+      specRow(extensionDisable),
       {
         operations: ["state clean", "state reset"],
         usage: "state clean | state reset",

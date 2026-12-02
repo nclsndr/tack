@@ -126,6 +126,32 @@ A registered source that provides a skill with a built-in skill's name is a name
 healthy, and you name the built-in one with the `tack` label, such as `tack:use-tack`. Source
 registration cannot adopt the built-in source, and relocation cannot move it.
 
+## Extensions
+
+An extension adds one tool to Tack on a machine: `docs` attaches, mounts, searches and serves
+documentation, and `scripts` runs the scripts sources declare. Each machine switches them on and
+off; `tack extension` lists both, which are on and the package each needs.
+
+```sh
+tack extension                  # list the extensions
+tack extension enable docs      # switch docs on for this machine, at once
+tack extension disable docs     # switch it off; its links and data stay
+```
+
+The docs reader is the package `@tackup/docs`, which installs apart from Tack, at Tack's own
+version, with the package manager that installed Tack. Until it is there, `tack extension enable
+docs` refuses and names the command; a checkout and a compiled release include it.
+
+| Installed with | Refusal                              | Command it names                            |
+| -------------- | ------------------------------------ | ------------------------------------------- |
+| npm            | `extension-package-missing`          | `npm install --global @tackup/docs@VERSION` |
+| Bun            | `extension-package-missing`          | `bun add --global @tackup/docs@VERSION`     |
+| npm or Bun     | `extension-package-version-mismatch` | the same command, at Tack's version         |
+| pnpm or Volta  | `extension-install-unsupported`      | none: install Tack with npm or Bun          |
+
+`tack doctor` fails its `extensions` check when an enabled extension's package is missing or at
+another version, and names the same command.
+
 ## Upgrade Tack
 
 Tack never upgrades itself: the package manager that installed it does. `tack upgrade` and

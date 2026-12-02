@@ -1,3 +1,4 @@
+import { extensionsCheck } from "../extensions/extensions.ts";
 import { profileDefinitionsCheck } from "./profile-definitions.ts";
 import { skipNote } from "../../domain/profiles/profile-delivery.ts";
 import { Effect, Path } from "effect";
@@ -172,6 +173,7 @@ export const runDoctor = Effect.fn("doctor.runDoctor")(function* (
           projectsCheck(status, yield* observeCheckout(snapshot.state, cwd), nextWith),
           linksCheck(status, nextWith),
           yield* docsCheck(stateOptions, status, nextWith),
+          yield* extensionsCheck(stateOptions),
         ];
       })
     : [
@@ -184,6 +186,7 @@ export const runDoctor = Effect.fn("doctor.runDoctor")(function* (
         skippedCheck("projects", unreadable),
         skippedCheck("links", unreadable),
         skippedCheck("docs", unreadable),
+        skippedCheck("extensions", unreadable),
       ];
   const checks = [release, state.check, ...rest];
   const count = (outcome: DoctorCheck["outcome"]) =>

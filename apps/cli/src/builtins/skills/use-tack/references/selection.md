@@ -10,7 +10,7 @@ Selection defaults come from resource metadata, which the `manage-tack-sources` 
 
 `catalog` returns `resources`, `issues` and `complete`; `complete: false` means an issue kept something out, so an incomplete catalog never proves absence. `catalog --kind KIND` scopes it to `skill`, `command`, `context`, `script` or `docs`, and `--details` adds each resource's complete frontmatter and its `declaredPath`, the `tack.yaml` entry that found it. `source` lists each healthy source's `declarations` with their patterns, resource counts and problems. `source`, `status` and `doctor` report a healthy source that declares nothing with the warning `source-declares-no-resources`. A warning changes no exit code. `source` marks a source whose every declaration has a problem and finds no resource as broken, with the warning `source-loads-nothing` and a partial outcome. Reading these facts is operating Tack; changing a declaration is `manage-tack-sources`.
 
-The bare read parents `source`, `project`, `pick`, `adapter`, `docs` and `script history` also accept `list` and `ls`. `status` and `catalog` do not.
+The bare read parents `source`, `project`, `pick`, `adapter`, `extension`, `docs` and `script history` also accept `list` and `ls`. `status` and `catalog` do not.
 
 ## Select and deliver resources
 

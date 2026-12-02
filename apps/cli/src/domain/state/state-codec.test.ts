@@ -117,6 +117,46 @@ it.effect("orders every collection canonically whatever order it arrives in", ()
   }),
 );
 
+it.effect("writes each extension slice in the extensions' order", () =>
+  Effect.gen(function* () {
+    const base = runtimeFixture({
+      data: { projects: [{ name: "app", gitCommonDirectory: "/app/.git", roots: ["/app"] }] },
+    });
+    const state: State = {
+      ...base,
+      data: {
+        ...base.data,
+        enabledExtensions: ["docs", "scripts"],
+        extensions: { scripts: {}, docs: {} },
+        projects: base.data.projects.map((project) => ({
+          ...project,
+          extensions: { scripts: {}, docs: {} },
+        })),
+      },
+    };
+    const document = yield* encodeState(state);
+    expect(Object.keys(document.data.extensions ?? {})).toEqual(["docs", "scripts"]);
+    expect(Object.keys(document.data.projects[0]?.extensions ?? {})).toEqual(["docs", "scripts"]);
+    expect(yield* encodeState(yield* decodeState(JSON.parse(JSON.stringify(document))))).toEqual(
+      document,
+    );
+  }),
+);
+
+const invalidExtensionData: ReadonlyArray<readonly [string, Record<string, unknown>]> = [
+  ["an unordered switch", { enabledExtensions: ["scripts", "docs"] }],
+  ["a repeated switch", { enabledExtensions: ["docs", "docs"] }],
+  ["an unknown extension", { enabledExtensions: ["themes"] }],
+  ["a slice of an unknown extension", { extensions: { themes: {} } }],
+];
+
+it.effect.each(invalidExtensionData)("refuses %s", ([, extra]) =>
+  Effect.gen(function* () {
+    const document = JSON.parse(JSON.stringify(emptyState()));
+    expect(yield* failsDecoding({ ...document, data: { ...document.data, ...extra } })).toBe(true);
+  }),
+);
+
 it.effect("refuses a resource identity without a source in any collection", () =>
   Effect.gen(function* () {
     const unpinned = { kind: "skill", name: "writing" };
