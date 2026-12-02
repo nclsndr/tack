@@ -4,7 +4,7 @@
  * in the project's review folder, until they are sent.
  */
 import { ChevronDown, MessageSquarePlus, Send, X } from "lucide-react";
-import { Schema } from "effect";
+import { Option, Schema } from "effect";
 import {
   createContext,
   useContext,
@@ -18,136 +18,47 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import type { PageQuestion } from "./authoring/questions.ts";
-import { collectSelection, interactionContext } from "./browser.ts";
+import { interactionContext } from "./browser.ts";
 import { Glyph } from "./glyph.tsx";
 import { noAnswer, type QuestionAnswers, ReviewAnswers } from "./review-answers.ts";
 import {
+  type DraftSync,
+  draftSync,
+  loadingDrafts,
+  tabStorage,
+  type DraftStatus,
+} from "./review-draft-sync.ts";
+import {
+  commentLimit,
   type DraftComment,
   DraftTargetSchema,
-  emptyDrafts,
   type ReviewDrafts,
-  ReviewDraftsSchema,
 } from "./review-drafts.ts";
-import { findQuote, quoteOf } from "./review-quote.ts";
+import { documentText, excerpt, findQuote, isDocument, quoteOf } from "./review-quote.ts";
 
 /** Opens the comment composer on the block an element belongs to; absent outside review mode. */
 const CommentBlock = createContext<((element: HTMLElement) => void) | undefined>(undefined);
 
-const decodeResponse = Schema.decodeUnknownSync(
-  Schema.Struct({
-    drafts: Schema.optional(ReviewDraftsSchema),
-    batch: Schema.optional(Schema.String),
-    error: Schema.optional(Schema.String),
-  }),
-);
-
-const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
-
-/** How long after the last change drafts are saved, in milliseconds. */
-const saveDelay = 400;
-
-/**
- * The largest body a browser sends while its page closes, in bytes. A larger last save goes without
- * that promise and may be cut off.
- */
-const keepaliveLimit = 60_000;
-
-const post = async (action: string, token: string, input: object) => {
-  const body = JSON.stringify(input);
-  const response = await fetch(`/__tack/${action}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "X-Tack-Token": token },
-    keepalive: new TextEncoder().encode(body).byteLength < keepaliveLimit,
-    body,
-  });
-  const output = decodeResponse(await response.json());
-  if (response.ok === false || output.error !== undefined)
-    throw new Error(output.error ?? "The reader refused the review.");
-  return output;
-};
-
-type Status = "loading" | "ready" | "failed" | "sending";
-
-/**
- * A page's drafts: loaded once, then saved shortly after each change, one save at a time, and when
- * the page closes. A page whose drafts cannot be loaded takes none, so nothing saved is overwritten.
- */
+/** A page's drafts: loaded once, and saved as they change, also when the page closes. */
 function useDrafts(page: string, token: string) {
-  const [status, setStatus] = useState<Status>("loading");
-  const [drafts, setDrafts] = useState(emptyDrafts);
-  const [error, setError] = useState("");
-  const latest = useRef(emptyDrafts);
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const saving = useRef<Promise<void>>(Promise.resolve());
-  /** Saves what is not saved yet, after the save before it. */
-  const flush = () => {
-    if (timer.current === undefined) return saving.current;
-    clearTimeout(timer.current);
-    timer.current = undefined;
-    const saved = latest.current;
-    saving.current = saving.current
-      .then(() => post("review/drafts", token, { page, drafts: saved }))
-      .then(
-        () => setError(""),
-        (failure: unknown) => setError(`Not saved: ${errorText(failure)}`),
-      );
-    return saving.current;
-  };
+  const [state, setState] = useState(loadingDrafts);
+  const sync = useRef<DraftSync | undefined>(undefined);
   useEffect(() => {
-    let open = true;
-    post("review/drafts", token, { page }).then(
-      (output) => {
-        if (open === false) return;
-        latest.current = output.drafts ?? emptyDrafts;
-        setDrafts(latest.current);
-        setStatus("ready");
-      },
-      (failure: unknown) => {
-        if (open === false) return;
-        setError(errorText(failure));
-        setStatus("failed");
-      },
-    );
-    const leave = () => void flush();
+    const opened = draftSync(page, token, setState);
+    sync.current = opened;
+    void opened.load();
+    const leave = () => void opened.flush();
     window.addEventListener("pagehide", leave);
     return () => {
-      open = false;
       window.removeEventListener("pagehide", leave);
-      leave();
+      opened.close();
     };
-    // The page and the token are fixed for the life of this provider: it is keyed by the page.
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- `flush` reads refs only.
-  }, []);
-  const replace = (next: ReviewDrafts) => {
-    latest.current = next;
-    setDrafts(next);
+  }, [page, token]);
+  return {
+    ...state,
+    change: (next: (drafts: ReviewDrafts) => ReviewDrafts) => sync.current?.change(next),
+    send: async () => sync.current?.send(),
   };
-  const change = (update: (current: ReviewDrafts) => ReviewDrafts) => {
-    replace(update(latest.current));
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => void flush(), saveDelay);
-  };
-  /** Sends the drafts as one review, after any save; the engine then drops the saved drafts. */
-  const send = async () => {
-    setStatus("sending");
-    try {
-      await flush();
-      const { batch } = await post("review", token, {
-        page,
-        url: window.location.href,
-        ...latest.current,
-      });
-      replace(emptyDrafts);
-      setError("");
-      return batch;
-    } catch (failure) {
-      setError(errorText(failure));
-      return undefined;
-    } finally {
-      setStatus("ready");
-    }
-  };
-  return { status, drafts, error, change, send };
 }
 
 /** A comment being written: what it is on, where its composer opens, and its words so far. */
@@ -166,24 +77,11 @@ const decodeComposing = Schema.decodeUnknownOption(Schema.fromJsonString(Composi
  * reloads it) brings the composer back with its words.
  */
 const composingOn = (page: string) => {
-  const key = `tack-review-composer:${page}`;
+  const kept = tabStorage(`tack-review-composer:${page}`);
   return {
-    load: (): Composing | undefined => {
-      try {
-        const kept = decodeComposing(window.sessionStorage.getItem(key));
-        return kept._tag === "Some" ? kept.value : undefined;
-      } catch {
-        return undefined;
-      }
-    },
-    save: (composing: Composing | undefined) => {
-      try {
-        if (composing === undefined) window.sessionStorage.removeItem(key);
-        else window.sessionStorage.setItem(key, JSON.stringify(composing));
-      } catch {
-        // A browser without storage only loses the words of a reload in between.
-      }
-    },
+    load: (): Composing | undefined => Option.getOrUndefined(decodeComposing(kept.load())),
+    save: (composing: Composing | undefined) =>
+      kept.save(composing === undefined ? undefined : JSON.stringify(composing)),
   };
 };
 
@@ -198,7 +96,7 @@ const labelOf = (comment: Composing["comment"]) =>
     ? `“${shortened(comment.quote?.exact ?? "")}”`
     : comment.target === "figure"
       ? `Figure ${comment.figure?.title ?? comment.figure?.id ?? ""}`.trim()
-      : "Block";
+      : `Block “${shortened(comment.quote?.exact ?? "")}”`;
 
 /** The block that holds `element`, by what its source block carries. */
 const blockOf = (element: Element | null) => {
@@ -241,26 +139,29 @@ const nearTop = (element: Element) => {
   return { top: Math.max(12, rect.top + 12), left: rect.left + 24 };
 };
 
-/** The text a comment is being made on: the current selection inside `root`, when there is one. */
-const selectedText = (root: Element) => {
+/** Where the Comment button goes under the selected text of `root`, when there is any in view. */
+const selectedAt = (root: Element) => {
   const selection = window.getSelection();
-  const picked = collectSelection(selection, root);
-  if (selection === null || picked === null) return undefined;
-  const [first] = picked.blocks;
+  if (selection === null || selection.rangeCount === 0 || selection.isCollapsed === true)
+    return undefined;
   const range = selection.getRangeAt(0);
+  if (root.contains(range.commonAncestorContainer) === false) return undefined;
+  if (selection.toString().trim() === "") return undefined;
   const rect = range.getBoundingClientRect();
-  const quote = quoteOf(range, root);
-  return first === undefined || quote.exact.trim() === ""
+  return rect.bottom < 0 || rect.top > window.innerHeight
     ? undefined
-    : {
-        comment: {
-          target: "text" as const,
-          block: { id: first.id, version: first.version },
-          quote,
-        },
-        top: rect.bottom + 6,
-        left: rect.left + rect.width / 2,
-      };
+    : { root, top: rect.bottom + 6, left: rect.left + rect.width / 2 };
+};
+
+/** What the selected words of `root` are, to comment on them. */
+const selectedWords = (root: Element): Composing["comment"] | undefined => {
+  const selection = window.getSelection();
+  if (selection === null || selection.rangeCount === 0) return undefined;
+  const picked = quoteOf(selection.getRangeAt(0), root);
+  const found = blockOf(picked?.element ?? null);
+  return picked === undefined || found === undefined
+    ? undefined
+    : { target: "text", block: found.block, quote: picked.quote };
 };
 
 /** Whether the browser marks text with the CSS Custom Highlight API. */
@@ -275,13 +176,19 @@ function useHighlights(root: RefObject<HTMLElement | null>, comments: ReviewDraf
   const [lost, setLost] = useState<readonly string[]>([]);
   useEffect(() => {
     const element = root.current;
-    // Coverage skip: the sheet is mounted whenever its effects run.
-    /* v8 ignore next -- @preserve */
-    if (element === null) return undefined;
+    const quoted = comments.flatMap(({ id, target, quote, block }) =>
+      target === "text" && quote !== undefined ? [{ id, quote, block }] : [],
+    );
+    if (element === null || quoted.length === 0) {
+      setLost((current) => (current.length === 0 ? current : []));
+      return undefined;
+    }
     const mark = () => {
-      const found = comments.flatMap(({ id, quote }) =>
-        quote === undefined ? [] : [{ id, range: findQuote(element, quote) }],
-      );
+      const words = documentText(element);
+      const found = quoted.map(({ id, quote, block }) => ({
+        id,
+        range: findQuote(element, words, quote, block),
+      }));
       const ids = found.flatMap(({ id, range }) => (range === null ? [id] : []));
       setLost((current) => (current.join(" ") === ids.join(" ") ? current : ids));
       if (canHighlight() === true)
@@ -290,26 +197,42 @@ function useHighlights(root: RefObject<HTMLElement | null>, comments: ReviewDraf
           new Highlight(...found.flatMap(({ range }) => (range === null ? [] : [range]))),
         );
     };
-    mark();
-    const observer = new MutationObserver(mark);
+    /** Marks are a help: a page the browser cannot mark still shows, and its comments are kept. */
+    const tryMark = () => {
+      try {
+        mark();
+      } catch (failure) {
+        console.warn("The commented words could not be marked.", failure);
+      }
+    };
+    tryMark();
+    let frame = 0;
+    const observer = new MutationObserver((changes) => {
+      if (frame !== 0 || changes.some(({ target }) => isDocument(target)) === false) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        tryMark();
+      });
+    });
     observer.observe(element, { childList: true, subtree: true, characterData: true });
     return () => {
       observer.disconnect();
+      cancelAnimationFrame(frame);
       if (canHighlight() === true) CSS.highlights.delete("tack-review");
     };
   }, [root, comments]);
   return lost;
 }
 
-/** Offers a Comment button under the text selected in `root`, and where it goes. */
+/** Where the Comment button goes while text is selected in `root`. */
 function useSelected(root: RefObject<HTMLElement | null>) {
-  const [selected, setSelected] = useState<ReturnType<typeof selectedText>>();
+  const [selected, setSelected] = useState<ReturnType<typeof selectedAt>>();
   useEffect(() => {
     const element = root.current;
     // Coverage skip: the sheet is mounted whenever its effects run.
     /* v8 ignore next -- @preserve */
     if (element === null) return undefined;
-    const update = () => setSelected(selectedText(element));
+    const update = () => setSelected(selectedAt(element));
     document.addEventListener("selectionchange", update);
     window.addEventListener("scroll", update, { passive: true });
     return () => {
@@ -319,6 +242,18 @@ function useSelected(root: RefObject<HTMLElement | null>) {
   }, [root]);
   return [selected, () => setSelected(undefined)] as const;
 }
+
+/** Whether a question holds an answer of `answers` the page can name. */
+const isAnswered = (question: PageQuestion, answers: ReviewDrafts["answers"]) =>
+  answers.some(
+    ({ question: id, selected, comment }) =>
+      id === question.id &&
+      (comment.trim() !== "" ||
+        question.options.some(({ value }) => selected.includes(value) === true)),
+  );
+
+/** Copying in the tray or the composer copies there, not the page's selection around them. */
+const ownCopy = (event: { readonly stopPropagation: () => void }) => event.stopPropagation();
 
 /**
  * Review mode of one page. Key it by the page: it loads that page's drafts once.
@@ -352,31 +287,59 @@ export function ReviewProvider({
     kept.save(next);
     setComposing(next);
   };
-  const [sent, setSent] = useState("");
+  const [sent, setSent] = useState(false);
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
+  const [notice, setNotice] = useState("");
   const opener = useRef<HTMLElement | null>(null);
+  const field = useRef<HTMLTextAreaElement>(null);
   const lost = useHighlights(sheet, drafts.comments);
   const [selected, forget] = useSelected(sheet);
   const ready = status === "ready";
+  const edit = (next: (current: ReviewDrafts) => ReviewDrafts) => {
+    setSent(false);
+    setNotice("");
+    change(next);
+  };
   const open = (next: Omit<Composing, "body">) => {
-    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    if (composing !== undefined && composing.body.trim() !== "") {
+      setNotice("Add or cancel the comment you are writing first.");
+      field.current?.focus();
+      return;
+    }
+    if (drafts.comments.length >= commentLimit) {
+      setNotice(`A review holds ${commentLimit} comments. Send it, then go on.`);
+      return;
+    }
+    const active = document.activeElement;
+    opener.current =
+      active instanceof HTMLElement && active !== document.body
+        ? active
+        : (Array.from(sheet.current?.querySelectorAll<HTMLElement>("[data-source-id]") ?? [])
+            .find((block) => block.dataset["sourceId"] === next.comment.block.id)
+            ?.querySelector<HTMLElement>(".tack-comment-block") ?? null);
+    setNotice("");
     compose({ ...next, body: "" });
     forget();
   };
   const close = () => {
     compose(undefined);
+    setNotice("");
     opener.current?.focus();
   };
   const commentBlock = (element: HTMLElement) => {
     const found = blockOf(element);
     if (found === undefined || ready === false) return;
-    const figure = found.element.querySelector("figure");
+    const figure = found.element.querySelector(":scope > figure");
+    // A figure is named by its caption: the words of its drawing are its nodes and labels.
+    const named = figure === null ? found.element : figure.querySelector("figcaption");
+    const exact = named === null ? "" : excerpt(named);
+    const quote = exact === "" ? {} : { quote: { exact, prefix: "", suffix: "" } };
     open({
       comment:
         figure === null
-          ? { target: "block", block: found.block }
-          : { target: "figure", block: found.block, figure: figureOf(figure) },
+          ? { target: "block", block: found.block, ...quote }
+          : { target: "figure", block: found.block, ...quote, figure: figureOf(figure) },
       ...nearTop(found.element),
     });
   };
@@ -386,27 +349,32 @@ export function ReviewProvider({
       answer: (question) =>
         drafts.answers.find((answer) => answer.question === question) ?? noAnswer,
       setAnswer: (question, answer) => {
-        setSent("");
-        change((current) => ({
+        const asked = questions
+          .filter(({ id }) => id === question)
+          .map(({ title, version }) => ({
+            question,
+            title,
+            version,
+            selected: answer.selected,
+            comment: answer.comment,
+          }));
+        edit((current) => ({
           ...current,
           answers: [
             ...current.answers.filter((other) => other.question !== question),
-            ...(answer.selected.length === 0 && answer.comment === ""
-              ? []
-              : [{ question, selected: answer.selected, comment: answer.comment }]),
+            ...(answer.selected.length === 0 && answer.comment === "" ? [] : asked),
           ],
         }));
       },
     }),
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- `change` reads refs only.
-    [drafts.answers, ready],
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- `edit` sets state and reads refs only.
+    [drafts.answers, ready, questions],
   );
-  const answered = questions.filter(
-    ({ id }) =>
-      drafts.answers.find(
-        (answer) =>
-          answer.question === id && (answer.selected.length > 0 || answer.comment.trim() !== ""),
-      ) !== undefined,
+  const answered = questions.filter((question) => isAnswered(question, drafts.answers)).length;
+  const gone = drafts.answers.filter(
+    ({ question, selected: picks, comment }) =>
+      questions.some(({ id }) => id === question) === false &&
+      (picks.length > 0 || comment.trim() !== ""),
   ).length;
   return (
     <ReviewAnswers.Provider value={answers}>
@@ -421,22 +389,31 @@ export function ReviewProvider({
                     type="button"
                     data-review-ui="true"
                     className="tack-review-float"
-                    style={{ top: selected.top, left: selected.left }}
+                    style={{
+                      top: `clamp(8px, ${selected.top}px, calc(100vh - 3rem))`,
+                      left: `clamp(4rem, ${selected.left}px, calc(100vw - 4rem))`,
+                    }}
                     // Pressing the button must not clear the selection it comments on.
                     onMouseDown={(event) => event.preventDefault()}
-                    onClick={() => open(selected)}
+                    onClick={() => {
+                      const comment = selectedWords(selected.root);
+                      if (comment !== undefined)
+                        open({ comment, top: selected.top, left: selected.left });
+                    }}
                   >
                     <Glyph icon={MessageSquarePlus} /> Comment
                   </button>
                 )}
                 {composing === undefined || ready === false ? null : (
                   <Composer
+                    key={JSON.stringify(composing.comment)}
                     composing={composing}
+                    field={field}
+                    notice={notice}
                     onWrite={(body) => compose({ ...composing, body })}
                     onCancel={close}
                     onAdd={(body) => {
-                      setSent("");
-                      change((current) => ({
+                      edit((current) => ({
                         ...current,
                         comments: [
                           ...current.comments,
@@ -459,20 +436,28 @@ export function ReviewProvider({
                 lost={lost}
                 status={status}
                 error={error}
+                notice={composing === undefined ? notice : ""}
                 sent={sent}
                 answered={answered}
+                gone={gone}
                 asked={questions.length}
-                onNote={(note) => {
-                  setSent("");
-                  change((current) => ({ ...current, note }));
-                }}
+                onNote={(note) => edit((current) => ({ ...current, note }))}
                 onRemove={(id) =>
-                  change((current) => ({
+                  edit((current) => ({
                     ...current,
                     comments: current.comments.filter((comment) => comment.id !== id),
                   }))
                 }
-                onSend={() => void send().then((batch) => setSent(batch ?? ""))}
+                onSend={() => {
+                  setNotice("");
+                  void send().then((outcome) => {
+                    setSent(outcome === "sent");
+                    if (outcome === "changed")
+                      setNotice(
+                        "Another tab changed or sent this review. Check it, then send again.",
+                      );
+                  });
+                }}
               />,
               tray.current,
             )}
@@ -489,20 +474,24 @@ function Tray({
   lost,
   status,
   error,
+  notice,
   sent,
   answered,
   asked,
+  gone,
   onNote,
   onRemove,
   onSend,
 }: {
   drafts: ReviewDrafts;
   lost: readonly string[];
-  status: Status;
+  status: DraftStatus;
   error: string;
-  sent: string;
+  notice: string;
+  sent: boolean;
   answered: number;
   asked: number;
+  gone: number;
   onNote: (note: string) => void;
   onRemove: (id: string) => void;
   onSend: () => void;
@@ -510,13 +499,20 @@ function Tray({
   const [open, setOpen] = useState(false);
   const id = useId();
   const ready = status === "ready";
-  const empty = drafts.comments.length === 0 && answered === 0 && drafts.note.trim() === "";
+  const empty =
+    drafts.comments.length === 0 && answered === 0 && gone === 0 && drafts.note.trim() === "";
   const counts = [
     plural(drafts.comments.length, "comment"),
     ...(asked === 0 ? [] : [`${answered} of ${asked} answered`]),
+    ...(gone === 0 ? [] : [`${plural(gone, "answer")} to removed questions`]),
   ].join(" · ");
   return (
-    <section className="tack-review-tray" data-review-ui="true" aria-label="Review">
+    <section
+      className="tack-review-tray"
+      data-review-ui="true"
+      aria-label="Review"
+      onCopy={ownCopy}
+    >
       <button
         type="button"
         className="tack-review-toggle"
@@ -568,12 +564,14 @@ function Tray({
           <Glyph icon={Send} /> Send to the agent
         </button>
       </div>
-      <p role="status" className="tack-review-status" data-failed={error !== ""}>
+      <p role="status" className="tack-review-status" data-failed={error !== "" || notice !== ""}>
         {error !== ""
           ? error
-          : sent !== ""
-            ? `Sent. The agent receives it with tack docs review wait.`
-            : ""}
+          : notice !== ""
+            ? notice
+            : sent === true
+              ? "Sent. The agent receives it with tack docs review wait."
+              : ""}
       </p>
     </section>
   );
@@ -582,23 +580,26 @@ function Tray({
 /** Writes one comment: Enter with Command or Control adds it, Escape closes. */
 function Composer({
   composing,
+  field,
+  notice,
   onWrite,
   onCancel,
   onAdd,
 }: {
   composing: Composing;
+  field: RefObject<HTMLTextAreaElement | null>;
+  notice: string;
   onWrite: (body: string) => void;
   onCancel: () => void;
   onAdd: (body: string) => void;
 }) {
   const { body, comment, top, left } = composing;
   const label = labelOf(comment);
-  const field = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
     field.current?.focus();
     // A composer that came back continues where its words end.
     field.current?.setSelectionRange(field.current.value.length, field.current.value.length);
-  }, []);
+  }, [field]);
   const add = () => {
     if (body.trim() !== "") onAdd(body.trim());
   };
@@ -612,7 +613,10 @@ function Composer({
         top: `min(${top}px, calc(100vh - 13rem))`,
         left: `clamp(12px, ${left}px, calc(100vw - 22rem))`,
       }}
+      onCopy={ownCopy}
       onKeyDown={(event) => {
+        // A key that ends an input method's candidate is that method's, not the composer's.
+        if (event.nativeEvent.isComposing === true) return;
         if (event.key === "Escape") onCancel();
         else if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) add();
       }}
@@ -627,6 +631,11 @@ function Composer({
         value={body}
         onChange={(event) => onWrite(event.target.value)}
       />
+      {notice === "" ? null : (
+        <p role="status" className="tack-review-status" data-failed="true">
+          {notice}
+        </p>
+      )}
       <div className="tack-review-actions">
         <button type="button" onClick={onCancel}>
           Cancel

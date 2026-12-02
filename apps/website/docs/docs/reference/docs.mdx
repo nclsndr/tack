@@ -123,10 +123,15 @@ Every page of `tack docs serve` can be reviewed. The review goes to the agent th
 - The **Review** tray at the bottom right counts comments and answers, lists the comments, takes a
   note on the whole page and sends everything as one review.
 
-What you write is saved as you write it, in `reviews/<project>/drafts/` in the state directory, so it
-outlives the tab, the reader and its port. Commented words stay marked when the page is edited; a
-comment whose words are gone says so and is still sent. A comment half written is kept through a
-reload of its tab.
+What you write is saved as you write it, in `extensions/docs/reviews/<project>/drafts/` in the state
+directory, so it outlives the tab, the reader and its port. While a save fails, the tray says so,
+the save is tried again, and the tab keeps your words through a reload. Two tabs of one page add to
+the same review: neither drops what the other wrote, and a tab whose review changed elsewhere shows
+it before it sends. A comment half written is kept through a reload of its tab.
+
+Commented words stay marked when the page is edited; a comment whose words are gone says so and is
+still sent. An answer whose option is no longer offered says so too. A review holds up to 200
+comments.
 
 ## Receive a review
 

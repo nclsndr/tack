@@ -75,6 +75,11 @@ async function readBody(request: Request, limit = requestLimit): Promise<unknown
   return JSON.parse(Buffer.concat(chunks).toString("utf8"));
 }
 
+/** What sending needs of a review before it is checked whole: its page, and its saved drafts. */
+const decodeSent = Schema.decodeUnknownSync(
+  Schema.Struct({ page: Schema.String, revision: Schema.String }),
+);
+
 /**
  * Serves the reader API for one session.
  * @param options.token - The session token that reader actions must carry.
@@ -133,18 +138,21 @@ export function readerRoutes(options: {
       const reviews = options.reviews;
       if (reviews === undefined)
         return json({ error: "This reader session takes no reviews." }, 404);
-      return json({
-        drafts: await draftsRequest(reviews.directory, await readBody(request, reviewLimit)),
-      });
+      return json(await draftsRequest(reviews.directory, await readBody(request, reviewLimit)));
     }
     if (pathname === "/__tack/review") {
       const reviews = options.reviews;
       if (reviews === undefined)
         return json({ error: "This reader session takes no reviews." }, 404);
       const input = await readBody(request, reviewLimit);
+      const { page, revision } = decodeSent(input);
+      const drafts = await draftsRequest(reviews.directory, { page });
+      // Another tab changed or sent these drafts: the browser shows them before anything is sent.
+      if (drafts.revision !== revision) return json(drafts);
       const corpus = await options.load();
       const batch = await saveReviewBatch(reviews.directory, reviews.project, corpus, input);
-      await removeDrafts(reviews.directory, batch.page.path);
+      // The review is saved: drafts that cannot be removed must not make it look refused.
+      await removeDrafts(reviews.directory, page, revision).catch(() => undefined);
       reviews.saved?.(batch);
       return json({
         batch: batch.id,

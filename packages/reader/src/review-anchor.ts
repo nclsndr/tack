@@ -1,5 +1,6 @@
 /** Finds where a reader's comment is in a page as it is now, from what the reader saw. */
 import type { ReviewBatch } from "@tackup/definitions";
+import { enoughContext, longQuote, occurrences, shared } from "./text-match.ts";
 import type { SourceBlock } from "./types.ts";
 
 type Anchor = ReviewBatch["comments"][number]["anchor"];
@@ -18,12 +19,6 @@ export type FoundPlace = {
   readonly block: SourceBlock | undefined;
 };
 
-/** How much of a quote's context must match for words found away from their block to count. */
-const enoughContext = 6;
-
-/** A quote this long is its own evidence, whatever is around it now. */
-const longQuote = 24;
-
 /** The letters and digits of `text`, so blank space, marks and punctuation do not matter. */
 const words = (text: string) => text.replace(/[^\p{L}\p{N}]+/gu, "");
 
@@ -35,25 +30,6 @@ const authoredWords = (raw: string) =>
       .replace(/\]\([^)]*\)/g, "]")
       .replace(/\[\^[^\]]*\]/g, ""),
   );
-
-/** How many characters `left` and `right` share, counted from their ends (`fromEnd`) or starts. */
-const shared = (left: string, right: string, fromEnd: boolean) => {
-  const length = Math.min(left.length, right.length);
-  const at = (text: string, index: number) =>
-    fromEnd === true ? text[text.length - 1 - index] : text[index];
-  const differs = Array.from({ length }, (_, index) => index).find(
-    (index) => at(left, index) !== at(right, index),
-  );
-  return differs ?? length;
-};
-
-/** Where `needle` starts in `text`. */
-const occurrences = (text: string, needle: string): readonly number[] => {
-  const found: number[] = [];
-  // A loop: a short needle occurs thousands of times in a long page.
-  for (let at = text.indexOf(needle); at !== -1; at = text.indexOf(needle, at + 1)) found.push(at);
-  return found;
-};
 
 /** The first line a block id of the form `path:start:end` names; 0 for another form. */
 const firstLine = (id: string) => Number(/:(\d+):\d+$/.exec(id)?.[1] ?? 0);

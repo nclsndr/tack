@@ -3,10 +3,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { draftsRequest, removeDrafts } from "./review-draft-store.ts";
-import { emptyDrafts } from "./review-drafts.ts";
+import { emptyDrafts, type ReviewDrafts } from "./review-drafts.ts";
 
 const page = "/Users/ada/plans/docs/plan.mdx";
-const drafts = {
+const drafts: ReviewDrafts = {
   comments: [
     {
       id: "c1",
@@ -28,7 +28,12 @@ afterEach(async () => {
   await rm(directory, { recursive: true, force: true });
 });
 
-const load = (of = page) => draftsRequest(directory, { page: of });
+const load = async (of = page) => (await draftsRequest(directory, { page: of })).drafts;
+/** Saves `next` on top of what is saved now, as the one tab of a page does. */
+const save = async (next: ReviewDrafts, of = page) => {
+  const { revision } = await draftsRequest(directory, { page: of });
+  return draftsRequest(directory, { page: of, save: { revision, drafts: next } });
+};
 
 describe("review drafts", () => {
   it("answers no drafts for a page without any, and writes nothing", async () => {
@@ -37,11 +42,8 @@ describe("review drafts", () => {
   });
 
   it("keeps the drafts of each page apart, in a private file", async () => {
-    await draftsRequest(directory, { page, drafts });
-    await draftsRequest(directory, {
-      page: "/Users/ada/other.mdx",
-      drafts: { ...drafts, note: "Other" },
-    });
+    await save(drafts);
+    await save({ ...drafts, note: "Other" }, "/Users/ada/other.mdx");
     expect(await load()).toEqual(drafts);
     expect(await load("/Users/ada/other.mdx")).toMatchObject({ note: "Other" });
     const names = await readdir(join(directory, "drafts"));
@@ -54,32 +56,66 @@ describe("review drafts", () => {
   });
 
   it("removes the file of drafts that became empty, and of a page that was sent", async () => {
-    await draftsRequest(directory, { page, drafts });
-    await draftsRequest(directory, { page, drafts: emptyDrafts });
+    await save(drafts);
+    await save(emptyDrafts);
     expect(await readdir(join(directory, "drafts"))).toEqual([]);
-    await draftsRequest(directory, { page, drafts });
-    await removeDrafts(directory, page);
+    await save(drafts);
+    await removeDrafts(directory, page, (await draftsRequest(directory, { page })).revision);
     expect(await load()).toEqual(emptyDrafts);
   });
 
-  it("saves the last of several drafts sent at once, whole", async () => {
-    await Promise.all(
+  it("refuses drafts made from others than the saved ones, and answers those", async () => {
+    const { revision } = await save(drafts);
+    const first = await draftsRequest(directory, {
+      page,
+      save: { revision, drafts: { ...drafts, note: "First" } },
+    });
+    expect(first).toMatchObject({ saved: true, drafts: { note: "First" } });
+    expect(
+      await draftsRequest(directory, {
+        page,
+        save: { revision, drafts: { ...drafts, note: "Second" } },
+      }),
+    ).toEqual({ saved: false, drafts: first.drafts, revision: first.revision });
+    expect((await load()).note).toBe("First");
+  });
+
+  it("saves one of several drafts made from the same ones at once, whole", async () => {
+    const answers = await Promise.all(
       Array.from({ length: 8 }, (_, index) =>
-        draftsRequest(directory, { page, drafts: { ...drafts, note: `Note ${index}` } }),
+        draftsRequest(directory, {
+          page,
+          save: { revision: "", drafts: { ...drafts, note: `Note ${index}` } },
+        }),
       ),
     );
-    expect((await load()).note).toMatch(/^Note \d$/);
+    expect(answers.filter(({ saved }) => saved === true)).toHaveLength(1);
+    expect((await load()).note).toBe("Note 0");
     expect(await readdir(join(directory, "drafts"))).toHaveLength(1);
   });
 
+  it("goes on after a failed action on the same page", async () => {
+    await writeFile(join(directory, "drafts"), "a file");
+    await expect(load()).rejects.toThrow();
+    await rm(join(directory, "drafts"));
+    expect(await load()).toEqual(emptyDrafts);
+  });
+
+  it("keeps what another tab saved while the review was sent", async () => {
+    const { revision } = await save(drafts);
+    await save({ ...drafts, note: "Later" });
+    await removeDrafts(directory, page, revision);
+    expect((await load()).note).toBe("Later");
+  });
+
   it("refuses drafts that are not valid", async () => {
-    await expect(draftsRequest(directory, { page, drafts: { note: 1 } })).rejects.toThrow(
-      "The drafts are not valid",
-    );
+    await expect(
+      draftsRequest(directory, { page, save: { revision: "", drafts: { note: 1 } } }),
+    ).rejects.toThrow("The drafts are not valid");
   });
 
   it("refuses a saved file it cannot read, so it is never overwritten by empty drafts", async () => {
-    await draftsRequest(directory, { page, drafts });
+    await save(drafts);
     const [name = ""] = await readdir(join(directory, "drafts"));
     await writeFile(join(directory, "drafts", name), "{");
     await expect(load()).rejects.toThrow(join(directory, "drafts", name));

@@ -250,9 +250,10 @@ describe("the host a reader is reached by", () => {
 
 describe("reader review route", () => {
   const project = { name: "demo", root: "/Users/ada/app" };
-  const note = (document: ReaderProjectCorpus["documents"][number]) =>
+  const note = (document: ReaderProjectCorpus["documents"][number], revision = "") =>
     JSON.stringify({
       page: document.path,
+      revision,
       url: "http://127.0.0.1:4173/",
       comments: [],
       answers: [],
@@ -287,13 +288,51 @@ describe("reader review route", () => {
       reviews: { directory, project },
     });
     const page = corpus.documents[0]!.path;
-    const drafts = { comments: [], answers: [], note: "Half" };
+    const empty = { comments: [], answers: [], note: "" };
     const ask = async (body: object) =>
       (await routes.handle(action("/__tack/review/drafts", JSON.stringify(body)))).json();
-    await ask({ page, drafts });
-    expect(await ask({ page })).toEqual({ drafts });
-    await routes.handle(action("/__tack/review", note(corpus.documents[0]!)));
-    expect(await ask({ page })).toEqual({ drafts: { comments: [], answers: [], note: "" } });
+    const send = async (revision: string) =>
+      (await routes.handle(action("/__tack/review", note(corpus.documents[0]!, revision)))).json();
+    const drafts = { ...empty, note: "Half" };
+    const saved = await ask({ page, save: { revision: "", drafts } });
+    expect(await ask({ page })).toEqual({ drafts, revision: saved.revision, saved: false });
+    // Drafts another tab changed since are shown first, and nothing is sent.
+    expect(await send("")).toEqual({ drafts, revision: saved.revision, saved: false });
+    expect(await send(saved.revision)).toMatchObject({ batch: expect.any(String) });
+    expect(await ask({ page })).toEqual({ drafts: empty, revision: "", saved: false });
+    expect(await readdir(join(directory, "pending"))).toHaveLength(1);
+    await rm(directory, { recursive: true, force: true });
+  });
+
+  it("answers a sent review whose drafts cannot be removed", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "tack-review-route-"));
+    const page = corpus.documents[0]!.path;
+    const routes = readerRoutes({
+      token: "session",
+      // The drafts change into something unreadable while the review is saved.
+      load: async () => {
+        const [name = ""] = await readdir(join(directory, "drafts"));
+        await writeFile(join(directory, "drafts", name), "{");
+        return corpus;
+      },
+      reviews: { directory, project },
+    });
+    const { revision } = await (
+      await routes.handle(
+        action(
+          "/__tack/review/drafts",
+          JSON.stringify({
+            page,
+            save: { revision: "", drafts: { comments: [], answers: [], note: "Looks good." } },
+          }),
+        ),
+      )
+    ).json();
+    const response = await routes.handle(
+      action("/__tack/review", note(corpus.documents[0]!, revision)),
+    );
+    expect(response.status).toBe(200);
+    expect(await readdir(join(directory, "pending"))).toHaveLength(1);
     await rm(directory, { recursive: true, force: true });
   });
 

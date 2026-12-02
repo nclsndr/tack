@@ -563,8 +563,8 @@ ago.
 _Avoid_: feedback file, annotation, comment thread
 
 **Review drafts**:
-What a reader wrote on one page and has not sent, saved per page in `reviews/<project>/drafts/` in the
-state directory. Sending the review empties them.
+What a reader wrote on one page and has not sent, saved per page in
+`extensions/docs/reviews/<project>/drafts/` in the state directory. Sending the review empties them.
 _Avoid_: local storage, unsent batch
 
 ### Script execution

@@ -287,7 +287,9 @@ export function Question({ id, title, multiple = false, children }: QuestionProp
   });
   const marked = JSON.stringify(marks);
   const titleId = useId();
-  const review = useContext(ReviewAnswers);
+  const answers = useContext(ReviewAnswers);
+  // A question the page does not declare, such as one of an imported file, is in no review.
+  const review = declared === undefined ? undefined : answers;
   const [own, setOwn] = useState(noAnswer);
   const answer = review === undefined ? own : review.answer(id);
   const setAnswer = (next: QuestionAnswer) =>
@@ -310,6 +312,9 @@ export function Question({ id, title, multiple = false, children }: QuestionProp
     // The heading, the marks and the children identify what the question shows.
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- `marks` is rebuilt every render.
   }, [heading, marked, children]);
+  const offered = answer.selected.filter((value) =>
+    options.some((option) => option.props.value === value),
+  );
   const pick = (value: string, checked: boolean) =>
     setAnswer({
       ...answer,
@@ -317,8 +322,8 @@ export function Question({ id, title, multiple = false, children }: QuestionProp
         multiple === false
           ? [value]
           : checked === true
-            ? [...answer.selected, value]
-            : answer.selected.filter((other) => other !== value),
+            ? [...offered, value]
+            : offered.filter((other) => other !== value),
     });
   return (
     <fieldset
@@ -369,6 +374,13 @@ export function Question({ id, title, multiple = false, children }: QuestionProp
             </label>
           ))}
         </div>
+      )}
+      {offered.length === answer.selected.length ? null : (
+        <p className="tack-question-lost" data-reader-controls="true">
+          {offered.length === 0
+            ? "What you picked is no longer offered."
+            : "Some of what you picked is no longer offered."}
+        </p>
       )}
       <textarea
         aria-label={`Comment on: ${title}`}

@@ -49,9 +49,12 @@ issue popover report it.
 ## Review
 
 `ReviewProvider` in [`src/review.tsx`](src/review.tsx) is review mode: comments, answers, the tray.
-Its drafts ([`src/review-drafts.ts`](src/review-drafts.ts)) are saved by
-[`src/review-draft-store.ts`](src/review-draft-store.ts), and a sent review by
-[`src/review-store.ts`](src/review-store.ts), both behind `/__tack/review`.
+[`src/review-draft-sync.ts`](src/review-draft-sync.ts) keeps its drafts
+([`src/review-drafts.ts`](src/review-drafts.ts)) in step with the engine, which saves them in
+[`src/review-draft-store.ts`](src/review-draft-store.ts) and a sent review in
+[`src/review-store.ts`](src/review-store.ts), both behind `/__tack/review`. The browser compiles
+these modules from the published package, which ships no workspace package: they import none but for
+types.
 
 ## Source modules and failures
 

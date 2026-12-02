@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import { act, createElement, createRef, Fragment, type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { Option, Question } from "./authoring/components.tsx";
+import { Option, PageQuestions, Question } from "./authoring/components.tsx";
 import type { PageQuestion } from "./authoring/questions.ts";
 import { testRoot, waitForReact } from "./react.test-support.ts";
-import { emptyDrafts, type ReviewDrafts } from "./review-drafts.ts";
+import { commentLimit, emptyDrafts, type ReviewDrafts } from "./review-drafts.ts";
+import { reviewEngine, type ReviewEngine } from "./review-engine.test-support.ts";
 import { CommentBlockButton, ReviewProvider } from "./review.tsx";
 
 const page = "/Users/ada/plans/plan.mdx";
@@ -14,9 +15,12 @@ const questions: readonly PageQuestion[] = [
     number: "1",
     title: "Where?",
     multiple: false,
-    options: [],
-    version: "v1",
+    options: [
+      { letter: "a", value: "state", label: "State", recommended: false },
+      { letter: "b", value: "page", label: "Page", recommended: false },
+    ],
     line: 5,
+    version: "v1",
   },
   {
     id: "name",
@@ -24,8 +28,8 @@ const questions: readonly PageQuestion[] = [
     title: "Its name?",
     multiple: false,
     options: [],
-    version: "v1",
     line: 9,
+    version: "v1",
   },
 ];
 const textComment = (exact: string): ReviewDrafts["comments"][number] => ({
@@ -38,41 +42,14 @@ const textComment = (exact: string): ReviewDrafts["comments"][number] => ({
 
 const ui = testRoot();
 
-/** The engine's side of review, as the routes answer it. */
-let engine: {
-  drafts: ReviewDrafts;
-  reviews: Array<Record<string, unknown>>;
-  saves: number;
-  fail: string | undefined;
-  hold: Promise<void>;
-};
+let engine: ReviewEngine;
 let marked: ReadonlyArray<string>;
 
 beforeEach(() => {
-  engine = { drafts: emptyDrafts, reviews: [], saves: 0, fail: undefined, hold: Promise.resolve() };
+  engine = reviewEngine();
   marked = [];
   window.getSelection()?.removeAllRanges();
   window.sessionStorage.clear();
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async (url: string, init: RequestInit) => {
-      const body = JSON.parse(typeof init.body === "string" ? init.body : "{}");
-      await engine.hold;
-      const answer = (value: object, status = 200) =>
-        new Response(JSON.stringify(value), { status });
-      if (engine.fail !== undefined) return answer({ error: engine.fail }, 409);
-      if (url === "/__tack/review") {
-        engine.reviews.push(body);
-        engine.drafts = emptyDrafts;
-        return answer({ batch: "20261202T002655Z-aaaaaa" });
-      }
-      if (body.drafts !== undefined) {
-        engine.saves += 1;
-        engine.drafts = body.drafts;
-      }
-      return answer({ drafts: engine.drafts });
-    }),
-  );
   Range.prototype.getBoundingClientRect = () => new DOMRect(10, 20, 100, 20);
   return () => {
     Reflect.deleteProperty(Range.prototype, "getBoundingClientRect");
@@ -152,7 +129,7 @@ const mount = async (asked = questions, children: ReactNode = content) => {
         createElement(
           ReviewProvider,
           { page, questions: asked, token: "session", sheet, tray, layer },
-          children,
+          createElement(PageQuestions, { value: asked }, children),
         ),
       ),
     ),
@@ -213,6 +190,8 @@ const add = async (words: string) => {
   await click(button("Add comment"));
 };
 const saved = () => waitForReact(() => expect(engine.saves).toBeGreaterThan(0));
+const aFrame = () =>
+  new Promise<void>((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
 const status = () => find(".tack-review-status").textContent;
 
 describe("commenting", () => {
@@ -268,7 +247,9 @@ describe("commenting", () => {
     const opener = find('[data-source-id="prose"] .tack-comment-block');
     opener.focus();
     await commentOn("prose");
-    expect(find('[role="dialog"]').getAttribute("aria-label")).toBe("Comment on Block");
+    expect(find('[role="dialog"]').getAttribute("aria-label")).toBe(
+      "Comment on Block “Nothing leaves the machine.”",
+    );
     await key(field('[aria-label="Comment"]'), { key: "Enter" });
     await key(field('[aria-label="Comment"]'), { key: "Enter", ctrlKey: true });
     expect(ui.container.querySelector('[role="dialog"]')).not.toBeNull();
@@ -277,11 +258,16 @@ describe("commenting", () => {
     expect(document.activeElement).toBe(opener);
     await saved();
     expect(engine.drafts.comments).toMatchObject([
-      { target: "block", body: "Split this.", block: { id: "prose", version: "prose-v1" } },
+      {
+        target: "block",
+        body: "Split this.",
+        block: { id: "prose", version: "prose-v1" },
+        quote: { exact: "Nothing leaves the machine.", prefix: "", suffix: "" },
+      },
     ]);
   });
 
-  it("closes without giving focus back to what cannot take it", async () => {
+  it("gives focus to the block's control when what had it cannot take it", async () => {
     await mountReady();
     const node = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     node.setAttribute("tabindex", "0");
@@ -290,7 +276,7 @@ describe("commenting", () => {
     expect(document.activeElement).toBe(node);
     await commentOn("figure");
     await click(button("Cancel"));
-    expect(document.activeElement).toBe(document.body);
+    expect(document.activeElement).toBe(find('[data-source-id="figure"] .tack-comment-block'));
   });
 
   it("closes the composer without a comment on Escape and on Cancel", async () => {
@@ -314,9 +300,12 @@ describe("commenting", () => {
     await commentOn("picture");
     await add("Redraw.");
     await waitForReact(() => expect(engine.drafts.comments).toHaveLength(2));
-    expect(engine.drafts.comments.map(({ target, figure }) => ({ target, figure }))).toEqual([
+    expect(
+      engine.drafts.comments.map(({ target, quote, figure }) => ({ target, quote, figure })),
+    ).toEqual([
       {
         target: "figure",
+        quote: { exact: "A batch reaches the agent", prefix: "", suffix: "" },
         figure: {
           id: "flow",
           title: "A batch reaches the agent",
@@ -326,6 +315,137 @@ describe("commenting", () => {
       },
       { target: "figure", figure: { nodes: [], state: {} } },
     ]);
+  });
+
+  it("comments on the block, not on a figure somewhere inside it", async () => {
+    await mountReady(
+      questions,
+      block(
+        "callout",
+        createElement("aside", null, "See this.", createElement("figure", null, "F")),
+      ),
+    );
+    await commentOn("callout");
+    expect(find('[role="dialog"]').getAttribute("aria-label")).toBe(
+      "Comment on Block “See this. F”",
+    );
+  });
+
+  it("comments on a block without words", async () => {
+    await mountReady(questions, block("rule", createElement("hr")));
+    await commentOn("rule");
+    await add("Remove it.");
+    await saved();
+    expect(engine.drafts.comments).toEqual([
+      expect.objectContaining({ target: "block", body: "Remove it." }),
+    ]);
+    expect(engine.drafts.comments[0]).not.toHaveProperty("quote");
+  });
+
+  it("keeps the comment being written when another one is asked for", async () => {
+    await mountReady();
+    await commentOn("prose");
+    await type(field('[aria-label="Comment"]'), "Half a thought");
+    await commentOn("figure");
+    expect(find('[role="dialog"]').getAttribute("aria-label")).toContain("Nothing leaves");
+    expect(field('[aria-label="Comment"]').value).toBe("Half a thought");
+    expect(find('[role="dialog"] [role="status"]').textContent).toBe(
+      "Add or cancel the comment you are writing first.",
+    );
+    expect(document.activeElement).toBe(field('[aria-label="Comment"]'));
+    await type(field('[aria-label="Comment"]'), " ");
+    await commentOn("figure");
+    expect(find('[role="dialog"]').getAttribute("aria-label")).toContain("Figure");
+    expect(document.activeElement).toBe(field('[aria-label="Comment"]'));
+    expect(ui.container.querySelector('[role="dialog"] [role="status"]')).toBeNull();
+  });
+
+  it("leaves Escape to an input method that is composing", async () => {
+    await mountReady();
+    await commentOn("prose");
+    await key(field('[aria-label="Comment"]'), { key: "Escape", isComposing: true });
+    expect(ui.container.querySelector('[role="dialog"]')).not.toBeNull();
+  });
+
+  it("gives focus to the block's control after a comment on selected text", async () => {
+    await mountReady();
+    await select('[data-source-id="prose"] p', 0, 7);
+    await click(find(".tack-review-float"));
+    await add("Why?");
+    expect(document.activeElement).toBe(find('[data-source-id="prose"] .tack-comment-block'));
+  });
+
+  it("places the words of a selection in the block they start in", async () => {
+    await mountReady(
+      questions,
+      createElement(
+        Fragment,
+        null,
+        block("first", createElement("p", null, "Before.")),
+        block("second", createElement("p", null, "Ship it")),
+      ),
+    );
+    const text = (id: string) => find(`[data-source-id="${id}"] p`).firstChild;
+    await act(async () => {
+      const [from, to] = [text("first"), text("second")];
+      if (from === null || to === null) throw new Error("No text");
+      window.getSelection()?.setBaseAndExtent(from, 7, to, 7);
+      document.dispatchEvent(new Event("selectionchange"));
+    });
+    await click(find(".tack-review-float"));
+    await add("Do.");
+    await saved();
+    expect(engine.drafts.comments).toMatchObject([
+      {
+        block: { id: "second" },
+        quote: { exact: "Ship it", prefix: expect.stringMatching(/Before\.$/) },
+      },
+    ]);
+  });
+
+  it("offers no comment while the selection is out of view, and none on words that are not the page's", async () => {
+    await mountReady(
+      questions,
+      createElement(
+        Fragment,
+        null,
+        block("prose", createElement("p", null, "Nothing leaves the machine.")),
+        block("pressed", createElement("button", { type: "button" }, "Press me")),
+        createElement("p", { id: "loose" }, "Loose words"),
+      ),
+    );
+    const rect = vi.spyOn(Range.prototype, "getBoundingClientRect");
+    rect.mockReturnValue(new DOMRect(10, -100, 100, 20));
+    await select('[data-source-id="prose"] p', 0, 7);
+    expect(ui.container.querySelector(".tack-review-float")).toBeNull();
+    rect.mockReturnValue(new DOMRect(10, window.innerHeight + 1, 100, 20));
+    await select('[data-source-id="prose"] p', 0, 8);
+    expect(ui.container.querySelector(".tack-review-float")).toBeNull();
+    rect.mockReturnValue(new DOMRect(10, 20, 100, 20));
+    for (const selector of ['[data-source-id="pressed"] > button', "#loose"]) {
+      await select(selector, 0, 5);
+      await click(find(".tack-review-float"));
+      expect(ui.container.querySelector('[role="dialog"]')).toBeNull();
+    }
+    await select("#loose", 0, 5);
+    await act(async () => {
+      window.getSelection()?.removeAllRanges();
+    });
+    await click(find(".tack-review-float"));
+    expect(ui.container.querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  it("offers no comment on text outside the page", async () => {
+    await mountReady();
+    const outside = document.createElement("p");
+    outside.textContent = "Elsewhere";
+    document.body.append(outside);
+    await act(async () => {
+      window.getSelection()?.selectAllChildren(outside);
+      document.dispatchEvent(new Event("selectionchange"));
+    });
+    expect(ui.container.querySelector(".tack-review-float")).toBeNull();
+    outside.remove();
   });
 
   it("opens nothing for a control outside a block", async () => {
@@ -370,6 +490,151 @@ describe("the review tray", () => {
     expect(engine.drafts.comments.map(({ id }) => id)).toEqual(["c-gone"]);
   });
 
+  it("is not on a page whose answers name options no longer offered, and says so", async () => {
+    engine.drafts = {
+      ...emptyDrafts,
+      answers: [{ question: "storage", selected: ["renamed"], comment: "" }],
+    };
+    await mountReady();
+    expect(find(".tack-review-toggle").textContent).toContain("0 of 2 answered");
+    expect(button("Send to the agent").disabled).toBe(true);
+    expect(find(".tack-question-lost").textContent).toBe("What you picked is no longer offered.");
+    await click(find('input[value="page"]'));
+    expect(ui.container.querySelector(".tack-question-lost")).toBeNull();
+    expect(find(".tack-review-toggle").textContent).toContain("1 of 2 answered");
+  });
+
+  it("says when only some of what was picked is still offered, and drops the rest on a pick", async () => {
+    engine.drafts = {
+      ...emptyDrafts,
+      answers: [{ question: "storage", selected: ["renamed", "state"], comment: "" }],
+    };
+    await mountReady(
+      questions,
+      createElement(
+        Question,
+        { id: "storage", title: "Where?", multiple: true },
+        createElement(Option, { value: "state" }, "State"),
+        createElement(Option, { value: "page" }, "Page"),
+      ),
+    );
+    expect(find(".tack-question-lost").textContent).toBe(
+      "Some of what you picked is no longer offered.",
+    );
+    await click(find('input[value="page"]'));
+    await saved();
+    expect(engine.drafts.answers).toEqual([
+      {
+        question: "storage",
+        title: "Where?",
+        version: "v1",
+        selected: ["state", "page"],
+        comment: "",
+      },
+    ]);
+  });
+
+  it("holds no answer to a question the page does not declare", async () => {
+    await mountReady(
+      questions,
+      createElement(Question, { id: "imported", title: "From a fragment?" }),
+    );
+    await type(field('[aria-label="Comment on: From a fragment?"]'), "Mine");
+    expect(field('[aria-label="Comment on: From a fragment?"]').value).toBe("Mine");
+    expect(find(".tack-review-toggle").textContent).toContain("0 of 2 answered");
+    expect(button("Send to the agent").disabled).toBe(true);
+  });
+
+  it("keeps and sends the answers to questions the page no longer asks", async () => {
+    engine.drafts = {
+      ...emptyDrafts,
+      answers: [
+        { question: "gone", selected: ["a"], comment: "" },
+        { question: "blank", selected: [], comment: " " },
+      ],
+    };
+    await mountReady();
+    expect(find(".tack-review-toggle").textContent).toContain(
+      "0 of 2 answered · 1 answer to removed questions",
+    );
+    expect(button("Send to the agent").disabled).toBe(false);
+  });
+
+  it("holds only so many comments", async () => {
+    engine.drafts = {
+      ...emptyDrafts,
+      comments: Array.from({ length: commentLimit }, (_, index) => ({
+        ...textComment("leaves"),
+        id: `c-${index}`,
+      })),
+    };
+    await mountReady();
+    await commentOn("prose");
+    expect(ui.container.querySelector('[role="dialog"]')).toBeNull();
+    expect(status()).toBe("A review holds 200 comments. Send it, then go on.");
+    await type(note(), "And more");
+    expect(status()).toBe("");
+  });
+
+  it("shows what another tab changed before it sends anything", async () => {
+    await mountReady();
+    await type(note(), "Mine");
+    await saved();
+    engine.elsewhere({ ...engine.drafts, comments: [textComment("leaves")] });
+    await click(button("Send to the agent"));
+    await waitForReact(() =>
+      expect(status()).toBe("Another tab changed or sent this review. Check it, then send again."),
+    );
+    expect(engine.reviews).toEqual([]);
+    expect(find(".tack-review-toggle").textContent).toContain("1 comment");
+    expect(note().value).toBe("Mine");
+    await click(button("Send to the agent"));
+    await waitForReact(() => expect(status()).toContain("Sent."));
+    expect(engine.reviews).toMatchObject([{ note: "Mine", comments: [{ body: "About leaves" }] }]);
+  });
+
+  it("no longer says it was sent once a comment is removed", async () => {
+    await mountReady();
+    await type(note(), "First");
+    await click(button("Send to the agent"));
+    await waitForReact(() => expect(status()).toContain("Sent."));
+    await commentOn("prose");
+    await add("More");
+    expect(status()).toBe("");
+  });
+
+  it("copies its own words, not the page's selection", async () => {
+    const copied = vi.fn();
+    await ui.render(
+      createElement(
+        "div",
+        { onCopy: copied },
+        createElement("div", { ref: layer }),
+        createElement("div", { ref: tray }),
+        createElement(
+          "div",
+          { ref: sheet },
+          createElement(
+            ReviewProvider,
+            { page, questions, token: "session", sheet, tray, layer },
+            content,
+          ),
+        ),
+      ),
+    );
+    await ready();
+    await commentOn("prose");
+    const copy = (target: Element) =>
+      act(async () => {
+        target.dispatchEvent(new Event("copy", { bubbles: true }));
+      });
+    await copy(note());
+    await copy(field('[aria-label="Comment"]'));
+    expect(copied).not.toHaveBeenCalled();
+    await copy(find('[data-source-id="prose"] p'));
+    expect(copied).toHaveBeenCalledOnce();
+  });
+
   it("leaves the answers out of the count of a page that asks nothing", async () => {
     await mountReady([]);
     expect(find(".tack-review-toggle span").textContent).toBe("0 comments");
@@ -391,7 +656,10 @@ describe("the review tray", () => {
         page,
         url: window.location.href,
         comments: [textComment("leaves")],
-        answers: [{ question: "storage", selected: ["page"], comment: "" }],
+        revision: "1",
+        answers: [
+          { question: "storage", title: "Where?", version: "v1", selected: ["page"], comment: "" },
+        ],
         note: "Good direction.",
       },
     ]);
@@ -560,12 +828,13 @@ describe("highlights", () => {
     const paragraph = find('[data-source-id="prose"] p');
     await act(async () => {
       paragraph.textContent = "First. Nothing ever leaves the machine.";
-      await Promise.resolve();
+      await aFrame();
     });
     expect(marked).toEqual(["leaves the"]);
     await act(async () => {
       paragraph.textContent = "Gone.";
-      await Promise.resolve();
+      paragraph.textContent = "Gone!";
+      await aFrame();
     });
     expect(marked).toEqual([]);
     expect(find(".tack-review-list").textContent).toContain("no longer on the page");
@@ -575,5 +844,39 @@ describe("highlights", () => {
     });
     await ui.unmount();
     expect(marked).toEqual([]);
+  });
+
+  it("looks again only when the document changes", async () => {
+    withHighlights();
+    engine.drafts = { ...emptyDrafts, comments: [textComment("leaves the")] };
+    await mountReady();
+    marked = ["untouched"];
+    await type(field('[aria-label="Comment on: Where?"]'), "leaves the");
+    await act(aFrame);
+    expect(marked).toEqual(["untouched"]);
+  });
+
+  it("marks nothing for comments on a block, and forgets the last mark", async () => {
+    withHighlights();
+    engine.drafts = { ...emptyDrafts, comments: [textComment("gone")] };
+    await mountReady();
+    expect(find(".tack-review-list").textContent).toContain("no longer on the page");
+    await click(find('[aria-label="Remove comment on “gone”"]'));
+    await commentOn("prose");
+    await add("Split it.");
+    expect(marked).toEqual([]);
+    expect(find(".tack-review-list").textContent).not.toContain("no longer on the page");
+  });
+
+  it("shows the page and its review when the browser cannot mark", async () => {
+    withHighlights();
+    vi.stubGlobal("Highlight", function Broken() {
+      throw new Error("No marks");
+    });
+    const warned = vi.spyOn(console, "warn").mockReturnValue(undefined);
+    engine.drafts = { ...emptyDrafts, comments: [textComment("leaves the")] };
+    await mountReady();
+    expect(find(".tack-review-toggle").textContent).toContain("1 comment");
+    expect(warned).toHaveBeenCalled();
   });
 });

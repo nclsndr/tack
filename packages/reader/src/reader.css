@@ -505,6 +505,11 @@
     border-radius: var(--radius-sm);
     background: var(--tack-sheet);
   }
+  .tack-question-lost {
+    margin: 0.75rem 0 0;
+    color: var(--tack-red);
+    font: var(--text-sm) / 1.45 var(--tack-font-ui);
+  }
   .tack-question-title {
     color: var(--tack-ink);
     font: 600 1.0625rem / 1.4 var(--tack-font-ui);
@@ -921,8 +926,11 @@
     .tack-sheet::before {
       left: calc(var(--tack-gutter) - 10px);
     }
+    /* The gutter holds one control across: the comment control goes under the line number. */
     .tack-block-tools {
       right: calc(100% + 13px);
+      flex-direction: column;
+      align-items: flex-end;
     }
     .tack-block-tools button {
       min-width: 26px;
