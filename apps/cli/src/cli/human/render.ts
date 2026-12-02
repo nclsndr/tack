@@ -4,7 +4,7 @@ import { payloadSchemasOf, payloadSlots } from "../commands/declarations.ts";
 import type { PublicEnvelope } from "../envelope/public-outcome.ts";
 import type { Style } from "./style.ts";
 import type { HumanViewRegistry, Payloads } from "./human-view.ts";
-import { diagnosticLines, headerLines, sections, withoutPayload } from "./view.ts";
+import { diagnosticLines, headerLines, hintLines, sections, withoutPayload } from "./view.ts";
 
 type InvocationTag = Invocation["_tag"];
 
@@ -21,6 +21,7 @@ export const renderGeneric = (envelope: PublicEnvelope, style: Style): string =>
         ? undefined
         : [style.bold(slot), ...JSON.stringify(envelope[slot], null, 2).split("\n")],
     ),
+    hintLines(envelope.next, style),
   );
 
 /** Decodes each slot of an envelope once, with the schema its invocation declares for it. */

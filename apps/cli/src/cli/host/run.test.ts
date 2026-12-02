@@ -5,6 +5,7 @@ import { vi } from "vitest";
 import { runTackInProcess } from "#test/support/host-runner.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { mutateStateFixture, stateOptionsAt } from "#test/support/state-fixture.ts";
+import { Installation } from "../../services/installation.ts";
 import { ExtensionModules } from "../../services/extension-modules.ts";
 import { Git } from "../../services/git.ts";
 import { decodeEnvelope } from "#test/support/envelope.ts";
@@ -144,6 +145,37 @@ it.layer(LiveTestLayer)("CLI host", (test) => {
         next: ["tack extension enable docs"],
       });
       expect(yield* fs.exists(state)).toBe(false);
+    }),
+  );
+
+  test.effect("names the command that fixes a refusal of a group or of a reader command", () =>
+    Effect.gen(function* () {
+      const { tack, setUp } = yield* world;
+      // `script` names no command of its own, so its refusal shows in the generic view.
+      expect(yield* tack(["script", "run", "report"])).toMatchObject({
+        diagnostics: [{ code: "extension-disabled" }],
+        next: ["tack extension enable scripts"],
+      });
+      const refused = yield* tack(["extension", "enable", "docs"]);
+      expect(refused).toMatchObject({ diagnostics: [{ code: "state-not-initialized" }] });
+      expect(refused.next).toHaveLength(1);
+      yield* setUp;
+      const missing = Installation.of({
+        kind: "npm",
+        payloadPackage: () => Effect.succeed({ _tag: "missing" as const }),
+        crashPoint: () => Effect.void,
+      });
+      const npm = (words: ReadonlyArray<string>) =>
+        tack(words).pipe(Effect.provideService(Installation, missing));
+      const install = expect.stringContaining("npm install --global @tackup/docs@");
+      expect(yield* npm(["extension", "enable", "docs"])).toMatchObject({
+        diagnostics: [{ code: "extension-package-missing" }],
+        next: [install, "tack extension enable docs"],
+      });
+      expect(yield* npm(["docs", "serve", "--project", "demo"])).toMatchObject({
+        diagnostics: [{ code: "reader-not-installed" }],
+        next: [install],
+      });
     }),
   );
 
