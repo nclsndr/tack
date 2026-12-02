@@ -4,25 +4,32 @@ import { relocateSource } from "../../features/sources/source.ts";
 import { removeSource } from "../../features/removal/source-removal.ts";
 import { sourceAddOutcome } from "./source-add.ts";
 import { appliedAs, removalOutcome, sourcesOutcome } from "../envelope/outcomes.ts";
-import type { RoutesFor } from "./route.ts";
+import { sourceAdd, sourceList, sourceRelocate, sourceRemove } from "../commands/sources.ts";
+import { sourceAddView, sourceRelocateView } from "../human/mutation-views.ts";
+import { sourceInspectView } from "../human/inspection-sources.ts";
+import { sourceRemoveView } from "../human/removal-views.ts";
+import { implement } from "./route.ts";
 
-/** Source registration. */
-export const sourceRoutes: RoutesFor<
-  "source-add" | "source-list" | "source-relocate" | "source-remove"
-> = {
-  "source-add": {
+/** Source registration, inspection, relocation and removal. */
+export const sourceCommands = [
+  implement(sourceList, {
+    view: sourceInspectView,
+    run: (_, { stateOptions }) => listSources(stateOptions).pipe(Effect.map(sourcesOutcome)),
+  }),
+  implement(sourceAdd, {
     // Its delivery reaches the user target as well as every project.
-    needsHome: true,
-    run: (invocation, stateOptions) => sourceAddOutcome(stateOptions, invocation),
-  },
-  "source-relocate": {
-    needsHome: false,
-    run: (invocation, stateOptions) =>
+    needsHome: () => true,
+    view: sourceAddView,
+    run: (invocation, { stateOptions }) => sourceAddOutcome(stateOptions, invocation),
+  }),
+  implement(sourceRelocate, {
+    view: sourceRelocateView,
+    run: (invocation, { stateOptions }) =>
       relocateSource(stateOptions, invocation).pipe(Effect.map(appliedAs("source-relocate"))),
-  },
-  "source-remove": {
-    needsHome: false,
-    run: (invocation, stateOptions) =>
+  }),
+  implement(sourceRemove, {
+    view: sourceRemoveView,
+    run: (invocation, { stateOptions }) =>
       removeSource(stateOptions, invocation.source, { apply: invocation.apply }).pipe(
         Effect.map((execution) =>
           removalOutcome(execution, {
@@ -31,9 +38,5 @@ export const sourceRoutes: RoutesFor<
           }),
         ),
       ),
-  },
-  "source-list": {
-    needsHome: false,
-    run: (_, stateOptions) => listSources(stateOptions).pipe(Effect.map(sourcesOutcome)),
-  },
-};
+  }),
+] as const;

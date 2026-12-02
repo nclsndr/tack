@@ -12,12 +12,12 @@ import { importCommands } from "./imports.ts";
 import { initRoutes } from "./init.ts";
 import { pickCommands } from "./pick.ts";
 import { profileRoutes } from "./profiles.ts";
-import { projectRoutes } from "./projects.ts";
+import { projectCommands } from "./projects.ts";
 import { type RoutesFor, routesOf, viewsOf } from "./route.ts";
 import { humanViews } from "../human/render.ts";
 import type { HumanViews } from "../human/human-view.ts";
 import { scriptCommands } from "./script.ts";
-import { sourceRoutes } from "./sources.ts";
+import { sourceCommands } from "./sources.ts";
 import { stateRoutes } from "./state.ts";
 import { statusCommand } from "./status.ts";
 import { syncRoutes } from "./sync.ts";
@@ -44,6 +44,8 @@ const coreCommands = [
   statusCommand,
   ...pickCommands,
   ...importCommands,
+  ...sourceCommands,
+  ...projectCommands,
 ] as const;
 
 /**
@@ -57,8 +59,6 @@ export const routes: RoutesFor<Invocation["_tag"]> = {
   ...exploreRoutes,
   ...initRoutes,
   ...profileRoutes,
-  ...projectRoutes,
-  ...sourceRoutes,
   ...stateRoutes,
   ...syncRoutes,
 };

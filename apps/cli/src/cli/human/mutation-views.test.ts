@@ -935,11 +935,6 @@ describe("undecodable payloads", () => {
   });
 
   it("registers exactly the immediate mutations", () => {
-    expect(Object.keys(mutationViews).toSorted()).toEqual([
-      "project-add",
-      "source-add",
-      "source-relocate",
-      "state-init",
-    ]);
+    expect(Object.keys(mutationViews).toSorted()).toEqual(["state-init"]);
   });
 });

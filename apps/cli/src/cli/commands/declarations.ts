@@ -3,16 +3,7 @@ import { Schema } from "effect";
 import { RemovalResultSchema } from "../../domain/reconciliation/removal-schema.ts";
 import { SyncApplicationSchema, SyncPlanSchema } from "../../domain/reconciliation/sync-schema.ts";
 import { InitApplicationSchema, InitPlanSchema } from "../../domain/setup/machine-init-schema.ts";
-import { SourceListPayloadSchema } from "../../features/imports/import-display.ts";
-import {
-  ProjectRemovalPlanSchema,
-  ProjectRemovalResultSchema,
-} from "../../features/removal/project-removal.ts";
 import { SelectedRemovalPlanSchema } from "../../features/removal/selected-removal.ts";
-import {
-  SourceRemovalPlanSchema,
-  SourceRemovalResultSchema,
-} from "../../features/removal/source-removal.ts";
 import { BundleApplyPlanSchema } from "../../features/profiles/bundle-apply.ts";
 import {
   BundleExportedSchema,
@@ -30,20 +21,6 @@ import {
   ProfileSavedSchema,
   ProfileSavePlanSchema,
 } from "../../features/profiles/profile-copy.ts";
-import {
-  ProjectInspectionsPayloadSchema,
-  ProjectRegistrationPayloadSchema,
-} from "../../features/projects/project.ts";
-import {
-  ProjectRefreshCommandPlanSchema,
-  ProjectRefreshCommandResultSchema,
-} from "../../features/refresh/project-refresh-schema.ts";
-import { SourceScaffoldPlanSchema } from "../../features/sources/source-scaffold.ts";
-import {
-  SourceRegistrationPayloadSchema,
-  SourceRegistrationPlanSchema,
-  SourceRelocationPayloadSchema,
-} from "../../features/sources/source.ts";
 import { StateInitializationPayloadSchema } from "../../services/state-store.ts";
 import { VersionReportSchema } from "../../version.ts";
 import { ExploreSessionSchema, HelpPayloadSchema } from "./command-payloads.ts";
@@ -163,22 +140,6 @@ const declaredDeclarations = {
   },
   "profile-list": { result: ProfileListPayloadSchema },
   "profile-save": { plan: ProfileSavePlanSchema, applied: ProfileSavedSchema },
-  "project-add": { applied: ProjectRegistrationPayloadSchema },
-  "project-list": { result: ProjectInspectionsPayloadSchema },
-  "project-refresh": {
-    plan: ProjectRefreshCommandPlanSchema,
-    applied: ProjectRefreshCommandResultSchema,
-  },
-  "project-remove": { plan: ProjectRemovalPlanSchema, applied: ProjectRemovalResultSchema },
-  "source-add": {
-    // A preview registers a source or scaffolds its tack.yaml; an application publishes the
-    // scaffold it wrote, if any, beside the registration.
-    plan: Schema.Union([SourceRegistrationPlanSchema, SourceScaffoldPlanSchema]),
-    applied: SourceRegistrationPayloadSchema,
-  },
-  "source-list": { result: SourceListPayloadSchema },
-  "source-relocate": { applied: SourceRelocationPayloadSchema },
-  "source-remove": { plan: SourceRemovalPlanSchema, applied: SourceRemovalResultSchema },
   "state-clean": stateRemoval,
   // `state clean --pending`: the flag, not a word, selects it.
   "state-clean-pending": { ...stateRemoval, path: ["state", "clean"] },

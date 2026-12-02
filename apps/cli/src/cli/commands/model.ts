@@ -63,13 +63,6 @@ type DeclaredInvocation =
       readonly adapters?: ReadonlyArray<AgentAdapterId>;
     }
   | {
-      readonly _tag: "source-add";
-      readonly sourcePath: string;
-      readonly apply?: boolean;
-      /** The JSON declaration's file, or `-` for standard input, which a new tack.yaml takes. */
-      readonly config?: string;
-    }
-  | {
       readonly _tag: "profile-apply";
       readonly reference: string;
       readonly namespace: Namespace;
@@ -109,33 +102,6 @@ type DeclaredInvocation =
       readonly targetHome?: string;
       readonly force: boolean;
       readonly apply: boolean;
-    }
-  | {
-      readonly _tag: "source-relocate";
-      readonly registrationId: string;
-      readonly sourcePath: string;
-    }
-  | { readonly _tag: "source-list" }
-  | {
-      readonly _tag: "source-remove";
-      readonly source: string;
-      readonly apply: boolean;
-      readonly details: boolean;
-    }
-  | { readonly _tag: "project-add"; readonly name: string; readonly repositoryCwd?: string }
-  | { readonly _tag: "project-list" }
-  | {
-      readonly _tag: "project-remove";
-      readonly name: string;
-      readonly apply: boolean;
-      readonly details: boolean;
-    }
-  | {
-      readonly _tag: "project-refresh";
-      readonly apply: boolean;
-      readonly details: boolean;
-      readonly cwd?: string;
-      readonly selector: Extract<Selector, { readonly _tag: "bare" | "project" | "all" }>;
     }
   | {
       readonly _tag: "explore";

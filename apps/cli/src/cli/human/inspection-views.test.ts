@@ -10,7 +10,6 @@ import {
   renderView,
   styleOf,
 } from "./human.test-support.ts";
-import { inspectionViews } from "./inspection-views.ts";
 import { renderDedicated } from "./render.ts";
 import { views } from "../routes/index.ts";
 import { commandNameOf } from "../commands/index.ts";
@@ -682,11 +681,11 @@ describe("docs target", () => {
 
 describe("undecodable payloads", () => {
   it("returns undefined so the generic view is used", () => {
-    for (const tag of Record.keys(inspectionViews)) {
+    for (const tag of ["source-list", "project-list", "pick-list"] as const) {
       const command = commandNameOf(tag);
       for (const payload of [{ unexpected: true }, [], null]) {
         const envelope = createPublicEnvelope(command, resultOutcome(payload));
-        expect(renderDedicated(envelope, styleOf(), inspectionViews), command).toBeUndefined();
+        expect(renderDedicated(envelope, styleOf(), views), command).toBeUndefined();
         expect(render(envelope)).toContain(`tack ${command}`);
       }
     }

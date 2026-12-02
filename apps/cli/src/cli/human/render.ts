@@ -10,7 +10,6 @@ import { renderHelp } from "./help.ts";
 import { renderInit } from "./init.ts";
 import { renderSync } from "./sync.ts";
 import { renderVersion } from "./version.ts";
-import { inspectionViews } from "./inspection-views.ts";
 import { listViews } from "./inspection-lists.ts";
 import { mutationViews } from "./mutation-views.ts";
 import { removalViews } from "./removal-views.ts";
@@ -28,7 +27,6 @@ type InvocationTag = Invocation["_tag"];
 export const humanViews = {
   ...mutationViews,
   ...removalViews,
-  ...inspectionViews,
   ...listViews,
   explore: renderExplore,
   "profile-apply": renderProfileApply,

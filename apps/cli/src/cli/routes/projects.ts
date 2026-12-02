@@ -4,45 +4,35 @@ import { registerProject } from "../../features/projects/project.ts";
 import { runProjectRefreshCommand } from "../../features/refresh/project-refresh.ts";
 import { removeProject } from "../../features/removal/project-removal.ts";
 import { appliedAs, projectsOutcome, removalOutcome } from "../envelope/outcomes.ts";
-import { cwdOrCurrent, type RoutesFor } from "./route.ts";
+import { projectAdd, projectList, projectRefresh, projectRemove } from "../commands/projects.ts";
+import { projectAddView } from "../human/mutation-views.ts";
+import { projectInspectView } from "../human/inspection-sources.ts";
+import { projectRefreshView, projectRemoveView } from "../human/removal-views.ts";
+import { cwdOrCurrent, implement } from "./route.ts";
 
-/** Project registration, inspection and refresh. */
-export const projectRoutes: RoutesFor<
-  "project-add" | "project-list" | "project-refresh" | "project-remove"
-> = {
-  "project-add": {
-    needsHome: false,
-    run: (invocation, stateOptions) =>
+/** Project registration, inspection, refresh and removal. */
+export const projectCommands = [
+  implement(projectList, {
+    view: projectInspectView,
+    run: (_, { stateOptions }) =>
+      readInvocationSnapshot(stateOptions).pipe(
+        Effect.flatMap((snapshot) => snapshot.projectInspections),
+        Effect.map(projectsOutcome),
+      ),
+  }),
+  implement(projectAdd, {
+    view: projectAddView,
+    run: (invocation, { stateOptions }) =>
       cwdOrCurrent(invocation.repositoryCwd).pipe(
         Effect.flatMap((repositoryCwd) =>
           registerProject(stateOptions, { name: invocation.name, repositoryCwd }),
         ),
         Effect.map(appliedAs("project-add")),
       ),
-  },
-  "project-list": {
-    needsHome: false,
-    run: (_, stateOptions) =>
-      readInvocationSnapshot(stateOptions).pipe(
-        Effect.flatMap((snapshot) => snapshot.projectInspections),
-        Effect.map(projectsOutcome),
-      ),
-  },
-  "project-remove": {
-    needsHome: false,
-    run: (invocation, stateOptions) =>
-      removeProject(stateOptions, invocation.name, { apply: invocation.apply }).pipe(
-        Effect.map((execution) =>
-          removalOutcome(execution, {
-            planned: [execution.plan.removal],
-            applied: execution.applied === undefined ? undefined : [execution.applied.removal],
-          }),
-        ),
-      ),
-  },
-  "project-refresh": {
-    needsHome: false,
-    run: (invocation, stateOptions) =>
+  }),
+  implement(projectRefresh, {
+    view: projectRefreshView,
+    run: (invocation, { stateOptions }) =>
       runProjectRefreshCommand(stateOptions, {
         apply: invocation.apply,
         ...(invocation.cwd === undefined ? {} : { cwd: invocation.cwd }),
@@ -64,5 +54,17 @@ export const projectRoutes: RoutesFor<
           ),
         ),
       ),
-  },
-};
+  }),
+  implement(projectRemove, {
+    view: projectRemoveView,
+    run: (invocation, { stateOptions }) =>
+      removeProject(stateOptions, invocation.name, { apply: invocation.apply }).pipe(
+        Effect.map((execution) =>
+          removalOutcome(execution, {
+            planned: [execution.plan.removal],
+            applied: execution.applied === undefined ? undefined : [execution.applied.removal],
+          }),
+        ),
+      ),
+  }),
+] as const;

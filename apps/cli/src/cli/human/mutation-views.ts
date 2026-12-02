@@ -190,7 +190,8 @@ const sourceRegistrationView = mutationView<"source-add">((applied, style, envel
   };
 });
 
-const sourceRelocateView = mutationView<"source-relocate">((applied, style) => {
+/** `tack source relocate`: the new folder of the source. */
+export const sourceRelocateView = mutationView<"source-relocate">((applied, style) => {
   const path = style.path(applied.registration.canonicalPath);
   const id = applied.registration.id;
   return {
@@ -200,7 +201,8 @@ const sourceRelocateView = mutationView<"source-relocate">((applied, style) => {
   };
 });
 
-const projectAddView = mutationView<"project-add">((applied, style) => {
+/** `tack project add`: the project registered and its roots. */
+export const projectAddView = mutationView<"project-add">((applied, style) => {
   return {
     scope: applied.project.name,
     confirmation: applied.alreadyRegistered
@@ -328,7 +330,8 @@ export const docsConfigureView = mutationView<"docs-configure">((settings, style
 }));
 
 /** `source add` plans a scaffold or a registration, then applies a registration. */
-const sourceAddView: HumanView<"source-add"> = (envelope, payloads, style, details) => {
+/** `tack source add`: the registration or `tack.yaml` planned or written. */
+export const sourceAddView: HumanView<"source-add"> = (envelope, payloads, style, details) => {
   const plan = envelope.applied === null ? Option.getOrUndefined(payloads.plan) : undefined;
   if (plan === undefined) return sourceRegistrationView(envelope, payloads, style, details);
   return plan.kind === "source-scaffold"
@@ -339,7 +342,4 @@ const sourceAddView: HumanView<"source-add"> = (envelope, payloads, style, detai
 /** Dedicated views for the immediate mutations. */
 export const mutationViews = {
   "state-init": initView,
-  "project-add": projectAddView,
-  "source-add": sourceAddView,
-  "source-relocate": sourceRelocateView,
 } satisfies HumanViewRegistry;

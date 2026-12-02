@@ -8,7 +8,7 @@ import { docsList } from "./docs-specs.ts";
 import { importList } from "./imports.ts";
 import { stateCommand } from "./state.ts";
 import { status } from "./status.ts";
-import { projectCommand } from "./projects.ts";
+import { projectList } from "./projects.ts";
 import { doctor } from "./doctor.ts";
 import { exploreCommand } from "./explore.ts";
 import { adapterList } from "./adapter.ts";
@@ -18,7 +18,7 @@ import { scriptGroup, types } from "./script-specs.ts";
 import { syncCommand } from "./sync.ts";
 import { upgrade } from "./upgrade.ts";
 import { rootCommand } from "./root-command.ts";
-import { sourceCommands } from "./sources.ts";
+import { sourceList } from "./sources.ts";
 import { initCommand } from "./init.ts";
 import { profileCommand } from "./profiles.ts";
 
@@ -40,12 +40,12 @@ const makeTree = (enabled: ReadonlySet<ExtensionId>) =>
       ...(enabled.has(docsGroupCommand.owner) ? [docsGroupCommand.group] : []),
       ...(enabled.has(scriptGroupCommand.owner) ? [scriptGroupCommand.group] : []),
       ...(enabled.has(typesLeafCommand.owner) ? [typesLeafCommand.group] : []),
-      ...sourceCommands,
+      groupCommand(sourceList),
       leafCommand(catalog),
       exploreCommand,
       profileCommand,
       groupCommand(importList),
-      projectCommand,
+      groupCommand(projectList),
       groupCommand(pickList),
       groupCommand(adapterList),
       groupCommand(extensionList),

@@ -22,6 +22,8 @@ import { extensionDisable, extensionEnable, extensionList } from "../commands/ex
 import { guide } from "../commands/guide.ts";
 import { importAdd, importList, importRemove } from "../commands/imports.ts";
 import { pickExclude, pickInclude, pickList, pickRemove } from "../commands/pick.ts";
+import { projectAdd, projectList, projectRefresh, projectRemove } from "../commands/projects.ts";
+import { sourceAdd, sourceList, sourceRelocate, sourceRemove } from "../commands/sources.ts";
 import { status } from "../commands/status.ts";
 import { upgrade, upgradeStatus } from "../commands/upgrade.ts";
 import {
@@ -109,18 +111,8 @@ export const operationMap: ReadonlyArray<MapGroup> = [
         summary: "create Tack state",
       },
       specRow(check),
-      {
-        operations: ["source add"],
-        usage: "source add <path>",
-        mode: "preview-apply",
-        summary: "preview registering a source, and any tack.yaml it needs; --apply writes",
-      },
-      {
-        operations: ["project add"],
-        usage: "project add <name>",
-        mode: "immediate",
-        summary: "register the Git project in the current directory",
-      },
+      specRow(sourceAdd),
+      specRow(projectAdd),
       specRow(adapterEnable),
       specRow(extensionEnable),
     ],
@@ -144,9 +136,10 @@ export const operationMap: ReadonlyArray<MapGroup> = [
       specRow(status),
       specRow(catalog),
       {
-        // `source` and `project` are not built with the command builder yet.
         ...specRow(adapterList),
-        operations: ["source", "project", ...specRow(adapterList).operations],
+        operations: [sourceList, projectList, adapterList].flatMap(
+          (spec) => specRow(spec).operations,
+        ),
       },
       specRow(extensionList),
       inspectListRow,
@@ -224,23 +217,11 @@ export const operationMap: ReadonlyArray<MapGroup> = [
     rows: [
       specRow(importAdd),
       specRow(importRemove),
+      specRow(sourceRelocate),
+      specRow(projectRefresh),
       {
-        operations: ["source relocate"],
-        usage: "source relocate <id> <path>",
-        mode: "immediate",
-        summary: "point a registered source at a new folder",
-      },
-      {
-        operations: ["project refresh"],
-        usage: "project refresh",
-        mode: "preview-apply",
-        summary: "update a project's worktree roots and their links",
-      },
-      {
-        operations: ["source remove", "project remove"],
-        usage: "source remove <source> | project remove <name>",
-        mode: "preview-apply",
-        summary: "unregister a source or project, its links and picks",
+        ...specRow(sourceRemove),
+        operations: [sourceRemove, projectRemove].flatMap((spec) => specRow(spec).operations),
       },
       specRow(adapterDisable),
       specRow(extensionDisable),

@@ -16,6 +16,8 @@ import { extensionDisable, extensionEnable, extensionList } from "./extension.ts
 import { guide } from "./guide.ts";
 import { importAdd, importList, importRemove } from "./imports.ts";
 import { pickExclude, pickInclude, pickList, pickRemove } from "./pick.ts";
+import { projectAdd, projectList, projectRefresh, projectRemove } from "./projects.ts";
+import { sourceAdd, sourceList, sourceRelocate, sourceRemove } from "./sources.ts";
 import { status } from "./status.ts";
 import { upgrade, upgradeStatus } from "./upgrade.ts";
 import {
@@ -67,6 +69,14 @@ export const coreSpecs = [
   importList,
   importAdd,
   importRemove,
+  sourceList,
+  sourceAdd,
+  sourceRelocate,
+  sourceRemove,
+  projectList,
+  projectAdd,
+  projectRefresh,
+  projectRemove,
 ] as const;
 
 /** One core spec. */

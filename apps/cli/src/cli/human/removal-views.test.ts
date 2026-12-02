@@ -15,6 +15,7 @@ import {
 } from "./human.test-support.ts";
 import { docsSummary, removalScopeBlock, removalScopeText } from "./removal-rows.ts";
 import { removalViews } from "./removal-views.ts";
+import { views as allViews } from "#test/support/views.ts";
 import { nextCommandsOf, renderDedicated } from "./render.ts";
 import { views } from "../routes/index.ts";
 import { commandNameOf } from "../commands/index.ts";
@@ -1842,9 +1843,6 @@ describe("undecodable payloads", () => {
 describe("registry", () => {
   it("covers exactly the preview/apply removal operations", () => {
     expect(Object.keys(removalViews).sort()).toEqual([
-      "project-refresh",
-      "project-remove",
-      "source-remove",
       "state-clean",
       "state-clean-pending",
       "state-reset",
@@ -1912,7 +1910,7 @@ const rawRemovalPlan = (scope: unknown, overrides: Record<string, unknown> = {})
 
 const recorded = (command: string, plan: unknown, applied?: unknown) => {
   const { hints, style } = hintRecorder();
-  const text = renderDedicated(envelopeOf({ command, plan, applied }), style, removalViews);
+  const text = renderDedicated(envelopeOf({ command, plan, applied }), style, allViews);
   return { hints, text: text ?? "", flatText: flat(text) };
 };
 

@@ -1,6 +1,5 @@
 import type { DocsResourceReference as Reference } from "../../domain/docs/docs-schema.ts";
 import type { DocsList } from "../../features/docs/docs.ts";
-import type { HumanViewRegistry } from "./human-view.ts";
 import type { Style } from "./style.ts";
 import { cell, paragraph } from "./text.ts";
 import { factRows, headingLines, plural } from "./view.ts";
@@ -198,6 +197,3 @@ export const docsTargetView = resultView<"docs-target">((target, _envelope, styl
     ],
   ],
 }));
-
-/** Docs list and docs target views. */
-export const docsViews = {} satisfies HumanViewRegistry;

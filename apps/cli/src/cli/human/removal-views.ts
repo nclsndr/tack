@@ -369,7 +369,8 @@ const dependantRows = (plan: SourceRemovalPlan, style: Style): ReadonlyArray<str
         ),
       ];
 
-const sourceRemoveView = removalView<"source-remove">(
+/** `tack source remove`: the removal planned or done. */
+export const sourceRemoveView = removalView<"source-remove">(
   ({ plan, applied }, envelope, style, details) => {
     const removal = applied?.removal;
     const name = plan.source.label ?? plan.source.id;
@@ -407,7 +408,8 @@ const sourceRemoveView = removalView<"source-remove">(
   },
 );
 
-const projectRemoveView = removalView<"project-remove">(
+/** `tack project remove`: the removal planned or done. */
+export const projectRemoveView = removalView<"project-remove">(
   ({ plan, applied }, envelope, style, details) => {
     const removal = applied?.removal;
     const application = plan.profileApplication;
@@ -720,7 +722,8 @@ const linkNewRootHints = (changes: ReadonlyArray<ProjectRefreshChange>) =>
     commandLine("sync", "--project", name, "--apply"),
   ]);
 
-const projectRefreshView = removalView<"project-refresh">(
+/** `tack project refresh`: the roots and links planned or changed. */
+export const projectRefreshView = removalView<"project-refresh">(
   ({ plan, applied }, envelope, style, details) => {
     const rootChanges =
       applied === undefined
@@ -802,8 +805,5 @@ export const removalViews = {
   "state-clean": stateCleanView,
   // `state clean --pending`: its envelope names `state clean`, so it shares that view.
   "state-clean-pending": stateCleanView,
-  "project-refresh": projectRefreshView,
-  "project-remove": projectRemoveView,
-  "source-remove": sourceRemoveView,
   "state-reset": selectedRemovalView("state-reset"),
 } satisfies HumanViewRegistry;
