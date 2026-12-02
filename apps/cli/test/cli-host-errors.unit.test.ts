@@ -2,13 +2,13 @@ import { ExtensionError, PayloadUnavailableError } from "../src/features/extensi
 import { BundleError } from "../src/domain/bundles/bundle-error.ts";
 import { FixedProfileError } from "../src/domain/profiles/profile-application.ts";
 import { describe, expect, it } from "@effect/vitest";
+import { hostFailureOf } from "../src/cli/routes/extension-failures.test-support.ts";
 import { InvocationError } from "../src/cli/commands/index.ts";
 import {
   errorRegistry,
   ExplorerInterruptedError,
   HostConfigurationError,
   outcomeForError,
-  type HostFailure,
 } from "../src/cli/envelope/errors.ts";
 import {
   ChoiceProjectNotFoundError,
@@ -52,7 +52,7 @@ import { ExecutionError } from "../src/services/execution-platform.ts";
 import { GitCommandError, GitOutputParseError } from "../src/services/git.ts";
 import { ImportFetchError } from "../src/services/import-remote.ts";
 import { ReaderEngineStartError } from "@tackup/definitions";
-import { FigureCheckError, ReaderSearchError } from "../src/services/reader-corpus.ts";
+import { ReaderSearchError } from "../src/services/reader-corpus.ts";
 import {
   StateBusyError,
   StateConfigurationError,
@@ -64,7 +64,7 @@ import {
 } from "../src/services/state-store.ts";
 
 type Case = {
-  readonly error: HostFailure;
+  readonly error: Parameters<typeof hostFailureOf>[0];
   readonly classification: string;
   readonly code: string;
   readonly message: string;
@@ -497,21 +497,6 @@ const cases: ReadonlyArray<Case> = [
     details: { path: "/missing" },
   },
   {
-    error: new FigureCheckError({
-      kind: "path",
-      message: "nope.mdx: no document or folder at this path",
-    }),
-    classification: "invalid-invocation",
-    code: "figure-check-path",
-    message: "nope.mdx: no document or folder at this path",
-  },
-  {
-    error: new FigureCheckError({ kind: "read", message: "Unreadable." }),
-    classification: "internal",
-    code: "figure-check-read",
-    message: "Unreadable.",
-  },
-  {
     error: new ReaderSearchError({ kind: "read", message: "Corpus unreadable." }),
     classification: "internal",
     code: "reader-search-read",
@@ -730,13 +715,13 @@ const cases: ReadonlyArray<Case> = [
 
 describe("CLI error registry", () => {
   it("covers every registered failure tag with a pinned case", () => {
-    expect(new Set(cases.map((entry) => entry.error._tag))).toEqual(
+    expect(new Set(cases.map((entry) => hostFailureOf(entry.error)._tag))).toEqual(
       new Set(Object.keys(errorRegistry)),
     );
   });
 
   it.each(cases)("maps $error._tag to $code", (entry) => {
-    expect(outcomeForError(entry.error)).toEqual({
+    expect(outcomeForError(hostFailureOf(entry.error))).toEqual({
       classification: entry.classification,
       diagnostics: [
         {

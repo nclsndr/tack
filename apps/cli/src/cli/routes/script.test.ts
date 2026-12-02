@@ -157,9 +157,9 @@ it.layer(LiveTestLayer)("script run route", (test) => {
         scriptRun("hello", { selector: { _tag: "project", projectName: "nope" } }),
       ).pipe(Effect.flip);
       expect(error).toMatchObject({
-        _tag: "ExecutionError",
+        _tag: "ExtensionFailure",
         code: "run_project_not_registered",
-        details: { projectName: "nope" },
+        details: { stage: "resolution", outcome: { projectName: "nope" } },
       });
       expect(history.size).toBe(0);
     }),
@@ -208,10 +208,10 @@ it.layer(LiveTestLayer)("script run route", (test) => {
       }));
       const error = yield* run(scriptRun("hello")).pipe(Effect.flip);
       expect(error).toMatchObject({
-        _tag: "ExecutionError",
-        stage: "worker",
+        _tag: "ExtensionFailure",
         code: "run_result_invalid",
         classification: "internal",
+        details: { stage: "worker" },
       });
     }),
   );

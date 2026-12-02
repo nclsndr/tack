@@ -35,6 +35,7 @@ import { renderDedicated, renderHuman } from "./render.ts";
 import { commandNameOf } from "../commands/index.ts";
 import { createPublicEnvelope, type PublicEnvelope } from "../envelope/public-outcome.ts";
 import { hintsIn, parseHintsIn } from "#test/support/hints.ts";
+import { hostFailureOf } from "../routes/extension-failures.test-support.ts";
 
 /** The catalog the views read their shortest references from: `review` is unique, `reveiw` is not in it. */
 const references = {
@@ -67,8 +68,8 @@ const applied = <Tag extends Parameters<typeof appliedAs>[0]>(
   payload: Parameters<ReturnType<typeof appliedAs<Tag>>>[0],
 ) => createPublicEnvelope(commandNameOf(tag), appliedAs(tag)(payload));
 
-const failed = (command: string, error: Parameters<typeof outcomeForError>[0]) =>
-  createPublicEnvelope(command, outcomeForError(error));
+const failed = (command: string, error: Parameters<typeof hostFailureOf>[0]) =>
+  createPublicEnvelope(command, outcomeForError(hostFailureOf(error)));
 
 const registrationId = "00000000-0000-4000-8000-000000000001";
 const sourcePath = "/home/me/code/skills";

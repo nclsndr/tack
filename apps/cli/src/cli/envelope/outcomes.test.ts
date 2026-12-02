@@ -14,6 +14,7 @@ import {
   withUnregisteredWorktree,
 } from "./outcomes.ts";
 import { envelopeFromExit } from "./public-outcome.ts";
+import { hostFailureOf } from "../routes/extension-failures.test-support.ts";
 
 const registrationId = "00000000-0000-4000-8000-000000000001";
 const success = { classification: "success", diagnostics: [] } as const;
@@ -191,12 +192,14 @@ describe("failure outcomes", () => {
   it("omits absent run details and replaces an empty message", () => {
     expect(
       outcomeForError(
-        new ExecutionError({
-          stage: "worker",
-          code: "run_failed",
-          message: "",
-          classification: "internal",
-        }),
+        hostFailureOf(
+          new ExecutionError({
+            stage: "worker",
+            code: "run_failed",
+            message: "",
+            classification: "internal",
+          }),
+        ),
       ),
     ).toEqual({
       classification: "internal",

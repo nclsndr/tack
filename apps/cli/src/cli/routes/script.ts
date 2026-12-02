@@ -37,6 +37,7 @@ import { historyClearView } from "../human/removal-views.ts";
 import { historyListView, historyShowView } from "../human/run-history.ts";
 import { scriptRunView } from "../human/run-script.ts";
 import { scriptShowView } from "../human/script-show.ts";
+import { withScriptFailures } from "./script-failure.ts";
 import { implement } from "./route.ts";
 
 /** The target flags a run was asked for, quoted, so that a suggested command keeps them. */
@@ -54,24 +55,26 @@ const scriptTargetFlags = (request: {
 /** `tack script show`: one declared script, loaded but never run. */
 const showCommand = implement(scriptShow, {
   run: (invocation, { stateOptions }) =>
-    Effect.gen(function* () {
-      const catalog = yield* resolveInvocationCatalog(stateOptions);
-      const entry = yield* resolveResourceReference(
-        catalog,
-        invocation.reference,
-        ["script"],
-        commandLine("script-show"),
-      );
-      // Coverage skip: the reference resolves only scripts; this narrows the type for the compiler.
-      /* v8 ignore next -- @preserve */
-      if (entry.address.kind !== "script")
-        return yield* new ResourceReferenceError({
-          code: "resource-not-found",
-          message: `No script matches ${invocation.reference}.`,
-          candidates: [],
-        });
-      return yield* describeScript(stateOptions, entry.address);
-    }).pipe(Effect.map(resultAs("script-show"))),
+    withScriptFailures(
+      Effect.gen(function* () {
+        const catalog = yield* resolveInvocationCatalog(stateOptions);
+        const entry = yield* resolveResourceReference(
+          catalog,
+          invocation.reference,
+          ["script"],
+          commandLine("script-show"),
+        );
+        // Coverage skip: the reference resolves only scripts; this narrows the type for the compiler.
+        /* v8 ignore next -- @preserve */
+        if (entry.address.kind !== "script")
+          return yield* new ResourceReferenceError({
+            code: "resource-not-found",
+            message: `No script matches ${invocation.reference}.`,
+            candidates: [],
+          });
+        return yield* describeScript(stateOptions, entry.address);
+      }).pipe(Effect.map(resultAs("script-show"))),
+    ),
   view: scriptShowView,
 });
 
@@ -81,55 +84,57 @@ const runCommand = implement(scriptRun, {
   needsHome: () => true,
   ownsInterruption: true,
   run: (invocation, { stateOptions }) =>
-    Effect.gen(function* () {
-      const selector = invocation.request.selector;
-      if (selector._tag === "project") {
-        const { state } = yield* readInvocationSnapshot(stateOptions);
-        if (!state.data.projects.some((project) => project.name === selector.projectName))
-          return yield* new ExecutionError({
-            stage: "resolution",
-            code: "run_project_not_registered",
-            message: notRegistered(selector.projectName),
-            classification: "invalid-configuration",
-            details: { projectName: selector.projectName },
+    withScriptFailures(
+      Effect.gen(function* () {
+        const selector = invocation.request.selector;
+        if (selector._tag === "project") {
+          const { state } = yield* readInvocationSnapshot(stateOptions);
+          if (!state.data.projects.some((project) => project.name === selector.projectName))
+            return yield* new ExecutionError({
+              stage: "resolution",
+              code: "run_project_not_registered",
+              message: notRegistered(selector.projectName),
+              classification: "invalid-configuration",
+              details: { projectName: selector.projectName },
+            });
+        }
+        const catalog = yield* resolveInvocationCatalog(stateOptions);
+        const entry = yield* resolveResourceReference(
+          catalog,
+          invocation.reference,
+          ["script"],
+          commandLine("script-run"),
+          undefined,
+          scriptTargetFlags(invocation.request),
+        );
+        // Coverage skip: the reference resolves only scripts; this narrows the type for the compiler.
+        /* v8 ignore next -- @preserve */
+        if (entry.address.kind !== "script")
+          return yield* new ResourceReferenceError({
+            code: "resource-not-found",
+            message: `No script matches ${invocation.reference}.`,
+            candidates: [],
           });
-      }
-      const catalog = yield* resolveInvocationCatalog(stateOptions);
-      const entry = yield* resolveResourceReference(
-        catalog,
-        invocation.reference,
-        ["script"],
-        commandLine("script-run"),
-        undefined,
-        scriptTargetFlags(invocation.request),
-      );
-      // Coverage skip: the reference resolves only scripts; this narrows the type for the compiler.
-      /* v8 ignore next -- @preserve */
-      if (entry.address.kind !== "script")
-        return yield* new ResourceReferenceError({
-          code: "resource-not-found",
-          message: `No script matches ${invocation.reference}.`,
-          candidates: [],
+        return yield* runOperatorScript(stateOptions, {
+          ...invocation.request,
+          address: entry.address,
         });
-      return yield* runOperatorScript(stateOptions, {
-        ...invocation.request,
-        address: entry.address,
-      });
-    }).pipe(
-      Effect.flatMap((result) =>
-        Schema.decodeUnknownEffect(RunResultSchema)(result).pipe(
-          Effect.mapError(
-            () =>
-              new ExecutionError({
-                stage: "worker",
-                code: "run_result_invalid",
-                message: "The execution host returned an invalid run result.",
-                classification: "internal",
-              }),
+      }).pipe(
+        Effect.flatMap((result) =>
+          Schema.decodeUnknownEffect(RunResultSchema)(result).pipe(
+            Effect.mapError(
+              () =>
+                new ExecutionError({
+                  stage: "worker",
+                  code: "run_result_invalid",
+                  message: "The execution host returned an invalid run result.",
+                  classification: "internal",
+                }),
+            ),
           ),
         ),
+        Effect.map(scriptRunOutcome),
       ),
-      Effect.map(scriptRunOutcome),
     ),
   view: scriptRunView,
 });
@@ -137,8 +142,10 @@ const runCommand = implement(scriptRun, {
 /** `tack script history`: retained runs, newest first. */
 const historyListCommand = implement(scriptHistoryList, {
   run: (invocation, { stateOptions }) =>
-    listScriptHistory(stateOptions, { limit: invocation.limit, offset: invocation.offset }).pipe(
-      Effect.map(historyListOutcome),
+    withScriptFailures(
+      listScriptHistory(stateOptions, { limit: invocation.limit, offset: invocation.offset }).pipe(
+        Effect.map(historyListOutcome),
+      ),
     ),
   view: historyListView,
 });
@@ -146,14 +153,18 @@ const historyListCommand = implement(scriptHistoryList, {
 /** `tack script history show`: one retained run record. */
 const historyShowCommand = implement(scriptHistoryShow, {
   run: (invocation, { stateOptions }) =>
-    showScriptHistory(stateOptions, invocation.runId).pipe(Effect.map(resultOutcome)),
+    withScriptFailures(
+      showScriptHistory(stateOptions, invocation.runId).pipe(Effect.map(resultOutcome)),
+    ),
   view: historyShowView,
 });
 
 /** `tack script history clear`: delete the retained run records with `--apply`. */
 const historyClearCommand = implement(scriptHistoryClear, {
   run: (invocation, { stateOptions }) =>
-    clearScriptHistory(stateOptions, invocation.apply).pipe(Effect.map(previewOutcome)),
+    withScriptFailures(
+      clearScriptHistory(stateOptions, invocation.apply).pipe(Effect.map(previewOutcome)),
+    ),
   view: historyClearView,
 });
 

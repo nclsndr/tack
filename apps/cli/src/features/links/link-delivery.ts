@@ -2,7 +2,6 @@ import { Effect, FileSystem, Path, Schema } from "effect";
 import type { LinkEvidence } from "../../domain/links/link-record-schema.ts";
 import { managedAgentEvidence } from "../../domain/links/link-record-schema.ts";
 import { isStrictlyInside } from "../../domain/identity/path-containment.ts";
-import { DocsError } from "../../domain/docs/docs-schema.ts";
 import {
   MountConflictCodeSchema,
   mountRelativeTarget,
@@ -33,6 +32,12 @@ const matchesMountLink = (
   (observation._tag === "unresolved-relative-link" ||
     observation.canonicalTarget === evidence.sourceDirectoryPath);
 
+/** A mount destination whose root or parents cannot hold a link safely, with the conflict code. */
+class MountParentError extends Schema.TaggedError<MountParentError>()("MountParentError", {
+  code: MountConflictCodeSchema,
+  message: Schema.String,
+}) {}
+
 /**
  * Rejects redirected project roots and parents before observing or changing a docs destination.
  * With `create`, an absent parent is created, which is never journaled: it records nothing.
@@ -45,13 +50,13 @@ export const checkDocsParents = Effect.fnUntraced(function* (
   const path = yield* Path.Path;
   const root = evidence.target._tag === "project-root" ? evidence.target.canonicalPath : undefined;
   if (root === undefined || isStrictlyInside(root, evidence.destinationPath) === false)
-    return yield* new DocsError({
+    return yield* new MountParentError({
       code: "docs-destination-escape",
       message: "The docs destination must stay inside its registered root.",
     });
   const actualRoot = yield* fs.realPath(root);
   if (actualRoot !== root)
-    return yield* new DocsError({
+    return yield* new MountParentError({
       code: "docs-root-moved",
       message: "The registered project root has moved.",
     });
@@ -67,21 +72,19 @@ export const checkDocsParents = Effect.fnUntraced(function* (
       if (create === false) return undefined;
       yield* fs.makeDirectory(current);
     } else if (observed._tag !== "entry" || observed.entryType !== "directory") {
-      return yield* new DocsError({
+      return yield* new MountParentError({
         code: "docs-parent-not-directory",
         message: `Docs parent ${current} must be an ordinary directory.`,
       });
     }
     if ((yield* fs.realPath(current)) !== current)
-      return yield* new DocsError({
+      return yield* new MountParentError({
         code: "docs-parent-redirected",
         message: `Docs parent ${current} has been redirected.`,
       });
   }
   return undefined;
 });
-
-const isConflictCode = Schema.is(MountConflictCodeSchema);
 
 /** The mount parent policy as a verdict: every way the check can fail names its cause. */
 const mountParents = (link: LinkEvidence, create: boolean) =>
@@ -90,10 +93,7 @@ const mountParents = (link: LinkEvidence, create: boolean) =>
     Effect.catch((error) =>
       Effect.succeed<ParentVerdict>({
         _tag: "unsafe",
-        code:
-          error._tag === "DocsError" && isConflictCode(error.code)
-            ? error.code
-            : "docs-parent-unreadable",
+        code: error._tag === "MountParentError" ? error.code : "docs-parent-unreadable",
         message: error.message,
       }),
     ),
