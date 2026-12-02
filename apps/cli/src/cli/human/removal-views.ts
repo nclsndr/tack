@@ -216,7 +216,8 @@ const selectedRemovalView = (command: SelectedCommand) =>
 const enabledText = (adapters: ReadonlyArray<string>) =>
   adapters.length === 0 ? "none" : adapters.join(", ");
 
-const adapterDisableView = removalView<"adapter-disable">(
+/** Shows `adapter disable`: the cleanup on every target and the setting it changes. */
+export const adapterDisableView = removalView<"adapter-disable">(
   ({ plan, applied }, envelope, style, details) => {
     const removal = applied?.removal;
     const enabledValue =
@@ -790,7 +791,6 @@ const stateCleanView = selectedRemovalView("state-clean");
 
 /** Dedicated views for the preview/apply operations that remove or reconcile. */
 export const removalViews = {
-  "adapter-disable": adapterDisableView,
   "state-clean": stateCleanView,
   // `state clean --pending`: its envelope names `state clean`, so it shares that view.
   "state-clean-pending": stateCleanView,

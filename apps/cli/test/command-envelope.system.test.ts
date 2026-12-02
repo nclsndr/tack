@@ -183,7 +183,7 @@ it.layer(LiveTestLayer)("command envelope at the process boundary", (cliIt) => {
         };
         for (const command of [
           ["state", "init"],
-          ["adapter", "enable", "codex"],
+          ["adapter", "enable", "codex", "--apply"],
           ["source", "add", fixture.sourceDirectory, "--apply"],
           ["sync", "--user"],
           ["sync", "--user", "--apply"],
@@ -253,7 +253,7 @@ it.layer(LiveTestLayer)("command envelope at the process boundary", (cliIt) => {
             ),
           );
           expectSuccess(
-            yield* runTack(installedEntrypoint, fixture, ["adapter", "enable", "codex"]),
+            yield* runTack(installedEntrypoint, fixture, ["adapter", "enable", "codex", "--apply"]),
           );
           expectSuccess(
             yield* runTack(installedEntrypoint, fixture, ["sync", "--user", "--apply"]),

@@ -71,6 +71,8 @@ it("builds a movable release from a clean export and runs its complete flow", as
     "apps/cli/src",
     "packages/core/package.json",
     "packages/core/src",
+    "packages/definitions/package.json",
+    "packages/definitions/src",
     "packages/reader/package.json",
     "packages/reader/src",
   ]) {
@@ -218,7 +220,9 @@ it("builds a movable release from a clean export and runs its complete flow", as
   expect(await lstat(join(scratch, "poisoned")).catch(() => undefined)).toBeUndefined();
   expect(await lstat(join(scratch, "preloaded")).catch(() => undefined)).toBeUndefined();
   expect(json(invoke(["catalog"]))["classification"]).toBe("success");
-  expect(json(invoke(["adapter", "enable", "claude"]))["classification"]).toBe("success");
+  expect(json(invoke(["adapter", "enable", "claude", "--apply"]))["classification"]).toBe(
+    "success",
+  );
   expect(json(invoke(["sync", "--user", "--apply"]))["classification"]).toBe("success");
   for (const name of builtinSkillNames)
     expect((await lstat(join(home, ".claude/skills", name))).isSymbolicLink()).toBe(true);

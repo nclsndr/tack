@@ -10,6 +10,7 @@ import { readState } from "../src/services/state-store.ts";
 import { managedLinkDestinationPath } from "../src/domain/agents/agent-layout.ts";
 import { projectSourcesSkillName } from "../src/domain/generated/sources-skill.ts";
 import { spawnTack, withTackWorld } from "#test/support/tack-world.ts";
+import { enableAdapters } from "../src/features/reconciliation/agent.test-support.ts";
 
 /** Real SIGKILL during a removal, then journal recovery, then retry: the record rows of one destination. */
 it.layer(LiveTestLayer)("a killed removal recovers and retries", (crashIt) => {
@@ -24,7 +25,7 @@ it.layer(LiveTestLayer)("a killed removal recovers and retries", (crashIt) => {
           Effect.gen(function* () {
             const fileSystem = yield* FileSystem.FileSystem;
             const path = yield* Path.Path;
-            expectSuccess(yield* spawnTack(fixture, ["adapter", "enable", "codex"]));
+            yield* enableAdapters(fixture.options, ["codex"]);
             expectSuccess(yield* spawnTack(fixture, ["sync", "--project", "workspace", "--apply"]));
             const link = path.join(fixture.primaryRoot, ".agents", "skills", "valid");
             expect(yield* fileSystem.exists(link)).toBe(true);

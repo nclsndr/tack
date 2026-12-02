@@ -6,7 +6,12 @@ import { spawnSync } from "node:child_process";
  */
 
 /** The workspaces whose code ships. The package pins their npm dependencies in this order. */
-export const shippedWorkspaces = ["apps/cli", "packages/reader", "packages/core"] as const;
+export const shippedWorkspaces = [
+  "apps/cli",
+  "packages/reader",
+  "packages/core",
+  "packages/definitions",
+] as const;
 
 /** Whether a copied file ships: tests, and the test helpers beside production source, stay behind. */
 export const isShippedFile = (path: string): boolean =>

@@ -7,7 +7,7 @@ import { initializeState, readState, type StateOptions } from "../../services/st
 import { disableAdapter } from "../removal/adapter-disablement.ts";
 import { registerSource } from "../sources/source.ts";
 import { runStatus } from "../status/status.ts";
-import { enableAdapters } from "./agent.ts";
+import { enableAdapters } from "./agent.test-support.ts";
 import { syncResources } from "#test/support/reconciliation.ts";
 import { planReconciliation, reconciliationNamespaces } from "./reconciliation.ts";
 import { agentAdapterDescriptor } from "../../domain/agents/agent-adapter.ts";

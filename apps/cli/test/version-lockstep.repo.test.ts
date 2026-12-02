@@ -28,6 +28,7 @@ const names: Readonly<Record<string, string>> = {
   "package.json": "tack",
   "apps/cli/package.json": "@tackup/cli",
   "packages/core/package.json": "@tackup/core",
+  "packages/definitions/package.json": "@tackup/definitions",
   "packages/reader/package.json": "@tackup/reader",
 };
 

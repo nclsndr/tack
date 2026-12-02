@@ -206,6 +206,23 @@ describe("CLI architecture boundaries", () => {
     expect(violations).toEqual([]);
   });
 
+  it("keeps @tackup/definitions free of the repository: it imports effect and its own modules", () => {
+    const definitionsRoot = resolve(import.meta.dirname, "../../../packages/definitions/src");
+    const modules = sourceFiles(definitionsRoot).filter((path) => !path.endsWith(".test.ts"));
+    const violations = modules.flatMap((path) =>
+      importsOf(path)
+        .filter(
+          (specifier) =>
+            specifier !== "effect" &&
+            !specifier.startsWith("effect/") &&
+            !specifier.startsWith("./"),
+        )
+        .map((specifier) => `${relative(definitionsRoot, path)} -> ${specifier}`),
+    );
+
+    expect(violations).toEqual([]);
+  });
+
   it("keeps domain free of the reader and core packages", () => {
     expect(
       Object.entries(packageImports).filter(([, layers]) => layers.includes("domain")),

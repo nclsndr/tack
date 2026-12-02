@@ -33,7 +33,6 @@ import { ProjectRefreshEvidenceError } from "../src/features/refresh/project-ref
 import {
   AdapterNotEnabledError,
   AgentDisablementRequiredError,
-  AgentSelectionValidationError,
 } from "../src/features/reconciliation/agent.ts";
 import {
   RemovalProjectNotFoundError,
@@ -157,7 +156,7 @@ const cases: ReadonlyArray<Case> = [
     classification: "invalid-configuration",
     code: "adapter-not-enabled",
     message:
-      "Adapter codex is not enabled, so sync does not link for it. Run `tack adapter enable codex`, then sync again.",
+      "Adapter codex is not enabled, so sync does not link for it. Run `tack adapter enable codex` to preview enabling it and linking it on every target.",
     details: { adapters: ["codex"], enabledAdapters: ["cursor"] },
     next: [["tack", "adapter", "enable", "codex"]],
   },
@@ -171,15 +170,6 @@ const cases: ReadonlyArray<Case> = [
     code: "adapter-reenablement-blocked",
     message: "Adapters cannot be enabled until their pending disablement cleanup settles.",
     details: { adapters: ["claude", "cursor"] },
-  },
-  {
-    error: new AgentSelectionValidationError({
-      code: "enabled-adapters-invalid",
-      message: "Adapters must be unique.",
-    }),
-    classification: "invalid-invocation",
-    code: "enabled-adapters-invalid",
-    message: "Adapters must be unique.",
   },
   {
     error: new ChoiceProjectNotFoundError({

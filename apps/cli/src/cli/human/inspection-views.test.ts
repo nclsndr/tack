@@ -11,6 +11,7 @@ import {
 } from "./human.test-support.ts";
 import { inspectionViews } from "./inspection-views.ts";
 import { renderDedicated } from "./render.ts";
+import { views } from "../routes/index.ts";
 import { commandNameOf } from "../commands/index.ts";
 import { createPublicEnvelope, type PublicEnvelope } from "../envelope/public-outcome.ts";
 import {
@@ -88,7 +89,7 @@ const capture = Effect.gen(function* () {
   yield* invoke("pick", "exclude", "guide:review", "--user");
   yield* record("choiceListAll", "pick");
   yield* record("choiceListProject", "pick", "--project", "workspace");
-  yield* invoke("adapter", "enable", "cursor", "codex");
+  yield* invoke("adapter", "enable", "cursor", "codex", "--apply");
   yield* record("adapterList", "adapter");
   yield* record("docsListNone", "docs", "--project", "workspace");
   yield* record("docsTargetNone", "docs", "target", "--project", "workspace");
@@ -122,7 +123,7 @@ const envelopeOf = (name: string): PublicEnvelope => {
   return envelope;
 };
 
-const render = (envelope: PublicEnvelope, width = 80) => renderView(envelope, { width });
+const render = (envelope: PublicEnvelope, width = 80) => renderView(envelope, { width, views });
 
 /** The output with each line break and the indentation after it removed, so wrapped paths rejoin. */
 const joined = (output: string) => output.replace(/\n */g, "");

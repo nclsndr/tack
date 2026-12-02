@@ -29,6 +29,7 @@
         "@effect/platform-node-shared": "catalog:",
         "@rspack/core": "2.3.2",
         "@tackup/core": "workspace:*",
+        "@tackup/definitions": "workspace:*",
         "@tackup/reader": "workspace:*",
         "effect": "catalog:",
         "parse5": "7.3.0",
@@ -72,6 +73,13 @@
     },
     "packages/core": {
       "name": "@tackup/core",
+      "version": "0.1.0",
+      "dependencies": {
+        "effect": "catalog:",
+      },
+    },
+    "packages/definitions": {
+      "name": "@tackup/definitions",
       "version": "0.1.0",
       "dependencies": {
         "effect": "catalog:",
@@ -527,6 +535,8 @@
     "@tackup/cli": ["@tackup/cli@workspace:apps/cli"],
 
     "@tackup/core": ["@tackup/core@workspace:packages/core"],
+
+    "@tackup/definitions": ["@tackup/definitions@workspace:packages/definitions"],
 
     "@tackup/evals": ["@tackup/evals@workspace:evals"],
 

@@ -444,15 +444,15 @@ const adapterRows: Rows = [
   [["adapter"], { _tag: "adapter-list" }],
   [["adapter", "list"], { _tag: "adapter-list" }],
   [["adapter", "ls"], { _tag: "adapter-list" }],
-  [["adapter", "enable"], { _tag: "adapter-enable", adapters: [] }],
-  [["adapter", "enable", "codex"], { _tag: "adapter-enable", adapters: ["codex"] }],
+  [["adapter", "enable"], { _tag: "adapter-enable", adapters: [], apply: false }],
+  [["adapter", "enable", "codex"], { _tag: "adapter-enable", adapters: ["codex"], apply: false }],
   [
-    ["adapter", "enable", "cursor", "codex"],
-    { _tag: "adapter-enable", adapters: ["codex", "cursor"] },
+    ["adapter", "enable", "cursor", "codex", "--apply"],
+    { _tag: "adapter-enable", adapters: ["codex", "cursor"], apply: true },
   ],
   [
     ["adapter", "enable", "cursor", "claude", "codex"],
-    { _tag: "adapter-enable", adapters: ["claude", "codex", "cursor"] },
+    { _tag: "adapter-enable", adapters: ["claude", "codex", "cursor"], apply: false },
   ],
   [
     ["adapter", "disable", "cursor"],

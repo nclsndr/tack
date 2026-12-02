@@ -9,6 +9,9 @@ import { partialCauseRegistry } from "../src/cli/envelope/partial-causes.ts";
 import { type PublicEnvelope } from "../src/cli/envelope/public-outcome.ts";
 import { runHost } from "#test/support/host-runner.ts";
 import { decodeEnvelope } from "#test/support/envelope.ts";
+import { stateOptionsAt } from "#test/support/state-fixture.ts";
+import type { AgentAdapterId } from "../src/domain/agents/agent-adapter-schema.ts";
+import { enableAdapters } from "../src/features/reconciliation/agent.test-support.ts";
 
 /** A registered source and one registered project whose root is `projectRoot`. */
 const fixture = Effect.gen(function* () {
@@ -46,7 +49,10 @@ const fixture = Effect.gen(function* () {
   yield* tack(["state", "init"]);
   yield* tack(["source", "add", source, "--apply"]);
   yield* tack(["project", "add", "workspace", "--repository-cwd", projectRoot]);
-  return { fileSystem, human, path, projectRoot, root, source, tack };
+  /** Records adapters as enabled without linking, so a later sync plans their links. */
+  const enable = (adapters: ReadonlyArray<AgentAdapterId>) =>
+    enableAdapters(stateOptionsAt(stateDirectory, root), adapters);
+  return { enable, fileSystem, human, path, projectRoot, root, source, tack };
 });
 
 const codes = (envelope: PublicEnvelope) => envelope.diagnostics.map(({ code }) => code);
@@ -61,8 +67,8 @@ it("registers every partial-cause code as a kebab-case diagnostic code with a me
 it.layer(LiveTestLayer)("structured partial causes", (causesIt) => {
   causesIt.effect("echoes the narrowing flags of a sync request, and only those", () =>
     Effect.gen(function* () {
-      const { tack } = yield* fixture;
-      yield* tack(["adapter", "enable", "claude", "codex"]);
+      const { enable, tack } = yield* fixture;
+      yield* enable(["claude", "codex"]);
       const planOf = (flags: ReadonlyArray<string>) =>
         tack(["sync", "--project", "workspace", ...flags]).pipe(
           Effect.map(({ plan }) => Schema.decodeUnknownSync(SyncPlanSchema)(plan)),
@@ -92,7 +98,7 @@ it.layer(LiveTestLayer)("structured partial causes", (causesIt) => {
   );
   causesIt.effect("names a status collision and its exclude commands like the sync preview", () =>
     Effect.gen(function* () {
-      const { fileSystem, human, path, root, tack } = yield* fixture;
+      const { enable, fileSystem, human, path, root, tack } = yield* fixture;
       const twin = path.join(root, "twin");
       yield* fileSystem.makeDirectory(path.join(twin, "skills", "valid"), { recursive: true });
       yield* fileSystem.writeFileString(
@@ -104,7 +110,7 @@ it.layer(LiveTestLayer)("structured partial causes", (causesIt) => {
         skillText("valid", { tack: ["activation: default"], body: "" }),
       );
       yield* tack(["source", "add", twin, "--apply"]);
-      yield* tack(["adapter", "enable", "claude"]);
+      yield* enable(["claude"]);
 
       const status = yield* tack(["status", "--project", "workspace"]);
       const sync = yield* tack(["sync", "--project", "workspace"]);
@@ -184,8 +190,8 @@ it.layer(LiveTestLayer)("structured partial causes", (causesIt) => {
 
   causesIt.effect("names the source behind a source-only partial reconciliation", () =>
     Effect.gen(function* () {
-      const { fileSystem, path, source, tack } = yield* fixture;
-      yield* tack(["adapter", "enable", "cursor"]);
+      const { enable, fileSystem, path, source, tack } = yield* fixture;
+      yield* enable(["cursor"]);
       yield* fileSystem.writeFileString(path.join(source, "tack.yaml"), "version: 99\n");
 
       const reconciled = yield* tack(["sync", "--project", "workspace", "--adapter", "cursor"]);
@@ -215,8 +221,8 @@ it.layer(LiveTestLayer)("structured partial causes", (causesIt) => {
     "names the %s cause beside the removal of a link the operator did not deselect",
     ([code, file, text]) =>
       Effect.gen(function* () {
-        const { fileSystem, human, path, source, tack } = yield* fixture;
-        yield* tack(["adapter", "enable", "cursor"]);
+        const { enable, fileSystem, human, path, source, tack } = yield* fixture;
+        yield* enable(["cursor"]);
         const sync = ["sync", "--project", "workspace", "--adapter", "cursor"];
         const reason = code === "catalog-quarantined" ? "quarantined" : code;
         yield* tack([...sync, "--apply"]);
@@ -247,8 +253,8 @@ it.layer(LiveTestLayer)("structured partial causes", (causesIt) => {
 
   causesIt.effect("names the root behind a root-only partial reconciliation", () =>
     Effect.gen(function* () {
-      const { fileSystem, projectRoot, tack } = yield* fixture;
-      yield* tack(["adapter", "enable", "cursor"]);
+      const { enable, fileSystem, projectRoot, tack } = yield* fixture;
+      yield* enable(["cursor"]);
       yield* fileSystem.remove(projectRoot, { recursive: true });
 
       const reconciled = yield* tack(["sync", "--project", "workspace", "--adapter", "cursor"]);
@@ -268,8 +274,8 @@ it.layer(LiveTestLayer)("structured partial causes", (causesIt) => {
 
   causesIt.effect("names quarantined entries in reconciliation and status", () =>
     Effect.gen(function* () {
-      const { fileSystem, path, source, tack } = yield* fixture;
-      yield* tack(["adapter", "enable", "cursor"]);
+      const { enable, fileSystem, path, source, tack } = yield* fixture;
+      yield* enable(["cursor"]);
       const brokenDirectory = path.join(source, "skills", "broken");
       yield* fileSystem.makeDirectory(brokenDirectory, { recursive: true });
       yield* fileSystem.writeFileString(
@@ -302,8 +308,8 @@ it.layer(LiveTestLayer)("structured partial causes", (causesIt) => {
   );
   causesIt.effect("names the blocked group and the blocker of a link it removes", () =>
     Effect.gen(function* () {
-      const { fileSystem, path, source, tack } = yield* fixture;
-      yield* tack(["adapter", "enable", "cursor"]);
+      const { enable, fileSystem, path, source, tack } = yield* fixture;
+      yield* enable(["cursor"]);
       const requester = path.join(source, "skills", "requester");
       const helper = path.join(source, "skills", "helper");
       yield* fileSystem.makeDirectory(requester, { recursive: true });

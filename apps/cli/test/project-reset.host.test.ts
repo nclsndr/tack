@@ -19,7 +19,9 @@ it.layer(LiveTestLayer)("project reset and retry", (resetIt) => {
         Effect.gen(function* () {
           const fileSystem = yield* FileSystem.FileSystem;
           const path = yield* Path.Path;
-          expectSuccess(yield* hostTack(fixture, ["adapter", "enable", "cursor", "codex"]));
+          expectSuccess(
+            yield* hostTack(fixture, ["adapter", "enable", "cursor", "codex", "--apply"]),
+          );
           // Picked for the user after the project sync, so the project keeps the link it made.
           expectSuccess(yield* hostTack(fixture, reconcile(["--project", "workspace"])));
           expectSuccess(yield* hostTack(fixture, ["pick", "include", "valid", "--user"]));
@@ -103,7 +105,7 @@ it.layer(LiveTestLayer)("project reset and retry", (resetIt) => {
         Effect.gen(function* () {
           const fileSystem = yield* FileSystem.FileSystem;
           const path = yield* Path.Path;
-          expectSuccess(yield* hostTack(fixture, ["adapter", "enable", "codex"]));
+          expectSuccess(yield* hostTack(fixture, ["adapter", "enable", "codex", "--apply"]));
           // Picked for the user after the project sync, so the project keeps the link it made.
           expectSuccess(yield* hostTack(fixture, reconcile(["--project", "workspace"])));
           expectSuccess(yield* hostTack(fixture, ["pick", "include", "valid", "--user"]));

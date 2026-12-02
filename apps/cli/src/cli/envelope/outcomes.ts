@@ -1,4 +1,5 @@
-import { Schema } from "effect";
+import type { OutcomeBuilders, PayloadSchemas } from "@tackup/definitions";
+import { Schema, SchemaAST } from "effect";
 import type { HistoryList, OperatorRunResult } from "../../domain/execution/execution-schema.ts";
 import { statusPayload, type StatusReport } from "../../domain/status/status-schema.ts";
 import {
@@ -43,6 +44,7 @@ import {
   commandDeclarations,
   type DeclaredPayload,
   type PayloadSlot,
+  payloadSlots,
 } from "../commands/declarations.ts";
 import { commandLine } from "./command-line.ts";
 import { partialCauseDiagnostic } from "./partial-causes.ts";
@@ -69,6 +71,41 @@ export const appliedOutcome = (applied: unknown): PublicOutcome => ({
 
 /** A payload schema whose `kind` literal names the response family and leads the payload. */
 type KindedPayloadSchema = { readonly fields: { readonly kind: Schema.Literal<string> } };
+
+/** The `kind` literal that leads a payload schema, or `undefined` for a schema without one. */
+const kindOf = (schema: PayloadSchemas[PayloadSlot]): string | undefined => {
+  const kind =
+    schema !== undefined && "fields" in schema ? Object(schema.fields)["kind"] : undefined;
+  return Schema.isSchema(kind) && SchemaAST.isLiteral(kind.ast)
+    ? String(kind.ast.literal)
+    : undefined;
+};
+
+/**
+ * The outcome builders of a built command: one per slot whose schema is led by a `kind`, which
+ * fills that slot of a successful outcome with the fields it is given, led by that `kind`.
+ */
+export const outcomeBuildersOf = <P extends PayloadSchemas>(
+  payloads: P,
+): OutcomeBuilders<P, PublicOutcome> =>
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- One builder per slot whose schema has a `kind`, which is what `OutcomeBuilders` lists.
+  Object.fromEntries(
+    payloadSlots.flatMap((slot) => {
+      const kind = kindOf(payloads[slot]);
+      return kind === undefined
+        ? []
+        : [
+            [
+              slot,
+              (fields: object): PublicOutcome => ({
+                classification: "success",
+                diagnostics: [],
+                [slot]: toJson({ kind, ...fields }),
+              }),
+            ],
+          ];
+    }),
+  ) as OutcomeBuilders<P, PublicOutcome>;
 
 type Declarations = typeof commandDeclarations;
 

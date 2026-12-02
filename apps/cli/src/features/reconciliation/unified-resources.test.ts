@@ -15,7 +15,7 @@ import { LiveTestLayer, provideTestFileSystem } from "#test/support/live-test-la
 import { initializeState, readState, type StateOptions } from "../../services/state-store.ts";
 import { registerSource } from "../sources/source.ts";
 
-import { enableAdapters } from "./agent.ts";
+import { enableAdapters } from "./agent.test-support.ts";
 import { runStatus } from "../status/status.ts";
 import { cleanManagedLinks, resetTack } from "../removal/selected-removal.ts";
 import { disableAdapter } from "../removal/adapter-disablement.ts";

@@ -49,6 +49,7 @@ When Tack skips or ignores something, it says so with a diagnostic, and a silent
 
 Each command has one mutation mode, and its help names it: read-only, immediate, preview-apply, execute or conditional.
 A command that changes links or delivery shows its plan and writes nothing until `--apply`.
+The two halves of an add and remove pair, such as `adapter enable` and `adapter disable`, each do their whole job, so both preview.
 A command that writes at once, such as `init` or `pick include`, reports everything it wrote.
 Tack can enable an agent it finds installed, as `init` does, and it always names that agent in the output.
 A change that cannot finish safely leaves a pending removal and a recovery record, never a guess.

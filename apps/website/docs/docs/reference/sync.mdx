@@ -44,13 +44,14 @@ tack sync --all --source team
 ```
 
 These also preview before they write: `tack source add`, `tack project refresh`,
-`tack project remove`, `tack source remove`, `tack adapter disable`, `tack state clean`,
-`tack state clean --pending` and `tack state reset`. Registering a project, picks, adapter settings
-and docs attachments and settings take effect at once.
+`tack project remove`, `tack source remove`, `tack adapter enable`, `tack adapter disable`,
+`tack state clean`, `tack state clean --pending` and `tack state reset`. Registering a project,
+picks, and docs attachments and settings take effect at once.
 
 [Projects and selection](./selection#selectors) describes which targets a sync covers.
 `tack sync --adapter claude --user --apply` limits one sync to an enabled adapter; sync refuses an
-adapter that is not enabled and names `tack adapter enable`.
+adapter that is not enabled and names `tack adapter enable`, which previews enabling it and linking it
+on every target.
 
 `--require-capability command-links` blocks every unit whose adapter cannot link commands; such a
 unit plans no work and reports `capability: { _tag: "blocked" }`. Each plan unit also states which
@@ -184,18 +185,23 @@ or move it away, and ignore Tack's links in `.gitignore`; then sync.
 
 ## Adapters
 
-Turn adapters on and off independently. `tack adapter enable` never removes an adapter; removing
-one goes through `tack adapter disable` and its cleanup:
+Turn adapters on and off independently. Each half does its whole job, so both preview:
+`tack adapter enable` plans the setting and the links of the named adapters on every target, and
+`tack adapter disable` plans the removal of the adapter's links. `tack adapter enable` never removes
+an adapter:
 
 ```sh
-tack adapter enable claude codex cursor
+tack adapter enable claude codex cursor           # preview the setting and the links
+tack adapter enable claude codex cursor --apply
 tack adapter
-tack adapter disable cursor       # preview cleanup and disablement
+tack adapter disable cursor                       # preview cleanup and disablement
 tack adapter disable cursor --apply
 ```
 
-`tack adapter` lists the enabled adapters, not every known one. An adapter is machine-wide, so the
-disable preview covers every project and the user target. Like every cleanup view (`tack state
+`tack adapter` lists the enabled adapters, not every known one. An adapter is machine-wide, so both
+previews cover every project and the user target. The enable preview counts the links per adapter
+and target, as `tack sync --all` does; a hand-made entry in the way stays a `foreign-destination`
+conflict, the rest links, and the setting is recorded. The disable preview Like every cleanup view (`tack state
 clean`, `tack state reset`, `tack source remove`, `tack project remove`, `tack project refresh`), it
 counts the actions per adapter and target, such as `cursor → user · 5 to remove` and
 `cursor → app (3 roots) · 36 to remove`, then lists the first 10 actions; `--details` lists them

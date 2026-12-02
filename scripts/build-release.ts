@@ -77,6 +77,7 @@ for (const path of [
   ...shippedWorkspaces.map((workspace) => `${workspace}/package.json`),
   "packages/reader/src",
   "packages/core/src",
+  "packages/definitions/src",
   "apps/cli/src/builtins",
 ])
   await copy(path, path === "apps/cli/src/builtins" ? "builtins" : path);

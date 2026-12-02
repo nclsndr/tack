@@ -4,6 +4,7 @@ import { agentAdapterIds } from "../../domain/agents/agent-adapter.ts";
 import { HelpPayloadSchema } from "../commands/index.ts";
 import { envelopeOf, flat, hintRecorder, humanFixture, plainStyle } from "./human.test-support.ts";
 import { renderDedicated } from "./render.ts";
+import { views } from "../routes/index.ts";
 import { diagnosticLines } from "./view.ts";
 import { period } from "./run-text.ts";
 import { withReferences } from "./style.ts";
@@ -297,6 +298,7 @@ describe("adapter list view", () => {
         },
       }),
       style,
+      views,
     );
     expect(flat(text)).toContain(
       "Enabled claude, cline, codex, copilot, cursor, gemini, opencode, pi",
@@ -311,7 +313,7 @@ describe("mutation failure hints", () => {
     const { hints, style } = hintRecorder();
     const text = renderDedicated(
       envelopeOf({
-        command: "adapter enable",
+        command: "project add",
         classification: "domain",
         diagnostics: [
           {

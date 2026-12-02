@@ -9,7 +9,8 @@ import {
   humanFixtureNames,
   styleOf,
 } from "./human.test-support.ts";
-import { humanViews, renderHuman } from "./render.ts";
+import { renderHuman } from "./render.ts";
+import { views } from "../routes/index.ts";
 
 /** Every public operation: the command paths of the tree and the two flag requests. */
 const operations = [
@@ -37,8 +38,8 @@ const failureOf = (command: string) =>
 
 describe("the view registry", () => {
   it("shows the invocations that share a command name through one view", () => {
-    for (const tag of Record.keys(humanViews))
-      expect(humanViews[tag], tag).toBe(humanViews[commandTagOf(commandNameOf(tag)) ?? tag]);
+    for (const tag of Record.keys(views))
+      expect(views[tag], tag).toBe(views[commandTagOf(commandNameOf(tag)) ?? tag]);
   });
 
   it.each(operations)("keeps the view contract for a failure of %s", (operation) => {

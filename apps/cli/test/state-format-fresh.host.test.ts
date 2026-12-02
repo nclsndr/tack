@@ -6,6 +6,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Effect } from "effect";
 import { runTackInProcess } from "#test/support/host-runner.ts";
+import { enableAdapters } from "../src/features/reconciliation/agent.test-support.ts";
+import { stateOptionsAt } from "#test/support/state-fixture.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 
 let scratch: string | undefined;
 afterAll(async () => {
@@ -48,7 +51,10 @@ it("starts from an empty directory and writes one format 1 file that status read
   };
 
   await run(["state", "init"]);
-  await run(["adapter", "enable", "claude"]);
+  // Only the setting: `adapter enable --apply` would also link the built-in skills.
+  await Effect.runPromise(
+    enableAdapters(stateOptionsAt(state, home), ["claude"]).pipe(Effect.provide(LiveTestLayer)),
+  );
   await run(["source", "add", source, "--apply"]);
   await run(["project", "add", "demo"], project);
   await run(["pick", "include", "pdf", "--project", "demo"]);

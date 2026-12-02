@@ -1,0 +1,145 @@
+import { commandPathOf, defineCommand, helpGroupTitles, modeOf } from "@tackup/definitions";
+import { Effect, Schema } from "effect";
+import { describe, expect, expectTypeOf, it } from "vitest";
+import { coreSpecs } from "../src/cli/commands/core-specs.ts";
+import { commandDeclarations, declarationOf } from "../src/cli/commands/declarations.ts";
+import type { BuiltTag, DeclaredTag } from "../src/cli/commands/model.ts";
+import { outcomeBuildersOf } from "../src/cli/envelope/outcomes.ts";
+import { operationMap } from "../src/cli/human/help-map.ts";
+import { routes, views } from "../src/cli/routes/index.ts";
+import { implement, routesOf } from "../src/cli/routes/route.ts";
+
+const nameOf = (spec: (typeof coreSpecs)[number]) => commandPathOf(spec.tag, spec.path).join(" ");
+
+describe("the assembled command list", () => {
+  it("defines no command both with the builder and in the declared tables", () => {
+    expectTypeOf<Extract<BuiltTag, DeclaredTag>>().toBeNever();
+  });
+
+  it.each(coreSpecs.map((spec) => [spec.tag, spec] as const))(
+    "derives the declaration, route and view of %s from its spec",
+    (tag, spec) => {
+      expect(commandDeclarations[tag]).toMatchObject({ mode: modeOf(spec.writes) });
+      expect(routes[tag]).toBeDefined();
+      expect(views[tag]).toBeDefined();
+    },
+  );
+
+  it("gives the two halves of each pair one mode, and each names the other", () => {
+    const paired = coreSpecs.flatMap((spec) => {
+      const inverse = "inverse" in spec ? spec.inverse : undefined;
+      return inverse === undefined ? [] : [[spec, inverse] as const];
+    });
+    expect(paired.length).toBeGreaterThan(0);
+    for (const [spec, inverse] of paired) {
+      const other = coreSpecs.find((candidate) => candidate.tag === inverse);
+      expect(other, spec.tag).toMatchObject({ inverse: spec.tag });
+      expect(modeOf(other?.writes ?? "nothing"), spec.tag).toBe(modeOf(spec.writes));
+    }
+  });
+
+  it("shows each built command in the help row and group its spec names", () => {
+    for (const spec of coreSpecs) {
+      const group = operationMap.find(({ rows }) =>
+        rows.some(({ operations }) => operations.includes(nameOf(spec))),
+      );
+      const row = group?.rows.find(({ operations }) => operations.includes(nameOf(spec)));
+      expect(group?.title, spec.tag).toBe(helpGroupTitles[spec.help.row.group]);
+      expect(row, spec.tag).toMatchObject({
+        usage: spec.help.row.usage,
+        summary: spec.help.row.summary,
+        mode: modeOf(spec.writes),
+      });
+    }
+  });
+});
+
+describe("declarationOf", () => {
+  const Result = Schema.Struct({ kind: Schema.Literal("doctor-report") });
+  const help = {
+    row: { group: "inspect", usage: "demo", summary: "a demo" },
+    description: "A demo.",
+    examples: [],
+  } as const;
+
+  it("declares a path and stability only where the spec does", () => {
+    expect(
+      declarationOf(
+        defineCommand({
+          tag: "demo-show",
+          owner: "core",
+          path: ["demo", "show-all"],
+          grammar: {},
+          writes: "nothing",
+          stable: true,
+          payloads: { result: Result },
+          help,
+        }),
+      ),
+    ).toEqual({ mode: "read-only", path: ["demo", "show-all"], stable: true, result: Result });
+    expect(
+      declarationOf(
+        defineCommand({
+          tag: "demo-show",
+          owner: "core",
+          grammar: {},
+          writes: "nothing",
+          payloads: { result: Result },
+          help,
+        }),
+      ),
+    ).toEqual({ mode: "read-only", result: Result });
+  });
+});
+
+describe("outcomeBuildersOf", () => {
+  it("fills each kinded slot with the fields it is given, led by the slot's kind", () => {
+    const builders = outcomeBuildersOf({
+      result: Schema.Struct({ kind: Schema.Literal("demo-result"), count: Schema.Number }),
+      applied: Schema.Union([Schema.String, Schema.Number]),
+    });
+    expect(builders.result({ count: 2 })).toEqual({
+      classification: "success",
+      diagnostics: [],
+      result: { kind: "demo-result", count: 2 },
+    });
+    expect(Object.keys(builders)).toEqual(["result"]);
+  });
+});
+
+describe("routesOf", () => {
+  const spec = defineCommand({
+    tag: "demo-list",
+    owner: "core",
+    grammar: {},
+    writes: "nothing",
+    payloads: { result: Schema.Struct({ kind: Schema.Literal("demo") }) },
+    help: {
+      row: { group: "inspect", usage: "demo", summary: "a demo" },
+      description: "A demo.",
+      examples: [],
+    },
+  });
+  const run = () => Effect.die("not run");
+  const routeOf = (command: Parameters<typeof routesOf>[0][number]) =>
+    Object.values(routesOf([command]))[0];
+
+  it("needs no home and owns nothing unless the implementation says so", () => {
+    const route = routeOf(implement(spec, { run }));
+    expect(route).not.toHaveProperty("stateless");
+    expect(route).not.toHaveProperty("ownsInterruption");
+    expect(
+      typeof route?.needsHome === "function" ? route.needsHome({ _tag: "adapter-list" }) : true,
+    ).toBe(false);
+  });
+
+  it("carries the implementation's home need, statelessness and interruption ownership", () => {
+    const route = routeOf(
+      implement(spec, { run, needsHome: () => true, stateless: true, ownsInterruption: true }),
+    );
+    expect(route).toMatchObject({ stateless: true, ownsInterruption: true });
+    expect(
+      typeof route?.needsHome === "function" ? route.needsHome({ _tag: "adapter-list" }) : false,
+    ).toBe(true);
+  });
+});

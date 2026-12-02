@@ -253,7 +253,7 @@ it.layer(LiveTestLayer)("setup hints", (hintIt) => {
   hintIt.effect("leaves a project link out while the same agent links the skill for the user", () =>
     Effect.gen(function* () {
       const { at, json, text } = yield* machine();
-      yield* json(["adapter", "enable", "claude"]);
+      yield* json(["adapter", "enable", "claude", "--apply"]);
       yield* json(["source", "add", at("source"), "--apply"]);
       yield* json(["project", "add", "app", "--repository-cwd", at("app")]);
       const unitOf = (envelope: PublicEnvelope, target: string) =>

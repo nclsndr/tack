@@ -19,6 +19,8 @@ import { isolationOf, withFixture, type CliFixture } from "#test/support/envelop
 import { runTackInProcess } from "#test/support/host-runner.ts";
 import { runGit } from "#test/support/git.ts";
 import { type TackRun } from "#test/support/tack-process.ts";
+import { enableAdapters } from "../src/features/reconciliation/agent.test-support.ts";
+import { stateOptionsAt } from "#test/support/state-fixture.ts";
 
 const resourcePlan = (result: TackRun) => {
   const plan = Schema.decodeUnknownSync(SyncPlanSchema)(decodeEnvelope(result.stdout).plan);
@@ -61,7 +63,7 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
           );
           for (const args of [
             ["state", "init"],
-            ["adapter", "enable", "cursor"],
+            ["adapter", "enable", "cursor", "--apply"],
             ["source", "add", fixture.sourceDirectory, "--apply"],
             ["source", "add", independent, "--apply"],
             ["sync", "--user", "--apply"],
@@ -226,13 +228,13 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
           const outsideDirectory = path.join(fixture.homeDirectory, "outside");
           yield* fileSystem.makeDirectory(outsideDirectory, { recursive: true });
 
-          for (const args of [
-            ["state", "init"],
-            ["adapter", "enable", "codex"],
-            ["source", "add", fixture.sourceDirectory, "--apply"],
-          ] satisfies ReadonlyArray<ReadonlyArray<string>>) {
-            expectSuccess(yield* hostTack(fixture, args));
-          }
+          expectSuccess(yield* hostTack(fixture, ["state", "init"]));
+          yield* enableAdapters(stateOptionsAt(fixture.stateDirectory, fixture.homeDirectory), [
+            "codex",
+          ]);
+          expectSuccess(
+            yield* hostTack(fixture, ["source", "add", fixture.sourceDirectory, "--apply"]),
+          );
 
           for (const args of [
             ["init"],
@@ -592,6 +594,10 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
           ] satisfies ReadonlyArray<ReadonlyArray<string>>) {
             expectSuccess(yield* hostTack(fixture, args));
           }
+          yield* enableAdapters(stateOptionsAt(fixture.stateDirectory, fixture.homeDirectory), [
+            "cursor",
+            "codex",
+          ]);
 
           const choicesBefore = yield* hostTack(fixture, ["pick", "--project", "workspace"]);
           const stateBeforeDryRun = yield* fileSystem.readFileString(statePath);
@@ -741,13 +747,16 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
         for (const args of [
           ["state", "init"],
           ["source", "add", fixture.sourceDirectory, "--apply"],
-          ["adapter", "enable", "codex", "cursor"],
         ] satisfies ReadonlyArray<ReadonlyArray<string>>) {
           const result = yield* hostTack(fixture, args);
           // No agent is enabled yet, so registering links nothing.
           if (args[0] === "source") expectRegisteredWithoutAgents(result);
           else expectSuccess(result);
         }
+        yield* enableAdapters(stateOptionsAt(fixture.stateDirectory, fixture.homeDirectory), [
+          "codex",
+          "cursor",
+        ]);
         const cursorDestinationDirectory = path.join(fixture.homeDirectory, ".cursor", "skills");
         const codexDestinationDirectory = path.join(fixture.homeDirectory, ".agents", "skills");
         const reconcileArguments = ["sync", "--user"] as const;
@@ -796,13 +805,16 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
         for (const args of [
           ["state", "init"],
           ["source", "add", fixture.sourceDirectory, "--apply"],
-          ["adapter", "enable", "codex", "cursor"],
         ] satisfies ReadonlyArray<ReadonlyArray<string>>) {
           const result = yield* hostTack(fixture, args);
           // No agent is enabled yet, so registering links nothing.
           if (args[0] === "source") expectRegisteredWithoutAgents(result);
           else expectSuccess(result);
         }
+        yield* enableAdapters(stateOptionsAt(fixture.stateDirectory, fixture.homeDirectory), [
+          "codex",
+          "cursor",
+        ]);
 
         const result = yield* hostTack(fixture, ["sync", "--user", "--apply"]);
 
@@ -846,7 +858,6 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
           ["state", "init"],
           ["source", "add", fixture.sourceDirectory, "--apply"],
           ["source", "add", privateSource, "--apply"],
-          ["adapter", "enable", "cursor"],
           // Both candidates are included: one explicit include would win over the default twin.
           ["pick", "include", "private-source:valid", "--user"],
           ["pick", "include", "source:valid", "--user"],
@@ -857,6 +868,9 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
           if (args[2] === fixture.sourceDirectory) expectRegisteredWithoutAgents(result);
           else expectSuccess(result);
         }
+        yield* enableAdapters(stateOptionsAt(fixture.stateDirectory, fixture.homeDirectory), [
+          "cursor",
+        ]);
 
         const result = yield* hostTack(fixture, ["sync", "--user", "--apply"]);
 
@@ -918,7 +932,6 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
           ["state", "init"],
           ["source", "add", fixture.sourceDirectory, "--apply"],
           ["project", "add", "workspace", "--repository-cwd", fixture.repositoryDirectory],
-          ["adapter", "enable", "codex", "cursor"],
           // The skill is a default for the user too; out of the user's folders, the project links it.
           ["pick", "exclude", "source:valid", "--user"],
         ] satisfies ReadonlyArray<ReadonlyArray<string>>) {
@@ -927,6 +940,10 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
           if (args[0] === "source") expectRegisteredWithoutAgents(result);
           else expectSuccess(result);
         }
+        yield* enableAdapters(stateOptionsAt(fixture.stateDirectory, fixture.homeDirectory), [
+          "codex",
+          "cursor",
+        ]);
         const conflictingDestination = path.join(
           fixture.repositoryDirectory,
           ".agents",
@@ -1020,7 +1037,6 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
           for (const args of [
             ["state", "init"],
             ["source", "add", fixture.sourceDirectory, "--apply"],
-            ["adapter", "enable", "cursor"],
             ["pick", "include", "personal", "--user"],
             ["pick", "include", "blocked", "--user"],
           ]) {
@@ -1029,6 +1045,9 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
             if (args[0] === "source") expectRegisteredWithoutAgents(result);
             else expectSuccess(result);
           }
+          yield* enableAdapters(stateOptionsAt(fixture.stateDirectory, fixture.homeDirectory), [
+            "cursor",
+          ]);
           const catalog = decodeEnvelope((yield* hostTack(fixture, ["catalog"])).stdout);
           const status = decodeEnvelope((yield* hostTack(fixture, ["status", "--user"])).stdout);
           const decodeReport = Schema.decodeUnknownSync(CatalogReportSchema, {

@@ -4,6 +4,7 @@ import { Effect, FileSystem, Path } from "effect";
 import { type GitService } from "../src/services/git.ts";
 import { withStateCheckpointWriter } from "../src/services/state-store.ts";
 import { runHost } from "#test/support/host-runner.ts";
+import { enableAdapters } from "../src/features/reconciliation/agent.test-support.ts";
 import { LiveTestLayer, provideTestFileSystem } from "#test/support/live-test-layer.ts";
 import { stateOptionsAt } from "#test/support/state-fixture.ts";
 
@@ -100,7 +101,7 @@ const fixture = Effect.gen(function* () {
   yield* tack(["state", "init"]);
   // Registered before any agent or project, so its delivery links nothing yet.
   yield* tack(["source", "add", source, "--apply"], homeDirectory);
-  yield* tack(["adapter", "enable", "claude"]);
+  yield* enableAdapters(stateOptionsAt(stateDirectory, homeDirectory), ["claude"]);
   yield* Effect.forEach(projectNames, (name) =>
     tack(["project", "add", name, "--repository-cwd", projectRoot(name)]),
   );
@@ -144,7 +145,7 @@ it.layer(LiveTestLayer)("one snapshot per command", (snapshotIt) => {
     ["import"],
     ["project"],
     ["adapter"],
-    ["adapter", "enable", "claude"],
+    ["adapter", "enable", "claude", "--apply"],
     ["adapter", "disable", "claude"],
     ["docs", "--project", "p1"],
     ["docs", "target", "--project", "p1"],

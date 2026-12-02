@@ -15,7 +15,7 @@ import { initialExplorerState, pendingChanges, stepExplorer } from "../src/cli/e
 import { exploreSelection } from "../src/cli/routes/explore.ts";
 import { TerminalContext } from "../src/cli/human/terminal-context.ts";
 import { Git } from "../src/services/git.ts";
-import { enableAdapters } from "../src/features/reconciliation/agent.ts";
+import { enableAdapters } from "../src/features/reconciliation/agent.test-support.ts";
 import type { RouteServices } from "../src/cli/envelope/route-services.ts";
 import { loadExplorer, makeExplorerEditor } from "../src/cli/explorer/editor.ts";
 import { Source, makeSourceService, registerSource } from "../src/features/sources/source.ts";

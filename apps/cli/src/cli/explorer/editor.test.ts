@@ -4,7 +4,7 @@ import { Effect, FileSystem, Path } from "effect";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { mutateStateFixture, stateOptionsAt } from "#test/support/state-fixture.ts";
 import type { Namespace } from "../../domain/choices/choice-schema.ts";
-import { enableAdapters } from "../../features/reconciliation/agent.ts";
+import { enableAdapters } from "../../features/reconciliation/agent.test-support.ts";
 import { registerSource } from "../../features/sources/source.ts";
 import { SourceLive } from "../../features/sources/source-live.ts";
 import { Git } from "../../services/git.ts";

@@ -353,7 +353,8 @@ export const unitSections = (
  * some adapters link commands, some agents run a linked command differently, and no adapter links
  * context yet. Nothing is said when every selected kind arrives as authored.
  */
-const reachLines = (
+/** The note that names the agents a planned command reaches, and the ones it does not. */
+export const reachLines = (
   plan: typeof ReconciliationCommandPlanSchema.Type,
   style: Style,
 ): ReadonlyArray<string> => {

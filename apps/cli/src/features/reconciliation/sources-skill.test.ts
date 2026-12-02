@@ -12,7 +12,7 @@ import { initializeState, type StateOptions } from "../../services/state-store.t
 import { attachDocs } from "../docs/docs.ts";
 import { registerSource } from "../sources/source.ts";
 import { runStatus, statusPartialCauses } from "../status/status.ts";
-import { enableAdapters } from "./agent.ts";
+import { enableAdapters } from "./agent.test-support.ts";
 import { runSyncCommand } from "./sync-command.ts";
 
 const handbookYaml = (body: string) =>

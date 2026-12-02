@@ -233,7 +233,7 @@ it.layer(LiveTestLayer)("CLI host environment", (test) => {
       const { fs, path, root, tack } = yield* world;
       const home = path.join(root, "home");
       yield* fs.makeDirectory(path.join(home, ".claude"), { recursive: true });
-      const enabled = yield* inHome(home, tack(["adapter", "enable", "codex"], false));
+      const enabled = yield* inHome(home, tack(["adapter", "enable", "codex", "--apply"], false));
       const stateDirectory = path.join(home, ".tack");
       expect(enabled.diagnostics).toContainEqual({
         code: "state-initialized",

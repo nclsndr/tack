@@ -1,5 +1,12 @@
+import {
+  type AnyCommandSpec,
+  commandPathOf as pathOfTag,
+  type InputOf,
+  invocationErrorCodes,
+} from "@tackup/definitions";
 import { Record, Schema } from "effect";
 import { NextCommandsSchema } from "../../domain/hints/next-commands.ts";
+import type { CoreSpec } from "./core-specs.ts";
 import { commandDeclarations, type CommandDeclaration } from "./declarations.ts";
 import type { DocsResourceRequest } from "../../domain/docs/docs-schema.ts";
 import type { Namespace } from "../../domain/choices/choice-schema.ts";
@@ -8,19 +15,8 @@ import type { AgentAdapterId, AgentCapability } from "../../domain/agents/agent-
 import type { ResourceKind, SelectableKind } from "../../domain/resources/kinds.ts";
 import type { OperatorRunRequest } from "../../domain/execution/execution-schema.ts";
 
-export const invocationErrorCodes = [
-  "invalid-command",
-  "invalid-flag",
-  "invalid-selector",
-  "missing-argument",
-  "terminal-required",
-] as const;
-
-/** Reports a transport rule broken while a recognized command builds its invocation. */
-export class InvocationIssue extends Schema.TaggedError<InvocationIssue>()("InvocationIssue", {
-  code: Schema.Literals(invocationErrorCodes),
-  message: Schema.String,
-}) {}
+export { InvocationIssue } from "@tackup/definitions";
+export { invocationErrorCodes };
 
 /** Reports transport that cannot name one valid Tack command invocation. */
 export class InvocationError extends Schema.TaggedError<InvocationError>()("InvocationError", {
@@ -62,8 +58,15 @@ export type ReconcilePlanningRequest = {
   readonly source?: string;
 };
 
-/** The parsed, transport-free request handled by the CLI application boundary. */
-export type Invocation =
+/** The request of each command built with the command builder: its tag and its decoded input. */
+type BuiltInvocation = CoreSpec extends infer Spec
+  ? Spec extends AnyCommandSpec
+    ? { readonly _tag: Spec["tag"] } & InputOf<Spec>
+    : never
+  : never;
+
+/** The requests of the commands not built with the command builder yet. */
+type DeclaredInvocation =
   | { readonly _tag: "help"; readonly commandPath: ReadonlyArray<string> }
   | { readonly _tag: "version" }
   | { readonly _tag: "doctor" }
@@ -248,14 +251,6 @@ export type Invocation =
       readonly namespace: Namespace;
     }
   | { readonly _tag: "pick-list"; readonly namespace?: Namespace }
-  | { readonly _tag: "adapter-enable"; readonly adapters: ReadonlyArray<AgentAdapterId> }
-  | {
-      readonly _tag: "adapter-disable";
-      readonly adapter: AgentAdapterId;
-      readonly apply: boolean;
-      readonly details: boolean;
-    }
-  | { readonly _tag: "adapter-list" }
   | {
       readonly _tag: "status";
       readonly cwd?: string;
@@ -269,6 +264,15 @@ export type Invocation =
   | { readonly _tag: "upgrade-status" }
   | { readonly _tag: "upgrade" }
   | ({ readonly _tag: "sync"; readonly apply: boolean } & ReconcilePlanningRequest);
+
+/** The parsed, transport-free request handled by the CLI application boundary. */
+export type Invocation = DeclaredInvocation | BuiltInvocation;
+
+/** The tags of the commands built with the command builder. */
+export type BuiltTag = BuiltInvocation["_tag"];
+
+/** The tags of the invocations not built with the command builder yet. */
+export type DeclaredTag = DeclaredInvocation["_tag"];
 
 /** Format requests accepted by the shared root flag. */
 
@@ -295,9 +299,7 @@ export const unknownCommandName = "unknown";
 export const commandPathOf = (tag: Invocation["_tag"]): ReadonlyArray<string> => {
   if (tag === "help" || tag === "version") return [];
   const declaration: CommandDeclaration = commandDeclarations[tag];
-  if (declaration.path !== undefined) return declaration.path;
-  const words = tag.split("-");
-  return words.at(-1) === "list" ? words.slice(0, -1) : words;
+  return pathOfTag(tag, declaration.path);
 };
 
 /**

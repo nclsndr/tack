@@ -16,6 +16,7 @@ import {
 import { docsSummary, removalScopeBlock, removalScopeText } from "./removal-rows.ts";
 import { removalViews } from "./removal-views.ts";
 import { nextCommandsOf, renderDedicated } from "./render.ts";
+import { views } from "../routes/index.ts";
 import { commandNameOf } from "../commands/index.ts";
 import { previewOutcome, removalOutcome, syncOutcome } from "../envelope/outcomes.ts";
 import { createPublicEnvelope, type PublicEnvelope } from "../envelope/public-outcome.ts";
@@ -72,7 +73,7 @@ import { hintsIn, parseHintsIn } from "#test/support/hints.ts";
 
 // Rendering helpers
 
-const render = (envelope: PublicEnvelope, width = 80) => renderView(envelope, { width });
+const render = (envelope: PublicEnvelope, width = 80) => renderView(envelope, { width, views });
 
 // Fixtures: values typed by the production schemas and validated by them
 
@@ -753,7 +754,7 @@ describe("adapter disable", () => {
   );
 
   it("keeps the view contract", () => {
-    expectViewContract(adapterEnvelope(adapterPlan(removal)));
+    expectViewContract(adapterEnvelope(adapterPlan(removal)), { views });
   });
 
   // The user target and project demo through two roots: 2 + 6 + 6 = 14 actions, over the cap.
@@ -787,7 +788,7 @@ describe("adapter disable", () => {
     const output = render(adapterEnvelope(adapterPlan(wide)));
     expect(actionRowsOf(output)).toHaveLength(10);
     expect(lines(output)).toContain("  4 more; use --details");
-    const detailed = renderView(adapterEnvelope(adapterPlan(wide)), { details: true });
+    const detailed = renderView(adapterEnvelope(adapterPlan(wide)), { details: true, views });
     expect(actionRowsOf(detailed)).toHaveLength(14);
     expect(detailed).not.toContain("more; use --details");
   });
@@ -814,13 +815,13 @@ describe("adapter disable", () => {
       expect(lines(output)).toContain("cursor → demo (2 roots) · 12 removed");
       expect(hintsIn(output)).toEqual(["tack status --all"]);
       expect(yield* parseHintsIn(output)).toEqual(["status"]);
-      expect(nextCommandsOf(envelope, plainStyle)).toEqual(["tack status --all"]);
+      expect(nextCommandsOf(envelope, plainStyle, views)).toEqual(["tack status --all"]);
     }),
   );
 
   it("keeps the view contract with many targets, capped and detailed", () => {
-    expectViewContract(adapterEnvelope(adapterPlan(wide)));
-    expectViewContract(adapterEnvelope(adapterPlan(wide)), { details: true });
+    expectViewContract(adapterEnvelope(adapterPlan(wide)), { views });
+    expectViewContract(adapterEnvelope(adapterPlan(wide)), { details: true, views });
   });
 });
 
@@ -1836,7 +1837,6 @@ describe("undecodable payloads", () => {
 describe("registry", () => {
   it("covers exactly the preview/apply removal operations", () => {
     expect(Object.keys(removalViews).sort()).toEqual([
-      "adapter-disable",
       "project-refresh",
       "project-remove",
       "script-history-clear",

@@ -49,7 +49,7 @@ const machine = Effect.fnUntraced(function* () {
   const text = (arguments_: ReadonlyArray<string>) =>
     run(arguments_, pipe).pipe(Effect.map(({ stdout }) => stdout));
   expect((yield* json(["state", "init"])).status).toBe("success");
-  expect((yield* json(["adapter", "enable", "claude"])).status).toBe("success");
+  expect((yield* json(["adapter", "enable", "claude", "--apply"])).status).toBe("success");
   return {
     at,
     fileSystem,

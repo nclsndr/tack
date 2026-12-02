@@ -11,7 +11,8 @@ import { statusCommand } from "./status.ts";
 import { projectCommand } from "./projects.ts";
 import { doctorCommand } from "./doctor.ts";
 import { exploreCommand } from "./explore.ts";
-import { adapterCommand } from "./adapter.ts";
+import { adapterList } from "./adapter.ts";
+import { groupCommand } from "./command-builder.ts";
 import { syncCommand } from "./sync.ts";
 import { upgradeCommand } from "./upgrade.ts";
 import { rootCommand } from "./root-command.ts";
@@ -37,7 +38,7 @@ export const tackCommand = rootCommand.pipe(
     ...importCommands,
     projectCommand,
     pickCommand,
-    adapterCommand,
+    groupCommand(adapterList),
     syncCommand,
     statusCommand,
     stateCommand,

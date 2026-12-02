@@ -274,7 +274,7 @@ await check("catalog", () => {
     if (resources.includes(`"name":"${skill}"`) === false) throw new Error(`No built-in ${skill}.`);
 });
 await check("reconcile-user", () => {
-  succeed(["adapter", "enable", "claude"]);
+  succeed(["adapter", "enable", "claude", "--apply"]);
   succeed(["sync", "--user", "--apply"]);
   for (const skill of ["use-tack", "manage-tack-sources"]) {
     const file = join(home, ".claude/skills", skill, "SKILL.md");

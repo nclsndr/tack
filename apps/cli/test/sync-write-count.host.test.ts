@@ -4,6 +4,7 @@ import { Effect, FileSystem, Path } from "effect";
 import { type GitService } from "../src/services/git.ts";
 import { readState } from "../src/services/state-store.ts";
 import { runHost } from "#test/support/host-runner.ts";
+import { enableAdapters } from "../src/features/reconciliation/agent.test-support.ts";
 import { LiveTestLayer, provideTestFileSystem } from "#test/support/live-test-layer.ts";
 import { stateOptionsAt } from "#test/support/state-fixture.ts";
 
@@ -71,7 +72,7 @@ const fixture = (skillCount: number, withDocs = false) =>
     yield* tack(["state", "init"]);
     // Registered before any agent or project, so its delivery links nothing yet.
     yield* tack(["source", "add", source, "--apply"], homeDirectory);
-    yield* tack(["adapter", "enable", "claude"]);
+    yield* enableAdapters(stateOptionsAt(stateDirectory, homeDirectory), ["claude"]);
     yield* tack(["project", "add", "p1", "--repository-cwd", projectRoot]);
     if (withDocs) yield* tack(["docs", "attach", "handbook", "--project", "p1"]);
     return { homeDirectory, stateDirectory, tack };

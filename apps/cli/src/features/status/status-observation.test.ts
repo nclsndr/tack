@@ -5,7 +5,7 @@ import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
 import { initializeState } from "../../services/state-store.ts";
 import { registerSource } from "../sources/source.ts";
-import { enableAdapters } from "../reconciliation/agent.ts";
+import { enableAdapters } from "../reconciliation/agent.test-support.ts";
 import { runStatus } from "./status.ts";
 import { generatedSkillRegistrationId } from "../../domain/generated/sources-skill.ts";
 

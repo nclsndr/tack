@@ -96,9 +96,6 @@ const addressOperands = (address: SelectableAddress, style: Style) => [
   address.kind,
 ];
 
-const adaptersText = (adapters: ReadonlyArray<string>) =>
-  adapters.length === 0 ? "none" : adapters.join(", ");
-
 const resourceText = (resource: DocsResourceReference, style: Style) =>
   style.reference({ ...resource, kind: "docs" });
 
@@ -279,14 +276,6 @@ const choiceRemoveView = mutationView<"pick-remove">((applied, style) => {
   };
 });
 
-const adapterSetView = mutationView<"adapter-enable">((applied) => ({
-  confirmation: applied.changed
-    ? `Enabled adapters are now ${adaptersText(applied.enabledAdapters)}.`
-    : `Enabled adapters are already ${adaptersText(applied.enabledAdapters)}; nothing changed.`,
-  // A bare `tack sync` only resolves inside a registered project; `--all` runs from anywhere.
-  hints: applied.changed ? [commandLine("sync", "--all")] : [],
-}));
-
 /** The docs settings the three docs mutations all return, after the change. */
 const docsFacts = (
   settings: typeof DocsSettingsPayloadSchema.Type,
@@ -347,7 +336,6 @@ const sourceAddView: HumanView<"source-add"> = (envelope, payloads, style, detai
 
 /** Dedicated views for the immediate mutations. */
 export const mutationViews = {
-  "adapter-enable": adapterSetView,
   "pick-remove": choiceRemoveView,
   "pick-include": choiceSetView,
   "pick-exclude": choiceSetView,

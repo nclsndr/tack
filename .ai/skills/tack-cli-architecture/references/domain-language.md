@@ -8,7 +8,7 @@ Each term is in the glossary except the resolved selector, which only the code n
 
 | Term              | In code                                                                                      | Do not confuse with                           |
 | ----------------- | -------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| Selector          | `Selector` in `domain/projects/project-schema.ts`: bare, `--project`, `--user`, `--all`      | a target or a namespace                       |
+| Selector          | `Selector` in `domain/projects/project-schema.ts`; each is in `apps/website/docs/docs/reference/selection.mdx#selectors` | a target or a namespace |
 | Resolved selector | `ResolvedSelector`, beside it: a bare selector after the working directory chose its project | the requested selector, which `--json` echoes |
 | Namespace         | `Namespace` in `domain/choices/choice-schema.ts`: one project or the user                    | a source or a root                            |
 | Target            | One resolved destination within a selector's scope (`ManagedLinkTarget`, `RunTarget`)        | a selector                                    |

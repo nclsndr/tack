@@ -5,7 +5,7 @@ import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { mutateStateFixture, stateOptionsAt } from "#test/support/state-fixture.ts";
 import { initializeState } from "../../services/state-store.ts";
 import { registerSource } from "../../features/sources/source.ts";
-import { enableAdapters } from "../../features/reconciliation/agent.ts";
+import { enableAdapters } from "../../features/reconciliation/agent.test-support.ts";
 import { userSourcesSkillName } from "../../domain/generated/sources-skill.ts";
 import { outsideRepositoryGit } from "#test/support/fake-git.ts";
 import { Git } from "../../services/git.ts";

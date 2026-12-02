@@ -3,6 +3,7 @@ import { renderBundleExport, renderBundleInspection } from "./profile-bundle.ts"
 import { renderProfileSave, renderProfileAdopt } from "./profile-copy.ts";
 import { Option, Schema } from "effect";
 import { commandTagOf, type Invocation } from "../commands/index.ts";
+import type { DeclaredTag } from "../commands/model.ts";
 import { payloadSchemasOf, payloadSlots } from "../commands/declarations.ts";
 import type { PublicEnvelope } from "../envelope/public-outcome.ts";
 import { renderProfileApply } from "./profile.ts";
@@ -21,13 +22,16 @@ import { removalViews } from "./removal-views.ts";
 import { runViews } from "./run-views.ts";
 import { renderUpgradeGuide } from "./upgrade.ts";
 import type { Style } from "./style.ts";
-import type { HumanViewRegistry, HumanViews, Payloads } from "./human-view.ts";
+import type { HumanView, HumanViewRegistry, Payloads } from "./human-view.ts";
 import { diagnosticLines, headerLines, sections, withoutPayload } from "./view.ts";
 import { renderExplore } from "./explore.ts";
 
 type InvocationTag = Invocation["_tag"];
 
-/** The dedicated view of every invocation. */
+/**
+ * The dedicated view of every invocation not built with the command builder yet. A built command
+ * declares its own view, and the routes join both into the registry the host renders with.
+ */
 export const humanViews = {
   ...mutationViews,
   ...removalViews,
@@ -52,7 +56,7 @@ export const humanViews = {
   upgrade: renderUpgradeGuide,
   status: renderStatus,
   version: renderVersion,
-} satisfies HumanViews;
+} satisfies { readonly [Tag in DeclaredTag]: HumanView<Tag> };
 
 /**
  * Shows every payload slot as JSON under the header and diagnostics that every view shares. A

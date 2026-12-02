@@ -12,6 +12,7 @@ import { readState } from "../src/services/state-store.ts";
 import { hostTack, withTackWorld } from "#test/support/tack-world.ts";
 import { decodeEnvelope, expectPartial, expectSuccess } from "#test/support/envelope.ts";
 import { runGit } from "#test/support/git.ts";
+import { enableAdapters } from "../src/features/reconciliation/agent.test-support.ts";
 
 // Real Git, and Tack in process. The process-level smoke test is in
 // `project-refresh.system.test.ts`.
@@ -43,7 +44,7 @@ it.layer(LiveTestLayer)("project refresh against real Git", (refreshIt) => {
             yield* hostTack(fixture, ["pick", "include", "valid", "--project", "other"]),
           );
           expectSuccess(yield* hostTack(fixture, ["pick", "include", "personal", "--user"]));
-          expectSuccess(yield* hostTack(fixture, ["adapter", "enable", "codex"]));
+          yield* enableAdapters(fixture.options, ["codex"]);
           const destination = (root: string, name = "valid") =>
             path.join(root, ".agents", "skills", name);
           const workspaceLink = destination(fixture.primaryRoot);
@@ -297,7 +298,7 @@ it.layer(LiveTestLayer)("project refresh against real Git", (refreshIt) => {
           expectSuccess(
             yield* hostTack(fixture, ["pick", "include", "valid", "--project", "final-project"]),
           );
-          expectSuccess(yield* hostTack(fixture, ["adapter", "enable", "codex"]));
+          yield* enableAdapters(fixture.options, ["codex"]);
           expectSuccess(
             yield* hostTack(fixture, ["sync", "--project", "final-project", "--apply"]),
           );

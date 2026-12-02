@@ -40,7 +40,8 @@ Four adapters also link commands, as the same Markdown file:
 
 `tack init` enables an adapter when the agent's home folder exists: `~/.claude`, `~/.cline` or
 `~/Documents/Cline`, `~/.codex` or `~/.agents`, `~/.cursor`, `~/.gemini`, `~/.copilot`,
-`~/.config/opencode` or `~/.pi`. `tack adapter enable` adds one at any time.
+`~/.config/opencode` or `~/.pi`. `tack adapter enable` previews adding one at any time, and its
+`--apply` enables it and links it on every target.
 
 What to know about each:
 
@@ -68,8 +69,8 @@ What to know about each:
 
 These agents have no adapter. Their own docs or source say they read skills from `.agents/skills`,
 which the Codex adapter fills, or `.claude/skills`, which the Claude Code adapter fills: enable
-that adapter with `tack adapter enable codex` or `tack adapter enable claude`. They get skills
-only; commands reach an agent only through its own adapter.
+that adapter with `tack adapter enable codex --apply` or `tack adapter enable claude --apply`. They
+get skills only; commands reach an agent only through its own adapter.
 
 | Agent                                                                                                                | Skills, project  | Skills, user       | Notes                                                                |
 | -------------------------------------------------------------------------------------------------------------------- | ---------------- | ------------------ | -------------------------------------------------------------------- |

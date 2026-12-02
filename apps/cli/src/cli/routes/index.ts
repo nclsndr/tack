@@ -1,4 +1,4 @@
-import { adapterRoutes } from "./adapter.ts";
+import { adapterCommands } from "./adapter.ts";
 import { checkRoutes } from "./check.ts";
 import type { Invocation } from "../commands/index.ts";
 import { discoveryRoutes } from "./discovery.ts";
@@ -12,7 +12,9 @@ import { initRoutes } from "./init.ts";
 import { pickRoutes } from "./pick.ts";
 import { profileRoutes } from "./profiles.ts";
 import { projectRoutes } from "./projects.ts";
-import type { RoutesFor } from "./route.ts";
+import { type RoutesFor, routesOf, viewsOf } from "./route.ts";
+import { humanViews } from "../human/render.ts";
+import type { HumanViews } from "../human/human-view.ts";
 import { scriptRoutes } from "./script.ts";
 import { sourceRoutes } from "./sources.ts";
 import { stateRoutes } from "./state.ts";
@@ -24,11 +26,18 @@ import { upgradeRoutes } from "./upgrade.ts";
 export { PublicExit, type Route } from "./route.ts";
 
 /**
- * Exactly one route per invocation kind. Envelope command names come from the command
- * declarations in `cli/commands/declarations.ts`, not from routes.
+ * The core commands built with the command builder, in the order of `coreSpecs`: each pairs its
+ * spec with its run and its view.
+ */
+const coreCommands = [...adapterCommands] as const;
+
+/**
+ * Exactly one route per invocation kind: the built commands' and the declared ones'. Envelope
+ * command names come from the command declarations in `cli/commands/declarations.ts`, not from
+ * routes.
  */
 export const routes: RoutesFor<Invocation["_tag"]> = {
-  ...adapterRoutes,
+  ...routesOf(coreCommands),
   ...checkRoutes,
   ...discoveryRoutes,
   ...docsRoutes,
@@ -49,3 +58,6 @@ export const routes: RoutesFor<Invocation["_tag"]> = {
   ...typesRoutes,
   ...upgradeRoutes,
 };
+
+/** The text view of every invocation: the built commands' and the declared ones'. */
+export const views = { ...humanViews, ...viewsOf(coreCommands) } satisfies HumanViews;

@@ -131,7 +131,7 @@ it.layer(LiveTestLayer)("import provenance display", (test) => {
     Effect.gen(function* () {
       const { fileSystem, path, source, tack } = yield* fixture;
       yield* fileSystem.writeFileString(path.join(source, "skills/pdf/notes.md"), "edited\n");
-      yield* tack(["adapter", "enable", "claude"]);
+      yield* tack(["adapter", "enable", "claude", "--apply"]);
       yield* tack(["sync", "--project", "workspace", "--apply"]);
 
       const changed = yield* tack(["status", "--project", "workspace"]);

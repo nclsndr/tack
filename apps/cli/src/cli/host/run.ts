@@ -41,7 +41,7 @@ import {
   renderPublicEnvelope,
   type PublicEnvelope,
 } from "../envelope/public-outcome.ts";
-import { PublicExit, type Route, routes } from "../routes/index.ts";
+import { PublicExit, type Route, routes, views } from "../routes/index.ts";
 
 const redactedCommandName = (candidate: unknown) =>
   Predicate.isObject(candidate) && isCommandName(candidate["command"])
@@ -140,7 +140,7 @@ const render = Effect.fnUntraced(function* (envelope: PublicEnvelope, output: Ou
       ? Effect.succeed(undefined)
       : loadReferenceIndex(envelope, output.stateOptions);
   if (output.format !== "json") {
-    const text = renderHuman(envelope, styleWith(yield* loadReferences()), undefined, {
+    const text = renderHuman(envelope, styleWith(yield* loadReferences()), views, {
       details: output.details,
     });
     yield* Stream.succeed(text).pipe(Stream.run(stdio.stdout()));
@@ -161,9 +161,9 @@ const render = Effect.fnUntraced(function* (envelope: PublicEnvelope, output: Ou
       return unlabeled.source(registrationId);
     },
   };
-  const firstTry = nextCommandsOf(envelope, probe);
+  const firstTry = nextCommandsOf(envelope, probe, views);
   const next = namesResource
-    ? nextCommandsOf(envelope, styleWith(yield* loadReferences()))
+    ? nextCommandsOf(envelope, styleWith(yield* loadReferences()), views)
     : firstTry;
   const text = `${renderPublicEnvelope({ ...envelope, next })}\n`;
   yield* Stream.succeed(text).pipe(Stream.run(stdio.stdout()));

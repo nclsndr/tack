@@ -4,8 +4,6 @@ import { SyncApplicationSchema, SyncPlanSchema } from "../../domain/reconciliati
 import { catalogAddressCandidates } from "../../features/choices/choice.ts";
 import type { SetChoiceResult } from "../../features/choices/choice.ts";
 import type { RegisterProjectResult } from "../../features/projects/project.ts";
-import type { SetEnabledAdaptersResult } from "../../features/reconciliation/agent.ts";
-import { AgentSelectionValidationError } from "../../features/reconciliation/agent.ts";
 import {
   ChoiceProjectNotFoundError,
   ChoiceProjectRemovingError,
@@ -677,31 +675,6 @@ describe("pick remove", () => {
   });
 });
 
-describe("adapter enable", () => {
-  const adapters = (result: SetEnabledAdaptersResult) => applied("adapter-enable", result);
-
-  it.effect("confirms the enabled set and hints at a plan that works outside a project", () =>
-    Effect.gen(function* () {
-      const output = view(adapters({ changed: true, enabledAdapters: ["claude", "codex"] }));
-      expect(lines(output)).toContain("Enabled adapters are now claude, codex.");
-      expect(hintsIn(output)).toEqual(["tack sync --all"]);
-      expect(yield* parseHintsIn(output)).toEqual(["sync"]);
-    }),
-  );
-
-  it("says nothing changed when the set already held", () => {
-    const output = view(adapters({ changed: false, enabledAdapters: ["claude"] }));
-    expect(lines(output)).toContain("Enabled adapters are already claude; nothing changed.");
-    expect(hintsIn(output)).toEqual([]);
-  });
-
-  it("names an empty set", () => {
-    expect(lines(view(adapters({ changed: false, enabledAdapters: [] })))).toContain(
-      "Enabled adapters are already none; nothing changed.",
-    );
-  });
-});
-
 describe("docs attach, detach and configure", () => {
   const settings = docsSettings({
     attachments: [handbook, notes],
@@ -877,20 +850,6 @@ describe("failures", () => {
     expect(hintsIn(output)).toEqual([]);
   });
 
-  it("an invalid adapter selection renders the diagnostics only", () => {
-    const output = view(
-      failed(
-        "adapter enable",
-        new AgentSelectionValidationError({
-          code: "enabled-adapters-invalid",
-          message: "Adapter IDs must be unique.",
-        }),
-      ),
-    );
-    expect(lines(output)[0]).toBe("tack adapter enable · ✗ invalid-invocation");
-    expect(output).toContain("Adapter IDs must be unique.");
-  });
-
   it.effect("an unavailable docs resource names the catalog", () =>
     Effect.gen(function* () {
       const output = view(
@@ -945,10 +904,6 @@ describe("layout", () => {
       destination: "knowledge/ドキュメント",
       projectName: "demo",
     } satisfies DocsProject),
-    "adapter enable": applied("adapter-enable", {
-      changed: true,
-      enabledAdapters: ["claude", "codex", "cursor"],
-    } satisfies SetEnabledAdaptersResult),
   } as const;
 
   it("holds long and wide-character values to the view contract", () => {
@@ -976,7 +931,6 @@ describe("undecodable payloads", () => {
 
   it("registers exactly the immediate mutations", () => {
     expect(Object.keys(mutationViews).toSorted()).toEqual([
-      "adapter-enable",
       "docs-attach",
       "docs-configure",
       "docs-detach",

@@ -5,7 +5,7 @@ import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { mutateStateFixture, stateOptionsAt } from "#test/support/state-fixture.ts";
 import { initializeState, type StateOptions } from "../../services/state-store.ts";
 import { attachDocs } from "../docs/docs.ts";
-import { enableAdapters } from "./agent.ts";
+import { enableAdapters } from "./agent.test-support.ts";
 import { registerSource } from "../sources/source.ts";
 import { runSyncCommand } from "./sync-command.ts";
 import { projectSourcesSkillName } from "../../domain/generated/sources-skill.ts";

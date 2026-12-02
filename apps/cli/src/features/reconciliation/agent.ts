@@ -7,24 +7,9 @@ import {
   type AgentAdapterId,
 } from "../../domain/agents/agent-adapter-schema.ts";
 import { compareCodeUnits } from "../../domain/identity/ordering.ts";
-import { mutateState, type StateMutation, type StateOptions } from "../../services/state-store.ts";
+import type { StateMutation, StateOptions } from "../../services/state-store.ts";
 import { type State } from "../../domain/state/state-schema.ts";
 import { readInvocationSnapshot } from "../snapshot/command-snapshot.ts";
-
-const AgentAdapterInputSchema = Schema.Array(AgentAdapterIdSchema).check(
-  Schema.makeFilter((adapters) =>
-    new Set(adapters).size === adapters.length ? [] : ["Adapter IDs must be unique."],
-  ),
-);
-
-/** Reports invalid adapter IDs or duplicate invocation selections. */
-export class AgentSelectionValidationError extends Schema.TaggedError<AgentSelectionValidationError>()(
-  "AgentSelectionValidationError",
-  {
-    code: Schema.Literal("enabled-adapters-invalid"),
-    message: Schema.String,
-  },
-) {}
 
 /** Reports `adapter enable` changes that conflict with cleanup-aware disablement. */
 export class AgentDisablementRequiredError extends Schema.TaggedError<AgentDisablementRequiredError>()(
@@ -48,15 +33,11 @@ export class AdapterNotEnabledError extends Schema.TaggedError<AdapterNotEnabled
   },
 ) {}
 
-/** The `adapter enable` payload:the enabled adapters after the call and whether they changed. */
-export const AdapterSettingsPayloadSchema = Schema.Struct({
-  kind: Schema.Literal("adapter-settings"),
-  changed: Schema.Boolean,
-  enabledAdapters: Schema.Array(AgentAdapterIdSchema),
-});
-
-/** What enabling adapters reports. */
-export type SetEnabledAdaptersResult = Omit<typeof AdapterSettingsPayloadSchema.Type, "kind">;
+/** What enabling adapters in a state changes: the enabled adapters after it and whether they changed. */
+export type SetEnabledAdaptersResult = {
+  readonly changed: boolean;
+  readonly enabledAdapters: ReadonlyArray<AgentAdapterId>;
+};
 
 /** The `adapter` payload: the adapters enabled in state. */
 export const AdapterListPayloadSchema = Schema.Struct({
@@ -95,17 +76,6 @@ const pendingDisablementsFor = (
   ]);
 };
 
-const decodeAdapterInput = (adapters: unknown) =>
-  Schema.decodeUnknownEffect(AgentAdapterInputSchema)(adapters).pipe(
-    Effect.mapError(
-      (cause) =>
-        new AgentSelectionValidationError({
-          code: "enabled-adapters-invalid",
-          message: cause.message,
-        }),
-    ),
-  );
-
 /**
  * Adds `adapters` to the enabled ones of `state` without changing the others. It refuses an adapter
  * whose disablement cleanup is still owed.
@@ -132,15 +102,6 @@ export const enableAdaptersIn = (
     value: { changed: true, enabledAdapters: enabled },
   });
 };
-
-/** Adds adapters atomically without changing other enabled adapters. */
-export const enableAdapters = Effect.fn("reconciliation.enableAdapters")(function* (
-  options: StateOptions,
-  adapters: unknown,
-) {
-  const decoded = yield* decodeAdapterInput(adapters);
-  return yield* mutateState(options, (state) => enableAdaptersIn(state, decoded));
-});
 
 /** Lists the persisted machine-level enabled adapters in canonical order. */
 export const listEnabledAdapters = Effect.fn("reconciliation.listEnabledAdapters")(function* (

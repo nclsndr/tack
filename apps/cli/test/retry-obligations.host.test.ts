@@ -19,7 +19,7 @@ const mountDocs = Effect.fnUntraced(function* (fixture: TackWorld) {
     "version: 1\nname: source\nskills:\n  - path: skills\ndocs:\n  - name: handbook\n    path: knowledge\n",
   );
   const sourceId = (yield* readState(fixture.options)).data.sources?.at(0)?.id ?? "";
-  expectSuccess(yield* hostTack(fixture, ["adapter", "enable", "codex"]));
+  expectSuccess(yield* hostTack(fixture, ["adapter", "enable", "codex", "--apply"]));
   expectSuccess(
     yield* hostTack(fixture, ["docs", "attach", `${sourceId}:handbook`, "--project", "workspace"]),
   );

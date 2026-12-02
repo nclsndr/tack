@@ -45,7 +45,7 @@ it("initializes default state once after a valid mutation and guards explicit st
   );
   expect(await lstat(state).then(() => true)).toBe(true);
 
-  const second = await run(["adapter", "enable", "codex"]);
+  const second = await run(["adapter", "enable", "codex", "--apply"]);
   expect(second.envelope.classification, JSON.stringify(second)).toBe("success");
   expect(second.envelope.diagnostics).not.toContainEqual(
     expect.objectContaining({ code: "state-initialized" }),

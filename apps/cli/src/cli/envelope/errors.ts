@@ -27,7 +27,6 @@ import type { ProjectRefreshEvidenceError } from "../../features/refresh/project
 import type {
   AdapterNotEnabledError,
   AgentDisablementRequiredError,
-  AgentSelectionValidationError,
 } from "../../features/reconciliation/agent.ts";
 import type {
   RemovalProjectNotFoundError,
@@ -88,7 +87,6 @@ export type HostFailure =
   | AdapterDisablementValidationError
   | AdapterNotEnabledError
   | AgentDisablementRequiredError
-  | AgentSelectionValidationError
   | ChoiceProjectNotFoundError
   | ChoiceProjectRemovingError
   | ChoiceUserLinkedError
@@ -222,7 +220,7 @@ const enableAdapters = (adapters: ReadonlyArray<string>) =>
 /** Names the adapters a sync was asked to narrow to but that are not enabled, and the fix. */
 const adapterNotEnabledMessage = (adapters: ReadonlyArray<string>) => {
   const one = adapters.length === 1;
-  return `${one ? "Adapter" : "Adapters"} ${new Intl.ListFormat("en").format(adapters)} ${one ? "is" : "are"} not enabled, so sync does not link for ${one ? "it" : "them"}. Run \`${argvLine(enableAdapters(adapters))}\`, then sync again.`;
+  return `${one ? "Adapter" : "Adapters"} ${new Intl.ListFormat("en").format(adapters)} ${one ? "is" : "are"} not enabled, so sync does not link for ${one ? "it" : "them"}. Run \`${argvLine(enableAdapters(adapters))}\` to preview enabling ${one ? "it" : "them"} and linking ${one ? "it" : "them"} on every target.`;
 };
 
 const listSources = invocation("source-list");
@@ -254,7 +252,6 @@ export const errorRegistry: ErrorRegistry = {
     next: (error) => [enableAdapters(error.adapters)],
   },
   AgentDisablementRequiredError: { classification: "domain" },
-  AgentSelectionValidationError: { classification: "invalid-invocation" },
   ChoiceProjectNotFoundError: projectNotFound,
   FixedProfileError: { classification: "domain" },
   BundleError: {

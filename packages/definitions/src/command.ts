@@ -1,0 +1,219 @@
+import { type Effect, Schema } from "effect";
+import { type Command, Flag } from "effect/cli";
+import type { ExtensionId } from "./extensions.ts";
+
+/** Who owns a CLI command: the core, or one known extension. */
+export type Owner = "core" | ExtensionId;
+
+/**
+ * Mutation modes published by help and command discovery: `preview-apply` changes nothing without
+ * `--apply`; `immediate` persists at once.
+ */
+export const MutationModeSchema = Schema.Literals([
+  "read-only",
+  "immediate",
+  "preview-apply",
+  "execute",
+  "conditional",
+]);
+
+/** How an operation changes state. */
+export type MutationMode = typeof MutationModeSchema.Type;
+
+/**
+ * The mode each write reach gives a command. A command that adds or removes a delivery scope (an
+ * adapter, a project) carries that scope's links both ways, so both halves of the pair preview.
+ */
+const modeOfReach = {
+  /** It reads and writes nothing. */
+  nothing: "read-only",
+  /** It changes only intent in the state document, inside a scope that stays; sync delivers it. */
+  intent: "immediate",
+  /** Links, docs mounts, a source's files, a bundle, deleted records, or a delivery scope. */
+  files: "preview-apply",
+  /** It links or unlinks only Tack's own built-in skills at user level, as `init` does. */
+  "builtin-links": "immediate",
+  /** It runs a declared script. */
+  script: "execute",
+  /** An interactive session that saves only after the person's review. */
+  interactive: "conditional",
+} as const satisfies Record<string, MutationMode>;
+
+/** What one run of a command writes, which decides its mode. */
+export type WriteReach = keyof typeof modeOfReach;
+
+/** The mode a command's write reach gives it. */
+export const modeOf = (writes: WriteReach): MutationMode => modeOfReach[writes];
+
+export const invocationErrorCodes = [
+  "invalid-command",
+  "invalid-flag",
+  "invalid-selector",
+  "missing-argument",
+  "terminal-required",
+] as const;
+
+/** Reports a transport rule broken while a recognized command builds its invocation. */
+export class InvocationIssue extends Schema.TaggedError<InvocationIssue>()("InvocationIssue", {
+  code: Schema.Literals(invocationErrorCodes),
+  message: Schema.String,
+}) {}
+
+/** Creates a repeat-safe boolean CLI flag. */
+export const booleanFlag = (name: string, description: string) =>
+  Flag.Boolean(name).pipe(
+    Flag.atMost(1),
+    Flag.map((values) => values.length === 1 && values[0] === true),
+    Flag.withDescription(description),
+  );
+
+/**
+ * The grammar part of a command that previews and writes only with `--apply`. A spec whose write
+ * reach is `files` must include it.
+ */
+export const previewApply = { apply: booleanFlag("apply", "Apply the planned changes") };
+
+/** The task groups of `tack --help` and their titles, in reading order. */
+export const helpGroupTitles = {
+  "set-up": "Set up",
+  inspect: "Inspect",
+  "select-and-deliver": "Select and deliver",
+  docs: "Docs",
+  scripts: "Scripts",
+  maintain: "Maintain",
+} as const;
+
+/** One task group of `tack --help`. */
+export type HelpGroup = keyof typeof helpGroupTitles;
+
+/**
+ * One row of the operation map in `tack --help`. Commands that share a row hold the same row
+ * object, so its usage and summary are written once.
+ */
+export type HelpRow = {
+  readonly group: HelpGroup;
+  readonly usage: string;
+  readonly summary: string;
+};
+
+/** What `tack --help` and `tack <command> --help` say about one command. */
+export type CommandHelp = {
+  readonly row: HelpRow;
+  /** The command's own help paragraph; for a group's bare command, the group's. */
+  readonly description: string;
+  readonly examples: ReadonlyArray<{ readonly command: string; readonly description?: string }>;
+};
+
+/** The payload schema of one envelope slot: it decodes and encodes without any service. */
+type PayloadSchema = Schema.Codec<unknown>;
+
+/** The schema of each envelope slot a command fills; a slot it never fills is absent. */
+export type PayloadSchemas = {
+  readonly result?: PayloadSchema;
+  readonly plan?: PayloadSchema;
+  readonly applied?: PayloadSchema;
+};
+
+/** The grammar of one leaf command: its positional arguments and flags. */
+export type Grammar = Command.Command.Config;
+
+/** The values a grammar parses. */
+export type Parsed<G extends Grammar> = Command.Command.Config.Infer<G>;
+
+/**
+ * The parts of a spec its write reach requires: a `files` command takes `--apply` and fills a plan
+ * and an applied slot; a read-only command fills only a result; a command that writes at once fills
+ * an applied slot and takes no `--apply`.
+ */
+type ReachShape<
+  W extends WriteReach,
+  G extends Grammar,
+  P extends PayloadSchemas,
+> = W extends "files"
+  ? G extends { readonly apply: unknown }
+    ? P extends { readonly plan: PayloadSchema; readonly applied: PayloadSchema }
+      ? unknown
+      : never
+    : never
+  : W extends "nothing"
+    ? G extends { readonly apply: unknown }
+      ? never
+      : P extends {
+            readonly result: PayloadSchema;
+            readonly plan?: never;
+            readonly applied?: never;
+          }
+        ? unknown
+        : never
+    : W extends "intent" | "builtin-links"
+      ? G extends { readonly apply: unknown }
+        ? never
+        : P extends { readonly applied: PayloadSchema }
+          ? unknown
+          : never
+      : unknown;
+
+/** The spec half of a CLI command: what parsing, help, completion and discovery need. */
+export type CommandSpec<
+  Tag extends string = string,
+  G extends Grammar = Grammar,
+  P extends PayloadSchemas = PayloadSchemas,
+  Input = Parsed<G>,
+> = {
+  /** Spells the command path: `adapter-enable` is `tack adapter enable`, `adapter-list` is `tack adapter`. */
+  readonly tag: Tag;
+  readonly owner: Owner;
+  /** Only where the tag's words cannot spell the path, as `profile apply-bundle`. */
+  readonly path?: readonly [string, ...Array<string>];
+  readonly grammar: G;
+  /** Validates the parsed grammar into the request; absent, the request is the parsed grammar. */
+  readonly decode?: (parsed: Parsed<G>) => Effect.Effect<Input, InvocationIssue>;
+  readonly writes: WriteReach;
+  /** The tag of the command that undoes this one, which must have the same mode. */
+  readonly inverse?: string;
+  /** Set when every payload of the command is part of the stable `--json` contract. */
+  readonly stable?: true;
+  readonly payloads: P;
+  readonly help: CommandHelp;
+};
+
+/** Any spec, whatever its tag, grammar, payloads and request. */
+export type AnyCommandSpec = Omit<CommandSpec, "decode"> & {
+  readonly decode?: (parsed: never) => Effect.Effect<unknown, InvocationIssue>;
+};
+
+/**
+ * The request one spec's command receives: what its `decode` returns, or else its parsed grammar,
+ * which `CommandSpec` makes the type of an absent `decode`.
+ */
+export type InputOf<S extends AnyCommandSpec> =
+  NonNullable<S["decode"]> extends (parsed: never) => Effect.Effect<infer Input, InvocationIssue>
+    ? Input
+    : never;
+
+/**
+ * Declares the spec half of a command. Pure, so an extension declares its commands without the
+ * core. The write reach must agree with the grammar and payloads, or the call does not compile.
+ */
+export const defineCommand = <
+  const Tag extends string,
+  const G extends Grammar,
+  const P extends PayloadSchemas,
+  const W extends WriteReach,
+  Input = Parsed<G>,
+>(
+  spec: CommandSpec<Tag, G, P, Input> & { readonly writes: W } & ReachShape<W, G, P>,
+) => spec;
+
+/**
+ * The words after `tack` that select a command: its declared path, or else the words of its tag,
+ * where a final `list` names the group's bare command (`pick-list` is `tack pick`).
+ */
+export const commandPathOf = (
+  tag: string,
+  path?: readonly [string, ...Array<string>],
+): ReadonlyArray<string> => {
+  if (path !== undefined) return path;
+  const words = tag.split("-");
+  return words.at(-1) === "list" ? words.slice(0, -1) : words;
+};

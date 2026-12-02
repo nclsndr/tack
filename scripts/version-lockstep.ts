@@ -6,6 +6,7 @@ export const manifestPaths = [
   "package.json",
   "apps/cli/package.json",
   "packages/core/package.json",
+  "packages/definitions/package.json",
   "packages/reader/package.json",
 ] as const;
 

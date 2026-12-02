@@ -1,10 +1,19 @@
+import {
+  type AnyCommandSpec,
+  type ImplementedCommand,
+  implementFor,
+  type InputOf,
+} from "@tackup/definitions";
 import { Effect, Path, Runtime, Schema } from "effect";
 import type { PlatformError, Stdio } from "effect";
 import type { Invocation } from "../commands/index.ts";
 import type { StateOptions } from "../../services/state-store.ts";
 import type { HostFailure } from "../envelope/errors.ts";
-import type { PublicOutcome } from "../envelope/public-outcome.ts";
+import { outcomeBuildersOf } from "../envelope/outcomes.ts";
+import type { PublicEnvelope, PublicOutcome } from "../envelope/public-outcome.ts";
 import type { RouteServices } from "../envelope/route-services.ts";
+import type { HumanView } from "../human/human-view.ts";
+import type { Style } from "../human/style.ts";
 
 /** Ends a fully rendered command with the stable process status chosen by its public envelope. */
 export class PublicExit extends Schema.TaggedError<PublicExit>()("PublicExit", {
@@ -44,6 +53,60 @@ export type Route<I extends Invocation> = {
 export type RoutesFor<Tag extends Invocation["_tag"]> = {
   readonly [K in Tag]: Route<Extract<Invocation, { readonly _tag: K }>>;
 };
+
+/** The core as the host of the commands built with the command builder. */
+type CoreHost = {
+  readonly stateOptions: StateOptions;
+  readonly outcome: PublicOutcome | ForegroundSession;
+  readonly failure: HostFailure;
+  readonly services: RouteServices;
+  readonly envelope: PublicEnvelope;
+  readonly style: Style;
+};
+
+/** Pairs a core spec with its implementation: how it runs and its text view. */
+export const implement = implementFor<CoreHost>();
+
+/** One core command built with the command builder. */
+type CoreCommand<S extends AnyCommandSpec = AnyCommandSpec> = ImplementedCommand<S, CoreHost>;
+
+/** The request a built command's implementation receives: its invocation without the tag. */
+const inputOf = <S extends AnyCommandSpec>({ _tag: _routed, ...input }: Invocation): InputOf<S> =>
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- The host routes an invocation to the command whose tag it carries, and that command's spec typed its fields.
+  input as InputOf<S>;
+
+/** The route of a built command: its implementation, given the spec's outcome builders. */
+const routeOf = <S extends AnyCommandSpec>({
+  spec,
+  implementation,
+}: CoreCommand<S>): Route<Invocation> => {
+  return {
+    needsHome: (invocation) => implementation.needsHome?.(inputOf<S>(invocation)) === true,
+    ...(implementation.stateless === true ? { stateless: true } : {}),
+    ...(implementation.ownsInterruption === true ? { ownsInterruption: true } : {}),
+    run: (invocation, stateOptions) =>
+      implementation.run(inputOf<S>(invocation), {
+        stateOptions,
+        outcome: outcomeBuildersOf(spec.payloads),
+      }),
+  };
+};
+
+/** The routes of the built commands, by tag. */
+export const routesOf = <const Commands extends ReadonlyArray<CoreCommand>>(commands: Commands) =>
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Each entry is `routeOf` its command, keyed by that command's tag.
+  Object.fromEntries(commands.map((command) => [command.spec.tag, routeOf(command)])) as {
+    readonly [Tag in Commands[number]["spec"]["tag"] & Invocation["_tag"]]: Route<Invocation>;
+  };
+
+/** The text views of the built commands that have one, by tag. */
+export const viewsOf = <const Commands extends ReadonlyArray<CoreCommand>>(commands: Commands) =>
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Each entry is the view a command declares for its own tag's payloads.
+  Object.fromEntries(
+    commands.flatMap(({ spec, implementation }) =>
+      implementation.view === undefined ? [] : [[spec.tag, implementation.view]],
+    ),
+  ) as { readonly [Tag in Commands[number]["spec"]["tag"] & Invocation["_tag"]]: HumanView<Tag> };
 
 /** Only user and all selectors need the operator home to address the user target. */
 export const onlyUserOrAllSelector = (invocation: {

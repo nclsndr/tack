@@ -23,10 +23,10 @@ import { disableAdapter } from "../removal/adapter-disablement.ts";
 import {
   AdapterNotEnabledError,
   AgentDisablementRequiredError,
-  enableAdapters,
   listEnabledAdapters,
   resolveEffectiveAdapters,
 } from "./agent.ts";
+import { enableAdapters } from "./agent.test-support.ts";
 import { managedLinkDestinationPath } from "../../domain/agents/agent-layout.ts";
 import { readState } from "../../services/state-store.ts";
 import { emptyState, StateSchema } from "../../domain/state/state-schema.ts";
@@ -162,21 +162,6 @@ it.layer(LiveTestLayer)("agent selection", (agentIt) => {
           changed: false,
           enabledAdapters: ["codex", "cursor"],
         });
-        expect(yield* fileSystem.readFileString(statePath)).toBe(before);
-      }),
-    ),
-  );
-
-  agentIt.effect("rejects duplicate or unknown adapters without changing persisted state", () =>
-    withStateFixture(({ options, statePath }) =>
-      Effect.gen(function* () {
-        const fileSystem = yield* FileSystem.FileSystem;
-        const before = yield* fileSystem.readFileString(statePath);
-        const duplicate = yield* Effect.flip(enableAdapters(options, ["cursor", "cursor"]));
-        const unknown = yield* Effect.flip(enableAdapters(options, ["windsurf"]));
-
-        expect(duplicate).toMatchObject({ code: "enabled-adapters-invalid" });
-        expect(unknown).toMatchObject({ code: "enabled-adapters-invalid" });
         expect(yield* fileSystem.readFileString(statePath)).toBe(before);
       }),
     ),

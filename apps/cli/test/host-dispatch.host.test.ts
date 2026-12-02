@@ -14,6 +14,7 @@ import { decodeEnvelope } from "#test/support/envelope.ts";
 import { ExecutionWorker } from "../src/services/execution-platform.ts";
 import { makeRunCancellation } from "../src/platform/execution/execution-platform.ts";
 import { initializeState, readState } from "../src/services/state-store.ts";
+import { enableAdapters } from "../src/features/reconciliation/agent.test-support.ts";
 
 it.effect("redacts malformed host envelopes before they reach stdout", () =>
   Effect.gen(function* () {
@@ -54,6 +55,7 @@ const runHostRaw = (
   git: GitService,
   fileSystemOverride?: FileSystem.FileSystem,
   terminal?: TerminalContextShape,
+  home?: string,
 ) => {
   // A test's state directory sits in its own temporary root, which stands in for the home.
   const stateDirectory = args[args.indexOf("--state-dir") + 1];
@@ -61,7 +63,12 @@ const runHostRaw = (
     args,
     git,
     ...(terminal === undefined ? {} : { terminal }),
-    ...(stateDirectory === undefined ? {} : { env: { HOME: dirname(stateDirectory) } }),
+    // An explicit home wins; otherwise the state directory's temporary root stands in for it.
+    ...(home === undefined
+      ? stateDirectory === undefined
+        ? {}
+        : { env: { HOME: dirname(stateDirectory) } }
+      : { env: { HOME: home } }),
   });
   return fileSystemOverride === undefined
     ? run
@@ -73,7 +80,8 @@ const runJson = (
   git: GitService,
   fileSystemOverride?: FileSystem.FileSystem,
   terminal?: TerminalContextShape,
-) => runHostRaw(["--json", ...arguments_], git, fileSystemOverride, terminal);
+  home?: string,
+) => runHostRaw(["--json", ...arguments_], git, fileSystemOverride, terminal, home);
 
 const envelopeFrom = (result: { readonly stdout: string }) => decodeEnvelope(result.stdout);
 
@@ -186,7 +194,14 @@ it.layer(LiveTestLayer)("CLI host dispatch", (hostIt) => {
       const projectInspection = yield* invocation(["project"]);
       const catalog = yield* invocation(["catalog"]);
       const plan = yield* invocation(["sync", "--project", "workspace"]);
-      const adapterSet = yield* invocation(["adapter", "enable", "cursor", "codex"]);
+      // `adapter enable` links every target, the user target included, so it needs a home.
+      const adapterSet = yield* runJson(
+        ["--state-dir", stateDirectory, "adapter", "enable", "cursor", "codex", "--apply"],
+        git,
+        undefined,
+        undefined,
+        path.join(root, "home"),
+      );
       const adapterList = yield* invocation(["adapter", "list"]);
       const choiceSet = yield* invocation(["pick", "include", "valid", "--project", "workspace"]);
       const choiceList = yield* invocation(["pick", "--project", "workspace"]);
@@ -259,9 +274,9 @@ it.layer(LiveTestLayer)("CLI host dispatch", (hostIt) => {
       });
       expect(envelopeFrom(rejectedPlanApply).diagnostics[0]).not.toHaveProperty("details");
       expect(envelopeFrom(adapterSet)).toMatchObject({
-        applied: { kind: "adapter-settings", changed: true, enabledAdapters: ["codex", "cursor"] },
+        applied: { kind: "adapter-enablement-application", enabledAdapters: ["codex", "cursor"] },
         command: "adapter enable",
-        plan: null,
+        plan: { kind: "adapter-enablement-plan", toEnable: ["codex", "cursor"] },
         result: null,
       });
       expect(envelopeFrom(adapterList)).toMatchObject({
@@ -362,9 +377,9 @@ it.layer(LiveTestLayer)("CLI host dispatch", (hostIt) => {
         ["state", "init"],
         ["source", "add", source, "--apply"],
         ["project", "add", "workspace", "--repository-cwd", projectRoot],
-        ["adapter", "enable", "claude", "cursor"],
       ])
         expect(envelopeFrom(yield* invoke(setup))).toMatchObject({ status: "success" });
+      yield* enableAdapters(stateOptionsAt(stateDirectory, root), ["claude", "cursor"]);
       const requireCommandLinks = (adapter: string) =>
         invoke([
           "sync",
@@ -690,7 +705,7 @@ it.layer(LiveTestLayer)("CLI host dispatch", (hostIt) => {
         git,
       );
       const invalidAdapter = yield* runJson(
-        ["--state-dir", stateDirectory, "adapter", "enable", "windsurf"],
+        ["--state-dir", stateDirectory, "adapter", "enable", "windsurf", "--apply"],
         git,
       );
 
@@ -737,9 +752,9 @@ it.layer(LiveTestLayer)("CLI host dispatch", (hostIt) => {
       for (const setup of [
         ["state", "init"],
         ["project", "add", "demo", "--repository-cwd", projectRoot],
-        ["adapter", "enable", "cursor"],
       ])
         expect(yield* invoke(setup)).toMatchObject({ status: "success" });
+      yield* enableAdapters(stateOptions, ["cursor"]);
       const before = yield* readState(stateOptions);
 
       const refused = yield* invoke(["sync", "--project", "demo", "--adapter", "codex", "--apply"]);
@@ -759,7 +774,7 @@ it.layer(LiveTestLayer)("CLI host dispatch", (hostIt) => {
             code: "adapter-not-enabled",
             details: { adapters: ["codex"], enabledAdapters: ["cursor"] },
             message:
-              "Adapter codex is not enabled, so sync does not link for it. Run `tack adapter enable codex`, then sync again.",
+              "Adapter codex is not enabled, so sync does not link for it. Run `tack adapter enable codex` to preview enabling it and linking it on every target.",
           },
         ],
         next: ["tack adapter enable codex"],
@@ -771,7 +786,7 @@ it.layer(LiveTestLayer)("CLI host dispatch", (hostIt) => {
             code: "adapter-not-enabled",
             details: { adapters: ["codex", "opencode"] },
             message:
-              "Adapters codex and opencode are not enabled, so sync does not link for them. Run `tack adapter enable codex opencode`, then sync again.",
+              "Adapters codex and opencode are not enabled, so sync does not link for them. Run `tack adapter enable codex opencode` to preview enabling them and linking them on every target.",
           },
         ],
         next: ["tack adapter enable codex opencode"],
@@ -822,9 +837,9 @@ it.layer(LiveTestLayer)("CLI host dispatch", (hostIt) => {
       for (const setup of [
         ["state", "init"],
         ["project", "add", "demo", "--repository-cwd", projectRoot],
-        ["adapter", "enable", "claude", "cursor"],
       ])
         expect(yield* invoke(setup)).toMatchObject({ status: "success" });
+      yield* enableAdapters(stateOptionsAt(path.join(root, "state"), root), ["claude", "cursor"]);
 
       expect(yield* invoke(["status", "--project", "nope"])).toMatchObject({
         diagnostics: [
@@ -836,7 +851,17 @@ it.layer(LiveTestLayer)("CLI host dispatch", (hostIt) => {
           },
         ],
       });
-      expect(yield* invoke(["adapter", "enable", "codex"])).toMatchObject({
+      expect(
+        envelopeFrom(
+          yield* runJson(
+            ["--state-dir", path.join(root, "state"), "adapter", "enable", "codex", "--apply"],
+            fakeGit(anchor, [{ path: projectRoot }]),
+            undefined,
+            undefined,
+            path.join(root, "home"),
+          ),
+        ),
+      ).toMatchObject({
         classification: "success",
         applied: { enabledAdapters: ["claude", "codex", "cursor"] },
       });
@@ -1003,7 +1028,7 @@ it.layer(LiveTestLayer)("CLI host dispatch", (hostIt) => {
 
         yield* invoke(["state", "init"]);
         yield* invoke(["project", "add", "workspace", "--repository-cwd", cwd]);
-        yield* invoke(["adapter", "enable", "cursor", "codex"]);
+        yield* enableAdapters(stateOptionsAt(stateDirectory, root), ["codex", "cursor"]);
 
         const disablement = envelopeFrom(yield* invoke(["adapter", "disable", "cursor"]));
         const refresh = envelopeFrom(
@@ -1064,7 +1089,7 @@ it.layer(LiveTestLayer)("CLI host dispatch", (hostIt) => {
           fakeGit(root, [{ path: root }]),
         );
       yield* invoke(["state", "init"]);
-      yield* invoke(["adapter", "enable", "claude"]);
+      yield* enableAdapters(stateOptionsAt(path.join(root, "state"), root), ["claude"]);
 
       const preview = envelopeFrom(yield* invoke(["adapter", "disable", "claude"]));
       const applied = envelopeFrom(yield* invoke(["adapter", "disable", "claude", "--apply"]));
@@ -1281,8 +1306,8 @@ it.layer(LiveTestLayer)("CLI output format parity", (formatIt) => {
           ["--state-dir", state, "status", "--project", "missing"],
           "invalid-configuration",
         );
-        yield* runHostRaw(["--state-dir", state, "adapter", "enable", "claude", "cursor"], git);
-        yield* compare(["--state-dir", state, "adapter", "enable", "codex"], "success");
+        yield* enableAdapters(stateOptionsAt(state, root), ["claude", "cursor"]);
+        yield* compare(["--state-dir", state, "adapter"], "success");
 
         const jsonState = path.join(root, "json-state");
         const humanState = path.join(root, "human-state");

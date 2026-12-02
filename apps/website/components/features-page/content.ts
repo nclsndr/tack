@@ -427,7 +427,7 @@ export const lenses = [
     details: [
       {
         title: "Add an agent at any time.",
-        text: "Enable it, and the next sync links every skill you already use into its folder.",
+        text: "Enabling it previews every skill you already use in its folder; --apply links them.",
         command: "tack adapter enable opencode pi",
       },
       {

@@ -4,6 +4,8 @@ import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
 import { runHost } from "#test/support/host-runner.ts";
+import { enableAdapters } from "../src/features/reconciliation/agent.test-support.ts";
+import { stateOptionsAt } from "#test/support/state-fixture.ts";
 import { decodeEnvelope } from "#test/support/envelope.ts";
 
 /**
@@ -48,7 +50,7 @@ const fixture = Effect.gen(function* () {
   /** The human view of a command, as an operator reads it. */
   const human = (command: ReadonlyArray<string>) => run([], command);
   yield* tack(["state", "init"]);
-  yield* tack(["adapter", "enable", "claude"]);
+  yield* enableAdapters(stateOptionsAt(stateDirectory, root), ["claude"]);
   yield* tack(["source", "add", source, "--apply"]);
   yield* tack(["project", "add", "workspace", "--repository-cwd", projectRoot]);
   return { human, tack };

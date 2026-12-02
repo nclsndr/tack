@@ -1,15 +1,22 @@
+import { defineCommand, InvocationIssue, previewApply } from "@tackup/definitions";
 import { Effect, Option, Schema } from "effect";
-import { Argument, Command, Flag } from "effect/cli";
+import { Argument, Flag } from "effect/cli";
 import {
   AgentAdapterIdSchema,
   type AgentAdapterId,
 } from "../../domain/agents/agent-adapter-schema.ts";
 import { compareCodeUnits } from "../../domain/identity/ordering.ts";
-import { listAlias } from "./list-alias.ts";
-import { InvocationIssue } from "./model.ts";
+import {
+  AdapterEnablementApplicationSchema,
+  AdapterEnablementPlanSchema,
+} from "../../features/reconciliation/adapter-enablement.ts";
+import { AdapterListPayloadSchema } from "../../features/reconciliation/agent.ts";
+import {
+  AdapterDisablementPlanSchema,
+  AdapterDisablementResultSchema,
+} from "../../features/removal/adapter-disablement.ts";
 import { cleanupDetailsFlag } from "./flag-utils.ts";
-import { handle, receive } from "./invocation-receiver.ts";
-import { applyFlag } from "./operation-contract.ts";
+import { registeredListRow } from "./help-rows.ts";
 
 /** Decodes, deduplicates, and canonically orders adapter arguments. */
 export const decodeAdapters = (adapters: ReadonlyArray<AgentAdapterId>) =>
@@ -33,48 +40,69 @@ export const decodeAdapters = (adapters: ReadonlyArray<AgentAdapterId>) =>
 const adapterArgument = Argument.Literals("adapter", AgentAdapterIdSchema.literals).pipe(
   Argument.withDescription(`Adapter ID: ${AgentAdapterIdSchema.literals.join(", ")}`),
 );
-const adapterEnableCommand = Command.make(
-  "enable",
-  { adapters: adapterArgument.pipe(Argument.variadic()) },
-  handle(
-    "adapter-enable",
-    Effect.fnUntraced(function* ({ adapters }) {
-      return { _tag: "adapter-enable", adapters: yield* decodeAdapters(adapters) };
-    }),
-  ),
-).pipe(
-  Command.withDescription(
-    "Enable these adapters in addition to the enabled ones; removing one requires adapter disable",
-  ),
-  Command.withExamples([{ command: "tack adapter enable claude codex cursor" }]),
-);
-const adapterDisableCommand = Command.make(
-  "disable",
-  { adapter: adapterArgument, apply: applyFlag, details: cleanupDetailsFlag },
-  ({ adapter, apply, details }) => receive({ _tag: "adapter-disable", adapter, apply, details }),
-).pipe(
-  Command.withDescription(
-    "Preview removing an adapter's managed links and disabling it; --apply cleans up, then disables",
-  ),
-  Command.withExamples([
-    { command: "tack adapter disable cursor" },
-    { command: "tack adapter disable cursor --apply" },
-  ]),
-);
-/** The `adapter` group: list, enable and disable the coding-agent adapters. */
-export const adapterCommand = Command.make("adapter", {}, () =>
-  receive({ _tag: "adapter-list" }),
-).pipe(
-  Command.withSubcommands([
-    adapterEnableCommand,
-    adapterDisableCommand,
-    listAlias({}, () => receive({ _tag: "adapter-list" })),
-  ]),
-  Command.withDescription(
-    "Enable and disable the coding-agent adapters that receive links; bare `adapter` lists the enabled ones",
-  ),
-  Command.withExamples([{ command: "tack adapter" }]),
-);
+
+/** `tack adapter`: the enabled coding-agent adapters. */
+export const adapterList = defineCommand({
+  tag: "adapter-list",
+  owner: "core",
+  grammar: {},
+  writes: "nothing",
+  payloads: { result: AdapterListPayloadSchema },
+  help: {
+    row: registeredListRow,
+    description:
+      "Enable and disable the coding-agent adapters that receive links; bare `adapter` lists the enabled ones",
+    examples: [{ command: "tack adapter" }],
+  },
+});
+
+/** `tack adapter enable`: enable adapters and link them on every target. */
+export const adapterEnable = defineCommand({
+  tag: "adapter-enable",
+  owner: "core",
+  grammar: { adapters: adapterArgument.pipe(Argument.variadic()), ...previewApply },
+  decode: ({ adapters, apply }) =>
+    decodeAdapters(adapters).pipe(Effect.map((decoded) => ({ adapters: decoded, apply }))),
+  writes: "files",
+  inverse: "adapter-disable",
+  payloads: { plan: AdapterEnablementPlanSchema, applied: AdapterEnablementApplicationSchema },
+  help: {
+    row: {
+      group: "set-up",
+      usage: "adapter enable [<adapter>...]",
+      summary: "choose the agents that receive links, and link them",
+    },
+    description:
+      "Preview enabling these adapters in addition to the enabled ones and linking them on every target; --apply enables, then links",
+    examples: [
+      { command: "tack adapter enable claude codex cursor" },
+      { command: "tack adapter enable cursor --apply" },
+    ],
+  },
+});
+
+/** `tack adapter disable`: remove an adapter's links on every target, then disable it. */
+export const adapterDisable = defineCommand({
+  tag: "adapter-disable",
+  owner: "core",
+  grammar: { adapter: adapterArgument, ...previewApply, details: cleanupDetailsFlag },
+  writes: "files",
+  inverse: "adapter-enable",
+  payloads: { plan: AdapterDisablementPlanSchema, applied: AdapterDisablementResultSchema },
+  help: {
+    row: {
+      group: "maintain",
+      usage: "adapter disable <adapter>",
+      summary: "remove an adapter and its links",
+    },
+    description:
+      "Preview removing an adapter's managed links and disabling it; --apply cleans up, then disables",
+    examples: [
+      { command: "tack adapter disable cursor" },
+      { command: "tack adapter disable cursor --apply" },
+    ],
+  },
+});
 
 /** A repeatable `--adapter ID` flag, documented as optional, that yields the IDs it was given. */
 export const repeatableAdapterFlag = (description: string) =>

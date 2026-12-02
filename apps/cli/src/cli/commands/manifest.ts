@@ -10,7 +10,7 @@ import { HelpNotesAnnotation } from "./help-notes.ts";
 import { MutationModeSchema } from "./operation-contract.ts";
 import {
   commandDeclarations,
-  modeOf,
+  modeOfDeclaration,
   payloadSlots,
   stablePayloadKinds,
   type CommandDeclaration,
@@ -144,7 +144,7 @@ const payloadKindsOf = (
 /** The slots each run mode fills: a preview leaves `applied` to its `--apply` run. */
 const responsesOf = (declaration: CommandDeclaration): CommandNode["responses"] => {
   const kinds = payloadKindsOf(declaration);
-  return modeOf(declaration) === "preview-apply"
+  return modeOfDeclaration(declaration) === "preview-apply"
     ? [
         {
           mode: "default",
@@ -167,7 +167,7 @@ const nodeOf = Effect.fnUntraced(function* (
       usage: doc.usage,
       description: doc.description,
       executable: declaration !== undefined,
-      ...(declaration === undefined ? {} : { mutation: modeOf(declaration) }),
+      ...(declaration === undefined ? {} : { mutation: modeOfDeclaration(declaration) }),
       arguments: (doc.args ?? []).map(argumentOf),
       // A command accepts its ancestors' flags too; Effect CLI lists them apart from its own.
       flags: [

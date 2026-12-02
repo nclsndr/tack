@@ -1,13 +1,8 @@
+import { booleanFlag } from "@tackup/definitions";
 import { Option, Schema } from "effect";
 import { Flag } from "effect/cli";
 
-/** Creates a repeat-safe boolean CLI flag. */
-export const booleanFlag = (name: string, description: string) =>
-  Flag.Boolean(name).pipe(
-    Flag.atMost(1),
-    Flag.map((values) => values.length === 1 && values[0] === true),
-    Flag.withDescription(description),
-  );
+export { booleanFlag };
 
 /** `--details` on a command that removes links: its text view lists every action, not the first ones. */
 export const cleanupDetailsFlag = booleanFlag(

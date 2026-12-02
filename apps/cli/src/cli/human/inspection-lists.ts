@@ -50,7 +50,8 @@ const choiceListView = resultView<"pick-list">(({ choices }, _envelope, style) =
   };
 });
 
-const adapterListView = resultView<"adapter-list">(
+/** Shows `tack adapter`: the enabled adapters and the ones not enabled. */
+export const adapterListView = resultView<"adapter-list">(
   ({ enabledAdapters: enabled }, _envelope, style) => {
     const known = AgentAdapterIdSchema.literals;
     const disabled = known.filter((adapter) => !enabled.includes(adapter));
@@ -121,9 +122,8 @@ const profileListView = resultView<"profile-list">(({ profiles }, _envelope, sty
   };
 });
 
-/** Choice, adapter and profile list views. */
+/** Choice and profile list views. */
 export const listViews = {
   "pick-list": choiceListView,
-  "adapter-list": adapterListView,
   "profile-list": profileListView,
 } satisfies HumanViewRegistry;

@@ -6,6 +6,9 @@ import { afterEach, expect } from "vitest";
 import { runTackInProcess } from "./host-runner.ts";
 import { decodeEnvelope } from "./envelope.ts";
 import { runTack, type TackRun } from "./tack-process.ts";
+import { LiveTestLayer } from "./live-test-layer.ts";
+import { stateOptionsAt } from "./state-fixture.ts";
+import { enableAdapters } from "../../src/features/reconciliation/agent.test-support.ts";
 
 const roots: Array<string> = [];
 
@@ -64,6 +67,11 @@ export const builtinWorld = async (runner: TackRunner, base = tmpdir()) => {
   };
   const link = (name: string, adapter = ".agents") => join(home, adapter, "skills", name);
   await run(["state", "init"]);
-  await run(["adapter", "enable", "claude", "codex", "cursor"]);
+  // Only the setting: `adapter enable --apply` would also link the built-in skills.
+  await Effect.runPromise(
+    enableAdapters(stateOptionsAt(state, home), ["claude", "codex", "cursor"]).pipe(
+      Effect.provide(LiveTestLayer),
+    ),
+  );
   return { root, home, run, addSkill, link };
 };

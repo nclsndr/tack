@@ -24,6 +24,8 @@ it("passes the explorer PTY system test from an export with no .git", (context) 
     "apps/cli/test",
     "packages/core/package.json",
     "packages/core/src",
+    "packages/definitions/package.json",
+    "packages/definitions/src",
     "packages/reader/package.json",
     "packages/reader/src",
   ])

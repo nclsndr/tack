@@ -141,7 +141,7 @@ it(
         ["state", "init"],
         ["source", "add", source, "--apply"],
         ["source", "add", source, "--apply"],
-        ["adapter", "enable", "claude"],
+        ["adapter", "enable", "claude", "--apply"],
         ["pick", "include", "review", "--user"],
         ["pick", "remove", "review", "--user"],
       ];

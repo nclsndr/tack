@@ -1,3 +1,4 @@
+import { type AnyCommandSpec, modeOf, type MutationMode } from "@tackup/definitions";
 import { Schema } from "effect";
 import { CheckReportSchema } from "../../domain/check/check-schema.ts";
 import { DoctorReportSchema } from "../../domain/doctor/doctor-schema.ts";
@@ -38,10 +39,6 @@ import {
 import { TypesPlanSchema } from "../../features/execution/script-types.ts";
 import { SourceListPayloadSchema } from "../../features/imports/import-display.ts";
 import {
-  AdapterDisablementPlanSchema,
-  AdapterDisablementResultSchema,
-} from "../../features/removal/adapter-disablement.ts";
-import {
   ProjectRemovalPlanSchema,
   ProjectRemovalResultSchema,
 } from "../../features/removal/project-removal.ts";
@@ -75,10 +72,6 @@ import { DocsIconsPayloadSchema } from "../../features/reader/icon-lookup.ts";
 import { ReaderSearchPayloadSchema } from "../../features/reader/search.ts";
 import { ReaderSessionPayloadSchema } from "../../features/reader/session.ts";
 import {
-  AdapterListPayloadSchema,
-  AdapterSettingsPayloadSchema,
-} from "../../features/reconciliation/agent.ts";
-import {
   ProjectRefreshCommandPlanSchema,
   ProjectRefreshCommandResultSchema,
 } from "../../features/refresh/project-refresh-schema.ts";
@@ -91,8 +84,8 @@ import {
 import { StateInitializationPayloadSchema } from "../../services/state-store.ts";
 import { VersionReportSchema } from "../../version.ts";
 import { ExploreSessionSchema, HelpPayloadSchema } from "./command-payloads.ts";
-import type { FlagRequestTag, Invocation } from "./model.ts";
-import type { MutationMode } from "./operation-contract.ts";
+import { type CoreSpec, coreSpecs } from "./core-specs.ts";
+import type { DeclaredTag, FlagRequestTag, Invocation } from "./model.ts";
 
 /** The envelope slots a successful or partial run can fill. */
 export const payloadSlots = ["result", "plan", "applied"] as const;
@@ -131,7 +124,8 @@ export type PayloadSchemas<S extends PayloadSchema = PayloadSchema> = {
  * The public contract of one command: how it changes state and the schema of each payload slot. A
  * stable command's payloads are part of the stable `--json` contract, so each of its schemas names
  * a stable kind. The path is declared only where the tag's words do not spell it (see
- * `commandPathOf`), and the mode only where {@link modeOf} would not read it from the slots.
+ * `commandPathOf`). A built command's mode comes from its write reach; a declared command names it
+ * only where {@link modeOfDeclaration} would not read it from the slots.
  */
 export type CommandDeclaration = {
   readonly path?: readonly [string, ...Array<string>];
@@ -146,7 +140,7 @@ export type CommandDeclaration = {
  * and applied with `--apply`, an applied payload alone is written at once, and a result alone is
  * read-only.
  */
-export const modeOf = (declaration: CommandDeclaration): MutationMode =>
+export const modeOfDeclaration = (declaration: CommandDeclaration): MutationMode =>
   declaration.mode ??
   (declaration.plan !== undefined
     ? "preview-apply"
@@ -161,17 +155,34 @@ const stateRemoval = {
 } as const satisfies CommandDeclaration;
 
 /**
- * Every invocation the command tree declares, by tag. A tag spells its command path, so envelope
- * command names and command paths derive from the tag, or from the path declared where the words
- * differ. Parser tests keep this table in agreement with the tree.
+ * The declaration a spec gives its command: the mode its write reach decides, its payload schemas,
+ * and its path and stability where it declares them.
  */
-export const commandDeclarations = {
-  "adapter-disable": {
-    plan: AdapterDisablementPlanSchema,
-    applied: AdapterDisablementResultSchema,
-  },
-  "adapter-enable": { applied: AdapterSettingsPayloadSchema },
-  "adapter-list": { result: AdapterListPayloadSchema },
+export const declarationOf = (spec: AnyCommandSpec) => ({
+  mode: modeOf(spec.writes),
+  ...(spec.path === undefined ? {} : { path: spec.path }),
+  ...(spec.stable === true ? { stable: true as const } : {}),
+  ...spec.payloads,
+});
+
+/** The declaration of one built spec, with its payload schemas' own types. */
+type BuiltDeclaration<S extends CoreSpec> = { readonly mode: MutationMode } & S["payloads"] &
+  (S extends { readonly stable: true } ? { readonly stable: true } : unknown) &
+  (S extends { readonly path: infer Path } ? { readonly path: Path } : unknown);
+
+/** The declarations of the commands built with the command builder, derived from their specs. */
+const builtDeclarations =
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Each entry is `declarationOf` its spec, keyed by the spec's tag.
+  Object.fromEntries(coreSpecs.map((spec) => [spec.tag, declarationOf(spec)])) as {
+    readonly [S in CoreSpec as S["tag"]]: BuiltDeclaration<S>;
+  };
+
+/**
+ * The declarations of the commands not built with the command builder yet, by tag. A tag spells
+ * its command path, so envelope command names and command paths derive from the tag, or from the
+ * path declared where the words differ. Parser tests keep this table in agreement with the tree.
+ */
+const declaredDeclarations = {
   catalog: { result: CatalogReportSchema },
   check: { result: CheckReportSchema },
   "docs-attach": { applied: DocsSettingsPayloadSchema },
@@ -240,7 +251,13 @@ export const commandDeclarations = {
   types: { plan: TypesPlanSchema, applied: TypesPlanSchema },
   upgrade: { stable: true, result: UpgradeGuideSchema },
   "upgrade-status": { stable: true, result: UpgradeGuideSchema },
-} as const satisfies Record<Exclude<Invocation["_tag"], FlagRequestTag>, CommandDeclaration>;
+} as const satisfies Record<Exclude<DeclaredTag, FlagRequestTag>, CommandDeclaration>;
+
+/** Every command's declaration, by tag: the built ones and the declared ones, each tag once. */
+export const commandDeclarations = {
+  ...declaredDeclarations,
+  ...builtDeclarations,
+} satisfies Record<Exclude<Invocation["_tag"], FlagRequestTag>, CommandDeclaration>;
 
 /** The payload schemas of the `--help` and `--version` requests, which no command word selects. */
 const flagRequestPayloads = {

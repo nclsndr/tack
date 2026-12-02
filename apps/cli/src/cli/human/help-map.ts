@@ -3,6 +3,8 @@
  * A test checks it against the command tree, so a new operation cannot be left off the map and a
  * row cannot name a mode the operation does not have.
  */
+import { type AnyCommandSpec, commandPathOf, helpGroupTitles, modeOf } from "@tackup/definitions";
+import { adapterDisable, adapterEnable, adapterList } from "../commands/adapter.ts";
 import { MutationModeSchema, type MutationMode } from "../commands/operation-contract.ts";
 
 /** One map row: the operations it covers, as `tack` command paths, and how it is written. */
@@ -32,10 +34,18 @@ export const mapModeWords = {
 /** The legend, one entry per mode in the order the modes are declared. */
 export const mapModes = MutationModeSchema.literals.map((mode) => mapModeWords[mode]);
 
+/** The row of a built command: the usage and summary its spec declares, and its mode. */
+const specRow = (spec: AnyCommandSpec): MapRow => ({
+  operations: [commandPathOf(spec.tag, spec.path).join(" ")],
+  usage: spec.help.row.usage,
+  mode: modeOf(spec.writes),
+  summary: spec.help.row.summary,
+});
+
 /** The operation map, in reading order. */
 export const operationMap: ReadonlyArray<MapGroup> = [
   {
-    title: "Set up",
+    title: helpGroupTitles["set-up"],
     rows: [
       {
         operations: ["init"],
@@ -74,16 +84,11 @@ export const operationMap: ReadonlyArray<MapGroup> = [
         mode: "immediate",
         summary: "register the Git project in the current directory",
       },
-      {
-        operations: ["adapter enable"],
-        usage: "adapter enable [<adapter>...]",
-        mode: "immediate",
-        summary: "choose the agents that receive links",
-      },
+      specRow(adapterEnable),
     ],
   },
   {
-    title: "Inspect",
+    title: helpGroupTitles["inspect"],
     rows: [
       {
         operations: ["profile"],
@@ -116,10 +121,9 @@ export const operationMap: ReadonlyArray<MapGroup> = [
         summary: "every resource the sources declare; --kind, --details",
       },
       {
-        operations: ["source", "project", "adapter"],
-        usage: "source | project | adapter",
-        mode: "read-only",
-        summary: "bare, list what is registered or enabled",
+        // `source` and `project` are not built with the command builder yet.
+        ...specRow(adapterList),
+        operations: ["source", "project", ...specRow(adapterList).operations],
       },
       {
         operations: ["pick", "import", "docs"],
@@ -130,7 +134,7 @@ export const operationMap: ReadonlyArray<MapGroup> = [
     ],
   },
   {
-    title: "Select and deliver",
+    title: helpGroupTitles["select-and-deliver"],
     rows: [
       {
         operations: ["profile save", "profile adopt", "profile export"],
@@ -167,7 +171,7 @@ export const operationMap: ReadonlyArray<MapGroup> = [
     ],
   },
   {
-    title: "Docs",
+    title: helpGroupTitles["docs"],
     rows: [
       {
         operations: ["docs attach", "docs detach"],
@@ -208,7 +212,7 @@ export const operationMap: ReadonlyArray<MapGroup> = [
     ],
   },
   {
-    title: "Scripts",
+    title: helpGroupTitles["scripts"],
     rows: [
       {
         operations: ["script run"],
@@ -243,7 +247,7 @@ export const operationMap: ReadonlyArray<MapGroup> = [
     ],
   },
   {
-    title: "Maintain",
+    title: helpGroupTitles["maintain"],
     rows: [
       {
         operations: ["import add"],
@@ -275,12 +279,7 @@ export const operationMap: ReadonlyArray<MapGroup> = [
         mode: "preview-apply",
         summary: "unregister a source or project, its links, docs mounts and picks",
       },
-      {
-        operations: ["adapter disable"],
-        usage: "adapter disable <adapter>",
-        mode: "preview-apply",
-        summary: "remove an adapter and its links",
-      },
+      specRow(adapterDisable),
       {
         operations: ["state clean", "state reset"],
         usage: "state clean | state reset",
