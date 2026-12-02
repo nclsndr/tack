@@ -62,7 +62,7 @@ type BunRuntime = {
  * Makes `specifier` import the running Tack's own script API, in this process only, whatever a
  * source installed under that name. Bun ignores runtime resolve hooks for bare package names, so it
  * gets a virtual module and keeps its own TypeScript. Node gets resolve and load hooks that also
- * compile TypeScript with SWC (see `script-api-loader.ts`).
+ * compile TypeScript with Sucrase (see `script-api-loader.ts`).
  */
 // Coverage skip: hooks change module resolution for the whole process; the worker subprocess
 // installs them, and the runtime and package gates exercise each runtime's branch.
