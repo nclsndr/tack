@@ -17,7 +17,10 @@ import { readProfileFile } from "../../features/sources/profile-files.ts";
 import { profileDeclarations } from "../../features/sources/profile-declarations.ts";
 import { allProfileLayers } from "../../domain/state/state-intent.ts";
 import { saveProfile } from "../../features/profiles/profile-save.ts";
-import { readInvocationSnapshot } from "../../features/snapshot/command-snapshot.ts";
+import {
+  forgetInvocationSnapshot,
+  readInvocationSnapshot,
+} from "../../features/snapshot/command-snapshot.ts";
 import type { StateOptions } from "../../services/state-store.ts";
 import type { RouteServices } from "../envelope/route-services.ts";
 import type { Style } from "../human/style.ts";
@@ -318,7 +321,7 @@ export const makeExplorerDestinations = Effect.fnUntraced(function* (options: De
                 ? `Declaration: add ${destination.profileName} → profiles/${destination.profileName}.yaml to tack.yaml`
                 : "Declaration unchanged; explicit membership edit.",
               "",
-              "Save writes only this profile and its declaration. No picks, registration or delivery changes.",
+              "Save writes only this profile and its declaration. No picks or registration change. Where the profile is on, the next sync follows it.",
             ],
           }),
         ),
@@ -349,6 +352,8 @@ export const makeExplorerDestinations = Effect.fnUntraced(function* (options: De
             });
             if (saved.saved === false)
               return { lines: profileCheckLines(saved.report, style), entries: undefined };
+            // The save writes no state, so nothing else says that what the sources declare changed.
+            yield* forgetInvocationSnapshot;
             profile = next;
             expectedContent = yield* fs.readFileString(file);
             return {

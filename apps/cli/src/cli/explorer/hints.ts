@@ -83,12 +83,11 @@ export const entryHints = (edit: EditState, entry: ExplorerEntry): ReadonlyArray
     )
       return [{ key, kind: "again", text: `${key} again: unstage`, word: "unstage" }];
     const word = valueWords[editableValue(entry.editable, after)];
-    const phrase = word === "reset" ? "reset to default" : word;
     return [
       {
         key,
         kind: "other",
-        text: `${key}: ${phrase}${current === undefined ? "" : " instead"}`,
+        text: `${key}: ${word}${current === undefined ? "" : " instead"}`,
         word,
       },
     ];
@@ -115,7 +114,7 @@ export const folderHints = (
           step.kind === "rest"
             ? `${key}: ${action} the rest`
             : reset
-              ? `${key}: reset all to default`
+              ? `${key}: reset all`
               : `${key}: ${action} all`,
         word: reset ? "reset" : action,
       },
@@ -136,7 +135,7 @@ export const entryUndoHints = (edit: EditState, entry: ExplorerEntry): ReadonlyA
     if (saved === false) return [];
     return staged?.kind === "choice" && staged.decision === "unset"
       ? [{ key, kind: "other", text: `${key} again: unstage`, word: "unstage" }]
-      : [{ key, kind: "other", text: `${key}: reset to default`, word: "reset" }];
+      : [{ key, kind: "other", text: `${key}: reset`, word: "reset" }];
   });
 };
 
@@ -152,5 +151,5 @@ export const folderUndoHints = (
       ? [{ key, kind: "other", text: `${key}: unstage all`, word: "unstage" }]
       : step.kind === "unstage"
         ? [{ key, kind: "other", text: `${key} again: unstage all`, word: "unstage" }]
-        : [{ key, kind: "other", text: `${key}: reset all to default`, word: "reset" }];
+        : [{ key, kind: "other", text: `${key}: reset all`, word: "reset" }];
   });

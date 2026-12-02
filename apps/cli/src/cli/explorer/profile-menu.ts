@@ -33,7 +33,7 @@ export const profileMenuLines = (
 ): ReadonlyArray<string> => {
   const profiles = profilesOf(edit);
   const width = Math.max(0, ...profiles.map(({ label }) => label.length));
-  const size = Math.max(1, height - 4);
+  const size = Math.max(1, height - 2);
   const start = Math.max(0, Math.min(menu.cursor - Math.floor(size / 2), profiles.length - size));
   return [
     `Profiles of ${destinationText(edit.namespace)}`,
@@ -46,8 +46,6 @@ export const profileMenuLines = (
         staged === "" ? profile.label : `${profile.label.padEnd(width)} ${staged}`
       }`;
     }),
-    "",
-    "↑↓ choose  Enter or space turn on or off  Esc back (c reviews)",
   ];
 };
 

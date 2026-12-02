@@ -9,6 +9,7 @@ import type { ReconcileCommandOptions } from "../../features/reconciliation/reco
 import { planSync, runSyncCommand } from "../../features/reconciliation/sync-command.ts";
 import type { ReconciliationAction } from "../../domain/reconciliation/reconciliation-schema.ts";
 import {
+  forgetInvocationSnapshot,
   makeCommandSnapshot,
   readInvocationSnapshot,
   type CommandSnapshot,
@@ -26,6 +27,7 @@ import {
   disableProfileLayer,
   enableProfileLayer,
   requireEnableableLayer,
+  requireLayerNamespace,
 } from "../../features/profiles/profile-layer.ts";
 import { withCommandWriter } from "../../features/writer/recovered-writer.ts";
 import { explorerActivity, profileLabel, scopeKey, type DeclaredProfile } from "./activity.ts";
@@ -51,6 +53,10 @@ export type ExplorerEditor = {
     readonly entries: ReadonlyArray<ExplorerEntry> | undefined;
     /** The reloaded profiles of a user or project selection. */
     readonly profiles?: ReadonlyArray<ExplorerProfile>;
+    /** The profile that fixes the reloaded selection, if one does. */
+    readonly fixedBy?: string;
+    /** The changes that were not saved, which stay staged; none when all were. */
+    readonly unsaved?: ReadonlyArray<PendingChange>;
   }>;
 };
 
@@ -223,6 +229,12 @@ export const makeExplorerEditor = (options: {
         : { _tag: "project", projectName: namespace.projectName },
   };
   const projectName = namespace._tag === "project" ? namespace.projectName : undefined;
+  // The reviewed layer, not only the name it had then: another source can take that name meanwhile.
+  const layerRequest = (change: Extract<PendingChange, { kind: "layer" }>) => ({
+    reference: change.reference,
+    namespace,
+    expected: change.layer,
+  });
   // The checks `tack pick` makes, run on the whole batch against the state read before it, so a
   // refused change leaves no half-saved batch. A reset only needs the resource to be mutable.
   const requireBatch = Effect.fnUntraced(function* (
@@ -232,8 +244,10 @@ export const makeExplorerEditor = (options: {
   ) {
     const { state, profileLayers } = snapshot;
     for (const change of pending)
-      if (change.kind === "layer" && change.enabled)
-        yield* requireEnableableLayer(snapshot, { reference: change.reference, namespace });
+      if (change.kind === "layer")
+        yield* change.enabled
+          ? requireEnableableLayer(snapshot, layerRequest(change))
+          : requireLayerNamespace(state, namespace);
     const changes = pending.flatMap((change) => (change.kind === "choice" ? [change] : []));
     for (const { address } of changes) yield* requireMutableChoice(catalog, address);
     yield* requireVisibleExcludes(
@@ -250,6 +264,8 @@ export const makeExplorerEditor = (options: {
   const preview: ExplorerEditor["preview"] = (pending) =>
     run(
       Effect.gen(function* () {
+        // The session outlives its first read: another command or an editor can have changed it.
+        yield* forgetInvocationSnapshot;
         const current = yield* readInvocationSnapshot(stateOptions);
         const catalog = yield* current.catalog;
         const style = named(catalog);
@@ -315,8 +331,10 @@ export const makeExplorerEditor = (options: {
 
   const apply: ExplorerEditor["apply"] = Effect.fnUntraced(function* (pending) {
     const lines: Array<string> = [];
+    const unsaved = new Set(pending);
     const failure = yield* run(
       Effect.gen(function* () {
+        yield* forgetInvocationSnapshot;
         const snapshot = yield* readInvocationSnapshot(stateOptions);
         const catalog = yield* snapshot.catalog;
         const style = named(catalog);
@@ -337,7 +355,7 @@ export const makeExplorerEditor = (options: {
             }
             lines.push(`saved   ${pendingText(change)} ${labelled(change.address, style)}`);
           } else if (change.kind === "layer") {
-            const request = { reference: change.reference, namespace };
+            const request = layerRequest(change);
             yield* withCommandWriter(stateOptions, (writer, current) =>
               change.enabled
                 ? enableProfileLayer(writer, current, request)
@@ -355,6 +373,7 @@ export const makeExplorerEditor = (options: {
                 : fill.detach(stateOptions, projectName, reference);
             lines.push(`saved   ${pendingText(change)} ${address.kind} ${address.name}`);
           }
+          unsaved.delete(change);
         }
         const result = yield* runSyncCommand(stateOptions, { ...syncOptions, apply: true });
         const outcomes = (result.applied?.resources?.units ?? []).flatMap((unit) => unit.actions);
@@ -401,15 +420,20 @@ export const makeExplorerEditor = (options: {
         `stopped ${failure}`,
         ...(saved ? ["Changes saved before this point remain; rerun to finish."] : []),
       );
-    const reloaded = yield* run(loadExplorer(stateOptions, options.style, namespace)).pipe(
-      Effect.catch(() => Effect.succeed(undefined)),
-    );
+    const reloaded = yield* run(
+      Effect.andThen(
+        forgetInvocationSnapshot,
+        loadExplorer(stateOptions, options.style, namespace),
+      ),
+    ).pipe(Effect.catch(() => Effect.succeed(undefined)));
     return {
       lines,
       entries: reloaded?.entries,
       ...(reloaded === undefined || reloaded.profiles === undefined
         ? {}
         : { profiles: reloaded.profiles }),
+      ...(reloaded?.fixedBy === undefined ? {} : { fixedBy: reloaded.fixedBy }),
+      ...(unsaved.size === 0 ? {} : { unsaved: [...unsaved] }),
     };
   });
 

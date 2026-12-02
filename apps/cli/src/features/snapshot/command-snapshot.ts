@@ -174,6 +174,15 @@ export const writerInvocationSnapshot = Effect.fnUntraced(function* (state: Stat
   return snapshot;
 });
 
+/**
+ * Drops what the invocation holds, for a session that outlives one command: another command can
+ * change the state, and an edited file can change what its sources declare, with no write here.
+ */
+export const forgetInvocationSnapshot = Effect.gen(function* () {
+  const cell = yield* Effect.serviceOption(InvocationSnapshot);
+  if (Option.isSome(cell)) cell.value.invalidate();
+});
+
 /** The catalog of the invocation's snapshot, resolved at most once per document. */
 export const resolveInvocationCatalog = Effect.fnUntraced(function* (stateOptions: StateOptions) {
   return yield* (yield* readInvocationSnapshot(stateOptions)).catalog;

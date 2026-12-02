@@ -110,7 +110,7 @@ export const folderAction = (
     : kind === "reset"
       ? request === "attach"
         ? "detach"
-        : "reset to default"
+        : "reset"
       : request;
 
 /** Applies one key to every descendant and reports how many changed and were skipped. */
@@ -197,6 +197,6 @@ export const undoFolder = (
   if (step.kind === "refused") return { ...edit, notice: step.notice };
   return {
     ...step.edit,
-    notice: `${counted(step.changed)}: ${step.kind === "unstage" ? "unstage" : "reset to default"}. ${step.skipped} skipped.`,
+    notice: `${counted(step.changed)}: ${step.kind === "unstage" ? "unstage" : "reset"}. ${step.skipped} skipped.`,
   };
 };

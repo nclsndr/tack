@@ -214,7 +214,7 @@ const folderDetailLines = (
 const stagedText = (change: PendingChange, activity: ExplorerActivity | undefined): string => {
   const text = pendingText(change);
   if (change.kind !== "choice") return text;
-  if (change.decision === "unset") return `${text} to default (removes the saved pick)`;
+  if (change.decision === "unset") return `${text} (removes the saved pick)`;
   if (activity === undefined) return text;
   return change.decision === "include" && activity.active
     ? `${text} (already active, no link change)`
@@ -386,9 +386,11 @@ export const renderExplorerFrame = (
           ? " Type to filter  Enter done  Esc clear"
           : edit?.notice !== undefined
             ? ` ${edit.notice}`
-            : edit !== undefined
-              ? ` d destination  ${edit.profiles === undefined || edit.profiles.length === 0 ? "" : "p profiles  "}${footerKeys(hints, undo)}  c review/save  / filter  q quit`
-              : " d destination  ↑↓ move  ←→ fold  / filter  Enter open  q quit";
+            : edit?.profileMenu !== undefined
+              ? " ↑↓ choose  Enter or space turn on or off  c review  Esc back"
+              : edit !== undefined
+                ? ` d destination  ${edit.fixedBy !== undefined || edit.profiles === undefined || edit.profiles.length === 0 ? "" : "p profiles  "}${footerKeys(hints, undo)}  c review/save  / filter  q quit`
+                : " d destination  ↑↓ move  ←→ fold  / filter  Enter open  q quit";
   const lines = [
     header,
     style.dim("─".repeat(columns)),
