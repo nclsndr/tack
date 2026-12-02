@@ -10,6 +10,14 @@ import {
   docsTarget,
 } from "./docs-specs.ts";
 import { extensionDisable, extensionEnable, extensionList } from "./extension.ts";
+import {
+  scriptHistoryClear,
+  scriptHistoryList,
+  scriptHistoryShow,
+  scriptRun,
+  scriptShow,
+  types,
+} from "./script-specs.ts";
 
 /**
  * The specs of the core commands built with the command builder, in the order each group lists
@@ -31,6 +39,12 @@ export const coreSpecs = [
   docsServe,
   docsConfigure,
   docsTarget,
+  scriptRun,
+  scriptShow,
+  scriptHistoryList,
+  scriptHistoryShow,
+  scriptHistoryClear,
+  types,
 ] as const;
 
 /** One core spec. */

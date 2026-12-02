@@ -9,6 +9,10 @@ import { InvocationError, type Invocation } from "./model.ts";
 /** The words after `tack` that select a built command. */
 const pathOf = (spec: AnyCommandSpec) => commandPathOf(spec.tag, spec.path);
 
+/** Whether `spec`'s path starts with `path` and is longer. */
+const isUnder = (path: ReadonlyArray<string>, spec: AnyCommandSpec) =>
+  pathOf(spec).length > path.length && path.every((word, index) => pathOf(spec)[index] === word);
+
 /** The word that names a built command inside its group: the last word of its path. */
 const wordOf = (spec: AnyCommandSpec) => pathOf(spec).slice(-1).join("");
 
@@ -71,6 +75,12 @@ const handlerOf =
           Effect.flatMap((shared) => decodeAndReceive(spec)({ ...shared, ...parsed })),
         ) as Received);
 
+/**
+ * A built command as its parent holds it: its input is its own, it shares no flag of a group below
+ * it, and its failures and needs are the receiver's.
+ */
+type Child = Command.Command<string, never, {}, Effect.Error<Received>, Effect.Services<Received>>;
+
 /** The leaf command of one spec, with its help text. */
 const commandOf = (spec: AnyCommandSpec) =>
   Command.make(wordOf(spec), spec.grammar, handlerOf(spec)).pipe(
@@ -79,18 +89,44 @@ const commandOf = (spec: AnyCommandSpec) =>
   );
 
 /**
+ * The commands one word below `path`, in the order of `coreSpecs`: a spec whose path ends there is
+ * a leaf, and one that heads deeper specs is the bare command of their group.
+ */
+const childrenOf = (path: ReadonlyArray<string>): ReadonlyArray<Child> =>
+  [
+    ...new Set(
+      coreSpecs.flatMap((spec) =>
+        isUnder(path, spec) === true ? pathOf(spec).slice(path.length, path.length + 1) : [],
+      ),
+    ),
+  ].flatMap((word) => {
+    const below = [...path, word];
+    const heads = coreSpecs.some((spec) => isUnder(below, spec));
+    return coreSpecs
+      .filter((spec) => pathOf(spec).join(" ") === below.join(" "))
+      .map((spec) => (heads === true ? groupOf(spec) : commandOf(spec)));
+  });
+
+/** The top-level command of a spec that is neither a group nor in one, such as `tack types`. */
+export const leafCommand = (spec: CoreSpec) => commandOf(spec);
+
+/**
+ * The parent of a group that has no bare command, such as `tack script`: it holds the commands
+ * whose paths start with the group's name, and its bare word asks for its help.
+ */
+export const parentCommand = (group: GroupSpec) =>
+  rootOf(group).pipe(
+    Command.withSubcommands(childrenOf([group.name])),
+    Command.withDescription(group.description ?? ""),
+  );
+
+/**
  * The command group a bare `list` spec heads, such as `tack adapter`: the bare command runs the
  * list, each spec one word deeper is a subcommand in the order of `coreSpecs`, and `list` and `ls`
  * are spellings of the bare command.
  */
-export const groupCommand = (bare: Extract<CoreSpec, { readonly tag: `${string}-list` }>) => {
-  const path = pathOf(bare);
-  const subcommands = coreSpecs.filter(
-    (spec) =>
-      pathOf(spec).length === path.length + 1 &&
-      path.every((word, index) => pathOf(spec)[index] === word),
-  );
-  const children = subcommands.map(commandOf);
+const groupOf = (bare: AnyCommandSpec) => {
+  const children = childrenOf(pathOf(bare));
   if (bare.group === undefined)
     return Command.make(wordOf(bare), bare.grammar, handlerOf(bare)).pipe(
       Command.withSubcommands([...children, listAlias(bare.grammar, handlerOf(bare))]),
@@ -105,3 +141,7 @@ export const groupCommand = (bare: Extract<CoreSpec, { readonly tag: `${string}-
     Command.withExamples(bare.help.examples),
   );
 };
+
+/** The command group a bare `list` spec heads, as {@link groupOf} builds it. */
+export const groupCommand = (bare: Extract<CoreSpec, { readonly tag: `${string}-list` }>) =>
+  groupOf(bare);

@@ -1844,7 +1844,6 @@ describe("registry", () => {
     expect(Object.keys(removalViews).sort()).toEqual([
       "project-refresh",
       "project-remove",
-      "script-history-clear",
       "source-remove",
       "state-clean",
       "state-clean-pending",

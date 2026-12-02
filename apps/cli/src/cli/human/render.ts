@@ -19,7 +19,6 @@ import { importViews } from "./import-views.ts";
 import { inspectionViews } from "./inspection-views.ts";
 import { mutationViews } from "./mutation-views.ts";
 import { removalViews } from "./removal-views.ts";
-import { runViews } from "./run-views.ts";
 import { renderUpgradeGuide } from "./upgrade.ts";
 import type { Style } from "./style.ts";
 import type { HumanView, HumanViewRegistry, Payloads } from "./human-view.ts";
@@ -37,7 +36,6 @@ export const humanViews = {
   ...removalViews,
   ...importViews,
   ...inspectionViews,
-  ...runViews,
   catalog: renderCatalog,
   explore: renderExplore,
   doctor: renderDoctor,

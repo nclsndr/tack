@@ -7,7 +7,9 @@ import {
 } from "../../features/execution/script-types.ts";
 import { tackVersion } from "../../version.ts";
 import { toJson } from "../envelope/outcomes.ts";
-import type { RoutesFor } from "./route.ts";
+import { types } from "../commands/script-specs.ts";
+import { typesView } from "../human/types-view.ts";
+import { implement } from "./route.ts";
 
 /** A warning when the source's own `tsconfig.json` may leave the stub out of the editor's project. */
 const scopeDiagnostics = (plan: TypesPlan) =>
@@ -25,35 +27,33 @@ const scopeDiagnostics = (plan: TypesPlan) =>
         },
       ];
 
-/** Editor types for a source's scripts. */
-export const typesRoutes: RoutesFor<"types"> = {
-  types: {
-    needsHome: false,
-    stateless: true,
-    run: ({ path, apply }) =>
-      writeTypes(path ?? ".", tackVersion, apply).pipe(
-        Effect.map((plan) => {
-          const diagnostics = scopeDiagnostics(plan);
-          return {
-            classification: diagnostics.length === 0 ? ("success" as const) : ("partial" as const),
-            diagnostics,
-            plan: toJson(plan),
-            ...(apply ? { applied: toJson(plan) } : {}),
-          };
+/** `tack types`: editor types for a source's scripts. */
+export const typesCommand = implement(types, {
+  stateless: true,
+  view: typesView,
+  run: ({ path, apply }) =>
+    writeTypes(path ?? ".", tackVersion, apply).pipe(
+      Effect.map((plan) => {
+        const diagnostics = scopeDiagnostics(plan);
+        return {
+          classification: diagnostics.length === 0 ? ("success" as const) : ("partial" as const),
+          diagnostics,
+          plan: toJson(plan),
+          ...(apply ? { applied: toJson(plan) } : {}),
+        };
+      }),
+      Effect.catchTag("TypesTargetError", (error: TypesTargetError) =>
+        Effect.succeed({
+          classification: "invalid-configuration" as const,
+          diagnostics: [
+            {
+              code: "types-not-a-source",
+              severity: "error" as const,
+              message: `${error.directory} has no tack.yaml. Run tack types in a source folder, or pass its path.`,
+              details: { directory: error.directory },
+            },
+          ],
         }),
-        Effect.catchTag("TypesTargetError", (error: TypesTargetError) =>
-          Effect.succeed({
-            classification: "invalid-configuration" as const,
-            diagnostics: [
-              {
-                code: "types-not-a-source",
-                severity: "error" as const,
-                message: `${error.directory} has no tack.yaml. Run tack types in a source folder, or pass its path.`,
-                details: { directory: error.directory },
-              },
-            ],
-          }),
-        ),
       ),
-  },
-};
+    ),
+});

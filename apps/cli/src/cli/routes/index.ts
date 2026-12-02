@@ -15,12 +15,12 @@ import { projectRoutes } from "./projects.ts";
 import { type RoutesFor, routesOf, viewsOf } from "./route.ts";
 import { humanViews } from "../human/render.ts";
 import type { HumanViews } from "../human/human-view.ts";
-import { scriptRoutes } from "./script.ts";
+import { scriptCommands } from "./script.ts";
 import { sourceRoutes } from "./sources.ts";
 import { stateRoutes } from "./state.ts";
 import { statusRoutes } from "./status.ts";
 import { syncRoutes } from "./sync.ts";
-import { typesRoutes } from "./types.ts";
+import { typesCommand } from "./types.ts";
 import { upgradeRoutes } from "./upgrade.ts";
 
 export { PublicExit, type Route } from "./route.ts";
@@ -29,7 +29,13 @@ export { PublicExit, type Route } from "./route.ts";
  * The core commands built with the command builder, in the order of `coreSpecs`: each pairs its
  * spec with its run and its view.
  */
-const coreCommands = [...adapterCommands, ...extensionCommands, ...docsCommands] as const;
+const coreCommands = [
+  ...adapterCommands,
+  ...extensionCommands,
+  ...docsCommands,
+  ...scriptCommands,
+  typesCommand,
+] as const;
 
 /**
  * Exactly one route per invocation kind: the built commands' and the declared ones'. Envelope
@@ -48,12 +54,10 @@ export const routes: RoutesFor<Invocation["_tag"]> = {
   ...pickRoutes,
   ...profileRoutes,
   ...projectRoutes,
-  ...scriptRoutes,
   ...sourceRoutes,
   ...stateRoutes,
   ...statusRoutes,
   ...syncRoutes,
-  ...typesRoutes,
   ...upgradeRoutes,
 };
 

@@ -19,7 +19,7 @@ import {
 } from "../../domain/execution/execution-schema.ts";
 import type { Invocation } from "../commands/index.ts";
 import type { PublicOutcome } from "../envelope/public-outcome.ts";
-import { scriptRoutes } from "./script.ts";
+import { routes } from "./index.ts";
 import type { ForegroundSession } from "./route.ts";
 import { routeOutcome } from "./route.test-support.ts";
 
@@ -114,15 +114,14 @@ const scene = (
         Effect.provideService(ExecutionWorker, worker),
         Effect.provideService(RunHistory, runHistory),
       );
-    const run = (invocation: ScriptRun) =>
-      routed(scriptRoutes["script-run"].run(invocation, options));
+    const run = (invocation: ScriptRun) => routed(routes["script-run"].run(invocation, options));
     return { root, home, project, options, history, workers, run, routed };
   });
 
 const scriptRun = (reference: string, request: Partial<ScriptRun["request"]> = {}): ScriptRun => ({
   _tag: "script-run",
   reference,
-  request: { selector: { _tag: "user" }, quiet: true, ...request },
+  request: { selector: { _tag: "user" }, quiet: true, inputStdin: false, ...request },
 });
 
 it.layer(LiveTestLayer)("script run route", (test) => {
@@ -223,7 +222,7 @@ it.layer(LiveTestLayer)("script show route", (test) => {
     Effect.gen(function* () {
       const { root, options, routed, workers } = yield* scene();
       const outcome = yield* routed(
-        scriptRoutes["script-show"].run({ _tag: "script-show", reference: "hello" }, options),
+        routes["script-show"].run({ _tag: "script-show", reference: "hello" }, options),
       );
       expect(outcome).toMatchObject({
         classification: "success",
@@ -251,7 +250,7 @@ it.layer(LiveTestLayer)("script history routes", (test) => {
 
       expect(
         yield* routed(
-          scriptRoutes["script-history-list"].run(
+          routes["script-history-list"].run(
             { _tag: "script-history-list", limit: 20, offset: 0 },
             options,
           ),
@@ -259,11 +258,11 @@ it.layer(LiveTestLayer)("script history routes", (test) => {
       ).toMatchObject({ classification: "success", result: { total: 1 } });
       expect(
         yield* routed(
-          scriptRoutes["script-history-show"].run({ _tag: "script-history-show", runId }, options),
+          routes["script-history-show"].run({ _tag: "script-history-show", runId }, options),
         ),
       ).toMatchObject({ classification: "success", result: { runId, status: "complete" } });
 
-      const clear = scriptRoutes["script-history-clear"];
+      const clear = routes["script-history-clear"];
       const preview = yield* routed(
         clear.run({ _tag: "script-history-clear", apply: false }, options),
       );

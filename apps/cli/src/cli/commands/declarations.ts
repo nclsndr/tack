@@ -2,12 +2,6 @@ import { type AnyCommandSpec, modeOf, type MutationMode } from "@tackup/definiti
 import { Schema } from "effect";
 import { CheckReportSchema } from "../../domain/check/check-schema.ts";
 import { DoctorReportSchema } from "../../domain/doctor/doctor-schema.ts";
-import {
-  HistoryListPayloadSchema,
-  HistoryRecordSchema,
-  ScriptRunPayloadSchema,
-  ScriptShowPayloadSchema,
-} from "../../domain/execution/execution-schema.ts";
 import { GuideIndexSchema, GuideSchema } from "../../domain/guides/guide-schema.ts";
 import {
   ImportApplicationSchema,
@@ -27,11 +21,6 @@ import {
   ChoiceListPayloadSchema,
   ChoiceRemovalPayloadSchema,
 } from "../../features/choices/choice.ts";
-import {
-  HistoryClearApplicationSchema,
-  HistoryClearPlanSchema,
-} from "../../features/execution/execution.ts";
-import { TypesPlanSchema } from "../../features/execution/script-types.ts";
 import { SourceListPayloadSchema } from "../../features/imports/import-display.ts";
 import {
   ProjectRemovalPlanSchema,
@@ -210,11 +199,6 @@ const declaredDeclarations = {
     applied: ProjectRefreshCommandResultSchema,
   },
   "project-remove": { plan: ProjectRemovalPlanSchema, applied: ProjectRemovalResultSchema },
-  "script-history-clear": { plan: HistoryClearPlanSchema, applied: HistoryClearApplicationSchema },
-  "script-history-list": { result: HistoryListPayloadSchema },
-  "script-history-show": { result: HistoryRecordSchema },
-  "script-run": { mode: "execute", result: ScriptRunPayloadSchema },
-  "script-show": { result: ScriptShowPayloadSchema },
   "source-add": {
     // A preview registers a source or scaffolds its tack.yaml; an application publishes the
     // scaffold it wrote, if any, beside the registration.
@@ -232,7 +216,6 @@ const declaredDeclarations = {
   status: { stable: true, result: StatusPayloadSchema },
   sync: { stable: true, plan: SyncPlanSchema, applied: SyncApplicationSchema },
   // `--apply` publishes the plan it wrote as `applied`, so both slots hold the same plan.
-  types: { plan: TypesPlanSchema, applied: TypesPlanSchema },
   upgrade: { stable: true, result: UpgradeGuideSchema },
   "upgrade-status": { stable: true, result: UpgradeGuideSchema },
 } as const satisfies Record<Exclude<DeclaredTag, FlagRequestTag>, CommandDeclaration>;

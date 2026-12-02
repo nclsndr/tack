@@ -11,7 +11,7 @@ It holds:
   extension defines it, its grammar, write reach, payload schemas and help row, and the `--apply`
   grammar part, `previewApply`;
 - `defineGroup`, a command group whose parent shares flags, such as `--project`, with each of its
-  commands;
+  commands, or carries the help of a group without a bare command, such as `tack script`;
 - the builder's implementation half, `implementFor`: what a run receives and returns, and its view,
   over the types a host names.
 

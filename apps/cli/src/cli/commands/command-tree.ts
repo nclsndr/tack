@@ -1,12 +1,10 @@
 import type { ExtensionId } from "@tackup/definitions";
 import { checkCommand } from "./check.ts";
 import { guideCommand } from "./guide.ts";
-import { typesCommand } from "./types.ts";
 import { Command } from "effect/cli";
 import { pickCommand } from "./pick.ts";
 import { docsList } from "./docs-specs.ts";
 import { importCommands } from "./imports.ts";
-import { scriptCommand } from "./script.ts";
 import { stateCommand } from "./state.ts";
 import { statusCommand } from "./status.ts";
 import { projectCommand } from "./projects.ts";
@@ -14,7 +12,8 @@ import { doctorCommand } from "./doctor.ts";
 import { exploreCommand } from "./explore.ts";
 import { adapterList } from "./adapter.ts";
 import { extensionList } from "./extension.ts";
-import { groupCommand } from "./command-builder.ts";
+import { groupCommand, leafCommand, parentCommand } from "./command-builder.ts";
+import { scriptGroup, types } from "./script-specs.ts";
 import { syncCommand } from "./sync.ts";
 import { upgradeCommand } from "./upgrade.ts";
 import { rootCommand } from "./root-command.ts";
@@ -36,8 +35,8 @@ const makeTree = (enabled: ReadonlySet<ExtensionId>) =>
       checkCommand,
       doctorCommand,
       ...(enabled.has(docsGroupCommand.owner) ? [docsGroupCommand.group] : []),
-      scriptCommand,
-      typesCommand,
+      parentCommand(scriptGroup),
+      leafCommand(types),
       ...sourceCommands,
       exploreCommand,
       profileCommand,

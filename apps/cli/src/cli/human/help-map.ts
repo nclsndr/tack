@@ -16,6 +16,14 @@ import {
   docsTarget,
 } from "../commands/docs-specs.ts";
 import { extensionDisable, extensionEnable, extensionList } from "../commands/extension.ts";
+import {
+  scriptHistoryClear,
+  scriptHistoryList,
+  scriptHistoryShow,
+  scriptRun,
+  scriptShow,
+  types,
+} from "../commands/script-specs.ts";
 import { MutationModeSchema, type MutationMode } from "../commands/operation-contract.ts";
 
 /** One map row: the operations it covers, as `tack` command paths, and how it is written. */
@@ -210,36 +218,17 @@ export const operationMap: ReadonlyArray<MapGroup> = [
   {
     title: helpGroupTitles["scripts"],
     rows: [
+      specRow(scriptRun),
+      specRow(scriptShow),
+      specRow(types),
       {
-        operations: ["script run"],
-        usage: "script run <reference>",
-        mode: "execute",
-        summary: "run a declared script",
+        ...specRow(scriptHistoryList),
+        operations: [
+          ...specRow(scriptHistoryList).operations,
+          ...specRow(scriptHistoryShow).operations,
+        ],
       },
-      {
-        operations: ["script show"],
-        usage: "script show <reference>",
-        mode: "read-only",
-        summary: "a script's arguments and secrets",
-      },
-      {
-        operations: ["types"],
-        usage: "types [path]",
-        mode: "preview-apply",
-        summary: "editor types for a source's scripts",
-      },
-      {
-        operations: ["script history", "script history show"],
-        usage: "script history [show <run-id>]",
-        mode: "read-only",
-        summary: "past runs",
-      },
-      {
-        operations: ["script history clear"],
-        usage: "script history clear",
-        mode: "preview-apply",
-        summary: "delete past runs",
-      },
+      specRow(scriptHistoryClear),
     ],
   },
   {

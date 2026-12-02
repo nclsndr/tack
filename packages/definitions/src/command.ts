@@ -136,6 +136,11 @@ export type GroupSpec<Shared extends SharedGrammar = SharedGrammar> = {
   readonly name: string;
   readonly owner: Owner;
   readonly shared: Shared;
+  /**
+   * The group's help paragraph, when it has no bare command to carry it: its bare word then runs
+   * nothing and asks for its help, as `tack script` does.
+   */
+  readonly description?: string;
 };
 
 /** Declares a command group and the flags its commands share. */

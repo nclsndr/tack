@@ -1,39 +1,15 @@
 import { Effect } from "effect";
 import type { Namespace } from "../../domain/choices/choice-schema.ts";
-import type { ProjectNameSchema, Selector } from "../../domain/projects/project-schema.ts";
+import type { Selector } from "../../domain/projects/project-schema.ts";
 import { booleanFlag } from "./flag-utils.ts";
 import { invalid } from "./invocation-receiver.ts";
 import type { InvocationIssue } from "./model.ts";
 
-type SelectorOptions = {
-  readonly projectName: typeof ProjectNameSchema.Type | undefined;
-  readonly user: boolean;
-  readonly all?: boolean;
-  readonly cwd?: string | undefined;
-};
+import { selectorOf, type SelectorOptions } from "./selector-flags.ts";
 
-export { cwdFlag, projectFlag } from "./selector-flags.ts";
-/** User selector flag. */
-export const userFlag = booleanFlag("user", "Select the user namespace");
+export { cwdFlag, projectFlag, userFlag } from "./selector-flags.ts";
 /** Machine-wide selector flag. */
 export const allFlag = booleanFlag("all", "Select every project and the user target");
-
-/** Selects one named project, or the bare current-directory scope when no project is named. */
-const projectSelectorOf = (
-  projectName: string | undefined,
-): Extract<Selector, { readonly _tag: "bare" | "project" }> =>
-  projectName === undefined ? { _tag: "bare" } : { _tag: "project", projectName };
-
-/**
- * Picks the target named by selector flags without rejecting conflicts; `--user` takes precedence
- * over `--project`. Use {@link selectorFrom} unless the command records conflicts itself.
- */
-export const selectorOf = (options: SelectorOptions): Selector =>
-  options.user === true
-    ? { _tag: "user" }
-    : options.all === true
-      ? { _tag: "all" }
-      : projectSelectorOf(options.projectName);
 
 /** Translates selector flags into one target selector. */
 export const selectorFrom = (options: SelectorOptions): Effect.Effect<Selector, InvocationIssue> =>

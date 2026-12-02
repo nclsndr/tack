@@ -555,35 +555,37 @@ export const docsSyncPart = (
 
 // history clear
 
-const historyClearView = removalView<"script-history-clear">(({ plan, applied }, envelope, style) =>
-  frameView(envelope, style, {
-    body: [
-      statementLines(
-        applied !== undefined,
-        applied === undefined
-          ? plan.count === 0
-            ? []
-            : [`${plural(plan.count, "run record")} would be removed`]
-          : applied.removedCount === 0
-            ? []
-            : [
-                `${plural(applied.removedCount, "run record")} removed${
-                  applied.removedCount === plan.count ? "" : ` (${plan.count} were planned)`
-                }`,
-              ],
-        applied === undefined
-          ? "There is no run history to clear."
-          : plan.count === 0
-            ? "There was no run history to clear."
-            : `No run records were removed (${plan.count} were planned).`,
-        style,
-      ),
-    ],
-    hints:
-      applied === undefined && plan.count > 0
-        ? [commandLine("script-history-clear", "--apply")]
-        : [],
-  }),
+/** `script history clear`: how many retained run records go, or went. */
+export const historyClearView = removalView<"script-history-clear">(
+  ({ plan, applied }, envelope, style) =>
+    frameView(envelope, style, {
+      body: [
+        statementLines(
+          applied !== undefined,
+          applied === undefined
+            ? plan.count === 0
+              ? []
+              : [`${plural(plan.count, "run record")} would be removed`]
+            : applied.removedCount === 0
+              ? []
+              : [
+                  `${plural(applied.removedCount, "run record")} removed${
+                    applied.removedCount === plan.count ? "" : ` (${plan.count} were planned)`
+                  }`,
+                ],
+          applied === undefined
+            ? "There is no run history to clear."
+            : plan.count === 0
+              ? "There was no run history to clear."
+              : `No run records were removed (${plan.count} were planned).`,
+          style,
+        ),
+      ],
+      hints:
+        applied === undefined && plan.count > 0
+          ? [commandLine("script-history-clear", "--apply")]
+          : [],
+    }),
 );
 
 // project refresh
@@ -800,7 +802,6 @@ export const removalViews = {
   "state-clean": stateCleanView,
   // `state clean --pending`: its envelope names `state clean`, so it shares that view.
   "state-clean-pending": stateCleanView,
-  "script-history-clear": historyClearView,
   "project-refresh": projectRefreshView,
   "project-remove": projectRemoveView,
   "source-remove": sourceRemoveView,

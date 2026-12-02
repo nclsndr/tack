@@ -12,7 +12,6 @@ import type { Namespace } from "../../domain/choices/choice-schema.ts";
 import type { Selector } from "../../domain/projects/project-schema.ts";
 import type { AgentAdapterId, AgentCapability } from "../../domain/agents/agent-adapter-schema.ts";
 import type { ResourceKind, SelectableKind } from "../../domain/resources/kinds.ts";
-import type { OperatorRunRequest } from "../../domain/execution/execution-schema.ts";
 
 export { InvocationIssue } from "@tackup/definitions";
 export { invocationErrorCodes };
@@ -59,16 +58,6 @@ type DeclaredInvocation =
   | { readonly _tag: "help"; readonly commandPath: ReadonlyArray<string> }
   | { readonly _tag: "version" }
   | { readonly _tag: "doctor" }
-  | {
-      readonly _tag: "script-run";
-      readonly reference: string;
-      readonly request: Omit<OperatorRunRequest, "address">;
-    }
-  | { readonly _tag: "script-show"; readonly reference: string }
-  | { readonly _tag: "types"; readonly path?: string; readonly apply: boolean }
-  | { readonly _tag: "script-history-list"; readonly limit: number; readonly offset: number }
-  | { readonly _tag: "script-history-show"; readonly runId: string }
-  | { readonly _tag: "script-history-clear"; readonly apply: boolean }
   | {
       readonly _tag: "check";
       readonly paths: ReadonlyArray<string>;
