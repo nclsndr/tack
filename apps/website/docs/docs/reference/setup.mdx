@@ -168,6 +168,10 @@ tack extension disable docs     # unlink its skills, then switch it off; its mou
 tack extension enable scripts   # switch scripts on and link its skill
 ```
 
+A [fixed profile](./profiles) of the user never holds an extension's skills, so the
+switch links and unlinks them whatever the profile holds. A link the profile made is left, and
+reported with `extension-skill-not-linked`.
+
 The docs reader is the package `@tackup/docs`, which installs apart from Tack, at Tack's own
 version, with the package manager that installed Tack. Until it is there, `tack extension enable
 docs` refuses and names the command; a checkout and a compiled release include it.
@@ -184,7 +188,7 @@ another version, and names the same command.
 
 When a registered, healthy source declares what an off extension handles, such as `docs:` entries
 while docs is off, Tack says so with the diagnostic `extension-needed`, which names the sources and
-`tack extension enable ID`. `tack sync`, `tack status`, `tack profile apply` and
+`tack extension enable ID`. `tack sync`, `tack status`, `tack profile apply`, `tack profile adopt` and
 `tack profile apply-bundle` give it as a warning that leaves the exit status as it was;
 `tack source add` and `tack catalog` give it as an info line; `tack doctor`'s `extensions` check is a
 warning. `tack init` lists each such extension under `extensionsNeeded` in its plan and its
