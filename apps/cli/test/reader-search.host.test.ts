@@ -10,7 +10,7 @@ import {
   ReaderSearchError,
   type ReaderCorpusService,
 } from "../src/services/reader-corpus.ts";
-import { ReaderCorpusLive } from "../src/platform/reader/search.ts";
+import { ReaderCorpusLive } from "../src/bootstrap/reader-layers.ts";
 import { Git } from "../src/services/git.ts";
 
 import { runHost } from "#test/support/host-runner.ts";

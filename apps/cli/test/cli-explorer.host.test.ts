@@ -37,7 +37,7 @@ import {
 import { renderExplorerFrame } from "../src/cli/explorer/frame.ts";
 import { runExplorer } from "../src/cli/explorer/session.ts";
 import { makeStyle } from "../src/cli/human/style.ts";
-import { ReaderCorpusLive } from "../src/platform/reader/search.ts";
+import { ReaderCorpusLive } from "../src/bootstrap/reader-layers.ts";
 import { initializeState, readState } from "../src/services/state-store.ts";
 import { registerSource } from "../src/features/sources/source.ts";
 import { exploreSelection } from "../src/cli/routes/explore.ts";

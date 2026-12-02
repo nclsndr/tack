@@ -1,26 +1,14 @@
-import { Context, Effect, Schema } from "effect";
+import { Context, type Effect } from "effect";
 import type { ReaderProjectInput } from "@tackup/reader/search-core";
 import type { FigureCheckReport } from "@tackup/reader/figure-check";
+import type { FigureCheckError, ReaderSearchError } from "@tackup/reader/errors";
 
-/** Reports configuration and saved-source read errors before search can produce results. */
-export class ReaderSearchError extends Schema.TaggedError<ReaderSearchError>()(
-  "ReaderSearchError",
-  {
-    kind: Schema.Literals(["configuration", "read"]),
-    message: Schema.String,
-  },
-) {}
+export { FigureCheckError, ReaderSearchError } from "@tackup/reader/errors";
 
 /** A shared registered-project corpus result, derived from the package loader. */
-export type ReaderProjectCorpus = Awaited<
+type ReaderProjectCorpus = Awaited<
   ReturnType<typeof import("@tackup/reader/search").loadProjectCorpus>
 >;
-
-/** A path given to the figure check is missing (`path`), or a document could not be read (`read`). */
-export class FigureCheckError extends Schema.TaggedError<FigureCheckError>()("FigureCheckError", {
-  kind: Schema.Literals(["path", "read"]),
-  message: Schema.String,
-}) {}
 
 export type ReaderCorpusService = {
   readonly loadProject: (

@@ -92,7 +92,9 @@ const packageImports: Readonly<Record<string, ReadonlyArray<string>>> = {
   "@tackup/reader/source-edges": ["services", "platform", "features", "cli", "bootstrap"],
   "@tackup/reader/figure-check": ["services", "platform", "bootstrap"],
   "@tackup/reader/search": ["services", "platform", "bootstrap"],
-  "@tackup/reader/server": ["platform", "bootstrap"],
+  "@tackup/reader/server": ["bootstrap"],
+  "@tackup/reader/corpus": ["bootstrap"],
+  "@tackup/reader/errors": ["services", "platform", "features", "cli", "bootstrap"],
   "@tackup/core": ["platform", "bootstrap"],
   "@tackup/core/script-api": ["platform", "bootstrap"],
 };

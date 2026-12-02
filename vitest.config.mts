@@ -5,7 +5,7 @@ const sharded = process.argv.some((argument) => argument.startsWith("--shard"));
 
 // The most uncovered items production source may have: CI's merged counts plus a small allowance
 // for run-to-run noise. Lower these when coverage improves; raising one needs a stated reason in the PR.
-const maxUncovered = { statements: 135, branches: 239, functions: 46, lines: 82 };
+const maxUncovered = { statements: 107, branches: 232, functions: 38, lines: 61 };
 
 export default defineConfig({
   test: {

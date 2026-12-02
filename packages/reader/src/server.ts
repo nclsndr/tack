@@ -1,217 +1,223 @@
+import { spawn, type ChildProcess } from "node:child_process";
 import { realpathSync } from "node:fs";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { ReaderConfigurationError } from "./config.ts";
-import type { ReaderProjectInput } from "./types.ts";
-import { z } from "zod";
-import { readerProcesses, type ReaderProcess } from "./host.ts";
+import { ReaderEngineRpcs, ReaderEngineStartError } from "@tackup/definitions";
+import { Deferred, Effect, Stream } from "effect";
+import { RpcClient } from "effect/rpc";
+import { engineClientProtocol } from "./engine-channel.ts";
+import { readerProcesses } from "./host.ts";
 import { readerEntry } from "./reader-files.ts";
-import { ReaderPortInUseError } from "./startup-error.ts";
+import type { ReaderProjectInput } from "./types.ts";
 
 const compiledRelease = import.meta.url.includes("$bunfs");
-const enginePath = compiledRelease
-  ? join(dirname(dirname(realpathSync(process.execPath))), "packages/reader/src/engine.ts")
-  : readerEntry("engine");
 
+/**
+ * The engine the reader starts, as a script the running JavaScript runtime executes, and how long
+ * it may take to build and serve the project, in milliseconds. Tests replace both, to start a
+ * scripted engine that serves the same contract.
+ */
+export const readerEngine = {
+  entry: compiledRelease
+    ? join(dirname(dirname(realpathSync(process.execPath))), "packages/reader/src/engine.ts")
+    : readerEntry("engine"),
+  deadline: 60_000,
+};
+
+/** One reader session's request. */
 export type ReaderOptions = {
-  input: ReaderProjectInput;
+  readonly input: ReaderProjectInput;
   /** The Tack release stamp the reader shows; the reader package cannot read the CLI's own. */
-  version?: string;
+  readonly version?: string;
   /**
    * A directory this session holds alone, such as one its caller locked for the project. The engine
-   * builds its theme in `theme`, removed on exit, and keeps Rspack's build cache in `build`, so the
-   * next session at the same path reuses it. Rspack keys that cache on absolute paths, so only a
-   * stable directory lets it hit. Without one, the session builds in a private temporary theme,
-   * from a cold cache.
+   * builds its theme in `theme`, removed once the engine has ended, and keeps Rspack's build cache
+   * in `build`, so the next session at the same path reuses it. Rspack keys that cache on absolute
+   * paths, so only a stable directory lets it hit. Without one, the session builds in a private
+   * temporary theme, from a cold cache.
    */
-  cacheDirectory?: string;
-  port?: number;
-  open?: boolean;
-  diagnostic?: (message: string) => void;
-  signal?: AbortSignal;
+  readonly cacheDirectory?: string;
+  /** The port to serve on; 0 lets the engine choose one. Defaults to 4173. */
+  readonly port?: number;
+  /** Whether to open the URL in the operator's browser once the reader is ready. */
+  readonly open?: boolean;
+  /** Where the engine's output and its own log lines go; defaults to stderr. */
+  readonly diagnostic?: (message: string) => void;
 };
-export type ReaderServer = { url: string; close: () => Promise<void>; closed: Promise<void> };
-const readyMessage = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("ready"), url: z.string() }),
-  z.object({
-    type: z.literal("error"),
-    name: z.string(),
-    message: z.string(),
-    port: z.number().int().min(0).max(65535).optional(),
-  }),
-]);
-/** What the engine process sends once it starts: its URL, or why it could not start. */
-export type EngineStartMessage = z.input<typeof readyMessage>;
 
-/** Where one session builds: its theme, removed once the engine exits, and Rspack's build cache. */
-type BuildDirectories = { theme: string; buildCache: string };
+/**
+ * A started reader: its URL, and an effect that fails once the engine stops on its own. Closing the
+ * scope the session was started in ends the engine, then removes its theme.
+ */
+export type ReaderSession = {
+  readonly url: string;
+  readonly closed: Effect.Effect<never, ReaderEngineStartError>;
+};
+
+/** Where one session builds: its theme, removed once the engine has ended, and Rspack's build cache. */
+type BuildDirectories = { readonly theme: string; readonly buildCache: string };
+
+const engineFailure = (message: string) => new ReaderEngineStartError({ kind: "engine", message });
+
+const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /**
  * Prepares an empty theme in the session's cache directory, or a private temporary one that also
- * holds its build cache, so both go together.
+ * holds its build cache, and removes the theme when the scope closes.
  */
-async function buildDirectories(cacheDirectory: string | undefined): Promise<BuildDirectories> {
-  if (cacheDirectory === undefined) {
-    const theme = await mkdtemp(join(tmpdir(), "tack-reader-theme-"));
-    return { theme, buildCache: join(theme, "build") };
-  }
-  const theme = join(cacheDirectory, "theme");
-  // A session that could not clean up leaves its theme, whose page proxies no longer match.
-  await rm(theme, { recursive: true, force: true });
-  await mkdir(theme, { recursive: true });
-  return { theme, buildCache: join(cacheDirectory, "build") };
-}
+const buildDirectories = (
+  cacheDirectory: string | undefined,
+  diagnostic: (message: string) => void,
+) =>
+  Effect.acquireRelease(
+    Effect.tryPromise({
+      try: async (): Promise<BuildDirectories> => {
+        if (cacheDirectory === undefined) {
+          const theme = await mkdtemp(join(tmpdir(), "tack-reader-theme-"));
+          return { theme, buildCache: join(theme, "build") };
+        }
+        const theme = join(cacheDirectory, "theme");
+        // A session that could not clean up leaves its theme, whose page proxies no longer match.
+        await rm(theme, { recursive: true, force: true });
+        await mkdir(theme, { recursive: true });
+        return { theme, buildCache: join(cacheDirectory, "build") };
+      },
+      catch: (error) => engineFailure(`Could not prepare the reader theme: ${messageOf(error)}`),
+    }),
+    ({ theme }) =>
+      Effect.promise(() =>
+        rm(theme, { recursive: true, force: true }).catch((error: unknown) => {
+          diagnostic(`Could not remove the reader theme ${theme}: ${messageOf(error)}\n`);
+        }),
+      ),
+  );
 
-/** Spawns the engine that builds into `directories`; its IPC settles `ready` with the URL or a failure. */
-function spawnEngine(
-  options: ReaderOptions,
-  directories: BuildDirectories,
-  ready: PromiseWithResolvers<string>,
-): ReaderProcess {
-  return readerProcesses.spawn({
-    cmd: [
-      process.execPath,
-      enginePath,
-      JSON.stringify({
-        input: options.input,
-        port: options.port ?? 4173,
-        ...directories,
-        ...(options.version === undefined ? {} : { version: options.version }),
-      }),
-    ],
-    cwd: options.input.project.root,
-    env: compiledRelease ? { ...process.env, BUN_BE_BUN: "1" } : process.env,
-    stdin: "ignore",
-    stdout: "pipe",
-    stderr: "pipe",
-    ipc(message) {
-      const parsed = readyMessage.safeParse(message);
-      if (parsed.success === false) return;
-      if (parsed.data.type === "ready") ready.resolve(parsed.data.url);
-      else {
-        const error =
-          parsed.data.name === "ReaderConfigurationError"
-            ? new ReaderConfigurationError(parsed.data.message)
-            : parsed.data.name === "ReaderPortInUseError" && parsed.data.port !== undefined
-              ? new ReaderPortInUseError(parsed.data.port)
-              : new Error(parsed.data.message);
-        ready.reject(error);
-      }
-    },
-  });
-}
+/** Resolves once `child` has exited, with its exit code, or 128 for a signal. */
+const exitOf = (child: ChildProcess) =>
+  child.exitCode !== null || child.signalCode !== null
+    ? Effect.succeed(child.exitCode ?? 128)
+    : Effect.callback<number>((resume) => {
+        const onExit = (code: number | null) => resume(Effect.succeed(code ?? 128));
+        child.once("exit", onExit);
+        return Effect.sync(() => child.off("exit", onExit));
+      });
 
 /**
- * Starts one isolated Rspress process with logs separated from Tack's public stdout. The engine
- * loads the corpus itself, and reports a corpus it cannot serve through its startup error.
+ * Starts the engine in its own process, forwarding its output to `diagnostic`. Closing the scope
+ * ends it: SIGTERM, then SIGKILL if it has not exited within five seconds.
  */
-export async function startReader(options: ReaderOptions): Promise<ReaderServer> {
-  options.signal?.throwIfAborted();
-  let stopping = false;
-  const ready = Promise.withResolvers<string>();
-  const diagnostic = options.diagnostic ?? ((message) => process.stderr.write(message));
-  // The server owns the engine's generated theme: the engine can stop without its own cleanup (a
-  // crash, or Rsbuild's forced exit on a signal), so the theme goes once the engine has exited.
-  const directories = await buildDirectories(options.cacheDirectory);
-  const { theme } = directories;
-  const removeTheme = () =>
-    rm(theme, { recursive: true, force: true }).catch((error: unknown) => {
-      diagnostic(
-        `Could not remove the reader theme ${theme}: ${error instanceof Error ? error.message : String(error)}\n`,
-      );
-    });
-  let worker: ReaderProcess;
-  try {
-    // An abort while the theme was created spawns no engine.
-    options.signal?.throwIfAborted();
-    worker = spawnEngine(options, directories, ready);
-  } catch (error) {
-    await removeTheme();
-    throw error;
-  }
-  const forward = async (stream: ReadableStream<Uint8Array>) => {
-    const reader = stream.getReader();
-    const decoder = new TextDecoder();
-    while (true) {
-      const next = await reader.read();
-      if (next.done === true) break;
-      diagnostic(decoder.decode(next.value, { stream: true }));
-    }
-  };
-  const outputs = Promise.all([forward(worker.stdout), forward(worker.stderr)]);
-  const closed = worker.exited.then(async (code) => {
-    await outputs;
-    await removeTheme();
-    if (stopping === false) {
-      const error = new Error(`Reader engine stopped (exit ${code}).`);
-      ready.reject(error);
-      throw error;
+const engineProcess = (
+  options: ReaderOptions,
+  directories: BuildDirectories,
+  diagnostic: (message: string) => void,
+) =>
+  Effect.acquireRelease(
+    Effect.try({
+      try: () => {
+        const child = spawn(process.execPath, [readerEngine.entry], {
+          cwd: options.input.project.root,
+          env: compiledRelease ? { ...process.env, BUN_BE_BUN: "1" } : process.env,
+          stdio: ["ignore", "pipe", "pipe", "ipc"],
+          serialization: "json",
+        });
+        const forward = (chunk: Buffer) => diagnostic(chunk.toString());
+        child.stdout?.on("data", forward);
+        child.stderr?.on("data", forward);
+        // A spawn failure reaches the session through the channel, as an exit before readiness.
+        child.on("error", (error) => diagnostic(`${messageOf(error)}\n`));
+        return { child, directories };
+      },
+      catch: (error) => engineFailure(`Could not start the reader engine: ${messageOf(error)}`),
+    }),
+    ({ child }) =>
+      Effect.gen(function* () {
+        if (child.exitCode === null && child.signalCode === null) child.kill("SIGTERM");
+        yield* exitOf(child).pipe(
+          Effect.timeout("5 seconds"),
+          Effect.catch(() =>
+            Effect.sync(() => child.kill("SIGKILL")).pipe(Effect.andThen(exitOf(child))),
+          ),
+        );
+      }),
+  );
+
+/** Opens `url` in the operator's browser, or says to open it when that is not possible. */
+const openBrowser = (url: string, diagnostic: (message: string) => void) =>
+  Effect.sync(() => {
+    const command =
+      process.platform === "darwin"
+        ? (["open", url] as const)
+        : process.platform === "win32"
+          ? (["cmd", "/c", "start", "", url] as const)
+          : (["xdg-open", url] as const);
+    try {
+      const browser = readerProcesses.spawn({
+        cmd: command,
+        stdin: "ignore",
+        stdout: "ignore",
+        stderr: "ignore",
+      });
+      void browser.exited.then((code) => {
+        if (code !== 0) diagnostic(`Open ${url} in your browser.\n`);
+      });
+    } catch {
+      diagnostic(`Open ${url} in your browser.\n`);
     }
   });
-  void closed.catch(() => undefined);
-  let closing: Promise<void> | undefined;
-  const close = () =>
-    (closing ??= (async () => {
-      stopping = true;
-      options.signal?.removeEventListener("abort", abort);
-      worker.kill("SIGTERM");
-      await worker.exited;
-      await outputs;
-      // The exit outcome is observed through closed; cleanup still waits for its settlement.
-      await closed.catch(() => undefined);
-    })());
-  const abort = () => {
-    void close();
-    ready.reject(
-      options.signal?.reason ?? new DOMException("Reader startup interrupted.", "AbortError"),
+
+/**
+ * Starts one isolated Rspress process with logs separated from Tack's public stdout, and asks it
+ * through `ReaderEngineRpcs` to build and serve the project. The engine loads the corpus itself and
+ * reports a corpus it cannot serve as `ReaderEngineStartError`. Closing the scope ends the engine,
+ * then removes its theme.
+ */
+export const startReader = Effect.fn("reader.startReader")(function* (options: ReaderOptions) {
+  const diagnostic = options.diagnostic ?? ((message) => process.stderr.write(message));
+  // The theme is released after the engine: the engine can stop without its own cleanup (a crash,
+  // or Rsbuild's forced exit on a signal), so the theme goes once the engine has exited.
+  const directories = yield* buildDirectories(options.cacheDirectory, diagnostic);
+  const { child } = yield* engineProcess(options, directories, diagnostic);
+  const stopped = yield* Deferred.make<number>();
+  yield* exitOf(child).pipe(
+    Effect.flatMap((code) => Deferred.succeed(stopped, code)),
+    Effect.forkScoped,
+  );
+  // The protocol lives as long as the session: its listeners go when the scope closes.
+  const protocol = yield* engineClientProtocol(child);
+  const client = yield* RpcClient.make(ReaderEngineRpcs).pipe(
+    Effect.provideService(RpcClient.Protocol, protocol),
+  );
+  // The engine's own log lines arrive until it ends; a closed channel only ends the stream.
+  yield* client.Diagnostics().pipe(
+    Stream.runForEach((line) => Effect.sync(() => diagnostic(`${line}\n`))),
+    Effect.ignore,
+    Effect.forkScoped,
+  );
+  const { url } = yield* client
+    .Start({
+      input: options.input,
+      port: options.port ?? 4173,
+      ...directories,
+      ...(options.version === undefined ? {} : { version: options.version }),
+    })
+    .pipe(
+      Effect.catchTag("RpcClientError", (error) => Effect.fail(engineFailure(error.message))),
+      Effect.timeoutOrElse({
+        duration: readerEngine.deadline,
+        orElse: () =>
+          Effect.fail(
+            engineFailure(
+              `Reader engine did not become ready within ${readerEngine.deadline / 1000} seconds.`,
+            ),
+          ),
+      }),
     );
-  };
-  options.signal?.addEventListener("abort", abort, { once: true });
-  const timer = setTimeout(() => {
-    ready.reject(new Error("Reader engine did not become ready within 60 seconds."));
-    void close();
-  }, 60_000);
-  timer.unref();
-  try {
-    const url = await ready.promise;
-    if (options.open !== false) {
-      try {
-        const command =
-          process.platform === "darwin"
-            ? (["open", url] as const)
-            : process.platform === "win32"
-              ? (["cmd", "/c", "start", "", url] as const)
-              : (["xdg-open", url] as const);
-        const browser = readerProcesses.spawn({
-          cmd: command,
-          stdin: "ignore",
-          stdout: "ignore",
-          stderr: "ignore",
-        });
-        void browser.exited.then((code) => {
-          if (code !== 0) diagnostic(`Open ${url} in your browser.\n`);
-        });
-      } catch {
-        diagnostic(`Open ${url} in your browser.\n`);
-      }
-    }
-    return {
-      url,
-      close,
-      closed,
-    };
-  } catch (error) {
-    try {
-      await close();
-    } catch (cleanupError) {
-      // oxlint-disable-next-line eslint/preserve-caught-error -- AggregateError retains both failures; the startup failure remains the primary cause.
-      throw new AggregateError([error, cleanupError], "Reader startup and cleanup failed.", {
-        cause: error,
-      });
-    }
-    throw error;
-  } finally {
-    clearTimeout(timer);
-  }
-}
+  if (options.open !== false) yield* openBrowser(url, diagnostic);
+  return {
+    url,
+    closed: Deferred.await(stopped).pipe(
+      Effect.flatMap((code) => Effect.fail(engineFailure(`Reader engine stopped (exit ${code}).`))),
+    ),
+  } satisfies ReaderSession;
+});

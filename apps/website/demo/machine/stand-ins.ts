@@ -14,7 +14,7 @@ import {
   Reader,
   ReaderCorpus,
   ReaderSearchError,
-  ReaderStartupError,
+  ReaderEngineStartError,
   RunHistory,
 } from "@tackup/cli/core";
 
@@ -26,7 +26,7 @@ export const unavailableMessage = (capability: string) =>
 export const unavailableReader = {
   start: () =>
     Effect.fail(
-      new ReaderStartupError({
+      new ReaderEngineStartError({
         kind: "engine",
         message: unavailableMessage("The docs reader"),
       }),

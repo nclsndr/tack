@@ -51,7 +51,7 @@ import { SourceAddRequestError } from "../src/features/sources/source-scaffold.t
 import { ExecutionError } from "../src/services/execution-platform.ts";
 import { GitCommandError, GitOutputParseError } from "../src/services/git.ts";
 import { ImportFetchError } from "../src/services/import-remote.ts";
-import { ReaderStartupError } from "../src/services/reader.ts";
+import { ReaderEngineStartError } from "@tackup/definitions";
 import { FigureCheckError, ReaderSearchError } from "../src/services/reader-corpus.ts";
 import {
   StateBusyError,
@@ -505,7 +505,7 @@ const cases: ReadonlyArray<Case> = [
     message: "Corpus unreadable.",
   },
   {
-    error: new ReaderStartupError({ kind: "port-in-use", message: "Port 4321 is in use." }),
+    error: new ReaderEngineStartError({ kind: "port-in-use", message: "Port 4321 is in use." }),
     classification: "domain",
     code: "reader-port-in-use",
     message: "Port 4321 is in use.",

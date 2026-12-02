@@ -4,7 +4,9 @@ import { mkdtemp, mkdir, writeFile, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createServer } from "node:net";
-import { startReader as startProjectReader } from "./server.ts";
+import { Effect, Fiber } from "effect";
+import { startReader as startScopedReader } from "./server.ts";
+import { runReader as startProjectReader } from "./server.test-support.ts";
 import type { ReaderProjectInput } from "./types.ts";
 const configuration = {
   version: 1,
@@ -83,7 +85,6 @@ function startReader(options: {
   port?: number;
   open?: boolean;
   diagnostic?: (message: string) => void;
-  signal?: AbortSignal;
 }) {
   const { worktree, ...rest } = options;
   return startProjectReader({ input: readerInput(worktree), ...rest });
@@ -109,7 +110,8 @@ describe("foreground reader server", () => {
           diagnostic: (text) => diagnostics.push(text),
         }),
       ).rejects.toMatchObject({
-        name: "ReaderPortInUseError",
+        _tag: "ReaderEngineStartError",
+        kind: "port-in-use",
         port: address.port,
         message: expect.stringContaining(`Reader port ${address.port} is already in use.`),
       });
@@ -613,31 +615,36 @@ describe("foreground reader server", () => {
       await server.close();
     }
   }, 30000);
-  it.each(["before startup", "during setup"])(
-    "honors an abort %s without spawning an engine",
-    async (timing) => {
-      const root = await fixture();
-      const controller = new AbortController();
-      const spawn = vi.spyOn(Bun, "spawn");
-      if (timing === "before startup") controller.abort();
-      const pending = startReader({
-        worktree: root,
-        port: 0,
-        open: false,
-        signal: controller.signal,
-        diagnostic: () => undefined,
+  it("ends the engine and removes its theme when the start is interrupted", async () => {
+    const root = await fixture();
+    const cache = await mkdtemp(join(tmpdir(), "tack-reader-cache-"));
+    const fiber = Effect.runFork(
+      Effect.scoped(
+        startScopedReader({
+          input: readerInput(root),
+          cacheDirectory: cache,
+          port: 0,
+          open: false,
+          diagnostic: () => undefined,
+        }),
+      ),
+    );
+    try {
+      await vi.waitFor(
+        async () => expect(await readFile(join(cache, "theme", "index.tsx"))).toBeDefined(),
+        {
+          timeout: 20000,
+          interval: 50,
+        },
+      );
+      await Effect.runPromise(Fiber.interrupt(fiber));
+      await expect(readFile(join(cache, "theme", "index.tsx"))).rejects.toMatchObject({
+        code: "ENOENT",
       });
-      if (timing === "during setup") controller.abort();
-      try {
-        await expect(pending).rejects.toMatchObject({ name: "AbortError" });
-        expect(spawn).not.toHaveBeenCalled();
-      } finally {
-        await (await pending.catch(() => undefined))?.close();
-        spawn.mockRestore();
-      }
-    },
-    30000,
-  );
+    } finally {
+      await rm(cache, { recursive: true, force: true });
+    }
+  }, 30000);
   it("waits for complete shutdown on every concurrent close call", async () => {
     const root = await fixture();
     const server = await startReader({

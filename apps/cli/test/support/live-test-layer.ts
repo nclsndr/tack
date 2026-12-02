@@ -12,7 +12,7 @@ import { BundleScannerLive } from "../../src/platform/bundles/bundle-scanner.ts"
 import { CompressionLive } from "../../src/platform/compression/compression.ts";
 import { InstallationLive } from "../../src/platform/installation/installation.ts";
 import { Reader } from "../../src/services/reader.ts";
-import { ReaderCorpusLive } from "../../src/platform/reader/search.ts";
+import { ReaderCorpusLive } from "../../src/bootstrap/reader-layers.ts";
 import { ExecutionWorker } from "../../src/services/execution-platform.ts";
 import { RunHistoryLive } from "../../src/platform/execution/execution-platform.ts";
 import { StateStore } from "../../src/services/state-store.ts";

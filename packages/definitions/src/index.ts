@@ -8,6 +8,12 @@ export {
   ProjectSlicesSchema,
 } from "./extensions.ts";
 export {
+  ReaderEngineRpcs,
+  ReaderEngineStartError,
+  ReaderEngineStartSchema,
+  ReaderProjectInputSchema,
+} from "./reader-engine.ts";
+export {
   type AnyCommandSpec,
   booleanFlag,
   type CommandHelp,

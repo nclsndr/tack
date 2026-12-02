@@ -22,7 +22,8 @@ export { executionError, ExecutionWorker, RunHistory } from "../services/executi
 export { Git, GitCommandError, type GitService } from "../services/git.ts";
 export { defaultImportLimits, ImportFetchError, ImportRemote } from "../services/import-remote.ts";
 export { Installation } from "../services/installation.ts";
-export { Reader, ReaderStartupError } from "../services/reader.ts";
+export { Reader } from "../services/reader.ts";
+export { ReaderEngineStartError } from "@tackup/definitions";
 export { FigureCheckError, ReaderCorpus, ReaderSearchError } from "../services/reader-corpus.ts";
 
 type Cli = ReturnType<typeof runCli>;

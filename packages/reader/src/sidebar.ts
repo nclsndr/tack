@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { Result, Schema } from "effect";
 
 /** Sidebar widths in CSS pixels; `step` is one keyboard adjustment. */
 export const sidebarWidths = { min: 220, initial: 284, max: 624, step: 16 } as const;
@@ -8,7 +8,9 @@ export type SidebarLayout = { width: number; hidden: boolean };
 export const initialSidebar: SidebarLayout = { width: sidebarWidths.initial, hidden: false };
 
 const storageKey = "tack-reader:sidebar";
-const storedLayout = z.object({ width: z.number(), hidden: z.boolean() });
+const decodeStoredLayout = Schema.decodeUnknownResult(
+  Schema.Struct({ width: Schema.Finite, hidden: Schema.Boolean }),
+);
 
 /** Keeps a requested width inside the range where the index and the sheet both stay readable. */
 export function clampSidebarWidth(width: number): number {
@@ -38,9 +40,9 @@ export function keyedSidebarWidth(width: number, key: string): number | undefine
 /** Restores the browser's saved sidebar layout, or the initial layout when none is readable. */
 export function loadSidebarLayout(storage: () => Pick<Storage, "getItem">): SidebarLayout {
   try {
-    const parsed = storedLayout.safeParse(JSON.parse(storage().getItem(storageKey) ?? "null"));
-    if (parsed.success === false) return initialSidebar;
-    return { width: clampSidebarWidth(parsed.data.width), hidden: parsed.data.hidden };
+    const parsed = decodeStoredLayout(JSON.parse(storage().getItem(storageKey) ?? "null"));
+    if (Result.isFailure(parsed) === true) return initialSidebar;
+    return { width: clampSidebarWidth(parsed.success.width), hidden: parsed.success.hidden };
   } catch {
     return initialSidebar;
   }

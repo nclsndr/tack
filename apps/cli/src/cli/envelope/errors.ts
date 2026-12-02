@@ -1,3 +1,4 @@
+import type { ReaderEngineStartError } from "@tackup/definitions";
 import { BundleError } from "../../domain/bundles/bundle-error.ts";
 import type { FixedProfileError } from "../../domain/profiles/profile-application.ts";
 import { Predicate, Schema } from "effect";
@@ -46,7 +47,6 @@ import type { ImportError } from "../../features/imports/import-error.ts";
 import type { ExecutionError } from "../../services/execution-platform.ts";
 import type { ImportFetchError } from "../../services/import-remote.ts";
 import type { GitCommandError, GitOutputParseError } from "../../services/git.ts";
-import type { ReaderStartupError } from "../../services/reader.ts";
 import type { FigureCheckError, ReaderSearchError } from "../../services/reader-corpus.ts";
 import type {
   StateBusyError,
@@ -110,7 +110,7 @@ export type HostFailure =
   | ProjectValidationError
   | FigureCheckError
   | ReaderSearchError
-  | ReaderStartupError
+  | ReaderEngineStartError
   | ResourceReferenceError
   | RemovalProjectNotFoundError
   | RemovalRootNotFoundError
@@ -368,7 +368,7 @@ export const errorRegistry: ErrorRegistry = {
       error.kind === "configuration" ? "reader-configuration" : "reader-search-read",
     details: false,
   },
-  ReaderStartupError: {
+  ReaderEngineStartError: {
     classification: (error) =>
       error.kind === "configuration" ? "invalid-configuration" : "domain",
     code: (error) =>

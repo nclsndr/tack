@@ -1,6 +1,6 @@
 import { realpath } from "node:fs/promises";
 import { isAbsolute, relative, resolve, sep } from "node:path";
-import { z } from "zod";
+import { Result, Schema } from "effect";
 import {
   defaultReaderConfig,
   readReaderYaml,
@@ -9,56 +9,72 @@ import {
 } from "./config.ts";
 import type { ReaderResource } from "./types.ts";
 
-const partialConfig = z.strictObject({
-  version: z.literal(1).optional(),
-  content: z
-    .array(
-      z.strictObject({
-        root: z.string(),
-        include: z.array(z.string()).optional(),
-        exclude: z.array(z.string()).optional(),
+const names = Schema.Array(Schema.String);
+/** Settings that complete the defaults; every object is strict, and every problem is reported. */
+const decodePartialConfig = Schema.decodeUnknownResult(
+  Schema.Struct({
+    version: Schema.optional(Schema.Literal(1)),
+    content: Schema.optional(
+      Schema.Array(
+        Schema.Struct({
+          root: Schema.String,
+          include: Schema.optional(names),
+          exclude: Schema.optional(names),
+        }),
+      ),
+    ),
+    navigation: Schema.optional(
+      Schema.Struct({
+        preset: Schema.optional(Schema.Literal("folders")),
+        module: Schema.optional(Schema.String),
+        archive: Schema.optional(names),
       }),
-    )
-    .optional(),
-  navigation: z
-    .strictObject({
-      preset: z.literal("folders").optional(),
-      module: z.string().optional(),
-      archive: z.array(z.string()).optional(),
-    })
-    .optional(),
-  layouts: z
-    .strictObject({ preset: z.literal("reader").optional(), module: z.string().optional() })
-    .optional(),
-  components: z
-    .strictObject({ preset: z.literal("standard").optional(), module: z.string().optional() })
-    .optional(),
-  metadata: z
-    .strictObject({
-      preset: z.literal("working-docs").optional(),
-      types: z.array(z.string()).optional(),
-      statuses: z.array(z.string()).optional(),
-      tags: z.array(z.string()).optional(),
-    })
-    .optional(),
-});
+    ),
+    layouts: Schema.optional(
+      Schema.Struct({
+        preset: Schema.optional(Schema.Literal("reader")),
+        module: Schema.optional(Schema.String),
+      }),
+    ),
+    components: Schema.optional(
+      Schema.Struct({
+        preset: Schema.optional(Schema.Literal("standard")),
+        module: Schema.optional(Schema.String),
+      }),
+    ),
+    metadata: Schema.optional(
+      Schema.Struct({
+        preset: Schema.optional(Schema.Literal("working-docs")),
+        types: Schema.optional(names),
+        statuses: Schema.optional(names),
+        tags: Schema.optional(names),
+      }),
+    ),
+  }),
+  { errors: "all", onExcessProperty: "error" },
+);
 
-const sourceDeclaration = z.object({
-  version: z.literal(1),
-  docs: z.array(z.unknown()),
-});
-const docsDeclaration = z.object({ name: z.string(), reader: z.unknown().optional() });
-const yamlLink = z
-  .string()
-  .min(1)
-  .refine(
-    (value) =>
+const decodeSourceDeclaration = Schema.decodeUnknownResult(
+  Schema.Struct({ version: Schema.Literal(1), docs: Schema.Array(Schema.Unknown) }),
+  { errors: "all" },
+);
+const decodeDocsDeclaration = Schema.decodeUnknownResult(
+  Schema.Struct({ name: Schema.String, reader: Schema.optional(Schema.Unknown) }),
+);
+const decodeYamlLink = Schema.decodeUnknownResult(
+  Schema.String.check(
+    Schema.isMinLength(1),
+    Schema.makeFilter((value) =>
       isAbsolute(value) === false &&
       value.includes("\\") === false &&
       value.split("/").every((part) => part.length > 0 && part !== ".." && part !== ".") &&
-      /\.ya?ml$/.test(value),
-    "Reader links must be source-relative .yaml or .yml paths without traversal.",
-  );
+      /\.ya?ml$/.test(value)
+        ? []
+        : ["Reader links must be source-relative .yaml or .yml paths without traversal."],
+    ),
+  ),
+  { errors: "all" },
+);
 
 async function sourcePath(source: string, path: string) {
   const absolute = resolve(source, path);
@@ -76,13 +92,13 @@ async function sourcePath(source: string, path: string) {
 
 /** The docs entries of a declaration, each with its name and reader settings. */
 function docsEntries(value: unknown, path: string) {
-  const declaration = sourceDeclaration.safeParse(value);
-  if (declaration.success === false) {
-    throw new ReaderConfigurationError(`${path}: ${declaration.error.message}`);
+  const declaration = decodeSourceDeclaration(value);
+  if (Result.isFailure(declaration) === true) {
+    throw new ReaderConfigurationError(`${path}: ${declaration.failure.message}`);
   }
-  return declaration.data.docs.flatMap((item) => {
-    const parsed = docsDeclaration.safeParse(item);
-    return parsed.success === true ? [parsed.data] : [];
+  return declaration.success.docs.flatMap((item) => {
+    const parsed = decodeDocsDeclaration(item);
+    return Result.isSuccess(parsed) === true ? [parsed.success] : [];
   });
 }
 
@@ -106,11 +122,11 @@ async function readSettings(resource: ReaderResource, source: string) {
   }
   if (entry.reader === undefined) return undefined;
   if (typeof entry.reader !== "string") return { value: entry.reader, path };
-  const link = yamlLink.safeParse(entry.reader);
-  if (link.success === false) {
-    throw new ReaderConfigurationError(`${path}: ${link.error.message}`);
+  const link = decodeYamlLink(entry.reader);
+  if (Result.isFailure(link) === true) {
+    throw new ReaderConfigurationError(`${path}: ${link.failure.message}`);
   }
-  const linked = await sourcePath(source, link.data);
+  const linked = await sourcePath(source, link.success);
   return { value: await readReaderYaml(linked), path: linked };
 }
 
@@ -123,11 +139,11 @@ export async function loadResourceConfig(
   const defaults = defaultReaderConfig(source, directory);
   const settings = await readSettings(resource, source);
   if (settings === undefined) return { config: defaults, validateMetadata: false };
-  const parsed = partialConfig.safeParse(settings.value);
-  if (parsed.success === false) {
-    throw new ReaderConfigurationError(`${settings.path}: ${parsed.error.message}`);
+  const parsed = decodePartialConfig(settings.value);
+  if (Result.isFailure(parsed) === true) {
+    throw new ReaderConfigurationError(`${settings.path}: ${parsed.failure.message}`);
   }
-  const custom = parsed.data;
+  const custom = parsed.success;
   const customize = <Preset extends string>(
     entry: { preset?: Preset | undefined; module?: string | undefined } | undefined,
     preset: Preset,

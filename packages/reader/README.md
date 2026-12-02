@@ -114,15 +114,27 @@ resource name, physical source path, paths, metadata, and authored readable text
 by weighted title, heading, and body matches. Ties are ordered by resource-relative path, then resource identity. See [search implementation](src/search.ts) and the
 [search reference](https://tackup.dev/docs/reference/docs#search) for flags, limits, and result fields.
 
-The public server API is project-oriented:
+The server API is project-oriented and runs in Effect. `startReader` is scoped: it starts the
+engine in a process of its own, asks it to serve the project through `ReaderEngineRpcs` (in
+`@tackup/definitions`), and closing its scope ends the engine, then removes its theme.
 
 ```ts
+import { Effect } from "effect";
 import { startReader } from "@tackup/reader/server";
-await startReader({ input, port: 0, open: false });
+
+Effect.scoped(
+  Effect.gen(function* () {
+    const { url, closed } = yield* startReader({ input, port: 0, open: false });
+    // `closed` fails with `ReaderEngineStartError` once the engine stops on its own.
+    return yield* closed;
+  }),
+);
 ```
 
 `input` is a required `ReaderProjectInput`; command-line fallback belongs to the backend that
-resolves registered project state.
+resolves registered project state. A refused start fails with `ReaderEngineStartError`, whose `kind`
+is `configuration`, `port-in-use` or `engine`. `@tackup/reader/corpus` loads a project's saved docs
+for search and checks figures as Effects; `@tackup/reader/errors` holds their typed errors.
 
 ## Develop with the example docs
 

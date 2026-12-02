@@ -1,8 +1,9 @@
-import { Context, Effect, Schema } from "effect";
+import type { ReaderEngineStartError } from "@tackup/definitions";
+import { Context, type Effect, type Scope } from "effect";
 import type { ReaderProjectInput } from "@tackup/reader/search-core";
 
 /** One resolved worktree reader startup request. */
-export type ReaderOptions = {
+type ReaderOptions = {
   readonly input: ReaderProjectInput;
   /** The project's reader cache, which this session holds; without it the reader builds cold. */
   readonly cacheDirectory?: string;
@@ -10,25 +11,20 @@ export type ReaderOptions = {
   readonly open: boolean;
 };
 
-/** A live reader resource released when its foreground command stops. */
+/**
+ * A started reader: its URL, and an effect that fails once the engine stops on its own. Closing the
+ * scope it was started in ends the engine.
+ */
 type ReaderSession = {
   readonly url: string;
-  readonly close: Effect.Effect<void>;
-  readonly closed?: Effect.Effect<void, ReaderStartupError>;
+  readonly closed: Effect.Effect<never, ReaderEngineStartError>;
 };
-
-/** An actionable startup error safe for the CLI's public diagnostics. */
-export class ReaderStartupError extends Schema.TaggedError<ReaderStartupError>()(
-  "ReaderStartupError",
-  {
-    kind: Schema.Literals(["configuration", "port-in-use", "engine"]),
-    message: Schema.String,
-  },
-) {}
 
 /** Replaces the reader server lifecycle in host tests. */
 export type ReaderService = {
-  readonly start: (options: ReaderOptions) => Effect.Effect<ReaderSession, ReaderStartupError>;
+  readonly start: (
+    options: ReaderOptions,
+  ) => Effect.Effect<ReaderSession, ReaderEngineStartError, Scope.Scope>;
 };
 
 /** Local document reader capability. */

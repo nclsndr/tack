@@ -35,28 +35,20 @@ export const docsReaderRoutes: RoutesFor<"docs-icons" | "docs-search" | "docs-se
         );
         const reader = yield* Reader;
         const terminal = yield* TerminalContext;
-        const session = yield* Effect.acquireRelease(
-          reader.start({
-            input,
-            ...(cacheDirectory === undefined ? {} : { cacheDirectory }),
-            open: invocation.open ?? interactiveAllowed(terminal),
-            ...(invocation.port === undefined ? {} : { port: invocation.port }),
-          }),
-          (started) => started.close,
-          { interruptible: true },
-        );
+        // The session ends with the route's scope, after the engine and before the cache is released.
+        const session = yield* reader.start({
+          input,
+          ...(cacheDirectory === undefined ? {} : { cacheDirectory }),
+          open: invocation.open ?? interactiveAllowed(terminal),
+          ...(invocation.port === undefined ? {} : { port: invocation.port }),
+        });
         return {
           outcome: resultAs("docs-serve")({
             url: session.url,
             project: input.project,
           }),
           // Startup success reports readiness; a later engine failure uses stderr and the exit.
-          serve: (session.closed ?? Effect.never).pipe(
-            Effect.matchEffect({
-              onFailure: (error) => stopped(error.message),
-              onSuccess: () => stopped("The reader engine stopped unexpectedly."),
-            }),
-          ),
+          serve: session.closed.pipe(Effect.catch((error) => stopped(error.message))),
         } satisfies ForegroundSession;
       }),
   },
