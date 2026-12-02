@@ -121,6 +121,8 @@ await build({
     __TACK_PACKAGE__: JSON.stringify(packageName),
     __TACK_BUILD_INFO__: JSON.stringify({ commit, ahead }),
     __TACK_READER_DIR__: JSON.stringify("./reader/"),
+    // The package carries the docs reader in dist/reader until the reader ships as @tackup/docs.
+    __TACK_BUNDLED_PAYLOADS__: JSON.stringify(["@tackup/docs"]),
     __TACK_READER_ENTRY_EXTENSION__: JSON.stringify(".js"),
     __TACK_SCRIPT_API__: JSON.stringify("./script.js"),
     __TACK_SCRIPT_LOADER__: JSON.stringify("./script-loader.js"),
