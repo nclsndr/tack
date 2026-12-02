@@ -1,4 +1,6 @@
+import { extensionIds } from "@tackup/definitions";
 import { expect, it } from "vitest";
+import type { AgentAdapterId } from "../agents/agent-adapter-schema.ts";
 import type { ProfileApplication } from "../state/profile-application-schema.ts";
 import { profileDelivery } from "./profile-delivery.ts";
 
@@ -16,17 +18,38 @@ const application = (
   targets: ["/work/demo"],
 });
 
+/** A machine with these adapters and every extension enabled. */
+const on = (enabledAdapters: ReadonlyArray<AgentAdapterId>) => ({
+  enabledAdapters,
+  enabledExtensions: extensionIds,
+});
+
+it("keeps the members of an extension that is off, and says nothing uses them", () => {
+  const docs = { kind: "docs", name: "guide", sourceRegistrationId: source } as const;
+  const script = { kind: "script", name: "report", sourceRegistrationId: source } as const;
+  const project = application({ _tag: "project", projectName: "demo" }, [docs, script]);
+  expect(profileDelivery(project, { enabledAdapters: ["codex"] })).toEqual({
+    issues: [],
+    notes: [
+      `docs ${source}:guide: kept in the profile, unused while the docs extension is off`,
+      `script ${source}:report: kept in the profile, unused while the scripts extension is off`,
+    ],
+    skipped: [],
+    incomplete: false,
+  });
+});
+
 it("marks docs in a user profile as blocked because docs need a project", () => {
   const docs = { kind: "docs", name: "guide", sourceRegistrationId: source } as const;
 
-  expect(profileDelivery(application({ _tag: "user" }, [docs]), ["codex"])).toEqual({
+  expect(profileDelivery(application({ _tag: "user" }, [docs]), on(["codex"]))).toEqual({
     issues: [`docs ${source}:guide: blocked, docs require a project target`],
     notes: [`docs ${source}:guide: blocked, docs require a project target`],
     skipped: [],
     incomplete: true,
   });
   expect(
-    profileDelivery(application({ _tag: "project", projectName: "demo" }, [docs]), ["codex"]),
+    profileDelivery(application({ _tag: "project", projectName: "demo" }, [docs]), on(["codex"])),
   ).toEqual({
     issues: [],
     notes: [`docs ${source}:guide: project docs mounts`],
@@ -43,7 +66,7 @@ it("skips a member for an agent that cannot take its kind, without making delive
       ...application({ _tag: "project", projectName: "demo" }, [skill, command]),
       targets: ["/work/demo", "/work/demo-worktree"],
     },
-    ["claude", "cursor"],
+    on(["claude", "cursor"]),
   );
 
   expect(delivery).toMatchObject({ issues: [], incomplete: false });
@@ -67,7 +90,7 @@ it("marks a linkable resource incomplete when no adapter is enabled", () => {
   const skill = { kind: "skill", name: "review", sourceRegistrationId: source } as const;
 
   expect(
-    profileDelivery(application({ _tag: "project", projectName: "demo" }, [skill]), []),
+    profileDelivery(application({ _tag: "project", projectName: "demo" }, [skill]), on([])),
   ).toEqual({
     issues: [`skill ${source}:review: no enabled adapter`],
     notes: [`skill ${source}:review: no enabled adapter`],

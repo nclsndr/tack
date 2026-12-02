@@ -2,7 +2,7 @@ import { fakeGit } from "#test/support/fake-git.ts";
 import { decodeEnvelope } from "#test/support/envelope.ts";
 import { runHost } from "#test/support/host-runner.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
-import { skillText, write } from "#test/support/source-tree.ts";
+import { skillText, write, writeUnder } from "#test/support/source-tree.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
 
@@ -158,6 +158,48 @@ it.layer(LiveTestLayer)("an extension a source needs while it is off", (test) =>
       expect(on.result).toMatchObject({
         checks: [{ kind: "docs", path: page, details: expect.arrayContaining(["Figures (0)"]) }],
       });
+    }),
+  );
+
+  test.effect("warns in the text and the preview of a profile whose docs stay unused", () =>
+    Effect.gen(function* () {
+      const path = yield* Path.Path;
+      const { root, team, projectRoot, git, tack } = yield* fixture;
+      const writeTeam = writeUnder(team);
+      yield* writeTeam(
+        "tack.yaml",
+        "version: 1\nname: team\nskills:\n  - path: skills\ndocs:\n  - name: handbook\n    path: notes\nprofiles:\n  - name: ci\n    path: ci.yaml\nbundle-support:\n  - {kind: docs, name: handbook, complete: true, files: [], prerequisites: []}\n",
+      );
+      yield* writeTeam("ci.yaml", "version: 1\nname: ci\nmembers: [review, handbook]\n");
+      const target = ["--project", "app", "--target-root", projectRoot, "--force"];
+      const text = (arguments_: ReadonlyArray<string>, state: string) =>
+        runHost({
+          args: ["--state-dir", path.join(root, state), ...arguments_],
+          git,
+          env: { HOME: root, NO_COLOR: "1" },
+        }).pipe(Effect.map(({ stdout }) => stdout));
+      yield* tack(["init"]);
+      yield* tack(["source", "add", team, "--apply"]);
+      yield* tack(["project", "add", "app", "--repository-cwd", projectRoot, "--apply"]);
+      const applied = yield* text(["profile", "apply", "team:ci", ...target], "state");
+      expect(applied).toContain("extension-needed");
+      expect(applied).toContain("unused while the docs extension is off");
+
+      const file = path.join(root, "ci.tar.gz");
+      expect((yield* tack(["profile", "export", "team:ci", file, "--apply"])).status).toBe(
+        "success",
+      );
+      // A state with no source: only the bundle says what it would need.
+      const bundle = ["profile", "apply-bundle", file, ...target];
+      yield* text(["init"], "fresh");
+      yield* text(["project", "add", "app", "--repository-cwd", projectRoot, "--apply"], "fresh");
+      const preview = decodeEnvelope(yield* text(["--json", ...bundle], "fresh"));
+      const [previewed] = needsOf(preview);
+      expect(previewed).toMatchObject({ details: { extension: "docs", kinds: ["docs"] } });
+      expect(yield* text(bundle, "fresh")).toContain("extension-needed");
+      // The preview names the source as the application registers it.
+      const done = decodeEnvelope(yield* text(["--json", ...bundle, "--apply"], "fresh"));
+      expect(needsOf(done)).toEqual([previewed]);
     }),
   );
 

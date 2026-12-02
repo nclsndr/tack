@@ -37,7 +37,7 @@ export const profileFixture = Effect.gen(function* () {
     ...state,
     data: {
       ...state.data,
-      enabledExtensions: ["docs"],
+      enabledExtensions: ["docs", "scripts"],
       enabledAdapters: ["codex"],
       projects: [{ name: "ci", gitCommonDirectory: path.join(root, "git"), roots: [project] }],
     },

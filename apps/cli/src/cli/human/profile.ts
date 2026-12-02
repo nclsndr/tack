@@ -18,7 +18,7 @@ import {
 } from "../../domain/reconciliation/reconciliation-schema.ts";
 import { unitSections } from "./plan.ts";
 import { docsRows } from "./removal-rows.ts";
-import { addressText, headerLines, sections } from "./view.ts";
+import { addressText, diagnosticLines, headerLines, sections } from "./view.ts";
 
 /**
  * A delivery note with the member it opens with named by its shortest reference, as every other
@@ -211,6 +211,7 @@ export const renderProfileApply: HumanView<"profile-apply" | "profile-apply-bund
     ...skippedSections(report.delivery.skipped, members, report.targets, style),
     ...deliverySections(envelope, style),
     report.findings.map((finding) => `${finding.code}: ${finding.message}`),
+    diagnosticLines(envelope.diagnostics, style),
     [
       "Ambient user instructions and release-owned skills remain outside this target's profile control.",
     ],

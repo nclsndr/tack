@@ -196,7 +196,7 @@ export const planProfileApply = Effect.fnUntraced(function* (
       plan.actions.map((action) => `docs ${action.action}: ${action.evidence.destinationPath}`),
     ),
   ];
-  const delivery = profileDelivery(application, snapshot.state.data.enabledAdapters);
+  const delivery = profileDelivery(application, snapshot.state.data);
   return {
     ...base,
     direct: inventory.direct,

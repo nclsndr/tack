@@ -130,7 +130,10 @@ export const prepareReconciliation = Effect.fnUntraced(function* (
   });
   const deliveryCauses = selectedNamespaces.flatMap((selected): ReadonlyArray<PartialCause> => {
     if (selected.application === undefined) return [];
-    const delivery = profileDelivery(selected.application, enabledAdapters);
+    const delivery = profileDelivery(selected.application, {
+      enabledAdapters,
+      enabledExtensions: state.data.enabledExtensions,
+    });
     return delivery.incomplete === true
       ? [
           {

@@ -46,7 +46,10 @@ export const extensionNeedsOf = (
         ];
   });
 
-/** The inferred need of each off extension from a catalog's healthy sources and their labels. */
+/**
+ * The inferred need of each off extension from a catalog's healthy sources and their labels, and
+ * from the resources `also` names, which a preview would register.
+ */
 export const extensionNeeds = (
   catalog: {
     readonly entries: ReadonlyArray<{
@@ -58,14 +61,18 @@ export const extensionNeeds = (
     }>;
   },
   enabled: ReadonlyArray<ExtensionId>,
+  also: ReadonlyArray<DeclaredKind> = [],
 ): ReadonlyArray<ExtensionNeed> => {
   const labelOf = (id: string) =>
     catalog.sources?.find((source) => source.registration.id === id)?.label ?? id;
   return extensionNeedsOf(
-    catalog.entries.map((entry) => ({
-      source: labelOf(entry.address.sourceRegistrationId),
-      kind: entry.address.kind,
-    })),
+    [
+      ...catalog.entries.map((entry) => ({
+        source: labelOf(entry.address.sourceRegistrationId),
+        kind: entry.address.kind,
+      })),
+      ...also,
+    ],
     enabled,
   );
 };

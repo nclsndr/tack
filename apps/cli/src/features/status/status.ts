@@ -272,7 +272,7 @@ const statusNamespace = (
           profile: {
             application,
             issues: retained.issues,
-            delivery: profileDelivery(application, enabledAdapters),
+            delivery: profileDelivery(application, state.data),
           },
         }),
     desired,

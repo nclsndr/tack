@@ -29,17 +29,49 @@ import { renderBundleExport, renderBundleInspection } from "../human/profile-bun
 import { renderProfileAdopt, renderProfileSave } from "../human/profile-copy.ts";
 import { renderProfileApply } from "../human/profile.ts";
 import type { StateOptions } from "../../services/state-store.ts";
+import { bundleSourceLabel } from "../../domain/bundles/bundle-registration.ts";
+import type { ResourceAddress } from "../../domain/sources/catalog-schema.ts";
+
+/** The kinds a bundle's members have, by the label its sources take once it is applied. */
+const bundleKinds = ({ plan }: Parameters<typeof profileApplyOutcome>[0]) =>
+  plan.kind === "profile-apply" || plan.bundle === undefined
+    ? []
+    : membersOf(plan, plan.bundle.identity);
+
+const membersOf = (
+  plan: {
+    readonly direct: ReadonlyArray<ResourceAddress>;
+    readonly required: ReadonlyArray<ResourceAddress>;
+    readonly sources: ReadonlyArray<{
+      readonly sourceKey: string;
+      readonly registrationId: string;
+    }>;
+  },
+  identity: string,
+) =>
+  [...plan.direct, ...plan.required].flatMap((member) =>
+    plan.sources
+      .filter((source) => source.registrationId === member.sourceRegistrationId)
+      .map(({ sourceKey }) => ({
+        source: bundleSourceLabel({ identity, sourceKey }),
+        kind: member.kind,
+      })),
+  );
 
 /**
- * Presents a profile application with the extensions its sources need while they are off, read
- * after it ran, so a bundle's new sources count. A refused application warns of nothing.
+ * Presents a profile application with the extensions its sources need while they are off, the
+ * sources a bundle brings included, which a preview has not registered yet. A refused application
+ * warns of nothing.
  */
 const withNeeds =
   (options: StateOptions) => (execution: Parameters<typeof profileApplyOutcome>[0]) =>
     Effect.gen(function* () {
       const outcome = profileApplyOutcome(execution);
       if (outcome.classification === "domain") return outcome;
-      return withExtensionNeeds(outcome, yield* readExtensionNeeds(options));
+      return withExtensionNeeds(
+        outcome,
+        yield* readExtensionNeeds(options, bundleKinds(execution)),
+      );
     });
 
 /** Authoring, copying, inspecting and applying fixed profiles. */

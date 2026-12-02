@@ -8,7 +8,11 @@ import {
 import { Effect, Schema } from "effect";
 import type { DoctorCheck } from "../../domain/doctor/doctor-schema.ts";
 import { extensionInstallRefusal } from "../../domain/extensions/extension-install.ts";
-import { extensionNeedText, extensionNeeds } from "../../domain/extensions/extension-need.ts";
+import {
+  type DeclaredKind,
+  extensionNeedText,
+  extensionNeeds,
+} from "../../domain/extensions/extension-need.ts";
 import { NextCommandsSchema } from "../../domain/hints/next-commands.ts";
 import type { State } from "../../domain/state/state-schema.ts";
 import { Installation } from "../../services/installation.ts";
@@ -247,11 +251,19 @@ export const extensionsCheck = Effect.fn("extensions.extensionsCheck")(function*
 
 /**
  * The inferred need of each off extension, from the invocation's snapshot: the state's switches and
- * the catalog the command resolves anyway, so reading it costs no second resolution.
+ * the catalog the command resolves anyway, so reading it costs no second resolution. `also` names
+ * resources of sources the command would register.
  */
-export const readExtensionNeeds = Effect.fnUntraced(function* (stateOptions: StateOptions) {
+export const readExtensionNeeds = Effect.fnUntraced(function* (
+  stateOptions: StateOptions,
+  also: ReadonlyArray<DeclaredKind> = [],
+) {
   const { state } = yield* readInvocationSnapshot(stateOptions);
-  return extensionNeeds(yield* resolveInvocationCatalog(stateOptions), enabledExtensionsOf(state));
+  return extensionNeeds(
+    yield* resolveInvocationCatalog(stateOptions),
+    enabledExtensionsOf(state),
+    also,
+  );
 });
 
 /** The extensions the state enables, or none when there is no state yet. */
