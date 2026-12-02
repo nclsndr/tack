@@ -311,6 +311,8 @@ export const concernsSource = (cause: PartialCause, id: string): boolean => {
   switch (cause.code) {
     case "catalog-quarantined":
       return cause.subject.sourceRegistrationId === id;
+    case "profile-layer-unresolved":
+      return cause.subject.sourceRegistrationId === id;
     case "source-unhealthy":
       return cause.subject.registration.id === id;
     case "dependency-blocked":

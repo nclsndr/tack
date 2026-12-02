@@ -277,7 +277,7 @@ it.layer(LiveTestLayer)("profile layers", (test) => {
       expect((yield* f.json("status", "--project", "ci")).result).toMatchObject({
         projects: [{ docsDestination: ".tack/docs" }],
       });
-      // Your own attachment is stored apart, so turning the layer off keeps it.
+      // A setting of your own stores no attachment for a docs resource only the profile attaches.
       yield* f.json("docs", "configure", "--destination", "team-docs", "--project", "ci");
       expect(yield* f.stateBytes).toContain('"attachments": []');
       expect(
@@ -546,9 +546,249 @@ it.layer(LiveTestLayer)("profile layers", (test) => {
         });
         yield* f.json(...apply, "--force", "--apply");
         expect(yield* f.stateBytes).not.toContain("profileLayers");
-        const refused = yield* f.json("profile", "enable", "tools:ci", "--project", "ci");
-        expect(refused.diagnostics[0]?.code).toBe("profile-fixed-context");
+        for (const command of ["enable", "disable"]) {
+          const refused = yield* f.json("profile", command, "tools:ci", "--project", "ci");
+          expect(refused.diagnostics[0]?.code).toBe("profile-fixed-context");
+        }
       }),
+  );
+
+  test.effect("keeps a docs mount its profile cannot read, and reports every sync of it", () =>
+    Effect.gen(function* () {
+      const f = yield* fixture;
+      const declared = `version: 1\nname: tools\nskills: [{path: skills}]\ndocs: [{name: guide, path: docs}]\nprofiles: [{name: ci, path: ci.yaml}]\n`;
+      const profile = "version: 1\nname: ci\nmembers: [review, guide]\n";
+      yield* f.write("source/tack.yaml", declared);
+      yield* f.write("source/docs/index.md", "# Guide\n");
+      yield* f.write("source/ci.yaml", profile);
+      yield* f.fs.makeDirectory(f.path.join(f.root, "git"));
+      yield* f.json("profile", "enable", "tools:ci", "--project", "ci");
+      yield* f.json("sync", "--project", "ci", "--apply");
+      const docsOnly = f.json("sync", "--no-adapters", "--project", "ci");
+      const refresh = f.json("project", "refresh", "--project", "ci");
+      const codes = (envelope: Effect.Success<typeof docsOnly>) =>
+        envelope.diagnostics.map(({ code }) => code);
+      const removed = (envelope: Effect.Success<typeof docsOnly>) =>
+        JSON.stringify(envelope.plan).includes('"action":"remove"');
+
+      // The source or the resource does not read: its mount waits for the repair.
+      for (const broken of [
+        f.write("source/tack.yaml", "version: 1\nname: [\n"),
+        f.fs.rename(`${f.source}/docs`, `${f.source}/moved`),
+      ]) {
+        yield* broken;
+        for (const command of [docsOnly, refresh]) {
+          const result = yield* command;
+          expect(result).toMatchObject({ classification: "partial" });
+          expect(codes(result)).toContain("profile-layer-unresolved");
+          expect(removed(result)).toBe(false);
+        }
+        yield* f.write("source/tack.yaml", declared);
+      }
+      yield* f.fs.rename(`${f.source}/moved`, `${f.source}/docs`);
+
+      // The profile itself does not read, so it brings nothing, and both commands say so.
+      yield* f.write("source/ci.yaml", "version: 1\nname: ci\nmembers: [\n");
+      for (const command of [docsOnly, refresh]) {
+        const result = yield* command;
+        expect(result.classification).toBe("partial");
+        expect(codes(result)).toContain("profile-layer-unresolved");
+      }
+      yield* f.write("source/ci.yaml", profile);
+      expect(codes(yield* docsOnly)).toEqual([]);
+
+      // A mount nobody wants is removed although its resource does not read.
+      yield* f.fs.rename(`${f.source}/docs`, `${f.source}/moved`);
+      yield* f.json("profile", "disable", "tools:ci", "--project", "ci");
+      expect(removed(yield* docsOnly)).toBe(true);
+    }),
+  );
+
+  test.effect("reads its profile beside a broken declaration, and names one it lost", () =>
+    Effect.gen(function* () {
+      const f = yield* fixture;
+      const declare = (...profiles: ReadonlyArray<string>) =>
+        f.write(
+          "source/tack.yaml",
+          `version: 1\nname: tools\nskills: [{path: skills}]\nprofiles: [${profiles.join(", ")}]\n`,
+        );
+      const ci = "{name: ci, path: ci.yaml}";
+      const layer = f
+        .json("status", "--project", "ci")
+        .pipe(
+          Effect.map(({ diagnostics }) =>
+            diagnostics.find(({ code }) => code === "profile-layer-unresolved"),
+          ),
+        );
+      yield* f.json("profile", "enable", "tools:ci", "--project", "ci");
+      const twin = "{name: twin, path: twin.yaml}";
+      yield* declare(ci, "{name: oops}", twin, twin);
+      expect(yield* layer).toBeUndefined();
+      // The declaration of the layer itself is repeated: each finding shows once, with its repair.
+      yield* declare(ci, ci);
+      expect((yield* layer)?.message.match(/duplicate name or path/g)).toHaveLength(1);
+      yield* declare(twin);
+      expect((yield* layer)?.message).toContain("is not declared");
+      const doctor = yield* f.json("doctor");
+      expect(JSON.stringify(doctor)).toContain(`"tack","check","${f.source}"`);
+    }),
+  );
+
+  test.effect("names the check of the source when a profile does not fully resolve", () =>
+    Effect.gen(function* () {
+      const f = yield* fixture;
+      yield* f.write("source/ci.yaml", "version: 1\nname: ci\nmembers: [gone]\n");
+      const refused = yield* f.json("profile", "enable", "tools:ci", "--project", "ci");
+      expect(refused.diagnostics[0]).toMatchObject({
+        code: "profile-member-missing",
+        message: expect.stringContaining("Repair gone in its owning source"),
+      });
+      expect(refused.next).toEqual([`tack check ${f.source}`]);
+    }),
+  );
+
+  test.effect("points docs commands at what they can change when a profile attaches docs", () =>
+    Effect.gen(function* () {
+      const f = yield* fixture;
+      yield* f.write(
+        "source/tack.yaml",
+        "version: 1\nname: tools\nskills: [{path: skills}]\ndocs: [{name: guide, path: docs}, {name: more, path: more}]\nprofiles: [{name: ci, path: ci.yaml}]\n",
+      );
+      yield* f.write("source/docs/index.md", "# Guide\n");
+      yield* f.write("source/more/index.md", "# More\n");
+      yield* f.write("source/ci.yaml", "version: 1\nname: ci\nmembers: [guide, more]\n");
+      yield* f.json("profile", "enable", "tools:ci", "--project", "ci");
+      yield* f.json("sync", "--project", "ci", "--apply");
+
+      expect((yield* f.json("docs", "--project", "ci")).result).toMatchObject({
+        fromProfiles: [{ name: "guide" }, { name: "more" }],
+      });
+      const list = yield* f.tack("docs", "--project", "ci");
+      expect(list).toContain("an enabled profile");
+      expect(list).toContain("tack docs attach guide --project ci");
+      const target = yield* f.json("docs", "target", "--project", "ci");
+      expect(target.diagnostics[0]?.code).toBe("docs-default-unset");
+      const attach = "tack docs attach guide --project ci";
+      expect(target.next[0]).toEqual(attach);
+      const refused = yield* f.json("docs", "configure", "--default", "guide", "--project", "ci");
+      expect(refused.diagnostics[0]?.code).toBe("docs-default-not-attached");
+      expect(refused.next).toEqual([attach]);
+      const before = yield* f.stateBytes;
+      const detach = yield* f.json("docs", "detach", "guide", "--project", "ci");
+      expect(detach.diagnostics[0]?.code).toBe("docs-attached-by-profile");
+      expect(yield* f.stateBytes).toBe(before);
+
+      // The command they name works, and the writing default can then be set.
+      yield* f.json("docs", "attach", "tools:guide", "--project", "ci");
+      const next = yield* f.json("docs", "target", "--project", "ci");
+      expect(next.next).toEqual(["tack docs configure --project ci --default guide"]);
+      const configured = yield* f.json(
+        "docs",
+        "configure",
+        "--project",
+        "ci",
+        "--default",
+        "tools:guide",
+      );
+      expect(configured.classification).toBe("success");
+      // An attachment of your own stays when the profile that also names it is turned off.
+      const disabled = yield* f.json("profile", "disable", "tools:ci", "--project", "ci");
+      expect(
+        decodeChange(disabled.applied).members.map(({ address, outcome }) => [
+          address.name,
+          outcome,
+        ]),
+      ).toEqual([
+        ["guide", "kept"],
+        ["more", "removed"],
+      ]);
+      expect((yield* f.json("docs", "--project", "ci")).result).toMatchObject({
+        resources: [{ name: "guide" }],
+      });
+    }),
+  );
+
+  test.effect("offers an include only when profiles bring every candidate of a collision", () =>
+    Effect.gen(function* () {
+      const f = yield* fixture;
+      const ops = f.path.join(f.root, "ops");
+      yield* seedSource(
+        ops,
+        profileSourceFiles({
+          "tack.yaml": "version: 1\nname: ops\nskills: [{path: skills}]\n",
+          "skills/deploy/SKILL.md": bareSkillText("deploy", {
+            tack: ["dependencies:", "  - kind: skill", "    name: review"],
+          }),
+          "skills/review/SKILL.md": bareSkillText("review", { tack: ["activation: opt-in"] }),
+        }),
+      );
+      const { registration } = yield* registerSource(f.options, { sourcePath: ops });
+      yield* f.json("profile", "enable", "tools:ci", "--project", "ci");
+      const message = (yield* f.json("sync", "--project", "ci")).diagnostics.find(
+        ({ code }) => code === "selection-collision",
+      )?.message;
+      expect(message).toContain("Enabled profiles bring 1 of them");
+      expect(message).not.toContain("An include of the one you want");
+
+      // A sync of another source reports neither its profiles nor the members you keep out.
+      yield* f.tack("pick", "exclude", "tools:review", "--project", "ci");
+      yield* f.write("source/ci.yaml", "version: 1\nname: ci\nmembers: [review, gone]\n");
+      const codes = (source: string) =>
+        f
+          .json("sync", "--project", "ci", "--source", source)
+          .pipe(Effect.map(({ diagnostics }) => diagnostics.map(({ code }) => code)));
+      expect(yield* codes("ops")).toEqual([]);
+      expect(yield* codes("tools")).toEqual(
+        expect.arrayContaining(["profile-layer-unresolved", "profile-layer-overridden"]),
+      );
+
+      // Removing a source lists the profiles of others it leaves incomplete, and its own by label.
+      yield* f.write(
+        "source/ci.yaml",
+        "version: 1\nname: ci\ndepends-on: [ops]\nmembers: [{name: deploy, source: ops}]\n",
+      );
+      const lost = yield* f.json("source", "remove", "ops");
+      expect(lost.plan).toMatchObject({
+        profileLayers: [],
+        incompleteLayers: [{ profileName: "ci", members: [{ name: "deploy" }] }],
+      });
+      expect(yield* f.tack("source", "remove", "ops")).toContain(
+        "members that no longer resolve: deploy",
+      );
+      const gone = yield* f.tack("source", "remove", "tools", "--apply");
+      expect(gone).toContain("tools/ci");
+      expect(gone).toContain("tack sync --project ci");
+      expect(registration.id).not.toBe(f.sourceId);
+    }),
+  );
+
+  test.effect("syncs a user profile, whose links a project exclude cannot hide", () =>
+    Effect.gen(function* () {
+      const f = yield* fixture;
+      const planned = (yield* f.json("sync", "--user")).plan;
+      const before = yield* f.stateBytes;
+      yield* f.json("profile", "enable", "tools:ci", "--user");
+      expect(plannedLinks((yield* f.json("sync", "--user")).plan)).toContain("link-create review");
+      yield* f.json("sync", "--user", "--apply");
+      const refused = yield* f.json("pick", "exclude", "review", "--project", "ci");
+      expect(refused.diagnostics[0]?.code).toBe("project-exclude-refused");
+      yield* f.json("profile", "disable", "tools:ci", "--user");
+      expect(plannedLinks((yield* f.json("sync", "--user")).plan)).toContain("link-remove review");
+      yield* f.json("sync", "--user", "--apply");
+      expect((yield* f.json("sync", "--user")).plan).toEqual(planned);
+      expect(yield* f.stateBytes).toBe(before);
+    }),
+  );
+
+  test.effect("disabling a reference with a part too many disables nothing", () =>
+    Effect.gen(function* () {
+      const f = yield* fixture;
+      yield* f.json("profile", "enable", "tools:ci", "--project", "ci");
+      const before = yield* f.stateBytes;
+      const refused = yield* f.json("profile", "disable", "tools:ci:more", "--project", "ci");
+      expect(refused.diagnostics[0]?.code).toBe("profile-layer-not-found");
+      expect(yield* f.stateBytes).toBe(before);
+    }),
   );
 
   test.effect("disabling a declared profile that is not enabled changes nothing", () =>

@@ -23,7 +23,7 @@ import { recordFilesOf } from "./import-files.ts";
 import { canonicalLocationText, parseImportLocation } from "./import-location.ts";
 import { canonicalLocation } from "../../domain/imports/providers/provider.ts";
 import { type ImportRecord } from "../../domain/imports/import-record.ts";
-import { computeReach } from "./import-reach.ts";
+import { computeReach, hypotheticalEntry } from "./import-reach.ts";
 import { resolveRef, type ResolvedRef } from "./import-resolve.ts";
 import type {
   ImportApplication,
@@ -243,8 +243,6 @@ const run = Effect.fnUntraced(function* (
   const destination =
     destinationResult._tag === "resolved" ? destinationResult.destination : undefined;
   const catalog = destination === undefined ? undefined : yield* resolveCatalog(inspections);
-  const layers =
-    catalog === undefined ? [] : yield* resolveProfileLayers(state, inspections, catalog);
   const records = destination === undefined ? [] : yield* readRecords(destination);
   // A refusal's commands stay beside its candidate: the candidate's verdict is public plan data.
   const judged: ReadonlyArray<Judged> =
@@ -293,9 +291,14 @@ const run = Effect.fnUntraced(function* (
   const reach: ReadonlyArray<ImportReach> =
     destination === undefined || catalog === undefined
       ? []
-      : selected.map((candidate) =>
-          computeReach({ state, catalog, layers, destination, candidate }),
-        );
+      : yield* Effect.forEach(selected, (candidate) => {
+          const entry = hypotheticalEntry(destination, candidate);
+          const copied = { ...catalog, entries: [...catalog.entries, entry] };
+          // An enabled profile can name the skill before its source holds it.
+          return Effect.map(resolveProfileLayers(state, inspections, copied), (layers) =>
+            computeReach({ state, catalog: copied, layers, destination, candidate, entry }),
+          );
+        });
   const visible = candidates.filter((candidate) => candidate.hidden === false);
   const importable = visible.filter((candidate) => candidate.verdict.importable);
   const outcome: ImportPlan["outcome"] =

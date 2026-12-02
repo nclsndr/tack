@@ -27,7 +27,10 @@ export const profileReference = (
     ? `${source.label}:${profileName}`
     : undefined;
 
-/** Reads one profile a healthy source declares; `reference` names it in a finding. */
+/**
+ * Reads one profile a healthy source declares; `reference` names it in a finding. A broken sibling
+ * declaration is a finding beside a readable profile, so each caller decides whether it refuses.
+ */
 export const readDeclaredProfile = Effect.fnUntraced(function* (
   owner: Extract<DeclaredSourceInspection, { readonly status: "healthy" }>,
   profileName: string,
@@ -51,7 +54,7 @@ export const readDeclaredProfile = Effect.fnUntraced(function* (
     owner.declaration,
     profileDeclaration,
   );
-  return loaded.profile === undefined || declared.findings.length > 0
+  return loaded.profile === undefined
     ? { profile: undefined, findings: [...declared.findings, ...loaded.findings] }
-    : { profile: loaded.profile, file: loaded.file, findings: [] };
+    : { profile: loaded.profile, file: loaded.file, findings: declared.findings };
 });

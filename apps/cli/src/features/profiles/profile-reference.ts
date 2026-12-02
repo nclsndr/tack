@@ -34,7 +34,8 @@ export const readRegisteredProfile = Effect.fnUntraced(function* (
   if (named.owner === undefined) return { resolved: undefined, findings: [named.finding] };
   const { owner, profileName } = named;
   const loaded = yield* readDeclaredProfile(owner, profileName, reference);
-  if (loaded.profile === undefined) return { resolved: undefined, findings: loaded.findings };
+  if (loaded.profile === undefined || loaded.findings.length > 0)
+    return { resolved: undefined, findings: loaded.findings };
   const catalog = yield* snapshot.catalog;
   const inventory = resolveProfile(loaded.profile, owner.registration.id, catalog, loaded.file);
   return {

@@ -119,6 +119,51 @@ it.layer(LiveTestLayer)("import reach", (test) => {
       ),
   );
 
+  test.effect("counts an enabled profile that names the skill before its source holds it", () =>
+    withImportWorld(
+      {
+        declaration: declare(
+          "personal-brain",
+          "skills: [{ path: skills }]\nprofiles: [{ name: dev, path: dev.yaml }]",
+        ),
+        files: {
+          "skills/a/SKILL.md": skillText("a"),
+          "dev.yaml": "version: 1\nname: dev\nmembers: [pdf]\n",
+        },
+        commits: [
+          {
+            files: {
+              "skills/pdf/SKILL.md": skillText("pdf", { tack: ["activation: opt-in"] }),
+            },
+          },
+        ],
+      },
+      (world) =>
+        Effect.gen(function* () {
+          const [brain] = (yield* readState(world.options)).data.sources;
+          yield* mutateStateFixture(world.options, (state) => ({
+            data: {
+              ...state.data,
+              enabledAdapters: ["claude"],
+              projects: [
+                {
+                  name: "alpha",
+                  gitCommonDirectory: `${world.base}/alpha`,
+                  roots: [`${world.base}/alpha`],
+                  profileLayers: [{ sourceRegistrationId: brain?.id ?? "", profileName: "dev" }],
+                },
+              ],
+            },
+          }));
+          const plan = yield* previewImport(
+            world.options,
+            importRequest({ into: "personal-brain", skills: ["pdf"] }),
+          );
+          expect(plan.reach[0]?.projects).toMatchObject([{ project: "alpha", receives: true }]);
+        }),
+    ),
+  );
+
   test.effect("names an enabled profile that brings the same name from another source", () =>
     withImportWorld(
       {

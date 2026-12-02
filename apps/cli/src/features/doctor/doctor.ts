@@ -127,6 +127,15 @@ export const runDoctor = Effect.fn("doctor.runDoctor")(function* (
             issues.map(({ message }) => `Enabled profile ${reference ?? profileName}: ${message}`),
           ),
         ]);
+        const brokenLayerSources = [
+          ...new Set(
+            status.namespaces.flatMap((entry) =>
+              (entry.layers ?? []).flatMap(({ issues, sourcePath }) =>
+                issues.length === 0 || sourcePath === undefined ? [] : [sourcePath],
+              ),
+            ),
+          ),
+        ];
         // A member an enabled agent cannot take is a note, not a failure.
         const skipped = [
           ...new Set(
@@ -145,6 +154,9 @@ export const runDoctor = Effect.fn("doctor.runDoctor")(function* (
                 : skipped.length === 0
                   ? "Enabled profiles and retained profile inventories are resolved."
                   : `Enabled profiles and retained profile inventories are resolved. Skipped where an agent cannot take them: ${skipped.join("; ")}.`,
+            ...(brokenLayerSources.length === 0
+              ? {}
+              : { next: ["tack", "check", ...brokenLayerSources] }),
           },
           yield* profileDefinitionsCheck(snapshot),
           adaptersCheck(status, nextWith),

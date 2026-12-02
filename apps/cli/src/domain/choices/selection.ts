@@ -1,4 +1,5 @@
 import { Match, Schema } from "effect";
+import { isBuiltinSkill } from "./builtin.ts";
 import { resolveDependencyClosure, type DependencyResolution } from "./dependency-resolution.ts";
 import {
   NamespaceSchema,
@@ -108,7 +109,7 @@ const decisionFor = (
   entry: SelectableCatalogEntry,
   choice: Choice | undefined,
   compatibility: ObservedCompatibility,
-  claim: { readonly byInclude: boolean; readonly byLayer: boolean },
+  claim: { readonly byInclude: boolean; readonly byLayer: boolean; readonly byBuiltin: boolean },
   profiles: ReadonlyArray<ProfileLayer>,
 ): InitialSelectionDecision => {
   const wanted = profiles.length === 0 ? {} : { profiles };
@@ -130,7 +131,7 @@ const decisionFor = (
   }
 
   if (profiles.length > 0) {
-    return claim.byInclude
+    return claim.byInclude || claim.byBuiltin
       ? {
           _tag: "not-selected",
           compatibility,
@@ -242,6 +243,14 @@ export const resolveInitialSelection = ({
   const layerNames = namesOf(
     (entry) => decisionOf(entry) === undefined && layersOf(entry).length > 0,
   );
+  // A profile never replaces a built-in skill the namespace gets: the release delivers those.
+  const builtinNames = namesOf(
+    (entry) =>
+      isBuiltinSkill(entry) &&
+      "activation" in entry &&
+      activationIn(entry, namespace._tag) === "default" &&
+      decisionOf(entry) === undefined,
+  );
   const catalogAddresses = new Set(
     sortedEntries.map((entry) => resourceAddressIdentity(entry.address)),
   );
@@ -255,7 +264,8 @@ export const resolveInitialSelection = ({
         compatibilityFor(namespace, entry),
         {
           byInclude: includedNames.has(kindAndNameKey(entry.address)),
-          byLayer: layerNames.has(kindAndNameKey(entry.address)),
+          byLayer: layerNames.has(kindAndNameKey(entry.address)) && isBuiltinSkill(entry) === false,
+          byBuiltin: builtinNames.has(kindAndNameKey(entry.address)),
         },
         layersOf(entry),
       ),

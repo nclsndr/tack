@@ -278,7 +278,7 @@ export const syncWarnings = ({
   const mounts = applied === undefined ? undefined : applicationOf(applied).mounts;
   return [
     ...[
-      ...(plan.resources?.causes ?? []),
+      ...(plan.resources?.causes ?? plan.layerCauses ?? []),
       ...(applied?.resources === undefined
         ? []
         : reconciliationApplicationCauses(applied.resources)),

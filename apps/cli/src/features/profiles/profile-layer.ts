@@ -1,6 +1,7 @@
 import { Effect, Schema } from "effect";
 import {
   choiceNamespaceIdentity,
+  kindAndNameKey,
   NamespaceSchema,
   type Namespace,
 } from "../../domain/choices/choice-schema.ts";
@@ -27,6 +28,7 @@ import {
 } from "../../domain/sources/catalog-schema.ts";
 import type { DeclaredSourceInspection } from "../../domain/sources/source-inspection.ts";
 import { allChoices, profileLayersOf, withProfileLayers } from "../../domain/state/state-intent.ts";
+import { isBuiltinSkill } from "../../domain/choices/builtin.ts";
 import { kindIsOn } from "../../domain/extensions/extension-need.ts";
 import { heldMembers } from "../../domain/profiles/profile-parts.ts";
 import { resourceKinds } from "../../domain/resources/kinds.ts";
@@ -37,13 +39,13 @@ import { requireChoiceNamespace } from "../choices/choice.ts";
 import type { CommandSnapshot } from "../snapshot/command-snapshot.ts";
 import { profileReference } from "../sources/declared-profile.ts";
 import { profileDeclarations } from "../sources/profile-declarations.ts";
-import { resolveProfileLayer } from "../sources/profile-layers.ts";
+import { readProfileLayer, resolveProfileLayer } from "../sources/profile-layers.ts";
 import { registeredProfileOwner } from "./profile-reference.ts";
 
 /**
  * What a layer does to one of its members: it `added` or `removed` it, `kept` it because something
- * else selects it too, or never brings it because an exclude, a same-name include or a blocked
- * dependency keeps it out. A member that needs a project does nothing in a user layer, a script
+ * else selects it too, or never brings it because an exclude, a same-name include, a built-in
+ * skill or a blocked dependency keeps it out. A member that needs a project does nothing in a user layer, a script
  * only runs by reference, and a member of a kind whose extension is off waits for it.
  */
 const LayerMemberSchema = Schema.Struct({
@@ -54,6 +56,7 @@ const LayerMemberSchema = Schema.Struct({
     "kept",
     "excluded",
     "superseded",
+    "built-in",
     "blocked",
     "needs-project",
     "by-reference",
@@ -94,25 +97,35 @@ export class ProfileLayerError extends Schema.TaggedError<ProfileLayerError>()(
     code: Schema.String,
     message: Schema.String,
     findings: Schema.Array(Schema.Struct({ code: Schema.String, message: Schema.String })),
+    /** The commands that show what to repair. */
+    next: Schema.optionalKey(Schema.Array(Schema.Array(Schema.String))),
   },
 ) {}
 
-const refuse = (
-  first: { readonly code: string; readonly message: string },
-  ...rest: ReadonlyArray<{ readonly code: string; readonly message: string }>
+type Refusal = { readonly code: string; readonly message: string };
+
+const refuseWith = (
+  next: ReadonlyArray<ReadonlyArray<string>>,
+  first: Refusal,
+  ...rest: ReadonlyArray<Refusal>
 ) =>
   Effect.fail(
     new ProfileLayerError({
       code: first.code,
       message: [first, ...rest].map(({ message }) => message).join(" "),
       findings: [first, ...rest],
+      ...(next.length === 0 ? {} : { next }),
     }),
   );
+
+const refuse = (refusal: Refusal) => refuseWith([], refusal);
 
 /** A request to enable or disable one `SOURCE:PROFILE` in one namespace. */
 export type ProfileLayerRequest = {
   readonly reference: string;
   readonly namespace: Namespace;
+  /** The layer the operator reviewed, which the reference must still name. */
+  readonly expected?: ProfileLayer;
 };
 
 /** What each member of a layer gains from it, by selecting the namespace with and without it. */
@@ -144,6 +157,10 @@ const layerMembers = (
   };
   const without = select(others);
   const withLayer = select([...others, layer]);
+  const delivered = catalog.entries.filter(
+    (entry) =>
+      isBuiltinSkill(entry) && withLayer.selected.has(resourceAddressIdentity(entry.address)),
+  );
   const project =
     namespace._tag === "user"
       ? undefined
@@ -167,14 +184,15 @@ const layerMembers = (
     }
     if (withLayer.selected.has(identity) === false) {
       const decision = withLayer.decisions.get(identity);
+      const reason = decision?._tag === "not-selected" ? decision.reason : undefined;
+      if (reason === "exclude") return { outcome: "excluded" };
+      if (reason !== "superseded") return { outcome: "blocked" };
       return {
-        outcome:
-          decision?._tag === "not-selected" &&
-          (decision.reason === "exclude" || decision.reason === "superseded")
-            ? decision.reason === "exclude"
-              ? "excluded"
-              : "superseded"
-            : "blocked",
+        outcome: delivered.some(
+          (entry) => kindAndNameKey(entry.address) === kindAndNameKey(address),
+        )
+          ? "built-in"
+          : "superseded",
       };
     }
     if (without.selected.has(identity) === false) return { outcome: gained };
@@ -194,6 +212,7 @@ const layerChange = (
   layer: ResolvedProfileLayer,
   enabled: boolean,
   changed: boolean,
+  builtins: ReadonlyArray<ResourceAddress> = [],
 ): ProfileLayerChange => {
   const { state, catalog } = snapshot;
   const { namespace, sourceRegistrationId, profileName, reference } = layer;
@@ -201,7 +220,10 @@ const layerChange = (
   const others = layersIn(layers, namespace).filter(
     (other) => profileLayerIdentity(other) !== identity,
   );
-  const members = layerMembers(state, catalog, others, layer, enabled ? "added" : "removed");
+  const members: ReadonlyArray<LayerMember> = [
+    ...layerMembers(state, catalog, others, layer, enabled ? "added" : "removed"),
+    ...builtins.map((address) => ({ address, outcome: "built-in" as const })),
+  ];
   const scope = choiceNamespaceIdentity(namespace);
   const picks = allChoices(state).filter(
     (choice) => choiceNamespaceIdentity(choice.namespace) === scope,
@@ -225,6 +247,15 @@ const layerChange = (
   };
 };
 
+/** Refuses a namespace that cannot hold layers: an unregistered one or a fixed one. */
+export const requireLayerNamespace = Effect.fnUntraced(function* (
+  state: State,
+  namespace: Namespace,
+) {
+  yield* requireChoiceNamespace(state, namespace);
+  yield* requireDefaultSelection(state, namespace);
+});
+
 /** Persists a namespace's layers through the writer, after the checks every layer write passes. */
 const writeLayers = (
   writer: StateCheckpointWriter,
@@ -233,8 +264,7 @@ const writeLayers = (
 ) =>
   writer.checkpoint((state) =>
     Effect.gen(function* () {
-      yield* requireChoiceNamespace(state, namespace);
-      yield* requireDefaultSelection(state, namespace);
+      yield* requireLayerNamespace(state, namespace);
       return {
         state: withProfileLayers(state, namespace, change(profileLayersOf(state, namespace))),
         value: undefined,
@@ -248,20 +278,29 @@ const writeLayers = (
  */
 export const requireEnableableLayer = Effect.fnUntraced(function* (
   snapshot: CommandSnapshot,
-  { reference, namespace }: ProfileLayerRequest,
+  { reference, namespace, expected }: ProfileLayerRequest,
 ) {
-  yield* requireChoiceNamespace(snapshot.state, namespace);
-  yield* requireDefaultSelection(snapshot.state, namespace);
+  yield* requireLayerNamespace(snapshot.state, namespace);
   const sources = yield* snapshot.sourceInspections;
   const named = registeredProfileOwner(sources, reference);
   if (named.owner === undefined) return yield* refuse(named.finding);
-  const layer = yield* resolveProfileLayer(sources, yield* snapshot.catalog, {
+  const { layer, builtins } = yield* readProfileLayer(sources, yield* snapshot.catalog, {
     sourceRegistrationId: named.owner.registration.id,
     profileName: named.profileName,
   });
+  if (expected !== undefined && profileLayerIdentity(layer) !== profileLayerIdentity(expected))
+    return yield* refuse({
+      code: "profile-layer-changed",
+      message: `${reference} now names the profile of another registered source. Reopen the explorer and review the profile again.`,
+    });
   const [first, ...rest] = layer.issues;
-  if (first !== undefined) return yield* refuse(first, ...rest);
-  return { ...layer, namespace };
+  if (first !== undefined)
+    return yield* refuseWith(
+      [["tack", "check", named.owner.registration.canonicalPath]],
+      first,
+      ...rest,
+    );
+  return { builtins, layer: { ...layer, namespace } };
 });
 
 /**
@@ -276,7 +315,7 @@ export const enableProfileLayer = Effect.fn("profiles.enableProfileLayer")(funct
 ) {
   const { state } = snapshot;
   const { namespace } = request;
-  const layer = yield* requireEnableableLayer(snapshot, request);
+  const { layer, builtins } = yield* requireEnableableLayer(snapshot, request);
   const catalog = yield* snapshot.catalog;
   const { profileName, sourceRegistrationId } = layer;
   const changed = profileLayersOf(state, namespace).every(
@@ -287,7 +326,8 @@ export const enableProfileLayer = Effect.fn("profiles.enableProfileLayer")(funct
       ...layers,
       { sourceRegistrationId, profileName },
     ]);
-  return layerChange({ state, catalog }, yield* snapshot.profileLayers, layer, true, changed);
+  const layers = yield* snapshot.profileLayers;
+  return layerChange({ state, catalog }, layers, layer, true, changed, builtins);
 });
 
 /** Whether a source inspection is the one the first part of a `SOURCE:PROFILE` names. */
@@ -305,9 +345,10 @@ const layersNamed = (
   layers: ReadonlyArray<ProfileLayer>,
   reference: string,
 ) => {
-  const [sourceName, profileName] = reference.split(":");
+  const [sourceName, profileName, extra] = reference.split(":");
   return layers.filter(
     (layer) =>
+      extra === undefined &&
       layer.profileName === profileName &&
       namesSource(sources, layer.sourceRegistrationId, sourceName),
   );
@@ -333,16 +374,18 @@ const layerName = (
 export const disableProfileLayer = Effect.fn("profiles.disableProfileLayer")(function* (
   writer: StateCheckpointWriter,
   snapshot: CommandSnapshot,
-  { reference, namespace }: ProfileLayerRequest,
+  { reference, namespace, expected }: ProfileLayerRequest,
 ) {
   const { state } = snapshot;
-  yield* requireChoiceNamespace(state, namespace);
-  yield* requireDefaultSelection(state, namespace);
+  yield* requireLayerNamespace(state, namespace);
   const sources = yield* snapshot.sourceInspections;
   const catalog = yield* snapshot.catalog;
   const layers = yield* snapshot.profileLayers;
   const stored = profileLayersOf(state, namespace);
-  const [match, ...more] = layersNamed(sources, stored, reference);
+  const [match, ...more] =
+    expected === undefined
+      ? layersNamed(sources, stored, reference)
+      : stored.filter((layer) => profileLayerIdentity(layer) === profileLayerIdentity(expected));
   if (more.length > 0)
     return yield* refuse({
       code: "profile-layer-ambiguous",
@@ -354,6 +397,16 @@ export const disableProfileLayer = Effect.fn("profiles.disableProfileLayer")(fun
         .map((layer) => layerName(sources, layer))
         .join(", ")}.`,
     });
+  if (match === undefined && expected !== undefined) {
+    const { layer } = yield* readProfileLayer(sources, catalog, expected);
+    return layerChange(
+      { state, catalog },
+      layers,
+      { ...layer, namespace, members: [] },
+      false,
+      false,
+    );
+  }
   if (match === undefined) {
     const { owner, profileName } = registeredProfileOwner(sources, reference);
     if (

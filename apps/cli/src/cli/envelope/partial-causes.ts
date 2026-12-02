@@ -93,7 +93,9 @@ const messageOf = (cause: PartialCause): string => {
     ).join(" or ")}.${
       profiles.length === 0
         ? ""
-        : ` Enabled profiles bring them: ${profiles.join(", ")}. An include of the one you want settles it too.`
+        : layers.length === cause.subject.addresses.length
+          ? ` Enabled profiles bring them: ${profiles.join(", ")}. An include of the one you want settles it too.`
+          : ` Enabled profiles bring ${layers.length} of them: ${profiles.join(", ")}.`
     }`;
   }
   if (cause.code === "profile-layer-unresolved") {

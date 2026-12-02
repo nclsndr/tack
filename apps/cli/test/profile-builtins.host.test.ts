@@ -355,4 +355,48 @@ it.layer(LiveTestLayer)("release-owned profile members", (test) => {
         expect(yield* readState(f.options)).toEqual(before);
       }),
   );
+
+  test.effect("an enabled profile says which built-ins it names, and never replaces one", () =>
+    Effect.gen(function* () {
+      const f = yield* fixture;
+      yield* f.legacy();
+      yield* f.write(
+        "source/skills/always-help/SKILL.md",
+        skillText("always-help", { tack: ["activation: opt-in"] }),
+      );
+      const json = (...args: ReadonlyArray<string>) =>
+        f
+          .withBuiltins(
+            f.run(runHost({ args: ["--state-dir", f.options.stateDirectory, "--json", ...args] })),
+          )
+          .pipe(Effect.map(({ stdout }) => decodeEnvelope(stdout)));
+      const named = yield* json("profile", "enable", "tools:ci", "--project", "ci");
+      expect(named).toMatchObject({
+        classification: "success",
+        applied: {
+          members: [
+            { address: { name: "review" }, outcome: "added" },
+            {
+              address: { name: "always-help", sourceRegistrationId: f.builtin.id },
+              outcome: "built-in",
+            },
+            { address: { name: "retired-help" }, outcome: "built-in" },
+          ],
+        },
+      });
+      yield* json("sync", "--project", "ci", "--apply");
+      yield* f.write("source/ci.yaml", "version: 1\nname: ci\nmembers: [always-help]\n");
+      const twin = yield* json("profile", "enable", "tools:ci", "--project", "ci");
+      expect(twin.applied).toMatchObject({
+        changed: false,
+        members: [{ address: { sourceRegistrationId: f.sourceId }, outcome: "built-in" }],
+      });
+      const sync = yield* json("sync", "--project", "ci", "--apply");
+      expect(sync.classification).toBe("success");
+      const link = (yield* readState(f.options)).data.links.find(
+        ({ resource }) => resource.name === "always-help",
+      );
+      expect(link?.resource.sourceRegistrationId).toBe(f.builtin.id);
+    }),
+  );
 });

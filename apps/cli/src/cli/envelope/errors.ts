@@ -285,6 +285,7 @@ export const errorRegistry: ErrorRegistry = {
   ProfileLayerError: {
     classification: "domain",
     details: ({ findings }) => ({ findings }),
+    next: (error) => error.next ?? [],
   },
   ProjectNotFoundError: projectNotFound,
   ProjectRefreshEvidenceError: {

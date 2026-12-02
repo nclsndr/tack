@@ -234,68 +234,64 @@ it.layer(LiveTestLayer)("independent profile copies", (test) => {
       expect(yield* fs.readFileString(path.join(source, "ci.yaml"))).toBe(existingBytes);
     }),
   );
-  test.effect(
-    "refuses incomplete inputs and collisions without hidden winners, and reports remaining ordinary blockers",
-    () =>
-      Effect.gen(function* () {
-        const { options, sourceId, root, write, path } = yield* profileFixture;
-        const empty = yield* collectProfileInput(yield* readInvocationSnapshot(options), {
+  test.effect("refuses incomplete inputs and collisions without hidden winners", () =>
+    Effect.gen(function* () {
+      const { options, sourceId, root, write, path } = yield* profileFixture;
+      const empty = yield* collectProfileInput(yield* readInvocationSnapshot(options), {
+        user: false,
+      });
+      expect(empty.findings[0]?.code).toBe("profile-copy-input");
+      expect(
+        (yield* collectProfileInput(yield* readInvocationSnapshot(options), {
           user: false,
-        });
-        expect(empty.findings[0]?.code).toBe("profile-copy-input");
-        expect(
-          (yield* collectProfileInput(yield* readInvocationSnapshot(options), {
-            user: false,
-            projectName: "missing",
-          })).findings[0]?.code,
-        ).toBe("profile-copy-input");
-        yield* mutateStateFixture(options, (state) => ({
-          ...state,
-          data: {
-            ...state.data,
-            userChoices: [
-              {
-                address: { kind: "command", name: "ghost", sourceRegistrationId: sourceId },
-                decision: "include",
-              },
-              {
-                address: { kind: "skill", name: "review", sourceRegistrationId: sourceId },
-                decision: "include",
-              },
-              {
-                address: { kind: "skill", name: "style", sourceRegistrationId: sourceId },
-                decision: "exclude",
-              },
-              {
-                address: { kind: "skill", name: "phantom", sourceRegistrationId: sourceId },
-                decision: "exclude",
-              },
-            ],
-          },
-        }));
-        const unresolved = (yield* collectProfileInput(yield* readInvocationSnapshot(options), {
-          user: true,
-        })).findings[0];
-        expect(unresolved?.code).toBe("profile-copy-input-unresolved");
-        // The refusal names what it would otherwise omit.
-        expect(unresolved?.message).toContain(
-          "user has missing or blocked identities: command ghost (missing), skill phantom (excluded but missing), skill review needs skill style (excluded).",
-        );
-        yield* write("other/tack.yaml", "version: 1\nname: other\nskills: [{path: skills}]\n");
-        yield* write(
-          "other/skills/notes/SKILL.md",
-          skillText("notes", { description: "Other", body: "" }),
-        );
-        yield* registerSource(options, { sourcePath: path.join(root, "other") });
-        const collision = yield* collectProfileInput(yield* readInvocationSnapshot(options), {
-          user: false,
-          projectName: "ci",
-        });
-        expect(collision.members.filter((member) => member.address.name === "notes")).toHaveLength(
-          2,
-        );
-        expect(collision.findings[0]?.code).toBe("profile-copy-collision");
-      }),
+          projectName: "missing",
+        })).findings[0]?.code,
+      ).toBe("profile-copy-input");
+      yield* mutateStateFixture(options, (state) => ({
+        ...state,
+        data: {
+          ...state.data,
+          userChoices: [
+            {
+              address: { kind: "command", name: "ghost", sourceRegistrationId: sourceId },
+              decision: "include",
+            },
+            {
+              address: { kind: "skill", name: "review", sourceRegistrationId: sourceId },
+              decision: "include",
+            },
+            {
+              address: { kind: "skill", name: "style", sourceRegistrationId: sourceId },
+              decision: "exclude",
+            },
+            {
+              address: { kind: "skill", name: "phantom", sourceRegistrationId: sourceId },
+              decision: "exclude",
+            },
+          ],
+        },
+      }));
+      const unresolved = (yield* collectProfileInput(yield* readInvocationSnapshot(options), {
+        user: true,
+      })).findings[0];
+      expect(unresolved?.code).toBe("profile-copy-input-unresolved");
+      // The refusal names what it would otherwise omit.
+      expect(unresolved?.message).toContain(
+        "user has missing or blocked identities: command ghost (missing), skill phantom (excluded but missing), skill review needs skill style (excluded).",
+      );
+      yield* write("other/tack.yaml", "version: 1\nname: other\nskills: [{path: skills}]\n");
+      yield* write(
+        "other/skills/notes/SKILL.md",
+        skillText("notes", { description: "Other", body: "" }),
+      );
+      yield* registerSource(options, { sourcePath: path.join(root, "other") });
+      const collision = yield* collectProfileInput(yield* readInvocationSnapshot(options), {
+        user: false,
+        projectName: "ci",
+      });
+      expect(collision.members.filter((member) => member.address.name === "notes")).toHaveLength(2);
+      expect(collision.findings[0]?.code).toBe("profile-copy-collision");
+    }),
   );
   test.effect(
     "refuses saving fixed intent or missing docs as an apparently complete daily snapshot",

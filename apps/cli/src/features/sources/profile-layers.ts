@@ -9,12 +9,29 @@ import { allProfileLayers } from "../../domain/state/state-intent.ts";
 import type { State } from "../../domain/state/state-schema.ts";
 import { profileReference, readDeclaredProfile } from "./declared-profile.ts";
 
+/** Each thing that does not resolve once, with what repairs it. */
+const issuesOf = (
+  findings: ReadonlyArray<{
+    readonly code: string;
+    readonly message: string;
+    readonly remedy?: string;
+  }>,
+) => [
+  ...new Map(
+    findings.map(({ code, message, remedy }) => [
+      `${code}\u0000${message}`,
+      { code, message: remedy === undefined ? message : `${message} ${remedy}` },
+    ]),
+  ).values(),
+];
+
 /**
  * Reads one layer's profile from its registered source as it is now. A layer that cannot be read
  * brings nothing, and a member that does not resolve is left out; both say why. Required
- * dependencies are not read here: the selection that holds the layer resolves them.
+ * dependencies are not read here: the selection that holds the layer resolves them. `builtins` are
+ * the built-in skills the profile names, which no profile controls.
  */
-export const resolveProfileLayer = Effect.fnUntraced(function* (
+export const readProfileLayer = Effect.fnUntraced(function* (
   sources: ReadonlyArray<DeclaredSourceInspection>,
   catalog: Catalog,
   layer: ProfileLayer,
@@ -30,15 +47,18 @@ export const resolveProfileLayer = Effect.fnUntraced(function* (
   };
   if (owner?.status !== "healthy")
     return {
-      ...named,
-      resolution: "unavailable" as const,
-      members: [],
-      issues: [
-        {
-          code: "profile-source-unregistered",
-          message: `The source that declares profile ${layer.profileName} is not registered and healthy.`,
-        },
-      ],
+      builtins: [],
+      layer: {
+        ...named,
+        resolution: "unavailable" as const,
+        members: [],
+        issues: [
+          {
+            code: "profile-source-unregistered",
+            message: `The source that declares profile ${layer.profileName} is not registered and healthy.`,
+          },
+        ],
+      },
     };
   const loaded = yield* readDeclaredProfile(
     owner,
@@ -47,12 +67,15 @@ export const resolveProfileLayer = Effect.fnUntraced(function* (
   );
   if (loaded.profile === undefined)
     return {
-      ...named,
-      resolution: "unavailable" as const,
-      members: [],
-      issues: loaded.findings.map(({ code, message }) => ({ code, message })),
+      builtins: [],
+      layer: {
+        ...named,
+        resolution: "unavailable" as const,
+        members: [],
+        issues: issuesOf(loaded.findings),
+      },
     };
-  const { direct, findings } = resolveProfileMembers(
+  const { direct, builtins, findings } = resolveProfileMembers(
     loaded.profile,
     owner.registration.id,
     catalog,
@@ -60,12 +83,22 @@ export const resolveProfileLayer = Effect.fnUntraced(function* (
   );
   const errors = findings.filter((finding) => profileHasErrors([finding]));
   return {
-    ...named,
-    resolution: errors.length === 0 ? ("complete" as const) : ("incomplete" as const),
-    members: direct,
-    issues: errors.map(({ code, message }) => ({ code, message })),
+    builtins,
+    layer: {
+      ...named,
+      resolution: errors.length === 0 ? ("complete" as const) : ("incomplete" as const),
+      members: direct,
+      issues: issuesOf(errors),
+    },
   };
 });
+
+/** One layer as its registered source declares it now; see {@link readProfileLayer}. */
+export const resolveProfileLayer = (
+  sources: ReadonlyArray<DeclaredSourceInspection>,
+  catalog: Catalog,
+  layer: ProfileLayer,
+) => Effect.map(readProfileLayer(sources, catalog, layer), (read) => read.layer);
 
 /** Reads every enabled profile layer of a state once, the user's first; none reads no file. */
 export const resolveProfileLayers = (

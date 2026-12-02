@@ -17,6 +17,7 @@ const keptBy: { readonly [K in NonNullable<LayerMember["by"]>]: string } = {
 const outcomeMark: { readonly [K in LayerMember["outcome"]]: string } = {
   added: "+",
   blocked: "!",
+  "built-in": "○",
   "by-reference": "·",
   "extension-off": "·",
   excluded: "○",
@@ -38,6 +39,7 @@ const outcomeText = (
     Match.when("kept", () => (enabled ? `from ${profile} (already ${why})` : `stays: ${why}`)),
     Match.when("excluded", () => "kept out by your exclude"),
     Match.when("superseded", () => "kept out by your include of the same name"),
+    Match.when("built-in", () => "Tack delivers its built-in skill of this name"),
     Match.when("blocked", () => "blocked by a required dependency"),
     Match.when("needs-project", () => "needs a project, so a user profile skips it"),
     Match.when("by-reference", () => "runs by reference, whatever is enabled"),

@@ -269,7 +269,13 @@ export const prepareReconciliation = Effect.fnUntraced(function* (
       sourceRegistrationId === undefined
         ? causes
         : causes.filter((cause) => concernsSource(cause, sourceRegistrationId)),
-    overrides: selectedNamespaces.flatMap(({ selection: decided }) => layerOverrides(decided)),
+    overrides: selectedNamespaces
+      .flatMap(({ selection: decided }) => layerOverrides(decided))
+      .filter(
+        ({ address }) =>
+          sourceRegistrationId === undefined ||
+          address.sourceRegistrationId === sourceRegistrationId,
+      ),
     plan,
     projectNames,
     selection: selectionEcho(selection),

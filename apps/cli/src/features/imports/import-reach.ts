@@ -44,7 +44,7 @@ const reasonText = (
  * The skill as the destination's catalog will hold it after the copy: activation, user activation
  * and project list from the upstream Tack metadata, the defaults of a skill without any.
  */
-const hypotheticalEntry = (
+export const hypotheticalEntry = (
   destination: ImportDestination,
   candidate: ImportCandidate,
 ): SkillCatalogEntry => {
@@ -80,10 +80,11 @@ export const computeReach = (input: {
   readonly layers: ReadonlyArray<ResolvedProfileLayer>;
   readonly destination: ImportDestination;
   readonly candidate: ImportCandidate;
+  /** The candidate's entry, which `catalog` and `layers` already count. */
+  readonly entry: SkillCatalogEntry;
 }): ImportReach => {
-  const { state, catalog, layers, destination, candidate } = input;
-  const entry = hypotheticalEntry(destination, candidate);
-  const entries = catalogSelectableEntries({ entries: [...catalog.entries, entry] });
+  const { state, catalog, layers, destination, candidate, entry } = input;
+  const entries = catalogSelectableEntries(catalog);
   const choices = allChoices(state);
   const noAdapters = state.data.enabledAdapters.length === 0;
   const namespaces: ReadonlyArray<Namespace> = [

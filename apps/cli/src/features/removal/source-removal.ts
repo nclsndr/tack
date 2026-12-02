@@ -73,6 +73,15 @@ export const SourceRemovalPlanSchema = Schema.Struct({
   profileApplications: Schema.Array(AffectedProfileApplicationSchema),
   /** The layers of the profiles the source declares, which go with it. */
   profileLayers: Schema.Array(DroppedProfileLayerSchema),
+  /** The layers of other sources that bring resources of this source, which stay incomplete. */
+  incompleteLayers: Schema.optionalKey(
+    Schema.Array(
+      Schema.Struct({
+        ...DroppedProfileLayerSchema.fields,
+        members: Schema.Array(ResourceAddressSchema),
+      }),
+    ),
+  ),
   dependants: Schema.Array(DependantSourceSchema),
 });
 
@@ -191,6 +200,14 @@ const planFromSnapshot = Effect.fnUntraced(function* (
     cause: "clean",
     scope: { _tag: "source", sourceRegistrationId: id },
   });
+  const incompleteLayers = (yield* snapshot.profileLayers).flatMap(
+    ({ namespace, sourceRegistrationId, profileName, members }) => {
+      const lost = members.filter(fromSource(id));
+      return sourceRegistrationId === id || lost.length === 0
+        ? []
+        : [{ namespace, sourceRegistrationId, profileName, members: lost }];
+    },
+  );
   return {
     kind: "source-removal-plan",
     version: 1,
@@ -202,6 +219,7 @@ const planFromSnapshot = Effect.fnUntraced(function* (
     ),
     profileApplications: affectedApplications(state, id),
     profileLayers: allProfileLayers(state).filter(fromSource(id)),
+    ...(incompleteLayers.length === 0 ? {} : { incompleteLayers }),
     dependants: dependantsOf(inspections, inspection),
   } satisfies SourceRemovalPlan;
 });
