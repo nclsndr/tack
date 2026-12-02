@@ -1,5 +1,5 @@
 import { builtinSourceIdOf, type ExtensionId } from "@tackup/definitions";
-import { Effect } from "effect";
+import { Effect, Predicate } from "effect";
 import { compareCodeUnits } from "../../domain/identity/ordering.ts";
 import { managedMountsOf, ownerOf } from "../../domain/links/mount-schema.ts";
 import type { ReconciliationActionOutcome } from "../../domain/reconciliation/reconciliation-application-schema.ts";
@@ -40,9 +40,8 @@ const planTarget = (
 
 /** The links a target's sync plans. */
 const linksOf = (plan: SyncPlan): ReadonlyArray<PreparedReconciliation> =>
-  // Coverage skip: only `--no-adapters` plans no links, and a switch never passes it.
-  /* v8 ignore next -- @preserve */
-  plan.resources === undefined ? [] : [plan.resources];
+  // Only `--no-adapters` plans no links, and a switch never passes it.
+  [plan.resources].filter(Predicate.isNotUndefined);
 
 /** What a sync of each project plans from a snapshot. It needs no home: it reaches no user target. */
 const planProjects = (stateOptions: StateOptions, cwd: string, snapshot: CommandSnapshot) =>
@@ -66,9 +65,10 @@ const removalsOf = (plan: ReconciliationPlan, sourceId: string): ReconciliationP
 /** Why one planned removal did not happen; nothing for one that did. */
 const failureOf = (outcome: ReconciliationActionOutcome) => {
   if (outcome._tag === "applied") return [];
-  if (outcome._tag === "failed") return [{ path: outcome.path, message: outcome.message }];
   // Coverage skip: an entry of an interrupted change that recovery could not settle; the
   // application tests cover it, and no plan of removals holds a folder to create.
+  /* v8 ignore else -- @preserve */
+  if (outcome._tag === "failed") return [{ path: outcome.path, message: outcome.message }];
   /* v8 ignore start -- @preserve */
   const { action } = outcome;
   return "destinationPath" in action

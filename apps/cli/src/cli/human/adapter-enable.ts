@@ -18,8 +18,9 @@ export const adapterEnableView: HumanView<"adapter-enable"> = (envelope, payload
   Option.match(payloads.plan, {
     onNone: () => withoutPayload(envelope, undefined, style),
     onSome: (plan) => {
-      // No adapter was named, so there is nothing to enable or to link.
-      if (plan.adapters.length === 0)
+      const resources = plan.sync.resources;
+      // A plan without links is one that names no adapter: there is nothing to enable or to link.
+      if (resources === null)
         return frameView(envelope, style, {
           body: [
             paragraph(
@@ -30,9 +31,8 @@ export const adapterEnableView: HumanView<"adapter-enable"> = (envelope, payload
           hints: [],
         });
       const applied = Option.getOrUndefined(payloads.applied);
-      const resources = plan.sync.resources;
       const linked = applied?.sync.resources ?? undefined;
-      const pending = (resources?.units ?? []).reduce((total, unit) => total + workOf(unit), 0);
+      const pending = resources.units.reduce((total, unit) => total + workOf(unit), 0);
       const made = (linked?.units.flatMap((unit) => unit.actions) ?? []).filter(
         (outcome) => outcome._tag === "applied",
       ).length;
@@ -83,9 +83,8 @@ export const adapterEnableView: HumanView<"adapter-enable"> = (envelope, payload
                 style,
               ),
             ],
-            ...(resources === null
-              ? []
-              : [...unitSections(resources, linked, style), reachLines(resources, style)]),
+            ...unitSections(resources, linked, style),
+            reachLines(resources, style),
           ],
           hints:
             applied !== undefined

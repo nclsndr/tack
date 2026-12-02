@@ -51,7 +51,6 @@ const decodeAndReceive =
             code: issue.code,
             command: pathOf(spec).join(" "),
             message: issue.message,
-            ...(issue.next === undefined ? {} : { next: issue.next }),
           }),
       ),
       Effect.flatMap((input) =>

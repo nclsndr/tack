@@ -58,8 +58,6 @@ export const invocationErrorCodes = [
 export class InvocationIssue extends Schema.TaggedError<InvocationIssue>()("InvocationIssue", {
   code: Schema.Literals(invocationErrorCodes),
   message: Schema.String,
-  /** The commands the message names as the fix, each as argv starting with `tack`. */
-  next: Schema.optionalKey(Schema.Array(Schema.Array(Schema.String))),
 }) {}
 
 /** Creates a repeat-safe boolean CLI flag. */

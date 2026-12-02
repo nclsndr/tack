@@ -1,4 +1,5 @@
 import {
+  appendFileSync,
   chmodSync,
   existsSync,
   mkdirSync,
@@ -7,7 +8,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { afterEach, expect, it } from "vitest";
 import { builtinWorld } from "#test/support/builtin-world.ts";
 import { git } from "#test/support/git.ts";
@@ -46,7 +47,7 @@ const mountedWorld = async (declared = "skills:\n  - path: skills\n") => {
   const [folder = ""] = readdirSync(join(app, ".tack/docs")).filter((name) =>
     /^[0-9a-f-]{36}$/.test(name),
   );
-  return { ...world, app, mount: join(app, ".tack/docs", folder, "handbook") };
+  return { ...world, app, source, mount: join(app, ".tack/docs", folder, "handbook") };
 };
 
 it("unlinks only the extension's skills, and applies no other pending change", async () => {
@@ -121,6 +122,30 @@ it("names the mounts it keeps, and leaves the project's status as it was, off an
 
   expect((await run(["extension", "enable", "docs"])).applied).not.toHaveProperty("projects");
   await run(["status", "--project", "app"]);
+});
+
+it("counts and sorts the kept mounts while docs is off", async () => {
+  const { run, source, mount } = await mountedWorld();
+  mkdirSync(join(source, "guide"));
+  writeFileSync(join(source, "guide", "index.md"), "# Guide\n");
+  appendFileSync(join(source, "tack.yaml"), "  - name: guide\n    path: guide\n");
+  await run(["docs", "attach", "guide", "--project", "app"]);
+  await run(["sync", "--all", "--apply"]);
+  await run(["extension", "disable", "docs"]);
+  const guide = join(dirname(mount), "guide");
+  rmSync(mount);
+  rmSync(guide);
+  expect((await run(["status", "--project", "app"])).result).toMatchObject({
+    keptMounts: [{ destinationPath: guide }, { destinationPath: mount }],
+  });
+  expect((await run(["doctor"], 1)).result).toMatchObject({
+    checks: expect.arrayContaining([
+      expect.objectContaining({
+        id: "links",
+        message: "2 kept mounts of an extension that is off are gone or changed.",
+      }),
+    ]),
+  });
 });
 
 it.each([
