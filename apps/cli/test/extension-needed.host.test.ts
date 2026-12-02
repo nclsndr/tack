@@ -93,7 +93,7 @@ it.layer(LiveTestLayer)("an extension a source needs while it is off", (test) =>
       const { team, projectRoot, tack } = yield* fixture;
       yield* tack(["init"]);
       yield* tack(["source", "add", team, "--apply"]);
-      yield* tack(["project", "add", "app", "--repository-cwd", projectRoot]);
+      yield* tack(["project", "add", "app", "--repository-cwd", projectRoot, "--apply"]);
       for (const command of [
         ["sync", "--project", "app"],
         ["sync", "--project", "app", "--apply"],
@@ -202,7 +202,7 @@ it.layer(LiveTestLayer)("an extension a source needs while it is off", (test) =>
         const { team, projectRoot, tack } = yield* fixture;
         yield* tack(["init"]);
         yield* tack(["source", "add", team, "--apply"]);
-        yield* tack(["project", "add", "app", "--repository-cwd", projectRoot]);
+        yield* tack(["project", "add", "app", "--repository-cwd", projectRoot, "--apply"]);
         yield* tack(["extension", "enable", "docs"]);
         yield* tack(["docs", "attach", "team:handbook", "--project", "app"]);
         yield* tack(["sync", "--project", "app", "--apply"]);

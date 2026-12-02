@@ -58,7 +58,7 @@ To deliver a registered skill: `tack pick include SOURCE:NAME --project PROJECT`
 
 ## Preview, apply and verify
 
-`sync`, `project refresh`, `project remove`, `source remove`, `adapter enable`, `adapter disable`, `state clean`, `state reset`, `import add`, `import remove` and `source add` preview by default: inspect the plan, then add `--apply` within the requested task. `source add --apply` also runs `sync --all --source` for it. Other registrations, choices and `tack init` persist immediately.
+`sync`, `project add`, `project refresh`, `project remove`, `source remove`, `adapter enable`, `adapter disable`, `state clean`, `state reset`, `import add`, `import remove` and `source add` preview by default: inspect the plan, then add `--apply` within the requested task. `source add --apply` also runs `sync --all --source` for it, and `project add --apply` runs `sync --project` for the new project. Other registrations, choices and `tack init` persist immediately.
 
 Read the reason beside each planned removal before applying. `source-unhealthy` and `quarantined` mean a broken file, not a choice: fix it with `tack check <source-path>` instead of applying the removal. After applying, run `status` for the same scope and fix what it reports. Leave foreign files and drifted links in place: Tack's ownership evidence decides what it may remove ([links in the way](references/maintenance.md#removal-reasons-and-links-in-the-way)). `tack state reset --apply` answers only an explicit request to remove all Tack-managed links and state.
 

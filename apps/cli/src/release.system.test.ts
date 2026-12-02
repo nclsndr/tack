@@ -275,7 +275,7 @@ export default defineScript({
     ).code,
   ).toBe(0);
   expect(json(invoke(["source", "add", source, "--apply"]))["classification"]).toBe("success");
-  const projectAdd = invoke(["project", "add", "demo"], project);
+  const projectAdd = invoke(["project", "add", "demo", "--apply"], project);
   expect(json(projectAdd)["classification"], projectAdd.stdout).toBe("success");
   expect(json(invoke(["extension", "enable", "scripts"]))["classification"]).toBe("success");
   const script = json(invoke(["script", "run", "check", "--user", "--input-json", "{}"]));

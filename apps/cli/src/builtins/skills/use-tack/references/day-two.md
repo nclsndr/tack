@@ -4,11 +4,11 @@ Show the previews of a change together and wait for the person's yes before `--a
 
 ## A new project
 
-From inside the repository: `tack project add NAME` (writes at once, links nothing), then `tack sync --project NAME` and, after the yes, `--apply`. Report the hand-made entries `project add` lists; they stay in place. Then offer the Tack section for the project's `AGENTS.md`: run `tack guide agent-instructions` and follow it. Ask whether the links are committed or ignored; Tack never edits `.gitignore`. `tack status --project NAME --details` prints the ignore lines under "For .gitignore in project NAME".
+From inside the repository: `tack project add NAME` previews the registration and the links its `--apply` makes; after the yes, `tack project add NAME --apply` registers the project and links it. Report the hand-made entries `project add` lists; they stay in place. Then offer the Tack section for the project's `AGENTS.md`: run `tack guide agent-instructions` and follow it. Ask whether the links are committed or ignored; Tack never edits `.gitignore`. `tack status --project NAME --details` prints the ignore lines under "For .gitignore in project NAME".
 
 ## A new worktree or clone
 
-Follow the `prepare-tack-checkout` skill. Without it, from the new worktree: `tack project refresh --apply`, then `tack sync` and `tack sync --apply`. A clone is a separate repository: register it with `tack project add NAME` under a new name first.
+Follow the `prepare-tack-checkout` skill. Without it, from the new worktree: `tack project refresh --apply`, then `tack sync` and `tack sync --apply`. A clone is a separate repository: register and link it with `tack project add NAME` and `--apply`, under a new name, instead.
 
 ## A new source
 

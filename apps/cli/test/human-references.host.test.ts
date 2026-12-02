@@ -72,7 +72,7 @@ const fixture = Effect.gen(function* () {
   yield* tack(["extension", "enable", "docs"]);
   yield* tack(["source", "add", team, "--apply"]);
   yield* tack(["source", "add", me, "--apply"]);
-  yield* tack(["project", "add", "workspace", "--repository-cwd", projectRoot]);
+  yield* tack(["project", "add", "workspace", "--repository-cwd", projectRoot, "--apply"]);
   yield* enableAdapters(stateOptionsAt(stateDirectory, root), ["claude"]);
   return { tack };
 });

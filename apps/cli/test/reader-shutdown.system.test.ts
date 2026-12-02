@@ -132,7 +132,7 @@ it.each<Stop>([
       ["state", "init"],
       ["extension", "enable", "docs"],
       ["source", "add", source, "--apply"],
-      ["project", "add", "demo", "--repository-cwd", project],
+      ["project", "add", "demo", "--repository-cwd", project, "--apply"],
       ["docs", "attach", "handbook", "--project", "demo"],
       ["docs", "configure", "--project", "demo", "--default", "handbook"],
       ["sync", "--no-adapters", "--project", "demo"],

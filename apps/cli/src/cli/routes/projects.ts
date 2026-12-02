@@ -1,14 +1,83 @@
-import { Effect } from "effect";
+import { Effect, Schema } from "effect";
 import { readInvocationSnapshot } from "../../features/snapshot/command-snapshot.ts";
-import { registerProject } from "../../features/projects/project.ts";
 import { runProjectRefreshCommand } from "../../features/refresh/project-refresh.ts";
 import { removeProject } from "../../features/removal/project-removal.ts";
-import { appliedAs, projectsOutcome, removalOutcome } from "../envelope/outcomes.ts";
+import { addProject, type ProjectAddition } from "../../features/registration/project-add.ts";
+import { ProjectRegistrationPlanSchema } from "../../features/projects/project.ts";
+import {
+  appliedAs,
+  projectsOutcome,
+  removalOutcome,
+  syncApplicationPayload,
+  syncPlanPayload,
+  syncWarnings,
+  toJson,
+} from "../envelope/outcomes.ts";
+import type { PublicOutcome } from "../envelope/public-outcome.ts";
+import { initializationNotice } from "./source-add.ts";
+import { afterSync } from "./sync.ts";
 import { projectAdd, projectList, projectRefresh, projectRemove } from "../commands/projects.ts";
 import { projectAddView } from "../human/mutation-views.ts";
 import { projectInspectView } from "../human/inspection-sources.ts";
 import { projectRefreshView, projectRemoveView } from "../human/removal-views.ts";
 import { cwdOrCurrent, implement } from "./route.ts";
+
+const encodeRegistrationPlan = Schema.encodeSync(ProjectRegistrationPlanSchema);
+
+/** The warnings of a project's sync, as `sync --project` reports them. */
+const warningsOf = (warnings: ReturnType<typeof syncWarnings>) =>
+  warnings.map((warning) => ({ ...warning, severity: "warning" as const }));
+
+/**
+ * Presents what `project add` previewed or applied: the registration and the sync of the project,
+ * partial when that sync meets something in the way. A preview that would change anything names its
+ * `--apply`, with the repository it was given, and the state that `--apply` would initialize.
+ */
+const projectAddOutcome = (
+  addition: ProjectAddition,
+  invocation: { readonly name: string; readonly repositoryCwd?: string },
+): PublicOutcome => {
+  if (addition._tag === "preview") {
+    const warnings = warningsOf(syncWarnings({ plan: addition.delivery }));
+    return {
+      classification: warnings.length === 0 ? "success" : "partial",
+      diagnostics: [...warnings, ...initializationNotice(addition.initialization)],
+      next:
+        addition.writes === false
+          ? []
+          : [
+              [
+                "tack",
+                "project",
+                "add",
+                invocation.name,
+                ...(invocation.repositoryCwd === undefined
+                  ? []
+                  : ["--repository-cwd", invocation.repositoryCwd]),
+                "--apply",
+              ],
+            ],
+      plan: toJson(
+        encodeRegistrationPlan({
+          kind: "project-registration-plan",
+          ...addition.registration,
+          delivery: syncPlanPayload(addition.delivery, undefined),
+        }),
+      ),
+    };
+  }
+  const { plan, applied } = addition.delivery;
+  const warnings = warningsOf(syncWarnings(addition.delivery));
+  return {
+    ...appliedAs("project-add")({
+      ...addition.registration,
+      delivery: syncPlanPayload(plan, undefined),
+      delivered: syncApplicationPayload(plan, applied),
+    }),
+    classification: warnings.length === 0 ? "success" : "partial",
+    diagnostics: warnings,
+  };
+};
 
 /** Project registration, inspection, refresh and removal. */
 export const projectCommands = [
@@ -23,12 +92,16 @@ export const projectCommands = [
   implement(projectAdd, {
     view: projectAddView,
     run: (invocation, { stateOptions }) =>
-      cwdOrCurrent(invocation.repositoryCwd).pipe(
-        Effect.flatMap((repositoryCwd) =>
-          registerProject(stateOptions, { name: invocation.name, repositoryCwd }),
-        ),
-        Effect.map(appliedAs("project-add")),
-      ),
+      Effect.gen(function* () {
+        const repositoryCwd = yield* cwdOrCurrent(invocation.repositoryCwd);
+        const addition = yield* addProject(stateOptions, {
+          name: invocation.name,
+          repositoryCwd,
+          apply: invocation.apply,
+        });
+        yield* afterSync(stateOptions, addition._tag === "registered");
+        return projectAddOutcome(addition, invocation);
+      }),
   }),
   implement(projectRefresh, {
     view: projectRefreshView,

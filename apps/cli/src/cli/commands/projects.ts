@@ -4,6 +4,7 @@ import { Argument } from "effect/cli";
 import {
   ProjectInspectionsPayloadSchema,
   ProjectRegistrationPayloadSchema,
+  ProjectRegistrationPlanSchema,
 } from "../../features/projects/project.ts";
 import {
   ProjectRefreshCommandPlanSchema,
@@ -37,7 +38,7 @@ export const projectList = defineCommand({
   },
 });
 
-/** `tack project add`: register the Git repository at the current directory. */
+/** `tack project add`: preview registering the Git repository at the current directory and syncing it. */
 export const projectAdd = defineCommand({
   tag: "project-add",
   owner: "core",
@@ -49,22 +50,25 @@ export const projectAdd = defineCommand({
       "repository-cwd",
       "Register the repository at this directory instead of the current directory",
     ),
+    ...previewApply,
   },
-  decode: ({ name, repositoryCwd }) =>
-    Effect.succeed({ name, ...(repositoryCwd === undefined ? {} : { repositoryCwd }) }),
-  writes: "intent",
-  payloads: { applied: ProjectRegistrationPayloadSchema },
+  decode: ({ name, repositoryCwd, apply }) =>
+    Effect.succeed({ name, ...(repositoryCwd === undefined ? {} : { repositoryCwd }), apply }),
+  writes: "files",
+  inverse: "project-remove",
+  payloads: { plan: ProjectRegistrationPlanSchema, applied: ProjectRegistrationPayloadSchema },
   help: {
     row: {
       group: "set-up",
       usage: "project add <name>",
-      summary: "register the Git project in the current directory",
+      summary: "register the Git project in the current directory, and link it",
     },
     description:
-      "Register the Git repository at the current directory, with its anchor and every non-bare worktree root",
+      "Preview registering the Git repository at the current directory, with its anchor and every non-bare worktree root, and the links and docs mounts a sync of the project makes; --apply registers it, then syncs it",
     examples: [
       { command: "tack project add demo" },
-      { command: "tack project add demo --repository-cwd /path/to/repository" },
+      { command: "tack project add demo --apply" },
+      { command: "tack project add demo --repository-cwd /path/to/repository --apply" },
     ],
   },
 });
@@ -123,6 +127,7 @@ export const projectRemove = defineCommand({
     details: cleanupDetailsFlag,
   },
   writes: "files",
+  inverse: "project-add",
   payloads: { plan: ProjectRemovalPlanSchema, applied: ProjectRemovalResultSchema },
   help: {
     row: removeRow,

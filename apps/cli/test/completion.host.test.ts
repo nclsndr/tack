@@ -46,7 +46,7 @@ const fixture = Effect.gen(function* () {
   yield* tack(["state", "init"]);
   yield* tack(["source", "add", team, "--apply"]);
   yield* tack(["source", "add", me, "--apply"]);
-  yield* tack(["project", "add", "workspace", "--repository-cwd", projectRoot]);
+  yield* tack(["project", "add", "workspace", "--repository-cwd", projectRoot, "--apply"]);
   /** The values completion offers for the last word `partial` after `words`, in this state. */
   const complete = (words: ReadonlyArray<string>, partial: string) =>
     completeTack(["--state-dir", stateDirectory, ...words], partial).pipe(

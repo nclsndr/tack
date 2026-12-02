@@ -1,6 +1,7 @@
 import { Effect, Match, Schema, Stdio, Stream } from "effect";
 import type { SourceFinding } from "../../domain/sources/source-check.ts";
-import { addSource, type PlannedInitialization } from "../../features/registration/source-add.ts";
+import type { PlannedInitialization } from "../../features/registration/preview-base.ts";
+import { addSource } from "../../features/registration/source-add.ts";
 import {
   scaffoldPlanJson,
   SourceAddRequestError,
@@ -96,7 +97,7 @@ const readConfig = Effect.fnUntraced(function* (config: string) {
  * What a preview tells about the state its `--apply` initializes, as plain registration would: the
  * default state directory and the agents found in the home. Nothing when the state exists.
  */
-const initializationNotice = (initialization: PlannedInitialization | undefined) => {
+export const initializationNotice = (initialization: PlannedInitialization | undefined) => {
   if (initialization === undefined) return [];
   const { stateDirectory, enabledAdapters } = initialization;
   const enables =

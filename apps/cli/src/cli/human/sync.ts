@@ -68,8 +68,23 @@ const sourcesSkillsSection = (
       ];
 };
 
+/** How a delivery's heading names what it delivers: one source everywhere, or one project. */
+const deliveryWords = {
+  source: {
+    nothing:
+      "Nothing to link: no enabled agent or registered project takes a resource of this source.",
+    planned: "What --apply links for this source in every project and for the user:",
+    made: "Linked for this source in every project and for the user:",
+  },
+  project: {
+    nothing: "Nothing to link: no enabled agent takes a selected resource in this project.",
+    planned: "What --apply links in this project:",
+    made: "Linked in this project:",
+  },
+} as const;
+
 /**
- * The delivery of one source that `source add` previews or applied, under one heading: each agent
+ * The delivery that `source add` or `project add` previews or applied, under one heading: each agent
  * and target with a change or something that needs attention, the sources skills it writes and the
  * docs mounts it changes. A delivery with none of them says that it links nothing.
  */
@@ -77,7 +92,9 @@ export const deliverySections = (
   plan: typeof SyncPlanSchema.Type,
   applied: typeof SyncApplicationSchema.Type | undefined,
   style: Style,
+  delivers: keyof typeof deliveryWords = "source",
 ): ReadonlyArray<ReadonlyArray<string>> => {
+  const words = deliveryWords[delivers];
   const resources = plan.resources;
   const units =
     resources === null
@@ -104,21 +121,8 @@ export const deliverySections = (
     ...wrapText(text, style.width).map((line) => style.dim(line)),
   ];
   if (body.length === 0)
-    return [
-      lead(
-        applied === undefined
-          ? "Nothing to link: no enabled agent or registered project takes a resource of this source."
-          : "Nothing was linked.",
-      ),
-    ];
-  return [
-    lead(
-      applied === undefined
-        ? "What --apply links for this source in every project and for the user:"
-        : "Linked for this source in every project and for the user:",
-    ),
-    ...body,
-  ];
+    return [lead(applied === undefined ? words.nothing : "Nothing was linked.")];
+  return [lead(applied === undefined ? words.planned : words.made), ...body];
 };
 
 /** Shows both parts of a sync in one frame, with every docs mount action named. */

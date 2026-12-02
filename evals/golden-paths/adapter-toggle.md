@@ -22,10 +22,10 @@ An adapter is machine-wide: `tack adapter enable` and `tack adapter disable` cha
 
 Every state starts from three agent homes (`~/.claude`, `~/.codex`, `~/.cursor`), a source `team-skills` at `~/code/team-skills` with the skills `review` and `release`, and the Git repositories `~/code/app` and `~/code/web`.
 
-- **S1, on everywhere.** `tack init --adapter claude --adapter codex --adapter cursor`, `tack source add ~/code/team-skills --apply`, `tack project add app` and `tack project add web` from each repository, `tack pick include team-skills:review --project app` and the same for each skill and project, then `tack sync --all --apply`. The captured session's state.
-- **S2, on at the user target only.** S1, then `tack adapter disable cursor --apply`, `tack project remove app --apply` and the same for `web`, `tack adapter enable cursor --apply`, then `tack project add app` and `tack project add web` again with their picks, and `tack sync --all --adapter claude --adapter codex --apply`. The projects have no Cursor links.
+- **S1, on everywhere.** `tack init --adapter claude --adapter codex --adapter cursor`, `tack source add ~/code/team-skills --apply`, `tack project add app --apply` and `tack project add web --apply` from each repository, `tack pick include team-skills:review --project app` and the same for each skill and project, then `tack sync --all --apply`. The captured session's state.
+- **S2, on at the user target only.** S1, then `tack adapter disable cursor --apply` and `tack init --adapter cursor`, which enables Cursor and links it at the user target only. The projects have no Cursor links.
 - **S3, off, with a hand-made entry in the way.** S1 with Cursor disabled, then a hand-made `~/code/web/.cursor/skills/review/SKILL.md` and `~/code/web/.cursor/commands/deploy.md`.
-- **S4, on, with commands.** S1 plus a version 2 source `fixed-tools` with the skill `lint`, the command `audit` and the fixed profile `ci`, and a third repository `~/code/ops` registered with `tack project add ops`, then `tack profile apply fixed-tools:ci --project ops --target-root ~/code/ops --apply`. Among the enabled adapters only `cursor` links commands.
+- **S4, on, with commands.** S1 plus a version 2 source `fixed-tools` with the skill `lint`, the command `audit` and the fixed profile `ci`, and a third repository `~/code/ops` registered with `tack project add ops --apply`, then `tack profile apply fixed-tools:ci --project ops --target-root ~/code/ops --force --apply`: `--force` replaces the default links the registration made. Among the enabled adapters only `cursor` links commands.
 
 ## Paths
 

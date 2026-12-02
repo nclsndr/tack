@@ -190,6 +190,7 @@ it.layer(LiveTestLayer)("CLI host dispatch", (hostIt) => {
         "workspace",
         "--repository-cwd",
         projectRoot,
+        "--apply",
       ]);
       const projectInspection = yield* invocation(["project"]);
       const catalog = yield* invocation(["catalog"]);
@@ -231,15 +232,17 @@ it.layer(LiveTestLayer)("CLI host dispatch", (hostIt) => {
       expect(envelopeFrom(relocated)).toMatchObject({
         applied: { kind: "source-registration", relocated: true },
       });
+      // No agent is enabled yet, so the sync of the project links nothing and says so.
       expect(envelopeFrom(project)).toMatchObject({
         applied: { kind: "project-registration", alreadyRegistered: false },
+        status: "partial",
+        diagnostics: [{ code: "no-adapters-enabled" }],
       });
       for (const result of [
         initialized,
         registered,
         relocated,
         sourceInspection,
-        project,
         projectInspection,
         catalog,
         adapterSet,
@@ -376,9 +379,21 @@ it.layer(LiveTestLayer)("CLI host dispatch", (hostIt) => {
       for (const setup of [
         ["state", "init"],
         ["source", "add", source, "--apply"],
-        ["project", "add", "workspace", "--repository-cwd", projectRoot],
       ])
         expect(envelopeFrom(yield* invoke(setup))).toMatchObject({ status: "success" });
+      // No agent is enabled yet, so the sync of the project links nothing.
+      expect(
+        envelopeFrom(
+          yield* invoke([
+            "project",
+            "add",
+            "workspace",
+            "--repository-cwd",
+            projectRoot,
+            "--apply",
+          ]),
+        ),
+      ).toMatchObject({ status: "partial", diagnostics: [{ code: "no-adapters-enabled" }] });
       yield* enableAdapters(stateOptionsAt(stateDirectory, root), ["claude", "cursor"]);
       const requireCommandLinks = (adapter: string) =>
         invoke([
@@ -472,7 +487,7 @@ it.layer(LiveTestLayer)("CLI host dispatch", (hostIt) => {
         Schema.Struct({ registration: Schema.Struct({ id: Schema.String }) }),
       )(added).registration.id;
       expect(
-        yield* invoke(["project", "add", "workspace", "--repository-cwd", projectRoot]),
+        yield* invoke(["project", "add", "workspace", "--repository-cwd", projectRoot, "--apply"]),
       ).toMatchObject({ status: "success" });
       const resource = { name: "handbook", sourceRegistrationId: sourceId };
       const selectResource = [`${sourceId}:handbook`, "--project", "workspace"];
@@ -761,7 +776,7 @@ it.layer(LiveTestLayer)("CLI host dispatch", (hostIt) => {
         ).pipe(Effect.map(envelopeFrom));
       for (const setup of [
         ["state", "init"],
-        ["project", "add", "demo", "--repository-cwd", projectRoot],
+        ["project", "add", "demo", "--repository-cwd", projectRoot, "--apply"],
       ])
         expect(yield* invoke(setup)).toMatchObject({ status: "success" });
       yield* enableAdapters(stateOptions, ["cursor"]);
@@ -846,7 +861,7 @@ it.layer(LiveTestLayer)("CLI host dispatch", (hostIt) => {
       const withFeatureWorktree = fakeGit(anchor, [{ path: projectRoot }, { path: featureRoot }]);
       for (const setup of [
         ["state", "init"],
-        ["project", "add", "demo", "--repository-cwd", projectRoot],
+        ["project", "add", "demo", "--repository-cwd", projectRoot, "--apply"],
       ])
         expect(yield* invoke(setup)).toMatchObject({ status: "success" });
       yield* enableAdapters(stateOptionsAt(path.join(root, "state"), root), ["claude", "cursor"]);
@@ -876,7 +891,10 @@ it.layer(LiveTestLayer)("CLI host dispatch", (hostIt) => {
         applied: { enabledAdapters: ["claude", "codex", "cursor"] },
       });
       expect(
-        yield* invoke(["project", "add", "elsewhere", "--repository-cwd", outside], outsideGit),
+        yield* invoke(
+          ["project", "add", "elsewhere", "--repository-cwd", outside, "--apply"],
+          outsideGit,
+        ),
       ).toMatchObject({
         classification: "invalid-configuration",
         diagnostics: [
@@ -890,7 +908,7 @@ it.layer(LiveTestLayer)("CLI host dispatch", (hostIt) => {
       });
       expect(
         yield* invoke(
-          ["project", "add", "demo", "--repository-cwd", projectRoot],
+          ["project", "add", "demo", "--repository-cwd", projectRoot, "--apply"],
           withFeatureWorktree,
         ),
       ).toMatchObject({
@@ -975,7 +993,7 @@ it.layer(LiveTestLayer)("CLI host dispatch", (hostIt) => {
         ["state", "init"],
         ["extension", "enable", "docs"],
         ["extension", "enable", "scripts"],
-        ["project", "add", "workspace", "--repository-cwd", projectRoot],
+        ["project", "add", "workspace", "--repository-cwd", projectRoot, "--apply"],
       ])
         expect(envelopeFrom(yield* invoke(setup))).toMatchObject({ status: "success" });
       const nope = ["--project", "nope"];
@@ -1039,7 +1057,7 @@ it.layer(LiveTestLayer)("CLI host dispatch", (hostIt) => {
           runJson(["--state-dir", stateDirectory, ...arguments_], git);
 
         yield* invoke(["state", "init"]);
-        yield* invoke(["project", "add", "workspace", "--repository-cwd", cwd]);
+        yield* invoke(["project", "add", "workspace", "--repository-cwd", cwd, "--apply"]);
         yield* enableAdapters(stateOptionsAt(stateDirectory, root), ["codex", "cursor"]);
 
         const disablement = envelopeFrom(yield* invoke(["adapter", "disable", "cursor"]));

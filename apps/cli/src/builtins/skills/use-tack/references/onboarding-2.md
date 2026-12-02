@@ -34,7 +34,7 @@ Run `tack catalog`. Explain: each project gets the default skills of every sourc
 
 Why: a project is the repository whose agents get the links; registering it covers every worktree.
 
-Quick: the repository you are in. Full: propose it and ask for others. The name is the folder's name unless the person picks another. Say: "I will run `tack project add NAME`: it registers the repository at once and links nothing yet." On yes, run it from inside each repository, or with `--repository-cwd PATH`.
+Quick: the repository you are in. Full: propose it and ask for others. The name is the folder's name unless the person picks another. Run `tack project add NAME` from inside each repository, or with `--repository-cwd PATH`: it writes nothing and previews the registration, the hand-made entries in the project's agent folders, and under Delivery the links its `--apply` makes. Show the previews together: per project, the agents, the link count and any conflict line. A skill picked for the user shows as `skip … linked for the user`: it reaches that project through the user's folder. On yes, run each again with `--apply`: it registers the project and links it. "Except project X" skips its `--apply`.
 
 Report the hand-made entries it lists in the project's agent folders. One named like a source skill keeps its place: Tack links that skill to every other agent folder and reports the one path. Explain the trade-off: to keep theirs on purpose, `tack pick exclude SOURCE:NAME --project NAME` removes Tack's link for every agent in that project, not only the agent whose folder holds theirs. Run it only on a yes.
 

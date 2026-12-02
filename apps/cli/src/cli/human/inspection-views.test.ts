@@ -90,7 +90,7 @@ const capture = Effect.gen(function* () {
   yield* invoke("source", "add", handbook, "--apply");
   yield* invoke("source", "add", guide, "--apply");
   yield* invoke("source", "add", broken, "--apply");
-  yield* invoke("project", "add", "workspace", "--repository-cwd", directory("project"));
+  yield* invoke("project", "add", "workspace", "--repository-cwd", directory("project"), "--apply");
   yield* record("projectInspect", "project");
   yield* invoke("pick", "include", "handbook:review", "--project", "workspace");
   yield* invoke("pick", "exclude", "guide:review", "--user");

@@ -88,7 +88,7 @@ const fixture = Effect.gen(function* () {
     }).pipe(Effect.map(({ stdout }) => decodeEnvelope(stdout)));
   yield* tack(["state", "init"]);
   yield* tack(["source", "add", source, "--apply"]);
-  yield* tack(["project", "add", "workspace", "--repository-cwd", projectRoot]);
+  yield* tack(["project", "add", "workspace", "--repository-cwd", projectRoot, "--apply"]);
   return { fileSystem, path, source, tack };
 });
 

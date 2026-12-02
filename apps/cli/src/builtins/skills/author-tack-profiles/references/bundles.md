@@ -40,7 +40,7 @@ Provision the bundle separately, then use this sequence with an explicit state d
 
 ```sh
 tack --state-dir /var/lib/tack-ci state init
-tack --state-dir /var/lib/tack-ci project add ci --repository-cwd /workspace/repo
+tack --state-dir /var/lib/tack-ci project add ci --repository-cwd /workspace/repo --apply
 tack --state-dir /var/lib/tack-ci adapter enable cursor --apply
 tack --state-dir /var/lib/tack-ci profile apply-bundle /artifacts/ci.tar.gz --project ci --target-root /workspace/repo
 tack --state-dir /var/lib/tack-ci profile apply-bundle /artifacts/ci.tar.gz --project ci --target-root /workspace/repo --apply

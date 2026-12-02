@@ -234,14 +234,14 @@ and nothing of your other sources changes. Here no project is registered yet, so
 at user level a skill is opt-in until you pick it. With no agent enabled, nothing is linked either
 and the result warns `no-adapters-enabled`: run `tack init` to enable the agents it finds.
 
-A project you register after the source gets its links from a sync. Register it from inside the
-repository, which writes no link, then preview the links and apply them:
+A project you register after the source gets its links when you register it. From inside the
+repository, `tack project add app` previews the registration and the links, and writes nothing;
+`--apply` registers the project and makes them:
 
 ```sh
 cd ~/code/app
 tack project add app
-tack sync --project app
-tack sync --project app --apply
+tack project add app --apply
 ```
 
 A skill can be opt-in for projects too: it then reaches a project only once you pick it. See

@@ -262,6 +262,7 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
             "workspace",
             "--repository-cwd",
             fixture.repositoryDirectory,
+            "--apply",
           ]);
           expectSuccess(projectAdd);
           const expectedRoots = [
@@ -589,10 +590,20 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
             ["state", "init"],
             ["adapter", "enable", "cursor", "codex"],
             ["source", "add", fixture.sourceDirectory, "--apply"],
-            ["project", "add", "workspace", "--repository-cwd", fixture.repositoryDirectory],
+            [
+              "project",
+              "add",
+              "workspace",
+              "--repository-cwd",
+              fixture.repositoryDirectory,
+              "--apply",
+            ],
             ["pick", "include", "valid", "--project", "workspace"],
           ] satisfies ReadonlyArray<ReadonlyArray<string>>) {
-            expectSuccess(yield* hostTack(fixture, args));
+            const result = yield* hostTack(fixture, args);
+            // The adapter enable above only previews, so registering the project links nothing.
+            if (args[0] === "project") expectRegisteredWithoutAgents(result);
+            else expectSuccess(result);
           }
           yield* enableAdapters(stateOptionsAt(fixture.stateDirectory, fixture.homeDirectory), [
             "cursor",
@@ -750,7 +761,7 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
         ] satisfies ReadonlyArray<ReadonlyArray<string>>) {
           const result = yield* hostTack(fixture, args);
           // No agent is enabled yet, so registering links nothing.
-          if (args[0] === "source") expectRegisteredWithoutAgents(result);
+          if (args[0] === "source" || args[0] === "project") expectRegisteredWithoutAgents(result);
           else expectSuccess(result);
         }
         yield* enableAdapters(stateOptionsAt(fixture.stateDirectory, fixture.homeDirectory), [
@@ -808,7 +819,7 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
         ] satisfies ReadonlyArray<ReadonlyArray<string>>) {
           const result = yield* hostTack(fixture, args);
           // No agent is enabled yet, so registering links nothing.
-          if (args[0] === "source") expectRegisteredWithoutAgents(result);
+          if (args[0] === "source" || args[0] === "project") expectRegisteredWithoutAgents(result);
           else expectSuccess(result);
         }
         yield* enableAdapters(stateOptionsAt(fixture.stateDirectory, fixture.homeDirectory), [
@@ -931,13 +942,20 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
         for (const args of [
           ["state", "init"],
           ["source", "add", fixture.sourceDirectory, "--apply"],
-          ["project", "add", "workspace", "--repository-cwd", fixture.repositoryDirectory],
+          [
+            "project",
+            "add",
+            "workspace",
+            "--repository-cwd",
+            fixture.repositoryDirectory,
+            "--apply",
+          ],
           // The skill is a default for the user too; out of the user's folders, the project links it.
           ["pick", "exclude", "source:valid", "--user"],
         ] satisfies ReadonlyArray<ReadonlyArray<string>>) {
           const result = yield* hostTack(fixture, args);
           // No agent is enabled yet, so registering links nothing.
-          if (args[0] === "source") expectRegisteredWithoutAgents(result);
+          if (args[0] === "source" || args[0] === "project") expectRegisteredWithoutAgents(result);
           else expectSuccess(result);
         }
         yield* enableAdapters(stateOptionsAt(fixture.stateDirectory, fixture.homeDirectory), [
@@ -1044,7 +1062,8 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
           ]) {
             const result = yield* hostTack(fixture, args);
             // No agent is enabled yet, so registering links nothing.
-            if (args[0] === "source") expectRegisteredWithoutAgents(result);
+            if (args[0] === "source" || args[0] === "project")
+              expectRegisteredWithoutAgents(result);
             else expectSuccess(result);
           }
           yield* enableAdapters(stateOptionsAt(fixture.stateDirectory, fixture.homeDirectory), [

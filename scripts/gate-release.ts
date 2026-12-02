@@ -227,7 +227,7 @@ const gate = async () => {
   await check("script-run", () => {
     expectSuccess("script-run", ["extension", "enable", "scripts"]);
     expectSuccess("script-run", ["source", "add", source, "--apply"]);
-    expectSuccess("script-run", ["project", "add", "gate"], project);
+    expectSuccess("script-run", ["project", "add", "gate", "--apply"], project);
     const envelope = expectSuccess("script-run", [
       "script",
       "run",

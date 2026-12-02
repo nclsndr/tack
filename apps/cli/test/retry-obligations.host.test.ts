@@ -216,6 +216,7 @@ it.layer(LiveTestLayer)("retry settles only obligations", (retryIt) => {
               "final-project",
               "--repository-cwd",
               canonicalFinalRoot,
+              "--apply",
             ]),
           );
           expectSuccess(

@@ -137,7 +137,7 @@ describe("demo session", () => {
     await runAll(session, ["cd /home/you/code/app", "ls -al"]);
     const linked = await runAll(session, [
       `tack init --adapter claude && ${sourceSkills} --apply`,
-      "tack project add app && tack sync --apply",
+      "tack project add app --apply",
       "ls -l .claude/skills",
     ]);
     expect(linked.output).toBe(
@@ -285,7 +285,7 @@ describe("tab completion", () => {
   });
 
   it("reads Tack's state for the values it offers", async () => {
-    const registered = ["tack state init", "cd ~/code/app && tack project add app"];
+    const registered = ["tack state init", "cd ~/code/app && tack project add app --apply"];
 
     expect(await tab("tack sync --project a", registered)).toMatchObject({
       line: "tack sync --project app ",

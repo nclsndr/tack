@@ -49,7 +49,7 @@ const fixture = Effect.gen(function* () {
   yield* tack(["state", "init"]);
   yield* tack(["extension", "enable", "docs"]);
   yield* tack(["source", "add", source, "--apply"]);
-  yield* tack(["project", "add", "workspace", "--repository-cwd", projectRoot]);
+  yield* tack(["project", "add", "workspace", "--repository-cwd", projectRoot, "--apply"]);
   /** Records adapters as enabled without linking, so a later sync plans their links. */
   const enable = (adapters: ReadonlyArray<AgentAdapterId>) =>
     enableAdapters(stateOptionsAt(stateDirectory, root), adapters);

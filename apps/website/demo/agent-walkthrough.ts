@@ -143,13 +143,13 @@ export const agentWalkthrough: ReadonlyArray<AgentBeat> = [
           "- `~/skills` has **2 skills**, `commit` and `review`.",
           "- `~/team-docs` has 1 command, `release`, and the `handbook` docs.",
           "",
-          "On a yes I register both, check them, and register `app` and `api`, which links nothing yet.",
+          "On a yes I register both, check them, and preview `app` and `api`, which writes nothing yet.",
         ].join("\n"),
       },
     ],
   },
   {
-    caption: "On a yes, it registers the folders and projects, then previews every link.",
+    caption: "On a yes, it registers the folders, then previews both projects and every link.",
     events: [
       { kind: "user", text: "Yes." },
       { kind: "thinking" },
@@ -172,25 +172,17 @@ export const agentWalkthrough: ReadonlyArray<AgentBeat> = [
         command: "tack check ~/team-docs",
         output: recorded.docsCheck,
       },
-      {
-        kind: "tool-call",
-        tool: "shell",
-        command: "cd ~/code/app && tack project add app",
-        checkpoint: stepOf("cd ~/code/app && tack project add app") + 1,
-      },
+      { kind: "tool-call", tool: "shell", command: "cd ~/code/app && tack project add app" },
       {
         kind: "tool-call",
         tool: "shell",
         command: "tack project add api --repository-cwd ~/code/api",
-        checkpoint: stepOf("cd ~/code/api && tack project add api") + 1,
       },
-      { kind: "tool-call", tool: "shell", command: "tack sync --project app" },
-      { kind: "tool-call", tool: "shell", command: "tack sync --project api" },
       { kind: "thinking" },
       {
         kind: "assistant",
         text: [
-          "**Preview:** 14 changes in each project, 10 links and their folders, no conflicts:",
+          "**Preview:** `--apply` registers each project, then makes 10 links in it, no conflicts:",
           "- `commit` and `review` for Claude Code, Codex and Cursor.",
           "- `tack-sources` for each agent: Tack writes it to list the sources behind the links and their guidance.",
           "- The `release` command for Cursor only: Claude Code and Codex take no commands.",
@@ -205,12 +197,17 @@ export const agentWalkthrough: ReadonlyArray<AgentBeat> = [
     events: [
       { kind: "user", text: "Yes, apply. Leave .gitignore to me, and attach the handbook to app." },
       { kind: "thinking" },
-      { kind: "tool-call", tool: "shell", command: "tack sync --project app --apply" },
       {
         kind: "tool-call",
         tool: "shell",
-        command: "tack sync --project api --apply",
-        checkpoint: stepOf("tack sync --all --apply") + 1,
+        command: "tack project add app --apply",
+        checkpoint: stepOf("tack project add app --apply") + 1,
+      },
+      {
+        kind: "tool-call",
+        tool: "shell",
+        command: "tack project add api --repository-cwd ~/code/api --apply",
+        checkpoint: stepOf("cd ~/code/api && tack project add api --apply") + 1,
       },
       {
         kind: "tool-call",
@@ -298,7 +295,7 @@ export const agentWalkthrough: ReadonlyArray<AgentBeat> = [
         kind: "tool-call",
         tool: "shell",
         command: "tack sync --project api --apply",
-        checkpoint: stepOf("tack sync --all --apply", 1) + 1,
+        checkpoint: stepOf("tack sync --all --apply") + 1,
       },
       { kind: "thinking" },
       {

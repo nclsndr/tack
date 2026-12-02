@@ -52,14 +52,14 @@ writes it and registers the source.
 />
 
 `tack init` enables each agent whose folder it finds in your home. Enable the others, then register
-the project and link it. The first sync prints its plan and writes nothing; `--apply` writes it.
+the project and link it. `tack project add app` prints its plan and writes nothing; `--apply`
+registers the project and makes the links.
 
 <Terminal
   commands={[
     "tack adapter enable claude codex cursor --apply",
     "tack project add app",
-    "tack sync --project app",
-    "tack sync --project app --apply",
+    "tack project add app --apply",
   ]}
 />
 

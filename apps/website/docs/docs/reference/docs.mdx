@@ -29,8 +29,9 @@ name, so the same name in two sources stays distinct. [Reader settings](#reader-
 
 ## Attach and mount
 
-After `tack source add` and `tack project add`, attach the resource by name. Write `source:name`,
-with the source's label or registration ID, only when several registered sources declare that name:
+After `tack source add --apply` and `tack project add --apply`, attach the resource by name. Write
+`source:name`, with the source's label or registration ID, only when several registered sources
+declare that name:
 
 ```sh
 tack docs attach handbook --project demo

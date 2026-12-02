@@ -323,7 +323,7 @@ if (process.env["GATE_PACKAGE"] === "1")
   });
 await check("source-add", () => {
   succeed(["source", "add", source, "--apply"]);
-  succeed(["project", "add", "gate"], project);
+  succeed(["project", "add", "gate", "--apply"], project);
 });
 await check("script-run", () => {
   succeed(["extension", "enable", "scripts"]);

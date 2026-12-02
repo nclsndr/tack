@@ -89,7 +89,7 @@ const withRemovalWorld = <A, E, R>(
     yield* tack(["extension", "enable", "docs"]);
     const brainId = idOf((yield* tack(["source", "add", brain, "--apply"])).stdout);
     const toolsId = idOf((yield* tack(["source", "add", tools, "--apply"])).stdout);
-    yield* tack(["project", "add", "demo", "--repository-cwd", repository]);
+    yield* tack(["project", "add", "demo", "--repository-cwd", repository, "--apply"]);
     yield* tack(["adapter", "enable", "codex", "--apply"]);
     return yield* use({
       brain,

@@ -202,21 +202,51 @@ export const sourceRelocateView = mutationView<"source-relocate">((applied, styl
   };
 });
 
-/** `tack project add`: the project registered and its roots. */
-export const projectAddView = mutationView<"project-add">((applied, style) => {
-  return {
-    scope: applied.project.name,
-    confirmation: applied.alreadyRegistered
-      ? `Project ${applied.project.name} is already registered; nothing changed.`
-      : `Registered project ${applied.project.name}.`,
-    facts: [
-      ["anchor", [style.path(applied.project.gitCommonDirectory)]],
-      ["roots", applied.project.roots.map((root) => style.path(root))],
-    ],
-    after: handMadeLines(applied.handMade, style),
-    hints: [commandLine("catalog"), commandLine("sync", "--project", applied.project.name)],
-  };
-});
+/** The project a `project add` names, its anchor and its roots. */
+const projectFacts = (
+  project: { readonly gitCommonDirectory: string; readonly roots: ReadonlyArray<string> },
+  style: Style,
+): ReadonlyArray<Fact> => [
+  ["anchor", [style.path(project.gitCommonDirectory)]],
+  ["roots", project.roots.map((root) => style.path(root))],
+];
+
+/**
+ * `tack project add`: the project it would register or registered, with its anchor and roots, the
+ * links its sync plans or made, and the hand-made entries in its roots. A preview names its
+ * `--apply`; an application names the catalog to pick from.
+ */
+export const projectAddView: HumanView<"project-add"> = (envelope, payloads, style) => {
+  if (envelope.status === "failure") return failureView(envelope, style);
+  const applied = Option.getOrUndefined(payloads.applied);
+  if (applied !== undefined)
+    return compose(envelope, style, {
+      scope: applied.project.name,
+      confirmation: applied.alreadyRegistered
+        ? `Project ${applied.project.name} is already registered.`
+        : `Registered project ${applied.project.name}.`,
+      facts: projectFacts(applied.project, style),
+      body: deliverySections(applied.delivery, applied.delivered, style, "project"),
+      after: handMadeLines(applied.handMade, style),
+      hints: [commandLine("catalog")],
+    });
+  return Option.match(payloads.plan, {
+    onNone: () => undefined,
+    onSome: (plan) =>
+      compose(envelope, style, {
+        scope: plan.project.name,
+        confirmation: `${
+          plan.alreadyRegistered
+            ? `Project ${plan.project.name} is already registered.`
+            : `Would register project ${plan.project.name}.`
+        } No files or state changed.`,
+        facts: projectFacts(plan.project, style),
+        body: deliverySections(plan.delivery, undefined, style, "project"),
+        after: handMadeLines(plan.handMade, style),
+        hints: envelope.next,
+      }),
+  });
+};
 
 /** The `choice-address-not-in-catalog` warning's candidate addresses, when it carries them. */
 const warnedCandidates = (envelope: PublicEnvelope) =>

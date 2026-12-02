@@ -43,10 +43,12 @@ tack sync --project tack --no-docs
 tack sync --all --source team
 ```
 
-These also preview before they write: `tack source add`, `tack project refresh`,
-`tack project remove`, `tack source remove`, `tack adapter enable`, `tack adapter disable`,
-`tack state clean`, `tack state clean --pending` and `tack state reset`. Registering a project,
-picks, docs attachments and settings, and `tack extension enable` and `disable` take effect at once.
+These also preview before they write: `tack source add`, `tack project add`,
+`tack project refresh`, `tack project remove`, `tack source remove`, `tack adapter enable`,
+`tack adapter disable`, `tack state clean`, `tack state clean --pending` and `tack state reset`.
+`tack project add --apply` registers the project, then syncs it as `tack sync --project NAME --apply`
+does. Picks, docs attachments and settings, and `tack extension enable` and `disable` take effect
+at once.
 
 [Projects and selection](./selection#selectors) describes which targets a sync covers.
 `tack sync --adapter claude --user --apply` limits one sync to an enabled adapter; sync refuses an

@@ -576,7 +576,11 @@ const projectRows: Rows = [
   [["project"], { _tag: "project-list" }],
   [["project", "list"], { _tag: "project-list" }],
   [["project", "ls"], { _tag: "project-list" }],
-  [["project", "add", "workspace"], { _tag: "project-add", name: "workspace" }],
+  [["project", "add", "workspace"], { _tag: "project-add", name: "workspace", apply: false }],
+  [
+    ["project", "add", "workspace", "--apply"],
+    { _tag: "project-add", name: "workspace", apply: true },
+  ],
   [
     ["project", "refresh"],
     { _tag: "project-refresh", apply: false, details: false, selector: { _tag: "bare" } },

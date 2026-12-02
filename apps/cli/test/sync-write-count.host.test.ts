@@ -73,8 +73,9 @@ const fixture = (skillCount: number, withDocs = false) =>
     yield* tack(["extension", "enable", "docs"]);
     // Registered before any agent or project, so its delivery links nothing yet.
     yield* tack(["source", "add", source, "--apply"], homeDirectory);
+    // Registered before any agent too, so the sync of the project links nothing yet either.
+    yield* tack(["project", "add", "p1", "--repository-cwd", projectRoot, "--apply"]);
     yield* enableAdapters(stateOptionsAt(stateDirectory, homeDirectory), ["claude"]);
-    yield* tack(["project", "add", "p1", "--repository-cwd", projectRoot]);
     if (withDocs) yield* tack(["docs", "attach", "handbook", "--project", "p1"]);
     return { homeDirectory, stateDirectory, tack };
   });

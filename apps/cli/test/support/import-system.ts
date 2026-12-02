@@ -130,8 +130,19 @@ export const makeSystemWorld = async (input: {
 /** Registers a project backed by a fresh git repository and enables the codex adapter. */
 export const addProject = async (world: SystemWorld, name: string): Promise<string> => {
   const repository = await makeRepository(join(world.root, "projects"), name);
-  const added = await world.json(["project", "add", name, "--repository-cwd", repository]);
-  if (added.exitCode !== 0) throw new Error(added.stdout + added.stderr);
+  const added = await world.json([
+    "project",
+    "add",
+    name,
+    "--repository-cwd",
+    repository,
+    "--apply",
+  ]);
+  // No agent is enabled yet, so the sync of the project links nothing and reports it as partial.
+  const onlyNoAgents =
+    added.exitCode === 1 &&
+    added.envelope.diagnostics.every((diagnostic) => diagnostic.code === "no-adapters-enabled");
+  if (added.exitCode !== 0 && onlyNoAgents === false) throw new Error(added.stdout + added.stderr);
   return repository;
 };
 

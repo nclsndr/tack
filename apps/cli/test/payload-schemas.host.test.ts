@@ -39,7 +39,7 @@ it.effect("decodes real JSON stdout against the payload schemas of its slots", (
     try {
       yield* run(["state", "init"]);
       yield* run(["init", "-q"], true);
-      yield* run(["project", "add", "demo", "--repository-cwd", project]);
+      yield* run(["project", "add", "demo", "--repository-cwd", project, "--apply"]);
       const published = decodeContracts(yield* contracts());
       const ajv = new Ajv2020({ strict: false, validateFormats: false });
       for (const [command, slots] of [

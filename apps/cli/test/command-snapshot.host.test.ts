@@ -107,10 +107,11 @@ const fixture = Effect.gen(function* () {
   yield* tack(["extension", "enable", "docs"]);
   // Registered before any agent or project, so its delivery links nothing yet.
   yield* tack(["source", "add", source, "--apply"], homeDirectory);
-  yield* enableAdapters(stateOptionsAt(stateDirectory, homeDirectory), ["claude"]);
+  // Registered before any agent too, so the sync of each project links nothing yet either.
   yield* Effect.forEach(projectNames, (name) =>
-    tack(["project", "add", name, "--repository-cwd", projectRoot(name)]),
+    tack(["project", "add", name, "--repository-cwd", projectRoot(name), "--apply"]),
   );
+  yield* enableAdapters(stateOptionsAt(stateDirectory, homeDirectory), ["claude"]);
   yield* Effect.forEach(projectNames, (name) =>
     tack(["docs", "attach", "handbook", "--project", name]),
   );

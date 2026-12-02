@@ -426,10 +426,10 @@ _Avoid_: log, transaction, write-ahead log
 
 **Plan and apply**:
 The mutation mode of a command that changes links, writes into a source, removes records, or adds
-or removes a delivery scope such as an adapter, such as `sync`, `source add`, `adapter enable` and
-`project remove`. Both halves of such a pair preview. Without `--apply` it previews its plan and
-writes nothing; with `--apply` it applies the plan it made. A command that only records intent, such
-as `pick include` or `project add`, is `immediate` instead. `--help` names each command's
+or removes a delivery scope such as an adapter, such as `sync`, `source add`, `adapter enable`,
+`project add` and `project remove`. Both halves of such a pair preview. Without `--apply` it previews
+its plan and writes nothing; with `--apply` it applies the plan it made. A command that only records
+intent, such as `pick include`, is `immediate` instead. `--help` names each command's
 mutation mode: `read-only`, `immediate` (persists at once, such as `pick include`), `preview-apply`,
 `execute` (runs a script) or `conditional`; the text help map shortens them to `read`, `now`,
 `plan`, `run` and `conditional`.

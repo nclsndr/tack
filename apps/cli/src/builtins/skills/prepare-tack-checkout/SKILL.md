@@ -33,7 +33,7 @@ Run `tack status`.
 ## 4. Register it
 
 - A worktree of a registered project: run `tack project refresh --apply`.
-- A new clone, or a repository Tack does not know: run `tack project add PROJECT` with the project name the Tack section gives. A clone is a separate project: picks do not carry over from the original. If the name is taken (`project-registration-conflict`), another clone on this machine holds it. Guided: ask for a name. Worker: use `PROJECT-FOLDER`, with this folder's name, and report it. Without a Tack section, use the name the status `Next` suggests.
+- A new clone, or a repository Tack does not know: preview `tack project add PROJECT` with the project name the Tack section gives, then run it with `--apply`, which also links: go to step 6. A clone is a separate project: picks do not carry over from the original. If the name is taken (`project-registration-conflict`), another clone on this machine holds it. Guided: ask for a name. Worker: use `PROJECT-FOLDER`, with this folder's name, and report it. Without a Tack section, use the name the status `Next` suggests.
 
 ## 5. Link
 

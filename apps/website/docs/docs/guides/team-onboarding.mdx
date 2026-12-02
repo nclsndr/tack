@@ -37,27 +37,35 @@ export const repoSourceOutput = [
   "  tack project add app",
 ].join("\n");
 
-export const syncOutput = [
-  "tack sync · project app · ✓ success",
+export const projectAddOutput = [
+  "tack project add · app · ✓ success",
   "",
-  "Nothing was written. 4 changes planned.",
+  "Would register project app. No files or state changed.",
   "",
-  "claude → app · 3 to link",
+  "  anchor  ~/code/app/.git",
+  "  roots   ~/code/app",
+  "",
+  "Delivery",
+  "What --apply links in this project:",
+  "",
+  "claude → app · 4 to link",
   "  create  .claude/skills/                 directory",
   "  create  .claude/skills/app-conventions  skill app:app-conventions",
   "  create  .claude/skills/commit-message   skill acme:commit-message",
   "  create  .claude/skills/release-notes    skill acme:release-notes",
+  "  create  .claude/skills/tack-sources     skill generated:tack-sources",
   "",
-  "Preview only: nothing was written. There are no docs links to reconcile.",
+  "Sources skills",
+  "  write  tack-sources · project app · missing",
   "",
   "Next",
-  "  tack sync --project app --apply",
+  "  tack project add app --apply",
 ].join("\n");
 
 export const statusOutput = [
   "tack status · project app · ✓ success",
   "",
-  "Destinations 3 linked, 0 need attention",
+  "Destinations 4 linked, 0 need attention",
   "",
   "  Adapters  claude",
   "  Sources   3 sources, all healthy",
@@ -84,16 +92,27 @@ export const ciCheckOutput = [
   "Write files, run tack check with the relevant paths, and repeat until clean.",
 ].join("\n");
 
-export const ciSyncOutput = [
-  "tack sync · project app · ✓ success",
+export const ciProjectAddOutput = [
+  "tack project add · app · ✓ success",
   "",
-  "Applied 1 unit: 2 actions applied, 0 failed, 0 skipped.",
+  "Registered project app.",
   "",
-  "claude → app · 1 to link",
+  "  anchor  ~/app/.git",
+  "  roots   ~/app",
+  "",
+  "Delivery",
+  "Linked in this project:",
+  "",
+  "claude → app · 2 to link",
   "  applied  create  .claude/skills/                 directory",
   "  applied  create  .claude/skills/app-conventions  skill app:app-conventions",
+  "  applied  create  .claude/skills/tack-sources     skill generated:tack-sources",
   "",
-  "Applied. There are no docs links to reconcile.",
+  "Sources skills",
+  "  wrote  tack-sources · project app",
+  "",
+  "Next",
+  "  tack catalog",
 ].join("\n");
 
 # Onboard a team
@@ -136,8 +155,8 @@ registers it under the same name:
 This repository's agent skills and docs come from Tack (project `app`). Before you work in a
 new clone or worktree, load the `prepare-tack-checkout` skill. Without it, run from the
 repository root: `tack project refresh --apply`, then `tack sync` and `tack sync --apply`. In a
-clone Tack does not know, run `tack project add app` first. If `tack` is missing, tell the
-user: it installs with `npm install --global @tackup/cli`.
+clone Tack does not know, run `tack project add app --apply` instead: it registers and links
+the clone. If `tack` is missing, tell the user: it installs with `npm install --global @tackup/cli`.
 <!-- /tack-block -->
 ```
 
@@ -179,16 +198,14 @@ its `AGENTS.md` gives:
 
 <Terminal commands={["tack source add . --apply"]} output={repoSourceOutput} />
 
-```sh
-tack project add app
-```
+`tack project add app` previews the registration and the links, and writes nothing:
 
-Preview the links, then apply them:
+<Terminal commands={["tack project add app"]} output={projectAddOutput} />
 
-<Terminal commands={["tack sync --project app"]} output={syncOutput} />
+Apply it: `--apply` registers the project and makes those links.
 
 ```sh
-tack sync --project app --apply
+tack project add app --apply
 ```
 
 <Terminal commands={["tack status"]} output={statusOutput} />
@@ -222,24 +239,23 @@ folder:
 
 <Terminal commands={["tack check ."]} output={ciCheckOutput} />
 
-**Link them on a clean machine.** A sync on a fresh runner proves that every skill the project
-selects loads and links. Name the agent with `--adapter`, since a runner has no agent folders:
+**Link them on a clean machine.** Registering the project on a fresh runner syncs it, which proves
+that every skill the project selects loads and links. Name the agent with `--adapter`, since a runner has no agent folders:
 
 ```sh
 tack init --adapter claude
 tack source add . --apply
-tack project add app
-tack sync --project app --apply
+tack project add app --apply
 tack doctor
 ```
 
-<Terminal commands={["tack sync --project app --apply"]} output={ciSyncOutput} />
+<Terminal commands={["tack project add app --apply"]} output={ciProjectAddOutput} />
 
-`tack sync` exits with code `1` when its result is partial, such as when a skill is quarantined, and
-names the skill under `Warnings`. `tack doctor` exits with code `1` on a failed check, such as a
+`tack project add --apply` exits with code `1` when its result is partial, as `tack sync` does,
+such as when a skill is quarantined, and names the skill under `Warnings`. `tack doctor` exits with code `1` on a failed check, such as a
 link that differs from what Tack expects; it only warns about a quarantined skill. A project whose
 skills depend on another team source needs that source on the runner too: clone it and run
-`tack source add PATH --apply` for it before the sync.
+`tack source add PATH --apply` for it before `tack project add`.
 
 A GitHub Actions job that runs both checks:
 
@@ -258,8 +274,7 @@ jobs:
       - run: tack check .
       - run: tack init --adapter claude
       - run: tack source add . --apply
-      - run: tack project add app
-      - run: tack sync --project app --apply
+      - run: tack project add app --apply
       - run: tack doctor
 ```
 

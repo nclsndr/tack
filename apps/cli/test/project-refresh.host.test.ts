@@ -10,7 +10,12 @@ import { ChildProcessSpawner } from "effect/process";
 import { SyncPlanSchema } from "../src/domain/reconciliation/sync-schema.ts";
 import { readState } from "../src/services/state-store.ts";
 import { hostTack, withTackWorld } from "#test/support/tack-world.ts";
-import { decodeEnvelope, expectPartial, expectSuccess } from "#test/support/envelope.ts";
+import {
+  decodeEnvelope,
+  expectPartial,
+  expectRegisteredWithoutAgents,
+  expectSuccess,
+} from "#test/support/envelope.ts";
 import { runGit } from "#test/support/git.ts";
 import { enableAdapters } from "../src/features/reconciliation/agent.test-support.ts";
 
@@ -27,8 +32,15 @@ it.layer(LiveTestLayer)("project refresh against real Git", (refreshIt) => {
           const fixtureRoot = path.dirname(fixture.primaryRoot);
           const otherRoot = path.join(fixtureRoot, "other");
           yield* runGit(fixtureRoot, ["clone", path.join(fixtureRoot, "remote.git"), otherRoot]);
-          expectSuccess(
-            yield* hostTack(fixture, ["project", "add", "other", "--repository-cwd", otherRoot]),
+          expectRegisteredWithoutAgents(
+            yield* hostTack(fixture, [
+              "project",
+              "add",
+              "other",
+              "--repository-cwd",
+              otherRoot,
+              "--apply",
+            ]),
           );
           // The user gets a skill of its own: a project leaves a skill the user links to that link.
           yield* fileSystem.makeDirectory(path.join(fixture.sourceDirectory, "skills", "personal"));
@@ -286,13 +298,14 @@ it.layer(LiveTestLayer)("project refresh against real Git", (refreshIt) => {
             "main",
           ]);
           const canonicalFinalRoot = yield* fileSystem.realPath(finalRoot);
-          expectSuccess(
+          expectRegisteredWithoutAgents(
             yield* hostTack(fixture, [
               "project",
               "add",
               "final-project",
               "--repository-cwd",
               canonicalFinalRoot,
+              "--apply",
             ]),
           );
           expectSuccess(
@@ -479,13 +492,14 @@ it.layer(LiveTestLayer)("project refresh against real Git", (refreshIt) => {
           const fixtureRoot = path.dirname(fixture.primaryRoot);
           const otherRoot = path.join(fixtureRoot, "other");
           yield* runGit(fixtureRoot, ["clone", path.join(fixtureRoot, "remote.git"), otherRoot]);
-          expectSuccess(
+          expectRegisteredWithoutAgents(
             yield* hostTack(fixture, [
               "project",
               "add",
               "other",
               "--repository-cwd",
               yield* fileSystem.realPath(otherRoot),
+              "--apply",
             ]),
           );
           const nestedWorktree = path.join(otherRoot, "workspace-wt");

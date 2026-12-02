@@ -25,7 +25,7 @@ Depth, chosen after step 1:
 ## Approvals
 
 - One yes per step that changes something: Machine, Sources, Scope, Projects, Link, and the agent instructions of step 6b.
-- Before asking, show every preview of the step together, and name every command of the step that writes at once (`init`, `project add`, `pick`).
+- Before asking, show every preview of the step together, and name every command of the step that writes at once (`init`, `pick`).
 - The person may answer "yes except X". Drop X and apply the rest. When dropping X changes another command (an adapter flag, a pick), show that command and its new preview, and ask again.
 - Never apply or run anything that was not shown in that step.
 - Worker mode: your instructions are the approval. Apply only what they ask for, and stop at anything beyond it.

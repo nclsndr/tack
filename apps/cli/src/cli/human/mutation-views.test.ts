@@ -155,11 +155,11 @@ const sourceAdded = (
     ...extra,
   });
 
-const demoProject = (
+const demoRegistration = (
   alreadyRegistered: boolean,
   handMade: RegisterProjectResult["handMade"] = [],
 ) =>
-  applied("project-add", {
+  ({
     alreadyRegistered,
     project: {
       gitCommonDirectory: "/home/me/code/demo/.git",
@@ -167,7 +167,27 @@ const demoProject = (
       roots: ["/home/me/code/demo", "/home/me/code/demo-wt"],
     },
     handMade,
-  } satisfies RegisterProjectResult);
+  }) satisfies RegisterProjectResult;
+
+/** What `project add --apply` reports: the registration, then the sync that linked `review`. */
+const demoProject = (alreadyRegistered: boolean, handMade?: RegisterProjectResult["handMade"]) =>
+  applied("project-add", {
+    ...demoRegistration(alreadyRegistered, handMade),
+    ...deliveryOf({ claude: [reviewLink("claude")] }),
+  });
+
+/** What a `project add` preview reports, with the `--apply` its route names next. */
+const demoPreview = (alreadyRegistered: boolean, next: ReadonlyArray<ReadonlyArray<string>>) =>
+  createPublicEnvelope("project add", {
+    classification: "success",
+    diagnostics: [],
+    next,
+    plan: {
+      kind: "project-registration-plan",
+      ...demoRegistration(alreadyRegistered),
+      delivery: deliveryOf({ claude: [reviewLink("claude")] }).delivery,
+    },
+  });
 
 const review = { kind: "skill", name: "review", sourceRegistrationId: registrationId } as const;
 const typo = { kind: "skill", name: "reveiw", sourceRegistrationId: registrationId } as const;
@@ -535,19 +555,39 @@ describe("source relocate", () => {
 });
 
 describe("project add", () => {
-  it.effect("confirms the project, shows anchor and roots and hints at pick include and plan", () =>
+  it.effect(
+    "confirms the project, shows anchor, roots and what it linked, and hints at the catalog",
+    () =>
+      Effect.gen(function* () {
+        const output = view(demoProject(false));
+        expect(lines(output)[0]).toBe("tack project add · demo · ✓ success");
+        expect(lines(output)).toContain("Registered project demo.");
+        expect(lines(output)).toContain("  anchor  ~/code/demo/.git");
+        expect(lines(output)).toContain("  roots   ~/code/demo");
+        expect(lines(output)).toContain("          ~/code/demo-wt");
+        expect(lines(output)).toContain("Linked in this project:");
+        expect(hintsIn(output)).toEqual(["tack catalog"]);
+        expect(yield* parseHintsIn(output)).toEqual(["catalog"]);
+        expect(output).not.toContain("Hand-made");
+      }),
+  );
+
+  it.effect("previews the registration and the links of its sync, and names the --apply", () =>
     Effect.gen(function* () {
-      const output = view(demoProject(false));
-      expect(lines(output)[0]).toBe("tack project add · demo · ✓ success");
-      expect(lines(output)).toContain("Registered project demo.");
-      expect(lines(output)).toContain("  anchor  ~/code/demo/.git");
-      expect(lines(output)).toContain("  roots   ~/code/demo");
-      expect(lines(output)).toContain("          ~/code/demo-wt");
-      expect(hintsIn(output)).toEqual(["tack catalog", "tack sync --project demo"]);
-      expect(yield* parseHintsIn(output)).toEqual(["catalog", "sync"]);
-      expect(output).not.toContain("Hand-made");
+      const output = view(demoPreview(false, [["tack", "project", "add", "demo", "--apply"]]));
+      expect(lines(output)).toContain("Would register project demo. No files or state changed.");
+      expect(lines(output)).toContain("What --apply links in this project:");
+      expect(yield* parseHintsIn(output)).toEqual(["project add"]);
     }),
   );
+
+  it("previews a registered project with no hint when its route names no --apply", () => {
+    const output = view(demoPreview(true, []));
+    expect(lines(output)).toContain(
+      "Project demo is already registered. No files or state changed.",
+    );
+    expect(hintsIn(output)).toEqual([]);
+  });
 
   it("lists the hand-made entries in the agent folders and keeps the same hints", () => {
     const output = view(
@@ -574,29 +614,12 @@ describe("project add", () => {
       "  ~/code/demo-wt/.cursor/commands/ship.md  file · cursor command",
     ]);
     expect(heading).toBeLessThan(shown.indexOf("Next"));
-    expect(hintsIn(output)).toEqual(["tack catalog", "tack sync --project demo"]);
+    expect(hintsIn(output)).toEqual(["tack catalog"]);
   });
 
-  it("says nothing changed for a repeated registration", () => {
-    expect(lines(view(demoProject(true)))).toContain(
-      "Project demo is already registered; nothing changed.",
-    );
+  it("confirms a repeated registration, whose sync still runs", () => {
+    expect(lines(view(demoProject(true)))).toContain("Project demo is already registered.");
   });
-
-  it.effect("shell-quotes project names in hints", () =>
-    Effect.gen(function* () {
-      const envelope = applied("project-add", {
-        alreadyRegistered: false,
-        project: {
-          gitCommonDirectory: "/home/me/code/a/.git",
-          name: "a.b-c_d",
-          roots: ["/home/me/code/a"],
-        },
-        handMade: [],
-      } satisfies RegisterProjectResult);
-      expect(yield* parseHintsIn(view(envelope))).toEqual(["catalog", "sync"]);
-    }),
-  );
 });
 
 describe("pick include", () => {
@@ -888,6 +911,7 @@ describe("layout", () => {
     }),
     "pick include": choiceSet(true, typo),
     "project add": applied("project-add", {
+      ...deliveryOf({ claude: [reviewLink("claude")] }),
       alreadyRegistered: false,
       project: {
         gitCommonDirectory: `${longPath}/.git`,

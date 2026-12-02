@@ -65,7 +65,7 @@ const world = Effect.gen(function* () {
       ["state", "init"],
       ["extension", "enable", "docs"],
       ["source", "add", source, "--apply"],
-      ["project", "add", "demo", "--repository-cwd", project],
+      ["project", "add", "demo", "--repository-cwd", project, "--apply"],
       ["docs", "attach", "tools:handbook", "--project", "demo"],
     ])
       expect((yield* tack(words)).status).toBe("success");
