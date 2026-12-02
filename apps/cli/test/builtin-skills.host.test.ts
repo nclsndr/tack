@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { expect, it } from "vitest";
 import { Schema } from "effect";
+import { builtinSourceNames } from "@tackup/definitions";
 import { builtinSkills, builtinWorld } from "#test/support/builtin-world.ts";
 
 const CatalogViewSchema = Schema.Struct({
@@ -43,6 +44,16 @@ it("lists the docs extension's skills while docs is on, and unlinks them when it
   const again = await run(["extension", "disable", "docs"]);
   expect(again.applied).toMatchObject({ changed: false });
   expect(again.applied).not.toHaveProperty("unlinked");
+});
+
+it("names each built-in source by the label it declares while the extensions are on", async () => {
+  const { run } = await builtinWorld("in-process");
+  await run(["extension", "enable", "docs"]);
+  await run(["extension", "enable", "scripts"]);
+  for (const name of builtinSourceNames) await run(["sync", "--user", "--source", name, "--apply"]);
+  expect((await run(["pick", "exclude", "tack:use-tack", "--user"], 2)).diagnostics).toMatchObject([
+    { code: "builtin-skill-locked" },
+  ]);
 });
 
 it("lists the scripts extension's skill while scripts is on, and unlinks it when it goes off", async () => {

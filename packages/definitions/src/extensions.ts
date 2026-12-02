@@ -28,6 +28,8 @@ export type ExtensionManifest = {
    * Every extension ships at least the skill that teaches it.
    */
   readonly builtinSourceId: string;
+  /** The name that source declares, its label; reserved for it whether the extension is on or off. */
+  readonly builtinSourceName: string;
 };
 
 /** The manifest of every extension, read by the core whatever the switches. */
@@ -38,12 +40,14 @@ export const extensionManifests = {
     summary: "attach, mount, search and serve documentation",
     payloadPackage: "@tackup/docs",
     builtinSourceId: "8d4cfca7-0c75-43d7-b28c-b9d5cdb780a0",
+    builtinSourceName: "tack-docs",
   },
   scripts: {
     id: "scripts",
     title: "Scripts",
     summary: "run the scripts sources declare",
     builtinSourceId: "666950ac-a903-4505-aaef-dacd3780abdc",
+    builtinSourceName: "tack-scripts",
   },
 } as const satisfies { readonly [Id in ExtensionId]: ExtensionManifest & { readonly id: Id } };
 
@@ -52,6 +56,12 @@ const manifests: { readonly [Id in ExtensionId]: ExtensionManifest } = extension
 
 /** The registration ID of an extension's built-in source. */
 export const builtinSourceIdOf = (id: ExtensionId): string => manifests[id].builtinSourceId;
+
+/** The labels of Tack's built-in sources, its own and each extension's, which no other source takes. */
+export const builtinSourceNames: ReadonlyArray<string> = [
+  "tack",
+  ...extensionIds.map((id) => manifests[id].builtinSourceName),
+];
 
 /** The extension whose built-in source has this registration ID; none for any other source. */
 export const extensionOfBuiltinSource = (sourceId: string): ExtensionId | undefined =>

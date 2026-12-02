@@ -1,3 +1,4 @@
+import { builtinSourceNames } from "@tackup/definitions";
 import { Effect, FileSystem, Option, Path } from "effect";
 import { compareCodeUnits } from "../../domain/identity/ordering.ts";
 import { declaredPathSyntaxIssue } from "../sources/declared-path.ts";
@@ -104,7 +105,10 @@ export const resolveDestinationSource = (
       inspection.registration.id === sourceText ||
       (inspection.label === sourceText && inspection.origin !== "builtin"),
   );
-  if (sourceText === "tack" || matches.some((match) => match.origin === "builtin"))
+  if (
+    builtinSourceNames.includes(sourceText) ||
+    matches.some((match) => match.origin === "builtin")
+  )
     return Effect.fail(
       importFailure(
         "import-destination-invalid",

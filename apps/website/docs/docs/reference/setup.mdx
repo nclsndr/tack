@@ -141,7 +141,8 @@ Built-in skills are locked in `tack explore`, at both user and project scope, an
 include`, `tack pick exclude` and `tack pick remove` refuse them with `builtin-skill-locked`.
 
 A registered source that provides a skill with a built-in skill's name is a name clash: both stay
-healthy, and you name the built-in one with the `tack` label, such as `tack:use-tack`. Source
+healthy, and you name the built-in one with its source's label, such as `tack:use-tack` or
+`tack-docs:use-tack-docs`. Those labels are reserved whether an extension is on or off. Source
 registration cannot adopt the built-in source, and relocation cannot move it.
 
 ## Extensions

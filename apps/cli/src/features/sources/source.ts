@@ -1,4 +1,4 @@
-import { extensionOfBuiltinSource } from "@tackup/definitions";
+import { builtinSourceNames, extensionOfBuiltinSource } from "@tackup/definitions";
 import { declarationWarnings } from "../../domain/sources/source-guidance.ts";
 import { RepeatedYamlKeyError, Yaml } from "../../domain/runtime-neutral.ts";
 import { bundleSourceLabel } from "../../domain/bundles/bundle-registration.ts";
@@ -663,7 +663,6 @@ export const resolveSourceLabels = (
 ): ReadonlyArray<DeclaredSourceInspection> => {
   const candidates = inspections.map((inspection) => {
     if (inspection.status === "unhealthy") return undefined;
-    if (inspection.origin === "builtin") return { label: "tack", origin: "declared" as const };
     if (inspection.registration.bundle !== undefined)
       return {
         label: bundleSourceLabel(inspection.registration.bundle),
@@ -676,21 +675,23 @@ export const resolveSourceLabels = (
     const candidate = candidates[index];
     const label = candidate?.label;
     const others =
-      label === undefined || label === "tack"
+      label === undefined || builtinSourceNames.includes(label)
         ? []
         : inspections.filter(
             (_other, otherIndex) => otherIndex !== index && candidates[otherIndex]?.label === label,
           );
     const reserved =
-      (inspection.origin !== "builtin" && label === "tack") ||
+      (inspection.origin !== "builtin" &&
+        label !== undefined &&
+        builtinSourceNames.includes(label)) ||
       (inspection.registration.bundle === undefined && label?.startsWith("bundle-") === true);
     const labelIssues = reserved
       ? [
           {
             code: "source-label-reserved" as const,
             message:
-              label === "tack"
-                ? "The source label tack is reserved for the built-in source. Use its registration ID or choose another name."
+              label !== undefined && builtinSourceNames.includes(label)
+                ? `The source label ${label} is reserved for a built-in source. Use its registration ID or choose another name.`
                 : "Source labels beginning bundle- are reserved for verified artifact projections. Choose another declared name for an ordinary source.",
           },
         ]
