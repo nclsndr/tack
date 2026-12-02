@@ -301,14 +301,14 @@ const docsReconcileHint = (projectName: string) =>
 
 // The envelope returns the project's docs settings, not which resource the call named or whether
 // the settings changed, so these confirmations state only what is certain after the call.
-const docsAttachView = mutationView<"docs-attach">((settings, style) => ({
+export const docsAttachView = mutationView<"docs-attach">((settings, style) => ({
   scope: settings.projectName,
   confirmation: `Docs attach saved for project ${settings.projectName}; it has ${plural(settings.attachments.length, "attached resource")}.`,
   facts: docsFacts(settings, style),
   hints: [docsReconcileHint(settings.projectName)],
 }));
 
-const docsDetachView = mutationView<"docs-detach">((settings, style) => ({
+export const docsDetachView = mutationView<"docs-detach">((settings, style) => ({
   scope: settings.projectName,
   confirmation: `Docs detach saved for project ${settings.projectName}; ${
     settings.attachments.length === 0
@@ -319,7 +319,7 @@ const docsDetachView = mutationView<"docs-detach">((settings, style) => ({
   hints: [docsReconcileHint(settings.projectName)],
 }));
 
-const docsConfigureView = mutationView<"docs-configure">((settings, style) => ({
+export const docsConfigureView = mutationView<"docs-configure">((settings, style) => ({
   scope: settings.projectName,
   confirmation: `Docs settings saved for project ${settings.projectName}.`,
   facts: docsFacts(settings, style),
@@ -339,9 +339,6 @@ export const mutationViews = {
   "pick-remove": choiceRemoveView,
   "pick-include": choiceSetView,
   "pick-exclude": choiceSetView,
-  "docs-attach": docsAttachView,
-  "docs-configure": docsConfigureView,
-  "docs-detach": docsDetachView,
   "state-init": initView,
   "project-add": projectAddView,
   "source-add": sourceAddView,

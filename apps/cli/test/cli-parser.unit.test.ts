@@ -155,6 +155,11 @@ const docsRows: Rows = [
     { _tag: "docs-configure", projectName: "demo", clearDefault: true },
   ],
   [["docs", "target"], { _tag: "docs-target" }],
+  // The group's shared selector parses before the subcommand as after it.
+  [
+    ["docs", "--project", "demo", "target", "--name", "handbook"],
+    { _tag: "docs-target", projectName: "demo", resource: { reference: "handbook" } },
+  ],
   [
     ["docs", "target", "--name", "handbook"],
     { _tag: "docs-target", resource: { reference: "handbook" } },

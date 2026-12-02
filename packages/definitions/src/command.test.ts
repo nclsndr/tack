@@ -1,9 +1,10 @@
 import { Effect, Schema } from "effect";
-import { Argument } from "effect/cli";
+import { Argument, Flag } from "effect/cli";
 import { describe, expect, it } from "vitest";
 import {
   commandPathOf,
   defineCommand,
+  defineGroup,
   type HelpRow,
   type InputOf,
   modeOf,
@@ -104,6 +105,26 @@ describe("defineCommand", () => {
     });
     const request: InputOf<typeof decoded> = { names: ["a"] };
     expect(request.names).toEqual(["a"]);
+  });
+
+  it("gives a command of a group its group's shared flags with its own", () => {
+    const group = defineGroup({
+      name: "demo",
+      owner: "core",
+      shared: { project: Flag.String("project") },
+    });
+    const grouped = defineCommand({
+      tag: "demo-show",
+      owner: "core",
+      group,
+      grammar: { name: Argument.String("name") },
+      writes: "nothing",
+      payloads: { result: Result },
+      help,
+    });
+    const request: InputOf<typeof grouped> = { name: "a", project: "app" };
+    expect(request).toEqual({ name: "a", project: "app" });
+    expect(grouped.group).toBe(group);
   });
 });
 

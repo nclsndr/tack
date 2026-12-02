@@ -2,6 +2,7 @@ import { expect, it } from "@effect/vitest";
 import { Schema } from "effect";
 import { readFileSync, readdirSync } from "node:fs";
 import { nextCommandsOf, renderHuman } from "../src/cli/human/render.ts";
+import { views } from "../src/cli/routes/index.ts";
 import { makeStyle } from "../src/cli/human/style.ts";
 import {
   PublicEnvelopeSchema,
@@ -44,9 +45,11 @@ it.each(readdirSync(fixtures).filter((name) => name.endsWith(".json")))(
   "%s: `next` is exactly the commands the text view prints under Next",
   (name) => {
     const envelope = fixture(name);
-    expect(nextCommandsOf(envelope, style)).toEqual(hintsIn(renderHuman(envelope, style)));
+    expect(nextCommandsOf(envelope, style, views)).toEqual(
+      hintsIn(renderHuman(envelope, style, views)),
+    );
     // The captured envelope publishes the same list.
-    expect(envelope.next).toEqual(nextCommandsOf(envelope, style));
+    expect(envelope.next).toEqual(nextCommandsOf(envelope, style, views));
   },
 );
 

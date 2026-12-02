@@ -1,7 +1,5 @@
 import type { HumanViewRegistry } from "./human-view.ts";
 import { historyListView, historyShowView } from "./run-history.ts";
-import { docsIconsView } from "./run-icons.ts";
-import { readerSearchView, readerView } from "./run-reader.ts";
 import { scriptRunView } from "./run-script.ts";
 import { scriptShowView } from "./script-show.ts";
 import { typesView } from "./types-view.ts";
@@ -11,9 +9,6 @@ import { typesView } from "./types-view.ts";
  * retained run history.
  */
 export const runViews = {
-  "docs-icons": docsIconsView,
-  "docs-serve": readerView,
-  "docs-search": readerSearchView,
   "script-run": scriptRunView,
   "script-show": scriptShowView,
   types: typesView,

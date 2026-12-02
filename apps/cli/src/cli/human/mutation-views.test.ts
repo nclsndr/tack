@@ -30,6 +30,7 @@ import {
   testHome,
 } from "./human.test-support.ts";
 import { mutationViews } from "./mutation-views.ts";
+import { views } from "../routes/index.ts";
 import { renderDedicated, renderHuman } from "./render.ts";
 import { commandNameOf } from "../commands/index.ts";
 import { createPublicEnvelope, type PublicEnvelope } from "../envelope/public-outcome.ts";
@@ -50,7 +51,11 @@ const references = {
   ],
 };
 
-const terminal = { homeDirectory: testHome, references, views: mutationViews } as const;
+const terminal = {
+  homeDirectory: testHome,
+  references,
+  views: { ...mutationViews, ...views },
+} as const;
 
 const view = (envelope: PublicEnvelope, width = 80) => renderView(envelope, { ...terminal, width });
 
@@ -931,9 +936,6 @@ describe("undecodable payloads", () => {
 
   it("registers exactly the immediate mutations", () => {
     expect(Object.keys(mutationViews).toSorted()).toEqual([
-      "docs-attach",
-      "docs-configure",
-      "docs-detach",
       "pick-exclude",
       "pick-include",
       "pick-remove",

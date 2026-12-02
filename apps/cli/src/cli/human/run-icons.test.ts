@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { lookUpDocsIcons } from "../../features/reader/icon-lookup.ts";
 import { docsIconsOutcome } from "../envelope/outcomes.ts";
 import { createPublicEnvelope } from "../envelope/public-outcome.ts";
+import { views } from "../routes/index.ts";
 import { renderDedicated } from "./render.ts";
 import { makeStyle } from "./style.ts";
 
@@ -10,6 +11,7 @@ const view = (word: string | undefined) =>
   renderDedicated(
     createPublicEnvelope("docs icons", docsIconsOutcome(lookUpDocsIcons(word))),
     style,
+    views,
   ) ?? "";
 
 describe("the docs icons view", () => {

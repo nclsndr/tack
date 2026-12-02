@@ -621,7 +621,7 @@ describe("docs", () => {
       settings: {},
     };
     const envelope = createPublicEnvelope("docs", docsListOutcome(payload));
-    expectViewContract(envelope);
+    expectViewContract(envelope, { views });
     for (const width of [40, 80, 120])
       expect(render(envelope, width)).toContain("登録されたソース");
   });

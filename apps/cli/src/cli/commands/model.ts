@@ -8,7 +8,6 @@ import { Record, Schema } from "effect";
 import { NextCommandsSchema } from "../../domain/hints/next-commands.ts";
 import type { CoreSpec } from "./core-specs.ts";
 import { commandDeclarations, type CommandDeclaration } from "./declarations.ts";
-import type { DocsResourceRequest } from "../../domain/docs/docs-schema.ts";
 import type { Namespace } from "../../domain/choices/choice-schema.ts";
 import type { Selector } from "../../domain/projects/project-schema.ts";
 import type { AgentAdapterId, AgentCapability } from "../../domain/agents/agent-adapter-schema.ts";
@@ -27,16 +26,6 @@ export class InvocationError extends Schema.TaggedError<InvocationError>()("Invo
   /** The commands the message names as the fix, as data the envelope's `next` is filled from. */
   next: Schema.optionalKey(NextCommandsSchema),
 }) {}
-
-/** An explicit `--project` wins; otherwise the cwd selects its containing registered project. */
-type DocsSelection = {
-  readonly projectName?: string;
-  readonly cwd?: string;
-};
-
-type DocsResourceChange = DocsSelection & {
-  readonly resource: DocsResourceRequest;
-};
 
 type SelectedRemoval = {
   readonly apply: boolean;
@@ -80,26 +69,6 @@ type DeclaredInvocation =
   | { readonly _tag: "script-history-list"; readonly limit: number; readonly offset: number }
   | { readonly _tag: "script-history-show"; readonly runId: string }
   | { readonly _tag: "script-history-clear"; readonly apply: boolean }
-  | ({ readonly _tag: "docs-attach" } & DocsResourceChange)
-  | ({ readonly _tag: "docs-detach" } & DocsResourceChange)
-  | ({ readonly _tag: "docs-list" } & DocsSelection)
-  | ({
-      readonly _tag: "docs-configure";
-      readonly destination?: string;
-      readonly defaultWritingResource?: DocsResourceRequest;
-      readonly clearDefault: boolean;
-    } & DocsSelection)
-  | ({ readonly _tag: "docs-target"; readonly resource?: DocsResourceRequest } & DocsSelection)
-  | {
-      readonly _tag: "docs-search";
-      readonly query: string;
-      readonly limit: number;
-      readonly type?: string;
-      readonly status?: string;
-      readonly tag?: string;
-      readonly projectName?: string;
-      readonly cwd?: string;
-    }
   | {
       readonly _tag: "check";
       readonly paths: ReadonlyArray<string>;
@@ -108,18 +77,6 @@ type DeclaredInvocation =
       readonly _tag: "guide";
       /** The guide to print, as typed; absent, the guides are listed. */
       readonly topic?: string;
-    }
-  | {
-      readonly _tag: "docs-icons";
-      readonly word?: string;
-    }
-  | {
-      readonly _tag: "docs-serve";
-      readonly projectName?: string;
-      readonly cwd?: string;
-      /** An explicit browser choice; absent, the host opens one only at an interactive terminal. */
-      readonly open?: boolean;
-      readonly port?: number;
     }
   | { readonly _tag: "state-init" }
   | {

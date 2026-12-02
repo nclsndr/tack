@@ -1,4 +1,14 @@
 import { adapterDisable, adapterEnable, adapterList } from "./adapter.ts";
+import {
+  docsAttach,
+  docsConfigure,
+  docsDetach,
+  docsIcons,
+  docsList,
+  docsSearch,
+  docsServe,
+  docsTarget,
+} from "./docs-specs.ts";
 import { extensionDisable, extensionEnable, extensionList } from "./extension.ts";
 
 /**
@@ -13,6 +23,14 @@ export const coreSpecs = [
   extensionList,
   extensionEnable,
   extensionDisable,
+  docsList,
+  docsAttach,
+  docsDetach,
+  docsSearch,
+  docsIcons,
+  docsServe,
+  docsConfigure,
+  docsTarget,
 ] as const;
 
 /** One core spec. */

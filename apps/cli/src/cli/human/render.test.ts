@@ -47,7 +47,7 @@ describe("the view registry", () => {
   });
 
   it.each(humanFixtureNames)("keeps the view contract for the captured %s envelope", (name) => {
-    expectViewContract(humanFixture(name), { homeDirectory: "/fx/home" });
+    expectViewContract(humanFixture(name), { homeDirectory: "/fx/home", views });
   });
 });
 

@@ -5,6 +5,16 @@
  */
 import { type AnyCommandSpec, commandPathOf, helpGroupTitles, modeOf } from "@tackup/definitions";
 import { adapterDisable, adapterEnable, adapterList } from "../commands/adapter.ts";
+import {
+  docsAttach,
+  docsConfigure,
+  docsDetach,
+  docsIcons,
+  docsList,
+  docsSearch,
+  docsServe,
+  docsTarget,
+} from "../commands/docs-specs.ts";
 import { extensionDisable, extensionEnable, extensionList } from "../commands/extension.ts";
 import { MutationModeSchema, type MutationMode } from "../commands/operation-contract.ts";
 
@@ -129,10 +139,9 @@ export const operationMap: ReadonlyArray<MapGroup> = [
       },
       specRow(extensionList),
       {
-        operations: ["pick", "import", "docs"],
-        usage: "pick | import | docs",
-        mode: "read-only",
-        summary: "bare, list choices, imported skills or attached docs",
+        // `pick` and `import` are not built with the command builder yet.
+        ...specRow(docsList),
+        operations: ["pick", "import", ...specRow(docsList).operations],
       },
     ],
   },
@@ -177,41 +186,14 @@ export const operationMap: ReadonlyArray<MapGroup> = [
     title: helpGroupTitles["docs"],
     rows: [
       {
-        operations: ["docs attach", "docs detach"],
-        usage: "docs attach|detach <reference>",
-        mode: "immediate",
-        summary: "attach a source's docs to a project, then sync",
+        ...specRow(docsAttach),
+        operations: [...specRow(docsAttach).operations, ...specRow(docsDetach).operations],
       },
-      {
-        operations: ["docs configure"],
-        usage: "docs configure",
-        mode: "immediate",
-        summary: "set the mount directory and default writing resource",
-      },
-      {
-        operations: ["docs search"],
-        usage: "docs search <query>",
-        mode: "read-only",
-        summary: "search the attached docs",
-      },
-      {
-        operations: ["docs icons"],
-        usage: "docs icons [word]",
-        mode: "read-only",
-        summary: "find the icons docs may use",
-      },
-      {
-        operations: ["docs target"],
-        usage: "docs target",
-        mode: "read-only",
-        summary: "the verified path to write docs to",
-      },
-      {
-        operations: ["docs serve"],
-        usage: "docs serve",
-        mode: "read-only",
-        summary: "open the browser reader",
-      },
+      specRow(docsConfigure),
+      specRow(docsSearch),
+      specRow(docsIcons),
+      specRow(docsTarget),
+      specRow(docsServe),
     ],
   },
   {

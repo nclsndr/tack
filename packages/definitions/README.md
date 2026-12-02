@@ -10,6 +10,8 @@ It holds:
 - the command builder's spec half, `defineCommand`: a command's tag, whether the core or an
   extension defines it, its grammar, write reach, payload schemas and help row, and the `--apply`
   grammar part, `previewApply`;
+- `defineGroup`, a command group whose parent shares flags, such as `--project`, with each of its
+  commands;
 - the builder's implementation half, `implementFor`: what a run receives and returns, and its view,
   over the types a host names.
 

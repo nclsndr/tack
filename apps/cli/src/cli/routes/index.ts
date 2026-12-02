@@ -3,8 +3,7 @@ import { extensionCommands } from "./extension.ts";
 import { checkRoutes } from "./check.ts";
 import type { Invocation } from "../commands/index.ts";
 import { discoveryRoutes } from "./discovery.ts";
-import { docsRoutes } from "./docs.ts";
-import { docsReaderRoutes } from "./docs-reader.ts";
+import { docsCommands } from "./docs.ts";
 import { doctorRoutes } from "./doctor.ts";
 import { exploreRoutes } from "./explore.ts";
 import { guideRoutes } from "./guide.ts";
@@ -30,7 +29,7 @@ export { PublicExit, type Route } from "./route.ts";
  * The core commands built with the command builder, in the order of `coreSpecs`: each pairs its
  * spec with its run and its view.
  */
-const coreCommands = [...adapterCommands, ...extensionCommands] as const;
+const coreCommands = [...adapterCommands, ...extensionCommands, ...docsCommands] as const;
 
 /**
  * Exactly one route per invocation kind: the built commands' and the declared ones'. Envelope
@@ -41,8 +40,6 @@ export const routes: RoutesFor<Invocation["_tag"]> = {
   ...routesOf(coreCommands),
   ...checkRoutes,
   ...discoveryRoutes,
-  ...docsRoutes,
-  ...docsReaderRoutes,
   ...doctorRoutes,
   ...exploreRoutes,
   ...guideRoutes,

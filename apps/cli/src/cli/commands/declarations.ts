@@ -28,11 +28,6 @@ import {
   ChoiceRemovalPayloadSchema,
 } from "../../features/choices/choice.ts";
 import {
-  DocsListPayloadSchema,
-  DocsSettingsPayloadSchema,
-  DocsTargetPayloadSchema,
-} from "../../features/docs/docs.ts";
-import {
   HistoryClearApplicationSchema,
   HistoryClearPlanSchema,
 } from "../../features/execution/execution.ts";
@@ -68,9 +63,6 @@ import {
   ProjectInspectionsPayloadSchema,
   ProjectRegistrationPayloadSchema,
 } from "../../features/projects/project.ts";
-import { DocsIconsPayloadSchema } from "../../features/reader/icon-lookup.ts";
-import { ReaderSearchPayloadSchema } from "../../features/reader/search.ts";
-import { ReaderSessionPayloadSchema } from "../../features/reader/session.ts";
 import {
   ProjectRefreshCommandPlanSchema,
   ProjectRefreshCommandResultSchema,
@@ -185,14 +177,6 @@ const builtDeclarations =
 const declaredDeclarations = {
   catalog: { result: CatalogReportSchema },
   check: { result: CheckReportSchema },
-  "docs-attach": { applied: DocsSettingsPayloadSchema },
-  "docs-configure": { applied: DocsSettingsPayloadSchema },
-  "docs-detach": { applied: DocsSettingsPayloadSchema },
-  "docs-icons": { result: DocsIconsPayloadSchema },
-  "docs-list": { result: DocsListPayloadSchema },
-  "docs-search": { result: ReaderSearchPayloadSchema },
-  "docs-serve": { result: ReaderSessionPayloadSchema },
-  "docs-target": { result: DocsTargetPayloadSchema },
   doctor: { stable: true, result: DoctorReportSchema },
   explore: { mode: "conditional", result: ExploreSessionSchema },
   guide: { result: Schema.Union([GuideIndexSchema, GuideSchema]) },

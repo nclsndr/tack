@@ -120,6 +120,24 @@ export type Grammar = Command.Command.Config;
 /** The values a grammar parses. */
 export type Parsed<G extends Grammar> = Command.Command.Config.Infer<G>;
 
+/** The flags a group's parent shares with its commands: flags only, no positional argument. */
+export type SharedGrammar = Command.Command.FlagConfig;
+
+/**
+ * A command group whose parent parses flags that each of its commands shares, such as `--project`
+ * and `--cwd` of `tack docs`. They are accepted before or after the subcommand's name, and each
+ * command of the group receives them with its own.
+ */
+export type GroupSpec<Shared extends SharedGrammar = SharedGrammar> = {
+  /** The group's word after `tack`, such as `docs`. */
+  readonly name: string;
+  readonly owner: Owner;
+  readonly shared: Shared;
+};
+
+/** Declares a command group and the flags its commands share. */
+export const defineGroup = <const Shared extends SharedGrammar>(group: GroupSpec<Shared>) => group;
+
 /**
  * The parts of a spec its write reach requires: a `files` command takes `--apply` and fills a plan
  * and an applied slot; a read-only command fills only a result; a command that writes at once fills
@@ -159,6 +177,7 @@ export type CommandSpec<
   G extends Grammar = Grammar,
   P extends PayloadSchemas = PayloadSchemas,
   Input = Parsed<G>,
+  Shared extends SharedGrammar = {},
 > = {
   /** Spells the command path: `adapter-enable` is `tack adapter enable`, `adapter-list` is `tack adapter`. */
   readonly tag: Tag;
@@ -166,8 +185,13 @@ export type CommandSpec<
   /** Only where the tag's words cannot spell the path, as `profile apply-bundle`. */
   readonly path?: readonly [string, ...Array<string>];
   readonly grammar: G;
-  /** Validates the parsed grammar into the request; absent, the request is the parsed grammar. */
-  readonly decode?: (parsed: Parsed<G>) => Effect.Effect<Input, InvocationIssue>;
+  /** The group whose shared flags the command also receives; its path starts with the group's name. */
+  readonly group?: GroupSpec<Shared>;
+  /**
+   * Validates the parsed grammar, with the group's shared flags, into the request; absent, the
+   * request is what was parsed.
+   */
+  readonly decode?: (parsed: Parsed<G> & Parsed<Shared>) => Effect.Effect<Input, InvocationIssue>;
   readonly writes: WriteReach;
   /** The tag of the command that undoes this one, which must have the same mode. */
   readonly inverse?: string;
@@ -178,7 +202,8 @@ export type CommandSpec<
 };
 
 /** Any spec, whatever its tag, grammar, payloads and request. */
-export type AnyCommandSpec = Omit<CommandSpec, "decode"> & {
+export type AnyCommandSpec = Omit<CommandSpec, "decode" | "group"> & {
+  readonly group?: GroupSpec;
   readonly decode?: (parsed: never) => Effect.Effect<unknown, InvocationIssue>;
 };
 
@@ -200,9 +225,10 @@ export const defineCommand = <
   const G extends Grammar,
   const P extends PayloadSchemas,
   const W extends WriteReach,
-  Input = Parsed<G>,
+  const Shared extends SharedGrammar = {},
+  Input = Parsed<G> & Parsed<Shared>,
 >(
-  spec: CommandSpec<Tag, G, P, Input> & { readonly writes: W } & ReachShape<W, G, P>,
+  spec: CommandSpec<Tag, G, P, Input, Shared> & { readonly writes: W } & ReachShape<W, G, P>,
 ) => spec;
 
 /**

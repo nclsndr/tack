@@ -240,6 +240,7 @@ describe("docs icons view", () => {
         diagnostics: [{ code: "docs-icons-query", message: "Name one icon.", severity: "error" }],
       }),
       plainStyle,
+      views,
     );
     expect(failure).toContain("Name one icon.");
   });
@@ -258,6 +259,7 @@ describe("docs icons lookup", () => {
         },
       }),
       plainStyle,
+      views,
     );
     expect(text).toContain("Objects and places\n  house\n");
   });

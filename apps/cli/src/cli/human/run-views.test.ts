@@ -4,6 +4,7 @@ import { Effect, Record, type Schema } from "effect";
 import { expectViewContract, flat, lines, renderView, styleOf } from "./human.test-support.ts";
 import { renderDedicated } from "./render.ts";
 import { runViews } from "./run-views.ts";
+import { views } from "../routes/index.ts";
 import { commandNameOf } from "../commands/index.ts";
 import {
   historyListOutcome,
@@ -21,7 +22,7 @@ import {
 } from "../../domain/execution/execution-schema.ts";
 import { hintsIn, parseHintsIn } from "#test/support/hints.ts";
 
-const terminal = { homeDirectory: "/Users/ada" } as const;
+const terminal = { homeDirectory: "/Users/ada", views } as const;
 const render = (envelope: PublicEnvelope, width = 80) =>
   renderView(envelope, { ...terminal, width });
 /** The text with line breaks and their indentation removed, to read back a wrapped path. */

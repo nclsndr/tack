@@ -3,7 +3,7 @@ import { guideCommand } from "./guide.ts";
 import { typesCommand } from "./types.ts";
 import { Command } from "effect/cli";
 import { pickCommand } from "./pick.ts";
-import { docsCommand } from "./docs.ts";
+import { docsList } from "./docs-specs.ts";
 import { importCommands } from "./imports.ts";
 import { scriptCommand } from "./script.ts";
 import { stateCommand } from "./state.ts";
@@ -30,7 +30,7 @@ export const tackCommand = rootCommand.pipe(
     guideCommand,
     checkCommand,
     doctorCommand,
-    docsCommand,
+    groupCommand(docsList),
     scriptCommand,
     typesCommand,
     ...sourceCommands,

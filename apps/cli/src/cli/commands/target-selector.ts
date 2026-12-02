@@ -1,9 +1,7 @@
 import { Effect } from "effect";
-import { Flag } from "effect/cli";
 import type { Namespace } from "../../domain/choices/choice-schema.ts";
-import { ProjectNameSchema } from "../../domain/projects/project-schema.ts";
-import type { Selector } from "../../domain/projects/project-schema.ts";
-import { booleanFlag, optionalFlag, optionalStringFlag } from "./flag-utils.ts";
+import type { ProjectNameSchema, Selector } from "../../domain/projects/project-schema.ts";
+import { booleanFlag } from "./flag-utils.ts";
 import { invalid } from "./invocation-receiver.ts";
 import type { InvocationIssue } from "./model.ts";
 
@@ -14,13 +12,7 @@ type SelectorOptions = {
   readonly cwd?: string | undefined;
 };
 
-/** Current-directory override used by target-aware command families. */
-export const cwdFlag = optionalStringFlag("cwd", "Resolve the target from this directory");
-/** Project selector flag. */
-export const projectFlag = optionalFlag(
-  Flag.String("project").pipe(Flag.withSchema(ProjectNameSchema)),
-  "Select a registered project",
-);
+export { cwdFlag, projectFlag } from "./selector-flags.ts";
 /** User selector flag. */
 export const userFlag = booleanFlag("user", "Select the user namespace");
 /** Machine-wide selector flag. */

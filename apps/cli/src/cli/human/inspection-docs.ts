@@ -47,7 +47,7 @@ const docsListHints = (
 const writingMark = (resource: Reference, writing: Reference | undefined, style: Style) =>
   sameResource(resource, writing) ? [`    ${style.cyan("default writing resource")}`] : [];
 
-const docsListView = resultView<"docs-list">((docs, _envelope, style) => {
+export const docsListView = resultView<"docs-list">((docs, _envelope, style) => {
   const { project, resources, issues, settings } = docs;
   const writing = settings.defaultWritingResource;
   const resourceEntries = resources.map((resource): Entry => ({
@@ -180,7 +180,7 @@ const docsListView = resultView<"docs-list">((docs, _envelope, style) => {
   };
 });
 
-const docsTargetView = resultView<"docs-target">((target, _envelope, style) => ({
+export const docsTargetView = resultView<"docs-target">((target, _envelope, style) => ({
   scope: `project ${target.projectName}`,
   body: [
     [
@@ -200,7 +200,4 @@ const docsTargetView = resultView<"docs-target">((target, _envelope, style) => (
 }));
 
 /** Docs list and docs target views. */
-export const docsViews = {
-  "docs-list": docsListView,
-  "docs-target": docsTargetView,
-} satisfies HumanViewRegistry;
+export const docsViews = {} satisfies HumanViewRegistry;
