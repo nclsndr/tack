@@ -64,10 +64,6 @@ it("finds a payload package beside a package run, and in every checkout or relea
   });
   expect(payloadPackageOf(true, "@tackup/other", installed)).toEqual({ _tag: "missing" });
   expect(payloadPackageOf(false, "@tackup/other", installed)).toEqual({ _tag: "included" });
-  // A package built with the payload inside it needs none installed beside it.
-  expect(payloadPackageOf(true, "@tackup/other", installed, ["@tackup/other"])).toEqual({
-    _tag: "included",
-  });
   expect(payloadPackage("@tackup/docs")).toEqual({ _tag: "included" });
 });
 

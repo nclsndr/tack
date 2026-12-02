@@ -1,4 +1,4 @@
-import { ExtensionError } from "../src/features/extensions/extensions.ts";
+import { ExtensionError, PayloadUnavailableError } from "../src/features/extensions/extensions.ts";
 import { BundleError } from "../src/domain/bundles/bundle-error.ts";
 import { FixedProfileError } from "../src/domain/profiles/profile-application.ts";
 import { describe, expect, it } from "@effect/vitest";
@@ -183,6 +183,19 @@ const cases: ReadonlyArray<Case> = [
       ["npm", "install", "--global", "@tackup/docs@0.1.0"],
       ["tack", "extension", "enable", "docs"],
     ],
+  },
+  {
+    error: new PayloadUnavailableError({
+      code: "reader-not-installed",
+      command: ["npm", "install", "--global", "@tackup/docs@0.1.0"],
+      message: "The docs extension needs @tackup/docs.",
+      next: [["npm", "install", "--global", "@tackup/docs@0.1.0"]],
+    }),
+    classification: "invalid-configuration",
+    code: "reader-not-installed",
+    message: "The docs extension needs @tackup/docs.",
+    details: { command: ["npm", "install", "--global", "@tackup/docs@0.1.0"] },
+    next: [["npm", "install", "--global", "@tackup/docs@0.1.0"]],
   },
   {
     error: new AgentDisablementRequiredError({

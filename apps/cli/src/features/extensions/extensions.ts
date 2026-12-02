@@ -79,18 +79,53 @@ const payloadPackageOf = (extension: ExtensionId): string | undefined => {
 };
 
 /** Why this run cannot enable `extension`, or `undefined` when enabling is only the switch. */
-const installRefusal = (extension: ExtensionId) =>
+const installRefusal = (extension: ExtensionId, retry?: string) =>
   Effect.gen(function* () {
     const installation = yield* Installation;
     const packageName = payloadPackageOf(extension);
-    return extensionInstallRefusal(extensionManifests[extension], {
-      install: installation.kind,
-      unsupportedManager: installation.unsupportedManager,
-      payload:
-        packageName === undefined ? undefined : yield* installation.payloadPackage(packageName),
-      version: currentVersionReport().version,
-    });
+    return extensionInstallRefusal(
+      extensionManifests[extension],
+      {
+        install: installation.kind,
+        unsupportedManager: installation.unsupportedManager,
+        payload:
+          packageName === undefined ? undefined : yield* installation.payloadPackage(packageName),
+        version: currentVersionReport().version,
+      },
+      retry,
+    );
   });
+
+/**
+ * Refuses to start the docs reader when its payload package went missing, or changed version, after
+ * docs was turned on: the package manager can change it outside Tack, which observes it here.
+ */
+export class PayloadUnavailableError extends Schema.TaggedError<PayloadUnavailableError>()(
+  "PayloadUnavailableError",
+  {
+    code: Schema.Literals(["reader-not-installed", "reader-version-mismatch"]),
+    message: Schema.String,
+    /** The command that installs the payload at Tack's version, as argv; absent when none exists. */
+    command: Schema.optionalKey(Schema.Array(Schema.String)),
+    next: Schema.optionalKey(NextCommandsSchema),
+  },
+) {}
+
+/** Fails with `PayloadUnavailableError` unless this run can start the docs reader's payload. */
+export const requireReaderPayload = Effect.fn("extensions.requireReaderPayload")(function* () {
+  const refusal = yield* installRefusal("docs", "tack docs serve");
+  if (refusal !== undefined)
+    yield* new PayloadUnavailableError({
+      code:
+        refusal.code === "extension-package-version-mismatch"
+          ? "reader-version-mismatch"
+          : "reader-not-installed",
+      message: refusal.message,
+      ...(refusal.command === undefined
+        ? {}
+        : { command: refusal.command, next: [refusal.command] }),
+    });
+});
 
 /** Lists every extension, whether it is enabled, and what this run finds of its payload package. */
 export const listExtensions = Effect.fn("extensions.listExtensions")(function* (

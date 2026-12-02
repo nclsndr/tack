@@ -7,6 +7,7 @@ import {
   resolveDocsTarget,
   resolveProjectDocs,
 } from "../../features/docs/docs.ts";
+import { requireReaderPayload } from "../../features/extensions/extensions.ts";
 import { lookUpDocsIcons } from "../../features/reader/icon-lookup.ts";
 import { holdReaderCache } from "../../features/reader/reader-cache.ts";
 import { searchReader } from "../../features/reader/search.ts";
@@ -93,6 +94,7 @@ const serveCommand = implement(docsServe, {
   run: (input, { stateOptions }) =>
     Effect.gen(function* () {
       const project = yield* resolveProjectDocs(stateOptions, input);
+      yield* requireReaderPayload();
       // Held before the reader starts, so it is released only once the reader has stopped.
       const cacheDirectory = yield* holdReaderCache(
         yield* resolveStateDirectory(stateOptions),

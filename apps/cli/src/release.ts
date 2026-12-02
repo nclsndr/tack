@@ -40,18 +40,16 @@ export const unsupportedManagerOf = (run: {
 };
 
 /**
- * What a run finds of a payload package: a checkout or a compiled release includes every payload,
- * and a package includes the payloads it was built with (`bundled`); otherwise a package run finds
- * it installed beside it at some version, or missing. `installedVersion` reads an installed
- * package's version, or `undefined` when it is not installed.
+ * What a run finds of a payload package: a checkout or a compiled release includes every payload;
+ * a package run finds it installed beside it at some version, or missing. `installedVersion` reads
+ * an installed package's version, or `undefined` when it is not installed.
  */
 export const payloadPackageOf = (
   packageRun: boolean,
   packageName: string,
   installedVersion: (packageName: string) => string | undefined,
-  bundled: ReadonlyArray<string> = [],
 ): PayloadPackage => {
-  if (packageRun === false || bundled.includes(packageName) === true) return { _tag: "included" };
+  if (packageRun === false) return { _tag: "included" };
   const version = installedVersion(packageName);
   return version === undefined ? { _tag: "missing" } : { _tag: "installed", version };
 };
@@ -185,15 +183,6 @@ declare const __TACK_PACKAGE__: string | undefined;
 /** Whether this process runs from an installed npm package rather than a checkout or a release. */
 export const packageRun = typeof __TACK_PACKAGE__ === "string";
 
-/** Set by the package build: the payload packages the package carries inside itself. */
-// oxlint-disable-next-line eslint/no-underscore-dangle -- The package build injects this constant by its reserved name.
-declare const __TACK_BUNDLED_PAYLOADS__: ReadonlyArray<string> | undefined;
-
-// Coverage skip: only the package build defines it; checkouts and tests never do.
-/* v8 ignore next 2 -- @preserve */
-const bundledPayloads: ReadonlyArray<string> =
-  typeof __TACK_BUNDLED_PAYLOADS__ === "undefined" ? [] : __TACK_BUNDLED_PAYLOADS__;
-
 /**
  * The version of a package Node resolution finds from this module, as a global package manager
  * installs a sibling of Tack; `undefined` when none resolves or its manifest has no version.
@@ -219,7 +208,7 @@ const siblingVersion = (packageName: string): string | undefined => {
 
 /** What this run finds of a payload package, read again on each call. */
 export const payloadPackage = (packageName: string): PayloadPackage =>
-  payloadPackageOf(packageRun, packageName, siblingVersion, bundledPayloads);
+  payloadPackageOf(packageRun, packageName, siblingVersion);
 
 /** Whether this process is running from a compiled release. */
 export const compiledRelease = import.meta.url.includes("$bunfs");

@@ -35,10 +35,12 @@ const payloadInstall = (install: InstallKind, packageName: string, version: stri
  * Refuses to enable an extension whose payload package this install cannot reach: a pnpm or Volta
  * global install, a package that is missing, or one at another version than Tack. `undefined` when
  * enabling is only the switch: the extension needs no payload, or this run includes or has it.
+ * `retry` is the command the message says to run once the package is installed.
  */
 export const extensionInstallRefusal = (
   manifest: ExtensionManifest,
   facts: ExtensionInstallFacts,
+  retry = `tack extension enable ${manifest.id}`,
 ): ExtensionInstallRefusal | undefined => {
   const packageName = manifest.payloadPackage;
   if (packageName === undefined || facts.payload === undefined) return undefined;
@@ -46,12 +48,12 @@ export const extensionInstallRefusal = (
   if (facts.unsupportedManager !== undefined)
     return {
       code: "extension-install-unsupported",
-      message: `The ${manifest.id} extension needs ${packageName} beside Tack, which a ${facts.unsupportedManager} global install cannot hold. Install Tack with npm or Bun, then enable it again.`,
+      message: `The ${manifest.id} extension needs ${packageName} beside Tack, which a ${facts.unsupportedManager} global install cannot hold. Install Tack with npm or Bun, then run ${retry} again.`,
     };
   if (facts.payload._tag === "installed" && facts.payload.version === facts.version)
     return undefined;
   const command = payloadInstall(facts.install, packageName, facts.version);
-  const fix = `run ${argvLine(command)}, then tack extension enable ${manifest.id} again.`;
+  const fix = `run ${argvLine(command)}, then ${retry} again.`;
   return facts.payload._tag === "missing"
     ? {
         code: "extension-package-missing",

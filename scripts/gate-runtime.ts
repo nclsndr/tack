@@ -24,6 +24,8 @@ import { delimiter, join } from "node:path";
  * `GATE_ROOT` names the directory for the scratch tree; it defaults to the system temporary directory.
  * `GATE_RUNTIME` (`node` or `bun`) fails the script check when the worker ran under another runtime.
  * `GATE_PACKAGE=1` checks that an installed package links its built-ins from `~/.tack/builtins`.
+ * `GATE_READER=absent` checks that, without `@tackup/docs`, turning docs on names its install
+ * command, instead of searching and serving the docs.
  * `GATE_TSC` (a `tsc`) checks that `tack types --apply` lets it type a script.
  */
 const [label, separator, ...command] = process.argv.slice(2);
@@ -398,16 +400,31 @@ export default defineScript({
       throw new Error(`Expected exactly the 3 planted errors in misuse.ts:\n${run.stdout}`);
     return errors.map((line) => line.replace(/^.*error /, ""));
   });
-await check("reader-search", () => {
-  succeed(["extension", "enable", "docs"]);
-  succeed(["docs", "attach", "handbook", "--project", "gate"]);
-  succeed(["sync", "--project", "gate", "--apply"]);
-  const hits = record(
-    succeed(["docs", "search", "ownership", "--project", "gate", "--limit", "1"])["result"],
-  )["hits"];
-  if (Array.isArray(hits) === false || hits.length !== 1) throw new Error("No search hit.");
-});
-await check("reader-http", readerServesPage);
+if (process.env["GATE_READER"] === "absent")
+  await check("reader-absent", () => {
+    const envelope = tack(["extension", "enable", "docs"]);
+    const [diagnostic] = Array.isArray(envelope["diagnostics"]) ? envelope["diagnostics"] : [];
+    const details = record(record(diagnostic)["details"]);
+    const install = Array.isArray(details["command"]) ? details["command"] : [];
+    if (
+      record(diagnostic)["code"] !== "extension-package-missing" ||
+      install.some((word) => typeof word === "string" && word.startsWith("@tackup/docs@")) === false
+    )
+      throw new Error(`Turning docs on did not name the install: ${JSON.stringify(envelope)}`);
+    return install;
+  });
+else {
+  await check("reader-search", () => {
+    succeed(["extension", "enable", "docs"]);
+    succeed(["docs", "attach", "handbook", "--project", "gate"]);
+    succeed(["sync", "--project", "gate", "--apply"]);
+    const hits = record(
+      succeed(["docs", "search", "ownership", "--project", "gate", "--limit", "1"])["result"],
+    )["hits"];
+    if (Array.isArray(hits) === false || hits.length !== 1) throw new Error("No search hit.");
+  });
+  await check("reader-http", readerServesPage);
+}
 
 const failed = results.filter((result) => result.ok === false);
 process.stdout.write(

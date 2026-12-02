@@ -140,8 +140,7 @@ tack extension disable docs     # switch it off; its links and data stay
 
 The docs reader is the package `@tackup/docs`, which installs apart from Tack, at Tack's own
 version, with the package manager that installed Tack. Until it is there, `tack extension enable
-docs` refuses and names the command; a checkout and a compiled release include it, and so does
-Tack's npm package for as long as it carries the reader itself.
+docs` refuses and names the command; a checkout and a compiled release include it.
 
 | Installed with | Refusal                              | Command it names                            |
 | -------------- | ------------------------------------ | ------------------------------------------- |
@@ -177,6 +176,9 @@ running version, how Tack was installed (`npm`, `bun` or `source`) and the comma
 | npm            | `npm install --global @tackup/cli@latest` |
 | Bun            | `bun add --global @tackup/cli@latest`     |
 | A checkout     | none: pull it and run `bun install`       |
+
+While an extension with a payload package is on, the command upgrades that package with Tack, so
+both stay at one version: with docs on, `npm install --global @tackup/cli@latest @tackup/docs@latest`.
 
 After a package upgrade, run `tack init` to point the built-in skills at the new version. For a
 package install, `tack upgrade` names both commands under `Next`.

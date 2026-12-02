@@ -68,7 +68,7 @@ it.each(["pnpm", "volta"] as const)(
       ),
     ).toEqual({
       code: "extension-install-unsupported",
-      message: `The docs extension needs @tackup/docs beside Tack, which a ${manager} global install cannot hold. Install Tack with npm or Bun, then enable it again.`,
+      message: `The docs extension needs @tackup/docs beside Tack, which a ${manager} global install cannot hold. Install Tack with npm or Bun, then run tack extension enable docs again.`,
     });
   },
 );

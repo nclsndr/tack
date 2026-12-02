@@ -11,21 +11,27 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
 /**
- * The package gate. It builds the npm package, packs it, installs the tarball into a throwaway
- * prefix with npm (Node) or `bun add -g` (Bun), and runs the runtime gate against the installed
- * package with only that runtime and git on `PATH`. Every install and cache stays inside one new
- * directory under `GATE_ROOT` (default: the system temporary directory), which it leaves in place.
+ * The package gate. It builds the npm packages, packs them, installs the tarballs into a throwaway
+ * prefix with npm (Node) or `bun add -g` (Bun), and runs the runtime gate against the installed CLI
+ * with only that runtime and git on `PATH`. It installs `@tackup/docs` beside `@tackup/cli`, or with
+ * `core` the CLI alone, which must then refuse to turn docs on and name the install command. Every
+ * install and cache stays inside one new directory under `GATE_ROOT` (default: the system temporary
+ * directory), which it leaves in place.
  *
- * Usage: bun scripts/gate-package.ts node <path to a node binary>
- *        bun scripts/gate-package.ts bun <path to a bun binary>
+ * Usage: bun scripts/gate-package.ts node <path to a node binary> [core]
+ *        bun scripts/gate-package.ts bun <path to a bun binary> [core]
  */
-const [runtime, binary] = process.argv.slice(2);
-if ((runtime !== "node" && runtime !== "bun") || binary === undefined)
-  throw new Error("Usage: bun scripts/gate-package.ts <node|bun> <runtime binary>");
+const [runtime, binary, lane = "docs"] = process.argv.slice(2);
+if (
+  (runtime !== "node" && runtime !== "bun") ||
+  binary === undefined ||
+  (lane !== "docs" && lane !== "core")
+)
+  throw new Error("Usage: bun scripts/gate-package.ts <node|bun> <runtime binary> [core]");
 
 const checkout = dirname(import.meta.dirname);
 const root = realpathSync(
-  mkdtempSync(join(process.env["GATE_ROOT"] ?? tmpdir(), `tack-package-gate-${runtime}-`)),
+  mkdtempSync(join(process.env["GATE_ROOT"] ?? tmpdir(), `tack-package-gate-${runtime}-${lane}-`)),
 );
 const tools = join(root, "tools");
 for (const directory of ["home", "tmp", "tarballs", "tools", "prefix"])
@@ -57,38 +63,40 @@ const run = (command: string, args: ReadonlyArray<string>, cwd = root) => {
   return result.stdout;
 };
 
-const pkg = join(root, "package");
+const output = join(root, "packages");
 // The build reads the checkout with the caller's tools; only the install and the gate are isolated.
-const built = spawnSync(process.execPath, [join(checkout, "scripts/build-package.ts"), pkg], {
+const built = spawnSync(process.execPath, [join(checkout, "scripts/build-package.ts"), output], {
   cwd: checkout,
   encoding: "utf8",
 });
 if (built.status !== 0)
   throw new Error(`The package build failed:\n${built.stdout}${built.stderr}`);
+const packages = (lane === "core" ? ["cli"] : ["cli", "docs"]).map((name) => join(output, name));
+
+/** Packs each package into its own folder and returns the tarballs. */
+const pack = (packOne: (directory: string, destination: string) => void) =>
+  packages.map((directory, index) => {
+    const destination = join(root, "tarballs", String(index));
+    mkdirSync(destination, { recursive: true });
+    packOne(directory, destination);
+    const [tarball] = readdirSync(destination);
+    if (tarball === undefined) throw new Error(`Packing ${directory} produced no tarball.`);
+    return join(destination, tarball);
+  });
 
 let command: ReadonlyArray<string>;
 if (runtime === "node") {
-  run(join(dirname(realpathSync(binary)), "npm"), [
-    "pack",
-    pkg,
-    "--pack-destination",
-    join(root, "tarballs"),
-  ]);
-  const [tarball] = readdirSync(join(root, "tarballs"));
-  if (tarball === undefined) throw new Error("npm pack produced no tarball.");
-  run(join(dirname(realpathSync(binary)), "npm"), [
-    "install",
-    "--global",
-    "--no-audit",
-    "--no-fund",
-    join(root, "tarballs", tarball),
-  ]);
+  const npm = join(dirname(realpathSync(binary)), "npm");
+  const tarballs = pack((directory, destination) => {
+    run(npm, ["pack", directory, "--pack-destination", destination]);
+  });
+  run(npm, ["install", "--global", "--no-audit", "--no-fund", ...tarballs]);
   command = [join(root, "prefix/bin/tack")];
 } else {
-  run(binary, ["pm", "pack", "--destination", join(root, "tarballs")], pkg);
-  const [tarball] = readdirSync(join(root, "tarballs"));
-  if (tarball === undefined) throw new Error("bun pm pack produced no tarball.");
-  run(binary, ["add", "--global", join(root, "tarballs", tarball)]);
+  const tarballs = pack((directory, destination) => {
+    run(binary, ["pm", "pack", "--destination", destination], directory);
+  });
+  run(binary, ["add", "--global", ...tarballs]);
   command = [
     join(tools, "bun"),
     "--bun",
@@ -100,7 +108,7 @@ if (runtime === "node") {
 
 const gate = spawnSync(
   process.execPath,
-  [join(checkout, "scripts/gate-runtime.ts"), `package-${runtime}`, "--", ...command],
+  [join(checkout, "scripts/gate-runtime.ts"), `package-${runtime}-${lane}`, "--", ...command],
   {
     cwd: checkout,
     env: {
@@ -109,6 +117,7 @@ const gate = spawnSync(
       GATE_PATH: `${tools}:/usr/bin:/bin`,
       GATE_RUNTIME: runtime,
       GATE_PACKAGE: "1",
+      GATE_READER: lane === "core" ? "absent" : "installed",
       GATE_TSC: join(checkout, "node_modules/.bin/tsc"),
     },
     stdio: "inherit",

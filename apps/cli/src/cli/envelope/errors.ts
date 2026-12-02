@@ -11,7 +11,10 @@ import type {
   ChoiceUserLinkedError,
 } from "../../features/choices/choice.ts";
 import type { DocsError } from "../../domain/docs/docs-schema.ts";
-import type { ExtensionError } from "../../features/extensions/extensions.ts";
+import type {
+  ExtensionError,
+  PayloadUnavailableError,
+} from "../../features/extensions/extensions.ts";
 import type { HistoryNotFoundError } from "../../features/execution/execution.ts";
 import type { ResourceReferenceError } from "../../features/sources/resource-reference.ts";
 import type { AdapterDisablementValidationError } from "../../features/removal/adapter-disablement.ts";
@@ -93,6 +96,7 @@ export type HostFailure =
   | ChoiceUserLinkedError
   | DocsError
   | ExtensionError
+  | PayloadUnavailableError
   | ExecutionError
   | ExplorerInterruptedError
   | GitCommandError
@@ -276,6 +280,13 @@ export const errorRegistry: ErrorRegistry = {
     // The install a payload needs is outside Tack's reach until the operator acts.
     classification: "invalid-configuration",
     // The extension and the command that installs what it needs, as argv, are public.
+    details: (error) => safeFields(error, ["next"]),
+    next: (error) => error.next ?? [],
+  },
+  PayloadUnavailableError: {
+    // The package manager changed the payload outside Tack; only the operator can install it again.
+    classification: "invalid-configuration",
+    // The command that installs the payload, as argv, is public.
     details: (error) => safeFields(error, ["next"]),
     next: (error) => error.next ?? [],
   },

@@ -18,6 +18,10 @@ import { RpcServer } from "effect/rpc";
 import { engineRunnerPlatform } from "./engine-channel.ts";
 import { readerProcesses } from "./host.ts";
 import { readerEntry, readerFile } from "./reader-files.ts";
+
+// The docs package build names its prebuilt browser copy of Effect, relative to the reader's files.
+// oxlint-disable-next-line eslint/no-underscore-dangle -- The package build injects this constant by its reserved name.
+declare const __TACK_READER_EFFECT__: string | undefined;
 import { isolateReaderStylesheet } from "./postcss.ts";
 import { loadProjectCorpus } from "./project-corpus.ts";
 import { remarkSourceBlocks, sourceBlocksDigest } from "./source.ts";
@@ -280,7 +284,13 @@ export function Layout() {
             },
           },
           resolve: {
-            alias: { "@tackup/reader": readerFile("visuals.tsx") },
+            alias: {
+              "@tackup/reader": readerFile("visuals.tsx"),
+              // The docs package installs no `effect`: its pages take the prebuilt copy it ships.
+              ...(typeof __TACK_READER_EFFECT__ === "string"
+                ? { effect$: readerFile(__TACK_READER_EFFECT__) }
+                : {}),
+            },
           },
           server: {
             ...engineOptions,
