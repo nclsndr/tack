@@ -9,6 +9,7 @@ import {
   Clock,
   Duration,
   Effect,
+  Exit,
   FileSystem,
   Option,
   type PlatformError,
@@ -40,108 +41,232 @@ const decodeBatch = Schema.decodeUnknownEffect(Schema.fromJsonString(ReviewBatch
 /** Whether a failure of the file system is that the file is not there. */
 const isMissing = (error: PlatformError.PlatformError) => error.reason._tag === "NotFound";
 
+/** How often a wait looks into the folder by itself, in case the file system reports no change. */
+const lookAgainEvery = Duration.seconds(5);
+
+/** The name a command gives a review it claims: the review's file, then its own process. */
+const claimedName = /^(.+\.json)\.(\d+)$/;
+
+const isRunning = (processId: number) =>
+  Effect.sync(() => {
+    try {
+      process.kill(processId, 0);
+      return true;
+    } catch (error) {
+      // A process of another user is there, though this one may not signal it.
+      return error instanceof Error && "code" in error && error.code === "EPERM";
+    }
+  });
+
 /**
- * Waits for the oldest review of the project that no agent received, marks it received, and answers
- * it, or none once the deadline passed. A review sent while nothing waited is answered at
- * once. When two agents wait, one of them receives a review: claiming it is one rename.
+ * The page a wait names, as the path its reviews carry. A path that leads to a file, also through a
+ * mount, is that file. Anything else is the end of one page's path, among the project's docs and the
+ * pages with a pending review; a name for none or for several pages is refused.
  */
-export const waitForReview = Effect.fn("docs.waitForReview")(function* (
-  state: StateHandle,
-  request: ReviewWaitRequest,
+const pageNamed = Effect.fnUntraced(function* (
+  named: string,
+  cwd: string,
+  reviewed: ReadonlyArray<string>,
+  folders: ReadonlyArray<string>,
 ) {
   const fileSystem = yield* FileSystem.FileSystem;
-  const host = yield* DocsHost;
-  const { project } = yield* resolveProjectDocs(state, request);
-  const directory = reviewDirectory(yield* host.stateDirectory(state), project.name);
-  const pending = posixPath.join(directory, "pending");
-  const received = posixPath.join(directory, "received");
-  const named = request.page;
-  const pageFile =
-    named === undefined
-      ? named
-      : yield* fileSystem.realPath(named).pipe(Effect.orElseSucceed(() => named));
-  const suffix = named === undefined ? "" : `/${named.replace(/^\.?\//, "")}`;
-  const wanted = (batch: ReviewBatch) =>
-    named === undefined || batch.page.path === pageFile || batch.page.path.endsWith(suffix);
-
-  /** The batch of one pending file, unless it is for another page or another agent took it. */
-  const take = Effect.fnUntraced(function* (name: string) {
-    const path = posixPath.join(pending, name);
-    const batch = yield* fileSystem.readFileString(path).pipe(
-      Effect.flatMap((text) =>
-        decodeBatch(text).pipe(
-          Effect.mapError(
-            () =>
-              new DocsError({
-                code: "docs-review-unreadable",
-                message: `${path} is not a review this Tack can read: another Tack version wrote it, or it changed. Move it away, or upgrade Tack, then wait again.`,
-              }),
-          ),
-        ),
-      ),
-    );
-    if (wanted(batch) === false) return Option.none<ReviewBatch>();
-    const now = new Date(yield* Clock.currentTimeMillis);
-    // The stamp dates the receipt: the reader removes a batch received long ago.
-    yield* fileSystem.utimes(path, now, now);
-    yield* fileSystem.rename(path, posixPath.join(received, name));
-    return Option.some(batch);
-  });
-
-  /** The oldest pending batch, taken; none when there is none. */
-  const next = Effect.gen(function* () {
-    const pendingNames = (yield* fileSystem.readDirectory(pending)).filter((name) =>
-      name.endsWith(".json"),
-    );
-    return yield* Stream.fromIterable(pendingNames.toSorted()).pipe(
-      Stream.mapEffect((name) =>
-        take(name).pipe(
-          // Another agent took it between the listing and the claim.
-          Effect.catchTag("PlatformError", (error) =>
-            isMissing(error) ? Effect.succeed(Option.none<ReviewBatch>()) : Effect.fail(error),
-          ),
-        ),
-      ),
-      Stream.filter(Option.isSome),
-      Stream.runHead,
-      Effect.map(Option.flatten),
-    );
-  });
-
-  const arrival = Effect.gen(function* () {
-    for (const folder of [pending, received])
-      yield* fileSystem.makeDirectory(folder, { recursive: true, mode: 0o700 });
-    const ready = yield* Queue.sliding<void>(1);
-    // The folder is watched before it is first listed, so no review falls between the two. The
-    // deadline is one more event, not an interruption: a review being claimed is never dropped.
-    const looks = Stream.fromQueue(ready).pipe(
-      Stream.merge(
-        fileSystem.watch(pending, { onReady: () => Queue.offerUnsafe(ready, undefined) }),
-      ),
-      Stream.map(() => false),
-    );
-    const deadline =
-      request.timeoutSeconds === undefined
-        ? Stream.empty
-        : Stream.fromEffect(Effect.sleep(Duration.seconds(request.timeoutSeconds))).pipe(
-            Stream.map(() => true),
-          );
-    return yield* Stream.merge(looks, deadline).pipe(
-      Stream.mapEffect((last) => next.pipe(Effect.map((batch) => ({ last, batch })))),
-      Stream.filter(({ last, batch }) => last === true || Option.isSome(batch)),
-      Stream.runHead,
-      Effect.map(Option.flatMap(({ batch }) => batch)),
-    );
-  }).pipe(
-    Effect.catchTag("PlatformError", (error) =>
-      Effect.fail(
-        new DocsError({
-          code: "docs-review-folder",
-          message: `The review folder ${directory} cannot be used: ${error.message}`,
-        }),
-      ),
+  const full = posixPath.resolve(cwd, named);
+  const file = yield* fileSystem.realPath(full).pipe(Effect.option);
+  if (named !== "" && Option.isSome(file) === true) return file.value;
+  const suffix = `/${named.replace(/^(?:\.\/)+/, "")}`;
+  const documents = yield* Effect.forEach(folders, (folder) =>
+    fileSystem.readDirectory(folder, { recursive: true }).pipe(
+      Effect.map((names) => names.map((name) => posixPath.join(folder, name))),
+      Effect.orElseSucceed((): ReadonlyArray<string> => []),
     ),
   );
-  const batch = yield* arrival;
-  return { project: project.name, batch };
+  const pages = [...new Set([...reviewed, ...documents.flat()])].filter(
+    (page) =>
+      named !== "" &&
+      (page === full || (posixPath.isAbsolute(named) === false && page.endsWith(suffix))),
+  );
+  const [page] = pages;
+  if (page !== undefined && pages.length === 1) return page;
+  return yield* new DocsError({
+    code: "docs-review-page",
+    message:
+      page === undefined
+        ? `No page of this project is named "${named}". Name the page's file.`
+        : `"${named}" names ${pages.length} pages. Name one by its file: ${pages.toSorted().join(", ")}.`,
+  });
 });
+
+/**
+ * Waits for the oldest review of the project that no agent received and answers it, or none once the
+ * deadline passed, with the pending files it could not read. A review sent while nothing waited is
+ * answered at once. When two agents wait, one of them receives a review: claiming it is one rename.
+ *
+ * The claim lives as long as the surrounding scope: it becomes a receipt when the scope succeeds,
+ * and goes back to the pending ones when it does not, so a review whose output failed is not lost. A
+ * claim left by a process that was killed goes back on the next wait.
+ */
+export const waitForReview = Effect.fn("docs.waitForReview")(
+  function* (state: StateHandle, request: ReviewWaitRequest) {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const host = yield* DocsHost;
+    const { project, resources } = yield* resolveProjectDocs(state, request);
+    const directory = reviewDirectory(yield* host.stateDirectory(state), project.name);
+    const pending = posixPath.join(directory, "pending");
+    const claimed = posixPath.join(directory, "claimed");
+    const received = posixPath.join(directory, "received");
+    const unreadable = new Set<string>();
+
+    const prepare = Effect.forEach(
+      [pending, claimed, received],
+      (folder) => fileSystem.makeDirectory(folder, { recursive: true, mode: 0o700 }),
+      { discard: true },
+    );
+    const pendingNames = fileSystem
+      .readDirectory(pending)
+      .pipe(Effect.map((names) => names.filter((name) => name.endsWith(".json")).toSorted()));
+
+    /** The batch of one pending file; none when it is gone, and none, noted, when it cannot be read. */
+    const read = (name: string) =>
+      fileSystem.readFileString(posixPath.join(pending, name)).pipe(
+        Effect.flatMap(decodeBatch),
+        Effect.map(Option.some),
+        Effect.catch((error) => {
+          if (error._tag !== "PlatformError" || isMissing(error) === false)
+            unreadable.add(posixPath.join(pending, name));
+          return Effect.succeed(Option.none<ReviewBatch>());
+        }),
+      );
+
+    /** Claims one pending file for the scope; false when another agent took it first. */
+    const claim = Effect.fnUntraced(function* (name: string) {
+      const path = posixPath.join(pending, name);
+      const mine = posixPath.join(claimed, `${name}.${process.pid}`);
+      const now = new Date(yield* Clock.currentTimeMillis);
+      return yield* Effect.acquireRelease(
+        fileSystem.rename(path, mine).pipe(
+          // The stamp dates the receipt: the reader removes a batch received long ago.
+          Effect.andThen(fileSystem.utimes(mine, now, now)),
+          Effect.as(true),
+          Effect.catch((error) =>
+            fileSystem
+              .exists(path)
+              .pipe(
+                Effect.flatMap((there) =>
+                  there === false && isMissing(error) ? Effect.succeed(false) : Effect.fail(error),
+                ),
+              ),
+          ),
+        ),
+        (isMine, exit) =>
+          isMine === false
+            ? Effect.void
+            : Effect.ignore(
+                fileSystem.rename(
+                  mine,
+                  Exit.isSuccess(exit) === true ? posixPath.join(received, name) : path,
+                ),
+              ),
+      );
+    });
+
+    /** Puts back the claims of processes that are gone. */
+    const putBack = fileSystem.readDirectory(claimed).pipe(
+      Effect.flatMap(
+        Effect.forEach((name) => {
+          const [, file, processId] = claimedName.exec(name) ?? [];
+          return file === undefined
+            ? Effect.void
+            : isRunning(Number(processId)).pipe(
+                Effect.flatMap((running) =>
+                  running === true
+                    ? Effect.void
+                    : Effect.ignore(
+                        fileSystem.rename(
+                          posixPath.join(claimed, name),
+                          posixPath.join(pending, file),
+                        ),
+                      ),
+                ),
+              );
+        }),
+      ),
+    );
+
+    yield* prepare;
+    yield* putBack;
+    const named = request.page;
+    const page =
+      named === undefined
+        ? undefined
+        : yield* pageNamed(
+            named,
+            request.cwd ?? ".",
+            (yield* Effect.forEach(yield* pendingNames, read)).flatMap((batch) =>
+              Option.isSome(batch) === true ? [batch.value.page.path] : [],
+            ),
+            resources.map((resource) => resource.directoryPath),
+          );
+    const wanted = (batch: ReviewBatch) =>
+      batch.project.name === project.name && (page === undefined || batch.page.path === page);
+
+    /** The oldest pending batch, claimed; none when there is none. */
+    const next = Effect.gen(function* () {
+      yield* prepare;
+      yield* putBack;
+      return yield* Stream.fromIterable(yield* pendingNames).pipe(
+        Stream.mapEffect((name) =>
+          read(name).pipe(
+            Effect.flatMap((batch) =>
+              Option.isSome(batch) === true && wanted(batch.value) === true
+                ? claim(name).pipe(Effect.map((mine) => (mine === true ? batch : Option.none())))
+                : Effect.succeed(Option.none<ReviewBatch>()),
+            ),
+          ),
+        ),
+        Stream.filter(Option.isSome),
+        Stream.runHead,
+        Effect.map(Option.flatten),
+      );
+    });
+
+    const arrival = Effect.gen(function* () {
+      const ready = yield* Queue.sliding<void>(1);
+      // The folder is watched before it is first listed, so no review falls between the two. Where it
+      // cannot be watched, or the folder is replaced, the regular look finds the review a little later.
+      const changes = fileSystem
+        .watch(pending, { onReady: () => Queue.offerUnsafe(ready, undefined) })
+        .pipe(Stream.catchCause(() => Stream.empty));
+      const looks = Stream.fromQueue(ready).pipe(
+        Stream.merge(changes),
+        Stream.merge(Stream.tick(lookAgainEvery)),
+        Stream.map(() => false),
+      );
+      // The deadline is one more event, not an interruption: a review being claimed is never dropped.
+      const deadline =
+        request.timeoutSeconds === undefined
+          ? Stream.empty
+          : Stream.fromEffect(Effect.sleep(Duration.seconds(request.timeoutSeconds))).pipe(
+              Stream.map(() => true),
+            );
+      return yield* Stream.merge(looks, deadline).pipe(
+        Stream.mapEffect((last) => next.pipe(Effect.map((batch) => ({ last, batch })))),
+        Stream.filter(({ last, batch }) => last === true || Option.isSome(batch)),
+        Stream.runHead,
+        Effect.map(Option.flatMap(({ batch }) => batch)),
+      );
+    });
+    const batch = yield* arrival;
+    return { project: project.name, batch, unreadable: [...unreadable].toSorted() };
+  },
+  (effect) =>
+    effect.pipe(
+      Effect.catchTag("PlatformError", (error) =>
+        Effect.fail(
+          new DocsError({
+            code: "docs-review-folder",
+            message: `The folder of this project's reviews cannot be used: ${error.message}`,
+          }),
+        ),
+      ),
+    ),
+);

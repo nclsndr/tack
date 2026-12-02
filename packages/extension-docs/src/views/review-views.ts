@@ -14,18 +14,26 @@ type Question = ReviewBatch["questions"][number];
 export const reviewViews = (kit: ViewKit) => {
   const { cell, commandLine, factRows, frameView, oneLine, paragraph, withoutPayload } = kit;
 
-  /** What the person wrote, marked as theirs, each of their lines on its own. */
+  /** A line as it was written, with its indentation, wrapped to `width`. */
+  const authoredLine = (line: string, width: number) =>
+    paragraph(line, { width, indent: Math.min(line.length - line.trimStart().length, 24) });
+
+  /** What the person wrote, every line marked as theirs. */
   const words = (text: string, indent: number, style: ViewStyle) =>
     text
       .split("\n")
       .flatMap((line) =>
-        line.trim() === "" ? [] : paragraph(`> ${line}`, { width: style.width, indent }),
+        line.trim() === ""
+          ? []
+          : authoredLine(line, style.width - indent - 2).map(
+              (shown) => `${" ".repeat(indent)}> ${shown}`,
+            ),
       );
 
   /** Where a comment is: its lines as they are now, or that its place is gone. */
   const placeOf = ({ anchor }: Comment, style: ViewStyle) => {
     const { source } = anchor;
-    if (source === undefined) return "place not found, the page changed";
+    if (source === undefined) return "a place the page no longer has";
     const lines =
       source.startLine === source.endLine
         ? `${source.startLine}`
@@ -52,13 +60,13 @@ export const reviewViews = (kit: ViewKit) => {
                 width: style.width,
                 indent: 5,
               })),
-          ...(figure.source ?? "")
-            .split("\n")
-            .flatMap((line) =>
-              line.trim() === ""
-                ? []
-                : paragraph(line, { width: style.width, indent: 7, paint: style.dim }),
-            ),
+          ...(figure.source === undefined ? [] : figure.source.split("\n")).flatMap((line) =>
+            line.trim() === ""
+              ? [""]
+              : authoredLine(line, style.width - 7).map(
+                  (shown) => `${" ".repeat(7)}${style.dim(shown)}`,
+                ),
+          ),
         ];
 
   const commentLines = (comment: Comment, index: number, style: ViewStyle) => [
@@ -79,7 +87,7 @@ export const reviewViews = (kit: ViewKit) => {
   /** A question as the page asks it: its number and title, every option, and the person's words. */
   const questionLines = (question: Question, style: ViewStyle) => [
     ...paragraph(
-      `#${question.number} ${oneLine(question.title)}${question.answered === true ? "" : " (not answered)"}`,
+      `#${question.number} ${oneLine(question.title)}${question.answered === true ? "" : " (not answered)"}${question.changed === true ? " (changed after it was answered)" : ""}`,
       { width: style.width, indent: 2 },
     ),
     ...question.options.flatMap((option) =>
@@ -116,6 +124,7 @@ export const reviewViews = (kit: ViewKit) => {
             "--project",
             delivery.project,
             ...(delivery.page === undefined ? [] : ["--page", delivery.page]),
+            ...(delivery.timeout === undefined ? [] : ["--timeout", `${delivery.timeout}`]),
           ),
         ],
       });
@@ -141,6 +150,20 @@ export const reviewViews = (kit: ViewKit) => {
           : [
               style.bold(`Questions (${answered.length} of ${batch.questions.length} answered)`),
               ...batch.questions.flatMap((question) => questionLines(question, style)),
+            ],
+        batch.lostAnswers === undefined
+          ? undefined
+          : [
+              style.bold(
+                `Answers to questions no longer on the page (${batch.lostAnswers.length})`,
+              ),
+              ...batch.lostAnswers.flatMap((lost) => [
+                ...paragraph(
+                  oneLine([lost.title, ...lost.selected.map((value) => `[${value}]`)].join(" ")),
+                  { width: style.width, indent: 2 },
+                ),
+                ...words(lost.comment, 5, style),
+              ]),
             ],
         batch.note === undefined ? undefined : [style.bold("Note"), ...words(batch.note, 2, style)],
       ],

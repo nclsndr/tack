@@ -337,7 +337,7 @@ export const docsReviewWait = defineCommand({
   grammar: {
     page: optionalStringFlag(
       "page",
-      "Wait for the reviews of this page only: its file, or the end of its path",
+      "Wait for the reviews of this page only: its file, or the end of its path when that names one page",
     ),
     timeout: optionalIntegerFlag(
       "timeout",
@@ -360,7 +360,7 @@ export const docsReviewWait = defineCommand({
       usage: "docs review wait",
       summary: "receive the next review a person sends",
     },
-    description: `Wait until a person sends a review of a page from the docs reader, then print it and mark it received, so the next run returns the next one. A review sent while nothing waited is returned at once. When --timeout passes first, the command succeeds with the status timed-out; run it again, nothing is lost. ${projectRule}`,
+    description: `Wait until a person sends a review of a page from the docs reader, then print it and mark it received once it is printed, so the next run returns the next one. A review sent while nothing waited is returned at once. When --timeout passes first, the command succeeds with the status timed-out; run it again, a review sent meanwhile is kept. ${projectRule}`,
     examples: [
       { command: "tack docs review wait --project demo --page docs/plan.mdx" },
       { command: "tack docs review wait --project demo --timeout 540" },

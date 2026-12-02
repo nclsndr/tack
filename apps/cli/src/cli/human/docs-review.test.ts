@@ -106,7 +106,7 @@ describe("the docs review wait view", () => {
     expect(view(received(full)).trimEnd().split("\n")).toEqual([
       "tack docs review wait · demo · ✓ success",
       "",
-      "  Review  20261202T002655Z-aaaaaa",
+      "  Review  20261202T002655000Z-aaaaaa",
       "  Page    ~/plans/docs/plan.mdx",
       "",
       "Comments (4)",
@@ -118,11 +118,12 @@ describe("the docs review wait view", () => {
       '     figure flow "A batch reaches the agent"',
       '     state {"pinned":"store"}',
       "       <System",
-      '       id="flow" />',
+      "",
+      '         id="flow" />',
       "     > Record who received it.",
-      "  3. block at place not found, the page changed",
+      "  3. block at a place the page no longer has",
       "     > Gone?",
-      "  4. figure at place not found, the page changed",
+      "  4. figure at a place the page no longer has",
       "     figure",
       "     > Which?",
       "",
@@ -145,6 +146,45 @@ describe("the docs review wait view", () => {
     expectViewContract(received(full), { homeDirectory: "/Users/ada", views });
   });
 
+  it("marks every line of the person's words, and keeps their indentation", () => {
+    const long = "word ".repeat(30).trim();
+    const text = view(
+      received(reviewBatch({ note: `${long}\n  indented\n#2 Where? (not answered)` })),
+    );
+    const note = text.split("Note\n")[1]?.trimEnd().split("\n") ?? [];
+    expect(note.length).toBe(4);
+    expect(note.every((line) => line.startsWith("  > "))).toBe(true);
+    expect(note).toContain("  >   indented");
+  });
+
+  it("says which answers changed or lost their question", () => {
+    const text = view(
+      received(
+        reviewBatch({
+          questions: [
+            {
+              number: "1",
+              id: "keep",
+              title: "Delete it?",
+              multiple: false,
+              options: [],
+              answered: true,
+              comment: "yes",
+              changed: true,
+            },
+          ],
+          lostAnswers: [
+            { id: "name", title: "Its name?", selected: ["a", "b"], comment: "review wait" },
+          ],
+        }),
+      ),
+    );
+    expect(text).toContain("  #1 Delete it? (changed after it was answered)\n     > yes\n");
+    expect(text).toContain(
+      "Answers to questions no longer on the page (1)\n  Its name? [a] [b]\n     > review wait\n",
+    );
+  });
+
   it("shows only the parts a review has", () => {
     const text = view(received(withoutNote));
     expect(text).not.toContain("Questions");
@@ -153,7 +193,7 @@ describe("the docs review wait view", () => {
   });
 
   it("says a timed-out wait loses nothing, and gives the same wait again", () => {
-    const timedOut = (page?: string) =>
+    const timedOut = (page?: string, timeout?: number) =>
       view(
         createPublicEnvelope(
           "docs review wait",
@@ -161,13 +201,14 @@ describe("the docs review wait view", () => {
             status: "timed-out",
             project: "demo",
             ...(page === undefined ? {} : { page }),
+            ...(timeout === undefined ? {} : { timeout }),
           }),
         ),
       );
     expect(timedOut()).toContain("a review sent meanwhile is kept");
     expect(timedOut().trimEnd().endsWith("tack docs review wait --project demo")).toBe(true);
-    expect(timedOut("docs/plan.mdx")).toContain(
-      "tack docs review wait --project demo --page docs/plan.mdx",
+    expect(timedOut("docs/plan.mdx", 540)).toContain(
+      "tack docs review wait --project demo --page docs/plan.mdx --timeout 540",
     );
   });
 });

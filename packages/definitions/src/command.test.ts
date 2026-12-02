@@ -26,6 +26,7 @@ describe("modeOf", () => {
     ["builtin-links", "immediate"],
     ["script", "execute"],
     ["interactive", "conditional"],
+    ["receipt", "immediate"],
   ] as const)("gives a command that writes %s the mode %s", (writes, mode) => {
     expect(modeOf(writes)).toBe(mode);
   });

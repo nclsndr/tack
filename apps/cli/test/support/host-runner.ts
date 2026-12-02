@@ -1,4 +1,4 @@
-import { Effect, Exit, Ref, Runtime, Sink, Stdio, Stream } from "effect";
+import { Effect, Exit, type PlatformError, Ref, Runtime, Sink, Stdio, Stream } from "effect";
 import { ApplicationLive } from "../../src/bootstrap/application-layer.ts";
 import { runCli } from "../../src/cli/host/run.ts";
 import {
@@ -19,12 +19,15 @@ const text = (chunk: string | Uint8Array) =>
  */
 export const captureStdio = Effect.fnUntraced(function* (
   args: ReadonlyArray<string>,
-  onStdout: Effect.Effect<void> = Effect.void,
+  onStdout: Effect.Effect<void, PlatformError.PlatformError> = Effect.void,
   stdin?: string,
 ) {
   const stdout = yield* Ref.make("");
   const stderr = yield* Ref.make("");
-  const collect = (target: Ref.Ref<string>, after: Effect.Effect<void>) =>
+  const collect = (
+    target: Ref.Ref<string>,
+    after: Effect.Effect<void, PlatformError.PlatformError>,
+  ) =>
     Sink.forEach((chunk: string | Uint8Array) =>
       Ref.update(target, (output) => output + text(chunk)).pipe(Effect.andThen(after)),
     );
@@ -56,6 +59,8 @@ export type HostInput = {
   readonly env?: Readonly<Record<string, string | undefined>>;
   /** What the run reads from standard input; empty when left out. */
   readonly stdin?: string;
+  /** Runs after each chunk the run writes to standard output; a failure is a failed write. */
+  readonly onStdout?: Effect.Effect<void, PlatformError.PlatformError>;
 };
 
 /** What every run removes from the process environment unless its `env` sets it. */
@@ -108,7 +113,7 @@ export function runHost(
 export function runHost(input: HostInput): Effect.Effect<HostRun, never, CliServices>;
 export function runHost(input: HostInput): Effect.Effect<HostRun, never, CliServices> {
   return Effect.gen(function* () {
-    const capture = yield* captureStdio(input.args, Effect.void, input.stdin);
+    const capture = yield* captureStdio(input.args, input.onStdout, input.stdin);
     const program = runCli().pipe(Effect.provideService(Stdio.Stdio, capture.stdio));
     const withGit =
       input.git === undefined ? program : program.pipe(Effect.provideService(Git, input.git));

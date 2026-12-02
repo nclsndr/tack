@@ -138,6 +138,8 @@ export const ReviewDeliverySchema = Schema.Struct({
   project: Schema.String,
   /** The page the wait was for, as it was named; absent, any page of the project. */
   page: Schema.optionalKey(Schema.String),
+  /** The seconds the wait was given; absent, it had no deadline. */
+  timeout: Schema.optionalKey(Schema.Int),
   batch: Schema.optionalKey(ReviewBatchSchema),
 });
 

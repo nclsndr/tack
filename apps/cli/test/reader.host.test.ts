@@ -225,8 +225,8 @@ it.effect("says on stderr each review the reader saves while it serves", () =>
     yield* Fiber.interrupt(fiber);
     expect(yield* fixture.stderr).toBe(
       [
-        "Review 20261202T002655Z-abcdef saved for /Users/ada/plans/plan.mdx: 2 comments, 1 answer. An agent receives it with: tack docs review wait --project demo",
-        "Review 20261202T002655Z-abcdef saved for /Users/ada/plans/plan.mdx: 1 comment, 0 answers. An agent receives it with: tack docs review wait --project demo",
+        "Review 20261202T002655Z-abcdef saved for /Users/ada/plans/plan.mdx: 2 comments, 1 answer. An agent receives it with: tack docs review wait --project demo --page /Users/ada/plans/plan.mdx",
+        "Review 20261202T002655Z-abcdef saved for /Users/ada/plans/plan.mdx: 1 comment, 0 answers. An agent receives it with: tack docs review wait --project demo --page /Users/ada/plans/plan.mdx",
         "",
       ].join("\n"),
     );

@@ -239,6 +239,10 @@ it.effect("scopes help and schema to known command paths", () =>
     expect(group.subcommands.map(({ name }) => name)).toEqual(["include", "exclude", "remove"]);
 
     const leaf = decodeHelp(yield* help(["pick", "include"]));
+    // A word that only holds deeper commands is worded by its group.
+    expect(decodeHelp(yield* help(["docs", "review"])).description).toBe(
+      "Receive the reviews people send from the docs reader",
+    );
     expect(leaf).toMatchObject({
       kind: "help",
       commandPath: ["pick", "include"],
@@ -370,7 +374,7 @@ it.effect("scopes payloads to command paths and keeps published schemas within s
     // The init payloads embed the sync payloads, which are most of their size. Every mount names its
     // owner and its kind, in each payload that lists links, init lists the extensions needed, a switch
     // lists the links it made, and a review carries its batch.
-    expect(Buffer.byteLength(JSON.stringify(full))).toBeLessThan(188_500);
+    expect(Buffer.byteLength(JSON.stringify(full))).toBeLessThan(189_500);
     expect(Buffer.byteLength(JSON.stringify(status))).toBeLessThan(40_000);
   }),
 );

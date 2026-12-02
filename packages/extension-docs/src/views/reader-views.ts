@@ -55,7 +55,7 @@ export const readerViews = (kit: ViewKit) => {
 
   /** The line `tack docs serve` writes on stderr once the reader saved a review. */
   const reviewSavedLine = (saved: ReviewSaved, projectName: string) =>
-    `Review ${saved.batch} saved for ${saved.page}: ${plural(saved.comments, "comment")}, ${plural(saved.answers, "answer")}. An agent receives it with: ${commandLine("docs-review-wait", "--project", projectName)}\n`;
+    `Review ${saved.batch} saved for ${saved.page}: ${plural(saved.comments, "comment")}, ${plural(saved.answers, "answer")}. An agent receives it with: ${commandLine("docs-review-wait", "--project", projectName, "--page", saved.page)}\n`;
 
   const resourceText = (resource: DocsResourceReference, style: ViewStyle) =>
     style.reference({

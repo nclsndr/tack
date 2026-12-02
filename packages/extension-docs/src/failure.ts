@@ -35,7 +35,7 @@ const docsClassifications: { readonly [code: string]: ExtensionFailure["classifi
   "docs-project-unavailable": "domain",
   "docs-resource-unavailable": "domain",
   "docs-review-folder": "domain",
-  "docs-review-unreadable": "domain",
+  "docs-review-page": "invalid-configuration",
   "docs-root-moved": "domain",
   "docs-source-not-registered": "invalid-configuration",
   "docs-source-changed": "domain",

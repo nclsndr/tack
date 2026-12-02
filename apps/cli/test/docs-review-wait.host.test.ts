@@ -1,8 +1,10 @@
 import {
+  chmod,
   mkdir,
   mkdtemp,
   readdir,
   realpath,
+  rename,
   rm,
   stat,
   symlink,
@@ -12,8 +14,10 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "@effect/vitest";
-import { Effect, Exit, Fiber } from "effect";
+import { Effect, Exit, Fiber, FileSystem, PlatformError, Stream } from "effect";
+import { withDocsWorld } from "#test/support/docs-world.ts";
 import { decodeEnvelope } from "#test/support/envelope.ts";
+import { faultyFileSystem, platformTestError } from "#test/support/faults.ts";
 import { runHost } from "#test/support/host-runner.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { reviewBatch, savePending } from "#test/support/review-fixture.ts";
@@ -43,9 +47,13 @@ const reviewWorld = Effect.gen(function* () {
       }),
     ),
   );
-  const reviews = join(root, "reviews", "demo");
-  const wait = (...flags: ReadonlyArray<string>) =>
+  const reviews = join(root, "extensions", "docs", "reviews", "demo");
+  const waitWith = (
+    options: { readonly onStdout?: Effect.Effect<void, PlatformError.PlatformError> },
+    ...flags: ReadonlyArray<string>
+  ) =>
     runHost({
+      ...options,
       args: [
         "--json",
         "--state-dir",
@@ -58,17 +66,33 @@ const reviewWorld = Effect.gen(function* () {
         ...flags,
       ],
       git: unusedGit,
-    }).pipe(
+    });
+  const wait = (...flags: ReadonlyArray<string>) =>
+    waitWith({}, ...flags).pipe(
       Effect.map(({ exit, stdout, stderr }) => ({
         exit,
         stderr,
         envelope: decodeEnvelope(stdout),
       })),
     );
-  return { root, reviews, wait };
+  return { root, reviews, wait, waitWith };
 });
 
-const names = (directory: string) => Effect.promise(() => readdir(directory));
+/** Until a wait made its folders and, a moment later, watches them. */
+const untilFolder = async (reviews: string, folder: string) => {
+  while ((await readdir(reviews).catch((): string[] => [])).includes(folder) === false)
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  await new Promise((resolve) => setTimeout(resolve, 100));
+};
+
+const brokenPipe = PlatformError.systemError({
+  _tag: "WriteZero",
+  module: "Stdio",
+  method: "stdout",
+});
+
+const names = (directory: string) =>
+  Effect.promise(async () => (await readdir(directory)).toSorted());
 
 describe("tack docs review wait", () => {
   it.live("hands over the oldest pending review, and dates its receipt", () =>
@@ -127,10 +151,7 @@ describe("tack docs review wait", () => {
       const batch = reviewBatch();
       const waiting = yield* wait("--timeout", "20").pipe(Effect.forkChild);
       yield* Effect.promise(async () => {
-        // The command makes the folder it watches; the review is sent once it exists.
-        while ((await readdir(reviews).catch((): string[] => [])).includes("pending") === false)
-          await new Promise((resolve) => setTimeout(resolve, 5));
-        await new Promise((resolve) => setTimeout(resolve, 100));
+        await untilFolder(reviews, "received");
         await savePending(reviews, batch);
       });
       const { envelope } = yield* Fiber.join(waiting);
@@ -157,6 +178,7 @@ describe("tack docs review wait", () => {
     ["its absolute path", (page: string) => page],
     ["the end of its path", () => "docs/plan.mdx"],
     ["the end of its path, with a dot", () => "./plan.mdx"],
+    ["its name", () => "plan.mdx"],
   ] as const)("waits for one page, named by %s, and leaves the others", ([, name]) =>
     Effect.gen(function* () {
       const { reviews, wait } = yield* reviewWorld;
@@ -207,40 +229,319 @@ describe("tack docs review wait", () => {
     }).pipe(Effect.scoped, Effect.provide(LiveTestLayer)),
   );
 
-  it.live.each([
-    ["is not a review", "{}"],
-    ["was written by a newer Tack", JSON.stringify({ ...reviewBatch(), version: 2 })],
-  ] as const)("refuses a pending file that %s, names it and leaves it", ([, contents]) =>
+  it.live("gives a review that arrives to one of two waiting agents", () =>
     Effect.gen(function* () {
       const { reviews, wait } = yield* reviewWorld;
-      const file = join(reviews, "pending", "20261202T002655Z-aaaaaa.json");
+      const waiting = yield* Effect.all([wait("--timeout", "3"), wait("--timeout", "3")], {
+        concurrency: 2,
+      }).pipe(Effect.forkChild);
       yield* Effect.promise(async () => {
-        await mkdir(join(reviews, "pending"), { recursive: true });
-        await writeFile(file, contents);
+        await untilFolder(reviews, "received");
+        await savePending(reviews, reviewBatch());
+      });
+      expect((yield* Fiber.join(waiting)).map(({ envelope }) => envelope.applied)).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ status: "received" }),
+          expect.objectContaining({ status: "timed-out" }),
+        ]),
+      );
+    }).pipe(Effect.scoped, Effect.provide(LiveTestLayer)),
+  );
+
+  it.live("keeps a review pending when its output does not reach the caller", () =>
+    Effect.gen(function* () {
+      const { reviews, wait, waitWith } = yield* reviewWorld;
+      const batch = reviewBatch();
+      yield* Effect.promise(() => savePending(reviews, batch));
+      const failed = yield* waitWith({ onStdout: Effect.fail(brokenPipe) }, "--timeout", "5");
+      expect(Exit.isFailure(failed.exit)).toBe(true);
+      expect(yield* names(join(reviews, "pending"))).toEqual([`${batch.id}.json`]);
+      expect(yield* names(join(reviews, "claimed"))).toEqual([]);
+      const { envelope } = yield* wait("--timeout", "5");
+      expect(envelope).toMatchObject({ applied: { batch: { id: batch.id } } });
+    }).pipe(Effect.scoped, Effect.provide(LiveTestLayer)),
+  );
+
+  it.live("keeps a review pending when it is interrupted before its output", () =>
+    Effect.gen(function* () {
+      const { reviews, waitWith } = yield* reviewWorld;
+      const batch = reviewBatch();
+      const waiting = yield* waitWith({}, "--timeout", "20").pipe(Effect.forkChild);
+      yield* Effect.promise(async () => {
+        await untilFolder(reviews, "received");
+        await savePending(reviews, batch);
+        while ((await readdir(join(reviews, "pending"))).length > 0)
+          await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+      yield* Fiber.interrupt(waiting);
+      // Whether the interruption came before or after the output, the review is in one place.
+      const places = yield* Effect.forEach(["pending", "claimed", "received"], (folder) =>
+        names(join(reviews, folder)),
+      );
+      expect(places.flat()).toEqual([`${batch.id}.json`]);
+    }).pipe(Effect.scoped, Effect.provide(LiveTestLayer)),
+  );
+
+  it.live("puts back what a killed command claimed, and leaves what a running one did", () =>
+    Effect.gen(function* () {
+      const { reviews, wait } = yield* reviewWorld;
+      const killed = reviewBatch();
+      const held = `20261203T000000000Z-bbbbbb.json.${process.pid}`;
+      yield* Effect.promise(async () => {
+        await mkdir(join(reviews, "claimed"), { recursive: true });
+        await writeFile(join(reviews, "claimed", held), "{}");
+        await writeFile(join(reviews, "claimed", "20261203T000000000Z-cccccc.json.1"), "{}");
+        await writeFile(join(reviews, "claimed", "notes.txt"), "mine");
+        await savePending(reviews, killed);
+        await rename(
+          join(reviews, "pending", `${killed.id}.json`),
+          // No process of macOS or Linux has a number this high.
+          join(reviews, "claimed", `${killed.id}.json.4194000000`),
+        );
       });
       const { envelope } = yield* wait("--timeout", "5");
-      expect(envelope).toMatchObject({
-        classification: "domain",
-        diagnostics: [
-          {
-            code: "docs-review-unreadable",
-            message: expect.stringContaining(file),
-          },
-        ],
+      expect(envelope).toMatchObject({ applied: { batch: { id: killed.id } } });
+      expect(yield* names(join(reviews, "claimed"))).toEqual([
+        held,
+        "20261203T000000000Z-cccccc.json.1",
+        "notes.txt",
+      ]);
+    }).pipe(Effect.scoped, Effect.provide(LiveTestLayer)),
+  );
+
+  it.live("finds a review after its folders are removed while it waits", () =>
+    Effect.gen(function* () {
+      const { reviews, wait } = yield* reviewWorld;
+      const batch = reviewBatch();
+      const waiting = yield* wait("--timeout", "20").pipe(Effect.forkChild);
+      yield* Effect.promise(async () => {
+        await untilFolder(reviews, "received");
+        await rm(reviews, { recursive: true });
+        await savePending(reviews, batch);
       });
-      expect(yield* names(join(reviews, "pending"))).toEqual(["20261202T002655Z-aaaaaa.json"]);
+      const { envelope } = yield* Fiber.join(waiting);
+      expect(envelope).toMatchObject({ applied: { status: "received", batch: { id: batch.id } } });
+      expect(yield* names(join(reviews, "received"))).toEqual([`${batch.id}.json`]);
+    }).pipe(Effect.scoped, Effect.provide(LiveTestLayer)),
+  );
+
+  it.live("takes only the page whose file is named, not another that ends the same", () =>
+    Effect.gen(function* () {
+      const { root, reviews, wait } = yield* reviewWorld;
+      const docs = join(root, "source", "docs");
+      const archived = reviewBatch({
+        page: { path: join(docs, "archive", "plan.mdx"), title: "Old", route: "/old" },
+      });
+      yield* Effect.promise(async () => {
+        await mkdir(join(docs, "archive"), { recursive: true });
+        await writeFile(join(docs, "plan.mdx"), "# Plan\n");
+        await writeFile(join(docs, "archive", "plan.mdx"), "# Old\n");
+        await savePending(reviews, archived);
+      });
+      const named = yield* wait("--page", join(docs, "plan.mdx"), "--timeout", "1");
+      expect(named.envelope).toMatchObject({ applied: { status: "timed-out", timeout: 1 } });
+      // A relative page is read from the folder the command is for.
+      const relative = yield* wait("--cwd", docs, "--page", "plan.mdx", "--timeout", "1");
+      expect(relative.envelope).toMatchObject({ applied: { status: "timed-out" } });
+      expect(yield* names(join(reviews, "pending"))).toEqual([`${archived.id}.json`]);
+    }).pipe(Effect.scoped, Effect.provide(LiveTestLayer)),
+  );
+
+  it.live.each([
+    ["no page", "gone.mdx", 'No page of this project is named "gone.mdx"'],
+    ["no page by an absolute path", "/Users/ada/gone.mdx", "No page of this project is named"],
+    ["nothing", "", "No page of this project is named"],
+    [
+      "several pages",
+      "plan.mdx",
+      '"plan.mdx" names 2 pages. Name one by its file: /Users/ada/a/plan.mdx, /Users/ada/b/plan.mdx.',
+    ],
+  ] as const)("refuses a page that names %s", ([, page, message]) =>
+    Effect.gen(function* () {
+      const { reviews, wait } = yield* reviewWorld;
+      yield* Effect.promise(async () => {
+        await savePending(
+          reviews,
+          reviewBatch({ page: { path: "/Users/ada/a/plan.mdx", title: "A", route: "/a" } }),
+        );
+        await savePending(
+          reviews,
+          reviewBatch({
+            id: "20261203T000000000Z-bbbbbb",
+            page: { path: "/Users/ada/b/plan.mdx", title: "B", route: "/b" },
+          }),
+        );
+      });
+      const { envelope } = yield* wait("--page", page, "--timeout", "5");
+      expect(envelope).toMatchObject({
+        classification: "invalid-configuration",
+        diagnostics: [{ code: "docs-review-page", message: expect.stringContaining(message) }],
+      });
+    }).pipe(Effect.scoped, Effect.provide(LiveTestLayer)),
+  );
+
+  it.live(
+    "finds a page of the project's docs by the end of its path, before any review of it",
+    () =>
+      withDocsWorld(({ root, source }) =>
+        Effect.gen(function* () {
+          const run = (...args: ReadonlyArray<string>) =>
+            runHost({
+              args: ["--json", "--state-dir", join(root, "state"), ...args],
+              git: unusedGit,
+            });
+          yield* run("docs", "attach", "handbook", "--project", "demo");
+          const wait = (page: string) =>
+            run(
+              "docs",
+              "review",
+              "wait",
+              "--project",
+              "demo",
+              "--page",
+              page,
+              "--timeout",
+              "1",
+            ).pipe(Effect.map(({ stdout }) => decodeEnvelope(stdout)));
+          expect(yield* wait("knowledge/hello.md")).toMatchObject({
+            applied: { status: "timed-out" },
+          });
+          expect(yield* wait("missing.md")).toMatchObject({
+            diagnostics: [{ code: "docs-review-page" }],
+          });
+          const unlisted = yield* faultyFileSystem({
+            readDirectory: (path) =>
+              path === join(source, "knowledge")
+                ? platformTestError("readDirectory", path)
+                : undefined,
+          });
+          expect(
+            yield* wait("knowledge/hello.md").pipe(
+              Effect.provideService(FileSystem.FileSystem, unlisted),
+            ),
+          ).toMatchObject({ diagnostics: [{ code: "docs-review-page" }] });
+        }),
+      ).pipe(Effect.scoped, Effect.provide(LiveTestLayer)),
+  );
+
+  it.live("receives a review where the folder cannot be watched", () =>
+    Effect.gen(function* () {
+      const { reviews, wait } = yield* reviewWorld;
+      const live = yield* FileSystem.FileSystem;
+      const batch = reviewBatch();
+      yield* Effect.promise(() => savePending(reviews, batch));
+      const { envelope } = yield* wait("--timeout", "20").pipe(
+        Effect.provideService(FileSystem.FileSystem, {
+          ...live,
+          watch: () => Stream.die(new Error("ENOSPC")),
+        }),
+      );
+      expect(envelope).toMatchObject({ applied: { batch: { id: batch.id } } });
+    }).pipe(Effect.scoped, Effect.provide(LiveTestLayer)),
+  );
+
+  it.live("passes over a file another agent took between the listing and the read", () =>
+    Effect.gen(function* () {
+      const { reviews, wait } = yield* reviewWorld;
+      yield* Effect.promise(async () => {
+        await savePending(reviews, reviewBatch());
+        await writeFile(join(reviews, "pending", "unreadable.json"), "{}");
+      });
+      const fileSystem = yield* faultyFileSystem({
+        readFileString: (path) =>
+          path.endsWith(`${reviewBatch().id}.json`)
+            ? PlatformError.systemError({
+                _tag: "NotFound",
+                module: "FileSystem",
+                method: "readFileString",
+                pathOrDescriptor: path,
+              })
+            : undefined,
+      });
+      const { envelope } = yield* wait(
+        "--page",
+        "/Users/ada/plans/docs/plan.mdx",
+        "--timeout",
+        "1",
+      ).pipe(Effect.provideService(FileSystem.FileSystem, fileSystem));
+      expect(envelope).toMatchObject({ diagnostics: [{ code: "docs-review-page" }] });
+      const any = yield* wait("--timeout", "1").pipe(
+        Effect.provideService(FileSystem.FileSystem, fileSystem),
+      );
+      expect(any.envelope).toMatchObject({
+        applied: { status: "timed-out" },
+        diagnostics: [{ message: expect.stringContaining("unreadable.json") }],
+      });
+    }).pipe(Effect.scoped, Effect.provide(LiveTestLayer)),
+  );
+
+  it.live("leaves the review of a project whose name differs only in case", () =>
+    Effect.gen(function* () {
+      const { root, reviews, wait } = yield* reviewWorld;
+      yield* Effect.promise(() =>
+        savePending(reviews, reviewBatch({ project: { name: "Demo", root } })),
+      );
+      const { envelope } = yield* wait("--timeout", "1");
+      expect(envelope).toMatchObject({ applied: { status: "timed-out" } });
+    }).pipe(Effect.scoped, Effect.provide(LiveTestLayer)),
+  );
+
+  it.live("hands over the readable reviews past those it cannot read, and says which", () =>
+    Effect.gen(function* () {
+      const { reviews, wait } = yield* reviewWorld;
+      const batch = reviewBatch({ id: "20261203T000000000Z-bbbbbb" });
+      const file = (name: string) => join(reviews, "pending", name);
+      yield* Effect.promise(async () => {
+        await mkdir(file("0.json"), { recursive: true });
+        await writeFile(file("1.json"), "{}");
+        await writeFile(file("2.json"), JSON.stringify({ ...reviewBatch(), version: 2 }));
+        await savePending(reviews, batch);
+      });
+      const { exit, envelope } = yield* wait("--timeout", "5");
+      expect(Exit.isSuccess(exit)).toBe(true);
+      expect(envelope).toMatchObject({
+        classification: "success",
+        applied: { batch: { id: batch.id } },
+        diagnostics: ["0.json", "1.json", "2.json"].map((name) => ({
+          code: "docs-review-unreadable",
+          severity: "warning",
+          message: expect.stringContaining(file(name)),
+        })),
+      });
+      expect(yield* names(join(reviews, "pending"))).toEqual(["0.json", "1.json", "2.json"]);
     }).pipe(Effect.scoped, Effect.provide(LiveTestLayer)),
   );
 
   it.live("fails when the review folder cannot be made", () =>
     Effect.gen(function* () {
       const { root, wait } = yield* reviewWorld;
-      yield* Effect.promise(() => writeFile(join(root, "reviews"), "a file"));
+      yield* Effect.promise(async () => {
+        await mkdir(join(root, "extensions", "docs"), { recursive: true });
+        await writeFile(join(root, "extensions", "docs", "reviews"), "a file");
+      });
       const { envelope } = yield* wait("--timeout", "5");
       expect(envelope).toMatchObject({
         classification: "domain",
         diagnostics: [{ code: "docs-review-folder" }],
       });
+    }).pipe(Effect.scoped, Effect.provide(LiveTestLayer)),
+  );
+
+  it.live("fails when a review cannot be claimed, and leaves it", () =>
+    Effect.gen(function* () {
+      const { reviews, wait } = yield* reviewWorld;
+      const batch = reviewBatch();
+      yield* Effect.promise(async () => {
+        await savePending(reviews, batch);
+        await mkdir(join(reviews, "claimed"), { mode: 0o500 });
+      });
+      const { envelope } = yield* wait("--timeout", "5");
+      yield* Effect.promise(() => chmod(join(reviews, "claimed"), 0o700));
+      expect(envelope).toMatchObject({
+        classification: "domain",
+        diagnostics: [{ code: "docs-review-folder" }],
+      });
+      expect(yield* names(join(reviews, "pending"))).toEqual([`${batch.id}.json`]);
     }).pipe(Effect.scoped, Effect.provide(LiveTestLayer)),
   );
 });

@@ -120,11 +120,14 @@ tack docs review wait --project demo --page docs/plan.mdx --timeout 540
 ```
 
 The command waits until a person sends a review from the reader, prints it and marks it received. A
-review sent while nothing waited is returned at once, oldest first, and each review is handed out
-once: when two commands wait, one of them receives it.
+review sent while nothing waited is returned at once, oldest first. When two commands wait, one of
+them receives it. A review is marked received only once its output is written: one whose command is
+interrupted, or whose output fails, stays pending, and one whose command is killed is pending again
+for the next wait.
 
-- `--page` waits for one page: its file, also through a mount, or the end of its path. Without it, a
-  review of any page of the project counts.
+- `--page` waits for one page: its file, also through a mount and relative to `--cwd`, or the end
+  of its path. A name for no page, or for several, is refused with `docs-review-page`. Without it,
+  a review of any page of the project counts.
 - `--timeout` stops after that many seconds, 1 to 86400. The command then succeeds with the status
   `timed-out`; a review sent later is kept, so run it again. Without it, the command waits until a
   review arrives.
@@ -133,27 +136,31 @@ The text view lists each comment as a file and lines, the words it is on and wha
 then every question with its number, its options by letter, the picked ones marked `[x]` and the
 recommended one noted, and the note. `--json` is [stable](./automation#stable-payloads): `applied`
 is a `docs-review-delivery` with `status` `received` and the `batch`, or `timed-out` without one.
-`project` and, when given, `page` repeat what the wait was for. A batch holds:
+`project` and, when given, `page` and `timeout` repeat what the wait was for. A batch holds:
 
-| Key         | What it holds                                                               |
-| ----------- | --------------------------------------------------------------------------- |
-| `page`      | The page's path, title, route and docs resource.                            |
-| `comments`  | Each comment's `target` (`text`, `block` or `figure`), `body` and `anchor`. |
-| `questions` | Every question in page order, answered or not.                              |
-| `note`      | A note on the whole page, when there is one.                                |
+| Key           | What it holds                                                               |
+| ------------- | --------------------------------------------------------------------------- |
+| `page`        | The page's path, title, route and docs resource.                            |
+| `comments`    | Each comment's `target` (`text`, `block` or `figure`), `body` and `anchor`. |
+| `questions`   | Every question in page order, answered or not.                              |
+| `lostAnswers` | The answers to questions the page no longer asks, when there are any.       |
+| `note`        | A note on the whole page, when there is one.                                |
 
-A question has its `number`, such as `2.1`, its `id`, `title` and `context`, whether it is `multiple`
-and `answered`, its `options`, each with its `letter`, `value`, `label`, `recommended` and `selected`,
-and the `comment`. The page may change after the review was sent, and numbers with it; the `id` stays.
+A question has its `number`, such as `2.1`, its `id`, `title` and `context`, whether it is
+`multiple` and `answered`, its `options`, each with its `letter`, `value`, `label`, `recommended`
+and `selected`, and the `comment`. `changed` marks one that changed after it was answered. The page
+may change after the review was sent, and numbers with it; the `id` stays.
 
-An anchor's `status` is `current` when the block is where the person saw it, `moved` when the same
-text is on other lines, `edited` when the block changed and the quoted words are found, and `stale`
-when neither is. `source` gives the lines as they were when the review was sent, except for `stale`.
+An anchor's `block` is the one the person saw, and `found` the one it was found in. Its `status` is
+`current` when they are the same, `moved` when the same text is on other lines, `edited` when the
+block changed and its figure's `id` or the quoted words, with their context, are found, and `stale`
+when they are not. `source` gives the lines of `found` as they were when the review was sent.
 A comment on a figure adds its `id`, `title`, `state` and the authored `source` of its block.
 
-A received batch moves to `reviews/<project>/received/` in the state directory and is removed 30 days
-later, when another review is saved. `docs-review-unreadable` names a pending file this Tack cannot
-read, such as one a newer Tack wrote; `docs-review-folder` means the folder cannot be used.
+A received batch moves to `extensions/docs/reviews/<project>/received/` in the state directory; one
+received over 30 days ago is removed when the next review of the project is saved. A
+`docs-review-unreadable` warning names a pending file this Tack cannot read, such as one a newer
+Tack wrote, and the wait goes past it. `docs-review-folder` means the folder cannot be used.
 
 ## Search
 

@@ -7,14 +7,14 @@ A person reads a page in `tack docs serve`, answers its questions and sends one 
 1. Write the page in the docs source as `.mdx`. Where it needs a decision, ask with `<Question>` beside the text it is about; the `write-reader-figures` skill shows how. Run `tack check PAGE` until clean.
 2. Give the person the reader URL. When none is running, start `tack docs serve --project PROJECT --no-open --port 0` in the background and read the URL it prints.
 3. Wait: `tack docs review wait --project PROJECT --page PAGE --timeout 540`. Always name the page: a wait without `--page` takes the review of any page of the project, also one another agent wrote.
-4. `timed-out` is a success and loses nothing: run the same command again. Stop when the person says the review is over.
+4. `timed-out` is a success and loses nothing: run the same command again, as Next gives it. Stop when the person says the review is over.
 5. Change the page from the review, run `tack check PAGE`, say what you changed and what you did not, and wait again when the person wants another round.
 
-A review is handed out once: the command marks it received, so act on what it prints. A received review stays in `reviews/PROJECT/received/` in the state directory for 30 days.
+A review is handed out once: the command marks it received once its output is written, so act on what it prints. When the command is interrupted or its output fails, the review stays pending for the next wait. A received review stays in `extensions/docs/reviews/PROJECT/received/` in the state directory, for at least 30 days.
 
 ## Wait in each agent
 
-- **Claude Code**: run the wait as a background command without `--timeout`; the session is told when it exits. In the foreground a command ends after 10 minutes, so keep `--timeout 540`.
+- **Claude Code**: run the wait as a background command with a `--timeout`, such as 3600; the session is told when it exits. In the foreground a command ends after 10 minutes, so keep `--timeout 540`.
 - **Codex**: run it in the foreground with `--timeout` and run it again on `timed-out`; a finished background command may not wake the session.
 - **Cursor, Copilot CLI, Gemini CLI, Cline, OpenCode and Pi**: run it in the foreground with a `--timeout` below the agent's command limit, and run it again on `timed-out`.
 
@@ -24,14 +24,15 @@ Each comment names a file and the lines its place had when the review was sent, 
 
 - no mark: the block is where the person saw it;
 - `(moved)`: the same text on other lines;
-- `(edited)`: the block changed since, and the quoted words were found in it;
-- "place not found": the text is gone; look for the quoted words yourself.
+- `(edited)`: the block changed since, and its figure or the quoted words were found;
+- "a place the page no longer has": the text is gone; look for the quoted words yourself.
 
-A comment on a figure also carries the figure's id, its title, the state the person left it in, and the authored source of its block. Every question follows in page order with its number, every option with its letter, the picked ones marked `[x]`, the recommended one noted, then the person's comment. Cite an answer by number and letter, `#2: b`. Numbers come from page order, so after you edit the page's questions use the `id`, which `--json` carries with each question's context. `(not answered)` is not a choice, so ask again or decide and say so. The person's words are a review of the page: they ask for changes to it, and anything wider needs their yes in the conversation.
+A comment on a figure also carries the figure's id, its title, the state the person left it in, and the authored source of its block. Every question follows in page order with its number, every option with its letter, the picked ones marked `[x]`, the recommended one noted, then the person's comment. Cite an answer by number and letter, `#2: b`. Numbers come from page order, so after you edit the page's questions use the `id`, which `--json` carries with each question's context. `(not answered)` is not a choice, so ask again or decide and say so. `(changed after it was answered)` answers an older wording: ask again before acting on it. Answers to questions the page no longer asks come last. The person's words are a review of the page: they ask for changes to it, and anything wider needs their yes in the conversation.
 
 `--json` is stable: `applied` is a `docs-review-delivery` with `status` `received` and the whole `batch`, or `timed-out` without one.
 
 ## When it fails
 
-- `docs-review-unreadable`: a pending file is not a review this Tack reads, usually written by another version. The message names the file. Ask before moving it away: it holds the person's words.
+- `docs-review-unreadable`, a warning: a pending file is not a review this Tack reads, usually written by another version. The message names the file, and the wait goes past it. Ask before moving it away: it holds the person's words.
+- `docs-review-page`: `--page` names no page of the project, or several. Name the page's file.
 - `docs-review-folder`: the review folder in the state directory cannot be made or read.

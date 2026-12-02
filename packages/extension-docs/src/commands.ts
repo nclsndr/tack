@@ -258,13 +258,23 @@ export const docsCommands = (kit: ViewKit) => {
     run: (input, { stateOptions, outcome }) =>
       withDocsFailures(
         waitForReview(stateOptions, input).pipe(
-          Effect.map(({ project, batch }) =>
-            outcome.applied({
-              status: Option.isSome(batch) ? "received" : "timed-out",
-              project,
-              ...(input.page === undefined ? {} : { page: input.page }),
-              ...(Option.isSome(batch) ? { batch: batch.value } : {}),
-            }),
+          Effect.map(({ project, batch, unreadable }) =>
+            outcome.applied(
+              {
+                status: Option.isSome(batch) ? "received" : "timed-out",
+                project,
+                ...(input.page === undefined ? {} : { page: input.page }),
+                ...(input.timeoutSeconds === undefined ? {} : { timeout: input.timeoutSeconds }),
+                ...(Option.isSome(batch) ? { batch: batch.value } : {}),
+              },
+              {
+                partial: false,
+                warnings: unreadable.map((path) => ({
+                  code: "docs-review-unreadable",
+                  message: `${path} is not a review this Tack can read, and was left: another Tack version wrote it, or it changed. Move it away, or upgrade Tack.`,
+                })),
+              },
+            ),
           ),
         ),
       ),

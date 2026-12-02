@@ -197,23 +197,25 @@ export const runCli = Effect.fnUntraced(function* () {
       Effect.provideService(ExtensionModules, modules),
     ),
   }));
+  // One scope holds the command and its rendering: what a command hands over, such as a review it
+  // claimed, is settled by whether its output reached the caller.
   const run = Effect.uninterruptibleMask((restore) =>
-    Effect.gen(function* () {
-      const stdio = yield* Stdio.Stdio;
-      const args = yield* stdio.args;
-      const terminal = yield* TerminalContext;
-      let output: Output = {
-        format: resolveOutputFormat(jsonRequestInArguments(args)).format,
-        terminal,
-        details: false,
-        views: coreCommandsAssembled.views,
-      };
-      const envelope = yield* parseInvocation(args).pipe(
-        Effect.matchEffect({
-          onFailure: (error) =>
-            Effect.succeed(createPublicEnvelope(error.command, outcomeForError(error))),
-          onSuccess: ({ invocation, stateDirectory }) =>
-            Effect.scoped(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const stdio = yield* Stdio.Stdio;
+        const args = yield* stdio.args;
+        const terminal = yield* TerminalContext;
+        let output: Output = {
+          format: resolveOutputFormat(jsonRequestInArguments(args)).format,
+          terminal,
+          details: false,
+          views: coreCommandsAssembled.views,
+        };
+        const envelope = yield* parseInvocation(args).pipe(
+          Effect.matchEffect({
+            onFailure: (error) =>
+              Effect.succeed(createPublicEnvelope(error.command, outcomeForError(error))),
+            onSuccess: ({ invocation, stateDirectory }) =>
               Effect.gen(function* () {
                 output = {
                   ...output,
@@ -278,26 +280,26 @@ export const runCli = Effect.fnUntraced(function* () {
                   yield* reportInternalCause(exit.cause);
                 return routeEnvelope;
               }),
-            ),
-        }),
-      );
+          }),
+        );
 
-      const { initialized } = noticeCollector.collected();
-      const withNotices = {
-        ...envelope,
-        diagnostics: [
-          ...envelope.diagnostics,
-          ...(initialized === undefined ? [] : [stateInitializedNotice(initialized)]),
-        ],
-      };
-      const validatedEnvelope = withDebugRerun(yield* validatePublicEnvelope(withNotices), args);
-      yield* render(validatedEnvelope, output);
-      const exitCode = exitCodeForEnvelope(validatedEnvelope);
-      if (exitCode !== 0) {
-        return yield* new PublicExit({ exitCode });
-      }
-      return undefined;
-    }),
+        const { initialized } = noticeCollector.collected();
+        const withNotices = {
+          ...envelope,
+          diagnostics: [
+            ...envelope.diagnostics,
+            ...(initialized === undefined ? [] : [stateInitializedNotice(initialized)]),
+          ],
+        };
+        const validatedEnvelope = withDebugRerun(yield* validatePublicEnvelope(withNotices), args);
+        yield* render(validatedEnvelope, output);
+        const exitCode = exitCodeForEnvelope(validatedEnvelope);
+        if (exitCode !== 0) {
+          return yield* new PublicExit({ exitCode });
+        }
+        return undefined;
+      }),
+    ),
   ).pipe(
     Effect.provideService(InvocationSnapshot, snapshotCell),
     Effect.provideService(EnabledExtensions, enabled),
