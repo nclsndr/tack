@@ -14,6 +14,15 @@ import { runCli } from "./run.ts";
 const text = (chunk: string | Uint8Array) =>
   typeof chunk === "string" ? chunk : new TextDecoder().decode(chunk);
 
+/** Runs an effect with environment variables stubbed, restoring them however it ends. */
+const withEnvironment = <A, E, R>(
+  variables: Readonly<Record<string, string | undefined>>,
+  effect: Effect.Effect<A, E, R>,
+) =>
+  Effect.sync(() => {
+    for (const [name, value] of Object.entries(variables)) vi.stubEnv(name, value);
+  }).pipe(Effect.andThen(effect), Effect.ensuring(Effect.sync(() => vi.unstubAllEnvs())));
+
 /**
  * A throwaway world: a source `tools` declaring the docs resource `handbook`, a project `demo` with
  * one root, and a host that runs `tack --json` in process against them.
@@ -36,8 +45,8 @@ const world = Effect.gen(function* () {
   const git = fakeGit(anchor, [{ path: project }]);
   const state = path.join(root, "state");
   /** Runs one invocation; `stateDirectory: false` leaves the state location to the environment. */
-  const tack = (words: ReadonlyArray<string>, stateDirectory = true) =>
-    Effect.gen(function* () {
+  const tack = (words: ReadonlyArray<string>, stateDirectory = true) => {
+    const run = Effect.gen(function* () {
       const stdout = yield* Ref.make("");
       yield* Effect.exit(
         runCli().pipe(
@@ -62,6 +71,9 @@ const world = Effect.gen(function* () {
       );
       return decodeEnvelope(yield* Ref.get(stdout));
     });
+    // `extension enable` links in the home's agent folders, so the run names a throwaway one.
+    return stateDirectory ? withEnvironment({ HOME: root }, run) : run;
+  };
   const setUp = Effect.gen(function* () {
     for (const words of [
       ["state", "init"],
@@ -271,15 +283,6 @@ it.layer(LiveTestLayer)("CLI host", (test) => {
     }),
   );
 });
-
-/** Runs an effect with environment variables stubbed, restoring them however it ends. */
-const withEnvironment = <A, E, R>(
-  variables: Readonly<Record<string, string | undefined>>,
-  effect: Effect.Effect<A, E, R>,
-) =>
-  Effect.sync(() => {
-    for (const [name, value] of Object.entries(variables)) vi.stubEnv(name, value);
-  }).pipe(Effect.andThen(effect), Effect.ensuring(Effect.sync(() => vi.unstubAllEnvs())));
 
 it.layer(LiveTestLayer)("CLI host environment", (test) => {
   test.effect("needs HOME to locate the default state", () =>

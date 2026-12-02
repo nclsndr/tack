@@ -104,7 +104,8 @@ const fixture = Effect.gen(function* () {
       };
     });
   yield* tack(["state", "init"]);
-  yield* tack(["extension", "enable", "docs"]);
+  const enabled = yield* tack(["extension", "enable", "docs"], homeDirectory);
+  expect(JSON.parse(enabled.output)).toMatchObject({ status: "success" });
   // Registered before any agent or project, so its delivery links nothing yet.
   yield* tack(["source", "add", source, "--apply"], homeDirectory);
   // Registered before any agent too, so the sync of each project links nothing yet either.
