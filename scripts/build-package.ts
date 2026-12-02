@@ -23,8 +23,9 @@ const docsPackageName = extensionManifests.docs.payloadPackage;
  * the checkout's version.
  *
  * `cli/`, the package `@tackup/cli`:
- * - `dist/main.js`, the CLI with `@tackup/core`, `@tackup/definitions`, the reader's in-process code
- *   (corpus, search, figure check, icons, the engine client) and the script worker inlined; every npm
+ * - `dist/main.js` and the chunks it loads late, the CLI with `@tackup/core`, `@tackup/definitions`,
+ *   each extension, the reader's in-process code (corpus, search, figure check, icons, the engine
+ *   client) and the script worker inlined; an extension's chunk loads only while it is on; every npm
  *   package its bundles import stays a dependency, pinned to the version `bun.lock` resolves, and the
  *   build refuses an install that differs from it;
  * - `dist/reader/visuals.tsx`, the reader's component module, which docs search reads when a page
@@ -164,10 +165,13 @@ const cliBuilds = [
   await build({
     ...shared,
     plugins: [externalPackages()],
-    entryPoints: [join(checkout, "apps/cli/src/main.ts")],
-    outfile: join(cliDist, "main.js"),
+    // Code splitting keeps each extension's modules in chunks beside `main.js` that load on first use.
+    entryPoints: { main: join(checkout, "apps/cli/src/main.ts") },
+    outdir: cliDist,
+    splitting: true,
     define: {
       __TACK_PACKAGE__: JSON.stringify(packageName),
+      __TACK_ENTRY_POINT__: JSON.stringify("./main.js"),
       __TACK_BUILD_INFO__: JSON.stringify({ commit, ahead }),
       __TACK_READER_DIR__: JSON.stringify("./reader/"),
       __TACK_READER_PACKAGE__: JSON.stringify(docsPackageName),

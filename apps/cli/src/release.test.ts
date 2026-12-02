@@ -71,7 +71,11 @@ it("a source run finds sidecars beside its modules", () => {
   expect(releaseSidecar("worker.js")).toBe(fileURLToPath(new URL("worker.js", import.meta.url)));
 });
 
-it("a worker re-runs main.ts beside this module in a source run, and the bundle itself otherwise", () => {
+it("a worker re-runs main.ts beside this module in a source run, and the bundle's entry otherwise", () => {
   expect(cliEntryPoint).toBe(fileURLToPath(new URL("main.ts", import.meta.url)));
-  expect(entryPointOf("file:///package/dist/main.js")).toBe("/package/dist/main.js");
+  expect(entryPointOf("file:///package/dist/main.js", undefined)).toBe("/package/dist/main.js");
+  // A split bundle may place this module in a chunk; the build names the entry beside it.
+  expect(entryPointOf("file:///package/dist/chunk-A1B2.js", "./main.js")).toBe(
+    "/package/dist/main.js",
+  );
 });
