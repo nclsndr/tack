@@ -54,6 +54,9 @@ export const reviewViews = (kit: ViewKit) => {
             ),
             { width: style.width, indent: 5 },
           ),
+          ...(figure.nodes.length === 0
+            ? []
+            : paragraph(`nodes ${figure.nodes.join(", ")}`, { width: style.width, indent: 5 })),
           ...(Object.keys(figure.state).length === 0
             ? []
             : paragraph(`state ${JSON.stringify(figure.state)}`, {

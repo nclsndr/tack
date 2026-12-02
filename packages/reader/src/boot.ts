@@ -13,6 +13,7 @@ import type { ReaderCheckout, ReaderProjectCorpus, ReaderProjectInput } from "./
  * @param options.checkout - What the project root had checked out when the generation compiled.
  * The status route keeps it fresh afterwards.
  * @param options.version - The Tack release stamp the CLI passed, left out when none was passed.
+ * @param options.reviews - Whether the session takes reviews.
  */
 export function readerBoot(options: {
   input: ReaderProjectInput;
@@ -21,6 +22,7 @@ export function readerBoot(options: {
   token: string;
   checkout: ReaderCheckout | null;
   version?: string | undefined;
+  reviews?: boolean | undefined;
 }): ReaderBoot {
   const { input, corpus } = options;
   const { documents } = corpus;
@@ -35,6 +37,7 @@ export function readerBoot(options: {
     })),
     checkout: options.checkout,
     ...(options.version === undefined ? {} : { version: options.version }),
+    ...(options.reviews === true ? { reviews: true } : {}),
     metadata: {
       types: [...new Set(documents.flatMap((document) => document.metadata.type ?? []))],
       statuses: [...new Set(documents.flatMap((document) => document.metadata.status ?? []))],

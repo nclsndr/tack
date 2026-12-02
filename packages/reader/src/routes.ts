@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { Schema } from "effect";
 import type { ReviewBatch } from "@tackup/definitions";
 import { copyFromCorpus, corpusRevision, editorUrl } from "./api.ts";
+import { draftsRequest, removeDrafts } from "./review-draft-store.ts";
 import { answeredCount, saveReviewBatch } from "./review-store.ts";
 import type { ReaderCheckout, ReaderProjectCorpus } from "./types.ts";
 
@@ -128,6 +129,14 @@ export function readerRoutes(options: {
     }
     if (request.method !== "POST" || request.headers.get("x-tack-token") !== options.token)
       return json({ error: "A reader session token is required." }, 403);
+    if (pathname === "/__tack/review/drafts") {
+      const reviews = options.reviews;
+      if (reviews === undefined)
+        return json({ error: "This reader session takes no reviews." }, 404);
+      return json({
+        drafts: await draftsRequest(reviews.directory, await readBody(request, reviewLimit)),
+      });
+    }
     if (pathname === "/__tack/review") {
       const reviews = options.reviews;
       if (reviews === undefined)
@@ -135,6 +144,7 @@ export function readerRoutes(options: {
       const input = await readBody(request, reviewLimit);
       const corpus = await options.load();
       const batch = await saveReviewBatch(reviews.directory, reviews.project, corpus, input);
+      await removeDrafts(reviews.directory, batch.page.path);
       reviews.saved?.(batch);
       return json({
         batch: batch.id,

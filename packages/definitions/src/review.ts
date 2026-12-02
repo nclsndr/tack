@@ -41,13 +41,14 @@ const ReviewCommentSchema = Schema.Struct({
     quote: Schema.optionalKey(ReviewQuoteSchema),
   }),
   /**
-   * The figure a comment is on: its `id`, its caption, the state the reader left it in (a pinned
-   * node, a case), and the authored source of its block as it is now.
+   * The figure a comment is on: its `id`, its caption, the ids of its nodes, the state the reader
+   * left it in (a pinned node, a case), and the authored source of its block as it is now.
    */
   figure: Schema.optionalKey(
     Schema.Struct({
       id: Schema.optionalKey(Schema.String),
       title: Schema.optionalKey(Schema.String),
+      nodes: Schema.Array(Schema.String),
       state: Schema.Record(Schema.String, Schema.Json),
       source: Schema.optionalKey(Schema.String),
     }),

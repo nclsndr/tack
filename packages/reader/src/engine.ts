@@ -226,6 +226,7 @@ export function Layout() {
       token,
       checkout: await checkout(),
       version: options.version,
+      reviews: options.reviews !== undefined,
     });
     server = await dev({
       docDirectory: options.input.project.root,

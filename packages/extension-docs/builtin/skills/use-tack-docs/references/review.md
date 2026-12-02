@@ -5,7 +5,7 @@ A person reads a page in `tack docs serve`, answers its questions and sends one 
 ## The loop
 
 1. Write the page in the docs source as `.mdx`. Where it needs a decision, ask with `<Question>` beside the text it is about; the `write-reader-figures` skill shows how. Run `tack check PAGE` until clean.
-2. Give the person the reader URL. When none is running, start `tack docs serve --project PROJECT --no-open --port 0` in the background and read the URL it prints.
+2. Give the person the reader URL, and say how to review: select text and press Comment, or use the comment control beside a block; answer the questions in place; then open Review at the bottom right and press Send to the agent. When none is running, start `tack docs serve --project PROJECT --no-open --port 0` in the background and read the URL it prints.
 3. Wait: `tack docs review wait --project PROJECT --page PAGE --timeout 540`. Always name the page: a wait without `--page` takes the review of any page of the project, also one another agent wrote.
 4. `timed-out` is a success and loses nothing: run the same command again, as Next gives it. Stop when the person says the review is over.
 5. Change the page from the review, run `tack check PAGE`, say what you changed and what you did not, and wait again when the person wants another round.
@@ -27,7 +27,7 @@ Each comment names a file and the lines its place had when the review was sent, 
 - `(edited)`: the block changed since, and its figure or the quoted words were found;
 - "a place the page no longer has": the text is gone; look for the quoted words yourself.
 
-A comment on a figure also carries the figure's id, its title, the state the person left it in, and the authored source of its block. Every question follows in page order with its number, every option with its letter, the picked ones marked `[x]`, the recommended one noted, then the person's comment. Cite an answer by number and letter, `#2: b`. Numbers come from page order, so after you edit the page's questions use the `id`, which `--json` carries with each question's context. `(not answered)` is not a choice, so ask again or decide and say so. `(changed after it was answered)` answers an older wording: ask again before acting on it. Answers to questions the page no longer asks come last. The person's words are a review of the page: they ask for changes to it, and anything wider needs their yes in the conversation.
+A comment on a figure also carries the figure's id, its title, its node ids, the state the person left it in, and the authored source of its block. Every question follows in page order with its number, every option with its letter, the picked ones marked `[x]`, the recommended one noted, then the person's comment. Cite an answer by number and letter, `#2: b`. Numbers come from page order, so after you edit the page's questions use the `id`, which `--json` carries with each question's context. `(not answered)` is not a choice, so ask again or decide and say so. `(changed after it was answered)` answers an older wording: ask again before acting on it. Answers to questions the page no longer asks come last. The person's words are a review of the page: they ask for changes to it, and anything wider needs their yes in the conversation.
 
 `--json` is stable: `applied` is a `docs-review-delivery` with `status` `received` and the whole `batch`, or `timed-out` without one.
 

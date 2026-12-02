@@ -112,6 +112,22 @@ The reader lists skipped documents and unavailable resources in one place, the i
 bottom right, while healthy documents stay open. Every document, search hit and copy names its
 source.
 
+## Review a page
+
+Every page of `tack docs serve` can be reviewed. The review goes to the agent that wrote the page.
+
+- Select text and press **Comment**, or use the comment control beside a block's line numbers. A
+  comment on a figure carries its id, title, node ids and state, such as a pinned node. Reviews are
+  text only.
+- Answer the page's `Question`s in place.
+- The **Review** tray at the bottom right counts comments and answers, lists the comments, takes a
+  note on the whole page and sends everything as one review.
+
+What you write is saved as you write it, in `reviews/<project>/drafts/` in the state directory, so it
+outlives the tab, the reader and its port. Commented words stay marked when the page is edited; a
+comment whose words are gone says so and is still sent. A comment half written is kept through a
+reload of its tab.
+
 ## Receive a review
 
 ```sh

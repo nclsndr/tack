@@ -268,6 +268,26 @@ describe("questions", () => {
   });
 });
 
+describe("review mode", () => {
+  it("keys the page's review by its document, and needs a session that takes reviews", async () => {
+    await mount();
+    expect(ui.container.querySelector('[aria-label="Review"]')).toBeNull();
+    expect(ui.container.querySelector(".tack-comment-block")).toBeNull();
+    await ui.unmount();
+    copyResponse = { drafts: { comments: [], answers: [], note: "Saved" } };
+    await mount({}, { ...boot, reviews: true });
+    await settle();
+    expect(element<HTMLTextAreaElement>('[aria-label="Note on the whole page"]').value).toBe(
+      "Saved",
+    );
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/__tack/review/drafts",
+      expect.objectContaining({ body: JSON.stringify({ page: "/repo/page.mdx" }) }),
+    );
+    expect(element('[data-source-id="prose"] .tack-comment-block')).toBeInstanceOf(HTMLElement);
+  });
+});
+
 describe("reader browser copy", () => {
   it("opens the current document in the remembered editor after route changes", async () => {
     localStorage.setItem("tack-reader-editor", "cursor");

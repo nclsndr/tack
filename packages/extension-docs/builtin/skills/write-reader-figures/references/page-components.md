@@ -76,6 +76,7 @@ A batch holds the reader's words and local paths.
 - Give two or more `Option`s, each with a unique `value` and its label as children, directly in the `Question` with a blank line between options and context, or none for a free answer. Every question also takes a free comment.
 - Mark your pick with `recommended`, which shows as a small mark after the label; say why in the context: at most one, unless the question is `multiple`.
 - Write questions and options in the page itself, never in an expression or an imported file: those get no number, letter or answer.
+- The reader answers in `tack docs serve` and sends the answers as one review; the `use-tack-docs` skill says how to receive it.
 - Ask only what you cannot decide from the code or the request, with options that differ in substance.
 
 `tack check` reports a `Question` without a slug `id`, with an `id` used twice, without `title` or with one option, an `Option` without a `value`, outside a `Question` or not directly in it, a `Question` inside another but not directly in it, either one in an expression, with spread attributes or inside a sentence, a flag that is not `{true}` or `{false}`, an `Option` without a label, a `value` used twice and two recommendations in a single-choice question.

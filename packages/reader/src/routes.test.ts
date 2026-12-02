@@ -279,6 +279,24 @@ describe("reader review route", () => {
     await rm(directory, { recursive: true, force: true });
   });
 
+  it("keeps a page's drafts until its review is sent", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "tack-review-route-"));
+    const routes = readerRoutes({
+      token: "session",
+      load: async () => corpus,
+      reviews: { directory, project },
+    });
+    const page = corpus.documents[0]!.path;
+    const drafts = { comments: [], answers: [], note: "Half" };
+    const ask = async (body: object) =>
+      (await routes.handle(action("/__tack/review/drafts", JSON.stringify(body)))).json();
+    await ask({ page, drafts });
+    expect(await ask({ page })).toEqual({ drafts });
+    await routes.handle(action("/__tack/review", note(corpus.documents[0]!)));
+    expect(await ask({ page })).toEqual({ drafts: { comments: [], answers: [], note: "" } });
+    await rm(directory, { recursive: true, force: true });
+  });
+
   it("refuses a review in a session that takes none, and one too large to read", async () => {
     const { routes } = session();
     const withReviews = readerRoutes({
@@ -287,6 +305,8 @@ describe("reader review route", () => {
       reviews: { directory: "/Users/ada/never-written", project },
     });
     const refused = await routes.handle(action("/__tack/review", note(corpus.documents[0]!)));
+    const drafts = await routes.handle(action("/__tack/review/drafts", "{}"));
+    expect(drafts.status).toBe(404);
     const oversized = await withReviews.handle(action("/__tack/review", "x".repeat(4_000_001)));
 
     expect([refused.status, await refused.json()]).toEqual([

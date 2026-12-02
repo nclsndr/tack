@@ -22,6 +22,7 @@ import {
 import { ReaderPortalContainer } from "../menu.tsx";
 import type { DocsIconName } from "../icons/catalog.ts";
 import { DocsIconSet } from "../icons/docs-icon.tsx";
+import { noAnswer, type QuestionAnswer, ReviewAnswers } from "../review-answers.ts";
 import { calloutLabels, type CalloutKind } from "./kinds.ts";
 import type { PageQuestion } from "./questions.ts";
 
@@ -258,15 +259,13 @@ const DeclaredQuestions = createContext<readonly PageQuestion[]>([]);
 /** Gives the questions inside it their numbers and letters, as the page declares them. */
 export const PageQuestions = DeclaredQuestions.Provider;
 
-/** A reader's answer to one question: the option values picked, and a free comment. */
-type QuestionAnswer = { readonly selected: readonly string[]; readonly comment: string };
-
 /**
  * A question the page asks its reader: its number on the page and its title, the context its author
  * gives for the decision, the lettered options to pick, one or with `multiple` any number, and a
  * free comment; with no `Option` it is a free answer. A `Question` inside it comes last, with its
  * own answer. Everything else inside is context, shown before the options. Copy carries the number,
- * the title, the context and every option, the recommended one marked.
+ * the title, the context and every option, the recommended one marked. In review mode the answer is
+ * part of the page's review.
  *
  * @param id - The question's slug, unique on the page, that names its answer.
  */
@@ -288,7 +287,11 @@ export function Question({ id, title, multiple = false, children }: QuestionProp
   });
   const marked = JSON.stringify(marks);
   const titleId = useId();
-  const [answer, setAnswer] = useState<QuestionAnswer>({ selected: [], comment: "" });
+  const review = useContext(ReviewAnswers);
+  const [own, setOwn] = useState(noAnswer);
+  const answer = review === undefined ? own : review.answer(id);
+  const setAnswer = (next: QuestionAnswer) =>
+    review === undefined ? setOwn(next) : review.setAnswer(id, next);
   const root = useRef<HTMLFieldSetElement>(null);
   const [readable, setReadable] = useState(heading);
   useEffect(() => {
@@ -308,21 +311,22 @@ export function Question({ id, title, multiple = false, children }: QuestionProp
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- `marks` is rebuilt every render.
   }, [heading, marked, children]);
   const pick = (value: string, checked: boolean) =>
-    setAnswer((current) => ({
-      ...current,
+    setAnswer({
+      ...answer,
       selected:
         multiple === false
           ? [value]
           : checked === true
-            ? [...current.selected, value]
-            : current.selected.filter((other) => other !== value),
-    }));
+            ? [...answer.selected, value]
+            : answer.selected.filter((other) => other !== value),
+    });
   return (
     <fieldset
       ref={root}
       className="tack-question"
       aria-labelledby={titleId}
       data-question={id}
+      disabled={review?.disabled === true}
       data-reader-readable={readable}
     >
       {/* A heading by role: a long question would crowd the page's Contents. */}
@@ -370,6 +374,7 @@ export function Question({ id, title, multiple = false, children }: QuestionProp
         aria-label={`Comment on: ${title}`}
         placeholder={options.length === 0 ? "Your answer" : "Add a comment (optional)"}
         rows={2}
+        maxLength={10_000}
         value={answer.comment}
         onChange={(event) => setAnswer({ ...answer, comment: event.target.value })}
       />

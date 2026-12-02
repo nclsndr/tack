@@ -373,6 +373,129 @@
     text-underline-offset: 0.2em;
     cursor: help;
   }
+  /* Review mode: marked text, the Comment button, the composer and the tray. */
+  ::highlight(tack-review) {
+    background-color: color-mix(in srgb, var(--tack-pen) 22%, transparent);
+    text-decoration: underline 2px var(--tack-pen);
+  }
+  .tack-reader .tack-comment-block {
+    opacity: 0;
+  }
+  .tack-reader .tack-source:is(:hover, :focus-within) > .tack-block-tools > .tack-comment-block {
+    opacity: 1;
+  }
+  .tack-reader .tack-review-float {
+    position: fixed;
+    z-index: 90;
+    border-color: var(--tack-pen);
+    background: var(--tack-pen);
+    color: var(--tack-paper);
+    font: 600 var(--text-sm) / 1 var(--tack-font-ui);
+    transform: translateX(-50%);
+  }
+  .tack-review-composer {
+    position: fixed;
+    z-index: 95;
+    width: 21rem;
+    padding: 0.8rem;
+    border: 1px solid var(--tack-rule-strong);
+    border-radius: var(--radius-md);
+    background: var(--tack-sheet);
+    box-shadow: 0 12px 32px #0003;
+    font: var(--text-sm) / 1.45 var(--tack-font-ui);
+  }
+  .tack-review-tray {
+    width: 20rem;
+    max-width: 100%;
+    max-height: 60vh;
+    padding: 0.2rem 0.8rem;
+    overflow: auto;
+    border: 1px solid var(--tack-rule-strong);
+    border-radius: var(--radius-md);
+    background: var(--tack-sheet);
+    box-shadow: 0 10px 28px #0002;
+    font: var(--text-sm) / 1.45 var(--tack-font-ui);
+  }
+  .tack-reader .tack-review-toggle {
+    display: flex;
+    width: 100%;
+    justify-content: flex-start;
+    gap: 0.6em;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--tack-ink);
+  }
+  .tack-review-toggle span {
+    margin-right: auto;
+    color: var(--tack-muted);
+  }
+  .tack-review-target {
+    color: var(--tack-muted);
+    overflow-wrap: anywhere;
+  }
+  .tack-review-list {
+    display: grid;
+    gap: 0.4rem;
+    margin: 0.2rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .tack-review-list li {
+    position: relative;
+    display: grid;
+    padding: 0.35rem 2rem 0.35rem 0.6rem;
+    border-left: 3px solid var(--tack-pen);
+    background: var(--tack-paper);
+    overflow-wrap: anywhere;
+  }
+  .tack-review-list li[data-lost="true"] {
+    border-left-color: var(--tack-red);
+  }
+  .tack-reader .tack-review-list button {
+    position: absolute;
+    top: 0.2rem;
+    right: 0.2rem;
+    min-height: 0;
+    padding: 0.2rem;
+    border: 0;
+    background: transparent;
+  }
+  :is(.tack-review-composer, .tack-review-tray) textarea {
+    display: block;
+    width: 100%;
+    margin: 0.5rem 0;
+    padding: 0.4em 0.6em;
+    border: 1px solid var(--tack-rule-strong);
+    border-radius: var(--radius-sm);
+    background: var(--tack-paper);
+    color: var(--tack-ink);
+    font: inherit;
+  }
+  .tack-review-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+  }
+  .tack-reader :is(.tack-review-add, .tack-review-send):not(:disabled) {
+    border-color: var(--tack-pen);
+    background: var(--tack-pen);
+    color: var(--tack-paper);
+  }
+  .tack-reader .tack-review-send {
+    margin-bottom: 0.5rem;
+  }
+  .tack-review-status:empty {
+    display: none;
+  }
+  .tack-review-status {
+    margin: 0 0 0.4rem;
+    color: var(--tack-pen-strong);
+    overflow-wrap: anywhere;
+  }
+  .tack-review-status[data-failed="true"] {
+    color: var(--tack-red);
+  }
   /* A question to the reader: its title, its context as article text, the choices, a comment. */
   .tack-question {
     min-width: 0;

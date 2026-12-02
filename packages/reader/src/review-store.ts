@@ -6,66 +6,21 @@
 import { randomBytes } from "node:crypto";
 import { readdir, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
-import { type ReviewBatch, ReviewQuoteSchema } from "@tackup/definitions";
+import type { ReviewBatch } from "@tackup/definitions";
 import { Result, Schema } from "effect";
 import type { PageQuestion } from "./authoring/questions.ts";
 import { anchorOf } from "./review-anchor.ts";
+import { type DraftComment, type ReviewDrafts, ReviewDraftsSchema } from "./review-drafts.ts";
 import type { ReaderDocument, ReaderProjectCorpus } from "./types.ts";
 import { writeWhole } from "./write-whole.ts";
-
-/** The most a reader writes in one comment, answer comment or note. */
-const textLimit = 10_000;
-
-const Words = Schema.String.check(Schema.isMaxLength(textLimit));
-
-/** A comment says something, and has what its target needs to be found again. */
-const CommentSchema = Schema.Struct({
-  id: Schema.String.check(Schema.isPattern(/^[A-Za-z0-9-]{1,64}$/)),
-  target: Schema.Literals(["text", "block", "figure"]),
-  body: Words.check(
-    Schema.makeFilter((body) => (body.trim() === "" ? "a comment needs words" : undefined)),
-  ),
-  /** The block as the reader saw it: its id and content hash. */
-  block: Schema.Struct({ id: Schema.String, version: Schema.String }),
-  quote: Schema.optionalKey(ReviewQuoteSchema),
-  figure: Schema.optionalKey(
-    Schema.Struct({
-      id: Schema.optionalKey(Schema.String),
-      title: Schema.optionalKey(Schema.String),
-      state: Schema.Record(Schema.String, Schema.Json),
-    }),
-  ),
-}).check(
-  Schema.makeFilter(({ target, quote, figure }) =>
-    target === "text" && (quote === undefined || quote.exact.trim() === "")
-      ? "a comment on text needs its quote"
-      : target === "figure" && figure === undefined
-        ? "a comment on a figure needs its figure"
-        : undefined,
-  ),
-);
 
 /** What the browser sends: the drafts of one page, as the reader saw it. */
 const ReviewRequestSchema = Schema.Struct({
   /** The page's absolute path, as its document names it. */
   page: Schema.String,
   url: Schema.String,
-  comments: Schema.Array(CommentSchema).check(Schema.isMaxLength(200)),
-  answers: Schema.Array(
-    Schema.Struct({
-      question: Schema.String,
-      /** The question's title and version when it was answered. */
-      title: Schema.optionalKey(Schema.String),
-      version: Schema.optionalKey(Schema.String),
-      selected: Schema.Array(Schema.String),
-      comment: Words,
-    }),
-  ).check(Schema.isMaxLength(200)),
-  note: Words,
+  ...ReviewDraftsSchema.fields,
 });
-
-/** One review as the browser sends it. */
-type ReviewRequest = typeof ReviewRequestSchema.Type;
 
 const decodeRequest = Schema.decodeUnknownResult(ReviewRequestSchema, { errors: "all" });
 
@@ -79,7 +34,7 @@ const batchId = (now: Date) =>
 /** One comment of the batch, anchored to the page as it is now. */
 function commentOf(
   document: ReaderDocument,
-  drafted: ReviewRequest["comments"][number],
+  drafted: DraftComment,
 ): ReviewBatch["comments"][number] {
   const found = anchorOf(document.blocks, drafted);
   const block = found.block;
@@ -135,7 +90,7 @@ async function pruneReceived(directory: string, now: Date) {
 /** A question as a batch repeats it, with what the reader answered. */
 const answered = (
   { id, number, title, context, multiple, options, version }: PageQuestion,
-  answer: ReviewRequest["answers"][number] | undefined,
+  answer: ReviewDrafts["answers"][number] | undefined,
 ): ReviewBatch["questions"][number] => {
   const values = answer?.selected.filter((value) =>
     options.some((option) => option.value === value),
@@ -164,7 +119,7 @@ const answered = (
 };
 
 /** What the reader answered to questions the page no longer asks. */
-const lostAnswersOf = (request: ReviewRequest, questions: readonly PageQuestion[]) =>
+const lostAnswersOf = (request: ReviewDrafts, questions: readonly PageQuestion[]) =>
   request.answers
     .filter(
       ({ question, selected, comment }) =>

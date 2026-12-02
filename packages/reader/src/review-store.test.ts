@@ -308,7 +308,7 @@ describe("saveReviewBatch", () => {
             target: "figure",
             body: "This figure is gone.",
             block: drafted,
-            figure: { id: "flow", state: {} },
+            figure: { id: "flow", nodes: [], state: {} },
           },
         ],
       }),
@@ -319,7 +319,7 @@ describe("saveReviewBatch", () => {
       target: "figure",
       body: "This figure is gone.",
       anchor: { status: "stale", block: drafted },
-      figure: { id: "flow", state: {} },
+      figure: { id: "flow", nodes: [], state: {} },
     });
   });
 
@@ -344,6 +344,7 @@ describe("saveReviewBatch", () => {
             figure: {
               id: "flow",
               title: "A batch reaches the agent through a file",
+              nodes: ["reader", "store"],
               state: { pinned: "store" },
             },
           },
@@ -368,6 +369,7 @@ describe("saveReviewBatch", () => {
         figure: {
           id: "flow",
           title: "A batch reaches the agent through a file",
+          nodes: ["reader", "store"],
           state: { pinned: "store" },
           source:
             '<System id="flow" title="A batch reaches the agent through a file" nodes={[]} />',

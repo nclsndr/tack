@@ -35,6 +35,7 @@ import { issueLabel } from "./project-summary.ts";
 import type { DocumentIconIssue } from "./icons/collect.ts";
 import type { ComponentFinding } from "./authoring/check.ts";
 import { authoringComponents, PageQuestions } from "./authoring/components.tsx";
+import { CommentBlockButton, ReviewProvider } from "./review.tsx";
 import { documentAt } from "./document-route.ts";
 import { DocsIconSet, Icon } from "./icons/docs-icon.tsx";
 import {
@@ -70,6 +71,8 @@ export type ReaderBoot = {
   documents: ReaderDocument[];
   revision: string;
   token: string;
+  /** Whether this session takes reviews. */
+  reviews?: boolean | undefined;
   metadata: { types: string[]; statuses: string[]; tags: string[] };
   presets: {
     navigation?: string | undefined;
@@ -310,6 +313,7 @@ export function SourceBlock({
           )}
         </button>
         {sectionControl}
+        <CommentBlockButton />
       </div>
       {children}
     </div>
@@ -365,6 +369,8 @@ export function ReaderLayout({
   const current = documentAt(boot.documents, pathname);
   const article = useRef<HTMLElement>(null);
   const readerRoot = useRef<HTMLDivElement>(null);
+  const sheet = useRef<HTMLDivElement>(null);
+  const reviewTray = useRef<HTMLDivElement>(null);
   const navigationToggle = useRef<HTMLButtonElement>(null);
   const searchInput = useRef<HTMLInputElement>(null);
   const narrow = useNarrowViewport();
@@ -761,6 +767,12 @@ export function ReaderLayout({
     current?.metadata.layout === undefined
       ? activeCustomization.layouts?.["default"]
       : activeCustomization.layouts?.[current.metadata.layout];
+  const page =
+    PageLayout === undefined || current === undefined ? (
+      content
+    ) : (
+      <PageLayout document={current}>{content}</PageLayout>
+    );
   /** The documents: in the page's sidebar on a wide viewport, in a drawer on a narrow one. */
   const sidebarContent = (
     <>
@@ -1058,6 +1070,7 @@ export function ReaderLayout({
                     {message}
                   </div>
                 ) : null}
+                <div ref={reviewTray} className="pointer-events-auto max-w-full empty:hidden" />
                 <IssueNotice
                   issues={issues}
                   failure={failure}
@@ -1147,7 +1160,7 @@ export function ReaderLayout({
                           </dd>
                         </div>
                       </dl>
-                      <div className="tack-sheet">
+                      <div ref={sheet} className="tack-sheet">
                         {pendingPresentation === true ? (
                           <p role="status" className="p-4 text-sm text-muted">
                             Loading source presentation…
@@ -1159,10 +1172,20 @@ export function ReaderLayout({
                           />
                         ) : (
                           <PresentationBoundary key={presentationKey} label={presentationLabel}>
-                            {PageLayout === undefined ? (
-                              content
+                            {boot.reviews === true ? (
+                              <ReviewProvider
+                                key={current.path}
+                                page={current.path}
+                                questions={current.questions ?? []}
+                                token={boot.token}
+                                sheet={sheet}
+                                tray={reviewTray}
+                                layer={readerRoot}
+                              >
+                                {page}
+                              </ReviewProvider>
                             ) : (
-                              <PageLayout document={current}>{content}</PageLayout>
+                              page
                             )}
                           </PresentationBoundary>
                         )}

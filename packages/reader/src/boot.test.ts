@@ -83,6 +83,22 @@ describe("readerBoot", () => {
     expect("version" in boot).toBe(false);
   });
 
+  it.each([
+    [true, true],
+    [false, undefined],
+    [undefined, undefined],
+  ])("says whether the session takes reviews (%s)", (reviews, expected) => {
+    const boot = readerBoot({
+      input,
+      corpus,
+      generation: "one",
+      token: "session",
+      checkout: null,
+      reviews,
+    });
+    expect(boot.reviews).toBe(expected);
+  });
+
   it("lists the unusable Icon names of the served documents for the issue popover", () => {
     const [first, ...rest] = corpus.documents;
     if (first === undefined) throw new Error("Missing document");

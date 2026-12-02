@@ -46,6 +46,13 @@ onto each document. `checkDocumentComponents(source, path)` in
 [`src/authoring/check.ts`](src/authoring/check.ts) finds each misuse by line; `tack check` and the
 issue popover report it.
 
+## Review
+
+`ReviewProvider` in [`src/review.tsx`](src/review.tsx) is review mode: comments, answers, the tray.
+Its drafts ([`src/review-drafts.ts`](src/review-drafts.ts)) are saved by
+[`src/review-draft-store.ts`](src/review-draft-store.ts), and a sent review by
+[`src/review-store.ts`](src/review-store.ts), both behind `/__tack/review`.
+
 ## Source modules and failures
 
 The loader preflights configured modules and direct MDX imports with Bun. A module that only throws

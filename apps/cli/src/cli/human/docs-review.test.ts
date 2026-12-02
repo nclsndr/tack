@@ -41,6 +41,7 @@ const full = reviewBatch({
       figure: {
         id: "flow",
         title: "A batch reaches the agent",
+        nodes: ["reader", "store"],
         state: { pinned: "store" },
         source: '<System\n\n  id="flow" />',
       },
@@ -51,7 +52,7 @@ const full = reviewBatch({
       target: "figure",
       body: "Which?",
       anchor: { status: "stale", block },
-      figure: { state: {} },
+      figure: { nodes: [], state: {} },
     },
   ],
   questions: [
@@ -116,6 +117,7 @@ describe("the docs review wait view", () => {
       "     > a batch is kept.",
       "  2. figure at ~/plans/docs/plan.mdx:7-9",
       '     figure flow "A batch reaches the agent"',
+      "     nodes reader, store",
       '     state {"pinned":"store"}',
       "       <System",
       "",
