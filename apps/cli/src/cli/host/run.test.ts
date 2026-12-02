@@ -173,7 +173,9 @@ it.layer(LiveTestLayer)("CLI host", (test) => {
         next: [install, "tack extension enable docs"],
       });
       expect(yield* npm(["docs", "serve", "--project", "demo"])).toMatchObject({
-        diagnostics: [{ code: "reader-not-installed" }],
+        diagnostics: [
+          { code: "reader-not-installed", details: { command: expect.arrayContaining(["npm"]) } },
+        ],
         next: [install],
       });
     }),

@@ -59,16 +59,19 @@ it("refuses @tackup/docs at another version than Tack, naming the matching insta
 });
 
 it.each(["pnpm", "volta"] as const)(
-  "refuses docs on a %s global install with no command to run",
+  "refuses docs on a %s global install, naming the npm install of both packages",
   (manager) => {
+    const command = ["npm", "install", "--global", "@tackup/cli@0.4.0", "@tackup/docs@0.4.0"];
     expect(
       extensionInstallRefusal(
         extensionManifests.docs,
         facts({ unsupportedManager: manager, payload: { _tag: "installed", version: "0.4.0" } }),
       ),
     ).toEqual({
-      code: "extension-install-unsupported",
-      message: `The docs extension needs @tackup/docs beside Tack, which a ${manager} global install cannot hold. Install Tack with npm or Bun, then run tack extension enable docs again.`,
+      code: "extension-package-missing",
+      command,
+      installer: manager,
+      message: `The docs extension needs @tackup/docs beside Tack, which a ${manager} global install cannot hold. Install Tack with npm or Bun instead, such as ${command.join(" ")}, then run tack extension enable docs again.`,
     });
   },
 );

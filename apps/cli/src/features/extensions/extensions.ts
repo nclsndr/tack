@@ -22,16 +22,14 @@ import { readInvocationSnapshot, resolveInvocationCatalog } from "../snapshot/co
 
 /** Why an extension could not be enabled, with the command that fixes it when there is one. */
 export class ExtensionError extends Schema.TaggedError<ExtensionError>()("ExtensionError", {
-  code: Schema.Literals([
-    "extension-install-unsupported",
-    "extension-package-missing",
-    "extension-package-version-mismatch",
-  ]),
+  code: Schema.Literals(["extension-package-missing", "extension-package-version-mismatch"]),
   message: Schema.String,
   extension: ExtensionIdSchema,
-  /** The command that installs what the extension needs, as argv; absent when none exists. */
-  command: Schema.optionalKey(Schema.Array(Schema.String)),
-  next: Schema.optionalKey(NextCommandsSchema),
+  /** The command that installs what the extension needs, as argv. */
+  command: Schema.Array(Schema.String),
+  /** The package manager that cannot hold the package, when Tack was installed with one. */
+  installer: Schema.optionalKey(Schema.Literals(["pnpm", "volta"])),
+  next: NextCommandsSchema,
 }) {}
 
 /**
@@ -95,8 +93,11 @@ const payloadPackageOf = (extension: ExtensionId): string | undefined => {
   return "payloadPackage" in manifest ? manifest.payloadPackage : undefined;
 };
 
-/** Why this run cannot enable `extension`, or `undefined` when enabling is only the switch. */
-const installRefusal = (extension: ExtensionId, retry?: string) =>
+/**
+ * Why this run cannot reach the payload package of `extension`, with the command to run again once
+ * it is installed; `undefined` when it can, or needs none.
+ */
+export const payloadRefusal = (extension: ExtensionId, retry?: string) =>
   Effect.gen(function* () {
     const installation = yield* Installation;
     const packageName = payloadPackageOf(extension);
@@ -112,37 +113,6 @@ const installRefusal = (extension: ExtensionId, retry?: string) =>
       retry,
     );
   });
-
-/**
- * Refuses to start the docs reader when its payload package went missing, or changed version, after
- * docs was turned on: the package manager can change it outside Tack, which observes it here.
- */
-export class PayloadUnavailableError extends Schema.TaggedError<PayloadUnavailableError>()(
-  "PayloadUnavailableError",
-  {
-    code: Schema.Literals(["reader-not-installed", "reader-version-mismatch"]),
-    message: Schema.String,
-    /** The command that installs the payload at Tack's version, as argv; absent when none exists. */
-    command: Schema.optionalKey(Schema.Array(Schema.String)),
-    next: Schema.optionalKey(NextCommandsSchema),
-  },
-) {}
-
-/** Fails with `PayloadUnavailableError` unless this run can start the docs reader's payload. */
-export const requireReaderPayload = Effect.fn("extensions.requireReaderPayload")(function* () {
-  const refusal = yield* installRefusal("docs", "tack docs serve");
-  if (refusal !== undefined)
-    yield* new PayloadUnavailableError({
-      code:
-        refusal.code === "extension-package-version-mismatch"
-          ? "reader-version-mismatch"
-          : "reader-not-installed",
-      message: refusal.message,
-      ...(refusal.command === undefined
-        ? {}
-        : { command: refusal.command, next: [refusal.command] }),
-    });
-});
 
 /** Lists every extension, whether it is enabled, and what this run finds of its payload package. */
 export const listExtensions = Effect.fn("extensions.listExtensions")(function* (
@@ -199,14 +169,12 @@ export const switchedState = (state: State, extension: ExtensionId, enabled: boo
 export const requireInstallable = Effect.fn("extensions.requireInstallable")(function* (
   extension: ExtensionId,
 ) {
-  const refusal = yield* installRefusal(extension);
+  const refusal = yield* payloadRefusal(extension);
   if (refusal !== undefined)
     yield* new ExtensionError({
       ...refusal,
       extension,
-      ...(refusal.command === undefined
-        ? {}
-        : { next: [refusal.command, ["tack", "extension", "enable", extension]] }),
+      next: [refusal.command, ["tack", "extension", "enable", extension]],
     });
 });
 
@@ -220,7 +188,7 @@ export const extensionsCheck = Effect.fn("extensions.extensionsCheck")(function*
 ) {
   const enabled = enabledExtensionsOf((yield* readInvocationSnapshot(stateOptions)).state);
   const refusals = (yield* Effect.forEach(enabled, (extension) =>
-    installRefusal(extension).pipe(
+    payloadRefusal(extension).pipe(
       Effect.map((refusal) => (refusal === undefined ? [] : [{ extension, refusal }])),
     ),
   )).flat();
@@ -231,7 +199,7 @@ export const extensionsCheck = Effect.fn("extensions.extensionsCheck")(function*
       outcome: "failed",
       message: refusals.map(({ refusal }) => refusal.message).join(" "),
       subjects: refusals.map(({ extension }) => extension),
-      ...(first.refusal.command === undefined ? {} : { next: first.refusal.command }),
+      next: first.refusal.command,
     } satisfies DoctorCheck;
   // Doctor has resolved the catalog for its status already, so this reads it from the snapshot.
   const needs = yield* readExtensionNeeds(stateOptions);

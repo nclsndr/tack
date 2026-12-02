@@ -49,7 +49,23 @@ it("tells a pnpm or Volta global install, where Tack cannot add a package beside
   expect(run(true, "/home/ada/Library/pnpm-global/node_modules/@tackup/cli/dist/main.js")).toBe(
     "pnpm",
   );
+  expect(
+    run(
+      true,
+      "/home/ada/.local/share/pnpm/store/v11/links/@tackup/cli/0.1.0/a/node_modules/main.js",
+    ),
+  ).toBe("pnpm");
+  expect(run(true, "C:\\Users\\ada\\AppData\\Local\\pnpm\\global\\5\\.pnpm\\tack\\main.js")).toBe(
+    "pnpm",
+  );
   expect(run(true, "/home/ada/.volta/tools/image/packages/@tackup/cli/lib/main.js")).toBe("volta");
+  expect(
+    run(
+      true,
+      "C:\\Users\\ada\\AppData\\Local\\Volta\\tools\\image\\packages\\@tackup\\cli\\main.js",
+    ),
+  ).toBe("volta");
+  expect(run(true, "/Users/ada/code/pnpm/node_modules/@tackup/cli/dist/main.js")).toBeUndefined();
   expect(run(true, "/usr/local/lib/node_modules/@tackup/cli/dist/main.js")).toBeUndefined();
   expect(run(false, "/home/ada/.volta/code/tack/apps/cli/src/main.ts")).toBeUndefined();
   expect(unsupportedManager()).toBeUndefined();

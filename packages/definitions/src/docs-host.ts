@@ -1,4 +1,5 @@
 import { Context, type Effect } from "effect";
+import type { PayloadRefusal } from "./extensions.ts";
 import type { DocsProjectSlice } from "./docs-slice.ts";
 import type { KindEntry, MountRequests, MountScope, SlotProject, SourceResource } from "./slots.ts";
 
@@ -116,8 +117,11 @@ export class DocsHost extends Context.Service<
         R
       >,
     ): Effect.Effect<A, E | HostError, R>;
-    /** Fails, naming the command that installs it, unless this run can start the reader. */
-    requireReaderPayload(this: void): Effect.Effect<void, HostError>;
+    /**
+     * Why this run cannot start the extension's payload package; absent when it can. `retry` is
+     * the command the message says to run again once the package is installed.
+     */
+    payloadRefusal(this: void, retry: string): Effect.Effect<PayloadRefusal | undefined, HostError>;
     /** Whether this run may open a browser: an operator at a terminal, not CI or an agent. */
     interactive(this: void): Effect.Effect<boolean>;
     /** The state directory, which holds the reader's cache. */

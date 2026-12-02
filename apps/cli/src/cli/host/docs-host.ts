@@ -18,7 +18,7 @@ import {
   resolveStateDirectory,
   type StateOptions,
 } from "../../services/state-store.ts";
-import { requireReaderPayload } from "../../features/extensions/extensions.ts";
+import { payloadRefusal } from "../../features/extensions/extensions.ts";
 import { slotProjectOf } from "../../features/extensions/slot-input.ts";
 import { interactiveAllowed, TerminalContext } from "../human/terminal-context.ts";
 import { checkDocsParents, classifyDestination } from "../../features/links/link-delivery.ts";
@@ -176,7 +176,7 @@ export const DocsHostLive = Layer.succeed(
             }),
           ),
         ),
-      requireReaderPayload: () => inRun(requireReaderPayload()),
+      payloadRefusal: (retry) => inRun(payloadRefusal("docs", retry)),
       interactive: () => inRun(Effect.map(TerminalContext, interactiveAllowed)),
       stateDirectory: (handle) => inRun(resolveStateDirectory(optionsOf(handle))),
       lock: (path) => inRun(acquireExclusiveLock(path, processLockProtocol)),

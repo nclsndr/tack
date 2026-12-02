@@ -36,7 +36,7 @@ import { docsMutationViews } from "./views/mutation-views.ts";
 import { docsInspectionViews } from "./views/inspection-views.ts";
 import { docsIconsViews } from "./views/icons-view.ts";
 import { readerViews } from "./views/reader-views.ts";
-import { withDocsFailures } from "./failure.ts";
+import { readerUnavailable, withDocsFailures } from "./failure.ts";
 
 /** The services a docs command uses, which the core provides. */
 export type DocsServices =
@@ -187,7 +187,8 @@ export const docsCommands = (kit: ViewKit) => {
         Effect.gen(function* () {
           const host = yield* DocsHost;
           const project = yield* resolveProjectDocs(stateOptions, input);
-          yield* host.requireReaderPayload();
+          const refusal = yield* host.payloadRefusal("tack docs serve");
+          if (refusal !== undefined) return yield* readerUnavailable(refusal);
           // Held before the reader starts, so it is released only once the reader has stopped.
           const cacheDirectory = yield* holdReaderCache(
             yield* host.stateDirectory(stateOptions),

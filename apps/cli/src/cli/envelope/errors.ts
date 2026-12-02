@@ -11,10 +11,7 @@ import type {
   ChoiceProjectRemovingError,
   ChoiceUserLinkedError,
 } from "../../features/choices/choice.ts";
-import type {
-  ExtensionError,
-  PayloadUnavailableError,
-} from "../../features/extensions/extensions.ts";
+import type { ExtensionError } from "../../features/extensions/extensions.ts";
 import type { ResourceReferenceError } from "../../features/sources/resource-reference.ts";
 import type { AdapterDisablementValidationError } from "../../features/removal/adapter-disablement.ts";
 import type {
@@ -93,7 +90,6 @@ export type HostFailure =
   | ChoiceUserLinkedError
   | ExtensionError
   | ExtensionFailure
-  | PayloadUnavailableError
   | ExplorerInterruptedError
   | GitCommandError
   | GitOutputParseError
@@ -249,14 +245,7 @@ export const errorRegistry: ErrorRegistry = {
     classification: "invalid-configuration",
     // The extension and the command that installs what it needs, as argv, are public.
     details: (error) => safeFields(error, ["next"]),
-    next: (error) => error.next ?? [],
-  },
-  PayloadUnavailableError: {
-    // The package manager changed the payload outside Tack; only the operator can install it again.
-    classification: "invalid-configuration",
-    // The command that installs the payload, as argv, is public.
-    details: (error) => safeFields(error, ["next"]),
-    next: (error) => error.next ?? [],
+    next: (error) => error.next,
   },
   // An extension words its own failure; its details are already public JSON.
   ExtensionFailure: {

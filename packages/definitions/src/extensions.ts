@@ -32,6 +32,19 @@ export type ExtensionManifest = {
   readonly builtinSourceName: string;
 };
 
+/**
+ * Why a run cannot reach an extension's payload package: it is missing, it is at another version
+ * than Tack, or Tack was installed by a package manager whose global install cannot hold it.
+ */
+export type PayloadRefusal = {
+  readonly code: "extension-package-missing" | "extension-package-version-mismatch";
+  readonly message: string;
+  /** The command that installs what is missing, as argv. */
+  readonly command: ReadonlyArray<string>;
+  /** The package manager that cannot hold a payload package, when Tack was installed with one. */
+  readonly installer?: "pnpm" | "volta";
+};
+
 /** The manifest of every extension, read by the core whatever the switches. */
 export const extensionManifests = {
   docs: {

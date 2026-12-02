@@ -36,8 +36,12 @@ export const unsupportedManagerOf = (run: {
   readonly entryPoint: string;
 }): UnsupportedManager | undefined => {
   if (run.packageRun === false) return undefined;
-  if (/[\\/](?:\.?pnpm|pnpm-global)[\\/]/.test(run.entryPoint)) return "pnpm";
-  return /[\\/]\.volta[\\/]/.test(run.entryPoint) ? "volta" : undefined;
+  // pnpm's virtual store, or its global folder or store below its own home. A folder that is only
+  // named `pnpm` is not one of them.
+  if (/[\\/](?:\.pnpm|pnpm-global|pnpm[\\/](?:global|store))[\\/]/.test(run.entryPoint))
+    return "pnpm";
+  // Volta's image of a global package: below `~/.volta`, `AppData\\Local\\Volta` or `VOLTA_HOME`.
+  return /[\\/]tools[\\/]image[\\/]packages[\\/]/.test(run.entryPoint) ? "volta" : undefined;
 };
 
 /**

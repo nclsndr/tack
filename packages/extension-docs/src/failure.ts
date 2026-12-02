@@ -1,4 +1,9 @@
-import { ExtensionFailure, type HostError, type ReaderEngineStartError } from "@tackup/definitions";
+import {
+  ExtensionFailure,
+  type HostError,
+  type PayloadRefusal,
+  type ReaderEngineStartError,
+} from "@tackup/definitions";
 import { Effect, Match, Predicate, Schema } from "effect";
 import type { DocsError } from "./docs-error.ts";
 import type { ReaderSearchError } from "./services/reader-corpus.ts";
@@ -84,3 +89,19 @@ export const withDocsFailures = <A, R>(
   run: Effect.Effect<A, DocsRunError | HostError, R>,
 ): Effect.Effect<A, ExtensionFailure | HostError, R> =>
   run.pipe(Effect.mapError((error) => (isDocsRunError(error) ? docsFailure(error) : error)));
+
+/**
+ * Refuses to start the docs reader when its payload package went missing, or changed version, after
+ * docs was turned on: the package manager can change it outside Tack, which observes it here.
+ */
+export const readerUnavailable = ({ code, message, command, installer }: PayloadRefusal) =>
+  new ExtensionFailure({
+    classification: "invalid-configuration",
+    code:
+      code === "extension-package-version-mismatch"
+        ? "reader-version-mismatch"
+        : "reader-not-installed",
+    message,
+    details: { command: [...command], ...(installer === undefined ? {} : { installer }) },
+    next: [command],
+  });

@@ -1,4 +1,4 @@
-import type { ExtensionManifest } from "@tackup/definitions";
+import type { ExtensionManifest, PayloadRefusal } from "@tackup/definitions";
 import { argvLine } from "../hints/next-commands.ts";
 import {
   globalInstall,
@@ -6,6 +6,7 @@ import {
   type PayloadPackage,
   type UnsupportedManager,
 } from "../self/packages.ts";
+import { publishedPackageName } from "../self/published-name.ts";
 
 /** What enabling an extension needs to know about the running Tack. */
 export type ExtensionInstallFacts = {
@@ -15,16 +16,6 @@ export type ExtensionInstallFacts = {
   readonly payload: PayloadPackage | undefined;
   /** Tack's own plain version, which a payload package must match. */
   readonly version: string;
-};
-
-/** Why `tack extension enable` refuses, with the command that fixes it when one exists, as argv. */
-export type ExtensionInstallRefusal = {
-  readonly code:
-    | "extension-install-unsupported"
-    | "extension-package-missing"
-    | "extension-package-version-mismatch";
-  readonly message: string;
-  readonly command?: ReadonlyArray<string>;
 };
 
 /** The command that installs a payload package at Tack's version; a checkout installs its workspace. */
@@ -41,15 +32,22 @@ export const extensionInstallRefusal = (
   manifest: ExtensionManifest,
   facts: ExtensionInstallFacts,
   retry = `tack extension enable ${manifest.id}`,
-): ExtensionInstallRefusal | undefined => {
+): PayloadRefusal | undefined => {
   const packageName = manifest.payloadPackage;
   if (packageName === undefined || facts.payload === undefined) return undefined;
   if (facts.payload._tag === "included") return undefined;
-  if (facts.unsupportedManager !== undefined)
+  if (facts.unsupportedManager !== undefined) {
+    const command = globalInstall("npm", [
+      `${publishedPackageName}@${facts.version}`,
+      `${packageName}@${facts.version}`,
+    ]);
     return {
-      code: "extension-install-unsupported",
-      message: `The ${manifest.id} extension needs ${packageName} beside Tack, which a ${facts.unsupportedManager} global install cannot hold. Install Tack with npm or Bun, then run ${retry} again.`,
+      code: "extension-package-missing",
+      command,
+      installer: facts.unsupportedManager,
+      message: `The ${manifest.id} extension needs ${packageName} beside Tack, which a ${facts.unsupportedManager} global install cannot hold. Install Tack with npm or Bun instead, such as ${argvLine(command)}, then run ${retry} again.`,
     };
+  }
   if (facts.payload._tag === "installed" && facts.payload.version === facts.version)
     return undefined;
   const command = payloadInstall(facts.install, packageName, facts.version);

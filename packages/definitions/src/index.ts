@@ -27,6 +27,7 @@ export {
   builtinSourceIdOf,
   builtinSourceNames,
   MachineSlicesSchema,
+  type PayloadRefusal,
   ProjectSlicesSchema,
 } from "./extensions.ts";
 export {

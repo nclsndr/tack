@@ -175,7 +175,7 @@ docs` refuses and names the command; a checkout and a compiled release include i
 | npm            | `extension-package-missing`          | `npm install --global @tackup/docs@VERSION` |
 | Bun            | `extension-package-missing`          | `bun add --global @tackup/docs@VERSION`     |
 | npm or Bun     | `extension-package-version-mismatch` | the same command, at Tack's version         |
-| pnpm or Volta  | `extension-install-unsupported`      | none: install Tack with npm or Bun          |
+| pnpm or Volta  | `extension-package-missing`          | the npm install of `@tackup/cli` and it     |
 
 `tack doctor` fails its `extensions` check when an enabled extension's package is missing or at
 another version, and names the same command.

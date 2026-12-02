@@ -8,7 +8,7 @@ import { readState, type StateOptions } from "../../services/state-store.ts";
 import type { ExtensionId } from "@tackup/definitions";
 import { switchExtensionOff, switchExtensionOn } from "../switches/extension-switch.ts";
 import { currentVersionReport } from "../../version.ts";
-import { extensionsCheck, listExtensions, requireReaderPayload } from "./extensions.ts";
+import { extensionsCheck, listExtensions } from "./extensions.ts";
 
 /** An npm package run that finds `@tackup/docs` as `docs`, or a pnpm one when `manager` says so. */
 const packageRun = (docs: PayloadPackage, manager?: "pnpm") =>
@@ -28,35 +28,6 @@ const disableExtension = (options: StateOptions, extension: ExtensionId) =>
   switchExtensionOff(options, extension, "/");
 
 it.layer(LiveTestLayer)("extensions", (extensionIt) => {
-  extensionIt.effect("starts the reader only while its payload is at Tack's version", () =>
-    Effect.gen(function* () {
-      const install = ["npm", "install", "--global", `@tackup/docs@${version}`];
-      yield* requireReaderPayload().pipe(packageRun({ _tag: "installed", version }));
-      yield* requireReaderPayload();
-      expect(
-        yield* requireReaderPayload().pipe(packageRun({ _tag: "missing" }), Effect.flip),
-      ).toMatchObject({
-        _tag: "PayloadUnavailableError",
-        code: "reader-not-installed",
-        command: install,
-        next: [install],
-        message: `The docs extension needs @tackup/docs, which installs apart from Tack: run ${install.join(" ")}, then tack docs serve again.`,
-      });
-      expect(
-        yield* requireReaderPayload().pipe(
-          packageRun({ _tag: "installed", version: "0.0.1" }),
-          Effect.flip,
-        ),
-      ).toMatchObject({ code: "reader-version-mismatch", command: install });
-      const unsupported = yield* requireReaderPayload().pipe(
-        packageRun({ _tag: "missing" }, "pnpm"),
-        Effect.flip,
-      );
-      expect(unsupported).toMatchObject({ code: "reader-not-installed" });
-      expect(unsupported).not.toHaveProperty("command");
-    }),
-  );
-
   extensionIt.effect(
     "lists both extensions off, and what a checkout finds of the docs package",
     () =>
@@ -169,8 +140,15 @@ it.layer(LiveTestLayer)("extensions", (extensionIt) => {
             packageRun({ _tag: "installed", version }, "pnpm"),
             Effect.flip,
           );
-          expect(unsupported).toMatchObject({ code: "extension-install-unsupported" });
-          expect(unsupported).not.toHaveProperty("next");
+          const both = ["npm", "install", "--global"].concat(
+            ["cli", "docs"].map((name) => `@tackup/${name}@${version}`),
+          );
+          expect(unsupported).toMatchObject({
+            code: "extension-package-missing",
+            installer: "pnpm",
+            command: both,
+            next: [both, ["tack", "extension", "enable", "docs"]],
+          });
 
           const enabled = yield* enableExtension(options, "docs").pipe(
             packageRun({ _tag: "installed", version }),
@@ -199,8 +177,11 @@ it.layer(LiveTestLayer)("extensions", (extensionIt) => {
         const unsupported = yield* extensionsCheck(options, (argv) => argv).pipe(
           packageRun({ _tag: "installed", version }, "pnpm"),
         );
-        expect(unsupported).toMatchObject({ outcome: "failed", subjects: ["docs"] });
-        expect(unsupported).not.toHaveProperty("next");
+        expect(unsupported).toMatchObject({
+          outcome: "failed",
+          subjects: ["docs"],
+          next: expect.arrayContaining([`@tackup/cli@${version}`]),
+        });
       }),
     ),
   );
