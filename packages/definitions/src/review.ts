@@ -55,13 +55,29 @@ const ReviewCommentSchema = Schema.Struct({
 });
 
 /**
- * A question of the page, by the `id` and `title` the page declares, with the context it gave for
- * the decision, as authored.
+ * A question of the page as the reader saw it, so the batch reads without the page: its number and
+ * every option's letter, which people cite as `#2: b`, its `id`, title and context as the page
+ * declares them, and what the reader answered.
  */
 const ReviewQuestionSchema = Schema.Struct({
-  question: Schema.String,
+  /** Its number on the page, from its position: `1`, `2`, and `1.1` inside the first. */
+  number: Schema.String,
+  id: Schema.String,
   title: Schema.String,
   context: Schema.optionalKey(Schema.String),
+  multiple: Schema.Boolean,
+  options: Schema.Array(
+    Schema.Struct({
+      letter: Schema.String,
+      value: Schema.String,
+      label: Schema.String,
+      recommended: Schema.Boolean,
+      selected: Schema.Boolean,
+    }),
+  ),
+  /** Whether the reader picked an option or wrote a comment. */
+  answered: Schema.Boolean,
+  comment: Schema.String,
 });
 
 /**
@@ -87,16 +103,8 @@ export const ReviewBatchSchema = Schema.Struct({
     ),
   }),
   comments: Schema.Array(ReviewCommentSchema),
-  /** The answered questions, in page order, each option by its value and label. */
-  answers: Schema.Array(
-    Schema.Struct({
-      ...ReviewQuestionSchema.fields,
-      selected: Schema.Array(Schema.Struct({ value: Schema.String, label: Schema.String })),
-      comment: Schema.String,
-    }),
-  ),
-  /** The page's questions the reader left unanswered, in page order. */
-  unanswered: Schema.Array(ReviewQuestionSchema),
+  /** Every question of the page, in page order, answered or not. */
+  questions: Schema.Array(ReviewQuestionSchema),
   note: Schema.optionalKey(Schema.String),
 });
 

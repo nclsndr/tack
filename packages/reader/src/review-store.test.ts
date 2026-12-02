@@ -56,7 +56,7 @@ const request = (overrides: Record<string, unknown> = {}) => ({
 });
 
 describe("saveReviewBatch", () => {
-  it("carries a question's context as authored, whether it was answered or not", async () => {
+  it("repeats every question in page order, answered or not, with its context as authored", async () => {
     const asking = [
       "# Plan",
       "",
@@ -78,20 +78,33 @@ describe("saveReviewBatch", () => {
       request({ answers: [{ question: "storage", selected: ["state"], comment: "" }] }),
       now,
     );
-    expect(batch.answers).toEqual([
+    expect(batch.questions).toEqual([
       {
-        question: "storage",
+        number: "1",
+        id: "storage",
         title: "Where?",
         context: "Both are **private**.",
-        selected: [{ value: "state", label: "State" }],
+        multiple: false,
+        options: [
+          { letter: "a", value: "state", label: "State", recommended: false, selected: true },
+          { letter: "b", value: "page", label: "Page", recommended: false, selected: false },
+        ],
+        answered: true,
+        comment: "",
+      },
+      {
+        number: "2",
+        id: "name",
+        title: "Its name?",
+        context: "It shows in `--help`.",
+        multiple: false,
+        options: [],
+        answered: false,
         comment: "",
       },
     ]);
-    expect(batch.unanswered).toEqual([
-      { question: "name", title: "Its name?", context: "It shows in `--help`." },
-    ]);
     const file = JSON.parse(await readFile(join(directory, "pending", `${batch.id}.json`), "utf8"));
-    expect(file.unanswered).toEqual(batch.unanswered);
+    expect(file.questions).toEqual(batch.questions);
   });
 
   it("writes one private batch file, with answers named by the page's own questions", async () => {
@@ -128,15 +141,28 @@ describe("saveReviewBatch", () => {
         resource: { sourceRegistrationId: "plans-1", name: "plans" },
       },
       comments: [],
-      answers: [
+      questions: [
         {
-          question: "storage",
+          number: "1",
+          id: "storage",
           title: "Where should batches live?",
-          selected: [{ value: "state", label: "In the state directory" }],
+          multiple: false,
+          options: [
+            { letter: "a", value: "state", recommended: true, selected: true },
+            { letter: "b", value: "page", recommended: false, selected: false },
+          ],
+          answered: true,
           comment: "Keep it local.",
         },
+        {
+          number: "2",
+          id: "name",
+          title: "What should it be called?",
+          options: [],
+          answered: false,
+          comment: "",
+        },
       ],
-      unanswered: [{ question: "name", title: "What should it be called?" }],
       note: "Good direction.",
     });
     const file = join(directory, "pending", `${batch.id}.json`);

@@ -35,6 +35,7 @@ import { corpusIconNames, iconModuleSource } from "./icons/collect.ts";
 import type { ReaderDocument } from "./types.ts";
 import { ReaderConfigurationError } from "./config.ts";
 import { ReaderPortInUseError, readerStartupError } from "./startup-error.ts";
+import { answeredCount } from "./review-store.ts";
 
 // Coverage skip: this module only runs as the reader engine process, which the reader's server
 // tests start; the coverage of the test process does not see it.
@@ -138,7 +139,7 @@ function startSite(
                 batch: batch.id,
                 page: batch.page.path,
                 comments: batch.comments.length,
-                answers: batch.answers.length,
+                answers: answeredCount(batch),
               }),
           },
         }),

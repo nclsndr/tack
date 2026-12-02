@@ -189,12 +189,31 @@ async function pruneReceived(directory: string, now: Date) {
   );
 }
 
-/** A question as a batch names it: by its id and title, with the context the page gave. */
-const asked = ({ id, title, context }: PageQuestion) => ({
-  question: id,
-  title,
-  ...(context === undefined ? {} : { context }),
-});
+/** A question as a batch repeats it, with what the reader answered. */
+const answered = (
+  { id, number, title, context, multiple, options }: PageQuestion,
+  answer: ReviewRequest["answers"][number] | undefined,
+): ReviewBatch["questions"][number] => {
+  const picked = options.map((option) => ({
+    ...option,
+    selected: answer?.selected.includes(option.value) === true,
+  }));
+  const comment = answer?.comment.trim() ?? "";
+  return {
+    number,
+    id,
+    title,
+    ...(context === undefined ? {} : { context }),
+    multiple,
+    options: picked,
+    answered: comment !== "" || picked.some((option) => option.selected === true),
+    comment,
+  };
+};
+
+/** How many questions of a review the reader answered. */
+export const answeredCount = ({ questions }: ReviewBatch): number =>
+  questions.filter((question) => question.answered === true).length;
 
 /**
  * Saves one review batch in `pending/` under `directory`, the project's review folder, and removes
@@ -221,25 +240,18 @@ export async function saveReviewBatch(
     throw new Error(
       "This page is no longer in the project's docs. Reload the reader, then send again.",
     );
-  const questions = document.questions ?? [];
-  const answered = questions.flatMap((question) => {
-    const answer = request.answers.find((candidate) => candidate.question === question.id);
-    const selected = question.options.filter(
-      (option) => answer?.selected.includes(option.value) === true,
-    );
-    const comment = answer?.comment.trim() ?? "";
-    return selected.length === 0 && comment === ""
-      ? []
-      : [
-          {
-            ...asked(question),
-            selected: selected.map(({ value, label }) => ({ value, label })),
-            comment,
-          },
-        ];
-  });
+  const questions = (document.questions ?? []).map((question) =>
+    answered(
+      question,
+      request.answers.find((answer) => answer.question === question.id),
+    ),
+  );
   const note = request.note.trim();
-  if (request.comments.length === 0 && answered.length === 0 && note === "")
+  if (
+    request.comments.length === 0 &&
+    questions.every((question) => question.answered === false) &&
+    note === ""
+  )
     throw new Error("The review is empty: add a comment, an answer or a note, then send again.");
   const batch: ReviewBatch = {
     kind: "docs-review-batch",
@@ -262,10 +274,7 @@ export async function saveReviewBatch(
           }),
     },
     comments: request.comments.map((drafted) => commentOf(document, drafted)),
-    answers: answered,
-    unanswered: questions
-      .filter((question) => answered.some((answer) => answer.question === question.id) === false)
-      .map(asked),
+    questions,
     ...(note === "" ? {} : { note }),
   };
   const pending = join(directory, "pending");

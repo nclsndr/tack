@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { Schema } from "effect";
 import type { ReviewBatch } from "@tackup/definitions";
 import { copyFromCorpus, corpusRevision, editorUrl } from "./api.ts";
-import { saveReviewBatch } from "./review-store.ts";
+import { answeredCount, saveReviewBatch } from "./review-store.ts";
 import type { ReaderCheckout, ReaderProjectCorpus } from "./types.ts";
 
 /** The largest reader action body the server reads before refusing the request. */
@@ -135,7 +135,7 @@ export function readerRoutes(options: {
       return json({
         batch: batch.id,
         comments: batch.comments.length,
-        answers: batch.answers.length,
+        answers: answeredCount(batch),
       });
     }
     const input = await readBody(request);
