@@ -165,11 +165,18 @@ const keptLinkTags: ReadonlySet<StatusPayloadDestination["_tag"]> = new Set([
 const docsIgnoreLine = (docsDestination: string) =>
   sanitize(`/${docsDestination.split("/")[0] === ".tack" ? ".tack" : docsDestination}/`);
 
+/** Why a line ends with `/`, when the docs mounts or the mounts an off extension keeps have one. */
+const folderNote = (hasDocs: boolean, paths: ReadonlySet<string>) => {
+  if (hasDocs) return " The docs mounts are in a folder, so their line ends with /.";
+  return paths.has("/.tack/") ? " The folder .tack holds mounts, so its line ends with /." : "";
+};
+
 /**
  * Per project, the `.gitignore` lines for the links Tack keeps in it: each path from the
  * repository root, once for all of its worktrees, flush left and unwrapped so a copy works. A link
  * is a file to Git, so a line ends without `/`; a new skill is a new link, so it needs a new line.
- * A project with docs attached adds the line for its docs mounts.
+ * A project with docs attached adds the line for its docs mounts, and the mounts of an extension
+ * that is off keep theirs.
  */
 const ignoreLines = (report: StatusPayload, style: Style): ReadonlyArray<ReadonlyArray<string>> => {
   const withDocs = new Map(
@@ -188,12 +195,25 @@ const ignoreLines = (report: StatusPayload, style: Style): ReadonlyArray<Readonl
     paths.add(sanitize(destinationPath.slice(target.canonicalPath.length)));
     return projects.set(target.projectName, paths);
   }, new Map(withDocs));
-  return [...byProject]
+  const withKept = (report.keptMounts ?? []).reduce(
+    (projects, { destinationPath, projectName }) => {
+      const root = report.projects
+        .find(({ name }) => name === projectName)
+        ?.roots.find(({ path }) => destinationPath.startsWith(`${path}/`));
+      if (root === undefined) return projects;
+      const line = destinationPath.slice(root.path.length);
+      const paths = projects.get(projectName) ?? new Set<string>();
+      paths.add(line.startsWith("/.tack/") ? "/.tack/" : sanitize(line));
+      return projects.set(projectName, paths);
+    },
+    byProject,
+  );
+  return [...withKept]
     .toSorted(([left], [right]) => compareCodeUnits(left, right))
     .map(([projectName, paths]) => [
       style.bold(`For .gitignore in project ${projectName}`),
       ...wrapText(
-        `One line per link Tack keeps in this repository. A link is a file to Git, so a line has no trailing /. A new skill needs its own line.${withDocs.has(projectName) ? " The docs mounts are in a folder, so their line ends with /." : ""}`,
+        `One line per link Tack keeps in this repository. A link is a file to Git, so a line has no trailing /. A new skill needs its own line.${folderNote(withDocs.has(projectName), paths)}`,
         style.width - 2,
       ).map((line) => `  ${style.dim(line)}`),
       ...[...paths].toSorted(),
@@ -283,6 +303,7 @@ const namespaceLines = (namespace: StatusNamespace, style: Style): ReadonlyArray
 /** How many mounts the extensions that are off keep; none shows no row. */
 const keptFacts = (report: StatusPayload) => {
   const kept = report.keptMounts ?? [];
+  const broken = kept.filter(({ state }) => state !== "linked").length;
   return kept.length === 0
     ? []
     : [
@@ -290,7 +311,7 @@ const keptFacts = (report: StatusPayload) => {
           "Kept",
           [
             cell(
-              `${plural(kept.length, "mount")} of ${[...new Set(kept.map(({ owner }) => owner))].join(", ")}, off on this machine`,
+              `${plural(kept.length, "mount")} of ${[...new Set(kept.map(({ owner }) => owner))].join(", ")}, off on this machine${broken === 0 ? "" : `, ${broken} gone or changed`}`,
             ),
           ],
         ] as const,
