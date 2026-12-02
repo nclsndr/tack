@@ -1,3 +1,4 @@
+import { type ExtensionId, extensionIds, profileParts } from "@tackup/definitions";
 import { generatedSkillRegistrationId } from "../../domain/generated/sources-skill.ts";
 import { Source } from "../sources/source.ts";
 import { Effect, FileSystem, Path } from "effect";
@@ -14,6 +15,15 @@ export type ProfileTargetRequest = {
   readonly targetRoots: ReadonlyArray<string>;
   readonly targetHome?: string;
   readonly force: boolean;
+};
+
+type Project = State["data"]["projects"][number];
+
+/** What one extension's own settings of a project are called, when the project holds some. */
+// oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- The parameter ties a part to its own slice.
+const settingsHeldIn = <Id extends ExtensionId>(project: Project | undefined, id: Id) => {
+  const { holdsSettings, settings } = profileParts[id];
+  return settings !== undefined && holdsSettings(project?.extensions?.[id]) ? [settings] : [];
 };
 
 /** Establishes the complete physical/intent boundary before any selection or payload write. */
@@ -89,20 +99,19 @@ const observeProfileTarget = Effect.fnUntraced(function* (
       : (project?.choices ?? []).some(
           (choice) => builtinIds.has(choice.address.sourceRegistrationId) === false,
         );
-  const docs = project?.extensions?.docs;
-  const hasDocs =
-    docs !== undefined && (docs.attachments.length > 0 || docs.destination !== undefined);
+  const settings = extensionIds.flatMap((id) => settingsHeldIn(project, id));
   const hasApplication = profileApplicationFor(state, namespace) !== undefined;
   // Without any of these, an agent link with no removal owed is one the computed defaults made, as
   // `project add --apply` does, and defaults are not a selection.
-  const isExplicit = relevantJournal.length > 0 || hasChoices || hasDocs || hasApplication;
+  const isExplicit =
+    relevantJournal.length > 0 || hasChoices || settings.length > 0 || hasApplication;
   const hasLinks = relevantLinks.some(
     (link) => isExplicit || link.removal !== undefined || link.delivery._tag === "mount",
   );
   const existing = [
     ...(relevantJournal.length > 0 ? ["target recovery journal"] : []),
     ...(hasChoices ? ["saved picks or exclusions"] : []),
-    ...(hasDocs ? ["explicit docs settings"] : []),
+    ...settings,
     ...(hasLinks ? ["owned delivery or pending removal records"] : []),
     ...(hasApplication ? ["retained fixed application (including empty/incomplete intent)"] : []),
   ];
@@ -137,7 +146,11 @@ const observeProfileTarget = Effect.fnUntraced(function* (
       ...[...relevantLinks, ...relevantJournal.map((entry) => entry.link)]
         .filter((link) => link.target.canonicalPath === root)
         .map((link) => path.dirname(link.destinationPath)),
-      ...(namespace._tag === "project" ? [path.join(root, ".tack", "docs")] : []),
+      ...(namespace._tag === "project"
+        ? extensionIds.flatMap((id) =>
+            profileParts[id].folders.map((folder) => path.join(root, ...folder)),
+          )
+        : []),
     );
     for (const directory of directories) {
       let parent = directory;
@@ -169,6 +182,13 @@ export const inspectProfileTarget = (
     ),
   );
 
+/** One project's slices with no daily intent, which a fixed application leaves. */
+const clearedSlices = (extensions: Project["extensions"]): NonNullable<Project["extensions"]> =>
+  extensionIds.reduce<NonNullable<Project["extensions"]>>((slices, id) => {
+    const { cleared } = profileParts[id];
+    return cleared === undefined ? slices : { ...slices, [id]: cleared() };
+  }, extensions ?? {});
+
 /** Replaces only the explicitly authorized namespace's daily intent with retained fixed intent. */
 export const withProfileApplication = (state: State, application: ProfileApplication): State => ({
   ...state,
@@ -180,7 +200,7 @@ export const withProfileApplication = (state: State, application: ProfileApplica
         ? {
             ...project,
             choices: [],
-            extensions: { ...project.extensions, docs: { attachments: [] } },
+            extensions: clearedSlices(project.extensions),
           }
         : project,
     ),

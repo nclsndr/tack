@@ -102,3 +102,4 @@ export type {
 } from "./docs-host.ts";
 export { extensionDirectory, extensionsDirectory } from "./extension-folders.ts";
 export { publishedPackageName } from "./published-name.ts";
+export { profileParts } from "./profile-parts.ts";

@@ -1,9 +1,4 @@
-import {
-  type DocsProject,
-  docsSettingsOf,
-  docsSliceOf,
-  type ExtensionId,
-} from "@tackup/definitions";
+import { type DocsProject, docsSettingsOf, type ExtensionId } from "@tackup/definitions";
 import { resourceKinds } from "../resources/kinds.ts";
 import type { Choice } from "../choices/choice-schema.ts";
 import type { State } from "./state-schema.ts";
@@ -69,7 +64,3 @@ export const withProjectSlice = <Id extends ExtensionId>(
     ),
   },
 });
-
-/** Updates one project's docs intent without a separate collection to retire later. */
-export const withDocsSettings = (state: State, settings: DocsProject): State =>
-  withProjectSlice(state, settings.projectName, "docs", docsSliceOf(settings));

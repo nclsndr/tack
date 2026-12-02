@@ -4,7 +4,7 @@ import type { ExtensionId, ProjectSlicesSchema } from "./extensions.ts";
 import type { ExtensionFailure } from "./failure.ts";
 
 /** The part of one project record an extension owns, as its slice schema decodes it. */
-type ProjectSliceOf<Id extends ExtensionId> = (typeof ProjectSlicesSchema.Type)[Id];
+export type ProjectSliceOf<Id extends ExtensionId> = (typeof ProjectSlicesSchema.Type)[Id];
 
 /** One resource of a source, by its registration and its name. */
 export type SourceResource = { readonly sourceRegistrationId: string; readonly name: string };

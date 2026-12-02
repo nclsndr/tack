@@ -1,3 +1,4 @@
+import { projectOnlyParts } from "../../domain/profiles/profile-parts.ts";
 import { Effect, Schema } from "effect";
 import {
   ResourceAddressSchema,
@@ -142,15 +143,13 @@ export const planProfileApply = Effect.fnUntraced(function* (
     ],
     targets: boundary.targets,
   };
-  if (
-    request.namespace._tag === "user" &&
-    application.inventory.some((address) => address.kind === "docs")
-  )
-    findings.push({
-      code: "profile-docs-require-project",
-      message:
-        "Docs need a project target. Choose a project or explicitly remove docs from this profile before user application.",
-    });
+  if (request.namespace._tag === "user")
+    findings.push(
+      ...projectOnlyParts(application.inventory).map(({ code, message }) => ({
+        code,
+        message: message.apply,
+      })),
+    );
   if (findings.length > 0)
     return {
       ...base,
@@ -193,7 +192,9 @@ export const planProfileApply = Effect.fnUntraced(function* (
       ),
     ]),
     ...sync.mounts.flatMap((plan) =>
-      plan.actions.map((action) => `docs ${action.action}: ${action.evidence.destinationPath}`),
+      plan.actions.map(
+        (action) => `${plan.owner} ${action.action}: ${action.evidence.destinationPath}`,
+      ),
     ),
   ];
   const delivery = profileDelivery(application, snapshot.state.data);

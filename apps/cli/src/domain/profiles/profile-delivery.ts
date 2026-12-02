@@ -4,8 +4,8 @@ import { deliversKind, managedLinkDestinationPath } from "../agents/agent-layout
 import { AgentAdapterIdSchema, type AgentAdapterId } from "../agents/agent-adapter-schema.ts";
 import type { ResourceAddress } from "../sources/catalog-schema.ts";
 import { kindIsOn } from "../extensions/extension-need.ts";
-import { resourceKinds } from "../resources/kinds.ts";
-import type { ExtensionId } from "@tackup/definitions";
+import { isLinkableKind, resourceKinds } from "../resources/kinds.ts";
+import { type ExtensionId, profileParts } from "@tackup/definitions";
 import type { ProfileApplication } from "../state/profile-application-schema.ts";
 
 /**
@@ -60,25 +60,20 @@ export const profileDelivery = (
 ) => {
   const results = application.inventory.flatMap((address): ReadonlyArray<DeliveryResult> => {
     const name = deliveryMemberName(address);
-    if (address.kind === "context")
-      return [{ _tag: "note", text: `${name}: inspectable, no adapter link` }];
-    if (address.kind === "docs" && application.namespace._tag === "user")
-      return [{ _tag: "issue", text: `${name}: blocked, docs require a project target` }];
+    const { owner } = resourceKinds[address.kind];
+    const part = owner === "core" ? undefined : profileParts[owner];
+    if (part?.projectOnly !== undefined && application.namespace._tag === "user")
+      return [{ _tag: "issue", text: `${name}: ${part.projectOnly.delivery}` }];
     if (kindIsOn(address.kind, enabledExtensions) === false)
       return [
         {
           _tag: "note",
-          text: `${name}: kept in the profile, unused while the ${resourceKinds[address.kind].owner} extension is off`,
+          text: `${name}: kept in the profile, unused while the ${owner} extension is off`,
         },
       ];
-    if (address.kind === "script")
-      return [
-        {
-          _tag: "note",
-          text: `${name}: available for explicit script run; never executed by profile operations`,
-        },
-      ];
-    if (address.kind === "docs") return [{ _tag: "note", text: `${name}: project docs mounts` }];
+    if (part !== undefined) return [{ _tag: "note", text: `${name}: ${part.delivery}` }];
+    if (isLinkableKind(address.kind) === false)
+      return [{ _tag: "note", text: `${name}: inspectable, no adapter link` }];
     if (adapters.length === 0) return [{ _tag: "issue", text: `${name}: no enabled adapter` }];
     const kind = address.kind;
     return adapters.flatMap((adapter) =>
