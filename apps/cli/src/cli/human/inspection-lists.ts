@@ -1,10 +1,10 @@
 import { choiceNamespaceIdentity, type Choice } from "../../domain/choices/choice-schema.ts";
 import { AgentAdapterIdSchema } from "../../domain/agents/agent-adapter-schema.ts";
-import type { HumanViewRegistry } from "./human-view.ts";
 import { cell, paragraph, table } from "./text.ts";
 import { addressText, factRows, headingLines, namespaceText, plural } from "./view.ts";
 import { entryLines, indented, resultView } from "./inspection-support.ts";
 import { commandLine } from "../envelope/command-line.ts";
+import type { HumanViewRegistry } from "./human-view.ts";
 
 const namespaceTitle = (namespace: Choice["namespace"]) =>
   namespace._tag === "project" ? `Project ${namespace.projectName}` : "User";
@@ -21,7 +21,8 @@ const groupByNamespace = (choices: ReadonlyArray<Choice>) => {
   return [...groups.values()];
 };
 
-const choiceListView = resultView<"pick-list">(({ choices }, _envelope, style) => {
+/** `tack pick`: the persisted choices, grouped by namespace. */
+export const choiceListView = resultView<"pick-list">(({ choices }, _envelope, style) => {
   const groups = groupByNamespace(choices);
   const [first] = groups;
   return {
@@ -122,8 +123,7 @@ const profileListView = resultView<"profile-list">(({ profiles }, _envelope, sty
   };
 });
 
-/** Choice and profile list views. */
+/** The profile list view. */
 export const listViews = {
-  "pick-list": choiceListView,
   "profile-list": profileListView,
 } satisfies HumanViewRegistry;

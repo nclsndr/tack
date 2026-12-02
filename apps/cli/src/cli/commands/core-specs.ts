@@ -14,6 +14,9 @@ import { check } from "./check.ts";
 import { doctor } from "./doctor.ts";
 import { extensionDisable, extensionEnable, extensionList } from "./extension.ts";
 import { guide } from "./guide.ts";
+import { importAdd, importList, importRemove } from "./imports.ts";
+import { pickExclude, pickInclude, pickList, pickRemove } from "./pick.ts";
+import { status } from "./status.ts";
 import { upgrade, upgradeStatus } from "./upgrade.ts";
 import {
   scriptHistoryClear,
@@ -56,6 +59,14 @@ export const coreSpecs = [
   catalog,
   upgrade,
   upgradeStatus,
+  status,
+  pickList,
+  pickInclude,
+  pickExclude,
+  pickRemove,
+  importList,
+  importAdd,
+  importRemove,
 ] as const;
 
 /** One core spec. */

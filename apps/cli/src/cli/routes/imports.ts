@@ -6,7 +6,9 @@ import { planImportRemoval, removeImport } from "../../features/imports/import-r
 import { readInvocationSnapshot } from "../../features/snapshot/command-snapshot.ts";
 import { resultOutcome, toJson } from "../envelope/outcomes.ts";
 import type { PublicOutcome } from "../envelope/public-outcome.ts";
-import type { RoutesFor } from "./route.ts";
+import { implement } from "./route.ts";
+import { importAdd, importList, importRemove } from "../commands/imports.ts";
+import { importAddView, importListView, importRemoveView } from "../human/import-views.ts";
 
 const planDiagnostics = (plan: ImportPlan): PublicOutcome["diagnostics"] => [
   ...(plan.outcome === "needs-selection"
@@ -63,19 +65,19 @@ const requestOf = (invocation: {
   fullDepth: invocation.fullDepth,
 });
 
-/** The `import` group: list, add and remove. Only `import add` uses the network. */
-export const importRoutes: RoutesFor<"import-add" | "import-list" | "import-remove"> = {
-  "import-list": {
-    needsHome: false,
-    run: (_, stateOptions) =>
+/** `tack import`, `import add` and `import remove`: skills copied into a source you own. */
+export const importCommands = [
+  implement(importList, {
+    view: importListView,
+    run: (_, { stateOptions }) =>
       readInvocationSnapshot(stateOptions).pipe(
         Effect.flatMap(({ state }) => inspectImports(state)),
         Effect.map(resultOutcome),
       ),
-  },
-  "import-add": {
-    needsHome: false,
-    run: (invocation, stateOptions) =>
+  }),
+  implement(importAdd, {
+    view: importAddView,
+    run: (invocation, { stateOptions }) =>
       invocation.apply
         ? applyImport(stateOptions, requestOf(invocation)).pipe(
             Effect.map(({ plan, applied }): PublicOutcome => ({
@@ -92,10 +94,10 @@ export const importRoutes: RoutesFor<"import-add" | "import-list" | "import-remo
               plan: toJson(plan),
             })),
           ),
-  },
-  "import-remove": {
-    needsHome: false,
-    run: (invocation, stateOptions) =>
+  }),
+  implement(importRemove, {
+    view: importRemoveView,
+    run: (invocation, { stateOptions }) =>
       invocation.apply
         ? removeImport(stateOptions, invocation.reference, invocation.force).pipe(
             Effect.map(({ plan, applied }): PublicOutcome => ({
@@ -113,5 +115,5 @@ export const importRoutes: RoutesFor<"import-add" | "import-list" | "import-remo
               plan: toJson(plan),
             })),
           ),
-  },
-};
+  }),
+] as const;

@@ -6,7 +6,7 @@ import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { withImportWorld, type ImportWorld } from "#test/support/import-world.ts";
 import { stagingPathOf } from "../../features/imports/import-write.ts";
 import { crashAtVariable } from "../../services/installation.ts";
-import { importRoutes } from "./imports.ts";
+import { routes } from "./index.ts";
 import { routeOutcome } from "./route.test-support.ts";
 
 const commit = {
@@ -23,7 +23,7 @@ const add = (
   request: Partial<{ into: string; skills: ReadonlyArray<string>; apply: boolean }> = {},
 ) =>
   routeOutcome(
-    importRoutes["import-add"].run(
+    routes["import-add"].run(
       {
         _tag: "import-add",
         location: "github:acme/skills",
@@ -39,7 +39,7 @@ const add = (
 
 const remove = (world: ImportWorld, apply: boolean) =>
   routeOutcome(
-    importRoutes["import-remove"].run(
+    routes["import-remove"].run(
       { _tag: "import-remove", reference: "personal-brain:pdf", force: false, apply },
       world.options,
     ),
@@ -125,7 +125,7 @@ it.layer(LiveTestLayer)("import routes", (test) => {
         expect(yield* fileSystem.exists(`${world.root}/skills/pdf/SKILL.md`)).toBe(true);
 
         const listed = yield* routeOutcome(
-          importRoutes["import-list"].run({ _tag: "import-list" }, world.options),
+          routes["import-list"].run({ _tag: "import-list" }, world.options),
         );
         expect(listed).toMatchObject({
           classification: "success",

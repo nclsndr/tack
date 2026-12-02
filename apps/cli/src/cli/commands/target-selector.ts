@@ -2,12 +2,15 @@ import { Effect } from "effect";
 import type { Namespace } from "../../domain/choices/choice-schema.ts";
 import type { Selector } from "../../domain/projects/project-schema.ts";
 import { booleanFlag } from "./flag-utils.ts";
-import { invalid } from "./invocation-receiver.ts";
-import type { InvocationIssue } from "./model.ts";
+import { InvocationIssue } from "@tackup/definitions";
 
 import { selectorOf, type SelectorOptions } from "./selector-flags.ts";
 
 export { cwdFlag, projectFlag, userFlag } from "./selector-flags.ts";
+
+/** Refuses a selector the flags cannot form. */
+const invalid = (code: "invalid-selector", message: string) =>
+  Effect.fail(new InvocationIssue({ code, message }));
 /** Machine-wide selector flag. */
 export const allFlag = booleanFlag("all", "Select every project and the user target");
 

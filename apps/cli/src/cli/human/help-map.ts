@@ -20,6 +20,9 @@ import { check } from "../commands/check.ts";
 import { doctor } from "../commands/doctor.ts";
 import { extensionDisable, extensionEnable, extensionList } from "../commands/extension.ts";
 import { guide } from "../commands/guide.ts";
+import { importAdd, importList, importRemove } from "../commands/imports.ts";
+import { pickExclude, pickInclude, pickList, pickRemove } from "../commands/pick.ts";
+import { status } from "../commands/status.ts";
 import { upgrade, upgradeStatus } from "../commands/upgrade.ts";
 import {
   scriptHistoryClear,
@@ -74,9 +77,8 @@ const specRow = (spec: AnyCommandSpec): MapRow => ({
 
 /** The row of the bare list commands of choices, imports and, while docs is on, docs. */
 const inspectListRow: MapRow = {
-  // `pick` and `import` are not built with the command builder yet.
   ...specRow(docsList),
-  operations: ["pick", "import", ...specRow(docsList).operations],
+  operations: [pickList, importList, docsList].flatMap((spec) => specRow(spec).operations),
 };
 
 /** The same row while docs is off: it names no docs command. */
@@ -139,12 +141,7 @@ export const operationMap: ReadonlyArray<MapGroup> = [
         summary: "read the content bundle inventory; use tack check to validate",
       },
       specRow(doctor),
-      {
-        operations: ["status"],
-        usage: "status",
-        mode: "read-only",
-        summary: "health and links of one target; --details lists every link",
-      },
+      specRow(status),
       specRow(catalog),
       {
         // `source` and `project` are not built with the command builder yet.
@@ -179,10 +176,10 @@ export const operationMap: ReadonlyArray<MapGroup> = [
         summary: "browse and edit picks and profiles in a terminal; saves after review",
       },
       {
-        operations: ["pick include", "pick exclude", "pick remove"],
-        usage: "pick include|exclude|remove <reference>",
-        mode: "immediate",
-        summary: "choose a resource for one target; built-in skills are locked",
+        ...specRow(pickInclude),
+        operations: [pickInclude, pickExclude, pickRemove].flatMap(
+          (spec) => specRow(spec).operations,
+        ),
       },
       {
         operations: ["sync"],
@@ -225,18 +222,8 @@ export const operationMap: ReadonlyArray<MapGroup> = [
   {
     title: helpGroupTitles["maintain"],
     rows: [
-      {
-        operations: ["import add"],
-        usage: "import add <location>",
-        mode: "preview-apply",
-        summary: "copy skills from a remote location into a source",
-      },
-      {
-        operations: ["import remove"],
-        usage: "import remove <reference>",
-        mode: "preview-apply",
-        summary: "delete an imported skill",
-      },
+      specRow(importAdd),
+      specRow(importRemove),
       {
         operations: ["source relocate"],
         usage: "source relocate <id> <path>",

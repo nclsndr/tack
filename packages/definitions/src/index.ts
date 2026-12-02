@@ -35,6 +35,7 @@ export {
   type SharedGrammar,
   type HelpGroup,
   helpGroupTitles,
+  type HelpNote,
   type HelpRow,
   type InputOf,
   invocationErrorCodes,

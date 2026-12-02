@@ -11,7 +11,6 @@ import { commandDeclarations, type CommandDeclaration } from "./declarations.ts"
 import type { Namespace } from "../../domain/choices/choice-schema.ts";
 import type { Selector } from "../../domain/projects/project-schema.ts";
 import type { AgentAdapterId, AgentCapability } from "../../domain/agents/agent-adapter-schema.ts";
-import type { SelectableKind } from "../../domain/resources/kinds.ts";
 
 export { InvocationIssue } from "@tackup/definitions";
 export { invocationErrorCodes };
@@ -62,22 +61,6 @@ type DeclaredInvocation =
       readonly _tag: "init";
       /** The adapters `--adapter` named, replacing detection; absent when none was given. */
       readonly adapters?: ReadonlyArray<AgentAdapterId>;
-    }
-  | {
-      readonly _tag: "import-add";
-      readonly location: string;
-      readonly into?: string;
-      readonly skills: ReadonlyArray<string>;
-      readonly all: boolean;
-      readonly fullDepth: boolean;
-      readonly apply: boolean;
-    }
-  | { readonly _tag: "import-list" }
-  | {
-      readonly _tag: "import-remove";
-      readonly reference: string;
-      readonly force: boolean;
-      readonly apply: boolean;
     }
   | {
       readonly _tag: "source-add";
@@ -161,32 +144,6 @@ type DeclaredInvocation =
        * working directory, or else the destination chooser.
        */
       readonly destination?: Namespace;
-    }
-  | {
-      readonly _tag: "pick-include";
-      readonly reference: string;
-      readonly kind?: SelectableKind;
-      readonly namespace: Namespace;
-    }
-  | {
-      readonly _tag: "pick-exclude";
-      readonly reference: string;
-      readonly kind?: SelectableKind;
-      readonly namespace: Namespace;
-    }
-  | {
-      readonly _tag: "pick-remove";
-      readonly reference: string;
-      readonly kind?: SelectableKind;
-      readonly namespace: Namespace;
-    }
-  | { readonly _tag: "pick-list"; readonly namespace?: Namespace }
-  | {
-      readonly _tag: "status";
-      readonly cwd?: string;
-      readonly includeOptional: boolean;
-      readonly details: boolean;
-      readonly selector: Selector;
     }
   | ({ readonly _tag: "state-clean" } & SelectedRemoval)
   | ({ readonly _tag: "state-clean-pending" } & SelectedRemoval)

@@ -3,7 +3,8 @@ import { posix } from "node:path";
 import { describe, expect, it } from "vitest";
 import { StatusPayloadSchema, type StatusPayload } from "../../domain/status/status-schema.ts";
 import { envelopeOf, flat, hintRecorder, humanFixture } from "./human.test-support.ts";
-import { humanViews, renderDedicated } from "./render.ts";
+import { renderDedicated } from "./render.ts";
+import { views as humanViews } from "#test/support/views.ts";
 
 const trouble = humanFixture("status-trouble");
 const payload = Schema.decodeUnknownSync(StatusPayloadSchema)(trouble.result);

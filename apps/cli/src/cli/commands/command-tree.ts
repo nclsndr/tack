@@ -3,11 +3,11 @@ import { catalog } from "./catalog.ts";
 import { check } from "./check.ts";
 import { guide } from "./guide.ts";
 import { Command } from "effect/cli";
-import { pickCommand } from "./pick.ts";
+import { pickList } from "./pick.ts";
 import { docsList } from "./docs-specs.ts";
-import { importCommands } from "./imports.ts";
+import { importList } from "./imports.ts";
 import { stateCommand } from "./state.ts";
-import { statusCommand } from "./status.ts";
+import { status } from "./status.ts";
 import { projectCommand } from "./projects.ts";
 import { doctor } from "./doctor.ts";
 import { exploreCommand } from "./explore.ts";
@@ -44,13 +44,13 @@ const makeTree = (enabled: ReadonlySet<ExtensionId>) =>
       leafCommand(catalog),
       exploreCommand,
       profileCommand,
-      ...importCommands,
+      groupCommand(importList),
       projectCommand,
-      pickCommand,
+      groupCommand(pickList),
       groupCommand(adapterList),
       groupCommand(extensionList),
       syncCommand,
-      statusCommand,
+      leafCommand(status),
       stateCommand,
       groupCommand(upgrade),
     ]),

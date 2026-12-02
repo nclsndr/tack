@@ -99,12 +99,20 @@ export type HelpRow = {
   readonly summary: string;
 };
 
+/** One titled block of `term  meaning` rows that a command's help prints after its flags. */
+export type HelpNote = {
+  readonly title: string;
+  readonly rows: ReadonlyArray<{ readonly term: string; readonly text: string }>;
+};
+
 /** What `tack --help` and `tack <command> --help` say about one command. */
 export type CommandHelp = {
   readonly row: HelpRow;
   /** The command's own help paragraph; for a group's bare command, the group's. */
   readonly description: string;
   readonly examples: ReadonlyArray<{ readonly command: string; readonly description?: string }>;
+  /** Blocks its help prints after the flags, such as what each status value means. */
+  readonly notes?: ReadonlyArray<HelpNote>;
 };
 
 /** The payload schema of one envelope slot: it decodes and encodes without any service. */
@@ -205,6 +213,11 @@ export type CommandSpec<
   readonly inverse?: string;
   /** Set when every payload of the command is part of the stable `--json` contract. */
   readonly stable?: true;
+  /**
+   * Set to `false` when a bare list command does not also answer to `list` and `ls`, as
+   * `tack import` does not; absent, it does.
+   */
+  readonly listSpellings?: false;
   readonly payloads: P;
   readonly help: CommandHelp;
 };

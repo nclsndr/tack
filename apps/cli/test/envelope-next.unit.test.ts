@@ -54,7 +54,7 @@ it.each(readdirSync(fixtures).filter((name) => name.endsWith(".json")))(
 );
 
 it("lists the sync preview and apply for a status with links to create", () => {
-  expect(nextCommandsOf(fixture("status-before.json"), style)).toEqual([
+  expect(nextCommandsOf(fixture("status-before.json"), style, views)).toEqual([
     "tack sync --project demo",
     "tack sync --project demo --apply",
     "tack catalog",
@@ -62,7 +62,7 @@ it("lists the sync preview and apply for a status with links to create", () => {
 });
 
 it("is empty when the view offers no next step", () => {
-  expect(nextCommandsOf(fixture("status-after.json"), style)).toEqual(["tack catalog"]);
+  expect(nextCommandsOf(fixture("status-after.json"), style, views)).toEqual(["tack catalog"]);
   expect(
     nextCommandsOf(
       createPublicEnvelope("version", { classification: "success", diagnostics: [] }),

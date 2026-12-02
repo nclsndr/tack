@@ -1,21 +1,8 @@
 import { type AnyCommandSpec, modeOf, type MutationMode } from "@tackup/definitions";
 import { Schema } from "effect";
-import {
-  ImportApplicationSchema,
-  ImportListSchema,
-  ImportPlanSchema,
-  ImportRemovalApplicationSchema,
-  ImportRemovalPlanSchema,
-} from "../../domain/imports/import-schema.ts";
 import { RemovalResultSchema } from "../../domain/reconciliation/removal-schema.ts";
 import { SyncApplicationSchema, SyncPlanSchema } from "../../domain/reconciliation/sync-schema.ts";
 import { InitApplicationSchema, InitPlanSchema } from "../../domain/setup/machine-init-schema.ts";
-import { StatusPayloadSchema } from "../../domain/status/status-schema.ts";
-import {
-  ChoiceChangePayloadSchema,
-  ChoiceListPayloadSchema,
-  ChoiceRemovalPayloadSchema,
-} from "../../features/choices/choice.ts";
 import { SourceListPayloadSchema } from "../../features/imports/import-display.ts";
 import {
   ProjectRemovalPlanSchema,
@@ -160,15 +147,8 @@ const builtDeclarations =
  */
 const declaredDeclarations = {
   explore: { mode: "conditional", result: ExploreSessionSchema },
-  "import-add": { plan: ImportPlanSchema, applied: ImportApplicationSchema },
-  "import-list": { result: ImportListSchema },
-  "import-remove": { plan: ImportRemovalPlanSchema, applied: ImportRemovalApplicationSchema },
   // It writes at once and reports what it planned beside what it applied.
   init: { mode: "immediate", stable: true, plan: InitPlanSchema, applied: InitApplicationSchema },
-  "pick-exclude": { applied: ChoiceChangePayloadSchema },
-  "pick-include": { applied: ChoiceChangePayloadSchema },
-  "pick-list": { result: ChoiceListPayloadSchema },
-  "pick-remove": { applied: ChoiceRemovalPayloadSchema },
   "profile-adopt": { plan: ProfileAdoptPlanSchema, applied: ProfileAdoptedSchema },
   "profile-apply": { plan: ProfileApplyPlanSchema, applied: ProfileDeliveryApplicationSchema },
   "profile-apply-bundle": {
@@ -204,7 +184,6 @@ const declaredDeclarations = {
   "state-clean-pending": { ...stateRemoval, path: ["state", "clean"] },
   "state-init": { applied: StateInitializationPayloadSchema },
   "state-reset": stateRemoval,
-  status: { stable: true, result: StatusPayloadSchema },
   sync: { stable: true, plan: SyncPlanSchema, applied: SyncApplicationSchema },
   // `--apply` publishes the plan it wrote as `applied`, so both slots hold the same plan.
 } as const satisfies Record<Exclude<DeclaredTag, FlagRequestTag>, CommandDeclaration>;

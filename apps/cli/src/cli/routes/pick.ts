@@ -20,7 +20,10 @@ import type { Namespace, Choice } from "../../domain/choices/choice-schema.ts";
 import { commandLine, selectorFlags, userExcludeCommand } from "../envelope/command-line.ts";
 import { argvLine, shellWord } from "../../domain/hints/next-commands.ts";
 import { appliedAs, choiceSetOutcome, resultAs } from "../envelope/outcomes.ts";
-import type { RoutesFor } from "./route.ts";
+import { implement } from "./route.ts";
+import { pickExclude, pickInclude, pickList, pickRemove } from "../commands/pick.ts";
+import { choiceListView } from "../human/inspection-lists.ts";
+import { choiceRemoveView, choiceSetView } from "../human/mutation-views.ts";
 
 const resolvePick = Effect.fnUntraced(function* (
   catalog: Catalog,
@@ -142,58 +145,57 @@ const setPick = (
     }),
   );
 
-/** Persisted include and exclude choices. */
-export const pickRoutes: RoutesFor<"pick-remove" | "pick-include" | "pick-exclude" | "pick-list"> =
-  {
-    "pick-include": {
-      needsHome: false,
-      run: (invocation, stateOptions) =>
-        setPick(stateOptions, {
-          tag: "pick-include",
-          decision: "include",
-          namespace: invocation.namespace,
-          reference: invocation.reference,
-          ...(invocation.kind === undefined ? {} : { kind: invocation.kind }),
-        }),
-    },
-    "pick-exclude": {
-      needsHome: false,
-      run: (invocation, stateOptions) =>
-        setPick(stateOptions, {
-          tag: "pick-exclude",
-          decision: "exclude",
-          namespace: invocation.namespace,
-          reference: invocation.reference,
-          ...(invocation.kind === undefined ? {} : { kind: invocation.kind }),
-        }),
-    },
-    "pick-remove": {
-      needsHome: false,
-      run: (invocation, stateOptions) =>
-        withCommandWriter(stateOptions, (writer, snapshot) =>
-          Effect.gen(function* () {
-            const catalog = yield* snapshot.catalog;
-            const choices = yield* listChoices(snapshot.state, invocation.namespace);
-            const address = yield* resolveStoredPick(
-              catalog,
-              choices,
-              invocation.namespace,
-              invocation.reference,
-              invocation.kind,
-            );
-            return appliedAs("pick-remove")(
-              yield* removeChoice(writer, { address, namespace: invocation.namespace }),
-            );
-          }),
-        ),
-    },
-    "pick-list": {
-      needsHome: false,
-      run: (invocation, stateOptions) =>
+/** `tack pick include`, `exclude`, `remove` and bare `pick`: persisted choices. */
+export const pickCommands = [
+  implement(pickList, {
+    view: choiceListView,
+    run: (invocation, { stateOptions }) =>
+      Effect.gen(function* () {
+        const { state } = yield* readInvocationSnapshot(stateOptions);
+        const choices = yield* listChoices(state, invocation.namespace);
+        return resultAs("pick-list")({ choices });
+      }),
+  }),
+  implement(pickInclude, {
+    view: choiceSetView,
+    run: (invocation, { stateOptions }) =>
+      setPick(stateOptions, {
+        tag: "pick-include",
+        decision: "include",
+        namespace: invocation.namespace,
+        reference: invocation.reference,
+        ...(invocation.kind === undefined ? {} : { kind: invocation.kind }),
+      }),
+  }),
+  implement(pickExclude, {
+    view: choiceSetView,
+    run: (invocation, { stateOptions }) =>
+      setPick(stateOptions, {
+        tag: "pick-exclude",
+        decision: "exclude",
+        namespace: invocation.namespace,
+        reference: invocation.reference,
+        ...(invocation.kind === undefined ? {} : { kind: invocation.kind }),
+      }),
+  }),
+  implement(pickRemove, {
+    view: choiceRemoveView,
+    run: (invocation, { stateOptions }) =>
+      withCommandWriter(stateOptions, (writer, snapshot) =>
         Effect.gen(function* () {
-          const { state } = yield* readInvocationSnapshot(stateOptions);
-          const choices = yield* listChoices(state, invocation.namespace);
-          return resultAs("pick-list")({ choices });
+          const catalog = yield* snapshot.catalog;
+          const choices = yield* listChoices(snapshot.state, invocation.namespace);
+          const address = yield* resolveStoredPick(
+            catalog,
+            choices,
+            invocation.namespace,
+            invocation.reference,
+            invocation.kind,
+          );
+          return appliedAs("pick-remove")(
+            yield* removeChoice(writer, { address, namespace: invocation.namespace }),
+          );
         }),
-    },
-  };
+      ),
+  }),
+] as const;

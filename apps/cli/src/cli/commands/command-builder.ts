@@ -3,6 +3,7 @@ import { Effect } from "effect";
 import { Command } from "effect/cli";
 import { type CoreSpec, coreSpecs } from "./core-specs.ts";
 import { receive } from "./invocation-receiver.ts";
+import { helpNotes } from "./help-notes.ts";
 import { listAlias } from "./list-alias.ts";
 import { InvocationError, type Invocation } from "./model.ts";
 
@@ -81,12 +82,15 @@ const handlerOf =
  */
 type Child = Command.Command<string, never, {}, Effect.Error<Received>, Effect.Services<Received>>;
 
-/** The leaf command of one spec, with its help text. */
-const commandOf = (spec: AnyCommandSpec) =>
-  Command.make(wordOf(spec), spec.grammar, handlerOf(spec)).pipe(
+/** The leaf command of one spec, with its help text and notes. */
+const commandOf = (spec: AnyCommandSpec) => {
+  const command = Command.make(wordOf(spec), spec.grammar, handlerOf(spec)).pipe(
     Command.withDescription(spec.help.description),
     Command.withExamples(spec.help.examples),
   );
+  // A command without notes carries no annotation, so its help has no notes field.
+  return spec.help.notes === undefined ? command : command.pipe(helpNotes(spec.help.notes));
+};
 
 /**
  * The commands one word below `path`, in the order of `coreSpecs`: a spec whose path ends there is
@@ -127,8 +131,11 @@ export const parentCommand = (group: GroupSpec) =>
  */
 const groupOf = (bare: AnyCommandSpec) => {
   const children = childrenOf(pathOf(bare));
-  // Only a bare command that lists takes `list` and `ls` as other spellings.
-  const aliases = bare.tag.endsWith("-list") ? [listAlias(bare.grammar, handlerOf(bare))] : [];
+  // Only a bare command that lists takes `list` and `ls` as other spellings, unless it opts out.
+  const aliases =
+    bare.tag.endsWith("-list") && bare.listSpellings !== false
+      ? [listAlias(bare.grammar, handlerOf(bare))]
+      : [];
   if (bare.group === undefined)
     return Command.make(wordOf(bare), bare.grammar, handlerOf(bare)).pipe(
       Command.withSubcommands([...children, ...aliases]),

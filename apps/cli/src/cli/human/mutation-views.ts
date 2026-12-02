@@ -225,7 +225,8 @@ const warnedCandidates = (envelope: PublicEnvelope) =>
     decodeCandidates,
   );
 
-const choiceSetView = mutationView<"pick-include" | "pick-exclude">(
+/** `tack pick include` and `exclude`: the choice saved and what it changes. */
+export const choiceSetView = mutationView<"pick-include" | "pick-exclude">(
   ({ changed, choice }, style, envelope) => {
     const subject = addressText(choice.address, style);
     const where = namespaceText(choice.namespace, "prose");
@@ -264,7 +265,8 @@ const choiceSetView = mutationView<"pick-include" | "pick-exclude">(
   },
 );
 
-const choiceRemoveView = mutationView<"pick-remove">((applied, style) => {
+/** `tack pick remove`: the choice forgotten. */
+export const choiceRemoveView = mutationView<"pick-remove">((applied, style) => {
   const subject = addressText(applied.address, style);
   const where = namespaceText(applied.namespace, "prose");
   return {
@@ -336,9 +338,6 @@ const sourceAddView: HumanView<"source-add"> = (envelope, payloads, style, detai
 
 /** Dedicated views for the immediate mutations. */
 export const mutationViews = {
-  "pick-remove": choiceRemoveView,
-  "pick-include": choiceSetView,
-  "pick-exclude": choiceSetView,
   "state-init": initView,
   "project-add": projectAddView,
   "source-add": sourceAddView,

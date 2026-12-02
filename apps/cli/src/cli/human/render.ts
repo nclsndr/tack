@@ -9,10 +9,9 @@ import { renderProfileApply } from "./profile.ts";
 import { renderHelp } from "./help.ts";
 import { renderInit } from "./init.ts";
 import { renderSync } from "./sync.ts";
-import { renderStatus } from "./status.ts";
 import { renderVersion } from "./version.ts";
-import { importViews } from "./import-views.ts";
 import { inspectionViews } from "./inspection-views.ts";
+import { listViews } from "./inspection-lists.ts";
 import { mutationViews } from "./mutation-views.ts";
 import { removalViews } from "./removal-views.ts";
 import type { Style } from "./style.ts";
@@ -29,8 +28,8 @@ type InvocationTag = Invocation["_tag"];
 export const humanViews = {
   ...mutationViews,
   ...removalViews,
-  ...importViews,
   ...inspectionViews,
+  ...listViews,
   explore: renderExplore,
   "profile-apply": renderProfileApply,
   "profile-apply-bundle": renderProfileApply,
@@ -41,7 +40,6 @@ export const humanViews = {
   help: renderHelp,
   init: renderInit,
   sync: renderSync,
-  status: renderStatus,
   version: renderVersion,
 } satisfies { readonly [Tag in DeclaredTag]: HumanView<Tag> };
 

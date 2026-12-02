@@ -8,9 +8,9 @@ import { docsCommands } from "./docs.ts";
 import { doctorCommand } from "./doctor.ts";
 import { exploreRoutes } from "./explore.ts";
 import { guideCommand } from "./guide.ts";
-import { importRoutes } from "./imports.ts";
+import { importCommands } from "./imports.ts";
 import { initRoutes } from "./init.ts";
-import { pickRoutes } from "./pick.ts";
+import { pickCommands } from "./pick.ts";
 import { profileRoutes } from "./profiles.ts";
 import { projectRoutes } from "./projects.ts";
 import { type RoutesFor, routesOf, viewsOf } from "./route.ts";
@@ -19,7 +19,7 @@ import type { HumanViews } from "../human/human-view.ts";
 import { scriptCommands } from "./script.ts";
 import { sourceRoutes } from "./sources.ts";
 import { stateRoutes } from "./state.ts";
-import { statusRoutes } from "./status.ts";
+import { statusCommand } from "./status.ts";
 import { syncRoutes } from "./sync.ts";
 import { typesCommand } from "./types.ts";
 import { upgradeCommands } from "./upgrade.ts";
@@ -41,6 +41,9 @@ const coreCommands = [
   doctorCommand,
   catalogCommand,
   ...upgradeCommands,
+  statusCommand,
+  ...pickCommands,
+  ...importCommands,
 ] as const;
 
 /**
@@ -52,14 +55,11 @@ export const routes: RoutesFor<Invocation["_tag"]> = {
   ...routesOf(coreCommands),
   ...discoveryRoutes,
   ...exploreRoutes,
-  ...importRoutes,
   ...initRoutes,
-  ...pickRoutes,
   ...profileRoutes,
   ...projectRoutes,
   ...sourceRoutes,
   ...stateRoutes,
-  ...statusRoutes,
   ...syncRoutes,
 };
 
