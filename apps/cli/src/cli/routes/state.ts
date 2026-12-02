@@ -6,8 +6,11 @@ import {
 } from "../../features/removal/selected-removal.ts";
 import type { RemovalExecution } from "../../features/removal/removal.ts";
 import { initializeState } from "../../services/state-store.ts";
-import { appliedAs, removalOutcome, withOutsidePendingDiagnostic } from "../envelope/outcomes.ts";
-import { cwdOrCurrent, type RoutesFor, onlyUserOrAllSelector } from "./route.ts";
+import { removalOutcome, withOutsidePendingDiagnostic } from "../envelope/outcomes.ts";
+import { stateClean, stateInit, stateReset } from "../commands/state.ts";
+import { stateInitView } from "../human/mutation-views.ts";
+import { stateCleanView, stateResetView } from "../human/removal-views.ts";
+import { cwdOrCurrent, implement } from "./route.ts";
 
 const cleanupOutcome = (execution: RemovalExecution) =>
   removalOutcome(execution, {
@@ -15,53 +18,33 @@ const cleanupOutcome = (execution: RemovalExecution) =>
     applied: execution.applied === undefined ? undefined : [execution.applied],
   });
 
-/** State initialization, selected cleanup, its pending-only retry, and the full reset. */
-export const stateRoutes: RoutesFor<
-  "state-init" | "state-clean" | "state-reset" | "state-clean-pending"
-> = {
-  "state-init": {
-    needsHome: false,
-    run: (_, stateOptions) =>
-      initializeState(stateOptions).pipe(Effect.map(appliedAs("state-init"))),
-  },
-  "state-clean": {
-    needsHome: onlyUserOrAllSelector,
-    run: (invocation, stateOptions) =>
-      cwdOrCurrent(invocation.cwd).pipe(
-        Effect.flatMap((cwd) =>
-          cleanManagedLinks(stateOptions, {
-            apply: invocation.apply,
-            cwd,
-            selector: invocation.selector,
-          }),
-        ),
-        Effect.map(cleanupOutcome),
-      ),
-  },
-  "state-clean-pending": {
-    needsHome: onlyUserOrAllSelector,
-    run: (invocation, stateOptions) =>
-      cwdOrCurrent(invocation.cwd).pipe(
-        Effect.flatMap((cwd) =>
-          retrySelectedPendingRemovals(stateOptions, {
-            apply: invocation.apply,
-            cwd,
-            selector: invocation.selector,
-          }),
-        ),
+/** State initialization, selected cleanup or its pending-only retry, and the full reset. */
+export const stateCommands = [
+  implement(stateInit, {
+    view: stateInitView,
+    run: (_, { stateOptions, outcome }) =>
+      initializeState(stateOptions).pipe(Effect.map((applied) => outcome.applied(applied))),
+  }),
+  implement(stateClean, {
+    view: stateCleanView,
+    run: (invocation, { stateOptions }) =>
+      Effect.gen(function* () {
+        const cwd = yield* cwdOrCurrent(invocation.cwd);
+        const request = { apply: invocation.apply, cwd, selector: invocation.selector };
+        if (invocation.pending === false)
+          return cleanupOutcome(yield* cleanManagedLinks(stateOptions, request));
+        const execution = yield* retrySelectedPendingRemovals(stateOptions, request);
         // The retry reports pending removals outside its selection from the document it planned on.
-        Effect.map((execution) =>
-          withOutsidePendingDiagnostic(
-            cleanupOutcome(execution),
-            execution.state,
-            execution.plan.selection,
-          ),
-        ),
-      ),
-  },
-  "state-reset": {
-    needsHome: false,
-    run: (invocation, stateOptions) =>
+        return withOutsidePendingDiagnostic(
+          cleanupOutcome(execution),
+          execution.state,
+          execution.plan.selection,
+        );
+      }),
+  }),
+  implement(stateReset, {
+    view: stateResetView,
+    run: (invocation, { stateOptions }) =>
       resetTack(stateOptions, { apply: invocation.apply }).pipe(Effect.map(cleanupOutcome)),
-  },
-};
+  }),
+] as const;

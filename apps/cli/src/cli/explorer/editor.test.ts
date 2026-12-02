@@ -4,7 +4,7 @@ import { Effect, FileSystem, Path } from "effect";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { mutateStateFixture, stateOptionsAt } from "#test/support/state-fixture.ts";
 import type { Namespace } from "../../domain/choices/choice-schema.ts";
-import { enableAdapters } from "../../features/reconciliation/agent.ts";
+import { enableAdapters } from "../../features/reconciliation/agent.test-support.ts";
 import { registerSource } from "../../features/sources/source.ts";
 import { SourceLive } from "../../features/sources/source-live.ts";
 import { Git } from "../../services/git.ts";
@@ -57,6 +57,7 @@ const workspace = Effect.fnUntraced(function* (adapters: ReadonlyArray<"claude">
     ...state,
     data: {
       ...state.data,
+      enabledExtensions: ["docs"],
       projects: [{ name: "demo", gitCommonDirectory: path.join(root, "git"), roots: [project] }],
     },
   }));
@@ -335,8 +336,8 @@ it.layer(LiveTestLayer)("explorer editor", (test) => {
       });
       const batch: ReadonlyArray<PendingChange> = [
         {
-          kind: "docs",
-          resource: { sourceRegistrationId: handbook.sourceRegistrationId, name: handbook.name },
+          kind: "attachment",
+          address: handbook,
           attached: true,
         },
         { kind: "choice", address: review, decision: "exclude" },
@@ -361,8 +362,8 @@ it.layer(LiveTestLayer)("explorer editor", (test) => {
       const applied = yield* editor.apply([
         { kind: "choice", address: review, decision: "include" },
         {
-          kind: "docs",
-          resource: { sourceRegistrationId: handbook.sourceRegistrationId, name: "missing" },
+          kind: "attachment",
+          address: { ...handbook, name: "missing" },
           attached: true,
         },
       ]);
@@ -484,6 +485,20 @@ it.layer(LiveTestLayer)("explorer editor", (test) => {
     }).pipe(Effect.provideService(Git, fakeGit("/tmp", []))),
   );
 
+  test.effect("lists no row of an off extension's resources, and keeps the core's", () =>
+    Effect.gen(function* () {
+      const { options, style } = yield* workspace();
+      yield* mutateStateFixture(options, (state) => {
+        const { enabledExtensions: _enabled, ...data } = state.data;
+        return { ...state, data };
+      });
+      const loaded = yield* loadExplorer(options, style, { _tag: "project", projectName: "demo" });
+      const titles = loaded.entries.map((entry) => entry.title);
+      expect(titles).toContain("review");
+      expect(titles).not.toContain("handbook");
+    }).pipe(Effect.provideService(Git, fakeGit("/tmp", []))),
+  );
+
   test.effect("a user editor saves no docs change, which only a project can hold", () =>
     Effect.gen(function* () {
       const { options, editorFor } = yield* workspace();
@@ -491,8 +506,8 @@ it.layer(LiveTestLayer)("explorer editor", (test) => {
       const before = yield* readState(options);
       const applied = yield* editor.apply([
         {
-          kind: "docs",
-          resource: { sourceRegistrationId: handbook.sourceRegistrationId, name: handbook.name },
+          kind: "attachment",
+          address: handbook,
           attached: true,
         },
       ]);
@@ -501,27 +516,44 @@ it.layer(LiveTestLayer)("explorer editor", (test) => {
     }).pipe(Effect.provideService(Git, fakeGit("/tmp", []))),
   );
 
+  test.effect("notes an attached resource its source no longer declares", () =>
+    Effect.gen(function* () {
+      const { fs, path, source, editorFor } = yield* workspace();
+      const { editor, handbook } = yield* editorFor({ _tag: "project", projectName: "demo" });
+      yield* editor.apply([{ kind: "attachment", address: handbook, attached: true }]);
+      yield* fs.remove(path.join(source, "knowledge"), { recursive: true });
+      const preview = yield* editor.preview([]);
+      expect(preview).toContain("Docs mounts:");
+      expect(preview.some((line) => line.startsWith("  note        docs-"))).toBe(true);
+    }).pipe(Effect.provideService(Git, fakeGit("/tmp", []))),
+  );
+
   test.effect("detaches docs and reports a mount it could not place", () =>
     Effect.gen(function* () {
       const { fs, path, project, options, editorFor } = yield* workspace();
       const { editor, handbook } = yield* editorFor({ _tag: "project", projectName: "demo" });
-      const resource = { sourceRegistrationId: handbook.sourceRegistrationId, name: handbook.name };
-      yield* editor.apply([{ kind: "docs", resource, attached: true }]);
+      yield* editor.apply([{ kind: "attachment", address: handbook, attached: true }]);
       const mount =
-        (yield* readState(options)).data.links.find((link) => link.delivery._tag === "docs")
+        (yield* readState(options)).data.links.find((link) => link.delivery._tag === "mount")
           ?.destinationPath ?? "";
       expect(mount.startsWith(path.join(project, ".tack", "docs"))).toBe(true);
 
-      const preview = yield* editor.preview([{ kind: "docs", resource, attached: false }]);
+      const preview = yield* editor.preview([
+        { kind: "attachment", address: handbook, attached: false },
+      ]);
       expect(preview).toContain("  detach  docs source:handbook");
-      const detached = yield* editor.apply([{ kind: "docs", resource, attached: false }]);
+      const detached = yield* editor.apply([
+        { kind: "attachment", address: handbook, attached: false },
+      ]);
       expect(detached.lines).toContain("saved   detach docs handbook");
       expect(yield* fs.exists(mount)).toBe(false);
 
       // Something the operator owns now sits where the mount goes, and Tack leaves it alone.
       yield* fs.makeDirectory(mount, { recursive: true });
       yield* fs.writeFileString(path.join(mount, "mine.md"), "mine\n");
-      const blocked = yield* editor.apply([{ kind: "docs", resource, attached: true }]);
+      const blocked = yield* editor.apply([
+        { kind: "attachment", address: handbook, attached: true },
+      ]);
       expect(blocked.lines).toContain("docs    0 applied, 1 not applied");
       expect(blocked.lines.some((line) => line.startsWith("  blocked "))).toBe(true);
       expect(yield* fs.readFileString(path.join(mount, "mine.md"))).toBe("mine\n");

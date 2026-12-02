@@ -37,12 +37,13 @@ export const expectPartial = (result: TackRun): PublicEnvelope => {
 };
 
 /**
- * Asserts a `source add --apply` registered its source while no agent was enabled: its delivery
- * links nothing, so the run is partial with `no-adapters-enabled` and nothing else.
+ * Asserts a `source add --apply` or `project add --apply` registered its source or project while no
+ * agent was enabled: its delivery links nothing, so the run is partial with `no-adapters-enabled`
+ * and nothing else.
  */
 export const expectRegisteredWithoutAgents = (result: TackRun): PublicEnvelope => {
   const envelope = expectPartial(result);
-  expect(envelope.command).toBe("source add");
+  expect(["source add", "project add"]).toContain(envelope.command);
   expect(envelope.diagnostics.map((diagnostic) => diagnostic.code)).toEqual([
     "no-adapters-enabled",
   ]);

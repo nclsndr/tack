@@ -1,12 +1,12 @@
-import { Schema } from "effect";
-import type { HistoryList, OperatorRunResult } from "../../domain/execution/execution-schema.ts";
+import { type OutcomeBuilders, type OutcomeNotes, type PayloadSchemas } from "@tackup/definitions";
+import { Schema, SchemaAST } from "effect";
 import { statusPayload, type StatusReport } from "../../domain/status/status-schema.ts";
 import {
-  DocsLinkApplicationSchema,
-  DocsLinkPlanSchema,
-  type DocsLinkApplication,
-  type DocsLinkPlan,
-} from "../../domain/docs/docs-schema.ts";
+  MountApplicationSchema,
+  MountPlanSchema,
+  type MountApplication,
+  type MountPlan,
+} from "../../domain/links/mount-schema.ts";
 import { ReconciliationApplyResultSchema } from "../../domain/reconciliation/reconciliation-application-schema.ts";
 import { ReconciliationCommandPlanSchema } from "../../domain/reconciliation/reconciliation-schema.ts";
 import {
@@ -34,18 +34,15 @@ import { compareCodeUnits } from "../../domain/identity/ordering.ts";
 import { sourceLoadsNothing, type SourceListEntry } from "../../features/imports/import-display.ts";
 import type { RemovalPlan, RemovalResult } from "../../domain/reconciliation/removal-schema.ts";
 import type { DoctorReport } from "../../domain/doctor/doctor-schema.ts";
-import type { DocsIconLookup } from "../../features/reader/icon-lookup.ts";
-import type { ReaderSearch } from "../../features/reader/search.ts";
-import type { DocsList } from "../../features/docs/docs.ts";
 import type { ChoiceAddressCandidates, SetChoiceResult } from "../../features/choices/choice.ts";
 import type { SelectableAddress } from "../../domain/sources/catalog-schema.ts";
-import {
-  commandDeclarations,
-  type DeclaredPayload,
-  type PayloadSlot,
-} from "../commands/declarations.ts";
-import { commandLine } from "./command-line.ts";
+import { commandDeclarations, type PayloadSlot, payloadSlots } from "../commands/declarations.ts";
+import { extensionNeedText, type ExtensionNeed } from "../../domain/extensions/extension-need.ts";
 import { partialCauseDiagnostic } from "./partial-causes.ts";
+import type { pickInclude } from "../commands/pick.ts";
+import type { profileList } from "../commands/profiles.ts";
+import type { projectList } from "../commands/projects.ts";
+import type { sourceList } from "../commands/sources.ts";
 import type { PublicDiagnosticSchema, PublicOutcome } from "./public-outcome.ts";
 
 type Diagnostic = typeof PublicDiagnosticSchema.Type;
@@ -67,51 +64,73 @@ export const appliedOutcome = (applied: unknown): PublicOutcome => ({
   diagnostics: [],
 });
 
-/** A payload schema whose `kind` literal names the response family and leads the payload. */
-type KindedPayloadSchema = { readonly fields: { readonly kind: Schema.Literal<string> } };
+/** The `kind` literal that leads a payload schema, or `undefined` for a schema without one. */
+const kindOf = (schema: PayloadSchemas[PayloadSlot]): string | undefined => {
+  const kind =
+    schema !== undefined && "fields" in schema ? Object(schema.fields)["kind"] : undefined;
+  return Schema.isSchema(kind) && SchemaAST.isLiteral(kind.ast)
+    ? String(kind.ast.literal)
+    : undefined;
+};
 
-type Declarations = typeof commandDeclarations;
-
-/** The commands that declare, for one slot, a schema led by a `kind` literal. */
-type KindedTag<Slot extends PayloadSlot> = {
-  readonly [Tag in keyof Declarations]: Declarations[Tag] extends {
-    readonly [K in Slot]: KindedPayloadSchema;
-  }
-    ? Tag
-    : never;
-}[keyof Declarations];
-
-/** The declarations of each slot, seen only through their kinded schema for that slot. */
-const kindedDeclarations: {
-  readonly [Slot in PayloadSlot]: {
-    readonly [Tag in KindedTag<Slot>]: { readonly [K in Slot]: KindedPayloadSchema };
+/**
+ * The outcome of the slots a run reports: each slot led by its schema's `kind`, when it has one. A
+ * failure classifies the outcome and leads its diagnostics; otherwise a warning makes it partial,
+ * unless the notes say it does not.
+ */
+const reportOutcome = (
+  payloads: PayloadSchemas,
+  slots: { readonly [Slot in PayloadSlot]?: object },
+  notes: OutcomeNotes = {},
+): PublicOutcome => {
+  const warnings = notes.warnings ?? [];
+  const { failure } = notes;
+  return {
+    classification:
+      failure?.classification ??
+      (warnings.length === 0 || notes.partial === false ? "success" : "partial"),
+    diagnostics: [
+      ...(failure === undefined ? [] : [{ ...failure, severity: "error" as const }]),
+      ...warnings.map((warning) => ({ ...warning, severity: "warning" as const })),
+    ],
+    ...Object.fromEntries(
+      payloadSlots.flatMap((slot) => {
+        const fields = slots[slot];
+        const kind = kindOf(payloads[slot]);
+        return fields === undefined
+          ? []
+          : [[slot, toJson(kind === undefined ? fields : { kind, ...fields })]];
+      }),
+    ),
   };
-} = { result: commandDeclarations, plan: commandDeclarations, applied: commandDeclarations };
+};
 
-/** What a producer returns for a declared slot: every field but the `kind` the schema adds. */
-type PayloadFields<Tag extends KindedTag<Slot>, Slot extends PayloadSlot> = Omit<
-  DeclaredPayload<Tag, Slot>,
-  "kind"
->;
-
-/** The payload of one command's slot, led by the `kind` of the schema its declaration names. */
-const payloadAs = <Slot extends PayloadSlot, Tag extends KindedTag<Slot>>(
-  tag: Tag,
-  slot: Slot,
-  fields: PayloadFields<Tag, Slot>,
-) => ({ kind: kindedDeclarations[slot][tag][slot].fields.kind.literal, ...fields });
-
-/** A successful read-only observation whose payload follows the command's declared schema. */
-export const resultAs =
-  <Tag extends KindedTag<"result">>(tag: Tag) =>
-  (result: PayloadFields<Tag, "result">): PublicOutcome =>
-    resultOutcome(payloadAs(tag, "result", result));
-
-/** A successful immediate mutation whose payload follows the command's declared schema. */
-export const appliedAs =
-  <Tag extends KindedTag<"applied">>(tag: Tag) =>
-  (applied: PayloadFields<Tag, "applied">): PublicOutcome =>
-    appliedOutcome(payloadAs(tag, "applied", applied));
+/**
+ * The outcome builders of a built command: one per slot its spec declares, which fills that slot
+ * with the fields it is given, led by the schema's `kind`, and `report` for several slots at once.
+ */
+export const outcomeBuildersOf = <P extends PayloadSchemas>(
+  payloads: P,
+): OutcomeBuilders<P, PublicOutcome> =>
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- One builder per declared slot, and `report`, which is what `OutcomeBuilders` lists.
+  Object.fromEntries([
+    ...payloadSlots.flatMap((slot) =>
+      payloads[slot] === undefined
+        ? []
+        : [
+            [
+              slot,
+              (fields: object, notes?: OutcomeNotes) =>
+                reportOutcome(payloads, { [slot]: fields }, notes),
+            ],
+          ],
+    ),
+    [
+      "report",
+      (slots: { readonly [Slot in PayloadSlot]?: object }, notes?: OutcomeNotes) =>
+        reportOutcome(payloads, slots, notes),
+    ],
+  ]) as OutcomeBuilders<P, PublicOutcome>;
 
 /**
  * Presents a persisted choice. A choice whose address the catalog lacks is still kept, since a
@@ -119,26 +138,27 @@ export const appliedAs =
  * the catalog addresses the operator probably meant.
  */
 export const choiceSetOutcome = (
-  tag: "pick-include" | "pick-exclude",
+  outcome: Pick<OutcomeBuilders<typeof pickInclude.payloads, PublicOutcome>, "applied">,
   applied: SetChoiceResult,
   candidates: ReadonlyArray<SelectableAddress> | undefined,
-): PublicOutcome => ({
-  ...appliedAs(tag)(applied),
-  diagnostics:
-    candidates === undefined
-      ? []
-      : [
-          {
-            code: "choice-address-not-in-catalog",
-            details: toJson({
-              candidates,
-              subject: { address: applied.choice.address },
-            } satisfies ChoiceAddressCandidates),
-            message: "The chosen address is not in the current catalog; check it for a typo.",
-            severity: "warning",
-          },
-        ],
-});
+): PublicOutcome =>
+  outcome.applied(applied, {
+    // The choice is kept, so the run succeeds with the warning.
+    partial: false,
+    warnings:
+      candidates === undefined
+        ? []
+        : [
+            {
+              code: "choice-address-not-in-catalog",
+              details: toJson({
+                candidates,
+                subject: { address: applied.choice.address },
+              } satisfies ChoiceAddressCandidates),
+              message: "The chosen address is not in the current catalog; check it for a typo.",
+            },
+          ],
+  });
 
 /** Reports `partial` with the given warnings when any are present, and success otherwise. */
 const partialWhen = (
@@ -185,19 +205,19 @@ export const removalOutcome = (
 const strict = { onExcessProperty: "error" } as const;
 const validCommandPlan = Schema.decodeUnknownSync(ReconciliationCommandPlanSchema, strict);
 const validApplyResult = Schema.decodeUnknownSync(ReconciliationApplyResultSchema, strict);
-const validDocsPlan = Schema.decodeUnknownSync(DocsLinkPlanSchema, strict);
-const validDocsApplication = Schema.decodeUnknownSync(DocsLinkApplicationSchema, strict);
+const validMountPlan = Schema.decodeUnknownSync(MountPlanSchema, strict);
+const validMountApplication = Schema.decodeUnknownSync(MountApplicationSchema, strict);
 
 /**
  * The warnings of one project's docs mounts. They come from the applied result when there is one,
  * since application can meet new conflicts.
  */
 const docsWarnings = (
-  plan: DocsLinkPlan,
-  applied: DocsLinkApplication | undefined,
+  plan: MountPlan,
+  applied: MountApplication | undefined,
 ): ReadonlyArray<Omit<Diagnostic, "severity">> => {
   const report = applied ?? plan;
-  const subject = (action: DocsLinkPlan["actions"][number]) =>
+  const subject = (action: MountPlan["actions"][number]) =>
     toJson({
       subject: {
         resource: action.evidence.resource,
@@ -233,14 +253,14 @@ const docsWarnings = (
   ];
 };
 
-/** The docs mounts of the synced projects whose removal is owed, as both payloads carry them. */
-const docsPendingField = (plan: SyncPlan) =>
-  plan.docsPendingRemovals.length === 0 ? {} : { docsPendingRemovals: plan.docsPendingRemovals };
+/** The mounts of the synced projects whose removal is owed, as both payloads carry them. */
+const pendingField = (plan: SyncPlan) =>
+  plan.pendingRemovals.length === 0 ? {} : { pendingRemovals: plan.pendingRemovals };
 
-/** What applying a sync did to agent links and docs mounts, as its payload publishes it. */
+/** What applying a sync did to agent links and mounts, as its payload publishes it. */
 const applicationOf = (applied: SyncApplication) => ({
   resources: applied.resources === undefined ? null : validApplyResult(applied.resources),
-  docs: applied.docs.map((docs) => validDocsApplication(docs)),
+  mounts: applied.mounts.map((mounts) => validMountApplication(mounts)),
 });
 
 /**
@@ -254,7 +274,7 @@ export const syncWarnings = ({
   readonly plan: SyncPlan;
   readonly applied?: SyncApplication;
 }) => {
-  const docs = applied === undefined ? undefined : applicationOf(applied).docs;
+  const mounts = applied === undefined ? undefined : applicationOf(applied).mounts;
   return [
     ...[
       ...(plan.resources?.causes ?? []),
@@ -262,11 +282,11 @@ export const syncWarnings = ({
         ? []
         : reconciliationApplicationCauses(applied.resources)),
     ].map(partialCauseDiagnostic),
-    ...plan.docs.flatMap((entry, index) => docsWarnings(validDocsPlan(entry), docs?.[index])),
-    ...plan.docsPendingRemovals.map((pending) =>
+    ...plan.mounts.flatMap((entry, index) => docsWarnings(validMountPlan(entry), mounts?.[index])),
+    ...plan.pendingRemovals.map((pending) =>
       partialCauseDiagnostic({
         code: "pending-removal",
-        subject: { cause: pending.cause, destinationPath: pending.evidence.destinationPath },
+        subject: { cause: pending.cause, destinationPath: pending.destinationPath },
       }),
     ),
   ];
@@ -274,7 +294,7 @@ export const syncWarnings = ({
 
 /**
  * The public payload of a sync preview: the agent-link part with the selection it was planned for,
- * one docs part per project, and the owed docs removals.
+ * one mount plan per owner and project, and the owed mount removals.
  */
 export const syncPlanPayload = (plan: SyncPlan, options: SyncOptions | undefined) =>
   ({
@@ -283,18 +303,18 @@ export const syncPlanPayload = (plan: SyncPlan, options: SyncOptions | undefined
       plan.resources === undefined
         ? null
         : validCommandPlan({ ...plan.resources.plan, selection: plan.resources.selection }),
-    docs: plan.docs.map((docs) => validDocsPlan(docs)),
-    ...docsPendingField(plan),
+    mounts: plan.mounts.map((mounts) => validMountPlan(mounts)),
+    ...pendingField(plan),
     ...(plan.sourcesSkills.length === 0 ? {} : { sourcesSkills: plan.sourcesSkills }),
     ...(options === undefined ? {} : { options }),
   }) satisfies typeof SyncPlanSchema.Type;
 
-/** The public payload of what applying a sync plan did, with the docs removals still owed. */
+/** The public payload of what applying a sync plan did, with the mount removals still owed. */
 export const syncApplicationPayload = (plan: SyncPlan, applied: SyncApplication) =>
   ({
     kind: SyncApplicationSchema.fields.kind.literal,
     ...applicationOf(applied),
-    ...docsPendingField(plan),
+    ...pendingField(plan),
   }) satisfies typeof SyncApplicationSchema.Type;
 
 /** Presents a sync preview or application, partial with one warning per `syncWarnings` cause. */
@@ -324,11 +344,12 @@ export const profileApplyOutcome = ({
     plan.sync?.resources?.plan.units.some(
       (unit) => unit.summary.conflict + unit.summary.blocked > 0,
     ) === true ||
-    plan.sync?.docs.some((docs) => docs.complete === false) === true ||
+    plan.sync?.mounts.some((mounts) => mounts.complete === false) === true ||
     applied?.resources?.units.some((unit) =>
       unit.actions.some((action) => action._tag !== "applied"),
     ) === true ||
-    applied?.docs.some((docs) => docs.actions.some((action) => action._tag !== "applied")) === true;
+    applied?.mounts.some((mounts) => mounts.actions.some((action) => action._tag !== "applied")) ===
+      true;
   return {
     classification: plan.refused ? "domain" : incomplete ? "partial" : "success",
     diagnostics: [],
@@ -338,32 +359,6 @@ export const profileApplyOutcome = ({
 };
 
 /** The setup gap an empty project reports, with the step that closes it. */
-const setupWarning = (setup: { readonly message: string; readonly next: string }) => ({
-  code: "docs-setup-incomplete",
-  details: { next: setup.next },
-  message: `${setup.message} Next: ${setup.next}`,
-});
-
-/**
- * Presents a docs list, partial when the setup is empty or any attached resource or document is
- * unavailable.
- */
-export const docsListOutcome = (result: DocsList): PublicOutcome => ({
-  ...partialWhen([
-    ...(result.setup === undefined ? [] : [setupWarning(result.setup)]),
-    ...(result.issues.length === 0
-      ? []
-      : [
-          {
-            code: "docs-partial",
-            details: { issues: result.issues.length },
-            message: "Some attached docs resources or documents are unavailable.",
-          },
-        ]),
-  ]),
-  result: toJson(payloadAs("docs-list", "result", result)),
-});
-
 const validCatalogReport = Schema.decodeUnknownSync(commandDeclarations.catalog.result, strict);
 
 /**
@@ -393,39 +388,46 @@ export const catalogOutcome = (candidate: unknown): PublicOutcome => {
  * Presents source inspection, partial when health or label issues need attention, or when a source
  * loads nothing because every declaration has a problem.
  */
-export const sourcesOutcome = (sources: ReadonlyArray<SourceListEntry>): PublicOutcome => ({
-  ...partialWhen([
-    ...sourceCauses(
-      sources.flatMap((source) => (source.status === "unhealthy" ? [source] : [])),
-    ).map(partialCauseDiagnostic),
-    ...sources.flatMap((source) =>
-      sourceLoadsNothing(source)
-        ? [
-            {
-              code: "source-loads-nothing",
-              details: { sourceRegistrationId: source.registration.id },
-              message: `${source.registration.canonicalPath} loads nothing: every declaration has a problem and finds no resource. tack check on the source shows what to fix.`,
-            },
-          ]
-        : [],
-    ),
-    ...sources.flatMap((source) =>
-      (source.labelIssues ?? []).map((issue) => ({
-        code: issue.code,
-        details: { sourceRegistrationId: source.registration.id },
-        message: issue.message,
-      })),
-    ),
-  ]),
-  result: toJson(payloadAs("source-list", "result", { sources })),
-});
+export const sourcesOutcome = (
+  outcome: OutcomeBuilders<typeof sourceList.payloads, PublicOutcome>,
+  sources: ReadonlyArray<SourceListEntry>,
+): PublicOutcome =>
+  outcome.result(
+    { sources },
+    {
+      warnings: [
+        ...sourceCauses(
+          sources.flatMap((source) => (source.status === "unhealthy" ? [source] : [])),
+        ).map(partialCauseDiagnostic),
+        ...sources.flatMap((source) =>
+          sourceLoadsNothing(source)
+            ? [
+                {
+                  code: "source-loads-nothing",
+                  details: { sourceRegistrationId: source.registration.id },
+                  message: `${source.registration.canonicalPath} loads nothing: every declaration has a problem and finds no resource. tack check on the source shows what to fix.`,
+                },
+              ]
+            : [],
+        ),
+        ...sources.flatMap((source) =>
+          (source.labelIssues ?? []).map((issue) => ({
+            code: issue.code,
+            details: { sourceRegistrationId: source.registration.id },
+            message: issue.message,
+          })),
+        ),
+      ],
+    },
+  );
 
 /** Presents the declared profiles, partial with one warning per broken declaration. */
 export const profileListOutcome = (
-  list: PayloadFields<"profile-list", "result">,
-): PublicOutcome => ({
-  ...partialWhen(
-    list.findings.map((finding) => ({
+  outcome: OutcomeBuilders<typeof profileList.payloads, PublicOutcome>,
+  list: Omit<(typeof profileList.payloads.result)["Type"], "kind">,
+): PublicOutcome =>
+  outcome.result(list, {
+    warnings: list.findings.map((finding) => ({
       code: finding.code,
       details: {
         file: finding.file,
@@ -433,18 +435,20 @@ export const profileListOutcome = (
       },
       message: `${finding.message} ${finding.remedy}`,
     })),
-  ),
-  result: toJson(payloadAs("profile-list", "result", list)),
-});
+  });
 
 /**
  * Presents project inspection, partial with one warning per removing project, unhealthy anchor,
  * and missing, unhealthy or removing root, as `status` reports them.
  */
-export const projectsOutcome = (projects: ReadonlyArray<ProjectInspection>): PublicOutcome => ({
-  ...partialWhen(projects.flatMap(projectInspectionCauses).map(partialCauseDiagnostic)),
-  result: toJson(payloadAs("project-list", "result", { projects })),
-});
+export const projectsOutcome = (
+  outcome: OutcomeBuilders<typeof projectList.payloads, PublicOutcome>,
+  projects: ReadonlyArray<ProjectInspection>,
+): PublicOutcome =>
+  outcome.result(
+    { projects },
+    { warnings: projects.flatMap(projectInspectionCauses).map(partialCauseDiagnostic) },
+  );
 
 /** Presents status, partial with one warning per unhealthy, unresolved or unreconciled cause. */
 export const statusOutcome = (report: StatusReport): PublicOutcome => ({
@@ -523,60 +527,6 @@ export const withOutsidePendingDiagnostic = (
   };
 };
 
-/** Presents docs search, partial when the setup is empty or any resource or document is unavailable. */
-export const docsSearchOutcome = (result: ReaderSearch): PublicOutcome => ({
-  ...partialWhen(
-    result.complete === true
-      ? []
-      : result.setup === undefined
-        ? [
-            {
-              code: "reader-incomplete",
-              message:
-                "Some attached docs resources or documents are unavailable; search covers everything that loaded.",
-            },
-          ]
-        : [setupWarning(result.setup)],
-  ),
-  result: toJson(payloadAs("docs-search", "result", result)),
-});
-
-/** Presents one script run; a failed run keeps its run-outcome code and its full result. */
-export const scriptRunOutcome = (result: OperatorRunResult): PublicOutcome => ({
-  classification: result.outcome.classification,
-  diagnostics:
-    result.outcome.classification === "success"
-      ? []
-      : [
-          {
-            code: result.outcome.code,
-            message: result.outcome.message,
-            severity: "error",
-            details: {
-              stage: result.outcome.stage,
-              ...(result.outcome.details === undefined ? {} : { outcome: result.outcome.details }),
-            },
-          },
-        ],
-  result: toJson(payloadAs("script-run", "result", result)),
-});
-
-/** Presents one history page, partial when some retained records could not be read. */
-export const historyListOutcome = (list: HistoryList): PublicOutcome => ({
-  ...partialWhen(
-    list.issues.length > 0
-      ? [
-          {
-            code: "history-partial",
-            details: { skipped: list.issues.length },
-            message: "Some retained run records could not be read; see the result issues.",
-          },
-        ]
-      : [],
-  ),
-  result: toJson(payloadAs("script-history-list", "result", list)),
-});
-
 /**
  * Presents the health report. A warning or a skip is a normal finding and succeeds; any failed
  * check is a domain failure that still carries the complete report and one error per failed check.
@@ -596,18 +546,32 @@ export const doctorOutcome = (candidate: DoctorReport): PublicOutcome => {
   };
 };
 
-/** The docs icon lookup: a warning when the word matches nothing. */
-export const docsIconsOutcome = (lookup: DocsIconLookup): PublicOutcome => ({
-  classification: "success",
-  diagnostics:
-    lookup.count === 0 && lookup.query !== undefined
-      ? [
-          {
-            code: "docs-icons-none",
-            message: `No docs icon matches "${lookup.query}". Names say what an icon draws, so search for that (flask, not research), or run \`${commandLine("docs-icons")}\` without a word to list them all.`,
-            severity: "warning",
-          },
-        ]
-      : [],
-  result: toJson(payloadAs("docs-icons", "result", lookup)),
-});
+/**
+ * Adds one `extension-needed` diagnostic per need to an outcome, without changing its
+ * classification: a need never makes a command partial. `details` holds the extension, the sources,
+ * the kinds and the command that turns it on, as argv.
+ */
+export const withExtensionNeeds = (
+  outcome: PublicOutcome,
+  needs: ReadonlyArray<ExtensionNeed>,
+  severity: "info" | "warning" = "warning",
+): PublicOutcome =>
+  needs.length === 0
+    ? outcome
+    : {
+        ...outcome,
+        diagnostics: [
+          ...outcome.diagnostics,
+          ...needs.map((need) => ({
+            code: "extension-needed",
+            details: {
+              extension: need.extension,
+              sources: [...need.sources],
+              kinds: [...need.kinds],
+              next: ["tack", "extension", "enable", need.extension],
+            },
+            message: extensionNeedText(need),
+            severity,
+          })),
+        ],
+      };

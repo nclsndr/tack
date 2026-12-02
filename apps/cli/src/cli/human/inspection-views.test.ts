@@ -1,7 +1,13 @@
+import { docsListOutcome } from "@tackup/extension-docs/commands";
+import { docsList } from "@tackup/definitions";
+import { outcomeBuildersOf } from "../envelope/outcomes.ts";
+import { projectList } from "../commands/projects.ts";
+import { sourceList } from "../commands/sources.ts";
 import { fakeGit } from "#test/support/fake-git.ts";
 import { write } from "#test/support/source-tree.ts";
 import { beforeAll, describe, expect, it } from "@effect/vitest";
-import { Effect, FileSystem, Path, Record } from "effect";
+import { Effect, FileSystem, Path, Record, Schema } from "effect";
+import { ExtensionListPayloadSchema } from "../../features/extensions/extensions.ts";
 import {
   expectViewContract,
   flat,
@@ -9,12 +15,12 @@ import {
   renderView,
   styleOf,
 } from "./human.test-support.ts";
-import { inspectionViews } from "./inspection-views.ts";
 import { renderDedicated } from "./render.ts";
+import { views } from "#test/support/views.ts";
 import { commandNameOf } from "../commands/index.ts";
 import { createPublicEnvelope, type PublicEnvelope } from "../envelope/public-outcome.ts";
 import {
-  docsListOutcome,
+  appliedOutcome,
   projectsOutcome,
   resultOutcome,
   sourcesOutcome,
@@ -77,18 +83,25 @@ const capture = Effect.gen(function* () {
   yield* record("sourceInspectEmpty", "source");
   yield* record("choiceListEmpty", "pick");
   yield* record("adapterListEmpty", "adapter");
+  yield* record("extensionListEmpty", "extension");
+  yield* record("extensionEnable", "extension", "enable", "docs");
+  yield* record("extensionEnableAgain", "extension", "enable", "docs");
+  yield* invoke("extension", "enable", "scripts");
+  yield* record("extensionList", "extension");
+  yield* record("extensionDisable", "extension", "disable", "docs");
+  yield* invoke("extension", "enable", "docs");
   yield* record("projectInspectEmpty", "project");
   yield* record("docsListNoProject", "docs", "--project", "nope");
   yield* invoke("source", "add", handbook, "--apply");
   yield* invoke("source", "add", guide, "--apply");
   yield* invoke("source", "add", broken, "--apply");
-  yield* invoke("project", "add", "workspace", "--repository-cwd", directory("project"));
+  yield* invoke("project", "add", "workspace", "--repository-cwd", directory("project"), "--apply");
   yield* record("projectInspect", "project");
   yield* invoke("pick", "include", "handbook:review", "--project", "workspace");
   yield* invoke("pick", "exclude", "guide:review", "--user");
   yield* record("choiceListAll", "pick");
   yield* record("choiceListProject", "pick", "--project", "workspace");
-  yield* invoke("adapter", "enable", "cursor", "codex");
+  yield* invoke("adapter", "enable", "cursor", "codex", "--apply");
   yield* record("adapterList", "adapter");
   yield* record("docsListNone", "docs", "--project", "workspace");
   yield* record("docsTargetNone", "docs", "target", "--project", "workspace");
@@ -122,7 +135,7 @@ const envelopeOf = (name: string): PublicEnvelope => {
   return envelope;
 };
 
-const render = (envelope: PublicEnvelope, width = 80) => renderView(envelope, { width });
+const render = (envelope: PublicEnvelope, width = 80) => renderView(envelope, { width, views });
 
 /** The output with each line break and the indentation after it removed, so wrapped paths rejoin. */
 const joined = (output: string) => output.replace(/\n */g, "");
@@ -134,6 +147,11 @@ const capturedNames = [
   "sourceInspectEmpty",
   "choiceListEmpty",
   "adapterListEmpty",
+  "extensionListEmpty",
+  "extensionEnable",
+  "extensionEnableAgain",
+  "extensionList",
+  "extensionDisable",
   "projectInspectEmpty",
   "docsListNoProject",
   "projectInspect",
@@ -165,7 +183,7 @@ describe("captured envelopes", () => {
     for (const name of capturedNames) {
       const envelope = envelopeOf(name);
       expect(render(envelope).startsWith(`tack ${envelope.command}`), name).toBe(true);
-      expectViewContract(envelope);
+      expectViewContract(envelope, { views });
     }
   });
 
@@ -214,7 +232,7 @@ describe("source", () => {
     const problem = { code: "declaration-path-missing", message: "The folder is missing." };
     const envelope = createPublicEnvelope(
       "source",
-      sourcesOutcome([
+      sourcesOutcome(outcomeBuildersOf(sourceList.payloads), [
         {
           declarations: [{ ...declaration, resources: 2, problems: [problem] }],
           registration: healthy,
@@ -255,7 +273,7 @@ describe("source", () => {
     };
     const envelope = createPublicEnvelope(
       "source",
-      sourcesOutcome([
+      sourcesOutcome(outcomeBuildersOf(sourceList.payloads), [
         { declarations: [], registration, status: "healthy" },
         {
           issue: {
@@ -318,7 +336,7 @@ describe("project", () => {
   it("shows removing projects, handoff roots and removal intent", () => {
     const envelope = createPublicEnvelope(
       "project",
-      projectsOutcome([
+      projectsOutcome(outcomeBuildersOf(projectList.payloads), [
         {
           anchor: { path: "/repo/.git", status: "healthy" },
           project: {
@@ -444,6 +462,117 @@ describe("adapter", () => {
   });
 });
 
+describe("extension", () => {
+  it("lists both extensions off, with the package docs needs, and offers to enable the first", () => {
+    const output = render(envelopeOf("extensionListEmpty"), wide);
+    expect(linesOf(output)[0]).toBe("tack extension · 0 of 2 enabled · ✓ success");
+    expect(output).toMatch(
+      /off\s+docs\s+attach, mount, search and serve documentation · @tackup\/docs included/,
+    );
+    expect(output).toMatch(/off\s+scripts\s+run the scripts sources declare\n/);
+    expect(output).toMatch(/needed by\s+no registered source/);
+    expect(output).toMatch(/commands\s+docs, docs attach/);
+    expect(output).toMatch(/skills\s+author-tack-scripts/);
+    expect(hintsIn(output)).toEqual(["tack extension enable docs"]);
+  });
+
+  it.each([
+    [{ name: "@tackup/docs", state: "missing" }, "@tackup/docs not installed"],
+    [{ name: "@tackup/docs", state: "installed", version: "0.4.0" }, "@tackup/docs 0.4.0"],
+  ])("names what a package run finds of the docs package: %o", (payloadPackage, text) => {
+    const envelope = envelopeOf("extensionListEmpty");
+    const result = Schema.decodeUnknownSync(ExtensionListPayloadSchema)(envelope.result);
+    const [docs, ...rest] = result.extensions;
+    const output = render(
+      { ...envelope, result: { ...result, extensions: [{ ...docs, payloadPackage }, ...rest] } },
+      wide,
+    );
+    expect(output).toContain(`documentation · ${text}\n`);
+  });
+
+  it("leaves a refused enable to the failure view", () => {
+    const envelope = envelopeOf("extensionEnable");
+    const output = render({ ...envelope, status: "failure", applied: null });
+    expect(output).not.toContain("is now on");
+  });
+
+  it("points at status once every extension is on", () => {
+    const output = render(envelopeOf("extensionList"));
+    expect(linesOf(output)[0]).toBe("tack extension · 2 of 2 enabled · ✓ success");
+    expect(output).toMatch(/on\s+scripts/);
+    expect(hintsIn(output)).toEqual(["tack status"]);
+  });
+
+  it.each([
+    ["extensionEnable", "The docs extension is now on for this machine.", ["tack extension"]],
+    [
+      "extensionEnableAgain",
+      "The docs extension was already on; nothing changed.",
+      ["tack extension"],
+    ],
+    ["extensionDisable", "The docs extension is now off for this machine.", ["tack extension"]],
+  ])("says what %s changed", (name, sentence, hints) => {
+    const output = render(envelopeOf(name));
+    expect(output).toContain(sentence);
+    expect(hintsIn(output)).toEqual(hints);
+  });
+
+  it("says that disabling keeps the extension's other links and data", () => {
+    expect(joined(render(envelopeOf("extensionDisable")))).toContain(
+      "Its data stays; tack extension enable docs uses it again.",
+    );
+    expect(render(envelopeOf("extensionEnable"))).not.toContain("Its data stays");
+  });
+
+  it("names a switch's kept mounts, its failed removals and the syncs its projects need", () => {
+    const change = {
+      kind: "extension-change",
+      extensions: ["docs"],
+      changed: ["docs"],
+      enabledExtensions: [],
+    } as const;
+    const shown = (fields: object) =>
+      render(createPublicEnvelope("extension disable", appliedOutcome({ ...change, ...fields })));
+    const kept = shown({ kept: ["/app/.tack/docs/a/handbook"] });
+    expect(kept).toContain("Kept\n  /app/.tack/docs/a/handbook");
+    expect(joined(kept)).toContain("Its mounts and data stay");
+    expect(hintsIn(shown({ projects: ["app"] }))).toContain("tack sync --project app");
+    expect(hintsIn(shown({ projects: ["app", "web"] }))).toContain("tack sync --all");
+    const failed = shown({
+      changed: [],
+      enabledExtensions: ["docs"],
+      failures: [{ path: "/home/ada/.claude/skills/use-tack-docs", message: "denied" }],
+    });
+    expect(joined(failed)).toContain(
+      "The docs extension is still on: 1 link of the built-in skills",
+    );
+    expect(hintsIn(failed)).toContain("tack extension disable docs");
+    const enabling = (fields: object) =>
+      render(
+        createPublicEnvelope(
+          "extension enable",
+          appliedOutcome({ ...change, changed: [], enabledExtensions: ["docs"], ...fields }),
+        ),
+      );
+    expect(joined(enabling({ linked: ["/home/ada/.claude/skills/use-tack-docs"] }))).toContain(
+      "The docs extension was already on. Its built-in skills are linked",
+    );
+    const missing = enabling({
+      failures: [{ path: "/home/ada/.claude/skills/use-tack-docs", message: "denied" }],
+    });
+    expect(joined(missing)).toContain("Not linked: 1 link of the built-in skills.");
+    expect(hintsIn(missing)).toContain("tack extension enable docs");
+    const both = shown({ extensions: ["docs", "scripts"], changed: ["docs", "scripts"] });
+    expect(joined(both)).toContain("The docs and scripts extensions are now off");
+    expect(joined(both)).toContain(
+      "Their data stays; tack extension enable docs scripts uses it again.",
+    );
+    expect(
+      joined(enabling({ extensions: ["docs", "scripts"], enabledExtensions: ["docs", "scripts"] })),
+    ).toContain("The docs and scripts extensions were already on; nothing changed.");
+  });
+});
+
 describe("docs", () => {
   it("reports no attachments", () => {
     const output = render(envelopeOf("docsListNone"));
@@ -523,7 +652,10 @@ describe("docs", () => {
       ],
       settings: { defaultWritingResource: resource, destination: "docs/mounts" },
     };
-    const envelope = createPublicEnvelope("docs", docsListOutcome(payload));
+    const envelope = createPublicEnvelope(
+      "docs",
+      docsListOutcome(outcomeBuildersOf(docsList.payloads), payload),
+    );
     const output = render(envelope);
     expect(output).toMatch(/destination\s+docs\/mounts/);
     expect(flat(output)).toContain("reader config (file) /src/reader.yaml");
@@ -551,8 +683,11 @@ describe("docs", () => {
       resources: [],
       settings: {},
     };
-    const envelope = createPublicEnvelope("docs", docsListOutcome(payload));
-    expectViewContract(envelope);
+    const envelope = createPublicEnvelope(
+      "docs",
+      docsListOutcome(outcomeBuildersOf(docsList.payloads), payload),
+    );
+    expectViewContract(envelope, { views });
     for (const width of [40, 80, 120])
       expect(render(envelope, width)).toContain("登録されたソース");
   });
@@ -604,11 +739,11 @@ describe("docs target", () => {
 
 describe("undecodable payloads", () => {
   it("returns undefined so the generic view is used", () => {
-    for (const tag of Record.keys(inspectionViews)) {
+    for (const tag of ["source-list", "project-list", "pick-list"] as const) {
       const command = commandNameOf(tag);
       for (const payload of [{ unexpected: true }, [], null]) {
         const envelope = createPublicEnvelope(command, resultOutcome(payload));
-        expect(renderDedicated(envelope, styleOf(), inspectionViews), command).toBeUndefined();
+        expect(renderDedicated(envelope, styleOf(), views), command).toBeUndefined();
         expect(render(envelope)).toContain(`tack ${command}`);
       }
     }

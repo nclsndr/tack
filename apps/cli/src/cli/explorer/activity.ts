@@ -1,7 +1,7 @@
 import { isBuiltinSkill } from "../../domain/choices/builtin.ts";
 import { choiceNamespaceIdentity, type Namespace } from "../../domain/choices/choice-schema.ts";
 import type { InitialSelectionDecision } from "../../domain/choices/selection.ts";
-import { docsResourceIdentity } from "../../domain/docs/docs-schema.ts";
+import { attachedTo, attachmentOwner, type ExplorerSlots, isAttachedIn } from "./attachments.ts";
 import { resolveContextSelection } from "../../domain/profiles/profile-application.ts";
 import {
   catalogSelectableEntries,
@@ -9,7 +9,6 @@ import {
   type Catalog,
   type ResourceAddress,
 } from "../../domain/sources/catalog-schema.ts";
-import { docsSettingsFor } from "../../domain/state/state-intent.ts";
 import type { State } from "../../domain/state/state-schema.ts";
 import { sourceQualifier } from "../../features/sources/resource-reference.ts";
 
@@ -110,6 +109,7 @@ const selectionActivity = (
   state: State,
   catalog: Catalog,
   namespace: Namespace,
+  slots: ExplorerSlots,
 ): DestinationActivity => {
   const { selection, resolution, application } = resolveContextSelection(
     state,
@@ -155,24 +155,14 @@ const selectionActivity = (
     return [identity, { active, reason }];
   });
   const attachments =
-    namespace._tag === "project"
-      ? new Set(
-          (docsSettingsFor(state, namespace.projectName)?.attachments ?? []).map((resource) =>
-            docsResourceIdentity(resource),
-          ),
-        )
-      : undefined;
-  const docs =
+    namespace._tag === "project" ? attachedTo(slots, state, namespace.projectName) : undefined;
+  const attachable =
     attachments === undefined
       ? []
       : catalog.entries.flatMap((entry): ReadonlyArray<[string, ExplorerActivity]> => {
-          if (entry.address.kind !== "docs") return [];
-          const attached = attachments.has(
-            docsResourceIdentity({
-              sourceRegistrationId: entry.address.sourceRegistrationId,
-              name: entry.address.name,
-            }),
-          );
+          const owner = attachmentOwner(entry.address.kind);
+          if (owner === undefined) return [];
+          const attached = isAttachedIn(attachments, owner, entry.address);
           return [
             [
               resourceAddressIdentity(entry.address),
@@ -188,7 +178,7 @@ const selectionActivity = (
       : {
           fixedBy: profileLabel(catalog, application.sourceRegistrationId, application.profileName),
         }),
-    activities: new Map([...resources, ...docs]),
+    activities: new Map([...resources, ...attachable]),
   };
 };
 
@@ -257,13 +247,14 @@ export const explorerActivity = (
   state: State,
   catalog: Catalog,
   profiles: ReadonlyArray<DeclaredProfile>,
+  slots: ExplorerSlots,
 ): ReadonlyArray<DestinationActivity> => {
-  const user = selectionActivity(state, catalog, { _tag: "user" });
+  const user = selectionActivity(state, catalog, { _tag: "user" }, slots);
   return [
     user,
     ...state.data.projects.map((project) =>
       withUserReach(
-        selectionActivity(state, catalog, { _tag: "project", projectName: project.name }),
+        selectionActivity(state, catalog, { _tag: "project", projectName: project.name }, slots),
         user,
       ),
     ),

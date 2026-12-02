@@ -6,7 +6,7 @@ The section tells agents in a new clone or worktree of the repository to link it
 
 Offer it once per project, after its first sync. It is the user's file: show the exact text, say what a yes means, and write it only on yes. Show the change after you write it. Never commit it. Worker mode: write it only when your instructions say so; otherwise list it in your report.
 
-A yes is the user's standing approval for the section's commands (`tack project refresh --apply`, `tack project add` for a new clone, `tack sync --apply`) for this project only. Agents in a new checkout then run them without asking. Everything else still needs the user.
+A yes is the user's standing approval for the section's commands (`tack project refresh --apply`, `tack project add --apply` for a new clone, `tack sync --apply`) for this project only. Agents in a new checkout then run them without asking. Everything else still needs the user.
 
 ## Which file
 
@@ -27,11 +27,11 @@ Write exactly this, with `PROJECT` replaced by the project name:
 
 ## Tack
 
-This repository's agent skills and docs come from Tack (project `PROJECT`). Before you work in a
+This repository's agent skills come from Tack (project `PROJECT`). Before you work in a
 new clone or worktree, load the `prepare-tack-checkout` skill. Without it, run from the
 repository root: `tack project refresh --apply`, then `tack sync` and `tack sync --apply`. In a
-clone Tack does not know, run `tack project add PROJECT` first. If `tack` is missing, tell the
-user: it installs with `npm install --global @tackup/cli`.
+clone Tack does not know, run `tack project add PROJECT --apply` instead: it registers and links
+the clone. If `tack` is missing, tell the user: it installs with `npm install --global @tackup/cli`.
 <!-- /tack-block -->
 ```
 

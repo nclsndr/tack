@@ -11,7 +11,7 @@ import {
   styleOf,
   testHome,
 } from "./human.test-support.ts";
-import { importViews } from "./import-views.ts";
+import { views as importViews } from "#test/support/views.ts";
 import { renderDedicated } from "./render.ts";
 import { ImportError } from "../../features/imports/import-error.ts";
 import type {

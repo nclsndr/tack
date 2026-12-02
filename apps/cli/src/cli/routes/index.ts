@@ -1,51 +1,71 @@
-import { adapterRoutes } from "./adapter.ts";
-import { checkRoutes } from "./check.ts";
+import { adapterCommands } from "./adapter.ts";
+import { extensionCommands } from "./extension.ts";
+import { catalogCommand } from "./catalog.ts";
+import { checkCommand } from "./check.ts";
 import type { Invocation } from "../commands/index.ts";
-import { discoveryRoutes } from "./discovery.ts";
-import { docsRoutes } from "./docs.ts";
-import { docsReaderRoutes } from "./docs-reader.ts";
-import { doctorRoutes } from "./doctor.ts";
-import { exploreRoutes } from "./explore.ts";
-import { guideRoutes } from "./guide.ts";
-import { importRoutes } from "./imports.ts";
-import { initRoutes } from "./init.ts";
-import { pickRoutes } from "./pick.ts";
-import { profileRoutes } from "./profiles.ts";
-import { projectRoutes } from "./projects.ts";
-import type { RoutesFor } from "./route.ts";
-import { scriptRoutes } from "./script.ts";
-import { sourceRoutes } from "./sources.ts";
-import { stateRoutes } from "./state.ts";
-import { statusRoutes } from "./status.ts";
-import { syncRoutes } from "./sync.ts";
-import { typesRoutes } from "./types.ts";
-import { upgradeRoutes } from "./upgrade.ts";
+import { flagRequestCommands } from "./discovery.ts";
+import { doctorCommand } from "./doctor.ts";
+import { exploreCommand } from "./explore.ts";
+import { guideCommand } from "./guide.ts";
+import { importCommands } from "./imports.ts";
+import { initCommand } from "./init.ts";
+import { pickCommands } from "./pick.ts";
+import { profileCommands } from "./profiles.ts";
+import { projectCommands } from "./projects.ts";
+import type { AnySpec } from "@tackup/definitions";
+import type { LoadedExtension } from "../envelope/loaded-extensions.ts";
+import { fromExtension, type RoutesFor, routesOf, viewsOf } from "./route.ts";
+import { viewKit } from "../human/view-kit.ts";
+import type { HumanViews } from "../human/human-view.ts";
+import { sourceCommands } from "./sources.ts";
+import { stateCommands } from "./state.ts";
+import { statusCommand } from "./status.ts";
+import { syncCommand } from "./sync.ts";
+import { upgradeCommands } from "./upgrade.ts";
 
 export { PublicExit, type Route } from "./route.ts";
 
 /**
- * Exactly one route per invocation kind. Envelope command names come from the command
- * declarations in `cli/commands/declarations.ts`, not from routes.
+ * The core commands built with the command builder, in the order of `commandSpecs`: each pairs its
+ * spec with its run and its view.
  */
-export const routes: RoutesFor<Invocation["_tag"]> = {
-  ...adapterRoutes,
-  ...checkRoutes,
-  ...discoveryRoutes,
-  ...docsRoutes,
-  ...docsReaderRoutes,
-  ...doctorRoutes,
-  ...exploreRoutes,
-  ...guideRoutes,
-  ...importRoutes,
-  ...initRoutes,
-  ...pickRoutes,
-  ...profileRoutes,
-  ...projectRoutes,
-  ...scriptRoutes,
-  ...sourceRoutes,
-  ...stateRoutes,
-  ...statusRoutes,
-  ...syncRoutes,
-  ...typesRoutes,
-  ...upgradeRoutes,
+const coreCommands = [
+  ...adapterCommands,
+  ...extensionCommands,
+  guideCommand,
+  checkCommand,
+  doctorCommand,
+  catalogCommand,
+  ...upgradeCommands,
+  statusCommand,
+  ...pickCommands,
+  ...importCommands,
+  ...sourceCommands,
+  ...projectCommands,
+  ...stateCommands,
+  ...profileCommands,
+  exploreCommand,
+  syncCommand,
+  initCommand,
+] as const;
+
+/**
+ * Exactly one route and one view per invocation kind of the core and of the loaded extensions:
+ * the commands' and the flag requests'. A command of an extension that is off never reaches a
+ * route: the parser refuses it first. Envelope command names come from the command declarations in
+ * `cli/commands/declarations.ts`, not from routes.
+ */
+export const assembled = (extensions: ReadonlyArray<LoadedExtension>) => {
+  const commands = [
+    ...coreCommands,
+    ...flagRequestCommands,
+    ...extensions.flatMap((extension) =>
+      extension.commands(viewKit).map((command) => fromExtension<AnySpec>(command)),
+    ),
+  ];
+  return {
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Each loaded extension adds the routes of its own tags; an off extension's tags are never routed.
+    routes: routesOf(commands) as RoutesFor<Invocation["_tag"]>,
+    views: viewsOf(commands) satisfies HumanViews,
+  };
 };

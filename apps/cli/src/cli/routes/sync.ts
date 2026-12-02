@@ -1,3 +1,4 @@
+import { syncFlagEntries, type SyncFlags } from "@tackup/definitions";
 import { Effect } from "effect";
 import { agentLinkFolders } from "../../domain/agents/agent-layout.ts";
 import { readInvocationSnapshot } from "../../features/snapshot/command-snapshot.ts";
@@ -6,8 +7,17 @@ import type { SyncOptions } from "../../domain/reconciliation/sync-schema.ts";
 import type { ReconcilePlanningRequest } from "../commands/model.ts";
 import { runSyncCommand } from "../../features/reconciliation/sync-command.ts";
 import type { StateOptions } from "../../services/state-store.ts";
-import { syncOutcome } from "../envelope/outcomes.ts";
-import { cwdOrCurrent, type RoutesFor, onlyUserOrAllSelector } from "./route.ts";
+import { readExtensionNeeds } from "../../features/extensions/extensions.ts";
+import { syncOutcome, withExtensionNeeds } from "../envelope/outcomes.ts";
+import { sync as syncSpec } from "../commands/sync.ts";
+import { renderSync } from "../human/sync.ts";
+import { cwdOrCurrent, implement } from "./route.ts";
+
+/** The flags of extensions a sync request gives. */
+const givenFlags = (request: SyncFlags): Pick<SyncOptions, keyof SyncFlags> =>
+  Object.fromEntries(
+    syncFlagEntries.flatMap(([key]) => (request[key] === true ? [[key, true]] : [])),
+  );
 
 /** The narrowing flags a sync request carries, or none when it gave no such flag. */
 const syncOptionsOf = (request: ReconcilePlanningRequest) => {
@@ -15,7 +25,7 @@ const syncOptionsOf = (request: ReconcilePlanningRequest) => {
   const options = {
     ...(adapters.length === 0 ? {} : { adapters }),
     ...(request.includeOptional ? { includeOptional: true as const } : {}),
-    ...(request.noDocs ? { noDocs: true as const } : {}),
+    ...givenFlags(request),
     ...(request.requiredCapability === undefined
       ? {}
       : { requiredCapability: request.requiredCapability }),
@@ -58,6 +68,13 @@ export const afterSync = (stateOptions: StateOptions, applied: boolean) =>
 /* v8 ignore stop -- @preserve */
 
 const sync = (stateOptions: StateOptions, request: ReconcilePlanningRequest, apply: boolean) =>
+  Effect.gen(function* () {
+    const outcome = yield* syncOf(stateOptions, request, apply);
+    // A sync changes no switch and no source, so the snapshot it leaves serves the needs.
+    return withExtensionNeeds(outcome, yield* readExtensionNeeds(stateOptions));
+  });
+
+const syncOf = (stateOptions: StateOptions, request: ReconcilePlanningRequest, apply: boolean) =>
   cwdOrCurrent(request.cwd).pipe(
     Effect.flatMap((cwd) =>
       runSyncCommand(stateOptions, {
@@ -67,7 +84,7 @@ const sync = (stateOptions: StateOptions, request: ReconcilePlanningRequest, app
         apply,
         cwd,
         includeOptional: request.includeOptional,
-        noDocs: request.noDocs,
+        ...givenFlags(request),
         ...(request.requiredCapability === undefined
           ? {}
           : { requiredCapability: request.requiredCapability }),
@@ -79,10 +96,8 @@ const sync = (stateOptions: StateOptions, request: ReconcilePlanningRequest, app
     Effect.map((execution) => syncOutcome(execution, syncOptionsOf(request))),
   );
 
-/** Preview, then apply, the selected links and docs mounts. */
-export const syncRoutes: RoutesFor<"sync"> = {
-  sync: {
-    needsHome: onlyUserOrAllSelector,
-    run: (invocation, stateOptions) => sync(stateOptions, invocation, invocation.apply),
-  },
-};
+/** `tack sync`: preview, then apply, the selected links and docs mounts. */
+export const syncCommand = implement(syncSpec, {
+  view: renderSync,
+  run: (invocation, { stateOptions }) => sync(stateOptions, invocation, invocation.apply),
+});

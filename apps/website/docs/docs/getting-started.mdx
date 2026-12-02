@@ -105,14 +105,14 @@ link it into.
 
 ## 3. Link them into a project
 
-From inside the project's repository, register it, preview the plan, then apply it. `project add`
-registers the project at once and writes no link; `tack project remove app` undoes it.
+From inside the project's repository, preview the project, then apply it. `tack project add app`
+writes nothing: it shows the registration and every link its `--apply` makes. `--apply` registers
+the project and links your skills into it; `tack project remove app` undoes both.
 
 ```sh
 cd ~/code/app
 tack project add app
-tack sync --project app
-tack sync --project app --apply
+tack project add app --apply
 ```
 
 Each link points back to your file:

@@ -20,7 +20,7 @@ const world = Effect.gen(function* () {
   yield* fs.makeDirectory(project, { recursive: true });
   const state = ["--state-dir", path.join(root, "state")];
   yield* runHost({ args: [...state, "state", "init"], git: brokenGit });
-  const words = [...state, "project", "add", "demo", "--repository-cwd", project];
+  const words = [...state, "project", "add", "demo", "--repository-cwd", project, "--apply"];
   return { words };
 });
 

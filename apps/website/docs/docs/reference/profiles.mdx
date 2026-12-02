@@ -41,8 +41,9 @@ profile files. A source whose name another source shares has no reference until 
 
 `tack profile apply SOURCE:PROFILE --project PROJECT --target-root ROOT` applies a profile; repeat
 `--target-root` for every root of the project. The preview writes nothing; `--apply` records the
-exact intent, then links. A project that already has intent or links Tack made needs `--force`,
-also after an empty or incomplete application. `--force` never allows partial roots, unsafe parent
+exact intent, then links. A project that already has intent needs `--force`: picks, docs
+settings, mounts, a removal still owed or an earlier application, also an empty or incomplete one.
+The links its computed defaults made do not count. `--force` never allows partial roots, unsafe parent
 links or replacing content Tack did not make. For a user target, give the matching home with
 `--target-home` and an explicit state directory inside that home.
 

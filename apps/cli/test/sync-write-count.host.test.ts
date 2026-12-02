@@ -4,6 +4,7 @@ import { Effect, FileSystem, Path } from "effect";
 import { type GitService } from "../src/services/git.ts";
 import { readState } from "../src/services/state-store.ts";
 import { runHost } from "#test/support/host-runner.ts";
+import { enableAdapters } from "../src/features/reconciliation/agent.test-support.ts";
 import { LiveTestLayer, provideTestFileSystem } from "#test/support/live-test-layer.ts";
 import { stateOptionsAt } from "#test/support/state-fixture.ts";
 
@@ -69,10 +70,13 @@ const fixture = (skillCount: number, withDocs = false) =>
         return { output: stdout, stateWrites };
       });
     yield* tack(["state", "init"]);
+    const enabled = yield* tack(["extension", "enable", "docs"], homeDirectory);
+    expect(JSON.parse(enabled.output)).toMatchObject({ status: "success" });
     // Registered before any agent or project, so its delivery links nothing yet.
     yield* tack(["source", "add", source, "--apply"], homeDirectory);
-    yield* tack(["adapter", "enable", "claude"]);
-    yield* tack(["project", "add", "p1", "--repository-cwd", projectRoot]);
+    // Registered before any agent too, so the sync of the project links nothing yet either.
+    yield* tack(["project", "add", "p1", "--repository-cwd", projectRoot, "--apply"]);
+    yield* enableAdapters(stateOptionsAt(stateDirectory, homeDirectory), ["claude"]);
     if (withDocs) yield* tack(["docs", "attach", "handbook", "--project", "p1"]);
     return { homeDirectory, stateDirectory, tack };
   });
@@ -117,7 +121,7 @@ it.layer(LiveTestLayer)("a mixed sync of agent links and docs mounts", (mixedIt)
 
           const state = yield* readState(stateOptionsAt(stateDirectory, homeDirectory));
           expect(state.data.journal).toBeUndefined();
-          expect(state.data.links.filter((link) => link.delivery._tag === "docs")).toHaveLength(1);
+          expect(state.data.links.filter((link) => link.delivery._tag === "mount")).toHaveLength(1);
           expect(
             state.data.links.filter((link) => link.delivery._tag === "agent").length,
           ).toBeGreaterThanOrEqual(20);

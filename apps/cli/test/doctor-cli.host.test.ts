@@ -43,7 +43,7 @@ it.layer(LiveTestLayer)("doctor", (doctorIt) => {
     () =>
       withTackWorld((fixture) =>
         Effect.gen(function* () {
-          expectSuccess(yield* hostTack(fixture, ["adapter", "enable", "codex"]));
+          expectSuccess(yield* hostTack(fixture, ["adapter", "enable", "codex", "--apply"]));
           expectSuccess(yield* hostTack(fixture, ["sync", "--project", "workspace", "--apply"]));
           expectSuccess(yield* hostTack(fixture, ["sync", "--user", "--apply"]));
           const before = yield* snapshot(fixture);
@@ -229,7 +229,7 @@ it.layer(LiveTestLayer)("doctor", (doctorIt) => {
       Effect.gen(function* () {
         const fileSystem = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
-        expectSuccess(yield* hostTack(fixture, ["adapter", "enable", "codex"]));
+        expectSuccess(yield* hostTack(fixture, ["adapter", "enable", "codex", "--apply"]));
         expectSuccess(yield* hostTack(fixture, ["sync", "--project", "workspace", "--apply"]));
         expectSuccess(yield* hostTack(fixture, ["sync", "--user", "--apply"]));
         const link = path.join(fixture.primaryRoot, ".agents", "skills", "valid");

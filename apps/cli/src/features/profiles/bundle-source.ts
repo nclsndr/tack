@@ -16,7 +16,7 @@ import {
   sourceFolderPath,
   type SourceDeclaration,
 } from "../../domain/sources/source-schema.ts";
-import { marksSourceEdge } from "@tackup/reader/source-edges";
+import { marksSourceEdge } from "@tackup/definitions/source-edges";
 import type { BundleContent } from "../../domain/bundles/bundle-schema.ts";
 import { bundleDigest } from "../../domain/bundles/bundle-codec.ts";
 import type { ProfilePlanFinding } from "../../domain/profiles/profile-schema.ts";

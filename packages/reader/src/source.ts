@@ -4,12 +4,12 @@ import { basename, dirname, extname, isAbsolute, relative, resolve, sep } from "
 import type { Root, RootContent } from "mdast";
 import type { MdxJsxFlowElement } from "mdast-util-mdx-jsx";
 import { parse as parseYaml } from "yaml";
-import { z } from "zod";
+import { Result, Schema } from "effect";
 import { ReaderConfigurationError } from "./config.ts";
 import { globMatcher } from "./host.ts";
 import { authoredTree } from "./parsed-source.ts";
 import { readerFile } from "./reader-files.ts";
-import { docsWalkSkips, marksSourceEdge } from "./source-edges.ts";
+import { docsWalkSkips, marksSourceEdge } from "@tackup/definitions/source-edges";
 import { treeFences } from "./figures/tree-fences.ts";
 import type {
   CopyInput,
@@ -22,20 +22,27 @@ import type {
   SourceReference,
 } from "./types.ts";
 
-const metadataSchema = z.strictObject({
-  title: z.string().trim().min(1),
-  type: z.string().min(1).optional(),
-  status: z.string().min(1).optional(),
-  tags: z.array(z.string().min(1)).optional(),
-  layout: z.string().min(1).optional(),
-});
-const optionalMetadataSchema = z.object({
-  title: z.string().trim().min(1).optional(),
-  type: z.string().min(1).optional(),
-  status: z.string().min(1).optional(),
-  tags: z.array(z.string().min(1)).optional(),
-  layout: z.string().min(1).optional(),
-});
+const named = Schema.String.check(Schema.isMinLength(1));
+const metadataFields = {
+  type: Schema.optional(named),
+  status: Schema.optional(named),
+  tags: Schema.optional(Schema.mutable(Schema.Array(named))),
+  layout: Schema.optional(named),
+};
+const titleField = Schema.Trim.check(Schema.isMinLength(1));
+/** Frontmatter that must name its title; an unknown key refuses the document. */
+const decodeMetadata = Schema.decodeUnknownResult(
+  Schema.Struct({ title: titleField, ...metadataFields }),
+  {
+    errors: "all",
+    onExcessProperty: "error",
+  },
+);
+/** Frontmatter whose title may come from the first heading; unknown keys are ignored. */
+const decodeOptionalMetadata = Schema.decodeUnknownResult(
+  Schema.Struct({ title: Schema.optional(titleField), ...metadataFields }),
+  { errors: "all" },
+);
 const blockTypes = [
   "blockquote",
   "code",
@@ -242,26 +249,25 @@ export function analyzeDocument(
       `${absolute}: invalid frontmatter: ${error instanceof Error ? error.message : String(error)}`,
     );
   }
-  const metadata =
-    (options.requireTitle ?? true)
-      ? metadataSchema.safeParse(value)
-      : optionalMetadataSchema.safeParse(value);
-  if (metadata.success === false) {
+  const decoded =
+    (options.requireTitle ?? true) ? decodeMetadata(value) : decodeOptionalMetadata(value);
+  if (Result.isFailure(decoded) === true) {
     throw new ReaderConfigurationError(
-      `${absolute}: document frontmatter requires a title and valid metadata: ${metadata.error.message}`,
+      `${absolute}: document frontmatter requires a title and valid metadata: ${decoded.failure.message}`,
     );
   }
+  const metadata = decoded.success;
   const firstHeading = parsed.tree.children.find((node) => node.type === "heading");
   const title =
-    metadata.data.title ??
+    metadata.title ??
     (firstHeading === undefined ? "" : readableNode(firstHeading).trim()) ??
     basename(absolute, extname(absolute));
   const normalized: DocumentMetadata = {
     title: title.length === 0 ? basename(absolute, extname(absolute)) : title,
-    ...(metadata.data.type === undefined ? {} : { type: metadata.data.type }),
-    ...(metadata.data.status === undefined ? {} : { status: metadata.data.status }),
-    ...(metadata.data.layout === undefined ? {} : { layout: metadata.data.layout }),
-    tags: metadata.data.tags ?? [],
+    ...(metadata.type === undefined ? {} : { type: metadata.type }),
+    ...(metadata.status === undefined ? {} : { status: metadata.status }),
+    ...(metadata.layout === undefined ? {} : { layout: metadata.layout }),
+    tags: metadata.tags ?? [],
   };
   return {
     id: absolute,

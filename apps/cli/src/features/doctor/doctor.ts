@@ -1,7 +1,8 @@
+import { filledSlots } from "../slots/extension-slots.ts";
+import { extensionsCheck } from "../extensions/extensions.ts";
 import { profileDefinitionsCheck } from "./profile-definitions.ts";
 import { skipNote } from "../../domain/profiles/profile-delivery.ts";
 import { Effect, Path } from "effect";
-import { listScriptHistory } from "../execution/execution.ts";
 import { runStatus } from "../status/status.ts";
 import { currentVersionReport } from "../../version.ts";
 import { stateFormat } from "../../domain/state/state-format.ts";
@@ -13,16 +14,15 @@ import { observeImportsDisplay } from "../imports/import-display.ts";
 import { observeCheckout } from "../projects/checkout.ts";
 import {
   adaptersCheck,
-  docsCheck,
   identityChecks,
   importsCheck,
   type GitProbe,
   linksCheck,
   projectsCheck,
-  skippedCheck,
   sourcesCheck,
 } from "./doctor-observations.ts";
 import type { DoctorCheck, DoctorReport } from "../../domain/doctor/doctor-schema.ts";
+import { skippedCheck } from "../../domain/doctor/doctor-checks.ts";
 
 /** Carries `--state-dir` into a suggested command when the operator chose the state directory. */
 const withStateDirectory = (stateOptions: StateOptions, argv: ReadonlyArray<string>) => {
@@ -89,24 +89,11 @@ const stateCheck = Effect.fnUntraced(function* (stateOptions: StateOptions) {
     });
   // A corrupt or unreadable document fails here: the report cannot be trusted, so it is not partial.
   yield* readInvocationSnapshot(stateOptions);
-  const history = yield* listScriptHistory(stateOptions, { limit: 1 });
-  return probe(
-    stateDirectory,
-    true,
-    history.issues.length === 0
-      ? {
-          id: "state",
-          outcome: "ok",
-          message: `State format ${found.format ?? "unknown"} at ${stateDirectory} is readable.`,
-        }
-      : {
-          id: "state",
-          outcome: "warning",
-          message: `${history.issues.length} retained script run record${history.issues.length === 1 ? "" : "s"} could not be read.`,
-          subjects: history.issues.map(({ path }) => path),
-          next: withStateDirectory(stateOptions, ["tack", "script", "history"]),
-        },
-  );
+  return probe(stateDirectory, true, {
+    id: "state",
+    outcome: "ok",
+    message: `State format ${found.format ?? "unknown"} at ${stateDirectory} is readable.`,
+  });
 });
 
 /**
@@ -171,7 +158,11 @@ export const runDoctor = Effect.fn("doctor.runDoctor")(function* (
           ...identityChecks(status, nextWith),
           projectsCheck(status, yield* observeCheckout(snapshot.state, cwd), nextWith),
           linksCheck(status, nextWith),
-          yield* docsCheck(stateOptions, status, nextWith),
+          ...(yield* Effect.forEach(
+            yield* filledSlots(snapshot.state.data.enabledExtensions, "doctorChecks"),
+            ({ fill }) => fill(stateOptions, status, nextWith),
+          )).flat(),
+          yield* extensionsCheck(stateOptions, nextWith),
         ];
       })
     : [
@@ -183,7 +174,7 @@ export const runDoctor = Effect.fn("doctor.runDoctor")(function* (
         skippedCheck("unregistered-dependency-source", unreadable),
         skippedCheck("projects", unreadable),
         skippedCheck("links", unreadable),
-        skippedCheck("docs", unreadable),
+        skippedCheck("extensions", unreadable),
       ];
   const checks = [release, state.check, ...rest];
   const count = (outcome: DoctorCheck["outcome"]) =>

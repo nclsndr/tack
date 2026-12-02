@@ -1,10 +1,22 @@
+import { defineCommand, defineGroup, type HelpRow } from "@tackup/definitions";
 import { Effect } from "effect";
-import { Argument, Command, Flag } from "effect/cli";
+import { Argument, Flag } from "effect/cli";
 import { selectableKinds } from "../../domain/resources/kinds.ts";
-import { listAlias } from "./list-alias.ts";
+import {
+  ChoiceChangePayloadSchema,
+  ChoiceListPayloadSchema,
+  ChoiceRemovalPayloadSchema,
+} from "../../features/choices/choice.ts";
 import { optionalFlag } from "./flag-utils.ts";
-import { handle } from "./invocation-receiver.ts";
+import { inspectListRow } from "./help-rows.ts";
 import { namespaceFrom, projectFlag, userFlag } from "./target-selector.ts";
+
+/** The `pick` group: its parent owns the namespace selector its commands share. */
+const pickGroup = defineGroup({
+  name: "pick",
+  owner: "core",
+  shared: { projectName: projectFlag, user: userFlag },
+});
 
 /** A single resource reference and a kind only when kinds share a name. */
 const resourceAddress = {
@@ -14,83 +26,100 @@ const resourceAddress = {
   kind: optionalFlag(Flag.Literals("kind", selectableKinds), "Narrow a name shared by kinds"),
 };
 
-/** The `pick` parent owns the namespace selector its subcommands share. */
-const pickRoot = Command.make("pick").pipe(
-  Command.withSharedFlags({ projectName: projectFlag, user: userFlag }),
-);
+/** The row `pick include`, `pick exclude` and `pick remove` share. */
+const changeRow: HelpRow = {
+  group: "select-and-deliver",
+  usage: "pick include|exclude|remove <reference>",
+  summary: "choose a resource for one target; built-in skills are locked",
+};
 
-const choiceSetCommand = (decision: "include" | "exclude") =>
-  Command.make(
-    decision,
-    {
-      ...resourceAddress,
-    },
-    handle(
-      decision === "include" ? "pick-include" : "pick-exclude",
-      Effect.fnUntraced(function* ({ kind, reference }) {
-        const { projectName, user } = yield* pickRoot;
-        const namespace = yield* namespaceFrom({ projectName, user }, true);
-        return {
-          _tag: decision === "include" ? "pick-include" : "pick-exclude",
-          reference,
-          ...(kind === undefined ? {} : { kind }),
-          namespace,
-        };
-      }),
-    ),
-  ).pipe(
-    Command.withDescription(
-      "Persist one include or exclude choice in exactly one namespace: --project or --user; built-in skills are locked",
-    ),
-    Command.withExamples([{ command: `tack pick ${decision} review --project demo` }]),
+/** The request of a command that changes one choice in exactly one namespace. */
+const choiceRequest = ({
+  reference,
+  kind,
+  projectName,
+  user,
+}: {
+  readonly reference: string;
+  readonly kind: (typeof selectableKinds)[number] | undefined;
+  readonly projectName: string | undefined;
+  readonly user: boolean;
+}) =>
+  namespaceFrom({ projectName, user }, true).pipe(
+    Effect.map((namespace) => ({ reference, ...(kind === undefined ? {} : { kind }), namespace })),
   );
-const choiceRemoveCommand = Command.make(
-  "remove",
-  resourceAddress,
-  handle(
-    "pick-remove",
-    Effect.fnUntraced(function* ({ kind, reference }) {
-      const { projectName, user } = yield* pickRoot;
-      const namespace = yield* namespaceFrom({ projectName, user }, true);
-      return {
-        _tag: "pick-remove",
-        reference,
-        ...(kind === undefined ? {} : { kind }),
-        namespace,
-      };
-    }),
-  ),
-).pipe(
-  Command.withDescription(
-    "Remove one persisted choice from exactly one namespace: --project or --user; built-in skills are locked",
-  ),
-  Command.withExamples([{ command: "tack pick remove review --user" }]),
-);
-const listPicks = handle(
-  "pick-list",
-  Effect.fnUntraced(function* ({
-    projectName,
-    user,
-  }: {
-    readonly projectName: string | undefined;
-    readonly user: boolean;
-  }) {
-    const namespace = yield* namespaceFrom({ projectName, user }, false);
-    return { _tag: "pick-list", ...(namespace === undefined ? {} : { namespace }) };
-  }),
-);
 
-/** Lists persisted choices in every namespace, or only in `--project` or `--user`. */
-export const pickCommand = pickRoot.pipe(
-  Command.withHandler(listPicks),
-  Command.withSubcommands([
-    choiceSetCommand("include"),
-    choiceSetCommand("exclude"),
-    choiceRemoveCommand,
-    listAlias({}, () => pickRoot.pipe(Effect.flatMap(listPicks))),
-  ]),
-  Command.withDescription(
-    "List persisted choices in every namespace, or only in --project or --user; include, exclude and remove change them",
-  ),
-  Command.withExamples([{ command: "tack pick" }, { command: "tack pick --project demo" }]),
-);
+const setDescription =
+  "Persist one include or exclude choice in exactly one namespace: --project or --user; built-in skills are locked";
+
+/** `tack pick`: persisted choices in every namespace, or only in `--project` or `--user`. */
+export const pickList = defineCommand({
+  tag: "pick-list",
+  owner: "core",
+  group: pickGroup,
+  grammar: {},
+  decode: ({ projectName, user }) =>
+    namespaceFrom({ projectName, user }, false).pipe(
+      Effect.map((namespace) => (namespace === undefined ? {} : { namespace })),
+    ),
+  writes: "nothing",
+  payloads: { result: ChoiceListPayloadSchema },
+  help: {
+    row: inspectListRow,
+    description:
+      "List persisted choices in every namespace, or only in --project or --user; include, exclude and remove change them",
+    examples: [{ command: "tack pick" }, { command: "tack pick --project demo" }],
+  },
+});
+
+/** `tack pick include`: choose a resource for one namespace. */
+export const pickInclude = defineCommand({
+  tag: "pick-include",
+  owner: "core",
+  group: pickGroup,
+  grammar: resourceAddress,
+  decode: choiceRequest,
+  operands: { reference: "selectable" },
+  writes: "intent",
+  payloads: { applied: ChoiceChangePayloadSchema },
+  help: {
+    row: changeRow,
+    description: setDescription,
+    examples: [{ command: "tack pick include review --project demo" }],
+  },
+});
+
+/** `tack pick exclude`: keep a resource out of one namespace. */
+export const pickExclude = defineCommand({
+  tag: "pick-exclude",
+  owner: "core",
+  group: pickGroup,
+  grammar: resourceAddress,
+  decode: choiceRequest,
+  operands: { reference: "selectable" },
+  writes: "intent",
+  payloads: { applied: ChoiceChangePayloadSchema },
+  help: {
+    row: changeRow,
+    description: setDescription,
+    examples: [{ command: "tack pick exclude review --project demo" }],
+  },
+});
+
+/** `tack pick remove`: forget one persisted choice. */
+export const pickRemove = defineCommand({
+  tag: "pick-remove",
+  owner: "core",
+  group: pickGroup,
+  grammar: resourceAddress,
+  decode: choiceRequest,
+  operands: { reference: "selectable" },
+  writes: "intent",
+  payloads: { applied: ChoiceRemovalPayloadSchema },
+  help: {
+    row: changeRow,
+    description:
+      "Remove one persisted choice from exactly one namespace: --project or --user; built-in skills are locked",
+    examples: [{ command: "tack pick remove review --user" }],
+  },
+});

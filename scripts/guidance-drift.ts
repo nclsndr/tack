@@ -37,6 +37,21 @@ const allowed: ReadonlyArray<{
       "The pending-removal diagnostic lists the namespaces that own removals: a different sense.",
   },
   {
+    file: /(^|\/)(automation\.mdx|decisions\.md)$/,
+    line: /`owner`|owner-tagged|per owner and project/,
+    reason: "A link's owner field names the extension that asked for the link: a different sense.",
+  },
+  {
+    file: /^command contracts$/,
+    line: /"owner"|mount plan of each owner/,
+    reason: "A mount's owner is the extension that asked for the link: a different sense.",
+  },
+  {
+    file: /(^|\/)CONTEXT\.md$/,
+    line: /\bextension\b|its owner mounts/,
+    reason: "A link's owner is the extension that asked for the link: a different sense.",
+  },
+  {
     file: /(^|\/)CONTEXT\.md$/,
     line: /^_Avoid_: /,
     reason: "The glossary lists the retired owner, and `source owner`, as terms to avoid.",
@@ -68,7 +83,14 @@ export type CommandContract = {
 const rootFlags: ReadonlyArray<string> = ["json", "state-dir", "help", "version"];
 
 /** The bare read parents that also accept `list` and `ls`, as the selection reference documents. */
-const listAliasParents: ReadonlyArray<string> = ["source", "project", "pick", "adapter", "docs"];
+const listAliasParents: ReadonlyArray<string> = [
+  "source",
+  "project",
+  "pick",
+  "adapter",
+  "extension",
+  "docs",
+];
 
 /** Reports whether a word stands for a value the reader supplies, such as `PROJECT` or `<command>`. */
 const isPlaceholder = (word: string): boolean => /^[<A-Z]|\.\.\./.test(word);

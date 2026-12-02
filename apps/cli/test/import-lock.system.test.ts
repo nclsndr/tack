@@ -92,9 +92,9 @@ it("a held writer lock refuses import add --apply and import remove --apply and 
 it("sync --apply started during an import apply is refused as busy, then plans against the final folder and tack.yaml", async () => {
   const world = await makeSystemWorld({ commits: [commit] });
   await addProject(world, "demo");
-  expect((await world.json(["adapter", "enable", "codex"])).envelope.classification).toBe(
-    "success",
-  );
+  expect(
+    (await world.json(["adapter", "enable", "codex", "--apply"])).envelope.classification,
+  ).toBe("success");
   // The shim pauses the fetch, so the apply holds the writer lock for a known stretch of time.
   const shim = await makeGitShim(world.root, "slow", 4);
   const importing = world.json(addPdf, { env: shim.env });

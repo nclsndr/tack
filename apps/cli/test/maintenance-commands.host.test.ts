@@ -8,6 +8,7 @@ import { readState } from "../src/services/state-store.ts";
 import { StatusPayloadSchema } from "../src/domain/status/status-schema.ts";
 import { decodeEnvelope, expectPartial, expectSuccess } from "#test/support/envelope.ts";
 import { hostTack, withTackWorld } from "#test/support/tack-world.ts";
+import { enableAdapters } from "../src/features/reconciliation/agent.test-support.ts";
 
 const adapterDestination = (adapter: "codex" | "cursor", projectRoot: string, path: Path.Path) =>
   path.join(projectRoot, adapter === "codex" ? ".agents" : ".cursor", "skills", "valid");
@@ -27,7 +28,7 @@ it.layer(LiveTestLayer)("maintenance commands", (maintenanceIt) => {
         Effect.gen(function* () {
           const fileSystem = yield* FileSystem.FileSystem;
           const path = yield* Path.Path;
-          expectSuccess(yield* hostTack(fixture, ["adapter", "enable", "cursor", "codex"]));
+          yield* enableAdapters(fixture.options, ["cursor", "codex"]);
           expectSuccess(yield* hostTack(fixture, reconcileProject(["--apply"])));
           const codexDestination = adapterDestination("codex", fixture.primaryRoot, path);
           const cursorDestination = adapterDestination("cursor", fixture.primaryRoot, path);
@@ -81,7 +82,7 @@ it.layer(LiveTestLayer)("maintenance commands", (maintenanceIt) => {
           const fileSystem = yield* FileSystem.FileSystem;
           const path = yield* Path.Path;
           const outside = fixture.homeDirectory;
-          expectSuccess(yield* hostTack(fixture, ["adapter", "enable", "cursor", "codex"]));
+          yield* enableAdapters(fixture.options, ["cursor", "codex"]);
           expectSuccess(yield* hostTack(fixture, reconcileProject(["--apply"])));
           const cursorDestination = adapterDestination("cursor", fixture.primaryRoot, path);
           expect(yield* fileSystem.exists(cursorDestination)).toBe(true);
@@ -120,7 +121,7 @@ it.layer(LiveTestLayer)("maintenance commands", (maintenanceIt) => {
             path.join(fixture.sourceDirectory, "tack.yaml"),
             "version: 1\nname: source\nskills:\n  - path: skills\ncommands:\n  - path: commands\n",
           );
-          expectSuccess(yield* hostTack(fixture, ["adapter", "enable", "cursor"]));
+          yield* enableAdapters(fixture.options, ["cursor"]);
           expectSuccess(yield* hostTack(fixture, reconcileProject(["--apply"])));
           const commandDestination = path.join(
             fixture.primaryRoot,
@@ -156,7 +157,7 @@ it.layer(LiveTestLayer)("maintenance commands", (maintenanceIt) => {
         Effect.gen(function* () {
           const fileSystem = yield* FileSystem.FileSystem;
           const path = yield* Path.Path;
-          expectSuccess(yield* hostTack(fixture, ["adapter", "enable", "cursor", "codex"]));
+          yield* enableAdapters(fixture.options, ["cursor", "codex"]);
           expectSuccess(yield* hostTack(fixture, reconcileProject(["--apply"])));
           const codexDestination = adapterDestination("codex", fixture.primaryRoot, path);
           const cursorDestination = adapterDestination("cursor", fixture.primaryRoot, path);
@@ -222,7 +223,7 @@ it.layer(LiveTestLayer)("maintenance commands", (maintenanceIt) => {
               yield* hostTack(fixture, ["pick", "include", name, "--project", "workspace"]),
             );
           }
-          expectSuccess(yield* hostTack(fixture, ["adapter", "enable", "cursor", "codex"]));
+          yield* enableAdapters(fixture.options, ["cursor", "codex"]);
           expectSuccess(yield* hostTack(fixture, reconcileProject(["--apply"])));
 
           yield* writeSkill(fixture.sourceDirectory, "foreign");

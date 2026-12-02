@@ -10,8 +10,14 @@ import { ChildProcessSpawner } from "effect/process";
 import { SyncPlanSchema } from "../src/domain/reconciliation/sync-schema.ts";
 import { readState } from "../src/services/state-store.ts";
 import { hostTack, withTackWorld } from "#test/support/tack-world.ts";
-import { decodeEnvelope, expectPartial, expectSuccess } from "#test/support/envelope.ts";
+import {
+  decodeEnvelope,
+  expectPartial,
+  expectRegisteredWithoutAgents,
+  expectSuccess,
+} from "#test/support/envelope.ts";
 import { runGit } from "#test/support/git.ts";
+import { enableAdapters } from "../src/features/reconciliation/agent.test-support.ts";
 
 // Real Git, and Tack in process. The process-level smoke test is in
 // `project-refresh.system.test.ts`.
@@ -26,8 +32,15 @@ it.layer(LiveTestLayer)("project refresh against real Git", (refreshIt) => {
           const fixtureRoot = path.dirname(fixture.primaryRoot);
           const otherRoot = path.join(fixtureRoot, "other");
           yield* runGit(fixtureRoot, ["clone", path.join(fixtureRoot, "remote.git"), otherRoot]);
-          expectSuccess(
-            yield* hostTack(fixture, ["project", "add", "other", "--repository-cwd", otherRoot]),
+          expectRegisteredWithoutAgents(
+            yield* hostTack(fixture, [
+              "project",
+              "add",
+              "other",
+              "--repository-cwd",
+              otherRoot,
+              "--apply",
+            ]),
           );
           // The user gets a skill of its own: a project leaves a skill the user links to that link.
           yield* fileSystem.makeDirectory(path.join(fixture.sourceDirectory, "skills", "personal"));
@@ -43,7 +56,7 @@ it.layer(LiveTestLayer)("project refresh against real Git", (refreshIt) => {
             yield* hostTack(fixture, ["pick", "include", "valid", "--project", "other"]),
           );
           expectSuccess(yield* hostTack(fixture, ["pick", "include", "personal", "--user"]));
-          expectSuccess(yield* hostTack(fixture, ["adapter", "enable", "codex"]));
+          yield* enableAdapters(fixture.options, ["codex"]);
           const destination = (root: string, name = "valid") =>
             path.join(root, ".agents", "skills", name);
           const workspaceLink = destination(fixture.primaryRoot);
@@ -285,19 +298,20 @@ it.layer(LiveTestLayer)("project refresh against real Git", (refreshIt) => {
             "main",
           ]);
           const canonicalFinalRoot = yield* fileSystem.realPath(finalRoot);
-          expectSuccess(
+          expectRegisteredWithoutAgents(
             yield* hostTack(fixture, [
               "project",
               "add",
               "final-project",
               "--repository-cwd",
               canonicalFinalRoot,
+              "--apply",
             ]),
           );
           expectSuccess(
             yield* hostTack(fixture, ["pick", "include", "valid", "--project", "final-project"]),
           );
-          expectSuccess(yield* hostTack(fixture, ["adapter", "enable", "codex"]));
+          yield* enableAdapters(fixture.options, ["codex"]);
           expectSuccess(
             yield* hostTack(fixture, ["sync", "--project", "final-project", "--apply"]),
           );
@@ -478,13 +492,14 @@ it.layer(LiveTestLayer)("project refresh against real Git", (refreshIt) => {
           const fixtureRoot = path.dirname(fixture.primaryRoot);
           const otherRoot = path.join(fixtureRoot, "other");
           yield* runGit(fixtureRoot, ["clone", path.join(fixtureRoot, "remote.git"), otherRoot]);
-          expectSuccess(
+          expectRegisteredWithoutAgents(
             yield* hostTack(fixture, [
               "project",
               "add",
               "other",
               "--repository-cwd",
               yield* fileSystem.realPath(otherRoot),
+              "--apply",
             ]),
           );
           const nestedWorktree = path.join(otherRoot, "workspace-wt");
@@ -605,13 +620,16 @@ it.layer(LiveTestLayer)("project refresh against real Git", (refreshIt) => {
             yield* hostTack(fixture, ["project", "refresh", "--project", "workspace"]),
           );
           expect(preview.plan).toMatchObject({
-            docs: {
-              actions: [
-                { action: "keep", evidence: { root: fixture.primaryRoot } },
-                { action: "create", evidence: { root: canonicalWorktree } },
-              ],
-              complete: true,
-            },
+            mounts: [
+              {
+                owner: "docs",
+                actions: [
+                  { action: "keep", evidence: { owner: "docs", root: fixture.primaryRoot } },
+                  { action: "create", evidence: { owner: "docs", root: canonicalWorktree } },
+                ],
+                complete: true,
+              },
+            ],
           });
 
           yield* fileSystem.makeDirectory(mount, { recursive: true });
@@ -619,16 +637,18 @@ it.layer(LiveTestLayer)("project refresh against real Git", (refreshIt) => {
             yield* hostTack(fixture, ["project", "refresh", "--project", "workspace", "--apply"]),
           );
           expect(applied.applied).toMatchObject({
-            docs: {
-              actions: [
-                { _tag: "applied", action: { action: "keep" } },
-                {
-                  _tag: "blocked",
-                  action: { action: "conflict", evidence: { root: canonicalWorktree } },
-                },
-              ],
-              complete: false,
-            },
+            mounts: [
+              {
+                actions: [
+                  { _tag: "applied", action: { action: "keep" } },
+                  {
+                    _tag: "blocked",
+                    action: { action: "conflict", evidence: { root: canonicalWorktree } },
+                  },
+                ],
+                complete: false,
+              },
+            ],
             refresh: {
               changes: [
                 { action: "added", canonicalRoot: canonicalWorktree, projectName: "workspace" },

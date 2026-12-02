@@ -16,6 +16,18 @@ const importsOf = (path: string) =>
     (match) => match[1] ?? "",
   );
 
+/** How often each file throws, by its path under `root`, comments left out. */
+const throwsIn = (paths: ReadonlyArray<string>, root: string) =>
+  Object.fromEntries(
+    paths.flatMap((path) => {
+      const count = readFileSync(path, "utf8")
+        .split("\n")
+        .filter((line) => !/^\s*(?:\/\/|\/\*|\*)/.test(line))
+        .reduce((total, line) => total + (line.match(/\bthrow\b/g)?.length ?? 0), 0);
+      return count === 0 ? [] : [[relative(root, path).replaceAll("\\", "/"), count] as const];
+    }),
+  );
+
 const modulePath = (path: string) => relative(sourceRoot, path).replaceAll("\\", "/");
 
 /** Source-relative paths of the modules one file imports through relative specifiers. */
@@ -79,27 +91,12 @@ const cliFolders: ReadonlyArray<string> = [
 ];
 
 /**
- * The layers that may import each entry of the workspace packages the CLI uses. `domain` imports
- * none of them. The reader's pure entries hold facts and functions without I/O, so any layer above
- * `domain` may read them. The entries that read files or start the reader belong to `platform`, which
- * implements the reader services; `services` names their types only. `@tackup/core` runs scripts, so
- * only the execution adapter in `platform` imports it. An entry missing here is under no rule yet, so
- * importing it fails until it is added.
+ * Whether a specifier names the reader, the script API or an extension package. Only the composition
+ * root, `bootstrap`, names an extension package, to load it and to build its services. The reader and
+ * `@tackup/core` belong to the extensions, so no module of the core imports them.
  */
-const packageImports: Readonly<Record<string, ReadonlyArray<string>>> = {
-  "@tackup/reader/icons": ["services", "platform", "features", "cli", "bootstrap"],
-  "@tackup/reader/search-core": ["services", "platform", "features", "cli", "bootstrap"],
-  "@tackup/reader/source-edges": ["services", "platform", "features", "cli", "bootstrap"],
-  "@tackup/reader/figure-check": ["services", "platform", "bootstrap"],
-  "@tackup/reader/search": ["services", "platform", "bootstrap"],
-  "@tackup/reader/server": ["platform", "bootstrap"],
-  "@tackup/core": ["platform", "bootstrap"],
-  "@tackup/core/script-api": ["platform", "bootstrap"],
-};
-
-/** Whether a specifier names the reader or core package, which `packageImports` rules. */
 const isWorkspacePackage = (specifier: string) =>
-  /^@tackup\/(?:reader|core)(?:\/|$)/.test(specifier);
+  /^@tackup\/(?:reader|core|extension-docs|extension-scripts)(?:\/|$)/.test(specifier);
 
 /** Root modules every layer may read; each is a leaf that imports at most `domain`. */
 const rootModules: ReadonlyArray<string> = ["release.ts", "version.ts"];
@@ -192,24 +189,60 @@ describe("CLI architecture boundaries", () => {
     expect(violations).toEqual([]);
   });
 
-  it("imports the reader and core packages only from the layers their rule allows", () => {
-    const violations = productionSourceFiles().flatMap((path) => {
-      const module = modulePath(path);
-      const layer = layerOf(module);
-      return [...new Set(importsOf(path).filter(isWorkspacePackage))].flatMap((specifier) =>
-        layer !== undefined && packageImports[specifier]?.includes(layer) === true
+  it("imports an extension package only from bootstrap, and the reader or core package nowhere", () => {
+    const violations = productionSourceFiles().flatMap((path) =>
+      [...new Set(importsOf(path).filter(isWorkspacePackage))].flatMap((specifier) =>
+        layerOf(modulePath(path)) === "bootstrap" && specifier.startsWith("@tackup/extension-")
           ? []
-          : [`${module} -> ${specifier}`],
-      );
-    });
+          : [`${modulePath(path)} -> ${specifier}`],
+      ),
+    );
 
     expect(violations).toEqual([]);
   });
 
-  it("keeps domain free of the reader and core packages", () => {
-    expect(
-      Object.entries(packageImports).filter(([, layers]) => layers.includes("domain")),
-    ).toEqual([]);
+  it("keeps @tackup/definitions free of the repository: it imports effect and its own modules", () => {
+    const definitionsRoot = resolve(import.meta.dirname, "../../../packages/definitions/src");
+    const modules = sourceFiles(definitionsRoot).filter((path) => !path.endsWith(".test.ts"));
+    const violations = modules.flatMap((path) =>
+      importsOf(path)
+        .filter(
+          (specifier) =>
+            specifier !== "effect" &&
+            !specifier.startsWith("effect/") &&
+            !specifier.startsWith("./"),
+        )
+        .map((specifier) => `${relative(definitionsRoot, path)} -> ${specifier}`),
+    );
+
+    expect(violations).toEqual([]);
+  });
+
+  // An extension imports effect, the definitions and its own modules; the docs extension also the
+  // reader, and the scripts extension the script API, Node, the glob matcher its editor types read a
+  // tsconfig.json with, and Sucrase. It names `@tackup/cli` only in the text of an error.
+  it.each([
+    ["extension-docs", ["@tackup/reader/"]],
+    ["extension-scripts", ["@tackup/core", "node:", "picomatch", "sucrase", "@tackup/cli"]],
+  ])("keeps @tackup/%s free of the core", (workspace, allowed: ReadonlyArray<string>) => {
+    const root = resolve(import.meta.dirname, `../../../packages/${workspace}/src`);
+    const modules = sourceFiles(root).filter((path) => !path.endsWith(".test.ts"));
+    const violations = modules.flatMap((path) =>
+      importsOf(path)
+        .filter(
+          (specifier) =>
+            specifier !== "effect" &&
+            !specifier.startsWith("effect/") &&
+            !/^@tackup\/definitions(?:\/|$)/.test(specifier) &&
+            !allowed.some((prefix) => specifier.startsWith(prefix)) &&
+            !specifier.startsWith("./") &&
+            !specifier.startsWith("../"),
+        )
+        .map((specifier) => `${relative(root, path)} -> ${specifier}`),
+    );
+
+    expect(modules.length).toBeGreaterThan(0);
+    expect(violations).toEqual([]);
   });
 
   // `domain` holds what is stored, or what two features share. A plan, report or result schema
@@ -319,23 +352,6 @@ describe("CLI architecture boundaries", () => {
     // boundaries that throw, each for its reason, and how often. Lower a count when a throw goes;
     // a new one needs a reason to throw rather than return a typed failure.
     const allowed = {
-      // The script worker and its protocol run outside Effect: each throw is local control flow
-      // that a frame decoder or a process callback catches a few lines up.
-      "platform/execution/protocol.ts": 8,
-      "platform/execution/shell.ts": 2,
-      "platform/execution/supervisor.ts": 3,
-      "platform/execution/worker.ts": 3,
-      // The parent-side adapters are promise and stream code over node:fs. Each throws its own
-      // failure class, which execution-platform.ts maps once into ExecutionError.
-      "platform/execution/execution-platform.ts": 7,
-      "platform/execution/history.ts": 10,
-      "platform/execution/input.ts": 9,
-      "platform/execution/secrets.ts": 4,
-      // The script API throws into the author's code: a failed exec() rejects, fail() never returns.
-      "platform/execution/script-api-adapter.ts": 3,
-      // A Node module resolve hook rethrows what next() raises for a specifier it does not handle.
-      "platform/execution/script-api-hooks.ts": 1,
-      "platform/execution/script-api-loader.ts": 1,
       // Invariants: managed-link evidence names a delivered kind, and a link record that owes a
       // removal refuses different evidence.
       "domain/agents/agent-layout.ts": 1,
@@ -344,15 +360,31 @@ describe("CLI architecture boundaries", () => {
       "release.ts": 1,
       "version.ts": 2,
     };
-    const throws = productionSourceFiles().flatMap((path) => {
-      const count = readFileSync(path, "utf8")
-        .split("\n")
-        .filter((line) => !/^\s*(?:\/\/|\/\*|\*)/.test(line))
-        .reduce((total, line) => total + (line.match(/\bthrow\b/g)?.length ?? 0), 0);
-      return count === 0 ? [] : [[modulePath(path), count] as const];
-    });
+    expect(throwsIn(productionSourceFiles(), sourceRoot)).toEqual(allowed);
+  });
 
-    expect(Object.fromEntries(throws)).toEqual(allowed);
+  it("adds no throw to the scripts extension outside its worker and its adapters", () => {
+    const root = resolve(import.meta.dirname, "../../../packages/extension-scripts/src");
+    const modules = sourceFiles(root).filter((path) => !path.endsWith(".test.ts"));
+    expect(throwsIn(modules, root)).toEqual({
+      // The script worker and its protocol run outside Effect: each throw is local control flow
+      // that a frame decoder or a process callback catches a few lines up.
+      "platform/protocol.ts": 8,
+      "platform/shell.ts": 2,
+      "platform/supervisor.ts": 3,
+      "platform/worker.ts": 3,
+      // The parent-side adapters are promise and stream code over node:fs. Each throws its own
+      // failure class, which execution-platform.ts maps once into ExecutionError.
+      "platform/execution-platform.ts": 7,
+      "platform/history.ts": 10,
+      "platform/input.ts": 9,
+      "platform/secrets.ts": 4,
+      // The script API throws into the author's code: a failed exec() rejects, fail() never returns.
+      "platform/script-api-adapter.ts": 3,
+      // A Node module resolve hook rethrows what next() raises for a specifier it does not handle.
+      "platform/script-api-hooks.ts": 1,
+      "platform/script-api-loader.ts": 1,
+    });
   });
 
   it("names every service identifier after the path of its declaring module", () => {

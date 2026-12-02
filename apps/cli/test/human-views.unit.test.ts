@@ -4,8 +4,20 @@ import { Effect, Schema } from "effect";
 import { readFileSync } from "node:fs";
 import { HelpPayloadSchema, parseInvocation } from "../src/cli/commands/index.ts";
 import { rootFlagNames } from "../src/cli/human/help.ts";
-import { mapModeWords, operationMap } from "../src/cli/human/help-map.ts";
-import { renderGeneric, renderHuman } from "../src/cli/human/render.ts";
+import { mapModeWords } from "../src/cli/human/help-map.ts";
+import { operationMap } from "../src/cli/human/help-map.test-support.ts";
+import { renderGeneric, renderHuman as renderWith } from "../src/cli/human/render.ts";
+import type { HumanViewRegistry } from "../src/cli/human/human-view.ts";
+import type { Style } from "../src/cli/human/style.ts";
+import { views } from "#test/support/views.ts";
+
+/** Renders `envelope` with the views every command declares, unless a test passes its own. */
+const renderHuman = (
+  envelope: PublicEnvelope,
+  style: Style,
+  registry?: HumanViewRegistry,
+  options: { readonly details?: boolean } = {},
+) => renderWith(envelope, style, registry ?? views, options);
 import { makeStyle } from "../src/cli/human/style.ts";
 import { shellWord } from "../src/domain/hints/next-commands.ts";
 import { expectViewContract } from "../src/cli/human/human.test-support.ts";
@@ -790,7 +802,7 @@ const syncEnvelope = (options: object | undefined): PublicEnvelope => {
     plan: {
       kind: "sync-plan",
       resources: plan,
-      docs: [],
+      mounts: [],
       ...(options === undefined ? {} : { options }),
     },
   });

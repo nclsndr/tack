@@ -25,7 +25,7 @@ Depth, chosen after step 1:
 ## Approvals
 
 - One yes per step that changes something: Machine, Sources, Scope, Projects, Link, and the agent instructions of step 6b.
-- Before asking, show every preview of the step together, and name every command of the step that writes at once (`init`, `project add`, `pick`).
+- Before asking, show every preview of the step together, and name every command of the step that writes at once (`init`, `pick`).
 - The person may answer "yes except X". Drop X and apply the rest. When dropping X changes another command (an adapter flag, a pick), show that command and its new preview, and ask again.
 - Never apply or run anything that was not shown in that step.
 - Worker mode: your instructions are the approval. Apply only what they ask for, and stop at anything beyond it.
@@ -46,7 +46,7 @@ Why: Tack keeps a record of what it links, and gives each of your agents the ski
 
 Why: these few terms explain every later question.
 
-- A source is a folder you keep that holds skills, commands, context, scripts or docs. Its `tack.yaml` says what it holds.
+- A source is a folder you keep that holds skills, commands or context. Its `tack.yaml` says what it holds.
 - A project is a Git repository whose agents get links, in every worktree.
 - User scope means every project on this machine. Project scope means one repository.
 - Tack writes links that point back to your files, shows each change before making it, and removes only links it made.

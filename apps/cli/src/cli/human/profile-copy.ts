@@ -1,6 +1,6 @@
 import { Option } from "effect";
 import type { HumanView } from "./human-view.ts";
-import { addressText, headerLines, sections } from "./view.ts";
+import { addressText, diagnosticLines, headerLines, sections } from "./view.ts";
 
 /** Shows the independent copy's input origins and exact authoring diff before save. */
 export const renderProfileSave: HumanView<"profile-save"> = (envelope, payloads, style) => {
@@ -56,6 +56,7 @@ export const renderProfileAdopt: HumanView<"profile-adopt"> = (envelope, payload
     ],
     plan.notes,
     plan.blockers.map((code) => `Remaining ordinary blocker: ${code}`),
+    diagnosticLines(envelope.diagnostics, style),
     plan.findings.map((finding) => `${finding.code}: ${finding.message}`),
   );
 };

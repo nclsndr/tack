@@ -21,7 +21,6 @@ import { fileURLToPath } from "node:url";
 const builtinSkillNames = [
   "use-tack",
   "manage-tack-sources",
-  "write-reader-figures",
   "author-tack-profiles",
   "prepare-tack-checkout",
 ] as const;
@@ -71,6 +70,14 @@ it("builds a movable release from a clean export and runs its complete flow", as
     "apps/cli/src",
     "packages/core/package.json",
     "packages/core/src",
+    "packages/definitions/package.json",
+    "packages/definitions/src",
+    "packages/extension-docs/package.json",
+    "packages/extension-docs/builtin",
+    "packages/extension-docs/src",
+    "packages/extension-scripts/package.json",
+    "packages/extension-scripts/builtin",
+    "packages/extension-scripts/src",
     "packages/reader/package.json",
     "packages/reader/src",
   ]) {
@@ -218,7 +225,9 @@ it("builds a movable release from a clean export and runs its complete flow", as
   expect(await lstat(join(scratch, "poisoned")).catch(() => undefined)).toBeUndefined();
   expect(await lstat(join(scratch, "preloaded")).catch(() => undefined)).toBeUndefined();
   expect(json(invoke(["catalog"]))["classification"]).toBe("success");
-  expect(json(invoke(["adapter", "enable", "claude"]))["classification"]).toBe("success");
+  expect(json(invoke(["adapter", "enable", "claude", "--apply"]))["classification"]).toBe(
+    "success",
+  );
   expect(json(invoke(["sync", "--user", "--apply"]))["classification"]).toBe("success");
   for (const name of builtinSkillNames)
     expect((await lstat(join(home, ".claude/skills", name))).isSymbolicLink()).toBe(true);
@@ -272,14 +281,17 @@ export default defineScript({
     ).code,
   ).toBe(0);
   expect(json(invoke(["source", "add", source, "--apply"]))["classification"]).toBe("success");
-  const projectAdd = invoke(["project", "add", "demo"], project);
+  const projectAdd = invoke(["project", "add", "demo", "--apply"], project);
   expect(json(projectAdd)["classification"], projectAdd.stdout).toBe("success");
+  expect(json(invoke(["extension", "enable", "scripts"]))["classification"]).toBe("success");
   const script = json(invoke(["script", "run", "check", "--user", "--input-json", "{}"]));
   expect(script["classification"]).toBe("success");
   const encoded = record(record(record(script["result"])["core"])["primary"])["encoded"];
   if (typeof encoded !== "string") throw new Error("Missing script output.");
   expect(encoded.startsWith("absent\n")).toBe(true);
   expect(encoded).toContain(`"stamp":"${packageVersion}+gabcdef0"`);
+  // A compiled release carries the docs reader, so turning docs on needs no package.
+  expect(json(invoke(["extension", "enable", "docs"]))["classification"]).toBe("success");
   expect(json(invoke(["docs", "attach", "handbook", "--project", "demo"]))["classification"]).toBe(
     "success",
   );
@@ -294,7 +306,14 @@ export default defineScript({
   const normalize = (value: unknown) => {
     const normalizedText = JSON.stringify(value)
       .replaceAll(realpathSync(join(moved, "builtins")), "<builtins>")
-      .replaceAll(realpathSync(join(exportRoot, "apps/cli/src/builtins")), "<builtins>");
+      .replaceAll(realpathSync(join(exportRoot, "apps/cli/src/builtins")), "<builtins>")
+      .replaceAll(
+        new RegExp(
+          `${RegExp.escape(realpathSync(join(exportRoot, "packages")))}/extension-(\\w+)/builtin`,
+          "g",
+        ),
+        "<builtins>/extensions/$1",
+      );
     const parsedValue: unknown = JSON.parse(normalizedText);
     const parsed = record(parsedValue);
     const result = parsed["result"];

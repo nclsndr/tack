@@ -354,6 +354,7 @@ it.layer(LiveTestLayer)("content-only profile bundles", (test) => {
           ...state,
           data: {
             ...state.data,
+            enabledExtensions: ["docs"],
             projects: originalState.data.projects,
             enabledAdapters: ["codex"],
           },

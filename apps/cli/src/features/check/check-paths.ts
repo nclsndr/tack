@@ -14,7 +14,7 @@ import { checkProfileInContext } from "../profiles/profile-check.ts";
 import { inspectBundle } from "../profiles/bundle-check.ts";
 import { discoverCheckInput, documentationFiles } from "./path-discovery.ts";
 import { locateFinding } from "./finding-location.ts";
-import { documentationDetectors, type DocumentationDetector } from "./documentation.ts";
+import type { PageRule } from "../extensions/slot-contract.ts";
 import { declarationFileName } from "../sources/declaration-file.ts";
 import { unresolvedDependencyEdges } from "../../domain/choices/dependency-resolution.ts";
 import { dependencyEdgeFindings } from "./dependency-edges.ts";
@@ -23,7 +23,8 @@ import { dependencyEdgeFindings } from "./dependency-edges.ts";
 export const checkPaths = Effect.fn("check.checkPaths")(function* (
   paths: ReadonlyArray<string>,
   options: {
-    readonly additionalDocumentationDetectors?: ReadonlyArray<DocumentationDetector>;
+    /** The rules of the enabled extensions for each Markdown page; none runs without them. */
+    readonly documentationDetectors?: ReadonlyArray<PageRule>;
   } = {},
 ) {
   const path = yield* Path.Path;
@@ -51,10 +52,7 @@ export const checkPaths = Effect.fn("check.checkPaths")(function* (
   const checks: CheckItem[] = [];
   const findings: CheckFinding[] = [];
   const seen = new Set<string>();
-  const detectors = [
-    ...documentationDetectors,
-    ...(options.additionalDocumentationDetectors ?? []),
-  ];
+  const detectors = options.documentationDetectors ?? [];
   const addFindings = (found: ReadonlyArray<Parameters<typeof locateFinding>[0]>) =>
     Effect.forEach(found, (finding) =>
       locateFinding(finding).pipe(

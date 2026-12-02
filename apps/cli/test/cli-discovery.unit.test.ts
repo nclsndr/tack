@@ -2,7 +2,8 @@ import { BunServices } from "@effect/platform-bun";
 import { expect, it } from "@effect/vitest";
 import { Effect, Record, Result, Schema } from "effect";
 import type { Command } from "effect/cli";
-import { tackCommand } from "../src/cli/commands/command-tree.ts";
+import { extensionIds } from "@tackup/definitions";
+import { tackCommandFor } from "../src/cli/commands/command-builder.ts";
 import { isListAlias } from "../src/cli/commands/list-alias.ts";
 import {
   describeHelp,
@@ -82,11 +83,7 @@ it.effect("parses every documented example as the operation it documents", () =>
       expect(contract.examples.length, contract.command).toBeGreaterThan(0);
       for (const example of contract.examples) {
         const { invocation } = yield* parseInvocation(argvOf(example));
-        expect(invocation["_tag"], example.command).toBe(
-          contract.command === "state clean" && example.command.includes("--pending")
-            ? "state-clean-pending"
-            : tagOf(contract.commandPath),
-        );
+        expect(invocation["_tag"], example.command).toBe(tagOf(contract.commandPath));
       }
     }
   }),
@@ -208,12 +205,13 @@ it.effect("describes the root and every group with subcommands that resolve", ()
   }),
 );
 
-it.effect("leads root help with source-owned resources", () =>
+it.effect("leads root help with source-owned resources and names no extension's tool", () =>
   Effect.gen(function* () {
     const root = decodeHelp(yield* help([]));
     expect(root.description).toMatch(
-      /^Manage source-owned resources, including skills, commands, context, docs, and scripts\./,
+      /^Manage source-owned resources, such as skills, commands and context\./,
     );
+    expect(root.description).not.toMatch(/docs|scripts/);
   }),
 );
 
@@ -359,8 +357,10 @@ it.effect("scopes payloads to command paths and keeps published schemas within s
     expect(Object.keys(plan.payloads)).toEqual(["sync-plan", "sync-application"]);
     expect(JSON.stringify(plan.payloads["sync-plan"])).toContain('"selection"');
     expect(JSON.stringify(full.payloads["skill-status"])).toContain('"$defs"');
-    // The init payloads embed the sync payloads, which are most of their size.
-    expect(Buffer.byteLength(JSON.stringify(full))).toBeLessThan(175_000);
+    // The init payloads embed the sync payloads, which are most of their size. Every mount names its
+    // owner and its kind, in each payload that lists links, init lists the extensions needed, and a
+    // switch lists the links it made.
+    expect(Buffer.byteLength(JSON.stringify(full))).toBeLessThan(183_500);
     expect(Buffer.byteLength(JSON.stringify(status))).toBeLessThan(40_000);
   }),
 );
@@ -380,10 +380,11 @@ const listAliasParents = (
 
 it.effect("accepts list and ls as spellings of the bare parents without publishing them", () =>
   Effect.gen(function* () {
-    const parents = listAliasParents(tackCommand, []);
+    const parents = listAliasParents(tackCommandFor(new Set(extensionIds)), []);
     expect(parents.map((path) => path.join(" ")).toSorted()).toEqual([
       "adapter",
       "docs",
+      "extension",
       "pick",
       "profile",
       "project",

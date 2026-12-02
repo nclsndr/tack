@@ -146,20 +146,17 @@ export const applyOutput = [
   "",
   "Direct members (7)",
   "  skill commit-message",
-  "  skill release-notes",
   "  command ship",
   "  skill debug-flaky-test",
   "  skill pr-review",
   "  skill triage-issue",
+  "  skill release-notes",
   "  docs handbook",
   "Required dependencies (0)",
   "",
   "skill commit-message: claude → .claude/skills/commit-message",
   "skill commit-message: codex → .agents/skills/commit-message",
   "skill commit-message: cursor → .cursor/skills/commit-message",
-  "skill release-notes: claude → .claude/skills/release-notes",
-  "skill release-notes: codex → .agents/skills/release-notes",
-  "skill release-notes: cursor → .cursor/skills/release-notes",
   "command ship: cursor → .cursor/commands/ship.md",
   "skill debug-flaky-test: claude → .claude/skills/debug-flaky-test",
   "skill debug-flaky-test: codex → .agents/skills/debug-flaky-test",
@@ -170,6 +167,9 @@ export const applyOutput = [
   "skill triage-issue: claude → .claude/skills/triage-issue",
   "skill triage-issue: codex → .agents/skills/triage-issue",
   "skill triage-issue: cursor → .cursor/skills/triage-issue",
+  "skill release-notes: claude → .claude/skills/release-notes",
+  "skill release-notes: codex → .agents/skills/release-notes",
+  "skill release-notes: cursor → .cursor/skills/release-notes",
   "docs handbook: project docs mounts",
   "",
   "Skipped for claude",
@@ -178,34 +178,26 @@ export const applyOutput = [
   "Skipped for codex",
   "  command ship: Tack does not link commands for codex",
   "",
-  "claude → ci · 4 to link, 1 linked for the user",
-  "  create  .claude/skills/                  directory",
-  "  create  .claude/skills/debug-flaky-test  skill agent-setup:debug-flaky-test",
-  "  create  .claude/skills/pr-review         skill agent-setup:pr-review",
-  "  create  .claude/skills/release-notes     skill acme:release-notes",
-  "  create  .claude/skills/triage-issue      skill agent-setup:triage-issue",
-  "  skip    skill commit-message             linked for the user",
+  "claude → ci · 1 to link, 1 to remove, 1 linked for the user",
+  "  remove  .claude/skills/incident-report  skill acme:incident-report ·",
+  "                                          deselected",
+  "  create  .claude/skills/triage-issue     skill agent-setup:triage-issue",
+  "  skip    skill commit-message            linked for the user",
   "",
-  "codex → ci · 4 to link, 1 linked for the user",
-  "  create  .agents/skills/                  directory",
-  "  create  .agents/skills/debug-flaky-test  skill agent-setup:debug-flaky-test",
-  "  create  .agents/skills/pr-review         skill agent-setup:pr-review",
-  "  create  .agents/skills/release-notes     skill acme:release-notes",
-  "  create  .agents/skills/triage-issue      skill agent-setup:triage-issue",
-  "  skip    skill commit-message             linked for the user",
+  "codex → ci · 1 to link, 1 to remove, 1 linked for the user",
+  "  remove  .agents/skills/incident-report  skill acme:incident-report ·",
+  "                                          deselected",
+  "  create  .agents/skills/triage-issue     skill agent-setup:triage-issue",
+  "  skip    skill commit-message            linked for the user",
   "",
-  "cursor → ci · 5 to link, 1 linked for the user",
-  "  create  .cursor/commands/                directory",
-  "  create  .cursor/skills/                  directory",
-  "  create  .cursor/commands/ship.md         command agent-setup:ship",
-  "  create  .cursor/skills/debug-flaky-test  skill agent-setup:debug-flaky-test",
-  "  create  .cursor/skills/pr-review         skill agent-setup:pr-review",
-  "  create  .cursor/skills/release-notes     skill acme:release-notes",
-  "  create  .cursor/skills/triage-issue      skill agent-setup:triage-issue",
-  "  skip    skill commit-message             linked for the user",
+  "cursor → ci · 1 to link, 1 to remove, 1 linked for the user",
+  "  remove  .cursor/skills/incident-report  skill acme:incident-report ·",
+  "                                          deselected",
+  "  create  .cursor/skills/triage-issue     skill agent-setup:triage-issue",
+  "  skip    skill commit-message            linked for the user",
   "",
   "Docs links",
-  "  + create  ~/ci/app/.tack/docs/e71e644c-e9f8-42ac-b638-3b7504635ced/handbook",
+  "  + create  ~/ci/app/.tack/docs/1877e1b4-fb7f-419a-b8dc-ec4966dc60b4/handbook",
   "    docs handbook · project ci",
   "",
   "Ambient user instructions and release-owned skills remain outside this target's profile control.",
@@ -296,7 +288,9 @@ Commit the profile and the `tack.yaml`, and push them, as for any change to the 
 ## 2. Apply it to a project
 
 `tack profile apply` previews the profile's exact list at one explicit target. Here the project
-`ci` is a separate clone of the repository at `~/ci/app`, registered with `tack project add ci`:
+`ci` is a separate clone of the repository at `~/ci/app`, registered with
+`tack project add ci --apply`, which links the project's default skills. Defaults are not a
+selection, so the profile's list replaces those links:
 
 <Terminal
   commands={["tack profile apply agent-setup:reviewer --project ci --target-root ~/ci/app"]}
@@ -310,8 +304,8 @@ Cursor only. Apply it:
 tack profile apply agent-setup:reviewer --project ci --target-root ~/ci/app --apply
 ```
 
-Repeat `--target-root` for every worktree of the project. A project that already has picks or
-links needs `--force` to replace them. From now on the project's set is fixed: a pick is refused,
+Repeat `--target-root` for every worktree of the project. A project that already has picks, docs
+or another profile needs `--force` to replace them. From now on the project's set is fixed: a pick is refused,
 a new skill in one of its sources does not reach it, and `tack status` and `tack doctor` name the
 profile.
 
@@ -372,7 +366,7 @@ no agent folder for `tack init` to find, so name the agent; a bare `tack init` t
 ```sh
 tack init --adapter claude
 cd ~/app
-tack project add ci
+tack project add ci --apply
 tack profile apply-bundle ~/reviewer.tar.gz --project ci --target-root ~/app
 tack profile apply-bundle ~/reviewer.tar.gz --project ci --target-root ~/app --apply
 ```

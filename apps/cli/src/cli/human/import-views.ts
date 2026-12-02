@@ -12,7 +12,7 @@ import { commandLine } from "../envelope/command-line.ts";
 import { argvLine } from "../../domain/hints/next-commands.ts";
 import type { PublicEnvelope } from "../envelope/public-outcome.ts";
 import { frameView } from "./frame.ts";
-import type { HumanView, HumanViewRegistry } from "./human-view.ts";
+import type { HumanView } from "./human-view.ts";
 import { uniqueHints } from "./removal-hints.ts";
 import type { Style } from "./style.ts";
 import { cell, flow, paragraph, table, tableRows, type Cell, type Paint } from "./text.ts";
@@ -432,7 +432,8 @@ const applyView = (envelope: PublicEnvelope, applied: ImportApplication, style: 
   });
 };
 
-const importAddView = withFailure<"import-add">((envelope, payloads, style) => {
+/** `tack import add`: what a location offers, the copy planned, or the copy made. */
+export const importAddView = withFailure<"import-add">((envelope, payloads, style) => {
   const plan = Option.getOrUndefined(payloads.plan);
   if (plan === undefined) return undefined;
   if (envelope.applied === null) return previewView(envelope, plan, style);
@@ -489,7 +490,8 @@ const summaryLines = (summary: ImportSummary, style: Style) => [
     : []),
 ];
 
-const importListView = withFailure<"import-list">((envelope, { result }, style) =>
+/** `tack import`: the imported skills of every registered source. */
+export const importListView = withFailure<"import-list">((envelope, { result }, style) =>
   Option.match(result, {
     onNone: () => undefined,
     onSome: (list) =>
@@ -535,7 +537,8 @@ const importListView = withFailure<"import-list">((envelope, { result }, style) 
 const removalHint = (reference: string, force: boolean) =>
   commandLine("import-remove", reference, ...(force ? ["--force"] : []), "--apply");
 
-const importRemoveView = withFailure<"import-remove">((envelope, payloads, style) => {
+/** `tack import remove`: the folder and record planned or deleted. */
+export const importRemoveView = withFailure<"import-remove">((envelope, payloads, style) => {
   const plan = Option.getOrUndefined(payloads.plan);
   // An apply that only finished an interrupted removal carries no plan.
   if (plan === undefined && envelope.applied === null) return undefined;
@@ -623,10 +626,3 @@ const importRemoveView = withFailure<"import-remove">((envelope, payloads, style
     hints: [removalHint(plan.reference, plan.force)],
   });
 });
-
-/** Dedicated views for the `import` group. */
-export const importViews = {
-  "import-list": importListView,
-  "import-add": importAddView,
-  "import-remove": importRemoveView,
-} satisfies HumanViewRegistry;

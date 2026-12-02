@@ -1,7 +1,8 @@
 import { Console, Context, Effect, Option, Record, Schema } from "effect";
 import { CliConfig, CliOutput, Command, GlobalFlag, type HelpDoc } from "effect/cli";
 import { tackVersion } from "../../version.ts";
-import { tackCommand } from "./command-tree.ts";
+import { tackCommandFor } from "./command-builder.ts";
+import { EnabledExtensions } from "./enabled-extensions.ts";
 import { isListAlias } from "./list-alias.ts";
 import { commandNameOf, commandPathOf, InvocationError } from "./model.ts";
 import { versionFlagHelp } from "./version-request.ts";
@@ -10,7 +11,6 @@ import { HelpNotesAnnotation } from "./help-notes.ts";
 import { MutationModeSchema } from "./operation-contract.ts";
 import {
   commandDeclarations,
-  modeOf,
   payloadSlots,
   stablePayloadKinds,
   type CommandDeclaration,
@@ -66,7 +66,15 @@ silentConsole.log = () => undefined;
 const ignoredInvocations = InvocationReceiver.of({ receive: () => Effect.void });
 const textFormatter = CliOutput.defaultFormatter({ colors: false });
 const helpConfig = CliConfig.make({ builtIns: [GlobalFlag.Help] });
-const runForHelp = Command.runWith(tackCommand, { renderErrors: false, version: tackVersion });
+/** Runs the grammar of the enabled extensions for a help request. */
+const runForHelp = (arguments_: ReadonlyArray<string>) =>
+  Effect.gen(function* () {
+    const enabled = yield* EnabledExtensions;
+    return yield* Command.runWith(tackCommandFor(enabled), {
+      renderErrors: false,
+      version: tackVersion,
+    })(arguments_);
+  });
 
 /** Reads the help document Effect CLI derives for a path from the same tree the parser runs. */
 const helpDocOf = Effect.fnUntraced(function* (commandPath: ReadonlyArray<string>) {
@@ -117,7 +125,7 @@ const argumentOf = (argument: HelpDoc.ArgDoc): typeof CommandArgumentSchema.Type
   variadic: argument.variadic,
 });
 
-/** The declaration of the command a path selects; `state-clean` and `state-clean-pending` share theirs. */
+/** The declaration of the command a path selects. */
 const declarationOf = (commandPath: ReadonlyArray<string>) => {
   const tag = Record.keys(commandDeclarations).find((candidate) =>
     samePath(commandPathOf(candidate), commandPath),
@@ -144,7 +152,7 @@ const payloadKindsOf = (
 /** The slots each run mode fills: a preview leaves `applied` to its `--apply` run. */
 const responsesOf = (declaration: CommandDeclaration): CommandNode["responses"] => {
   const kinds = payloadKindsOf(declaration);
-  return modeOf(declaration) === "preview-apply"
+  return declaration.mode === "preview-apply"
     ? [
         {
           mode: "default",
@@ -167,7 +175,7 @@ const nodeOf = Effect.fnUntraced(function* (
       usage: doc.usage,
       description: doc.description,
       executable: declaration !== undefined,
-      ...(declaration === undefined ? {} : { mutation: modeOf(declaration) }),
+      ...(declaration === undefined ? {} : { mutation: declaration.mode }),
       arguments: (doc.args ?? []).map(argumentOf),
       // A command accepts its ancestors' flags too; Effect CLI lists them apart from its own.
       flags: [
@@ -213,9 +221,10 @@ const commandPaths = (
   ),
 ];
 
-/** Describes every command path of the installed grammar, without reading state. */
+/** Describes every command path of the grammar of the enabled extensions, without reading state. */
 export const describeTree = Effect.fnUntraced(function* () {
-  return yield* Effect.forEach(commandPaths(tackCommand, []), ([command, commandPath]) =>
+  const tree = tackCommandFor(yield* EnabledExtensions);
+  return yield* Effect.forEach(commandPaths(tree, []), ([command, commandPath]) =>
     nodeOf(command, commandPath),
   );
 });

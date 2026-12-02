@@ -1,11 +1,14 @@
 import { createHash } from "node:crypto";
-import { z } from "zod";
+import { Schema } from "effect";
 import { copyFromCorpus, corpusRevision, editorUrl } from "./api.ts";
 import type { ReaderCheckout, ReaderProjectCorpus } from "./types.ts";
 
 /** The largest reader action body the server reads before refusing the request. */
 const requestLimit = 1_000_000;
-const editorTarget = z.object({ path: z.string(), line: z.number().optional() });
+const decodeEditorTarget = Schema.decodeUnknownSync(
+  Schema.Struct({ path: Schema.String, line: Schema.optional(Schema.Finite) }),
+  { errors: "all" },
+);
 
 /** The reader's `/__tack/` API, kept apart from the dev server so it can be driven in process. */
 export type ReaderRoutes = {
@@ -113,7 +116,7 @@ export function readerRoutes(options: {
         revision: revisionOf(corpus),
       });
     if (pathname === "/__tack/editor") {
-      const target = editorTarget.parse(input);
+      const target = decodeEditorTarget(input);
       return json({ url: editorUrl(corpus.documents, target.path, target.line) });
     }
     return json({ error: "Unknown reader action." }, 404);

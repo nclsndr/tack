@@ -3,7 +3,7 @@ import { Effect, FileSystem, Path } from "effect";
 import { rm } from "node:fs/promises";
 import type { StateOptions } from "../../src/services/state-store.ts";
 import { runTackInProcess } from "./host-runner.ts";
-import { expectSuccess } from "./envelope.ts";
+import { expectRegisteredWithoutAgents, expectSuccess } from "./envelope.ts";
 import { repositoryRoot, sourceEntrypoint } from "./paths.ts";
 import { runGit } from "./git.ts";
 import { tackProcess } from "./tack-process.ts";
@@ -137,14 +137,19 @@ export const withTackWorld = <A, E, R>(use: (fixture: TackWorld) => Effect.Effec
       worktreeRoot,
     } satisfies TackWorld;
     expectSuccess(yield* hostTack(fixture, ["state", "init"]));
+    // The world attaches docs and runs scripts, so it turns both extensions on as an operator does.
+    expectSuccess(yield* hostTack(fixture, ["extension", "enable", "docs"]));
+    expectSuccess(yield* hostTack(fixture, ["extension", "enable", "scripts"]));
     expectSuccess(yield* hostTack(fixture, ["source", "add", sourceDirectory, "--apply"]));
-    expectSuccess(
+    // No agent is enabled yet, so the sync of the project links nothing.
+    expectRegisteredWithoutAgents(
       yield* hostTack(fixture, [
         "project",
         "add",
         "workspace",
         "--repository-cwd",
         fixture.primaryRoot,
+        "--apply",
       ]),
     );
     expectSuccess(yield* hostTack(fixture, ["pick", "include", "valid", "--project", "workspace"]));

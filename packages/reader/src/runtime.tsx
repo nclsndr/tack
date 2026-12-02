@@ -13,7 +13,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { z } from "zod";
+import { Schema } from "effect";
 import {
   collectSelection,
   filterDocuments,
@@ -199,20 +199,24 @@ function lineRange(reference: SourceReference): string {
     ? `${reference.startLine}`
     : `${reference.startLine}–${reference.endLine}`;
 }
-const responseSchema = z.object({
-  text: z.string().optional(),
-  url: z.string().optional(),
-  error: z.string().optional(),
-});
-const checkoutSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("branch"), name: z.string() }),
-  z.object({ kind: z.literal("detached"), commit: z.string() }),
+const decodeResponse = Schema.decodeUnknownSync(
+  Schema.Struct({
+    text: Schema.optional(Schema.String),
+    url: Schema.optional(Schema.String),
+    error: Schema.optional(Schema.String),
+  }),
+);
+const checkoutSchema = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal("branch"), name: Schema.String }),
+  Schema.Struct({ kind: Schema.Literal("detached"), commit: Schema.String }),
 ]);
-const liveSchema = z.object({
-  revision: z.string(),
-  error: z.string().optional(),
-  checkout: checkoutSchema.nullable().optional(),
-});
+const decodeLive = Schema.decodeUnknownSync(
+  Schema.Struct({
+    revision: Schema.String,
+    error: Schema.optional(Schema.String),
+    checkout: Schema.optional(Schema.NullOr(checkoutSchema)),
+  }),
+);
 /** The small status the reader checks for saved changes; the corpus itself is never refetched. */
 const statusPath = "/__tack/status";
 
@@ -515,7 +519,7 @@ export function ReaderLayout({
         if (signal.aborted === true) return;
         if (response.status !== 304) {
           if (response.ok === false) throw new Error("Reader refresh failed.");
-          const live = liveSchema.parse(await response.json());
+          const live = decodeLive(await response.json());
           if (live.revision !== boot.revision) {
             window.location.reload();
             return;
@@ -597,7 +601,7 @@ export function ReaderLayout({
       headers: { "Content-Type": "application/json", "X-Tack-Token": boot.token },
       body: JSON.stringify(input),
     });
-    const output = responseSchema.parse(await response.json());
+    const output = decodeResponse(await response.json());
     if (response.ok === false || output.error !== undefined)
       throw new Error(output.error ?? "Reader action failed.");
     return output;

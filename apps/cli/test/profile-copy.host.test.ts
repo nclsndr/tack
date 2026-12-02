@@ -185,7 +185,7 @@ it.layer(LiveTestLayer)("independent profile copies", (test) => {
       expect(adopted.plan.notes.join(" ")).toContain("explicit run only");
       expect(adopted.plan.notes.join(" ")).toContain("ordinary selection role");
       const state = yield* readState(options);
-      expect(state.data.projects[0]?.docs?.attachments).toEqual([
+      expect(state.data.projects[0]?.extensions?.docs?.attachments).toEqual([
         { name: "handbook", sourceRegistrationId: sourceId },
       ]);
       expect(state.data.projects[0]?.choices?.map((choice) => choice.address.kind)).toEqual([
@@ -386,7 +386,11 @@ it.layer(LiveTestLayer)("independent profile copies", (test) => {
             ...state.data,
             projects: state.data.projects.map((project) => ({
               ...project,
-              docs: { attachments: [{ name: "missing", sourceRegistrationId: ordinary.sourceId }] },
+              extensions: {
+                docs: {
+                  attachments: [{ name: "missing", sourceRegistrationId: ordinary.sourceId }],
+                },
+              },
             })),
           },
         }));

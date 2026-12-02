@@ -7,6 +7,7 @@ import {
   type Invocation,
   parseInvocation as parseInvocationEffect,
 } from "../src/cli/commands/index.ts";
+import { EnabledExtensions } from "../src/cli/commands/enabled-extensions.ts";
 
 const parseInvocation = (arguments_: ReadonlyArray<string>) =>
   parseInvocationEffect(arguments_).pipe(Effect.provide(BunServices.layer));
@@ -155,6 +156,11 @@ const docsRows: Rows = [
     { _tag: "docs-configure", projectName: "demo", clearDefault: true },
   ],
   [["docs", "target"], { _tag: "docs-target" }],
+  // The group's shared selector parses before the subcommand as after it.
+  [
+    ["docs", "--project", "demo", "target", "--name", "handbook"],
+    { _tag: "docs-target", projectName: "demo", resource: { reference: "handbook" } },
+  ],
   [
     ["docs", "target", "--name", "handbook"],
     { _tag: "docs-target", resource: { reference: "handbook" } },
@@ -444,15 +450,15 @@ const adapterRows: Rows = [
   [["adapter"], { _tag: "adapter-list" }],
   [["adapter", "list"], { _tag: "adapter-list" }],
   [["adapter", "ls"], { _tag: "adapter-list" }],
-  [["adapter", "enable"], { _tag: "adapter-enable", adapters: [] }],
-  [["adapter", "enable", "codex"], { _tag: "adapter-enable", adapters: ["codex"] }],
+  [["adapter", "enable"], { _tag: "adapter-enable", adapters: [], apply: false }],
+  [["adapter", "enable", "codex"], { _tag: "adapter-enable", adapters: ["codex"], apply: false }],
   [
-    ["adapter", "enable", "cursor", "codex"],
-    { _tag: "adapter-enable", adapters: ["codex", "cursor"] },
+    ["adapter", "enable", "cursor", "codex", "--apply"],
+    { _tag: "adapter-enable", adapters: ["codex", "cursor"], apply: true },
   ],
   [
     ["adapter", "enable", "cursor", "claude", "codex"],
-    { _tag: "adapter-enable", adapters: ["claude", "codex", "cursor"] },
+    { _tag: "adapter-enable", adapters: ["claude", "codex", "cursor"], apply: false },
   ],
   [
     ["adapter", "disable", "cursor"],
@@ -477,12 +483,19 @@ const stateRows: Rows = [
   [["state", "init"], { _tag: "state-init" }],
   [
     ["state", "clean"],
-    { _tag: "state-clean", apply: false, details: false, selector: { _tag: "bare" } },
+    {
+      _tag: "state-clean",
+      pending: false,
+      apply: false,
+      details: false,
+      selector: { _tag: "bare" },
+    },
   ],
   [
     ["state", "clean", "--project", "workspace", "--apply"],
     {
       _tag: "state-clean",
+      pending: false,
       apply: true,
       details: false,
       selector: { _tag: "project", projectName: "workspace" },
@@ -492,6 +505,7 @@ const stateRows: Rows = [
     ["state", "clean", "--cwd", "/elsewhere"],
     {
       _tag: "state-clean",
+      pending: false,
       apply: false,
       details: false,
       cwd: "/elsewhere",
@@ -500,16 +514,29 @@ const stateRows: Rows = [
   ],
   [
     ["state", "clean", "--pending"],
-    { _tag: "state-clean-pending", apply: false, details: false, selector: { _tag: "bare" } },
+    {
+      _tag: "state-clean",
+      pending: true,
+      apply: false,
+      details: false,
+      selector: { _tag: "bare" },
+    },
   ],
   [
     ["state", "clean", "--pending", "--user"],
-    { _tag: "state-clean-pending", apply: false, details: false, selector: { _tag: "user" } },
+    {
+      _tag: "state-clean",
+      pending: true,
+      apply: false,
+      details: false,
+      selector: { _tag: "user" },
+    },
   ],
   [
     ["state", "clean", "--pending", "--project", "workspace", "--apply"],
     {
-      _tag: "state-clean-pending",
+      _tag: "state-clean",
+      pending: true,
       apply: true,
       details: false,
       selector: { _tag: "project", projectName: "workspace" },
@@ -518,7 +545,8 @@ const stateRows: Rows = [
   [
     ["state", "clean", "--pending", "--cwd", "/elsewhere"],
     {
-      _tag: "state-clean-pending",
+      _tag: "state-clean",
+      pending: true,
       apply: false,
       details: false,
       cwd: "/elsewhere",
@@ -530,7 +558,13 @@ const stateRows: Rows = [
   [["state", "reset", "--details"], { _tag: "state-reset", apply: false, details: true }],
   [
     ["state", "clean", "--details"],
-    { _tag: "state-clean", apply: false, details: true, selector: { _tag: "bare" } },
+    {
+      _tag: "state-clean",
+      pending: false,
+      apply: false,
+      details: true,
+      selector: { _tag: "bare" },
+    },
   ],
   [
     ["adapter", "disable", "cursor", "--details"],
@@ -542,7 +576,11 @@ const projectRows: Rows = [
   [["project"], { _tag: "project-list" }],
   [["project", "list"], { _tag: "project-list" }],
   [["project", "ls"], { _tag: "project-list" }],
-  [["project", "add", "workspace"], { _tag: "project-add", name: "workspace" }],
+  [["project", "add", "workspace"], { _tag: "project-add", name: "workspace", apply: false }],
+  [
+    ["project", "add", "workspace", "--apply"],
+    { _tag: "project-add", name: "workspace", apply: true },
+  ],
   [
     ["project", "refresh"],
     { _tag: "project-refresh", apply: false, details: false, selector: { _tag: "bare" } },
@@ -1299,10 +1337,12 @@ it.effect("keeps every public command path in agreement with the declared comman
       "adapter-enable": ["codex"],
       "adapter-list": [],
       "adapter-disable": ["codex"],
+      "extension-list": [],
+      "extension-enable": ["docs"],
+      "extension-disable": ["docs"],
       sync: [],
       status: [],
       "state-clean": [],
-      "state-clean-pending": ["--pending"],
       "state-reset": [],
       "docs-attach": [`${source}:handbook`, "--project", "demo"],
       "docs-detach": [`${source}:handbook`, "--project", "demo"],
@@ -1336,3 +1376,91 @@ it.effect("keeps every public command path in agreement with the declared comman
     }
   }),
 );
+
+describe("a command of an extension that is off", () => {
+  // Both extensions are off.
+  const parseWithDocsOff = (arguments_: ReadonlyArray<string>) =>
+    parseInvocationEffect(arguments_).pipe(
+      Effect.provideService(EnabledExtensions, new Set()),
+      Effect.provide(BunServices.layer),
+    );
+
+  it.effect.each(
+    labelled([
+      [["docs"]],
+      [["docs", "--project", "demo", "target"]],
+      [["docs", "serve", "--port", "nope"]],
+      [["docs", "--help"]],
+      [["docs", "search", "release", "--help"]],
+    ]),
+  )("refuses `%s` and names the command that turns docs on", ([, [argv]]) =>
+    Effect.gen(function* () {
+      expect(yield* Effect.flip(parseWithDocsOff(argv))).toMatchObject({
+        code: "extension-disabled",
+        command: "docs",
+        message:
+          "tack docs belongs to the docs extension, which is off on this machine. Run tack extension enable docs to use it.",
+        next: [["tack", "extension", "enable", "docs"]],
+      });
+    }),
+  );
+
+  it.effect.each(
+    labelled([
+      [["script", "run", "report", "--project", "demo"], "script"],
+      [["script", "history", "clear", "--apply"], "script"],
+      [["script", "--help"], "script"],
+      [["types", "--apply"], "types"],
+    ]),
+  )("refuses `%s` and names the command that turns scripts on", ([, [argv, word]]) =>
+    Effect.gen(function* () {
+      expect(yield* Effect.flip(parseWithDocsOff(argv))).toMatchObject({
+        code: "extension-disabled",
+        command: word,
+        message: `tack ${word} belongs to the scripts extension, which is off on this machine. Run tack extension enable scripts to use it.`,
+        next: [["tack", "extension", "enable", "scripts"]],
+      });
+    }),
+  );
+
+  it.effect.each(
+    labelled([
+      [["wibble"], "unknown"],
+      [["pick", "docs"], "pick"],
+      [["source", "docs", "--help"], "help"],
+    ]),
+  )(
+    "keeps `%s` an unknown command, as the word docs is not where a command starts",
+    ([, [argv, command]]) =>
+      Effect.gen(function* () {
+        expect(yield* Effect.flip(parseWithDocsOff(argv))).toMatchObject({
+          code: "invalid-command",
+          command,
+        });
+      }),
+  );
+
+  it.effect("refuses the --no-docs flag of sync, which docs contributes", () =>
+    Effect.gen(function* () {
+      expect(yield* Effect.flip(parseWithDocsOff(["sync", "--no-docs", "--all"]))).toMatchObject({
+        code: "extension-disabled",
+        command: "sync",
+        message:
+          "--no-docs belongs to the docs extension, which is off on this machine. Run tack extension enable docs to use it.",
+        next: [["tack", "extension", "enable", "docs"]],
+      });
+      const { invocation } = yield* parseWithDocsOff(["sync", "--all"]);
+      expect(invocation).toMatchObject({ _tag: "sync", includeOptional: false });
+      expect(invocation).not.toHaveProperty("noDocs");
+    }),
+  );
+
+  it.effect("parses every other command as before", () =>
+    Effect.gen(function* () {
+      expect(yield* parseWithDocsOff(["status"])).toMatchObject({ invocation: { _tag: "status" } });
+      expect(yield* parseWithDocsOff(["--help"])).toEqual({
+        invocation: { _tag: "help", commandPath: [] },
+      });
+    }),
+  );
+});

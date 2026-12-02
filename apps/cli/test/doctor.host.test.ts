@@ -3,12 +3,13 @@ import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
 import { runDoctor } from "../src/features/doctor/doctor.ts";
 import type { DoctorReport } from "../src/domain/doctor/doctor-schema.ts";
-import { ReaderCorpus, ReaderSearchError } from "../src/services/reader-corpus.ts";
-import { ExecutionPlatformLive } from "../src/platform/execution/execution-platform.ts";
+import { ReaderCorpus, ReaderSearchError } from "@tackup/extension-docs/services/reader-corpus";
+import { ExecutionPlatformLive } from "../src/bootstrap/execution-platform.ts";
 import { expectPartial, expectSuccess } from "#test/support/envelope.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { GitLive } from "../src/platform/git/git.ts";
 import { hostTack, withTackWorld, type TackWorld } from "#test/support/tack-world.ts";
+import { enableAdapters } from "../src/features/reconciliation/agent.test-support.ts";
 
 const outcomeOf = (report: DoctorReport, id: string) =>
   report.checks.find((check) => check.id === id);
@@ -71,7 +72,7 @@ it.layer(LiveTestLayer)("doctor in process", (doctorIt) => {
           const own = path.join(fixture.primaryRoot, ".claude", "skills", "valid");
           yield* fileSystem.makeDirectory(own, { recursive: true });
           yield* fileSystem.writeFileString(path.join(own, "SKILL.md"), "mine\n");
-          expectSuccess(yield* hostTack(fixture, ["adapter", "enable", "claude", "codex"]));
+          yield* enableAdapters(fixture.options, ["claude", "codex"]);
           yield* hostTack(fixture, ["sync", "--project", "workspace", "--apply"]);
 
           const status = expectPartial(

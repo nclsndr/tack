@@ -1,4 +1,9 @@
 import { BunCrypto, BunServices } from "@effect/platform-bun";
+import { DocsHostLive } from "../../src/cli/host/docs-host.ts";
+import { ScriptsHostLive } from "../../src/cli/host/scripts-host.ts";
+import { ExtensionModulesLive } from "../../src/bootstrap/extension-modules.ts";
+import { ExtensionContributions } from "../../src/features/slots/extension-slots.ts";
+import { allExtensions } from "./views.ts";
 import { Effect, FileSystem, Layer, Path } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { Destination } from "../../src/services/destination.ts";
@@ -11,15 +16,14 @@ import { ImportRemoteLive } from "../../src/platform/git/import-remote.ts";
 import { BundleScannerLive } from "../../src/platform/bundles/bundle-scanner.ts";
 import { CompressionLive } from "../../src/platform/compression/compression.ts";
 import { InstallationLive } from "../../src/platform/installation/installation.ts";
-import { Reader } from "../../src/services/reader.ts";
-import { ReaderCorpusLive } from "../../src/platform/reader/search.ts";
-import { ExecutionWorker } from "../../src/services/execution-platform.ts";
-import { RunHistoryLive } from "../../src/platform/execution/execution-platform.ts";
+import { Reader } from "@tackup/extension-docs/services/reader";
+import { ReaderCorpusLive } from "@tackup/extension-docs/platform";
+import { ExecutionWorker } from "@tackup/extension-scripts/services/execution-platform";
+import { RunHistoryLive } from "@tackup/extension-scripts/platform";
 import { StateStore } from "../../src/services/state-store.ts";
 import { StateStoreLive, makeStateStoreService } from "../../src/platform/state/state.ts";
 
-/** Supplies the live platform plus feature-facing adapters for integration-focused tests. */
-export const LiveTestLayer = Layer.mergeAll(
+const PlatformTestLayer = Layer.mergeAll(
   DestinationLive,
   // Fixture suites discover only their declared test sources; process tests exercise release assets.
   Layer.effect(
@@ -57,6 +61,20 @@ export const LiveTestLayer = Layer.mergeAll(
     Reader.of({ start: () => Effect.die("The reader requires an explicit test replacement.") }),
   ),
 ).pipe(Layer.provideMerge(Layer.mergeAll(BunServices.layer, BunCrypto.layerSecureRandom)));
+
+/**
+ * Supplies the live platform plus feature-facing adapters for integration-focused tests, with the
+ * slots of every extension, as a run with every extension enabled has them.
+ */
+export const LiveTestLayer = Layer.mergeAll(
+  DocsHostLive,
+  ScriptsHostLive,
+  ExtensionModulesLive,
+  Layer.succeed(
+    ExtensionContributions,
+    allExtensions.map(({ id, slots }) => ({ id, load: Effect.succeed(slots) })),
+  ),
+).pipe(Layer.provideMerge(PlatformTestLayer));
 
 /** Rebinds every filesystem-backed capability to one test filesystem override. */
 export const provideTestFileSystem = <A, E, R>(

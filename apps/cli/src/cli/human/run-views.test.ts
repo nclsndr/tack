@@ -1,27 +1,35 @@
+import { historyListOutcome, scriptRunOutcome } from "@tackup/extension-scripts/commands";
+import { docsSearchOutcome } from "@tackup/extension-docs/commands";
+import { docsSearch, scriptHistoryList, scriptRun } from "@tackup/definitions";
+import { outcomeBuildersOf } from "../envelope/outcomes.ts";
+import { resultAs } from "../envelope/outcomes.test-support.ts";
 import { searchDocuments, type ReaderDocument } from "@tackup/reader/search-core";
 import { expect, it } from "@effect/vitest";
 import { Effect, Record, type Schema } from "effect";
 import { expectViewContract, flat, lines, renderView, styleOf } from "./human.test-support.ts";
 import { renderDedicated } from "./render.ts";
-import { runViews } from "./run-views.ts";
+import { views } from "#test/support/views.ts";
 import { commandNameOf } from "../commands/index.ts";
-import {
-  historyListOutcome,
-  docsSearchOutcome,
-  resultAs,
-  resultOutcome,
-  scriptRunOutcome,
-} from "../envelope/outcomes.ts";
+import { resultOutcome } from "../envelope/outcomes.ts";
 import { createPublicEnvelope, type PublicEnvelope } from "../envelope/public-outcome.ts";
 import {
   summarizeHistory,
   type HistoryList,
   type HistoryRecord,
   type OperatorRunResult,
-} from "../../domain/execution/execution-schema.ts";
+} from "@tackup/definitions";
 import { hintsIn, parseHintsIn } from "#test/support/hints.ts";
 
-const terminal = { homeDirectory: "/Users/ada" } as const;
+const terminal = { homeDirectory: "/Users/ada", views } as const;
+
+/** The dedicated views of script runs, script inspection and retained run history. */
+const runViews = {
+  "script-run": views["script-run"],
+  "script-show": views["script-show"],
+  types: views.types,
+  "script-history-list": views["script-history-list"],
+  "script-history-show": views["script-history-show"],
+};
 const render = (envelope: PublicEnvelope, width = 80) =>
   renderView(envelope, { ...terminal, width });
 /** The text with line breaks and their indentation removed, to read back a wrapped path. */
@@ -59,7 +67,10 @@ const successCore = (encoded: Schema.Json) => ({
   truncation: [],
 });
 const runEnvelope = (result: OperatorRunResult) =>
-  createPublicEnvelope("script run", scriptRunOutcome(result));
+  createPublicEnvelope(
+    "script run",
+    scriptRunOutcome(outcomeBuildersOf(scriptRun.payloads), result),
+  );
 
 // ---------------------------------------------------------------- reader
 
@@ -182,7 +193,10 @@ const searchEnvelope = (
         ],
     ...search,
   };
-  return createPublicEnvelope("docs search", docsSearchOutcome(result));
+  return createPublicEnvelope(
+    "docs search",
+    docsSearchOutcome(outcomeBuildersOf(docsSearch.payloads), result),
+  );
 };
 
 it("lists search hits with resource, location, excerpt and the total", () => {
@@ -492,7 +506,10 @@ const listOf = (records: ReadonlyArray<HistoryRecord>, overrides: Partial<Histor
     issues: [],
     ...overrides,
   };
-  return createPublicEnvelope("script history", historyListOutcome(list));
+  return createPublicEnvelope(
+    "script history",
+    historyListOutcome(outcomeBuildersOf(scriptHistoryList.payloads), list),
+  );
 };
 
 it.effect("pages a truncated history with the next page hint", () =>

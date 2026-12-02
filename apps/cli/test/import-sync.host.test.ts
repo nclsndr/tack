@@ -90,7 +90,7 @@ describe("parity with source add", () => {
     const world = await makeSystemWorld({ inProcess: true, commits: [pdfCommit] });
     await addSource(world, "other", { pdf: skillText("pdf") });
     await addProject(world, "demo");
-    expect((await world.json(["adapter", "enable", "codex"])).exitCode).toBe(0);
+    expect((await world.json(["adapter", "enable", "codex", "--apply"])).exitCode).toBe(0);
     expect((await world.json(["sync", "--all", "--apply"])).exitCode).toBe(0);
     const link = join(world.root, "projects", "demo", ".agents", "skills", "pdf");
     expect(await readlink(link)).toContain("other/skills/pdf");
@@ -169,7 +169,7 @@ describe("reach equals sync", () => {
       ],
     });
     for (const name of ["alpha", "beta", "gamma"]) await addProject(world, name);
-    expect((await world.json(["adapter", "enable", "codex"])).exitCode).toBe(0);
+    expect((await world.json(["adapter", "enable", "codex", "--apply"])).exitCode).toBe(0);
     // Another source already delivers a pdf to the projects that select it by default.
     await addSource(world, "other", { pdf: skillText("pdf") });
     // beta keeps the other source's pdf out, so the imported one does not collide there.
@@ -245,7 +245,7 @@ describe("delivery after import", () => {
   it("catalogs the skill under the destination and sync links the folder, live for later edits", async () => {
     const world = await makeSystemWorld({ inProcess: true, commits: [pdfCommit] });
     const project = await addProject(world, "demo");
-    expect((await world.json(["adapter", "enable", "codex"])).exitCode).toBe(0);
+    expect((await world.json(["adapter", "enable", "codex", "--apply"])).exitCode).toBe(0);
     expect((await world.json([...importPdf, "--apply"])).envelope.classification).toBe("success");
 
     const catalog = await world.json(["catalog", "--kind", "skill"]);

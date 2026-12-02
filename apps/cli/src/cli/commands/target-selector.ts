@@ -1,47 +1,18 @@
 import { Effect } from "effect";
-import { Flag } from "effect/cli";
 import type { Namespace } from "../../domain/choices/choice-schema.ts";
-import { ProjectNameSchema } from "../../domain/projects/project-schema.ts";
 import type { Selector } from "../../domain/projects/project-schema.ts";
-import { booleanFlag, optionalFlag, optionalStringFlag } from "./flag-utils.ts";
-import { invalid } from "./invocation-receiver.ts";
-import type { InvocationIssue } from "./model.ts";
+import { booleanFlag } from "./flag-utils.ts";
+import { InvocationIssue } from "@tackup/definitions";
 
-type SelectorOptions = {
-  readonly projectName: typeof ProjectNameSchema.Type | undefined;
-  readonly user: boolean;
-  readonly all?: boolean;
-  readonly cwd?: string | undefined;
-};
+import { selectorOf, type SelectorOptions } from "./selector-flags.ts";
 
-/** Current-directory override used by target-aware command families. */
-export const cwdFlag = optionalStringFlag("cwd", "Resolve the target from this directory");
-/** Project selector flag. */
-export const projectFlag = optionalFlag(
-  Flag.String("project").pipe(Flag.withSchema(ProjectNameSchema)),
-  "Select a registered project",
-);
-/** User selector flag. */
-export const userFlag = booleanFlag("user", "Select the user namespace");
+export { cwdFlag, projectFlag, userFlag } from "./selector-flags.ts";
+
+/** Refuses a selector the flags cannot form. */
+const invalid = (code: "invalid-selector", message: string) =>
+  Effect.fail(new InvocationIssue({ code, message }));
 /** Machine-wide selector flag. */
 export const allFlag = booleanFlag("all", "Select every project and the user target");
-
-/** Selects one named project, or the bare current-directory scope when no project is named. */
-const projectSelectorOf = (
-  projectName: string | undefined,
-): Extract<Selector, { readonly _tag: "bare" | "project" }> =>
-  projectName === undefined ? { _tag: "bare" } : { _tag: "project", projectName };
-
-/**
- * Picks the target named by selector flags without rejecting conflicts; `--user` takes precedence
- * over `--project`. Use {@link selectorFrom} unless the command records conflicts itself.
- */
-export const selectorOf = (options: SelectorOptions): Selector =>
-  options.user === true
-    ? { _tag: "user" }
-    : options.all === true
-      ? { _tag: "all" }
-      : projectSelectorOf(options.projectName);
 
 /** Translates selector flags into one target selector. */
 export const selectorFrom = (options: SelectorOptions): Effect.Effect<Selector, InvocationIssue> =>

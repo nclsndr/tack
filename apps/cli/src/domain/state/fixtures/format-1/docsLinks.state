@@ -49,8 +49,9 @@
           "projectName": "alpha"
         },
         "delivery": {
-          "_tag": "docs"
-        }
+          "_tag": "mount"
+        },
+        "owner": "docs"
       },
       {
         "destinationPath": "/work/alpha/.tack/docs/7d3f1c2a-9b4e-4f6a-8c1d-2e5b6a7c8d9e/shared/handbook",
@@ -66,8 +67,9 @@
           "projectName": "alpha"
         },
         "delivery": {
-          "_tag": "docs"
-        }
+          "_tag": "mount"
+        },
+        "owner": "docs"
       }
     ],
     "journal": [
@@ -87,8 +89,9 @@
             "projectName": "omega"
           },
           "delivery": {
-            "_tag": "docs"
-          }
+            "_tag": "mount"
+          },
+          "owner": "docs"
         }
       }
     ]

@@ -74,7 +74,12 @@ it.layer(LiveTestLayer)("source registration", (sourceIt) => {
         const fs = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
         const random = yield* SecureRandom.SecureRandom;
-        const builtinPath = yield* createSource(root, "builtin");
+        const builtinPath = yield* createSource(root, "builtin", "version: 1\nname: tack\n");
+        const docsPath = yield* createSource(root, "docs", "version: 1\nname: tack-docs\n");
+        const docsBuiltin = {
+          canonicalPath: yield* fs.realPath(docsPath),
+          id: "00000000-0000-4000-8000-000000000011",
+        };
         const builtin = {
           canonicalPath: yield* fs.realPath(builtinPath),
           id: "00000000-0000-4000-8000-000000000010",
@@ -92,6 +97,7 @@ it.layer(LiveTestLayer)("source registration", (sourceIt) => {
             "reserved",
             "version: 1\nname: tack\nskills:\n  - path: skills\n",
           ),
+          yield* createSource(root, "reserved-scripts", "version: 1\nname: tack-scripts\n"),
         ];
         for (const sourcePath of sources) yield* registerSource(options, { sourcePath });
         const reservedSkill = path.join(root, "reserved", "skills", "reserved");
@@ -101,7 +107,10 @@ it.layer(LiveTestLayer)("source registration", (sourceIt) => {
           skillText("reserved", { description: "Reserved source test", body: "" }),
         );
         const inspections = yield* inspectSourcesAt(options).pipe(
-          Effect.provideService(Source, makeSourceService(random, fs, path, [builtin])),
+          Effect.provideService(
+            Source,
+            makeSourceService(random, fs, path, [builtin, docsBuiltin]),
+          ),
         );
         const byPath = (name: string) =>
           inspections.find((source) => path.basename(source.registration.canonicalPath) === name);
@@ -141,6 +150,13 @@ it.layer(LiveTestLayer)("source registration", (sourceIt) => {
           labelOrigin: "declared",
         });
         expect(byPath("builtin")?.labelIssues).toBeUndefined();
+        // Each built-in source keeps its own label, and an extension's is reserved while it is off.
+        expect(byPath("docs")).toMatchObject({ label: "tack-docs", labelOrigin: "declared" });
+        expect(byPath("docs")?.labelIssues).toBeUndefined();
+        expect(byPath("reserved-scripts")).toMatchObject({
+          labelOrigin: "none",
+          labelIssues: [{ code: "source-label-reserved" }],
+        });
         expect(inspections.filter((source) => source.status === "unhealthy")).toEqual([]);
         const catalog = yield* resolveCatalogAt(options).pipe(
           Effect.provideService(Source, makeSourceService(random, fs, path, [builtin])),
@@ -148,7 +164,7 @@ it.layer(LiveTestLayer)("source registration", (sourceIt) => {
         expect(catalog.entries.some((entry) => entry.address.name === "reserved")).toBe(true);
         expect(
           catalogReport(catalog).issues.filter((issue) => issue.code === "source-label-reserved"),
-        ).toHaveLength(1);
+        ).toHaveLength(2);
         expect(
           catalogReport(catalog).issues.filter((issue) => issue.code === "source-label-clash"),
         ).toHaveLength(2);

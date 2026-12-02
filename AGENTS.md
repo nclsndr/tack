@@ -8,6 +8,8 @@ Read the Vision in [STRATEGY.md](STRATEGY.md) before any product or design decis
 
 - `apps/cli` contains the `tack` executable and CLI-owned behavior.
 - `packages/core` contains the reusable workbench script contract and author-facing helpers.
+- `packages/extension-docs` contains the docs extension: its commands, use cases, views and slots.
+- `packages/extension-scripts` contains the scripts extension, laid out the same way.
 - `packages/reader` contains the docs reader and search that `tack docs serve` runs.
 - `evals` contains internal Docker-only agent evals; it is a private workspace that releases never include.
 
@@ -18,16 +20,19 @@ the installed `tack`, from the root of the checkout:
 
 1. Check Tack with `tack --version` and `tack doctor`. When `tack` is missing, install this checkout
    with `bun run install:local`, as [CONTRIBUTING.md](CONTRIBUTING.md#run-your-changes) describes.
-2. Run `tack source`. When no `tack-repo` source is listed, run `tack source add "$PWD"`, read the
+2. When `bun run ai:init` linked the skills before, run `bun run ai:reset` first. Tack does not
+   replace links it did not make and reports them as `foreign-destination`.
+3. Run `tack source`. When no `tack-repo` source is listed, run `tack source add "$PWD"`, read the
    preview, then run it with `--apply`. Register
    one checkout only: each checkout of this repository is another `tack-repo` source, and the skill
    names then clash.
-3. Run `tack project`. When no project holds this checkout, run `tack project add tack`. After you
-   add a worktree, run `tack project refresh --project tack --apply`.
-4. When `bun run ai:init` linked the skills before, run `bun run ai:reset` first. Tack does not
-   replace links it did not make and reports them as `foreign-destination`.
-5. Run `tack sync --project tack`, read the preview, then run `tack sync --project tack --apply`.
-   Run `tack sync --user --apply` when `tack doctor` reports the built-in skills as not linked.
+4. Run `tack project`. When no project holds this checkout, run `tack project add tack`, read the
+   preview, then run it with `--apply`: it registers the checkout and links its skills. After you
+   add a worktree, run `tack project refresh --project tack --apply`, then step 5.
+5. After a new or renamed skill, a new worktree or another change such as a pick, run
+   `tack sync --project tack`, read the preview, then run `tack sync --project tack --apply`. A
+   checkout that step 4 just added needs no sync. Run `tack sync --user --apply` when `tack doctor`
+   reports the built-in skills as not linked.
 6. Confirm with `tack status --project tack`. After you edit a skill, run `tack check "$PWD"`. The
    links point into the registered checkout, so an edit there needs no sync. A new or renamed
    skill does.

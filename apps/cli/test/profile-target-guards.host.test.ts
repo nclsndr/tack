@@ -1,6 +1,7 @@
 import { expect, it } from "@effect/vitest";
 import { Effect } from "effect";
-import { agentLink } from "../src/domain/links/link-record-schema.ts";
+import { agentLink, type LinkRecord } from "../src/domain/links/link-record-schema.ts";
+import { mountLink } from "../src/domain/links/mount-schema.ts";
 import { runProfileApply } from "../src/features/profiles/profile-apply.ts";
 import { readState } from "../src/services/state-store.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
@@ -41,6 +42,35 @@ it.layer(LiveTestLayer)("profile target guards", (test) => {
       expect(forced.plan.findings.map((finding) => finding.code)).not.toContain(
         "profile-existing-selection",
       );
+    }),
+  );
+
+  test.effect("counts a mount and an owed removal, and not a link the computed defaults made", () =>
+    Effect.gen(function* () {
+      const { options, request, run, project, source, sourceId } = yield* profileFixture;
+      const link = agentLink({
+        adapter: "codex",
+        address: { kind: "skill", name: "notes", sourceRegistrationId: sourceId },
+        sourceDirectoryPath: `${source}/skills/notes`,
+        sourceRegistrationId: sourceId,
+        target: { _tag: "project-root", projectName: "ci", canonicalPath: project },
+      });
+      const mount = mountLink({
+        destinationPath: `${project}/.tack/docs/${sourceId}/guide`,
+        projectName: "ci",
+        resource: { kind: "docs", name: "guide", sourceRegistrationId: sourceId },
+        root: project,
+        sourceDirectoryPath: `${source}/docs`,
+      });
+      const existing = (links: ReadonlyArray<LinkRecord>) =>
+        mutateStateFixture(options, (state) => ({ ...state, data: { ...state.data, links } })).pipe(
+          Effect.andThen(run(runProfileApply(options, { ...request, apply: false }))),
+          Effect.map(({ plan }) => plan.existing),
+        );
+      expect(yield* existing([link])).toEqual([]);
+      const owned = ["owned delivery or pending removal records"];
+      expect(yield* existing([{ ...link, removal: { cause: "project-removal" } }])).toEqual(owned);
+      expect(yield* existing([mount])).toEqual(owned);
     }),
   );
 

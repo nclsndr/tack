@@ -37,15 +37,18 @@ export const demoWalkthrough: ReadonlyArray<WalkthroughStep> = [
     command: `${sourceDocs} --apply`,
   },
   {
-    caption: "Register two Git projects.",
+    caption: "Preview a Git project: its registration and every link, before anything is written.",
     command: "cd ~/code/app && tack project add app",
   },
-  { caption: "", command: "cd ~/code/api && tack project add api" },
-  { caption: "Preview every link before anything is written.", command: "tack sync --all" },
-  { caption: "Apply the plan.", command: "tack sync --all --apply" },
+  { caption: "Apply: it registers app and links it.", command: "tack project add app --apply" },
+  { caption: "The same for api.", command: "cd ~/code/api && tack project add api --apply" },
   {
     caption: "Each agent folder holds links back to your files, never copies.",
     command: "tree ~/code/app",
+  },
+  {
+    caption: "Turn on docs, which attaches and mounts documentation.",
+    command: "tack extension enable docs",
   },
   {
     caption: "Attach the team handbook to app.",

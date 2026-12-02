@@ -10,11 +10,12 @@ import { makeStyle, withReferences } from "../human/style.ts";
 import { colorEnabled, interactiveAllowed, TerminalContext } from "../human/terminal-context.ts";
 import type { StateOptions } from "../../services/state-store.ts";
 import { ExplorerInterruptedError } from "../envelope/errors.ts";
-import { resultAs } from "../envelope/outcomes.ts";
 import { resolveContainingRoot } from "../../features/projects/project.ts";
 import { readInvocationSnapshot } from "../../features/snapshot/command-snapshot.ts";
 import type { RouteServices } from "../envelope/route-services.ts";
-import { cwdOrCurrent, type RoutesFor } from "./route.ts";
+import { explore } from "../commands/explore.ts";
+import { renderExplore } from "../human/explore.ts";
+import { cwdOrCurrent, implement } from "./route.ts";
 /** The project whose registered root contains the working directory, if one does. */
 const containingProject = Effect.fnUntraced(function* (stateOptions: StateOptions, cwd: string) {
   const { state } = yield* readInvocationSnapshot(stateOptions);
@@ -79,23 +80,20 @@ export const exploreSelection = Effect.fn("explore.exploreSelection")(function* 
       code: "interrupted",
       message: "The command was interrupted.",
     });
-  return resultAs("explore")({});
+  return undefined;
 });
 
-/** The interactive explorer; every session can choose the user destination inside the window. */
-export const exploreRoutes: RoutesFor<"explore"> = {
-  explore: {
-    needsHome: true,
-    run: (invocation, stateOptions) =>
-      cwdOrCurrent(undefined).pipe(
-        Effect.flatMap((cwd) =>
-          exploreSelection(stateOptions, {
-            cwd,
-            ...(invocation.destination === undefined
-              ? {}
-              : { destination: invocation.destination }),
-          }),
-        ),
+/** `tack explore`: the interactive explorer; every session can choose the user destination inside the window. */
+export const exploreCommand = implement(explore, {
+  view: renderExplore,
+  run: (invocation, { stateOptions, outcome }) =>
+    cwdOrCurrent(undefined).pipe(
+      Effect.flatMap((cwd) =>
+        exploreSelection(stateOptions, {
+          cwd,
+          ...(invocation.destination === undefined ? {} : { destination: invocation.destination }),
+        }),
       ),
-  },
-};
+      Effect.as(outcome.result({})),
+    ),
+});

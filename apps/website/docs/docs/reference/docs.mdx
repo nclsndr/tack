@@ -6,7 +6,9 @@ description: How a source declares docs, how projects attach and mount them, wha
 # Docs and the reader
 
 A source declares folders of Markdown as docs. A project attaches them, every worktree gets a mount
-at `.tack/docs`, and `tack docs serve` and `tack docs search` read them.
+at `.tack/docs`, and `tack docs serve` and `tack docs search` read them. Docs is an
+[extension](./setup#extensions): run `tack extension enable docs` once per machine, and every
+`tack docs` command answers.
 [Link docs into a project](../guides/link-docs) and [Add a document](../guides/write-a-document)
 are the step-by-step versions.
 
@@ -27,8 +29,9 @@ name, so the same name in two sources stays distinct. [Reader settings](#reader-
 
 ## Attach and mount
 
-After `tack source add` and `tack project add`, attach the resource by name. Write `source:name`,
-with the source's label or registration ID, only when several registered sources declare that name:
+After `tack source add --apply` and `tack project add --apply`, attach the resource by name. Write
+`source:name`, with the source's label or registration ID, only when several registered sources
+declare that name:
 
 ```sh
 tack docs attach handbook --project demo
@@ -280,4 +283,7 @@ without running any page or component:
   than two tabs, a `Term` without `title`.
 
 Like the reader, it skips dot, underscore and `node_modules` entries and the folders of another
-source. [Source format](./tack-yaml#check-a-source) covers the rest of `tack check`.
+source. These rules come with the docs extension: while docs is off, `tack check` lists the pages it
+finds and runs none of them, and says so once with the info diagnostic `extension-needed`, which
+names the pages and `tack extension enable docs`. [Source format](./tack-yaml#check-a-source) covers
+the rest of `tack check`.

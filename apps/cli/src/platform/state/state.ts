@@ -2,12 +2,8 @@ import { Effect, FileSystem, Layer, Path, PlatformError, Schema } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { emptyState, type State } from "../../domain/state/state-schema.ts";
 import { routeStateDocument, stateFileName, stateFormat } from "../../domain/state/state-format.ts";
-import {
-  decodeState,
-  encodeState,
-  failsOnlyOnExcessProperties,
-} from "../../domain/state/state-codec.ts";
-import { historyDirectory } from "../../domain/execution/history-location.ts";
+import { decodeState, encodeState, likelyWrittenByNewer } from "../../domain/state/state-codec.ts";
+import { extensionsDirectory } from "@tackup/definitions";
 import {
   acquireExclusiveLock,
   processLockProtocol,
@@ -79,7 +75,7 @@ const parseState = (
       return yield* new StateFormatUnsupportedError({ foundFormat: route.format, statePath });
     return yield* decodeState(document).pipe(
       Effect.catch((cause) =>
-        Effect.flatMap(failsOnlyOnExcessProperties(document), (newer) =>
+        Effect.flatMap(likelyWrittenByNewer(document), (newer) =>
           Effect.fail(
             new StateCorruptError({
               message: cause.message,
@@ -434,12 +430,13 @@ export const makeStateStoreService = (
                   if (stateExists === false) {
                     return;
                   }
-                  const historyPath = historyDirectory(paths.stateDirectory);
+                  // The extensions' files go with the state, whatever their switches.
+                  const extensions = extensionsDirectory(paths.stateDirectory);
                   yield* fileSystem
-                    .remove(historyPath, { recursive: true, force: true })
+                    .remove(extensions, { recursive: true, force: true })
                     .pipe(
                       Effect.mapError((error) =>
-                        toStateStorageError("delete run history", historyPath, error),
+                        toStateStorageError("delete extension files", extensions, error),
                       ),
                     );
                   yield* fileSystem

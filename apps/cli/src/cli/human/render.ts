@@ -1,58 +1,12 @@
-import { renderCheck } from "./check.ts";
-import { renderBundleExport, renderBundleInspection } from "./profile-bundle.ts";
-import { renderProfileSave, renderProfileAdopt } from "./profile-copy.ts";
 import { Option, Schema } from "effect";
 import { commandTagOf, type Invocation } from "../commands/index.ts";
 import { payloadSchemasOf, payloadSlots } from "../commands/declarations.ts";
 import type { PublicEnvelope } from "../envelope/public-outcome.ts";
-import { renderProfileApply } from "./profile.ts";
-import { renderCatalog } from "./catalog.ts";
-import { renderDoctor } from "./doctor.ts";
-import { renderGuide } from "./guide.ts";
-import { renderHelp } from "./help.ts";
-import { renderInit } from "./init.ts";
-import { renderSync } from "./sync.ts";
-import { renderStatus } from "./status.ts";
-import { renderVersion } from "./version.ts";
-import { importViews } from "./import-views.ts";
-import { inspectionViews } from "./inspection-views.ts";
-import { mutationViews } from "./mutation-views.ts";
-import { removalViews } from "./removal-views.ts";
-import { runViews } from "./run-views.ts";
-import { renderUpgradeGuide } from "./upgrade.ts";
 import type { Style } from "./style.ts";
-import type { HumanViewRegistry, HumanViews, Payloads } from "./human-view.ts";
-import { diagnosticLines, headerLines, sections, withoutPayload } from "./view.ts";
-import { renderExplore } from "./explore.ts";
+import type { HumanViewRegistry, Payloads } from "./human-view.ts";
+import { diagnosticLines, headerLines, hintLines, sections, withoutPayload } from "./view.ts";
 
 type InvocationTag = Invocation["_tag"];
-
-/** The dedicated view of every invocation. */
-export const humanViews = {
-  ...mutationViews,
-  ...removalViews,
-  ...importViews,
-  ...inspectionViews,
-  ...runViews,
-  catalog: renderCatalog,
-  explore: renderExplore,
-  doctor: renderDoctor,
-  check: renderCheck,
-  guide: renderGuide,
-  "profile-apply": renderProfileApply,
-  "profile-apply-bundle": renderProfileApply,
-  "profile-export": renderBundleExport,
-  "profile-inspect-bundle": renderBundleInspection,
-  "profile-save": renderProfileSave,
-  "profile-adopt": renderProfileAdopt,
-  help: renderHelp,
-  init: renderInit,
-  sync: renderSync,
-  "upgrade-status": renderUpgradeGuide,
-  upgrade: renderUpgradeGuide,
-  status: renderStatus,
-  version: renderVersion,
-} satisfies HumanViews;
 
 /**
  * Shows every payload slot as JSON under the header and diagnostics that every view shares. A
@@ -67,6 +21,7 @@ export const renderGeneric = (envelope: PublicEnvelope, style: Style): string =>
         ? undefined
         : [style.bold(slot), ...JSON.stringify(envelope[slot], null, 2).split("\n")],
     ),
+    hintLines(envelope.next, style),
   );
 
 /** Decodes each slot of an envelope once, with the schema its invocation declares for it. */
@@ -97,23 +52,27 @@ const renderAs = <Tag extends InvocationTag>(
 
 /**
  * Shows an envelope through the dedicated view of the invocation its command names; `undefined`
- * when no view shows that command or the view declines the payload.
+ * when no command has that name or the view declines the payload. A command of an extension that
+ * is off has no view loaded: its refusal shows with the command that turns the extension on.
  */
 export const renderDedicated = (
   envelope: PublicEnvelope,
   style: Style,
-  views: HumanViewRegistry = humanViews,
+  views: HumanViewRegistry,
   details = false,
 ): string | undefined => {
   const tag = commandTagOf(envelope.command);
-  return tag === undefined ? undefined : renderAs(tag, views, envelope, style, details);
+  if (tag === undefined) return undefined;
+  return views[tag] === undefined
+    ? withoutPayload(envelope, undefined, style)
+    : renderAs(tag, views, envelope, style, details);
 };
 
 /** Renders a validated envelope through its dedicated view, or the generic view. */
 export const renderHuman = (
   envelope: PublicEnvelope,
   style: Style,
-  views: HumanViewRegistry = humanViews,
+  views: HumanViewRegistry,
   options: { readonly details?: boolean } = {},
 ): string =>
   // An internal failure carries no payload a dedicated view could read, and every command shows
@@ -130,7 +89,7 @@ export const renderHuman = (
 export const nextCommandsOf = (
   envelope: PublicEnvelope,
   style: Style,
-  views: HumanViewRegistry = humanViews,
+  views: HumanViewRegistry,
 ): ReadonlyArray<string> => {
   const commands: string[] = [];
   renderHuman(envelope, { ...style, hint: (hints) => commands.push(...hints) }, views);

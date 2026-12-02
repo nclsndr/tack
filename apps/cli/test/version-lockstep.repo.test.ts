@@ -11,7 +11,7 @@ import {
   setManifestVersions,
   stateFormatVersionProblems,
 } from "../../../scripts/version-lockstep.ts";
-import { publishedPackageName } from "../src/domain/execution/published-name.ts";
+import { publishedPackageName } from "@tackup/definitions";
 import { stateFormat } from "../src/domain/state/state-format.ts";
 
 const repositoryRoot = resolve(import.meta.dirname, "../../..");
@@ -28,6 +28,9 @@ const names: Readonly<Record<string, string>> = {
   "package.json": "tack",
   "apps/cli/package.json": "@tackup/cli",
   "packages/core/package.json": "@tackup/core",
+  "packages/definitions/package.json": "@tackup/definitions",
+  "packages/extension-docs/package.json": "@tackup/extension-docs",
+  "packages/extension-scripts/package.json": "@tackup/extension-scripts",
   "packages/reader/package.json": "@tackup/reader",
 };
 

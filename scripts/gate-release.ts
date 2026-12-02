@@ -213,7 +213,7 @@ const gate = async () => {
         throw new GateFailure("catalog", `The catalog does not list the built-in ${skill} skill.`);
   });
   await check("reconcile-user", async () => {
-    expectSuccess("reconcile-user", ["adapter", "enable", "claude"]);
+    expectSuccess("reconcile-user", ["adapter", "enable", "claude", "--apply"]);
     expectSuccess("reconcile-user", ["sync", "--user", "--apply"]);
     for (const name of builtInSkills) {
       const skill = Bun.file(join(home, ".claude/skills", name, "SKILL.md"));
@@ -225,8 +225,9 @@ const gate = async () => {
     }
   });
   await check("script-run", () => {
+    expectSuccess("script-run", ["extension", "enable", "scripts"]);
     expectSuccess("script-run", ["source", "add", source, "--apply"]);
-    expectSuccess("script-run", ["project", "add", "gate"], project);
+    expectSuccess("script-run", ["project", "add", "gate", "--apply"], project);
     const envelope = expectSuccess("script-run", [
       "script",
       "run",
@@ -239,6 +240,7 @@ const gate = async () => {
       throw new GateFailure("script-run", "The script produced no output.");
   });
   await check("reader-search", () => {
+    expectSuccess("reader-search", ["extension", "enable", "docs"]);
     expectSuccess("reader-search", ["docs", "attach", "handbook", "--project", "gate"]);
     expectSuccess("reader-search", ["sync", "--project", "gate", "--apply"]);
     const result = record(

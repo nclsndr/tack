@@ -1,19 +1,22 @@
+import { docsSearchOutcome } from "@tackup/extension-docs/commands";
+import { docsSearch } from "@tackup/definitions";
+import { outcomeBuildersOf } from "./outcomes.ts";
+import { appliedAs, resultAs } from "./outcomes.test-support.ts";
+import { sourceList } from "../commands/sources.ts";
 import { describe, expect, it } from "@effect/vitest";
 import { Cause, Exit } from "effect";
 import { emptyState, type State } from "../../domain/state/state-schema.ts";
 import type { LinkRecord } from "../../domain/links/link-record-schema.ts";
 import type { SelectionEcho } from "../../features/projects/project.ts";
-import { ExecutionError } from "../../services/execution-platform.ts";
+import { ExecutionError } from "@tackup/extension-scripts/services/execution-platform";
 import { errorRegistry, outcomeForError, type HostFailure } from "./errors.ts";
 import {
-  appliedAs,
-  docsSearchOutcome,
-  resultAs,
   sourcesOutcome,
   withOutsidePendingDiagnostic,
   withUnregisteredWorktree,
 } from "./outcomes.ts";
 import { envelopeFromExit } from "./public-outcome.ts";
+import { hostFailureOf } from "#test/support/extension-failures.ts";
 
 const registrationId = "00000000-0000-4000-8000-000000000001";
 const success = { classification: "success", diagnostics: [] } as const;
@@ -138,7 +141,7 @@ describe("payloads of a declared slot", () => {
 
 describe("source and docs outcomes", () => {
   it("reports each source label issue with its registration", () => {
-    const outcome = sourcesOutcome([
+    const outcome = sourcesOutcome(outcomeBuildersOf(sourceList.payloads), [
       {
         status: "healthy",
         registration: { id: registrationId, canonicalPath: "/sources/tools" },
@@ -161,7 +164,7 @@ describe("source and docs outcomes", () => {
 
   it("names the next setup step when docs search has nothing to search", () => {
     expect(
-      docsSearchOutcome({
+      docsSearchOutcome(outcomeBuildersOf(docsSearch.payloads), {
         project: { name: "demo", root: "/work/demo" },
         complete: false,
         issues: [],
@@ -191,12 +194,14 @@ describe("failure outcomes", () => {
   it("omits absent run details and replaces an empty message", () => {
     expect(
       outcomeForError(
-        new ExecutionError({
-          stage: "worker",
-          code: "run_failed",
-          message: "",
-          classification: "internal",
-        }),
+        hostFailureOf(
+          new ExecutionError({
+            stage: "worker",
+            code: "run_failed",
+            message: "",
+            classification: "internal",
+          }),
+        ),
       ),
     ).toEqual({
       classification: "internal",

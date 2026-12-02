@@ -1,3 +1,5 @@
+import type { HostError } from "@tackup/definitions";
+import type { ExtensionFailure } from "@tackup/definitions";
 import { BundleError } from "../../domain/bundles/bundle-error.ts";
 import type { FixedProfileError } from "../../domain/profiles/profile-application.ts";
 import { Predicate, Schema } from "effect";
@@ -9,8 +11,7 @@ import type {
   ChoiceProjectRemovingError,
   ChoiceUserLinkedError,
 } from "../../features/choices/choice.ts";
-import type { DocsError } from "../../domain/docs/docs-schema.ts";
-import type { HistoryNotFoundError } from "../../features/execution/execution.ts";
+import type { ExtensionError } from "../../features/extensions/extensions.ts";
 import type { ResourceReferenceError } from "../../features/sources/resource-reference.ts";
 import type { AdapterDisablementValidationError } from "../../features/removal/adapter-disablement.ts";
 import type {
@@ -27,7 +28,6 @@ import type { ProjectRefreshEvidenceError } from "../../features/refresh/project
 import type {
   AdapterNotEnabledError,
   AgentDisablementRequiredError,
-  AgentSelectionValidationError,
 } from "../../features/reconciliation/agent.ts";
 import type {
   RemovalProjectNotFoundError,
@@ -43,11 +43,8 @@ import type { SourceRemovalError } from "../../features/removal/source-removal.t
 import type { SourceReferenceError } from "../../features/sources/source-reference.ts";
 import type { SourceAddRequestError } from "../../features/sources/source-scaffold.ts";
 import type { ImportError } from "../../features/imports/import-error.ts";
-import type { ExecutionError } from "../../services/execution-platform.ts";
 import type { ImportFetchError } from "../../services/import-remote.ts";
 import type { GitCommandError, GitOutputParseError } from "../../services/git.ts";
-import type { ReaderStartupError } from "../../services/reader.ts";
-import type { FigureCheckError, ReaderSearchError } from "../../services/reader-corpus.ts";
 import type {
   StateBusyError,
   StateConfigurationError,
@@ -88,16 +85,14 @@ export type HostFailure =
   | AdapterDisablementValidationError
   | AdapterNotEnabledError
   | AgentDisablementRequiredError
-  | AgentSelectionValidationError
   | ChoiceProjectNotFoundError
   | ChoiceProjectRemovingError
   | ChoiceUserLinkedError
-  | DocsError
-  | ExecutionError
+  | ExtensionError
+  | ExtensionFailure
   | ExplorerInterruptedError
   | GitCommandError
   | GitOutputParseError
-  | HistoryNotFoundError
   | HostConfigurationError
   | ImportError
   | ImportFetchError
@@ -108,9 +103,6 @@ export type HostFailure =
   | ProjectRootOwnershipError
   | ProjectStorageError
   | ProjectValidationError
-  | FigureCheckError
-  | ReaderSearchError
-  | ReaderStartupError
   | ResourceReferenceError
   | RemovalProjectNotFoundError
   | RemovalRootNotFoundError
@@ -136,14 +128,14 @@ type Details = { readonly [key: string]: Schema.Json };
 /**
  * How one error tag becomes a public diagnostic. `code` defaults to the error's own `code` field
  * and `message` to its own message. `details` defaults to the error's JSON-safe schema fields minus
- * `_tag` and `code`; `false` exposes none. `next` lists the commands the message names as the fix,
- * as data, so the envelope's `next` never reads them back out of the message.
+ * `_tag` and `code`. `next` lists the commands the message names as the fix, as data, so the
+ * envelope's `next` never reads them back out of the message.
  */
 type ErrorRule<E> = {
   readonly classification: Classification | ((error: E) => Classification);
-  readonly code?: string | ((error: E) => string);
+  readonly code?: string;
   readonly message?: string | ((error: E) => string);
-  readonly details?: false | ((error: E) => Details);
+  readonly details?: (error: E) => Details;
   readonly next?: (error: E) => NextCommands;
 };
 
@@ -169,7 +161,7 @@ const safeFields = (error: object, omit: ReadonlyArray<string> = []): Details =>
 const listProjects = invocation("project-list");
 
 /** The message for a project name that no registration has. */
-export const notRegistered = (projectName: string) =>
+const notRegistered = (projectName: string) =>
   `Project "${projectName}" is not registered. Run \`${argvLine(listProjects)}\` to list registered projects and roots.`;
 
 const storageFailureMessage = "Tack could not safely access persisted data.";
@@ -180,30 +172,6 @@ const storageFailureMessage = "Tack could not safely access persisted data.";
  * `run_cwd_not_registered`): the operator must change the selector or the registration.
  */
 const unresolvedTarget: Classification = "invalid-configuration";
-
-/**
- * Docs failures by code: selection and settings problems are configuration; conditions observed in
- * the filesystem at run time are domain failures. Codes added later default to configuration.
- */
-const docsClassifications: { readonly [code: string]: Classification } = {
-  "docs-default-not-attached": "invalid-configuration",
-  "docs-default-unset": "invalid-configuration",
-  "docs-destination-escape": "invalid-configuration",
-  "docs-destination-invalid": "invalid-configuration",
-  "docs-resource-ambiguous": "invalid-configuration",
-  "docs-resource-invalid": "invalid-configuration",
-  "docs-resource-not-attached": "invalid-configuration",
-  "docs-destination-changed": "domain",
-  "docs-mount-unavailable": "domain",
-  "docs-parent-not-directory": "domain",
-  "docs-parent-redirected": "domain",
-  "docs-project-unavailable": "domain",
-  "docs-resource-unavailable": "domain",
-  "docs-root-moved": "domain",
-  "docs-source-not-registered": "invalid-configuration",
-  "docs-source-changed": "domain",
-  "docs-verification-failed": "domain",
-};
 
 const projectNotFound = {
   classification: unresolvedTarget,
@@ -222,7 +190,7 @@ const enableAdapters = (adapters: ReadonlyArray<string>) =>
 /** Names the adapters a sync was asked to narrow to but that are not enabled, and the fix. */
 const adapterNotEnabledMessage = (adapters: ReadonlyArray<string>) => {
   const one = adapters.length === 1;
-  return `${one ? "Adapter" : "Adapters"} ${new Intl.ListFormat("en").format(adapters)} ${one ? "is" : "are"} not enabled, so sync does not link for ${one ? "it" : "them"}. Run \`${argvLine(enableAdapters(adapters))}\`, then sync again.`;
+  return `${one ? "Adapter" : "Adapters"} ${new Intl.ListFormat("en").format(adapters)} ${one ? "is" : "are"} not enabled, so sync does not link for ${one ? "it" : "them"}. Run \`${argvLine(enableAdapters(adapters))}\` to preview enabling ${one ? "it" : "them"} and linking ${one ? "it" : "them"} on every target.`;
 };
 
 const listSources = invocation("source-list");
@@ -254,7 +222,6 @@ export const errorRegistry: ErrorRegistry = {
     next: (error) => [enableAdapters(error.adapters)],
   },
   AgentDisablementRequiredError: { classification: "domain" },
-  AgentSelectionValidationError: { classification: "invalid-invocation" },
   ChoiceProjectNotFoundError: projectNotFound,
   FixedProfileError: { classification: "domain" },
   BundleError: {
@@ -273,30 +240,22 @@ export const errorRegistry: ErrorRegistry = {
     details: (error) => ({ subject: safeFields(error, ["message", "next"]) }),
     next: (error) => error.next,
   },
-  DocsError: {
-    classification: (error) => docsClassifications[error.code] ?? "invalid-configuration",
-    // Repair facts, such as the candidates of an ambiguous name, are public at the top level.
-    details: (error) => ({
-      ...safeFields(error, ["details", "next"]),
-      ...safeFields(error.details ?? {}),
-    }),
-    next: (error) => error.next ?? [],
+  ExtensionError: {
+    // The install a payload needs is outside Tack's reach until the operator acts.
+    classification: "invalid-configuration",
+    // The extension and the command that installs what it needs, as argv, are public.
+    details: (error) => safeFields(error, ["next"]),
+    next: (error) => error.next,
   },
-  ExecutionError: {
+  // An extension words its own failure; its details are already public JSON.
+  ExtensionFailure: {
     classification: (error) => error.classification,
-    details: (error) => ({
-      stage: error.stage,
-      ...(error.details === undefined ? {} : { outcome: error.details }),
-    }),
+    details: (error) => error.details ?? {},
+    next: (error) => error.next ?? [],
   },
   ExplorerInterruptedError: { classification: "interruption" },
   GitCommandError: { classification: "domain" },
   GitOutputParseError: { classification: "domain", code: "git-output-invalid" },
-  HistoryNotFoundError: {
-    classification: "domain",
-    code: "history-not-found",
-    message: "No retained run has this identifier.",
-  },
   HostConfigurationError: { classification: "invalid-configuration" },
   // A request the operator can repair is configuration; a write that failed or a refused
   // removal is a domain failure that changed nothing.
@@ -349,29 +308,6 @@ export const errorRegistry: ErrorRegistry = {
     classification: "invalid-configuration",
     details: (error) => safeFields(error, ["next"]),
     next: (error) => error.next ?? [],
-  },
-  FigureCheckError: {
-    classification: (error) => (error.kind === "path" ? "invalid-invocation" : "internal"),
-    code: (error) => (error.kind === "path" ? "figure-check-path" : "figure-check-read"),
-    details: false,
-  },
-  ReaderSearchError: {
-    classification: (error) =>
-      error.kind === "configuration" ? "invalid-configuration" : "internal",
-    code: (error) =>
-      error.kind === "configuration" ? "reader-configuration" : "reader-search-read",
-    details: false,
-  },
-  ReaderStartupError: {
-    classification: (error) =>
-      error.kind === "configuration" ? "invalid-configuration" : "domain",
-    code: (error) =>
-      error.kind === "configuration"
-        ? "reader-configuration"
-        : error.kind === "port-in-use"
-          ? "reader-port-in-use"
-          : "reader-startup",
-    details: false,
   },
   ResourceReferenceError: {
     classification: "invalid-configuration",
@@ -481,6 +417,14 @@ const ruleFor = <K extends HostFailure["_tag"]>(
   tag: K,
 ): ErrorRule<Extract<HostFailure, { readonly _tag: K }>> => errorRegistry[tag];
 
+/**
+ * A failure an extension passed on from its host, as the core's own: a host hands out only the
+ * core's failures, and {@link outcomeForError} redacts any tag it does not know.
+ */
+export const asHostFailure = (error: HostError): HostFailure =>
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Every host failure is one of the core's own, and an unknown tag still words as an internal failure.
+  error as HostFailure;
+
 /** Maps one typed failure to its public outcome through {@link errorRegistry}. */
 export const outcomeForError = (error: HostFailure): PublicOutcome => {
   const tag = error._tag;
@@ -488,16 +432,11 @@ export const outcomeForError = (error: HostFailure): PublicOutcome => {
   if (!Object.hasOwn(errorRegistry, tag)) return internalOutcome;
   const rule: ErrorRule<HostFailure> = ruleFor(tag);
   const ownCode = "code" in error && Predicate.isString(error.code) ? error.code : undefined;
-  const code = typeof rule.code === "function" ? rule.code(error) : (rule.code ?? ownCode);
+  const code = rule.code ?? ownCode;
   const message =
     typeof rule.message === "function" ? rule.message(error) : (rule.message ?? error.message);
   const next = rule.next?.(error) ?? [];
-  const details =
-    rule.details === false
-      ? {}
-      : rule.details === undefined
-        ? safeFields(error)
-        : rule.details(error);
+  const details = rule.details === undefined ? safeFields(error) : rule.details(error);
   return {
     classification:
       typeof rule.classification === "function" ? rule.classification(error) : rule.classification,

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createElement, type ComponentType } from "react";
 import { expect, it, vi } from "vitest";
-import { z } from "zod";
+import { Schema } from "effect";
 import { writePageProxies } from "./page-proxy.ts";
 import { testRoot } from "./react.test-support.ts";
 import { ReaderLayout, type ReaderBoot } from "./runtime.tsx";
@@ -67,12 +67,12 @@ it("preloads a safe route before catching the source module evaluation failure i
       await writeFile(eagerBundle, await readFile(physical, "utf8"));
       await expect(import(eagerBundle)).rejects.toThrow("Source module evaluation failed");
       await writeFile(bundle, (await build.outputs[0]?.text()) ?? "");
-      const loaded = z
-        .object({
-          title: z.string(),
-          default: z.custom<ComponentType>((value) => typeof value === "function"),
-        })
-        .parse(await import(bundle));
+      const loaded = Schema.decodeUnknownSync(
+        Schema.Struct({
+          title: Schema.String,
+          default: Schema.declare((value): value is ComponentType => typeof value === "function"),
+        }),
+      )(await import(bundle));
       expect(loaded.title).toBe("Broken page");
       selected.component = loaded.default;
       const boot: ReaderBoot = {

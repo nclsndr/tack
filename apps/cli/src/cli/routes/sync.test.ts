@@ -2,7 +2,7 @@ import { expect, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { profileFixture } from "#test/support/profile-fixture.ts";
-import { syncRoutes } from "./sync.ts";
+import { routes } from "#test/support/views.ts";
 import { outcomeOf } from "./route.test-support.ts";
 import { projectSourcesSkillName } from "../../domain/generated/sources-skill.ts";
 
@@ -17,7 +17,7 @@ it.layer(LiveTestLayer)("sync routes", (test) => {
       );
       const outcome = yield* world.run(
         outcomeOf(
-          syncRoutes.sync.run(
+          routes.sync.run(
             {
               _tag: "sync",
               apply: true,

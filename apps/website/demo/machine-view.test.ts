@@ -44,7 +44,7 @@ describe("machine view", () => {
     for (const line of [
       `tack init --adapter claude && ${sourceSkills} --apply`,
       `${sourceDocs} --apply`,
-      "cd ~/code/app && tack project add app && tack docs attach handbook && tack sync --apply",
+      "cd ~/code/app && tack project add app --apply && tack extension enable docs && tack docs attach handbook && tack sync --apply",
     ])
       await session.run(line, 80);
     const volume = session.machine().volume;

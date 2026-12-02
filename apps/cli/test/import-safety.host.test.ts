@@ -128,7 +128,7 @@ describe("offline", () => {
   it("every local command works without git reaching a remote, and import add fails changing nothing", async () => {
     const world = await makeSystemWorld({ inProcess: true, commits: [commit] });
     await addProject(world, "demo");
-    expect((await world.json(["adapter", "enable", "codex"])).exitCode).toBe(0);
+    expect((await world.json(["adapter", "enable", "codex", "--apply"])).exitCode).toBe(0);
     expect((await world.json(addPdf)).envelope.classification).toBe("success");
     // Delivered, so doctor finds the links as Tack expects them.
     expect((await world.json(["sync", "--all", "--apply"])).envelope.classification).toBe(

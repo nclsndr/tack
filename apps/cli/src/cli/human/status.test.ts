@@ -3,7 +3,8 @@ import { posix } from "node:path";
 import { describe, expect, it } from "vitest";
 import { StatusPayloadSchema, type StatusPayload } from "../../domain/status/status-schema.ts";
 import { envelopeOf, flat, hintRecorder, humanFixture } from "./human.test-support.ts";
-import { humanViews, renderDedicated } from "./render.ts";
+import { renderDedicated } from "./render.ts";
+import { views as humanViews } from "#test/support/views.ts";
 
 const trouble = humanFixture("status-trouble");
 const payload = Schema.decodeUnknownSync(StatusPayloadSchema)(trouble.result);
@@ -38,6 +39,26 @@ const byPath = (left: { destinationPath: string }, right: { destinationPath: str
       : 0;
 
 describe("status view", () => {
+  it("counts the mounts an extension that is off keeps, and lists each under --details", () => {
+    const mount = (name: string, state: "linked" | "absent") => ({
+      destinationPath: `${root}/.tack/docs/${name}`,
+      owner: "docs" as const,
+      projectName: "demo",
+      state,
+    });
+    const keptMounts = [mount("a", "linked"), mount("b", "absent")];
+    expect(render({ keptMounts }).flatText).toContain(
+      "Kept 2 mounts of docs, off on this machine, 1 gone or changed",
+    );
+    expect(render({ keptMounts: [mount("a", "linked")] }).flatText).not.toContain(
+      "gone or changed",
+    );
+    expect(render({ keptMounts }).text).not.toContain("Kept mounts");
+    expect(render({ keptMounts }, true).flatText).toContain(
+      `Kept mounts ${root}/.tack/docs/a (docs) ${root}/.tack/docs/b (docs, absent)`,
+    );
+  });
+
   it("shows a directory alias once, naming each adapter's own directory", () => {
     const sharing = (adapter: "claude" | "codex") => ({
       adapters: ["claude", "codex"] as const,
@@ -133,6 +154,30 @@ describe("status view", () => {
     // A project with docs and no agent link still gets its docs line.
     expect(ignored([])).toEqual([line]);
     expect(render({ destinations: [], projects }).text).not.toContain("For .gitignore");
+  });
+
+  it("keeps the .gitignore lines of the mounts an extension that is off keeps", () => {
+    const mount = (path: string, state: "linked" | "absent") => ({
+      destinationPath: `${path}/handbook`,
+      owner: "docs" as const,
+      projectName: "demo",
+      state,
+    });
+    const keptMounts = [
+      mount("/fx/elsewhere/.tack/docs", "linked"),
+      mount(`${root}/.tack/docs`, "linked"),
+      mount(`${root}/.tack/docs/more`, "absent"),
+      mount(`${root}/vendor/docs`, "linked"),
+    ];
+    const section = render({ destinations: [], keptMounts }, true)
+      .text.split("\nFor .gitignore in project demo\n")[1]
+      ?.split("\n\n")[0];
+    // A mount outside .tack/, which Tack owns, is a link of its own.
+    expect(section?.split("\n").filter((line) => line.startsWith("/"))).toEqual([
+      "/.tack/",
+      "/vendor/docs/handbook",
+    ]);
+    expect(flat(section)).toContain("The folder .tack holds mounts, so its line ends with /.");
   });
 
   it("prints no .gitignore lines for the user's links", () => {
@@ -249,13 +294,15 @@ describe("status view", () => {
           },
         ],
       },
-      docsPendingRemovals: [
+      pendingRemovals: [
         {
           cause: "clean",
+          destinationPath,
           evidence: {
+            owner: "docs",
             projectName: "demo",
             root,
-            resource: { sourceRegistrationId: sourceId, name: "handbook" },
+            resource: { kind: "docs", sourceRegistrationId: sourceId, name: "handbook" },
             destinationPath,
             sourceDirectoryPath,
             relativeTarget: posix.relative(posix.dirname(destinationPath), sourceDirectoryPath),

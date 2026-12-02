@@ -2,7 +2,19 @@ import { fakeGit } from "#test/support/fake-git.ts";
 import { skillText } from "#test/support/source-tree.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path, Schema } from "effect";
-import { renderHuman } from "../src/cli/human/render.ts";
+import { renderHuman as renderWith } from "../src/cli/human/render.ts";
+import type { HumanViewRegistry } from "../src/cli/human/human-view.ts";
+import type { Style } from "../src/cli/human/style.ts";
+import type { PublicEnvelope } from "../src/cli/envelope/public-outcome.ts";
+import { views } from "#test/support/views.ts";
+
+/** Renders `envelope` with the views every command declares, unless a test passes its own. */
+const renderHuman = (
+  envelope: PublicEnvelope,
+  style: Style,
+  registry?: HumanViewRegistry,
+  options: { readonly details?: boolean } = {},
+) => renderWith(envelope, style, registry ?? views, options);
 import { makeStyle } from "../src/cli/human/style.ts";
 import { CatalogReportSchema } from "../src/domain/sources/catalog-report.ts";
 import { recordFilesOf, type SkillFile } from "../src/features/imports/import-files.ts";
@@ -76,7 +88,7 @@ const fixture = Effect.gen(function* () {
     }).pipe(Effect.map(({ stdout }) => decodeEnvelope(stdout)));
   yield* tack(["state", "init"]);
   yield* tack(["source", "add", source, "--apply"]);
-  yield* tack(["project", "add", "workspace", "--repository-cwd", projectRoot]);
+  yield* tack(["project", "add", "workspace", "--repository-cwd", projectRoot, "--apply"]);
   return { fileSystem, path, source, tack };
 });
 
@@ -131,7 +143,7 @@ it.layer(LiveTestLayer)("import provenance display", (test) => {
     Effect.gen(function* () {
       const { fileSystem, path, source, tack } = yield* fixture;
       yield* fileSystem.writeFileString(path.join(source, "skills/pdf/notes.md"), "edited\n");
-      yield* tack(["adapter", "enable", "claude"]);
+      yield* tack(["adapter", "enable", "claude", "--apply"]);
       yield* tack(["sync", "--project", "workspace", "--apply"]);
 
       const changed = yield* tack(["status", "--project", "workspace"]);

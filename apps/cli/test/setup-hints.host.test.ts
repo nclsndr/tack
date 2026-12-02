@@ -7,7 +7,7 @@ import { decodeEnvelope } from "#test/support/envelope.ts";
 import { hintsIn } from "#test/support/hints.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path, Schema } from "effect";
-import { ExecutionPlatformLive } from "../src/platform/execution/execution-platform.ts";
+import { ExecutionPlatformLive } from "../src/bootstrap/execution-platform.ts";
 import { DoctorReportSchema } from "../src/domain/doctor/doctor-schema.ts";
 import { SyncPlanSchema } from "../src/domain/reconciliation/sync-schema.ts";
 import type { PublicEnvelope } from "../src/cli/envelope/public-outcome.ts";
@@ -135,7 +135,9 @@ it.layer(LiveTestLayer)("setup hints", (hintIt) => {
   hintIt.effect("names refresh in a new worktree, and sync once refresh has added it", () =>
     Effect.gen(function* () {
       const { at, json, state, text } = yield* machine();
-      expect(yield* json(["project", "add", "app", "--repository-cwd", at("app")])).toMatchObject({
+      expect(
+        yield* json(["project", "add", "app", "--repository-cwd", at("app"), "--apply"]),
+      ).toMatchObject({
         status: "success",
       });
       // Registration recorded both worktrees; forget the second, as if Git reported it later.
@@ -186,7 +188,7 @@ it.layer(LiveTestLayer)("setup hints", (hintIt) => {
         expect.objectContaining({ code: "worktree-not-registered" }),
       );
       expect(
-        yield* json(["project", "add", "second", "--repository-cwd", at("other")]),
+        yield* json(["project", "add", "second", "--repository-cwd", at("other"), "--apply"]),
       ).toMatchObject({ status: "success" });
       for (const selector of [["--project", "second"], ["--user"]])
         expect(
@@ -207,7 +209,7 @@ it.layer(LiveTestLayer)("setup hints", (hintIt) => {
   hintIt.effect("says project add needs a repository, and how to name one", () =>
     Effect.gen(function* () {
       const { at, json, text } = yield* machine();
-      expect(yield* json(["project", "add", "loose"], "loose")).toMatchObject({
+      expect(yield* json(["project", "add", "loose", "--apply"], "loose")).toMatchObject({
         classification: "invalid-configuration",
         diagnostics: [
           {
@@ -218,7 +220,7 @@ it.layer(LiveTestLayer)("setup hints", (hintIt) => {
         ],
         next: ["tack project add loose --repository-cwd PATH"],
       });
-      expect(yield* text(["project", "add", "loose"], "loose")).toContain(
+      expect(yield* text(["project", "add", "loose", "--apply"], "loose")).toContain(
         "Next\n  tack project add loose --repository-cwd PATH\n",
       );
     }),
@@ -235,17 +237,23 @@ it.layer(LiveTestLayer)("setup hints", (hintIt) => {
       expect((yield* json(["source", "add", at("source"), "--apply"], "loose")).next).toEqual([
         "tack project add NAME --repository-cwd PATH",
       ]);
+      // No agent is enabled, so the sync of the project links nothing and says so.
+      const noAgents = { status: "partial", diagnostics: [{ code: "no-adapters-enabled" }] };
       expect(yield* json(["project", "add", "app", "--repository-cwd", at("app")])).toMatchObject({
-        status: "success",
+        ...noAgents,
+        applied: null,
       });
+      expect(
+        yield* json(["project", "add", "app", "--repository-cwd", at("app"), "--apply"]),
+      ).toMatchObject(noAgents);
       // Its delivery already reached every registered project, so no sync is left to name.
       expect((yield* json(["source", "add", at("source"), "--apply"], "loose")).next).toEqual([]);
       expect((yield* json(["source", "add", at("source"), "--apply"], "other")).next).toEqual([
         "tack project add other",
       ]);
       expect(
-        yield* json(["project", "add", "second", "--repository-cwd", at("other")]),
-      ).toMatchObject({ status: "success" });
+        yield* json(["project", "add", "second", "--repository-cwd", at("other"), "--apply"]),
+      ).toMatchObject(noAgents);
       expect((yield* json(["source", "add", at("source"), "--apply"], "other")).next).toEqual([]);
     }),
   );
@@ -253,20 +261,31 @@ it.layer(LiveTestLayer)("setup hints", (hintIt) => {
   hintIt.effect("leaves a project link out while the same agent links the skill for the user", () =>
     Effect.gen(function* () {
       const { at, json, text } = yield* machine();
-      yield* json(["adapter", "enable", "claude"]);
+      yield* json(["adapter", "enable", "claude", "--apply"]);
       yield* json(["source", "add", at("source"), "--apply"]);
-      yield* json(["project", "add", "app", "--repository-cwd", at("app")]);
-      const unitOf = (envelope: PublicEnvelope, target: string) =>
-        Schema.decodeUnknownSync(SyncPlanSchema)(envelope.plan).resources?.units.find(
+      const added = yield* json([
+        "project",
+        "add",
+        "app",
+        "--repository-cwd",
+        at("app"),
+        "--apply",
+      ]);
+      const unitOf = (plan: unknown, target: string) =>
+        Schema.decodeUnknownSync(SyncPlanSchema)(plan).resources?.units.find(
           (unit) => unit.target._tag === target,
         );
-      const linksReview = (envelope: PublicEnvelope) =>
-        unitOf(envelope, "project-root")?.actions.some(
+      const linksReview = (plan: unknown) =>
+        unitOf(plan, "project-root")?.actions.some(
           (action) =>
             action._tag === "link-create" &&
             action.destinationPath === at("app/.claude/skills/review"),
         );
-      expect(linksReview(yield* json(["sync", "--project", "app", "--apply"]))).toBe(true);
+      // Registering the project syncs it, which links the skill into the project.
+      const { delivery } = Schema.decodeUnknownSync(Schema.Struct({ delivery: Schema.Unknown }))(
+        added.applied,
+      );
+      expect(linksReview(delivery)).toBe(true);
       yield* json(["pick", "include", "source:review", "--user"]);
       const review = { kind: "skill", name: "review" };
 
@@ -274,7 +293,7 @@ it.layer(LiveTestLayer)("setup hints", (hintIt) => {
       // The project then links no source of its own, so its sources skill goes too.
       const all = yield* json(["sync", "--all"]);
       expect(all).toMatchObject({ classification: "success", diagnostics: [] });
-      expect(unitOf(all, "project-root")).toMatchObject({
+      expect(unitOf(all.plan, "project-root")).toMatchObject({
         actions: [
           { _tag: "link-remove", reason: "linked-for-user" },
           {
@@ -285,7 +304,7 @@ it.layer(LiveTestLayer)("setup hints", (hintIt) => {
         ],
         linkedForUser: [review],
       });
-      expect(unitOf(all, "user")).not.toHaveProperty("linkedForUser");
+      expect(unitOf(all.plan, "user")).not.toHaveProperty("linkedForUser");
       expect(yield* text(["sync", "--project", "app"])).toContain(
         "  remove  .claude/skills/review        skill source:review · linked-for-user\n" +
           "  remove  .claude/skills/tack-sources  skill generated:tack-sources · deselected\n" +
@@ -308,8 +327,8 @@ it.layer(LiveTestLayer)("setup hints", (hintIt) => {
       // Without the user pick, the next project sync links it into the project again.
       yield* json(["pick", "remove", "source:review", "--user"]);
       const restored = yield* json(["sync", "--project", "app"]);
-      expect(unitOf(restored, "project-root")).not.toHaveProperty("linkedForUser");
-      expect(linksReview(restored)).toBe(true);
+      expect(unitOf(restored.plan, "project-root")).not.toHaveProperty("linkedForUser");
+      expect(linksReview(restored.plan)).toBe(true);
     }),
   );
 

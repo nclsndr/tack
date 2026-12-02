@@ -382,7 +382,7 @@ export const reconciliationApplicationCauses = (
  */
 export const removalCauses = (
   planned: ReadonlyArray<Pick<RemovalPlan, "actions">>,
-  applied: ReadonlyArray<Pick<RemovalResult, "actions" | "docsActions">> | undefined,
+  applied: ReadonlyArray<Pick<RemovalResult, "actions" | "mountActions">> | undefined,
 ): ReadonlyArray<PartialCause> =>
   applied === undefined
     ? planned.flatMap((removal) =>
@@ -411,7 +411,7 @@ export const removalCauses = (
           ];
         }),
         // A docs mount that stays owed is reported like an agent link that stays owed.
-        ...(removal.docsActions ?? []).flatMap((outcome): ReadonlyArray<PartialCause> => {
+        ...(removal.mountActions ?? []).flatMap((outcome): ReadonlyArray<PartialCause> => {
           if (outcome._tag === "applied") return [];
           return [
             {

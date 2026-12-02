@@ -5,12 +5,14 @@ import {
   type Namespace,
   type Choice,
 } from "../../domain/choices/choice-schema.ts";
-import { docsResourceIdentity, type DocsResourceReference } from "../../domain/docs/docs-schema.ts";
+import { extensionIds, extensionManifests } from "@tackup/definitions";
+import { attachmentOwner, type ExplorerSlots } from "./attachments.ts";
+import { slotProjectOf } from "../../features/extensions/slot-input.ts";
 import type { ResourceAddress, SelectableAddress } from "../../domain/sources/catalog-schema.ts";
 import type { ExplorerDestination } from "./destination.ts";
 import { namespaceText } from "../human/view.ts";
 import { withChoice } from "../../features/choices/choice.ts";
-import { allChoices, docsSettingsFor, withDocsSettings } from "../../domain/state/state-intent.ts";
+import { allChoices, withProjectSlice } from "../../domain/state/state-intent.ts";
 import type { State } from "../../domain/state/state-schema.ts";
 
 /** Whether an entry is locked or can stage changes, with its persisted starting value. */
@@ -26,8 +28,8 @@ export type Editable =
       readonly current: ChoiceDecision | undefined;
     }
   | {
-      readonly kind: "docs";
-      readonly resource: DocsResourceReference;
+      readonly kind: "attachment";
+      readonly address: ResourceAddress;
       readonly attached: boolean;
     };
 
@@ -41,8 +43,8 @@ export type PendingChange =
       readonly decision: ChoiceDecision | "unset";
     }
   | {
-      readonly kind: "docs";
-      readonly resource: DocsResourceReference;
+      readonly kind: "attachment";
+      readonly address: ResourceAddress;
       readonly attached: boolean;
     };
 
@@ -118,7 +120,7 @@ export const pendingText = (change: PendingChange): string =>
     ? change.included
       ? "include"
       : "exclude"
-    : change.kind === "docs"
+    : change.kind === "attachment"
       ? change.attached
         ? "attach"
         : "detach"
@@ -147,7 +149,7 @@ export const editableValue = (
     return (pending?.kind === "member" ? pending.included : editable.included) === true
       ? "member"
       : "absent";
-  return (pending?.kind === "docs" ? pending.attached : editable.attached) === true
+  return (pending?.kind === "attachment" ? pending.attached : editable.attached) === true
     ? "attach"
     : "detach";
 };
@@ -158,7 +160,7 @@ export const requestedValue = (editable: Editable | undefined, request: StageReq
 
 /** A request paired with an entry it can apply to. */
 type Applicable =
-  | { readonly editable: Extract<Editable, { kind: "docs" }>; readonly request: "attach" }
+  | { readonly editable: Extract<Editable, { kind: "attachment" }>; readonly request: "attach" }
   | {
       readonly editable: Extract<Editable, { kind: "member" | "choice" }>;
       readonly request: "include" | "exclude";
@@ -168,13 +170,17 @@ type Applicable =
 export const fixedSelectionReason = (profile: string): string =>
   `This selection is fixed by profile ${profile}. Press d and choose ${profile} under Profiles to edit its members.`;
 
+/** Why a row a project attaches takes no other key. */
+const attachRefusal = (address: ResourceAddress): string =>
+  `${extensionIds.flatMap((id) => (attachmentOwner(address.kind) === id ? [extensionManifests[id].title] : [])).join("")} are attached with a.`;
+
 /** Pairs a request with the entry, or says why the request never applies to it. */
 const applicable = (editable: Editable | undefined, request: StageRequest): Applicable | string => {
   if (editable === undefined) return "This entry cannot be changed here.";
   if (editable.kind === "builtin") return builtinSkillLockReason;
   if (editable.kind === "fixed") return fixedSelectionReason(editable.profile);
-  if (editable.kind === "docs")
-    return request === "attach" ? { editable, request } : "Docs are attached with a.";
+  if (editable.kind === "attachment")
+    return request === "attach" ? { editable, request } : attachRefusal(editable.address);
   if (request === "attach")
     return editable.kind === "member"
       ? "Profile members use i to include or x to exclude."
@@ -220,7 +226,7 @@ export const stageChange = (
       entryId,
       attached === target.editable.attached
         ? undefined
-        : { kind: "docs", resource: target.editable.resource, attached },
+        : { kind: "attachment", address: target.editable.address, attached },
     );
   }
   if (target.editable.kind === "member") {
@@ -248,14 +254,16 @@ export const stageChange = (
 /**
  * Applies staged changes to a state snapshot in memory only, so planning can preview what a
  * confirmed apply would do. The explorer never persists this state.
+ *
+ * @param slots - The explorer slots of the enabled extensions, which stage their own attachments.
  */
 export const stagedState = (
   state: State,
   namespace: Namespace,
   pending: ReadonlyArray<PendingChange>,
+  slots: ExplorerSlots,
 ): State => {
   let choices: ReadonlyArray<Choice> = allChoices(state);
-  let latest = state;
   for (const change of pending) {
     if (change.kind === "choice") {
       const identity = choiceIdentity({ address: change.address, namespace });
@@ -265,25 +273,34 @@ export const stagedState = (
           ? []
           : [{ address: change.address, decision: change.decision, namespace }]),
       ];
-    } else if (change.kind === "docs" && namespace._tag === "project") {
-      const projectName = namespace.projectName;
-      const settings = docsSettingsFor(latest, projectName) ?? { projectName, attachments: [] };
-      const identity = docsResourceIdentity(change.resource);
-      const others = settings.attachments.filter(
-        (resource) => docsResourceIdentity(resource) !== identity,
-      );
-      const { defaultWritingResource, ...rest } = settings;
-      const keepDefault =
-        defaultWritingResource !== undefined &&
-        (change.attached || docsResourceIdentity(defaultWritingResource) !== identity);
-      latest = withDocsSettings(latest, {
-        ...rest,
-        attachments: change.attached ? [...others, change.resource] : others,
-        ...(keepDefault ? { defaultWritingResource } : {}),
-      });
     }
   }
-  return withChoice(latest, namespace, choices);
+  const projectName = namespace._tag === "project" ? namespace.projectName : undefined;
+  const withAttachments = slots.reduce((latest, { owner, fill }) => {
+    const changes = pending.flatMap((change) =>
+      change.kind === "attachment" && attachmentOwner(change.address.kind) === owner
+        ? [
+            {
+              resource: {
+                sourceRegistrationId: change.address.sourceRegistrationId,
+                name: change.address.name,
+              },
+              attached: change.attached,
+            },
+          ]
+        : [],
+    );
+    const project = latest.data.projects.find(({ name }) => name === projectName);
+    return project === undefined || changes.length === 0
+      ? latest
+      : withProjectSlice(
+          latest,
+          project.name,
+          owner,
+          fill.staged(slotProjectOf(latest, owner, project), changes),
+        );
+  }, state);
+  return withChoice(withAttachments, namespace, choices);
 };
 
 /** Why a reset never applies to an entry, for the entries that hold no saved pick. */
@@ -294,8 +311,8 @@ const resetRefusal = (editable: Editable | undefined): string | undefined =>
       ? builtinSkillLockReason
       : editable.kind === "fixed"
         ? fixedSelectionReason(editable.profile)
-        : editable.kind === "docs"
-          ? "Docs are attached with a."
+        : editable.kind === "attachment"
+          ? attachRefusal(editable.address)
           : editable.kind === "member"
             ? "Profile members use i to include or x to exclude."
             : undefined;

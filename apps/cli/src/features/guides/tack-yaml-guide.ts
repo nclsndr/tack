@@ -1,4 +1,7 @@
+import { extensionIds, type ExtensionId } from "@tackup/definitions";
 import { Predicate, Schema } from "effect";
+import { kindIsOn } from "../../domain/extensions/extension-need.ts";
+import { ResourceKindSchema, resourceKinds } from "../../domain/resources/kinds.ts";
 import { ProfileDeclarationSchema } from "../../domain/profiles/profile-schema.ts";
 import { DeclarationSchema, GuidanceEntrySchema } from "../../domain/sources/source-schema.ts";
 import { BundleSupportEntrySchema } from "../profiles/bundle-support.ts";
@@ -34,85 +37,121 @@ const declarationKeys = {
     "The records `tack import add` writes, one per imported skill. Never write it: `source add --config` refuses it.",
 } satisfies Described<typeof DeclarationSchema.fields>;
 
-/** The entry shapes, each with the declaration keys that take it and what each of its keys takes. */
-const entryShapes = [
-  {
-    title: "Guidance entries",
-    keys: "`guidance`",
-    fields: GuidanceEntrySchema.fields,
-    described: {
-      when: "When the entry applies, as one trigger line, such as `Before you read or use any runbook.`",
-      body: "The guidance, as Markdown addressed to agents. All bodies of a source together keep to about 2 KB: past that the skill keeps each `when` and `tack check` warns.",
-    } satisfies Described<typeof GuidanceEntrySchema.fields>,
-  },
-  {
-    title: "Folder entries",
-    keys: "`skills`, `commands` and `context`",
-    fields: folderEntrySchema.fields,
-    described: {
-      path: "The folder or file, relative to the source, written with `/` and without `.` or `..` segments; `.` alone for the source folder itself.",
-      include:
-        "Glob patterns that a resource's path inside the folder must match; any path when absent.",
-      exclude:
-        'Glob patterns that leave a resource, or a whole folder written with a trailing `/`, out, such as `"**/_*/**"` for archived folders.',
-    } satisfies Described<typeof folderEntrySchema.fields>,
-  },
-  {
-    title: "Script entries",
-    keys: "`scripts`",
-    fields: scriptEntrySchema.fields,
-    described: {
-      name: "The script's name: lowercase letters, digits and single hyphens.",
-      path: "The `.ts` module, relative to the source, whose default export is a `defineScript` definition.",
-      description: "What the script does, in one line.",
-    } satisfies Described<typeof scriptEntrySchema.fields>,
-  },
-  {
-    title: "Docs entries",
-    keys: "`docs`",
-    fields: docsEntrySchema.fields,
-    described: {
-      name: "The docs name: lowercase letters, digits and single hyphens.",
-      path: "The folder of Markdown, relative to the source; `.` for the source folder itself.",
-      reader:
-        "Docs reader settings: an inline mapping, or a source-relative `.yaml` file that holds them.",
-    } satisfies Described<typeof docsEntrySchema.fields>,
-  },
-  {
-    title: "Profile declarations",
-    keys: "`profiles`",
-    fields: ProfileDeclarationSchema.fields,
-    described: {
-      name: "The profile's name: lowercase letters, digits and single hyphens.",
-      path: "The profile file, relative to the source.",
-    } satisfies Described<typeof ProfileDeclarationSchema.fields>,
-  },
-  {
-    title: "Bundle support",
-    keys: "`bundle-support`",
-    fields: BundleSupportEntrySchema.fields,
-    described: {
-      kind: "The resource's kind: `skill`, `command`, `context`, `script` or `docs`.",
-      name: "The resource's name.",
-      complete: "`true`: `files` lists everything the resource needs.",
-      files: "The source-relative files and folders the resource needs.",
-      prerequisites: "The runtime requirements it needs, without secrets.",
-      package: "`none` for a resource that needs no package.",
-    } satisfies Described<typeof BundleSupportEntrySchema.fields>,
-  },
-] as const;
+/** The resource kinds Tack uses on this machine: the core's, and those of each enabled extension. */
+const kindsOn = (enabled: ReadonlyArray<ExtensionId>) =>
+  ResourceKindSchema.literals.filter((kind) => kindIsOn(kind, enabled));
+
+/** The declaration keys of the kinds an off extension owns, which the guides leave out. */
+const keysOff = (enabled: ReadonlyArray<ExtensionId>): ReadonlySet<string> =>
+  new Set<string>(
+    ResourceKindSchema.literals
+      .filter((kind) => kindIsOn(kind, enabled) === false)
+      .map((kind) => resourceKinds[kind].declarationKey),
+  );
+
+/**
+ * The entry shapes, each with the declaration keys that take it, what each of its keys takes and
+ * an optional note under its table. A shape whose keys are all off is left out.
+ */
+const entryShapesFor = (enabled: ReadonlyArray<ExtensionId>) =>
+  [
+    {
+      title: "Guidance entries",
+      declares: ["guidance"],
+      keys: "`guidance`",
+      fields: GuidanceEntrySchema.fields,
+      described: {
+        when: "When the entry applies, as one trigger line, such as `Before you read or use any runbook.`",
+        body: "The guidance, as Markdown addressed to agents. All bodies of a source together keep to about 2 KB: past that the skill keeps each `when` and `tack check` warns.",
+      } satisfies Described<typeof GuidanceEntrySchema.fields>,
+    },
+    {
+      title: "Folder entries",
+      declares: ["skills", "commands", "context"],
+      keys: "`skills`, `commands` and `context`",
+      fields: folderEntrySchema.fields,
+      described: {
+        path: "The folder or file, relative to the source, written with `/` and without `.` or `..` segments; `.` alone for the source folder itself.",
+        include:
+          "Glob patterns that a resource's path inside the folder must match; any path when absent.",
+        exclude:
+          'Glob patterns that leave a resource, or a whole folder written with a trailing `/`, out, such as `"**/_*/**"` for archived folders.',
+      } satisfies Described<typeof folderEntrySchema.fields>,
+    },
+    {
+      title: "Script entries",
+      declares: ["scripts"],
+      keys: "`scripts`",
+      fields: scriptEntrySchema.fields,
+      described: {
+        name: "The script's name: lowercase letters, digits and single hyphens.",
+        path: "The `.ts` module, relative to the source, whose default export is a `defineScript` definition.",
+        description: "What the script does, in one line.",
+      } satisfies Described<typeof scriptEntrySchema.fields>,
+    },
+    {
+      title: "Docs entries",
+      declares: ["docs"],
+      keys: "`docs`",
+      fields: docsEntrySchema.fields,
+      described: {
+        name: "The docs name: lowercase letters, digits and single hyphens.",
+        path: "The folder of Markdown, relative to the source; `.` for the source folder itself.",
+        reader:
+          "Docs reader settings: an inline mapping, or a source-relative `.yaml` file that holds them.",
+      } satisfies Described<typeof docsEntrySchema.fields>,
+      note: "A docs entry takes no `exclude`, so nothing ends its overlap with another entry.",
+    },
+    {
+      title: "Profile declarations",
+      declares: ["profiles"],
+      keys: "`profiles`",
+      fields: ProfileDeclarationSchema.fields,
+      described: {
+        name: "The profile's name: lowercase letters, digits and single hyphens.",
+        path: "The profile file, relative to the source.",
+      } satisfies Described<typeof ProfileDeclarationSchema.fields>,
+    },
+    {
+      title: "Bundle support",
+      declares: ["bundle-support"],
+      keys: "`bundle-support`",
+      fields: BundleSupportEntrySchema.fields,
+      described: {
+        kind: `The resource's kind: ${kindsOn(enabled)
+          .map((kind) => `\`${kind}\``)
+          .join(", ")}.`,
+        name: "The resource's name.",
+        complete: "`true`: `files` lists everything the resource needs.",
+        files: "The source-relative files and folders the resource needs.",
+        prerequisites: "The runtime requirements it needs, without secrets.",
+        package: "`none` for a resource that needs no package.",
+      } satisfies Described<typeof BundleSupportEntrySchema.fields>,
+    },
+  ]
+    .map((shape): typeof shape & { readonly note?: string } => shape)
+    .filter((shape) => shape.declares.some((key) => keysOff(enabled).has(key) === false));
 
 /** Whether a struct field may be left out. */
 const isOptional = (field: Schema.Top) => field.ast.context?.isOptional === true;
 
-/** A table of the keys `fields` decodes, in its order, with whether each is required and its words. */
-const keyTable = <F extends Fields>(fields: F, described: Described<F>) => [
+/**
+ * A table of the keys `fields` decodes, in its order, with whether each is required and its words,
+ * leaving out the keys in `omit`.
+ */
+const keyTable = <F extends Fields>(
+  fields: F,
+  described: Described<F>,
+  omit: ReadonlySet<string> = new Set(),
+) => [
   "| Key | Required | Takes |",
   "| --- | --- | --- |",
-  ...Object.entries(fields).map(
-    ([key, field]) =>
-      `| \`${key}\` | ${isOptional(field) ? "no" : "yes"} | ${described[key as keyof F]} |`,
-  ),
+  ...Object.entries(fields)
+    .filter(([key]) => omit.has(key) === false)
+    .map(
+      ([key, field]) =>
+        `| \`${key}\` | ${isOptional(field) ? "no" : "yes"} | ${described[key as keyof F]} |`,
+    ),
 ];
 
 /** The widest line {@link compactJson} keeps a value on. */
@@ -149,9 +188,10 @@ export const tackYamlExample = {
 /**
  * The `tack guide tack-yaml` text, the first of its two parts. Its key tables are built from the schemas that `tack check` and
  * `source add --config` decode a declaration and its entries with, in their order, so the guide
- * names every key this release takes and no other.
+ * names every key this release takes and no other. It leaves out the keys of the kinds an off
+ * extension owns: `tack check` still takes them.
  */
-export const tackYamlGuide = (): string =>
+export const tackYamlGuide = (enabled: ReadonlyArray<ExtensionId> = extensionIds): string =>
   [
     "# Write a tack.yaml",
     "",
@@ -163,6 +203,7 @@ export const tackYamlGuide = (): string =>
     "{",
     // One key per line, its value on the same line, so the example stays short.
     Object.entries(tackYamlExample)
+      .filter(([key]) => keysOff(enabled).has(key) === false)
       .map(([key, value]) => `  ${JSON.stringify(key)}: ${JSON.stringify(value)}`)
       .join(",\n"),
     "}",
@@ -172,25 +213,26 @@ export const tackYamlGuide = (): string =>
     "",
     "A `tack.yaml` declares each folder or file that holds resources under the key of its kind.",
     "",
-    ...keyTable(DeclarationSchema.fields, declarationKeys),
+    ...keyTable(DeclarationSchema.fields, declarationKeys, keysOff(enabled)),
     "",
     "## The source folder",
     "",
-    'An entry whose `path` is `.` declares the folder that holds the `tack.yaml` itself: a folder of skills, of commands or of docs, such as `"skills": [{ "path": "." }]`. Its walk passes over dot, underscore and `node_modules` names. A `tack.yaml` with a `.` entry declares that one kind: another resource key would read the same files, so `tack check` refuses it. To hold several kinds, keep the one `tack.yaml` and name each folder under its kind instead, a skill folder as an entry of its own, such as `"skills": [{ "path": "deploy-service" }, { "path": "rollback" }]` beside `"docs": [{ "name": "handbook", "path": "handbook" }]`. A `context` entry is never `.`, since context would take every file.',
+    'An entry whose `path` is `.` declares the folder that holds the `tack.yaml` itself, such as a folder of skills or of commands: `"skills": [{ "path": "." }]`. Its walk passes over dot, underscore and `node_modules` names. A `tack.yaml` with a `.` entry declares that one kind: another resource key would read the same files, so `tack check` refuses it. To hold several kinds, keep the one `tack.yaml` and name each folder under its kind instead, a skill folder as an entry of its own, such as `"skills": [{ "path": "deploy-service" }, { "path": "rollback" }]` beside `"commands": [{ "path": "prompts" }]`. A `context` entry is never `.`, since context would take every file.',
     "",
     "## Entries",
     "",
     "`guidance` takes a list of entries, and a bad one makes the source unhealthy. Each resource key takes a list of entries. A bad entry is quarantined alone: the rest of the source keeps working.",
     "",
-    ...entryShapes.flatMap((shape) => [
+    ...entryShapesFor(enabled).flatMap((shape) => [
       `### ${shape.title}`,
       "",
       `Under ${shape.keys}.`,
       "",
       ...keyTable<Fields>(shape.fields, shape.described),
       "",
+      ...(shape.note === undefined ? [] : [shape.note, ""]),
     ]),
-    "Two entries of any kind, docs included, may not overlap: when their paths are equal or one lies inside the other, `tack check` refuses both with `declaration-path-overlap`. Only an `exclude` on the outer folder entry that prunes the inner path ends an overlap; a docs entry takes none.",
+    "Two entries of any kind may not overlap: when their paths are equal or one lies inside the other, `tack check` refuses both with `declaration-path-overlap`. Only an `exclude` on the outer folder entry that prunes the inner path ends an overlap.",
     "",
     "The `manage-tack-sources` skill holds the rules each entry follows: paths, patterns, overlap and the edge case of a nested source.",
     "",
@@ -198,11 +240,76 @@ export const tackYamlGuide = (): string =>
     "",
   ].join("\n");
 
+/** What {@link withoutKeys} leaves out of a JSON Schema. */
+type Omitted = {
+  /** The property names left out of every `properties`. */
+  readonly keys: ReadonlySet<string>;
+  /** The values left out of every `enum`. */
+  readonly values: ReadonlySet<string>;
+  /** The definitions left out of `$defs`. */
+  readonly definitions: ReadonlySet<string>;
+};
+
+/** `schema` without what `omitted` names, at every depth. */
+const withoutKeys = (schema: unknown, omitted: Omitted): unknown =>
+  Array.isArray(schema)
+    ? schema.map((item) => withoutKeys(item, omitted))
+    : Predicate.isObject(schema)
+      ? Object.fromEntries(
+          Object.entries(schema).flatMap(([key, value]) => {
+            const named =
+              key === "properties"
+                ? omitted.keys
+                : key === "$defs"
+                  ? omitted.definitions
+                  : undefined;
+            return named !== undefined && Predicate.isObject(value)
+              ? [
+                  [
+                    key,
+                    Object.fromEntries(
+                      Object.entries(value)
+                        .filter(([name]) => named.has(name) === false)
+                        .map(([name, inner]) => [name, withoutKeys(inner, omitted)]),
+                    ),
+                  ],
+                ]
+              : key === "enum" && Array.isArray(value)
+                ? [[key, value.filter((item) => omitted.values.has(String(item)) === false)]]
+                : [[key, withoutKeys(value, omitted)]];
+          }),
+        )
+      : schema;
+
+/**
+ * The JSON Schema of a declaration without the keys and kinds of an off extension, and without the
+ * definitions only those keys used.
+ */
+const authoringSchemaFor = (enabled: ReadonlyArray<ExtensionId>) => {
+  const schema = authoringJsonSchema();
+  const pruned = withoutKeys(schema, {
+    keys: keysOff(enabled),
+    values: new Set(
+      ResourceKindSchema.literals.filter((kind) => kindIsOn(kind, enabled) === false),
+    ),
+    definitions: new Set(),
+  });
+  const used = JSON.stringify(pruned);
+  return withoutKeys(pruned, {
+    keys: new Set(),
+    values: new Set(),
+    definitions: new Set(
+      Object.keys(schema.$defs).filter((name) => used.includes(`"#/$defs/${name}"`) === false),
+    ),
+  });
+};
+
 /**
  * The `tack guide tack-yaml-schema` text, the second part of `tack guide tack-yaml`: the JSON
- * Schema of a declaration, built from the same entry schemas.
+ * Schema of a declaration, built from the same entry schemas, without the keys and kinds of an off
+ * extension.
  */
-export const tackYamlSchemaGuide = (): string =>
+export const tackYamlSchemaGuide = (enabled: ReadonlyArray<ExtensionId> = extensionIds): string =>
   [
     "# Write a tack.yaml, part 2: its JSON Schema",
     "",
@@ -213,7 +320,7 @@ export const tackYamlSchemaGuide = (): string =>
     "The whole shape at once, for a JSON Schema validator or an editor. Tack builds it from the same entry schemas. It cannot state the rules that need the folder, such as a path that must exist, nor that a `.` entry leaves no other resource key, so `source add --config` and `tack check` remain the check.",
     "",
     "```json",
-    compactJson(authoringJsonSchema()),
+    compactJson(authoringSchemaFor(enabled)),
     "```",
     "",
   ].join("\n");

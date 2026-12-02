@@ -4,6 +4,7 @@ import { Effect, FileSystem, Path } from "effect";
 import { type GitService } from "../src/services/git.ts";
 import { withStateCheckpointWriter } from "../src/services/state-store.ts";
 import { runHost } from "#test/support/host-runner.ts";
+import { enableAdapters } from "../src/features/reconciliation/agent.test-support.ts";
 import { LiveTestLayer, provideTestFileSystem } from "#test/support/live-test-layer.ts";
 import { stateOptionsAt } from "#test/support/state-fixture.ts";
 
@@ -54,7 +55,12 @@ const fixture = Effect.gen(function* () {
   const counts: Counts = { stateReads: 0, catalogResolutions: 0 };
   const statePath = path.join(stateDirectory, "state.json");
   const probeSkill = path.join(source, "skills", "skill-1", "SKILL.md");
-  /** Runs after each read of `state.json`, so a test can change the file between two reads. */
+  /**
+   * The host reads which extensions are on from `state.json` once, before it parses; every read
+   * after it is the command's own.
+   */
+  const enabledListReads = 1;
+  /** Runs after each command read of `state.json`, so a test can change the file between two reads. */
   const afterStateRead: { current: Effect.Effect<void, unknown> | undefined } = {
     current: undefined,
   };
@@ -64,7 +70,7 @@ const fixture = Effect.gen(function* () {
       if (target === statePath) {
         counts.stateReads += 1;
         const hook = afterStateRead.current;
-        if (hook !== undefined)
+        if (hook !== undefined && counts.stateReads > enabledListReads)
           return fileSystem
             .readFileString(target, encoding)
             .pipe(Effect.tap(() => Effect.ignore(hook)));
@@ -93,17 +99,20 @@ const fixture = Effect.gen(function* () {
       );
       return {
         output: stdout,
-        stateReads: counts.stateReads,
+        stateReads: counts.stateReads - enabledListReads,
         catalogResolutions: counts.catalogResolutions,
       };
     });
   yield* tack(["state", "init"]);
+  const enabled = yield* tack(["extension", "enable", "docs"], homeDirectory);
+  expect(JSON.parse(enabled.output)).toMatchObject({ status: "success" });
   // Registered before any agent or project, so its delivery links nothing yet.
   yield* tack(["source", "add", source, "--apply"], homeDirectory);
-  yield* tack(["adapter", "enable", "claude"]);
+  // Registered before any agent too, so the sync of each project links nothing yet either.
   yield* Effect.forEach(projectNames, (name) =>
-    tack(["project", "add", name, "--repository-cwd", projectRoot(name)]),
+    tack(["project", "add", name, "--repository-cwd", projectRoot(name), "--apply"]),
   );
+  yield* enableAdapters(stateOptionsAt(stateDirectory, homeDirectory), ["claude"]);
   yield* Effect.forEach(projectNames, (name) =>
     tack(["docs", "attach", "handbook", "--project", name]),
   );
@@ -144,7 +153,7 @@ it.layer(LiveTestLayer)("one snapshot per command", (snapshotIt) => {
     ["import"],
     ["project"],
     ["adapter"],
-    ["adapter", "enable", "claude"],
+    ["adapter", "enable", "claude", "--apply"],
     ["adapter", "disable", "claude"],
     ["docs", "--project", "p1"],
     ["docs", "target", "--project", "p1"],

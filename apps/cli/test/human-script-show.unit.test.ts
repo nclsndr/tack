@@ -1,11 +1,13 @@
 import { expect, it } from "vitest";
 import { renderDedicated, renderHuman } from "../src/cli/human/render.ts";
+import { views } from "#test/support/views.ts";
 import { makeStyle } from "../src/cli/human/style.ts";
-import { resultAs, resultOutcome } from "../src/cli/envelope/outcomes.ts";
+import { resultOutcome } from "../src/cli/envelope/outcomes.ts";
+import { resultAs } from "../src/cli/envelope/outcomes.test-support.ts";
 import { createPublicEnvelope, type PublicEnvelope } from "../src/cli/envelope/public-outcome.ts";
 
 const style = makeStyle({ color: false, width: 80, homeDirectory: "/Users/ada" });
-const render = (envelope: PublicEnvelope) => renderHuman(envelope, style);
+const render = (envelope: PublicEnvelope) => renderHuman(envelope, style, views);
 const shown = (overrides: object = {}) =>
   createPublicEnvelope(
     "script show",
@@ -75,6 +77,7 @@ it("declines an undecodable payload and frames a failure without one", () => {
     renderDedicated(
       createPublicEnvelope("script show", resultOutcome({ kind: "script-show" })),
       style,
+      views,
     ),
   ).toBeUndefined();
   const failed = createPublicEnvelope("script show", {

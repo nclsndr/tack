@@ -6,6 +6,7 @@ import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { profileFixture } from "#test/support/profile-fixture.ts";
 import { StateStore } from "../src/services/state-store.ts";
 import { checkPaths } from "../src/features/check/check-paths.ts";
+import { allExtensions } from "#test/support/views.ts";
 import { profileDefinitionsCheck } from "../src/features/doctor/profile-definitions.ts";
 import { readInvocationSnapshot } from "../src/features/snapshot/command-snapshot.ts";
 import { runBundleExport } from "../src/features/profiles/bundle-export.ts";
@@ -32,12 +33,18 @@ const fixture = Effect.gen(function* () {
   };
 });
 
+/** `tack check` while docs is on: the paths, with the page rules docs contributes. */
+const checkWithDocs = (paths: ReadonlyArray<string>) =>
+  checkPaths(paths, {
+    documentationDetectors: allExtensions.flatMap(({ slots }) => slots.checkRules ?? []),
+  });
+
 it.layer(LiveTestLayer)("unified read-only path checks", (test) => {
   test.effect("checks a source's resources, declared profiles and docs without reading state", () =>
     Effect.gen(function* () {
       const f = yield* fixture;
       const store = yield* StateStore;
-      const report = yield* checkPaths([f.source]).pipe(
+      const report = yield* checkWithDocs([f.source]).pipe(
         Effect.provideService(StateStore, {
           ...store,
           read: () => Effect.die("check must never read operator state"),
@@ -71,7 +78,7 @@ it.layer(LiveTestLayer)("unified read-only path checks", (test) => {
           "tools/ci.yaml",
           "version: 1\nname: ci\ndepends-on: [helpers]\nmembers: [review, {kind: command, name: audit, source: helpers}]\n",
         );
-        const missing = yield* checkPaths([f.profile]);
+        const missing = yield* checkWithDocs([f.profile]);
         expect(missing.findings).toContainEqual(
           expect.objectContaining({
             code: "profile-source-unregistered",
@@ -79,7 +86,7 @@ it.layer(LiveTestLayer)("unified read-only path checks", (test) => {
             file: f.profile,
           }),
         );
-        const complete = yield* checkPaths([f.profile, f.path.join(f.root, "helpers")]);
+        const complete = yield* checkWithDocs([f.profile, f.path.join(f.root, "helpers")]);
         expect(complete.summary.errors).toBe(0);
         expect(
           complete.checks.find((item) => item.kind === "profile")?.details.join(" "),
@@ -93,7 +100,7 @@ it.layer(LiveTestLayer)("unified read-only path checks", (test) => {
         const f = yield* fixture;
         yield* f.write("tools/docs/broken.mdx", '# Broken\n\n<Chart id="broken" />\n');
         yield* f.write("tools/ci.yaml", "version: 1\nname: wrong\nmembers: [review]\n");
-        const report = yield* checkPaths([
+        const report = yield* checkWithDocs([
           f.source,
           f.profile,
           f.path.join(f.source, "docs"),
@@ -131,7 +138,7 @@ it.layer(LiveTestLayer)("unified read-only path checks", (test) => {
         "tools/docs/icons.mdx",
         '# Guide\n\n<Icon name="home" />\n<Callout kind="danger">Careful</Callout>\n<Term>Missing definition</Term>\n',
       );
-      const report = yield* checkPaths([file]);
+      const report = yield* checkWithDocs([file]);
       expect(report.findings).toEqual(
         expect.arrayContaining([
           expect.objectContaining({
@@ -150,7 +157,7 @@ it.layer(LiveTestLayer)("unified read-only path checks", (test) => {
         "tools/docs/icons.mdx",
         '<Icon name="house" />\n<Callout kind="note">Careful</Callout>\n<Term title="Definition">Term</Term>\n',
       );
-      expect((yield* checkPaths([file])).summary.errors).toBe(0);
+      expect((yield* checkWithDocs([file])).summary.errors).toBe(0);
     }),
   );
   test.effect(
@@ -160,7 +167,7 @@ it.layer(LiveTestLayer)("unified read-only path checks", (test) => {
         const f = yield* fixture;
         const file = f.path.join(f.source, "docs/page.md");
         const report = yield* checkPaths([file], {
-          additionalDocumentationDetectors: [
+          documentationDetectors: [
             {
               name: "icons",
               inspect: (path: string) =>
@@ -193,7 +200,7 @@ it.layer(LiveTestLayer)("unified read-only path checks", (test) => {
         const f = yield* fixture;
         yield* f.write("bad.tar.gz", "not gzip");
         yield* f.write("unknown.txt", "ordinary text");
-        const report = yield* checkPaths([
+        const report = yield* checkWithDocs([
           f.path.join(f.root, "bad.tar.gz"),
           f.path.join(f.root, "unknown.txt"),
           f.source,
@@ -214,7 +221,7 @@ it.layer(LiveTestLayer)("unified read-only path checks", (test) => {
         yield* runBundleExport(f.options, { reference: "tools:ci", output: file, apply: true });
         yield* f.fs.rename(f.source, f.source + "-unavailable");
         const store = yield* StateStore;
-        const report = yield* checkPaths([file]).pipe(
+        const report = yield* checkWithDocs([file]).pipe(
           Effect.provideService(StateStore, {
             ...store,
             read: () => Effect.die("bundle check must never read state"),
@@ -253,7 +260,7 @@ it.layer(LiveTestLayer)("unified read-only path checks", (test) => {
           "version: 1\nname: undeclared\nmembers: [review]\n",
         );
         yield* f.write("orphan.yaml", "version: 1\nname: orphan\nmembers: []\n");
-        const report = yield* checkPaths([
+        const report = yield* checkWithDocs([
           f.profile,
           f.path.join(f.source, "undeclared.yaml"),
           f.path.join(f.root, "orphan.yaml"),
@@ -272,7 +279,7 @@ it.layer(LiveTestLayer)("unified read-only path checks", (test) => {
     Effect.gen(function* () {
       const f = yield* fixture;
       yield* f.write("bad/tack.yaml", "version: 99\n");
-      const report = yield* checkPaths([
+      const report = yield* checkWithDocs([
         f.path.join(f.root, "bad"),
         f.source,
         f.path.join(f.source, "tack.yaml"),
@@ -293,7 +300,7 @@ it.layer(LiveTestLayer)("unified read-only path checks", (test) => {
           yield* f.write(`tools/docs/${folder}/bad.mdx`, '<Chart id="hidden" />\n');
         yield* f.write("tools/docs/syntax.mdx", "<Figure id={\n");
         yield* f.fs.symlink(f.path.join(f.source, "docs"), f.path.join(f.source, "docs/cycle"));
-        const report = yield* checkPaths([f.path.join(f.source, "docs")]);
+        const report = yield* checkWithDocs([f.path.join(f.source, "docs")]);
         expect(report.checks.filter((item) => item.kind === "docs")).toHaveLength(2);
         expect(report.findings).toContainEqual(
           expect.objectContaining({
@@ -318,7 +325,7 @@ it.layer(LiveTestLayer)("unified read-only path checks", (test) => {
           "tools/tack.yaml",
           "version: 1\nname: tools\ndocs: [{name: escape, path: ../outside}]\n",
         );
-        const report = yield* checkPaths([f.source]);
+        const report = yield* checkWithDocs([f.source]);
         expect(report.summary.errors).toBeGreaterThan(0);
         expect(report.checks.some((item) => item.path.includes("outside"))).toBe(false);
         expect(report.findings.some((finding) => finding.code === "figure-issues")).toBe(false);
@@ -337,7 +344,7 @@ it.layer(LiveTestLayer)("unified read-only path checks", (test) => {
               )
             : f.fs.readDirectory(file),
       } satisfies FileSystem.FileSystem;
-      const report = yield* checkPaths([folder, f.path.join(folder, "page.md")]).pipe(
+      const report = yield* checkWithDocs([folder, f.path.join(folder, "page.md")]).pipe(
         Effect.provideService(FileSystem.FileSystem, fs),
       );
       expect(report.summary.checked).toBe(2);
@@ -384,7 +391,7 @@ it.layer(LiveTestLayer)("unified read-only path checks", (test) => {
         );
         yield* f.write("duplicate/tack.yaml", "version: 1\nname: tools\n");
         yield* f.fs.makeDirectory(f.path.join(f.root, "empty-docs"));
-        const report = yield* checkPaths([
+        const report = yield* checkWithDocs([
           f.source,
           f.path.join(f.root, "duplicate"),
           f.path.join(f.root, "empty-docs"),
@@ -420,7 +427,7 @@ it.layer(LiveTestLayer)("unified read-only path checks", (test) => {
             "</Figure>",
           ].join("\n"),
         );
-        const report = yield* checkPaths([f.path.join(f.source, "docs")]);
+        const report = yield* checkWithDocs([f.path.join(f.source, "docs")]);
         expect(report.summary).toMatchObject({ errors: 0, warnings: 2 });
         expect(report.findings).toEqual(
           expect.arrayContaining([
@@ -448,7 +455,7 @@ it.layer(LiveTestLayer)("unified read-only path checks", (test) => {
               Effect.map((info) => (input === file ? { ...info, type: "Socket" as const } : info)),
             ),
       } satisfies FileSystem.FileSystem;
-      const report = yield* checkPaths([file]).pipe(
+      const report = yield* checkWithDocs([file]).pipe(
         Effect.provideService(FileSystem.FileSystem, fs),
       );
       expect(report.summary.errors).toBe(1);

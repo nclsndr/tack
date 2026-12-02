@@ -1,27 +1,30 @@
 # The path of one command
 
-A command is one **tag** (`pick-include`, `state-clean`), and every part of it is keyed by that tag. The tag spells the command path, so `tack pick include` is `pick-include`; a final `list` names the group's bare command (`pick-list` is `tack pick`). Read `status` end to end as the example: `cli/commands/status.ts`, its row in `cli/commands/declarations.ts`, `cli/routes/status.ts`, `features/status/status.ts` and its view in `cli/human`.
+A command is one **tag** (`pick-include`, `state-clean`), and every part of it is keyed by that tag. The tag spells the command path, so `tack pick include` is `pick-include`; a final `list` names the group's bare command (`pick-list` is `tack pick`). Read `status` end to end as the example: `cli/commands/status.ts`, `cli/routes/status.ts`, `features/status/status.ts` and its view in `cli/human`.
 
-## Steps to add a command
+## Build a command with the command builder
 
-All paths are under `apps/cli/src`.
+Every command is built with the command builder in two halves. The `adapter` group is the example: `cli/commands/adapter.ts` and `cli/routes/adapter.ts`.
 
-1. **Request.** Add the transport-free request to the `Invocation` union in `cli/commands/model.ts`, with the tag as `_tag`.
-2. **Grammar.** Define the command in the family file of its first word in `cli/commands` (`pick.ts`, `state.ts`), building the request with `handle(tag, ...)`, and add it to `cli/commands/command-tree.ts`. Selector flags come from `cli/commands/target-selector.ts`.
-3. **Declaration.** Add one row to `commandDeclarations` in `cli/commands/declarations.ts`: the schema of each payload slot it fills (`result`, `plan`, `applied`). The mode follows from the slots: a plan means preview and `--apply`, an applied payload alone an immediate write, a result alone a read. Declare `mode` only where that reading is wrong (`script-run`, `explore`, `init`), and `path` only where the tag's words cannot spell it. `stable: true` is a promise to automation; only the commands the `use-tack` skill names as stable carry it.
-4. **Use case.** Put the behaviour in `features/<folder>` and return typed facts and typed failures. A preview-and-apply command runs through `previewOrApply` in `features/writer/recovered-writer.ts`.
-5. **Route.** Add the route to the family file in `cli/routes` and spread its table into `cli/routes/index.ts`. It resolves `--cwd`, reads the snapshot, calls the use case and builds the outcome with the builders in `cli/envelope/outcomes.ts`, such as `resultAs(tag)` and `appliedAs(tag)`, which read the payload `kind` from the declaration. A new failure gets its public code in `cli/envelope/errors.ts`.
-6. **View.** The host decodes each slot once with the declared schema and hands the view one `Option` per slot (`cli/human/render.ts`). Add a `HumanView<"your-tag">` (`cli/human/human-view.ts`) to a family table and to `humanViews`. A view that declines a payload returns `undefined`, and the generic view shows it. `--json` prints the envelope itself; no view is involved.
-7. **Help map.** Add the command to its row in `operationMap` (`cli/human/help-map.ts`) with its mode.
-8. **Guidance.** Update the built-in skills and the README, as the `maintain-tack` skill says.
+1. **Spec.** In the family file of `cli/commands`, `defineCommand` from `@tackup/definitions` declares the tag, that the core defines it (`"core"`), the grammar (with `...previewApply` for `--apply`), an optional `decode` that validates the parsed grammar into the request, the write reach, `userTarget` when a run may address the user target, the payload schemas of each slot, an `inverse` for the other half of a pair, and the help: its row in `tack --help`, its description and examples. The write reach decides the mode; the spec type refuses a `files` command without `--apply`, a plan and an applied slot. Add the spec to `commandSpecs` in `cli/commands/command-specs.ts`, where a reader of `tack --help` should meet it.
+2. **Tree.** The command tree and the help map derive from the order of `commandSpecs`: a spec's path places it, and a bare spec heads the group its longer paths form. When a group's commands share flags, such as `--project` and `--cwd` of `docs`, declare the group once with `defineGroup` and name it in each spec as `group`: the parent parses the shared flags before or after the subcommand, and each `decode` receives them with the command's own. A group with no bare command, such as `script`, is declared the same way, with a `description`. Commands that share a row of `tack --help` hold the same row object. `packages/definitions/src/docs-commands.ts` and `scripts-commands.ts` are the examples.
+3. **Use case.** Put the behaviour in `features/<folder>` and return typed facts and typed failures. A preview-and-apply command runs through `previewOrApply` in `features/writer/recovered-writer.ts`.
+4. **Implementation.** In the family file of `cli/routes`, `implement(spec, { run, view })`: `run` receives the decoded request and a context with `stateOptions` and `outcome`, one builder per declared slot and `report` for several slots at once, each led by the slot's `kind`; a builder's notes add warnings, and a warning makes the run partial unless `partial: false`. `view` is a `HumanView` from `cli/human`. Add the command to `coreCommands` in `cli/routes/index.ts`. A new failure gets its public code in `cli/envelope/errors.ts`.
+5. **Guidance.** Update the reference page that owns the command in `apps/website/docs/docs/reference`, and the built-in skills, as the `maintain-tack` skill says.
+
+The `Invocation` member, the declaration, the route and the view registry entry derive from the pair; `test/command-builder.unit.test.ts` checks the rest. No module names a tag outside its spec, its implementation and their tests: a route fills its payloads through the context's `outcome`, never through the tag.
+
+## A command of an extension
+
+An extension's spec is in `@tackup/definitions` (`docs-commands.ts`, `scripts-commands.ts`), so the grammar, help and completion know it while the extension is off and refuse it with `extension-disabled`. Its implementation is in the extension's package (`packages/extension-docs/src/commands.ts`), built with `implementFor<ExtensionHost<Services>>()`: the run reads Tack state through the extension's host (`DocsHost`, `ScriptsHost`), and its view uses the core's view kit. The package's default export (`src/index.ts`) lists its commands and slots. Only `bootstrap/extension-modules.ts` imports a package, and a run loads only the packages of the extensions enabled on the machine.
 
 ## What fails when a step is missing
 
 | Missing or wrong                                          | Caught by                                                                                                                                                        |
 | --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Declaration row                                           | Compiler: `commandDeclarations` `satisfies` a record over every tag                                                                                              |
-| Route                                                     | Compiler: `routes` is `RoutesFor<Invocation["_tag"]>`; `test/cli-host-routes.unit.test.ts`                                                                       |
-| View                                                      | Compiler: `humanViews` `satisfies HumanViews`, a mapped type over the tags                                                                                       |
+| A spec left out of `commandSpecs` or an extension's specs | Compiler: `commandDeclarations` `satisfies` a record over every tag of `Invocation`                                                                              |
+| Route or view                                             | `test/cli-host-routes.unit.test.ts`, over the routes and views of the core and every extension                                                                   |
+| An extension package left out of the loader               | Compiler: the table in `bootstrap/extension-modules.ts` is typed over every extension ID                                                                         |
 | A view reading the wrong payload type                     | Compiler: `HumanView<Tag>` receives `DeclaredPayload<Tag, Slot>`                                                                                                 |
 | The tag's path does not parse to the tag                  | `test/cli-parser.unit.test.ts`, whose operand table is itself checked over every tag                                                                             |
 | Manifest and declarations disagree                        | `test/cli-discovery.unit.test.ts`                                                                                                                                |
@@ -36,4 +39,4 @@ Subprocess runs are not decoded against the declarations, and no test catches a 
 
 - A route is transport. When a route grows a branch about Tack's rules, that branch belongs in the use case, so the explorer and the command cannot drift apart.
 - The explorer stages changes the operator could type as commands, and runs the same use case checks on its batch before the first write (`features/choices/pick.ts` is the model).
-- A text view is not a contract and may change. A stable `--json` payload is one: any change to it is a breaking change, listed in the pull request.
+- What is a contract is in `apps/website/docs/docs/reference/automation.mdx#stable-payloads`: a text view is not one. Any change to a stable `--json` payload is a breaking change, listed in the pull request.

@@ -22,8 +22,8 @@ import { projectLifecycle } from "../../domain/projects/project-schema.ts";
 import { managedLinkDestinationPath } from "../../domain/agents/agent-layout.ts";
 import { removeProjectRoot, retryPendingRemovals } from "#test/support/removal.ts";
 import { initializeState, readState, type StateOptions } from "../../services/state-store.ts";
-import { docsPendingRemovalsOf } from "../../domain/docs/docs-schema.ts";
-import { attachDocs } from "../docs/docs.ts";
+import { mountPendingRemovalsOf } from "../../domain/links/mount-schema.ts";
+import { attachDocs } from "@tackup/extension-docs/docs";
 import { relocateSource } from "../sources/source.ts";
 import {
   docsEvidence,
@@ -1313,24 +1313,28 @@ it.layer(LiveTestLayer)("project worktree refresh planning", (refreshIt) => {
         );
         expect(yield* fs.exists(mount)).toBe(false);
         expect(
-          preview.plan.docs.actions.map((action) => [action.action, action.evidence.root]),
+          preview.plan.mounts
+            .flatMap((plan) => plan.actions)
+            .map((action) => [action.action, action.evidence.root]),
         ).toEqual([
           ["keep", roots[0]],
           ["keep", roots[1]],
           ["create", newRoot],
         ]);
-        expect(preview.plan.docs.complete).toBe(true);
+        expect(preview.plan.mounts.every((plan) => plan.complete)).toBe(true);
 
         const applied = yield* runProjectRefreshCommand(options, { apply: true, scope }).pipe(
           Effect.provideService(Git, git),
         );
         expect(applied.plan).toEqual(preview.plan);
-        expect(applied.applied?.docs.actions.map((outcome) => outcome.action)).toEqual(
-          preview.plan.docs.actions,
-        );
-        expect(applied.applied?.docs.actions.every((outcome) => outcome._tag === "applied")).toBe(
-          true,
-        );
+        expect(
+          applied.applied?.mounts.flatMap((plan) => plan.actions).map((outcome) => outcome.action),
+        ).toEqual(preview.plan.mounts.flatMap((plan) => plan.actions));
+        expect(
+          applied.applied?.mounts
+            .flatMap((plan) => plan.actions)
+            .every((outcome) => outcome._tag === "applied"),
+        ).toBe(true);
         expect(yield* fs.realPath(mount)).toBe(path.join(root, "source", "knowledge"));
       }),
     ),
@@ -1390,10 +1394,11 @@ it.layer(LiveTestLayer)("project worktree refresh planning", (refreshIt) => {
               removal.actions.map((outcome) => outcome["_tag"]),
             ),
           ).toEqual(["applied"]);
-          expect(execution.applied?.docs.complete).toBe(false);
+          expect(execution.applied?.mounts.every((plan) => plan.complete)).toBe(false);
           expect(
-            execution.applied?.docs.actions.find((outcome) => outcome._tag === "blocked")?.action
-              .evidence.root,
+            execution.applied?.mounts
+              .flatMap((plan) => plan.actions)
+              .find((outcome) => outcome._tag === "blocked")?.action.evidence.root,
           ).toBe(newRoot);
           expect(state.data.projects?.find((project) => project.name === "demo")?.roots).toEqual([
             kept,
@@ -1443,15 +1448,15 @@ it.layer(LiveTestLayer)("project worktree refresh planning", (refreshIt) => {
             { action: "handoff", canonicalRoot: handedOff, projectName: "demo" },
           ]);
           // The blocked mount stays on disk as an obligation instead of failing the refresh.
-          expect(execution.applied?.removals[0]?.docsActions).toMatchObject([
+          expect(execution.applied?.removals[0]?.mountActions).toMatchObject([
             { _tag: "blocked", code: "docs-destination-modified" },
           ]);
-          expect(execution.applied?.removals[0]?.docsPendingRemovals).toMatchObject([
+          expect(execution.applied?.removals[0]?.pendingRemovals).toMatchObject([
             { cause: "root-removal", lastResult: { _tag: "blocked" } },
           ]);
           expect(state.data.projects?.at(0)).toMatchObject({ removingRoots: [], roots: [kept] });
           expect(
-            docsPendingRemovalsOf(state.data.links).map((pending) => pending.evidence.root),
+            mountPendingRemovalsOf(state.data.links).map((pending) => pending.evidence.root),
           ).toEqual([handedOff]);
           expect(
             docsEvidence(state)
@@ -1488,15 +1493,17 @@ it.layer(LiveTestLayer)("project worktree refresh planning", (refreshIt) => {
         );
         expect(
           preview.plan.removals.flatMap((removal) =>
-            (removal.docsActions ?? []).map((action) => action.evidence.root),
+            (removal.mountActions ?? []).map((action) => action.evidence.root),
           ),
         ).toEqual([missing]);
-        expect(preview.plan.docs.actions.map((action) => action.action)).toEqual(["keep"]);
+        expect(
+          preview.plan.mounts.flatMap((plan) => plan.actions).map((action) => action.action),
+        ).toEqual(["keep"]);
 
         const applied = yield* runProjectRefreshCommand(options, { apply: true, scope }).pipe(
           Effect.provideService(Git, git),
         );
-        expect(applied.applied?.docs.complete).toBe(true);
+        expect(applied.applied?.mounts.every((plan) => plan.complete)).toBe(true);
         expect(docsEvidence(yield* readState(options)).map((link) => link.root)).toEqual([kept]);
       }),
     ),

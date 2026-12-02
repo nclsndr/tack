@@ -5,7 +5,7 @@ import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { mutateStateFixture, stateOptionsAt } from "#test/support/state-fixture.ts";
 import { initializeState } from "../../services/state-store.ts";
 import { registerSource } from "../../features/sources/source.ts";
-import { enableAdapters } from "../../features/reconciliation/agent.ts";
+import { enableAdapters } from "../../features/reconciliation/agent.test-support.ts";
 import { userSourcesSkillName } from "../../domain/generated/sources-skill.ts";
 import { outsideRepositoryGit } from "#test/support/fake-git.ts";
 import { Git } from "../../services/git.ts";
@@ -31,7 +31,7 @@ const DeliveryUnits = Schema.Struct({
     }),
   }),
 });
-import { sourceRoutes } from "./sources.ts";
+import { routes } from "#test/support/views.ts";
 
 it.layer(LiveTestLayer)("source add route", (test) => {
   test.effect(
@@ -58,7 +58,7 @@ it.layer(LiveTestLayer)("source add route", (test) => {
         });
         // No `initialAdapters`: the new state would enable no agent, and the preview says so.
         const preview = yield* routeOutcome(
-          sourceRoutes["source-add"].run(
+          routes["source-add"].run(
             { _tag: "source-add", sourcePath: folder, apply: false, config },
             { homeDirectory: home },
           ),
@@ -99,7 +99,7 @@ it.layer(LiveTestLayer)("source add route", (test) => {
           "---\nname: review\ndescription: Review it: now\n---\nReview.\n",
         );
         const preview = yield* routeOutcome(
-          sourceRoutes["source-add"].run(
+          routes["source-add"].run(
             { _tag: "source-add", sourcePath: folder, apply: false },
             { homeDirectory: home },
           ),
@@ -137,7 +137,7 @@ it.layer(LiveTestLayer)("source add route", (test) => {
       });
       const error = yield* Effect.flip(
         routeOutcome(
-          sourceRoutes["source-add"].run(
+          routes["source-add"].run(
             { _tag: "source-add", sourcePath: root, apply: false, config: "-" },
             { homeDirectory: root },
           ),
@@ -201,10 +201,7 @@ it.layer(LiveTestLayer)("source add route", (test) => {
         // The run starts outside every repository, so the next step names no project to register.
         const run = (apply: boolean) =>
           outcomeOf(
-            sourceRoutes["source-add"].run(
-              { _tag: "source-add", sourcePath: added, apply },
-              options,
-            ),
+            routes["source-add"].run({ _tag: "source-add", sourcePath: added, apply }, options),
           ).pipe(Effect.provideService(Git, outsideRepositoryGit));
         // What a payload's delivery links: the plan of a preview, or the plan an application ran.
         const links = (payload: unknown) =>

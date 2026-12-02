@@ -22,7 +22,6 @@ const builtIns = [
   "manage-tack-sources",
   "prepare-tack-checkout",
   "use-tack",
-  "write-reader-figures",
 ];
 
 /** What `init` links for each agent: the built-in skills and the user's sources skill. */

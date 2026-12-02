@@ -79,22 +79,25 @@ describe("in-memory stand-ins", () => {
     }),
   );
 
-  it.effect("installs as npm, never crashes on purpose, and owns every lock it takes", () =>
-    Effect.gen(function* () {
-      yield* browserInstallation.crashPoint();
+  it.effect(
+    "installs as npm with every extension package, never crashes on purpose, and owns every lock it takes",
+    () =>
+      Effect.gen(function* () {
+        yield* browserInstallation.crashPoint();
 
-      expect(browserInstallation.kind).toBe("npm");
-      expect(unavailableBundleScanner.builtinModules).toEqual([]);
-      expect(() => unavailableBundleScanner.references()).toThrow(
-        unavailableMessage("Scanning profile bundle references"),
-      );
-      expect([pageLockProcess.pid, pageLockProcess.isGone()]).toEqual([1, false]);
-      expect(() => unavailableCompression.gzip()).toThrow(
-        unavailableMessage("Writing and reading profile bundles"),
-      );
-      expect(() => unavailableCompression.gunzip()).toThrow(
-        unavailableMessage("Writing and reading profile bundles"),
-      );
-    }),
+        expect(browserInstallation.kind).toBe("npm");
+        expect(yield* browserInstallation.payloadPackage()).toEqual({ _tag: "included" });
+        expect(unavailableBundleScanner.builtinModules).toEqual([]);
+        expect(() => unavailableBundleScanner.references()).toThrow(
+          unavailableMessage("Scanning profile bundle references"),
+        );
+        expect([pageLockProcess.pid, pageLockProcess.isGone()]).toEqual([1, false]);
+        expect(() => unavailableCompression.gzip()).toThrow(
+          unavailableMessage("Writing and reading profile bundles"),
+        );
+        expect(() => unavailableCompression.gunzip()).toThrow(
+          unavailableMessage("Writing and reading profile bundles"),
+        );
+      }),
   );
 });

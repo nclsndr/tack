@@ -1,3 +1,8 @@
+/**
+ * The docs reader engine: a process of its own that serves `ReaderEngineRpcs` on its IPC channel.
+ * `Start` builds the project with Rspress and serves it; saves under the project's roots rebuild it,
+ * reported by a watcher process (see `watcher.ts`). The engine's own log lines go to `Diagnostics`.
+ */
 import { mkdir, writeFile } from "node:fs/promises";
 import type { IncomingMessage } from "node:http";
 import { createServer } from "node:net";
@@ -7,9 +12,16 @@ import { randomUUID } from "node:crypto";
 import { dev } from "@rspress/core";
 import type { PostCSSLoaderOptions, RsbuildPluginAPI } from "@rsbuild/core";
 import tailwindcss from "@tailwindcss/postcss";
-import { z } from "zod";
-import { readerProcesses, type ReaderProcess } from "./host.ts";
+import { ReaderEngineRpcs, ReaderEngineStartError } from "@tackup/definitions";
+import { Cause, Effect, Exit, Latch, Layer, PubSub, Queue, Schema, Scope, Stream } from "effect";
+import { RpcServer } from "effect/rpc";
+import { engineRunnerPlatform } from "./engine-channel.ts";
+import { readerProcesses } from "./host.ts";
 import { readerEntry, readerFile } from "./reader-files.ts";
+
+// The docs package build names its prebuilt browser copy of Effect, relative to the reader's files.
+// oxlint-disable-next-line eslint/no-underscore-dangle -- The package build injects this constant by its reserved name.
+declare const __TACK_READER_EFFECT__: string | undefined;
 import { isolateReaderStylesheet } from "./postcss.ts";
 import { loadProjectCorpus } from "./project-corpus.ts";
 import { remarkSourceBlocks, sourceBlocksDigest } from "./source.ts";
@@ -20,84 +32,34 @@ import { resourceIdentity } from "./resource.ts";
 import { writePageProxies } from "./page-proxy.ts";
 import { lucideIconsDirectory } from "./icons/catalog-builder.ts";
 import { corpusIconNames, iconModuleSource } from "./icons/collect.ts";
-import type { ReaderDocument, ReaderProjectInput } from "./types.ts";
-import type { WatcherMessage } from "./watcher.ts";
-import type { EngineStartMessage } from "./server.ts";
+import type { ReaderDocument } from "./types.ts";
 import { ReaderConfigurationError } from "./config.ts";
 import { ReaderPortInUseError, readerStartupError } from "./startup-error.ts";
 
-// Coverage skip: this module only runs as the CLI's reader child process; importing it parses argv, starts the dev server and exits the process.
+// Coverage skip: this module only runs as the reader engine process, which the reader's server
+// tests start; the coverage of the test process does not see it.
 /* v8 ignore start -- @preserve */
-const projectInput = z.object({
-  project: z.object({ name: z.string(), root: z.string() }),
-  resources: z.array(
-    z.object({
-      sourceRegistrationId: z.string(),
-      name: z.string(),
-      sourcePath: z.string(),
-      directoryPath: z.string(),
-      readerConfig: z.object({ kind: z.enum(["source", "file"]), path: z.string() }).optional(),
-    }),
-  ),
-  issues: z.array(
-    z.object({
-      resource: z.object({
-        sourceRegistrationId: z.string(),
-        name: z.string(),
-      }),
-      sourcePath: z.string(),
-      code: z.string(),
-      message: z.string(),
-      path: z.string().optional(),
-    }),
-  ),
-  defaultWritingResource: z
-    .object({
-      sourceRegistrationId: z.string(),
-      name: z.string(),
-    })
-    .optional(),
-}) satisfies z.ZodType<ReaderProjectInput>;
-const options = z
-  .object({
-    input: projectInput,
-    port: z.number().int().min(0).max(65535),
-    /** The generated theme directory; the server creates it and removes it once this process exits. */
-    theme: z.string(),
-    /** Rspack's persistent build cache, outside the project so its repository stays clean. */
-    buildCache: z.string(),
-    version: z.string().optional(),
-  })
-  .parse(JSON.parse(process.argv[2] ?? "{}"));
-const token = randomUUID();
-const checkout = () => readCheckout(options.input.project.root);
-const routes = readerRoutes({ token, load: () => loadProjectCorpus(options.input), checkout });
-const theme = options.theme;
-let server: Awaited<ReturnType<typeof dev>> | undefined;
-let documents: ReaderDocument[] = [];
-let generation = randomUUID();
-let stopping = false;
-let restarting = false;
-let changedAgain = false;
-let debounce: ReturnType<typeof setTimeout> | undefined;
-let port = options.port;
-if (port === 0) {
-  const reservation = createServer();
-  await new Promise<void>((resolvePort, reject) => {
-    reservation.on("error", reject);
-    reservation.listen(0, "127.0.0.1", () => resolvePort());
-  });
-  const address = reservation.address();
-  if (address !== null && typeof address !== "string") port = address.port;
-  await new Promise<void>((resolvePort) => reservation.close(() => resolvePort()));
-}
-const url = `http://127.0.0.1:${port}`;
-const engineOptions = { host: "127.0.0.1", port, strictPort: true, printUrls: false };
+
+/** What the watcher reports to the engine: it watches, a path changed, or a root cannot be watched. */
+const WatcherMessageSchema = Schema.Union([
+  Schema.Struct({ type: Schema.Literal("watching") }),
+  Schema.Struct({ type: Schema.Literal("change"), path: Schema.String }),
+  Schema.Struct({
+    type: Schema.Literal("unavailable"),
+    root: Schema.String,
+    message: Schema.String,
+  }),
+]);
+
+/** One message of the watcher. */
+export type WatcherMessage = typeof WatcherMessageSchema.Type;
+
 const runtime = readerFile("runtime.tsx");
 const stylesheet = readerFile("reader.css");
 const readerTailwind = tailwindcss();
+
 /** Hands a dev-server request to the reader API as a standard request, streaming any body. */
-function apiRequest(req: IncomingMessage): Request {
+function apiRequest(req: IncomingMessage, url: string): Request {
   const headers = new Headers(
     Object.entries(req.headers).flatMap(([name, value]) =>
       value === undefined
@@ -126,19 +88,58 @@ function bodyStream(req: IncomingMessage): ReadableStream<Uint8Array> {
     },
   });
 }
-async function start() {
-  const corpus = await loadProjectCorpus(options.input);
-  documents = corpus.documents;
-  generation = randomUUID();
-  const loadedResources = corpus.resources.filter((resource) => resource.config !== undefined);
-  const customizationLoaders = loadedResources
-    .map((resource) => {
-      const module = (path: string | undefined) =>
-        path === undefined ? "Promise.resolve({})" : `import(${JSON.stringify(path)})`;
-      return `${JSON.stringify(resourceIdentity(resource.resource))}:async()=>{const [navigation,layouts,components]=await Promise.all([${module(resource.config?.navigation.module)},${module(resource.config?.layouts.module)},${module(resource.config?.components.module)}]);return {Navigation:navigation.Navigation??navigation.default,layouts:layouts.layouts??layouts.default,components:components.components??components.default};}`;
-    })
-    .join(",");
-  const themeSource = `
+
+/** The port to serve on: the one asked for, or a free one for 0. */
+const portFor = (requested: number) =>
+  requested !== 0
+    ? Effect.succeed(requested)
+    : Effect.callback<number, Error>((resume) => {
+        const reservation = createServer();
+        reservation.on("error", (error) => resume(Effect.fail(error)));
+        reservation.listen(0, "127.0.0.1", () => {
+          const address = reservation.address();
+          const port = address !== null && typeof address !== "string" ? address.port : 0;
+          reservation.close(() => resume(Effect.succeed(port)));
+        });
+      });
+
+/**
+ * One served project: the dev server and the corpus it serves, rebuilt by `restart`. `log` writes
+ * one of the engine's own log lines.
+ */
+function startSite(
+  options: {
+    readonly input: import("./types.ts").ReaderProjectInput;
+    readonly theme: string;
+    readonly buildCache: string;
+    readonly version?: string;
+  },
+  url: string,
+  port: number,
+  log: (line: string) => void,
+) {
+  const token = randomUUID();
+  const theme = options.theme;
+  const checkout = () => readCheckout(options.input.project.root);
+  const routes = readerRoutes({ token, load: () => loadProjectCorpus(options.input), checkout });
+  const engineOptions = { host: "127.0.0.1", port, strictPort: true, printUrls: false };
+  let server: Awaited<ReturnType<typeof dev>> | undefined;
+  let documents: ReaderDocument[] = [];
+  let generation = randomUUID();
+  /** Loads the corpus, writes the theme and serves it until the dev server has compiled once. */
+  async function start() {
+    const corpus = await loadProjectCorpus(options.input);
+    documents = corpus.documents;
+    generation = randomUUID();
+    const loadedResources = corpus.resources.filter((resource) => resource.config !== undefined);
+    const customizationLoaders = loadedResources
+      .map((resource) => {
+        const module = (path: string | undefined) =>
+          path === undefined ? "Promise.resolve({})" : `import(${JSON.stringify(path)})`;
+        return `${JSON.stringify(resourceIdentity(resource.resource))}:async()=>{const [navigation,layouts,components]=await Promise.all([${module(resource.config?.navigation.module)},${module(resource.config?.layouts.module)},${module(resource.config?.components.module)}]);return {Navigation:navigation.Navigation??navigation.default,layouts:layouts.layouts??layouts.default,components:components.components??components.default};}`;
+      })
+      .join(",");
+    const themeSource = `
 export * from ${JSON.stringify(import.meta.resolve("@rspress/core/theme-original"))};
 import { useEffect, useState } from "react";
 import { ReaderLayout } from ${JSON.stringify(runtime)};
@@ -188,279 +189,320 @@ export function Layout() {
   return <ReaderLayout customization={customization} icons={icons} />;
 }
 `;
-  await mkdir(theme, { recursive: true });
-  await writeFile(join(theme, "index.tsx"), themeSource);
-  // Only the docs icons this corpus names are bundled, each from its own Lucide module.
-  await writeFile(
-    join(theme, "icons.tsx"),
-    iconModuleSource(await corpusIconNames(corpus), lucideIconsDirectory()),
-  );
-  const compiled = Promise.withResolvers<void>();
-  const boot = readerBoot({
-    input: options.input,
-    corpus,
-    generation,
-    token,
-    checkout: await checkout(),
-    version: options.version,
-  });
-  server = await dev({
-    docDirectory: options.input.project.root,
-    config: {
-      root: options.input.project.root,
-      title: "Tack reader",
-      themeDir: theme,
-      globalStyles: stylesheet,
-      ssg: false,
-      // The reader is a local dev server: no llms.txt, Markdown twins or browser WebMCP tools.
-      llms: false,
-      webMcp: false,
-      themeConfig: { nav: [], sidebar: {} },
-      search: { mode: "local" },
-      mediumZoom: false,
-      route: { extensions: [], cleanUrls: true, excludeConvention: [] },
-      plugins: [
-        {
-          name: "tack-explicit-pages",
-          addPages: () => writePageProxies(join(theme, "pages"), documents),
-        },
-      ],
-      markdown: {
-        remarkPlugins: [
-          [
-            remarkSourceBlocks,
-            {
-              worktree: (path: string) =>
-                documents.find((document) => document.path === path)?.resource?.sourcePath ??
-                options.input.resources.find((resource) => {
-                  const withinSource = relative(resource.sourcePath, path);
-                  return (
-                    withinSource !== ".." &&
-                    !withinSource.startsWith(`..${sep}`) &&
-                    !isAbsolute(withinSource)
-                  );
-                })?.sourcePath ??
-                options.input.project.root,
-              pages: documents.map(({ path, route }) => ({ path, route })),
-            },
-          ],
-        ],
-        link: { checkDeadLinks: false },
-        image: { checkDeadImages: false },
-      },
-      builderConfig: {
-        // Compilation depends on the source plugin implementation and the files its blocks draw on
-        // beyond each page; Rspack tracks the pages themselves, so an edit to a page keeps the cache.
-        performance: {
-          buildCache: {
-            cacheDirectory: options.buildCache,
-            buildDependencies: [fileURLToPath(import.meta.url), readerFile("source.ts")],
-            cacheDigest: [await sourceBlocksDigest(documents)],
-          },
-        },
-        source: { define: { tackReaderBoot: JSON.stringify(boot) } },
-        tools: {
-          // Rsbuild loads the PostCSS config of the worktree, which is the Rspress root, and merges
-          // it into every stylesheet. The function form keeps the PostCSS loader in place; the chain
-          // then hands reader.css to Tailwind alone, after Rsbuild has finished that merge.
-          postcss: (loaderOptions) => {
-            loaderOptions.postcssOptions = () => ({});
-          },
-          bundlerChain: (chain, { CHAIN_ID }) => {
-            chain.module
-              .rule(CHAIN_ID.RULE.CSS)
-              .oneOf(CHAIN_ID.ONE_OF.CSS_MAIN)
-              .use(CHAIN_ID.USE.POSTCSS)
-              .tap((loaderOptions) => {
-                if (typeof loaderOptions === "string") return loaderOptions;
-                const worktree: PostCSSLoaderOptions["postcssOptions"] =
-                  loaderOptions["postcssOptions"];
-                return {
-                  ...loaderOptions,
-                  postcssOptions: isolateReaderStylesheet(worktree, stylesheet, [readerTailwind]),
-                };
-              });
-          },
-        },
-        resolve: {
-          alias: { "@tackup/reader": readerFile("visuals.tsx") },
-        },
-        server: {
-          ...engineOptions,
-          setup({ server: instance }) {
-            instance.middlewares.use((req, res, next) => {
-              if (req.url?.startsWith("/__tack/") !== true) {
-                next();
-                return;
-              }
-              void (async () => {
-                const response = await routes.handle(apiRequest(req));
-                res.statusCode = response.status;
-                response.headers.forEach((value, name) => res.setHeader(name, value));
-                res.end(Buffer.from(await response.arrayBuffer()));
-              })().catch(next);
-            });
-          },
-        },
-        dev: { lazyCompilation: false, hmr: false, liveReload: false, cliShortcuts: false },
+    await mkdir(theme, { recursive: true });
+    await writeFile(join(theme, "index.tsx"), themeSource);
+    // Only the docs icons this corpus names are bundled, each from its own Lucide module.
+    await writeFile(
+      join(theme, "icons.tsx"),
+      iconModuleSource(await corpusIconNames(corpus), lucideIconsDirectory()),
+    );
+    const compiled = Promise.withResolvers<void>();
+    const boot = readerBoot({
+      input: options.input,
+      corpus,
+      generation,
+      token,
+      checkout: await checkout(),
+      version: options.version,
+    });
+    server = await dev({
+      docDirectory: options.input.project.root,
+      config: {
+        root: options.input.project.root,
+        title: "Tack reader",
+        themeDir: theme,
+        globalStyles: stylesheet,
+        ssg: false,
+        // The reader is a local dev server: no llms.txt, Markdown twins or browser WebMCP tools.
+        llms: false,
+        webMcp: false,
+        themeConfig: { nav: [], sidebar: {} },
+        search: { mode: "local" },
+        mediumZoom: false,
+        route: { extensions: [], cleanUrls: true, excludeConvention: [] },
         plugins: [
           {
-            name: "tack-readiness",
-            setup(api: RsbuildPluginAPI) {
-              api.onAfterDevCompile(({ stats }) => {
-                if (stats.hasErrors() === true)
-                  compiled.reject(new Error(stats.toString({ all: false, errors: true })));
-                else compiled.resolve();
+            name: "tack-explicit-pages",
+            addPages: () => writePageProxies(join(theme, "pages"), documents),
+          },
+        ],
+        markdown: {
+          remarkPlugins: [
+            [
+              remarkSourceBlocks,
+              {
+                worktree: (path: string) =>
+                  documents.find((document) => document.path === path)?.resource?.sourcePath ??
+                  options.input.resources.find((resource) => {
+                    const withinSource = relative(resource.sourcePath, path);
+                    return (
+                      withinSource !== ".." &&
+                      !withinSource.startsWith(`..${sep}`) &&
+                      !isAbsolute(withinSource)
+                    );
+                  })?.sourcePath ??
+                  options.input.project.root,
+                pages: documents.map(({ path, route }) => ({ path, route })),
+              },
+            ],
+          ],
+          link: { checkDeadLinks: false },
+          image: { checkDeadImages: false },
+        },
+        builderConfig: {
+          // Compilation depends on the source plugin implementation and the files its blocks draw on
+          // beyond each page; Rspack tracks the pages themselves, so an edit to a page keeps the cache.
+          performance: {
+            buildCache: {
+              cacheDirectory: options.buildCache,
+              buildDependencies: [fileURLToPath(import.meta.url), readerFile("source.ts")],
+              cacheDigest: [await sourceBlocksDigest(documents)],
+            },
+          },
+          source: { define: { tackReaderBoot: JSON.stringify(boot) } },
+          tools: {
+            // Rsbuild loads the PostCSS config of the worktree, which is the Rspress root, and merges
+            // it into every stylesheet. The function form keeps the PostCSS loader in place; the chain
+            // then hands reader.css to Tailwind alone, after Rsbuild has finished that merge.
+            postcss: (loaderOptions) => {
+              loaderOptions.postcssOptions = () => ({});
+            },
+            bundlerChain: (chain, { CHAIN_ID }) => {
+              chain.module
+                .rule(CHAIN_ID.RULE.CSS)
+                .oneOf(CHAIN_ID.ONE_OF.CSS_MAIN)
+                .use(CHAIN_ID.USE.POSTCSS)
+                .tap((loaderOptions) => {
+                  if (typeof loaderOptions === "string") return loaderOptions;
+                  const worktree: PostCSSLoaderOptions["postcssOptions"] =
+                    loaderOptions["postcssOptions"];
+                  return {
+                    ...loaderOptions,
+                    postcssOptions: isolateReaderStylesheet(worktree, stylesheet, [readerTailwind]),
+                  };
+                });
+            },
+          },
+          resolve: {
+            alias: {
+              "@tackup/reader": readerFile("visuals.tsx"),
+              // The docs package installs no `effect`: its pages take the prebuilt copy it ships.
+              ...(typeof __TACK_READER_EFFECT__ === "string"
+                ? { effect$: readerFile(__TACK_READER_EFFECT__) }
+                : {}),
+            },
+          },
+          server: {
+            ...engineOptions,
+            setup({ server: instance }) {
+              instance.middlewares.use((req, res, next) => {
+                if (req.url?.startsWith("/__tack/") !== true) {
+                  next();
+                  return;
+                }
+                void (async () => {
+                  const response = await routes.handle(apiRequest(req, url));
+                  res.statusCode = response.status;
+                  response.headers.forEach((value, name) => res.setHeader(name, value));
+                  res.end(Buffer.from(await response.arrayBuffer()));
+                })().catch(next);
               });
             },
           },
-        ],
+          dev: { lazyCompilation: false, hmr: false, liveReload: false, cliShortcuts: false },
+          plugins: [
+            {
+              name: "tack-readiness",
+              setup(api: RsbuildPluginAPI) {
+                api.onAfterDevCompile(({ stats }) => {
+                  if (stats.hasErrors() === true)
+                    compiled.reject(new Error(stats.toString({ all: false, errors: true })));
+                  else compiled.resolve();
+                });
+              },
+            },
+          ],
+        },
       },
-    },
-  });
-  await compiled.promise;
-  routes.publish(corpus, generation);
-}
-async function restart() {
-  if (stopping === true) return;
-  if (restarting === true) {
-    changedAgain = true;
-    return;
+    });
+    await compiled.promise;
+    routes.publish(corpus, generation);
   }
-  restarting = true;
-  try {
-    await loadProjectCorpus(options.input);
-    await server?.close();
-    server = undefined;
-    await start();
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    routes.fail(message);
-    console.error(message);
-  } finally {
-    restarting = false;
-    rebuildQueued();
+
+  /** Rebuilds after a save; a failure is shown in the browser and logged, and the next save retries. */
+  async function restart() {
+    try {
+      await loadProjectCorpus(options.input);
+      await server?.close();
+      server = undefined;
+      await start();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      routes.fail(message);
+      log(message);
+    }
   }
-}
-/** Starts the rebuild that a save made during the previous build queued. */
-function rebuildQueued() {
-  if (changedAgain === true) {
-    changedAgain = false;
-    void restart();
-  }
-}
-function relevant(path: string) {
-  const relativePath = relative(options.input.project.root, path).split(sep).join("/");
-  if (
-    relativePath
-      .split("/")
-      .some((part) => ["node_modules", ".git", ".cache", ".effect-source"].includes(part)) === true
-  )
-    return false;
-  return (
-    options.input.resources.some((resource) => {
-      const rel = relative(resource.sourcePath, path);
-      return rel.startsWith("..") === false && isAbsolute(rel) === false;
-    }) ||
-    documents.some((document) =>
-      document.blocks.some((block) =>
-        [...block.contributors, ...(block.implementations ?? [])].some(
-          (reference) => reference.path === path,
-        ),
-      ),
+  /** Whether a saved path is part of what the reader serves: a resource, or a file a block draws on. */
+  function relevant(path: string) {
+    const relativePath = relative(options.input.project.root, path).split(sep).join("/");
+    if (
+      relativePath
+        .split("/")
+        .some((part) => ["node_modules", ".git", ".cache", ".effect-source"].includes(part)) ===
+      true
     )
-  );
+      return false;
+    return (
+      options.input.resources.some((resource) => {
+        const rel = relative(resource.sourcePath, path);
+        return rel.startsWith("..") === false && isAbsolute(rel) === false;
+      }) ||
+      documents.some((document) =>
+        document.blocks.some((block) =>
+          [...block.contributors, ...(block.implementations ?? [])].some(
+            (reference) => reference.path === path,
+          ),
+        ),
+      )
+    );
+  }
+  return { start, restart, relevant, close: async () => server?.close() };
 }
-const watcherMessage = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("watching") }),
-  z.object({ type: z.literal("change"), path: z.string() }),
-  z.object({ type: z.literal("unavailable"), root: z.string(), message: z.string() }),
-]) satisfies z.ZodType<WatcherMessage>;
-let watcher: ReaderProcess | undefined;
+
 /**
  * Watches every root from a separate process, which the dev server's own watchers cannot disturb
- * (see `watcher.ts`). Resolves once saved changes are reported, or once the watcher has stopped.
+ * (see `watcher.ts`), and offers each saved path to `changes`. Succeeds once saves are reported, or
+ * once the watcher has stopped; closing the scope ends the watcher.
  */
-async function watchRoots() {
-  const roots = new Set([
-    options.input.project.root,
-    ...options.input.resources.map((resource) => resource.sourcePath),
-  ]);
-  const watching = Promise.withResolvers<void>();
-  watcher = readerProcesses.spawn({
-    cmd: [
-      process.execPath,
-      readerEntry("watcher"),
-      JSON.stringify({ roots: [...roots], sentinel: join(theme, "watching") }),
-    ],
-    env: process.env,
-    stdin: "ignore",
-    stdout: "inherit",
-    stderr: "inherit",
-    ipc(raw) {
-      const parsed = watcherMessage.safeParse(raw);
-      if (parsed.success === false) return;
-      const message = parsed.data;
-      if (message.type === "watching") watching.resolve();
-      else if (message.type === "unavailable")
-        console.error(`Reader watcher for ${message.root} is unavailable: ${message.message}`);
-      else if (relevant(message.path) === true) {
-        if (debounce !== undefined) clearTimeout(debounce);
-        debounce = setTimeout(() => {
-          void restart();
-        }, 150);
-      }
-    },
+const watchRoots = (
+  roots: ReadonlyArray<string>,
+  sentinel: string,
+  changes: Queue.Queue<string>,
+  log: (line: string) => void,
+) =>
+  Effect.gen(function* () {
+    const watching = yield* Latch.make(false);
+    const stopping = { value: false };
+    const watcher = yield* Effect.acquireRelease(
+      Effect.sync(() =>
+        readerProcesses.spawn({
+          cmd: [
+            process.execPath,
+            readerEntry("watcher"),
+            JSON.stringify({ roots: [...new Set(roots)], sentinel }),
+          ],
+          env: process.env,
+          stdin: "ignore",
+          stdout: "inherit",
+          stderr: "inherit",
+          ipc(raw) {
+            const decoded = Schema.decodeUnknownOption(WatcherMessageSchema)(raw);
+            if (decoded._tag === "None") return;
+            const message = decoded.value;
+            if (message.type === "watching") watching.openUnsafe();
+            else if (message.type === "unavailable")
+              log(`Reader watcher for ${message.root} is unavailable: ${message.message}`);
+            else Queue.offerUnsafe(changes, message.path);
+          },
+        }),
+      ),
+      (process_) =>
+        Effect.promise(async () => {
+          stopping.value = true;
+          process_.kill();
+          await process_.exited;
+        }),
+    );
+    void watcher.exited.then((code) => {
+      if (stopping.value === false)
+        log(`Reader watcher stopped (exit ${code}); saved changes no longer reload.`);
+      watching.openUnsafe();
+    });
+    yield* watching.await;
   });
-  void watcher.exited.then((code) => {
-    if (stopping === false)
-      console.error(`Reader watcher stopped (exit ${code}); saved changes no longer reload.`);
-    watching.resolve();
-  });
-  await watching.promise;
-}
-async function close(exitCode = 0) {
-  if (stopping === true) return;
-  stopping = true;
-  watcher?.kill();
-  if (debounce !== undefined) clearTimeout(debounce);
-  // The watcher writes its sentinel into the theme while it starts: it ends before the server
-  // removes the theme.
-  await Promise.all([watcher?.exited, server?.close()]);
-  process.exit(exitCode);
-}
-process.on("SIGTERM", () => {
-  void close();
-});
-process.on("SIGINT", () => {
-  void close();
-});
-try {
-  // Saves are watched before the first corpus load, so one made while the reader builds still
-  // reaches a rebuild: it runs once the reader is ready.
-  await watchRoots();
-  restarting = true;
-  try {
-    await start();
-  } finally {
-    restarting = false;
-  }
-  process.send?.({ type: "ready", url } satisfies EngineStartMessage);
-  rebuildQueued();
-} catch (error) {
+
+/** The typed refusal of a start, with the failure itself logged when it is not one of the known kinds. */
+const startError = (error: unknown, port: number, log: (line: string) => void) => {
   const failure = readerStartupError(error, port);
-  process.send?.({
-    type: "error",
-    name: failure instanceof Error ? failure.name : "Error",
+  if (failure instanceof ReaderPortInUseError)
+    return new ReaderEngineStartError({ kind: "port-in-use", message: failure.message, port });
+  if (failure instanceof ReaderConfigurationError)
+    return new ReaderEngineStartError({ kind: "configuration", message: failure.message });
+  log(failure instanceof Error ? (failure.stack ?? failure.message) : String(failure));
+  return new ReaderEngineStartError({
+    kind: "engine",
     message: failure instanceof Error ? failure.message : String(failure),
-    ...(failure instanceof ReaderPortInUseError ? { port: failure.port } : {}),
-  } satisfies EngineStartMessage);
-  if (
-    !(failure instanceof ReaderPortInUseError) &&
-    !(failure instanceof ReaderConfigurationError)
-  ) {
-    console.error(failure);
-  }
-  await close(1);
-}
+  });
+};
+
+/** The engine's handlers: one site per engine, started by `Start` and kept until the engine ends. */
+const handlers = ReaderEngineRpcs.toLayer(
+  Effect.gen(function* () {
+    const engineScope = yield* Effect.scope;
+    const diagnostics = yield* PubSub.unbounded<string>({ replay: 64 });
+    const log = (line: string) => {
+      PubSub.publishUnsafe(diagnostics, line);
+    };
+    return {
+      Diagnostics: () => Stream.fromPubSub(diagnostics),
+      Start: (request) =>
+        Effect.gen(function* () {
+          const port = yield* portFor(request.port).pipe(
+            Effect.mapError((error) => startError(error, request.port, log)),
+          );
+          const url = `http://127.0.0.1:${port}`;
+          const site = startSite(request, url, port, log);
+          // The site lives until the engine ends, beyond this request; a failed start closes it.
+          const scope = yield* Scope.fork(engineScope);
+          const changes = yield* Queue.unbounded<string>();
+          return yield* Effect.gen(function* () {
+            yield* Effect.addFinalizer(() => Effect.promise(() => site.close()));
+            // Saves are watched before the first corpus load, so one made while the reader builds
+            // still reaches a rebuild: it runs once the reader is ready.
+            yield* watchRoots(
+              [
+                request.input.project.root,
+                ...request.input.resources.map((resource) => resource.sourcePath),
+              ],
+              join(request.theme, "watching"),
+              changes,
+              log,
+            );
+            yield* Effect.tryPromise({ try: () => site.start(), catch: (error) => error });
+            // Each burst of saves rebuilds once, 150 ms after the last; a save during a rebuild
+            // waits for it, then rebuilds again.
+            yield* Stream.fromQueue(changes).pipe(
+              Stream.filter((path) => site.relevant(path)),
+              Stream.debounce("150 millis"),
+              Stream.runForEach(() => Effect.promise(() => site.restart())),
+              Effect.forkIn(scope),
+            );
+            return { url };
+          }).pipe(
+            Scope.provide(scope),
+            Effect.onError(() => Scope.close(scope, Exit.void)),
+            Effect.mapError((error) => startError(error, port, log)),
+          );
+        }),
+    };
+  }),
+);
+
+/** Serves `ReaderEngineRpcs` on this process's IPC channel until the parent ends it. */
+const engine = RpcServer.layer(ReaderEngineRpcs).pipe(
+  Layer.provide(handlers),
+  Layer.provide(RpcServer.layerProtocolWorkerRunner),
+  Layer.provide(engineRunnerPlatform),
+);
+
+const main = Effect.runFork(Layer.launch(engine));
+const stop = () => main.interruptUnsafe();
+process.once("SIGTERM", stop);
+process.once("SIGINT", stop);
+process.once("disconnect", stop);
+main.addObserver((exit) => {
+  if (Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause) === false)
+    console.error(Cause.pretty(exit.cause));
+  process.exit(Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause) === false ? 1 : 0);
+});
 /* v8 ignore stop -- @preserve */

@@ -7,7 +7,6 @@ import {
   type SourceListEntry,
 } from "../../features/imports/import-display.ts";
 import type { ProjectInspection } from "../../features/projects/project.ts";
-import type { HumanViewRegistry } from "./human-view.ts";
 import type { Style } from "./style.ts";
 import { cell, paragraph, tableRows } from "./text.ts";
 import { headingLines, needAttention, plural } from "./view.ts";
@@ -128,7 +127,8 @@ const sourceEntry = (source: SourceListEntry, style: Style): Entry => {
   };
 };
 
-const sourceInspectView = resultView<"source-list">(({ sources }, _envelope, style) => {
+/** `tack source`: every registered source and its health. */
+export const sourceInspectView = resultView<"source-list">(({ sources }, _envelope, style) => {
   const unhealthy = sources.filter(({ status }) => status === "unhealthy").length;
   const broken = sources.filter(sourceLoadsNothing);
   const healthy = sources.length - unhealthy - broken.length;
@@ -218,7 +218,8 @@ const projectEntry = ({ anchor, project, roots }: ProjectInspection, style: Styl
   };
 };
 
-const projectInspectView = resultView<"project-list">(({ projects }, _envelope, style) => {
+/** `tack project`: every registered project and its roots. */
+export const projectInspectView = resultView<"project-list">(({ projects }, _envelope, style) => {
   const attention = projects.filter(needsAttention);
   const [firstAttention] = attention;
   return {
@@ -248,9 +249,3 @@ const projectInspectView = resultView<"project-list">(({ projects }, _envelope, 
         : [commandLine("project-refresh", "--project", firstAttention.project.name)],
   };
 });
-
-/** Source and project inspection views. */
-export const sourceInspectionViews = {
-  "source-list": sourceInspectView,
-  "project-list": projectInspectView,
-} satisfies HumanViewRegistry;

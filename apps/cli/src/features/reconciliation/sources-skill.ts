@@ -16,7 +16,6 @@ import {
 } from "../../domain/generated/sources-skill.ts";
 import type { SourcesSkillReport } from "../../domain/generated/sources-skill-schema.ts";
 import type { SourceInspection } from "../../domain/sources/source-inspection.ts";
-import { docsSettingsFor } from "../../domain/state/state-intent.ts";
 import type { State } from "../../domain/state/state-schema.ts";
 import { compareCodeUnits } from "../../domain/identity/ordering.ts";
 import type { AgentAdapterId } from "../../domain/agents/agent-adapter-schema.ts";
@@ -24,7 +23,9 @@ import { agentAdapterDescriptor } from "../../domain/agents/agent-adapter.ts";
 import { deliversKind } from "../../domain/agents/agent-layout.ts";
 import { StateStorageError } from "../../services/state-store.ts";
 import { fileAccessFailure } from "../file-access.ts";
-import { docsMountDirectory } from "../docs/docs-resource.ts";
+import { filledSlots } from "../slots/extension-slots.ts";
+import type { SourceMount } from "@tackup/definitions";
+import { slotProjectOf } from "../extensions/slot-input.ts";
 import { linkedForUser, type UserLink } from "./linked-for-user.ts";
 import type { NamespacePlanInput } from "./reconciliation.ts";
 
@@ -63,11 +64,15 @@ type LinkedSourcesInput = {
   readonly adapters: ReadonlyArray<AgentAdapterId>;
   readonly state: State;
   readonly userLinks: ReadonlyArray<UserLink>;
+  /** Each enabled extension's folders of one project, by the project's name. */
+  readonly sourceMounts: ReadonlyArray<
+    (state: State, projectName: string) => ReadonlyArray<SourceMount>
+  >;
 };
 
 /**
  * The registration IDs of the sources one namespace links: the source of each selected skill and
- * command, and for a project the source of each docs resource it attaches. A project leaves out a
+ * command, and for a project the source of each folder it mounts. A project leaves out a
  * resource that every adapter leaves to the user's link, as the planner does, so a source linked
  * only for the user is in the user's skill alone.
  */
@@ -88,22 +93,15 @@ const linkedSourceIds = (
         );
   return new Set([
     ...linked.map((address) => address.sourceRegistrationId),
-    ...docsMountsOf(input.state, namespace).map((mount) => mount.sourceRegistrationId),
+    ...mountsOf(input, namespace).map((mount) => mount.sourceRegistrationId),
   ]);
 };
 
-/** The docs mounts of a project, each with its path from the project root; none for the user. */
-const docsMountsOf = (state: State, namespace: Namespace) => {
-  const settings =
-    namespace._tag === "project" ? docsSettingsFor(state, namespace.projectName) : undefined;
-  return settings === undefined
-    ? []
-    : settings.attachments.map((attachment) => ({
-        sourceRegistrationId: attachment.sourceRegistrationId,
-        name: attachment.name,
-        path: `${docsMountDirectory(settings)}/${attachment.sourceRegistrationId}/${attachment.name}`,
-      }));
-};
+/** The folders a project mounts, each with its path from the project root; none for the user. */
+const mountsOf = (input: LinkedSourcesInput, namespace: Namespace) =>
+  namespace._tag === "project"
+    ? input.sourceMounts.flatMap((mounts) => mounts(input.state, namespace.projectName))
+    : [];
 
 /** What the sources skill shows about one healthy source, with its docs mounts in `mounts`. */
 const skillSource = (
@@ -136,7 +134,7 @@ const plannedSourcesSkills = (
 ): ReadonlyArray<SourcesSkill> =>
   input.selections.flatMap(({ namespace, resolution }): ReadonlyArray<SourcesSkill> => {
     const ids = linkedSourceIds(input, { namespace, resolution });
-    const mounts = docsMountsOf(input.state, namespace);
+    const mounts = mountsOf(input, namespace);
     const listed = input.sources.filter(
       (inspection): inspection is Extract<SourceInspection, { status: "healthy" }> =>
         inspection.status === "healthy" && ids.has(inspection.registration.id),
@@ -152,7 +150,13 @@ const plannedSourcesSkills = (
       ),
     );
     if (sources.length === 0) return [];
-    const { text, inputs } = renderSourcesSkill({ namespace, sources });
+    // No enabled extension mounts a folder, so the skill says nothing of mounts.
+    const unmounted =
+      namespace._tag === "project" && input.sourceMounts.length === 0
+        ? { withoutMounts: true as const }
+        : {};
+    const { text, inputs } = renderSourcesSkill({ namespace, sources, ...unmounted });
+    const description = sourcesSkillDescription(namespace, unmounted.withoutMounts);
     const directoryPath = skillFolder(input.path, input.stateDirectory, namespace);
     const name = sourcesSkillName(namespace);
     return [
@@ -165,9 +169,9 @@ const plannedSourcesSkills = (
           activation: "default",
           address: { kind: "skill", name, sourceRegistrationId: generatedSkillRegistrationId },
           dependencies: [],
-          description: sourcesSkillDescription(namespace),
+          description,
           directoryPath,
-          frontmatter: { name, description: sourcesSkillDescription(namespace) },
+          frontmatter: { name, description },
           projects: [],
           skillFilePath: input.path.join(directoryPath, "SKILL.md"),
           sourcePath: input.path.join(input.stateDirectory, generatedFolder),
@@ -211,6 +215,13 @@ export const sourcesSkillsFor = Effect.fnUntraced(function* (input: {
     projectsFolder: projectsFolder(path, stateDirectory),
     skills: plannedSourcesSkills({
       ...input,
+      sourceMounts: (yield* filledSlots(input.state.data.enabledExtensions, "sourceMounts")).map(
+        ({ owner, fill }) =>
+          (state: State, projectName: string) =>
+            state.data.projects.flatMap((project) =>
+              project.name === projectName ? fill(slotProjectOf(state, owner, project)) : [],
+            ),
+      ),
       path,
       selections: input.selections.filter(({ namespace }) =>
         input.adapters.some((adapter) =>

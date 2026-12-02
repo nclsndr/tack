@@ -6,6 +6,7 @@ import { sortAndDedupeBy } from "../../domain/identity/ordering.ts";
 import { isInside } from "../../domain/identity/path-containment.ts";
 import { NextCommandsSchema } from "../../domain/hints/next-commands.ts";
 import { HandMadeEntrySchema } from "../../domain/agents/hand-made-entry.ts";
+import { SyncApplicationSchema, SyncPlanSchema } from "../../domain/reconciliation/sync-schema.ts";
 import { observeRootHandMadeEntries } from "../hand-made/hand-made-entries.ts";
 import {
   ProjectNameSchema,
@@ -109,7 +110,7 @@ export class TargetSelectionError extends Schema.TaggedError<TargetSelectionErro
 const projectRootsFrom = (state: State) => state.data.projects;
 
 /** Returns the registered projects whose lifecycle is active. */
-export const activeProjects = (state: State): ReadonlyArray<ProjectRecord> =>
+const activeProjects = (state: State): ReadonlyArray<ProjectRecord> =>
   projectRootsFrom(state).filter((project) => projectLifecycle(project) === "active");
 
 /** Returns active and retained handoff roots for ownership checks. */
@@ -179,10 +180,35 @@ export const ProjectRegistrationPayloadSchema = Schema.Struct({
     description:
       "Entries in the skill and command folders of the enabled agents, in every root of the project, that Tack has no record of. project add leaves them untouched.",
   }),
+  delivery: SyncPlanSchema.annotate({
+    description:
+      "The sync that delivered the project after registering it, as `sync --project NAME` plans it: its links and docs mounts.",
+  }),
+  delivered: SyncApplicationSchema.annotate({
+    description: "What applying that delivery changed.",
+  }),
 });
 
 /** The result of registering or confirming one project namespace. */
-export type RegisterProjectResult = Omit<typeof ProjectRegistrationPayloadSchema.Type, "kind">;
+export type RegisterProjectResult = Omit<
+  typeof ProjectRegistrationPayloadSchema.Type,
+  "kind" | "delivery" | "delivered"
+>;
+
+/**
+ * The `project add` preview: the registration it would make, or that exists already, the hand-made
+ * entries in the project's roots, and the sync its `--apply` runs after registering.
+ */
+export const ProjectRegistrationPlanSchema = Schema.Struct({
+  kind: Schema.Literal("project-registration-plan"),
+  alreadyRegistered: Schema.Boolean,
+  project: ProjectRecordSchema,
+  handMade: ProjectRegistrationPayloadSchema.fields.handMade,
+  delivery: SyncPlanSchema.annotate({
+    description:
+      "The links and docs mounts --apply makes in the project after registering it, as `sync --project NAME` plans them.",
+  }),
+});
 
 const sameRoots = (left: ReadonlyArray<string>, right: ReadonlyArray<string>) =>
   left.length === right.length && left.every((root, index) => root === right[index]);
@@ -239,9 +265,98 @@ const notInRepository = (name: string, repositoryCwd: string) =>
   });
 
 /**
- * Registers a project from Git's current reachable non-bare worktrees, and reports the hand-made
- * entries in their agent folders without touching them.
+ * Registers a project in `state` from Git's current reachable non-bare worktrees, and reports the
+ * hand-made entries in their agent folders without touching them. It confirms a project registered
+ * with the same anchor and roots, and refuses one registered differently or a root another project
+ * holds. `project add` previews on it and registers with it.
  */
+export const registeringProject = (options: RegisterProjectOptions) => (state: State) =>
+  Effect.gen(function* (): Effect.fn.Return<
+    StateMutation<RegisterProjectResult>,
+    | GitCommandError
+    | GitOutputParseError
+    | ProjectRegistrationConflictError
+    | ProjectRootOwnershipError
+    | ProjectStorageError
+    | ProjectValidationError,
+    Destination | FileSystem.FileSystem | Git | Path.Path
+  > {
+    const name = yield* validateProjectName(options.name);
+    const repositoryCwd = yield* canonicalExistingDirectory(
+      options.repositoryCwd,
+      "repository-cwd",
+    );
+    const { gitCommonDirectory, roots } = yield* observeRepository(repositoryCwd, {
+      commonDirectory: directoryChecks.anchor,
+      worktree: directoryChecks.root,
+    }).pipe(
+      Effect.catchTag("GitCommandError", (error) =>
+        Effect.fail(isOutsideRepository(error) ? notInRepository(name, repositoryCwd) : error),
+      ),
+    );
+    const normalizedRoots = yield* normalizeRoots(roots);
+    const observedProject = projectFromRegistration(name, gitCommonDirectory, normalizedRoots);
+    const projects = projectRootsFrom(state);
+    const existing = projects.find((project) => project.name === name);
+
+    if (existing !== undefined) {
+      if (
+        existing.gitCommonDirectory === observedProject.gitCommonDirectory &&
+        sameRoots(existing.roots, observedProject.roots) &&
+        projectLifecycle(existing) === "active" &&
+        existing.removingRoots.length === 0
+      ) {
+        return {
+          state,
+          value: {
+            alreadyRegistered: true,
+            project: projectRecordView(existing),
+            handMade: yield* observeRootHandMadeEntries(state, existing.roots),
+          },
+        } satisfies StateMutation<RegisterProjectResult>;
+      }
+
+      return yield* new ProjectRegistrationConflictError({
+        code: "project-registration-conflict",
+        existingAnchor: existing.gitCommonDirectory,
+        existingRoots: [...existing.roots],
+        observedAnchor: observedProject.gitCommonDirectory,
+        observedRoots: [...observedProject.roots],
+        projectName: name,
+      });
+    }
+
+    const conflict = rootConflict(projects, observedProject);
+    if (conflict !== undefined) {
+      return yield* new ProjectRootOwnershipError({
+        code: "root-already-registered",
+        conflictingProjectName: conflict.projectName,
+        canonicalRoot: conflict.canonicalRoot,
+        projectName: name,
+      });
+    }
+
+    const nextProjects = [...projects, { ...observedProject, removingRoots: [] }].sort(
+      (left, right) => compareStrings(left.name, right.name),
+    );
+
+    return {
+      state: {
+        ...state,
+        data: {
+          ...state.data,
+          projects: nextProjects,
+        },
+      },
+      value: {
+        alreadyRegistered: false,
+        project: observedProject,
+        handMade: yield* observeRootHandMadeEntries(state, observedProject.roots),
+      },
+    } satisfies StateMutation<RegisterProjectResult>;
+  });
+
+/** Registers a project, as {@link registeringProject} does, under the state lock. */
 export const registerProject = Effect.fn("projects.registerProject")(function* (
   stateOptions: StateOptions,
   options: RegisterProjectOptions,
@@ -262,92 +377,7 @@ export const registerProject = Effect.fn("projects.registerProject")(function* (
   | StateStorageError,
   Destination | FileSystem.FileSystem | Git | Path.Path | StateStore
 > {
-  return yield* mutateState(stateOptions, (state) =>
-    Effect.gen(function* (): Effect.fn.Return<
-      StateMutation<RegisterProjectResult>,
-      | GitCommandError
-      | GitOutputParseError
-      | ProjectRegistrationConflictError
-      | ProjectRootOwnershipError
-      | ProjectStorageError
-      | ProjectValidationError,
-      Destination | FileSystem.FileSystem | Git | Path.Path
-    > {
-      const name = yield* validateProjectName(options.name);
-      const repositoryCwd = yield* canonicalExistingDirectory(
-        options.repositoryCwd,
-        "repository-cwd",
-      );
-      const { gitCommonDirectory, roots } = yield* observeRepository(repositoryCwd, {
-        commonDirectory: directoryChecks.anchor,
-        worktree: directoryChecks.root,
-      }).pipe(
-        Effect.catchTag("GitCommandError", (error) =>
-          Effect.fail(isOutsideRepository(error) ? notInRepository(name, repositoryCwd) : error),
-        ),
-      );
-      const normalizedRoots = yield* normalizeRoots(roots);
-      const observedProject = projectFromRegistration(name, gitCommonDirectory, normalizedRoots);
-      const projects = projectRootsFrom(state);
-      const existing = projects.find((project) => project.name === name);
-
-      if (existing !== undefined) {
-        if (
-          existing.gitCommonDirectory === observedProject.gitCommonDirectory &&
-          sameRoots(existing.roots, observedProject.roots) &&
-          projectLifecycle(existing) === "active" &&
-          existing.removingRoots.length === 0
-        ) {
-          return {
-            state,
-            value: {
-              alreadyRegistered: true,
-              project: projectRecordView(existing),
-              handMade: yield* observeRootHandMadeEntries(state, existing.roots),
-            },
-          } satisfies StateMutation<RegisterProjectResult>;
-        }
-
-        return yield* new ProjectRegistrationConflictError({
-          code: "project-registration-conflict",
-          existingAnchor: existing.gitCommonDirectory,
-          existingRoots: [...existing.roots],
-          observedAnchor: observedProject.gitCommonDirectory,
-          observedRoots: [...observedProject.roots],
-          projectName: name,
-        });
-      }
-
-      const conflict = rootConflict(projects, observedProject);
-      if (conflict !== undefined) {
-        return yield* new ProjectRootOwnershipError({
-          code: "root-already-registered",
-          conflictingProjectName: conflict.projectName,
-          canonicalRoot: conflict.canonicalRoot,
-          projectName: name,
-        });
-      }
-
-      const nextProjects = [...projects, { ...observedProject, removingRoots: [] }].sort(
-        (left, right) => compareStrings(left.name, right.name),
-      );
-
-      return {
-        state: {
-          ...state,
-          data: {
-            ...state.data,
-            projects: nextProjects,
-          },
-        },
-        value: {
-          alreadyRegistered: false,
-          project: observedProject,
-          handMade: yield* observeRootHandMadeEntries(state, observedProject.roots),
-        },
-      } satisfies StateMutation<RegisterProjectResult>;
-    }),
-  );
+  return yield* mutateState(stateOptions, registeringProject(options));
 });
 
 const projectAnchorIssueCodes = [

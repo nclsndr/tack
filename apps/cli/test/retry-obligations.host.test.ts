@@ -1,7 +1,7 @@
 import { expectPartial, expectSuccess } from "#test/support/envelope.ts";
 import { runGit } from "#test/support/git.ts";
 import { pendingRemovalsOf } from "../src/domain/links/link-record-schema.ts";
-import { managedDocsLinksOf } from "../src/domain/docs/docs-schema.ts";
+import { managedMountsOf } from "../src/domain/links/mount-schema.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path, Schema } from "effect";
@@ -19,7 +19,7 @@ const mountDocs = Effect.fnUntraced(function* (fixture: TackWorld) {
     "version: 1\nname: source\nskills:\n  - path: skills\ndocs:\n  - name: handbook\n    path: knowledge\n",
   );
   const sourceId = (yield* readState(fixture.options)).data.sources?.at(0)?.id ?? "";
-  expectSuccess(yield* hostTack(fixture, ["adapter", "enable", "codex"]));
+  expectSuccess(yield* hostTack(fixture, ["adapter", "enable", "codex", "--apply"]));
   expectSuccess(
     yield* hostTack(fixture, ["docs", "attach", `${sourceId}:handbook`, "--project", "workspace"]),
   );
@@ -37,14 +37,14 @@ const docsLinkRoots = (links: ReadonlyArray<{ readonly root: string }>) =>
   links.map((link) => link.root);
 
 const PlanDocsSchema = Schema.Struct({
-  docsActions: Schema.optional(
+  mountActions: Schema.optional(
     Schema.Array(Schema.Struct({ evidence: Schema.Struct({ root: Schema.String }) })),
   ),
 });
 /** Reads the docs mounts a removal plan says it will settle. */
 const planDocsRoots = (plan: unknown) =>
   docsLinkRoots(
-    (Schema.decodeUnknownSync(PlanDocsSchema)(plan).docsActions ?? []).map(
+    (Schema.decodeUnknownSync(PlanDocsSchema)(plan).mountActions ?? []).map(
       (action) => action.evidence,
     ),
   );
@@ -84,10 +84,10 @@ it.layer(LiveTestLayer)("retry settles only obligations", (retryIt) => {
           expect(yield* fileSystem.exists(skill)).toBe(true);
           expect(yield* fileSystem.readFileString(statePath)).toBe(stateBefore);
           expect(preview.plan).toMatchObject({ actions: [] });
-          expect(preview.plan).not.toHaveProperty("docsActions");
+          expect(preview.plan).not.toHaveProperty("mountActions");
           expect(applied.plan).toEqual(preview.plan);
           expect(applied.applied).toMatchObject({ actions: [] });
-          expect(applied.applied).not.toHaveProperty("docsActions");
+          expect(applied.applied).not.toHaveProperty("mountActions");
           expectSuccess(yield* hostTack(fixture, ["docs", "target", "--project", "workspace"]));
         }),
       ),
@@ -178,9 +178,7 @@ it.layer(LiveTestLayer)("retry settles only obligations", (retryIt) => {
             settled.data.projects.find((entry) => entry.name === "workspace")?.removingRoots,
           ).toEqual([]);
           expect(pendingRemovalsOf(settled.data.links)).toEqual([]);
-          expect(docsLinkRoots(managedDocsLinksOf(settled.data.links))).toEqual([
-            fixture.primaryRoot,
-          ]);
+          expect(docsLinkRoots(managedMountsOf(settled.data.links))).toEqual([fixture.primaryRoot]);
           expectSuccess(yield* hostTack(fixture, ["docs", "target", "--project", "workspace"]));
         }),
       ),
@@ -218,6 +216,7 @@ it.layer(LiveTestLayer)("retry settles only obligations", (retryIt) => {
               "final-project",
               "--repository-cwd",
               canonicalFinalRoot,
+              "--apply",
             ]),
           );
           expectSuccess(
@@ -287,9 +286,7 @@ it.layer(LiveTestLayer)("retry settles only obligations", (retryIt) => {
           expect(retried.applied).toMatchObject({ finalizedProject: true, pendingRemovals: [] });
           const settled = yield* readState(fixture.options);
           expect(settled.data.projects?.map((entry) => entry.name)).toEqual(["workspace"]);
-          expect(docsLinkRoots(managedDocsLinksOf(settled.data.links))).toEqual([
-            fixture.primaryRoot,
-          ]);
+          expect(docsLinkRoots(managedMountsOf(settled.data.links))).toEqual([fixture.primaryRoot]);
           expect(yield* fileSystem.exists(mountFor(fixture.primaryRoot))).toBe(true);
         }),
       ),

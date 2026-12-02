@@ -51,7 +51,7 @@ beforeAll(() => {
   for (const args of [
     ["state", "init"],
     ["source", "add", source, "--apply"],
-    ["adapter", "enable", "claude"],
+    ["adapter", "enable", "claude", "--apply"],
   ]) {
     const result = command(...args);
     expect(result.status, result.stdout + result.stderr).toBe(0);

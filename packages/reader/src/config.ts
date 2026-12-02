@@ -1,53 +1,62 @@
 import { lstat, readFile, realpath, stat } from "node:fs/promises";
 import { dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
-import { z } from "zod";
+import { Result, Schema, SchemaIssue } from "effect";
 import type { ReaderConfig } from "./types.ts";
 import { parseYaml, RepeatedYamlKeyError } from "./yaml.ts";
 
-const names = z.array(z.string().trim().min(1));
+const filled = Schema.String.check(Schema.isMinLength(1));
+const names = Schema.mutable(Schema.Array(Schema.Trim.check(Schema.isMinLength(1))));
+const someNames = names.check(Schema.isMinLength(1));
+const explicitCustomization = Schema.makeFilter(
+  (value: { readonly preset?: string | undefined; readonly module?: string | undefined }) =>
+    value.preset !== undefined || value.module !== undefined
+      ? []
+      : ["Select an explicit preset or module"],
+);
 const customization = <Preset extends string>(preset: Preset) =>
-  z
-    .strictObject({ preset: z.literal(preset).optional(), module: z.string().min(1).optional() })
-    .refine(
-      (value) => value.preset !== undefined || value.module !== undefined,
-      "Select an explicit preset or module",
-    );
-const metadata = z
-  .strictObject({
-    preset: z.literal("working-docs").optional(),
-    types: names.optional(),
-    statuses: names.optional(),
-    tags: names.optional(),
-  })
-  .refine(
-    (value) =>
-      value.preset !== undefined || (value.types !== undefined && value.statuses !== undefined),
-    "Select a metadata preset or explicitly declare types and statuses",
-  );
-const navigation = z
-  .strictObject({
-    preset: z.literal("folders").optional(),
-    module: z.string().min(1).optional(),
-    archive: names.min(1).optional(),
-  })
-  .refine(
-    (value) => value.preset !== undefined || value.module !== undefined,
-    "Select an explicit preset or module",
-  )
-  .refine(
-    (value) => value.archive === undefined || value.preset !== undefined,
-    "Archive folders require the folders navigation preset",
-  );
-const schema = z.strictObject({
-  version: z.literal(1),
-  content: z
-    .array(z.strictObject({ root: z.string().min(1), include: names.min(1), exclude: names }))
-    .min(1),
-  navigation,
-  layouts: customization("reader"),
-  components: customization("standard"),
-  metadata,
-});
+  Schema.Struct({
+    preset: Schema.optional(Schema.Literal(preset)),
+    module: Schema.optional(filled),
+  }).check(explicitCustomization);
+const metadata = Schema.Struct({
+  preset: Schema.optional(Schema.Literal("working-docs")),
+  types: Schema.optional(names),
+  statuses: Schema.optional(names),
+  tags: Schema.optional(names),
+}).check(
+  Schema.makeFilter((value) =>
+    value.preset !== undefined || (value.types !== undefined && value.statuses !== undefined)
+      ? []
+      : ["Select a metadata preset or explicitly declare types and statuses"],
+  ),
+);
+const navigation = Schema.Struct({
+  preset: Schema.optional(Schema.Literal("folders")),
+  module: Schema.optional(filled),
+  archive: Schema.optional(someNames),
+}).check(
+  explicitCustomization,
+  Schema.makeFilter((value) =>
+    value.archive === undefined || value.preset !== undefined
+      ? []
+      : ["Archive folders require the folders navigation preset"],
+  ),
+);
+/** Every object of the contract is strict, and every problem is reported at once. */
+const decodeConfig = Schema.decodeUnknownResult(
+  Schema.Struct({
+    version: Schema.Literal(1),
+    content: Schema.mutable(
+      Schema.Array(Schema.Struct({ root: filled, include: someNames, exclude: names })),
+    ).check(Schema.isMinLength(1)),
+    navigation,
+    layouts: customization("reader"),
+    components: customization("standard"),
+    metadata,
+  }),
+  { errors: "all", onExcessProperty: "error" },
+);
+const configIssues = SchemaIssue.makeFormatterStandardSchemaV1();
 
 const workingDocs = {
   types: ["walkthrough", "explanation", "reference", "decision", "spec", "note"],
@@ -188,13 +197,22 @@ export async function resolveReaderConfig(
   configPath: string,
 ): Promise<ReaderConfig> {
   const root = await realpath(resolve(worktree));
-  const parsed = schema.safeParse(input);
-  if (parsed.success === false) {
+  const parsed = decodeConfig(input);
+  if (Result.isFailure(parsed) === true) {
     throw new ReaderConfigurationError(
-      `${configPath}: ${parsed.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`).join("; ")}`,
+      `${configPath}: ${configIssues(parsed.failure.issue)
+        .issues.map((issue) => {
+          const path = (issue.path ?? []).map((segment) =>
+            // Coverage skip: Standard Schema allows a `{ key }` segment; Effect's formatter emits keys.
+            /* v8 ignore next -- @preserve */
+            String(typeof segment === "object" ? segment.key : segment),
+          );
+          return `${path.join(".")}: ${issue.message}`;
+        })
+        .join("; ")}`,
     );
   }
-  const value = parsed.data;
+  const value = parsed.success;
   const resolveCustomization = async <Preset extends string>(entry: {
     preset?: Preset | undefined;
     module?: string | undefined;

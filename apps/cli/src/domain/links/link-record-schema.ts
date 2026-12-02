@@ -1,3 +1,4 @@
+import { ExtensionIdSchema } from "@tackup/definitions";
 import { Schema } from "effect";
 import { isStrictlyInside } from "../identity/path-containment.ts";
 import { agentAdapterDescriptor } from "../agents/agent-adapter.ts";
@@ -17,6 +18,7 @@ import {
   type ManagedLinkEvidence,
 } from "./managed-link-schema.ts";
 import { compareCodeUnits } from "../identity/ordering.ts";
+import { isMounted, resourceKinds } from "../resources/kinds.ts";
 import {
   PendingRemovalCauseSchema,
   PendingRemovalLastResultSchema,
@@ -39,12 +41,13 @@ const LinkRemovalSchema = Schema.Struct({
 });
 
 /**
- * What a link delivers. It decides where the destination comes from, which parent policy applies
- * and which ownership proof is used: an agent resource through an adapter, or a docs mount.
+ * How a link delivers its resource. It decides where the destination comes from, which parent
+ * policy applies and which ownership proof is used: an agent resource through an adapter, or a
+ * mount of a kind its owner delivers into a project's folder.
  */
 const LinkDeliverySchema = Schema.Union([
   Schema.TaggedStruct("agent", { adapter: AgentAdapterIdSchema }),
-  Schema.TaggedStruct("docs", {}),
+  Schema.TaggedStruct("mount", {}),
 ]);
 
 /** The resources a link can deliver, each an exact identity with its source. */
@@ -60,29 +63,38 @@ const linkEvidenceFields = {
   resource: LinkResourceSchema,
   target: ManagedLinkTargetSchema,
   delivery: LinkDeliverySchema,
+  /**
+   * The extension whose sync asked for the link. Absent, the core's selection owns it, as every
+   * agent link. The core proves, recovers and removes a link whatever its owner.
+   */
+  owner: Schema.optionalKey(ExtensionIdSchema),
 } as const;
 
 type LinkShape = Schema.Struct.Type<typeof linkEvidenceFields>;
 
 /** What each delivery kind requires of the link it delivers. */
 const deliveryIssues = (link: LinkShape): string[] => {
-  if (link.delivery._tag === "docs") {
-    if (link.resource.kind !== "docs") return ["A docs link must deliver a docs resource."];
-    if (link.target._tag !== "project-root") return ["A docs link must belong to a project root."];
+  const resource = link.resource;
+  if (link.delivery._tag === "mount") {
+    if (isMounted(resource) === false) return ["A mount must deliver a kind that mounts."];
+    if (link.owner !== resourceKinds[resource.kind].owner)
+      return ["A mount must be owned by the extension that owns its kind."];
+    if (link.target._tag !== "project-root") return ["A mount must belong to a project root."];
     return isStrictlyInside(link.target.canonicalPath, link.destinationPath)
       ? []
-      : ["Docs evidence must keep its destination inside its root."];
+      : ["A mount must keep its destination inside its root."];
   }
-  const kind = link.resource.kind;
+  if (link.owner !== undefined) return ["An agent link is owned by the core."];
   if (
-    kind === "docs" ||
-    deliversKind(agentAdapterDescriptor(link.delivery.adapter), link.target, kind) === false
+    isMounted(resource) ||
+    deliversKind(agentAdapterDescriptor(link.delivery.adapter), link.target, resource.kind) ===
+      false
   )
     return ["Managed-link evidence requires an adapter destination for its resource kind."];
   return link.destinationPath ===
     managedLinkDestinationPath({
       adapter: link.delivery.adapter,
-      address: link.resource,
+      address: resource,
       target: link.target,
     })
     ? []
@@ -91,8 +103,8 @@ const deliveryIssues = (link: LinkShape): string[] => {
 
 /**
  * Durable evidence for one link Tack created: where it is, what it points at, which exact resource
- * it delivers, which target it belongs to and how it was delivered. Agent links and docs mounts
- * share this one shape.
+ * it delivers, which target it belongs to, how it was delivered and which extension asked for it.
+ * Agent links and mounts share this one shape.
  */
 export const LinkEvidenceSchema = Schema.Struct(linkEvidenceFields).check(
   Schema.makeFilter(deliveryIssues),
@@ -122,6 +134,7 @@ export const linkEvidenceOf = (link: LinkEvidence): LinkEvidence => ({
   resource: link.resource,
   target: link.target,
   delivery: link.delivery,
+  ...(link.owner === undefined ? {} : { owner: link.owner }),
 });
 
 /** Compares complete ownership proof, without consulting the filesystem. */
@@ -132,6 +145,7 @@ export const linkEvidenceEqual = (left: LinkEvidence, right: LinkEvidence): bool
   resourceAddressIdentity(left.resource) === resourceAddressIdentity(right.resource) &&
   managedLinkTargetIdentity(left.target) === managedLinkTargetIdentity(right.target) &&
   left.delivery._tag === right.delivery._tag &&
+  left.owner === right.owner &&
   (left.delivery._tag !== "agent" ||
     (right.delivery._tag === "agent" && left.delivery.adapter === right.delivery.adapter));
 
@@ -157,7 +171,7 @@ export const managedAgentEvidence = (link: LinkEvidence): ManagedLinkEvidence | 
     : undefined;
 
 /**
- * Link records are unique by physical destination, across both delivery kinds, which is what keeps
+ * Link records are unique by physical destination, across every delivery kind and owner, which is what keeps
  * one proof per destination.
  */
 export const LinkRecordsSchema = Schema.Array(LinkRecordSchema).check(

@@ -1,7 +1,7 @@
 import { expect, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { runtimeFixture } from "#test/support/state-fixture.ts";
-import { docsLink } from "../docs/docs-schema.ts";
+import { mountLink } from "../links/mount-schema.ts";
 import { agentLink } from "../links/link-record-schema.ts";
 import type { ManagedLinkEvidence } from "../links/managed-link-schema.ts";
 import { decodeState, encodeState } from "./state-codec.ts";
@@ -23,7 +23,7 @@ const evidence = (name: string, overrides: Partial<ManagedLinkEvidence> = {}) =>
 const mount = (name: string) => ({
   projectName: "demo",
   root: "/work/demo",
-  resource: { sourceRegistrationId: source, name },
+  resource: { kind: "docs" as const, sourceRegistrationId: source, name },
   destinationPath: `/work/demo/.tack/docs/${source}/${name}`,
   sourceDirectoryPath: `/sources/docs/${name}`,
 });
@@ -117,6 +117,46 @@ it.effect("orders every collection canonically whatever order it arrives in", ()
   }),
 );
 
+it.effect.each([
+  ["docs and scripts", { scripts: {}, docs: { attachments: [] } }, ["docs", "scripts"]],
+  ["scripts alone", { scripts: {} }, ["scripts"]],
+] as const)("writes a project's %s slices in the extensions' order", ([, slices, keys]) =>
+  Effect.gen(function* () {
+    const base = runtimeFixture({
+      data: { projects: [{ name: "app", gitCommonDirectory: "/app/.git", roots: ["/app"] }] },
+    });
+    const state: State = {
+      ...base,
+      data: {
+        ...base.data,
+        enabledExtensions: ["docs", "scripts"],
+        extensions: { scripts: {}, docs: {} },
+        projects: base.data.projects.map((project) => ({ ...project, extensions: slices })),
+      },
+    };
+    const document = yield* encodeState(state);
+    expect(Object.keys(document.data.extensions ?? {})).toEqual(["docs", "scripts"]);
+    expect(Object.keys(document.data.projects[0]?.extensions ?? {})).toEqual(keys);
+    expect(yield* encodeState(yield* decodeState(JSON.parse(JSON.stringify(document))))).toEqual(
+      document,
+    );
+  }),
+);
+
+const invalidExtensionData: ReadonlyArray<readonly [string, Record<string, unknown>]> = [
+  ["an unordered switch", { enabledExtensions: ["scripts", "docs"] }],
+  ["a repeated switch", { enabledExtensions: ["docs", "docs"] }],
+  ["an unknown extension", { enabledExtensions: ["themes"] }],
+  ["a slice of an unknown extension", { extensions: { themes: {} } }],
+];
+
+it.effect.each(invalidExtensionData)("refuses %s", ([, extra]) =>
+  Effect.gen(function* () {
+    const document = JSON.parse(JSON.stringify(emptyState()));
+    expect(yield* failsDecoding({ ...document, data: { ...document.data, ...extra } })).toBe(true);
+  }),
+);
+
 it.effect("refuses a resource identity without a source in any collection", () =>
   Effect.gen(function* () {
     const unpinned = { kind: "skill", name: "writing" };
@@ -195,7 +235,7 @@ it.effect("keeps one ledger record per destination across both delivery kinds", 
     const agent = agentLink(evidence("guide"));
     // A docs mount that claims the destination of an agent link.
     const claiming = {
-      ...docsLink({ ...mount("guide"), destinationPath: agent.destinationPath }),
+      ...mountLink({ ...mount("guide"), destinationPath: agent.destinationPath }),
     };
     expect(yield* failsEncoding(withData({ links: [agent, claiming] }))).toBe(true);
     expect(yield* failsEncoding(withData({ links: [agent, agentLink(evidence("other"))] }))).toBe(
@@ -211,7 +251,7 @@ it.effect("holds a journal that is a list with each destination at most once", (
     const state = withData({
       journal: [
         { _tag: "create", link: first },
-        { _tag: "remove", link: docsLink(mount("guide")) },
+        { _tag: "remove", link: mountLink(mount("guide")) },
       ],
     });
     const decoded = yield* decodeState(JSON.parse(JSON.stringify(yield* encodeState(state))));

@@ -1,6 +1,6 @@
 ---
 name: prepare-tack-checkout
-description: Link a repository's Tack skills and docs before you work in it. Use at the start of work in a repository whose AGENTS.md or CLAUDE.md has a Tack section, or whose root has a tack.yaml, and in every new clone or worktree of one. Use use-tack for any other Tack command.
+description: Link a repository's Tack skills before you work in it. Use at the start of work in a repository whose AGENTS.md or CLAUDE.md has a Tack section, or whose root has a tack.yaml, and in every new clone or worktree of one. Use use-tack for any other Tack command.
 metadata:
   tack: |
     version: 1
@@ -33,7 +33,7 @@ Run `tack status`.
 ## 4. Register it
 
 - A worktree of a registered project: run `tack project refresh --apply`.
-- A new clone, or a repository Tack does not know: run `tack project add PROJECT` with the project name the Tack section gives. A clone is a separate project: picks do not carry over from the original. If the name is taken (`project-registration-conflict`), another clone on this machine holds it. Guided: ask for a name. Worker: use `PROJECT-FOLDER`, with this folder's name, and report it. Without a Tack section, use the name the status `Next` suggests.
+- A new clone, or a repository Tack does not know: preview `tack project add PROJECT` with the project name the Tack section gives, then run it with `--apply`, which also links: go to step 6. A clone is a separate project: picks do not carry over from the original. If the name is taken (`project-registration-conflict`), another clone on this machine holds it. Guided: ask for a name. Worker: use `PROJECT-FOLDER`, with this folder's name, and report it. Without a Tack section, use the name the status `Next` suggests.
 
 ## 5. Link
 
@@ -41,7 +41,7 @@ Run `tack sync`, read its targets, then `tack sync --apply`. It reconciles every
 
 ## 6. Confirm
 
-Run `tack status`. The first line must read `✓ success`; report anything else. When your task writes documentation, run `tack docs target` and write only there.
+Run `tack status`. The first line must read `✓ success`; report anything else.
 
 Skills linked during this session may not load until the next session. Read one by path in your agent's folder, such as `.claude/skills/NAME/SKILL.md`, when needed now.
 

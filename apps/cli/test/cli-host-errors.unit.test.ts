@@ -1,21 +1,22 @@
+import { ExtensionError } from "../src/features/extensions/extensions.ts";
 import { BundleError } from "../src/domain/bundles/bundle-error.ts";
 import { FixedProfileError } from "../src/domain/profiles/profile-application.ts";
 import { describe, expect, it } from "@effect/vitest";
+import { hostFailureOf } from "#test/support/extension-failures.ts";
 import { InvocationError } from "../src/cli/commands/index.ts";
 import {
   errorRegistry,
   ExplorerInterruptedError,
   HostConfigurationError,
   outcomeForError,
-  type HostFailure,
 } from "../src/cli/envelope/errors.ts";
 import {
   ChoiceProjectNotFoundError,
   ChoiceProjectRemovingError,
   ChoiceUserLinkedError,
 } from "../src/features/choices/choice.ts";
-import { DocsError } from "../src/domain/docs/docs-schema.ts";
-import { HistoryNotFoundError } from "../src/features/execution/execution.ts";
+import { DocsError } from "@tackup/extension-docs/docs-error";
+import { HistoryNotFoundError } from "@tackup/extension-scripts/execution";
 import { ImportError } from "../src/features/imports/import-error.ts";
 import { ResourceReferenceError } from "../src/features/sources/resource-reference.ts";
 import { AdapterDisablementValidationError } from "../src/features/removal/adapter-disablement.ts";
@@ -33,7 +34,6 @@ import { ProjectRefreshEvidenceError } from "../src/features/refresh/project-ref
 import {
   AdapterNotEnabledError,
   AgentDisablementRequiredError,
-  AgentSelectionValidationError,
 } from "../src/features/reconciliation/agent.ts";
 import {
   RemovalProjectNotFoundError,
@@ -48,11 +48,11 @@ import {
 import { SourceRemovalError } from "../src/features/removal/source-removal.ts";
 import { SourceReferenceError } from "../src/features/sources/source-reference.ts";
 import { SourceAddRequestError } from "../src/features/sources/source-scaffold.ts";
-import { ExecutionError } from "../src/services/execution-platform.ts";
+import { ExecutionError } from "@tackup/extension-scripts/services/execution-platform";
 import { GitCommandError, GitOutputParseError } from "../src/services/git.ts";
 import { ImportFetchError } from "../src/services/import-remote.ts";
-import { ReaderStartupError } from "../src/services/reader.ts";
-import { FigureCheckError, ReaderSearchError } from "../src/services/reader-corpus.ts";
+import { ReaderEngineStartError } from "@tackup/definitions";
+import { ReaderSearchError } from "@tackup/extension-docs/services/reader-corpus";
 import {
   StateBusyError,
   StateConfigurationError,
@@ -64,7 +64,7 @@ import {
 } from "../src/services/state-store.ts";
 
 type Case = {
-  readonly error: HostFailure;
+  readonly error: Parameters<typeof hostFailureOf>[0];
   readonly classification: string;
   readonly code: string;
   readonly message: string;
@@ -157,9 +157,32 @@ const cases: ReadonlyArray<Case> = [
     classification: "invalid-configuration",
     code: "adapter-not-enabled",
     message:
-      "Adapter codex is not enabled, so sync does not link for it. Run `tack adapter enable codex`, then sync again.",
+      "Adapter codex is not enabled, so sync does not link for it. Run `tack adapter enable codex` to preview enabling it and linking it on every target.",
     details: { adapters: ["codex"], enabledAdapters: ["cursor"] },
     next: [["tack", "adapter", "enable", "codex"]],
+  },
+  {
+    error: new ExtensionError({
+      code: "extension-package-missing",
+      extension: "docs",
+      command: ["npm", "install", "--global", "@tackup/docs@0.1.0"],
+      message: "The docs extension needs @tackup/docs.",
+      next: [
+        ["npm", "install", "--global", "@tackup/docs@0.1.0"],
+        ["tack", "extension", "enable", "docs"],
+      ],
+    }),
+    classification: "invalid-configuration",
+    code: "extension-package-missing",
+    message: "The docs extension needs @tackup/docs.",
+    details: {
+      extension: "docs",
+      command: ["npm", "install", "--global", "@tackup/docs@0.1.0"],
+    },
+    next: [
+      ["npm", "install", "--global", "@tackup/docs@0.1.0"],
+      ["tack", "extension", "enable", "docs"],
+    ],
   },
   {
     error: new AgentDisablementRequiredError({
@@ -171,15 +194,6 @@ const cases: ReadonlyArray<Case> = [
     code: "adapter-reenablement-blocked",
     message: "Adapters cannot be enabled until their pending disablement cleanup settles.",
     details: { adapters: ["claude", "cursor"] },
-  },
-  {
-    error: new AgentSelectionValidationError({
-      code: "enabled-adapters-invalid",
-      message: "Adapters must be unique.",
-    }),
-    classification: "invalid-invocation",
-    code: "enabled-adapters-invalid",
-    message: "Adapters must be unique.",
   },
   {
     error: new ChoiceProjectNotFoundError({
@@ -470,28 +484,13 @@ const cases: ReadonlyArray<Case> = [
     details: { path: "/missing" },
   },
   {
-    error: new FigureCheckError({
-      kind: "path",
-      message: "nope.mdx: no document or folder at this path",
-    }),
-    classification: "invalid-invocation",
-    code: "figure-check-path",
-    message: "nope.mdx: no document or folder at this path",
-  },
-  {
-    error: new FigureCheckError({ kind: "read", message: "Unreadable." }),
-    classification: "internal",
-    code: "figure-check-read",
-    message: "Unreadable.",
-  },
-  {
     error: new ReaderSearchError({ kind: "read", message: "Corpus unreadable." }),
     classification: "internal",
     code: "reader-search-read",
     message: "Corpus unreadable.",
   },
   {
-    error: new ReaderStartupError({ kind: "port-in-use", message: "Port 4321 is in use." }),
+    error: new ReaderEngineStartError({ kind: "port-in-use", message: "Port 4321 is in use." }),
     classification: "domain",
     code: "reader-port-in-use",
     message: "Port 4321 is in use.",
@@ -703,13 +702,13 @@ const cases: ReadonlyArray<Case> = [
 
 describe("CLI error registry", () => {
   it("covers every registered failure tag with a pinned case", () => {
-    expect(new Set(cases.map((entry) => entry.error._tag))).toEqual(
+    expect(new Set(cases.map((entry) => hostFailureOf(entry.error)._tag))).toEqual(
       new Set(Object.keys(errorRegistry)),
     );
   });
 
   it.each(cases)("maps $error._tag to $code", (entry) => {
-    expect(outcomeForError(entry.error)).toEqual({
+    expect(outcomeForError(hostFailureOf(entry.error))).toEqual({
       classification: entry.classification,
       diagnostics: [
         {

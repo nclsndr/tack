@@ -133,14 +133,18 @@ it("names undelivered resources without adapters, owed removals and import probl
     namespaces: [undelivered],
     pendingRemovals: [
       { cause: "clean", evidence, destinationPath: managedLinkDestinationPath(evidence) },
-    ],
-    docsPendingRemovals: [
       {
         cause: "reset",
+        destinationPath: "/fx/demo/.tack/docs/notes",
         evidence: {
+          owner: "docs",
           projectName: "demo",
           root: "/fx/demo",
-          resource: { sourceRegistrationId: evidence.sourceRegistrationId, name: "notes" },
+          resource: {
+            kind: "docs",
+            sourceRegistrationId: evidence.sourceRegistrationId,
+            name: "notes",
+          },
           destinationPath: "/fx/demo/.tack/docs/notes",
           sourceDirectoryPath: "/fx/source/notes",
           relativeTarget: "../../../source/notes",

@@ -1,28 +1,15 @@
 import { sourceQualifier } from "../sources/resource-reference.ts";
-import { Effect } from "effect";
-import { inspectDocs } from "../docs/docs.ts";
 import type { ImportsDisplay } from "../imports/import-display.ts";
-import { allDocsSettings } from "../../domain/state/state-intent.ts";
 import { compareCodeUnits } from "../../domain/identity/ordering.ts";
 import type { StatusDestination, StatusReport } from "../../domain/status/status-schema.ts";
+import { splitOwedRemovals } from "../../domain/links/mount-schema.ts";
 import { destinationPlace } from "../../domain/status/destination-place.ts";
-import type { StateOptions } from "../../services/state-store.ts";
-import { readInvocationSnapshot } from "../snapshot/command-snapshot.ts";
 import type { DoctorCheck } from "../../domain/doctor/doctor-schema.ts";
+import { plural, skippedCheck, sorted } from "../../domain/doctor/doctor-checks.ts";
 import type { CheckoutObservation } from "../projects/checkout.ts";
 
 /** Builds the argv of a suggested command, carrying the operator's state directory. */
 type NextCommand = (argv: ReadonlyArray<string>) => ReadonlyArray<string>;
-
-const sorted = (values: Iterable<string>) => [...new Set(values)].sort(compareCodeUnits);
-const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ? "" : "s"}`;
-
-/** A check that could not observe its area. */
-export const skippedCheck = (id: DoctorCheck["id"], message: string): DoctorCheck => ({
-  id,
-  outcome: "skipped",
-  message,
-});
 
 const targetSelectorOf = (destination: StatusDestination): ReadonlyArray<string> =>
   destination.target._tag === "user" ? ["--user"] : ["--project", destination.target.projectName];
@@ -271,10 +258,11 @@ export const linksCheck = (status: StatusReport, next: NextCommand): DoctorCheck
       destination._tag !== "hand-made",
   );
   const handMade = status.destinations.filter((destination) => destination._tag === "hand-made");
-  // A docs mount that owes its removal is an owed removal like an agent link's.
+  // A mount that owes its removal is an owed removal like an agent link's.
+  const owed = splitOwedRemovals(status.pendingRemovals);
   const pending = [
-    ...status.pendingRemovals.map(({ evidence: { target } }) => target),
-    ...(status.docsPendingRemovals ?? []).map(
+    ...owed.agent.map(({ evidence: { target } }) => target),
+    ...owed.mounts.map(
       ({ evidence }) =>
         ({
           _tag: "project-root",
@@ -283,15 +271,24 @@ export const linksCheck = (status: StatusReport, next: NextCommand): DoctorCheck
         }) as const,
     ),
   ];
-  if (unhealthy.length === 0 && pending.length === 0 && handMade.length === 0)
+  // The mounts of an extension that is on are its own check's; those it left when switched off are
+  // the core's alone.
+  const kept = status.keptMounts ?? [];
+  const broken = kept.filter(({ state }) => state !== "linked");
+  if (
+    unhealthy.length === 0 &&
+    pending.length === 0 &&
+    broken.length === 0 &&
+    handMade.length === 0
+  )
     return {
       id: "links",
       outcome: "ok",
-      message: `${plural(status.destinations.length, "managed destination")}, all matching.`,
+      message: `${plural(status.destinations.length, "managed destination")}${kept.length === 0 ? "" : ` and ${plural(kept.length, "kept mount")}`}, all matching.`,
     };
   const handMadeSubjects = handMade.map(targetNameOf);
   const keep = handMade[0] === undefined ? undefined : keepHandMade(status, handMade[0]);
-  if (unhealthy.length === 0 && pending.length === 0)
+  if (unhealthy.length === 0 && pending.length === 0 && broken.length === 0)
     return {
       id: "links",
       outcome: "warning",
@@ -301,6 +298,7 @@ export const linksCheck = (status: StatusReport, next: NextCommand): DoctorCheck
     };
   const fixable = unhealthy.find((destination) => destination._tag !== "foreign-entry");
   const settle = pending[0];
+  const lost = broken[0];
   const foreign = unhealthy.filter((destination) => destination._tag === "foreign-entry");
   const parts = [
     ...(unhealthy.length === 0
@@ -310,6 +308,11 @@ export const linksCheck = (status: StatusReport, next: NextCommand): DoctorCheck
         ]),
     ...(foreign.length === 0 ? [] : [`${plural(foreign.length, "foreign entry")} left untouched`]),
     ...(pending.length === 0 ? [] : [plural(pending.length, "pending removal")]),
+    ...(broken.length === 0
+      ? []
+      : [
+          `${plural(broken.length, "kept mount")} of an extension that is off ${broken.length === 1 ? "is" : "are"} gone or changed`,
+        ]),
     ...(handMade.length === 0
       ? []
       : [`${handMade.length} hand-made ${handMade.length === 1 ? "entry" : "entries"} kept`]),
@@ -325,7 +328,9 @@ export const linksCheck = (status: StatusReport, next: NextCommand): DoctorCheck
             "--pending",
             ...(settle._tag === "user" ? ["--user"] : ["--project", settle.projectName]),
           ]
-        : keep;
+        : lost !== undefined
+          ? ["tack", "extension", "enable", lost.owner]
+          : keep;
   return {
     id: "links",
     outcome: "failed",
@@ -334,90 +339,11 @@ export const linksCheck = (status: StatusReport, next: NextCommand): DoctorCheck
       ...unhealthy.map(targetNameOf),
       ...handMadeSubjects,
       ...pending.map((target) => (target._tag === "user" ? "user" : target.projectName)),
+      ...broken.map(({ projectName }) => projectName),
     ]),
     ...(repair === undefined ? {} : { next: next(repair) }),
   };
 };
-
-/**
- * Attached docs per project: resources or documents that fail to load and conflicting mounts fail
- * the check; mounts still to create or settle only warn. A project whose root cannot be used is
- * left to the `projects` check. Any other failure to observe a project's docs fails the check with
- * its cause: an observation that did not happen is never reported as healthy.
- */
-export const docsCheck = Effect.fnUntraced(function* (
-  stateOptions: StateOptions,
-  status: StatusReport,
-  next: NextCommand,
-) {
-  const { state } = yield* readInvocationSnapshot(stateOptions);
-  const attached = allDocsSettings(state).filter(
-    (settings) =>
-      settings.attachments.length > 0 &&
-      status.projects.some((project) => project.name === settings.projectName),
-  );
-  if (attached.length === 0)
-    return skippedCheck("docs", "No docs resource is attached to a project.");
-  const findings = yield* Effect.forEach(attached, ({ projectName }) =>
-    inspectDocs(stateOptions, { projectName }).pipe(
-      Effect.map((docs) => ({
-        projectName,
-        unloadable: docs.issues.length > 0,
-        conflict: docs.mounts.some((mount) => mount.state === "conflict"),
-        pending: docs.mounts.some((mount) => mount.state !== "mounted"),
-      })),
-      Effect.map((finding) => ({ ...finding, failure: undefined as string | undefined })),
-      Effect.catch((error) =>
-        Effect.succeed({
-          projectName,
-          unloadable: false,
-          conflict: false,
-          pending: false,
-          // Only the root-ineligible case belongs to the `projects` check; anything else did not
-          // observe the docs, so it cannot be a pass.
-          failure:
-            error._tag === "DocsError" && error.code === "docs-project-unavailable"
-              ? undefined
-              : error.message,
-        }),
-      ),
-    ),
-  );
-  const unobserved = findings.filter(({ failure }) => failure !== undefined);
-  const [firstUnobserved] = unobserved;
-  if (firstUnobserved !== undefined)
-    return {
-      id: "docs",
-      outcome: "failed",
-      message: `${plural(unobserved.length, "project")} whose docs could not be observed: ${firstUnobserved.failure}`,
-      subjects: sorted(unobserved.map(({ projectName }) => projectName)),
-      next: next(["tack", "docs", "--project", firstUnobserved.projectName]),
-    } satisfies DoctorCheck;
-  const problems = findings
-    .filter(({ unloadable, pending }) => unloadable || pending)
-    .map((finding) => ({ ...finding, failing: finding.unloadable || finding.conflict }));
-  const first = problems.find(({ failing }) => failing) ?? problems[0];
-  if (first === undefined)
-    return {
-      id: "docs",
-      outcome: "ok",
-      message: `${plural(attached.length, "project")} with attached docs, all mounted and loading.`,
-    } satisfies DoctorCheck;
-  return {
-    id: "docs",
-    outcome: first.failing ? "failed" : "warning",
-    message: first.failing
-      ? `${plural(problems.length, "project")} with a docs resource or document that fails to load, or a conflicting mount.`
-      : `${plural(problems.length, "project")} with an attached docs resource that is not mounted.`,
-    subjects: sorted(problems.map(({ projectName }) => projectName)),
-    // Mounts are repaired by reconciling; a document or resource that fails to load is inspected.
-    next: next(
-      first.unloadable && !first.conflict && !first.pending
-        ? ["tack", "docs", "--project", first.projectName]
-        : ["tack", "sync", "--project", first.projectName],
-    ),
-  } satisfies DoctorCheck;
-});
 
 /** What probing `git` found: its version, or why imports cannot fetch. */
 export type GitProbe =

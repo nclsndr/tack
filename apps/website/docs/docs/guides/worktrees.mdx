@@ -149,14 +149,13 @@ The refresh forgets the root and the links Tack had recorded in it.
 
 ## A separate clone
 
-A clone is a repository of its own, so it is a project of its own. Register it under a new name
-from inside it, then sync it:
+A clone is a repository of its own, so it is a project of its own. From inside it, preview it
+under a new name, then apply: `--apply` registers the clone and links it.
 
 ```sh
 cd ~/code/app-review
 tack project add app-review
-tack sync --project app-review
-tack sync --project app-review --apply
+tack project add app-review --apply
 ```
 
 ## Let agents do it
@@ -170,11 +169,11 @@ prints a section for the repository's `AGENTS.md`, and where it goes when the re
 
 ## Tack
 
-This repository's agent skills and docs come from Tack (project `PROJECT`). Before you work in a
+This repository's agent skills come from Tack (project `PROJECT`). Before you work in a
 new clone or worktree, load the `prepare-tack-checkout` skill. Without it, run from the
 repository root: `tack project refresh --apply`, then `tack sync` and `tack sync --apply`. In a
-clone Tack does not know, run `tack project add PROJECT` first. If `tack` is missing, tell the
-user: it installs with `npm install --global @tackup/cli`.
+clone Tack does not know, run `tack project add PROJECT --apply` instead: it registers and links
+the clone. If `tack` is missing, tell the user: it installs with `npm install --global @tackup/cli`.
 <!-- /tack-block -->
 ```
 

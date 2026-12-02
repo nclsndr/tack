@@ -8,7 +8,8 @@ import {
   type PublicOutcome,
 } from "../envelope/public-outcome.ts";
 import type { HumanViewRegistry } from "./human-view.ts";
-import { humanViews, renderHuman } from "./render.ts";
+import { renderHuman } from "./render.ts";
+import { views as allViews } from "#test/support/views.ts";
 import { makeStyle, type Style } from "./style.ts";
 import { displayWidth } from "./text.ts";
 
@@ -101,7 +102,7 @@ const contractWidths = [40, 80, 120] as const;
  * not compared.
  */
 export const expectViewContract = (envelope: PublicEnvelope, options: ViewOptions = {}) => {
-  const views = options.views ?? humanViews;
+  const views = options.views ?? allViews;
   for (const width of contractWidths) {
     const render = (style: Style) =>
       renderHuman(envelope, style, views, { details: options.details === true });
@@ -123,7 +124,7 @@ export const expectViewContract = (envelope: PublicEnvelope, options: ViewOption
 
 /** Renders `envelope` as the CLI prints it on a terminal with these options. */
 export const renderView = (envelope: PublicEnvelope, options: ViewOptions = {}): string =>
-  renderHuman(envelope, styleOf(options), options.views ?? humanViews, {
+  renderHuman(envelope, styleOf(options), options.views ?? allViews, {
     details: options.details === true,
   });
 

@@ -49,7 +49,7 @@ const machine = Effect.fnUntraced(function* () {
   const text = (arguments_: ReadonlyArray<string>) =>
     run(arguments_, pipe).pipe(Effect.map(({ stdout }) => stdout));
   expect((yield* json(["state", "init"])).status).toBe("success");
-  expect((yield* json(["adapter", "enable", "claude"])).status).toBe("success");
+  expect((yield* json(["adapter", "enable", "claude", "--apply"])).status).toBe("success");
   return {
     at,
     fileSystem,
@@ -72,17 +72,37 @@ it.layer(LiveTestLayer)("hand-made entries in project folders", (handMadeIt) => 
           entry: "directory",
         };
 
-        const envelope = yield* json(["project", "add", "app", "--repository-cwd", at("app")]);
+        // The preview reports them, writes nothing and names its --apply.
+        const registration = ["project", "add", "app", "--repository-cwd", at("app")];
+        expect(yield* json(registration)).toMatchObject({
+          status: "success",
+          applied: null,
+          plan: {
+            kind: "project-registration-plan",
+            alreadyRegistered: false,
+            handMade: [codeReview],
+          },
+          next: [`tack project add app --repository-cwd ${at("app")} --apply`],
+        });
+        expect((yield* json(["project"])).result).toMatchObject({ projects: [] });
+
+        const envelope = yield* json([...registration, "--apply"]);
         expect(envelope).toMatchObject({
           status: "success",
           diagnostics: [],
           applied: { kind: "project-registration", handMade: [codeReview] },
-          next: ["tack catalog", "tack sync --project app"],
+          next: ["tack catalog"],
         });
 
-        // A repeated registration changes nothing and still reports them.
-        const output = yield* text(["project", "add", "app", "--repository-cwd", at("app")]);
-        expect(output).toContain("Project app is already registered; nothing changed.");
+        // Registered, with nothing left to sync, a preview names nothing to apply.
+        expect(yield* json(registration)).toMatchObject({
+          plan: { alreadyRegistered: true, handMade: [codeReview] },
+          next: [],
+        });
+
+        // A repeated registration still reports them.
+        const output = yield* text([...registration, "--apply"]);
+        expect(output).toContain("Project app is already registered.");
         expect(output).toContain("Hand-made, left untouched");
         expect(output).toContain("folder · claude skill");
         expect(
@@ -94,7 +114,7 @@ it.layer(LiveTestLayer)("hand-made entries in project folders", (handMadeIt) => 
   handMadeIt.effect("project refresh lists the hand-made entries of a root it adds", () =>
     Effect.gen(function* () {
       const { at, fileSystem, json, text, addWorktree } = yield* machine();
-      yield* json(["project", "add", "app", "--repository-cwd", at("app")]);
+      yield* json(["project", "add", "app", "--repository-cwd", at("app"), "--apply"]);
       addWorktree();
       const notes = {
         adapter: "claude",

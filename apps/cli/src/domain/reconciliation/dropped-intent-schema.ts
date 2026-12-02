@@ -42,6 +42,6 @@ export const projectDocsAttachments = (
   project: StateProject,
   keep: (attachment: DroppedDocsAttachment) => boolean = () => true,
 ): ReadonlyArray<DroppedDocsAttachment> =>
-  (project.docs?.attachments ?? [])
+  (project.extensions?.docs?.attachments ?? [])
     .map((attachment): DroppedDocsAttachment => ({ projectName: project.name, ...attachment }))
     .filter(keep);

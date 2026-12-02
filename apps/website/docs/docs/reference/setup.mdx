@@ -56,8 +56,9 @@ files.
 On a machine without state, the first command that registers something, such as `tack source add`
 or `tack project add`, initializes the default state itself and enables the agents it finds in the
 home, as `tack init` does. Its `state-initialized` note names them. `tack source add` links only the
-source's own resources and `tack project add` links nothing, so run `tack init` to link the built-in
-skills. A `tack source add` preview writes nothing and says what its `--apply` initializes. `tack adapter enable` enables only the adapters it names. With
+source's own resources and `tack project add` only the project's, so run `tack init` to link the
+built-in skills. A `tack source add` or `tack project add` preview writes nothing and says what its
+`--apply` initializes. `tack adapter enable --apply` enables only the adapters it names. With
 `--state-dir` or `TACK_STATE_DIR`, absent state is refused with `state-not-initialized`, so a
 mistyped directory is never created.
 
@@ -80,7 +81,8 @@ describes its JSON payload and the version format.
 
 `tack guide onboarding` prints the first part of the onboarding guide of the running version: how an agent sets up
 Tack on a machine with a person, or unattended, asking before each change. It is the same Markdown
-the built-in `use-tack` skill reads, printed byte for byte after a header that names the version.
+the built-in `use-tack` skill reads, printed byte for byte after a header that names the version,
+with the sections of the extensions that are on.
 `tack guide` lists every guide: `onboarding`, `onboarding-2` and `onboarding-3`,
 `agent-instructions` (the Tack section for a project's `AGENTS.md`), `day-two` (what to run for a
 new project, worktree, source or skill), `tack-yaml` (every key a `tack.yaml` takes) and
@@ -89,17 +91,42 @@ which some agent tools start to cut a result, so a longer one comes in parts: ea
 the command for the next, and its JSON `next` names it. It needs no state and writes nothing, so it works before
 `tack init`. An unknown topic fails with `guide-topic-unknown` and the list of guides.
 
+An extension that is on adds its own sections: with docs on, `day-two` and the onboarding parts say
+how to declare and attach docs, and `tack-yaml` and `tack-yaml-schema` list the `docs` key. While
+docs is off they leave docs out; `tack check` still validates a `docs` entry.
+
 ## Built-in skills
 
-Tack includes a built-in source, labelled `tack`, with five skills:
+Tack includes a built-in source, labelled `tack`, with four skills:
 
 | Skill                   | What it teaches an agent                                              |
 | ----------------------- | --------------------------------------------------------------------- |
 | `use-tack`              | Operating Tack.                                                       |
 | `manage-tack-sources`   | Creating and maintaining a source.                                    |
 | `author-tack-profiles`  | Writing and checking fixed profiles.                                  |
-| `write-reader-figures`  | Writing figures in docs.                                              |
 | `prepare-tack-checkout` | Linking a repository's skills at the start of work in a new checkout. |
+
+Each extension brings a built-in source of its own, which joins the catalog while the extension is
+on: `tack-docs` for docs and `tack-scripts` for scripts.
+
+| Skill                  | Extension | What it teaches an agent                                    |
+| ---------------------- | --------- | ----------------------------------------------------------- |
+| `use-tack-docs`        | docs      | Attaching, searching, reading and writing a project's docs. |
+| `write-reader-figures` | docs      | Writing figures in docs.                                    |
+| `author-tack-scripts`  | scripts   | Writing, declaring, running and inspecting scripts.         |
+
+`tack extension enable ID...` switches each extension on, then links its skills in the user folder of
+every enabled agent and lists the new links under `linked`. `tack extension disable ID...` removes
+their links, then switches the extension off; it lists the removed links under `unlinked` and the
+mounts it keeps under `kept`. Several IDs switch together or not at all. Neither
+applies anything else a sync would change. A link either
+cannot make or remove is listed under `failures` with a warning, and the run is partial (exit 1):
+`extension-skill-not-linked` after enabling, with the extension on, and
+`extension-skill-not-unlinked` before disabling, which leaves it on. Run the command again to retry.
+
+A switch also rewrites the sources skills it would otherwise leave stale, of each project and, when
+switching off, of the user, unless another pending change outdated them already. When a project
+still needs a sync, such as to make its mounts, `projects` names it and `next` the sync.
 
 `tack catalog` and `tack source` report this source without a registration. Its resources have
 `origin: "builtin"`; resources from sources a profile bundle provides have `origin: "bundle"`, and
@@ -123,8 +150,66 @@ Built-in skills are locked in `tack explore`, at both user and project scope, an
 include`, `tack pick exclude` and `tack pick remove` refuse them with `builtin-skill-locked`.
 
 A registered source that provides a skill with a built-in skill's name is a name clash: both stay
-healthy, and you name the built-in one with the `tack` label, such as `tack:use-tack`. Source
+healthy, and you name the built-in one with its source's label, such as `tack:use-tack` or
+`tack-docs:use-tack-docs`. Those labels are reserved whether an extension is on or off. Source
 registration cannot adopt the built-in source, and relocation cannot move it.
+
+## Extensions
+
+An extension adds one tool to Tack on a machine: `docs` attaches, mounts, searches and serves
+documentation, and `scripts` runs the scripts sources declare. Each machine switches them on and
+off; `tack extension` lists both: which are on, the package each needs, the registered sources that
+need it, and the commands and skills it brings.
+
+```sh
+tack extension                  # list the extensions
+tack extension enable docs      # switch docs on for this machine and link its skills
+tack extension disable docs     # unlink its skills, then switch it off; its mounts and data stay
+tack extension enable scripts   # switch scripts on and link its skill
+```
+
+A [fixed profile](./profiles) of the user never holds an extension's skills, so the
+switch links and unlinks them whatever the profile holds. A link the profile made is left, and
+reported with `extension-skill-not-linked`.
+
+The docs reader is the package `@tackup/docs`, which installs apart from Tack, at Tack's own
+version, with the package manager that installed Tack. Until it is there, `tack extension enable
+docs` refuses and names the command; a checkout and a compiled release include it.
+
+| Installed with | Refusal                              | Command it names                            |
+| -------------- | ------------------------------------ | ------------------------------------------- |
+| npm            | `extension-package-missing`          | `npm install --global @tackup/docs@VERSION` |
+| Bun            | `extension-package-missing`          | `bun add --global @tackup/docs@VERSION`     |
+| npm or Bun     | `extension-package-version-mismatch` | the same command, at Tack's version         |
+| pnpm or Volta  | `extension-package-missing`          | the npm install of `@tackup/cli` and it     |
+
+`tack doctor` fails its `extensions` check when an enabled extension's package is missing or at
+another version, and names the same command.
+
+When a registered, healthy source declares what an off extension handles, such as `docs:` entries
+while docs is off, Tack says so with the diagnostic `extension-needed`, which names the sources and
+`tack extension enable ID`. `tack sync`, `tack status`, `tack profile apply`, `tack profile adopt` and
+`tack profile apply-bundle` give it as a warning that leaves the exit status as it was;
+`tack source add` and `tack catalog` give it as an info line; `tack doctor`'s `extensions` check is a
+warning. `tack init` lists each such extension under `extensionsNeeded` in its plan and its
+application, and its enable command under Next. Init never turns one on.
+
+While an extension is off, `tack --help` and completion leave its commands out. Typing one, or a
+flag it adds to another command such as `tack sync --no-docs`, fails with `extension-disabled`
+(exit 2), and `next` names `tack extension enable ID`. While scripts is off, `tack script` and
+`tack types` are left out, and so is the `run` mode from the legend of `tack --help`. Tack reads
+which extensions are on from the state before it parses the command, so before `tack init` none
+is.
+
+An off extension keeps what it made. While docs is off, `tack sync` and `tack project refresh`
+neither create nor remove its mounts, which stay where they are, and the attachments stay in state.
+`tack status` counts those mounts and lists each under `--details` and in `keptMounts`, as `linked`,
+`absent` or `changed`; `tack doctor`'s `links` check fails for one that is absent or changed.
+`tack status` leaves out a project's `docsDestination`, the sources skill leaves out the mounted
+folders, and `tack doctor` has no `docs` check; while scripts is off it has no `scripts` check. `tack explore` lists no docs resource, and
+`tack check` runs no rule on a page, as [Docs](./docs#check-docs) says. `tack profile apply` keeps a
+profile's docs in its inventory and mounts none. Once docs is on again, the next sync plans the
+mounts as before, profiles' included, without applying them again.
 
 ## Upgrade Tack
 
@@ -137,6 +222,9 @@ running version, how Tack was installed (`npm`, `bun` or `source`) and the comma
 | npm            | `npm install --global @tackup/cli@latest` |
 | Bun            | `bun add --global @tackup/cli@latest`     |
 | A checkout     | none: pull it and run `bun install`       |
+
+While an extension with a payload package is on, the command upgrades that package with Tack, so
+both stay at one version: with docs on, `npm install --global @tackup/cli@latest @tackup/docs@latest`.
 
 After a package upgrade, run `tack init` to point the built-in skills at the new version. For a
 package install, `tack upgrade` names both commands under `Next`.

@@ -3,7 +3,10 @@ import { join, resolve } from "node:path";
 import { expect, it } from "vitest";
 import { figureReference } from "@tackup/reader/figure-reference";
 
-const skill = resolve(import.meta.dirname, "../src/builtins/skills/write-reader-figures");
+const skill = resolve(
+  import.meta.dirname,
+  "../../../packages/extension-docs/builtin/skills/write-reader-figures",
+);
 
 it("ships the component reference generated from the reader's contracts", () => {
   // Run `bun run figures:reference` after changing a contract in packages/reader.

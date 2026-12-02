@@ -8,7 +8,7 @@ import { figureReference } from "../packages/reader/src/figures/reference.ts";
 
 const references = join(
   import.meta.dirname,
-  "../apps/cli/src/builtins/skills/write-reader-figures/references",
+  "../packages/extension-docs/builtin/skills/write-reader-figures/references",
 );
 // The component pages are all generated: a page whose component is gone must not stay behind.
 rmSync(join(references, "figures"), { recursive: true, force: true });

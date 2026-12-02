@@ -1,12 +1,22 @@
+import {
+  type AnyCommandSpec,
+  commandPathOf,
+  extensionIds,
+  type Owner,
+  type ValueSource,
+} from "@tackup/definitions";
 import { Effect, FileSystem, Path } from "effect";
 import { agentAdapterIds } from "../../domain/agents/agent-adapter.ts";
 import { guideTopics } from "../../domain/guides/guide-schema.ts";
 import { compareCodeUnits } from "../../domain/identity/ordering.ts";
-import type { ResourceKind } from "../../domain/resources/kinds.ts";
-import { catalogSelectableEntries, type Catalog } from "../../domain/sources/catalog-schema.ts";
+import { resourceKinds } from "../../domain/resources/kinds.ts";
+import { catalogSelectableEntries } from "../../domain/sources/catalog-schema.ts";
 import { readInvocationSnapshot } from "../../features/snapshot/command-snapshot.ts";
 import { shortestReference, sourceQualifier } from "../../features/sources/resource-reference.ts";
+import { commandSpecs } from "../commands/command-specs.ts";
 import { describeTree } from "../commands/manifest.ts";
+import { EnabledExtensions } from "../commands/enabled-extensions.ts";
+import { readEnabledExtensions } from "./enabled-extensions.ts";
 import { HostEnvironment } from "./host-environment.ts";
 import { hostStateOptions } from "./host-state-options.ts";
 
@@ -15,20 +25,6 @@ export type CompletionCandidate = {
   readonly value: string;
   readonly description?: string | undefined;
 };
-
-/** Where the values of an operand or a value flag come from. `free` text has none to offer. */
-type ValueSource =
-  | "free"
-  | "projects"
-  | "sources"
-  | "registrations"
-  | "selectable"
-  | "docs"
-  | "scripts"
-  | "adapters"
-  | "guides"
-  | "directories"
-  | "paths";
 
 /** Value flags by name: a flag means the same in every command that accepts it. */
 const flagSources: Readonly<Record<string, ValueSource>> = {
@@ -57,48 +53,19 @@ const flagSources: Readonly<Record<string, ValueSource>> = {
   "--config": "paths",
 };
 
-/** Operands by command path and name, as `<path> <name>`. */
-const argumentSources: Readonly<Record<string, ValueSource>> = {
-  "check <path>": "directories",
-  "guide <topic>": "guides",
-  "types <path>": "directories",
-  "source add <source-path>": "directories",
-  "source relocate <registration-id>": "registrations",
-  "source relocate <source-path>": "directories",
-  "source remove <source>": "sources",
-  "docs attach <reference>": "docs",
-  "docs detach <reference>": "docs",
-  "docs search <query>": "free",
-  "docs icons <word>": "free",
-  "script run <reference>": "scripts",
-  "script run <arguments>": "free",
-  "script show <reference>": "scripts",
-  "script history show <run-id>": "free",
-  "profile apply <profile>": "free",
-  "profile save <source-path>": "directories",
-  "profile save <profile-name>": "free",
-  "profile adopt <profile>": "free",
-  "profile export <profile>": "free",
-  "profile export <output>": "paths",
-  "profile inspect-bundle <file>": "paths",
-  "profile apply-bundle <file>": "paths",
-  "import add <location>": "free",
-  "import remove <reference>": "free",
-  "project add <name>": "free",
-  "project remove <name>": "projects",
-  "pick include <reference>": "selectable",
-  "pick exclude <reference>": "selectable",
-  "pick remove <reference>": "selectable",
-  "adapter enable <adapter>": "adapters",
-  "adapter disable <adapter>": "adapters",
-};
+/** The spec of the command a path selects. */
+const specAt = (commandPath: ReadonlyArray<string>): AnyCommandSpec | undefined =>
+  commandSpecs.find(
+    (spec: AnyCommandSpec) =>
+      commandPathOf(spec.tag, spec.path).join(" ") === commandPath.join(" "),
+  );
 
 /**
  * Where the values of one operand (`name`) or value flag (`--name`) of a command come from, or
  * `undefined` when completion does not know it; a test holds every one in the grammar declared.
  */
 export const valueSourceOf = (commandPath: ReadonlyArray<string>, name: string) =>
-  name.startsWith("--") ? flagSources[name] : argumentSources[`${commandPath.join(" ")} <${name}>`];
+  name.startsWith("--") ? flagSources[name] : specAt(commandPath)?.operands?.[name];
 
 type Node = Effect.Success<ReturnType<typeof describeTree>>[number];
 type Flag = Node["grammar"]["flags"][number];
@@ -111,7 +78,12 @@ type Slot =
   | { readonly kind: "subcommands"; readonly node: Node }
   | { readonly kind: "flags"; readonly node: Node; readonly used: ReadonlySet<string> }
   | { readonly kind: "choices"; readonly choices: ReadonlyArray<string> }
-  | { readonly kind: "values"; readonly source: ValueSource; readonly taken: ReadonlySet<string> }
+  | {
+      readonly kind: "values";
+      readonly source: ValueSource;
+      readonly owner: Owner | undefined;
+      readonly taken: ReadonlySet<string>;
+    }
   | { readonly kind: "none" };
 
 type Walk = {
@@ -167,6 +139,7 @@ const slotOf = (tree: ReadonlyArray<Node>, words: ReadonlyArray<string>, partial
       ? {
           kind: "values",
           source: valueSourceOf(commandPath, `--${pending.name}`) ?? "free",
+          owner: undefined,
           taken: new Set(),
         }
       : { kind: "choices", choices };
@@ -180,6 +153,7 @@ const slotOf = (tree: ReadonlyArray<Node>, words: ReadonlyArray<string>, partial
   return {
     kind: "values",
     source: valueSourceOf(commandPath, argument.name) ?? "free",
+    owner: specAt(commandPath)?.owner,
     taken: new Set(argument.variadic === true ? operands : []),
   };
 };
@@ -190,14 +164,10 @@ const stateDirectoryOf = (words: ReadonlyArray<string>) => {
   return index === -1 ? undefined : words[index + 1];
 };
 
-const referencesOf = (catalog: Catalog, kinds: ReadonlyArray<ResourceKind>) =>
-  catalog.entries
-    .filter((entry) => kinds.includes(entry.address.kind))
-    .map((entry) => shortestReference(catalog, entry));
-
 /** The values one source offers in the state the line names. */
 const stateValues = Effect.fnUntraced(function* (
-  source: "projects" | "sources" | "registrations" | "selectable" | "docs" | "scripts",
+  source: "projects" | "sources" | "registrations" | "selectable" | "owned",
+  owner: Owner | undefined,
   words: ReadonlyArray<string>,
 ) {
   const snapshot = yield* readInvocationSnapshot(
@@ -210,9 +180,11 @@ const stateValues = Effect.fnUntraced(function* (
     return (catalog.sources ?? []).map((inspection) =>
       sourceQualifier(catalog, inspection.registration.id),
     );
-  if (source === "selectable")
-    return catalogSelectableEntries(catalog).map((entry) => shortestReference(catalog, entry));
-  return referencesOf(catalog, [source === "docs" ? "docs" : "script"]);
+  const entries =
+    source === "selectable"
+      ? catalogSelectableEntries(catalog)
+      : catalog.entries.filter(({ address }) => resourceKinds[address.kind].owner === owner);
+  return entries.map((entry) => shortestReference(catalog, entry));
 });
 
 /**
@@ -264,7 +236,10 @@ export const completeTack = Effect.fnUntraced(function* (
   words: ReadonlyArray<string>,
   partial: string,
 ) {
-  const tree = yield* describeTree();
+  // The tree holds the commands of the extensions the state turns on, as the parser's does.
+  const tree = yield* describeTree().pipe(
+    Effect.provideService(EnabledExtensions, yield* readEnabledExtensions(words)),
+  );
   const slot = slotOf(tree, words, partial);
   const matching = (candidates: ReadonlyArray<CompletionCandidate>) =>
     candidates.filter((candidate) => candidate.value.startsWith(partial));
@@ -289,13 +264,19 @@ export const completeTack = Effect.fnUntraced(function* (
       ? []
       : source === "adapters"
         ? agentAdapterIds
-        : source === "guides"
-          ? guideTopics
-          : source === "directories" || source === "paths"
-            ? yield* completePath(partial, source === "paths").pipe(Effect.orElseSucceed(() => []))
-            : sorted(
-                yield* stateValues(source, words).pipe(Effect.catchCause(() => Effect.succeed([]))),
-              );
+        : source === "extensions"
+          ? extensionIds
+          : source === "guides"
+            ? guideTopics
+            : source === "directories" || source === "paths"
+              ? yield* completePath(partial, source === "paths").pipe(
+                  Effect.orElseSucceed(() => []),
+                )
+              : sorted(
+                  yield* stateValues(source, slot.owner, words).pipe(
+                    Effect.catchCause(() => Effect.succeed([])),
+                  ),
+                );
   return matching(
     values.filter((value) => slot.taken.has(value) === false).map((value) => ({ value })),
   );

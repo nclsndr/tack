@@ -1,3 +1,4 @@
+import type { ExtensionId } from "@tackup/definitions";
 import { Schema } from "effect";
 
 /** The resource kinds observable in the unified catalog. */
@@ -27,6 +28,10 @@ type ResourceKindTraits = {
   readonly declarationKey: string;
   /** What one resource of this kind is on disk, and so what a link to it points at. */
   readonly entryType: "file" | "directory";
+  /** Who delivers it: the core, or the extension that owns the kind. */
+  readonly owner: "core" | ExtensionId;
+  /** Its owner delivers it as a mount: one link into a project's folder of that kind. */
+  readonly mounts: boolean;
 };
 
 /**
@@ -42,6 +47,8 @@ export const resourceKinds = {
     activation: true,
     declarationKey: "skills",
     entryType: "directory",
+    owner: "core",
+    mounts: false,
   },
   command: {
     selectable: true,
@@ -51,6 +58,8 @@ export const resourceKinds = {
     activation: true,
     declarationKey: "commands",
     entryType: "file",
+    owner: "core",
+    mounts: false,
   },
   context: {
     selectable: true,
@@ -60,6 +69,8 @@ export const resourceKinds = {
     activation: false,
     declarationKey: "context",
     entryType: "file",
+    owner: "core",
+    mounts: false,
   },
   script: {
     selectable: false,
@@ -69,6 +80,8 @@ export const resourceKinds = {
     activation: false,
     declarationKey: "scripts",
     entryType: "file",
+    owner: "scripts",
+    mounts: false,
   },
   docs: {
     selectable: false,
@@ -78,6 +91,8 @@ export const resourceKinds = {
     activation: false,
     declarationKey: "docs",
     entryType: "directory",
+    owner: "docs",
+    mounts: true,
   },
 } as const satisfies Record<ResourceKind, ResourceKindTraits>;
 
@@ -86,7 +101,8 @@ type ResourceKindFlag =
   | "linkable"
   | "dependencyTarget"
   | "importable"
-  | "activation";
+  | "activation"
+  | "mounts";
 
 /** The kinds whose row sets one flag. */
 type KindsWhere<Flag extends ResourceKindFlag> = {
@@ -106,10 +122,20 @@ const kindsWhere = <Flag extends ResourceKindFlag>(flag: Flag): ReadonlyArray<Ki
     (kind): kind is KindsWhere<Flag> => resourceKinds[kind][flag] === true,
   );
 
+/** A kind its owner delivers as a mount: docs. */
+export type MountedKind = KindsWhere<"mounts">;
+
+/** Whether a resource is of a kind delivered as a mount, narrowing any union keyed by `kind`. */
+export const isMounted = <Value extends { readonly kind: ResourceKind }>(
+  value: Value,
+): value is Extract<Value, { readonly kind: MountedKind }> => resourceKinds[value.kind].mounts;
+
 /** The kinds that take part in namespace selection, in catalog order. */
 export const selectableKinds = kindsWhere("selectable");
 /** The kinds that adapters deliver as managed links, in catalog order. */
 export const linkableKinds = kindsWhere("linkable");
+/** The kinds their owner delivers as mounts, in catalog order. */
+export const mountedKinds = kindsWhere("mounts");
 /** The kinds a dependency edge can point at, in catalog order. */
 export const dependencyTargetKinds = kindsWhere("dependencyTarget");
 

@@ -1,6 +1,7 @@
 import { Schema } from "effect";
 import { HandMadeEntrySchema } from "../agents/hand-made-entry.ts";
 import { AgentAdapterIdSchema } from "../agents/agent-adapter-schema.ts";
+import { ExtensionNeededSchema } from "../extensions/extension-need.ts";
 import { SyncApplicationSchema, SyncPlanSchema } from "../reconciliation/sync-schema.ts";
 
 /** Whether one agent's home folder exists in the operator home. */
@@ -46,6 +47,10 @@ export const InitPlanSchema = Schema.Struct({
     description:
       "Entries in the agents' user skill and command folders that Tack has no record of. Init leaves them untouched.",
   }),
+  extensionsNeeded: Schema.Array(ExtensionNeededSchema).annotate({
+    description:
+      "Each extension that is off while registered sources declare its kinds. Init never turns one on.",
+  }),
 });
 
 /** What `tack init` wrote, beside the plan it applied. */
@@ -56,4 +61,7 @@ export const InitApplicationSchema = Schema.Struct({
     description: "The adapters this run enabled; empty when none was added.",
   }),
   user: SyncApplicationSchema,
+  extensionsNeeded: Schema.Array(ExtensionNeededSchema).annotate({
+    description: "The same extensions as the plan's: init left them off.",
+  }),
 });

@@ -3,11 +3,10 @@ import type { LinkEvidence } from "../../domain/links/link-record-schema.ts";
 import { managedAgentEvidence } from "../../domain/links/link-record-schema.ts";
 import { isStrictlyInside } from "../../domain/identity/path-containment.ts";
 import {
-  DocsConflictCodeSchema,
-  DocsError,
-  docsRelativeTarget,
-  type DocsConflictCode,
-} from "../../domain/docs/docs-schema.ts";
+  MountConflictCodeSchema,
+  mountRelativeTarget,
+  type MountConflictCode,
+} from "../../domain/links/mount-schema.ts";
 import { Destination, observeDestination } from "../../services/destination.ts";
 import { type DestinationObservation } from "../../domain/reconciliation/destination-observation-schema.ts";
 import { linkResolvesToEvidence, ownsObservedLink } from "./managed-link-ownership.ts";
@@ -18,20 +17,26 @@ import { linkResolvesToEvidence, ownsObservedLink } from "./managed-link-ownersh
  */
 export type ParentVerdict =
   | { readonly _tag: "safe" }
-  | { readonly _tag: "unsafe"; readonly code: DocsConflictCode; readonly message: string };
+  | { readonly _tag: "unsafe"; readonly code: MountConflictCode; readonly message: string };
 
 /** The parent verdict of a link whose parents need no check. */
 const safeParents: ParentVerdict = { _tag: "safe" };
 
 /** Proves a recorded relative link still names the exact stored target, including a missing target. */
-const matchesDocsLink = (
+const matchesMountLink = (
   observation: DestinationObservation,
   evidence: Pick<LinkEvidence, "destinationPath" | "sourceDirectoryPath">,
 ) =>
   (observation._tag === "relative-link" || observation._tag === "unresolved-relative-link") &&
-  observation.rawTarget === docsRelativeTarget(evidence) &&
+  observation.rawTarget === mountRelativeTarget(evidence) &&
   (observation._tag === "unresolved-relative-link" ||
     observation.canonicalTarget === evidence.sourceDirectoryPath);
+
+/** A mount destination whose root or parents cannot hold a link safely, with the conflict code. */
+class MountParentError extends Schema.TaggedError<MountParentError>()("MountParentError", {
+  code: MountConflictCodeSchema,
+  message: Schema.String,
+}) {}
 
 /**
  * Rejects redirected project roots and parents before observing or changing a docs destination.
@@ -45,13 +50,13 @@ export const checkDocsParents = Effect.fnUntraced(function* (
   const path = yield* Path.Path;
   const root = evidence.target._tag === "project-root" ? evidence.target.canonicalPath : undefined;
   if (root === undefined || isStrictlyInside(root, evidence.destinationPath) === false)
-    return yield* new DocsError({
+    return yield* new MountParentError({
       code: "docs-destination-escape",
       message: "The docs destination must stay inside its registered root.",
     });
   const actualRoot = yield* fs.realPath(root);
   if (actualRoot !== root)
-    return yield* new DocsError({
+    return yield* new MountParentError({
       code: "docs-root-moved",
       message: "The registered project root has moved.",
     });
@@ -67,13 +72,13 @@ export const checkDocsParents = Effect.fnUntraced(function* (
       if (create === false) return undefined;
       yield* fs.makeDirectory(current);
     } else if (observed._tag !== "entry" || observed.entryType !== "directory") {
-      return yield* new DocsError({
+      return yield* new MountParentError({
         code: "docs-parent-not-directory",
         message: `Docs parent ${current} must be an ordinary directory.`,
       });
     }
     if ((yield* fs.realPath(current)) !== current)
-      return yield* new DocsError({
+      return yield* new MountParentError({
         code: "docs-parent-redirected",
         message: `Docs parent ${current} has been redirected.`,
       });
@@ -81,19 +86,14 @@ export const checkDocsParents = Effect.fnUntraced(function* (
   return undefined;
 });
 
-const isConflictCode = Schema.is(DocsConflictCodeSchema);
-
-/** The docs parent policy as a verdict: every way the check can fail names its cause. */
-const docsParents = (link: LinkEvidence, create: boolean) =>
+/** The mount parent policy as a verdict: every way the check can fail names its cause. */
+const mountParents = (link: LinkEvidence, create: boolean) =>
   checkDocsParents(link, create).pipe(
     Effect.map((): ParentVerdict => safeParents),
     Effect.catch((error) =>
       Effect.succeed<ParentVerdict>({
         _tag: "unsafe",
-        code:
-          error._tag === "DocsError" && isConflictCode(error.code)
-            ? error.code
-            : "docs-parent-unreadable",
+        code: error._tag === "MountParentError" ? error.code : "docs-parent-unreadable",
         message: error.message,
       }),
     ),
@@ -111,7 +111,7 @@ export const isOwnedClaim = (claim: DestinationClaim): boolean =>
   claim === "linked" || claim === "dangling";
 
 /**
- * What the engine asks of a delivery kind. These are the only facts on which agent links and docs
+ * What the engine asks of a delivery kind. These are the only facts on which agent links and
  * mounts differ once a link is planned; each is defined once per kind below.
  */
 export type LinkDeliveryKind = {
@@ -153,10 +153,10 @@ const classifyAgent: LinkDeliveryKind["classify"] = (observation, link) => {
   );
 };
 
-/** A docs mount is Tack's only while it is a relative link with the exact stored text. */
-const classifyDocs: LinkDeliveryKind["classify"] = (observation, link) => {
+/** A mount is Tack's only while it is a relative link with the exact stored text. */
+const classifyMount: LinkDeliveryKind["classify"] = (observation, link) => {
   if (observation._tag === "absent") return Effect.succeed("absent");
-  if (matchesDocsLink(observation, link) === false) return Effect.succeed("foreign");
+  if (matchesMountLink(observation, link) === false) return Effect.succeed("foreign");
   return Effect.succeed(observation._tag === "relative-link" ? "linked" : "dangling");
 };
 
@@ -176,20 +176,20 @@ const agentKind: LinkDeliveryKind = {
 };
 
 /**
- * Docs mounts sit under a canonical root through ordinary, unredirected directories, so the link
+ * Mounts sit under a canonical root through ordinary, unredirected directories, so the link
  * text is derived from the destination alone. The one proof, a relative link with that text that
  * resolves to the recorded source or dangles, both records a creation and authorizes a removal.
  */
-const docsKind: LinkDeliveryKind = {
-  parents: docsParents,
-  created: matchesDocsLink,
-  classify: classifyDocs,
-  owns: ownsBy(classifyDocs),
+const mountKind: LinkDeliveryKind = {
+  parents: mountParents,
+  created: matchesMountLink,
+  classify: classifyMount,
+  owns: ownsBy(classifyMount),
 };
 
 /** The delivery kind that decides the parent policy and the proofs for one link. */
 export const deliveryKindOf = (link: LinkEvidence): LinkDeliveryKind =>
-  link.delivery._tag === "docs" ? docsKind : agentKind;
+  link.delivery._tag === "mount" ? mountKind : agentKind;
 
 /** Asks the delivery kind of a link what an observed destination is to its evidence. */
 export const classifyDestination = (observation: DestinationObservation, link: LinkEvidence) =>

@@ -10,18 +10,18 @@
 import { watch } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { z } from "zod";
+import { Effect, Latch, Schedule, Schema } from "effect";
+import type { WatcherMessage } from "./engine.ts";
 
-/** What the watcher reports to the engine. */
-export type WatcherMessage =
-  | { type: "watching" }
-  | { type: "change"; path: string }
-  | { type: "unavailable"; root: string; message: string };
+// Coverage skip: this module only runs as the watcher process the engine starts.
+/* v8 ignore start -- @preserve */
+const WatcherOptionsSchema = Schema.Struct({
+  roots: Schema.Array(Schema.String),
+  sentinel: Schema.String,
+});
 
-const options = z
-  .object({ roots: z.array(z.string()), sentinel: z.string() })
-  .parse(JSON.parse(process.argv[2] ?? "{}"));
 const report = (message: WatcherMessage) => process.send?.(message);
+
 /** Opens one recursive watch, reporting a root it cannot watch instead of stopping. */
 function watchRoot(root: string, changed: (filename: string) => void): boolean {
   try {
@@ -36,19 +36,36 @@ function watchRoot(root: string, changed: (filename: string) => void): boolean {
     return false;
   }
 }
+
+const program = Effect.gen(function* () {
+  const options = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(WatcherOptionsSchema))(
+    process.argv[2] ?? "{}",
+  );
+  options.roots.forEach((root) =>
+    watchRoot(root, (filename) => report({ type: "change", path: resolve(root, filename) })),
+  );
+  // A recursive watch starts delivering a moment after `watch` returns. The sentinel watcher opens
+  // last, so its first event comes from the stream that covers every root: from then on no save is
+  // lost. It touches the sentinel until that first event arrives.
+  yield* Effect.promise(() => mkdir(options.sentinel, { recursive: true }));
+  const delivering = yield* Latch.make(false);
+  if (watchRoot(options.sentinel, () => delivering.openUnsafe()) === true) {
+    const touch = Effect.promise(() =>
+      writeFile(join(options.sentinel, "touch"), String(Date.now())),
+    );
+    yield* touch.pipe(
+      Effect.repeat(Schedule.spaced("50 millis")),
+      Effect.raceFirst(delivering.await),
+    );
+  }
+  report({ type: "watching" });
+});
+
 process.on("disconnect", () => process.exit(0));
-options.roots.forEach((root) =>
-  watchRoot(root, (filename) => report({ type: "change", path: resolve(root, filename) })),
-);
-// A recursive watch starts delivering a moment after `watch` returns. The sentinel watcher opens last,
-// so its first event comes from the stream that covers every root: from then on no save is lost.
-await mkdir(options.sentinel, { recursive: true });
-const delivering = Promise.withResolvers<void>();
-if (watchRoot(options.sentinel, () => delivering.resolve()) === true) {
-  const touch = () => writeFile(join(options.sentinel, "touch"), String(Date.now()));
-  await touch();
-  const retouch = setInterval(() => void touch(), 50);
-  await delivering.promise;
-  clearInterval(retouch);
-}
-report({ type: "watching" });
+Effect.runFork(program).addObserver((exit) => {
+  if (exit._tag === "Failure") {
+    console.error(String(exit.cause));
+    process.exit(1);
+  }
+});
+/* v8 ignore stop -- @preserve */

@@ -17,45 +17,19 @@ const withData = (data: Record<string, unknown>, format = 1) => ({
 });
 const decode = Schema.decodeUnknownSync(StateSchema);
 
-it("accepts docs settings with one explicit writing default", () => {
+it("keeps a project's docs settings as the docs slice of its record", () => {
   const state = withData({
     projects: [
       {
         ...project("demo"),
-        docs: {
-          attachments: [
-            { sourceRegistrationId: source, name: "guide", writingDefault: true },
-            { sourceRegistrationId: source, name: "notes" },
-          ],
+        extensions: {
+          docs: { attachments: [{ sourceRegistrationId: source, name: "guide" }] },
         },
       },
     ],
   });
 
   expect(decode(state)).toEqual(state);
-});
-
-it.each([
-  [
-    "attaches the same docs resource twice",
-    [
-      { sourceRegistrationId: source, name: "guide" },
-      { sourceRegistrationId: source, name: "guide" },
-    ],
-    "Docs attachments must be unique.",
-  ],
-  [
-    "names two writing defaults",
-    [
-      { sourceRegistrationId: source, name: "guide", writingDefault: true },
-      { sourceRegistrationId: source, name: "notes", writingDefault: true },
-    ],
-    "Docs settings can have at most one explicit writing default.",
-  ],
-])("refuses docs settings that %s", (_case, attachments, message) => {
-  expect(() =>
-    decode(withData({ projects: [{ ...project("demo"), docs: { attachments } }] })),
-  ).toThrow(message);
 });
 
 it("refuses a project whose roots break the project record rules", () => {

@@ -27,8 +27,8 @@ import {
   mixedDocsSource,
   mixedProjectRoot,
 } from "#test/support/crash-mixed-world.ts";
-import { managedDocsLinksOf } from "../src/domain/docs/docs-schema.ts";
-import { applyDocsActions, docsPreparedBatchOf } from "../src/features/docs/docs-links.ts";
+import { managedMountsOf } from "../src/domain/links/mount-schema.ts";
+import { applyMountActions, mountPreparedBatchOf } from "../src/features/links/mount-links.ts";
 import { runPreparedBatch } from "../src/features/links/link-engine.ts";
 import {
   applyReconciliationUnits,
@@ -485,7 +485,7 @@ it.layer(LiveTestLayer)(
                   ),
                 });
                 const owned = new Set(
-                  managedDocsLinksOf(state.data.links).map((link) => link.destinationPath),
+                  managedMountsOf(state.data.links).map((link) => link.destinationPath),
                 );
                 const docsPlan = mixedDocsPlan(
                   mounts,
@@ -493,11 +493,11 @@ it.layer(LiveTestLayer)(
                 );
                 yield* runPreparedBatch(
                   writer,
-                  [...preparedBatchOfPlan(plan), ...docsPreparedBatchOf([docsPlan])],
+                  [...preparedBatchOfPlan(plan), ...mountPreparedBatchOf([docsPlan])],
                   (ledger) =>
                     Effect.gen(function* () {
                       yield* applyReconciliationUnits(ledger, plan);
-                      yield* applyDocsActions(ledger, docsPlan);
+                      yield* applyMountActions(ledger, docsPlan);
                     }),
                 );
               }),
@@ -514,7 +514,7 @@ it.layer(LiveTestLayer)(
                 .toSorted(),
             ).toEqual(agentNames.toSorted());
             expect(
-              managedDocsLinksOf(settled.data.links)
+              managedMountsOf(settled.data.links)
                 .map((link) => path.basename(link.destinationPath))
                 .toSorted(),
             ).toEqual(docsNames.toSorted());

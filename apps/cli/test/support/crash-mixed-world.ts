@@ -1,5 +1,5 @@
-import { reportDocsManagedLink } from "../../src/domain/docs/docs-schema.ts";
-import type { DocsLinkPlan, DocsManagedLink } from "../../src/domain/docs/docs-schema.ts";
+import { reportMountLink } from "../../src/domain/links/mount-schema.ts";
+import type { MountPlan, MountLink } from "../../src/domain/links/mount-schema.ts";
 import { crashApplyRegistrationId } from "./crash-apply-catalog.ts";
 
 /** The project every crash-mixed docs mount belongs to, below `home`. */
@@ -14,14 +14,14 @@ export const mixedDocsMounts = (
   home: string,
   sourcesDirectory: string,
   count: number,
-): ReadonlyArray<DocsManagedLink> =>
-  Array.from({ length: count }, (_, index): DocsManagedLink => {
+): ReadonlyArray<MountLink> =>
+  Array.from({ length: count }, (_, index): MountLink => {
     const name = `doc-${String(index).padStart(3, "0")}`;
     const root = mixedProjectRoot(home);
     return {
       projectName: "workspace",
       root,
-      resource: { sourceRegistrationId: crashApplyRegistrationId, name },
+      resource: { kind: "docs" as const, sourceRegistrationId: crashApplyRegistrationId, name },
       destinationPath: `${root}/.tack/docs/${crashApplyRegistrationId}/${name}`,
       sourceDirectoryPath: mixedDocsSource(sourcesDirectory, index),
     };
@@ -29,14 +29,15 @@ export const mixedDocsMounts = (
 
 /** A docs plan that creates each of the mounts that `missing` accepts. */
 export const mixedDocsPlan = (
-  mounts: ReadonlyArray<DocsManagedLink>,
-  missing: (mount: DocsManagedLink) => boolean = () => true,
-): DocsLinkPlan => ({
+  mounts: ReadonlyArray<MountLink>,
+  missing: (mount: MountLink) => boolean = () => true,
+): MountPlan => ({
+  owner: "docs" as const,
   actions: mounts.map((mount) => ({
     action: missing(mount) ? ("create" as const) : ("keep" as const),
-    evidence: reportDocsManagedLink(mount),
+    evidence: reportMountLink(mount),
   })),
   complete: true,
   issues: [],
-  kind: "docs-reconciliation-plan",
+  kind: "mount-plan",
 });

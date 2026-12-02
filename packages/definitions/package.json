@@ -1,0 +1,18 @@
+{
+  "name": "@tackup/definitions",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The contracts Tack's core and its extensions share: command specs and the builder's two halves.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./source-edges": "./src/source-edges.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --project tsconfig.json"
+  },
+  "dependencies": {
+    "effect": "catalog:"
+  }
+}

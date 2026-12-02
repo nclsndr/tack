@@ -7,7 +7,7 @@ import { agentAdapterDescriptor } from "../../domain/agents/agent-adapter.ts";
 import { deliversKind, managedLinkDestinationPath } from "../../domain/agents/agent-layout.ts";
 import { choiceNamespaceIdentity, type Namespace } from "../../domain/choices/choice-schema.ts";
 import { selectedDependencyAddresses } from "../../domain/choices/dependency-resolution.ts";
-import { Destination } from "../../services/destination.ts";
+import { Destination, observeDestination } from "../../services/destination.ts";
 import {
   catalogCauses,
   noAdaptersCause,
@@ -32,8 +32,15 @@ import {
   type ManagedLinkTarget,
 } from "../../domain/links/managed-link-schema.ts";
 import { compareCodeUnits } from "../../domain/identity/ordering.ts";
-import { docsPendingRemovalsOf } from "../../domain/docs/docs-schema.ts";
-import { docsMountDirectory } from "../docs/docs-resource.ts";
+import {
+  managedMountsOf,
+  mountLink,
+  mountPendingRemovalsOf,
+  owedRemovalsOf,
+  ownerOf,
+} from "../../domain/links/mount-schema.ts";
+import { classifyDestination } from "../links/link-delivery.ts";
+import { filledSlots } from "../slots/extension-slots.ts";
 import {
   reportPendingRemoval,
   type PendingRemoval,
@@ -89,6 +96,7 @@ import {
   type StatusScope,
   type StatusSource,
 } from "../../domain/status/status-schema.ts";
+import { slotProjectOf } from "../extensions/slot-input.ts";
 
 /**
  * What status says about imports: the totals, and each problem that needs a look. A missing
@@ -150,7 +158,7 @@ const statusRoot = (
 
 const statusProject = Effect.fnUntraced(function* (
   inspection: ProjectInspection,
-  docs: State["data"]["projects"][number]["docs"],
+  contributed: Pick<StatusProject, "docsDestination">,
 ): Effect.fn.Return<StatusProject, never, FileSystem.FileSystem | Path.Path> {
   const lifecycle = projectLifecycle(inspection.project);
   const activeRoots = inspection.roots.map((root) => statusRoot(root, "active"));
@@ -166,9 +174,7 @@ const statusProject = Effect.fnUntraced(function* (
             path: inspection.anchor.path,
             status: "unhealthy",
           },
-    ...(docs === undefined || docs.attachments.length === 0
-      ? {}
-      : { docsDestination: docsMountDirectory(docs) }),
+    ...contributed,
     lifecycle,
     name: inspection.project.name,
     roots: [...activeRoots, ...removingRoots].sort((left, right) =>
@@ -266,7 +272,7 @@ const statusNamespace = (
           profile: {
             application,
             issues: retained.issues,
-            delivery: profileDelivery(application, enabledAdapters),
+            delivery: profileDelivery(application, state.data),
           },
         }),
     desired,
@@ -585,14 +591,7 @@ export const statusPartialCauses = (report: StatusReport): ReadonlyArray<Partial
     : []),
   ...report.pendingRemovals.map((pending): PartialCause => ({
     code: "pending-removal",
-    subject: {
-      cause: pending.cause,
-      destinationPath: managedLinkDestinationPath(pending.evidence),
-    },
-  })),
-  ...(report.docsPendingRemovals ?? []).map((pending): PartialCause => ({
-    code: "pending-removal",
-    subject: { cause: pending.cause, destinationPath: pending.evidence.destinationPath },
+    subject: { cause: pending.cause, destinationPath: pending.destinationPath },
   })),
   ...destinationCauses(report.destinations),
   ...(report.sourcesSkills ?? []).flatMap((skill): ReadonlyArray<PartialCause> =>
@@ -647,10 +646,21 @@ export const statusFromSnapshot = Effect.fn("status.statusFromSnapshot")(functio
         (scope._tag === "project" && inspection.project.name === scope.projectName),
     )
     .sort((left, right) => compareCodeUnits(left.project.name, right.project.name));
+  const slots = (yield* filledSlots(state.data.enabledExtensions, "statusProject")).map(
+    ({ owner, fill }) =>
+      (projectName: string) =>
+        state.data.projects
+          .filter((project) => project.name === projectName)
+          .map((project) => fill(slotProjectOf(state, owner, project)))
+          .reduce((fields, more) => ({ ...fields, ...more }), {}),
+  );
   const projects = yield* Effect.forEach(scopedInspections, (inspection) =>
     statusProject(
       inspection,
-      state.data.projects.find((project) => project.name === inspection.project.name)?.docs,
+      slots.reduce<Pick<StatusProject, "docsDestination">>(
+        (fields, statusOf) => ({ ...fields, ...statusOf(inspection.project.name) }),
+        {},
+      ),
     ),
   );
   const scopedProjectRecords = state.data.projects
@@ -725,12 +735,38 @@ export const statusFromSnapshot = Effect.fn("status.statusFromSnapshot")(functio
     userLinks,
     namespaces.flatMap((namespace) => namespace.choices),
   );
-  const docsPendingRemovals = docsPendingRemovalsOf(state.data.links).filter((pending) =>
+  const mountPendingRemovals = mountPendingRemovalsOf(state.data.links).filter((pending) =>
     scopeIncludesTarget(scope, {
       _tag: "project-root",
       canonicalPath: pending.evidence.root,
       projectName: pending.evidence.projectName,
     }),
+  );
+
+  const owed = new Set(mountPendingRemovals.map(({ evidence }) => evidence.destinationPath));
+  const keptMounts = yield* Effect.forEach(
+    managedMountsOf(state.data.links)
+      .filter(
+        (mount) =>
+          state.data.enabledExtensions?.includes(ownerOf(mount)) !== true &&
+          owed.has(mount.destinationPath) === false &&
+          scopeIncludesTarget(scope, {
+            _tag: "project-root",
+            canonicalPath: mount.root,
+            projectName: mount.projectName,
+          }),
+      )
+      .toSorted((left, right) => compareCodeUnits(left.destinationPath, right.destinationPath)),
+    (mount) =>
+      observeDestination(mount.destinationPath).pipe(
+        Effect.flatMap((observed) => classifyDestination(observed, mountLink(mount))),
+        Effect.map((claim) => ({
+          destinationPath: mount.destinationPath,
+          owner: ownerOf(mount),
+          projectName: mount.projectName,
+          state: claim === "linked" || claim === "absent" ? claim : "changed",
+        })),
+      ),
   );
 
   return yield* Schema.decodeUnknownEffect(StatusReportSchema, {
@@ -743,10 +779,13 @@ export const statusFromSnapshot = Effect.fn("status.statusFromSnapshot")(functio
     destinations,
     enabledAdapters: state.data.enabledAdapters,
     imports: statusImports(importsDisplay),
+    ...(keptMounts.length === 0 ? {} : { keptMounts }),
     kind: "skill-status",
     namespaces,
-    pendingRemovals: pendingRemovals.map((pending) => reportPendingRemoval(pending)),
-    ...(docsPendingRemovals.length === 0 ? {} : { docsPendingRemovals }),
+    pendingRemovals: owedRemovalsOf(
+      pendingRemovals.map((pending) => reportPendingRemoval(pending)),
+      mountPendingRemovals,
+    ),
     ...(excludes.length === 0 ? {} : { userLinkedExcludes: excludes }),
     projects,
     ...(sourcesSkillReports.length === 0 ? {} : { sourcesSkills: sourcesSkillReports }),

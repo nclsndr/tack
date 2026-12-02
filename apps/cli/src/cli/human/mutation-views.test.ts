@@ -1,16 +1,15 @@
+import { type DocsProject } from "@tackup/definitions";
 import { describe, expect, it } from "@effect/vitest";
 import { Effect, Record, Schema } from "effect";
 import { SyncApplicationSchema, SyncPlanSchema } from "../../domain/reconciliation/sync-schema.ts";
 import { catalogAddressCandidates } from "../../features/choices/choice.ts";
 import type { SetChoiceResult } from "../../features/choices/choice.ts";
 import type { RegisterProjectResult } from "../../features/projects/project.ts";
-import type { SetEnabledAdaptersResult } from "../../features/reconciliation/agent.ts";
-import { AgentSelectionValidationError } from "../../features/reconciliation/agent.ts";
 import {
   ChoiceProjectNotFoundError,
   ChoiceProjectRemovingError,
 } from "../../features/choices/choice.ts";
-import { DocsError, type DocsProject } from "../../domain/docs/docs-schema.ts";
+import { DocsError } from "@tackup/extension-docs/docs-error";
 import { ProjectRegistrationConflictError } from "../../features/projects/project.ts";
 import {
   SourcePathConflictError,
@@ -22,7 +21,9 @@ import {
 import { StateNotInitializedError } from "../../services/state-store.ts";
 import { SourceAddRequestError } from "../../features/sources/source-scaffold.ts";
 import { outcomeForError } from "../envelope/errors.ts";
-import { appliedAs, appliedOutcome, choiceSetOutcome } from "../envelope/outcomes.ts";
+import { appliedOutcome, choiceSetOutcome, outcomeBuildersOf } from "../envelope/outcomes.ts";
+import { pickExclude, pickInclude } from "../commands/pick.ts";
+import { appliedAs } from "../envelope/outcomes.test-support.ts";
 import {
   expectViewContract,
   flat,
@@ -31,11 +32,12 @@ import {
   styleOf,
   testHome,
 } from "./human.test-support.ts";
-import { mutationViews } from "./mutation-views.ts";
+import { views } from "#test/support/views.ts";
 import { renderDedicated, renderHuman } from "./render.ts";
 import { commandNameOf } from "../commands/index.ts";
 import { createPublicEnvelope, type PublicEnvelope } from "../envelope/public-outcome.ts";
 import { hintsIn, parseHintsIn } from "#test/support/hints.ts";
+import { hostFailureOf } from "#test/support/extension-failures.ts";
 
 /** The catalog the views read their shortest references from: `review` is unique, `reveiw` is not in it. */
 const references = {
@@ -52,7 +54,11 @@ const references = {
   ],
 };
 
-const terminal = { homeDirectory: testHome, references, views: mutationViews } as const;
+const terminal = {
+  homeDirectory: testHome,
+  references,
+  views,
+} as const;
 
 const view = (envelope: PublicEnvelope, width = 80) => renderView(envelope, { ...terminal, width });
 
@@ -64,8 +70,8 @@ const applied = <Tag extends Parameters<typeof appliedAs>[0]>(
   payload: Parameters<ReturnType<typeof appliedAs<Tag>>>[0],
 ) => createPublicEnvelope(commandNameOf(tag), appliedAs(tag)(payload));
 
-const failed = (command: string, error: Parameters<typeof outcomeForError>[0]) =>
-  createPublicEnvelope(command, outcomeForError(error));
+const failed = (command: string, error: Parameters<typeof hostFailureOf>[0]) =>
+  createPublicEnvelope(command, outcomeForError(hostFailureOf(error)));
 
 const registrationId = "00000000-0000-4000-8000-000000000001";
 const sourcePath = "/home/me/code/skills";
@@ -92,7 +98,7 @@ const deliveryOf = (units: Partial<Record<"claude" | "codex", ReadonlyArray<unkn
   return {
     delivery: Schema.decodeUnknownSync(SyncPlanSchema)({
       kind: "sync-plan",
-      docs: [],
+      mounts: [],
       resources: {
         kind: "skill-reconciliation-plan",
         version: 1,
@@ -120,7 +126,7 @@ const deliveryOf = (units: Partial<Record<"claude" | "codex", ReadonlyArray<unkn
     }),
     delivered: Schema.decodeUnknownSync(SyncApplicationSchema)({
       kind: "sync-application",
-      docs: [],
+      mounts: [],
       resources: {
         kind: "skill-reconciliation-application",
         version: 1,
@@ -153,11 +159,11 @@ const sourceAdded = (
     ...extra,
   });
 
-const demoProject = (
+const demoRegistration = (
   alreadyRegistered: boolean,
   handMade: RegisterProjectResult["handMade"] = [],
 ) =>
-  applied("project-add", {
+  ({
     alreadyRegistered,
     project: {
       gitCommonDirectory: "/home/me/code/demo/.git",
@@ -165,7 +171,27 @@ const demoProject = (
       roots: ["/home/me/code/demo", "/home/me/code/demo-wt"],
     },
     handMade,
-  } satisfies RegisterProjectResult);
+  }) satisfies RegisterProjectResult;
+
+/** What `project add --apply` reports: the registration, then the sync that linked `review`. */
+const demoProject = (alreadyRegistered: boolean, handMade?: RegisterProjectResult["handMade"]) =>
+  applied("project-add", {
+    ...demoRegistration(alreadyRegistered, handMade),
+    ...deliveryOf({ claude: [reviewLink("claude")] }),
+  });
+
+/** What a `project add` preview reports, with the `--apply` its route names next. */
+const demoPreview = (alreadyRegistered: boolean, next: ReadonlyArray<ReadonlyArray<string>>) =>
+  createPublicEnvelope("project add", {
+    classification: "success",
+    diagnostics: [],
+    next,
+    plan: {
+      kind: "project-registration-plan",
+      ...demoRegistration(alreadyRegistered),
+      delivery: deliveryOf({ claude: [reviewLink("claude")] }).delivery,
+    },
+  });
 
 const review = { kind: "skill", name: "review", sourceRegistrationId: registrationId } as const;
 const typo = { kind: "skill", name: "reveiw", sourceRegistrationId: registrationId } as const;
@@ -191,7 +217,11 @@ const choiceSet = (
   const tag = decision === "exclude" ? "pick-exclude" : "pick-include";
   return createPublicEnvelope(
     commandNameOf(tag),
-    choiceSetOutcome(tag, result, catalogAddressCandidates(catalog, address)),
+    choiceSetOutcome(
+      outcomeBuildersOf((decision === "exclude" ? pickExclude : pickInclude).payloads),
+      result,
+      catalogAddressCandidates(catalog, address),
+    ),
   );
 };
 
@@ -533,19 +563,39 @@ describe("source relocate", () => {
 });
 
 describe("project add", () => {
-  it.effect("confirms the project, shows anchor and roots and hints at pick include and plan", () =>
+  it.effect(
+    "confirms the project, shows anchor, roots and what it linked, and hints at the catalog",
+    () =>
+      Effect.gen(function* () {
+        const output = view(demoProject(false));
+        expect(lines(output)[0]).toBe("tack project add · demo · ✓ success");
+        expect(lines(output)).toContain("Registered project demo.");
+        expect(lines(output)).toContain("  anchor  ~/code/demo/.git");
+        expect(lines(output)).toContain("  roots   ~/code/demo");
+        expect(lines(output)).toContain("          ~/code/demo-wt");
+        expect(lines(output)).toContain("Linked in this project:");
+        expect(hintsIn(output)).toEqual(["tack catalog"]);
+        expect(yield* parseHintsIn(output)).toEqual(["catalog"]);
+        expect(output).not.toContain("Hand-made");
+      }),
+  );
+
+  it.effect("previews the registration and the links of its sync, and names the --apply", () =>
     Effect.gen(function* () {
-      const output = view(demoProject(false));
-      expect(lines(output)[0]).toBe("tack project add · demo · ✓ success");
-      expect(lines(output)).toContain("Registered project demo.");
-      expect(lines(output)).toContain("  anchor  ~/code/demo/.git");
-      expect(lines(output)).toContain("  roots   ~/code/demo");
-      expect(lines(output)).toContain("          ~/code/demo-wt");
-      expect(hintsIn(output)).toEqual(["tack catalog", "tack sync --project demo"]);
-      expect(yield* parseHintsIn(output)).toEqual(["catalog", "sync"]);
-      expect(output).not.toContain("Hand-made");
+      const output = view(demoPreview(false, [["tack", "project", "add", "demo", "--apply"]]));
+      expect(lines(output)).toContain("Would register project demo. No files or state changed.");
+      expect(lines(output)).toContain("What --apply links in this project:");
+      expect(yield* parseHintsIn(output)).toEqual(["project add"]);
     }),
   );
+
+  it("previews a registered project with no hint when its route names no --apply", () => {
+    const output = view(demoPreview(true, []));
+    expect(lines(output)).toContain(
+      "Project demo is already registered. No files or state changed.",
+    );
+    expect(hintsIn(output)).toEqual([]);
+  });
 
   it("lists the hand-made entries in the agent folders and keeps the same hints", () => {
     const output = view(
@@ -572,29 +622,12 @@ describe("project add", () => {
       "  ~/code/demo-wt/.cursor/commands/ship.md  file · cursor command",
     ]);
     expect(heading).toBeLessThan(shown.indexOf("Next"));
-    expect(hintsIn(output)).toEqual(["tack catalog", "tack sync --project demo"]);
+    expect(hintsIn(output)).toEqual(["tack catalog"]);
   });
 
-  it("says nothing changed for a repeated registration", () => {
-    expect(lines(view(demoProject(true)))).toContain(
-      "Project demo is already registered; nothing changed.",
-    );
+  it("confirms a repeated registration, whose sync still runs", () => {
+    expect(lines(view(demoProject(true)))).toContain("Project demo is already registered.");
   });
-
-  it.effect("shell-quotes project names in hints", () =>
-    Effect.gen(function* () {
-      const envelope = applied("project-add", {
-        alreadyRegistered: false,
-        project: {
-          gitCommonDirectory: "/home/me/code/a/.git",
-          name: "a.b-c_d",
-          roots: ["/home/me/code/a"],
-        },
-        handMade: [],
-      } satisfies RegisterProjectResult);
-      expect(yield* parseHintsIn(view(envelope))).toEqual(["catalog", "sync"]);
-    }),
-  );
 });
 
 describe("pick include", () => {
@@ -674,31 +707,6 @@ describe("pick remove", () => {
       "No choice for skill review exists in the user namespace; nothing changed.",
     );
     expect(hintsIn(output)).toEqual([]);
-  });
-});
-
-describe("adapter enable", () => {
-  const adapters = (result: SetEnabledAdaptersResult) => applied("adapter-enable", result);
-
-  it.effect("confirms the enabled set and hints at a plan that works outside a project", () =>
-    Effect.gen(function* () {
-      const output = view(adapters({ changed: true, enabledAdapters: ["claude", "codex"] }));
-      expect(lines(output)).toContain("Enabled adapters are now claude, codex.");
-      expect(hintsIn(output)).toEqual(["tack sync --all"]);
-      expect(yield* parseHintsIn(output)).toEqual(["sync"]);
-    }),
-  );
-
-  it("says nothing changed when the set already held", () => {
-    const output = view(adapters({ changed: false, enabledAdapters: ["claude"] }));
-    expect(lines(output)).toContain("Enabled adapters are already claude; nothing changed.");
-    expect(hintsIn(output)).toEqual([]);
-  });
-
-  it("names an empty set", () => {
-    expect(lines(view(adapters({ changed: false, enabledAdapters: [] })))).toContain(
-      "Enabled adapters are already none; nothing changed.",
-    );
   });
 });
 
@@ -877,20 +885,6 @@ describe("failures", () => {
     expect(hintsIn(output)).toEqual([]);
   });
 
-  it("an invalid adapter selection renders the diagnostics only", () => {
-    const output = view(
-      failed(
-        "adapter enable",
-        new AgentSelectionValidationError({
-          code: "enabled-adapters-invalid",
-          message: "Adapter IDs must be unique.",
-        }),
-      ),
-    );
-    expect(lines(output)[0]).toBe("tack adapter enable · ✗ invalid-invocation");
-    expect(output).toContain("Adapter IDs must be unique.");
-  });
-
   it.effect("an unavailable docs resource names the catalog", () =>
     Effect.gen(function* () {
       const output = view(
@@ -925,6 +919,7 @@ describe("layout", () => {
     }),
     "pick include": choiceSet(true, typo),
     "project add": applied("project-add", {
+      ...deliveryOf({ claude: [reviewLink("claude")] }),
       alreadyRegistered: false,
       project: {
         gitCommonDirectory: `${longPath}/.git`,
@@ -945,10 +940,6 @@ describe("layout", () => {
       destination: "knowledge/ドキュメント",
       projectName: "demo",
     } satisfies DocsProject),
-    "adapter enable": applied("adapter-enable", {
-      changed: true,
-      enabledAdapters: ["claude", "codex", "cursor"],
-    } satisfies SetEnabledAdaptersResult),
   } as const;
 
   it("holds long and wide-character values to the view contract", () => {
@@ -964,29 +955,21 @@ describe("layout", () => {
 
 describe("undecodable payloads", () => {
   it("returns undefined so the generic view is used", () => {
-    for (const tag of Record.keys(mutationViews)) {
-      const command = commandNameOf(tag);
-      const envelope = createPublicEnvelope(command, appliedOutcome({ unexpected: true }));
-      expect(renderDedicated(envelope, style(), mutationViews)).toBeUndefined();
-      expect(renderHuman(envelope, style())).toContain(`tack ${command}`);
-      const empty = createPublicEnvelope(command, { classification: "success", diagnostics: [] });
-      expect(renderDedicated(empty, style(), mutationViews)).toBeUndefined();
-    }
-  });
-
-  it("registers exactly the immediate mutations", () => {
-    expect(Object.keys(mutationViews).toSorted()).toEqual([
-      "adapter-enable",
-      "docs-attach",
-      "docs-configure",
-      "docs-detach",
-      "pick-exclude",
-      "pick-include",
-      "pick-remove",
+    for (const tag of [
+      "state-init",
       "project-add",
       "source-add",
       "source-relocate",
-      "state-init",
-    ]);
+      "pick-include",
+      "pick-exclude",
+      "pick-remove",
+    ] as const) {
+      const command = commandNameOf(tag);
+      const envelope = createPublicEnvelope(command, appliedOutcome({ unexpected: true }));
+      expect(renderDedicated(envelope, style(), views)).toBeUndefined();
+      expect(renderHuman(envelope, style(), views)).toContain(`tack ${command}`);
+      const empty = createPublicEnvelope(command, { classification: "success", diagnostics: [] });
+      expect(renderDedicated(empty, style(), views)).toBeUndefined();
+    }
   });
 });

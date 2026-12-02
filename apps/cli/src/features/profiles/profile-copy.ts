@@ -1,3 +1,6 @@
+import { type ExtensionId, extensionIds, profileParts } from "@tackup/definitions";
+import { membersByOwner, projectOnlyParts } from "../../domain/profiles/profile-parts.ts";
+import { slotProjectOf } from "../extensions/slot-input.ts";
 import { Yaml } from "../../domain/runtime-neutral.ts";
 import {
   builtinProfileOmissionNote,
@@ -32,7 +35,7 @@ import {
   type ResourceAddress,
   type SelectableAddress,
 } from "../../domain/sources/catalog-schema.ts";
-import { allChoices, docsSettingsFor, withDocsSettings } from "../../domain/state/state-intent.ts";
+import { allChoices, withProjectSlice } from "../../domain/state/state-intent.ts";
 import { withChoice, requireChoiceNamespace } from "../choices/choice.ts";
 import { profileContext } from "./profile-check.ts";
 import { readProfileFile } from "../sources/profile-files.ts";
@@ -190,10 +193,7 @@ export const collectProfileInput = Effect.fnUntraced(function* (
       });
     const addresses: ResourceAddress[] = [
       ...selectedDependencyAddresses(selected.resolution),
-      ...(project?.docs?.attachments ?? []).map((resource) => ({
-        ...resource,
-        kind: "docs" as const,
-      })),
+      ...extensionIds.flatMap((id) => heldMembers(project, id)),
     ];
     for (const address of profileControlledAddresses(catalog, addresses)) {
       const identity = resourceAddressIdentity(address);
@@ -336,13 +336,48 @@ export type ProfileAdoptRequest = {
   readonly cwd: string;
 };
 
+/** The members of one extension's kinds a project holds in its slice. */
+// oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- The parameter ties a part to its own slice.
+const heldMembers = <Id extends ExtensionId>(
+  project: State["data"]["projects"][number] | undefined,
+  id: Id,
+) => profileParts[id].members?.(project?.extensions?.[id]) ?? [];
+
 /** What adoption says about a kind it copies without a managed link; nothing for linked kinds. */
 const adoptionNotes: Readonly<Record<ResourceKind, ((name: string) => string) | undefined>> = {
   skill: undefined,
   command: undefined,
   context: (name) => `Context ${name}: ordinary selection role; no adapter link.`,
-  script: (name) => `Script ${name}: explicit run only; no pick, attachment or execution.`,
-  docs: undefined,
+  script: profileParts.scripts.adoption,
+  docs: profileParts.docs.adoption,
+};
+
+/** The state with members merged into one extension's slice of a project, whether it is on or off. */
+// oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- The parameter ties a part to its own slice.
+const withMergedPart = <Id extends ExtensionId>(
+  state: State,
+  projectName: string,
+  id: Id,
+  members: ReadonlyArray<ResourceAddress>,
+): State => {
+  const { merged } = profileParts[id];
+  return merged === undefined
+    ? state
+    : state.data.projects
+        .filter(({ name }) => name === projectName)
+        .reduce(
+          (latest, project) =>
+            withProjectSlice(
+              latest,
+              projectName,
+              id,
+              merged(
+                slotProjectOf(state, id, project),
+                members.map(({ name, sourceRegistrationId }) => ({ name, sourceRegistrationId })),
+              ),
+            ),
+          state,
+        );
 };
 
 const planAdoption = Effect.fnUntraced(function* (
@@ -389,13 +424,14 @@ const planAdoption = Effect.fnUntraced(function* (
     ).values(),
   ];
   const includes = addresses.filter(isSelectableAddress);
-  const attachments = addresses.filter((address) => address.kind === "docs");
-  if (attachments.length > 0 && request.namespace._tag === "user")
-    findings.push({
-      code: "profile-docs-require-project",
-      message:
-        "Docs require a project attachment. Choose a project before adoption; user-only copy cannot mount them.",
-    });
+  const owned = membersByOwner(addresses).filter(({ members }) => members.length > 0);
+  const attachments = owned.flatMap(({ id, members }) =>
+    profileParts[id].merged === undefined ? [] : members,
+  );
+  if (request.namespace._tag === "user")
+    findings.push(
+      ...projectOnlyParts(addresses).map(({ code, message }) => ({ code, message: message.adopt })),
+    );
   const copied = new Set(includes.map(resourceAddressIdentity));
   const namespaceKey = choiceNamespaceIdentity(request.namespace);
   const choices = allChoices(snapshot.state).filter(
@@ -413,21 +449,10 @@ const planAdoption = Effect.fnUntraced(function* (
   ]);
   if (request.namespace._tag === "project") {
     const projectName = request.namespace.projectName;
-    const settings = docsSettingsFor(state, projectName) ?? { projectName, attachments: [] };
-    state = withDocsSettings(state, {
-      ...settings,
-      attachments: [
-        ...new Map(
-          [
-            ...settings.attachments,
-            ...attachments.map(({ name, sourceRegistrationId }) => ({
-              name,
-              sourceRegistrationId,
-            })),
-          ].map((address) => [`${address.sourceRegistrationId}:${address.name}`, address]),
-        ).values(),
-      ],
-    });
+    state = owned.reduce(
+      (latest, { id, members }) => withMergedPart(latest, projectName, id, members),
+      state,
+    );
   }
   const sync = yield* planSync(
     options,
@@ -435,14 +460,13 @@ const planAdoption = Effect.fnUntraced(function* (
       apply: false,
       cwd: request.cwd,
       includeOptional: false,
-      noDocs: false,
       selector: request.namespace,
     },
     yield* makeCommandSnapshot(state, snapshot),
   );
   const blockers = [
     ...(sync.resources?.causes ?? []).map((cause) => cause.code),
-    ...sync.docs.flatMap((plan) => plan.issues.map((issue) => issue.code)),
+    ...sync.mounts.flatMap((plan) => plan.issues.map((issue) => issue.code)),
   ];
   const notes = [
     ...inventory.findings

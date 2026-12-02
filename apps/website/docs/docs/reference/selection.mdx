@@ -15,17 +15,21 @@ Projects are Git repositories. Registering a project records its Git anchor and 
 non-bare worktree root, so project commands keep a stable name from any directory.
 
 ```sh
-tack project add tack
+tack project add tack                # preview the registration and its links
+tack project add tack --apply
 tack project
 ```
 
-`tack project add` registers at once; there is no preview. It writes no link, and
-`tack project remove` undoes it. It also lists the hand-made entries in the project's agent
-folders: the files, folders and links in the skill and command folders of the enabled agents, in
-every worktree, that Tack has no record of. They are information only. Tack leaves them where they
-are, and one named like a skill Tack links shows up as `hand-made` in `tack status` after a sync.
-`tack project refresh` lists them for the worktrees it adds or brings back. In JSON both are under
-`handMade`.
+`tack project add` previews and writes nothing: the registration it would make, with its anchor
+and roots, and under `Delivery` the links and docs mounts its `--apply` makes, as
+`tack sync --project tack` plans them. `--apply` registers the project, then syncs it. With no
+agent enabled the result is partial with `no-adapters-enabled`, as `tack sync` is. On a project
+registered already, the preview shows what is left to link. `tack project remove` undoes both. It
+also lists the hand-made entries in the project's agent folders: the files, folders and links in
+the skill and command folders of the enabled agents, in every worktree, that Tack has no record
+of. They are information only. Tack leaves them where they are, and one named like a skill Tack
+links shows up as `hand-made` in `tack status` after a sync. `tack project refresh` lists them for
+the worktrees it adds or brings back. In JSON both are under `handMade`.
 
 Pass `--repository-cwd PATH` to register a repository from another directory. Refresh the
 registration after worktrees change:
@@ -132,8 +136,8 @@ catalog never proves absence. `tack catalog --kind KIND` scopes the same report 
 `command`, `context`, `script` or `docs`), keeping only the issues that can concern it.
 `tack catalog` only reports; `tack explore` edits.
 
-The bare read commands `tack source`, `tack project`, `tack pick`, `tack adapter`, `tack docs` and
-`tack script history` also accept `list` and `ls`.
+The bare read commands `tack source`, `tack project`, `tack pick`, `tack adapter`, `tack extension`,
+`tack docs` and `tack script history` also accept `list` and `ls`.
 
 ## The explorer
 
@@ -147,8 +151,10 @@ Inside the window, `d` opens the destination chooser. It lists `Browse only`, th
 source) and "Save selection as profile". `Browse only`, and Esc on the opening chooser, leave the
 window read-only.
 
-In a selection, the explorer stages, previews and applies choices and docs attachments. Each row
-shows whether that destination gets the resource and why:
+In a selection, the explorer stages, previews and applies choices and docs attachments. It checks
+the whole staged batch before its first write, and refuses what `tack pick` refuses, such as a
+project exclude of a resource linked for you, in its preview as well as on apply. Each row shows
+whether that destination gets the resource and why:
 
 | Mark                       | Meaning                                           |
 | -------------------------- | ------------------------------------------------- |

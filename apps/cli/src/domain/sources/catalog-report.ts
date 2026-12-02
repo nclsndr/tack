@@ -1,3 +1,4 @@
+import { ScriptAddressSchema } from "@tackup/definitions";
 import { Schema } from "effect";
 import { CanonicalPathSchema } from "../identity/identity-schema.ts";
 import { ProjectNameSchema } from "../projects/project-schema.ts";
@@ -8,7 +9,6 @@ import {
   DocsAddressSchema,
   ResourceAddressSchema,
   ResourceDependencySchema,
-  ScriptAddressSchema,
   SkillActivationSchema,
   SkillAddressSchema,
   type Catalog,

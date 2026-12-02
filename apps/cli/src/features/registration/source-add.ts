@@ -2,12 +2,7 @@ import { Effect, Path } from "effect";
 import type { SourceCheckReport } from "../../domain/sources/source-check.ts";
 import type { SourceDeclaration } from "../../domain/sources/source-schema.ts";
 import type { DeclaredSourceInspection } from "../../domain/sources/source-inspection.ts";
-import { emptyState, type State } from "../../domain/state/state-schema.ts";
-import {
-  resolveStateDirectory,
-  stateAutoInitializes,
-  type StateOptions,
-} from "../../services/state-store.ts";
+import { stateAutoInitializes, type StateOptions } from "../../services/state-store.ts";
 import { projectRegistrationNext } from "../projects/checkout.ts";
 import {
   applySyncPlan,
@@ -17,11 +12,11 @@ import {
 } from "../reconciliation/sync-command.ts";
 import { withCommandWriter } from "../writer/recovered-writer.ts";
 import {
-  makeCommandSnapshot,
   readInvocationSnapshot,
   stagedCommandSnapshot,
   type CommandSnapshot,
 } from "../snapshot/command-snapshot.ts";
+import { previewBase, type PlannedInitialization } from "./preview-base.ts";
 import { sourceQualifier } from "../sources/resource-reference.ts";
 import { checkSource } from "../sources/source-check.ts";
 import {
@@ -45,12 +40,6 @@ import {
 
 /** The tack.yaml `source add --config` plans for a source without one, with its declaration. */
 type ScaffoldPlan = NonNullable<Effect.Success<ReturnType<typeof planSourceScaffold>>>;
-
-/** The state an `--apply` initializes: the default state directory and the agents it enables. */
-export type PlannedInitialization = {
-  readonly stateDirectory: string;
-  readonly enabledAdapters: ReadonlyArray<string>;
-};
 
 /**
  * What `source add` did or would do:
@@ -106,7 +95,6 @@ const deliveryOf = (cwd: string, sourceRegistrationId: string) => ({
   apply: false,
   cwd,
   includeOptional: false,
-  noDocs: false,
   selector: { _tag: "all" } as const,
   source: sourceRegistrationId,
 });
@@ -153,42 +141,6 @@ const planStagedDelivery = Effect.fnUntraced(function* (
     ),
     registrationId: registration.id,
   } satisfies StagedDelivery;
-});
-
-/** The state a preview's `--apply` would initialize, as plain registration does. */
-const plannedInitialization = Effect.fnUntraced(function* (stateOptions: StateOptions) {
-  const stateDirectory = yield* resolveStateDirectory(stateOptions);
-  const enabledAdapters =
-    stateOptions.initialAdapters === undefined ? [] : [...(yield* stateOptions.initialAdapters)];
-  return { stateDirectory, enabledAdapters } satisfies PlannedInitialization;
-});
-
-/**
- * What a preview reads: the snapshot of the state, or, with no state yet, of the empty state its
- * `--apply` initializes with the agents it would enable. `initialization` is that state, absent when
- * the state exists or would not be initialized.
- */
-const previewBase = Effect.fnUntraced(function* (stateOptions: StateOptions) {
-  const current = yield* readInvocationSnapshot(stateOptions).pipe(
-    Effect.map((snapshot) => ({ snapshot, stateExists: true })),
-    Effect.catchTag("StateNotInitializedError", () =>
-      Effect.succeed({ snapshot: undefined, stateExists: false }),
-    ),
-  );
-  if (current.snapshot !== undefined)
-    return { snapshot: current.snapshot, initialization: undefined, stateExists: true };
-  const initializes = stateAutoInitializes(stateOptions);
-  const initialization = initializes ? yield* plannedInitialization(stateOptions) : undefined;
-  const enabledAdapters =
-    initializes && stateOptions.initialAdapters !== undefined
-      ? [...(yield* stateOptions.initialAdapters)]
-      : [];
-  const state = emptyState();
-  const snapshot = yield* makeCommandSnapshot({
-    ...state,
-    data: { ...state.data, enabledAdapters },
-  } satisfies State);
-  return { snapshot, initialization, stateExists: false };
 });
 
 /**

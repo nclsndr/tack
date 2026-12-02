@@ -162,3 +162,18 @@ it("prints the JSON Schema of the authoring schema, which reads back as built", 
   // A short value stays on one line, so the schema reads without a line per bracket.
   expect(blocks[0]).toContain('"required": ["version","name"],');
 });
+
+it.each([
+  ["docs is off", ["scripts"], false],
+  ["docs is on", ["docs", "scripts"], true],
+] as const)("lists the docs key and its entries only while %s", (_case, enabled, listed) => {
+  const text = tackYamlGuide(enabled);
+  expect(text.includes("| `docs` |"), "key table").toBe(listed);
+  expect(text.includes("### Docs entries"), "entry shape").toBe(listed);
+  expect(text.includes('"docs": [{'), "example").toBe(listed);
+  expect(/\bdocs\b/i.test(text), "any word").toBe(listed);
+  const schema = tackYamlSchemaGuide(enabled);
+  expect(schema.includes('"docs":'), "schema key").toBe(listed);
+  expect(schema.includes('"DocsEntry"'), "schema definition").toBe(listed);
+  expect(schema.includes('"ScriptEntry"'), "a key that stays").toBe(true);
+});

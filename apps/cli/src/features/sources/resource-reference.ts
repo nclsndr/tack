@@ -6,7 +6,7 @@ import { NextCommandsSchema } from "../../domain/hints/next-commands.ts";
 import { generatedSkillRegistrationId } from "../../domain/generated/sources-skill.ts";
 
 /** The command that lists every healthy resource a reference can name. */
-export const inspectCatalog = ["tack", "catalog"];
+const inspectCatalog = ["tack", "catalog"];
 
 /** An operator reference that cannot identify exactly one healthy resource. */
 export class ResourceReferenceError extends Schema.TaggedError<ResourceReferenceError>()(

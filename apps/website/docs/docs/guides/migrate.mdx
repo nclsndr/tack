@@ -119,17 +119,34 @@ export const userLinksOutput = [
 export const projectAddOutput = [
   "tack project add · app · ✓ success",
   "",
-  "Registered project app.",
+  "Would register project app. No files or state changed.",
   "",
   "  anchor  ~/code/app/.git",
   "  roots   ~/code/app",
+  "",
+  "Delivery",
+  "What --apply links in this project:",
+  "",
+  "claude → app · 1 to link, 2 linked for the user",
+  "  create  .claude/skills/tack-sources  skill generated:tack-sources",
+  "  skip    skill pr-review              linked for the user",
+  "  skip    skill standup                linked for the user",
+  "",
+  "cursor → app · 1 to link, 3 linked for the user",
+  "  create  .cursor/skills/              directory",
+  "  create  .cursor/skills/tack-sources  skill generated:tack-sources",
+  "  skip    skill pr-review              linked for the user",
+  "  skip    skill standup                linked for the user",
+  "  skip    command ship                 linked for the user",
+  "",
+  "Sources skills",
+  "  write  tack-sources · project app · missing",
   "",
   "Hand-made, left untouched",
   "  ~/code/app/.claude/skills/app-conventions  folder · claude skill",
   "",
   "Next",
-  "  tack catalog",
-  "  tack sync --project app",
+  "  tack project add app --apply",
 ].join("\n");
 
 export const repoSourceOutput = [
@@ -149,18 +166,14 @@ export const repoSourceOutput = [
   "Delivery",
   "What --apply links for this source in every project and for the user:",
   "",
-  "claude → app · 2 to link",
-  "  create  .claude/skills/                 directory",
+  "claude → app · 1 to link",
   "  create  .claude/skills/app-conventions  skill app:app-conventions",
-  "  create  .claude/skills/tack-sources     skill generated:tack-sources",
   "",
-  "cursor → app · 2 to link",
-  "  create  .cursor/skills/                 directory",
+  "cursor → app · 1 to link",
   "  create  .cursor/skills/app-conventions  skill app:app-conventions",
-  "  create  .cursor/skills/tack-sources     skill generated:tack-sources",
   "",
   "Sources skills",
-  "  write  tack-sources · project app · missing",
+  "  write  tack-sources · project app · stale",
   "",
   "Run the same command again with --apply to write tack.yaml and register the",
   "  source.",
@@ -250,10 +263,13 @@ metadata, as [Write a skill](./write-a-skill#3-choose-who-gets-it) shows.
 
 ## 5. Move a repository's own skill
 
-A skill committed in a repository's `.claude/skills` serves only Claude Code. Registering the
-project lists it, and leaves it where it is:
+A skill committed in a repository's `.claude/skills` serves only Claude Code. The project's preview
+lists it, and leaves it where it is. The skills you picked for yourself reach the project through
+your user folders, so the preview skips them:
 
 <Terminal commands={["tack project add app"]} output={projectAddOutput} />
+
+Run the same command with `--apply` to register the project and make those links.
 
 Make the repository a source of its own. Move the skill to a folder no agent reads, such as
 `.ai/skills`, with Git so its history follows:

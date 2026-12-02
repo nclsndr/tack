@@ -1,3 +1,4 @@
+import { extensionIds } from "../packages/definitions/src/extensions.ts";
 import { cp, mkdir, readdir } from "node:fs/promises";
 import { dirname, isAbsolute, join, resolve, sep } from "node:path";
 import { stateFormat } from "../apps/cli/src/domain/state/state-format.ts";
@@ -60,7 +61,7 @@ run(
 run(
   [
     "build",
-    "./apps/cli/src/platform/execution/worker.ts",
+    "./packages/extension-scripts/src/platform/worker.ts",
     "--outfile",
     join(release, "worker.js"),
     "--target",
@@ -77,9 +78,14 @@ for (const path of [
   ...shippedWorkspaces.map((workspace) => `${workspace}/package.json`),
   "packages/reader/src",
   "packages/core/src",
-  "apps/cli/src/builtins",
+  "packages/definitions/src",
+  "packages/extension-docs/src",
+  "packages/extension-scripts/src",
 ])
-  await copy(path, path === "apps/cli/src/builtins" ? "builtins" : path);
+  await copy(path, path);
+await copy("apps/cli/src/builtins", "builtins");
+for (const id of extensionIds)
+  await copy(`packages/extension-${id}/builtin`, `builtins/extensions/${id}`);
 run(["install", "--production", "--frozen-lockfile"], release);
 await Bun.write(join(release, "state-format.json"), JSON.stringify({ stateFormat }));
 process.stdout.write(`${release}\n`);

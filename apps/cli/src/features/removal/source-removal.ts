@@ -202,14 +202,17 @@ const withoutSourceIntent = (project: StateProject, id: string): StateProject =>
   ...(project.choices === undefined
     ? {}
     : { choices: project.choices.filter((choice) => fromSource(id)(choice.address) === false) }),
-  ...(project.docs === undefined
+  ...(project.extensions?.docs === undefined
     ? {}
     : {
-        docs: {
-          ...project.docs,
-          attachments: project.docs.attachments.filter(
-            (attachment) => fromSource(id)(attachment) === false,
-          ),
+        extensions: {
+          ...project.extensions,
+          docs: {
+            ...project.extensions.docs,
+            attachments: project.extensions.docs.attachments.filter(
+              (attachment) => fromSource(id)(attachment) === false,
+            ),
+          },
         },
       }),
 });

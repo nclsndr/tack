@@ -13,11 +13,11 @@ import {
   managedLinksOf,
   type LinkEvidence,
 } from "../../domain/links/link-record-schema.ts";
-import { docsLink, managedDocsLinksOf } from "../../domain/docs/docs-schema.ts";
+import { mountLink, managedMountsOf } from "../../domain/links/mount-schema.ts";
 import { observeDestination } from "../../services/destination.ts";
 import { deliveryKindOf } from "./link-delivery.ts";
 import { DestinationObservationSchema } from "../../domain/reconciliation/destination-observation-schema.ts";
-import { docsChangeFailures } from "../docs/docs-links.ts";
+import { mountChangeFailures } from "./mount-links.ts";
 import { reconciliationLinkFailureCodes } from "../reconciliation/reconciliation-application.ts";
 import {
   adoptLink,
@@ -77,10 +77,14 @@ const withWorld = <A, E, R>(use: (world: World) => Effect.Effect<A, E, R>) =>
             sourceRegistrationId: registrationId,
             target: { _tag: "project-root", projectName: "demo", canonicalPath: root },
           })
-        : docsLink({
+        : mountLink({
             projectName: "demo",
             root,
-            resource: { sourceRegistrationId: registrationId, name: "guide" },
+            resource: {
+              kind: "docs" as const,
+              sourceRegistrationId: registrationId,
+              name: "guide",
+            },
             destinationPath: path.join(root, ".tack", "docs", registrationId, "guide"),
             sourceDirectoryPath: source,
           });
@@ -381,9 +385,9 @@ it.layer(LiveTestLayer)("one link engine for both delivery kinds", (engine) => {
           yield* withStateCheckpointWriter(world.options, recoverLinkJournal);
           const state = yield* readState(world.options);
           // The agent entry settled; the blocked docs entry is the only one left.
-          expect(state.data.journal?.map((entry) => entry.link.delivery._tag)).toEqual(["docs"]);
+          expect(state.data.journal?.map((entry) => entry.link.delivery._tag)).toEqual(["mount"]);
           expect(managedLinksOf(state.data.links)).toHaveLength(1);
-          expect(managedDocsLinksOf(state.data.links)).toEqual([]);
+          expect(managedMountsOf(state.data.links)).toEqual([]);
 
           // Repairing the parent lets the next writer settle it.
           yield* fileSystem.remove(path.join(world.root, ".tack"));
@@ -610,7 +614,7 @@ it("describes every way a create or remove ends, once for every caller", () => {
     code: "docs-destination-changed",
     message: "The destination changed after planning; retry reconciliation.",
   };
-  expect(docsChangeFailures).toStrictEqual({
+  expect(mountChangeFailures).toStrictEqual({
     "source-changed": {
       code: "docs-source-changed",
       message: "The docs directory changed after planning.",

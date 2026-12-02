@@ -24,7 +24,7 @@ import { stateFormat } from "../../domain/state/state-format.ts";
 import { makeStateStoreService } from "./state.ts";
 import { decodeState, encodeState } from "../../domain/state/state-codec.ts";
 import { agentLink } from "../../domain/links/link-record-schema.ts";
-import { docsLink } from "../../domain/docs/docs-schema.ts";
+import { mountLink } from "../../domain/links/mount-schema.ts";
 import { mutateStateFixture, runtimeFixture, stateOptionsAt } from "#test/support/state-fixture.ts";
 
 it("keeps the pure replacement helper out of the production state module", async () => {
@@ -239,6 +239,28 @@ it.layer(LiveTestLayer)("state", (stateIt) => {
           writtenByNewerTack: true,
         });
 
+        const withProject = yield* encodeState({
+          ...emptyState(),
+          data: {
+            ...emptyState().data,
+            projects: [
+              { name: "demo", gitCommonDirectory: "/app/.git", roots: ["/app"], removingRoots: [] },
+            ],
+          },
+        });
+        const [project] = withProject.data.projects;
+        yield* fileSystem.writeFileString(
+          statePath,
+          JSON.stringify({
+            ...withProject,
+            data: { ...withProject.data, projects: [{ ...project, docs: { attachments: [] } }] },
+          }),
+        );
+        const olderError = yield* Effect.flip(readState(options));
+
+        expect(olderError).toBeInstanceOf(StateCorruptError);
+        expect(olderError).not.toHaveProperty("writtenByNewerTack");
+
         yield* fileSystem.writeFileString(
           statePath,
           JSON.stringify({ ...JSON.parse(validState), extension: {}, data: null }),
@@ -427,7 +449,7 @@ it.layer(LiveTestLayer)("state", (stateIt) => {
           const docsEvidence = {
             projectName: "retired",
             root: "/retired-root",
-            resource: { sourceRegistrationId, name: "guide" },
+            resource: { kind: "docs", sourceRegistrationId, name: "guide" },
             destinationPath: "/retired-root/docs/guide",
             sourceDirectoryPath: "/retired-source/guide",
           } as const;
@@ -446,13 +468,13 @@ it.layer(LiveTestLayer)("state", (stateIt) => {
                 },
               ],
               docsLinks: [docsEvidence],
-              journal: [{ _tag: "remove", link: docsLink(docsEvidence) }],
+              journal: [{ _tag: "remove", link: mountLink(docsEvidence) }],
               docsProjects: [
                 {
                   projectName: "active",
-                  attachments: [docsEvidence.resource],
+                  attachments: [{ sourceRegistrationId, name: "guide" }],
                   destination: "handbook",
-                  defaultWritingResource: docsEvidence.resource,
+                  defaultWritingResource: { sourceRegistrationId, name: "guide" },
                 },
               ],
             },
@@ -476,7 +498,7 @@ it.layer(LiveTestLayer)("state", (stateIt) => {
             encoded.data.links.map(
               (record: { delivery: { _tag: string } }) => record.delivery._tag,
             ),
-          ).toEqual(["agent", "docs"]);
+          ).toEqual(["agent", "mount"]);
           expect(encoded.data.links[0]).toMatchObject({
             destinationPath: agentLink(evidence).destinationPath,
             resource: address,
@@ -484,7 +506,7 @@ it.layer(LiveTestLayer)("state", (stateIt) => {
             removal: { cause: "reset" },
           });
           expect(encoded.data.journal[0]).toMatchObject({ _tag: "remove" });
-          expect(encoded.data.projects[0].docs.attachments[0]).toMatchObject({
+          expect(encoded.data.projects[0].extensions.docs.attachments[0]).toMatchObject({
             writingDefault: true,
           });
           const beforeRead = yield* fileSystem.readFileString(statePath);
@@ -1339,26 +1361,26 @@ it.layer(LiveTestLayer)("state", (stateIt) => {
     ),
   );
 
-  stateIt.effect("keeps state when its run history cannot be deleted", () =>
+  stateIt.effect("keeps state when the extension files cannot be deleted", () =>
     withStateDirectory((stateDirectory) =>
       Effect.gen(function* () {
         const path = yield* Path.Path;
         const options = stateOptionsAt(stateDirectory);
-        const historyPath = path.join(stateDirectory, "history");
+        const folderPath = path.join(stateDirectory, "extensions");
         yield* initializeState(options);
 
         const deletionError = yield* provideTestFileSystem(
           Effect.flip(withStateCheckpointWriter(options, (writer) => writer.deleteState())),
           yield* faultyFileSystem({
             remove: (targetPath) =>
-              targetPath === historyPath ? platformTestError("remove") : undefined,
+              targetPath === folderPath ? platformTestError("remove") : undefined,
           }),
         );
 
         expect(deletionError).toMatchObject({
           _tag: "StateStorageError",
-          operation: "delete run history",
-          path: historyPath,
+          operation: "delete extension files",
+          path: folderPath,
         });
         expect(yield* readState(options)).toEqual(emptyState());
       }),

@@ -1,6 +1,5 @@
 import { choiceNamespaceIdentity, type Choice } from "../../domain/choices/choice-schema.ts";
 import { AgentAdapterIdSchema } from "../../domain/agents/agent-adapter-schema.ts";
-import type { HumanViewRegistry } from "./human-view.ts";
 import { cell, paragraph, table } from "./text.ts";
 import { addressText, factRows, headingLines, namespaceText, plural } from "./view.ts";
 import { entryLines, indented, resultView } from "./inspection-support.ts";
@@ -21,7 +20,8 @@ const groupByNamespace = (choices: ReadonlyArray<Choice>) => {
   return [...groups.values()];
 };
 
-const choiceListView = resultView<"pick-list">(({ choices }, _envelope, style) => {
+/** `tack pick`: the persisted choices, grouped by namespace. */
+export const choiceListView = resultView<"pick-list">(({ choices }, _envelope, style) => {
   const groups = groupByNamespace(choices);
   const [first] = groups;
   return {
@@ -50,7 +50,8 @@ const choiceListView = resultView<"pick-list">(({ choices }, _envelope, style) =
   };
 });
 
-const adapterListView = resultView<"adapter-list">(
+/** Shows `tack adapter`: the enabled adapters and the ones not enabled. */
+export const adapterListView = resultView<"adapter-list">(
   ({ enabledAdapters: enabled }, _envelope, style) => {
     const known = AgentAdapterIdSchema.literals;
     const disabled = known.filter((adapter) => !enabled.includes(adapter));
@@ -81,7 +82,8 @@ const adapterListView = resultView<"adapter-list">(
   },
 );
 
-const profileListView = resultView<"profile-list">(({ profiles }, _envelope, style) => {
+/** `tack profile`: the declared profiles, by reference, with their file and where they apply. */
+export const profileListView = resultView<"profile-list">(({ profiles }, _envelope, style) => {
   const [first] = profiles;
   return {
     scope: plural(profiles.length, "profile"),
@@ -120,10 +122,3 @@ const profileListView = resultView<"profile-list">(({ profiles }, _envelope, sty
         : [commandLine("check", `${first.source.path}/${first.path}`)],
   };
 });
-
-/** Choice, adapter and profile list views. */
-export const listViews = {
-  "pick-list": choiceListView,
-  "adapter-list": adapterListView,
-  "profile-list": profileListView,
-} satisfies HumanViewRegistry;

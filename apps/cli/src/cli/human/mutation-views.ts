@@ -4,10 +4,8 @@ import {
   renderSourceScaffold,
   sourceCheckLines,
 } from "./source-authoring.ts";
-import type { DocsResourceReference } from "../../domain/docs/docs-schema.ts";
 import type { SelectableAddress } from "../../domain/sources/catalog-schema.ts";
 import { ChoiceAddressCandidatesSchema } from "../../features/choices/choice.ts";
-import type { DocsSettingsPayloadSchema } from "../../features/docs/docs.ts";
 import { ProjectRegistrationConflictDetailsSchema } from "../../features/projects/project.ts";
 import type { DeclaredPayload } from "../commands/declarations.ts";
 import type { Invocation } from "../commands/index.ts";
@@ -23,10 +21,9 @@ import {
   headerLines,
   hintLines,
   namespaceText,
-  plural,
   sections,
 } from "./view.ts";
-import type { HumanView, HumanViewRegistry } from "./human-view.ts";
+import type { HumanView } from "./human-view.ts";
 import type { Style } from "./style.ts";
 
 // Diagnostic details are read through the schema of the failure or warning that carries them.
@@ -96,12 +93,6 @@ const addressOperands = (address: SelectableAddress, style: Style) => [
   address.kind,
 ];
 
-const adaptersText = (adapters: ReadonlyArray<string>) =>
-  adapters.length === 0 ? "none" : adapters.join(", ");
-
-const resourceText = (resource: DocsResourceReference, style: Style) =>
-  style.reference({ ...resource, kind: "docs" });
-
 /** A hint naming what the failure's own message tells the operator to run next. */
 const failureHints = (envelope: PublicEnvelope): ReadonlyArray<string> =>
   envelope.diagnostics.flatMap((diagnostic): ReadonlyArray<string> => {
@@ -143,22 +134,30 @@ const failureView = (envelope: PublicEnvelope, style: Style): string => {
  * Builds one mutation view: failures keep header and diagnostics; successes read the decoded
  * `applied` payload, and leave a payload of another shape to the generic view.
  */
-const mutationView =
-  <Tag extends Invocation["_tag"]>(
-    build: (
-      applied: DeclaredPayload<Tag, "applied">,
-      style: Style,
-      envelope: PublicEnvelope,
-    ) => Parts,
-  ): HumanView<Tag> =>
-  (envelope, { applied }, style) => {
+export const mutationViewOf =
+  <P>(build: (applied: P, style: Style, envelope: PublicEnvelope) => Parts) =>
+  (
+    envelope: PublicEnvelope,
+    { applied }: { readonly applied: Option.Option<P> },
+    style: Style,
+  ): string | undefined => {
     if (envelope.status === "failure") return failureView(envelope, style);
     return Option.isSome(applied)
       ? compose(envelope, style, build(applied.value, style, envelope))
       : undefined;
   };
 
-const initView = mutationView<"state-init">((applied, style) => {
+/** {@link mutationViewOf} for one invocation, its payload typed by the invocation's declaration. */
+const mutationView = <Tag extends Invocation["_tag"]>(
+  build: (
+    applied: DeclaredPayload<Tag, "applied">,
+    style: Style,
+    envelope: PublicEnvelope,
+  ) => Parts,
+): HumanView<Tag> => mutationViewOf(build);
+
+/** `tack state init`: the state created or already there. */
+export const stateInitView = mutationView<"state-init">((applied, style) => {
   const directory = style.path(applied.stateDirectory);
   return {
     confirmation: applied.alreadyInitialized
@@ -193,7 +192,8 @@ const sourceRegistrationView = mutationView<"source-add">((applied, style, envel
   };
 });
 
-const sourceRelocateView = mutationView<"source-relocate">((applied, style) => {
+/** `tack source relocate`: the new folder of the source. */
+export const sourceRelocateView = mutationView<"source-relocate">((applied, style) => {
   const path = style.path(applied.registration.canonicalPath);
   const id = applied.registration.id;
   return {
@@ -203,20 +203,51 @@ const sourceRelocateView = mutationView<"source-relocate">((applied, style) => {
   };
 });
 
-const projectAddView = mutationView<"project-add">((applied, style) => {
-  return {
-    scope: applied.project.name,
-    confirmation: applied.alreadyRegistered
-      ? `Project ${applied.project.name} is already registered; nothing changed.`
-      : `Registered project ${applied.project.name}.`,
-    facts: [
-      ["anchor", [style.path(applied.project.gitCommonDirectory)]],
-      ["roots", applied.project.roots.map((root) => style.path(root))],
-    ],
-    after: handMadeLines(applied.handMade, style),
-    hints: [commandLine("catalog"), commandLine("sync", "--project", applied.project.name)],
-  };
-});
+/** The project a `project add` names, its anchor and its roots. */
+const projectFacts = (
+  project: { readonly gitCommonDirectory: string; readonly roots: ReadonlyArray<string> },
+  style: Style,
+): ReadonlyArray<Fact> => [
+  ["anchor", [style.path(project.gitCommonDirectory)]],
+  ["roots", project.roots.map((root) => style.path(root))],
+];
+
+/**
+ * `tack project add`: the project it would register or registered, with its anchor and roots, the
+ * links its sync plans or made, and the hand-made entries in its roots. A preview names its
+ * `--apply`; an application names the catalog to pick from.
+ */
+export const projectAddView: HumanView<"project-add"> = (envelope, payloads, style) => {
+  if (envelope.status === "failure") return failureView(envelope, style);
+  const applied = Option.getOrUndefined(payloads.applied);
+  if (applied !== undefined)
+    return compose(envelope, style, {
+      scope: applied.project.name,
+      confirmation: applied.alreadyRegistered
+        ? `Project ${applied.project.name} is already registered.`
+        : `Registered project ${applied.project.name}.`,
+      facts: projectFacts(applied.project, style),
+      body: deliverySections(applied.delivery, applied.delivered, style, "project"),
+      after: handMadeLines(applied.handMade, style),
+      hints: [commandLine("catalog")],
+    });
+  return Option.match(payloads.plan, {
+    onNone: () => undefined,
+    onSome: (plan) =>
+      compose(envelope, style, {
+        scope: plan.project.name,
+        confirmation: `${
+          plan.alreadyRegistered
+            ? `Project ${plan.project.name} is already registered.`
+            : `Would register project ${plan.project.name}.`
+        } No files or state changed.`,
+        facts: projectFacts(plan.project, style),
+        body: deliverySections(plan.delivery, undefined, style, "project"),
+        after: handMadeLines(plan.handMade, style),
+        hints: envelope.next,
+      }),
+  });
+};
 
 /** The `choice-address-not-in-catalog` warning's candidate addresses, when it carries them. */
 const warnedCandidates = (envelope: PublicEnvelope) =>
@@ -228,7 +259,8 @@ const warnedCandidates = (envelope: PublicEnvelope) =>
     decodeCandidates,
   );
 
-const choiceSetView = mutationView<"pick-include" | "pick-exclude">(
+/** `tack pick include` and `exclude`: the choice saved and what it changes. */
+export const choiceSetView = mutationView<"pick-include" | "pick-exclude">(
   ({ changed, choice }, style, envelope) => {
     const subject = addressText(choice.address, style);
     const where = namespaceText(choice.namespace, "prose");
@@ -267,7 +299,8 @@ const choiceSetView = mutationView<"pick-include" | "pick-exclude">(
   },
 );
 
-const choiceRemoveView = mutationView<"pick-remove">((applied, style) => {
+/** `tack pick remove`: the choice forgotten. */
+export const choiceRemoveView = mutationView<"pick-remove">((applied, style) => {
   const subject = addressText(applied.address, style);
   const where = namespaceText(applied.namespace, "prose");
   return {
@@ -279,83 +312,13 @@ const choiceRemoveView = mutationView<"pick-remove">((applied, style) => {
   };
 });
 
-const adapterSetView = mutationView<"adapter-enable">((applied) => ({
-  confirmation: applied.changed
-    ? `Enabled adapters are now ${adaptersText(applied.enabledAdapters)}.`
-    : `Enabled adapters are already ${adaptersText(applied.enabledAdapters)}; nothing changed.`,
-  // A bare `tack sync` only resolves inside a registered project; `--all` runs from anywhere.
-  hints: applied.changed ? [commandLine("sync", "--all")] : [],
-}));
-
 /** The docs settings the three docs mutations all return, after the change. */
-const docsFacts = (
-  settings: typeof DocsSettingsPayloadSchema.Type,
-  style: Style,
-): ReadonlyArray<Fact> => [
-  [
-    "attached",
-    settings.attachments.length === 0
-      ? ["none"]
-      : settings.attachments.map((resource) => resourceText(resource, style)),
-  ],
-  ["destination", settings.destination === undefined ? [] : [settings.destination]],
-  [
-    "default",
-    settings.defaultWritingResource === undefined
-      ? []
-      : [resourceText(settings.defaultWritingResource, style)],
-  ],
-];
-
-const docsReconcileHint = (projectName: string) =>
-  commandLine("sync", "--no-adapters", "--project", projectName);
-
-// The envelope returns the project's docs settings, not which resource the call named or whether
-// the settings changed, so these confirmations state only what is certain after the call.
-const docsAttachView = mutationView<"docs-attach">((settings, style) => ({
-  scope: settings.projectName,
-  confirmation: `Docs attach saved for project ${settings.projectName}; it has ${plural(settings.attachments.length, "attached resource")}.`,
-  facts: docsFacts(settings, style),
-  hints: [docsReconcileHint(settings.projectName)],
-}));
-
-const docsDetachView = mutationView<"docs-detach">((settings, style) => ({
-  scope: settings.projectName,
-  confirmation: `Docs detach saved for project ${settings.projectName}; ${
-    settings.attachments.length === 0
-      ? "no attached resources remain"
-      : `${plural(settings.attachments.length, "attached resource")} remain${settings.attachments.length === 1 ? "s" : ""}`
-  }.`,
-  facts: docsFacts(settings, style),
-  hints: [docsReconcileHint(settings.projectName)],
-}));
-
-const docsConfigureView = mutationView<"docs-configure">((settings, style) => ({
-  scope: settings.projectName,
-  confirmation: `Docs settings saved for project ${settings.projectName}.`,
-  facts: docsFacts(settings, style),
-}));
-
 /** `source add` plans a scaffold or a registration, then applies a registration. */
-const sourceAddView: HumanView<"source-add"> = (envelope, payloads, style, details) => {
+/** `tack source add`: the registration or `tack.yaml` planned or written. */
+export const sourceAddView: HumanView<"source-add"> = (envelope, payloads, style, details) => {
   const plan = envelope.applied === null ? Option.getOrUndefined(payloads.plan) : undefined;
   if (plan === undefined) return sourceRegistrationView(envelope, payloads, style, details);
   return plan.kind === "source-scaffold"
     ? renderSourceScaffold(envelope, plan, style)
     : renderSourceRegistrationPlan(envelope, plan, style);
 };
-
-/** Dedicated views for the immediate mutations. */
-export const mutationViews = {
-  "adapter-enable": adapterSetView,
-  "pick-remove": choiceRemoveView,
-  "pick-include": choiceSetView,
-  "pick-exclude": choiceSetView,
-  "docs-attach": docsAttachView,
-  "docs-configure": docsConfigureView,
-  "docs-detach": docsDetachView,
-  "state-init": initView,
-  "project-add": projectAddView,
-  "source-add": sourceAddView,
-  "source-relocate": sourceRelocateView,
-} satisfies HumanViewRegistry;

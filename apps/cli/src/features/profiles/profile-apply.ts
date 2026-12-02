@@ -1,3 +1,4 @@
+import { projectOnlyParts } from "../../domain/profiles/profile-parts.ts";
 import { Effect, Schema } from "effect";
 import {
   ResourceAddressSchema,
@@ -8,7 +9,7 @@ import {
   type ProfileApplication,
 } from "../../domain/state/profile-application-schema.ts";
 import { ProfilePlanFindingSchema } from "../../domain/profiles/profile-schema.ts";
-import { DocsLinkApplicationSchema } from "../../domain/docs/docs-schema.ts";
+import { MountApplicationSchema } from "../../domain/links/mount-schema.ts";
 import { ReconciliationApplyResultSchema } from "../../domain/reconciliation/reconciliation-application-schema.ts";
 import {
   profileDelivery,
@@ -85,7 +86,7 @@ export type ProfileApplyPlan = typeof ProfileApplyPlanSchema.Type & { readonly s
  */
 export const ProfileDeliveryApplicationSchema = Schema.Struct({
   resources: ReconciliationApplyResultSchema,
-  docs: Schema.Array(DocsLinkApplicationSchema),
+  mounts: Schema.Array(MountApplicationSchema),
 });
 
 /** A fixed profile application's plan, and what its delivery did once applied. */
@@ -142,15 +143,13 @@ export const planProfileApply = Effect.fnUntraced(function* (
     ],
     targets: boundary.targets,
   };
-  if (
-    request.namespace._tag === "user" &&
-    application.inventory.some((address) => address.kind === "docs")
-  )
-    findings.push({
-      code: "profile-docs-require-project",
-      message:
-        "Docs need a project target. Choose a project or explicitly remove docs from this profile before user application.",
-    });
+  if (request.namespace._tag === "user")
+    findings.push(
+      ...projectOnlyParts(application.inventory).map(({ code, message }) => ({
+        code,
+        message: message.apply,
+      })),
+    );
   if (findings.length > 0)
     return {
       ...base,
@@ -170,7 +169,6 @@ export const planProfileApply = Effect.fnUntraced(function* (
       apply: false,
       cwd: request.cwd,
       includeOptional: false,
-      noDocs: false,
       selector: request.namespace,
     },
     staged,
@@ -192,11 +190,13 @@ export const planProfileApply = Effect.fnUntraced(function* (
           `${conflict._tag}: ${"destinationPath" in conflict ? conflict.destinationPath : unit.target.canonicalPath}`,
       ),
     ]),
-    ...sync.docs.flatMap((plan) =>
-      plan.actions.map((action) => `docs ${action.action}: ${action.evidence.destinationPath}`),
+    ...sync.mounts.flatMap((plan) =>
+      plan.actions.map(
+        (action) => `${plan.owner} ${action.action}: ${action.evidence.destinationPath}`,
+      ),
     ),
   ];
-  const delivery = profileDelivery(application, snapshot.state.data.enabledAdapters);
+  const delivery = profileDelivery(application, snapshot.state.data);
   return {
     ...base,
     direct: inventory.direct,

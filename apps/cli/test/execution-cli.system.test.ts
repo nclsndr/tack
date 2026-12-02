@@ -1,4 +1,5 @@
 import { generatedSkillRegistrationId } from "../src/domain/generated/sources-skill.ts";
+import { historyDirectory } from "@tackup/extension-scripts/platform";
 import { encodeStateFixture } from "#test/support/state-fixture.ts";
 import { spawn } from "node:child_process";
 import {
@@ -13,7 +14,7 @@ import {
   lstat,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { watchFile, unwatchFile } from "node:fs";
 import { Effect, Schema } from "effect";
@@ -24,7 +25,7 @@ import {
   HistoryListPayloadSchema,
   HistoryRecordSchema,
   RunResultSchema,
-} from "../src/domain/execution/execution-schema.ts";
+} from "@tackup/definitions";
 import { builtEntrypoint } from "#test/support/paths.ts";
 import { decodeEnvelope } from "#test/support/envelope.ts";
 import { runTack, tackEnvironment } from "#test/support/tack-process.ts";
@@ -77,7 +78,11 @@ const fixture = async (use: (f: Fixture) => Promise<void>) => {
       join(state, "state.json"),
       encodeStateFixture({
         version: 1,
-        data: { sources: [{ id: crypto.randomUUID(), canonicalPath: source }] },
+        // The fixture runs scripts, so it turns the scripts extension on as an operator does.
+        data: {
+          enabledExtensions: ["scripts"],
+          sources: [{ id: crypto.randomUUID(), canonicalPath: source }],
+        },
       }),
     );
     const run: Fixture["run"] = async (args, input) => {
@@ -168,7 +173,7 @@ describe("operator CLI execution", () => {
     fixture(async (f) => {
       await f.run(["script", "run", "run", "--user", "--input-json", "{}", "--input-stdin"]);
       const [valid] = await listRuns(f);
-      const corrupt = join(f.state, "history", `${crypto.randomUUID()}.json`);
+      const corrupt = join(historyDirectory(f.state), `${crypto.randomUUID()}.json`);
       await writeFile(corrupt, '{"version":1,');
       const partial = await f.run(["script", "history"]);
       expect(partial.code).toBe(1);
@@ -200,7 +205,7 @@ describe("operator CLI execution", () => {
         "script",
         "history",
         "show",
-        corrupt.slice(join(f.state, "history").length + 1, -".json".length),
+        corrupt.slice(historyDirectory(f.state).length + 1, -".json".length),
       ]);
       expect(damaged.envelope).toMatchObject({
         classification: "persistence",
@@ -227,13 +232,10 @@ describe("operator CLI execution", () => {
         ["script", "history", "clear"],
       ]) {
         const refused = await f.run(["--state-dir", typo, ...args]);
+        // Without state no extension is on, so the script commands are refused before any read.
         expect(refused.envelope).toMatchObject({
-          classification: "invalid-configuration",
-          diagnostics: [
-            {
-              message: `Tack state is absent at ${join(typo, "state.json")}. Run \`tack --state-dir ${typo} state init\` to initialize this exact directory.`,
-            },
-          ],
+          classification: "invalid-invocation",
+          diagnostics: [{ code: "extension-disabled" }],
         });
       }
       await expect(access(typo)).rejects.toThrow();
@@ -255,7 +257,7 @@ describe("operator CLI execution", () => {
         expect(run).toMatchObject({ outcome: { code: "success" }, finalization: "complete" });
         expect(run.logs.map((l) => l.content).join("\n")).toContain("captured stdout");
         const retained = JSON.parse(
-          await readFile(join(f.state, "history", `${run.runId}.json`), "utf8"),
+          await readFile(join(historyDirectory(f.state), `${run.runId}.json`), "utf8"),
         );
         expect(retained.result).toEqual(run);
       }),
@@ -467,12 +469,12 @@ it("refuses a run against a mistyped state directory without creating it", () =>
     const typo = join(f.root, "stat");
     const refused = await f.run(["--state-dir", typo, "script", "run", "run", "--user"]);
     expect(refused.code).toBe(2);
+    // Without state no extension is on, so the run is refused before it reads anything.
     expect(refused.envelope).toMatchObject({
-      classification: "invalid-configuration",
-      diagnostics: [{ code: "state-not-initialized" }],
+      classification: "invalid-invocation",
+      diagnostics: [{ code: "extension-disabled" }],
       result: null,
     });
-    expect(refused.envelope.diagnostics[0]?.message).toContain("state init");
     await expect(access(typo)).rejects.toThrow();
   }));
 
@@ -517,8 +519,9 @@ it(
         code: "executed_defect",
         message: "private defect message",
       });
-      await rm(join(f.state, "history"), { recursive: true, force: true });
-      await writeFile(join(f.state, "history"), "blocked history");
+      await rm(historyDirectory(f.state), { recursive: true, force: true });
+      await mkdir(dirname(historyDirectory(f.state)), { recursive: true });
+      await writeFile(historyDirectory(f.state), "blocked history");
       const blocked = await f.run(["script", "run", "run", "--user"]);
       expect(blocked.code).toBe(3);
       expect(decodeRun(blocked.envelope.result)).toMatchObject({
@@ -550,7 +553,7 @@ it(
         expect(result.code, result.stdout).toBe(0);
         const run = decodeRun(result.envelope.result);
         const stored = JSON.parse(
-          await readFile(join(f.state, "history", `${run.runId}.json`), "utf8"),
+          await readFile(join(historyDirectory(f.state), `${run.runId}.json`), "utf8"),
         );
         expect(stored.originalInput).toEqual(input);
       }
@@ -580,7 +583,7 @@ it(
         join(f.source, "scripts/run.ts"),
         `await Bun.write(${JSON.stringify(marker)},"imported");`,
       );
-      const pending = fileReady(join(f.state, "history"));
+      const pending = fileReady(historyDirectory(f.state));
       const child = Bun.spawn(
         [
           process.execPath,
@@ -792,6 +795,7 @@ it("round-trips normalized ownership across CLI restarts, roots, adapters, docs,
         data: {
           ...initial.data,
           enabledAdapters: ["codex", "cursor"],
+          enabledExtensions: ["docs", "scripts"],
           projects: [{ name: "demo", gitCommonDirectory: join(f.root, "git"), roots }],
           choices: [
             {
@@ -822,7 +826,7 @@ it("round-trips normalized ownership across CLI restarts, roots, adapters, docs,
     const sourcesSkillLinks = (links: typeof installed.data.links) =>
       links.filter((link) => link.resource.sourceRegistrationId === generatedSkillRegistrationId);
     const docsLinks = (links: typeof installed.data.links) =>
-      links.filter((link) => link.delivery._tag === "docs");
+      links.filter((link) => link.delivery._tag === "mount");
     // One ledger holds the four agent links, the four links of the project's sources skill and the
     // two docs mounts.
     expect(installed.data.links).toHaveLength(10);
@@ -851,7 +855,7 @@ it("round-trips normalized ownership across CLI restarts, roots, adapters, docs,
     expect(installed.data.links.every((link) => link.removal === undefined)).toBe(true);
     expect(installed.data.projects?.[0]).toMatchObject({
       choices: [{ address: { kind: "skill", name: "review" }, decision: "include" }],
-      docs: { attachments: [{ ...resource, writingDefault: true }] },
+      extensions: { docs: { attachments: [{ ...resource, writingDefault: true }] } },
     });
     expect(docsLinks(installed.data.links)).toHaveLength(2);
     expect(JSON.stringify(installed)).not.toContain('"docsManagedLinks"');

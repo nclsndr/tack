@@ -1,6 +1,8 @@
 import { fakeGit } from "#test/support/fake-git.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
+import { type AnyCommandSpec, commandPathOf } from "@tackup/definitions";
+import { commandSpecs } from "../src/cli/commands/command-specs.ts";
 import { describeTree } from "../src/cli/commands/manifest.ts";
 import { choicesOf, completeTack, valueSourceOf } from "../src/cli/host/completion.ts";
 import { HostEnvironment } from "../src/cli/host/host-environment.ts";
@@ -46,29 +48,52 @@ const fixture = Effect.gen(function* () {
   yield* tack(["state", "init"]);
   yield* tack(["source", "add", team, "--apply"]);
   yield* tack(["source", "add", me, "--apply"]);
-  yield* tack(["project", "add", "workspace", "--repository-cwd", projectRoot]);
+  yield* tack(["project", "add", "workspace", "--repository-cwd", projectRoot, "--apply"]);
   /** The values completion offers for the last word `partial` after `words`, in this state. */
   const complete = (words: ReadonlyArray<string>, partial: string) =>
     completeTack(["--state-dir", stateDirectory, ...words], partial).pipe(
       Effect.map((candidates) => candidates.map((candidate) => candidate.value)),
       Effect.provideService(HostEnvironment, { HOME: root }),
     );
-  return { root, complete };
+  return { root, complete, tack };
 });
 
 it.layer(LiveTestLayer)("tack completion", (completionIt) => {
+  completionIt.effect("offers the script commands only once the state turns scripts on", () =>
+    Effect.gen(function* () {
+      const { complete, tack } = yield* fixture;
+      expect(yield* complete([], "s")).toEqual(["state", "source", "status", "sync"]);
+      expect(yield* complete([], "t")).toEqual([]);
+      yield* tack(["extension", "enable", "scripts"]);
+      expect(yield* complete([], "s")).toEqual(["state", "source", "status", "sync", "script"]);
+      expect(yield* complete([], "t")).toEqual(["types"]);
+    }),
+  );
+
   completionIt.effect("offers the subcommands the grammar declares, with their descriptions", () =>
     Effect.gen(function* () {
-      const { complete } = yield* fixture;
+      const { complete, tack } = yield* fixture;
+      yield* tack(["extension", "enable", "scripts"]);
       const described = yield* completeTack(["source"], "re");
 
-      expect(yield* complete([], "s")).toEqual(["script", "source", "sync", "status", "state"]);
+      expect(yield* complete([], "s")).toEqual(["state", "source", "status", "sync", "script"]);
       expect(yield* complete(["source"], "")).toEqual(["add", "relocate", "remove"]);
       expect(yield* complete(["script", "history"], "")).toEqual(["show", "clear"]);
       expect(described.map((candidate) => candidate.description)).toEqual([
         expect.stringContaining("new directory"),
         expect.stringContaining("Preview removing a registered source"),
       ]);
+    }),
+  );
+
+  completionIt.effect("offers the docs commands only once the state turns docs on", () =>
+    Effect.gen(function* () {
+      const { complete, tack } = yield* fixture;
+      expect(yield* complete([], "do")).toEqual(["doctor"]);
+      expect(yield* complete(["docs"], "")).toEqual([]);
+      yield* tack(["extension", "enable", "docs"]);
+      expect(yield* complete([], "do")).toEqual(["doctor", "docs"]);
+      expect(yield* complete(["docs"], "s")).toEqual(["search", "serve"]);
     }),
   );
 
@@ -109,7 +134,9 @@ it.layer(LiveTestLayer)("tack completion", (completionIt) => {
 
   completionIt.effect("reads projects, sources and references from the state", () =>
     Effect.gen(function* () {
-      const { complete } = yield* fixture;
+      const { complete, tack } = yield* fixture;
+      yield* tack(["extension", "enable", "docs"]);
+      yield* tack(["extension", "enable", "scripts"]);
 
       expect(yield* complete(["sync", "--project"], "w")).toEqual(["workspace"]);
       expect(yield* complete(["project", "remove"], "")).toEqual(["workspace"]);
@@ -160,6 +187,14 @@ it.layer(LiveTestLayer)("tack completion", (completionIt) => {
         ["cline", "copilot", "cursor", "opencode"],
       );
       expect(yield* complete(["adapter", "disable", "claude"], "")).toEqual([]);
+    }),
+  );
+
+  completionIt.effect("offers the extensions Tack knows to enable and disable", () =>
+    Effect.gen(function* () {
+      const { complete } = yield* fixture;
+      expect(yield* complete(["extension", "enable"], "")).toEqual(["docs", "scripts"]);
+      expect(yield* complete(["extension", "disable"], "s")).toEqual(["scripts"]);
     }),
   );
 
@@ -243,6 +278,14 @@ it.layer(LiveTestLayer)("tack completion", (completionIt) => {
       ]);
 
       expect(undeclared).toEqual([]);
+      // A spec declares no operand its grammar does not have.
+      const unknown = commandSpecs.flatMap((spec: AnyCommandSpec) => {
+        const path = commandPathOf(spec.tag, spec.path).join(" ");
+        const node = tree.find(({ grammar }) => grammar.commandPath.join(" ") === path);
+        const names = node?.grammar.arguments.map(({ name }) => name) ?? [];
+        return Object.keys(spec.operands ?? {}).filter((name) => names.includes(name) === false);
+      });
+      expect(unknown).toEqual([]);
     }),
   );
 });

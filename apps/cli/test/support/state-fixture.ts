@@ -1,3 +1,4 @@
+import { type DocsProject } from "@tackup/definitions";
 import { expect } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
 import type { State } from "../../src/domain/state/state-schema.ts";
@@ -8,11 +9,7 @@ import { initializeState, mutateState } from "../../src/services/state-store.ts"
 import type { JournalEntry, StateProject } from "../../src/domain/state/state-schema.ts";
 import type { ReconciliationAction } from "../../src/domain/reconciliation/reconciliation-schema.ts";
 import type { Choice } from "../../src/domain/choices/choice-schema.ts";
-import {
-  docsLink,
-  type DocsManagedLink,
-  type DocsProject,
-} from "../../src/domain/docs/docs-schema.ts";
+import { mountLink, type MountLink } from "../../src/domain/links/mount-schema.ts";
 import { projectRecordView } from "../../src/domain/projects/project-schema.ts";
 import {
   agentLink,
@@ -59,7 +56,7 @@ export type FixtureData = Partial<Omit<State["data"], "projects" | "journal">> &
   /** Owed removals, which merge into the link record of the same destination. */
   readonly pendingRemovals?: ReadonlyArray<PendingRemoval>;
   /** Docs mounts, recorded in the same ledger as agent links. */
-  readonly docsLinks?: ReadonlyArray<DocsManagedLink>;
+  readonly docsLinks?: ReadonlyArray<MountLink>;
   readonly choices?: ReadonlyArray<Choice>;
   readonly docsProjects?: ReadonlyArray<DocsProject>;
   /** An agent action prepared in the journal. */
@@ -67,7 +64,7 @@ export type FixtureData = Partial<Omit<State["data"], "projects" | "journal">> &
   /** A docs mount action prepared in the journal. */
   readonly preparedDocsAction?: {
     readonly action: "create" | "remove";
-    readonly evidence: DocsManagedLink;
+    readonly evidence: MountLink;
   };
   readonly journal?: ReadonlyArray<JournalEntry>;
 };
@@ -115,7 +112,7 @@ const journalFrom = (fixture: FixtureData): ReadonlyArray<JournalEntry> | undefi
   if (fixture.preparedDocsAction !== undefined)
     entries.push({
       _tag: fixture.preparedDocsAction.action,
-      link: docsLink(fixture.preparedDocsAction.evidence),
+      link: mountLink(fixture.preparedDocsAction.evidence),
     });
   return entries.length === 0 ? undefined : entries;
 };
@@ -150,17 +147,22 @@ export const runtimeFixture = (fixture: FlatFixture): State => {
       ...(settings === undefined
         ? {}
         : {
-            docs: {
-              attachments: settings.attachments.map((resource) => ({
-                ...resource,
-                ...(settings.defaultWritingResource !== undefined &&
-                resource.sourceRegistrationId ===
-                  settings.defaultWritingResource.sourceRegistrationId &&
-                resource.name === settings.defaultWritingResource.name
-                  ? { writingDefault: true as const }
-                  : {}),
-              })),
-              ...(settings.destination === undefined ? {} : { destination: settings.destination }),
+            extensions: {
+              ...project.extensions,
+              docs: {
+                attachments: settings.attachments.map((resource) => ({
+                  ...resource,
+                  ...(settings.defaultWritingResource !== undefined &&
+                  resource.sourceRegistrationId ===
+                    settings.defaultWritingResource.sourceRegistrationId &&
+                  resource.name === settings.defaultWritingResource.name
+                    ? { writingDefault: true as const }
+                    : {}),
+                })),
+                ...(settings.destination === undefined
+                  ? {}
+                  : { destination: settings.destination }),
+              },
             },
           }),
     };
@@ -178,7 +180,7 @@ export const runtimeFixture = (fixture: FlatFixture): State => {
             agentLinks ?? managedLinksOf(links ?? []),
             pendingRemovals ?? pendingRemovalsOf(links ?? []),
           ),
-          ...(links ?? []).filter((record) => record.delivery._tag === "docs"),
+          ...(links ?? []).filter((record) => record.delivery._tag === "mount"),
         ];
   return {
     format: fixture.format ?? stateFormat,
@@ -191,7 +193,7 @@ export const runtimeFixture = (fixture: FlatFixture): State => {
       ...(journal === undefined ? {} : { journal }),
       links: canonicalLinkOrder([
         ...agentRecords,
-        ...(docsLinks ?? []).map((evidence) => docsLink(evidence)),
+        ...(docsLinks ?? []).map((evidence) => mountLink(evidence)),
       ]),
     },
   };

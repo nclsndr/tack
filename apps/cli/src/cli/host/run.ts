@@ -1,4 +1,4 @@
-import { Effect, Exit, FileSystem, Path, Predicate, Schema, Stdio, Stream } from "effect";
+import { Context, Effect, Exit, FileSystem, Path, Predicate, Schema, Stdio, Stream } from "effect";
 import { agentsFoundIn } from "../../features/setup/machine-init.ts";
 import { commandLine } from "../envelope/command-line.ts";
 import {
@@ -9,6 +9,8 @@ import {
   unknownCommandName,
 } from "../commands/index.ts";
 import { hostStateOptions } from "./host-state-options.ts";
+import { readEnabledExtensions } from "./enabled-extensions.ts";
+import { EnabledExtensions } from "../commands/enabled-extensions.ts";
 import { InvocationSnapshot, makeSnapshotCell } from "../../features/snapshot/command-snapshot.ts";
 import { loadReferenceIndex } from "../human/reference-index.ts";
 import { nextCommandsOf, renderHuman } from "../human/render.ts";
@@ -41,7 +43,13 @@ import {
   renderPublicEnvelope,
   type PublicEnvelope,
 } from "../envelope/public-outcome.ts";
-import { PublicExit, type Route, routes } from "../routes/index.ts";
+import { assembled, PublicExit, type Route } from "../routes/index.ts";
+import { loadExtension } from "../envelope/loaded-extensions.ts";
+import { commandOwnerOf } from "../commands/command-specs.ts";
+import { extensionIds } from "@tackup/definitions";
+import type { HumanViews } from "../human/human-view.ts";
+import { ExtensionModules } from "../../services/extension-modules.ts";
+import { ExtensionContributions } from "../../features/slots/extension-slots.ts";
 
 const redactedCommandName = (candidate: unknown) =>
   Predicate.isObject(candidate) && isCommandName(candidate["command"])
@@ -70,21 +78,13 @@ export const validatePublicEnvelope = (candidate: unknown) =>
     ),
   );
 
-/** Reads the route for one tag while keeping the route's invocation type tied to that tag. */
-const routeFor = <K extends Invocation["_tag"]>(
-  tag: K,
-): Route<Extract<Invocation, { readonly _tag: K }>> => routes[tag];
-
+/** The state options of a route that reads state, with the home when its invocation needs it. */
 const resolveStateOptions = Effect.fnUntraced(function* (
-  route: Route<Invocation>,
-  invocation: Invocation,
+  needsHome: boolean,
   stateDirectory: string | undefined,
   observer: StateObserver,
 ) {
-  const options = yield* hostStateOptions(
-    stateDirectory,
-    typeof route.needsHome === "function" ? route.needsHome(invocation) : route.needsHome,
-  );
+  const options = yield* hostStateOptions(stateDirectory, needsHome);
   const home = options.homeDirectory;
   if (home === undefined || stateAutoInitializes(options) === false)
     return { ...options, observer } satisfies StateOptions;
@@ -124,6 +124,8 @@ type Output = {
   readonly details: boolean;
   /** Where the invocation read its state; absent when it ran without state. */
   readonly stateOptions?: StateOptions;
+  /** The text view of every invocation of the core and the loaded extensions. */
+  readonly views: HumanViews;
 };
 
 const render = Effect.fnUntraced(function* (envelope: PublicEnvelope, output: Output) {
@@ -140,7 +142,7 @@ const render = Effect.fnUntraced(function* (envelope: PublicEnvelope, output: Ou
       ? Effect.succeed(undefined)
       : loadReferenceIndex(envelope, output.stateOptions);
   if (output.format !== "json") {
-    const text = renderHuman(envelope, styleWith(yield* loadReferences()), undefined, {
+    const text = renderHuman(envelope, styleWith(yield* loadReferences()), output.views, {
       details: output.details,
     });
     yield* Stream.succeed(text).pipe(Stream.run(stdio.stdout()));
@@ -161,13 +163,22 @@ const render = Effect.fnUntraced(function* (envelope: PublicEnvelope, output: Ou
       return unlabeled.source(registrationId);
     },
   };
-  const firstTry = nextCommandsOf(envelope, probe);
+  const firstTry = nextCommandsOf(envelope, probe, output.views);
   const next = namesResource
-    ? nextCommandsOf(envelope, styleWith(yield* loadReferences()))
+    ? nextCommandsOf(envelope, styleWith(yield* loadReferences()), output.views)
     : firstTry;
   const text = `${renderPublicEnvelope({ ...envelope, next })}\n`;
   yield* Stream.succeed(text).pipe(Stream.run(stdio.stdout()));
 });
+
+/** The routes and views of the core's own commands. */
+const coreCommandsAssembled = assembled([]);
+
+/** The route for one tag, its invocation type tied to that tag. */
+const routeFor = <K extends Invocation["_tag"]>(
+  routes: ReturnType<typeof assembled>["routes"],
+  tag: K,
+): Route<Extract<Invocation, { readonly _tag: K }>> => routes[tag];
 
 /** Runs one invocation through the shared host boundary. */
 export const runCli = Effect.fnUntraced(function* () {
@@ -175,7 +186,18 @@ export const runCli = Effect.fnUntraced(function* () {
   // rendering share one decoded document, and a write outdates it.
   const snapshotCell = makeSnapshotCell();
   const noticeCollector = makeStateNoticeCollector(snapshotCell.invalidate);
-  return yield* Effect.uninterruptibleMask((restore) =>
+  // The grammar, help and completion hold the commands of the extensions enabled on this machine.
+  const enabled = yield* readEnabledExtensions(yield* (yield* Stdio.Stdio).args);
+  // An extension's slots load with its package, the first time a command calls one it fills.
+  const modules = yield* ExtensionModules;
+  const contributions = extensionIds.map((id) => ({
+    id,
+    load: loadExtension(id).pipe(
+      Effect.map((extension) => extension.slots),
+      Effect.provideService(ExtensionModules, modules),
+    ),
+  }));
+  const run = Effect.uninterruptibleMask((restore) =>
     Effect.gen(function* () {
       const stdio = yield* Stdio.Stdio;
       const args = yield* stdio.args;
@@ -184,6 +206,7 @@ export const runCli = Effect.fnUntraced(function* () {
         format: resolveOutputFormat(jsonRequestInArguments(args)).format,
         terminal,
         details: false,
+        views: coreCommandsAssembled.views,
       };
       const envelope = yield* parseInvocation(args).pipe(
         Effect.matchEffect({
@@ -198,7 +221,14 @@ export const runCli = Effect.fnUntraced(function* () {
                 };
                 const tag = invocation._tag;
                 const command = commandNameOf(tag);
-                const route: Route<Invocation> = routeFor(tag);
+                // A command of an extension loads the extension, with its routes and views.
+                const owner = commandOwnerOf(tag);
+                const { routes, views } =
+                  owner === "core"
+                    ? coreCommandsAssembled
+                    : assembled([yield* loadExtension(owner)]);
+                output = { ...output, views };
+                const route: Route<Invocation> = routeFor(routes, tag);
                 const stateOptions: Effect.Effect<
                   StateOptions,
                   HostConfigurationError,
@@ -206,7 +236,11 @@ export const runCli = Effect.fnUntraced(function* () {
                 > =
                   route.stateless === true
                     ? Effect.succeed({})
-                    : resolveStateOptions(route, invocation, stateDirectory, noticeCollector.sink);
+                    : resolveStateOptions(
+                        route.needsHome(invocation),
+                        stateDirectory,
+                        noticeCollector.sink,
+                      );
                 const operation = stateOptions.pipe(
                   Effect.tap((options) => {
                     if (route.stateless !== true) output = { ...output, stateOptions: options };
@@ -264,5 +298,13 @@ export const runCli = Effect.fnUntraced(function* () {
       }
       return undefined;
     }),
-  ).pipe(Effect.provideService(InvocationSnapshot, snapshotCell));
+  ).pipe(
+    Effect.provideService(InvocationSnapshot, snapshotCell),
+    Effect.provideService(EnabledExtensions, enabled),
+    Effect.provideService(ExtensionContributions, contributions),
+  );
+  // The run's own services win, so a host can replace one of an extension's.
+  return yield* Effect.updateContext(run, (context: Context.Context<Effect.Services<typeof run>>) =>
+    Context.merge(modules.services, context),
+  );
 });

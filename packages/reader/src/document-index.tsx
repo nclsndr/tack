@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { z } from "zod";
+import { Result, Schema } from "effect";
 import {
   documentAge,
   documentDate,
@@ -14,16 +14,18 @@ import type { ReaderDocument } from "./types.ts";
 import { ReaderLink } from "./link.tsx";
 import { resourceIdentity, resourceLabel } from "./resource.ts";
 
-type IndexState = z.infer<typeof storedState>;
+type IndexState = { open: string[]; archive: boolean };
 
-const storedState = z.object({ open: z.array(z.string()), archive: z.boolean() });
+const decodeStoredState = Schema.decodeUnknownResult(
+  Schema.Struct({ open: Schema.mutable(Schema.Array(Schema.String)), archive: Schema.Boolean }),
+);
 const closedState: IndexState = { open: [], archive: false };
 const folderCount = "font-mono text-xs leading-5 font-medium text-muted tabular-nums";
 
 function readState(key: string): IndexState {
   try {
-    const parsed = storedState.safeParse(JSON.parse(window.localStorage.getItem(key) ?? "null"));
-    return parsed.success === true ? parsed.data : closedState;
+    const parsed = decodeStoredState(JSON.parse(window.localStorage.getItem(key) ?? "null"));
+    return Result.isSuccess(parsed) === true ? parsed.success : closedState;
   } catch {
     return closedState;
   }

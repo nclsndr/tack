@@ -6,6 +6,8 @@ import { decodeEnvelope } from "#test/support/envelope.ts";
 import { type TerminalContextShape } from "../src/cli/human/terminal-context.ts";
 import { displayWidth } from "../src/cli/human/text.ts";
 import { runHost } from "#test/support/host-runner.ts";
+import { stateOptionsAt } from "#test/support/state-fixture.ts";
+import { enableAdapters } from "../src/features/reconciliation/agent.test-support.ts";
 
 const interactive: TerminalContextShape = {
   columns: 80,
@@ -46,11 +48,26 @@ const prepare = Effect.fnUntraced(function* (prefix: string) {
   for (const setup of [
     ["state", "init"],
     ["source", "add", source, "--apply"],
-    ["project", "add", "demo", "--repository-cwd", project],
-    ["adapter", "enable", "claude"],
-    ["pick", "include", "review", "--project", "demo"],
   ])
     expect((yield* run(setup)).exit).toMatchObject({ _tag: "Success" });
+  // No agent is enabled yet, so the sync of the project links nothing and says so.
+  const added = yield* run([
+    "--json",
+    "project",
+    "add",
+    "demo",
+    "--repository-cwd",
+    project,
+    "--apply",
+  ]);
+  expect(decodeEnvelope(added.stdout)).toMatchObject({
+    status: "partial",
+    diagnostics: [{ code: "no-adapters-enabled" }],
+  });
+  expect((yield* run(["pick", "include", "review", "--project", "demo"])).exit).toMatchObject({
+    _tag: "Success",
+  });
+  yield* enableAdapters(stateOptionsAt(state, home), ["claude"]);
   return { fileSystem, path, project, run, state };
 });
 

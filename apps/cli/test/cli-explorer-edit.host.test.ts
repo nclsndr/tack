@@ -15,7 +15,7 @@ import { initialExplorerState, pendingChanges, stepExplorer } from "../src/cli/e
 import { exploreSelection } from "../src/cli/routes/explore.ts";
 import { TerminalContext } from "../src/cli/human/terminal-context.ts";
 import { Git } from "../src/services/git.ts";
-import { enableAdapters } from "../src/features/reconciliation/agent.ts";
+import { enableAdapters } from "../src/features/reconciliation/agent.test-support.ts";
 import type { RouteServices } from "../src/cli/envelope/route-services.ts";
 import { loadExplorer, makeExplorerEditor } from "../src/cli/explorer/editor.ts";
 import { Source, makeSourceService, registerSource } from "../src/features/sources/source.ts";
@@ -57,7 +57,7 @@ it("previews staged state in memory without touching the snapshot", () => {
     "i",
   );
   const snapshot = emptyState();
-  const staged = stagedState(snapshot, user, pendingChanges(editing));
+  const staged = stagedState(snapshot, user, pendingChanges(editing), []);
   expect(staged.data.userChoices).toEqual([
     { address: { kind: "skill", name: "review", sourceRegistrationId }, decision: "include" },
   ]);
@@ -371,6 +371,7 @@ const withWorkspace = Effect.fnUntraced(function* () {
     ...state,
     data: {
       ...state.data,
+      enabledExtensions: ["docs"],
       projects: [{ name: "demo", gitCommonDirectory: path.join(root, "git"), roots: [project] }],
     },
   }));
@@ -599,11 +600,11 @@ it.layer(LiveTestLayer)("explore write sessions", (test) => {
           decision: "include",
         },
       ]);
-      expect(state.data.projects[0]?.docs?.attachments).toHaveLength(1);
+      expect(state.data.projects[0]?.extensions?.docs?.attachments).toHaveLength(1);
       expect(state.data.userChoices).toEqual([]);
       expect(yield* fs.exists(projectLink)).toBe(true);
       const mount =
-        state.data.links.find((link) => link.delivery._tag === "docs")?.destinationPath ?? "";
+        state.data.links.find((link) => link.delivery._tag === "mount")?.destinationPath ?? "";
       expect(mount.startsWith(path.join(project, ".tack", "docs"))).toBe(true);
       expect(yield* fs.exists(mount)).toBe(true);
     }),
@@ -721,7 +722,9 @@ it.each([user, projectNamespace])(
         "Built-in skills are managed by the release and cannot be changed here.",
       );
       expect(pendingChanges(refused)).toEqual([]);
-      expect(stagedState(emptyState(), namespace, pendingChanges(refused))).toEqual(emptyState());
+      expect(stagedState(emptyState(), namespace, pendingChanges(refused), [])).toEqual(
+        emptyState(),
+      );
       expect(press(refused, "c").edit?.notice).toBe("Nothing is staged.");
     }
     const frame = renderExplorerFrame(

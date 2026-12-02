@@ -64,6 +64,13 @@ describe("tree fences", () => {
     expect(element?.children).toEqual([]);
   });
 
+  it("keeps a wrapper's spread attribute, which names no attribute the fence could fill", () => {
+    const wrapped = `<FileTree {...shared}>\n\n${fence}\n</FileTree>\n`;
+    const element = fileTrees(treeFences(mdx.parse(wrapped)))[0];
+    expect(element?.attributes[0]?.type).toBe("mdxJsxExpressionAttribute");
+    expect(Object.keys(props(element))).toEqual(["id", "title", "source"]);
+  });
+
   it("turns a fence built without a source position into a FileTree without one", () => {
     const built: Root = {
       type: "root",

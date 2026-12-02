@@ -4,8 +4,9 @@ import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { renderHuman } from "../human/render.ts";
 import { makeStyle } from "../human/style.ts";
 import { createPublicEnvelope, type PublicOutcome } from "../envelope/public-outcome.ts";
+import { outcomeForError } from "../envelope/errors.ts";
 import { routeOutcome } from "./route.test-support.ts";
-import { typesRoutes } from "./types.ts";
+import { routes, views } from "#test/support/views.ts";
 
 const style = makeStyle({ color: false, width: 100, homeDirectory: "/nowhere" });
 const options = { homeDirectory: "/nowhere" };
@@ -17,9 +18,9 @@ it.layer(LiveTestLayer)("types route", (test) => {
     const root = yield* fs.realPath(yield* fs.makeTempDirectoryScoped({ prefix: "tack-types-" }));
     yield* fs.writeFileString(path.join(root, "tack.yaml"), "version: 1\n");
     const types = (apply: boolean, at = root) =>
-      routeOutcome(typesRoutes.types.run({ _tag: "types", path: at, apply }, options));
+      routeOutcome(routes.types.run({ _tag: "types", path: at, apply }, options));
     const render = (outcome: PublicOutcome) =>
-      renderHuman(createPublicEnvelope("types", outcome), style);
+      renderHuman(createPublicEnvelope("types", outcome), style, views);
     return { fs, path, root, types, render };
   });
 
@@ -72,7 +73,7 @@ it.layer(LiveTestLayer)("types route", (test) => {
   test.effect("refuses a folder that is not a source", () =>
     Effect.gen(function* () {
       const { path, root, types, render } = yield* scene;
-      const outcome = yield* types(true, path.join(root, "missing"));
+      const outcome = outcomeForError(yield* Effect.flip(types(true, path.join(root, "missing"))));
       expect(outcome).toMatchObject({
         classification: "invalid-configuration",
         diagnostics: [{ code: "types-not-a-source" }],

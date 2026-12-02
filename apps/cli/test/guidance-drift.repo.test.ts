@@ -3,6 +3,7 @@ import { join, relative, resolve } from "node:path";
 import { expect, it } from "vitest";
 import { describeDrift, scanGuidance } from "../../../scripts/guidance-drift.ts";
 import { readContracts } from "#test/support/contracts.ts";
+import { extensionBuiltIns } from "#test/support/paths.ts";
 
 const repository = resolve(import.meta.dirname, "../../..");
 
@@ -31,8 +32,8 @@ const guidance = [
     relative(repository, path),
   ),
   ...markdownUnder(join(repository, ".ai/skills")).map((path) => relative(repository, path)),
-  ...markdownUnder(join(repository, "apps/cli/src/builtins")).map((path) =>
-    relative(repository, path),
+  ...[join(repository, "apps/cli/src/builtins"), ...extensionBuiltIns].flatMap((directory) =>
+    markdownUnder(directory).map((path) => relative(repository, path)),
   ),
 ];
 

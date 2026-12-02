@@ -8,6 +8,7 @@ import { StatusPayloadSchema } from "../src/domain/status/status-schema.ts";
 import { expectPartial, expectSuccess } from "#test/support/envelope.ts";
 import { hostTack, withTackWorld } from "#test/support/tack-world.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
+import { enableAdapters } from "../src/features/reconciliation/agent.test-support.ts";
 
 const reconciliationPlan = (payload: unknown) => {
   const combined = Schema.decodeUnknownSync(SyncPlanSchema)(payload);
@@ -36,10 +37,8 @@ it.layer(LiveTestLayer)("Claude Code adapter", (claudeIt) => {
             path.join(root, directory, "skills", "valid"),
           );
 
-          expectSuccess(yield* hostTack(fixture, ["adapter", "enable", "codex", "cursor"]));
-          expectSuccess(
-            yield* hostTack(fixture, ["adapter", "enable", "cursor", "claude", "codex"]),
-          );
+          yield* enableAdapters(fixture.options, ["codex", "cursor"]);
+          yield* enableAdapters(fixture.options, ["cursor", "claude", "codex"]);
           expect(expectSuccess(yield* hostTack(fixture, ["adapter", "list"])).result).toEqual({
             kind: "adapters",
             enabledAdapters: allAdapters,
@@ -155,7 +154,7 @@ it.layer(LiveTestLayer)("Claude Code adapter", (claudeIt) => {
         const destination = path.join(fixture.homeDirectory, ".claude", "skills", "valid");
         yield* fileSystem.makeDirectory(path.dirname(destination), { recursive: true });
         yield* fileSystem.writeFileString(destination, "operator-owned\n");
-        expectSuccess(yield* hostTack(fixture, ["adapter", "enable", "claude"]));
+        yield* enableAdapters(fixture.options, ["claude"]);
         for (const args of [["pick", "include", "valid", "--user"]]) {
           expectSuccess(yield* hostTack(fixture, args));
         }
@@ -179,7 +178,7 @@ it.layer(LiveTestLayer)("Claude Code adapter", (claudeIt) => {
         const fileSystem = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
         const skills = path.join(fixture.primaryRoot, ".claude", "skills");
-        expectSuccess(yield* hostTack(fixture, ["adapter", "enable", "claude"]));
+        yield* enableAdapters(fixture.options, ["claude"]);
         yield* fileSystem.makeDirectory(skills, { recursive: true });
         yield* Effect.acquireRelease(fileSystem.chmod(skills, 0o555), () =>
           Effect.orDie(fileSystem.chmod(skills, 0o755)),

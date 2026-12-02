@@ -1,20 +1,27 @@
 import { readFile } from "node:fs/promises";
-import { z } from "zod";
+import { Schema } from "effect";
 import { formatCopy, sourceVersion } from "./source.ts";
 import type { ReaderDocument, ReaderDocumentResource, ReaderResourceIssue } from "./types.ts";
 
-const resource = z.strictObject({
-  sourceRegistrationId: z.string(),
-  name: z.string(),
-  sourcePath: z.string(),
+const resource = Schema.Struct({
+  sourceRegistrationId: Schema.String,
+  name: Schema.String,
+  sourcePath: Schema.String,
 });
-const copyRequest = z.strictObject({
-  blocks: z.array(z.strictObject({ id: z.string(), version: z.string() })).min(1),
-  readable: z.string().optional(),
-  mode: z.enum(["readable", "raw", "reference"]).optional(),
-  state: z.record(z.string(), z.unknown()).optional(),
-  includeImplementations: z.boolean().optional(),
-  resource: resource.optional(),
+const copyRequest = Schema.Struct({
+  blocks: Schema.Array(Schema.Struct({ id: Schema.String, version: Schema.String })).check(
+    Schema.isMinLength(1),
+  ),
+  readable: Schema.optional(Schema.String),
+  mode: Schema.optional(Schema.Literals(["readable", "raw", "reference"])),
+  state: Schema.optional(Schema.Record(Schema.String, Schema.Unknown)),
+  includeImplementations: Schema.optional(Schema.Boolean),
+  resource: Schema.optional(resource),
+});
+/** Every object of a copy request is strict: an unknown key refuses the request. */
+const decodeCopyRequest = Schema.decodeUnknownSync(copyRequest, {
+  errors: "all",
+  onExcessProperty: "error",
 });
 
 function sameResource(left: ReaderDocumentResource | undefined, right: ReaderDocumentResource) {
@@ -27,7 +34,7 @@ function sameResource(left: ReaderDocumentResource | undefined, right: ReaderDoc
 
 /** Refuses stale rendered blocks before formatting a prompt from newly saved source. */
 export async function copyFromCorpus(documents: ReaderDocument[], input: unknown): Promise<string> {
-  const request = copyRequest.parse(input);
+  const request = decodeCopyRequest(input);
   const selectedResource = request.resource;
   const selected = request.blocks.map((reference) => {
     const documentsWithBlock = documents.filter((document) =>

@@ -14,19 +14,21 @@
         "removingRoots": [
           "/work/alpha-old"
         ],
-        "docs": {
-          "attachments": [
-            {
-              "sourceRegistrationId": "7d3f1c2a-9b4e-4f6a-8c1d-2e5b6a7c8d9e",
-              "name": "guide"
-            },
-            {
-              "sourceRegistrationId": "7d3f1c2a-9b4e-4f6a-8c1d-2e5b6a7c8d9e",
-              "name": "handbook",
-              "writingDefault": true
-            }
-          ],
-          "destination": "manual/docs"
+        "extensions": {
+          "docs": {
+            "attachments": [
+              {
+                "sourceRegistrationId": "7d3f1c2a-9b4e-4f6a-8c1d-2e5b6a7c8d9e",
+                "name": "guide"
+              },
+              {
+                "sourceRegistrationId": "7d3f1c2a-9b4e-4f6a-8c1d-2e5b6a7c8d9e",
+                "name": "handbook",
+                "writingDefault": true
+              }
+            ],
+            "destination": "manual/docs"
+          }
         }
       },
       {
@@ -37,13 +39,15 @@
           "/work/omega"
         ],
         "removalIntent": "project",
-        "docs": {
-          "attachments": [
-            {
-              "sourceRegistrationId": "7d3f1c2a-9b4e-4f6a-8c1d-2e5b6a7c8d9e",
-              "name": "handbook"
-            }
-          ]
+        "extensions": {
+          "docs": {
+            "attachments": [
+              {
+                "sourceRegistrationId": "7d3f1c2a-9b4e-4f6a-8c1d-2e5b6a7c8d9e",
+                "name": "handbook"
+              }
+            ]
+          }
         }
       },
       {

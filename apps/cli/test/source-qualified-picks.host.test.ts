@@ -158,14 +158,15 @@ describe("release-owned picks", () => {
     const repository = join(root, "demo");
     mkdirSync(repository);
     await git(repository, ["init", "--quiet"]);
-    expect((await run(["project", "add", "demo", "--repository-cwd", repository])).exitCode).toBe(
-      0,
-    );
+    // No agent is enabled, so the sync of the project links nothing and the run is partial.
+    expect(
+      (await run(["project", "add", "demo", "--repository-cwd", repository, "--apply"])).exitCode,
+    ).toBe(1);
     const before = readFileSync(statePath, "utf8");
     const references = [
       "use-tack",
       "tack:manage-tack-sources",
-      "98a032d9-b6da-4f82-89ed-782fcd821af6:write-reader-figures",
+      "98a032d9-b6da-4f82-89ed-782fcd821af6:prepare-tack-checkout",
       "98a032d9-b6da-4f82-89ed-782fcd821af6:author-tack-profiles",
     ];
     for (const scope of [["--user"], ["--project", "demo"]]) {

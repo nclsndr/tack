@@ -5,9 +5,9 @@ import { ImportRemoteLive } from "../platform/git/import-remote.ts";
 import { BundleScannerLive } from "../platform/bundles/bundle-scanner.ts";
 import { CompressionLive } from "../platform/compression/compression.ts";
 import { InstallationLive } from "../platform/installation/installation.ts";
-import { ReaderLive } from "../platform/reader/reader.ts";
-import { ReaderCorpusLive } from "../platform/reader/search.ts";
-import { ExecutionPlatformLive } from "../platform/execution/execution-platform.ts";
+import { ReaderCorpusLive, readerLayer } from "@tackup/extension-docs/platform";
+import { currentVersionReport } from "../version.ts";
+import { ExecutionPlatformLive } from "./execution-platform.ts";
 import { TerminalContextLive } from "../cli/human/terminal-context.ts";
 import { PortableLive } from "./portable-layer.ts";
 import { PlatformServicesLive } from "./platform-services.ts";
@@ -21,8 +21,14 @@ export const ApplicationLive = Layer.mergeAll(
   CompressionLive,
   BundleScannerLive,
   SourceLive,
-  ReaderLive,
-  ReaderCorpusLive,
-  ExecutionPlatformLive,
   TerminalContextLive,
-).pipe(Layer.provideMerge(PlatformServicesLive));
+).pipe(
+  Layer.provideMerge(
+    Layer.mergeAll(
+      readerLayer(currentVersionReport().stamp),
+      ReaderCorpusLive,
+      ExecutionPlatformLive,
+    ),
+  ),
+  Layer.provideMerge(PlatformServicesLive),
+);

@@ -43,14 +43,17 @@ tack sync --project tack --no-docs
 tack sync --all --source team
 ```
 
-These also preview before they write: `tack source add`, `tack project refresh`,
-`tack project remove`, `tack source remove`, `tack adapter disable`, `tack state clean`,
-`tack state clean --pending` and `tack state reset`. Registering a project, picks, adapter settings
-and docs attachments and settings take effect at once.
+These also preview before they write: `tack source add`, `tack project add`,
+`tack project refresh`, `tack project remove`, `tack source remove`, `tack adapter enable`,
+`tack adapter disable`, `tack state clean`, `tack state clean --pending` and `tack state reset`.
+`tack project add --apply` registers the project, then syncs it as `tack sync --project NAME --apply`
+does. Picks, docs attachments and settings, and `tack extension enable` and `disable` take effect
+at once.
 
 [Projects and selection](./selection#selectors) describes which targets a sync covers.
 `tack sync --adapter claude --user --apply` limits one sync to an enabled adapter; sync refuses an
-adapter that is not enabled and names `tack adapter enable`.
+adapter that is not enabled and names `tack adapter enable`, which previews enabling it and linking it
+on every target.
 
 `--require-capability command-links` blocks every unit whose adapter cannot link commands; such a
 unit plans no work and reports `capability: { _tag: "blocked" }`. Each plan unit also states which
@@ -184,18 +187,23 @@ or move it away, and ignore Tack's links in `.gitignore`; then sync.
 
 ## Adapters
 
-Turn adapters on and off independently. `tack adapter enable` never removes an adapter; removing
-one goes through `tack adapter disable` and its cleanup:
+Turn adapters on and off independently. Each half does its whole job, so both preview:
+`tack adapter enable` plans the setting and the links of the named adapters on every target, and
+`tack adapter disable` plans the removal of the adapter's links. `tack adapter enable` never removes
+an adapter:
 
 ```sh
-tack adapter enable claude codex cursor
+tack adapter enable claude codex cursor           # preview the setting and the links
+tack adapter enable claude codex cursor --apply
 tack adapter
-tack adapter disable cursor       # preview cleanup and disablement
+tack adapter disable cursor                       # preview cleanup and disablement
 tack adapter disable cursor --apply
 ```
 
-`tack adapter` lists the enabled adapters, not every known one. An adapter is machine-wide, so the
-disable preview covers every project and the user target. Like every cleanup view (`tack state
+`tack adapter` lists the enabled adapters, not every known one. An adapter is machine-wide, so both
+previews cover every project and the user target. The enable preview counts the links per adapter
+and target, as `tack sync --all` does; a hand-made entry in the way stays a `foreign-destination`
+conflict, the rest links, and the setting is recorded. The disable preview Like every cleanup view (`tack state
 clean`, `tack state reset`, `tack source remove`, `tack project remove`, `tack project refresh`), it
 counts the actions per adapter and target, such as `cursor → user · 5 to remove` and
 `cursor → app (3 roots) · 36 to remove`, then lists the first 10 actions; `--details` lists them
@@ -230,8 +238,16 @@ and what to run.
 `tack doctor` is the one read-only health report. It is machine-wide, works before `tack init`,
 never prompts, fetches or repairs, and changes no file. It runs one check per area: `release`,
 `state`, `adapters`, `sources`, `imports`, `profiles`, `profile-definitions`,
-`unregistered-dependency-source`, `projects`, `links` and `docs`.
+`unregistered-dependency-source`, `projects`, `links`, `docs`, `scripts` and `extensions`. The
+`docs` and `scripts` checks run only while their extension is on.
 
+- **`extensions`** fails when an enabled extension needs a package that is not installed beside
+  Tack, or is at another version, and names the install command. It is a warning when an extension
+  is off while a registered source declares what it handles, and names
+  `tack extension enable ID`.
+- **`scripts`** warns when a retained script run record cannot be read and names
+  `tack script history`, which lists it; it fails when the history cannot be listed, and is skipped
+  when no run is retained.
 - **`sources`** groups quarantined candidates per source, telling declaration problems from other
   ones, and names `tack catalog` as the next command.
 - **`projects`** reads where doctor runs: with no project registered, a Git repository there is a
@@ -268,7 +284,9 @@ tack state clean --pending --user --apply
 ```
 
 `tack state reset` plans the removal of every managed link and state record. With `--apply` it runs
-that cleanup and deletes the state only after the cleanup settles.
+that cleanup and deletes the state only after the cleanup settles, with the files the extensions
+keep in the state directory's `extensions` folder, such as the script run history, whether they are
+on or off.
 [Remove a source, a project or Tack](../guides/remove) walks through each removal.
 
 ## Next

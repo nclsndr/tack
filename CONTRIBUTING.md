@@ -13,8 +13,11 @@ bun install --frozen-lockfile
 ```
 
 The workspaces are `apps/cli` (the `tack` executable), `apps/website` (the landing page and public
-docs), `packages/core` (the script API and runner), `packages/reader` (the docs reader and search),
-`packages/harness` (the agent prompts the website and evals share), `scripts` (build, release and
+docs), `packages/core` (the script API and runner), `packages/definitions` (the command specs and
+contracts that the CLI's core and its extensions share), `packages/extension-docs` (the docs
+extension: its commands, use cases, views and slots), `packages/extension-scripts` (the scripts
+extension, laid out the same way), `packages/reader` (the docs reader and
+search), `packages/harness` (the agent prompts the website and evals share), `scripts` (build, release and
 maintenance scripts) and `evals` (Docker-only agent evals, a private workspace that releases never
 include).
 
@@ -111,19 +114,23 @@ else; a new commit needs no bump. `bun run check` fails when a manifest or the l
 
 ## Where documentation lives
 
-| Path                           | Content                                                                                     |
-| ------------------------------ | ------------------------------------------------------------------------------------------- |
-| `README.md`                    | What Tack is, how to install it, and links to the docs on [tackup.dev](https://tackup.dev). |
-| `apps/website/docs/docs`       | The user docs: get started, guides and the reference for every command and file format.     |
-| `apps/website`                 | The landing page and public docs; its [README](apps/website/README.md) explains the layout. |
-| `apps/cli/README.md`           | The CLI package: how to run, build and test it, and where its code lives.                   |
-| `packages/reader/README.md`    | The docs reader's internals: routes, figures, icons, the browser reader and search.         |
-| `packages/core/README.md`      | The script API and runner.                                                                  |
-| `apps/cli/src/builtins/skills` | The built-in skills that ship with Tack and teach agents to use it.                         |
-| `.ai/skills`                   | Skills for agents that work on this repository.                                             |
-| `STRATEGY.md`                  | The vision: read it before a product or design decision.                                    |
-| `CONTEXT.md`                   | The domain glossary.                                                                        |
-| `AGENTS.md`                    | The project instructions every agent session loads.                                         |
+| Path                                   | Content                                                                                     |
+| -------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `README.md`                            | What Tack is, how to install it, and links to the docs on [tackup.dev](https://tackup.dev). |
+| `apps/website/docs/docs`               | The user docs: get started, guides and the reference for every command and file format.     |
+| `apps/website`                         | The landing page and public docs; its [README](apps/website/README.md) explains the layout. |
+| `apps/cli/README.md`                   | The CLI package: how to run, build and test it, and where its code lives.                   |
+| `packages/reader/README.md`            | The docs reader's internals: routes, figures, icons, the browser reader and search.         |
+| `packages/core/README.md`              | The script API and runner.                                                                  |
+| `packages/definitions/README.md`       | The command builder's contracts.                                                            |
+| `packages/extension-docs/README.md`    | The docs extension: its commands, use cases, views and slots.                               |
+| `packages/extension-scripts/README.md` | The scripts extension: its commands, use cases, views and slots.                            |
+| `apps/cli/src/builtins/skills`         | The built-in skills that ship with Tack and teach agents to use it.                         |
+| `packages/extension-*/builtin`         | The built-in skills and guide sections each extension ships while it is on.                 |
+| `.ai/skills`                           | Skills for agents that work on this repository.                                             |
+| `STRATEGY.md`                          | The vision: read it before a product or design decision.                                    |
+| `CONTEXT.md`                           | The domain glossary.                                                                        |
+| `AGENTS.md`                            | The project instructions every agent session loads.                                         |
 
 ## Security
 

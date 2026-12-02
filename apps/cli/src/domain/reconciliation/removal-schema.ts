@@ -1,9 +1,9 @@
 import { Schema } from "effect";
 import {
-  DocsLinkOutcomeSchema,
-  DocsPendingRemovalsSchema,
-  DocsRemovalActionsSchema,
-} from "../docs/docs-schema.ts";
+  MountOutcomeSchema,
+  OwedRemovalsSchema,
+  MountRemovalActionsSchema,
+} from "../links/mount-schema.ts";
 import { AgentAdapterIdSchema } from "../agents/agent-adapter-schema.ts";
 import {
   ManagedLinkEvidenceSchema,
@@ -41,7 +41,7 @@ export const RemovalScopeSchema = Schema.Union([
   Schema.TaggedStruct("selected-targets", { targets: SelectedRemovalTargetsSchema }),
   Schema.TaggedStruct("retry-targets", { targets: SelectedRemovalTargetsSchema }),
   Schema.TaggedStruct("adapter", { adapter: AgentAdapterIdSchema }),
-  /** Every link and docs mount that delivers a resource of one source, wherever it is. */
+  /** Every link and mount that delivers a resource of one source, wherever it is. */
   Schema.TaggedStruct("source", { sourceRegistrationId: SourceRegistrationIdSchema }),
   Schema.TaggedStruct("maintenance", {}),
   Schema.TaggedStruct("reset", {}),
@@ -94,8 +94,8 @@ const RemovalPlanFieldsSchema = Schema.Struct({
       "Removal evidence must use deterministic ordering.",
     ),
   ),
-  /** The docs mounts the plan removes, each observed as a removal or as the conflict apply refuses. */
-  docsActions: Schema.optionalKey(DocsRemovalActionsSchema),
+  /** The mounts the plan removes, each with its owner, observed as a removal or as the conflict apply refuses. */
+  mountActions: Schema.optionalKey(MountRemovalActionsSchema),
   expectedPendingRemovals: ReportedPendingRemovalCollectionSchema,
   expectedProject: Schema.optionalKey(ReportedProjectRecordSchema),
   expectedProjects: Schema.optionalKey(
@@ -150,12 +150,11 @@ const RemovalActionOutcomeSchema = Schema.Union([
 /** A durable result from one independent removal run. */
 export const RemovalResultSchema = Schema.Struct({
   actions: Schema.Array(RemovalActionOutcomeSchema),
-  docsActions: Schema.optionalKey(Schema.Array(DocsLinkOutcomeSchema)),
-  /** The docs mounts whose removal is still owed; absent when none is. */
-  docsPendingRemovals: Schema.optionalKey(DocsPendingRemovalsSchema),
+  mountActions: Schema.optionalKey(Schema.Array(MountOutcomeSchema)),
   finalizedProject: Schema.Boolean,
   kind: Schema.Literal("managed-removal-application"),
-  pendingRemovals: ReportedPendingRemovalCollectionSchema,
+  /** The removals still owed, agent links and mounts alike. */
+  pendingRemovals: OwedRemovalsSchema,
   version: Schema.Literal(1),
 });
 

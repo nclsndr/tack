@@ -1,8 +1,8 @@
 import { Schema } from "effect";
 
-/** Compares strings by JavaScript code units without locale-sensitive behavior. */
-export const compareCodeUnits = (left: string, right: string) =>
-  left < right ? -1 : left > right ? 1 : 0;
+import { compareCodeUnits } from "@tackup/definitions";
+
+export { compareCodeUnits } from "@tackup/definitions";
 
 /** Returns one item per key in deterministic code-unit key order. */
 export const sortAndDedupeBy = <A>(

@@ -2,13 +2,15 @@ import { mutateStateFixture, stateOptionsAt } from "#test/support/state-fixture.
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
-import { ExecutionPlatformLive } from "../../platform/execution/execution-platform.ts";
+import { ExecutionPlatformLive } from "../../bootstrap/execution-platform.ts";
 import { ImportFetchError, ImportRemote } from "../../services/import-remote.ts";
 import { initializeState, type StateOptions } from "../../services/state-store.ts";
 import { registerSource } from "../sources/source.ts";
-import { attachDocs } from "../docs/docs.ts";
+import { attachDocs } from "@tackup/extension-docs/docs";
 import { syncDocs } from "#test/support/reconciliation.ts";
 import { runDoctor } from "./doctor.ts";
+import { RunHistory } from "@tackup/extension-scripts/services/execution-platform";
+import { historyDirectory } from "@tackup/extension-scripts/platform";
 import { BunServices } from "@effect/platform-bun";
 import { parseInvocation } from "../../cli/commands/index.ts";
 import { Git } from "../../services/git.ts";
@@ -51,6 +53,7 @@ const docsWorld = Effect.gen(function* () {
     ...state,
     data: {
       ...state.data,
+      enabledExtensions: ["docs", "scripts"],
       projects: [{ name: "demo", gitCommonDirectory: path.join(home, "git"), roots: [root] }],
     },
   }));
@@ -94,6 +97,8 @@ it.layer(LiveTestLayer)("doctor", (doctorIt) => {
         outcome: "skipped",
         message: "Not observed: there is no state to read.",
       });
+      // No extension is on without state, so no extension's check is listed.
+      expect(checkOf(report, "docs")).toBeUndefined();
       expect(report.summary.skipped).toBe(9);
       expect(report.summary.total).toBe(report.checks.length);
     }),
@@ -134,11 +139,12 @@ it.layer(LiveTestLayer)("doctor", (doctorIt) => {
         message: expect.stringContaining("State format 99"),
         next: ["tack", "upgrade"],
       });
-      expect(checkOf(report, "docs")).toEqual({
-        id: "docs",
+      expect(checkOf(report, "links")).toEqual({
+        id: "links",
         outcome: "skipped",
         message: "Not observed: this release cannot read the state.",
       });
+      expect(checkOf(report, "docs")).toBeUndefined();
     }),
   );
 
@@ -149,7 +155,7 @@ it.layer(LiveTestLayer)("doctor", (doctorIt) => {
         const fs = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
         const { options, home, stateDirectory } = yield* docsWorld;
-        const history = path.join(stateDirectory, "history");
+        const history = historyDirectory(stateDirectory);
         yield* fs.makeDirectory(history, { recursive: true });
         const records = [crypto.randomUUID(), crypto.randomUUID()].map((id) =>
           path.join(history, `${id}.json`),
@@ -168,8 +174,9 @@ it.layer(LiveTestLayer)("doctor", (doctorIt) => {
             open: () => Effect.die("doctor never fetches"),
           }),
         );
-        expect(checkOf(report, "state")).toEqual({
-          id: "state",
+        expect(checkOf(report, "state")?.outcome).toBe("ok");
+        expect(checkOf(report, "scripts")).toEqual({
+          id: "scripts",
           outcome: "warning",
           message: "2 retained script run records could not be read.",
           subjects: records.toSorted(),
@@ -187,9 +194,41 @@ it.layer(LiveTestLayer)("doctor", (doctorIt) => {
 
         yield* fs.remove(records[1] ?? "");
         const single = yield* doctorIn(options, home);
-        expect(checkOf(single, "state")?.message).toBe(
+        expect(checkOf(single, "scripts")?.message).toBe(
           "1 retained script run record could not be read.",
         );
+        yield* fs.remove(records[0] ?? "");
+        expect(checkOf(yield* doctorIn(options, home), "scripts")).toEqual({
+          id: "scripts",
+          outcome: "skipped",
+          message: "No script run is retained.",
+        });
+        yield* RunHistory.use((runs) =>
+          runs.createHistory(stateDirectory, {
+            version: 1,
+            runId: crypto.randomUUID(),
+            status: "pending",
+            startedAt: "2026-01-01T00:00:00.000Z",
+            address: { kind: "script", name: "report", sourceRegistrationId: crypto.randomUUID() },
+          }),
+        ).pipe(Effect.provide(ExecutionPlatformLive));
+        expect(checkOf(yield* doctorIn(options, home), "scripts")).toEqual({
+          id: "scripts",
+          outcome: "ok",
+          message: "1 retained script run record can be read.",
+        });
+        yield* fs.remove(history, { recursive: true });
+        yield* fs.writeFileString(history, "not a folder");
+        expect(checkOf(yield* doctorIn(options, home), "scripts")).toMatchObject({
+          outcome: "failed",
+          message: expect.stringMatching(/^The retained script runs could not be listed: /),
+          next: ["tack", "script", "history", "--state-dir", stateDirectory],
+        });
+        yield* mutateStateFixture(options, (state) => ({
+          ...state,
+          data: { ...state.data, enabledExtensions: ["docs"] },
+        }));
+        expect(checkOf(yield* doctorIn(options, home), "scripts")).toBeUndefined();
       }),
   );
 

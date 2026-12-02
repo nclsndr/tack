@@ -5,13 +5,15 @@ description: Where code goes in the CLI app, `apps/cli` - its layers, the path o
 
 # Tack CLI architecture
 
+The public contract (modes, the envelope, payload kinds, the stable set, exit codes, selectors and diagnostic codes) is defined in `apps/website/docs/docs/reference/automation.mdx`, `selection.mdx` and `sync.mdx`; this skill places the code that keeps it.
+
 `apps/cli/src` is six layers, lowest first. A module imports only its own layer and the layers its row allows; `apps/cli/test/architecture-boundaries.repo.test.ts` enforces every rule here.
 
 | Layer       | Holds                                                                                | May import                       |
 | ----------- | ------------------------------------------------------------------------------------ | -------------------------------- |
 | `domain`    | Schemas, identities, policy and plans: what is stored or two features share. No I/O. | `domain`                         |
 | `services`  | The tag and interface of each injected capability                                    | `domain`                         |
-| `platform`  | Live implementations of services over files, Git, processes, the reader              | `domain`, `services`             |
+| `platform`  | Live implementations of services over files, Git and processes                       | `domain`, `services`             |
 | `features`  | Use cases that drive services and domain policy                                      | `domain`, `services`             |
 | `cli`       | From argv to the public envelope and its text view                                   | `domain`, `services`, `features` |
 | `bootstrap` | The composition root: builds the live layers once                                    | everything                       |
@@ -20,7 +22,7 @@ description: Where code goes in the CLI app, `apps/cli` - its layers, the path o
 
 ## Where new code goes
 
-- **A command**: one tag, one declaration, one route, one view. Follow [references/command-lifecycle.md](references/command-lifecycle.md) step by step; the compiler names most of what is missing.
+- **A command**: one spec and one implementation, which share its tag; the view is part of the implementation. Follow [references/command-lifecycle.md](references/command-lifecycle.md) step by step; the compiler names most of what is missing.
 - **Behaviour a command performs**: a use case in `features/<folder>`, called by the route and by the explorer when it offers the same change. The route keeps only transport: reading flags and input, wording diagnostics, encoding the outcome.
 - **A domain concept**: its word in `CONTEXT.md` first, then the same word in code. Read [references/domain-language.md](references/domain-language.md) before naming a type or a folder.
 - **A schema**: in `domain` when the state file stores it or two features share it, otherwise beside the feature that produces it.

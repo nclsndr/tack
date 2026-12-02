@@ -66,6 +66,10 @@ const servicesFor = (
     SecureRandom.layerWebCrypto,
     Layer.succeed(Terminal.Terminal, nonInteractiveTerminal),
     Layer.succeed(ChildProcessSpawner.ChildProcessSpawner, unavailableSpawner),
+    Layer.succeed(Reader, unavailableReader),
+    Layer.succeed(ReaderCorpus, unavailableReaderCorpus),
+    Layer.succeed(ExecutionWorker, unavailableExecutionWorker),
+    Layer.succeed(RunHistory, unavailableRunHistory),
   );
   return Layer.mergeAll(
     PortableLive,
@@ -78,11 +82,7 @@ const servicesFor = (
       }),
     ),
     Layer.succeed(Git, makeMemoryGit(machine.volume)),
-    Layer.succeed(Reader, unavailableReader),
-    Layer.succeed(ReaderCorpus, unavailableReaderCorpus),
     Layer.succeed(ImportRemote, unavailableImportRemote),
-    Layer.succeed(ExecutionWorker, unavailableExecutionWorker),
-    Layer.succeed(RunHistory, unavailableRunHistory),
     Layer.succeed(Installation, browserInstallation),
     Layer.succeed(Compression, unavailableCompression),
     Layer.succeed(BundleScanner, unavailableBundleScanner),

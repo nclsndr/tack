@@ -4,6 +4,8 @@ import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
 import { runHost } from "#test/support/host-runner.ts";
+import { enableAdapters } from "../src/features/reconciliation/agent.test-support.ts";
+import { stateOptionsAt } from "#test/support/state-fixture.ts";
 
 /*
  * Two sources, `team` and `me`, both provide the skill `review`; `team` also provides `lint`, which
@@ -67,10 +69,11 @@ const fixture = Effect.gen(function* () {
       env: { HOME: root },
     }).pipe(Effect.map(({ stdout }) => stdout));
   yield* tack(["state", "init"]);
+  yield* tack(["extension", "enable", "docs"]);
   yield* tack(["source", "add", team, "--apply"]);
   yield* tack(["source", "add", me, "--apply"]);
-  yield* tack(["project", "add", "workspace", "--repository-cwd", projectRoot]);
-  yield* tack(["adapter", "enable", "claude"]);
+  yield* tack(["project", "add", "workspace", "--repository-cwd", projectRoot, "--apply"]);
+  yield* enableAdapters(stateOptionsAt(stateDirectory, root), ["claude"]);
   return { tack };
 });
 

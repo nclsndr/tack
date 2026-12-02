@@ -1,0 +1,415 @@
+import {
+  appendFileSync,
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { dirname, join } from "node:path";
+import { afterEach, expect, it } from "vitest";
+import { builtinWorld } from "#test/support/builtin-world.ts";
+import { git } from "#test/support/git.ts";
+import { Schema } from "effect";
+import { DoctorReportSchema } from "../src/domain/doctor/doctor-schema.ts";
+
+const decodeDoctor = Schema.decodeUnknownSync(DoctorReportSchema);
+const docsSkills = ["use-tack-docs", "write-reader-figures"];
+
+/** Folders a test made read-only, which its cleanup must write again. */
+const locked: Array<string> = [];
+afterEach(() => {
+  for (const folder of locked.splice(0)) chmodSync(folder, 0o755);
+});
+
+/** A world whose project `app` mounts the docs `handbook`, with docs on and every target synced. */
+const mountedWorld = async (declared = "skills:\n  - path: skills\n") => {
+  const world = await builtinWorld("in-process");
+  const { root, run } = world;
+  const source = world.addSkill("review");
+  mkdirSync(join(source, "handbook"));
+  writeFileSync(join(source, "handbook", "index.md"), "# Handbook\n");
+  writeFileSync(
+    join(source, "tack.yaml"),
+    `version: 1\nname: source\n${declared}docs:\n  - name: handbook\n    path: handbook\n`,
+  );
+  const app = join(root, "app");
+  mkdirSync(app);
+  await git(app, ["init", "-q"]);
+  await run(["source", "add", source, "--apply"]);
+  await run(["project", "add", "app", "--repository-cwd", app, "--apply"]);
+  await run(["extension", "enable", "docs"]);
+  await run(["docs", "attach", "handbook", "--project", "app"]);
+  await run(["sync", "--all", "--apply"]);
+  // The mount lies in a folder named by the source's registration ID, the only one there.
+  const [folder = ""] = readdirSync(join(app, ".tack/docs")).filter((name) =>
+    /^[0-9a-f-]{36}$/.test(name),
+  );
+  return { ...world, app, source, mount: join(app, ".tack/docs", folder, "handbook") };
+};
+
+it("unlinks only the extension's skills, and applies no other pending change", async () => {
+  const { run, addSkill, link } = await builtinWorld("in-process");
+  await run(["source", "add", addSkill("review"), "--apply"]);
+  await run(["extension", "enable", "docs"]);
+  await run(["sync", "--user", "--apply"]);
+  await run(["pick", "include", "review", "--user"]);
+  const disabled = await run(["extension", "disable", "docs"]);
+  expect(disabled.applied).toMatchObject({ changed: ["docs"] });
+  for (const name of docsSkills) expect(existsSync(link(name)), name).toBe(false);
+  expect(existsSync(link("review"))).toBe(false);
+  // The user's sources skill was outdated by the pick already, so the user sync still owes it.
+  expect((await run(["status", "--user"], 1)).diagnostics).toContainEqual(
+    expect.objectContaining({ code: "sources-skill-stale" }),
+  );
+});
+
+it("links only the extension's skills, and leaves doctor and status clean", async () => {
+  const { run, addSkill, link } = await builtinWorld("in-process");
+  await run(["sync", "--user", "--apply"]);
+  const enabled = await run(["extension", "enable", "docs"]);
+  expect(enabled.applied).toMatchObject({
+    changed: ["docs"],
+    linked: [".agents", ".claude", ".cursor"].flatMap((adapter) =>
+      docsSkills.map((name) => link(name, adapter)),
+    ),
+  });
+  expect(enabled.next).toEqual(["tack extension"]);
+  await run(["doctor"]);
+  await run(["status", "--user"]);
+
+  await run(["source", "add", addSkill("review"), "--apply"]);
+  await run(["pick", "include", "review", "--user"]);
+  expect((await run(["extension", "enable", "scripts"])).applied).toMatchObject({
+    linked: expect.arrayContaining([link("author-tack-scripts")]),
+  });
+  expect(existsSync(link("review"))).toBe(false);
+  const again = await run(["extension", "enable", "docs"]);
+  expect(again.applied).toMatchObject({ changed: [] });
+  expect(again.applied).not.toHaveProperty("linked");
+});
+
+it("reports a skill it cannot link, and links it when run again", async () => {
+  const { home, run, link } = await builtinWorld("in-process");
+  await run(["sync", "--user", "--apply"]);
+  const folder = join(home, ".claude", "skills");
+  locked.push(folder);
+  chmodSync(folder, 0o555);
+  const failed = await run(["extension", "enable", "docs"], 1);
+  expect(failed).toMatchObject({
+    classification: "partial",
+    applied: { enabledExtensions: ["docs"], changed: ["docs"] },
+    diagnostics: docsSkills.map((name) => ({
+      code: "extension-skill-not-linked",
+      details: { path: link(name, ".claude") },
+    })),
+  });
+  expect(failed.next).toContain("tack extension enable docs");
+  expect(existsSync(link("use-tack-docs"))).toBe(true);
+
+  chmodSync(folder, 0o755);
+  expect((await run(["extension", "enable", "docs"])).applied).toMatchObject({
+    changed: [],
+    linked: docsSkills.map((name) => link(name, ".claude")),
+  });
+  await run(["doctor"]);
+});
+
+it("names what is in the way of a skill, and leaves it", async () => {
+  const { home, run, link } = await builtinWorld("in-process");
+  // Claude Code's link is a folder of the operator's, and Cursor's folder of skills a file.
+  mkdirSync(link("write-reader-figures", ".claude"), { recursive: true });
+  // A core skill is not the switch's to report.
+  mkdirSync(link("use-tack", ".claude"));
+  mkdirSync(join(home, ".cursor"));
+  writeFileSync(join(home, ".cursor", "skills"), "");
+  const enabled = await run(["extension", "enable", "docs"], 1);
+  const message = (path: string) =>
+    enabled.diagnostics.find(({ details }) => JSON.stringify(details) === JSON.stringify({ path }))
+      ?.message;
+  expect(message(link("write-reader-figures", ".claude"))).toContain("is in the way");
+  expect(message(join(home, ".cursor", "skills"))).toContain("the agent's folder");
+  expect(message(link("use-tack", ".claude"))).toBeUndefined();
+  expect(existsSync(link("write-reader-figures"))).toBe(true);
+});
+
+it("switches several extensions together, or none when one cannot be", async () => {
+  const { home, run, link } = await builtinWorld("in-process");
+  await run(["extension", "enable", "scripts"]);
+  expect((await run(["extension", "enable", "scripts", "docs", "docs"])).applied).toMatchObject({
+    extensions: ["docs", "scripts"],
+    changed: ["docs"],
+    enabledExtensions: ["docs", "scripts"],
+  });
+  const folder = join(home, ".cursor", "skills");
+  locked.push(folder);
+  chmodSync(folder, 0o555);
+  const refused = await run(["extension", "disable", "docs", "scripts"], 1);
+  expect(refused.applied).toMatchObject({ changed: [], enabledExtensions: ["docs", "scripts"] });
+  expect(refused.next).toContain("tack extension disable docs scripts");
+  chmodSync(folder, 0o755);
+  expect((await run(["extension", "disable", "docs", "scripts"])).applied).toMatchObject({
+    changed: ["docs", "scripts"],
+    enabledExtensions: [],
+  });
+  for (const name of [...docsSkills, "author-tack-scripts"])
+    expect(existsSync(link(name, ".cursor")), name).toBe(false);
+  expect((await run(["extension", "enable"], 2)).diagnostics).toMatchObject([
+    { code: "missing-argument" },
+  ]);
+});
+
+it("replaces the link of a skill that is no longer selected", async () => {
+  const { run, addSkill, link } = await builtinWorld("in-process");
+  const source = addSkill("use-tack-docs");
+  await run(["source", "add", source, "--apply"]);
+  await run(["pick", "include", "source:use-tack-docs", "--user"]);
+  await run(["sync", "--user", "--apply"]);
+  expect(realpathSync(link("use-tack-docs"))).toBe(join(source, "skills", "use-tack-docs"));
+  await run(["pick", "exclude", "source:use-tack-docs", "--user"]);
+  await run(["extension", "enable", "docs"]);
+  expect(realpathSync(link("use-tack-docs"))).not.toContain(source);
+});
+
+it("reports a link of its skills that was changed outside Tack", async () => {
+  const { run, link } = await builtinWorld("in-process");
+  await run(["extension", "enable", "docs"]);
+  rmSync(link("use-tack-docs"));
+  mkdirSync(link("use-tack-docs"));
+  expect(await run(["extension", "enable", "docs"], 1)).toMatchObject({
+    applied: { changed: [], enabledExtensions: ["docs"] },
+    diagnostics: [{ code: "extension-skill-not-linked", details: { path: link("use-tack-docs") } }],
+  });
+});
+
+it("removes its skills and nothing else on a machine that never synced", async () => {
+  const { run, link } = await builtinWorld("in-process");
+  await run(["extension", "enable", "scripts"]);
+  expect((await run(["extension", "disable", "scripts"])).applied).toMatchObject({
+    changed: ["scripts"],
+  });
+  expect(existsSync(link("use-tack"))).toBe(false);
+  expect(existsSync(link("tack-user-sources"))).toBe(false);
+});
+
+/**
+ * A home with a fixed user profile of the skill `member`, and what links it: a run of `tack` with
+ * the home spelled as `linked` says, and the link of a skill in that spelling.
+ */
+const profiledHome = async (
+  linked: boolean,
+  member: string,
+  before: ReadonlyArray<ReadonlyArray<string>>,
+) => {
+  const { addSkill, runIn, home: real } = await builtinWorld("in-process");
+  const home = linked ? `${real}-link` : real;
+  if (linked) symlinkSync(real, home);
+  // A user profile takes a state directory inside the home it applies to.
+  const run = (args: ReadonlyArray<string>, exitCode = 0) =>
+    runIn({ home, state: join(home, "state") }, args, exitCode);
+  const source = addSkill(member);
+  appendFileSync(join(source, "tack.yaml"), "profiles:\n  - name: team\n    path: team.yaml\n");
+  writeFileSync(join(source, "team.yaml"), `version: 1\nname: team\nmembers: [${member}]\n`);
+  await run(["state", "init"]);
+  await run(["adapter", "enable", "claude", "--apply"]);
+  await run(["source", "add", source, "--apply"]);
+  for (const args of before) await run(args);
+  await run(["profile", "apply", "source:team", "--user", "--target-home", home, "--apply"]);
+  return {
+    run,
+    runIn: (elsewhere: string, args: ReadonlyArray<string>) =>
+      runIn({ home: elsewhere, state: join(home, "state") }, args),
+    link: (name: string) => join(home, ".claude", "skills", name),
+  };
+};
+
+const switched = [
+  { id: "docs", skills: docsSkills },
+  { id: "scripts", skills: ["author-tack-scripts"] },
+];
+
+it.each(
+  switched.flatMap(({ id, skills }) =>
+    [false, true].map((linked) => ({ id, skills, linked, home: linked ? "linked" : "real" })),
+  ),
+)(
+  "links and unlinks the skills of $id under a fixed user profile in a $home home",
+  async ({ id, skills, linked }) => {
+    const { run, link } = await profiledHome(linked, "review", [["extension", "enable", id]]);
+    const paths = skills.map(link);
+    // A core skill stays the profile's rule: no switch brings a removed one back.
+    rmSync(link("use-tack"));
+    const disable = ["extension", "disable", id];
+    expect((await run(disable)).applied).toMatchObject({ changed: [id], unlinked: paths });
+    for (const path of paths) expect(existsSync(path), path).toBe(false);
+
+    const enable = ["extension", "enable", id];
+    expect((await run(enable)).applied).toMatchObject({ changed: [id], linked: paths });
+    expect((await run(enable)).applied).not.toHaveProperty("linked");
+    await run(["sync", "--user", "--apply"]);
+    for (const path of paths) expect(existsSync(path), path).toBe(true);
+
+    expect((await run(disable)).applied).toMatchObject({ changed: [id], unlinked: paths });
+    for (const path of paths) expect(existsSync(path), path).toBe(false);
+    expect(existsSync(link("review"))).toBe(true);
+    expect(existsSync(link("use-tack"))).toBe(false);
+  },
+);
+
+it.each(switched)(
+  "links the skills of $id first switched on under a fixed user profile",
+  async ({ id, skills }) => {
+    const { run, link } = await profiledHome(false, "review", []);
+    expect((await run(["extension", "enable", id])).applied).toMatchObject({
+      linked: skills.map(link),
+    });
+  },
+);
+
+it("leaves the links of another home under a fixed user profile", async () => {
+  const { runIn, link } = await profiledHome(false, "review", [["extension", "enable", "docs"]]);
+  const elsewhere = dirname(dirname(dirname(dirname(link("review")))));
+  const disabled = await runIn(elsewhere, ["extension", "disable", "docs"]);
+  expect(disabled.applied).not.toHaveProperty("unlinked");
+  for (const name of docsSkills) expect(existsSync(link(name)), name).toBe(true);
+});
+
+it.each(switched)(
+  "leaves a fixed user profile's link where a skill of $id belongs",
+  async ({ id, skills: [name = ""] }) => {
+    const { run, link } = await profiledHome(false, name, []);
+    const target = realpathSync(link(name));
+    expect(await run(["extension", "enable", id], 1)).toMatchObject({
+      applied: { changed: [id] },
+      diagnostics: [{ code: "extension-skill-not-linked", details: { path: link(name) } }],
+    });
+    expect(realpathSync(link(name))).toBe(target);
+    expect((await run(["extension", "disable", id])).applied).toMatchObject({ changed: [id] });
+    expect(realpathSync(link(name))).toBe(target);
+  },
+);
+
+it("stays on when a skill cannot be unlinked, and unlinks it when run again", async () => {
+  const { home, run, link } = await builtinWorld("in-process");
+  await run(["extension", "enable", "docs"]);
+  const folder = join(home, ".claude", "skills");
+  locked.push(folder);
+  chmodSync(folder, 0o555);
+  const refused = await run(["extension", "disable", "docs"], 1);
+  expect(refused).toMatchObject({
+    classification: "partial",
+    applied: { changed: [], enabledExtensions: ["docs"] },
+    diagnostics: docsSkills.map((name) => ({
+      code: "extension-skill-not-unlinked",
+      details: { path: link(name, ".claude") },
+    })),
+  });
+  expect(refused.next).toContain("tack extension disable docs");
+  expect(existsSync(link("use-tack-docs", ".claude"))).toBe(true);
+
+  chmodSync(folder, 0o755);
+  expect((await run(["extension", "disable", "docs"])).applied).toMatchObject({
+    changed: ["docs"],
+    enabledExtensions: [],
+  });
+  for (const name of docsSkills)
+    for (const adapter of [".claude", ".agents", ".cursor"])
+      expect(existsSync(link(name, adapter)), name).toBe(false);
+});
+
+it("names the mounts it keeps, and leaves the project's status as it was, off and on again", async () => {
+  const { root, run, text, mount } = await mountedWorld();
+  await run(["status", "--project", "app"]);
+  const skills = ["projects/app/tack-sources", "user/tack-user-sources"].map((skill) =>
+    join(root, "state", "generated", skill, "SKILL.md"),
+  );
+  const disabled = await run(["extension", "disable", "docs"]);
+  for (const skill of skills)
+    expect(readFileSync(skill, "utf8"), skill).not.toMatch(/\b(docs|mounts?)\b/i);
+  expect(disabled.applied).toMatchObject({ kept: [mount] });
+  expect(disabled.applied).not.toHaveProperty("projects");
+  expect(existsSync(mount)).toBe(true);
+  expect((await run(["status", "--project", "app"])).result).toMatchObject({
+    keptMounts: [{ destinationPath: mount, owner: "docs", projectName: "app", state: "linked" }],
+  });
+  expect((await run(["status", "--user"])).result).not.toHaveProperty("keptMounts");
+  const { stdout } = await text(["status", "--details", "--project", "app"]);
+  expect(stdout).toMatch(/^For \.gitignore in project app\n(?:.*\n)*\/\.tack\/$/m);
+
+  expect((await run(["extension", "enable", "docs"])).applied).not.toHaveProperty("projects");
+  await run(["status", "--project", "app"]);
+});
+
+it("counts and sorts the kept mounts while docs is off", async () => {
+  const { run, source, mount } = await mountedWorld();
+  mkdirSync(join(source, "guide"));
+  writeFileSync(join(source, "guide", "index.md"), "# Guide\n");
+  appendFileSync(join(source, "tack.yaml"), "  - name: guide\n    path: guide\n");
+  await run(["docs", "attach", "guide", "--project", "app"]);
+  await run(["sync", "--all", "--apply"]);
+  await run(["extension", "disable", "docs"]);
+  const guide = join(dirname(mount), "guide");
+  rmSync(mount);
+  rmSync(guide);
+  expect((await run(["status", "--project", "app"])).result).toMatchObject({
+    keptMounts: [{ destinationPath: guide }, { destinationPath: mount }],
+  });
+  expect((await run(["doctor"], 1)).result).toMatchObject({
+    checks: expect.arrayContaining([
+      expect.objectContaining({
+        id: "links",
+        message: "2 kept mounts of an extension that is off are gone or changed.",
+      }),
+    ]),
+  });
+});
+
+it.each([
+  ["absent", (mount: string) => rmSync(mount)],
+  [
+    "changed",
+    (mount: string) => {
+      rmSync(mount);
+      mkdirSync(mount);
+    },
+  ],
+] as const)("doctor fails a kept mount that is %s while docs is off", async (state, change) => {
+  const { run, mount } = await mountedWorld();
+  const links = async (exitCode: number) =>
+    decodeDoctor((await run(["doctor"], exitCode)).result).checks.find(({ id }) => id === "links");
+  await run(["extension", "disable", "docs"]);
+  expect(await links(0)).toMatchObject({
+    outcome: "ok",
+    message: expect.stringContaining("1 kept mount"),
+  });
+  change(mount);
+  expect(await links(1)).toMatchObject({
+    outcome: "failed",
+    message: "1 kept mount of an extension that is off is gone or changed.",
+    subjects: ["app"],
+    next: expect.arrayContaining(["extension", "enable", "docs"]),
+  });
+  expect((await run(["status", "--project", "app"])).result).toMatchObject({
+    keptMounts: [{ destinationPath: mount, state }],
+  });
+});
+
+it("names the project sync when switching docs on leaves a mount to make", async () => {
+  const { run, mount } = await mountedWorld();
+  await run(["extension", "disable", "docs"]);
+  rmSync(mount);
+  const enabled = await run(["extension", "enable", "docs"]);
+  expect(enabled.applied).toMatchObject({ projects: ["app"] });
+  expect(enabled.next).toContain("tack sync --project app");
+});
+
+it("names the project sync when a project links nothing of its sources but docs", async () => {
+  const { run } = await mountedWorld("skills: []\n");
+  const disabled = await run(["extension", "disable", "docs"]);
+  expect(disabled.applied).toMatchObject({ projects: ["app"] });
+  expect(disabled.next).toContain("tack sync --project app");
+});

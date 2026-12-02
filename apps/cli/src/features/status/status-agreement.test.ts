@@ -8,7 +8,7 @@ import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { initializeState, type StateOptions } from "../../services/state-store.ts";
 import { managedLinkDestinationPath } from "../../domain/agents/agent-layout.ts";
 import type { Selector } from "../../domain/projects/project-schema.ts";
-import { enableAdapters } from "../reconciliation/agent.ts";
+import { enableAdapters } from "../reconciliation/agent.test-support.ts";
 import { syncResources } from "#test/support/reconciliation.ts";
 import { makeSourceService, registerSource, Source } from "../sources/source.ts";
 import { compareCodeUnits, sortAndDedupeBy } from "../../domain/identity/ordering.ts";

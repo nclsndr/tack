@@ -1,7 +1,7 @@
 import { expect, it } from "@effect/vitest";
 import { agentLink, type LinkChange } from "../../domain/links/link-record-schema.ts";
 import type { ManagedLinkEvidence } from "../../domain/links/managed-link-schema.ts";
-import { docsLink } from "../../domain/docs/docs-schema.ts";
+import { mountLink } from "../../domain/links/mount-schema.ts";
 import type { JournalEntry } from "../../domain/state/state-schema.ts";
 import type { DestinationObservation } from "../../domain/reconciliation/destination-observation-schema.ts";
 import { settlementChange, settlementOf, type Settlement } from "./link-settlement.ts";
@@ -97,10 +97,10 @@ it("decides every entry kind by what its destination shows", () => {
 });
 
 /** The same entries for a docs mount, with the observations that mount's proof reads. */
-const mount = docsLink({
+const mount = mountLink({
   projectName: "demo",
   root: "/work/demo",
-  resource: { sourceRegistrationId: source, name: "guide" },
+  resource: { kind: "docs" as const, sourceRegistrationId: source, name: "guide" },
   destinationPath: "/work/demo/.tack/docs/guide",
   sourceDirectoryPath: "/sources/docs/guide",
 });
@@ -110,10 +110,10 @@ const mountEntries = {
   replace: {
     _tag: "replace",
     link: mount,
-    previous: docsLink({
+    previous: mountLink({
       projectName: "demo",
       root: "/work/demo",
-      resource: { sourceRegistrationId: source, name: "guide" },
+      resource: { kind: "docs" as const, sourceRegistrationId: source, name: "guide" },
       destinationPath: "/work/demo/.tack/docs/guide",
       sourceDirectoryPath: "/sources/docs/old-guide",
     }),

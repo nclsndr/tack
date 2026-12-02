@@ -14,7 +14,7 @@ import {
   Reader,
   ReaderCorpus,
   ReaderSearchError,
-  ReaderStartupError,
+  ReaderEngineStartError,
   RunHistory,
 } from "@tackup/cli/core";
 
@@ -26,7 +26,7 @@ export const unavailableMessage = (capability: string) =>
 export const unavailableReader = {
   start: () =>
     Effect.fail(
-      new ReaderStartupError({
+      new ReaderEngineStartError({
         kind: "engine",
         message: unavailableMessage("The docs reader"),
       }),
@@ -115,9 +115,13 @@ export const nonInteractiveTerminal = Terminal.make({
   display: () => Effect.void,
 });
 
-/** A browser install reads as an npm one, keeps no built-ins copies and never crashes on purpose. */
+/**
+ * A browser install reads as an npm one, includes every extension's package as a release does, keeps
+ * no built-ins copies and never crashes on purpose.
+ */
 export const browserInstallation = {
   kind: "npm",
+  payloadPackage: () => Effect.succeed({ _tag: "included" }),
   crashPoint: () => Effect.void,
 } satisfies Installation["Service"];
 

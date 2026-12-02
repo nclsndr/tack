@@ -13,6 +13,7 @@ import { declaredPathSyntaxIssue } from "../src/features/sources/declared-path.t
 import { docsEntrySchema } from "../src/features/sources/docs-discovery.ts";
 import { Effect, Schema } from "effect";
 import { readContracts } from "#test/support/contracts.ts";
+import { extensionBuiltIns } from "#test/support/paths.ts";
 import { decodeEntry, declarationKinds } from "../src/features/sources/resource-declarations.ts";
 
 const repository = resolve(import.meta.dirname, "../../..");
@@ -30,9 +31,9 @@ const filesUnder = (directory: string, suffix: string): ReadonlyArray<string> =>
 const read = (file: string) => readFileSync(join(repository, file), "utf8");
 
 /** The built-in skills the release ships. */
-const skills = filesUnder(join(repository, "apps/cli/src/builtins"), ".md").map((path) =>
-  relative(repository, path),
-);
+const skills = [join(repository, "apps/cli/src/builtins"), ...extensionBuiltIns]
+  .flatMap((directory) => filesUnder(directory, ".md"))
+  .map((path) => relative(repository, path));
 
 /** The reference pages of the docs site, where the operator and author documentation lives. */
 const referencePages = filesUnder(join(repository, "apps/website/docs/docs/reference"), ".mdx").map(
@@ -85,7 +86,13 @@ it("recognizes unknown commands and flags, list aliases and placeholders", () =>
  * Diagnostic codes are string literals in the executable's source, never computed. The reader is
  * part of the executable and defines the issue codes of `tack docs search`.
  */
-const codeCorpus = ["apps/cli/src", "packages/reader/src"]
+const codeCorpus = [
+  "apps/cli/src",
+  "packages/definitions/src",
+  "packages/extension-docs/src",
+  "packages/extension-scripts/src",
+  "packages/reader/src",
+]
   .flatMap((directory) => filesUnder(join(repository, directory), ".ts"))
   .filter((path) => path.endsWith(".test.ts") === false)
   .map((path) => readFileSync(path, "utf8"))
@@ -153,17 +160,25 @@ it("documents the adapter table in the selection reference row for row", () => {
 });
 
 it("documents every source declaration key and declaration quarantine code", () => {
+  // The source skill covers the core's keys; a key an extension owns, such as `docs` and its
+  // `reader`, is covered by that extension's skills instead.
+  const extensionSkills = extensionBuiltIns
+    .flatMap((directory) => filesUnder(directory, ".md"))
+    .map((path) => relative(repository, path))
+    .filter((path) => path.split("/").includes("skills"));
+  expect(extensionSkills.length).toBeGreaterThanOrEqual(1);
   const guide = [
     "apps/cli/src/builtins/skills/manage-tack-sources/SKILL.md",
     "apps/cli/src/builtins/skills/manage-tack-sources/references/tack-yaml.md",
     "apps/cli/src/builtins/skills/manage-tack-sources/references/catalog-issues.md",
+    ...extensionSkills,
   ]
     .map(read)
     .join("\n");
   for (const key of [...Object.keys(DeclarationSchema.fields), "reader"])
     expect(
       guide.includes(`\`${key}\``) || guide.includes(`\`${key}:`),
-      `manage-tack-sources names the ${key} key`,
+      `manage-tack-sources or an extension's skill names the ${key} key`,
     ).toBe(true);
   expect(guide.includes("path: ."), "manage-tack-sources shows a . entry").toBe(true);
   const codes = CatalogQuarantineReasonSchema.literals.filter((code) =>

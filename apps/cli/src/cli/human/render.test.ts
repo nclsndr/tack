@@ -9,7 +9,8 @@ import {
   humanFixtureNames,
   styleOf,
 } from "./human.test-support.ts";
-import { humanViews, renderHuman } from "./render.ts";
+import { renderHuman } from "./render.ts";
+import { views } from "#test/support/views.ts";
 
 /** Every public operation: the command paths of the tree and the two flag requests. */
 const operations = [
@@ -37,8 +38,8 @@ const failureOf = (command: string) =>
 
 describe("the view registry", () => {
   it("shows the invocations that share a command name through one view", () => {
-    for (const tag of Record.keys(humanViews))
-      expect(humanViews[tag], tag).toBe(humanViews[commandTagOf(commandNameOf(tag)) ?? tag]);
+    for (const tag of Record.keys(views))
+      expect(views[tag], tag).toBe(views[commandTagOf(commandNameOf(tag)) ?? tag]);
   });
 
   it.each(operations)("keeps the view contract for a failure of %s", (operation) => {
@@ -46,7 +47,7 @@ describe("the view registry", () => {
   });
 
   it.each(humanFixtureNames)("keeps the view contract for the captured %s envelope", (name) => {
-    expectViewContract(humanFixture(name), { homeDirectory: "/fx/home" });
+    expectViewContract(humanFixture(name), { homeDirectory: "/fx/home", views });
   });
 });
 
@@ -66,13 +67,13 @@ describe("the generic view", () => {
       plan: { kind: "plan" },
       applied: { kind: "application" },
     });
-    const plain = renderHuman(envelope, styleOf());
+    const plain = renderHuman(envelope, styleOf(), views);
     expect(plain).toContain("tack catalog");
     expect(plain).toContain("partial");
     expect(plain).toContain('warning source-invalid · "demo"');
     for (const slot of ["result", "plan", "applied"]) expect(plain).toContain(slot);
     expect(plain).not.toContain("\u001b[");
-    expect(renderHuman(envelope, styleOf({ color: true }))).toContain("\u001b[");
+    expect(renderHuman(envelope, styleOf({ color: true }), views)).toContain("\u001b[");
   });
 });
 

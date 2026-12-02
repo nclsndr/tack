@@ -1,6 +1,6 @@
-import { enableAdapters } from "../src/features/reconciliation/agent.ts";
+import { enableAdapters } from "../src/features/reconciliation/agent.test-support.ts";
 import { disableAdapter } from "../src/features/removal/adapter-disablement.ts";
-import { ExecutionPlatformLive } from "../src/platform/execution/execution-platform.ts";
+import { ExecutionPlatformLive } from "../src/bootstrap/execution-platform.ts";
 import { checkPaths } from "../src/features/check/check-paths.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect } from "effect";
@@ -11,8 +11,8 @@ import { readState } from "../src/services/state-store.ts";
 import { runProfileApply } from "../src/features/profiles/profile-apply.ts";
 import { runBundleApply } from "../src/features/profiles/bundle-apply.ts";
 import { runBundleExport } from "../src/features/profiles/bundle-export.ts";
-import { inspectDocs, resolveDocsTarget, attachDocs } from "../src/features/docs/docs.ts";
-import { searchReader } from "../src/features/reader/search.ts";
+import { inspectDocs, resolveDocsTarget, attachDocs } from "@tackup/extension-docs/docs";
+import { searchReader } from "@tackup/extension-docs/reader/search";
 import { runDoctor } from "../src/features/doctor/doctor.ts";
 import { runStatus, statusPartialCauses } from "../src/features/status/status.ts";
 import { runSyncCommand } from "../src/features/reconciliation/sync-command.ts";
@@ -91,7 +91,7 @@ it.layer(LiveTestLayer)("profile workflow agreements", (test) => {
             ],
           ).toBe("Failure");
           expect(yield* readState(f.options)).toEqual(before);
-          expect(before.data.projects[0]?.docs?.attachments ?? []).toEqual([]);
+          expect(before.data.projects[0]?.extensions?.docs?.attachments ?? []).toEqual([]);
         }),
     );
   }

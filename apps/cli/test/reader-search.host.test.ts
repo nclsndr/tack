@@ -9,8 +9,8 @@ import {
   ReaderCorpus,
   ReaderSearchError,
   type ReaderCorpusService,
-} from "../src/services/reader-corpus.ts";
-import { ReaderCorpusLive } from "../src/platform/reader/search.ts";
+} from "@tackup/extension-docs/services/reader-corpus";
+import { ReaderCorpusLive } from "@tackup/extension-docs/platform";
 import { Git } from "../src/services/git.ts";
 
 import { runHost } from "#test/support/host-runner.ts";
@@ -42,6 +42,7 @@ const runSearch = Effect.fnUntraced(function* (args: string[], corpus: ReaderCor
       encodeStateFixture({
         version: 1,
         data: {
+          enabledExtensions: ["docs"],
           sources: [{ id: "00000000-0000-4000-8000-000000000001", canonicalPath: root }],
           projects: [{ name: "demo", gitCommonDirectory: join(root, "git"), roots: [root] }],
           docsProjects: [

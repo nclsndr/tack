@@ -466,20 +466,19 @@ it("asks to settle owed removals for the user or the project that owes them", ()
   });
   const docsRemoval = {
     cause: "clean" as const,
+    destinationPath: "/fx/demo/.tack/docs/notes",
     evidence: {
+      owner: "docs" as const,
       projectName: "demo",
       root: "/fx/demo",
-      resource: { sourceRegistrationId: sourceId, name: "notes" },
+      resource: { kind: "docs" as const, sourceRegistrationId: sourceId, name: "notes" },
       destinationPath: "/fx/demo/.tack/docs/notes",
       sourceDirectoryPath: "/fx/source/notes",
       relativeTarget: "../../../source/notes",
     },
   };
   expect(
-    linksCheck(
-      report({ destinations: healthy, pendingRemovals: [], docsPendingRemovals: [docsRemoval] }),
-      next,
-    ),
+    linksCheck(report({ destinations: healthy, pendingRemovals: [docsRemoval] }), next),
   ).toEqual({
     id: "links",
     outcome: "failed",
@@ -490,8 +489,7 @@ it("asks to settle owed removals for the user or the project that owes them", ()
   const both = linksCheck(
     report({
       destinations: [...healthy, destination("foreign-entry", "/fx/zz")],
-      pendingRemovals: [userRemoval],
-      docsPendingRemovals: [docsRemoval],
+      pendingRemovals: [docsRemoval, userRemoval],
     }),
     next,
   );

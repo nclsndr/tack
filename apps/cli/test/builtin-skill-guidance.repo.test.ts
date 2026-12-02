@@ -3,7 +3,11 @@ import { dirname, join, resolve } from "node:path";
 import { expect, it } from "vitest";
 import { referenceGuideTopics } from "../src/domain/guides/guide-schema.ts";
 import { readContracts } from "#test/support/contracts.ts";
-import { sourceEntrypoint as entrypoint } from "#test/support/paths.ts";
+import {
+  extensionBuiltIn,
+  extensionBuiltIns,
+  sourceEntrypoint as entrypoint,
+} from "#test/support/paths.ts";
 
 /**
  * A path counts as documented by `tack <path>` only when the next word is not a
@@ -26,16 +30,35 @@ const undocumentedCommands = (
       );
     });
 
-it("documents every executable command of the command tree in the use-tack skill", async () => {
+it("documents every executable command of the command tree in the use-tack skills", async () => {
   const { commands } = await readContracts();
   const commandPaths = commands.map(({ commandPath }) => commandPath);
-  const skill = resolve(dirname(entrypoint), "builtins/skills/use-tack");
-  // The body and every reference it links: setup, selection, imports, docs, scripts and more.
+  const builtins = resolve(dirname(entrypoint), "builtins");
+  const skill = join(builtins, "skills/use-tack");
+  // The body and every reference it links: setup, selection, imports and more, then the skill of
+  // each extension that teaches its commands, such as use-tack-docs and author-tack-scripts, with
+  // its references.
   const text = [
     "SKILL.md",
     ...readdirSync(join(skill, "references")).map((name) => `references/${name}`),
   ]
     .map((file) => readFileSync(join(skill, file), "utf8"))
+    .concat(
+      extensionBuiltIns.flatMap((builtIn) =>
+        readdirSync(join(builtIn, "skills"))
+          .filter((name) => /^(?:use|author)-tack-/.test(name))
+          .flatMap((name) => {
+            const extensionSkill = join(builtIn, "skills", name);
+            const references = join(extensionSkill, "references");
+            return [
+              join(extensionSkill, "SKILL.md"),
+              ...readdirSync(references)
+                .filter((file) => file.endsWith(".md"))
+                .map((file) => join(references, file)),
+            ].map((path) => readFileSync(path, "utf8"));
+          }),
+      ),
+    )
     .join("\n");
 
   expect(commandPaths.length).toBeGreaterThan(30);
@@ -69,13 +92,12 @@ it("ships manage-tack-sources as one short skill that matches the commands", asy
   const known = new Set(commands.map(({ commandPath }) => commandPath.join(" ")));
   const directory = resolve(dirname(entrypoint), "builtins/skills/manage-tack-sources");
   // One short skill, plus the references it links: the fix for each catalog issue, the rules of
-  // each declaration entry, the resource metadata, dependency rules, the script API and a complete
-  // worked source. `builtin-skill-size.repo.test.ts` holds the body to its byte budget.
+  // each declaration entry, the resource metadata, dependency rules and a complete worked source.
+  // `builtin-skill-size.repo.test.ts` holds the body to its byte budget.
   expect(readdirSync(directory).toSorted()).toEqual(["SKILL.md", "references"]);
   expect(readdirSync(join(directory, "references")).toSorted()).toEqual([
     "catalog-issues.md",
     "metadata.md",
-    "scripts.md",
     "tack-yaml.md",
     "worked-source.md",
   ]);
@@ -101,8 +123,22 @@ it("ships manage-tack-sources as one short skill that matches the commands", asy
   );
   const workedSource = readFileSync(join(directory, "references/worked-source.md"), "utf8");
   const guide = `${text}\n${workedSource}`;
-  for (const key of ["version: 1", "name:", "maintainers:", "depends-on:", "docs:"])
+  for (const key of ["version: 1", "name:", "maintainers:", "depends-on:"])
     expect(guide).toContain(key);
+  // The `docs` key belongs to the docs extension, whose skill shows it in a declaration.
+  const docsSkill = join(extensionBuiltIn("docs"), "skills/use-tack-docs");
+  const docsGuide = ["SKILL.md", "references/declare-docs.md"]
+    .map((file) => readFileSync(join(docsSkill, file), "utf8"))
+    .join("\n");
+  expect(docsGuide).toContain("docs:");
+  // The `scripts` key and the script API belong to the scripts extension's skill.
+  const scriptsSkill = join(extensionBuiltIn("scripts"), "skills/author-tack-scripts");
+  const scriptsGuide = ["SKILL.md", "references/scripts-in-sources.md", "references/script-api.md"]
+    .map((file) => readFileSync(join(scriptsSkill, file), "utf8"))
+    .join("\n");
+  for (const word of ["scripts:", "defineScript", "@tackup/cli", "tack types"])
+    expect(scriptsGuide).toContain(word);
+  expect(guide).not.toMatch(/\bscripts?\b/i);
   for (const word of ["tack source", "tack catalog", "source add", "source relocate"])
     expect(text).toContain(word);
   expect(text).toContain("`source:name`");
@@ -154,7 +190,14 @@ it("ships the guides `tack guide` prints, and points agents at the command, not 
   expect(flat).toContain("Never edit `.gitignore` unless the person asks you to in step 6.");
   expect(flat).toContain("`tack status --project NAME --details`");
   expect(flat).toContain("its line never ends with `/`");
-  expect(flat).toContain("names the docs mount folder, such as `/.tack/`, and ends with `/`");
+  // The docs mount folder's ignore line is the docs extension's section of that step.
+  expect(
+    readFileSync(join(extensionBuiltIn("docs"), "guides/onboarding-3.md"), "utf8").replaceAll(
+      /\s+/g,
+      " ",
+    ),
+  ).toContain("name the docs mount folder, such as `/.tack/`, and that line ends with `/`");
+  expect(flat).not.toMatch(/\bdocs\b/);
   // A skill picked for everywhere reaches each project through the user's folder.
   expect(flat).toContain("`skip … linked for the user`");
   expect(flat).not.toContain("selected-twice");

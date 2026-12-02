@@ -135,7 +135,6 @@ const planMachineInit = Effect.fnUntraced(function* (
       apply: true,
       cwd: request.cwd,
       includeOptional: false,
-      noDocs: false,
       selector: { _tag: "user" },
     },
     yield* makeCommandSnapshot(enabling.state, snapshot),

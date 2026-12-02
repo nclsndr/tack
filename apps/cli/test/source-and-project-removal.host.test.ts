@@ -14,7 +14,7 @@ import type { GitService } from "../src/services/git.ts";
 import { exitCodeForEnvelope } from "../src/cli/envelope/public-outcome.ts";
 import { readState } from "../src/services/state-store.ts";
 import { managedLinksOf } from "../src/domain/links/link-record-schema.ts";
-import { managedDocsLinksOf } from "../src/domain/docs/docs-schema.ts";
+import { managedMountsOf } from "../src/domain/links/mount-schema.ts";
 import { runHost } from "#test/support/host-runner.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { mutateStateFixture, stateOptionsAt } from "#test/support/state-fixture.ts";
@@ -86,10 +86,11 @@ const withRemovalWorld = <A, E, R>(
       return registrationOf(decodeEnvelope(stdout).applied).registration.id;
     };
     yield* tack(["state", "init"]);
+    yield* tack(["extension", "enable", "docs"]);
     const brainId = idOf((yield* tack(["source", "add", brain, "--apply"])).stdout);
     const toolsId = idOf((yield* tack(["source", "add", tools, "--apply"])).stdout);
-    yield* tack(["project", "add", "demo", "--repository-cwd", repository]);
-    yield* tack(["adapter", "enable", "codex"]);
+    yield* tack(["project", "add", "demo", "--repository-cwd", repository, "--apply"]);
+    yield* tack(["adapter", "enable", "codex", "--apply"]);
     return yield* use({
       brain,
       brainId,
@@ -155,7 +156,7 @@ it.layer(LiveTestLayer)("source and project removal", (removalIt) => {
             (evidence) => evidence.address.sourceRegistrationId === brainId,
           );
           expect(brainLinks).toHaveLength(2);
-          expect(managedDocsLinksOf(before.data.links)).toHaveLength(1);
+          expect(managedMountsOf(before.data.links)).toHaveLength(1);
 
           const preview = yield* run(tack, ["source", "remove", "brain"]);
           expect(preview.exitCode).toBe(0);
@@ -182,7 +183,7 @@ it.layer(LiveTestLayer)("source and project removal", (removalIt) => {
               removal: {
                 cause: "clean",
                 scope: { _tag: "source", sourceRegistrationId: brainId },
-                docsActions: [{ action: "remove", evidence: { projectName: "demo" } }],
+                mountActions: [{ action: "remove", evidence: { projectName: "demo" } }],
               },
             },
           });
@@ -202,7 +203,7 @@ it.layer(LiveTestLayer)("source and project removal", (removalIt) => {
           expect(after.data.sources.map((source) => source.id)).toEqual([toolsId]);
           expect(after.data.userChoices).toEqual([]);
           expect(after.data.projects[0]?.choices ?? []).toEqual([]);
-          expect(after.data.projects[0]?.docs?.attachments ?? []).toEqual([]);
+          expect(after.data.projects[0]?.extensions?.docs?.attachments ?? []).toEqual([]);
           expect(
             after.data.links.filter((record) => record.resource.sourceRegistrationId === brainId),
           ).toEqual([]);
@@ -234,7 +235,7 @@ it.layer(LiveTestLayer)("source and project removal", (removalIt) => {
         expect(preview.envelope).toMatchObject({
           plan: {
             source: { id: brainId },
-            removal: { docsActions: [{ action: "remove", evidence: { projectName: "demo" } }] },
+            removal: { mountActions: [{ action: "remove", evidence: { projectName: "demo" } }] },
           },
         });
         expect(sourcePlanOf(preview.envelope.plan).source).not.toHaveProperty("label");
@@ -455,7 +456,7 @@ it.layer(LiveTestLayer)("source and project removal", (removalIt) => {
                 cause: "project-removal",
                 finalizeProject: true,
                 scope: { _tag: "project", projectName: "demo" },
-                docsActions: [{ action: "remove", evidence: { projectName: "demo" } }],
+                mountActions: [{ action: "remove", evidence: { projectName: "demo" } }],
               },
             },
           });
@@ -482,7 +483,7 @@ it.layer(LiveTestLayer)("source and project removal", (removalIt) => {
             expect(yield* fs.exists(action.destinationPath)).toBe(false);
           const after = yield* readState(options);
           expect(after.data.projects).toEqual([]);
-          expect(managedDocsLinksOf(after.data.links)).toEqual([]);
+          expect(managedMountsOf(after.data.links)).toEqual([]);
           // The worktree is the operator's: removal never touches it.
           expect(yield* fs.exists(repository)).toBe(true);
           // User-level intent belongs to no project and stays.

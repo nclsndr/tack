@@ -6,6 +6,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Effect } from "effect";
 import { runTackInProcess } from "#test/support/host-runner.ts";
+import { enableAdapters } from "../src/features/reconciliation/agent.test-support.ts";
+import { stateOptionsAt } from "#test/support/state-fixture.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 
 let scratch: string | undefined;
 afterAll(async () => {
@@ -48,9 +51,13 @@ it("starts from an empty directory and writes one format 1 file that status read
   };
 
   await run(["state", "init"]);
-  await run(["adapter", "enable", "claude"]);
+  await run(["extension", "enable", "docs"]);
+  // Only the setting: `adapter enable --apply` would also link the built-in skills.
+  await Effect.runPromise(
+    enableAdapters(stateOptionsAt(state, home), ["claude"]).pipe(Effect.provide(LiveTestLayer)),
+  );
   await run(["source", "add", source, "--apply"]);
-  await run(["project", "add", "demo"], project);
+  await run(["project", "add", "demo", "--apply"], project);
   await run(["pick", "include", "pdf", "--project", "demo"]);
   await run(["docs", "attach", "handbook", "--project", "demo"]);
   await run(["sync", "--project", "demo", "--apply"]);
@@ -63,7 +70,7 @@ it("starts from an empty directory and writes one format 1 file that status read
     (record: { delivery: { _tag: string } }) => record.delivery._tag,
   );
   // The pdf skill, the project's sources skill and the docs mount.
-  expect(deliveries.toSorted()).toEqual(["agent", "agent", "docs"]);
+  expect(deliveries.toSorted()).toEqual(["agent", "agent", "mount"]);
   for (const record of document.data.links) {
     expect(record.resource.sourceRegistrationId).toMatch(/^[0-9a-f-]{36}$/);
     expect(await lstat(record.destinationPath).then((entry) => entry.isSymbolicLink())).toBe(true);
@@ -74,7 +81,7 @@ it("starts from an empty directory and writes one format 1 file that status read
       decision: "include",
     },
   ]);
-  expect(document.data.projects[0].docs.attachments).toEqual([
+  expect(document.data.projects[0].extensions.docs.attachments).toEqual([
     expect.objectContaining({ name: "handbook" }),
   ]);
   expect(document.data).not.toHaveProperty("docsManagedLinks");

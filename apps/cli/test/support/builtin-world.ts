@@ -6,6 +6,9 @@ import { afterEach, expect } from "vitest";
 import { runTackInProcess } from "./host-runner.ts";
 import { decodeEnvelope } from "./envelope.ts";
 import { runTack, type TackRun } from "./tack-process.ts";
+import { LiveTestLayer } from "./live-test-layer.ts";
+import { stateOptionsAt } from "./state-fixture.ts";
+import { enableAdapters } from "../../src/features/reconciliation/agent.test-support.ts";
 
 const roots: Array<string> = [];
 
@@ -22,7 +25,6 @@ export const builtinSkills = [
   "manage-tack-sources",
   "prepare-tack-checkout",
   "use-tack",
-  "write-reader-figures",
 ] as const;
 
 /**
@@ -37,17 +39,22 @@ export const builtinWorld = async (runner: TackRunner, base = tmpdir()) => {
   const home = join(root, "home");
   mkdirSync(home);
   const state = join(root, "state");
-  const tack = (args: ReadonlyArray<string>): Promise<TackRun> =>
+  type Place = { readonly home: string; readonly state: string };
+  const tack = (args: ReadonlyArray<string>, place: Place = { home, state }): Promise<TackRun> =>
     runner === "process"
-      ? runTack(args, { cwd: root, home, state })
-      : Effect.runPromise(runTackInProcess(args, { cwd: root, home, state }));
-  /** Runs `tack --json`, requires the exit status and an empty stderr, and returns the envelope. */
-  const run = async (args: ReadonlyArray<string>, exitCode = 0) => {
-    const result = await tack(["--json", "--state-dir", state, ...args]);
+      ? runTack(args, { cwd: root, ...place })
+      : Effect.runPromise(runTackInProcess(args, { cwd: root, ...place }));
+  /** Runs `tack` in the text view. */
+  const text = (args: ReadonlyArray<string>) => tack(["--state-dir", state, ...args]);
+  /** Runs `tack --json` as `run` does, with another home and state directory. */
+  const runIn = async (place: Place, args: ReadonlyArray<string>, exitCode = 0) => {
+    const result = await tack(["--json", "--state-dir", place.state, ...args], place);
     expect(result.stderr).toBe("");
     expect(result.exitCode, result.stdout).toBe(exitCode);
     return decodeEnvelope(result.stdout);
   };
+  /** Runs `tack --json`, requires the exit status and an empty stderr, and returns the envelope. */
+  const run = (args: ReadonlyArray<string>, exitCode = 0) => runIn({ home, state }, args, exitCode);
   const addSkill = (name: string, metadata = "") => {
     const source = join(root, "source");
     const directory = join(source, "skills", name);
@@ -64,6 +71,11 @@ export const builtinWorld = async (runner: TackRunner, base = tmpdir()) => {
   };
   const link = (name: string, adapter = ".agents") => join(home, adapter, "skills", name);
   await run(["state", "init"]);
-  await run(["adapter", "enable", "claude", "codex", "cursor"]);
-  return { root, home, run, addSkill, link };
+  // Only the setting: `adapter enable --apply` would also link the built-in skills.
+  await Effect.runPromise(
+    enableAdapters(stateOptionsAt(state, home), ["claude", "codex", "cursor"]).pipe(
+      Effect.provide(LiveTestLayer),
+    ),
+  );
+  return { root, home, run, runIn, text, addSkill, link };
 };

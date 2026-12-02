@@ -1,15 +1,27 @@
 import { fakeGit } from "#test/support/fake-git.ts";
 import { expect, it } from "@effect/vitest";
-import { Effect, FileSystem, Path, Ref, Sink, Stdio, Stream } from "effect";
+import { Effect, FileSystem, Path, Ref, Schema, Sink, Stdio, Stream } from "effect";
 import { vi } from "vitest";
 import { runTackInProcess } from "#test/support/host-runner.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { mutateStateFixture, stateOptionsAt } from "#test/support/state-fixture.ts";
+import { Installation } from "../../services/installation.ts";
+import { ExtensionModules } from "../../services/extension-modules.ts";
 import { Git } from "../../services/git.ts";
 import { decodeEnvelope } from "#test/support/envelope.ts";
+import { HelpPayloadSchema } from "../commands/index.ts";
 import { runCli } from "./run.ts";
 const text = (chunk: string | Uint8Array) =>
   typeof chunk === "string" ? chunk : new TextDecoder().decode(chunk);
+
+/** Runs an effect with environment variables stubbed, restoring them however it ends. */
+const withEnvironment = <A, E, R>(
+  variables: Readonly<Record<string, string | undefined>>,
+  effect: Effect.Effect<A, E, R>,
+) =>
+  Effect.sync(() => {
+    for (const [name, value] of Object.entries(variables)) vi.stubEnv(name, value);
+  }).pipe(Effect.andThen(effect), Effect.ensuring(Effect.sync(() => vi.unstubAllEnvs())));
 
 /**
  * A throwaway world: a source `tools` declaring the docs resource `handbook`, a project `demo` with
@@ -33,8 +45,8 @@ const world = Effect.gen(function* () {
   const git = fakeGit(anchor, [{ path: project }]);
   const state = path.join(root, "state");
   /** Runs one invocation; `stateDirectory: false` leaves the state location to the environment. */
-  const tack = (words: ReadonlyArray<string>, stateDirectory = true) =>
-    Effect.gen(function* () {
+  const tack = (words: ReadonlyArray<string>, stateDirectory = true) => {
+    const run = Effect.gen(function* () {
       const stdout = yield* Ref.make("");
       yield* Effect.exit(
         runCli().pipe(
@@ -59,11 +71,15 @@ const world = Effect.gen(function* () {
       );
       return decodeEnvelope(yield* Ref.get(stdout));
     });
+    // `extension enable` links in the home's agent folders, so the run names a throwaway one.
+    return stateDirectory ? withEnvironment({ HOME: root }, run) : run;
+  };
   const setUp = Effect.gen(function* () {
     for (const words of [
       ["state", "init"],
+      ["extension", "enable", "docs"],
       ["source", "add", source, "--apply"],
-      ["project", "add", "demo", "--repository-cwd", project],
+      ["project", "add", "demo", "--repository-cwd", project, "--apply"],
       ["docs", "attach", "tools:handbook", "--project", "demo"],
     ])
       expect((yield* tack(words)).status).toBe("success");
@@ -103,7 +119,7 @@ it.layer(LiveTestLayer)("CLI host", (test) => {
       expect(preview).toMatchObject({
         classification: "partial",
         diagnostics: [{ code: "pending-removal", severity: "warning" }],
-        plan: { docsPendingRemovals: [{ cause: "clean" }] },
+        plan: { pendingRemovals: [{ cause: "clean" }] },
       });
     }),
   );
@@ -125,7 +141,7 @@ it.layer(LiveTestLayer)("CLI host", (test) => {
     }),
   );
 
-  test.effect("answers version and icon lookups without reading state", () =>
+  test.effect("answers version without state, and refuses docs icons while docs is off", () =>
     Effect.gen(function* () {
       const { fs, tack, state } = yield* world;
       expect(yield* tack(["--version"])).toMatchObject({
@@ -133,6 +149,90 @@ it.layer(LiveTestLayer)("CLI host", (test) => {
         command: "version",
         result: { kind: "version" },
       });
+      // Without state no extension is on, so a docs command is refused, before any flag it takes.
+      expect(yield* tack(["docs", "icons", "book"])).toMatchObject({
+        classification: "invalid-invocation",
+        command: "docs",
+        diagnostics: [{ code: "extension-disabled" }],
+        next: ["tack extension enable docs"],
+      });
+      expect(yield* fs.exists(state)).toBe(false);
+    }),
+  );
+
+  test.effect("names the command that fixes a refusal of a group or of a reader command", () =>
+    Effect.gen(function* () {
+      const { tack, setUp } = yield* world;
+      // `script` names no command of its own, so its refusal shows in the generic view.
+      expect(yield* tack(["script", "run", "report"])).toMatchObject({
+        diagnostics: [{ code: "extension-disabled" }],
+        next: ["tack extension enable scripts"],
+      });
+      const refused = yield* tack(["extension", "enable", "docs"]);
+      expect(refused).toMatchObject({ diagnostics: [{ code: "state-not-initialized" }] });
+      expect(refused.next).toHaveLength(1);
+      yield* setUp;
+      const missing = Installation.of({
+        kind: "npm",
+        payloadPackage: () => Effect.succeed({ _tag: "missing" as const }),
+        crashPoint: () => Effect.void,
+      });
+      const npm = (words: ReadonlyArray<string>) =>
+        tack(words).pipe(Effect.provideService(Installation, missing));
+      const install = expect.stringContaining("npm install --global @tackup/docs@");
+      expect(yield* npm(["extension", "enable", "docs"])).toMatchObject({
+        diagnostics: [{ code: "extension-package-missing" }],
+        next: [install, "tack extension enable docs"],
+      });
+      expect(yield* npm(["docs", "serve", "--project", "demo"])).toMatchObject({
+        diagnostics: [
+          { code: "reader-not-installed", details: { command: expect.arrayContaining(["npm"]) } },
+        ],
+        next: [install],
+      });
+    }),
+  );
+
+  test.effect("loads an extension's package only for its commands and the slots it fills", () =>
+    Effect.gen(function* () {
+      const { tack } = yield* world;
+      const modules = yield* ExtensionModules;
+      const loaded: Array<string> = [];
+      const recording = ExtensionModules.of({
+        ...modules,
+        load: (id) => {
+          loaded.push(id);
+          return modules.load(id);
+        },
+      });
+      const run = (words: ReadonlyArray<string>) =>
+        tack(words).pipe(Effect.provideService(ExtensionModules, recording));
+      yield* run(["--version"]);
+      yield* run(["state", "init"]);
+      expect(loaded).toEqual([]);
+      yield* run(["extension", "enable", "docs", "scripts"]);
+      const loadedBy = (words: ReadonlyArray<string>) =>
+        Effect.sync(() => {
+          loaded.length = 0;
+        }).pipe(
+          Effect.andThen(run(words)),
+          Effect.map(() => [...new Set(loaded)].sort()),
+        );
+      expect(yield* loadedBy(["script", "history"])).toEqual(["scripts"]);
+      expect(yield* loadedBy(["docs", "icons", "book"])).toEqual(["docs"]);
+      expect(yield* loadedBy(["source"])).toEqual([]);
+      expect(yield* loadedBy(["--help"])).toEqual([]);
+      expect(yield* loadedBy(["status", "--all"])).toEqual(["docs"]);
+      expect(yield* loadedBy(["doctor"])).toEqual(["docs", "scripts"]);
+    }),
+  );
+
+  test.effect("answers icon lookups while docs is on, and writes no state", () =>
+    Effect.gen(function* () {
+      const { fs, tack, state } = yield* world;
+      yield* tack(["state", "init"]);
+      yield* tack(["extension", "enable", "docs"]);
+      const before = yield* fs.readFileString(`${state}/state.json`);
       expect(yield* tack(["docs", "icons", "book"])).toMatchObject({
         classification: "success",
         command: "docs icons",
@@ -150,33 +250,48 @@ it.layer(LiveTestLayer)("CLI host", (test) => {
         diagnostics: [{ code: "docs-icons-none", severity: "warning" }],
         result: { count: 0 },
       });
-      expect(yield* fs.exists(state)).toBe(false);
+      expect(yield* fs.readFileString(`${state}/state.json`)).toBe(before);
+    }),
+  );
+
+  test.effect("leaves docs out of help while docs is off, and shows it once docs is on", () =>
+    Effect.gen(function* () {
+      const { tack, state } = yield* world;
+      const commandsOf = (envelope: { readonly result: unknown }) =>
+        Schema.decodeUnknownSync(HelpPayloadSchema)(envelope.result).subcommands.map(
+          ({ name }) => name,
+        );
+      const mapRows = (stdout: string) =>
+        stdout.split("\n").filter((line) => /^ {2}(docs|pick \| import)/u.test(line));
+      expect(commandsOf(yield* tack(["--help"]))).not.toContain("docs");
+      const off = yield* runTackInProcess(["--help"], { state });
+      expect(mapRows(off.stdout).map((line) => line.trim().split(/ {2,}/u)[0])).toEqual([
+        "pick | import",
+      ]);
+      yield* tack(["state", "init"]);
+      yield* tack(["extension", "enable", "docs"]);
+      expect(commandsOf(yield* tack(["--help"]))).toContain("docs");
+      const on = yield* runTackInProcess(["--help"], { state });
+      expect(mapRows(on.stdout).length).toBeGreaterThan(1);
+      expect(mapRows(on.stdout).map((line) => line.trim().split(/ {2,}/u)[0])).toContain("docs");
     }),
   );
 
   test.effect.each([
     ["docs icons", "Matches"],
     ["docs icons home", "house (was home)"],
-  ] as const)("prints `tack %s` for a person without reading state", ([command, line]) =>
+  ] as const)("prints `tack %s` for a person", ([command, line]) =>
     Effect.gen(function* () {
-      const { fs, state } = yield* world;
+      const { tack, state } = yield* world;
+      yield* tack(["state", "init"]);
+      yield* tack(["extension", "enable", "docs"]);
       const run = yield* runTackInProcess(command.split(" "), { state });
       expect(run).toMatchObject({ exitCode: 0, stderr: "" });
       expect(run.stdout).toContain("tack docs icons · ✓ success");
       expect(run.stdout).toContain(line);
-      expect(yield* fs.exists(state)).toBe(false);
     }),
   );
 });
-
-/** Runs an effect with environment variables stubbed, restoring them however it ends. */
-const withEnvironment = <A, E, R>(
-  variables: Readonly<Record<string, string | undefined>>,
-  effect: Effect.Effect<A, E, R>,
-) =>
-  Effect.sync(() => {
-    for (const [name, value] of Object.entries(variables)) vi.stubEnv(name, value);
-  }).pipe(Effect.andThen(effect), Effect.ensuring(Effect.sync(() => vi.unstubAllEnvs())));
 
 it.layer(LiveTestLayer)("CLI host environment", (test) => {
   test.effect("needs HOME to locate the default state", () =>
@@ -233,7 +348,7 @@ it.layer(LiveTestLayer)("CLI host environment", (test) => {
       const { fs, path, root, tack } = yield* world;
       const home = path.join(root, "home");
       yield* fs.makeDirectory(path.join(home, ".claude"), { recursive: true });
-      const enabled = yield* inHome(home, tack(["adapter", "enable", "codex"], false));
+      const enabled = yield* inHome(home, tack(["adapter", "enable", "codex", "--apply"], false));
       const stateDirectory = path.join(home, ".tack");
       expect(enabled.diagnostics).toContainEqual({
         code: "state-initialized",

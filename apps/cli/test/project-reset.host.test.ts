@@ -19,7 +19,9 @@ it.layer(LiveTestLayer)("project reset and retry", (resetIt) => {
         Effect.gen(function* () {
           const fileSystem = yield* FileSystem.FileSystem;
           const path = yield* Path.Path;
-          expectSuccess(yield* hostTack(fixture, ["adapter", "enable", "cursor", "codex"]));
+          expectSuccess(
+            yield* hostTack(fixture, ["adapter", "enable", "cursor", "codex", "--apply"]),
+          );
           // Picked for the user after the project sync, so the project keeps the link it made.
           expectSuccess(yield* hostTack(fixture, reconcile(["--project", "workspace"])));
           expectSuccess(yield* hostTack(fixture, ["pick", "include", "valid", "--user"]));
@@ -46,7 +48,10 @@ it.layer(LiveTestLayer)("project reset and retry", (resetIt) => {
           yield* fileSystem.writeFileString(dotenvPath, "TACK_TOKEN=operator-value\n");
           const sourceBefore = yield* fileSystem.readFileString(sourceSkillPath);
           const beforeDryRun = yield* fileSystem.readFileString(statePath);
-          const historyPath = path.join(fixture.stateDirectory, "history", "retained.json");
+          const historyPath = path.join(
+            fixture.stateDirectory,
+            "extensions/scripts/history/retained.json",
+          );
           yield* fileSystem.makeDirectory(path.dirname(historyPath), { recursive: true });
           yield* fileSystem.writeFileString(historyPath, "retained run evidence");
 
@@ -103,7 +108,7 @@ it.layer(LiveTestLayer)("project reset and retry", (resetIt) => {
         Effect.gen(function* () {
           const fileSystem = yield* FileSystem.FileSystem;
           const path = yield* Path.Path;
-          expectSuccess(yield* hostTack(fixture, ["adapter", "enable", "codex"]));
+          expectSuccess(yield* hostTack(fixture, ["adapter", "enable", "codex", "--apply"]));
           // Picked for the user after the project sync, so the project keeps the link it made.
           expectSuccess(yield* hostTack(fixture, reconcile(["--project", "workspace"])));
           expectSuccess(yield* hostTack(fixture, ["pick", "include", "valid", "--user"]));
@@ -118,7 +123,10 @@ it.layer(LiveTestLayer)("project reset and retry", (resetIt) => {
             projectDestination,
           );
           const statePath = path.join(fixture.stateDirectory, "state.json");
-          const historyPath = path.join(fixture.stateDirectory, "history", "retained.json");
+          const historyPath = path.join(
+            fixture.stateDirectory,
+            "extensions/scripts/history/retained.json",
+          );
           yield* fileSystem.makeDirectory(path.dirname(historyPath), { recursive: true });
           yield* fileSystem.writeFileString(historyPath, "retained run evidence");
           const dryRun = expectPartial(yield* hostTack(fixture, ["state", "reset"]));

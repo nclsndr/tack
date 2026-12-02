@@ -1,4 +1,4 @@
-import { Effect, Schema } from "effect";
+import { Effect, Predicate, Schema } from "effect";
 import { docsResourceIdentity } from "../docs/docs-schema.ts";
 import { resourceAddressIdentity } from "../sources/catalog-schema.ts";
 import {
@@ -51,13 +51,26 @@ const lenient = { onExcessProperty: "ignore" } as const;
 /** Validates a state document like {@link decodeState}, but skips fields the schema does not name. */
 const validateKnownFields = Schema.decodeUnknownEffect(PersistableStateSchema, lenient);
 
+/** Whether a document holds a field that an earlier release wrote in this format: project docs. */
+const holdsEarlierFields = Schema.is(
+  Schema.Struct({
+    data: Schema.Struct({
+      projects: Schema.Array(Schema.Unknown).check(
+        Schema.makeFilter((projects) =>
+          projects.some((project) => Predicate.hasProperty(project, "docs")),
+        ),
+      ),
+    }),
+  }),
+);
+
 /**
- * Whether a document that {@link decodeState} refuses holds only fields this release does not know:
- * every field it does know is valid, so a newer release most likely added the rest.
+ * Whether a newer release most likely wrote a document that {@link decodeState} refuses: every field
+ * this release knows is valid, and none of the rest is one an earlier release wrote.
  */
-export const failsOnlyOnExcessProperties = (input: unknown): Effect.Effect<boolean> =>
+export const likelyWrittenByNewer = (input: unknown): Effect.Effect<boolean> =>
   validateKnownFields(input).pipe(
-    Effect.as(true),
+    Effect.map(() => holdsEarlierFields(input) === false),
     Effect.orElseSucceed(() => false),
   );
 
@@ -72,9 +85,28 @@ const linkRecordOf = (record: LinkRecord): LinkRecord => ({
   resource: record.resource,
   target: record.target,
   delivery: record.delivery,
+  ...(record.owner === undefined ? {} : { owner: record.owner }),
   ...(record.removal === undefined ? {} : { removal: record.removal }),
   ...(record.pendingOnly === true ? { pendingOnly: true as const } : {}),
 });
+
+type ProjectSlices = NonNullable<State["data"]["projects"][number]["extensions"]>;
+
+/** A project's extension slices with the docs attachments in canonical order. */
+const canonicalProjectSlices = (slices: ProjectSlices): ProjectSlices =>
+  slices.docs === undefined
+    ? slices
+    : {
+        ...slices,
+        docs: {
+          attachments: byKey(slices.docs.attachments, (attachment) =>
+            docsResourceIdentity(attachment),
+          ),
+          ...(slices.docs.destination === undefined
+            ? {}
+            : { destination: slices.docs.destination }),
+        },
+      };
 
 /**
  * Validates and canonically orders the state document for stable, readable bytes. `format` is the
@@ -86,6 +118,10 @@ export const encodeState = (input: State): Effect.Effect<State, Schema.SchemaErr
       format: state.format,
       data: {
         enabledAdapters: [...state.data.enabledAdapters].sort(compareCodeUnits),
+        ...(state.data.enabledExtensions === undefined
+          ? {}
+          : { enabledExtensions: [...state.data.enabledExtensions].sort(compareCodeUnits) }),
+        ...(state.data.extensions === undefined ? {} : { extensions: state.data.extensions }),
         sources: byKey(state.data.sources, (source) => source.id),
         ...(state.data.profileApplications === undefined
           ? {}
@@ -103,18 +139,9 @@ export const encodeState = (input: State): Effect.Effect<State, Schema.SchemaErr
                   resourceAddressIdentity(choice.address),
                 ),
               }),
-          ...(project.docs === undefined
+          ...(project.extensions === undefined
             ? {}
-            : {
-                docs: {
-                  attachments: byKey(project.docs.attachments, (attachment) =>
-                    docsResourceIdentity(attachment),
-                  ),
-                  ...(project.docs.destination === undefined
-                    ? {}
-                    : { destination: project.docs.destination }),
-                },
-              }),
+            : { extensions: canonicalProjectSlices(project.extensions) }),
         })),
         userChoices: byKey(state.data.userChoices, (choice) =>
           resourceAddressIdentity(choice.address),

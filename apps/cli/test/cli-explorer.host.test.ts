@@ -37,7 +37,7 @@ import {
 import { renderExplorerFrame } from "../src/cli/explorer/frame.ts";
 import { runExplorer } from "../src/cli/explorer/session.ts";
 import { makeStyle } from "../src/cli/human/style.ts";
-import { ReaderCorpusLive } from "../src/platform/reader/search.ts";
+import { ReaderCorpusLive } from "@tackup/extension-docs/platform";
 import { initializeState, readState } from "../src/services/state-store.ts";
 import { registerSource } from "../src/features/sources/source.ts";
 import { exploreSelection } from "../src/cli/routes/explore.ts";
@@ -409,12 +409,15 @@ it.layer(LiveTestLayer)("explorer sessions", (test) => {
       );
       yield* fs.writeFileString(path.join(directory, "chapter.md"), "# Chapter\n");
       const docs = entry("guide", "Docs", {
-        kind: "docs",
-        path: directory,
-        sourcePath: source,
-        sourceRegistrationId: "00000000-0000-4000-8000-000000000001",
-
-        name: "guide",
+        kind: "extension",
+        owner: "docs",
+        resource: {
+          kind: "docs",
+          name: "guide",
+          sourceRegistrationId: "00000000-0000-4000-8000-000000000001",
+          sourcePath: source,
+          directoryPath: directory,
+        },
       });
       const { terminal, displayed } = yield* scriptedTerminal([
         input("return", ""),
@@ -484,18 +487,17 @@ it.layer(LiveTestLayer)("explorer sessions", (test) => {
         input("q"),
         input("q"),
       ]);
-      const outcome = yield* Effect.scoped(
+      // The session ends when the operator quits, and the route reports it as a success.
+      const ended = yield* Effect.scoped(
         exploreSelection(options, { cwd: root }).pipe(
           Effect.provideService(Terminal.Terminal, terminal),
           Effect.provideService(TerminalContext, interactive),
           Effect.provideService(Git, fakeGit("/tmp", [])),
           Effect.provide(BunServices.layer),
+          Effect.exit,
         ),
       );
-      expect(outcome).toMatchObject({
-        classification: "success",
-        result: { kind: "explore-session" },
-      });
+      expect(Exit.isSuccess(ended)).toBe(true);
       expect(yield* readState(options)).toEqual(before);
       expect(yield* fs.readFileString(destination)).toBe("managed link marker");
       expect(yield* fs.readFileString(history)).toBe("run history marker");

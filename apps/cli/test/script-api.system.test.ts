@@ -1,9 +1,10 @@
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import { historyDirectory } from "@tackup/extension-scripts/platform";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Schema } from "effect";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { RunResultSchema } from "../src/domain/execution/execution-schema.ts";
+import { RunResultSchema } from "@tackup/definitions";
 import { encodeStateFixture } from "#test/support/state-fixture.ts";
 import { builtEntrypoint } from "#test/support/paths.ts";
 import { decodeEnvelope } from "#test/support/envelope.ts";
@@ -109,7 +110,11 @@ beforeAll(async () => {
     join(state, "state.json"),
     encodeStateFixture({
       version: 1,
-      data: { sources: [{ id: crypto.randomUUID(), canonicalPath: source }] },
+      // The fixture runs scripts, so it turns the scripts extension on as an operator does.
+      data: {
+        enabledExtensions: ["scripts"],
+        sources: [{ id: crypto.randomUUID(), canonicalPath: source }],
+      },
     }),
   );
 });
@@ -153,7 +158,7 @@ describe("script API through the CLI", () => {
     );
     const result = decodeRun(decodeEnvelope(stdout).result);
     const record = JSON.parse(
-      await readFile(join(state, "history", `${result.runId}.json`), "utf8"),
+      await readFile(join(historyDirectory(state), `${result.runId}.json`), "utf8"),
     );
 
     expect(result.core).toMatchObject({

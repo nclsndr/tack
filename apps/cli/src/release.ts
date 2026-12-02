@@ -3,6 +3,7 @@ import {
   existsSync,
   mkdirSync,
   readdirSync,
+  readFileSync,
   readlinkSync,
   realpathSync,
   renameSync,
@@ -12,7 +13,8 @@ import {
 } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { InstallKind } from "./domain/self/upgrade-guide.ts";
+import { extensionManifests, type ExtensionManifest } from "@tackup/definitions";
+import type { InstallKind, PayloadPackage, UnsupportedManager } from "./domain/self/packages.ts";
 import { currentVersionReport } from "./version.ts";
 
 /**
@@ -24,6 +26,38 @@ export const installKindOf = (run: {
   readonly entryPoint: string;
 }): InstallKind =>
   run.packageRun ? (run.entryPoint.includes("/.bun/install/global/") ? "bun" : "npm") : "source";
+
+/**
+ * The global package manager of a package run that Tack cannot extend with a payload package beside
+ * it, as its entry point's path shows it: pnpm's or Volta's global folder.
+ */
+export const unsupportedManagerOf = (run: {
+  readonly packageRun: boolean;
+  readonly entryPoint: string;
+}): UnsupportedManager | undefined => {
+  if (run.packageRun === false) return undefined;
+  // pnpm's virtual store, or its global folder or store below its own home. A folder that is only
+  // named `pnpm` is not one of them.
+  if (/[\\/](?:\.pnpm|pnpm-global|pnpm[\\/](?:global|store))[\\/]/.test(run.entryPoint))
+    return "pnpm";
+  // Volta's image of a global package: below `~/.volta`, `AppData\\Local\\Volta` or `VOLTA_HOME`.
+  return /[\\/]tools[\\/]image[\\/]packages[\\/]/.test(run.entryPoint) ? "volta" : undefined;
+};
+
+/**
+ * What a run finds of a payload package: a checkout or a compiled release includes every payload;
+ * a package run finds it installed beside it at some version, or missing. `installedVersion` reads
+ * an installed package's version, or `undefined` when it is not installed.
+ */
+export const payloadPackageOf = (
+  packageRun: boolean,
+  packageName: string,
+  installedVersion: (packageName: string) => string | undefined,
+): PayloadPackage => {
+  if (packageRun === false) return { _tag: "included" };
+  const version = installedVersion(packageName);
+  return version === undefined ? { _tag: "missing" } : { _tag: "installed", version };
+};
 
 /** Finds a file in the release, independent of the caller's directory or executable link. */
 export const resolveSidecar = (moduleUrl: string, executablePath: string, name: string): string =>
@@ -37,15 +71,35 @@ export const resolveBuiltIns = (moduleUrl: string, executablePath: string): stri
     ? join(dirname(dirname(executablePath)), "builtins")
     : fileURLToPath(new URL("./builtins", moduleUrl));
 
+/**
+ * The built-ins of one extension: beside the core's in a release or a package, or the extension's own
+ * package in a checkout.
+ */
+export const resolveExtensionBuiltIns = (
+  moduleUrl: string,
+  builtIns: string,
+  id: string,
+): string =>
+  moduleUrl.endsWith("/release.ts")
+    ? fileURLToPath(new URL(`../../../packages/extension-${id}/builtin`, moduleUrl))
+    : join(builtIns, "extensions", id);
+
 /** The hidden first argument that turns the CLI entry point into the script worker. */
 export const workerCommand = "__tack-worker";
 
 /**
- * The module that starts this Tack: `main.ts` beside this file in a source run. A bundle inlines
- * this module, so its own URL is already the entry point.
+ * The module that starts this Tack: `main.ts` beside this file in a source run. A split bundle may
+ * place this module in a chunk, so its build names the entry point relative to it (`bundleEntry`);
+ * a bundle without that name inlines this module, so its own URL is already the entry point.
  */
-export const entryPointOf = (moduleUrl: string): string =>
-  fileURLToPath(moduleUrl.endsWith("/release.ts") ? new URL("./main.ts", moduleUrl) : moduleUrl);
+export const entryPointOf = (moduleUrl: string, bundleEntry: string | undefined): string =>
+  fileURLToPath(
+    moduleUrl.endsWith("/release.ts")
+      ? new URL("./main.ts", moduleUrl)
+      : bundleEntry === undefined
+        ? moduleUrl
+        : new URL(bundleEntry, moduleUrl),
+  );
 
 /**
  * Where an npm package keeps one copy of its built-ins per version: `TACK_BUILTINS_DIR`, else
@@ -150,9 +204,42 @@ export const pruneBuiltIns = (
 // An npm package build injects its published name; a source run and a compiled release have none.
 // oxlint-disable-next-line eslint/no-underscore-dangle -- The package build injects this constant by its reserved name.
 declare const __TACK_PACKAGE__: string | undefined;
+// A split package build names its entry point relative to the chunk that holds this module.
+// oxlint-disable-next-line eslint/no-underscore-dangle -- The package build injects this constant by its reserved name.
+declare const __TACK_ENTRY_POINT__: string | undefined;
+// Coverage skip: only a split package build, which the package gate runs, names its entry point.
+/* v8 ignore next -- @preserve */
+const bundleEntry = typeof __TACK_ENTRY_POINT__ === "string" ? __TACK_ENTRY_POINT__ : undefined;
 
 /** Whether this process runs from an installed npm package rather than a checkout or a release. */
 export const packageRun = typeof __TACK_PACKAGE__ === "string";
+
+/**
+ * The version of a package Node resolution finds from this module, as a global package manager
+ * installs a sibling of Tack; `undefined` when none resolves or its manifest has no version.
+ */
+// Coverage skip: only a package run, which the package gate runs, looks for a sibling package.
+/* v8 ignore start -- @preserve */
+const siblingVersion = (packageName: string): string | undefined => {
+  try {
+    const manifest: unknown = JSON.parse(
+      readFileSync(fileURLToPath(import.meta.resolve(`${packageName}/package.json`)), "utf8"),
+    );
+    return typeof manifest === "object" &&
+      manifest !== null &&
+      "version" in manifest &&
+      typeof manifest.version === "string"
+      ? manifest.version
+      : undefined;
+  } catch {
+    return undefined;
+  }
+};
+/* v8 ignore stop -- @preserve */
+
+/** What this run finds of a payload package, read again on each call. */
+export const payloadPackage = (packageName: string): PayloadPackage =>
+  payloadPackageOf(packageRun, packageName, siblingVersion);
 
 /** Whether this process is running from a compiled release. */
 export const compiledRelease = import.meta.url.includes("$bunfs");
@@ -160,7 +247,11 @@ const executablePath = compiledRelease ? realpathSync(process.execPath) : proces
 
 /** How the running Tack was installed. */
 export const installKind = (): InstallKind =>
-  installKindOf({ packageRun, entryPoint: entryPointOf(import.meta.url) });
+  installKindOf({ packageRun, entryPoint: entryPointOf(import.meta.url, bundleEntry) });
+
+/** The global package manager of this run when Tack cannot extend its install. */
+export const unsupportedManager = (): UnsupportedManager | undefined =>
+  unsupportedManagerOf({ packageRun, entryPoint: entryPointOf(import.meta.url, bundleEntry) });
 
 /** Where the built-in source lives: a package's versioned copy, else beside a release or checkout. */
 const builtInsPath = (): string => {
@@ -177,14 +268,24 @@ const builtInsPath = (): string => {
   return resolveBuiltIns(import.meta.url, executablePath);
 };
 
+const builtInsDirectory = builtInsPath();
+
 /** The stable identity and installation-relative location of Tack's bundled source. */
 export const builtInSource = {
   id: "98a032d9-b6da-4f82-89ed-782fcd821af6",
-  canonicalPath: builtInsPath(),
+  canonicalPath: builtInsDirectory,
 };
 
+/** The built-in source of each extension, beside the core's, by its manifest's ID. */
+export const extensionBuiltInSources = Object.values(extensionManifests).map(
+  (manifest: ExtensionManifest) => ({
+    id: manifest.builtinSourceId,
+    canonicalPath: resolveExtensionBuiltIns(import.meta.url, builtInsDirectory, manifest.id),
+  }),
+);
+
 /** The entry point a worker re-runs. */
-export const cliEntryPoint = entryPointOf(import.meta.url);
+export const cliEntryPoint = entryPointOf(import.meta.url, bundleEntry);
 
 /** Locates a compiled release sidecar, or its source checkout counterpart. */
 export const releaseSidecar = (name: string) =>

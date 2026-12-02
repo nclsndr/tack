@@ -6,8 +6,9 @@
  * 1. On `main` with a clean working tree, it fetches `origin` and fast-forwards `main`. Otherwise it
  *    says why it skipped that step and installs the checkout as it is.
  * 2. It installs the workspace dependencies from the lockfile.
- * 3. It builds the npm package, packs it with `npm pack`, and installs the tarball with
- *    `npm install --global`, so the global `tack` is exactly what npm users get.
+ * 3. It builds the npm packages, `@tackup/cli` and the docs reader `@tackup/docs`, packs each with
+ *    `npm pack`, and installs both tarballs with `npm install --global`, so the global `tack` is
+ *    exactly what npm users get with docs turned on.
  *
  * The next `tack` run copies its built-ins into `TACK_BUILTINS_DIR` (default `~/.tack/builtins`),
  * and `tack init` relinks agents to them.
@@ -21,7 +22,7 @@
  * Usage: bun run install:local
  */
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readdirSync, realpathSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describeInstall, installTarget } from "./install-target.ts";
@@ -67,16 +68,25 @@ else {
 
 run("bun", ["install", "--frozen-lockfile"]);
 const work = mkdtempSync(join(tmpdir(), "tack-install-"));
-const built: { readonly version: string; readonly commit: string } = JSON.parse(
+const built: {
+  readonly version: string;
+  readonly commit: string;
+  readonly packages: Readonly<Record<string, string>>;
+} = JSON.parse(
   // The build reports itself as JSON on its last line.
-  run("bun", [join(checkout, "scripts/build-package.ts"), join(work, "package")])
+  run("bun", [join(checkout, "scripts/build-package.ts"), join(work, "packages")])
     .split("\n")
     .at(-1) ?? "",
 );
-run("npm", ["pack", "--silent", "--pack-destination", work], join(work, "package"));
-const tarball = readdirSync(work).find((name) => name.endsWith(".tgz"));
-if (tarball === undefined) throw new Error(`npm pack wrote no tarball in ${work}.`);
-run("npm", ["install", "--global", join(work, tarball)], checkout, npmEnv);
+const tarballs = Object.values(built.packages).map((directory, index) => {
+  const destination = join(work, "tarballs", String(index));
+  mkdirSync(destination, { recursive: true });
+  run("npm", ["pack", "--silent", "--pack-destination", destination], directory);
+  const tarball = readdirSync(destination).find((name) => name.endsWith(".tgz"));
+  if (tarball === undefined) throw new Error(`npm pack wrote no tarball for ${directory}.`);
+  return join(destination, tarball);
+});
+run("npm", ["install", "--global", ...tarballs], checkout, npmEnv);
 if (existsSync(bin) === false)
   throw new Error(`npm install --global succeeded but wrote no tack at ${bin}.`);
 console.log(describeInstall({ ...built, bin, onPath: Bun.which("tack") ?? undefined }));

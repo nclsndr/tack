@@ -341,6 +341,34 @@ Tack's known mapping between resource kinds and one coding agent's preferred des
 Enabling an adapter is an operator decision, independent of installed-product detection.
 _Avoid_: detected agent, agent installation
 
+**Extension**:
+One first-party tool that Tack knows when it is built, `docs` or `scripts`, switched on or off per machine with `tack extension enable` and `disable`. While it is off, its commands and flags are absent from help and refused with `extension-disabled`, and a registered source that declares what it handles makes it needed: Tack warns with `extension-needed`. Its state slice stays whatever the switch.
+_Avoid_: plugin, tool, feature flag
+
+**Slot**:
+One named place where the core calls the contributions of the enabled extensions, such as sync, `tack status`, `tack doctor` or the sources skill. A slot has one contract in `@tackup/definitions` and one caller in the core.
+_Avoid_: extension point, hook
+
+**Contribution**:
+What one extension puts in one slot, such as the docs doctor check.
+_Avoid_: handler, plugin
+
+**State slice**:
+The part of the state document that one extension owns: one machine-wide part and one part on each project record. The core validates it, stores it in canonical order, deletes it with its project or state, and never changes it because the extension is off.
+_Avoid_: namespace, plugin state
+
+**Inferred need**:
+The fact that a registered, healthy source declares resources of a kind that an off extension owns. Tack derives it from the source declarations at each read, warns with `extension-needed`, and never stores it.
+_Avoid_: requirement, dependency
+
+**Payload package**:
+The npm package an extension needs at run time and Tack does not carry, such as `@tackup/docs`. It installs beside Tack, at Tack's version, with the package manager that installed Tack; a checkout and a compiled release include it.
+_Avoid_: optional dependency, sidecar
+
+**Payload contract**:
+The requests and streams that an extension's code and its payload package's process both implement, each with its schemas and tagged error, declared once in `@tackup/definitions`. Docs has one, `ReaderEngineRpcs`.
+_Avoid_: protocol, IPC, API
+
 **Adapter capability**:
 A delivery operation supported by an agent adapter, such as skill links or command links.
 _Avoid_: script capability, capability requirement
@@ -399,12 +427,16 @@ facts authorize removal even after a source or project is gone.
 _Avoid_: link list, installed skills
 
 **Link record**:
-The one record for a physical managed-link destination, of either delivery kind, with its stored destination, ownership evidence and any pending removal.
+The one record for a physical managed-link destination, of either delivery kind, with its stored destination, ownership evidence, its owner when an extension asked for it, and any pending removal.
 _Avoid_: managed-link entry, membership
 
 **Delivery kind**:
-What a link delivers: an agent resource through an adapter, or a docs mount. Both kinds share one way to apply, recover and prove a link. The kind decides only the parent policy (agent links resolve through directory aliases; a docs mount needs ordinary, unredirected parents), the ownership proof and where the destination comes from.
+How a link delivers its resource: `agent`, an agent resource through an adapter, or `mount`, a resource of a kind its owner mounts into a project's folder, such as a docs mount. Both kinds share one way to apply, recover and prove a link. The kind decides only the parent policy (agent links resolve through directory aliases; a mount needs ordinary, unredirected parents), the ownership proof and where the destination comes from. It is not who asked for the link: the owner is.
 _Avoid_: link type, engine, adapter
+
+**Owner**:
+The extension whose sync asked for a link, stored on its link record and in the recovery journal, such as `docs` on a docs mount. A link without an owner is the core selection's, as every agent link is. The core proves, recovers and removes a link whatever its owner.
+_Avoid_: delivery kind, source owner
 
 **Recovery journal**:
 The prepared actions of one apply, saved in one checkpoint before its first filesystem change and settled in one checkpoint after its last, so the number of state writes does not grow with the number of links. A later run settles any entry left behind by observing its destination; an entry whose parent its delivery kind refuses stays prepared and blocks only its own destination.
@@ -413,10 +445,11 @@ _Avoid_: log, transaction, write-ahead log
 ### Commands and outcomes
 
 **Plan and apply**:
-The mutation mode of a command that changes links, writes into a source, or removes records, such as
-`sync`, `source add` and `project remove`. Without `--apply` it previews its plan and writes nothing;
-with `--apply` it applies the plan it made. A command that only records intent, such as `pick include`
-or `project add`, is `immediate` instead. `--help` names each command's
+The mutation mode of a command that changes links, writes into a source, removes records, or adds
+or removes a delivery scope such as an adapter, such as `sync`, `source add`, `adapter enable`,
+`project add` and `project remove`. Both halves of such a pair preview. Without `--apply` it previews
+its plan and writes nothing; with `--apply` it applies the plan it made. A command that only records
+intent, such as `pick include`, is `immediate` instead. `--help` names each command's
 mutation mode: `read-only`, `immediate` (persists at once, such as `pick include`), `preview-apply`,
 `execute` (runs a script) or `conditional`; the text help map shortens them to `read`, `now`,
 `plan`, `run` and `conditional`.
@@ -500,7 +533,7 @@ without selecting a revision or transferring ownership of the documents.
 _Avoid_: resource choice, copied documentation, source registration
 
 **Docs mount**:
-The managed link, of the docs delivery kind, that makes one attached docs resource readable in
+The managed link, of the mount delivery kind and owned by docs, that makes one attached docs resource readable in
 every active root of a project, at `SOURCE_ID/NAME` under the project's docs destination
 (`.tack/docs` unless `docs configure --destination` changes it). `sync` plans and applies it with agent links; `--no-docs` and `--no-adapters` narrow
 that.

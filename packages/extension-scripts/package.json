@@ -1,0 +1,31 @@
+{
+  "name": "@tackup/extension-scripts",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The scripts extension of Tack: run, describe and record the scripts registered sources declare, and write their editor types.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./commands": "./src/commands.ts",
+    "./execution": "./src/execution.ts",
+    "./failure": "./src/failure.ts",
+    "./platform": "./src/platform/execution-platform.ts",
+    "./script-types": "./src/script-types.ts",
+    "./services/execution-platform": "./src/services/execution-platform.ts",
+    "./worker": "./src/platform/worker.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --project tsconfig.json"
+  },
+  "dependencies": {
+    "@tackup/core": "workspace:*",
+    "@tackup/definitions": "workspace:*",
+    "effect": "catalog:",
+    "picomatch": "4.0.7",
+    "sucrase": "3.35.1"
+  },
+  "devDependencies": {
+    "@types/picomatch": "4.0.2"
+  }
+}

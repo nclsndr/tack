@@ -64,7 +64,7 @@ it.layer(LiveTestLayer)("exact profile application", (test) => {
           ...state.data,
           projects: state.data.projects.map((entry) => ({
             ...entry,
-            docs: { attachments: [], destination: "handbook" },
+            extensions: { docs: { attachments: [], destination: "handbook" } },
           })),
         },
       }));
@@ -261,37 +261,31 @@ it.layer(LiveTestLayer)("exact profile application", (test) => {
       ]);
     }),
   );
-  test.effect(
-    "owned ordinary defaults trigger replacement authorization, computed defaults alone do not",
-    () =>
-      Effect.gen(function* () {
-        const { fs, path, project, options, request, run } = yield* fixture;
-        yield* run(
-          runSyncCommand(options, {
-            apply: true,
-            cwd: project,
-            includeOptional: false,
-            noDocs: false,
-            selector: request.namespace,
-          }),
-        );
-        expect((yield* fs.readDirectory(path.join(project, ".agents/skills"))).sort()).toEqual([
-          "notes",
-          "style",
-          projectSourcesSkillName,
-        ]);
-        const before = yield* readState(options);
-        expect((yield* run(runProfileApply(options, request))).plan.refused).toBe(true);
-        expect(yield* readState(options)).toEqual(before);
-        expect(
-          (yield* run(runProfileApply(options, { ...request, force: true }))).plan.refused,
-        ).toBe(false);
-        expect((yield* fs.readDirectory(path.join(project, ".agents/skills"))).sort()).toEqual([
-          "review",
-          "style",
-          projectSourcesSkillName,
-        ]);
-      }),
+  test.effect("replaces the links its computed defaults made without force", () =>
+    Effect.gen(function* () {
+      const { fs, path, project, options, request, run } = yield* fixture;
+      yield* run(
+        runSyncCommand(options, {
+          apply: true,
+          cwd: project,
+          includeOptional: false,
+          noDocs: false,
+          selector: request.namespace,
+        }),
+      );
+      expect((yield* fs.readDirectory(path.join(project, ".agents/skills"))).sort()).toEqual([
+        "notes",
+        "style",
+        projectSourcesSkillName,
+      ]);
+      const { plan } = yield* run(runProfileApply(options, request));
+      expect(plan).toMatchObject({ refused: false, existing: [] });
+      expect((yield* fs.readDirectory(path.join(project, ".agents/skills"))).sort()).toEqual([
+        "review",
+        "style",
+        projectSourcesSkillName,
+      ]);
+    }),
   );
   test.effect("refuses physical adapter escapes and shared user state, even with force", () =>
     Effect.gen(function* () {
@@ -402,7 +396,7 @@ it.layer(LiveTestLayer)("exact profile application", (test) => {
         expect(notes).toContain("inspectable, no adapter link");
         expect(notes).toContain("explicit script run");
         expect(
-          result.plan.sync?.docs
+          result.plan.sync?.mounts
             .flatMap((plan) => plan.actions)
             .some((action) => action.action === "create"),
         ).toBe(true);
@@ -422,6 +416,43 @@ it.layer(LiveTestLayer)("exact profile application", (test) => {
           ]),
         );
         expect(yield* readState(options)).toEqual(before);
+      }),
+  );
+  test.effect(
+    "keeps the docs part of a profile in its inventory while docs is off, and mounts it once on",
+    () =>
+      Effect.gen(function* () {
+        const { fs, path, project, options, request, run, write } = yield* fixture;
+        yield* write(
+          "source/tack.yaml",
+          "version: 1\nname: tools\nskills: [{path: skills}]\ndocs: [{name: handbook, path: docs}]\nprofiles: [{name: ci, path: ci.yaml}]\n",
+        );
+        yield* write("source/docs/index.md", "# Guide");
+        yield* write("source/ci.yaml", "version: 1\nname: ci\nmembers: [review, handbook]\n");
+        const setDocs = (enabledExtensions: ReadonlyArray<"docs">) =>
+          mutateStateFixture(options, (state) => ({
+            ...state,
+            data: { ...state.data, enabledExtensions },
+          }));
+        yield* setDocs([]);
+        const result = yield* run(runProfileApply(options, request));
+        expect(result.plan.refused).toBe(false);
+        expect(result.plan.sync?.mounts).toEqual([]);
+        expect(yield* fs.exists(path.join(project, ".tack/docs"))).toBe(false);
+        expect((yield* readState(options)).data.profileApplications?.[0]?.inventory).toContainEqual(
+          expect.objectContaining({ kind: "docs", name: "handbook" }),
+        );
+        yield* setDocs(["docs"]);
+        yield* run(
+          runSyncCommand(options, {
+            apply: true,
+            cwd: project,
+            includeOptional: false,
+            noDocs: false,
+            selector: request.namespace,
+          }),
+        );
+        expect(yield* fs.exists(path.join(project, ".tack/docs"))).toBe(true);
       }),
   );
   test.effect(

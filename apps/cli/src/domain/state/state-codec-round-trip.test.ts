@@ -4,7 +4,7 @@ import { posix } from "node:path";
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import type { DocsManagedLink } from "../docs/docs-schema.ts";
+import type { MountLink } from "../links/mount-schema.ts";
 import type { ManagedLinkEvidence } from "../links/managed-link-schema.ts";
 import { managedLinkDestinationPath } from "../agents/agent-layout.ts";
 import type { State } from "./state-schema.ts";
@@ -41,13 +41,13 @@ const pending = (
   ...(lastResult === undefined ? {} : { lastResult }),
 });
 
-const docsLink = (name: string, root = alphaRoot, projectName = "alpha"): DocsManagedLink => {
+const mountLink = (name: string, root = alphaRoot, projectName = "alpha"): MountLink => {
   const destinationPath = `${root}/.tack/docs/${sourceB}/shared/${name}`;
   const sourceDirectoryPath = `/sources/b/docs/${name}`;
   return {
     projectName,
     root,
-    resource: { sourceRegistrationId: sourceB, name },
+    resource: { kind: "docs" as const, sourceRegistrationId: sourceB, name },
     destinationPath,
     sourceDirectoryPath,
   };
@@ -173,13 +173,13 @@ const linkJournal: Data = {
 
 const docsLinks: Data = {
   projects,
-  docsLinks: [docsLink("guide"), docsLink("handbook")],
-  preparedDocsAction: { action: "remove", evidence: docsLink("handbook", omegaRoot, "omega") },
+  docsLinks: [mountLink("guide"), mountLink("handbook")],
+  preparedDocsAction: { action: "remove", evidence: mountLink("handbook", omegaRoot, "omega") },
 };
 
 const recovery: Data = {
   pendingRemovals: [pending(orphan, "reset", { _tag: "filesystem-failure", message: "EACCES" })],
-  preparedDocsAction: { action: "create", evidence: docsLink("guide") },
+  preparedDocsAction: { action: "create", evidence: mountLink("guide") },
 };
 
 const removalMatrix: Data = {
@@ -286,12 +286,15 @@ const permute = (state: State, seed: number): State => {
       projects: shuffle(data.projects, seed + 1).map((project) => ({
         ...project,
         ...(project.choices === undefined ? {} : { choices: shuffle(project.choices, seed + 2) }),
-        ...(project.docs === undefined
+        ...(project.extensions?.docs === undefined
           ? {}
           : {
-              docs: {
-                ...project.docs,
-                attachments: shuffle(project.docs.attachments, seed + 5),
+              extensions: {
+                ...project.extensions,
+                docs: {
+                  ...project.extensions.docs,
+                  attachments: shuffle(project.extensions.docs.attachments, seed + 5),
+                },
               },
             }),
       })),
@@ -349,15 +352,18 @@ it.effect("keeps format 1 bytes when runtime docs property order changes", () =>
       data: {
         ...state.data,
         projects: (state.data.projects ?? []).map((project) =>
-          project.docs === undefined
+          project.extensions?.docs === undefined
             ? project
             : {
                 ...project,
-                docs: {
-                  ...(project.docs.destination === undefined
-                    ? {}
-                    : { destination: project.docs.destination }),
-                  attachments: project.docs.attachments,
+                extensions: {
+                  ...project.extensions,
+                  docs: {
+                    ...(project.extensions.docs.destination === undefined
+                      ? {}
+                      : { destination: project.extensions.docs.destination }),
+                    attachments: project.extensions.docs.attachments,
+                  },
                 },
               },
         ),
@@ -403,23 +409,32 @@ it.effect("pins the on-disk document of the combined fixture", () =>
       "journal",
     ]);
     expect(document.data.projects?.map((project) => Object.keys(project))).toEqual([
-      ["name", "gitCommonDirectory", "roots", "removingRoots", "choices", "docs"],
-      ["name", "gitCommonDirectory", "roots", "removingRoots", "removalIntent", "choices", "docs"],
+      ["name", "gitCommonDirectory", "roots", "removingRoots", "choices", "extensions"],
+      [
+        "name",
+        "gitCommonDirectory",
+        "roots",
+        "removingRoots",
+        "removalIntent",
+        "choices",
+        "extensions",
+      ],
       ["name", "gitCommonDirectory", "roots", "removingRoots"],
     ]);
-    expect(document.data.projects?.[0]?.docs).toEqual({
+    expect(document.data.projects?.[0]?.extensions?.docs).toEqual({
       attachments: [guide, { ...handbook, writingDefault: true }],
       destination: "manual/docs",
     });
     // Agent links and docs mounts share one ledger, ordered by destination.
     expect(document.data.links).toHaveLength(8);
-    const mount = document.data.links.find((record) => record.delivery._tag === "docs");
+    const mount = document.data.links.find((record) => record.delivery._tag === "mount");
     expect(mount).toEqual({
       destinationPath: `${alphaRoot}/.tack/docs/${sourceB}/shared/guide`,
       sourceDirectoryPath: "/sources/b/docs/guide",
       resource: { kind: "docs", ...guide },
       target: { _tag: "project-root", projectName: "alpha", canonicalPath: alphaRoot },
-      delivery: { _tag: "docs" },
+      delivery: { _tag: "mount" },
+      owner: "docs",
     });
     // The agent journal entry and the docs journal entry live in the one list.
     expect(document.data.journal?.map((entry) => entry._tag)).toEqual(["replace", "remove"]);

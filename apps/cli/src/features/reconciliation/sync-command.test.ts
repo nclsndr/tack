@@ -4,8 +4,8 @@ import { Effect, FileSystem, Path } from "effect";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { mutateStateFixture, stateOptionsAt } from "#test/support/state-fixture.ts";
 import { initializeState, type StateOptions } from "../../services/state-store.ts";
-import { attachDocs } from "../docs/docs.ts";
-import { enableAdapters } from "./agent.ts";
+import { attachDocs } from "@tackup/extension-docs/docs";
+import { enableAdapters } from "./agent.test-support.ts";
 import { registerSource } from "../sources/source.ts";
 import { runSyncCommand } from "./sync-command.ts";
 import { projectSourcesSkillName } from "../../domain/generated/sources-skill.ts";
@@ -38,6 +38,7 @@ it.layer(LiveTestLayer)("combined sync", (test) => {
         ...state,
         data: {
           ...state.data,
+          enabledExtensions: ["docs"],
           projects: [
             { name: "demo", gitCommonDirectory: path.join(root, "git"), roots: [project] },
           ],
@@ -62,11 +63,11 @@ it.layer(LiveTestLayer)("combined sync", (test) => {
           }),
       ).toBe(true);
       expect(
-        preview.plan.docs
+        preview.plan.mounts
           .flatMap((entry) => entry.actions)
           .some((action) => action.action === "create"),
       ).toBe(true);
-      const docsPath = preview.plan.docs
+      const docsPath = preview.plan.mounts
         .flatMap((entry) => entry.actions)
         .find((action) => action.action === "create")?.evidence.destinationPath;
       expect(docsPath).toBeDefined();
@@ -74,12 +75,12 @@ it.layer(LiveTestLayer)("combined sync", (test) => {
       expect(yield* fs.exists(path.join(project, ".agents", "skills", "review"))).toBe(false);
       expect(yield* fs.exists(docsPath)).toBe(false);
       const applied = yield* runSyncCommand(options, { ...request, apply: true });
-      expect(applied.applied?.docs.length).toBe(1);
+      expect(applied.applied?.mounts.length).toBe(1);
       expect(yield* fs.readLink(path.join(project, ".agents", "skills", "review"))).toBeDefined();
       expect(yield* fs.readLink(docsPath)).toBeDefined();
       const again = yield* runSyncCommand(options, { ...request, apply: true });
       expect(
-        again.plan.docs
+        again.plan.mounts
           .flatMap((entry) => entry.actions)
           .every((action) => action.action === "keep"),
       ).toBe(true);
@@ -90,7 +91,7 @@ it.layer(LiveTestLayer)("combined sync", (test) => {
       });
       expect(docsOnly.plan.resources).toBeUndefined();
       const linksOnly = yield* runSyncCommand(options, { ...request, noDocs: true });
-      expect(linksOnly.plan.docs).toEqual([]);
+      expect(linksOnly.plan.mounts).toEqual([]);
 
       // A docs mount that owes its removal is reported for the synced project, unless docs are left out.
       yield* mutateStateFixture(options, (state) => ({
@@ -98,18 +99,18 @@ it.layer(LiveTestLayer)("combined sync", (test) => {
         data: {
           ...state.data,
           links: state.data.links.map((record) =>
-            record.delivery._tag === "docs"
+            record.delivery._tag === "mount"
               ? { ...record, removal: { cause: "clean" as const } }
               : record,
           ),
         },
       }));
       const owed = yield* runSyncCommand(options, request);
+      expect(owed.plan.pendingRemovals.map((pending) => pending.destinationPath)).toEqual([
+        docsPath,
+      ]);
       expect(
-        owed.plan.docsPendingRemovals.map((pending) => pending.evidence.destinationPath),
-      ).toEqual([docsPath]);
-      expect(
-        (yield* runSyncCommand(options, { ...request, noDocs: true })).plan.docsPendingRemovals,
+        (yield* runSyncCommand(options, { ...request, noDocs: true })).plan.pendingRemovals,
       ).toEqual([]);
     }).pipe(Effect.scoped),
   );
@@ -161,6 +162,7 @@ it.layer(LiveTestLayer)("combined sync", (test) => {
         ...state,
         data: {
           ...state.data,
+          enabledExtensions: ["docs"],
           projects: [
             { name: "demo", gitCommonDirectory: path.join(root, "git"), roots: [project] },
           ],
@@ -186,7 +188,7 @@ it.layer(LiveTestLayer)("combined sync", (test) => {
           ),
         );
       const mounted = (plan: Effect.Success<ReturnType<typeof runSyncCommand>>["plan"]) =>
-        plan.docs
+        plan.mounts
           .flatMap((entry) => entry.actions.map((action) => action.evidence.resource.name))
           .toSorted();
       const causes = (plan: Effect.Success<ReturnType<typeof runSyncCommand>>["plan"]) =>
@@ -227,16 +229,16 @@ it.layer(LiveTestLayer)("combined sync", (test) => {
         data: {
           ...state.data,
           links: state.data.links.map((record) =>
-            record.delivery._tag === "docs"
+            record.delivery._tag === "mount"
               ? { ...record, removal: { cause: "clean" as const } }
               : record,
           ),
         },
       }));
       const owed = yield* runSyncCommand(options, request);
-      expect(
-        owed.plan.docsPendingRemovals.map((pending) => pending.evidence.resource.name),
-      ).toEqual(["first-docs"]);
+      expect(owed.plan.pendingRemovals.map((pending) => pending.evidence.resource.name)).toEqual([
+        "first-docs",
+      ]);
 
       const unknown = yield* Effect.flip(
         runSyncCommand(options, { ...request, source: "missing" }),
@@ -251,14 +253,17 @@ it.layer(LiveTestLayer)("combined sync", (test) => {
           ...state.data,
           projects: state.data.projects.map((entry) => ({
             ...entry,
-            ...(entry.docs === undefined
+            ...(entry.extensions?.docs === undefined
               ? {}
               : {
-                  docs: {
-                    ...entry.docs,
-                    attachments: entry.docs.attachments.filter(
-                      (attachment) => attachment.sourceRegistrationId !== firstId,
-                    ),
+                  extensions: {
+                    ...entry.extensions,
+                    docs: {
+                      ...entry.extensions.docs,
+                      attachments: entry.extensions.docs.attachments.filter(
+                        (attachment) => attachment.sourceRegistrationId !== firstId,
+                      ),
+                    },
                   },
                 }),
             choices: [

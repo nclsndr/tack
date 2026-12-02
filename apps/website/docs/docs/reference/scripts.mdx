@@ -10,7 +10,9 @@ default-exports a `defineScript` definition imported from `@tackup/cli`, which t
 provides: a source never installs it. A source needs a root `package.json` only for the packages its
 scripts import; Tack checks they are installed and never installs them. Listing scripts never
 imports them. [Run a script](../guides/run-a-script) is the step-by-step version, and the built-in
-`manage-tack-sources` skill holds the script API for authors.
+`manage-tack-sources` skill holds the script API for authors. Scripts is an
+[extension](./setup#extensions): run `tack extension enable scripts` once per machine. While it is
+off, `tack script` and `tack types` are left out of help and fail with `extension-disabled`.
 
 ```sh
 tack catalog --kind script
@@ -110,7 +112,8 @@ Tack reads the state before it writes history, so a run against a directory with
 before it resolves the target and the script, reads input or imports the module. If that first write
 fails, the script does not run. If the final write fails, the pending record stays visibly
 incomplete and the run reports the failure beside its outcome. History stores the original input
-within bounds, the encoded values when available, logs, the outcome and its cleanup. Records stay
+within bounds, the encoded values when available, logs, the outcome and its cleanup. It lives in the
+scripts extension's folder of the state directory, `extensions/scripts/history`. Records stay
 until `tack script history clear --apply`, which the preview counts, or a completed
 `tack state reset`. Records name the source registration and the script name. With `--json`,
 `tack script history` returns `kind: "run-history"` with its `runs`, `total`, `offset`, `limit`,

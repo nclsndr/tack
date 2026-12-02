@@ -11,6 +11,8 @@ export type {
   ReaderResourceIssue,
 } from "./types.ts";
 
+// The payload's reader compiles this file from source, so it keeps its own copy of the limits the
+// docs search spec declares in `@tackup/definitions`; the search test keeps the two equal.
 export const defaultSearchLimit = 10;
 export const maximumSearchLimit = 50;
 export const maximumSearchQueryLength = 512;

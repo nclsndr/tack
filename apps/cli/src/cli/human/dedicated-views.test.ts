@@ -3,7 +3,18 @@ import { describe, expect, it } from "vitest";
 import { agentAdapterIds } from "../../domain/agents/agent-adapter.ts";
 import { HelpPayloadSchema } from "../commands/index.ts";
 import { envelopeOf, flat, hintRecorder, humanFixture, plainStyle } from "./human.test-support.ts";
-import { renderDedicated } from "./render.ts";
+import { renderDedicated as renderWith } from "./render.ts";
+import type { HumanViewRegistry } from "./human-view.ts";
+import type { PublicEnvelope } from "../envelope/public-outcome.ts";
+import type { Style } from "./style.ts";
+import { views } from "#test/support/views.ts";
+
+/** The dedicated view of `envelope`, from the views every command declares unless one is given. */
+const renderDedicated = (
+  envelope: PublicEnvelope,
+  style: Style,
+  registry: HumanViewRegistry = views,
+) => renderWith(envelope, style, registry);
 import { diagnosticLines } from "./view.ts";
 import { period } from "./run-text.ts";
 import { withReferences } from "./style.ts";
@@ -47,6 +58,33 @@ describe("check view", () => {
       plainStyle,
     );
     expect(text?.includes("repeat until clean")).toBe(loop);
+  });
+
+  it("lists the envelope's notes after the checks, one blank line between each part", () => {
+    const note = {
+      code: "extension-needed",
+      message: "tack check found a docs page, which the docs extension checks.",
+      severity: "info",
+    } as const;
+    const text = renderDedicated(
+      envelopeOf({
+        command: "check",
+        diagnostics: [note],
+        result: {
+          kind: "check-report",
+          checks: [
+            { kind: "docs", path: "/home/me/docs/a.md", details: [] },
+            { kind: "docs", path: "/home/me/docs/b.md", details: [] },
+          ],
+          findings: [],
+          summary: { checked: 2, errors: 0, warnings: 0 },
+        },
+      }),
+      plainStyle,
+    );
+    expect(text).toContain(
+      "docs ~/docs/a.md\n\ndocs ~/docs/b.md\n\nNotes\n  i tack check found a docs page",
+    );
   });
 });
 
@@ -239,6 +277,7 @@ describe("docs icons view", () => {
         diagnostics: [{ code: "docs-icons-query", message: "Name one icon.", severity: "error" }],
       }),
       plainStyle,
+      views,
     );
     expect(failure).toContain("Name one icon.");
   });
@@ -257,6 +296,7 @@ describe("docs icons lookup", () => {
         },
       }),
       plainStyle,
+      views,
     );
     expect(text).toContain("Objects and places\n  house\n");
   });
@@ -297,6 +337,7 @@ describe("adapter list view", () => {
         },
       }),
       style,
+      views,
     );
     expect(flat(text)).toContain(
       "Enabled claude, cline, codex, copilot, cursor, gemini, opencode, pi",
@@ -311,7 +352,7 @@ describe("mutation failure hints", () => {
     const { hints, style } = hintRecorder();
     const text = renderDedicated(
       envelopeOf({
-        command: "adapter enable",
+        command: "project add",
         classification: "domain",
         diagnostics: [
           {
@@ -345,7 +386,7 @@ describe("sync view", () => {
   it("says no docs mounts are attached when a docs-only sync has nothing to plan", () => {
     expect(
       renderDedicated(
-        envelopeOf({ command: "sync", plan: { kind: "sync-plan", resources: null, docs: [] } }),
+        envelopeOf({ command: "sync", plan: { kind: "sync-plan", resources: null, mounts: [] } }),
         plainStyle,
       ),
     ).toBe("tack sync · docs only · ✓ success\n\nNo docs mounts are attached.\n");
@@ -362,7 +403,7 @@ describe("sync view", () => {
     const plan = {
       kind: "sync-plan",
       resources,
-      docs: [],
+      mounts: [],
       sourcesSkills: [skill("stale", "shop"), skill("current", "blog"), skill("missing", "wiki")],
     };
     const preview = flat(renderDedicated(envelopeOf({ command: "sync", plan }), plainStyle) ?? "");
@@ -378,7 +419,7 @@ describe("sync view", () => {
           applied: {
             kind: "sync-application",
             resources: humanFixture("reconcile-apply").applied,
-            docs: [],
+            mounts: [],
           },
         }),
         plainStyle,

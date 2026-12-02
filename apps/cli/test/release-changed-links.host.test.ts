@@ -61,8 +61,10 @@ it.layer(LiveTestLayer)("releasing links changed outside Tack", (releaseIt) => {
             ),
           );
 
-          expectSuccess(yield* hostTack(fixture, ["adapter", "enable", "claude", "codex"]));
-          expectSuccess(yield* hostTack(fixture, ["adapter", "enable", "cursor"]));
+          expectSuccess(
+            yield* hostTack(fixture, ["adapter", "enable", "claude", "codex", "--apply"]),
+          );
+          expectSuccess(yield* hostTack(fixture, ["adapter", "enable", "cursor", "--apply"]));
           expectSuccess(yield* hostTack(fixture, ["sync", ...project, "--apply"]));
           expect(yield* validRecords).toHaveLength(3);
 

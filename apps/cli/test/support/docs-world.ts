@@ -1,11 +1,8 @@
 import { Effect, FileSystem, Path } from "effect";
-import {
-  docsLink,
-  type DocsManagedLink,
-  type DocsResourceReference,
-  type DocsResourceRequest,
-  managedDocsLinksOf,
-} from "../../src/domain/docs/docs-schema.ts";
+import { docsSettingsOf } from "@tackup/definitions";
+import type { DocsResourceReference } from "../../src/domain/docs/docs-schema.ts";
+import type { DocsResourceRequest } from "@tackup/extension-docs/docs";
+import { mountLink, type MountLink, managedMountsOf } from "../../src/domain/links/mount-schema.ts";
 import { journalOf } from "../../src/domain/state/state-journal.ts";
 import type { State } from "../../src/domain/state/state-schema.ts";
 import { registerSource } from "../../src/features/sources/source.ts";
@@ -39,6 +36,8 @@ export const withDocsWorld = <A, E, R>(use: (world: DocsWorld) => Effect.Effect<
       ...state,
       data: {
         ...state.data,
+        // A docs world plans the mounts docs contributes, which it does only while it is on.
+        enabledExtensions: ["docs"],
         projects: [{ name: "demo", gitCommonDirectory: path.join(root, "git"), roots }],
       },
     }));
@@ -63,14 +62,20 @@ export const syncDocsReport = (...args: Parameters<typeof syncDocs>) =>
   syncDocs(...args).pipe(Effect.map((execution) => execution.applied ?? execution.plan));
 
 /** The docs mounts a state records. */
-export const docsEvidence = (state: State) => managedDocsLinksOf(state.data.links);
+export const docsEvidence = (state: State) => managedMountsOf(state.data.links);
+
+/** The docs settings each project of a state holds, in project order. */
+export const docsSettingsIn = (state: State) =>
+  state.data.projects.flatMap(
+    ({ name, extensions }) => docsSettingsOf(name, extensions?.docs, undefined) ?? [],
+  );
 
 /** The docs journal entry a state still holds. */
 export const docsJournal = (state: State) =>
-  journalOf(state).find((entry) => entry.link.delivery._tag === "docs");
+  journalOf(state).find((entry) => entry.link.delivery._tag === "mount");
 
 /** Swaps the docs mounts of a state for the given ones, keeping every other link. */
-export const replaceDocsLinks = (state: State, mounts: ReadonlyArray<DocsManagedLink>) => [
-  ...state.data.links.filter((link) => link.delivery._tag !== "docs"),
-  ...mounts.map((mount) => docsLink(mount)),
+export const replaceDocsLinks = (state: State, mounts: ReadonlyArray<MountLink>) => [
+  ...state.data.links.filter((link) => link.delivery._tag !== "mount"),
+  ...mounts.map((mount) => mountLink(mount)),
 ];

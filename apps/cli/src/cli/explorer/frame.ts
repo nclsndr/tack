@@ -132,8 +132,8 @@ const listLine = (
             ? aggregateText(summary.members, summary.membership)
             : summary.choices > 0
               ? aggregateText(summary.included, summary.choices)
-              : summary.docs > 0
-                ? aggregateText(summary.attached, summary.docs)
+              : summary.attachable > 0
+                ? aggregateText(summary.attached, summary.attachable)
                 : `${item.count} ${summary.locked > 0 ? "locked" : "unavailable"}`
       : activity !== undefined
         ? rowActivityText(activity)
@@ -193,9 +193,9 @@ const folderDetailLines = (
                 `Excluded: ${aggregateText(summary.excluded, summary.choices)}`,
                 `Default: ${aggregateText(summary.unset, summary.choices)}`,
               ]),
-          ...(summary.docs === 0
+          ...(summary.attachable === 0
             ? []
-            : [`Attached: ${aggregateText(summary.attached, summary.docs)}`]),
+            : [`Attached: ${aggregateText(summary.attached, summary.attachable)}`]),
           ...(summary.membership === 0
             ? []
             : [`Members: ${aggregateText(summary.members, summary.membership)}`]),

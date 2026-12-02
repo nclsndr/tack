@@ -7,6 +7,8 @@ import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { declare, skillText, write } from "#test/support/source-tree.ts";
 import { decodeEnvelope } from "#test/support/envelope.ts";
 import { projectSourcesSkillName } from "../src/domain/generated/sources-skill.ts";
+import { enableAdapters } from "../src/features/reconciliation/agent.test-support.ts";
+import { stateOptionsAt } from "#test/support/state-fixture.ts";
 
 const pipe: TerminalContextShape = {
   columns: 200,
@@ -44,11 +46,12 @@ const clones = Effect.fnUntraced(function* () {
     const text = (arguments_: ReadonlyArray<string>) =>
       run(arguments_, pipe).pipe(Effect.map(({ stdout }) => stdout));
     expect((yield* json(["state", "init"])).status).toBe("success");
-    expect((yield* json(["adapter", "enable", "claude"])).status).toBe("success");
     expect((yield* json(["source", "add", at(name), "--apply"])).status).toBe("success");
-    expect((yield* json(["project", "add", "app", "--repository-cwd", at(name)])).status).toBe(
-      "success",
-    );
+    // Registered before Claude is enabled, so nothing is linked until a test checks a link out.
+    expect(
+      (yield* json(["project", "add", "app", "--repository-cwd", at(name), "--apply"])).status,
+    ).toBe("partial");
+    yield* enableAdapters(stateOptionsAt(at(`${name}-state`), at(`${name}-home`)), ["claude"]);
     return { json, text };
   });
   const first = yield* clone("first");

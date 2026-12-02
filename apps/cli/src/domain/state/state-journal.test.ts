@@ -1,5 +1,5 @@
 import { expect, it } from "@effect/vitest";
-import { docsLink } from "../docs/docs-schema.ts";
+import { mountLink } from "../links/mount-schema.ts";
 import { agentLink } from "../links/link-record-schema.ts";
 import { journalOf, withJournal, withPreparedEntries } from "./state-journal.ts";
 import { emptyState, type JournalEntry } from "./state-schema.ts";
@@ -19,10 +19,10 @@ const agent: JournalEntry = {
 
 const docs: JournalEntry = {
   _tag: "remove",
-  link: docsLink({
+  link: mountLink({
     projectName: "demo",
     root: "/work/demo",
-    resource: { sourceRegistrationId: source, name: "guide" },
+    resource: { kind: "docs" as const, sourceRegistrationId: source, name: "guide" },
     destinationPath: "/work/demo/.tack/docs/guide",
     sourceDirectoryPath: "/sources/docs/guide",
   }),

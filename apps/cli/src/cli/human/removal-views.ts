@@ -1,10 +1,11 @@
+import { splitOwedRemovals } from "../../domain/links/mount-schema.ts";
 import { Option } from "effect";
 import type {
-  DocsLinkAction,
-  DocsLinkApplication,
-  DocsLinkOutcome,
-  DocsLinkReport,
-} from "../../domain/docs/docs-schema.ts";
+  MountAction,
+  MountApplication,
+  MountOutcome,
+  MountPlan,
+} from "../../domain/links/mount-schema.ts";
 import type { SourceRemovalPlan } from "../../features/removal/source-removal.ts";
 import type {
   DroppedDocsAttachment,
@@ -22,7 +23,7 @@ import type { PublicEnvelope } from "../envelope/public-outcome.ts";
 import { commandLine, selectorFlags } from "../envelope/command-line.ts";
 import { frameView } from "./frame.ts";
 import { handMadeLines } from "./hand-made.ts";
-import type { HumanView, HumanViewRegistry } from "./human-view.ts";
+import type { HumanView } from "./human-view.ts";
 import { blockedStatusHints, retryHints, uniqueHints } from "./removal-hints.ts";
 import {
   cleanupDocsRows,
@@ -60,11 +61,24 @@ type Slots<Tag extends Invocation["_tag"]> = {
  * commands they name as the fix. Otherwise the plan must decode, and the application too when the
  * slot is filled; either failing declines.
  */
-const removalView =
-  <Tag extends Invocation["_tag"]>(
-    view: (slots: Slots<Tag>, envelope: PublicEnvelope, style: Style, details: boolean) => string,
-  ): HumanView<Tag> =>
-  (envelope, payloads, style, details) => {
+export const removalViewOf =
+  <Plan, Applied>(
+    view: (
+      slots: { readonly plan: Plan; readonly applied: Applied | undefined },
+      envelope: PublicEnvelope,
+      style: Style,
+      details: boolean,
+    ) => string,
+  ) =>
+  (
+    envelope: PublicEnvelope,
+    payloads: {
+      readonly plan: Option.Option<Plan>;
+      readonly applied: Option.Option<Applied>;
+    },
+    style: Style,
+    details: boolean,
+  ): string | undefined => {
     if (envelope.status === "failure" && envelope.plan === null && envelope.applied === null)
       return frameView(envelope, style, { body: [], hints: envelope.next });
     if (Option.isNone(payloads.plan)) return undefined;
@@ -76,13 +90,18 @@ const removalView =
       : view({ plan, applied: payloads.applied.value }, envelope, style, details);
   };
 
+/** {@link removalViewOf} for one invocation, its payloads typed by the invocation's declaration. */
+const removalView = <Tag extends Invocation["_tag"]>(
+  view: (slots: Slots<Tag>, envelope: PublicEnvelope, style: Style, details: boolean) => string,
+): HumanView<Tag> => removalViewOf(view);
+
 // Shared cleanup body
 
 /** The docs links a cleanup removes, as summary phrases. */
 const cleanupDocsSummary = (plan: RemovalPlan, applied: RemovalResult | undefined) =>
   applied === undefined
-    ? docsSummary({ actions: plan.docsActions ?? [] }, false)
-    : docsAppliedSummary(applied.docsActions ?? []);
+    ? docsSummary({ actions: plan.mountActions ?? [] }, false)
+    : docsAppliedSummary(applied.mountActions ?? []);
 
 /** Summary phrases of one cleanup, as a preview or as an application. */
 const cleanupSummary = (plan: RemovalPlan, applied: RemovalResult | undefined) =>
@@ -103,17 +122,14 @@ const cleanupBlocks = (
 ): ReadonlyArray<ReadonlyArray<string>> => {
   const actions = removalRows(plan, applied, style, showTarget, details);
   const docs = cleanupDocsRows(plan, applied, style);
-  const docsPending = applied?.docsPendingRemovals ?? [];
+  const pending = splitOwedRemovals(applied?.pendingRemovals ?? []);
   return [
     targetSummaryLines(plan, applied, style),
     actions.length === 0 ? [] : [style.bold("Actions"), ...actions],
     docs.length === 0 ? [] : [style.bold("Docs links"), ...docs],
-    applied === undefined || (applied.pendingRemovals.length === 0 && docsPending.length === 0)
+    applied === undefined || applied.pendingRemovals.length === 0
       ? []
-      : [
-          style.bold("Pending cleanup"),
-          ...pendingRows(applied.pendingRemovals, docsPending, style),
-        ],
+      : [style.bold("Pending cleanup"), ...pendingRows(pending.agent, pending.mounts, style)],
   ];
 };
 
@@ -136,7 +152,7 @@ const finalizeLines = (plan: RemovalPlan, style: Style): ReadonlyArray<string> =
 
 // state clean, state clean --pending, state reset
 
-type SelectedCommand = "state-clean" | "state-reset" | "state-clean-pending";
+type SelectedCommand = "state-clean" | "state-reset";
 
 /** The flags that reproduce the selection a `state clean` echoes, with or without `--pending`. */
 const selectionArgs = (selection: (typeof SelectedRemovalPlanSchema.Type)["selection"]) => {
@@ -153,7 +169,6 @@ const selectedRemovalView = (command: SelectedCommand) =>
       applied !== undefined &&
       command === "state-reset" &&
       applied.pendingRemovals.length === 0 &&
-      (applied.docsPendingRemovals ?? []).length === 0 &&
       applied.actions.every((outcome) => outcome._tag === "applied");
     return frameView(envelope, style, {
       scope:
@@ -216,7 +231,8 @@ const selectedRemovalView = (command: SelectedCommand) =>
 const enabledText = (adapters: ReadonlyArray<string>) =>
   adapters.length === 0 ? "none" : adapters.join(", ");
 
-const adapterDisableView = removalView<"adapter-disable">(
+/** Shows `adapter disable`: the cleanup on every target and the setting it changes. */
+export const adapterDisableView = removalView<"adapter-disable">(
   ({ plan, applied }, envelope, style, details) => {
     const removal = applied?.removal;
     const enabledValue =
@@ -371,7 +387,8 @@ const dependantRows = (plan: SourceRemovalPlan, style: Style): ReadonlyArray<str
         ),
       ];
 
-const sourceRemoveView = removalView<"source-remove">(
+/** `tack source remove`: the removal planned or done. */
+export const sourceRemoveView = removalView<"source-remove">(
   ({ plan, applied }, envelope, style, details) => {
     const removal = applied?.removal;
     const name = plan.source.label ?? plan.source.id;
@@ -409,7 +426,8 @@ const sourceRemoveView = removalView<"source-remove">(
   },
 );
 
-const projectRemoveView = removalView<"project-remove">(
+/** `tack project remove`: the removal planned or done. */
+export const projectRemoveView = removalView<"project-remove">(
   ({ plan, applied }, envelope, style, details) => {
     const removal = applied?.removal;
     const application = plan.profileApplication;
@@ -454,7 +472,7 @@ const projectRemoveView = removalView<"project-remove">(
 // docs reconcile
 
 /** The project a docs report is about, when its actions name exactly one. */
-const docsProject = (actions: ReadonlyArray<DocsLinkAction>) => {
+const docsProject = (actions: ReadonlyArray<MountAction>) => {
   const names = [...new Set(actions.map((action) => action.evidence.projectName))];
   return names.length === 1 ? names[0] : undefined;
 };
@@ -478,8 +496,8 @@ const docsIssueLines = (
       ];
 
 /** Summary phrases of a docs application, set against the actions its plan chose. */
-const docsAppliedSummary = (applied: ReadonlyArray<DocsLinkOutcome>): ReadonlyArray<string> => {
-  const count = (select: (item: DocsLinkOutcome) => boolean) => applied.filter(select).length;
+const docsAppliedSummary = (applied: ReadonlyArray<MountOutcome>): ReadonlyArray<string> => {
+  const count = (select: (item: MountOutcome) => boolean) => applied.filter(select).length;
   const created = count(
     (outcome) => outcome._tag === "applied" && outcome.action.action === "create",
   );
@@ -517,8 +535,8 @@ export type DocsSyncPart = {
  * on the apply and retry commands so that they cannot do more than the preview showed.
  */
 export const docsSyncPart = (
-  plan: DocsLinkReport,
-  applied: DocsLinkApplication | undefined,
+  plan: MountPlan,
+  applied: MountApplication | undefined,
   flags: ReadonlyArray<string>,
   style: Style,
 ): DocsSyncPart => {
@@ -554,39 +572,6 @@ export const docsSyncPart = (
             : [],
   };
 };
-
-// history clear
-
-const historyClearView = removalView<"script-history-clear">(({ plan, applied }, envelope, style) =>
-  frameView(envelope, style, {
-    body: [
-      statementLines(
-        applied !== undefined,
-        applied === undefined
-          ? plan.count === 0
-            ? []
-            : [`${plural(plan.count, "run record")} would be removed`]
-          : applied.removedCount === 0
-            ? []
-            : [
-                `${plural(applied.removedCount, "run record")} removed${
-                  applied.removedCount === plan.count ? "" : ` (${plan.count} were planned)`
-                }`,
-              ],
-        applied === undefined
-          ? "There is no run history to clear."
-          : plan.count === 0
-            ? "There was no run history to clear."
-            : `No run records were removed (${plan.count} were planned).`,
-        style,
-      ),
-    ],
-    hints:
-      applied === undefined && plan.count > 0
-        ? [commandLine("script-history-clear", "--apply")]
-        : [],
-  }),
-);
 
 // project refresh
 
@@ -720,7 +705,8 @@ const linkNewRootHints = (changes: ReadonlyArray<ProjectRefreshChange>) =>
     commandLine("sync", "--project", name, "--apply"),
   ]);
 
-const projectRefreshView = removalView<"project-refresh">(
+/** `tack project refresh`: the roots and links planned or changed. */
+export const projectRefreshView = removalView<"project-refresh">(
   ({ plan, applied }, envelope, style, details) => {
     const rootChanges =
       applied === undefined
@@ -732,15 +718,19 @@ const projectRefreshView = removalView<"project-refresh">(
         cleanupSummary(removal, applied?.removals[index]),
       ),
       ...(applied === undefined
-        ? docsSummary(plan.docs, false)
-        : docsAppliedSummary(applied.docs.actions)),
+        ? docsSummary({ actions: plan.mounts.flatMap((mounts) => mounts.actions) }, false)
+        : docsAppliedSummary(applied.mounts.flatMap((mounts) => mounts.actions))),
       ...(applied !== undefined && applied.refresh.removedProjects.length > 0
         ? [
             `${plural(applied.refresh.removedProjects.length, "project")} removed (${applied.refresh.removedProjects.join(", ")})`,
           ]
         : []),
     ];
-    const docsBlock = docsRows(plan.docs.actions, applied?.docs.actions, style);
+    const docsBlock = docsRows(
+      plan.mounts.flatMap((mounts) => mounts.actions),
+      applied?.mounts.flatMap((mounts) => mounts.actions),
+      style,
+    );
     const scopeArgs =
       plan.selection.selector._tag !== "bare"
         ? selectorFlags(plan.selection.selector)
@@ -750,7 +740,7 @@ const projectRefreshView = removalView<"project-refresh">(
     const hasChanges =
       plan.refresh.projects.some((project) => changeCount(project) > 0) ||
       plan.removals.some(removalHasChanges) ||
-      docsChanges(plan.docs.actions) > 0;
+      docsChanges(plan.mounts.flatMap((mounts) => mounts.actions)) > 0;
     return frameView(envelope, style, {
       scope:
         plan.refresh.scope._tag === "project"
@@ -762,7 +752,10 @@ const projectRefreshView = removalView<"project-refresh">(
         handMadeLines(plan.handMade, style),
         ...refreshCleanupBlocks({ plan, applied }, style, details),
         docsBlock.length === 0 ? [] : [style.bold("Docs links"), ...docsBlock],
-        docsIssueLines((applied ?? plan).docs.issues, style),
+        docsIssueLines(
+          (applied ?? plan).mounts.flatMap((mounts) => mounts.issues),
+          style,
+        ),
       ],
       hints: uniqueHints(
         applied === undefined
@@ -774,9 +767,11 @@ const projectRefreshView = removalView<"project-refresh">(
               ...retryHints(applied.removals, applied.refresh.removedProjects),
               ...[
                 ...new Set(
-                  applied.docs.actions.flatMap((action) =>
-                    action._tag !== "applied" ? [action.action.evidence.projectName] : [],
-                  ),
+                  applied.mounts
+                    .flatMap((mounts) => mounts.actions)
+                    .flatMap((action) =>
+                      action._tag !== "applied" ? [action.action.evidence.projectName] : [],
+                    ),
                 ),
               ].map((name) => commandLine("sync", "--no-adapters", "--project", name)),
               ...linkNewRootHints(applied.refresh.changes),
@@ -786,17 +781,8 @@ const projectRefreshView = removalView<"project-refresh">(
   },
 );
 
-const stateCleanView = selectedRemovalView("state-clean");
+/** `tack state clean`, with or without `--pending`: the cleanup planned or done. */
+export const stateCleanView = selectedRemovalView("state-clean");
 
-/** Dedicated views for the preview/apply operations that remove or reconcile. */
-export const removalViews = {
-  "adapter-disable": adapterDisableView,
-  "state-clean": stateCleanView,
-  // `state clean --pending`: its envelope names `state clean`, so it shares that view.
-  "state-clean-pending": stateCleanView,
-  "script-history-clear": historyClearView,
-  "project-refresh": projectRefreshView,
-  "project-remove": projectRemoveView,
-  "source-remove": sourceRemoveView,
-  "state-reset": selectedRemovalView("state-reset"),
-} satisfies HumanViewRegistry;
+/** `tack state reset`: the cleanup planned or done, and whether the state went. */
+export const stateResetView = selectedRemovalView("state-reset");

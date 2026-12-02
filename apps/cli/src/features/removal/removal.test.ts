@@ -4,7 +4,7 @@ import {
   managedLinksOf,
   pendingRemovalsOf,
 } from "../../domain/links/link-record-schema.ts";
-import { allDocsSettings, allChoices } from "../../domain/state/state-intent.ts";
+import { allChoices } from "../../domain/state/state-intent.ts";
 import {
   expectWriterGuarded,
   mutateStateFixture,
@@ -31,8 +31,8 @@ import {
 } from "#test/support/removal.ts";
 import { readState } from "../../services/state-store.ts";
 import { StateSchema } from "../../domain/state/state-schema.ts";
-import { docsPendingRemovalsOf, reportDocsManagedLink } from "../../domain/docs/docs-schema.ts";
-import { attachDocs } from "../docs/docs.ts";
+import { mountPendingRemovalsOf, reportMountLink } from "../../domain/links/mount-schema.ts";
+import { attachDocs } from "@tackup/extension-docs/docs";
 import { linksCheck } from "../doctor/doctor-observations.ts";
 import { resetTack, retrySelectedPendingRemovals } from "./selected-removal.ts";
 import { runStatus } from "../status/status.ts";
@@ -977,7 +977,7 @@ it.layer(LiveTestLayer)("removal lifecycle", (removalIt) => {
         expect(docsEvidence(yield* readState(options))).toHaveLength(1);
         yield* removeProject(options, { apply: true, projectName: "demo" });
         expect(docsEvidence(yield* readState(options))).toEqual([]);
-        expect(allDocsSettings(yield* readState(options)) ?? []).toEqual([]);
+        expect((yield* readState(options)).data.projects).toEqual([]);
         expect(yield* fs.exists(source)).toBe(true);
         yield* resetTack(options, { apply: true });
         expect(yield* Effect.flip(readState(options))).toMatchObject({
@@ -1029,17 +1029,15 @@ it.layer(LiveTestLayer)("removal lifecycle", (removalIt) => {
           const plan = yield* planRemovalAt(world.options, { scope: scopeOf(world) });
 
           // Apply refuses the replaced mount, so the preview reports it as a conflict up front.
-          expect(plan.docsActions).toEqual([
+          expect(plan.mountActions).toEqual([
             {
               action: "conflict",
               code: "docs-destination-modified",
-              evidence: reportDocsManagedLink(replaced),
+              evidence: reportMountLink(replaced),
               message:
                 "The recorded destination was changed; ownership does not authorize removing it.",
             },
-            ...(coversHealthy
-              ? [{ action: "remove", evidence: reportDocsManagedLink(healthy) }]
-              : []),
+            ...(coversHealthy ? [{ action: "remove", evidence: reportMountLink(healthy) }] : []),
           ]);
           return undefined;
         }),
@@ -1069,13 +1067,13 @@ it.layer(LiveTestLayer)("removal lifecycle", (removalIt) => {
           // The command finishes: the project is finalized, the healthy mount is removed and the
           // replaced one stays on disk as an owed removal with the reason.
           expect(result.applied?.finalizedProject).toBe(true);
-          expect(result.applied?.docsActions?.map((outcome) => outcome._tag)).toEqual([
+          expect(result.applied?.mountActions?.map((outcome) => outcome._tag)).toEqual([
             "blocked",
             "applied",
           ]);
           const left = yield* readState(options);
           expect(left.data.projects).toEqual([]);
-          expect(docsPendingRemovalsOf(left.data.links)).toMatchObject([
+          expect(mountPendingRemovalsOf(left.data.links)).toMatchObject([
             {
               cause: "project-removal",
               evidence: { destinationPath: replaced.destinationPath },
@@ -1086,7 +1084,7 @@ it.layer(LiveTestLayer)("removal lifecycle", (removalIt) => {
 
           // status and doctor report the obligation with the agent ones.
           const status = yield* runStatus(options, { cwd: root, selector: { _tag: "all" } });
-          expect(status.docsPendingRemovals).toMatchObject([
+          expect(status.pendingRemovals).toMatchObject([
             { evidence: { destinationPath: replaced.destinationPath } },
           ]);
           expect(linksCheck(status, (argv) => argv)).toMatchObject({
@@ -1102,16 +1100,16 @@ it.layer(LiveTestLayer)("removal lifecycle", (removalIt) => {
             cwd: root,
             selector: { _tag: "project", projectName: "demo" },
           });
-          expect(blocked.applied?.docsActions).toMatchObject([{ _tag: "blocked" }]);
-          expect(docsPendingRemovalsOf((yield* readState(options)).data.links)).toHaveLength(1);
+          expect(blocked.applied?.mountActions).toMatchObject([{ _tag: "blocked" }]);
+          expect(mountPendingRemovalsOf((yield* readState(options)).data.links)).toHaveLength(1);
           yield* fs.remove(replaced.destinationPath, { recursive: true });
           const settled = yield* retrySelectedPendingRemovals(options, {
             apply: true,
             cwd: root,
             selector: { _tag: "project", projectName: "demo" },
           });
-          expect(settled.applied?.docsActions).toMatchObject([{ _tag: "applied" }]);
-          expect(docsPendingRemovalsOf((yield* readState(options)).data.links)).toEqual([]);
+          expect(settled.applied?.mountActions).toMatchObject([{ _tag: "applied" }]);
+          expect(mountPendingRemovalsOf((yield* readState(options)).data.links)).toEqual([]);
           return undefined;
         }),
       ),

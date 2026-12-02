@@ -58,10 +58,13 @@ export const valueLines = (
   };
 };
 
-/** The view of an envelope with no payload: a failure keeps header, diagnostics and any hints. */
+/**
+ * The view of an envelope with no payload: a failure keeps its header, its diagnostics and the
+ * commands it names as the fix, or the hints a view gives instead.
+ */
 export const withoutPayload = (
   envelope: PublicEnvelope,
   style: Style,
-  hints: ReadonlyArray<string> = [],
+  hints: ReadonlyArray<string> = envelope.next,
 ): string | undefined =>
   envelope.status === "failure" ? frameView(envelope, style, { body: [], hints }) : undefined;

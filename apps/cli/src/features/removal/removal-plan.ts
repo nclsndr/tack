@@ -20,7 +20,7 @@ import {
   type PendingRemoval,
   type PendingRemovalCause,
 } from "../../domain/links/pending-removal-schema.ts";
-import { managedDocsEvidence, type DocsManagedLink } from "../../domain/docs/docs-schema.ts";
+import { managedMountEvidence, type MountLink } from "../../domain/links/mount-schema.ts";
 import { reportProjectRecord, type ProjectRecord } from "../../domain/projects/project-schema.ts";
 import { projectLifecycle } from "../../domain/projects/project-schema.ts";
 import {
@@ -31,7 +31,7 @@ import {
 import { type DestinationObservation } from "../../domain/reconciliation/destination-observation-schema.ts";
 import { destinationObservationMessage } from "../links/managed-link-ownership.ts";
 import { classifyDestination, isOwnedClaim } from "../links/link-delivery.ts";
-import { planDocsRemoval } from "../docs/docs-links.ts";
+import { planMountRemoval } from "../links/mount-links.ts";
 import {
   RemovalProjectNotFoundError,
   RemovalRootNotFoundError,
@@ -228,7 +228,7 @@ const adaptersReachingLink = Effect.fnUntraced(function* (evidence: ManagedLinkE
 });
 
 const docsEntryOnTarget = (
-  entry: DocsManagedLink,
+  entry: MountLink,
   targets: ReadonlyArray<ManagedLinkEvidence["target"]>,
 ) =>
   targets.some(
@@ -242,7 +242,7 @@ const docsEntryOnTarget = (
  * Whether a docs mount sits on an active root of a project that is not being removed. Such a mount
  * is healthy desired state, so only a removal that names it, never a retry, may delete it.
  */
-const docsEntryOnActiveRoot = (state: RemovalFacts, entry: DocsManagedLink) => {
+const docsEntryOnActiveRoot = (state: RemovalFacts, entry: MountLink) => {
   const project = stateProjects(state).find((candidate) => candidate.name === entry.projectName);
   return (
     project !== undefined &&
@@ -253,7 +253,7 @@ const docsEntryOnActiveRoot = (state: RemovalFacts, entry: DocsManagedLink) => {
 };
 
 /** Whether a mount is managed on a target the scope removes, which the scope's retry spares on an active root. */
-const docsMountInScope = (state: RemovalFacts, entry: DocsManagedLink, scope: RemovalScope) => {
+const docsMountInScope = (state: RemovalFacts, entry: MountLink, scope: RemovalScope) => {
   if (scope._tag === "reset") return true;
   if (scope._tag === "source")
     return entry.resource.sourceRegistrationId === scope.sourceRegistrationId;
@@ -272,7 +272,7 @@ const docsMountInScope = (state: RemovalFacts, entry: DocsManagedLink, scope: Re
 };
 
 /** Whether a docs mount that owes its removal belongs to the scope, whether or not it is still managed. */
-const docsObligationInScope = (entry: DocsManagedLink, scope: RemovalScope) => {
+const docsObligationInScope = (entry: MountLink, scope: RemovalScope) => {
   if (scope._tag === "maintenance" || scope._tag === "reset") return true;
   if (scope._tag === "source")
     return entry.resource.sourceRegistrationId === scope.sourceRegistrationId;
@@ -292,7 +292,7 @@ const docsObligationInScope = (entry: DocsManagedLink, scope: RemovalScope) => {
 const docsEvidenceForRemoval = (state: RemovalFacts, scope: RemovalScope) =>
   state.data.links
     .flatMap((record) => {
-      const entry = managedDocsEvidence(record);
+      const entry = managedMountEvidence(record);
       return entry !== undefined &&
         ((record.pendingOnly !== true && docsMountInScope(state, entry, scope)) ||
           (record.removal !== undefined && docsObligationInScope(entry, scope)))
@@ -365,9 +365,9 @@ export const planRemoval = Effect.fnUntraced(function* (
     }),
   );
   const cause = causeForRemovalRequest(scope, request.cause);
-  const docsActions = yield* Effect.forEach(
+  const mountActions = yield* Effect.forEach(
     docsEvidenceForRemoval(state, evidenceScope),
-    planDocsRemoval,
+    planMountRemoval,
   );
   return {
     actions: [...actions].sort((left, right) =>
@@ -380,7 +380,7 @@ export const planRemoval = Effect.fnUntraced(function* (
     expectedPendingRemovals: pendingEvidenceForRemovalScope(state, evidenceScope).map((pending) =>
       reportPendingRemoval(pending),
     ),
-    ...(docsActions.length === 0 ? {} : { docsActions }),
+    ...(mountActions.length === 0 ? {} : { mountActions }),
     ...(project === undefined ? {} : { expectedProject: reportProjectRecord(project) }),
     ...(scope._tag === "maintenance"
       ? {
