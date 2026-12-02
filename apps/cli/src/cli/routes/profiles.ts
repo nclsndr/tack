@@ -130,17 +130,20 @@ export const profileCommands = [
           ...invocation,
           cwd: yield* cwdOrCurrent(undefined),
         });
-        return {
-          classification:
-            result.plan.findings.length > 0
-              ? ("domain" as const)
+        const refused = result.plan.findings.length > 0;
+        return withExtensionNeeds(
+          {
+            classification: refused
+              ? "domain"
               : result.plan.blockers.length > 0
-                ? ("partial" as const)
-                : ("success" as const),
-          diagnostics: [],
-          plan: toJson(result.plan),
-          ...(result.adopted ? { applied: toJson({ adopted: true }) } : {}),
-        };
+                ? "partial"
+                : "success",
+            diagnostics: [],
+            plan: toJson(result.plan),
+            ...(result.adopted ? { applied: toJson({ adopted: true }) } : {}),
+          },
+          refused ? [] : yield* readExtensionNeeds(options),
+        );
       }),
   }),
   implement(profileExport, {
