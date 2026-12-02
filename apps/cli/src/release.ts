@@ -71,6 +71,19 @@ export const resolveBuiltIns = (moduleUrl: string, executablePath: string): stri
     ? join(dirname(dirname(executablePath)), "builtins")
     : fileURLToPath(new URL("./builtins", moduleUrl));
 
+/**
+ * The built-ins of one extension: beside the core's in a release or a package, or the extension's own
+ * package in a checkout.
+ */
+export const resolveExtensionBuiltIns = (
+  moduleUrl: string,
+  builtIns: string,
+  id: string,
+): string =>
+  moduleUrl.endsWith("/release.ts")
+    ? fileURLToPath(new URL(`../../../packages/extension-${id}/builtin`, moduleUrl))
+    : join(builtIns, "extensions", id);
+
 /** The hidden first argument that turns the CLI entry point into the script worker. */
 export const workerCommand = "__tack-worker";
 
@@ -267,7 +280,7 @@ export const builtInSource = {
 export const extensionBuiltInSources = Object.values(extensionManifests).map(
   (manifest: ExtensionManifest) => ({
     id: manifest.builtinSourceId,
-    canonicalPath: join(builtInsDirectory, "extensions", manifest.id),
+    canonicalPath: resolveExtensionBuiltIns(import.meta.url, builtInsDirectory, manifest.id),
   }),
 );
 

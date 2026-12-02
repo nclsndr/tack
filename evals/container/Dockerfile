@@ -14,7 +14,9 @@ RUN bun install --frozen-lockfile
 COPY apps/cli/src apps/cli/src
 COPY packages/core/src packages/core/src
 COPY packages/definitions/src packages/definitions/src
+COPY packages/extension-docs/builtin packages/extension-docs/builtin
 COPY packages/extension-docs/src packages/extension-docs/src
+COPY packages/extension-scripts/builtin packages/extension-scripts/builtin
 COPY packages/extension-scripts/src packages/extension-scripts/src
 COPY packages/reader/src packages/reader/src
 COPY scripts/build-release.ts scripts/build-release.ts

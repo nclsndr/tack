@@ -126,6 +126,7 @@ else; a new commit needs no bump. `bun run check` fails when a manifest or the l
 | `packages/extension-docs/README.md`    | The docs extension: its commands, use cases, views and slots.                               |
 | `packages/extension-scripts/README.md` | The scripts extension: its commands, use cases, views and slots.                            |
 | `apps/cli/src/builtins/skills`         | The built-in skills that ship with Tack and teach agents to use it.                         |
+| `packages/extension-*/builtin`         | The built-in skills and guide sections each extension ships while it is on.                 |
 | `.ai/skills`                           | Skills for agents that work on this repository.                                             |
 | `STRATEGY.md`                          | The vision: read it before a product or design decision.                                    |
 | `CONTEXT.md`                           | The domain glossary.                                                                        |

@@ -20,6 +20,7 @@ nothing from the CLI. The user docs are on [tackup.dev](https://tackup.dev/docs/
 | `src/services/`   | The reader services                                                                    |
 | `src/platform/`   | Their live layers, over the reader                                                     |
 | `src/views/`      | The text views, over the core's view kit                                               |
+| `builtin/`        | Its built-in source: the skills and guide sections linked while it is on               |
 
 ## Test
 

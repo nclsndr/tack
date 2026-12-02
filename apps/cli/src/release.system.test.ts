@@ -73,8 +73,10 @@ it("builds a movable release from a clean export and runs its complete flow", as
     "packages/definitions/package.json",
     "packages/definitions/src",
     "packages/extension-docs/package.json",
+    "packages/extension-docs/builtin",
     "packages/extension-docs/src",
     "packages/extension-scripts/package.json",
+    "packages/extension-scripts/builtin",
     "packages/extension-scripts/src",
     "packages/reader/package.json",
     "packages/reader/src",
@@ -304,7 +306,14 @@ export default defineScript({
   const normalize = (value: unknown) => {
     const normalizedText = JSON.stringify(value)
       .replaceAll(realpathSync(join(moved, "builtins")), "<builtins>")
-      .replaceAll(realpathSync(join(exportRoot, "apps/cli/src/builtins")), "<builtins>");
+      .replaceAll(realpathSync(join(exportRoot, "apps/cli/src/builtins")), "<builtins>")
+      .replaceAll(
+        new RegExp(
+          `${RegExp.escape(realpathSync(join(exportRoot, "packages")))}/extension-(\\w+)/builtin`,
+          "g",
+        ),
+        "<builtins>/extensions/$1",
+      );
     const parsedValue: unknown = JSON.parse(normalizedText);
     const parsed = record(parsedValue);
     const result = parsed["result"];

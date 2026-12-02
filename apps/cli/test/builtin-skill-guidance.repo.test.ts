@@ -3,7 +3,11 @@ import { dirname, join, resolve } from "node:path";
 import { expect, it } from "vitest";
 import { referenceGuideTopics } from "../src/domain/guides/guide-schema.ts";
 import { readContracts } from "#test/support/contracts.ts";
-import { sourceEntrypoint as entrypoint } from "#test/support/paths.ts";
+import {
+  extensionBuiltIn,
+  extensionBuiltIns,
+  sourceEntrypoint as entrypoint,
+} from "#test/support/paths.ts";
 
 /**
  * A path counts as documented by `tack <path>` only when the next word is not a
@@ -40,11 +44,11 @@ it("documents every executable command of the command tree in the use-tack skill
   ]
     .map((file) => readFileSync(join(skill, file), "utf8"))
     .concat(
-      readdirSync(join(builtins, "extensions")).flatMap((extension) =>
-        readdirSync(join(builtins, "extensions", extension, "skills"))
+      extensionBuiltIns.flatMap((builtIn) =>
+        readdirSync(join(builtIn, "skills"))
           .filter((name) => /^(?:use|author)-tack-/.test(name))
           .flatMap((name) => {
-            const extensionSkill = join(builtins, "extensions", extension, "skills", name);
+            const extensionSkill = join(builtIn, "skills", name);
             const references = join(extensionSkill, "references");
             return [
               join(extensionSkill, "SKILL.md"),
@@ -122,16 +126,13 @@ it("ships manage-tack-sources as one short skill that matches the commands", asy
   for (const key of ["version: 1", "name:", "maintainers:", "depends-on:"])
     expect(guide).toContain(key);
   // The `docs` key belongs to the docs extension, whose skill shows it in a declaration.
-  const docsSkill = resolve(dirname(entrypoint), "builtins/extensions/docs/skills/use-tack-docs");
+  const docsSkill = join(extensionBuiltIn("docs"), "skills/use-tack-docs");
   const docsGuide = ["SKILL.md", "references/declare-docs.md"]
     .map((file) => readFileSync(join(docsSkill, file), "utf8"))
     .join("\n");
   expect(docsGuide).toContain("docs:");
   // The `scripts` key and the script API belong to the scripts extension's skill.
-  const scriptsSkill = resolve(
-    dirname(entrypoint),
-    "builtins/extensions/scripts/skills/author-tack-scripts",
-  );
+  const scriptsSkill = join(extensionBuiltIn("scripts"), "skills/author-tack-scripts");
   const scriptsGuide = ["SKILL.md", "references/scripts-in-sources.md", "references/script-api.md"]
     .map((file) => readFileSync(join(scriptsSkill, file), "utf8"))
     .join("\n");
@@ -191,10 +192,10 @@ it("ships the guides `tack guide` prints, and points agents at the command, not 
   expect(flat).toContain("its line never ends with `/`");
   // The docs mount folder's ignore line is the docs extension's section of that step.
   expect(
-    readFileSync(
-      join(dirname(entrypoint), "builtins/extensions/docs/guides/onboarding-3.md"),
-      "utf8",
-    ).replaceAll(/\s+/g, " "),
+    readFileSync(join(extensionBuiltIn("docs"), "guides/onboarding-3.md"), "utf8").replaceAll(
+      /\s+/g,
+      " ",
+    ),
   ).toContain("name the docs mount folder, such as `/.tack/`, and that line ends with `/`");
   expect(flat).not.toMatch(/\bdocs\b/);
   // A skill picked for everywhere reaches each project through the user's folder.

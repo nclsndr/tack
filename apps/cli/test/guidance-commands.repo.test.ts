@@ -13,6 +13,7 @@ import { declaredPathSyntaxIssue } from "../src/features/sources/declared-path.t
 import { docsEntrySchema } from "../src/features/sources/docs-discovery.ts";
 import { Effect, Schema } from "effect";
 import { readContracts } from "#test/support/contracts.ts";
+import { extensionBuiltIns } from "#test/support/paths.ts";
 import { decodeEntry, declarationKinds } from "../src/features/sources/resource-declarations.ts";
 
 const repository = resolve(import.meta.dirname, "../../..");
@@ -30,9 +31,9 @@ const filesUnder = (directory: string, suffix: string): ReadonlyArray<string> =>
 const read = (file: string) => readFileSync(join(repository, file), "utf8");
 
 /** The built-in skills the release ships. */
-const skills = filesUnder(join(repository, "apps/cli/src/builtins"), ".md").map((path) =>
-  relative(repository, path),
-);
+const skills = [join(repository, "apps/cli/src/builtins"), ...extensionBuiltIns]
+  .flatMap((directory) => filesUnder(directory, ".md"))
+  .map((path) => relative(repository, path));
 
 /** The reference pages of the docs site, where the operator and author documentation lives. */
 const referencePages = filesUnder(join(repository, "apps/website/docs/docs/reference"), ".mdx").map(
@@ -161,7 +162,8 @@ it("documents the adapter table in the selection reference row for row", () => {
 it("documents every source declaration key and declaration quarantine code", () => {
   // The source skill covers the core's keys; a key an extension owns, such as `docs` and its
   // `reader`, is covered by that extension's skills instead.
-  const extensionSkills = filesUnder(join(repository, "apps/cli/src/builtins/extensions"), ".md")
+  const extensionSkills = extensionBuiltIns
+    .flatMap((directory) => filesUnder(directory, ".md"))
     .map((path) => relative(repository, path))
     .filter((path) => path.split("/").includes("skills"));
   expect(extensionSkills.length).toBeGreaterThanOrEqual(1);

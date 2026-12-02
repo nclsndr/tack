@@ -10,6 +10,7 @@ import {
   lockedVersion,
   shippedWorkspaces,
 } from "./build-recipe.ts";
+import { extensionIds } from "../packages/definitions/src/extensions.ts";
 import { publishedPackageName as packageName } from "../packages/definitions/src/published-name.ts";
 import { scriptApiDeclarations } from "../apps/cli/src/domain/execution/script-api-declarations.ts";
 import { typesStub } from "../packages/extension-scripts/src/script-types.ts";
@@ -30,7 +31,7 @@ const docsPackageName = extensionManifests.docs.payloadPackage;
  *   build refuses an install that differs from it;
  * - `dist/reader/visuals.tsx`, the reader's component module, which docs search reads when a page
  *   imports `@tackup/reader`;
- * - `dist/builtins/`, the built-in source, which the CLI copies to `TACK_BUILTINS_DIR` per version;
+ * - `dist/builtins/`, the built-in source and each extension's under `extensions/`, which the CLI copies to `TACK_BUILTINS_DIR` per version;
  * - `dist/script.js` and `dist/script.d.ts`, the Effect-free script API, which the worker provides to
  *   scripts under the package's name, kept as its own file so scripts never load the CLI;
  * - `dist/tack-env.d.ts`, the same declarations as an ambient module, so a source's editor knows the
@@ -199,6 +200,12 @@ writeFileSync(join(cliDist, "main.js"), `#!/usr/bin/env node\n${main.replace(/^#
 chmodSync(join(cliDist, "main.js"), 0o755);
 cpSync(join(checkout, "packages/reader/src/visuals.tsx"), join(cliDist, "reader/visuals.tsx"));
 cpSync(join(checkout, "apps/cli/src/builtins"), join(cliDist, "builtins"), { recursive: true });
+for (const id of extensionIds)
+  cpSync(
+    join(checkout, `packages/extension-${id}/builtin`),
+    join(cliDist, "builtins/extensions", id),
+    { recursive: true },
+  );
 writeFileSync(join(cliDist, "script.d.ts"), scriptApiDeclarations);
 writeFileSync(
   join(cliDist, "tack-env.d.ts"),

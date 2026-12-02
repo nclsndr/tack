@@ -9,6 +9,7 @@ import {
   payloadPackageOf,
   releaseSidecar,
   resolveBuiltIns,
+  resolveExtensionBuiltIns,
   resolveSidecar,
   unsupportedManager,
   unsupportedManagerOf,
@@ -27,6 +28,19 @@ it("uses a compiled release's own built-ins and a checkout's beside its modules"
   expect(resolveBuiltIns("file:///checkout/apps/cli/src/release.ts", "/bun")).toBe(
     "/checkout/apps/cli/src/builtins",
   );
+});
+
+it("finds an extension's built-ins beside the core's, or in its own package of a checkout", () => {
+  expect(resolveExtensionBuiltIns("/$bunfs/root/main.js", "/tmp/release/builtins", "docs")).toBe(
+    "/tmp/release/builtins/extensions/docs",
+  );
+  expect(
+    resolveExtensionBuiltIns(
+      "file:///checkout/apps/cli/src/release.ts",
+      "/checkout/apps/cli/src/builtins",
+      "docs",
+    ),
+  ).toBe("/checkout/packages/extension-docs/builtin");
 });
 
 it("tells how a run was installed, from Bun's global folder for a package", () => {

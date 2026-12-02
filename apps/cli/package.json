@@ -16,7 +16,7 @@
     "./test/file-system-contract": "./test/support/file-system-contract.ts"
   },
   "scripts": {
-    "build": "bun build ./src/main.ts --outdir ./dist --target bun --external '@tackup/reader/*' && bun build ../../packages/extension-scripts/src/platform/worker.ts --outfile ./dist/worker.js --target bun && rm -rf ./dist/builtins && cp -R ./src/builtins ./dist/builtins && chmod +x ./dist/main.js",
+    "build": "bun build ./src/main.ts --outdir ./dist --target bun --external '@tackup/reader/*' && bun build ../../packages/extension-scripts/src/platform/worker.ts --outfile ./dist/worker.js --target bun && rm -rf ./dist/builtins && cp -R ./src/builtins ./dist/builtins && mkdir -p ./dist/builtins/extensions && cp -R ../../packages/extension-docs/builtin ./dist/builtins/extensions/docs && cp -R ../../packages/extension-scripts/builtin ./dist/builtins/extensions/scripts && chmod +x ./dist/main.js",
     "start": "bun run ./src/main.ts",
     "typecheck": "tsc --project tsconfig.json"
   },

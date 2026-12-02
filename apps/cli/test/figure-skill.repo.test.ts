@@ -5,7 +5,7 @@ import { figureReference } from "@tackup/reader/figure-reference";
 
 const skill = resolve(
   import.meta.dirname,
-  "../src/builtins/extensions/docs/skills/write-reader-figures",
+  "../../../packages/extension-docs/builtin/skills/write-reader-figures",
 );
 
 it("ships the component reference generated from the reader's contracts", () => {

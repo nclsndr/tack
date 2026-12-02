@@ -9,18 +9,19 @@ imports nothing from the CLI. The user docs are on [tackup.dev](https://tackup.d
 
 ## Layout
 
-| Path                   | Holds                                                               |
-| ---------------------- | ------------------------------------------------------------------- |
-| `src/index.ts`         | What the core loads while scripts is on: its commands and slots     |
-| `src/commands.ts`      | The `script` commands, and the outcome each run reports             |
-| `src/types-command.ts` | `tack types`                                                        |
-| `src/failure.ts`       | How a script failure reads in the envelope                          |
-| `src/execution.ts`     | The use cases: run, describe, and list, show and clear the history  |
-| `src/script-types.ts`  | The editor types stub and the `tsconfig.json` beside it             |
-| `src/slots.ts`         | What scripts puts in the core's slots: the doctor check of the runs |
-| `src/services/`        | The execution services                                              |
-| `src/platform/`        | Their live layers: the worker, its supervisor and the run history   |
-| `src/views/`           | The text views, over the core's view kit                            |
+| Path                   | Holds                                                                    |
+| ---------------------- | ------------------------------------------------------------------------ |
+| `src/index.ts`         | What the core loads while scripts is on: its commands and slots          |
+| `src/commands.ts`      | The `script` commands, and the outcome each run reports                  |
+| `src/types-command.ts` | `tack types`                                                             |
+| `src/failure.ts`       | How a script failure reads in the envelope                               |
+| `src/execution.ts`     | The use cases: run, describe, and list, show and clear the history       |
+| `src/script-types.ts`  | The editor types stub and the `tsconfig.json` beside it                  |
+| `src/slots.ts`         | What scripts puts in the core's slots: the doctor check of the runs      |
+| `src/services/`        | The execution services                                                   |
+| `src/platform/`        | Their live layers: the worker, its supervisor and the run history        |
+| `src/views/`           | The text views, over the core's view kit                                 |
+| `builtin/`             | Its built-in source: the skills and guide sections linked while it is on |
 
 ## Test
 
