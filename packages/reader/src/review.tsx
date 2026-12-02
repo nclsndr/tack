@@ -6,7 +6,6 @@
 import { ChevronDown, MessageSquarePlus, Send, X } from "lucide-react";
 import { Option, Schema } from "effect";
 import {
-  createContext,
   useContext,
   useEffect,
   useId,
@@ -19,6 +18,7 @@ import {
 import { createPortal } from "react-dom";
 import type { PageQuestion } from "./authoring/questions.ts";
 import { interactionContext } from "./browser.ts";
+import { CommentOn } from "./comment-control.ts";
 import { Glyph } from "./glyph.tsx";
 import { noAnswer, type QuestionAnswers, ReviewAnswers } from "./review-answers.ts";
 import {
@@ -35,9 +35,6 @@ import {
   type ReviewDrafts,
 } from "./review-drafts.ts";
 import { documentText, excerpt, findQuote, isDocument, quoteOf } from "./review-quote.ts";
-
-/** Opens the comment composer on the block an element belongs to; absent outside review mode. */
-const CommentBlock = createContext<((element: HTMLElement) => void) | undefined>(undefined);
 
 /** A page's drafts: loaded once, and saved as they change, also when the page closes. */
 function useDrafts(page: string, token: string) {
@@ -243,6 +240,10 @@ function useSelected(root: RefObject<HTMLElement | null>) {
   return [selected, () => setSelected(undefined)] as const;
 }
 
+/** Whether an answer picks or says something. */
+const saysSomething = ({ selected, comment }: ReviewDrafts["answers"][number]) =>
+  selected.length > 0 || comment.trim() !== "";
+
 /** Whether a question holds an answer of `answers` the page can name. */
 const isAnswered = (question: PageQuestion, answers: ReviewDrafts["answers"]) =>
   answers.some(
@@ -330,7 +331,8 @@ export function ReviewProvider({
   const commentBlock = (element: HTMLElement) => {
     const found = blockOf(element);
     if (found === undefined || ready === false) return;
-    const figure = found.element.querySelector(":scope > figure");
+    // A figure's own control means that figure, wherever it is; a block's means its own figure.
+    const figure = element.closest("figure") ?? found.element.querySelector(":scope > figure");
     // A figure is named by its caption: the words of its drawing are its nodes and labels.
     const named = figure === null ? found.element : figure.querySelector("figcaption");
     const exact = named === null ? "" : excerpt(named);
@@ -340,7 +342,7 @@ export function ReviewProvider({
         figure === null
           ? { target: "block", block: found.block, ...quote }
           : { target: "figure", block: found.block, ...quote, figure: figureOf(figure) },
-      ...nearTop(found.element),
+      ...nearTop(figure ?? found.element),
     });
   };
   const answers = useMemo<QuestionAnswers>(
@@ -351,11 +353,18 @@ export function ReviewProvider({
       setAnswer: (question, answer) => {
         const asked = questions
           .filter(({ id }) => id === question)
-          .map(({ title, version }) => ({
+          .map(({ title, version, options }) => ({
             question,
             title,
             version,
             selected: answer.selected,
+            labels: Object.fromEntries(
+              answer.selected.flatMap((value) => {
+                const label =
+                  options.find((option) => option.value === value)?.label ?? answer.labels?.[value];
+                return label === undefined ? [] : [[value, label]];
+              }),
+            ),
             comment: answer.comment,
           }));
         edit((current) => ({
@@ -372,13 +381,21 @@ export function ReviewProvider({
   );
   const answered = questions.filter((question) => isAnswered(question, drafts.answers)).length;
   const gone = drafts.answers.filter(
-    ({ question, selected: picks, comment }) =>
-      questions.some(({ id }) => id === question) === false &&
-      (picks.length > 0 || comment.trim() !== ""),
+    (answer) =>
+      questions.some(({ id }) => id === answer.question) === false && saysSomething(answer),
+  ).length;
+  const lostPicks = questions.flatMap((question) =>
+    drafts.answers
+      .filter((answer) => answer.question === question.id)
+      .flatMap(({ selected: picks }) =>
+        picks.filter(
+          (value) => question.options.some((option) => option.value === value) === false,
+        ),
+      ),
   ).length;
   return (
     <ReviewAnswers.Provider value={answers}>
-      <CommentBlock.Provider value={commentBlock}>
+      <CommentOn.Provider value={commentBlock}>
         {children}
         {mounted === false || layer.current === null
           ? null
@@ -440,6 +457,7 @@ export function ReviewProvider({
                 sent={sent}
                 answered={answered}
                 gone={gone}
+                lostPicks={lostPicks}
                 asked={questions.length}
                 onNote={(note) => edit((current) => ({ ...current, note }))}
                 onRemove={(id) =>
@@ -461,7 +479,7 @@ export function ReviewProvider({
               />,
               tray.current,
             )}
-      </CommentBlock.Provider>
+      </CommentOn.Provider>
     </ReviewAnswers.Provider>
   );
 }
@@ -479,6 +497,7 @@ function Tray({
   answered,
   asked,
   gone,
+  lostPicks,
   onNote,
   onRemove,
   onSend,
@@ -492,6 +511,7 @@ function Tray({
   answered: number;
   asked: number;
   gone: number;
+  lostPicks: number;
   onNote: (note: string) => void;
   onRemove: (id: string) => void;
   onSend: () => void;
@@ -500,11 +520,14 @@ function Tray({
   const id = useId();
   const ready = status === "ready";
   const empty =
-    drafts.comments.length === 0 && answered === 0 && gone === 0 && drafts.note.trim() === "";
+    drafts.comments.length === 0 &&
+    drafts.answers.some(saysSomething) === false &&
+    drafts.note.trim() === "";
   const counts = [
     plural(drafts.comments.length, "comment"),
     ...(asked === 0 ? [] : [`${answered} of ${asked} answered`]),
     ...(gone === 0 ? [] : [`${plural(gone, "answer")} to removed questions`]),
+    ...(lostPicks === 0 ? [] : [`${plural(lostPicks, "pick")} no longer offered`]),
   ].join(" · ");
   return (
     <section
@@ -524,37 +547,39 @@ function Tray({
         <span>{counts}</span>
         <Glyph icon={ChevronDown} className={open === true ? "" : "rotate-180"} />
       </button>
-      <div id={id} hidden={open === false}>
-        {drafts.comments.length === 0 ? null : (
-          <ol className="tack-review-list" aria-label="Comments">
-            {drafts.comments.map((comment) => (
-              <li key={comment.id} data-lost={lost.includes(comment.id)}>
-                <span className="tack-review-target">
-                  {labelOf(comment)}
-                  {lost.includes(comment.id) === true ? " · no longer on the page" : ""}
-                </span>
-                <span>{comment.body}</span>
-                <button
-                  type="button"
-                  aria-label={`Remove comment on ${labelOf(comment)}`}
-                  disabled={ready === false}
-                  onClick={() => onRemove(comment.id)}
-                >
-                  <Glyph icon={X} />
-                </button>
-              </li>
-            ))}
-          </ol>
-        )}
-        <textarea
-          aria-label="Note on the whole page"
-          placeholder="Note on the whole page (optional)"
-          rows={2}
-          maxLength={10_000}
-          value={drafts.note}
-          disabled={ready === false}
-          onChange={(event) => onNote(event.target.value)}
-        />
+      <div id={id} className="tack-review-panel" hidden={open === false}>
+        <div className="tack-review-body">
+          {drafts.comments.length === 0 ? null : (
+            <ol className="tack-review-list" aria-label="Comments">
+              {drafts.comments.map((comment) => (
+                <li key={comment.id} data-lost={lost.includes(comment.id)}>
+                  <span className="tack-review-target">
+                    {labelOf(comment)}
+                    {lost.includes(comment.id) === true ? " · no longer on the page" : ""}
+                  </span>
+                  <span>{comment.body}</span>
+                  <button
+                    type="button"
+                    aria-label={`Remove comment on ${labelOf(comment)}`}
+                    disabled={ready === false}
+                    onClick={() => onRemove(comment.id)}
+                  >
+                    <Glyph icon={X} />
+                  </button>
+                </li>
+              ))}
+            </ol>
+          )}
+          <textarea
+            aria-label="Note on the whole page"
+            placeholder="Note on the whole page (optional)"
+            rows={2}
+            maxLength={10_000}
+            value={drafts.note}
+            disabled={ready === false}
+            onChange={(event) => onNote(event.target.value)}
+          />
+        </div>
         <button
           type="button"
           className="tack-review-send"
@@ -655,7 +680,7 @@ function Composer({
 
 /** The comment control of every authored block, beside its copy control; none outside review mode. */
 export function CommentBlockButton(): ReactNode {
-  const commentBlock = useContext(CommentBlock);
+  const commentBlock = useContext(CommentOn);
   return commentBlock === undefined ? null : (
     <button
       type="button"

@@ -491,6 +491,32 @@ describe("saveReviewBatch", () => {
       now,
     );
     expect(batch.questions[0]?.options.map((option) => option.selected)).toEqual([true, true]);
+    expect(batch.questions[0]?.lostPicks).toEqual([{ value: "gone" }]);
+  });
+
+  it("sends a pick the question no longer offers, with its label, also when it is all there is", async () => {
+    const document = page(
+      '# Plan\n\n<Question id="agents" title="Which?" multiple>\n<Option value="a">A</Option>\n<Option value="pi">Pi</Option>\n</Question>',
+    );
+    const batch = await saveReviewBatch(
+      directory,
+      project,
+      corpusOf(document),
+      request({
+        answers: [
+          {
+            question: "agents",
+            selected: ["cursor"],
+            labels: { cursor: "Cursor" },
+            comment: "",
+          },
+        ],
+      }),
+      now,
+    );
+    expect(batch.questions).toMatchObject([
+      { answered: false, lostPicks: [{ value: "cursor", label: "Cursor" }] },
+    ]);
   });
 
   it("saves a review even when an old received one cannot be removed", async () => {

@@ -117,8 +117,10 @@ source.
 Every page of `tack docs serve` can be reviewed. The review goes to the agent that wrote the page.
 
 - Select text and press **Comment**, or use the comment control beside a block's line numbers. A
-  comment on a figure carries its id, title, node ids and state, such as a pinned node. Reviews are
-  text only.
+  figure inside a `Question`, `Callout`, `Tabs` or another container has its own **Comment**
+  control, and the one beside the line numbers means the container. A comment on a figure carries
+  its id, title, node ids and state, such as a pinned node, with the source of its block. Reviews
+  are text only.
 - Answer the page's `Question`s in place.
 - The **Review** tray at the bottom right counts comments and answers, lists the comments, takes a
   note on the whole page and sends everything as one review.
@@ -130,8 +132,8 @@ the same review: neither drops what the other wrote, and a tab whose review chan
 it before it sends. A comment half written is kept through a reload of its tab.
 
 Commented words stay marked when the page is edited; a comment whose words are gone says so and is
-still sent. An answer whose option is no longer offered says so too. A review holds up to 200
-comments.
+still sent. A pick that is no longer offered says so too, and is sent with its label until you press
+**Forget it**. A review holds up to 200 comments.
 
 ## Receive a review
 
@@ -146,9 +148,10 @@ them receives it. A review is marked received only once its output is written: o
 interrupted, or whose output fails, stays pending, and one whose command is killed is pending again
 for the next wait.
 
-- `--page` waits for one page: its file, also through a mount and relative to `--cwd`, or the end
-  of its path. A name for no page, or for several, is refused with `docs-review-page`. Without it,
-  a review of any page of the project counts.
+- `--page` waits for one page of the project's docs: its file, also through a mount and relative to
+  `--cwd`, or the end of its path. A name for no page, such as a folder or a file outside the docs,
+  or for several pages, is refused with `docs-review-page`. Without it, a review of any page of the
+  project counts.
 - `--timeout` stops after that many seconds, 1 to 86400. The command then succeeds with the status
   `timed-out`; a review sent later is kept, so run it again. Without it, the command waits until a
   review arrives.
@@ -157,7 +160,7 @@ The text view lists each comment as a file and lines, the words it is on and wha
 then every question with its number, its options by letter, the picked ones marked `[x]` and the
 recommended one noted, and the note. `--json` is [stable](./automation#stable-payloads): `applied`
 is a `docs-review-delivery` with `status` `received` and the `batch`, or `timed-out` without one.
-`project` and, when given, `page` and `timeout` repeat what the wait was for. A batch holds:
+`project` and, when given, `cwd`, `page` and `timeout` repeat what the wait was for. A batch holds:
 
 | Key           | What it holds                                                               |
 | ------------- | --------------------------------------------------------------------------- |
@@ -169,8 +172,9 @@ is a `docs-review-delivery` with `status` `received` and the `batch`, or `timed-
 
 A question has its `number`, such as `2.1`, its `id`, `title` and `context`, whether it is
 `multiple` and `answered`, its `options`, each with its `letter`, `value`, `label`, `recommended`
-and `selected`, and the `comment`. `changed` marks one that changed after it was answered. The page
-may change after the review was sent, and numbers with it; the `id` stays.
+and `selected`, and the `comment`. `changed` marks one that changed after it was answered, and
+`lostPicks` holds what was picked and is no longer offered, with its label. The page may change
+after the review was sent, and numbers with it; the `id` stays.
 
 An anchor's `block` is the one the person saw, and `found` the one it was found in. Its `status` is
 `current` when they are the same, `moved` when the same text is on other lines, `edited` when the
@@ -391,10 +395,12 @@ without running any page or component:
   exits `1`.
 - `Callout`, `Tabs`, `Tab`, `Term`, `Question` and `Option` misuse is a `component-issue` finding by
   line, and exits `1`: an unknown `kind`, a `Tab` without a label, outside `Tabs` or labelled twice,
-  `Tabs` with fewer than two tabs, a `Term` without `title`; a `Question` without a slug `id`, with an
-  `id` used twice on the page, without `title` or with one option, an `Option` without a `value`, a
-  `value` used twice in one question, two recommended options in a single-choice question, an
-  `Option` outside a `Question` or not directly in it, a `Question` inside another but not directly in it.
+  `Tabs` with fewer than two tabs, a `Term` without `title`; a `Question` without a slug `id`, with
+  an `id` used twice on the page, without `title` or with one option, an `Option` without a `value`
+  or a label, a `value` used twice in one question, two recommended options in a single-choice
+  question, an `Option` outside a `Question` or not directly in it, a `Question` inside another but
+  not directly in it; and a `Question` or `Option` inside a sentence, in an expression, with spread
+  attributes, or with a flag that is not `{true}` or `{false}`.
 
 Like the reader, it skips dot, underscore and `node_modules` entries and the folders of another
 source. These rules come with the docs extension: while docs is off, `tack check` lists the pages it

@@ -1,7 +1,12 @@
 import { createContext } from "react";
 
 /** A reader's answer to one question: the option values picked, and a free comment. */
-export type QuestionAnswer = { readonly selected: readonly string[]; readonly comment: string };
+export type QuestionAnswer = {
+  readonly selected: readonly string[];
+  readonly comment: string;
+  /** The label of each pick when it was picked. */
+  readonly labels?: Readonly<Record<string, string>>;
+};
 
 /** The answer to a question the reader has not touched. */
 export const noAnswer: QuestionAnswer = { selected: [], comment: "" };

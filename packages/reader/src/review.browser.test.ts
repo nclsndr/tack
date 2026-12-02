@@ -3,6 +3,7 @@ import { act, createElement, createRef, Fragment, type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Option, PageQuestions, Question } from "./authoring/components.tsx";
 import type { PageQuestion } from "./authoring/questions.ts";
+import { FigureFrame } from "./figures/frame.tsx";
 import { testRoot, waitForReact } from "./react.test-support.ts";
 import { commentLimit, emptyDrafts, type ReviewDrafts } from "./review-drafts.ts";
 import { reviewEngine, type ReviewEngine } from "./review-engine.test-support.ts";
@@ -331,6 +332,61 @@ describe("commenting", () => {
     );
   });
 
+  it("comments on each figure of a container from the figure, and on the container from its margin", async () => {
+    const figure = (id: string, drawn: boolean) =>
+      createElement(FigureFrame, {
+        id,
+        kind: "system",
+        title: `Figure ${id}`,
+        issues: [],
+        readable: id,
+        state: { step: 2 },
+        ...(drawn === true
+          ? { drawing: () => createElement("span", { "data-box": `${id}-node` }) }
+          : { children: "Steps" }),
+      });
+    await mountReady(
+      questions,
+      createElement(
+        Fragment,
+        null,
+        block(
+          "callout",
+          createElement("aside", null, "See ", figure("one", true), figure("two", false)),
+        ),
+        block("whole", figure("three", true)),
+      ),
+    );
+    const controls = Array.from(ui.container.querySelectorAll(".tack-figure-comment"));
+    expect(controls.map((control) => control.closest("figure")?.id)).toEqual(["one", "two"]);
+    for (const [index, control] of controls.entries()) {
+      await click(control);
+      await add(`About ${index}`);
+    }
+    await commentOn("callout");
+    await add("About all of it");
+    await commentOn("whole");
+    await add("About three");
+    await waitForReact(() => expect(engine.drafts.comments).toHaveLength(4));
+    const onCallout = { id: "callout", version: "callout-v1" };
+    expect(engine.drafts.comments).toMatchObject([
+      {
+        target: "figure",
+        block: onCallout,
+        quote: { exact: "Figure one" },
+        figure: {
+          id: "one",
+          title: "Figure one",
+          nodes: ["one-node"],
+          state: { one: { step: 2 } },
+        },
+      },
+      { target: "figure", block: onCallout, figure: { id: "two", nodes: [] } },
+      { target: "block", block: onCallout },
+      { target: "figure", block: { id: "whole" }, figure: { id: "three" } },
+    ]);
+  });
+
   it("comments on a block without words", async () => {
     await mountReady(questions, block("rule", createElement("hr")));
     await commentOn("rule");
@@ -490,24 +546,44 @@ describe("the review tray", () => {
     expect(engine.drafts.comments.map(({ id }) => id)).toEqual(["c-gone"]);
   });
 
-  it("is not on a page whose answers name options no longer offered, and says so", async () => {
+  it("sends a pick no longer offered with its label, says so, and forgets it on request", async () => {
     engine.drafts = {
       ...emptyDrafts,
-      answers: [{ question: "storage", selected: ["renamed"], comment: "" }],
+      answers: [
+        {
+          question: "storage",
+          selected: ["renamed"],
+          labels: { renamed: "Old name" },
+          comment: "",
+        },
+      ],
     };
     await mountReady();
-    expect(find(".tack-review-toggle").textContent).toContain("0 of 2 answered");
-    expect(button("Send to the agent").disabled).toBe(true);
-    expect(find(".tack-question-lost").textContent).toBe("What you picked is no longer offered.");
-    await click(find('input[value="page"]'));
+    expect(find(".tack-review-toggle").textContent).toContain(
+      "0 of 2 answered · 1 pick no longer offered",
+    );
+    expect(button("Send to the agent").disabled).toBe(false);
+    expect(find(".tack-question-lost").textContent).toContain(
+      "You picked what is no longer offered: Old name.",
+    );
+    await click(button("Forget it"));
     expect(ui.container.querySelector(".tack-question-lost")).toBeNull();
+    expect(button("Send to the agent").disabled).toBe(true);
+    await click(find('input[value="page"]'));
     expect(find(".tack-review-toggle").textContent).toContain("1 of 2 answered");
   });
 
-  it("says when only some of what was picked is still offered, and drops the rest on a pick", async () => {
+  it("keeps a pick no longer offered beside another one, and the label of each", async () => {
     engine.drafts = {
       ...emptyDrafts,
-      answers: [{ question: "storage", selected: ["renamed", "state"], comment: "" }],
+      answers: [
+        {
+          question: "storage",
+          selected: ["renamed", "unnamed", "state"],
+          labels: { renamed: "Old name", state: "Was state" },
+          comment: "",
+        },
+      ],
     };
     await mountReady(
       questions,
@@ -518,9 +594,7 @@ describe("the review tray", () => {
         createElement(Option, { value: "page" }, "Page"),
       ),
     );
-    expect(find(".tack-question-lost").textContent).toBe(
-      "Some of what you picked is no longer offered.",
-    );
+    expect(find(".tack-question-lost").textContent).toContain("Old name, unnamed.");
     await click(find('input[value="page"]'));
     await saved();
     expect(engine.drafts.answers).toEqual([
@@ -528,7 +602,8 @@ describe("the review tray", () => {
         question: "storage",
         title: "Where?",
         version: "v1",
-        selected: ["state", "page"],
+        selected: ["renamed", "unnamed", "state", "page"],
+        labels: { renamed: "Old name", state: "State", page: "Page" },
         comment: "",
       },
     ]);
@@ -658,7 +733,14 @@ describe("the review tray", () => {
         comments: [textComment("leaves")],
         revision: "1",
         answers: [
-          { question: "storage", title: "Where?", version: "v1", selected: ["page"], comment: "" },
+          {
+            question: "storage",
+            title: "Where?",
+            version: "v1",
+            selected: ["page"],
+            labels: { page: "Page" },
+            comment: "",
+          },
         ],
         note: "Good direction.",
       },

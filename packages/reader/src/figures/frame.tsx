@@ -4,8 +4,9 @@
  * works from ids and labels only, so every figure component reuses it unchanged.
  */
 import { Dialog } from "@base-ui/react/dialog";
-import { useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
+import { CommentOn } from "../comment-control.ts";
 import { markdownPass } from "../markdown-pass.ts";
 import { numericState, useVisualState } from "../state.ts";
 import { type FigureIssue, issueLine } from "./issues.ts";
@@ -241,6 +242,13 @@ export type FigureFrameProps = {
 export function FigureFrame(props: FigureFrameProps): ReactNode {
   const [expanded, setExpanded] = useState(false);
   const figure = useRef<HTMLElement>(null);
+  const commentOn = useContext(CommentOn);
+  // A figure that is its whole block is commented on from the block's margin; one inside a container
+  // has a control of its own, since the margin's means the container.
+  const [inside, setInside] = useState(false);
+  useEffect(() => {
+    setInside(figure.current?.matches("[data-source-id] > *") === false);
+  }, []);
   if (markdownPass() === true) return <pre>{props.readable}</pre>;
   const look = lookAttributes(props.kind);
   const caption = (
@@ -250,9 +258,20 @@ export function FigureFrame(props: FigureFrameProps): ReactNode {
   );
   const summary =
     props.summary === undefined ? null : <p className="tack-figure-summary">{props.summary}</p>;
+  const comment =
+    commentOn === undefined || inside === false ? null : (
+      <button
+        type="button"
+        className="tack-chip tack-figure-comment"
+        onClick={(event) => commentOn(event.currentTarget)}
+      >
+        Comment
+      </button>
+    );
   const controls = (
     <div className="tack-figure-controls">
       {props.controls}
+      {comment}
       {props.drawing === undefined ? null : (
         <Dialog.Trigger className="tack-chip tack-figure-expand">Expand</Dialog.Trigger>
       )}
@@ -274,7 +293,9 @@ export function FigureFrame(props: FigureFrameProps): ReactNode {
       >
         {caption}
         {summary}
-        {props.controls === undefined && props.drawing === undefined ? null : controls}
+        {props.controls === undefined && props.drawing === undefined && comment === null
+          ? null
+          : controls}
         {props.drawing === undefined ? null : (
           <div className="tack-figure-ground">{props.drawing("column")}</div>
         )}

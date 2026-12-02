@@ -63,6 +63,8 @@ export const ReviewDraftsSchema = Schema.Struct({
       title: Schema.optionalKey(Schema.String),
       version: Schema.optionalKey(Schema.String),
       selected: Schema.Array(Schema.String),
+      /** The label of each pick when it was picked, so one no longer offered still has words. */
+      labels: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
       comment: Words,
     }),
   ).check(Schema.isMaxLength(200)),

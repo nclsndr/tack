@@ -96,6 +96,12 @@ const answered = (
     options.some((option) => option.value === value),
   );
   const selected = multiple === true ? values : values?.slice(0, 1);
+  const lostPicks = (answer?.selected ?? [])
+    .filter((value) => options.some((option) => option.value === value) === false)
+    .map((value) => {
+      const label = answer?.labels?.[value];
+      return { value, ...(label === undefined ? {} : { label }) };
+    });
   const picked = options.map((option) => ({
     ...option,
     selected: selected?.includes(option.value) === true,
@@ -112,6 +118,7 @@ const answered = (
     options: picked,
     answered: isAnswered,
     comment,
+    ...(lostPicks.length === 0 ? {} : { lostPicks }),
     ...(given === true && answer.version !== undefined && answer.version !== version
       ? { changed: true as const }
       : {}),
@@ -141,7 +148,7 @@ export const answeredCount = ({ questions }: ReviewBatch): number =>
  * Saves one review batch in `pending/` under `directory`, the project's review folder, and removes
  * batches an agent received more than 30 days ago. The batch is written whole, through a rename, so
  * a waiting agent never reads half of it. An answer to a question the page no longer asks is kept
- * apart, and an option the question does not declare is dropped.
+ * apart, and so is a pick of an option its question no longer offers.
  *
  * @param corpus - The project's documents as they are now, of which the review's page must be one,
  *   and the issues of those that could not be read.
@@ -178,7 +185,9 @@ export async function saveReviewBatch(
   const note = request.note.trim();
   if (
     request.comments.length === 0 &&
-    questions.every((question) => question.answered === false) &&
+    questions.every(
+      (question) => question.answered === false && question.lostPicks === undefined,
+    ) &&
     lostAnswers.length === 0 &&
     note === ""
   )

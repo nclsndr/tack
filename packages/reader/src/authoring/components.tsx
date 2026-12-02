@@ -312,9 +312,8 @@ export function Question({ id, title, multiple = false, children }: QuestionProp
     // The heading, the marks and the children identify what the question shows.
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- `marks` is rebuilt every render.
   }, [heading, marked, children]);
-  const offered = answer.selected.filter((value) =>
-    options.some((option) => option.props.value === value),
-  );
+  const isOffered = (value: string) => options.some((option) => option.props.value === value);
+  const lost = answer.selected.filter((value) => isOffered(value) === false);
   const pick = (value: string, checked: boolean) =>
     setAnswer({
       ...answer,
@@ -322,8 +321,8 @@ export function Question({ id, title, multiple = false, children }: QuestionProp
         multiple === false
           ? [value]
           : checked === true
-            ? [...offered, value]
-            : offered.filter((other) => other !== value),
+            ? [...answer.selected, value]
+            : answer.selected.filter((other) => other !== value),
     });
   return (
     <fieldset
@@ -375,11 +374,16 @@ export function Question({ id, title, multiple = false, children }: QuestionProp
           ))}
         </div>
       )}
-      {offered.length === answer.selected.length ? null : (
+      {lost.length === 0 ? null : (
         <p className="tack-question-lost" data-reader-controls="true">
-          {offered.length === 0
-            ? "What you picked is no longer offered."
-            : "Some of what you picked is no longer offered."}
+          You picked what is no longer offered:{" "}
+          {lost.map((value) => answer.labels?.[value] ?? value).join(", ")}.
+          <button
+            type="button"
+            onClick={() => setAnswer({ ...answer, selected: answer.selected.filter(isOffered) })}
+          >
+            Forget it
+          </button>
         </p>
       )}
       <textarea
