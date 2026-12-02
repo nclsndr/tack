@@ -11,10 +11,10 @@ import { StateSchema } from "../../domain/state/state-schema.ts";
 import { registerSource } from "../sources/source.ts";
 import { Destination } from "../../services/destination.ts";
 import {
-  docsLink,
-  docsRelativeTarget,
-  reportDocsManagedLink,
-} from "../../domain/docs/docs-schema.ts";
+  mountLink,
+  mountRelativeTarget,
+  reportMountLink,
+} from "../../domain/links/mount-schema.ts";
 import { withCommandWriter } from "../writer/recovered-writer.ts";
 import { runSyncCommand } from "../reconciliation/sync-command.ts";
 import { syncDocs } from "#test/support/reconciliation.ts";
@@ -382,7 +382,7 @@ it.layer(LiveTestLayer)("registered docs", (test) => {
                 (entry) => entry.destinationPath !== evidence.destinationPath,
               ) ?? [],
             ),
-            journal: [{ _tag: "create", link: docsLink(evidence) }],
+            journal: [{ _tag: "create", link: mountLink(evidence) }],
           },
         }));
         expect(
@@ -404,7 +404,7 @@ it.layer(LiveTestLayer)("registered docs", (test) => {
         yield* fs.remove(evidence.destinationPath);
         yield* mutateStateFixture(options, (state) => ({
           ...state,
-          data: { ...state.data, journal: [{ _tag: "remove", link: docsLink(evidence) }] },
+          data: { ...state.data, journal: [{ _tag: "remove", link: mountLink(evidence) }] },
         }));
         expect(
           (yield* syncDocsReport(options, { projectName: "demo", apply: true })).complete,
@@ -437,19 +437,19 @@ it.layer(LiveTestLayer)("registered docs", (test) => {
             data: {
               ...state.data,
               journal: [
-                { _tag: "remove", link: docsLink({ ...evidence, destinationPath: "/unowned" }) },
+                { _tag: "remove", link: mountLink({ ...evidence, destinationPath: "/unowned" }) },
               ],
             },
           }),
         ).toBe(false);
         const fs = yield* FileSystem.FileSystem;
         yield* fs.remove(evidence.destinationPath);
-        yield* fs.symlink(`./${docsRelativeTarget(evidence)}`, evidence.destinationPath);
+        yield* fs.symlink(`./${mountRelativeTarget(evidence)}`, evidence.destinationPath);
         const plan = yield* syncDocsReport(options, { projectName: "demo", apply: false });
         expect(plan.actions).toContainEqual(
           expect.objectContaining({
             action: "conflict",
-            evidence: reportDocsManagedLink(evidence),
+            evidence: reportMountLink(evidence),
           }),
         );
         return undefined;
@@ -915,7 +915,7 @@ it.layer(LiveTestLayer)("registered docs", (test) => {
                   (entry) => entry.destinationPath !== evidence.destinationPath,
                 ) ?? [],
               ),
-              journal: [{ _tag: "create", link: docsLink(evidence) }],
+              journal: [{ _tag: "create", link: mountLink(evidence) }],
             },
           }));
           expect(
@@ -927,7 +927,7 @@ it.layer(LiveTestLayer)("registered docs", (test) => {
           yield* fs.symlink("redirected", path.join(root, ".tack"));
           yield* mutateStateFixture(options, (state) => ({
             ...state,
-            data: { ...state.data, journal: [{ _tag: "create", link: docsLink(evidence) }] },
+            data: { ...state.data, journal: [{ _tag: "create", link: mountLink(evidence) }] },
           }));
           // The entry stays prepared and blocks its own destination; the other mount proceeds.
           const blocked = (yield* syncDocs(options, { projectName: "demo", apply: true })).applied;
@@ -1172,7 +1172,7 @@ it.layer(LiveTestLayer)("registered docs", (test) => {
           yield* fs.symlink("redirected", path.join(blockedRoot, ".tack"));
           yield* mutateStateFixture(options, (state) => ({
             ...state,
-            data: { ...state.data, journal: [{ _tag: "create", link: docsLink(evidence) }] },
+            data: { ...state.data, journal: [{ _tag: "create", link: mountLink(evidence) }] },
           }));
 
           // Every mutating command starts by recovering, and none of them fails on the blocked entry.
@@ -1190,7 +1190,7 @@ it.layer(LiveTestLayer)("registered docs", (test) => {
             selector: { _tag: "all" },
           });
           expect(
-            sync.applied?.docs.map((entry) => entry.actions.map((outcome) => outcome._tag)),
+            sync.applied?.mounts.map((entry) => entry.actions.map((outcome) => outcome._tag)),
           ).toEqual([["skipped", "applied"]]);
           expect(docsJournal(yield* readState(options))).toBeDefined();
           return undefined;

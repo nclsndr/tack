@@ -1,10 +1,10 @@
 import { Schema } from "effect";
 import { AgentAdapterIdSchema, AgentCapabilitySchema } from "../agents/agent-adapter-schema.ts";
 import {
-  DocsLinkApplicationSchema,
-  DocsLinkPlanSchema,
-  DocsPendingRemovalsSchema,
-} from "../docs/docs-schema.ts";
+  MountApplicationSchema,
+  MountPlanSchema,
+  OwedRemovalsSchema,
+} from "../links/mount-schema.ts";
 import { ReconciliationApplyResultSchema } from "./reconciliation-application-schema.ts";
 import { ReconciliationCommandPlanSchema } from "./reconciliation-schema.ts";
 import { SourcesSkillReportSchema } from "../generated/sources-skill-schema.ts";
@@ -32,11 +32,12 @@ export const SyncPlanSchema = Schema.Struct({
   resources: Schema.NullOr(ReconciliationCommandPlanSchema).annotate({
     description: "The agent-link plan; null when --no-adapters left it out.",
   }),
-  docs: Schema.Array(DocsLinkPlanSchema).annotate({
-    description: "The docs-mount plan per project; empty when --no-docs left it out.",
+  mounts: Schema.Array(MountPlanSchema).annotate({
+    description:
+      "The mount plan of each owner per project, such as docs mounts; empty when --no-docs left them out.",
   }),
-  /** The docs mounts of the synced projects whose removal is owed; absent when none is. */
-  docsPendingRemovals: Schema.optionalKey(DocsPendingRemovalsSchema),
+  /** The mounts of the synced projects whose removal is owed; absent when none is. */
+  pendingRemovals: Schema.optionalKey(OwedRemovalsSchema),
   /**
    * The sources skill of each synced namespace that links a source, and whether its copy is
    * current; applying writes each one that is not, before it links it. Absent when there is none.
@@ -52,7 +53,7 @@ export const SyncApplicationSchema = Schema.Struct({
   resources: Schema.NullOr(ReconciliationApplyResultSchema).annotate({
     description: "What applying changed among agent links; null when --no-adapters left it out.",
   }),
-  docs: Schema.Array(DocsLinkApplicationSchema),
-  /** The docs mounts of the synced projects whose removal is still owed; absent when none is. */
-  docsPendingRemovals: Schema.optionalKey(DocsPendingRemovalsSchema),
+  mounts: Schema.Array(MountApplicationSchema),
+  /** The mounts of the synced projects whose removal is still owed; absent when none is. */
+  pendingRemovals: Schema.optionalKey(OwedRemovalsSchema),
 });

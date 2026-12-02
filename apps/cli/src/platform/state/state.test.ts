@@ -24,7 +24,7 @@ import { stateFormat } from "../../domain/state/state-format.ts";
 import { makeStateStoreService } from "./state.ts";
 import { decodeState, encodeState } from "../../domain/state/state-codec.ts";
 import { agentLink } from "../../domain/links/link-record-schema.ts";
-import { docsLink } from "../../domain/docs/docs-schema.ts";
+import { mountLink } from "../../domain/links/mount-schema.ts";
 import { mutateStateFixture, runtimeFixture, stateOptionsAt } from "#test/support/state-fixture.ts";
 
 it("keeps the pure replacement helper out of the production state module", async () => {
@@ -427,7 +427,7 @@ it.layer(LiveTestLayer)("state", (stateIt) => {
           const docsEvidence = {
             projectName: "retired",
             root: "/retired-root",
-            resource: { sourceRegistrationId, name: "guide" },
+            resource: { kind: "docs", sourceRegistrationId, name: "guide" },
             destinationPath: "/retired-root/docs/guide",
             sourceDirectoryPath: "/retired-source/guide",
           } as const;
@@ -446,13 +446,13 @@ it.layer(LiveTestLayer)("state", (stateIt) => {
                 },
               ],
               docsLinks: [docsEvidence],
-              journal: [{ _tag: "remove", link: docsLink(docsEvidence) }],
+              journal: [{ _tag: "remove", link: mountLink(docsEvidence) }],
               docsProjects: [
                 {
                   projectName: "active",
-                  attachments: [docsEvidence.resource],
+                  attachments: [{ sourceRegistrationId, name: "guide" }],
                   destination: "handbook",
-                  defaultWritingResource: docsEvidence.resource,
+                  defaultWritingResource: { sourceRegistrationId, name: "guide" },
                 },
               ],
             },

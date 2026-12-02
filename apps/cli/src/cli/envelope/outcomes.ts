@@ -3,11 +3,11 @@ import { Schema, SchemaAST } from "effect";
 import type { HistoryList, OperatorRunResult } from "../../domain/execution/execution-schema.ts";
 import { statusPayload, type StatusReport } from "../../domain/status/status-schema.ts";
 import {
-  DocsLinkApplicationSchema,
-  DocsLinkPlanSchema,
-  type DocsLinkApplication,
-  type DocsLinkPlan,
-} from "../../domain/docs/docs-schema.ts";
+  MountApplicationSchema,
+  MountPlanSchema,
+  type MountApplication,
+  type MountPlan,
+} from "../../domain/links/mount-schema.ts";
 import { ReconciliationApplyResultSchema } from "../../domain/reconciliation/reconciliation-application-schema.ts";
 import { ReconciliationCommandPlanSchema } from "../../domain/reconciliation/reconciliation-schema.ts";
 import {
@@ -222,19 +222,19 @@ export const removalOutcome = (
 const strict = { onExcessProperty: "error" } as const;
 const validCommandPlan = Schema.decodeUnknownSync(ReconciliationCommandPlanSchema, strict);
 const validApplyResult = Schema.decodeUnknownSync(ReconciliationApplyResultSchema, strict);
-const validDocsPlan = Schema.decodeUnknownSync(DocsLinkPlanSchema, strict);
-const validDocsApplication = Schema.decodeUnknownSync(DocsLinkApplicationSchema, strict);
+const validMountPlan = Schema.decodeUnknownSync(MountPlanSchema, strict);
+const validMountApplication = Schema.decodeUnknownSync(MountApplicationSchema, strict);
 
 /**
  * The warnings of one project's docs mounts. They come from the applied result when there is one,
  * since application can meet new conflicts.
  */
 const docsWarnings = (
-  plan: DocsLinkPlan,
-  applied: DocsLinkApplication | undefined,
+  plan: MountPlan,
+  applied: MountApplication | undefined,
 ): ReadonlyArray<Omit<Diagnostic, "severity">> => {
   const report = applied ?? plan;
-  const subject = (action: DocsLinkPlan["actions"][number]) =>
+  const subject = (action: MountPlan["actions"][number]) =>
     toJson({
       subject: {
         resource: action.evidence.resource,
@@ -270,14 +270,14 @@ const docsWarnings = (
   ];
 };
 
-/** The docs mounts of the synced projects whose removal is owed, as both payloads carry them. */
-const docsPendingField = (plan: SyncPlan) =>
-  plan.docsPendingRemovals.length === 0 ? {} : { docsPendingRemovals: plan.docsPendingRemovals };
+/** The mounts of the synced projects whose removal is owed, as both payloads carry them. */
+const pendingField = (plan: SyncPlan) =>
+  plan.pendingRemovals.length === 0 ? {} : { pendingRemovals: plan.pendingRemovals };
 
-/** What applying a sync did to agent links and docs mounts, as its payload publishes it. */
+/** What applying a sync did to agent links and mounts, as its payload publishes it. */
 const applicationOf = (applied: SyncApplication) => ({
   resources: applied.resources === undefined ? null : validApplyResult(applied.resources),
-  docs: applied.docs.map((docs) => validDocsApplication(docs)),
+  mounts: applied.mounts.map((mounts) => validMountApplication(mounts)),
 });
 
 /**
@@ -291,7 +291,7 @@ export const syncWarnings = ({
   readonly plan: SyncPlan;
   readonly applied?: SyncApplication;
 }) => {
-  const docs = applied === undefined ? undefined : applicationOf(applied).docs;
+  const mounts = applied === undefined ? undefined : applicationOf(applied).mounts;
   return [
     ...[
       ...(plan.resources?.causes ?? []),
@@ -299,11 +299,11 @@ export const syncWarnings = ({
         ? []
         : reconciliationApplicationCauses(applied.resources)),
     ].map(partialCauseDiagnostic),
-    ...plan.docs.flatMap((entry, index) => docsWarnings(validDocsPlan(entry), docs?.[index])),
-    ...plan.docsPendingRemovals.map((pending) =>
+    ...plan.mounts.flatMap((entry, index) => docsWarnings(validMountPlan(entry), mounts?.[index])),
+    ...plan.pendingRemovals.map((pending) =>
       partialCauseDiagnostic({
         code: "pending-removal",
-        subject: { cause: pending.cause, destinationPath: pending.evidence.destinationPath },
+        subject: { cause: pending.cause, destinationPath: pending.destinationPath },
       }),
     ),
   ];
@@ -311,7 +311,7 @@ export const syncWarnings = ({
 
 /**
  * The public payload of a sync preview: the agent-link part with the selection it was planned for,
- * one docs part per project, and the owed docs removals.
+ * one mount plan per owner and project, and the owed mount removals.
  */
 export const syncPlanPayload = (plan: SyncPlan, options: SyncOptions | undefined) =>
   ({
@@ -320,18 +320,18 @@ export const syncPlanPayload = (plan: SyncPlan, options: SyncOptions | undefined
       plan.resources === undefined
         ? null
         : validCommandPlan({ ...plan.resources.plan, selection: plan.resources.selection }),
-    docs: plan.docs.map((docs) => validDocsPlan(docs)),
-    ...docsPendingField(plan),
+    mounts: plan.mounts.map((mounts) => validMountPlan(mounts)),
+    ...pendingField(plan),
     ...(plan.sourcesSkills.length === 0 ? {} : { sourcesSkills: plan.sourcesSkills }),
     ...(options === undefined ? {} : { options }),
   }) satisfies typeof SyncPlanSchema.Type;
 
-/** The public payload of what applying a sync plan did, with the docs removals still owed. */
+/** The public payload of what applying a sync plan did, with the mount removals still owed. */
 export const syncApplicationPayload = (plan: SyncPlan, applied: SyncApplication) =>
   ({
     kind: SyncApplicationSchema.fields.kind.literal,
     ...applicationOf(applied),
-    ...docsPendingField(plan),
+    ...pendingField(plan),
   }) satisfies typeof SyncApplicationSchema.Type;
 
 /** Presents a sync preview or application, partial with one warning per `syncWarnings` cause. */
@@ -361,11 +361,12 @@ export const profileApplyOutcome = ({
     plan.sync?.resources?.plan.units.some(
       (unit) => unit.summary.conflict + unit.summary.blocked > 0,
     ) === true ||
-    plan.sync?.docs.some((docs) => docs.complete === false) === true ||
+    plan.sync?.mounts.some((mounts) => mounts.complete === false) === true ||
     applied?.resources?.units.some((unit) =>
       unit.actions.some((action) => action._tag !== "applied"),
     ) === true ||
-    applied?.docs.some((docs) => docs.actions.some((action) => action._tag !== "applied")) === true;
+    applied?.mounts.some((mounts) => mounts.actions.some((action) => action._tag !== "applied")) ===
+      true;
   return {
     classification: plan.refused ? "domain" : incomplete ? "partial" : "success",
     diagnostics: [],

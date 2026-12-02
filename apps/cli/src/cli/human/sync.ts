@@ -90,8 +90,8 @@ export const deliverySections = (
           applied?.resources ?? undefined,
           style,
         );
-  const parts = plan.docs
-    .map((entry, index) => docsSyncPart(entry, applied?.docs[index], [], style))
+  const parts = plan.mounts
+    .map((entry, index) => docsSyncPart(entry, applied?.mounts[index], [], style))
     .filter((part) => part.empty === false);
   const body = [
     ...units,
@@ -128,8 +128,8 @@ export const renderSync: HumanView<"sync"> = (envelope, payloads, style) => {
   if (plan === undefined) return renderPlan(envelope, style);
   const applied = Option.getOrUndefined(payloads.applied);
   const flags = syncFlagWords(plan);
-  const parts = plan.docs.map((entry, index) =>
-    docsSyncPart(entry, applied?.docs[index], flags, style),
+  const parts = plan.mounts.map((entry, index) =>
+    docsSyncPart(entry, applied?.mounts[index], flags, style),
   );
   const hints = [...new Set(parts.flatMap((part) => part.hints))];
   if (plan.resources !== null)

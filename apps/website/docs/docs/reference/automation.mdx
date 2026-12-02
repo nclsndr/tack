@@ -93,15 +93,19 @@ Each partial or warning diagnostic has a kebab-case `code`, such as `no-adapters
 `root-missing` or `destination-foreign-entry`, and names what it concerns in `details.subject`.
 Script run outcome codes are snake_case: see [Scripts](./scripts#target).
 
-**Docs mounts still owed.** `tack status` and the `tack sync` plan and result carry
-`docsPendingRemovals`, present only when a removal is owed, in destination order. Each entry holds
-the `cause`, the docs link record (project, root, resource, destination, source directory and link
-text) and, once attempted, its `lastResult` (`blocked`, `filesystem-failure` or `interrupted`, with a
-`message`). Sync reports only the projects it covers. Each owed docs removal is also a
-`pending-removal` partial diagnostic in status and sync, and the `links` check of `tack doctor`
-counts it and names `tack state clean --pending`. A removal result carries the same array beside
-`pendingRemovals` for agent links, and `docsActions` reports each mount's outcome, with the `blocked`
-tag when the mount stays owed.
+**Links and mounts.** A docs mount is a link like an agent link, of the `mount` delivery kind, and
+each one names its `owner`, the extension that asked for it (`docs`), and its `resource` with its
+`kind`. The `tack sync`, `tack project refresh` and `tack profile apply` payloads carry `mounts`, one
+plan or result per owner and project, each with its `owner` and its actions.
+
+**Removals still owed.** `tack status`, the `tack sync` plan and result, and every removal result
+carry `pendingRemovals`: one list of the removals still owed, agent links and mounts alike, in
+destination order. Each entry holds the `cause`, the `destinationPath`, the link's evidence (a mount's
+names its `owner`) and, once attempted, its `lastResult` (`blocked`, `filesystem-failure` or
+`interrupted`, with a `message`). Sync reports only the mounts of the projects it covers. Each owed
+removal is also a `pending-removal` partial diagnostic in status and sync, and the `links` check of
+`tack doctor` counts it and names `tack state clean --pending`. A removal result's `mountActions`
+reports each mount's outcome, with the `blocked` tag when the mount stays owed.
 
 **Docs links that cannot proceed.** A planned docs link that cannot proceed is a `partial`
 diagnostic, in preview and apply alike, with the link's `resource` and `destinationPath` in

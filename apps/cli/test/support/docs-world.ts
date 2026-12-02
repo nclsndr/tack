@@ -1,11 +1,9 @@
 import { Effect, FileSystem, Path } from "effect";
 import {
-  docsLink,
-  type DocsManagedLink,
   type DocsResourceReference,
   type DocsResourceRequest,
-  managedDocsLinksOf,
 } from "../../src/domain/docs/docs-schema.ts";
+import { mountLink, type MountLink, managedMountsOf } from "../../src/domain/links/mount-schema.ts";
 import { journalOf } from "../../src/domain/state/state-journal.ts";
 import type { State } from "../../src/domain/state/state-schema.ts";
 import { registerSource } from "../../src/features/sources/source.ts";
@@ -63,14 +61,14 @@ export const syncDocsReport = (...args: Parameters<typeof syncDocs>) =>
   syncDocs(...args).pipe(Effect.map((execution) => execution.applied ?? execution.plan));
 
 /** The docs mounts a state records. */
-export const docsEvidence = (state: State) => managedDocsLinksOf(state.data.links);
+export const docsEvidence = (state: State) => managedMountsOf(state.data.links);
 
 /** The docs journal entry a state still holds. */
 export const docsJournal = (state: State) =>
   journalOf(state).find((entry) => entry.link.delivery._tag === "mount");
 
 /** Swaps the docs mounts of a state for the given ones, keeping every other link. */
-export const replaceDocsLinks = (state: State, mounts: ReadonlyArray<DocsManagedLink>) => [
+export const replaceDocsLinks = (state: State, mounts: ReadonlyArray<MountLink>) => [
   ...state.data.links.filter((link) => link.delivery._tag !== "mount"),
-  ...mounts.map((mount) => docsLink(mount)),
+  ...mounts.map((mount) => mountLink(mount)),
 ];

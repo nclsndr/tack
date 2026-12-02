@@ -105,7 +105,9 @@ it.layer(LiveTestLayer)("docs selection", (test) => {
         apply: false,
         scope: { _tag: "project", projectName: "demo" },
       }).pipe(Effect.provideService(Git, Git.of(fakeGit(project.gitCommonDirectory, []))));
-      expect(removing.plan.docs.actions.map(({ action }) => action)).toEqual(["remove"]);
+      expect(
+        removing.plan.mounts.flatMap((mount) => mount.actions).map(({ action }) => action),
+      ).toEqual(["remove"]);
     }),
   );
 

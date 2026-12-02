@@ -1,10 +1,10 @@
 import { Effect } from "effect";
 import {
-  docsPendingRemovalsOf,
-  type DocsLinkApplication,
-  type DocsLinkPlan,
-  type DocsPendingRemoval,
-} from "../../domain/docs/docs-schema.ts";
+  mountPendingRemovalsOf,
+  type MountApplication,
+  type MountPlan,
+  type MountPendingRemoval,
+} from "../../domain/links/mount-schema.ts";
 import { planDocsLinks } from "../docs/docs-links.ts";
 import { applyMountActions, mountPreparedBatchOf } from "../links/mount-links.ts";
 import { previewOrApply } from "../writer/recovered-writer.ts";
@@ -30,31 +30,32 @@ export type SyncPlan = {
   readonly resources?: PreparedReconciliation;
   /** Each planned sources skill and whether its copy is current; none when no links are planned. */
   readonly sourcesSkills: ReadonlyArray<SourcesSkillReport>;
-  readonly docs: ReadonlyArray<DocsLinkPlan>;
-  /** The docs mounts of the synced projects whose removal is owed when the plan was made. */
-  readonly docsPendingRemovals: ReadonlyArray<DocsPendingRemoval>;
+  /** The mount plan of each owner per synced project. */
+  readonly mounts: ReadonlyArray<MountPlan>;
+  /** The mounts of the synced projects whose removal is owed when the plan was made. */
+  readonly pendingRemovals: ReadonlyArray<MountPendingRemoval>;
 };
 
 /** What applying a sync plan did to agent links and to each project's docs mounts. */
 export type SyncApplication = {
   readonly resources: ReconciliationApplyResult | undefined;
-  readonly docs: ReadonlyArray<DocsLinkApplication>;
-  /** The docs mounts whose removal is still owed; a sync reports what its plan found. */
-  readonly docsPendingRemovals: ReadonlyArray<DocsPendingRemoval>;
+  readonly mounts: ReadonlyArray<MountApplication>;
+  /** The mounts whose removal is still owed; a sync reports what its plan found. */
+  readonly pendingRemovals: ReadonlyArray<MountPendingRemoval>;
 };
 
 /**
- * The owed docs removals of the projects a sync covers, and of its one source when it names one;
+ * The owed mount removals of the projects a sync covers, and of its one source when it names one;
  * none when docs are left out.
  */
-const docsPendingOf = (
-  links: Parameters<typeof docsPendingRemovalsOf>[0],
+const mountsPendingOf = (
+  links: Parameters<typeof mountPendingRemovalsOf>[0],
   { projectNames, sourceRegistrationId }: PreparedReconciliation,
   noDocs: boolean,
 ) =>
   noDocs
     ? []
-    : docsPendingRemovalsOf(links).filter(
+    : mountPendingRemovalsOf(links).filter(
         (pending) =>
           projectNames.includes(pending.evidence.projectName) &&
           (sourceRegistrationId === undefined ||
@@ -68,7 +69,7 @@ export const planSync = Effect.fnUntraced(function* (
   snapshot: CommandSnapshot,
 ) {
   const prepared = yield* prepareReconciliation(stateOptions, options, snapshot);
-  const docs = options.noDocs
+  const mounts = options.noDocs
     ? []
     : yield* Effect.forEach(
         prepared.projectNames.filter(
@@ -96,8 +97,8 @@ export const planSync = Effect.fnUntraced(function* (
     sourcesSkills: linksPlanned
       ? yield* Effect.forEach(prepared.sourcesSkills.skills, observeSourcesSkill)
       : [],
-    docs,
-    docsPendingRemovals: docsPendingOf(snapshot.state.data.links, prepared, options.noDocs),
+    mounts,
+    pendingRemovals: mountsPendingOf(snapshot.state.data.links, prepared, options.noDocs),
   } satisfies SyncPlan;
 });
 
@@ -127,7 +128,7 @@ export const applySyncPlan = (writer: StateCheckpointWriter, plan: SyncPlan) =>
       writer,
       [
         ...(plan.resources === undefined ? [] : preparedBatchOfPlan(plan.resources.plan)),
-        ...mountPreparedBatchOf(plan.docs),
+        ...mountPreparedBatchOf(plan.mounts),
       ],
       (ledger) =>
         Effect.gen(function* () {
@@ -138,13 +139,13 @@ export const applySyncPlan = (writer: StateCheckpointWriter, plan: SyncPlan) =>
                   plan.resources.plan,
                   yield* applyReconciliationUnits(ledger, plan.resources.plan),
                 );
-          const docs: DocsLinkApplication[] = [];
-          for (const entry of plan.docs) docs.push(yield* applyMountActions(ledger, entry));
+          const mounts: MountApplication[] = [];
+          for (const entry of plan.mounts) mounts.push(yield* applyMountActions(ledger, entry));
           // A sync never owes or settles a removal, so what it reports is what the plan found.
           return {
             resources,
-            docs,
-            docsPendingRemovals: plan.docsPendingRemovals,
+            mounts,
+            pendingRemovals: plan.pendingRemovals,
           } satisfies SyncApplication;
         }),
     ),

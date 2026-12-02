@@ -790,7 +790,7 @@ const syncEnvelope = (options: object | undefined): PublicEnvelope => {
     plan: {
       kind: "sync-plan",
       resources: plan,
-      docs: [],
+      mounts: [],
       ...(options === undefined ? {} : { options }),
     },
   });

@@ -4,7 +4,7 @@ import { posix } from "node:path";
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import type { DocsManagedLink } from "../docs/docs-schema.ts";
+import type { MountLink } from "../links/mount-schema.ts";
 import type { ManagedLinkEvidence } from "../links/managed-link-schema.ts";
 import { managedLinkDestinationPath } from "../agents/agent-layout.ts";
 import type { State } from "./state-schema.ts";
@@ -41,13 +41,13 @@ const pending = (
   ...(lastResult === undefined ? {} : { lastResult }),
 });
 
-const docsLink = (name: string, root = alphaRoot, projectName = "alpha"): DocsManagedLink => {
+const mountLink = (name: string, root = alphaRoot, projectName = "alpha"): MountLink => {
   const destinationPath = `${root}/.tack/docs/${sourceB}/shared/${name}`;
   const sourceDirectoryPath = `/sources/b/docs/${name}`;
   return {
     projectName,
     root,
-    resource: { sourceRegistrationId: sourceB, name },
+    resource: { kind: "docs" as const, sourceRegistrationId: sourceB, name },
     destinationPath,
     sourceDirectoryPath,
   };
@@ -173,13 +173,13 @@ const linkJournal: Data = {
 
 const docsLinks: Data = {
   projects,
-  docsLinks: [docsLink("guide"), docsLink("handbook")],
-  preparedDocsAction: { action: "remove", evidence: docsLink("handbook", omegaRoot, "omega") },
+  docsLinks: [mountLink("guide"), mountLink("handbook")],
+  preparedDocsAction: { action: "remove", evidence: mountLink("handbook", omegaRoot, "omega") },
 };
 
 const recovery: Data = {
   pendingRemovals: [pending(orphan, "reset", { _tag: "filesystem-failure", message: "EACCES" })],
-  preparedDocsAction: { action: "create", evidence: docsLink("guide") },
+  preparedDocsAction: { action: "create", evidence: mountLink("guide") },
 };
 
 const removalMatrix: Data = {

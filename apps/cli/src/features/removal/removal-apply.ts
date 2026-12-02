@@ -17,10 +17,11 @@ import {
 } from "../../domain/links/pending-removal-schema.ts";
 import { removeMounts } from "../links/mount-links.ts";
 import {
-  docsLink,
-  docsPendingRemovalsOf,
-  storedDocsManagedLink,
-} from "../../domain/docs/docs-schema.ts";
+  mountLink,
+  mountPendingRemovalsOf,
+  owedRemovalsOf,
+  storedMountLink,
+} from "../../domain/links/mount-schema.ts";
 import {
   finalizeHandoffs,
   finalizeRoot,
@@ -60,8 +61,8 @@ import type {
  * The docs mounts a plan removes, a conflict included: apply owes each one and re-proves ownership
  * before it unlinks, as it does for a blocked agent link.
  */
-const docsEvidenceOf = (plan: RemovalPlan) =>
-  (plan.docsActions ?? []).map((action) => action.evidence);
+const mountEvidenceOf = (plan: RemovalPlan) =>
+  (plan.mountActions ?? []).map((action) => action.evidence);
 
 /** Owes a removal for every planned destination, keeping the stronger cause of any removal already owed. */
 const seedPendingWithPath = (state: State, plan: RemovalPlan): State => {
@@ -71,8 +72,8 @@ const seedPendingWithPath = (state: State, plan: RemovalPlan): State => {
       link: agentLink(action.evidence),
       cause: causeForRemovalEvidence(state, action.evidence.target, plan.cause),
     })),
-    ...docsEvidenceOf(plan).map((evidence): LinkChange => {
-      const link = docsLink(storedDocsManagedLink(evidence));
+    ...mountEvidenceOf(plan).map((evidence): LinkChange => {
+      const link = mountLink(storedMountLink(evidence));
       return { _tag: "owe", link, cause: causeForRemovalEvidence(state, link.target, plan.cause) };
     }),
   ]);
@@ -219,9 +220,9 @@ const removalBatchOf = (plan: RemovalPlan): ReadonlyArray<JournalEntry> => [
   ...plan.actions.flatMap((action): JournalEntry[] =>
     action._tag === "remove" ? [{ _tag: "remove", link: agentLink(action.evidence) }] : [],
   ),
-  ...docsEvidenceOf(plan).map((evidence): JournalEntry => ({
+  ...mountEvidenceOf(plan).map((evidence): JournalEntry => ({
     _tag: "remove",
-    link: docsLink(storedDocsManagedLink(evidence)),
+    link: mountLink(storedMountLink(evidence)),
   })),
 ];
 
@@ -270,7 +271,7 @@ export const applyRemovalWithWriter = Effect.fnUntraced(function* (
       if (
         terminalCleanup &&
         statePendingRemovals(state).length === 0 &&
-        docsPendingRemovalsOf(state.data.links).length === 0
+        mountPendingRemovalsOf(state.data.links).length === 0
       ) {
         yield* writer.deleteState();
       } else {
@@ -280,7 +281,7 @@ export const applyRemovalWithWriter = Effect.fnUntraced(function* (
       }
     }),
   };
-  const { actions, docsActions } = yield* runPreparedBatch(
+  const { actions, mountActions } = yield* runPreparedBatch(
     writer,
     terminalCleanup ? [] : removalBatchOf(plan),
     (ledger) =>
@@ -288,22 +289,21 @@ export const applyRemovalWithWriter = Effect.fnUntraced(function* (
         const agent = yield* Effect.forEach(plan.actions, (action) =>
           applyRemovalAction(ledger, action),
         );
-        const docs = yield* removeMounts(ledger, docsEvidenceOf(plan));
-        return { actions: agent, docsActions: docs };
+        const mounts = yield* removeMounts(ledger, mountEvidenceOf(plan));
+        return { actions: agent, mountActions: mounts };
       }),
     extension,
   );
-  const docsPendingRemovals = writer.stateExists()
-    ? docsPendingRemovalsOf(writer.current().data.links)
-    : [];
   return {
     actions,
-    ...(docsActions.length === 0 ? {} : { docsActions }),
-    ...(docsPendingRemovals.length === 0 ? {} : { docsPendingRemovals }),
+    ...(mountActions.length === 0 ? {} : { mountActions }),
     finalizedProject: finalized,
     kind: "managed-removal-application" as const,
     pendingRemovals: writer.stateExists()
-      ? statePendingRemovals(writer.current()).map((pending) => reportPendingRemoval(pending))
+      ? owedRemovalsOf(
+          statePendingRemovals(writer.current()).map((pending) => reportPendingRemoval(pending)),
+          mountPendingRemovalsOf(writer.current().data.links),
+        )
       : [],
     version: 1 as const,
   } satisfies RemovalResult;

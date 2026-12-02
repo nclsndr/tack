@@ -235,8 +235,8 @@ export const makeExplorerEditor = (options: {
         );
         for (const cause of prepared?.causes ?? [])
           if (!conflictTags.has(cause.code)) lines.push(`  note        ${cause.code}`);
-        const docsActions = plan.docs.flatMap((entry) => entry.actions);
-        const docsIssues = plan.docs.flatMap((entry) => entry.issues);
+        const docsActions = plan.mounts.flatMap((entry) => entry.actions);
+        const docsIssues = plan.mounts.flatMap((entry) => entry.issues);
         if (docsActions.length > 0 || docsIssues.length > 0) {
           lines.push("", "Docs mounts:");
           for (const action of docsActions)
@@ -306,7 +306,7 @@ export const makeExplorerEditor = (options: {
         );
         for (const outcome of outcomes)
           if (outcome._tag === "failed") lines.push(`  failed ${outcome.code}: ${outcome.message}`);
-        const docs = (result.applied?.docs ?? []).flatMap((entry) => entry.actions);
+        const docs = (result.applied?.mounts ?? []).flatMap((entry) => entry.actions);
         if (docs.length > 0)
           lines.push(
             `docs    ${docs.filter((outcome) => outcome._tag === "applied").length} applied, ${docs.filter((outcome) => outcome._tag !== "applied").length} not applied`,

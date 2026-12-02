@@ -134,6 +134,8 @@ export const isMounted = <Value extends { readonly kind: ResourceKind }>(
 export const selectableKinds = kindsWhere("selectable");
 /** The kinds that adapters deliver as managed links, in catalog order. */
 export const linkableKinds = kindsWhere("linkable");
+/** The kinds their owner delivers as mounts, in catalog order. */
+export const mountedKinds = kindsWhere("mounts");
 /** The kinds a dependency edge can point at, in catalog order. */
 export const dependencyTargetKinds = kindsWhere("dependencyTarget");
 

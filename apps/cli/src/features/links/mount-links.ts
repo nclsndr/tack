@@ -21,18 +21,18 @@ import {
 import type { JournalEntry } from "../../domain/state/state-schema.ts";
 import type { StateCheckpointWriter } from "../../services/state-store.ts";
 import {
-  docsLink,
-  docsRelativeTarget,
-  reportDocsManagedLink,
-  storedDocsManagedLink,
-  type DocsIssue,
-  type DocsManagedLink,
-  type DocsLinkAction,
-  type DocsLinkApplication,
-  type DocsLinkOutcome,
-  type DocsRemovalAction,
-  type ReportedDocsManagedLink,
-} from "../../domain/docs/docs-schema.ts";
+  mountLink,
+  mountRelativeTarget,
+  reportMountLink,
+  storedMountLink,
+  type MountLink,
+  type MountAction,
+  type MountApplication,
+  type MountPlan,
+  type MountOutcome,
+  type MountRemovalAction,
+  type ReportedMountLink,
+} from "../../domain/links/mount-schema.ts";
 
 /**
  * The core's mount planner. An extension's sync contribution says which mounts each project wants;
@@ -41,8 +41,8 @@ import {
  */
 
 /** Reports why a planned link's parents are unsafe, or undefined when they are ordinary directories. */
-const planParentConflict = (evidence: DocsManagedLink) => {
-  const link = docsLink(evidence);
+const planParentConflict = (evidence: MountLink) => {
+  const link = mountLink(evidence);
   return deliveryKindOf(link)
     .parents(link, false)
     .pipe(
@@ -58,12 +58,12 @@ const planParentConflict = (evidence: DocsManagedLink) => {
  * owns, or nothing at all, is a removal.
  */
 export const planMountRemoval = Effect.fnUntraced(function* (
-  evidence: DocsManagedLink,
-): Effect.fn.Return<DocsRemovalAction, never, Destination | FileSystem.FileSystem | Path.Path> {
+  evidence: MountLink,
+): Effect.fn.Return<MountRemovalAction, never, Destination | FileSystem.FileSystem | Path.Path> {
   const unsafe = yield* planParentConflict(evidence);
   const observed = yield* observeDestination(evidence.destinationPath);
-  const claim = yield* classifyDestination(observed, docsLink(evidence));
-  const reported = reportDocsManagedLink(evidence);
+  const claim = yield* classifyDestination(observed, mountLink(evidence));
+  const reported = reportMountLink(evidence);
   if (unsafe !== undefined) return { action: "conflict", evidence: reported, ...unsafe };
   return claim === "absent" || isOwnedClaim(claim)
     ? { action: "remove", evidence: reported }
@@ -78,11 +78,11 @@ export const planMountRemoval = Effect.fnUntraced(function* (
 /** What a sync contribution wants mounted, and what it keeps although it cannot be planned. */
 export type WantedMounts = {
   /** Every mount the contribution wants, one per resource and project root. */
-  readonly desired: ReadonlyArray<DocsManagedLink>;
+  readonly desired: ReadonlyArray<MountLink>;
   /** The recorded mounts the plan covers: any of them it no longer wants is removed. */
-  readonly owned: ReadonlyArray<DocsManagedLink>;
+  readonly owned: ReadonlyArray<MountLink>;
   /** Whether a recorded mount is retained although it is not wanted, such as an unavailable one. */
-  readonly retained: (evidence: DocsManagedLink) => boolean;
+  readonly retained: (evidence: MountLink) => boolean;
 };
 
 /**
@@ -94,7 +94,7 @@ export const planMountActions = Effect.fnUntraced(function* ({
   owned,
   retained,
 }: WantedMounts) {
-  const actions: DocsLinkAction[] = [];
+  const actions: MountAction[] = [];
   for (const evidence of owned) {
     const wanted = desired.find(
       (entry) =>
@@ -108,7 +108,7 @@ export const planMountActions = Effect.fnUntraced(function* ({
     const prior = owned.find((entry) => entry.destinationPath === evidence.destinationPath);
     const unsafe = yield* planParentConflict(evidence);
     const observed = yield* observeDestination(evidence.destinationPath);
-    const claim = yield* classifyDestination(observed, docsLink(evidence));
+    const claim = yield* classifyDestination(observed, mountLink(evidence));
     const replacing =
       prior !== undefined &&
       actions.some(
@@ -118,16 +118,16 @@ export const planMountActions = Effect.fnUntraced(function* ({
       );
     actions.push(
       unsafe !== undefined
-        ? { action: "conflict", evidence: reportDocsManagedLink(evidence), ...unsafe }
+        ? { action: "conflict", evidence: reportMountLink(evidence), ...unsafe }
         : prior !== undefined &&
             prior.sourceDirectoryPath === evidence.sourceDirectoryPath &&
             isOwnedClaim(claim)
-          ? { action: "keep", evidence: reportDocsManagedLink(evidence) }
+          ? { action: "keep", evidence: reportMountLink(evidence) }
           : claim === "absent" || replacing === true
-            ? { action: "create", evidence: reportDocsManagedLink(evidence) }
+            ? { action: "create", evidence: reportMountLink(evidence) }
             : {
                 action: "conflict",
-                evidence: reportDocsManagedLink(evidence),
+                evidence: reportMountLink(evidence),
                 code: "docs-destination-occupied",
                 message:
                   "Existing entries are not adopted or overwritten. Move the conflicting entry, then reconcile again.",
@@ -140,21 +140,21 @@ export const planMountActions = Effect.fnUntraced(function* ({
 /** A planned action that changes a mount, as opposed to one that keeps it or reports a conflict. */
 type ChangeAction = {
   readonly action: "create" | "remove";
-  readonly evidence: ReportedDocsManagedLink;
+  readonly evidence: ReportedMountLink;
 };
 
-const isChange = (action: DocsLinkAction): action is ChangeAction =>
+const isChange = (action: MountAction): action is ChangeAction =>
   action.action === "create" || action.action === "remove";
 
 const destinationChanged = "The destination changed after planning; retry reconciliation.";
 
 /** The intents of mount actions: one for every link a plan creates or removes. */
-const intentsOf = (plans: ReadonlyArray<{ readonly actions: ReadonlyArray<DocsLinkAction> }>) =>
+const intentsOf = (plans: ReadonlyArray<{ readonly actions: ReadonlyArray<MountAction> }>) =>
   plans
     .flatMap((plan) => plan.actions)
     .flatMap((action): ReadonlyArray<LinkIntent> =>
       isChange(action)
-        ? [{ _tag: action.action, link: docsLink(storedDocsManagedLink(action.evidence)) }]
+        ? [{ _tag: action.action, link: mountLink(storedMountLink(action.evidence)) }]
         : [],
     );
 
@@ -163,7 +163,7 @@ const intentsOf = (plans: ReadonlyArray<{ readonly actions: ReadonlyArray<DocsLi
  * replace or remove, exactly as agent links are prepared.
  */
 export const mountPreparedBatchOf = (
-  plans: ReadonlyArray<{ readonly actions: ReadonlyArray<DocsLinkAction> }>,
+  plans: ReadonlyArray<{ readonly actions: ReadonlyArray<MountAction> }>,
 ): ReadonlyArray<JournalEntry> => preparedBatchOf(intentsOf(plans));
 
 /**
@@ -190,7 +190,7 @@ export const mountChangeFailures = {
 const mountChangeOutcome = (
   action: ChangeAction,
   failure: LinkFailure | undefined,
-): DocsLinkOutcome => {
+): MountOutcome => {
   if (failure === undefined) return { _tag: "applied", action };
   if (failure.code === "parents-unsafe")
     return { _tag: "failed", action, code: failure.reason, message: failure.message };
@@ -203,11 +203,11 @@ const mountChangeOutcome = (
 const applyMountChange = Effect.fnUntraced(function* (
   ledger: LinkLedger,
   action: ChangeAction,
-): Effect.fn.Return<DocsLinkOutcome, never, Destination | FileSystem.FileSystem | Path.Path> {
-  const evidence = storedDocsManagedLink(action.evidence);
-  const link = docsLink(evidence);
+): Effect.fn.Return<MountOutcome, never, Destination | FileSystem.FileSystem | Path.Path> {
+  const evidence = storedMountLink(action.evidence);
+  const link = mountLink(evidence);
   if (action.action === "create") {
-    const result = yield* createLink(ledger, link, docsRelativeTarget(evidence));
+    const result = yield* createLink(ledger, link, mountRelativeTarget(evidence));
     return mountChangeOutcome(action, describeCreate(result));
   }
   const failure = describeRemove(yield* removeLink(ledger, link));
@@ -222,14 +222,11 @@ const applyMountChange = Effect.fnUntraced(function* (
  */
 export const applyMountActions = Effect.fnUntraced(function* (
   ledger: LinkLedger,
-  plan: {
-    readonly actions: ReadonlyArray<DocsLinkAction>;
-    readonly issues: ReadonlyArray<DocsIssue>;
-  },
-): Effect.fn.Return<DocsLinkApplication, never, Destination | FileSystem.FileSystem | Path.Path> {
+  plan: Pick<MountPlan, "actions" | "issues" | "owner">,
+): Effect.fn.Return<MountApplication, never, Destination | FileSystem.FileSystem | Path.Path> {
   const actions = yield* Effect.forEach(plan.actions, (action) =>
     Effect.gen(function* (): Effect.fn.Return<
-      DocsLinkOutcome,
+      MountOutcome,
       never,
       Destination | FileSystem.FileSystem | Path.Path
     > {
@@ -245,7 +242,8 @@ export const applyMountActions = Effect.fnUntraced(function* (
   return {
     actions,
     issues: plan.issues,
-    kind: "docs-reconciliation-application" as const,
+    kind: "mount-application" as const,
+    owner: plan.owner,
     complete: plan.issues.length === 0 && actions.every((action) => action._tag === "applied"),
   };
 });
@@ -253,10 +251,7 @@ export const applyMountActions = Effect.fnUntraced(function* (
 /** Applies exact planned mounts as one prepared batch (see `runPreparedBatch`). */
 export const applyMountPlan = Effect.fnUntraced(function* (
   writer: StateCheckpointWriter,
-  plan: {
-    readonly actions: ReadonlyArray<DocsLinkAction>;
-    readonly issues: ReadonlyArray<DocsIssue>;
-  },
+  plan: Pick<MountPlan, "actions" | "issues" | "owner">,
 ) {
   return yield* runPreparedBatch(writer, mountPreparedBatchOf([plan]), (ledger) =>
     applyMountActions(ledger, plan),
@@ -270,20 +265,20 @@ export const applyMountPlan = Effect.fnUntraced(function* (
  */
 export const removeMounts = Effect.fnUntraced(function* (
   ledger: LinkLedger,
-  evidence: ReadonlyArray<ReportedDocsManagedLink>,
+  evidence: ReadonlyArray<ReportedMountLink>,
 ): Effect.fn.Return<
-  ReadonlyArray<DocsLinkOutcome>,
+  ReadonlyArray<MountOutcome>,
   never,
   Destination | FileSystem.FileSystem | Path.Path
 > {
   return yield* Effect.forEach(evidence, (reported) =>
     Effect.gen(function* (): Effect.fn.Return<
-      DocsLinkOutcome,
+      MountOutcome,
       never,
       Destination | FileSystem.FileSystem | Path.Path
     > {
-      const action: DocsLinkAction = { action: "remove", evidence: reported };
-      const link = docsLink(storedDocsManagedLink(reported));
+      const action: MountAction = { action: "remove", evidence: reported };
+      const link = mountLink(storedMountLink(reported));
       if (isBlocked(ledger, link)) return { _tag: "skipped", action, reason: "recovery-pending" };
       const failure = describeRemove(yield* removeLink(ledger, link));
       if (failure === undefined) {

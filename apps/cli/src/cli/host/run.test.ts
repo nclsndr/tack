@@ -103,7 +103,7 @@ it.layer(LiveTestLayer)("CLI host", (test) => {
       expect(preview).toMatchObject({
         classification: "partial",
         diagnostics: [{ code: "pending-removal", severity: "warning" }],
-        plan: { docsPendingRemovals: [{ cause: "clean" }] },
+        plan: { pendingRemovals: [{ cause: "clean" }] },
       });
     }),
   );

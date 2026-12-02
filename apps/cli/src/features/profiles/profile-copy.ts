@@ -442,7 +442,7 @@ const planAdoption = Effect.fnUntraced(function* (
   );
   const blockers = [
     ...(sync.resources?.causes ?? []).map((cause) => cause.code),
-    ...sync.docs.flatMap((plan) => plan.issues.map((issue) => issue.code)),
+    ...sync.mounts.flatMap((plan) => plan.issues.map((issue) => issue.code)),
   ];
   const notes = [
     ...inventory.findings

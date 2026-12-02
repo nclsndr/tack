@@ -606,13 +606,16 @@ it.layer(LiveTestLayer)("project refresh against real Git", (refreshIt) => {
             yield* hostTack(fixture, ["project", "refresh", "--project", "workspace"]),
           );
           expect(preview.plan).toMatchObject({
-            docs: {
-              actions: [
-                { action: "keep", evidence: { root: fixture.primaryRoot } },
-                { action: "create", evidence: { root: canonicalWorktree } },
-              ],
-              complete: true,
-            },
+            mounts: [
+              {
+                owner: "docs",
+                actions: [
+                  { action: "keep", evidence: { owner: "docs", root: fixture.primaryRoot } },
+                  { action: "create", evidence: { owner: "docs", root: canonicalWorktree } },
+                ],
+                complete: true,
+              },
+            ],
           });
 
           yield* fileSystem.makeDirectory(mount, { recursive: true });
@@ -620,16 +623,18 @@ it.layer(LiveTestLayer)("project refresh against real Git", (refreshIt) => {
             yield* hostTack(fixture, ["project", "refresh", "--project", "workspace", "--apply"]),
           );
           expect(applied.applied).toMatchObject({
-            docs: {
-              actions: [
-                { _tag: "applied", action: { action: "keep" } },
-                {
-                  _tag: "blocked",
-                  action: { action: "conflict", evidence: { root: canonicalWorktree } },
-                },
-              ],
-              complete: false,
-            },
+            mounts: [
+              {
+                actions: [
+                  { _tag: "applied", action: { action: "keep" } },
+                  {
+                    _tag: "blocked",
+                    action: { action: "conflict", evidence: { root: canonicalWorktree } },
+                  },
+                ],
+                complete: false,
+              },
+            ],
             refresh: {
               changes: [
                 { action: "added", canonicalRoot: canonicalWorktree, projectName: "workspace" },

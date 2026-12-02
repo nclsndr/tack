@@ -54,10 +54,10 @@ export const syncDocs = (
         : { _tag: "project", projectName: request.projectName },
   }).pipe(
     Effect.flatMap(({ applied, plan }) => {
-      const [docs, ...others] = plan.docs;
+      const [docs, ...others] = plan.mounts;
       if (docs === undefined || others.length > 0)
         return Effect.die(new Error("syncDocs needs exactly one project with docs to plan"));
-      const application = applied?.docs[0];
+      const application = applied?.mounts[0];
       return Effect.succeed({
         plan: docs,
         ...(application === undefined ? {} : { applied: application }),

@@ -4,12 +4,12 @@ import { LiveTestLayer, provideTestFileSystem } from "#test/support/live-test-la
 import { makeLinkLedger } from "./link-engine.ts";
 import { applyMountActions, removeMounts } from "./mount-links.ts";
 import {
-  docsLink,
-  docsRelativeTarget,
-  reportDocsManagedLink,
-  type DocsLinkAction,
-  type DocsManagedLink,
-} from "../../domain/docs/docs-schema.ts";
+  mountLink,
+  mountRelativeTarget,
+  reportMountLink,
+  type MountAction,
+  type MountLink,
+} from "../../domain/links/mount-schema.ts";
 
 /*
  * How a docs mount's create and remove end for each way the engine can refuse or fail, in the
@@ -19,7 +19,7 @@ import {
 const registrationId = "00000000-0000-4000-8000-000000000001";
 
 type World = {
-  readonly mount: DocsManagedLink;
+  readonly mount: MountLink;
   readonly other: string;
   readonly source: string;
   readonly text: string;
@@ -38,25 +38,27 @@ const withWorld = <A, E, R>(use: (world: World) => Effect.Effect<A, E, R>) =>
     yield* Effect.forEach([root, source, other], (directory) =>
       fileSystem.makeDirectory(directory, { recursive: true }),
     );
-    const mount: DocsManagedLink = {
+    const mount: MountLink = {
       projectName: "demo",
       root,
-      resource: { sourceRegistrationId: registrationId, name: "handbook" },
+      resource: { kind: "docs" as const, sourceRegistrationId: registrationId, name: "handbook" },
       destinationPath: path.join(root, ".tack", "docs", registrationId, "handbook"),
       sourceDirectoryPath: source,
     };
-    return yield* use({ mount, other, source, text: docsRelativeTarget(mount) });
+    return yield* use({ mount, other, source, text: mountRelativeTarget(mount) });
   });
 
-const actionOf = (action: "create" | "remove", mount: DocsManagedLink): DocsLinkAction => ({
+const actionOf = (action: "create" | "remove", mount: MountLink): MountAction => ({
   action,
-  evidence: reportDocsManagedLink(mount),
+  evidence: reportMountLink(mount),
 });
 
-const apply = (action: DocsLinkAction) =>
-  applyMountActions(makeLinkLedger(), { actions: [action], issues: [] }).pipe(
-    Effect.map((result) => result.actions[0]),
-  );
+const apply = (action: MountAction) =>
+  applyMountActions(makeLinkLedger(), {
+    owner: "docs" as const,
+    actions: [action],
+    issues: [],
+  }).pipe(Effect.map((result) => result.actions[0]));
 
 it.layer(LiveTestLayer)("docs outcomes of the one link engine", (docs) => {
   docs.effect("reports a create that a parent, the source or the destination refuses", () =>
@@ -152,7 +154,7 @@ it.layer(LiveTestLayer)("docs outcomes of the one link engine", (docs) => {
         });
         yield* fileSystem.symlink(other, path.join(mount.root, ".tack"));
         yield* fileSystem.symlink(
-          docsRelativeTarget({
+          mountRelativeTarget({
             destinationPath: path.join(other, "docs", registrationId, "handbook"),
             sourceDirectoryPath: mount.sourceDirectoryPath,
           }),
@@ -171,7 +173,7 @@ it.layer(LiveTestLayer)("docs outcomes of the one link engine", (docs) => {
       Effect.gen(function* () {
         const fileSystem = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
-        const evidence = [reportDocsManagedLink(mount)];
+        const evidence = [reportMountLink(mount)];
         const ledger = () => makeLinkLedger();
         const removeAll = (use: ReturnType<typeof ledger>) => removeMounts(use, evidence);
         yield* fileSystem.makeDirectory(path.dirname(mount.destinationPath), { recursive: true });
@@ -227,7 +229,7 @@ it.layer(LiveTestLayer)("docs outcomes of the one link engine", (docs) => {
         });
         const theirs = path.join(other, "docs", registrationId, "handbook");
         yield* fileSystem.symlink(
-          docsRelativeTarget({
+          mountRelativeTarget({
             destinationPath: theirs,
             sourceDirectoryPath: mount.sourceDirectoryPath,
           }),
@@ -238,7 +240,7 @@ it.layer(LiveTestLayer)("docs outcomes of the one link engine", (docs) => {
         ]);
 
         // A destination an earlier apply left prepared is not touched.
-        const prepared = makeLinkLedger([{ _tag: "remove", link: docsLink(mount) }]);
+        const prepared = makeLinkLedger([{ _tag: "remove", link: mountLink(mount) }]);
         expect(yield* removeAll(prepared)).toMatchObject([
           { _tag: "skipped", reason: "recovery-pending" },
         ]);

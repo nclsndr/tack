@@ -1,7 +1,7 @@
 import { Schema } from "effect";
 import { HandMadeEntrySchema } from "../../domain/agents/hand-made-entry.ts";
 import { ManagedLinkEvidenceCollectionSchema } from "../../domain/links/managed-link-schema.ts";
-import { DocsLinkApplicationSchema, DocsLinkPlanSchema } from "../../domain/docs/docs-schema.ts";
+import { MountApplicationSchema, MountPlanSchema } from "../../domain/links/mount-schema.ts";
 import {
   RemovalPlanSchema,
   RemovalResultSchema,
@@ -91,7 +91,8 @@ export const projectRefreshCommandVersion = 1 as const;
 
 /** A Git refresh paired with the exact cleanup work its handoffs require. */
 export const ProjectRefreshCommandPlanSchema = Schema.Struct({
-  docs: DocsLinkPlanSchema,
+  /** The mount plan of each owner for the refreshed project, such as its docs mounts. */
+  mounts: Schema.Array(MountPlanSchema),
   handMade: Schema.Array(HandMadeEntrySchema).annotate({
     description:
       "Entries in the skill and command folders of the enabled agents, in the roots this refresh adds or reactivates, that Tack has no record of. Refresh leaves them untouched.",
@@ -105,7 +106,7 @@ export const ProjectRefreshCommandPlanSchema = Schema.Struct({
 
 /** The state and filesystem outcomes from applying one composite refresh plan. */
 export const ProjectRefreshCommandResultSchema = Schema.Struct({
-  docs: DocsLinkApplicationSchema,
+  mounts: Schema.Array(MountApplicationSchema),
   kind: Schema.Literal("project-refresh-command-application"),
   refresh: ProjectRefreshResultSchema,
   removals: Schema.Array(RemovalResultSchema),

@@ -11,7 +11,7 @@ import {
 } from "../../domain/profiles/profile-delivery.ts";
 import type { ResourceAddress } from "../../domain/sources/catalog-schema.ts";
 import { bundleSourceLabel } from "../../domain/bundles/bundle-registration.ts";
-import { DocsLinkPlanSchema } from "../../domain/docs/docs-schema.ts";
+import { MountPlanSchema } from "../../domain/links/mount-schema.ts";
 import {
   ReconciliationPlanSchema,
   ReconciliationSelectionSchema,
@@ -82,7 +82,7 @@ const decodeDelivery = Schema.decodeUnknownOption(
           plan: ReconciliationPlanSchema,
           selection: ReconciliationSelectionSchema,
         }),
-        docs: Schema.Array(DocsLinkPlanSchema),
+        mounts: Schema.Array(MountPlanSchema),
       }),
     }),
     applied: Schema.optionalKey(ProfileDeliveryApplicationSchema),
@@ -111,8 +111,8 @@ const deliverySections = (
       style,
     ),
     ...(applied === undefined
-      ? plan.sync.docs.map((docs) => docsRows(docs.actions, undefined, style))
-      : applied.docs.map((docs) =>
+      ? plan.sync.mounts.map((docs) => docsRows(docs.actions, undefined, style))
+      : applied.mounts.map((docs) =>
           docsRows(
             docs.actions.map((outcome) => outcome.action),
             docs.actions,

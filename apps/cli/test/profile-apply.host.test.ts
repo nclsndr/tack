@@ -402,7 +402,7 @@ it.layer(LiveTestLayer)("exact profile application", (test) => {
         expect(notes).toContain("inspectable, no adapter link");
         expect(notes).toContain("explicit script run");
         expect(
-          result.plan.sync?.docs
+          result.plan.sync?.mounts
             .flatMap((plan) => plan.actions)
             .some((action) => action.action === "create"),
         ).toBe(true);

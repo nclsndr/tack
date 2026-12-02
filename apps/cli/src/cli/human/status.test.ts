@@ -249,13 +249,15 @@ describe("status view", () => {
           },
         ],
       },
-      docsPendingRemovals: [
+      pendingRemovals: [
         {
           cause: "clean",
+          destinationPath,
           evidence: {
+            owner: "docs",
             projectName: "demo",
             root,
-            resource: { sourceRegistrationId: sourceId, name: "handbook" },
+            resource: { kind: "docs", sourceRegistrationId: sourceId, name: "handbook" },
             destinationPath,
             sourceDirectoryPath,
             relativeTarget: posix.relative(posix.dirname(destinationPath), sourceDirectoryPath),

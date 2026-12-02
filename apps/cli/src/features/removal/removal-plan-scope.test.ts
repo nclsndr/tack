@@ -3,7 +3,7 @@ import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { planRemovalAt } from "#test/support/removal.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
-import { docsLink } from "../../domain/docs/docs-schema.ts";
+import { mountLink } from "../../domain/links/mount-schema.ts";
 import { initializeState, type StateOptions } from "../../services/state-store.ts";
 import { attachDocs } from "../docs/docs.ts";
 import { docsRequest, syncDocsReport, withDocsWorld } from "#test/support/docs-world.ts";
@@ -24,7 +24,7 @@ const owedDocsWorld = Effect.gen(function* () {
   const mount = {
     projectName: "project",
     root: kept,
-    resource: { sourceRegistrationId: sourceId, name: "notes" },
+    resource: { kind: "docs" as const, sourceRegistrationId: sourceId, name: "notes" },
     destinationPath: path.join(kept, ".tack", "docs", sourceId, "notes"),
     sourceDirectoryPath: path.join(root, "source", "notes"),
   };
@@ -32,7 +32,7 @@ const owedDocsWorld = Effect.gen(function* () {
     ...state,
     data: {
       ...state.data,
-      links: [{ ...docsLink(mount), removal: { cause: "clean" as const }, pendingOnly: true }],
+      links: [{ ...mountLink(mount), removal: { cause: "clean" as const }, pendingOnly: true }],
       projects: [{ gitCommonDirectory: path.join(root, "git"), name: "project", roots: [kept] }],
     },
   }));
@@ -47,14 +47,14 @@ it.layer(LiveTestLayer)("removal plan scope", (test) => {
         cause: "project-removal",
         scope: { _tag: "project", projectName: "project" },
       });
-      expect(project.docsActions?.map((action) => action.evidence.destinationPath)).toEqual([
+      expect(project.mountActions?.map((action) => action.evidence.destinationPath)).toEqual([
         mount.destinationPath,
       ]);
       const root = yield* planRemovalAt(options, {
         cause: "root-removal",
         scope: { _tag: "project-root", projectName: "project", canonicalRoot: kept },
       });
-      expect(root.docsActions?.map((action) => action.evidence.destinationPath)).toEqual([
+      expect(root.mountActions?.map((action) => action.evidence.destinationPath)).toEqual([
         mount.destinationPath,
       ]);
     }),
@@ -65,7 +65,9 @@ it.layer(LiveTestLayer)("removal plan scope", (test) => {
       const { options, kept } = yield* owedDocsWorld;
       const target = { _tag: "project-root" as const, canonicalPath: kept, projectName: "project" };
       const planned = (scope: Parameters<typeof planRemovalAt>[1]["scope"]) =>
-        planRemovalAt(options, { scope }).pipe(Effect.map((plan) => plan.docsActions?.length ?? 0));
+        planRemovalAt(options, { scope }).pipe(
+          Effect.map((plan) => plan.mountActions?.length ?? 0),
+        );
       expect(yield* planned({ _tag: "maintenance" })).toBe(1);
       expect(yield* planned({ _tag: "retry-targets", targets: [target] })).toBe(1);
       expect(yield* planned({ _tag: "selected-targets", targets: [target] })).toBe(1);
@@ -125,16 +127,16 @@ it.layer(LiveTestLayer)("removal plan scope", (test) => {
         expect(
           (yield* planRemovalAt(options, {
             scope: { _tag: "selected-targets", targets: [target] },
-          })).docsActions,
+          })).mountActions,
         ).toHaveLength(1);
         // Retry settles obligations only: a mount on an active root is healthy and stays.
         expect(
           (yield* planRemovalAt(options, { scope: { _tag: "retry-targets", targets: [target] } }))
-            .docsActions,
+            .mountActions,
         ).toBeUndefined();
         expect(
           (yield* planRemovalAt(options, { scope: { _tag: "adapter", adapter: "codex" } }))
-            .docsActions,
+            .mountActions,
         ).toBeUndefined();
         yield* mutateStateFixture(options, (state) => ({
           ...state,
@@ -148,12 +150,12 @@ it.layer(LiveTestLayer)("removal plan scope", (test) => {
           },
         }));
         expect(
-          (yield* planRemovalAt(options, { scope: { _tag: "maintenance" } })).docsActions,
+          (yield* planRemovalAt(options, { scope: { _tag: "maintenance" } })).mountActions,
         ).toHaveLength(1);
         // Once the root is being removed, its mount is evidence retry must settle.
         expect(
           (yield* planRemovalAt(options, { scope: { _tag: "retry-targets", targets: [target] } }))
-            .docsActions,
+            .mountActions,
         ).toHaveLength(1);
         yield* mutateStateFixture(options, (state) => ({
           ...state,
@@ -168,7 +170,7 @@ it.layer(LiveTestLayer)("removal plan scope", (test) => {
         }));
         expect(
           (yield* planRemovalAt(options, { scope: { _tag: "retry-targets", targets: [target] } }))
-            .docsActions,
+            .mountActions,
         ).toHaveLength(1);
       }),
     ),

@@ -2,12 +2,12 @@ import { Effect, Path } from "effect";
 import type { State } from "../../domain/state/state-schema.ts";
 import type { Catalog } from "../../domain/sources/catalog-schema.ts";
 import { docsSettingsFor } from "../../domain/state/state-intent.ts";
+import { docsResourceIdentity } from "../../domain/docs/docs-schema.ts";
 import {
-  docsResourceIdentity,
-  managedDocsLinksOf,
-  type DocsIssue,
-  type DocsManagedLink,
-} from "../../domain/docs/docs-schema.ts";
+  managedMountsOf,
+  type MountIssue,
+  type MountLink,
+} from "../../domain/links/mount-schema.ts";
 import { planMountActions } from "../links/mount-links.ts";
 import { activeProjects } from "../projects/project.ts";
 import { docsDestinationPath, findDocsEntry } from "./docs-resource.ts";
@@ -33,8 +33,8 @@ export const planDocsLinks = Effect.fnUntraced(function* (
   scope: DocsLinkScope = {},
 ) {
   const path = yield* Path.Path;
-  const desired: DocsManagedLink[] = [];
-  const issues: DocsIssue[] = [];
+  const desired: MountLink[] = [];
+  const issues: MountIssue[] = [];
   const keepUnavailable = new Set<string>();
   for (const projectIntent of state.data.projects) {
     const settings = docsSettingsFor(state, projectIntent.name);
@@ -55,7 +55,7 @@ export const planDocsLinks = Effect.fnUntraced(function* (
         desired.push({
           projectName: project.name,
           root,
-          resource,
+          resource: { kind: "docs", ...resource },
           destinationPath,
           sourceDirectoryPath: entry.directoryPath,
         });
@@ -68,7 +68,7 @@ export const planDocsLinks = Effect.fnUntraced(function* (
         });
     }
   }
-  const owned = managedDocsLinksOf(state.data.links).filter(
+  const owned = managedMountsOf(state.data.links).filter(
     (entry) =>
       (scope.projectName === undefined || scope.projectName === entry.projectName) &&
       ofScopeSource(scope, entry.resource),
@@ -81,7 +81,8 @@ export const planDocsLinks = Effect.fnUntraced(function* (
   return {
     actions,
     issues,
-    kind: "docs-reconciliation-plan" as const,
+    kind: "mount-plan" as const,
+    owner: "docs" as const,
     complete: issues.length === 0 && actions.every((action) => action.action !== "conflict"),
   };
 });

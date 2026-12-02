@@ -90,7 +90,7 @@ const deliveryOf = (units: Partial<Record<"claude" | "codex", ReadonlyArray<unkn
   return {
     delivery: Schema.decodeUnknownSync(SyncPlanSchema)({
       kind: "sync-plan",
-      docs: [],
+      mounts: [],
       resources: {
         kind: "skill-reconciliation-plan",
         version: 1,
@@ -118,7 +118,7 @@ const deliveryOf = (units: Partial<Record<"claude" | "codex", ReadonlyArray<unkn
     }),
     delivered: Schema.decodeUnknownSync(SyncApplicationSchema)({
       kind: "sync-application",
-      docs: [],
+      mounts: [],
       resources: {
         kind: "skill-reconciliation-application",
         version: 1,

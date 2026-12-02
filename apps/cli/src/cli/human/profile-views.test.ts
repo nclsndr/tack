@@ -98,12 +98,12 @@ const directoryCreate = {
  */
 const syncOf = (
   actions: ReadonlyArray<unknown>,
-  docs: ReadonlyArray<unknown> = [
-    { kind: "docs-reconciliation-plan", actions: [], complete: true, issues: [] },
+  mounts: ReadonlyArray<unknown> = [
+    { kind: "mount-plan", owner: "docs", actions: [], complete: true, issues: [] },
   ],
 ) => ({
-  docs,
-  docsPendingRemovals: [],
+  mounts,
+  pendingRemovals: [],
   resources: {
     causes: [],
     projectNames: ["demo"],
@@ -297,8 +297,8 @@ describe("profile apply view", () => {
         command: "profile apply",
         plan: applyPlan(),
         applied: {
-          docs: [],
-          docsPendingRemovals: [],
+          mounts: [],
+          pendingRemovals: [],
           resources: {
             kind: "skill-reconciliation-application",
             version: 1,
@@ -363,8 +363,9 @@ describe("profile apply view", () => {
     evidence: {
       destinationPath: `${projectRoot}/docs/guide`,
       projectName: "demo",
+      owner: "docs",
       relativeTarget: "../../source/docs/guide",
-      resource: { name: "guide", sourceRegistrationId: sourceId },
+      resource: { kind: "docs", name: "guide", sourceRegistrationId: sourceId },
       root: projectRoot,
       sourceDirectoryPath: "/home/me/source/docs/guide",
     },
@@ -375,15 +376,16 @@ describe("profile apply view", () => {
       state: "applied",
       applied: {
         resources: { kind: "skill-reconciliation-application", version: 1, units: [] },
-        docs: [
+        mounts: [
           {
-            kind: "docs-reconciliation-application",
+            kind: "mount-application",
+            owner: "docs",
             actions: [{ _tag: "applied", action: docsCreate }],
             complete: true,
             issues: [],
           },
         ],
-        docsPendingRemovals: [],
+        pendingRemovals: [],
       },
       row: "✓ applied create ~/project/docs/guide",
     },
@@ -398,7 +400,8 @@ describe("profile apply view", () => {
               [],
               [
                 {
-                  kind: "docs-reconciliation-plan",
+                  kind: "mount-plan",
+                  owner: "docs",
                   actions: [docsCreate],
                   complete: true,
                   issues: [],

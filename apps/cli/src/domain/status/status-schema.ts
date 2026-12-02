@@ -12,7 +12,7 @@ import {
 import { DependencyResolutionSchema } from "../choices/dependency-resolution.ts";
 import { DestinationObservationSchema } from "../reconciliation/destination-observation-schema.ts";
 import { CanonicalPathSchema } from "../identity/identity-schema.ts";
-import { DocsPendingRemovalsSchema } from "../docs/docs-schema.ts";
+import { OwedRemovalsSchema } from "../links/mount-schema.ts";
 import {
   DestinationSharingSchema,
   ReconciliationSelectionSchema,
@@ -22,10 +22,7 @@ import {
   ManagedLinkTargetSchema,
 } from "../links/managed-link-schema.ts";
 import { isInCodeUnitOrder, isSortedUnique, sortedUnique } from "../identity/ordering.ts";
-import {
-  ReportedPendingRemovalCollectionSchema,
-  ReportedPendingRemovalSchema,
-} from "../links/pending-removal-schema.ts";
+import { ReportedPendingRemovalSchema } from "../links/pending-removal-schema.ts";
 import {
   ProjectLifecycleSchema,
   ProjectNameSchema,
@@ -292,9 +289,8 @@ export const StatusReportSchema = Schema.Struct({
   imports: StatusImportsSchema,
   kind: Schema.Literal("skill-status"),
   namespaces: Schema.Array(StatusNamespaceSchema),
-  pendingRemovals: ReportedPendingRemovalCollectionSchema,
-  /** The docs mounts whose removal is owed, like `pendingRemovals` for agent links; absent when none is. */
-  docsPendingRemovals: Schema.optionalKey(DocsPendingRemovalsSchema),
+  /** Every removal still owed, agent links and mounts alike, each mount with its owner. */
+  pendingRemovals: OwedRemovalsSchema,
   projects: Schema.Array(StatusProjectSchema),
   selection: ReconciliationSelectionSchema,
   scope: StatusScopeSchema,

@@ -21,14 +21,14 @@ import { commandNameOf } from "../commands/index.ts";
 import { previewOutcome, removalOutcome, syncOutcome } from "../envelope/outcomes.ts";
 import { createPublicEnvelope, type PublicEnvelope } from "../envelope/public-outcome.ts";
 import {
-  DocsLinkApplicationSchema,
-  DocsLinkReportSchema,
-  type DocsLinkAction,
-  type DocsLinkApplication,
-  type DocsLinkOutcome,
-  type DocsManagedLink,
-  type ReportedDocsManagedLink,
-} from "../../domain/docs/docs-schema.ts";
+  MountApplicationSchema,
+  MountPlanSchema,
+  type MountAction,
+  type MountApplication,
+  type MountOutcome,
+  type MountLink,
+  type ReportedMountLink,
+} from "../../domain/links/mount-schema.ts";
 import {
   AdapterDisablementPlanSchema,
   AdapterDisablementResultSchema,
@@ -139,7 +139,7 @@ const pendingOf = (
 const removalPlan = (
   scope: RemovalScope,
   actions: ReadonlyArray<RemovalAction>,
-  extra: Partial<Pick<RemovalPlan, "cause" | "docsActions" | "expectedPendingRemovals">> & {
+  extra: Partial<Pick<RemovalPlan, "cause" | "mountActions" | "expectedPendingRemovals">> & {
     readonly finalizeProject?: boolean;
   } = {},
 ): RemovalPlan => {
@@ -158,7 +158,7 @@ const removalPlan = (
         ),
       ),
     expectedPendingRemovals: extra.expectedPendingRemovals ?? [],
-    ...(extra.docsActions === undefined ? {} : { docsActions: extra.docsActions }),
+    ...(extra.mountActions === undefined ? {} : { mountActions: extra.mountActions }),
     finalizeProject: extra.finalizeProject ?? false,
     kind: "managed-removal-plan",
     scope,
@@ -174,13 +174,13 @@ const appliedOutcomeOf = (action: RemovalAction): RemovalActionOutcome =>
 
 const removalResult = (
   actions: ReadonlyArray<RemovalActionOutcome>,
-  extra: Partial<Pick<RemovalResult, "docsActions" | "pendingRemovals">> & {
+  extra: Partial<Pick<RemovalResult, "mountActions" | "pendingRemovals">> & {
     readonly finalizedProject?: boolean;
   } = {},
 ): RemovalResult =>
   Schema.decodeUnknownSync(RemovalResultSchema)({
     actions,
-    ...(extra.docsActions === undefined ? {} : { docsActions: extra.docsActions }),
+    ...(extra.mountActions === undefined ? {} : { mountActions: extra.mountActions }),
     finalizedProject: extra.finalizedProject ?? false,
     kind: "managed-removal-application",
     pendingRemovals: extra.pendingRemovals ?? [],
@@ -409,11 +409,11 @@ describe("clean", () => {
   });
 
   it("lists docs links the cleanup removes", () => {
-    const docs = docsLink("demo", "/home/me/demo");
+    const docs = mountLink("demo", "/home/me/demo");
     const plan = removalPlan(
       { _tag: "selected-targets", targets: [demoRoot] },
       [removeOf(review)],
-      { docsActions: [{ action: "remove", evidence: docs }] },
+      { mountActions: [{ action: "remove", evidence: docs }] },
     );
     const preview = render(cleanupEnvelope("state-clean", plan, undefined, projectSelection));
     expect(lines(preview)).toContain("Docs links");
@@ -427,7 +427,7 @@ describe("clean", () => {
         "state-clean",
         plan,
         removalResult([{ _tag: "applied", action: removeOf(review) }], {
-          docsActions: [{ _tag: "applied", action: { action: "remove", evidence: docs } }],
+          mountActions: [{ _tag: "applied", action: { action: "remove", evidence: docs } }],
         }),
         projectSelection,
       ),
@@ -441,11 +441,11 @@ describe("clean", () => {
 
   it("previews a docs link apply would refuse as a conflict, with no apply hint", () => {
     const plan = removalPlan({ _tag: "selected-targets", targets: [demoRoot] }, [], {
-      docsActions: [
+      mountActions: [
         {
           action: "conflict",
           code: "docs-destination-modified",
-          evidence: docsLink("demo", "/home/me/demo"),
+          evidence: mountLink("demo", "/home/me/demo"),
           message:
             "The recorded destination was changed; ownership does not authorize removing it.",
         },
@@ -1077,71 +1077,71 @@ describe("project remove", () => {
 
 // sync
 
-const docsLink = (projectName: string, root: string, name = "guide"): ReportedDocsManagedLink => {
+const mountLink = (projectName: string, root: string, name = "guide"): ReportedMountLink => {
   const destinationPath = `${root}/docs/${name}`;
   const sourceDirectoryPath = `/home/me/sources/docs/${name}`;
   return {
+    owner: "docs" as const,
     destinationPath,
     projectName,
     relativeTarget: posix.relative(posix.dirname(destinationPath), sourceDirectoryPath),
-    resource: { name, sourceRegistrationId },
+    resource: { kind: "docs" as const, name, sourceRegistrationId },
     root,
     sourceDirectoryPath,
   };
 };
 
 const docsReport = (
-  actions: ReadonlyArray<DocsLinkAction>,
+  actions: ReadonlyArray<MountAction>,
   issues: ReadonlyArray<{
     code: string;
     message: string;
-    subject: { resource: DocsManagedLink["resource"] };
+    subject: { resource: MountLink["resource"] };
   }> = [],
 ) =>
-  Schema.decodeUnknownSync(DocsLinkReportSchema)({
+  Schema.decodeUnknownSync(MountPlanSchema)({
     actions,
     complete: issues.length === 0 && actions.every(({ action }) => action !== "conflict"),
     issues,
-    kind: "docs-reconciliation-plan",
+    kind: "mount-plan",
+    owner: "docs",
   });
 
 /** A docs-only sync outcome over one project's docs plan, and its application when given. */
-const docsSync = (plan: ReturnType<typeof docsReport>, application?: DocsLinkApplication) =>
+const docsSync = (plan: ReturnType<typeof docsReport>, application?: MountApplication) =>
   syncOutcome(
     {
-      plan: { docs: [plan], docsPendingRemovals: [], sourcesSkills: [] },
+      plan: { mounts: [plan], pendingRemovals: [], sourcesSkills: [] },
       ...(application === undefined
         ? {}
-        : { applied: { resources: undefined, docs: [application], docsPendingRemovals: [] } }),
+        : { applied: { resources: undefined, mounts: [application], pendingRemovals: [] } }),
     },
     undefined,
   );
 
-const docsEnvelope = (
-  plan: ReturnType<typeof docsReport>,
-  applied?: ReadonlyArray<DocsLinkOutcome>,
-) =>
+const docsEnvelope = (plan: ReturnType<typeof docsReport>, applied?: ReadonlyArray<MountOutcome>) =>
   createPublicEnvelope(
     "sync",
     docsSync(
       plan,
       applied === undefined
         ? undefined
-        : Schema.decodeUnknownSync(DocsLinkApplicationSchema)({
+        : Schema.decodeUnknownSync(MountApplicationSchema)({
             actions: applied,
             complete:
               applied.every((entry) => entry._tag === "applied") && plan.issues.length === 0,
             issues: plan.issues,
-            kind: "docs-reconciliation-application",
+            kind: "mount-application",
+            owner: "docs",
           }),
     ),
   );
 
 describe("sync", () => {
-  const create = docsLink("demo", "/home/me/demo", "guide");
-  const remove = docsLink("demo", "/home/me/demo", "old");
-  const keep = docsLink("demo", "/home/me/demo", "keep");
-  const conflict = docsLink("demo", "/home/me/demo", "mine");
+  const create = mountLink("demo", "/home/me/demo", "guide");
+  const remove = mountLink("demo", "/home/me/demo", "old");
+  const keep = mountLink("demo", "/home/me/demo", "keep");
+  const conflict = mountLink("demo", "/home/me/demo", "mine");
   const plan = docsReport(
     [
       { action: "create", evidence: create },
@@ -1198,7 +1198,7 @@ describe("sync", () => {
 
   it.effect("applies with outcomes, a failed change and a re-preview hint", () =>
     Effect.gen(function* () {
-      const applied: ReadonlyArray<DocsLinkOutcome> = [
+      const applied: ReadonlyArray<MountOutcome> = [
         { _tag: "applied", action: plan.actions[0]! },
         {
           _tag: "failed",
@@ -1233,8 +1233,8 @@ describe("sync", () => {
   );
 
   it("reports each planned docs conflict under its own reason code in preview and apply", () => {
-    const modified = docsLink("demo", "/home/me/demo", "edited");
-    const conflicts: ReadonlyArray<DocsLinkAction> = [
+    const modified = mountLink("demo", "/home/me/demo", "edited");
+    const conflicts: ReadonlyArray<MountAction> = [
       plan.actions[3]!,
       {
         action: "conflict",
@@ -1251,7 +1251,7 @@ describe("sync", () => {
     ]);
     const applied = docsSync(
       conflictPlan,
-      Schema.decodeUnknownSync(DocsLinkApplicationSchema)({
+      Schema.decodeUnknownSync(MountApplicationSchema)({
         actions: conflicts.flatMap((action) =>
           action.action === "conflict"
             ? [{ _tag: "blocked", action, code: action.code, message: action.message }]
@@ -1259,7 +1259,8 @@ describe("sync", () => {
         ),
         complete: false,
         issues: [],
-        kind: "docs-reconciliation-application",
+        kind: "mount-application",
+        owner: "docs",
       }),
     );
     expect(applied.diagnostics.map(({ code }) => code)).toEqual([
@@ -1269,7 +1270,7 @@ describe("sync", () => {
   });
 
   it("reports actions the application never attempted", () => {
-    const applied: ReadonlyArray<DocsLinkOutcome> = [
+    const applied: ReadonlyArray<MountOutcome> = [
       { _tag: "applied", action: plan.actions[0]! },
       { _tag: "skipped", action: plan.actions[1]!, reason: "recovery-pending" },
       { _tag: "skipped", action: plan.actions[2]!, reason: "recovery-pending" },
@@ -1296,23 +1297,24 @@ describe("sync", () => {
   /** A sync over the captured agent-link plan of project demo and the given docs plans. */
   const combined = (
     docs: ReadonlyArray<ReturnType<typeof docsReport>>,
-    applied?: ReadonlyArray<ReadonlyArray<DocsLinkOutcome>>,
+    applied?: ReadonlyArray<ReadonlyArray<MountOutcome>>,
   ) => {
     const captured = humanFixture("plan-before");
     return envelopeOf({
       command: "sync",
-      plan: { kind: "sync-plan", resources: captured.plan, docs },
+      plan: { kind: "sync-plan", resources: captured.plan, mounts: docs },
       ...(applied === undefined
         ? {}
         : {
             applied: {
               kind: "sync-application",
               resources: humanFixture("reconcile-apply").applied,
-              docs: applied.map((actions) => ({
+              mounts: applied.map((actions) => ({
                 actions,
                 complete: true,
                 issues: [],
-                kind: "docs-reconciliation-application",
+                kind: "mount-application",
+                owner: "docs",
               })),
             },
           }),
@@ -1331,7 +1333,7 @@ describe("sync", () => {
   });
 
   it("heads a docs part whose actions span several projects without a project name", () => {
-    const other = docsLink("other", "/home/me/other", "guide");
+    const other = mountLink("other", "/home/me/other", "guide");
     const rows = lines(
       render(
         combined([
@@ -1355,7 +1357,7 @@ describe("sync", () => {
   });
 
   it("names the project of each docs part a sync applied, and leaves out empty ones", () => {
-    const other = docsLink("other", "/home/me/other", "guide");
+    const other = mountLink("other", "/home/me/other", "guide");
     const output = render(
       combined(
         [
@@ -1379,7 +1381,7 @@ describe("sync", () => {
   });
 
   it("frames the docs of several projects once when agent links are left out", () => {
-    const other = docsLink("other", "/home/me/other", "guide");
+    const other = mountLink("other", "/home/me/other", "guide");
     const output = render(
       createPublicEnvelope(
         "sync",
@@ -1387,11 +1389,11 @@ describe("sync", () => {
           {
             plan: {
               sourcesSkills: [],
-              docs: [
+              mounts: [
                 docsReport([{ action: "create", evidence: create }]),
                 docsReport([{ action: "create", evidence: other }]),
               ],
-              docsPendingRemovals: [],
+              pendingRemovals: [],
             },
           },
           undefined,
@@ -1489,12 +1491,9 @@ const refreshPlan = (
   } = {},
 ): ProjectRefreshCommandPlan =>
   Schema.decodeUnknownSync(ProjectRefreshCommandPlanSchema)({
-    docs: overrides.docs ?? {
-      actions: [],
-      complete: true,
-      issues: [],
-      kind: "docs-reconciliation-plan",
-    },
+    mounts: overrides.mounts ?? [
+      { actions: [], complete: true, issues: [], kind: "mount-plan", owner: "docs" },
+    ],
     handMade: overrides.handMade ?? [],
     kind: "project-refresh-command-plan",
     refresh: {
@@ -1523,12 +1522,9 @@ const refreshResult = (
   overrides: Partial<ProjectRefreshCommandResult> = {},
 ): ProjectRefreshCommandResult =>
   Schema.decodeUnknownSync(ProjectRefreshCommandResultSchema)({
-    docs: overrides.docs ?? {
-      actions: [],
-      complete: true,
-      issues: [],
-      kind: "docs-reconciliation-application",
-    },
+    mounts: overrides.mounts ?? [
+      { actions: [], complete: true, issues: [], kind: "mount-application", owner: "docs" },
+    ],
     kind: "project-refresh-command-application",
     refresh: overrides.refresh ?? {
       changes: [
@@ -1547,7 +1543,7 @@ const refreshEnvelope = (plan: ProjectRefreshCommandPlan, applied?: ProjectRefre
     removalOutcome(
       { plan, ...(applied === undefined ? {} : { applied }) },
       { planned: plan.removals, applied: applied?.removals },
-      (applied ?? plan).docs.complete
+      (applied ?? plan).mounts.every((mount) => mount.complete)
         ? []
         : [
             {
@@ -1600,12 +1596,15 @@ describe("project refresh", () => {
         ],
       ),
     ],
-    docs: {
-      actions: [{ action: "create", evidence: docsLink("workspace", "/home/me/workspace") }],
-      complete: true,
-      issues: [],
-      kind: "docs-reconciliation-plan",
-    },
+    mounts: [
+      {
+        actions: [{ action: "create", evidence: mountLink("workspace", "/home/me/workspace") }],
+        complete: true,
+        issues: [],
+        kind: "mount-plan",
+        owner: "docs",
+      },
+    ],
   });
 
   it.effect("previews root changes, the cleanup and the docs links it mounts", () =>
@@ -1664,19 +1663,25 @@ describe("project refresh", () => {
       const [removalPlanned] = handoffPlan.removals;
       if (removalPlanned === undefined) throw new Error("The fixture plans one cleanup.");
       const applied = refreshResult({
-        docs: {
-          actions: [
-            {
-              _tag: "failed",
-              action: { action: "create", evidence: docsLink("workspace", "/home/me/workspace") },
-              code: "docs-destination-changed",
-              message: "The destination changed before mutation; retry reconciliation.",
-            },
-          ],
-          complete: false,
-          issues: [],
-          kind: "docs-reconciliation-application",
-        },
+        mounts: [
+          {
+            actions: [
+              {
+                _tag: "failed",
+                action: {
+                  action: "create",
+                  evidence: mountLink("workspace", "/home/me/workspace"),
+                },
+                code: "docs-destination-changed",
+                message: "The destination changed before mutation; retry reconciliation.",
+              },
+            ],
+            complete: false,
+            issues: [],
+            kind: "mount-application",
+            owner: "docs",
+          },
+        ],
         refresh: {
           changes: [
             {
@@ -1884,9 +1889,10 @@ const mountedDocsLink = (projectName: string, root: string) => {
   const destinationPath = `${root}/.tack/docs/handbook`;
   const sourceDirectoryPath = "/home/me/source/docs/handbook";
   return {
+    owner: "docs" as const,
     projectName,
     root,
-    resource: { sourceRegistrationId: sourceRegistrationId, name: "handbook" },
+    resource: { kind: "docs" as const, sourceRegistrationId, name: "handbook" },
     destinationPath,
     sourceDirectoryPath,
     relativeTarget: posix.relative(posix.dirname(destinationPath), sourceDirectoryPath),
@@ -1998,11 +2004,11 @@ describe("state clean view", () => {
       "state clean",
       rawRemovalPlan(
         { _tag: "project", projectName: "demo" },
-        { docsActions: [{ action: "remove", evidence: docs }], finalizeProject: true },
+        { mountActions: [{ action: "remove", evidence: docs }], finalizeProject: true },
       ),
       {
         actions: [],
-        docsActions: [
+        mountActions: [
           {
             _tag: "failed",
             action: { action: "remove", evidence: docs },
@@ -2010,17 +2016,21 @@ describe("state clean view", () => {
             message: "busy",
           },
         ],
-        docsPendingRemovals: [
+        finalizedProject: true,
+        kind: "managed-removal-application",
+        pendingRemovals: [
           {
             cause: "clean",
+            destinationPath: docs.destinationPath,
             evidence: docs,
             lastResult: { _tag: "blocked", message: "Something is in the way." },
           },
-          { cause: "clean", evidence: mountedDocsLink("demo", "/home/me/demo2") },
+          {
+            cause: "clean",
+            destinationPath: mountedDocsLink("demo", "/home/me/demo2").destinationPath,
+            evidence: mountedDocsLink("demo", "/home/me/demo2"),
+          },
         ],
-        finalizedProject: true,
-        kind: "managed-removal-application",
-        pendingRemovals: [],
         version: 1,
       },
     );
@@ -2129,16 +2139,17 @@ describe("docs-only sync view", () => {
   const docsOnly = (input: { readonly plan: unknown; readonly applied?: unknown }) =>
     envelopeOf({
       command: "sync",
-      plan: { kind: "sync-plan", resources: null, docs: [input.plan] },
+      plan: { kind: "sync-plan", resources: null, mounts: [input.plan] },
       ...(input.applied === undefined
         ? {}
-        : { applied: { kind: "sync-application", resources: null, docs: [input.applied] } }),
+        : { applied: { kind: "sync-application", resources: null, mounts: [input.applied] } }),
     });
   const docsPlan = (actions: ReadonlyArray<unknown>) => ({
     actions,
     complete: true,
     issues: [],
-    kind: "docs-reconciliation-plan",
+    kind: "mount-plan",
+    owner: "docs",
   });
 
   it("offers nothing to apply when every docs link is already in place", () => {
@@ -2163,7 +2174,8 @@ describe("docs-only sync view", () => {
           actions: [{ _tag: "applied", action: { action: "create", evidence: docs } }],
           complete: true,
           issues: [],
-          kind: "docs-reconciliation-application",
+          kind: "mount-application",
+          owner: "docs",
         },
       }),
       style,
@@ -2193,7 +2205,7 @@ describe("project refresh view", () => {
     roots: ["/home/me/demo"],
   };
   const reactivationPlan = (selection: unknown) => ({
-    docs: { actions: [], complete: true, issues: [], kind: "docs-reconciliation-plan" },
+    mounts: [{ actions: [], complete: true, issues: [], kind: "mount-plan", owner: "docs" }],
     handMade: [],
     kind: "project-refresh-command-plan",
     refresh: {
@@ -2238,7 +2250,9 @@ describe("project refresh view", () => {
 
   it("reports an applied reactivation", () => {
     const { text } = recorded("project refresh", reactivationPlan({ selector: { _tag: "bare" } }), {
-      docs: { actions: [], complete: true, issues: [], kind: "docs-reconciliation-application" },
+      mounts: [
+        { actions: [], complete: true, issues: [], kind: "mount-application", owner: "docs" },
+      ],
       kind: "project-refresh-command-application",
       refresh: {
         changes: [

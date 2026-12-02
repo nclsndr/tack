@@ -4,7 +4,7 @@ import { managedLinkDestinationPath } from "../../domain/agents/agent-layout.ts"
 import { decodeState, encodeState } from "../../domain/state/state-codec.ts";
 import type { State } from "../../domain/state/state-schema.ts";
 import { runtimeFixture } from "#test/support/state-fixture.ts";
-import { docsLink, type DocsManagedLink } from "../../domain/docs/docs-schema.ts";
+import { mountLink, type MountLink } from "../../domain/links/mount-schema.ts";
 import type { ProjectRecord } from "../../domain/projects/project-schema.ts";
 import { Destination } from "../../services/destination.ts";
 import { type DestinationObservation } from "../../domain/reconciliation/destination-observation-schema.ts";
@@ -25,10 +25,11 @@ const removingProject: ProjectRecord = {
   removingRoots: ["/gone"],
   removalIntent: "project",
 };
-const docs: DocsManagedLink = {
+const docs: MountLink = {
   projectName: "demo",
   root: "/project",
   resource: {
+    kind: "docs" as const,
     sourceRegistrationId: "00000000-0000-4000-8000-000000000001",
 
     name: "guide",
@@ -174,7 +175,7 @@ for (const scope of [
 
 it.effect("orders docs removal evidence by code units, not locale", () =>
   Effect.gen(function* () {
-    const link = (name: string): DocsManagedLink => ({
+    const link = (name: string): MountLink => ({
       ...docs,
       resource: { ...docs.resource, name },
       destinationPath: `/project/docs/${name}`,
@@ -184,7 +185,7 @@ it.effect("orders docs removal evidence by code units, not locale", () =>
       runtimeFixture({ version: 1, data: { docsLinks: [link("a"), link("Z")] } }),
       { cause: "reset", scope: { _tag: "reset" } },
     );
-    expect(plan.docsActions?.map((action) => action.evidence.resource.name)).toEqual(["Z", "a"]);
+    expect(plan.mountActions?.map((action) => action.evidence.resource.name)).toEqual(["Z", "a"]);
   }).pipe(Effect.provideService(Destination, destinations), Effect.provide(world)),
 );
 
@@ -240,7 +241,7 @@ it.effect("selects an agent link and a docs mount on one root alike, except wher
                 ? { agentLinks: [agentLink], docsLinks: [docs], projects: [holder] }
                 : {
                     pendingRemovals: [{ cause: "clean", evidence: agentLink }],
-                    links: [{ ...docsLink(docs), removal: { cause: "clean" }, pendingOnly: true }],
+                    links: [{ ...mountLink(docs), removal: { cause: "clean" }, pendingOnly: true }],
                     projects: [holder],
                   },
           }),
@@ -249,7 +250,7 @@ it.effect("selects an agent link and a docs mount on one root alike, except wher
           Effect.map((plan) => ({
             case: `${record} on ${lifecycle}, ${scope._tag}`,
             agent: plan.actions.length > 0,
-            docs: (plan.docsActions?.length ?? 0) > 0,
+            docs: (plan.mountActions?.length ?? 0) > 0,
           })),
           // A root the project does not list cannot be named by a root removal.
           Effect.catchTag("RemovalRootNotFoundError", () => Effect.succeed(undefined)),

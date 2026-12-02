@@ -1,7 +1,7 @@
 import { expect, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { runtimeFixture } from "#test/support/state-fixture.ts";
-import { docsLink } from "../docs/docs-schema.ts";
+import { mountLink } from "../links/mount-schema.ts";
 import { agentLink } from "../links/link-record-schema.ts";
 import type { ManagedLinkEvidence } from "../links/managed-link-schema.ts";
 import { decodeState, encodeState } from "./state-codec.ts";
@@ -23,7 +23,7 @@ const evidence = (name: string, overrides: Partial<ManagedLinkEvidence> = {}) =>
 const mount = (name: string) => ({
   projectName: "demo",
   root: "/work/demo",
-  resource: { sourceRegistrationId: source, name },
+  resource: { kind: "docs" as const, sourceRegistrationId: source, name },
   destinationPath: `/work/demo/.tack/docs/${source}/${name}`,
   sourceDirectoryPath: `/sources/docs/${name}`,
 });
@@ -195,7 +195,7 @@ it.effect("keeps one ledger record per destination across both delivery kinds", 
     const agent = agentLink(evidence("guide"));
     // A docs mount that claims the destination of an agent link.
     const claiming = {
-      ...docsLink({ ...mount("guide"), destinationPath: agent.destinationPath }),
+      ...mountLink({ ...mount("guide"), destinationPath: agent.destinationPath }),
     };
     expect(yield* failsEncoding(withData({ links: [agent, claiming] }))).toBe(true);
     expect(yield* failsEncoding(withData({ links: [agent, agentLink(evidence("other"))] }))).toBe(
@@ -211,7 +211,7 @@ it.effect("holds a journal that is a list with each destination at most once", (
     const state = withData({
       journal: [
         { _tag: "create", link: first },
-        { _tag: "remove", link: docsLink(mount("guide")) },
+        { _tag: "remove", link: mountLink(mount("guide")) },
       ],
     });
     const decoded = yield* decodeState(JSON.parse(JSON.stringify(yield* encodeState(state))));

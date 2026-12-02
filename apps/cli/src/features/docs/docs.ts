@@ -10,14 +10,12 @@ import {
   DocsDestinationSchema,
   DocsProjectSchema,
   DocsResourceReferenceSchema,
-  docsLink,
   docsResourceIdentity,
-  managedDocsLinksOf,
-  type DocsLinkAction,
   type DocsProject,
   type DocsResourceReference,
   type DocsResourceRequest,
 } from "../../domain/docs/docs-schema.ts";
+import { mountLink, managedMountsOf, type MountAction } from "../../domain/links/mount-schema.ts";
 import {
   DocsSetupGapSchema,
   ReaderProjectSchema,
@@ -194,7 +192,7 @@ const mountState = {
   create: "unmounted",
   keep: "mounted",
   remove: "stale",
-} as const satisfies Record<DocsLinkAction["action"], typeof DocsMountStateSchema.Type>;
+} as const satisfies Record<MountAction["action"], typeof DocsMountStateSchema.Type>;
 
 /** An attached resource the reader can load, with its source checkout and reader config. */
 const ReaderResourceSchema = Schema.Struct({
@@ -353,7 +351,7 @@ export const resolveDocsTarget = Effect.fn("docs.resolveDocsTarget")(function* (
       details: { resource },
     });
   const destinationPath = docsDestinationPath(yield* Path.Path, root, settings, resource);
-  const evidence = managedDocsLinksOf(state.data.links).find(
+  const evidence = managedMountsOf(state.data.links).find(
     (entry) =>
       entry.destinationPath === destinationPath &&
       docsResourceIdentity(entry.resource) === docsResourceIdentity(resource),
@@ -363,7 +361,7 @@ export const resolveDocsTarget = Effect.fn("docs.resolveDocsTarget")(function* (
     (entry) => docsResourceIdentity(entry) === docsResourceIdentity(resource),
   );
   if (evidence !== undefined)
-    yield* checkDocsParents(docsLink(evidence), false).pipe(
+    yield* checkDocsParents(mountLink(evidence), false).pipe(
       Effect.mapError(
         (error) => new DocsError({ code: "docs-mount-unavailable", message: error.message }),
       ),
@@ -373,7 +371,7 @@ export const resolveDocsTarget = Effect.fn("docs.resolveDocsTarget")(function* (
     evidence === undefined ||
     current === undefined ||
     current.directoryPath !== evidence.sourceDirectoryPath ||
-    (yield* classifyDestination(observation, docsLink(evidence))) !== "linked"
+    (yield* classifyDestination(observation, mountLink(evidence))) !== "linked"
   )
     return yield* new DocsError({
       code: "docs-mount-unavailable",

@@ -509,17 +509,19 @@ it.layer(LiveTestLayer)("CLI host dispatch", (hostIt) => {
         applied: null,
         classification: "success",
         command: "sync",
-        plan: { kind: "sync-plan", docs: [{ actions: [{ action: "create" }], complete: true }] },
+        plan: { kind: "sync-plan", mounts: [{ actions: [{ action: "create" }], complete: true }] },
       });
       expect(
         yield* invoke(["sync", "--no-adapters", "--project", "workspace", "--apply"]),
       ).toMatchObject({
         applied: {
           kind: "sync-application",
-          docs: [{ actions: [{ _tag: "applied", action: { action: "create" } }], complete: true }],
+          mounts: [
+            { actions: [{ _tag: "applied", action: { action: "create" } }], complete: true },
+          ],
         },
         command: "sync",
-        plan: { kind: "sync-plan", docs: [{ actions: [{ action: "create" }], complete: true }] },
+        plan: { kind: "sync-plan", mounts: [{ actions: [{ action: "create" }], complete: true }] },
       });
       const listed = yield* invoke(["docs", "list", "--project", "workspace"]);
       expect(listed).toMatchObject({

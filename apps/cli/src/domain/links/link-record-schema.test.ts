@@ -14,7 +14,7 @@ import {
   type LinkEvidence,
   type LinkRecord,
 } from "./link-record-schema.ts";
-import { docsLink, managedDocsEvidence, managedDocsLinksOf } from "../docs/docs-schema.ts";
+import { mountLink, managedMountEvidence, managedMountsOf } from "./mount-schema.ts";
 import type { ManagedLinkEvidence } from "./managed-link-schema.ts";
 import {
   PendingRemovalCauseSchema,
@@ -174,10 +174,10 @@ it("keeps one record per physical destination, including Windows spellings", () 
 });
 
 it("keeps one record per destination across both delivery kinds", () => {
-  const mount = docsLink({
+  const mount = mountLink({
     projectName: "demo",
     root: "/work/demo",
-    resource: { sourceRegistrationId: source, name: "guide" },
+    resource: { kind: "docs" as const, sourceRegistrationId: source, name: "guide" },
     destinationPath: "/work/demo/.claude/skills/guide",
     sourceDirectoryPath: "/sources/docs/guide",
   });
@@ -192,19 +192,19 @@ it("converts a docs mount to a ledger record owned by docs, and back", () => {
   const mount = {
     projectName: "demo",
     root: "/work/demo",
-    resource: { sourceRegistrationId: source, name: "guide" },
+    resource: { kind: "docs" as const, sourceRegistrationId: source, name: "guide" },
     destinationPath: "/work/demo/.tack/docs/guide",
     sourceDirectoryPath: "/sources/docs/guide",
   };
-  const stored = docsLink(mount);
+  const stored = mountLink(mount);
   expect(stored).toMatchObject({ delivery: { _tag: "mount" }, owner: "docs" });
   expect(Schema.is(LinkRecordSchema)(stored)).toBe(true);
-  expect(managedDocsEvidence(stored)).toEqual(mount);
+  expect(managedMountEvidence(stored)).toEqual(mount);
   expect(managedAgentEvidence(stored)).toBeUndefined();
-  expect(managedDocsLinksOf([stored, link("a")])).toEqual([mount]);
+  expect(managedMountsOf([stored, link("a")])).toEqual([mount]);
   expect(managedLinksOf([stored, link("a")])).toEqual([evidence("a")]);
-  expect(managedDocsEvidence(link("a"))).toBeUndefined();
-  expect(linkEvidenceEqual(stored, docsLink(mount))).toBe(true);
+  expect(managedMountEvidence(link("a"))).toBeUndefined();
+  expect(linkEvidenceEqual(stored, mountLink(mount))).toBe(true);
   expect(linkEvidenceEqual(stored, link("a"))).toBe(false);
 });
 
@@ -219,20 +219,20 @@ it("refuses a record whose delivery does not fit its resource", () => {
     { ...agent, delivery: { _tag: "mount" } },
     { ...agent, owner: "docs" },
     {
-      ...docsLink({
+      ...mountLink({
         projectName: "demo",
         root: "/work/demo",
-        resource: { sourceRegistrationId: source, name: "guide" },
+        resource: { kind: "docs" as const, sourceRegistrationId: source, name: "guide" },
         destinationPath: "/work/demo/.tack/docs/guide",
         sourceDirectoryPath: "/sources/docs/guide",
       }),
       destinationPath: "/elsewhere/guide",
     },
     {
-      ...docsLink({
+      ...mountLink({
         projectName: "demo",
         root: "/work/demo",
-        resource: { sourceRegistrationId: source, name: "guide" },
+        resource: { kind: "docs" as const, sourceRegistrationId: source, name: "guide" },
         destinationPath: "/work/demo/.tack/docs/guide",
         sourceDirectoryPath: "/sources/docs/guide",
       }),
@@ -396,10 +396,10 @@ it("settles a long ledger in one pass, keeping the order records were first writ
 });
 
 it("refuses a docs link that does not belong to a project root", () => {
-  const mount = docsLink({
+  const mount = mountLink({
     projectName: "demo",
     root: "/work/demo",
-    resource: { sourceRegistrationId: source, name: "guide" },
+    resource: { kind: "docs" as const, sourceRegistrationId: source, name: "guide" },
     destinationPath: "/work/demo/.tack/docs/guide",
     sourceDirectoryPath: "/sources/docs/guide",
   });

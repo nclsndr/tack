@@ -347,7 +347,7 @@ describe("sync view", () => {
   it("says no docs mounts are attached when a docs-only sync has nothing to plan", () => {
     expect(
       renderDedicated(
-        envelopeOf({ command: "sync", plan: { kind: "sync-plan", resources: null, docs: [] } }),
+        envelopeOf({ command: "sync", plan: { kind: "sync-plan", resources: null, mounts: [] } }),
         plainStyle,
       ),
     ).toBe("tack sync · docs only · ✓ success\n\nNo docs mounts are attached.\n");
@@ -364,7 +364,7 @@ describe("sync view", () => {
     const plan = {
       kind: "sync-plan",
       resources,
-      docs: [],
+      mounts: [],
       sourcesSkills: [skill("stale", "shop"), skill("current", "blog"), skill("missing", "wiki")],
     };
     const preview = flat(renderDedicated(envelopeOf({ command: "sync", plan }), plainStyle) ?? "");
@@ -380,7 +380,7 @@ describe("sync view", () => {
           applied: {
             kind: "sync-application",
             resources: humanFixture("reconcile-apply").applied,
-            docs: [],
+            mounts: [],
           },
         }),
         plainStyle,

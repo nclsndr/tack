@@ -4,7 +4,7 @@
     "kind": "init-application",
     "state": "created",
     "user": {
-      "docs": [],
+      "mounts": [],
       "kind": "sync-application",
       "resources": {
         "kind": "skill-reconciliation-application",
@@ -158,7 +158,7 @@
     "state": "create",
     "stateDirectory": "/fx/home/.tack",
     "user": {
-      "docs": [],
+      "mounts": [],
       "kind": "sync-plan",
       "resources": {
         "kind": "skill-reconciliation-plan",

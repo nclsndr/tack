@@ -5,6 +5,7 @@ import type { ImportsDisplay } from "../imports/import-display.ts";
 import { allDocsSettings } from "../../domain/state/state-intent.ts";
 import { compareCodeUnits } from "../../domain/identity/ordering.ts";
 import type { StatusDestination, StatusReport } from "../../domain/status/status-schema.ts";
+import { splitOwedRemovals } from "../../domain/links/mount-schema.ts";
 import { destinationPlace } from "../../domain/status/destination-place.ts";
 import type { StateOptions } from "../../services/state-store.ts";
 import { readInvocationSnapshot } from "../snapshot/command-snapshot.ts";
@@ -271,10 +272,11 @@ export const linksCheck = (status: StatusReport, next: NextCommand): DoctorCheck
       destination._tag !== "hand-made",
   );
   const handMade = status.destinations.filter((destination) => destination._tag === "hand-made");
-  // A docs mount that owes its removal is an owed removal like an agent link's.
+  // A mount that owes its removal is an owed removal like an agent link's.
+  const owed = splitOwedRemovals(status.pendingRemovals);
   const pending = [
-    ...status.pendingRemovals.map(({ evidence: { target } }) => target),
-    ...(status.docsPendingRemovals ?? []).map(
+    ...owed.agent.map(({ evidence: { target } }) => target),
+    ...owed.mounts.map(
       ({ evidence }) =>
         ({
           _tag: "project-root",

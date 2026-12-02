@@ -1,10 +1,10 @@
 import type {
-  DocsLinkAction,
-  DocsLinkOutcome,
-  DocsManagedLink,
-  DocsPendingRemoval,
-  DocsLinkReport,
-} from "../../domain/docs/docs-schema.ts";
+  MountAction,
+  MountOutcome,
+  MountLink,
+  MountPendingRemoval,
+  MountPlan,
+} from "../../domain/links/mount-schema.ts";
 import type {
   RemovalAction,
   RemovalActionOutcome,
@@ -136,10 +136,10 @@ const outcomeRow = (
 
 // Docs links
 
-const docsDetail = (evidence: DocsManagedLink, style: Style) =>
+const docsDetail = (evidence: MountLink, style: Style) =>
   `${addressText({ sourceRegistrationId: evidence.resource.sourceRegistrationId, kind: "docs", name: evidence.resource.name }, style)} · project ${evidence.projectName}`;
 
-const docsPreviewRow = (action: DocsLinkAction, style: Style): Row => ({
+const docsPreviewRow = (action: MountAction, style: Style): Row => ({
   cells: [
     action.action === "create"
       ? cell(`+ ${action.action}`, style.green)
@@ -156,7 +156,7 @@ const docsPreviewRow = (action: DocsLinkAction, style: Style): Row => ({
 });
 
 /** One docs row after an application, using its explicit outcome and planned action. */
-const docsOutcomeRow = (outcome: DocsLinkOutcome, style: Style): Row => {
+const docsOutcomeRow = (outcome: MountOutcome, style: Style): Row => {
   const planned = outcome.action;
   const evidence = planned.evidence;
   const [lead, verb, notes] = ((): readonly [Cell, string, ReadonlyArray<string>] => {
@@ -188,8 +188,8 @@ const docsOutcomeRow = (outcome: DocsLinkOutcome, style: Style): Row => {
 
 /** Docs rows for a preview, or for an application aligned with the actions the plan chose. */
 export const docsRows = (
-  planned: ReadonlyArray<DocsLinkAction>,
-  applied: ReadonlyArray<DocsLinkOutcome> | undefined,
+  planned: ReadonlyArray<MountAction>,
+  applied: ReadonlyArray<MountOutcome> | undefined,
   style: Style,
 ): ReadonlyArray<string> =>
   rowLines(
@@ -205,24 +205,24 @@ export const cleanupDocsRows = (
   applied: RemovalResult | undefined,
   style: Style,
 ): ReadonlyArray<string> => {
-  const planned = plan.docsActions ?? [];
+  const planned = plan.mountActions ?? [];
   return applied === undefined
     ? docsRows(planned, undefined, style)
-    : docsRows(planned, applied.docsActions ?? [], style);
+    : docsRows(planned, applied.mountActions ?? [], style);
 };
 
 /** The number of docs links a docs report would create or remove. */
-export const docsChanges = (actions: ReadonlyArray<DocsLinkAction>) =>
+export const docsChanges = (actions: ReadonlyArray<MountAction>) =>
   actions.filter(({ action }) => action === "create" || action === "remove").length;
 
 /** Docs counts as summary phrases: `1 docs link to create`, or `1 docs link created`. */
 export const docsSummary = (
-  report: Pick<DocsLinkReport, "actions">,
+  report: Pick<MountPlan, "actions">,
   applied: boolean,
 ): ReadonlyArray<string> => {
-  const count = (action: DocsLinkAction["action"]) =>
+  const count = (action: MountAction["action"]) =>
     report.actions.filter((candidate) => candidate.action === action).length;
-  const phrase = (action: DocsLinkAction["action"], preview: string, done: string) =>
+  const phrase = (action: MountAction["action"], preview: string, done: string) =>
     count(action) === 0
       ? []
       : [`${plural(count(action), "docs link")} ${applied ? done : preview}`];
@@ -358,7 +358,7 @@ const pendingRow = (
  */
 export const pendingRows = (
   pending: ReadonlyArray<PendingRemoval>,
-  docsPending: ReadonlyArray<DocsPendingRemoval>,
+  docsPending: ReadonlyArray<MountPendingRemoval>,
   style: Style,
 ): ReadonlyArray<string> =>
   rowLines(
@@ -435,9 +435,9 @@ export const removalAppliedSummary = (result: RemovalResult) => {
 };
 
 /** Whether applying a removal plan would change anything: a link to remove or a record to forget. */
-export const removalHasChanges = (plan: Pick<RemovalPlan, "actions" | "docsActions">) =>
+export const removalHasChanges = (plan: Pick<RemovalPlan, "actions" | "mountActions">) =>
   plan.actions.some((action) => action._tag !== "blocked") ||
-  (plan.docsActions ?? []).some((action) => action.action === "remove");
+  (plan.mountActions ?? []).some((action) => action.action === "remove");
 
 // Scope
 

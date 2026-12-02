@@ -5,7 +5,7 @@ import { undeclaredPayloads } from "#test/support/declared-payloads.ts";
 const fixtureDirectory = new URL("./fixtures/human/", import.meta.url);
 
 /**
- * The `sync` fixtures captured before sync also planned docs mounts: each slot holds the agent-link
+ * The `sync` fixtures captured before sync also planned mounts: each slot holds the agent-link
  * part alone, which the sync view still renders. They are checked as that part of a sync payload.
  */
 const agentLinkOnlySyncFixtures = new Set([
@@ -23,7 +23,7 @@ const capturedEnvelope = (name: string): Readonly<Record<string, unknown>> => {
   const envelope = JSON.parse(readFileSync(new URL(name, fixtureDirectory), "utf8"));
   if (agentLinkOnlySyncFixtures.has(name) === false) return envelope;
   const asPartOf = (kind: string, part: unknown) =>
-    part === null ? null : { kind, resources: part, docs: [] };
+    part === null ? null : { kind, resources: part, mounts: [] };
   return {
     ...envelope,
     plan: asPartOf("sync-plan", envelope.plan),

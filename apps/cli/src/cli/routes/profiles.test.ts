@@ -166,7 +166,7 @@ it.layer(LiveTestLayer)("profile routes", (test) => {
       );
       expect(outcome).toMatchObject({
         classification: "success",
-        applied: { docs: [{ actions: [{ _tag: "applied" }] }] },
+        applied: { mounts: [{ actions: [{ _tag: "applied" }] }] },
       });
       expect(yield* world.fs.exists(world.path.join(world.project, ".tack/docs"))).toBe(true);
     }),

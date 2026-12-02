@@ -6,12 +6,13 @@ import {
   type LinkChange,
   type LinkRecord,
 } from "../../domain/links/link-record-schema.ts";
-import { managedDocsLinksOf } from "../../domain/docs/docs-schema.ts";
+import { managedMountsOf } from "../../domain/links/mount-schema.ts";
 import { Effect, FileSystem, Path, Schema } from "effect";
 import { Git, type GitCommandError, type GitOutputParseError } from "../../services/git.ts";
 import { compareCodeUnits, sortAndDedupeBy } from "../../domain/identity/ordering.ts";
 import { planDocsLinks, type DocsLinkScope } from "../docs/docs-links.ts";
 import { applyMountPlan } from "../links/mount-links.ts";
+import type { MountApplication } from "../../domain/links/mount-schema.ts";
 import { observeRootHandMadeEntries } from "../hand-made/hand-made-entries.ts";
 import { previewOrApply } from "../writer/recovered-writer.ts";
 import type { CommandSnapshot } from "../snapshot/command-snapshot.ts";
@@ -429,7 +430,7 @@ const cleanupTargets = (plan: ProjectRefreshPlan, projected: State) =>
     plan.projects.flatMap((project) =>
       project.removals.flatMap((removal): ReadonlyArray<ManagedLinkTarget> => {
         const projectName = project.expectedProject.name;
-        const ownsDocs = managedDocsLinksOf(projected.data.links).some(
+        const ownsDocs = managedMountsOf(projected.data.links).some(
           (link) => link.projectName === projectName && link.root === removal.canonicalRoot,
         );
         return removal.action === "handoff" || ownsDocs
@@ -456,10 +457,10 @@ const planCommand = Effect.fnUntraced(function* (
     targets.length === 0
       ? []
       : [yield* planRemoval(projected, { scope: { _tag: "retry-targets", targets } })];
-  // Docs reconcile runs after the removals, so it plans against the docs evidence they leave.
-  const removedDocs = new Set(
+  // Mounts are planned after the removals, so they plan against the mount evidence those leave.
+  const removedMounts = new Set(
     removals.flatMap((removal) =>
-      (removal.docsActions ?? []).map((action) => action.evidence.destinationPath),
+      (removal.mountActions ?? []).map((action) => action.evidence.destinationPath),
     ),
   );
   const docs = yield* planDocsLinks(
@@ -469,7 +470,7 @@ const planCommand = Effect.fnUntraced(function* (
         ...projected.data,
         links: projected.data.links.filter(
           (record) =>
-            record.delivery._tag !== "mount" || removedDocs.has(record.destinationPath) === false,
+            record.delivery._tag !== "mount" || removedMounts.has(record.destinationPath) === false,
         ),
       },
     },
@@ -482,7 +483,7 @@ const planCommand = Effect.fnUntraced(function* (
     refresh.projects.flatMap((project) => [...project.additions, ...project.reactivations]),
   );
   return {
-    docs,
+    mounts: [docs],
     handMade,
     kind: "project-refresh-command-plan",
     refresh,
@@ -493,8 +494,8 @@ const planCommand = Effect.fnUntraced(function* (
 });
 
 /**
- * Commits the root transition, settles its cleanup, then reconciles docs. Once the transition is
- * committed, a docs conflict is reported in `docs` rather than failing the command, so the
+ * Commits the root transition, settles its cleanup, then reconciles mounts. Once the transition is
+ * committed, a mount conflict is reported in `mounts` rather than failing the command, so the
  * result still accounts for the work already applied.
  */
 const applyCommand = Effect.fnUntraced(function* (
@@ -508,9 +509,10 @@ const applyCommand = Effect.fnUntraced(function* (
   const removals: Array<RemovalResult> = [];
   for (const removal of plan.removals)
     removals.push(yield* applyRemovalWithWriter(writer, removal));
-  const docs = yield* applyMountPlan(writer, plan.docs);
+  const mounts: Array<MountApplication> = [];
+  for (const mount of plan.mounts) mounts.push(yield* applyMountPlan(writer, mount));
   return {
-    docs,
+    mounts,
     kind: "project-refresh-command-application",
     refresh,
     removals,

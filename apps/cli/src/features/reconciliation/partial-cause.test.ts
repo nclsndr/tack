@@ -117,9 +117,14 @@ it("names a link whose relative target cannot be derived with its address and de
 
 it("keeps a docs mount whose removal did not apply as an owed removal", () => {
   const evidence = {
+    owner: "docs" as const,
     projectName: "demo",
     root: "/repo",
-    resource: { sourceRegistrationId: address.sourceRegistrationId, name: "notes" },
+    resource: {
+      kind: "docs" as const,
+      sourceRegistrationId: address.sourceRegistrationId,
+      name: "notes",
+    },
     destinationPath: "/repo/.tack/docs/notes",
     sourceDirectoryPath: "/sources/notes",
     relativeTarget: "../../../sources/notes",
@@ -131,7 +136,7 @@ it("keeps a docs mount whose removal did not apply as an owed removal", () => {
       [
         {
           actions: [],
-          docsActions: [
+          mountActions: [
             { _tag: "applied", action },
             { _tag: "skipped", action, reason: "recovery-pending" },
             { _tag: "failed", action, code: "filesystem-failure", message: "unlink failed" },

@@ -32,7 +32,7 @@ import {
   type ManagedLinkTarget,
 } from "../../domain/links/managed-link-schema.ts";
 import { compareCodeUnits } from "../../domain/identity/ordering.ts";
-import { docsPendingRemovalsOf } from "../../domain/docs/docs-schema.ts";
+import { mountPendingRemovalsOf, owedRemovalsOf } from "../../domain/links/mount-schema.ts";
 import { docsMountDirectory } from "../docs/docs-resource.ts";
 import {
   reportPendingRemoval,
@@ -585,14 +585,7 @@ export const statusPartialCauses = (report: StatusReport): ReadonlyArray<Partial
     : []),
   ...report.pendingRemovals.map((pending): PartialCause => ({
     code: "pending-removal",
-    subject: {
-      cause: pending.cause,
-      destinationPath: managedLinkDestinationPath(pending.evidence),
-    },
-  })),
-  ...(report.docsPendingRemovals ?? []).map((pending): PartialCause => ({
-    code: "pending-removal",
-    subject: { cause: pending.cause, destinationPath: pending.evidence.destinationPath },
+    subject: { cause: pending.cause, destinationPath: pending.destinationPath },
   })),
   ...destinationCauses(report.destinations),
   ...(report.sourcesSkills ?? []).flatMap((skill): ReadonlyArray<PartialCause> =>
@@ -725,7 +718,7 @@ export const statusFromSnapshot = Effect.fn("status.statusFromSnapshot")(functio
     userLinks,
     namespaces.flatMap((namespace) => namespace.choices),
   );
-  const docsPendingRemovals = docsPendingRemovalsOf(state.data.links).filter((pending) =>
+  const mountPendingRemovals = mountPendingRemovalsOf(state.data.links).filter((pending) =>
     scopeIncludesTarget(scope, {
       _tag: "project-root",
       canonicalPath: pending.evidence.root,
@@ -745,8 +738,10 @@ export const statusFromSnapshot = Effect.fn("status.statusFromSnapshot")(functio
     imports: statusImports(importsDisplay),
     kind: "skill-status",
     namespaces,
-    pendingRemovals: pendingRemovals.map((pending) => reportPendingRemoval(pending)),
-    ...(docsPendingRemovals.length === 0 ? {} : { docsPendingRemovals }),
+    pendingRemovals: owedRemovalsOf(
+      pendingRemovals.map((pending) => reportPendingRemoval(pending)),
+      mountPendingRemovals,
+    ),
     ...(excludes.length === 0 ? {} : { userLinkedExcludes: excludes }),
     projects,
     ...(sourcesSkillReports.length === 0 ? {} : { sourcesSkills: sourcesSkillReports }),

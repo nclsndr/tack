@@ -37,6 +37,16 @@ const allowed: ReadonlyArray<{
       "The pending-removal diagnostic lists the namespaces that own removals: a different sense.",
   },
   {
+    file: /(^|\/)(automation\.mdx|decisions\.md)$/,
+    line: /`owner`|owner-tagged|per owner and project/,
+    reason: "A link's owner field names the extension that asked for the link: a different sense.",
+  },
+  {
+    file: /^command contracts$/,
+    line: /"owner"|mount plan of each owner/,
+    reason: "A mount's owner is the extension that asked for the link: a different sense.",
+  },
+  {
     file: /(^|\/)CONTEXT\.md$/,
     line: /\bextension\b|its owner mounts/,
     reason: "A link's owner is the extension that asked for the link: a different sense.",

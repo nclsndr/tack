@@ -52,7 +52,7 @@ export const projectRoutes: RoutesFor<
           removalOutcome(
             execution,
             { planned: execution.plan.removals, applied: execution.applied?.removals },
-            (execution.applied ?? execution.plan).docs.complete === false
+            (execution.applied ?? execution.plan).mounts.some((mounts) => mounts.complete === false)
               ? [
                   {
                     code: "project-refresh-docs-partial",

@@ -357,8 +357,7 @@ const overviewLines = (report: StatusPayload, style: Style): ReadonlyArray<strin
 };
 
 /** The removals a status report says are owed, for agent links and docs mounts alike. */
-const obligationCount = (report: StatusPayload) =>
-  report.pendingRemovals.length + (report.docsPendingRemovals?.length ?? 0);
+const obligationCount = (report: StatusPayload) => report.pendingRemovals.length;
 
 /** Diagnostics the destination rows and the catalog line already carry. */
 const repeatedByView = (code: string) =>

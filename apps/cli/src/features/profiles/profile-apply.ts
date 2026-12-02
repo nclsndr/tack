@@ -8,7 +8,7 @@ import {
   type ProfileApplication,
 } from "../../domain/state/profile-application-schema.ts";
 import { ProfilePlanFindingSchema } from "../../domain/profiles/profile-schema.ts";
-import { DocsLinkApplicationSchema } from "../../domain/docs/docs-schema.ts";
+import { MountApplicationSchema } from "../../domain/links/mount-schema.ts";
 import { ReconciliationApplyResultSchema } from "../../domain/reconciliation/reconciliation-application-schema.ts";
 import {
   profileDelivery,
@@ -85,7 +85,7 @@ export type ProfileApplyPlan = typeof ProfileApplyPlanSchema.Type & { readonly s
  */
 export const ProfileDeliveryApplicationSchema = Schema.Struct({
   resources: ReconciliationApplyResultSchema,
-  docs: Schema.Array(DocsLinkApplicationSchema),
+  mounts: Schema.Array(MountApplicationSchema),
 });
 
 /** A fixed profile application's plan, and what its delivery did once applied. */
@@ -192,7 +192,7 @@ export const planProfileApply = Effect.fnUntraced(function* (
           `${conflict._tag}: ${"destinationPath" in conflict ? conflict.destinationPath : unit.target.canonicalPath}`,
       ),
     ]),
-    ...sync.docs.flatMap((plan) =>
+    ...sync.mounts.flatMap((plan) =>
       plan.actions.map((action) => `docs ${action.action}: ${action.evidence.destinationPath}`),
     ),
   ];

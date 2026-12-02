@@ -29,10 +29,10 @@ import {
   type StateOptions,
 } from "../../services/state-store.ts";
 import {
-  docsLink,
-  docsPendingRemovalsOf,
-  reportDocsManagedLink,
-} from "../../domain/docs/docs-schema.ts";
+  mountLink,
+  mountPendingRemovalsOf,
+  reportMountLink,
+} from "../../domain/links/mount-schema.ts";
 import { attachDocs } from "../docs/docs.ts";
 import { retryPendingRemovals } from "#test/support/removal.ts";
 import {
@@ -785,30 +785,32 @@ it.layer(LiveTestLayer)("reset and pending-removal retry", (resetIt) => {
           yield* fs.remove(evidence.destinationPath);
           yield* fs.makeDirectory(evidence.destinationPath);
           const preview = yield* resetTack(options, { apply: false });
-          expect(preview.plan.docsActions).toHaveLength(2);
+          expect(preview.plan.mountActions).toHaveLength(2);
           const reset = yield* resetTack(options, { apply: true });
           // The other mount is removed; the replaced one stays on disk, owed, with the reason.
-          expect(reset.applied?.docsActions?.map((outcome) => outcome._tag).toSorted()).toEqual([
+          expect(reset.applied?.mountActions?.map((outcome) => outcome._tag).toSorted()).toEqual([
             "applied",
             "blocked",
           ]);
-          expect(reset.applied?.docsPendingRemovals).toMatchObject([
+          expect(reset.applied?.pendingRemovals).toMatchObject([
             {
               evidence: { destinationPath: evidence.destinationPath },
               lastResult: { _tag: "blocked", message: "The destination is an existing directory." },
             },
           ]);
           const left = yield* readState(options);
-          expect(docsPendingRemovalsOf(left.data.links)).toHaveLength(1);
+          expect(mountPendingRemovalsOf(left.data.links)).toHaveLength(1);
           expect(left.data.projects).toEqual([]);
           expect((yield* fs.stat(evidence.destinationPath)).type).toBe("Directory");
 
           // Once the destination is cleared, retrying settles the obligation and the state ends.
           yield* fs.remove(evidence.destinationPath, { recursive: true });
           const retried = yield* retryPendingRemovals(options, { apply: true });
-          expect(retried.applied?.docsActions?.map((outcome) => outcome._tag)).toEqual(["applied"]);
-          expect(retried.applied?.docsPendingRemovals).toBeUndefined();
-          expect(docsPendingRemovalsOf((yield* readState(options)).data.links)).toEqual([]);
+          expect(retried.applied?.mountActions?.map((outcome) => outcome._tag)).toEqual([
+            "applied",
+          ]);
+          expect(retried.applied?.pendingRemovals).toEqual([]);
+          expect(mountPendingRemovalsOf((yield* readState(options)).data.links)).toEqual([]);
           return undefined;
         }),
       ),
@@ -830,7 +832,7 @@ it.layer(LiveTestLayer)("reset and pending-removal retry", (resetIt) => {
         const evidence = docsEvidence(yield* readState(options));
         const result = yield* resetTack(options, { apply: true });
         expect(result.applied).toMatchObject({
-          docsActions: evidence?.map((entry) => ({
+          mountActions: evidence?.map((entry) => ({
             _tag: "applied",
             action: { action: "remove", evidence: entry },
           })),
@@ -890,21 +892,21 @@ it.layer(LiveTestLayer)("reset and pending-removal retry", (resetIt) => {
                   (entry) => entry.destinationPath !== evidence.destinationPath,
                 ),
               ),
-              journal: [{ _tag: "create", link: docsLink(evidence) }],
+              journal: [{ _tag: "create", link: mountLink(evidence) }],
             },
           }));
           const execution = yield* run(options, root);
-          expect(execution.plan.docsActions).toHaveLength(2);
-          expect(execution.plan.docsActions?.map((action) => action.evidence)).toContainEqual(
-            reportDocsManagedLink(evidence),
+          expect(execution.plan.mountActions).toHaveLength(2);
+          expect(execution.plan.mountActions?.map((action) => action.evidence)).toContainEqual(
+            reportMountLink(evidence),
           );
-          expect(execution.applied?.docsActions?.map((outcome) => outcome.action.action)).toEqual([
+          expect(execution.applied?.mountActions?.map((outcome) => outcome.action.action)).toEqual([
             "remove",
             "remove",
           ]);
-          expect(execution.applied?.docsActions).toContainEqual({
+          expect(execution.applied?.mountActions).toContainEqual({
             _tag: "applied",
-            action: { action: "remove", evidence: reportDocsManagedLink(evidence) },
+            action: { action: "remove", evidence: reportMountLink(evidence) },
           });
           yield* settled(options);
           return undefined;

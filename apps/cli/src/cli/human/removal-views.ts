@@ -1,10 +1,11 @@
+import { splitOwedRemovals } from "../../domain/links/mount-schema.ts";
 import { Option } from "effect";
 import type {
-  DocsLinkAction,
-  DocsLinkApplication,
-  DocsLinkOutcome,
-  DocsLinkReport,
-} from "../../domain/docs/docs-schema.ts";
+  MountAction,
+  MountApplication,
+  MountOutcome,
+  MountPlan,
+} from "../../domain/links/mount-schema.ts";
 import type { SourceRemovalPlan } from "../../features/removal/source-removal.ts";
 import type {
   DroppedDocsAttachment,
@@ -81,8 +82,8 @@ const removalView =
 /** The docs links a cleanup removes, as summary phrases. */
 const cleanupDocsSummary = (plan: RemovalPlan, applied: RemovalResult | undefined) =>
   applied === undefined
-    ? docsSummary({ actions: plan.docsActions ?? [] }, false)
-    : docsAppliedSummary(applied.docsActions ?? []);
+    ? docsSummary({ actions: plan.mountActions ?? [] }, false)
+    : docsAppliedSummary(applied.mountActions ?? []);
 
 /** Summary phrases of one cleanup, as a preview or as an application. */
 const cleanupSummary = (plan: RemovalPlan, applied: RemovalResult | undefined) =>
@@ -103,17 +104,14 @@ const cleanupBlocks = (
 ): ReadonlyArray<ReadonlyArray<string>> => {
   const actions = removalRows(plan, applied, style, showTarget, details);
   const docs = cleanupDocsRows(plan, applied, style);
-  const docsPending = applied?.docsPendingRemovals ?? [];
+  const pending = splitOwedRemovals(applied?.pendingRemovals ?? []);
   return [
     targetSummaryLines(plan, applied, style),
     actions.length === 0 ? [] : [style.bold("Actions"), ...actions],
     docs.length === 0 ? [] : [style.bold("Docs links"), ...docs],
-    applied === undefined || (applied.pendingRemovals.length === 0 && docsPending.length === 0)
+    applied === undefined || applied.pendingRemovals.length === 0
       ? []
-      : [
-          style.bold("Pending cleanup"),
-          ...pendingRows(applied.pendingRemovals, docsPending, style),
-        ],
+      : [style.bold("Pending cleanup"), ...pendingRows(pending.agent, pending.mounts, style)],
   ];
 };
 
@@ -153,7 +151,6 @@ const selectedRemovalView = (command: SelectedCommand) =>
       applied !== undefined &&
       command === "state-reset" &&
       applied.pendingRemovals.length === 0 &&
-      (applied.docsPendingRemovals ?? []).length === 0 &&
       applied.actions.every((outcome) => outcome._tag === "applied");
     return frameView(envelope, style, {
       scope:
@@ -455,7 +452,7 @@ const projectRemoveView = removalView<"project-remove">(
 // docs reconcile
 
 /** The project a docs report is about, when its actions name exactly one. */
-const docsProject = (actions: ReadonlyArray<DocsLinkAction>) => {
+const docsProject = (actions: ReadonlyArray<MountAction>) => {
   const names = [...new Set(actions.map((action) => action.evidence.projectName))];
   return names.length === 1 ? names[0] : undefined;
 };
@@ -479,8 +476,8 @@ const docsIssueLines = (
       ];
 
 /** Summary phrases of a docs application, set against the actions its plan chose. */
-const docsAppliedSummary = (applied: ReadonlyArray<DocsLinkOutcome>): ReadonlyArray<string> => {
-  const count = (select: (item: DocsLinkOutcome) => boolean) => applied.filter(select).length;
+const docsAppliedSummary = (applied: ReadonlyArray<MountOutcome>): ReadonlyArray<string> => {
+  const count = (select: (item: MountOutcome) => boolean) => applied.filter(select).length;
   const created = count(
     (outcome) => outcome._tag === "applied" && outcome.action.action === "create",
   );
@@ -518,8 +515,8 @@ export type DocsSyncPart = {
  * on the apply and retry commands so that they cannot do more than the preview showed.
  */
 export const docsSyncPart = (
-  plan: DocsLinkReport,
-  applied: DocsLinkApplication | undefined,
+  plan: MountPlan,
+  applied: MountApplication | undefined,
   flags: ReadonlyArray<string>,
   style: Style,
 ): DocsSyncPart => {
@@ -733,15 +730,19 @@ const projectRefreshView = removalView<"project-refresh">(
         cleanupSummary(removal, applied?.removals[index]),
       ),
       ...(applied === undefined
-        ? docsSummary(plan.docs, false)
-        : docsAppliedSummary(applied.docs.actions)),
+        ? docsSummary({ actions: plan.mounts.flatMap((mounts) => mounts.actions) }, false)
+        : docsAppliedSummary(applied.mounts.flatMap((mounts) => mounts.actions))),
       ...(applied !== undefined && applied.refresh.removedProjects.length > 0
         ? [
             `${plural(applied.refresh.removedProjects.length, "project")} removed (${applied.refresh.removedProjects.join(", ")})`,
           ]
         : []),
     ];
-    const docsBlock = docsRows(plan.docs.actions, applied?.docs.actions, style);
+    const docsBlock = docsRows(
+      plan.mounts.flatMap((mounts) => mounts.actions),
+      applied?.mounts.flatMap((mounts) => mounts.actions),
+      style,
+    );
     const scopeArgs =
       plan.selection.selector._tag !== "bare"
         ? selectorFlags(plan.selection.selector)
@@ -751,7 +752,7 @@ const projectRefreshView = removalView<"project-refresh">(
     const hasChanges =
       plan.refresh.projects.some((project) => changeCount(project) > 0) ||
       plan.removals.some(removalHasChanges) ||
-      docsChanges(plan.docs.actions) > 0;
+      docsChanges(plan.mounts.flatMap((mounts) => mounts.actions)) > 0;
     return frameView(envelope, style, {
       scope:
         plan.refresh.scope._tag === "project"
@@ -763,7 +764,10 @@ const projectRefreshView = removalView<"project-refresh">(
         handMadeLines(plan.handMade, style),
         ...refreshCleanupBlocks({ plan, applied }, style, details),
         docsBlock.length === 0 ? [] : [style.bold("Docs links"), ...docsBlock],
-        docsIssueLines((applied ?? plan).docs.issues, style),
+        docsIssueLines(
+          (applied ?? plan).mounts.flatMap((mounts) => mounts.issues),
+          style,
+        ),
       ],
       hints: uniqueHints(
         applied === undefined
@@ -775,9 +779,11 @@ const projectRefreshView = removalView<"project-refresh">(
               ...retryHints(applied.removals, applied.refresh.removedProjects),
               ...[
                 ...new Set(
-                  applied.docs.actions.flatMap((action) =>
-                    action._tag !== "applied" ? [action.action.evidence.projectName] : [],
-                  ),
+                  applied.mounts
+                    .flatMap((mounts) => mounts.actions)
+                    .flatMap((action) =>
+                      action._tag !== "applied" ? [action.action.evidence.projectName] : [],
+                    ),
                 ),
               ].map((name) => commandLine("sync", "--no-adapters", "--project", name)),
               ...linkNewRootHints(applied.refresh.changes),

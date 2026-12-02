@@ -2,12 +2,12 @@ import { Effect, FileSystem, Path, Schema } from "effect";
 import type { LinkEvidence } from "../../domain/links/link-record-schema.ts";
 import { managedAgentEvidence } from "../../domain/links/link-record-schema.ts";
 import { isStrictlyInside } from "../../domain/identity/path-containment.ts";
+import { DocsError } from "../../domain/docs/docs-schema.ts";
 import {
-  DocsConflictCodeSchema,
-  DocsError,
-  docsRelativeTarget,
-  type DocsConflictCode,
-} from "../../domain/docs/docs-schema.ts";
+  MountConflictCodeSchema,
+  mountRelativeTarget,
+  type MountConflictCode,
+} from "../../domain/links/mount-schema.ts";
 import { Destination, observeDestination } from "../../services/destination.ts";
 import { type DestinationObservation } from "../../domain/reconciliation/destination-observation-schema.ts";
 import { linkResolvesToEvidence, ownsObservedLink } from "./managed-link-ownership.ts";
@@ -18,7 +18,7 @@ import { linkResolvesToEvidence, ownsObservedLink } from "./managed-link-ownersh
  */
 export type ParentVerdict =
   | { readonly _tag: "safe" }
-  | { readonly _tag: "unsafe"; readonly code: DocsConflictCode; readonly message: string };
+  | { readonly _tag: "unsafe"; readonly code: MountConflictCode; readonly message: string };
 
 /** The parent verdict of a link whose parents need no check. */
 const safeParents: ParentVerdict = { _tag: "safe" };
@@ -29,7 +29,7 @@ const matchesMountLink = (
   evidence: Pick<LinkEvidence, "destinationPath" | "sourceDirectoryPath">,
 ) =>
   (observation._tag === "relative-link" || observation._tag === "unresolved-relative-link") &&
-  observation.rawTarget === docsRelativeTarget(evidence) &&
+  observation.rawTarget === mountRelativeTarget(evidence) &&
   (observation._tag === "unresolved-relative-link" ||
     observation.canonicalTarget === evidence.sourceDirectoryPath);
 
@@ -81,7 +81,7 @@ export const checkDocsParents = Effect.fnUntraced(function* (
   return undefined;
 });
 
-const isConflictCode = Schema.is(DocsConflictCodeSchema);
+const isConflictCode = Schema.is(MountConflictCodeSchema);
 
 /** The mount parent policy as a verdict: every way the check can fail names its cause. */
 const mountParents = (link: LinkEvidence, create: boolean) =>
