@@ -8,6 +8,7 @@ import {
   searchDocuments,
 } from "./search.ts";
 import type { ReaderDocument, SourceBlock } from "./types.ts";
+import * as definitions from "@tackup/definitions";
 
 function block(readable: string, overrides: Partial<SourceBlock> = {}): SourceBlock {
   return {
@@ -165,6 +166,12 @@ describe("shared reader search", () => {
     const documents = Array.from({ length: 51 }, (_, index) =>
       document({ relativePath: `${index}.mdx` }),
     );
+    // The docs search spec declares the same limits; the payload compiles this file without it.
+    expect({ defaultSearchLimit, maximumSearchLimit, maximumSearchQueryLength }).toEqual({
+      defaultSearchLimit: definitions.defaultSearchLimit,
+      maximumSearchLimit: definitions.maximumSearchLimit,
+      maximumSearchQueryLength: definitions.maximumSearchQueryLength,
+    });
     expect(defaultSearchLimit).toBe(10);
     expect(maximumSearchLimit).toBe(50);
     expect(maximumSearchQueryLength).toBe(512);
