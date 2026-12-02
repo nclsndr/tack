@@ -8,6 +8,7 @@ import { Tooltip } from "@base-ui/react/tooltip";
 import { Flag, Info, Lightbulb, TriangleAlert, type LucideIcon } from "lucide-react";
 import {
   Children,
+  createContext,
   isValidElement,
   useContext,
   useEffect,
@@ -21,6 +22,7 @@ import { ReaderPortalContainer } from "../menu.tsx";
 import type { DocsIconName } from "../icons/catalog.ts";
 import { DocsIconSet } from "../icons/docs-icon.tsx";
 import { calloutLabels, type CalloutKind } from "./kinds.ts";
+import type { PageQuestion } from "./questions.ts";
 
 /** The kinds of callout, each with its own name and icon. */
 const calloutKinds = {
@@ -186,68 +188,81 @@ export function Option({
 
 type OptionElement = ReactElement<{ value: string; recommended?: boolean; children?: ReactNode }>;
 
+type QuestionProps = { id: string; title: string; multiple?: boolean; children?: ReactNode };
+type QuestionElement = ReactElement<QuestionProps>;
+
 const isOption = (child: ReactNode): child is OptionElement =>
   isValidElement(child) && child.type === Option;
 
-/** The `Option`s among `children`, also those MDX wrapped in a paragraph. */
-const optionsIn = (children: ReactNode): readonly OptionElement[] =>
-  Children.toArray(children).flatMap((child): readonly OptionElement[] =>
-    isOption(child)
+const isQuestion = (child: ReactNode): child is QuestionElement =>
+  isValidElement(child) && child.type === Question;
+
+/** The `Option`s and `Question`s among `children`, also those MDX wrapped in a paragraph. */
+const partsIn = (children: ReactNode): readonly (OptionElement | QuestionElement)[] =>
+  Children.toArray(children).flatMap((child): readonly (OptionElement | QuestionElement)[] =>
+    isOption(child) || isQuestion(child)
       ? [child]
       : isValidElement<{ children?: ReactNode }>(child)
-        ? optionsIn(child.props.children)
+        ? partsIn(child.props.children)
         : [],
   );
+
+const DeclaredQuestions = createContext<readonly PageQuestion[]>([]);
+
+/** Gives the questions inside it their numbers and letters, as the page declares them. */
+export const PageQuestions = DeclaredQuestions.Provider;
 
 /** A reader's answer to one question: the option values picked, and a free comment. */
 type QuestionAnswer = { readonly selected: readonly string[]; readonly comment: string };
 
 /**
- * A question the page asks its reader: its title, the context its author gives for the decision, the
- * options to pick, one or with `multiple` any number, and a free comment; with no `Option` it is a
- * free answer. Everything inside that is not an `Option` is context, shown before the options. Copy
- * carries the title, the context and every option, the recommended one marked.
+ * A question the page asks its reader: its number on the page and its title, the context its author
+ * gives for the decision, the lettered options to pick, one or with `multiple` any number, and a
+ * free comment; with no `Option` it is a free answer. A `Question` inside it comes last, with its
+ * own answer. Everything else inside is context, shown before the options. Copy carries the number,
+ * the title, the context and every option, the recommended one marked.
  *
  * @param id - The question's slug, unique on the page, that names its answer.
  */
-export function Question({
-  id,
-  title,
-  multiple = false,
-  children,
-}: {
-  id: string;
-  title: string;
-  multiple?: boolean;
-  children?: ReactNode;
-}): ReactNode {
-  const options = optionsIn(children);
+export function Question({ id, title, multiple = false, children }: QuestionProps): ReactNode {
+  const parts = partsIn(children);
+  const options = parts.filter(isOption);
   const context = Children.toArray(children).filter(
-    (child) => optionsIn(child).length === 0 && (typeof child !== "string" || child.trim() !== ""),
+    (child) => partsIn(child).length === 0 && (typeof child !== "string" || child.trim() !== ""),
   );
+  const declared = useContext(DeclaredQuestions).find((question) => question.id === id);
+  const number = declared?.number;
+  const letterOf = (option: OptionElement) =>
+    declared?.options.find(({ value }) => value === option.props.value)?.letter;
+  const heading = number === undefined ? `Question: ${title}` : `Question #${number}: ${title}`;
+  const marks = options.map((option) => {
+    const letter = letterOf(option);
+    return {
+      before: letter === undefined ? "-" : `${letter}.`,
+      after: option.props.recommended === true ? " (recommended)" : "",
+    };
+  });
+  const marked = JSON.stringify(marks);
   const titleId = useId();
   const [answer, setAnswer] = useState<QuestionAnswer>({ selected: [], comment: "" });
   const root = useRef<HTMLFieldSetElement>(null);
-  const [readable, setReadable] = useState(`Question: ${title}`);
-  const recommended = options.map((option) => option.props.recommended === true).join();
+  const [readable, setReadable] = useState(heading);
   useEffect(() => {
-    const body = root.current?.querySelector(".tack-question-context") ?? null;
+    const body = root.current?.querySelector(":scope > .tack-question-context") ?? null;
     const blocks = Array.from(body?.childNodes ?? [], (node) =>
       node instanceof Element ? textOf(node) : (node.textContent?.trim() ?? ""),
     ).filter((text) => text !== "");
-    const labels = Array.from(
-      root.current?.querySelectorAll(".tack-question-label") ?? [],
-      (label, index) =>
-        `- ${textOf(label)}${options[index]?.props.recommended === true ? " (recommended)" : ""}`,
+    // Its own labels come first: a question inside it stands after its options.
+    const shown = root.current?.querySelectorAll(".tack-question-label");
+    const labels = marks.map(
+      ({ before, after }, index) => `${before} ${textOf(shown?.item(index) ?? null)}${after}`,
     );
     setReadable(
-      [`Question: ${title}`, ...blocks, ...(labels.length === 0 ? [] : [labels.join("\n")])].join(
-        "\n\n",
-      ),
+      [heading, ...blocks, ...(labels.length === 0 ? [] : [labels.join("\n")])].join("\n\n"),
     );
-    // The title, the recommendations and the children identify what the question shows.
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- `options` is rebuilt every render.
-  }, [title, recommended, children]);
+    // The heading, the marks and the children identify what the question shows.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- `marks` is rebuilt every render.
+  }, [heading, marked, children]);
   const pick = (value: string, checked: boolean) =>
     setAnswer((current) => ({
       ...current,
@@ -267,7 +282,13 @@ export function Question({
       data-reader-readable={readable}
     >
       {/* A heading by role: a long question would crowd the page's Contents. */}
-      <div id={titleId} className="tack-question-title" role="heading" aria-level={3}>
+      <div
+        id={titleId}
+        className="tack-question-title"
+        role="heading"
+        aria-level={Math.min(2 + (number ?? "").split(".").length, 6)}
+      >
+        {number === undefined ? null : <span className="tack-question-number">#{number}</span>}
         {title}
       </div>
       {context.length === 0 ? null : <div className="tack-question-context">{context}</div>}
@@ -286,6 +307,9 @@ export function Question({
                 checked={answer.selected.includes(option.props.value)}
                 onChange={(event) => pick(option.props.value, event.target.checked)}
               />
+              {letterOf(option) === undefined ? null : (
+                <span className="tack-question-letter">{letterOf(option)}.</span>
+              )}
               <span>
                 <span className="tack-question-label">{option.props.children}</span>
                 {option.props.recommended === true ? (
@@ -303,6 +327,7 @@ export function Question({
         value={answer.comment}
         onChange={(event) => setAnswer({ ...answer, comment: event.target.value })}
       />
+      {parts.filter(isQuestion)}
     </fieldset>
   );
 }

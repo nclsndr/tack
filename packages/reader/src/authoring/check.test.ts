@@ -197,18 +197,61 @@ describe("checkDocumentComponents on questions", () => {
     ]);
   });
 
-  it("finds a Question inside a Question", () => {
+  it("passes a question inside another, which has its own options", () => {
     const source = [
       '<Question id="outer" title="Outer?">',
-      '  <Question id="inner" title="Inner?" />',
+      "",
+      '<Question id="inner" title="Inner?">',
+      '  <Option value="a">A</Option>',
+      '  <Option value="b">B</Option>',
+      "</Question>",
+      "",
+      "</Question>",
+    ].join("\n");
+    expect(checkDocumentComponents(source, "/docs/plan.mdx").findings).toEqual([]);
+  });
+
+  it("counts only a question's own options, not those of a question inside it", () => {
+    const source = [
+      '<Question id="outer" title="Outer?">',
+      '  <Option value="only">Only</Option>',
+      "",
+      '  <Question id="inner" title="Inner?">',
+      '    <Option value="a">A</Option>',
+      '    <Option value="b">B</Option>',
+      "  </Question>",
       "</Question>",
     ].join("\n");
     expect(checkDocumentComponents(source, "/docs/plan.mdx").findings).toEqual([
       {
         path: "/docs/plan.mdx",
-        line: 2,
+        line: 1,
         component: "Question",
-        message: "a Question does not go inside another Question",
+        message: "a Question needs no Option (a free answer) or at least two",
+      },
+    ]);
+  });
+
+  it.each([
+    ["in a paragraph with context", '  See <Question id="inner" title="Inner?" /> first.'],
+    ["inside another component", '  <Callout><Question id="inner" title="Inner?" /></Callout>'],
+    ["inside an Option", '  <Option value="c"><Question id="inner" title="Inner?" /></Option>'],
+  ])("finds a Question %s of another, which could not show it apart", (_, line) => {
+    const source = [
+      '<Question id="outer" title="Outer?">',
+      '  <Option value="a">A</Option>',
+      '  <Option value="b">B</Option>',
+      "",
+      line,
+      "",
+      "</Question>",
+    ].join("\n");
+    expect(checkDocumentComponents(source, "/docs/plan.mdx").findings).toEqual([
+      {
+        path: "/docs/plan.mdx",
+        line: 5,
+        component: "Question",
+        message: "a Question inside another goes directly in it, on a line of its own",
       },
     ]);
   });

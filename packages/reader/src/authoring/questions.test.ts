@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { analyzeDocument } from "../source.ts";
-import { pageQuestions } from "./questions.ts";
+import { optionLetter, pageQuestions } from "./questions.ts";
 
 const page = [
   "# Plan",
@@ -22,32 +22,91 @@ describe("pageQuestions", () => {
     expect(pageQuestions(page, "/docs/plan.mdx")).toEqual([
       {
         id: "storage",
+        number: "1",
         title: "Where do batches live?",
         multiple: false,
         line: 3,
         options: [
-          { value: "state", label: "In the state directory", recommended: true },
-          { value: "page", label: "Beside the page", recommended: false },
+          { letter: "a", value: "state", label: "In the state directory", recommended: true },
+          { letter: "b", value: "page", label: "Beside the page", recommended: false },
         ],
       },
       {
         id: "agents",
+        number: "2",
         title: "Which agents?",
         multiple: true,
         line: 8,
         options: [
-          { value: "claude", label: "Claude Code", recommended: false },
-          { value: "codex", label: "Codex", recommended: false },
+          { letter: "a", value: "claude", label: "Claude Code", recommended: false },
+          { letter: "b", value: "codex", label: "Codex", recommended: false },
         ],
       },
       {
         id: "name",
+        number: "3",
         title: "What should the command be called?",
         multiple: false,
         line: 12,
         options: [],
       },
     ]);
+  });
+
+  it("numbers questions in page order, and those inside another under its number", () => {
+    const source = [
+      '<Question id="first" title="First?">',
+      "",
+      "Why the first.",
+      "",
+      '<Question id="first-a" title="First, a?">',
+      "",
+      "Why a.",
+      "",
+      '<Question id="first-a-i" title="First, a, i?" />',
+      "",
+      '<Option value="x">X</Option>',
+      '<Option value="y">Y</Option>',
+      "",
+      "</Question>",
+      "",
+      '<Question id="first-b" title="First, b?" />',
+      "",
+      '<Option value="one">One</Option>',
+      '<Option value="two">Two</Option>',
+      "",
+      "</Question>",
+      "",
+      "## A section",
+      "",
+      '<Callout kind="decision"><Question id="second" title="Second?" /></Callout>',
+    ].join("\n");
+    const questions = pageQuestions(source, "/docs/plan.mdx");
+    expect(
+      questions.map(({ number, id, context, options }) => [
+        number,
+        id,
+        context,
+        options.map(({ letter, value }) => `${letter} ${value}`),
+      ]),
+    ).toEqual([
+      ["1", "first", "Why the first.", ["a one", "b two"]],
+      ["1.1", "first-a", "Why a.", ["a x", "b y"]],
+      ["1.1.1", "first-a-i", undefined, []],
+      ["1.2", "first-b", undefined, []],
+      ["2", "second", undefined, []],
+    ]);
+  });
+
+  it.each([
+    [0, "a"],
+    [25, "z"],
+    [26, "aa"],
+    [51, "az"],
+    [52, "ba"],
+    [702, "aaa"],
+  ])("letters the option at %i %s", (position, letter) => {
+    expect(optionLetter(position)).toBe(letter);
   });
 
   it("reads a question's context as its author wrote it, apart from its options", () => {

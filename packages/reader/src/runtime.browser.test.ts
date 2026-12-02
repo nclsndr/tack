@@ -31,9 +31,13 @@ function FixtureContent(): ReactNode {
   const RepositoryComponent = components["RepositoryComponent"];
   const DocsIcon = components["Icon"];
   const DocsCallout = components["Callout"];
+  const DocsQuestion = components["Question"];
   return createElement(
     Fragment,
     null,
+    DocsQuestion === undefined || asksQuestion === false
+      ? null
+      : authored("ask", createElement(DocsQuestion, { id: "storage", title: "Where?" })),
     authored("heading", createElement("h1", null, "Reader example")),
     authored("prose", createElement("p", null, "Alpha authored prose.")),
     authored(
@@ -135,10 +139,12 @@ let clipboard: ReturnType<typeof vi.fn>;
 let fetchMock: ReturnType<typeof vi.fn>;
 let copyResponse: unknown;
 let copyStatus: number;
+let asksQuestion: boolean;
 let liveResponse: unknown;
 
 beforeEach(() => {
   window.localStorage.clear();
+  asksQuestion = false;
   route.pathname = "/page";
   route.navigate.mockClear();
   window.history.replaceState({ router: "keep" }, "", "/page#part");
@@ -232,6 +238,27 @@ function select(start: Element, end: Element): void {
   selection?.removeAllRanges();
   selection?.addRange(range);
 }
+
+describe("questions", () => {
+  it("shows the numbers the served page declares, and those of the page it goes to", async () => {
+    asksQuestion = true;
+    const asked = (number: string) => [
+      { id: "storage", number, title: "Where?", multiple: false, options: [], line: 3 },
+    ];
+    const served = {
+      ...boot,
+      documents: [
+        { ...page, questions: asked("1") },
+        { ...secondPage, questions: asked("2.1") },
+      ],
+    };
+    await mount({}, served);
+    expect(element(".tack-question-title").textContent).toBe("#1Where?");
+    route.pathname = secondPage.route;
+    await mount({}, served);
+    expect(element(".tack-question-title").textContent).toBe("#2.1Where?");
+  });
+});
 
 describe("reader browser copy", () => {
   it("opens the current document in the remembered editor after route changes", async () => {

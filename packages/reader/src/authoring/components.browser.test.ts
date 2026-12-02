@@ -5,7 +5,8 @@ import { interactionContext } from "../browser.ts";
 import { pressKey, settle } from "../popover.test-support.ts";
 import { House } from "lucide-react";
 import { DocsIconSet } from "../icons/docs-icon.tsx";
-import { Callout, Option, Question, Tab, Tabs, Term } from "./components.tsx";
+import { Callout, Option, PageQuestions, Question, Tab, Tabs, Term } from "./components.tsx";
+import { pageQuestions } from "./questions.ts";
 import { testRoot } from "../react.test-support.ts";
 
 const ui = testRoot();
@@ -250,6 +251,109 @@ describe("Question", () => {
     expect(interactionContext(ui.container).readable).toBe(
       "Question: Where do batches live?\n\n- In the state directory (recommended)\n- Beside the page",
     );
+  });
+
+  describe("on a page that declares it", () => {
+    const declared = pageQuestions(
+      [
+        '<Question id="storage" title="Where?">',
+        "",
+        '<Question id="kept" title="How long?">',
+        '  <Option value="day">A day</Option>',
+        '  <Option value="month">A month</Option>',
+        "</Question>",
+        "",
+        "Both are private.",
+        "",
+        '<Option value="state" recommended>State</Option>',
+        '<Option value="page">Page</Option>',
+        "",
+        "</Question>",
+      ].join("\n"),
+      "/docs/plan.mdx",
+    );
+    const asked = () =>
+      createElement(
+        PageQuestions,
+        { value: declared },
+        createElement(
+          Question,
+          { id: "storage", title: "Where?" },
+          createElement(
+            "p",
+            null,
+            createElement(
+              Question,
+              { id: "kept", title: "How long?" },
+              createElement(Option, { value: "day" }, "A day"),
+              createElement(Option, { value: "month" }, "A month"),
+            ),
+          ),
+          createElement("p", null, "Both are private."),
+          createElement(Option, { value: "state", recommended: true }, "State"),
+          createElement(Option, { value: "page" }, "Page"),
+        ),
+      );
+    const texts = (selector: string) =>
+      Array.from(ui.container.querySelectorAll(selector), (found) => found.textContent);
+
+    it("shows the page's number before each title, and a letter before each option", async () => {
+      await render(asked());
+      expect(texts(".tack-question-title")).toEqual(["#1Where?", "#1.1How long?"]);
+      expect(texts(".tack-question-options label")).toEqual([
+        "a.StateRecommended",
+        "b.Page",
+        "a.A day",
+        "b.A month",
+      ]);
+      expect(
+        Array.from(ui.container.querySelectorAll('[role="heading"]'), (title) =>
+          title.getAttribute("aria-level"),
+        ),
+      ).toEqual(["3", "4"]);
+    });
+
+    it("shows a question inside another after its options and comment, with its own answer", async () => {
+      await render(asked());
+      const outer = ui.container.querySelector('[data-question="storage"]');
+      expect(Array.from(outer?.children ?? [], (part) => part.className || part.tagName)).toEqual([
+        "tack-question-title",
+        "tack-question-context",
+        "tack-question-options",
+        "TEXTAREA",
+        "tack-question",
+      ]);
+      expect(outer?.querySelector(".tack-question-context")?.textContent).toBe("Both are private.");
+      await act(async () => inputs()[0]?.click());
+      await act(async () => inputs()[3]?.click());
+      expect(inputs().map((input) => input.checked)).toEqual([true, false, false, true]);
+    });
+
+    it("copies the context of a question inside another with that question only", async () => {
+      await render(
+        createElement(
+          Question,
+          { id: "outer", title: "Outer?" },
+          createElement(Question, { id: "inner", title: "Inner?" }, "Why inner."),
+        ),
+      );
+      expect(interactionContext(ui.container).readable).toBe(
+        "Question: Outer?\n\nQuestion: Inner?\n\nWhy inner.",
+      );
+    });
+
+    it("copies numbers and letters, each question once", async () => {
+      await render(asked());
+      expect(interactionContext(ui.container).readable).toBe(
+        [
+          "Question #1: Where?",
+          "Both are private.",
+          "a. State (recommended)\nb. Page",
+          "Question #1.1: How long?",
+          "a. A day\nb. A month",
+        ].join("\n\n"),
+      );
+    });
   });
 
   it("shows an Option outside a Question as its label alone", async () => {

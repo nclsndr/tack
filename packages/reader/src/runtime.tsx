@@ -34,7 +34,7 @@ import { IssueNotice, ProjectHeader } from "./project-header.tsx";
 import { issueLabel } from "./project-summary.ts";
 import type { DocumentIconIssue } from "./icons/collect.ts";
 import type { ComponentFinding } from "./authoring/check.ts";
-import { authoringComponents } from "./authoring/components.tsx";
+import { authoringComponents, PageQuestions } from "./authoring/components.tsx";
 import { documentAt } from "./document-route.ts";
 import { DocsIconSet, Icon } from "./icons/docs-icon.tsx";
 import {
@@ -752,7 +752,9 @@ export function ReaderLayout({
   };
   const content = (
     <MDXProvider components={components}>
-      <Content />
+      <PageQuestions value={current?.questions ?? []}>
+        <Content />
+      </PageQuestions>
     </MDXProvider>
   );
   const PageLayout =

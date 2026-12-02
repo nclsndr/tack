@@ -388,6 +388,22 @@
     overflow-wrap: anywhere;
     text-wrap: pretty;
   }
+  .tack-question :is(.tack-question-number, .tack-question-letter) {
+    color: var(--tack-muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .tack-question-number {
+    margin-right: 0.5em;
+    font-weight: 500;
+  }
+  /* A question inside another: its own answer, set off by a rule instead of a box in a box. */
+  .tack-question > .tack-question {
+    margin: 1.25rem 0 0;
+    padding: 0 0 0 1.1rem;
+    border: 0;
+    border-left: 2px solid var(--tack-rule-strong);
+    border-radius: 0;
+  }
   .tack-question-context {
     margin-top: 0.6rem;
   }
@@ -407,12 +423,15 @@
     margin-top: 1.25rem;
   }
   .tack-question-options label {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
+    display: flex;
     align-items: baseline;
     gap: 0.6em;
     overflow-wrap: anywhere;
     cursor: pointer;
+  }
+  .tack-question-options label > :last-child {
+    flex: 1;
+    min-width: 0;
   }
   .tack-question-recommended {
     margin-left: 0.5em;

@@ -245,6 +245,11 @@ Markdown indented inside a component. One `Option` may carry `recommended`, a sm
 label; with `multiple` the reader picks any number and several may. Every question also takes a free
 comment.
 
+The reader numbers questions in page order, `#1`, `#2`, and letters each question's options, `a`,
+`b`, so an answer can be cited as `#2: b`. A `Question` directly inside another is a follow-up of
+it: it comes after the outer options and takes its number, `#2.1`. The page never writes numbers or
+letters; adding or moving a question changes them, and its `id` stays.
+
 ```mdx
 <Question id="storage" title="Where should review batches live?">
 
@@ -311,7 +316,7 @@ without running any page or component:
   `Tabs` with fewer than two tabs, a `Term` without `title`; a `Question` without a slug `id`, with an
   `id` used twice on the page, without `title` or with one option, an `Option` without a `value`, a
   `value` used twice in one question, two recommended options in a single-choice question, an
-  `Option` outside a `Question` or not directly in it, a `Question` inside another.
+  `Option` outside a `Question` or not directly in it, a `Question` inside another but not directly in it.
 
 Like the reader, it skips dot, underscore and `node_modules` entries and the folders of another
 source. These rules come with the docs extension: while docs is off, `tack check` lists the pages it
