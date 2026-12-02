@@ -18,6 +18,17 @@ export const adapterEnableView: HumanView<"adapter-enable"> = (envelope, payload
   Option.match(payloads.plan, {
     onNone: () => withoutPayload(envelope, undefined, style),
     onSome: (plan) => {
+      // No adapter was named, so there is nothing to enable or to link.
+      if (plan.adapters.length === 0)
+        return frameView(envelope, style, {
+          body: [
+            paragraph(
+              `Enabled adapters are already ${adaptersText(plan.enabledAdapters)}; nothing changed.`,
+              { width: style.width },
+            ),
+          ],
+          hints: [],
+        });
       const applied = Option.getOrUndefined(payloads.applied);
       const resources = plan.sync.resources;
       const linked = applied?.sync.resources ?? undefined;

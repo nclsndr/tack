@@ -89,7 +89,8 @@ describe("adapter enable", () => {
 
   it("plans nothing when it names no adapter", () => {
     const output = render(captured.none);
-    expect(flat(output)).toContain("Enabled adapters already none");
+    expect(output.split("\n")[0]).not.toContain("none");
+    expect(flat(output)).toContain("Enabled adapters are already none; nothing changed.");
     expect(output).not.toContain("→ user");
     expect(hintsIn(output)).toEqual([]);
   });
