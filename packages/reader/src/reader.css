@@ -407,6 +407,9 @@
   .tack-question-context {
     margin-top: 0.6rem;
   }
+  .tack-question-context > :is(p, ul, ol, blockquote) {
+    max-width: 68ch;
+  }
   .tack-question-context > :first-child {
     margin-top: 0;
   }
@@ -432,6 +435,14 @@
   .tack-question-options label > :last-child {
     flex: 1;
     min-width: 0;
+  }
+  /* MDX wraps a label on its own line in a paragraph; the mark stays right after its words. */
+  .tack-question-label p {
+    display: inline;
+  }
+  .tack-question-label p + p::before {
+    content: "\A";
+    white-space: pre;
   }
   .tack-question-recommended {
     margin-left: 0.5em;
@@ -493,8 +504,10 @@
   .tack-sheet .tack-source:first-child {
     margin-top: 0;
   }
-  .tack-sheet .tack-source:has(> :is(pre, figure, table, aside, blockquote)),
-  .tack-sheet .tack-source:has(> :is(pre, figure, table, aside, blockquote)) + .tack-source {
+  .tack-sheet .tack-source:has(> :is(pre, figure, table, aside, blockquote, fieldset)),
+  .tack-sheet
+    .tack-source:has(> :is(pre, figure, table, aside, blockquote, fieldset))
+    + .tack-source {
     margin-top: 26px;
   }
   .tack-sheet .tack-source:has(> :is(h1, h2, h3, h4, h5, h6)) + .tack-source {

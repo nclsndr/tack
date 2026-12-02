@@ -8,6 +8,7 @@ import { Tooltip } from "@base-ui/react/tooltip";
 import { Flag, Info, Lightbulb, TriangleAlert, type LucideIcon } from "lucide-react";
 import {
   Children,
+  cloneElement,
   createContext,
   isValidElement,
   useContext,
@@ -207,6 +208,51 @@ const partsIn = (children: ReactNode): readonly (OptionElement | QuestionElement
         : [],
   );
 
+/** Whether some of `children` shows something. */
+const showsSomething = (children: readonly ReactNode[]) =>
+  children.some((child) => typeof child !== "string" || child.trim() !== "");
+
+/** `children` without their options and questions, and without what held only those. */
+const contextIn = (children: ReactNode): readonly ReactNode[] =>
+  Children.toArray(children).flatMap((child): readonly ReactNode[] => {
+    if (isOption(child) || isQuestion(child)) return [];
+    if (isValidElement<{ children?: ReactNode }>(child) === false) return [child];
+    if (partsIn(child.props.children).length === 0) return [child];
+    const rest = contextIn(child.props.children);
+    return showsSomething(rest) === true ? [cloneElement(child, {}, ...rest)] : [];
+  });
+
+/** The tags whose text continues the line it is in. */
+const inlineTags = new Set(
+  "A ABBR B BDI CITE CODE DEL DFN EM I INS KBD MARK Q S SAMP SMALL SPAN STRONG SUB SUP THEAD TBODY TIME U VAR".split(
+    " ",
+  ),
+);
+
+/** What a node of a question's context reads as; a part with its own copy text is copied apart. */
+const contextText = (node: Node): string => {
+  if (node instanceof Element === false) return (node.textContent ?? "").replace(/\s+/g, " ");
+  if (node.hasAttribute("data-reader-readable") === true) return "";
+  const inner = () => Array.from(node.childNodes, contextText).join("");
+  switch (node.tagName.toUpperCase()) {
+    case "SVG":
+      return "";
+    case "BR":
+      return "\n";
+    case "PRE":
+      return `\n\n${(node.textContent ?? "").trimEnd()}\n\n`;
+    case "LI":
+      return `\n- ${inner().trim()}`;
+    case "TH":
+    case "TD":
+      return `${inner().trim()} | `;
+    case "TR":
+      return `\n${inner().replace(/ \| $/, "")}`;
+    default:
+      return inlineTags.has(node.tagName) === true ? inner() : `\n\n${inner()}\n\n`;
+  }
+};
+
 const DeclaredQuestions = createContext<readonly PageQuestion[]>([]);
 
 /** Gives the questions inside it their numbers and letters, as the page declares them. */
@@ -227,9 +273,7 @@ type QuestionAnswer = { readonly selected: readonly string[]; readonly comment: 
 export function Question({ id, title, multiple = false, children }: QuestionProps): ReactNode {
   const parts = partsIn(children);
   const options = parts.filter(isOption);
-  const context = Children.toArray(children).filter(
-    (child) => partsIn(child).length === 0 && (typeof child !== "string" || child.trim() !== ""),
-  );
+  const context = contextIn(children);
   const declared = useContext(DeclaredQuestions).find((question) => question.id === id);
   const number = declared?.number;
   const letterOf = (option: OptionElement) =>
@@ -248,18 +292,18 @@ export function Question({ id, title, multiple = false, children }: QuestionProp
   const root = useRef<HTMLFieldSetElement>(null);
   const [readable, setReadable] = useState(heading);
   useEffect(() => {
-    const body = root.current?.querySelector(":scope > .tack-question-context") ?? null;
-    const blocks = Array.from(body?.childNodes ?? [], (node) =>
-      node instanceof Element ? textOf(node) : (node.textContent?.trim() ?? ""),
-    ).filter((text) => text !== "");
-    // Its own labels come first: a question inside it stands after its options.
-    const shown = root.current?.querySelectorAll(".tack-question-label");
+    const body = root.current?.querySelector(":scope > .tack-question-context");
+    const about = Array.from(body?.childNodes ?? [], contextText)
+      .join("")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim();
+    const shown = root.current?.querySelectorAll(
+      ":scope > .tack-question-options .tack-question-label",
+    );
     const labels = marks.map(
       ({ before, after }, index) => `${before} ${textOf(shown?.item(index) ?? null)}${after}`,
     );
-    setReadable(
-      [heading, ...blocks, ...(labels.length === 0 ? [] : [labels.join("\n")])].join("\n\n"),
-    );
+    setReadable([heading, about, labels.join("\n")].filter((part) => part !== "").join("\n\n"));
     // The heading, the marks and the children identify what the question shows.
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- `marks` is rebuilt every render.
   }, [heading, marked, children]);
@@ -291,7 +335,9 @@ export function Question({ id, title, multiple = false, children }: QuestionProp
         {number === undefined ? null : <span className="tack-question-number">#{number}</span>}
         {title}
       </div>
-      {context.length === 0 ? null : <div className="tack-question-context">{context}</div>}
+      {showsSomething(context) === true ? (
+        <div className="tack-question-context">{context}</div>
+      ) : null}
       {options.length === 0 ? null : (
         <div
           className="tack-question-options"

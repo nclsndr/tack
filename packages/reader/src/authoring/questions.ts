@@ -1,7 +1,7 @@
 import { extname } from "node:path";
 import type { Root, RootContent } from "mdast";
 import { authoredTree } from "../parsed-source.ts";
-import { flag, isElement, literal, type Element } from "./elements.ts";
+import { flag, isComment, isElement, literal, type Element } from "./elements.ts";
 
 /** One choice of a declared question, as the page states it. */
 type QuestionOption = {
@@ -31,12 +31,32 @@ export type PageQuestion = {
   readonly line: number;
 };
 
-const textOf = (node: Root | RootContent): string =>
-  node.type === "text" || node.type === "inlineCode"
-    ? node.value
-    : "children" in node
-      ? node.children.map(textOf).join("")
-      : "";
+/** What an expression shows when it is a plain string, such as `{"Label"}`. */
+const stringOf = (expression: string): string =>
+  /^\s*(["'`])(.*)\1\s*$/s.exec(expression)?.[2] ?? "";
+
+/** The words a node shows, with a space where the reader breaks a line or starts a block. */
+const textOf = (node: Root | RootContent): string => {
+  switch (node.type) {
+    case "text":
+    case "inlineCode":
+    case "code":
+      return node.value;
+    case "image":
+      return node.alt ?? "";
+    case "break":
+      return " ";
+    case "mdxFlowExpression":
+    case "mdxTextExpression":
+      return stringOf(node.value);
+    case "paragraph":
+    case "listItem":
+      return ` ${node.children.map(textOf).join("")} `;
+    default:
+      if (isElement(node) && node.name === "br") return " ";
+      return "children" in node ? node.children.map(textOf).join("") : "";
+  }
+};
 
 /** The elements named `name` under `node`, without those inside a `Question` that `node` holds. */
 export const nearest = (node: Root | RootContent, name: string): readonly Element[] =>
@@ -54,10 +74,14 @@ export const nearest = (node: Root | RootContent, name: string): readonly Elemen
 const partOf = (node: RootContent): readonly Element[] =>
   isElement(node) && (node.name === "Option" || node.name === "Question") ? [node] : [];
 
+/** Whether a node shows nothing: a blank text, or a comment. */
+const isBlank = (node: RootContent): boolean =>
+  (node.type === "text" && node.value.trim() === "") || isComment(node);
+
 /** The options and questions a child of a `Question` is: itself, or a paragraph of them alone. */
-const partsIn = (child: RootContent): readonly Element[] => {
+export const partsIn = (child: RootContent): readonly Element[] => {
   if (child.type !== "paragraph") return partOf(child);
-  const inner = child.children.filter((node) => node.type !== "text" || node.value.trim() !== "");
+  const inner = child.children.filter((node) => isBlank(node) === false);
   const parts = inner.flatMap(partOf);
   return parts.length === inner.length ? parts : [];
 };
@@ -66,23 +90,56 @@ const partsIn = (child: RootContent): readonly Element[] => {
 export const partsOf = (question: Element): readonly Element[] =>
   question.children.flatMap(partsIn);
 
-/** A node as its author wrote it, without the indentation it has inside its `Question`. */
-const authoredText = (source: string, node: RootContent): string => {
-  const { position } = node;
-  // Coverage skip: every node of a parsed document has a position.
-  /* v8 ignore next -- @preserve */
-  if (position === undefined) return "";
-  const indent = new RegExp(`\\n {0,${position.start.column - 1}}`, "g");
-  return source.slice(position.start.offset, position.end.offset).replace(indent, "\n");
+/** The comments at or below a node. */
+const commentsIn = (node: RootContent): readonly RootContent[] =>
+  isComment(node) === true ? [node] : "children" in node ? node.children.flatMap(commentsIn) : [];
+
+/** Where a node starts and ends in its source; a parsed document gives every node a position. */
+const spanOf = (node: RootContent) => ({
+  start: node.position?.start.offset ?? 0,
+  end: node.position?.end.offset ?? 0,
+});
+
+/**
+ * Consecutive nodes as their author wrote them, without their comments and without the indentation
+ * or quote marks they have before their first line.
+ */
+const authoredText = (source: string, nodes: readonly RootContent[]): string => {
+  const spans = nodes.map(spanOf);
+  const start = Math.min(...spans.map((span) => span.start));
+  const end = Math.max(...spans.map((span) => span.end));
+  const cuts = nodes.flatMap(commentsIn).map(spanOf);
+  const text = [...cuts, { start: end, end }].reduce(
+    (sofar, cut) => ({ text: sofar.text + source.slice(sofar.at, cut.start), at: cut.end }),
+    { text: "", at: start },
+  ).text;
+  const before = source.slice(source.lastIndexOf("\n", start - 1) + 1, start);
+  const prefix = /^[\s>]*$/.test(before) ? before : "";
+  return text
+    .split(/\r?\n/)
+    .map((line, index) => {
+      if (index === 0 || prefix === "") return line;
+      if (line.startsWith(prefix)) return line.slice(prefix.length);
+      return line.trim() === prefix.trim() ? "" : line.trimStart();
+    })
+    .join("\n")
+    .trim();
 };
 
 /** What a `Question` holds besides its options and questions, as its author wrote it; `undefined` when nothing. */
 const contextOf = (source: string, question: Element): string | undefined => {
-  const context = question.children
-    .filter((child) => partsIn(child).length === 0)
-    .map((child) => authoredText(source, child))
-    .join("\n\n")
-    .trim();
+  const runs = question.children.reduce<readonly (readonly RootContent[])[]>(
+    (sofar, child) =>
+      partsIn(child).length > 0
+        ? [...sofar, []]
+        : [...sofar.slice(0, -1), [...(sofar.at(-1) ?? []), child]],
+    [[]],
+  );
+  const context = runs
+    .filter((run) => run.some((node) => isBlank(node) === false))
+    .map((run) => authoredText(source, run))
+    .filter((text) => text !== "")
+    .join("\n\n");
   return context === "" ? undefined : context;
 };
 

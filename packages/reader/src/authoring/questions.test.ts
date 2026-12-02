@@ -166,6 +166,85 @@ describe("pageQuestions", () => {
     });
   });
 
+  const contextOf = (...lines: readonly string[]) =>
+    pageQuestions(lines.join("\n"), "/docs/plan.mdx")[0]?.context;
+
+  it.each([
+    [
+      "on one line, with its inline marks",
+      ['<Question id="q" title="T?">Why it **matters** to `x` here.</Question>'],
+      "Why it **matters** to `x` here.",
+    ],
+    [
+      "indented with tabs",
+      ['<Question id="q" title="T?">', "\t- a", "\t- b", "\t\t- c", "</Question>"],
+      "- a\n- b\n\t- c",
+    ],
+    [
+      "starting on the line of the question",
+      [
+        '<Question id="q" title="T?"><Callout kind="note">',
+        "- a",
+        "  - nested",
+        "</Callout></Question>",
+      ],
+      '<Callout kind="note">\n- a\n  - nested\n</Callout>',
+    ],
+    [
+      "inside a quote",
+      [
+        '> <Question id="q" title="T?">',
+        "> Why.",
+        ">",
+        "> ```sh",
+        "> run",
+        "> ```",
+        "> </Question>",
+      ],
+      "Why.\n\n```sh\nrun\n```",
+    ],
+    [
+      "with less indentation further down",
+      ['<Question id="q" title="T?">', "    Why", "  and how.", "</Question>"],
+      "Why\nand how.",
+    ],
+    [
+      "without its comments",
+      [
+        '<Question id="q" title="T?">',
+        "{/* for the author */}",
+        "",
+        "Why {/* unsure */}now.",
+        "",
+        '<Option value="a">A</Option> {/* default */}',
+        '<Option value="b">B</Option>',
+        "</Question>",
+      ],
+      "Why now.",
+    ],
+    [
+      "with Windows line endings",
+      ['<Question id="q" title="T?">\r', "Why.\r", "\r", "How.\r", "</Question>\r"],
+      "Why.\n\nHow.",
+    ],
+  ])("reads context %s", (_, lines, expected) => {
+    expect(contextOf(...lines)).toBe(expected);
+  });
+
+  it.each([
+    ["two paragraphs", "First.\n\n  Second.", "First. Second."],
+    ["a list", "- one\n  - two", "one two"],
+    ["breaks", "one\\\n  two<br />three", "one two three"],
+    ["a string expression", '{"Label A"}', "Label A"],
+    ["an image", "![Codex logo](codex.png)", "Codex logo"],
+    ["a code block", "```sh\n  tack sync\n  ```", "tack sync"],
+    ["an expression that is not a string", "{label}", ""],
+    ["a rule between words", "one\n\n  ---\n\n  two", "one two"],
+  ])("reads the label of an option that is %s", (_, label, expected) => {
+    const source = `<Question id="q" title="T?">\n\n<Option value="a">\n\n  ${label}\n\n</Option>\n\n<Option value="b">B</Option>\n\n</Question>`;
+    expect(pageQuestions(source, "/docs/plan.mdx")[0]?.options[0]?.label).toBe(expected);
+  });
+
   it("gives a question without context none", () => {
     expect(pageQuestions(page, "/docs/plan.mdx").map(({ context }) => context)).toEqual([
       undefined,

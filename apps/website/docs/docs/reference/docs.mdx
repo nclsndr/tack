@@ -239,11 +239,12 @@ Every `.mdx` document can use:
 A `Question` holds its context and its options. The context is any Markdown or MDX that helps the
 reader decide: paragraphs, lists, code, figures. The reader shows it between the title and the
 options, and copy and search carry it. Give no `Option`, for a free answer, or at least two, each
-with a unique `value` and its label as children, directly in the `Question` and on a line of its
-own. Start the context at the beginning of the line, with blank lines around it: a formatter moves
-Markdown indented inside a component. One `Option` may carry `recommended`, a small mark after its
-label; with `multiple` the reader picks any number and several may. Every question also takes a free
-comment.
+with a unique `value` and its label as children, directly in the `Question`, with a blank line
+between options and context. Start the context at the beginning of the line, with blank lines around
+it: a formatter moves Markdown indented inside a component. One `Option` may carry `recommended`, a
+small mark after its label; with `multiple` the reader picks any number and several may. Every
+question also takes a free comment. Write questions and options in the page itself: `tack check`
+refuses them in an expression, and those of an imported `.mdx` file get no number.
 
 The reader numbers questions in page order, `#1`, `#2`, and letters each question's options, `a`,
 `b`, so an answer can be cited as `#2: b`. A `Question` directly inside another is a follow-up of

@@ -193,7 +193,7 @@ describe("Question", () => {
     expect(parts[1]?.textContent).toBe("Both are private.One can move.");
     expect(inputs().map((input) => input.value)).toEqual(["state", "page"]);
     expect(interactionContext(ui.container).readable).toBe(
-      "Question: Where?\n\nBoth are private.\n\nOne can move.\n\n- State\n- Page",
+      "Question: Where?\n\nBoth are private.\n\n- One can move.\n\n- State\n- Page",
     );
   });
 
@@ -201,6 +201,104 @@ describe("Question", () => {
     await render(createElement(Question, { id: "why", title: "Why?" }, "Two words."));
     expect(ui.container.querySelector(".tack-question-context")?.textContent).toBe("Two words.");
     expect(interactionContext(ui.container).readable).toBe("Question: Why?\n\nTwo words.");
+  });
+
+  it("keeps the context around options it stands with, which the check refuses", async () => {
+    await render(
+      createElement(
+        Question,
+        { id: "q", title: "T?" },
+        createElement(
+          "p",
+          null,
+          "Why ",
+          createElement("b", null, "now"),
+          ".",
+          createElement(Option, { value: "a" }, "A"),
+          createElement(Option, { value: "b" }, "B"),
+        ),
+      ),
+    );
+    expect(ui.container.querySelector(".tack-question-context")?.textContent).toBe("Why now.");
+    expect(inputs().map((input) => input.value)).toEqual(["a", "b"]);
+  });
+
+  it("copies context as it reads: inline marks, lists, tables, code and components once", async () => {
+    await render(
+      createElement(
+        Question,
+        { id: "q", title: "T?" },
+        "Why ",
+        createElement("b", null, "it"),
+        " matters.",
+        createElement(
+          "ul",
+          null,
+          createElement("li", null, createElement("p", null, "one")),
+          createElement("li", null, "two"),
+        ),
+        createElement(
+          "table",
+          null,
+          createElement(
+            "thead",
+            null,
+            createElement(
+              "tr",
+              null,
+              createElement("th", null, "h1"),
+              createElement("th", null, "h2"),
+            ),
+          ),
+          createElement(
+            "tbody",
+            null,
+            createElement(
+              "tr",
+              null,
+              createElement("td", null, "c1"),
+              createElement("td", null, "c2"),
+            ),
+          ),
+        ),
+        createElement("pre", null, "run\n  it"),
+        createElement("p", null, "a", createElement("br"), "b", createElement("svg", null, "icon")),
+        createElement(Callout, { title: "Cost" }, "Both are private."),
+      ),
+    );
+    expect(interactionContext(ui.container).readable).toBe(
+      [
+        "Question: T?",
+        "Why it matters.",
+        "- one\n- two",
+        "h1 | h2\nc1 | c2",
+        "run\n  it",
+        "a\nb",
+        "Note: Cost\nBoth are private.",
+      ].join("\n\n"),
+    );
+  });
+
+  it("copies its own options, not those of a question its context brings in", async () => {
+    const Part = () =>
+      createElement(
+        Question,
+        { id: "part", title: "Part?" },
+        createElement(Option, { value: "x" }, "X"),
+        createElement(Option, { value: "y" }, "Y"),
+      );
+    await render(
+      createElement(
+        Question,
+        { id: "q", title: "T?" },
+        createElement(Part),
+        createElement(Option, { value: "a" }, "A"),
+        createElement(Option, { value: "b" }, "B"),
+      ),
+    );
+    expect(interactionContext(ui.container).readable).toBe(
+      "Question: T?\n\n- A\n- B\n\nQuestion: Part?\n\n- X\n- Y",
+    );
   });
 
   it("shows no context box for a question without one", async () => {

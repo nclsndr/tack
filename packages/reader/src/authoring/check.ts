@@ -1,9 +1,16 @@
 import { extname } from "node:path";
-import type { Root, RootContent } from "mdast";
+import type { Paragraph, Root, RootContent } from "mdast";
 import { authoredTree } from "../parsed-source.ts";
-import { isElement, literal, type Element } from "./elements.ts";
+import {
+  hasSpread,
+  isElement,
+  isPlainFlag,
+  literal,
+  namesInExpressions,
+  type Element,
+} from "./elements.ts";
 import { authorComponentNames, calloutLabels, type AuthorComponentName } from "./kinds.ts";
-import { nearest, pageQuestions, partsOf } from "./questions.ts";
+import { nearest, pageQuestions, partsIn, partsOf } from "./questions.ts";
 
 /** A misused author component of one document, by file and line. */
 export type ComponentFinding = {
@@ -115,6 +122,21 @@ export function checkDocumentComponents(source: string, path: string): Component
   };
 }
 
+/** Every node of a tree, each before the ones inside it. */
+const nodesIn = (node: Root | RootContent): readonly (Root | RootContent)[] => [
+  node,
+  ...("children" in node ? node.children.flatMap(nodesIn) : []),
+];
+
+const paragraphsIn = (node: Root): readonly Paragraph[] =>
+  nodesIn(node).flatMap((inner) => (inner.type === "paragraph" ? [inner] : []));
+
+/** The `Option` and `Question` elements at or below a node. */
+const partsUnder = (node: RootContent): readonly Element[] =>
+  nodesIn(node).flatMap((inner) =>
+    isElement(inner) && (inner.name === "Option" || inner.name === "Question") ? [inner] : [],
+  );
+
 const slug = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 /**
@@ -131,10 +153,17 @@ function questionFindings(
   const finding = (line: number, component: AuthorComponentName, message: string) => [
     { path, line, component, message },
   ];
+  const tree = authoredTree(path, source);
   const asked = found.flatMap(([element]) => (element.name === "Question" ? [element] : []));
   const owned = new Set(asked.flatMap(partsOf));
-  const inside = new Set(
-    asked.flatMap((question) => [...nearest(question, "Option"), ...nearest(question, "Question")]),
+  const inside = new Set(asked.flatMap((question) => question.children.flatMap(partsUnder)));
+  const alone = new Set(paragraphsIn(tree).flatMap(partsIn));
+  const inSentence = new Set<Element>(
+    paragraphsIn(tree).flatMap((paragraph) =>
+      paragraph.children.flatMap((child) =>
+        isElement(child) && alone.has(child) === false ? [child] : [],
+      ),
+    ),
   );
   const misplaced = found.flatMap(([element]) => {
     const { name } = element;
@@ -145,10 +174,48 @@ function questionFindings(
         line,
         name,
         name === "Option"
-          ? "an Option goes directly in its Question, on a line of its own"
-          : "a Question inside another goes directly in it, on a line of its own",
+          ? "an Option goes directly in its Question, with a blank line before and after"
+          : "a Question inside another goes directly in it, with a blank line before and after",
       );
-    return name === "Option" ? finding(line, name, "an Option only works inside a Question") : [];
+    if (name === "Option") return finding(line, name, "an Option only works inside a Question");
+    return inSentence.has(element) === true
+      ? finding(line, name, "a Question goes on its own, with a blank line before and after")
+      : [];
+  });
+  const unseen = nodesIn(tree).flatMap((node) =>
+    [...new Set(namesInExpressions(node))].flatMap((name) =>
+      name === "Question"
+        ? finding(
+            node.position?.start.line ?? 0,
+            name,
+            "a Question goes in the page itself, not in an expression",
+          )
+        : name === "Option"
+          ? finding(
+              node.position?.start.line ?? 0,
+              name,
+              "an Option goes in the page itself, not in an expression",
+            )
+          : [],
+    ),
+  );
+  const attributes = found.flatMap(([element]) => {
+    const { name } = element;
+    if (name !== "Question" && name !== "Option") return [];
+    const line = element.position?.start.line ?? 0;
+    const choice = name === "Question" ? "multiple" : "recommended";
+    return [
+      ...(hasSpread(element) === true
+        ? finding(
+            line,
+            name,
+            `${name === "Question" ? "a Question" : "an Option"} takes its attributes one by one, not spread`,
+          )
+        : []),
+      ...(isPlainFlag(element, choice) === false
+        ? finding(line, name, `${choice} is written alone, or as {true} or {false}`)
+        : []),
+    ];
   });
   const questions = pageQuestions(source, path);
   const misused = questions.flatMap((question, index) => {
@@ -161,7 +228,7 @@ function questionFindings(
         : questions.findIndex((other) => other.id === question.id) === index
           ? []
           : finding(line, "Question", `Question id "${question.id}" is used twice on the page`)),
-      ...(question.title === ""
+      ...(question.title.trim() === ""
         ? finding(
             line,
             "Question",
@@ -176,10 +243,15 @@ function questionFindings(
         : values.some((value, at) => values.indexOf(value) !== at) === true
           ? finding(line, "Option", `Question "${question.id}" uses an Option value twice`)
           : []),
+      ...question.options.flatMap((option) =>
+        option.label === ""
+          ? finding(line, "Option", "every Option needs its label, as text inside it")
+          : [],
+      ),
       ...(question.multiple === false && recommended.length > 1
         ? finding(line, "Question", "a single-choice Question recommends at most one Option")
         : []),
     ];
   });
-  return [...misplaced, ...misused];
+  return [...misplaced, ...unseen, ...attributes, ...misused];
 }

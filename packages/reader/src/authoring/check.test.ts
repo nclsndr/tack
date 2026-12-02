@@ -192,7 +192,7 @@ describe("checkDocumentComponents on questions", () => {
         path: "/docs/plan.mdx",
         line: 4,
         component: "Option",
-        message: "an Option goes directly in its Question, on a line of its own",
+        message: "an Option goes directly in its Question, with a blank line before and after",
       },
     ]);
   });
@@ -235,7 +235,7 @@ describe("checkDocumentComponents on questions", () => {
   it.each([
     ["in a paragraph with context", '  See <Question id="inner" title="Inner?" /> first.'],
     ["inside another component", '  <Callout><Question id="inner" title="Inner?" /></Callout>'],
-    ["inside an Option", '  <Option value="c"><Question id="inner" title="Inner?" /></Option>'],
+    ["inside an Option", '  <Option value="c">C <Question id="inner" title="Inner?" /></Option>'],
   ])("finds a Question %s of another, which could not show it apart", (_, line) => {
     const source = [
       '<Question id="outer" title="Outer?">',
@@ -251,9 +251,115 @@ describe("checkDocumentComponents on questions", () => {
         path: "/docs/plan.mdx",
         line: 5,
         component: "Question",
-        message: "a Question inside another goes directly in it, on a line of its own",
+        message:
+          "a Question inside another goes directly in it, with a blank line before and after",
       },
     ]);
+  });
+
+  it.each([
+    [
+      "a blank title",
+      '<Question id="q" title="  " />',
+      "Question",
+      'a Question needs its title, such as title="Where do batches live?"',
+    ],
+    [
+      "no label",
+      '<Question id="q" title="T?">\n<Option value="a" />\n<Option value="b">B</Option>\n</Question>',
+      "Option",
+      "every Option needs its label, as text inside it",
+    ],
+    [
+      "a label the batch cannot hold",
+      '<Question id="q" title="T?">\n<Option value="a">{label}</Option>\n<Option value="b">B</Option>\n</Question>',
+      "Option",
+      "every Option needs its label, as text inside it",
+    ],
+    [
+      "multiple as a string",
+      '<Question id="q" title="T?" multiple="true" />',
+      "Question",
+      "multiple is written alone, or as {true} or {false}",
+    ],
+    [
+      "a computed recommended",
+      '<Question id="q" title="T?">\n<Option value="a" recommended={yes}>A</Option>\n<Option value="b">B</Option>\n</Question>',
+      "Option",
+      "recommended is written alone, or as {true} or {false}",
+    ],
+    [
+      "spread attributes",
+      '<Question id="q" title="T?" {...props} />',
+      "Question",
+      "a Question takes its attributes one by one, not spread",
+    ],
+    [
+      "spread option attributes",
+      '<Question id="q" title="T?">\n<Option value="a" {...props}>A</Option>\n<Option value="b">B</Option>\n</Question>',
+      "Option",
+      "an Option takes its attributes one by one, not spread",
+    ],
+    [
+      "a place inside a sentence",
+      'Decide <Question id="q" title="T?" /> now.',
+      "Question",
+      "a Question goes on its own, with a blank line before and after",
+    ],
+    [
+      "a place inside an expression",
+      '{ready && <Question id="q" title="T?" />}',
+      "Question",
+      "a Question goes in the page itself, not in an expression",
+    ],
+    [
+      "a place inside an attribute",
+      '<Callout title={<Question id="q" title="T?" />}>x</Callout>',
+      "Question",
+      "a Question goes in the page itself, not in an expression",
+    ],
+    [
+      "a place inside a spread",
+      '<Callout {...{ title: <Question id="q" title="T?" /> }}>x</Callout>',
+      "Question",
+      "a Question goes in the page itself, not in an expression",
+    ],
+    [
+      "a place inside an export",
+      'export const Ask = () => <Question id="q" title="T?" />',
+      "Question",
+      "a Question goes in the page itself, not in an expression",
+    ],
+    [
+      "options from an expression",
+      '<Question id="q" title="T?">\n{all.map((v) => <Option value={v}>{v}</Option>)}\n</Question>',
+      "Option",
+      "an Option goes in the page itself, not in an expression",
+    ],
+    [
+      "an option inside an option",
+      '<Question id="q" title="T?">\n<Option value="a">A <Option value="x">X</Option></Option>\n<Option value="b">B</Option>\n</Question>',
+      "Option",
+      "an Option goes directly in its Question, with a blank line before and after",
+    ],
+  ])("finds %s", (_, source, component, message) => {
+    const { findings } = checkDocumentComponents(source, "/docs/plan.mdx");
+    expect(findings.map((found) => [found.component, found.message])).toEqual([
+      [component, message],
+    ]);
+  });
+
+  it("passes flags written as expressions, and comments beside options", () => {
+    const source = [
+      '<Question id="q" title="T?" multiple={false}>',
+      "{/* for the author */}",
+      "{ready && <b>Ready</b>}",
+      "",
+      '<Option value="a" recommended={true}>A</Option> {/* default */}',
+      '<Option value="b" recommended={false}>B</Option>',
+      "</Question>",
+    ].join("\n");
+    expect(checkDocumentComponents(source, "/docs/plan.mdx").findings).toEqual([]);
   });
 
   it("finds an id used twice and an Option outside a Question, each on its own line", () => {
