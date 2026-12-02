@@ -5,7 +5,7 @@ description: Keep the built-in skills and the website docs in step with the code
 
 # Maintain Tack's guidance
 
-Tack ships five built-in skills in `apps/cli/src/builtins/skills`. Agents on every machine load them to operate Tack and to author sources, and nothing else tells them what changed. A skill left behind makes agents run removed flags, miss new rules and teach operators behavior that is gone. **Change the skills in the same PR as the behavior.** A PR that alters what a skill describes is not done until the skill says the new thing. The same holds for the website docs, the one home of the user documentation: see [Docs and READMEs](#docs-and-readmes).
+Tack ships four built-in skills in `apps/cli/src/builtins/skills`, and three in the extensions under `apps/cli/src/builtins/extensions`. Agents on every machine load them to operate Tack and to author sources, and nothing else tells them what changed. A skill left behind makes agents run removed flags, miss new rules and teach operators behavior that is gone. **Change the skills in the same PR as the behavior.** A PR that alters what a skill describes is not done until the skill says the new thing. The same holds for the website docs, the one home of the user documentation: see [Docs and READMEs](#docs-and-readmes).
 
 To place the code of a new command, feature or domain concept, use the `tack-cli-architecture` skill.
 

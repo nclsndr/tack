@@ -41,7 +41,7 @@ export type PayloadSchemas<S extends PayloadSchema = PayloadSchema> = {
  * The public contract of one command: how it changes state and the schema of each payload slot. A
  * stable command's payloads are part of the stable `--json` contract, so each of its schemas names
  * a stable kind. The path is declared only where the tag's words do not spell it (see
- * `commandPathOf`). A built command's mode comes from its write reach; a declared command names it.
+ * `commandPathOf`). The mode comes from the command's write reach.
  */
 export type CommandDeclaration = {
   readonly path?: readonly [string, ...Array<string>];

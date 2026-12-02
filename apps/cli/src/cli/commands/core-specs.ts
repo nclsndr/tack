@@ -41,9 +41,7 @@ import { sync } from "./sync.ts";
 import { upgrade, upgradeStatus } from "./upgrade.ts";
 
 /**
- * The specs of the core commands built with the command builder, in the order each group lists
- * its subcommands. The commands not built with it yet are declared in `declarations.ts`; together
- * they hold every command exactly once.
+ * The specs of every command, each exactly once, in the order each group lists its subcommands.
  */
 export const coreSpecs = [
   adapterList,

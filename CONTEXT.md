@@ -345,9 +345,29 @@ _Avoid_: detected agent, agent installation
 One first-party tool that Tack knows when it is built, `docs` or `scripts`, switched on or off per machine with `tack extension enable` and `disable`. While it is off, its commands and flags are absent from help and refused with `extension-disabled`, and a registered source that declares what it handles makes it needed: Tack warns with `extension-needed`. Its state slice stays whatever the switch.
 _Avoid_: plugin, tool, feature flag
 
+**Slot**:
+One named place where the core calls the contributions of the enabled extensions, such as sync, `tack status`, `tack doctor` or the sources skill. A slot has one contract in `@tackup/definitions` and one caller in the core.
+_Avoid_: extension point, hook
+
+**Contribution**:
+What one extension puts in one slot, such as the docs doctor check.
+_Avoid_: handler, plugin
+
+**State slice**:
+The part of the state document that one extension owns: one machine-wide part and one part on each project record. The core validates it, stores it in canonical order, deletes it with its project or state, and never changes it because the extension is off.
+_Avoid_: namespace, plugin state
+
+**Inferred need**:
+The fact that a registered, healthy source declares resources of a kind that an off extension owns. Tack derives it from the source declarations at each read, warns with `extension-needed`, and never stores it.
+_Avoid_: requirement, dependency
+
 **Payload package**:
 The npm package an extension needs at run time and Tack does not carry, such as `@tackup/docs`. It installs beside Tack, at Tack's version, with the package manager that installed Tack; a checkout and a compiled release include it.
 _Avoid_: optional dependency, sidecar
+
+**Payload contract**:
+The requests and streams that an extension's code and its payload package's process both implement, each with its schemas and tagged error, declared once in `@tackup/definitions`. Docs has one, `ReaderEngineRpcs`.
+_Avoid_: protocol, IPC, API
 
 **Adapter capability**:
 A delivery operation supported by an agent adapter, such as skill links or command links.

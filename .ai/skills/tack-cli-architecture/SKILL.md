@@ -22,7 +22,7 @@ The public contract (modes, the envelope, payload kinds, the stable set, exit co
 
 ## Where new code goes
 
-- **A command**: one tag, one declaration, one route, one view. Follow [references/command-lifecycle.md](references/command-lifecycle.md) step by step; the compiler names most of what is missing.
+- **A command**: one spec and one implementation, which share its tag; the view is part of the implementation. Follow [references/command-lifecycle.md](references/command-lifecycle.md) step by step; the compiler names most of what is missing.
 - **Behaviour a command performs**: a use case in `features/<folder>`, called by the route and by the explorer when it offers the same change. The route keeps only transport: reading flags and input, wording diagnostics, encoding the outcome.
 - **A domain concept**: its word in `CONTEXT.md` first, then the same word in code. Read [references/domain-language.md](references/domain-language.md) before naming a type or a folder.
 - **A schema**: in `domain` when the state file stores it or two features share it, otherwise beside the feature that produces it.
