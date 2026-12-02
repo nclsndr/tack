@@ -4,7 +4,7 @@ import {
   managedLinksOf,
   pendingRemovalsOf,
 } from "../../domain/links/link-record-schema.ts";
-import { allDocsSettings, allChoices } from "../../domain/state/state-intent.ts";
+import { allChoices } from "../../domain/state/state-intent.ts";
 import {
   expectWriterGuarded,
   mutateStateFixture,
@@ -977,7 +977,7 @@ it.layer(LiveTestLayer)("removal lifecycle", (removalIt) => {
         expect(docsEvidence(yield* readState(options))).toHaveLength(1);
         yield* removeProject(options, { apply: true, projectName: "demo" });
         expect(docsEvidence(yield* readState(options))).toEqual([]);
-        expect(allDocsSettings(yield* readState(options)) ?? []).toEqual([]);
+        expect((yield* readState(options)).data.projects).toEqual([]);
         expect(yield* fs.exists(source)).toBe(true);
         yield* resetTack(options, { apply: true });
         expect(yield* Effect.flip(readState(options))).toMatchObject({

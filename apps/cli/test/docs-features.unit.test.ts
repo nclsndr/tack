@@ -1,6 +1,5 @@
 import { resolveCatalogAt } from "#test/support/snapshot-helpers.ts";
 import { mutateStateFixture } from "#test/support/state-fixture.ts";
-import { allDocsSettings } from "../src/domain/state/state-intent.ts";
 import { DocsError } from "@tackup/extension-docs/docs-error";
 import { expect, it } from "@effect/vitest";
 import { chmodSync } from "node:fs";
@@ -26,6 +25,7 @@ import {
   replaceDocsLinks,
   syncDocsReport,
   withDocsWorld,
+  docsSettingsIn,
 } from "#test/support/docs-world.ts";
 
 import {
@@ -155,7 +155,7 @@ it.layer(LiveTestLayer)("registered docs", (test) => {
           ).toHaveLength(1);
           yield* detachDocs(options, { projectName: "demo" }, docsRequest(resource));
           expect(
-            allDocsSettings(yield* readState(options))?.[0]?.defaultWritingResource,
+            docsSettingsIn(yield* readState(options))[0]?.defaultWritingResource,
           ).toBeUndefined();
           yield* syncDocsReport(options, { projectName: "demo", apply: true });
           expect(yield* fs.exists(mount)).toBe(false);
@@ -512,7 +512,7 @@ it.layer(LiveTestLayer)("registered docs", (test) => {
           { cwd: roots[0] ?? "" },
           { defaultWritingResource: docsRequest(resource) },
         );
-        expect(allDocsSettings(yield* readState(options))).toMatchObject([
+        expect(docsSettingsIn(yield* readState(options))).toMatchObject([
           { projectName: "demo", attachments: [resource], defaultWritingResource: resource },
         ]);
         const applied = yield* syncDocs(options, { cwd: roots[0] ?? "", apply: true });
@@ -546,7 +546,7 @@ it.layer(LiveTestLayer)("registered docs", (test) => {
         yield* attachDocs(options, { projectName: "other", cwd: nested }, docsRequest(resource));
         yield* detachDocs(options, { cwd: nested }, docsRequest(resource));
         expect(
-          allDocsSettings(yield* readState(options))?.map((entry) => [
+          docsSettingsIn(yield* readState(options)).map((entry) => [
             entry.projectName,
             entry.attachments.length,
           ]),
@@ -567,7 +567,7 @@ it.layer(LiveTestLayer)("registered docs", (test) => {
           const demo = { projectName: "demo", cwd: root };
           const handbook = { name: "handbook" };
           yield* attachDocs(options, demo, { reference: handbook.name });
-          expect(allDocsSettings(yield* readState(options))?.[0]?.attachments).toEqual([
+          expect(docsSettingsIn(yield* readState(options))[0]?.attachments).toEqual([
             { ...handbook, sourceRegistrationId: sourceId },
           ]);
           const second = path.join(root, "second");
@@ -620,7 +620,7 @@ it.layer(LiveTestLayer)("registered docs", (test) => {
             yield* Effect.flip(attachDocs(options, demo, { reference: "handbook" })),
           ).toMatchObject({ code: "docs-resource-ambiguous" });
           yield* detachDocs(options, demo, { reference: `${sourceId}:${handbook.name}` });
-          expect(allDocsSettings(yield* readState(options))?.[0]).toMatchObject({
+          expect(docsSettingsIn(yield* readState(options))[0]).toMatchObject({
             attachments: [{ ...handbook, sourceRegistrationId: secondId }],
             defaultWritingResource: { ...handbook, sourceRegistrationId: secondId },
           });

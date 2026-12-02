@@ -1,4 +1,5 @@
 import { Effect, FileSystem, Path } from "effect";
+import { docsSettingsOf } from "@tackup/definitions";
 import type { DocsResourceReference } from "../../src/domain/docs/docs-schema.ts";
 import type { DocsResourceRequest } from "@tackup/extension-docs/docs";
 import { mountLink, type MountLink, managedMountsOf } from "../../src/domain/links/mount-schema.ts";
@@ -62,6 +63,12 @@ export const syncDocsReport = (...args: Parameters<typeof syncDocs>) =>
 
 /** The docs mounts a state records. */
 export const docsEvidence = (state: State) => managedMountsOf(state.data.links);
+
+/** The docs settings each project of a state holds, in project order. */
+export const docsSettingsIn = (state: State) =>
+  state.data.projects.flatMap(
+    ({ name, extensions }) => docsSettingsOf(name, extensions?.docs, undefined) ?? [],
+  );
 
 /** The docs journal entry a state still holds. */
 export const docsJournal = (state: State) =>

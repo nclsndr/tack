@@ -1,4 +1,4 @@
-import { type DocsProject, docsSettingsOf, type ExtensionId } from "@tackup/definitions";
+import type { ExtensionId } from "@tackup/definitions";
 import { resourceKinds } from "../resources/kinds.ts";
 import type { Choice } from "../choices/choice-schema.ts";
 import type { State } from "./state-schema.ts";
@@ -27,25 +27,6 @@ export const fixedResourcesOf = (state: State, projectName: string, owner: Exten
     )
     ?.inventory.filter((address) => resourceKinds[address.kind].owner === owner)
     .map((address) => ({ name: address.name, sourceRegistrationId: address.sourceRegistrationId }));
-
-/** One effective docs view for reading, writing-target lookup and mounting, including fixed inventory. */
-export const docsSettingsFor = (state: State, projectName: string): DocsProject | undefined => {
-  const project = state.data.projects.find((entry) => entry.name === projectName);
-  return project === undefined
-    ? undefined
-    : docsSettingsOf(
-        projectName,
-        project.extensions?.docs,
-        fixedResourcesOf(state, projectName, "docs"),
-      );
-};
-
-/** Lists retained docs settings in project order for state inspection. */
-export const allDocsSettings = (state: State): DocsProject[] =>
-  state.data.projects.flatMap((project) => {
-    const settings = docsSettingsFor(state, project.name);
-    return settings === undefined ? [] : [settings];
-  });
 
 /** Stores one extension's slice on one project record. */
 export const withProjectSlice = <Id extends ExtensionId>(
