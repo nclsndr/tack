@@ -1,24 +1,12 @@
 import { Option, Schema } from "effect";
 import { commandTagOf, type Invocation } from "../commands/index.ts";
-import type { DeclaredTag } from "../commands/model.ts";
 import { payloadSchemasOf, payloadSlots } from "../commands/declarations.ts";
 import type { PublicEnvelope } from "../envelope/public-outcome.ts";
-import { renderHelp } from "./help.ts";
-import { renderVersion } from "./version.ts";
 import type { Style } from "./style.ts";
-import type { HumanView, HumanViewRegistry, Payloads } from "./human-view.ts";
+import type { HumanViewRegistry, Payloads } from "./human-view.ts";
 import { diagnosticLines, headerLines, sections, withoutPayload } from "./view.ts";
 
 type InvocationTag = Invocation["_tag"];
-
-/**
- * The dedicated view of every invocation not built with the command builder yet. A built command
- * declares its own view, and the routes join both into the registry the host renders with.
- */
-export const humanViews = {
-  help: renderHelp,
-  version: renderVersion,
-} satisfies { readonly [Tag in DeclaredTag]: HumanView<Tag> };
 
 /**
  * Shows every payload slot as JSON under the header and diagnostics that every view shares. A
@@ -68,7 +56,7 @@ const renderAs = <Tag extends InvocationTag>(
 export const renderDedicated = (
   envelope: PublicEnvelope,
   style: Style,
-  views: HumanViewRegistry = humanViews,
+  views: HumanViewRegistry,
   details = false,
 ): string | undefined => {
   const tag = commandTagOf(envelope.command);
@@ -79,7 +67,7 @@ export const renderDedicated = (
 export const renderHuman = (
   envelope: PublicEnvelope,
   style: Style,
-  views: HumanViewRegistry = humanViews,
+  views: HumanViewRegistry,
   options: { readonly details?: boolean } = {},
 ): string =>
   // An internal failure carries no payload a dedicated view could read, and every command shows
@@ -96,7 +84,7 @@ export const renderHuman = (
 export const nextCommandsOf = (
   envelope: PublicEnvelope,
   style: Style,
-  views: HumanViewRegistry = humanViews,
+  views: HumanViewRegistry,
 ): ReadonlyArray<string> => {
   const commands: string[] = [];
   renderHuman(envelope, { ...style, hint: (hints) => commands.push(...hints) }, views);

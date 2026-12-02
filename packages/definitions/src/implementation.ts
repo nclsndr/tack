@@ -1,5 +1,5 @@
 import type { Effect, Option, Schema } from "effect";
-import type { AnyCommandSpec, InputOf, PayloadSchemas } from "./command.ts";
+import type { AnySpec, InputOf, PayloadSchemas } from "./command.ts";
 
 /**
  * The types a host gives every command implementation. The core is the host: it names where a run
@@ -40,7 +40,7 @@ export type OutcomeBuilders<P extends PayloadSchemas, Outcome> = {
 };
 
 /** What one run of a command receives beside its request. */
-export type CommandContext<S extends AnyCommandSpec, H extends Host> = {
+export type CommandContext<S extends AnySpec, H extends Host> = {
   /** Where this run reads and writes state. */
   readonly stateOptions: H["stateOptions"];
   /** The outcome of each kinded slot of the spec, led by the slot's `kind`. */
@@ -58,7 +58,7 @@ export type PayloadsOf<P extends PayloadSchemas> = {
  * The text view of a command. It declines a payload it cannot show, and the generic view shows it
  * instead. `details` is true under `--details`.
  */
-export type CommandView<S extends AnyCommandSpec, H extends Host> = (
+export type CommandView<S extends AnySpec, H extends Host> = (
   envelope: H["envelope"],
   payloads: PayloadsOf<S["payloads"]>,
   style: H["style"],
@@ -77,7 +77,7 @@ type Bivariant<F extends (...parameters: never) => unknown> = {
  * The implementation half of a CLI command: how it runs and how its outcome reads as text. Its
  * functions are methods, so a list of commands with different requests shares one type.
  */
-export type CommandImplementation<S extends AnyCommandSpec, H extends Host> = {
+export type CommandImplementation<S extends AnySpec, H extends Host> = {
   run(
     input: InputOf<S>,
     context: CommandContext<S, H>,
@@ -96,7 +96,7 @@ export type CommandImplementation<S extends AnyCommandSpec, H extends Host> = {
 };
 
 /** One command: its spec and its implementation. */
-export type ImplementedCommand<S extends AnyCommandSpec, H extends Host> = {
+export type ImplementedCommand<S extends AnySpec, H extends Host> = {
   readonly spec: S;
   readonly implementation: CommandImplementation<S, H>;
 };
@@ -107,7 +107,7 @@ export type ImplementedCommand<S extends AnyCommandSpec, H extends Host> = {
  */
 export const implementFor =
   <H extends Host>() =>
-  <const S extends AnyCommandSpec>(
+  <const S extends AnySpec>(
     spec: S,
     implementation: CommandImplementation<S, H>,
   ): ImplementedCommand<S, H> => ({ spec, implementation });

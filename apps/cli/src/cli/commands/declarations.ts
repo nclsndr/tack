@@ -1,7 +1,6 @@
 import { type AnyCommandSpec, modeOf, type MutationMode } from "@tackup/definitions";
 import { Schema } from "effect";
-import { VersionReportSchema } from "../../version.ts";
-import { HelpPayloadSchema } from "./command-payloads.ts";
+import { helpRequest, versionRequest } from "./flag-requests.ts";
 import { type CoreSpec, coreSpecs } from "./core-specs.ts";
 import type { FlagRequestTag, Invocation } from "./model.ts";
 
@@ -86,8 +85,8 @@ export const commandDeclarations = builtDeclarations satisfies Record<
 
 /** The payload schemas of the `--help` and `--version` requests, which no command word selects. */
 const flagRequestPayloads = {
-  help: { result: HelpPayloadSchema },
-  version: { result: VersionReportSchema },
+  help: helpRequest.payloads,
+  version: versionRequest.payloads,
 } as const satisfies Record<FlagRequestTag, PayloadSchemas>;
 
 type InvocationPayloads = typeof commandDeclarations & typeof flagRequestPayloads;

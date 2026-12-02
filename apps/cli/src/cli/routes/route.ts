@@ -1,5 +1,5 @@
 import {
-  type AnyCommandSpec,
+  type AnySpec,
   type ImplementedCommand,
   implementFor,
   type InputOf,
@@ -75,15 +75,15 @@ type CoreHost = {
 export const implement = implementFor<CoreHost>();
 
 /** One core command built with the command builder. */
-type CoreCommand<S extends AnyCommandSpec = AnyCommandSpec> = ImplementedCommand<S, CoreHost>;
+type CoreCommand<S extends AnySpec = AnySpec> = ImplementedCommand<S, CoreHost>;
 
 /** The request a built command's implementation receives: its invocation without the tag. */
-const inputOf = <S extends AnyCommandSpec>({ _tag: _routed, ...input }: Invocation): InputOf<S> =>
+const inputOf = <S extends AnySpec>({ _tag: _routed, ...input }: Invocation): InputOf<S> =>
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- The host routes an invocation to the command whose tag it carries, and that command's spec typed its fields.
   input as InputOf<S>;
 
 /** The route of a built command: its implementation, given the spec's outcome builders. */
-const routeOf = <S extends AnyCommandSpec>({
+const routeOf = <S extends AnySpec>({
   spec,
   implementation,
 }: CoreCommand<S>): Route<Invocation> => {

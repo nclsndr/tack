@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { InvocationError, parseInvocation } from "../src/cli/commands/index.ts";
 import { readVersionRequest } from "../src/cli/commands/version-request.ts";
 import { renderHuman } from "../src/cli/human/render.ts";
+import { views } from "../src/cli/routes/index.ts";
 import { makeStyle } from "../src/cli/human/style.ts";
 import { createPublicEnvelope } from "../src/cli/envelope/public-outcome.ts";
 import {
@@ -155,6 +156,7 @@ describe("human version view", () => {
         result: toJson(report),
       }),
       makeStyle({ color, homeDirectory: "/fx/home", width: 80 }),
+      views,
     );
 
   it("shows the stamp, the commit and the kind of run", () => {

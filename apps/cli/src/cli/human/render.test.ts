@@ -67,13 +67,13 @@ describe("the generic view", () => {
       plan: { kind: "plan" },
       applied: { kind: "application" },
     });
-    const plain = renderHuman(envelope, styleOf());
+    const plain = renderHuman(envelope, styleOf(), views);
     expect(plain).toContain("tack catalog");
     expect(plain).toContain("partial");
     expect(plain).toContain('warning source-invalid · "demo"');
     for (const slot of ["result", "plan", "applied"]) expect(plain).toContain(slot);
     expect(plain).not.toContain("\u001b[");
-    expect(renderHuman(envelope, styleOf({ color: true }))).toContain("\u001b[");
+    expect(renderHuman(envelope, styleOf({ color: true }), views)).toContain("\u001b[");
   });
 });
 

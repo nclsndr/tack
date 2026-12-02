@@ -241,15 +241,50 @@ export type AnyCommandSpec = Omit<CommandSpec, "decode" | "group"> & {
 };
 
 /**
- * The request one spec's command receives: what its `decode` returns, or else its parsed grammar,
- * which `CommandSpec` makes the type of an absent `decode`.
+ * The spec of a request that a root flag selects, as `--help` and `--version` are. No command word
+ * selects it, so it has no path, grammar, mode or help row: the host builds its request, whose
+ * schema the spec declares.
  */
-export type InputOf<S extends AnyCommandSpec> =
-  NonNullable<S["decode"]> extends (
-    parsed: never,
-    context: never,
-  ) => Effect.Effect<infer Input, InvocationIssue>
+export type FlagRequestSpec<
+  Tag extends string = string,
+  P extends PayloadSchemas = PayloadSchemas,
+  R extends Schema.Top = Schema.Top,
+> = {
+  readonly tag: Tag;
+  readonly owner: "core";
+  /** The root flag that selects it. */
+  readonly flag: `--${string}`;
+  /** The fields of the request beside its tag. */
+  readonly request: R;
+  readonly payloads: P;
+};
+
+/** Declares a request a root flag selects. Pure, as {@link defineCommand} is. */
+export const defineFlagRequest = <
+  const Tag extends string,
+  const P extends PayloadSchemas,
+  const R extends Schema.Top,
+>(
+  spec: FlagRequestSpec<Tag, P, R>,
+) => spec;
+
+/** Any spec: a command's, or a flag request's. */
+export type AnySpec = AnyCommandSpec | FlagRequestSpec;
+
+/**
+ * The request one spec receives: for a command, what its `decode` returns, or else its parsed
+ * grammar, which `CommandSpec` makes the type of an absent `decode`; for a flag request, the type
+ * of its request schema.
+ */
+export type InputOf<S extends AnySpec> = S extends AnyCommandSpec
+  ? NonNullable<S["decode"]> extends (
+      parsed: never,
+      context: never,
+    ) => Effect.Effect<infer Input, InvocationIssue>
     ? Input
+    : never
+  : S extends FlagRequestSpec<string, PayloadSchemas, infer R>
+    ? R["Type"]
     : never;
 
 /**

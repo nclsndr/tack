@@ -24,12 +24,15 @@ export {
 } from "./reader-engine.ts";
 export {
   type AnyCommandSpec,
+  type AnySpec,
   booleanFlag,
   type CommandHelp,
   commandPathOf,
   type CommandSpec,
   defineCommand,
+  defineFlagRequest,
   defineGroup,
+  type FlagRequestSpec,
   type Grammar,
   type GroupSpec,
   type SharedGrammar,

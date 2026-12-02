@@ -67,6 +67,7 @@ it("is empty when the view offers no next step", () => {
     nextCommandsOf(
       createPublicEnvelope("version", { classification: "success", diagnostics: [] }),
       style,
+      views,
     ),
   ).toEqual([]);
 });

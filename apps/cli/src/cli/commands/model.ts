@@ -7,6 +7,10 @@ import {
 import { Record, Schema } from "effect";
 import { NextCommandsSchema } from "../../domain/hints/next-commands.ts";
 import type { CoreSpec } from "./core-specs.ts";
+import type { flagRequestSpecs } from "./flag-requests.ts";
+
+/** The spec of each request a root flag selects. */
+type FlagRequestSpecs = (typeof flagRequestSpecs)[number];
 import { commandDeclarations, type CommandDeclaration } from "./declarations.ts";
 import type { Selector } from "../../domain/projects/project-schema.ts";
 import type { AgentAdapterId, AgentCapability } from "../../domain/agents/agent-adapter-schema.ts";
@@ -40,19 +44,18 @@ type BuiltInvocation = CoreSpec extends infer Spec
     : never
   : never;
 
-/** The requests of the commands not built with the command builder yet. */
-type DeclaredInvocation =
-  | { readonly _tag: "help"; readonly commandPath: ReadonlyArray<string> }
-  | { readonly _tag: "version" };
+/** The request of each flag request, `--help` and `--version`: its tag and its request fields. */
+type FlagRequestInvocation = FlagRequestSpecs extends infer Spec
+  ? Spec extends FlagRequestSpecs
+    ? { readonly _tag: Spec["tag"] } & InputOf<Spec>
+    : never
+  : never;
 
 /** The parsed, transport-free request handled by the CLI application boundary. */
-export type Invocation = DeclaredInvocation | BuiltInvocation;
+export type Invocation = FlagRequestInvocation | BuiltInvocation;
 
 /** The tags of the commands built with the command builder. */
 export type BuiltTag = BuiltInvocation["_tag"];
-
-/** The tags of the invocations not built with the command builder yet. */
-export type DeclaredTag = DeclaredInvocation["_tag"];
 
 /** Format requests accepted by the shared root flag. */
 
@@ -66,7 +69,7 @@ export type ParsedInvocation = {
  * The invocation kinds that `--help` and `--version` select. They have no command word, so the
  * command tree does not declare them and `schema` publishes no contract for them.
  */
-export type FlagRequestTag = "help" | "version";
+export type FlagRequestTag = FlagRequestSpecs["tag"];
 
 /** The envelope command name used when no executable operation can be identified. */
 export const unknownCommandName = "unknown";

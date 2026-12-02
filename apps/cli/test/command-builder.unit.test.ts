@@ -3,7 +3,7 @@ import { Effect, Schema } from "effect";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import { coreSpecs } from "../src/cli/commands/core-specs.ts";
 import { commandDeclarations, declarationOf } from "../src/cli/commands/declarations.ts";
-import type { BuiltTag, DeclaredTag } from "../src/cli/commands/model.ts";
+import type { BuiltTag, FlagRequestTag } from "../src/cli/commands/model.ts";
 import { outcomeBuildersOf } from "../src/cli/envelope/outcomes.ts";
 import { operationMap } from "../src/cli/human/help-map.ts";
 import { routes, views } from "../src/cli/routes/index.ts";
@@ -12,8 +12,8 @@ import { implement, routesOf } from "../src/cli/routes/route.ts";
 const nameOf = (spec: (typeof coreSpecs)[number]) => commandPathOf(spec.tag, spec.path).join(" ");
 
 describe("the assembled command list", () => {
-  it("defines no command both with the builder and in the declared tables", () => {
-    expectTypeOf<Extract<BuiltTag, DeclaredTag>>().toBeNever();
+  it("defines no tag both as a command and as a flag request", () => {
+    expectTypeOf<Extract<BuiltTag, FlagRequestTag>>().toBeNever();
   });
 
   it.each(coreSpecs.map((spec) => [spec.tag, spec] as const))(

@@ -3,7 +3,7 @@ import { extensionCommands } from "./extension.ts";
 import { catalogCommand } from "./catalog.ts";
 import { checkCommand } from "./check.ts";
 import type { Invocation } from "../commands/index.ts";
-import { discoveryRoutes } from "./discovery.ts";
+import { flagRequestCommands } from "./discovery.ts";
 import { docsCommands } from "./docs.ts";
 import { doctorCommand } from "./doctor.ts";
 import { exploreCommand } from "./explore.ts";
@@ -14,7 +14,6 @@ import { pickCommands } from "./pick.ts";
 import { profileCommands } from "./profiles.ts";
 import { projectCommands } from "./projects.ts";
 import { type RoutesFor, routesOf, viewsOf } from "./route.ts";
-import { humanViews } from "../human/render.ts";
 import type { HumanViews } from "../human/human-view.ts";
 import { scriptCommands } from "./script.ts";
 import { sourceCommands } from "./sources.ts";
@@ -54,14 +53,13 @@ const coreCommands = [
 ] as const;
 
 /**
- * Exactly one route per invocation kind: the built commands' and the declared ones'. Envelope
- * command names come from the command declarations in `cli/commands/declarations.ts`, not from
- * routes.
+ * Exactly one route per invocation kind: the commands' and the flag requests'. Envelope command
+ * names come from the command declarations in `cli/commands/declarations.ts`, not from routes.
  */
-export const routes: RoutesFor<Invocation["_tag"]> = {
-  ...routesOf(coreCommands),
-  ...discoveryRoutes,
-};
+export const routes: RoutesFor<Invocation["_tag"]> = routesOf([
+  ...coreCommands,
+  ...flagRequestCommands,
+]);
 
-/** The text view of every invocation: the built commands' and the declared ones'. */
-export const views = { ...humanViews, ...viewsOf(coreCommands) } satisfies HumanViews;
+/** The text view of every invocation: the commands' and the flag requests'. */
+export const views = viewsOf([...coreCommands, ...flagRequestCommands]) satisfies HumanViews;

@@ -959,7 +959,7 @@ describe("undecodable payloads", () => {
       const command = commandNameOf(tag);
       const envelope = createPublicEnvelope(command, appliedOutcome({ unexpected: true }));
       expect(renderDedicated(envelope, style(), views)).toBeUndefined();
-      expect(renderHuman(envelope, style())).toContain(`tack ${command}`);
+      expect(renderHuman(envelope, style(), views)).toContain(`tack ${command}`);
       const empty = createPublicEnvelope(command, { classification: "success", diagnostics: [] });
       expect(renderDedicated(empty, style(), views)).toBeUndefined();
     }
