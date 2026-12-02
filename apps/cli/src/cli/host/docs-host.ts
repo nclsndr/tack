@@ -7,7 +7,7 @@ import {
 import { Effect, Layer } from "effect";
 import { managedMountsOf, mountLink, type MountLink } from "../../domain/links/mount-schema.ts";
 import { requireDefaultSelection } from "../../domain/profiles/profile-application.ts";
-import type { ResolvedProfileLayer } from "../../domain/choices/profile-layer.ts";
+import { layersIn, type ResolvedProfileLayer } from "../../domain/choices/profile-layer.ts";
 import { projectLifecycle } from "../../domain/projects/project-schema.ts";
 import type { Catalog, DocsCatalogEntry } from "../../domain/sources/catalog-schema.ts";
 import { withProjectSlice } from "../../domain/state/state-intent.ts";
@@ -21,6 +21,7 @@ import {
 } from "../../services/state-store.ts";
 import { payloadRefusal } from "../../features/extensions/extensions.ts";
 import { slotProjectOf } from "../../features/extensions/slot-input.ts";
+import { commandLine } from "../envelope/command-line.ts";
 import { interactiveAllowed, TerminalContext } from "../human/terminal-context.ts";
 import { checkDocsParents, classifyDestination } from "../../features/links/link-delivery.ts";
 import { planRequestedMounts } from "../../features/links/mount-requests.ts";
@@ -98,6 +99,15 @@ export const DocsHostLive = Layer.succeed(
       projects: state.data.projects.map((project) => ({
         ...slotProjectOf(state, layers, "docs", project),
         active: projectLifecycle(project) === "active",
+        unresolvedProfiles: layersIn(layers, { _tag: "project", projectName: project.name })
+          .filter(({ resolution }) => resolution !== "complete")
+          .map(({ reference, profileName, sourcePath }) => ({
+            name: reference ?? profileName,
+            check:
+              sourcePath === undefined
+                ? commandLine("status", "--project", project.name)
+                : commandLine("check", sourcePath),
+          })),
       })),
       sources: state.data.sources.map((source) => ({
         id: source.id,

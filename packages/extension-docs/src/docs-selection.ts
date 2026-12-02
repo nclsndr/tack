@@ -124,15 +124,24 @@ export const selectDocsProject = Effect.fnUntraced(function* (
 });
 
 /**
- * Reports an empty setup, which no search or serve can call complete. The next step names a
- * healthy catalog resource when one exists, so it is a command that attaches something real.
+ * Reports an empty setup, which no search or serve can call complete. The next step names the
+ * enabled profile to repair, whose docs can be what is missing, or else a healthy catalog resource
+ * when one exists, so it is a command that attaches something real.
  */
 const docsSetupGap = (
   input: ReaderProjectInput,
   catalog: DocsCatalogView,
+  unresolved: DocsProjectView["unresolvedProfiles"],
 ): DocsSetupGap | undefined => {
   if (input.resources.length + input.issues.length > 0) return undefined;
   const project = input.project.name;
+  const [broken] = unresolved;
+  if (broken !== undefined)
+    return {
+      code: "no-docs-attached",
+      message: `Project ${project} has no attached docs, but its enabled profile ${broken.name} does not fully resolve, so the docs it names can be missing. Repair the profile first.`,
+      next: broken.check,
+    };
   const [candidate] = catalog.entries;
   if (candidate === undefined)
     return {
@@ -206,7 +215,7 @@ export const resolveProjectDocsContextFrom = Effect.fnUntraced(function* (
 ) {
   const { project, root } = yield* selectDocsProject(reader, selector);
   const input = projectDocsInput(reader, catalog, project.name, root);
-  const setup = docsSetupGap(input, catalog);
+  const setup = docsSetupGap(input, catalog, project.unresolvedProfiles);
   return { input, ...(setup === undefined ? {} : { setup }) };
 });
 
