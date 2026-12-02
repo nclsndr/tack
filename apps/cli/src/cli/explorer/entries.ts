@@ -219,9 +219,7 @@ const resourceEntry = (
               sourceRegistrationId: resource.sourceRegistrationId,
               directoryPath: resource.directoryPath,
               sourcePath: resource.sourcePath,
-              ...(resource.readerConfig === undefined
-                ? {}
-                : { readerConfig: resource.readerConfig }),
+              readerConfig: resource.readerConfig,
             },
           },
   };

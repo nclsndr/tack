@@ -341,7 +341,7 @@ export type ProfileAdoptRequest = {
 const heldMembers = <Id extends ExtensionId>(
   project: State["data"]["projects"][number] | undefined,
   id: Id,
-) => profileParts[id].members(project?.extensions?.[id]);
+) => profileParts[id].members?.(project?.extensions?.[id]) ?? [];
 
 /** What adoption says about a kind it copies without a managed link; nothing for linked kinds. */
 const adoptionNotes: Readonly<Record<ResourceKind, ((name: string) => string) | undefined>> = {
@@ -361,18 +361,23 @@ const withMergedPart = <Id extends ExtensionId>(
   members: ReadonlyArray<ResourceAddress>,
 ): State => {
   const { merged } = profileParts[id];
-  const project = state.data.projects.find(({ name }) => name === projectName);
-  return project === undefined || merged === undefined
+  return merged === undefined
     ? state
-    : withProjectSlice(
-        state,
-        projectName,
-        id,
-        merged(
-          slotProjectOf(state, id, project),
-          members.map(({ name, sourceRegistrationId }) => ({ name, sourceRegistrationId })),
-        ),
-      );
+    : state.data.projects
+        .filter(({ name }) => name === projectName)
+        .reduce(
+          (latest, project) =>
+            withProjectSlice(
+              latest,
+              projectName,
+              id,
+              merged(
+                slotProjectOf(state, id, project),
+                members.map(({ name, sourceRegistrationId }) => ({ name, sourceRegistrationId })),
+              ),
+            ),
+          state,
+        );
 };
 
 const planAdoption = Effect.fnUntraced(function* (
@@ -419,10 +424,10 @@ const planAdoption = Effect.fnUntraced(function* (
     ).values(),
   ];
   const includes = addresses.filter(isSelectableAddress);
-  const mergeable = membersByOwner(addresses).filter(
-    ({ id, members }) => members.length > 0 && profileParts[id].merged !== undefined,
+  const owned = membersByOwner(addresses).filter(({ members }) => members.length > 0);
+  const attachments = owned.flatMap(({ id, members }) =>
+    profileParts[id].merged === undefined ? [] : members,
   );
-  const attachments = mergeable.flatMap(({ members }) => members);
   if (request.namespace._tag === "user")
     findings.push(
       ...projectOnlyParts(addresses).map(({ code, message }) => ({ code, message: message.adopt })),
@@ -444,7 +449,7 @@ const planAdoption = Effect.fnUntraced(function* (
   ]);
   if (request.namespace._tag === "project") {
     const projectName = request.namespace.projectName;
-    state = mergeable.reduce(
+    state = owned.reduce(
       (latest, { id, members }) => withMergedPart(latest, projectName, id, members),
       state,
     );

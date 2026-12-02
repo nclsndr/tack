@@ -1,4 +1,4 @@
-import { docsSettingsOf, docsSliceOf } from "./docs-settings.ts";
+import { docsSettingsOf, docsSliceOf, sameResource } from "./docs-settings.ts";
 import type { ExtensionId } from "./extensions.ts";
 import type { ProjectSliceOf, SlotProject, SourceResource } from "./slots.ts";
 
@@ -20,12 +20,14 @@ type ProjectOnly = {
 export type ProfilePart<Id extends ExtensionId> = {
   /** Set when its members cannot go to the user target, with the words that say so. */
   readonly projectOnly?: ProjectOnly;
-  /** What a project's own settings of it are called among an existing selection. */
-  readonly settings?: string;
-  /** Whether a project holds settings of its own, which an application would replace. */
-  holdsSettings(this: void, slice: ProjectSliceOf<Id> | undefined): boolean;
-  /** The members a project's slice holds, which `profile save` copies. */
-  members(this: void, slice: ProjectSliceOf<Id> | undefined): ReadonlyArray<ProfileMember>;
+  /** A project's own settings of it, which an application would replace. */
+  readonly settings?: {
+    /** What they are called among an existing selection. */
+    readonly label: string;
+    readonly held: (slice: ProjectSliceOf<Id> | undefined) => boolean;
+  };
+  /** The members a project's slice holds, which `profile save` copies; absent when it holds none. */
+  readonly members?: (slice: ProjectSliceOf<Id> | undefined) => ReadonlyArray<ProfileMember>;
   /** The slice with members added, which `profile adopt` stores; absent when it stores none. */
   readonly merged?: (
     project: SlotProject<Id>,
@@ -41,9 +43,6 @@ export type ProfilePart<Id extends ExtensionId> = {
   readonly adoption?: (name: string) => string;
 };
 
-const sameResource = (left: SourceResource, right: SourceResource) =>
-  left.sourceRegistrationId === right.sourceRegistrationId && left.name === right.name;
-
 /** Each extension's part of a profile. */
 export const profileParts: { readonly [Id in ExtensionId]: ProfilePart<Id> } = {
   docs: {
@@ -54,9 +53,11 @@ export const profileParts: { readonly [Id in ExtensionId]: ProfilePart<Id> } = {
         "Docs require a project attachment. Choose a project before adoption; user-only copy cannot mount them.",
       delivery: "blocked, docs require a project target",
     },
-    settings: "explicit docs settings",
-    holdsSettings: (slice) =>
-      slice !== undefined && (slice.attachments.length > 0 || slice.destination !== undefined),
+    settings: {
+      label: "explicit docs settings",
+      held: (slice) =>
+        slice !== undefined && (slice.attachments.length > 0 || slice.destination !== undefined),
+    },
     members: (slice) =>
       (slice?.attachments ?? []).map(({ sourceRegistrationId, name }) => ({
         kind: "docs",
@@ -83,8 +84,6 @@ export const profileParts: { readonly [Id in ExtensionId]: ProfilePart<Id> } = {
     delivery: "project docs mounts",
   },
   scripts: {
-    holdsSettings: () => false,
-    members: () => [],
     folders: [],
     delivery: "available for explicit script run; never executed by profile operations",
     adoption: (name) => `Script ${name}: explicit run only; no pick, attachment or execution.`,

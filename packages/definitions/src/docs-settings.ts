@@ -32,7 +32,8 @@ export const docsSettingsOf = (
   };
 };
 
-const sameResource = (left: SourceResource, right: SourceResource) =>
+/** Whether two references name one resource of one source. */
+export const sameResource = (left: SourceResource, right: SourceResource) =>
   left.sourceRegistrationId === right.sourceRegistrationId && left.name === right.name;
 
 /** The slice that stores one project's docs settings: its attachments, its writing default and its destination. */

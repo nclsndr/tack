@@ -4,7 +4,7 @@ import {
   type ExtensionId,
   type GroupSpec,
 } from "@tackup/definitions";
-import { Effect } from "effect";
+import { Effect, Predicate } from "effect";
 import { Command } from "effect/cli";
 import { commandSpecs } from "./command-specs.ts";
 import { receive } from "./invocation-receiver.ts";
@@ -129,7 +129,7 @@ const childrenOf = (
 
 /** The groups some commands name, each once. */
 const groupsOf = (specs: ReadonlyArray<AnyCommandSpec>): ReadonlyArray<GroupSpec> => [
-  ...new Set(specs.flatMap(({ group }) => (group === undefined ? [] : [group]))),
+  ...new Set(specs.map(({ group }) => group).filter(Predicate.isNotUndefined)),
 ];
 
 /**

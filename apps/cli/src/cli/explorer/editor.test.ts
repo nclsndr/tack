@@ -516,6 +516,18 @@ it.layer(LiveTestLayer)("explorer editor", (test) => {
     }).pipe(Effect.provideService(Git, fakeGit("/tmp", []))),
   );
 
+  test.effect("notes an attached resource its source no longer declares", () =>
+    Effect.gen(function* () {
+      const { fs, path, source, editorFor } = yield* workspace();
+      const { editor, handbook } = yield* editorFor({ _tag: "project", projectName: "demo" });
+      yield* editor.apply([{ kind: "attachment", address: handbook, attached: true }]);
+      yield* fs.remove(path.join(source, "knowledge"), { recursive: true });
+      const preview = yield* editor.preview([]);
+      expect(preview).toContain("Docs mounts:");
+      expect(preview.some((line) => line.startsWith("  note        docs-"))).toBe(true);
+    }).pipe(Effect.provideService(Git, fakeGit("/tmp", []))),
+  );
+
   test.effect("detaches docs and reports a mount it could not place", () =>
     Effect.gen(function* () {
       const { fs, path, project, options, editorFor } = yield* workspace();

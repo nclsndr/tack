@@ -110,7 +110,7 @@ export type SlotDoctorCheck<Id extends ExtensionId = ExtensionId> = {
 export type ExplorerResource = KindEntry & {
   readonly sourcePath: string;
   /** The reader configuration a docs entry declares. */
-  readonly readerConfig?: { readonly kind: "source"; readonly path: string };
+  readonly readerConfig?: { readonly kind: "source"; readonly path: string } | undefined;
 };
 
 /** One staged change of a project: a resource, and whether the project holds it afterwards. */

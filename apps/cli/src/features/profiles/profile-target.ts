@@ -22,8 +22,8 @@ type Project = State["data"]["projects"][number];
 /** What one extension's own settings of a project are called, when the project holds some. */
 // oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- The parameter ties a part to its own slice.
 const settingsHeldIn = <Id extends ExtensionId>(project: Project | undefined, id: Id) => {
-  const { holdsSettings, settings } = profileParts[id];
-  return settings !== undefined && holdsSettings(project?.extensions?.[id]) ? [settings] : [];
+  const { settings } = profileParts[id];
+  return settings?.held(project?.extensions?.[id]) === true ? [settings.label] : [];
 };
 
 /** Establishes the complete physical/intent boundary before any selection or payload write. */
