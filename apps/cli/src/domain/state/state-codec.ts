@@ -1,4 +1,4 @@
-import { Effect, Schema } from "effect";
+import { Effect, Predicate, Schema } from "effect";
 import { docsResourceIdentity } from "../docs/docs-schema.ts";
 import { resourceAddressIdentity } from "../sources/catalog-schema.ts";
 import {
@@ -51,13 +51,26 @@ const lenient = { onExcessProperty: "ignore" } as const;
 /** Validates a state document like {@link decodeState}, but skips fields the schema does not name. */
 const validateKnownFields = Schema.decodeUnknownEffect(PersistableStateSchema, lenient);
 
+/** Whether a document holds a field that an earlier release wrote in this format: project docs. */
+const holdsEarlierFields = Schema.is(
+  Schema.Struct({
+    data: Schema.Struct({
+      projects: Schema.Array(Schema.Unknown).check(
+        Schema.makeFilter((projects) =>
+          projects.some((project) => Predicate.hasProperty(project, "docs")),
+        ),
+      ),
+    }),
+  }),
+);
+
 /**
- * Whether a document that {@link decodeState} refuses holds only fields this release does not know:
- * every field it does know is valid, so a newer release most likely added the rest.
+ * Whether a newer release most likely wrote a document that {@link decodeState} refuses: every field
+ * this release knows is valid, and none of the rest is one an earlier release wrote.
  */
-export const failsOnlyOnExcessProperties = (input: unknown): Effect.Effect<boolean> =>
+export const likelyWrittenByNewer = (input: unknown): Effect.Effect<boolean> =>
   validateKnownFields(input).pipe(
-    Effect.as(true),
+    Effect.map(() => holdsEarlierFields(input) === false),
     Effect.orElseSucceed(() => false),
   );
 

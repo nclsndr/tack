@@ -239,6 +239,28 @@ it.layer(LiveTestLayer)("state", (stateIt) => {
           writtenByNewerTack: true,
         });
 
+        const withProject = yield* encodeState({
+          ...emptyState(),
+          data: {
+            ...emptyState().data,
+            projects: [
+              { name: "demo", gitCommonDirectory: "/app/.git", roots: ["/app"], removingRoots: [] },
+            ],
+          },
+        });
+        const [project] = withProject.data.projects;
+        yield* fileSystem.writeFileString(
+          statePath,
+          JSON.stringify({
+            ...withProject,
+            data: { ...withProject.data, projects: [{ ...project, docs: { attachments: [] } }] },
+          }),
+        );
+        const olderError = yield* Effect.flip(readState(options));
+
+        expect(olderError).toBeInstanceOf(StateCorruptError);
+        expect(olderError).not.toHaveProperty("writtenByNewerTack");
+
         yield* fileSystem.writeFileString(
           statePath,
           JSON.stringify({ ...JSON.parse(validState), extension: {}, data: null }),
