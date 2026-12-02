@@ -1,3 +1,4 @@
+import { syncFlagFields } from "@tackup/definitions";
 import { Schema } from "effect";
 import { AgentAdapterIdSchema, AgentCapabilitySchema } from "../agents/agent-adapter-schema.ts";
 import {
@@ -17,7 +18,7 @@ import { SourcesSkillReportSchema } from "../generated/sources-skill-schema.ts";
 const SyncOptionsSchema = Schema.Struct({
   adapters: Schema.optionalKey(Schema.Array(AgentAdapterIdSchema)),
   includeOptional: Schema.optionalKey(Schema.Literal(true)),
-  noDocs: Schema.optionalKey(Schema.Literal(true)),
+  ...syncFlagFields,
   requiredCapability: Schema.optionalKey(AgentCapabilitySchema),
   /** The source label or registration ID `--source` named, as the request gave it. */
   source: Schema.optionalKey(Schema.String),
@@ -34,7 +35,7 @@ export const SyncPlanSchema = Schema.Struct({
   }),
   mounts: Schema.Array(MountPlanSchema).annotate({
     description:
-      "The mount plan of each owner per project, such as docs mounts; empty when --no-docs left them out.",
+      "The mount plan of each owner per project, such as docs mounts; without those a flag of their owner left out.",
   }),
   /** The mounts of the synced projects whose removal is owed; absent when none is. */
   pendingRemovals: Schema.optionalKey(OwedRemovalsSchema),

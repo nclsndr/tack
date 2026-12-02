@@ -167,11 +167,10 @@ export const makeExplorerEditor = (options: {
   const run = <A, E>(effect: Effect.Effect<A, E, RouteServices>) =>
     Effect.provideContext(effect, context);
   // The same selection `tack sync --project <name>` or `tack sync --user` makes.
-  const syncOptions: ReconcileCommandOptions & { readonly noDocs: boolean } = {
+  const syncOptions: ReconcileCommandOptions = {
     apply: false,
     cwd: options.cwd,
     includeOptional: false,
-    noDocs: false,
     selector:
       namespace._tag === "user"
         ? { _tag: "user" }

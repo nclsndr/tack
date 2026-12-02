@@ -5,6 +5,8 @@ import {
   InvocationIssue,
   type Parsed,
   previewApply,
+  syncFlagEntries,
+  type SyncFlags,
 } from "@tackup/definitions";
 import { Effect } from "effect";
 import { Flag } from "effect/cli";
@@ -29,7 +31,6 @@ const planningFlags = {
   all: allFlag,
   includeOptional: booleanFlag("include-optional", "Include optional skill dependencies"),
   noAdapters: booleanFlag("no-adapters", "Plan without any adapter; cannot combine with --adapter"),
-  noDocs: booleanFlag("no-docs", "Omit project docs mounts"),
   source: optionalStringFlag(
     "source",
     "Plan only the links of this source label or registration ID",
@@ -42,6 +43,14 @@ const planningFlags = {
 const invalidFlag = (message: string) =>
   Effect.fail(new InvocationIssue({ code: "invalid-flag", message }));
 
+/** The flags the extensions of a set add, each under its key in the request. */
+const contributedFlags = (enabled: ReadonlySet<ExtensionId>) =>
+  Object.fromEntries(
+    syncFlagEntries.flatMap(([key, { owner, name, description }]) =>
+      enabled.has(owner) ? [[key, booleanFlag(name, description)] as const] : [],
+    ),
+  );
+
 const grammar = { ...planningFlags, ...previewApply } as const;
 
 /** Decodes one sync request from its parsed flags. */
@@ -53,16 +62,17 @@ const decodeSync = ({
   all,
   includeOptional,
   noAdapters,
-  noDocs,
   source,
   projectName,
   user,
-}: Parsed<typeof grammar>) =>
+  ...contributed
+}: Parsed<typeof grammar> & SyncFlags) =>
   Effect.gen(function* () {
     if (noAdapters === true && adapters.length > 0)
       return yield* invalidFlag("--no-adapters cannot be combined with --adapter.");
-    if (noAdapters && noDocs)
-      return yield* invalidFlag("--no-adapters cannot be combined with --no-docs.");
+    const given = syncFlagEntries.find(([key]) => contributed[key] === true);
+    if (noAdapters && given !== undefined)
+      return yield* invalidFlag(`--no-adapters cannot be combined with --${given[1].name}.`);
     const adapterOverride =
       noAdapters === true
         ? ([] satisfies ReadonlyArray<AgentAdapterId>)
@@ -77,7 +87,7 @@ const decodeSync = ({
       ...(adapterOverride === undefined ? {} : { adapterOverride }),
       ...(cwd === undefined ? {} : { cwd }),
       includeOptional,
-      noDocs,
+      ...contributed,
       ...(requiredCapability === undefined ? {} : { requiredCapability }),
       selector,
       ...(source === undefined ? {} : { source }),
@@ -109,21 +119,12 @@ export const sync = defineCommand({
   },
 });
 
-/** The flags an extension adds to `sync`, and the extension that owns each. */
-export const syncExtensionFlags: ReadonlyMap<string, ExtensionId> = new Map([
-  ["--no-docs", "docs"],
-]);
+/** The extension that owns a flag of `sync`, when one contributes it. */
+export const syncFlagOwner = (flag: string): ExtensionId | undefined =>
+  syncFlagEntries.find(([, { name }]) => `--${name}` === flag)?.[1].owner;
 
-/**
- * `sync` for the extensions enabled on this machine: `--no-docs`, the flag of docs, is in its
- * grammar, its help and completion only while docs is on.
- */
-export const syncFor = (enabled: ReadonlySet<ExtensionId>): AnyCommandSpec => {
-  if (enabled.has("docs")) return sync;
-  const { noDocs: _noDocs, ...shared } = grammar;
-  return defineCommand({
-    ...sync,
-    grammar: shared,
-    decode: (parsed) => decodeSync({ ...parsed, noDocs: false }),
-  });
-};
+/** `sync` for the extensions enabled on this machine, with the flags they contribute. */
+export const syncFor = (enabled: ReadonlySet<ExtensionId>): AnyCommandSpec => ({
+  ...sync,
+  grammar: { ...grammar, ...contributedFlags(enabled) },
+});

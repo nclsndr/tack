@@ -1,3 +1,4 @@
+import { everyOwnerLeftOut } from "@tackup/definitions";
 import { Effect, Schema } from "effect";
 import {
   AgentAdapterIdSchema,
@@ -76,7 +77,7 @@ const planEnablement = Effect.fnUntraced(function* (
       apply: true,
       cwd,
       includeOptional: false,
-      noDocs: true,
+      ...everyOwnerLeftOut,
       selector: { _tag: "all" },
     },
     yield* makeCommandSnapshot(enabling.state, snapshot),

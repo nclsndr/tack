@@ -34,12 +34,7 @@ const planTarget = (
   cwd: string,
   snapshot: CommandSnapshot,
   selector: Selector,
-) =>
-  planSync(
-    stateOptions,
-    { apply: true, cwd, includeOptional: false, noDocs: false, selector },
-    snapshot,
-  );
+) => planSync(stateOptions, { apply: true, cwd, includeOptional: false, selector }, snapshot);
 
 /** The links a target's sync plans. */
 const linksOf = (plan: SyncPlan): ReadonlyArray<PreparedReconciliation> =>

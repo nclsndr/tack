@@ -1,3 +1,4 @@
+import { ownersLeftOut, type SyncFlags } from "@tackup/definitions";
 import { Effect } from "effect";
 import {
   mountPendingRemovalsOf,
@@ -66,14 +67,15 @@ const mountsPendingOf = (
 /** Plans selected resources and attached docs against the supplied state without writing. */
 export const planSync = Effect.fnUntraced(function* (
   stateOptions: StateOptions,
-  options: ReconcileCommandOptions & { readonly noDocs: boolean },
+  options: ReconcileCommandOptions & SyncFlags,
   snapshot: CommandSnapshot,
 ) {
   const prepared = yield* prepareReconciliation(stateOptions, options, snapshot);
-  // `--no-docs` leaves out every mount: docs is the one extension that mounts.
-  const planners = options.noDocs
-    ? []
-    : yield* filledSlots(snapshot.state.data.enabledExtensions, "mountRequests");
+  const leftOut = ownersLeftOut(options);
+  const planners = yield* filledSlots(
+    snapshot.state.data.enabledExtensions?.filter((id) => leftOut.includes(id) === false),
+    "mountRequests",
+  );
   const mounts =
     planners.length === 0
       ? []
@@ -123,7 +125,7 @@ export const planSync = Effect.fnUntraced(function* (
 /** Plans selected resources and attached docs from one snapshot, then applies under one writer. */
 export const runSyncCommand = Effect.fn("reconciliation.runSyncCommand")(function* (
   stateOptions: StateOptions,
-  options: ReconcileCommandOptions & { readonly noDocs: boolean },
+  options: ReconcileCommandOptions & SyncFlags,
 ) {
   return yield* previewOrApply(stateOptions, {
     apply: options.apply,

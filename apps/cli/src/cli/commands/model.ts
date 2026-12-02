@@ -3,6 +3,7 @@ import {
   commandPathOf as pathOfTag,
   type InputOf,
   invocationErrorCodes,
+  type SyncFlags,
 } from "@tackup/definitions";
 import { Record, Schema } from "effect";
 import { NextCommandsSchema } from "../../domain/hints/next-commands.ts";
@@ -26,11 +27,10 @@ export class InvocationError extends Schema.TaggedError<InvocationError>()("Invo
 }) {}
 
 /** Planning inputs for selected links and attached project docs mounts. */
-export type ReconcilePlanningRequest = {
+export type ReconcilePlanningRequest = SyncFlags & {
   readonly adapterOverride?: ReadonlyArray<AgentAdapterId>;
   readonly cwd?: string;
   readonly includeOptional: boolean;
-  readonly noDocs: boolean;
   readonly requiredCapability?: AgentCapability;
   readonly selector: Selector;
   /** A source label or registration ID that limits the plan to that source's links and docs mounts. */

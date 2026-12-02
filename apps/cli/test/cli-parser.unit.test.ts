@@ -1449,9 +1449,9 @@ describe("a command of an extension that is off", () => {
           "--no-docs belongs to the docs extension, which is off on this machine. Run tack extension enable docs to use it.",
         next: [["tack", "extension", "enable", "docs"]],
       });
-      expect(yield* parseWithDocsOff(["sync", "--all"])).toMatchObject({
-        invocation: { _tag: "sync", noDocs: false },
-      });
+      const { invocation } = yield* parseWithDocsOff(["sync", "--all"]);
+      expect(invocation).toMatchObject({ _tag: "sync", includeOptional: false });
+      expect(invocation).not.toHaveProperty("noDocs");
     }),
   );
 

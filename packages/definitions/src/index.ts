@@ -103,3 +103,11 @@ export type {
 export { extensionDirectory, extensionsDirectory } from "./extension-folders.ts";
 export { publishedPackageName } from "./published-name.ts";
 export { profileParts } from "./profile-parts.ts";
+export {
+  everyOwnerLeftOut,
+  ownersLeftOut,
+  syncFlagEntries,
+  syncFlagFields,
+  syncFlags,
+  type SyncFlags,
+} from "./sync-flags.ts";

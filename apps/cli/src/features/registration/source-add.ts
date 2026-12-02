@@ -95,7 +95,6 @@ const deliveryOf = (cwd: string, sourceRegistrationId: string) => ({
   apply: false,
   cwd,
   includeOptional: false,
-  noDocs: false,
   selector: { _tag: "all" } as const,
   source: sourceRegistrationId,
 });

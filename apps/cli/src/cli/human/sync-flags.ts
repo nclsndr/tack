@@ -1,3 +1,4 @@
+import { syncFlagEntries } from "@tackup/definitions";
 import type { SyncOptions, SyncPlanSchema } from "../../domain/reconciliation/sync-schema.ts";
 
 /**
@@ -7,13 +8,19 @@ import type { SyncOptions, SyncPlanSchema } from "../../domain/reconciliation/sy
 export const syncFlagWords = (
   plan: Pick<typeof SyncPlanSchema.Type, "resources"> & { readonly options?: SyncOptions },
 ): ReadonlyArray<string> => {
-  const { adapters = [], includeOptional, noDocs, requiredCapability, source } = plan.options ?? {};
+  const {
+    adapters = [],
+    includeOptional,
+    requiredCapability,
+    source,
+    ...flags
+  } = plan.options ?? {};
   return [
     ...adapters.flatMap((adapter) => ["--adapter", adapter]),
     ...(requiredCapability === undefined ? [] : ["--require-capability", requiredCapability]),
     ...(includeOptional === true ? ["--include-optional"] : []),
     ...(plan.resources === null ? ["--no-adapters"] : []),
-    ...(noDocs === true ? ["--no-docs"] : []),
+    ...syncFlagEntries.flatMap(([key, { name }]) => (flags[key] === true ? [`--${name}`] : [])),
     ...(source === undefined ? [] : ["--source", source]),
   ];
 };

@@ -1,3 +1,4 @@
+import { syncFlagEntries, type SyncFlags } from "@tackup/definitions";
 import { Effect } from "effect";
 import { agentLinkFolders } from "../../domain/agents/agent-layout.ts";
 import { readInvocationSnapshot } from "../../features/snapshot/command-snapshot.ts";
@@ -12,13 +13,19 @@ import { sync as syncSpec } from "../commands/sync.ts";
 import { renderSync } from "../human/sync.ts";
 import { cwdOrCurrent, implement, onlyUserOrAllSelector } from "./route.ts";
 
+/** The flags of extensions a sync request gives. */
+const givenFlags = (request: SyncFlags): Pick<SyncOptions, keyof SyncFlags> =>
+  Object.fromEntries(
+    syncFlagEntries.flatMap(([key]) => (request[key] === true ? [[key, true]] : [])),
+  );
+
 /** The narrowing flags a sync request carries, or none when it gave no such flag. */
 const syncOptionsOf = (request: ReconcilePlanningRequest) => {
   const adapters = request.adapterOverride ?? [];
   const options = {
     ...(adapters.length === 0 ? {} : { adapters }),
     ...(request.includeOptional ? { includeOptional: true as const } : {}),
-    ...(request.noDocs ? { noDocs: true as const } : {}),
+    ...givenFlags(request),
     ...(request.requiredCapability === undefined
       ? {}
       : { requiredCapability: request.requiredCapability }),
@@ -77,7 +84,7 @@ const syncOf = (stateOptions: StateOptions, request: ReconcilePlanningRequest, a
         apply,
         cwd,
         includeOptional: request.includeOptional,
-        noDocs: request.noDocs,
+        ...givenFlags(request),
         ...(request.requiredCapability === undefined
           ? {}
           : { requiredCapability: request.requiredCapability }),
