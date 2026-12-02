@@ -6,11 +6,11 @@ The mechanics behind `tack profile apply`: what to verify before it, what each t
 
 For source-based use, required external sources must already be available and registered. Check does not fetch or register them. A content bundle supplies retained source projections and registers them locally before delivery, without original source access.
 
-Before application, verify an isolated context and every resolved destination, or list every root sharing the intent. Scratch HOME/state paths alone do not prove isolation. Existing selection includes explicit picks/exclusions, owned delivery records and empty/incomplete prior applies; computed defaults alone do not count. Force replaces that intent only and never bypasses isolation or foreign-content protection.
+Before application, verify an isolated context and every resolved destination, or list every root sharing the intent. Scratch HOME/state paths alone do not prove isolation. Existing selection includes explicit picks/exclusions, docs settings, mounts, owed removals and empty/incomplete prior applies; computed defaults and the links they made do not count. Force replaces that intent only and never bypasses isolation or foreign-content protection.
 
 ## Apply to a project
 
-Preview `tack profile apply SOURCE:PROFILE --project PROJECT --target-root /absolute/project`. Repeat `--target-root` for every registered root of that project. After reviewing the physical destinations, direct/required members, per-kind roles and additions/removals, repeat with `--apply`. A fresh target with only computed defaults needs no force. Existing picks, exclusions, owned deliveries, target recovery or a retained empty/incomplete apply require explicit `--force`. Foreign/changed entries stay protected and incomplete delivery remains visible.
+Preview `tack profile apply SOURCE:PROFILE --project PROJECT --target-root /absolute/project`. Repeat `--target-root` for every registered root of that project. After reviewing the physical destinations, direct/required members, per-kind roles and additions/removals, repeat with `--apply`. A fresh target with only computed defaults needs no force, and neither do the links they made. Existing picks, exclusions, docs settings, mounts, owed removals, target recovery or a retained empty/incomplete apply require explicit `--force`. Foreign/changed entries stay protected and incomplete delivery remains visible.
 
 ## Apply for the user
 

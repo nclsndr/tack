@@ -49,7 +49,7 @@ Before application, verify an isolated context and every resolved destination, o
 
 ## Apply from registered sources
 
-`tack profile` lists the declared profiles by their SOURCE:PROFILE. Preview `tack profile apply SOURCE:PROFILE --project PROJECT --target-root /absolute/project`, with one `--target-root` for every registered root of the project, or `--user --target-home /isolated/home` with a matching HOME and an explicit state directory inside that home. Review the destinations, members and additions and removals, then repeat with `--apply`. Existing picks, exclusions or owned deliveries need `--force`. A fixed context then refuses ordinary `pick` and `explore` edits with `profile-fixed-context`.
+`tack profile` lists the declared profiles by their SOURCE:PROFILE. Preview `tack profile apply SOURCE:PROFILE --project PROJECT --target-root /absolute/project`, with one `--target-root` for every registered root of the project, or `--user --target-home /isolated/home` with a matching HOME and an explicit state directory inside that home. Review the destinations, members and additions and removals, then repeat with `--apply`. Existing picks, exclusions, mounts or an earlier application need `--force`; the links of computed defaults do not. A fixed context then refuses ordinary `pick` and `explore` edits with `profile-fixed-context`.
 
 ## Copy between daily selection and profiles
 

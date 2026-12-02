@@ -261,37 +261,31 @@ it.layer(LiveTestLayer)("exact profile application", (test) => {
       ]);
     }),
   );
-  test.effect(
-    "owned ordinary defaults trigger replacement authorization, computed defaults alone do not",
-    () =>
-      Effect.gen(function* () {
-        const { fs, path, project, options, request, run } = yield* fixture;
-        yield* run(
-          runSyncCommand(options, {
-            apply: true,
-            cwd: project,
-            includeOptional: false,
-            noDocs: false,
-            selector: request.namespace,
-          }),
-        );
-        expect((yield* fs.readDirectory(path.join(project, ".agents/skills"))).sort()).toEqual([
-          "notes",
-          "style",
-          projectSourcesSkillName,
-        ]);
-        const before = yield* readState(options);
-        expect((yield* run(runProfileApply(options, request))).plan.refused).toBe(true);
-        expect(yield* readState(options)).toEqual(before);
-        expect(
-          (yield* run(runProfileApply(options, { ...request, force: true }))).plan.refused,
-        ).toBe(false);
-        expect((yield* fs.readDirectory(path.join(project, ".agents/skills"))).sort()).toEqual([
-          "review",
-          "style",
-          projectSourcesSkillName,
-        ]);
-      }),
+  test.effect("replaces the links its computed defaults made without force", () =>
+    Effect.gen(function* () {
+      const { fs, path, project, options, request, run } = yield* fixture;
+      yield* run(
+        runSyncCommand(options, {
+          apply: true,
+          cwd: project,
+          includeOptional: false,
+          noDocs: false,
+          selector: request.namespace,
+        }),
+      );
+      expect((yield* fs.readDirectory(path.join(project, ".agents/skills"))).sort()).toEqual([
+        "notes",
+        "style",
+        projectSourcesSkillName,
+      ]);
+      const { plan } = yield* run(runProfileApply(options, request));
+      expect(plan).toMatchObject({ refused: false, existing: [] });
+      expect((yield* fs.readDirectory(path.join(project, ".agents/skills"))).sort()).toEqual([
+        "review",
+        "style",
+        projectSourcesSkillName,
+      ]);
+    }),
   );
   test.effect("refuses physical adapter escapes and shared user state, even with force", () =>
     Effect.gen(function* () {

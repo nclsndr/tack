@@ -92,14 +92,19 @@ const observeProfileTarget = Effect.fnUntraced(function* (
   const docs = project?.extensions?.docs;
   const hasDocs =
     docs !== undefined && (docs.attachments.length > 0 || docs.destination !== undefined);
+  const hasApplication = profileApplicationFor(state, namespace) !== undefined;
+  // Without any of these, an agent link with no removal owed is one the computed defaults made, as
+  // `project add --apply` does, and defaults are not a selection.
+  const isExplicit = relevantJournal.length > 0 || hasChoices || hasDocs || hasApplication;
+  const hasLinks = relevantLinks.some(
+    (link) => isExplicit || link.removal !== undefined || link.delivery._tag === "mount",
+  );
   const existing = [
     ...(relevantJournal.length > 0 ? ["target recovery journal"] : []),
     ...(hasChoices ? ["saved picks or exclusions"] : []),
     ...(hasDocs ? ["explicit docs settings"] : []),
-    ...(relevantLinks.length > 0 ? ["owned delivery or pending removal records"] : []),
-    ...(profileApplicationFor(state, namespace) === undefined
-      ? []
-      : ["retained fixed application (including empty/incomplete intent)"]),
+    ...(hasLinks ? ["owned delivery or pending removal records"] : []),
+    ...(hasApplication ? ["retained fixed application (including empty/incomplete intent)"] : []),
   ];
   if (existing.length > 0 && request.force === false)
     findings.push({

@@ -142,7 +142,7 @@ export const applyOutput = [
   "",
   "Fixed profile agent-setup:reviewer · preview",
   "Target: ~/ci/app",
-  "Existing selection: owned delivery or pending removal records",
+  "Existing selection: none (computed defaults do not count)",
   "",
   "Direct members (7)",
   "  skill commit-message",
@@ -289,11 +289,11 @@ Commit the profile and the `tack.yaml`, and push them, as for any change to the 
 
 `tack profile apply` previews the profile's exact list at one explicit target. Here the project
 `ci` is a separate clone of the repository at `~/ci/app`, registered with
-`tack project add ci --apply`, which links the project's default skills. The links that registering
-made count as an existing selection, which `--force` replaces with the profile's list:
+`tack project add ci --apply`, which links the project's default skills. Defaults are not a
+selection, so the profile's list replaces those links:
 
 <Terminal
-  commands={["tack profile apply agent-setup:reviewer --project ci --target-root ~/ci/app --force"]}
+  commands={["tack profile apply agent-setup:reviewer --project ci --target-root ~/ci/app"]}
   output={applyOutput}
 />
 
@@ -301,11 +301,11 @@ Claude Code and Codex take no commands, so the preview lists `ship` as skipped f
 Cursor only. Apply it:
 
 ```sh
-tack profile apply agent-setup:reviewer --project ci --target-root ~/ci/app --force --apply
+tack profile apply agent-setup:reviewer --project ci --target-root ~/ci/app --apply
 ```
 
-Repeat `--target-root` for every worktree of the project. A project that already has picks or
-links needs `--force` to replace them. From now on the project's set is fixed: a pick is refused,
+Repeat `--target-root` for every worktree of the project. A project that already has picks, docs
+or another profile needs `--force` to replace them. From now on the project's set is fixed: a pick is refused,
 a new skill in one of its sources does not reach it, and `tack status` and `tack doctor` name the
 profile.
 
