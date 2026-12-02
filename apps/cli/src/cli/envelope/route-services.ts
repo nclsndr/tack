@@ -1,3 +1,4 @@
+import type { DocsHost } from "@tackup/definitions";
 import type { FileSystem, Path, Scope, Stdio } from "effect";
 import type { Command } from "effect/cli";
 import type { SecureRandom } from "effect/crypto";
@@ -19,6 +20,7 @@ export type RouteServices =
   | Command.Environment
   | Compression
   | Destination
+  | DocsHost
   | ExecutionWorker
   | FileSystem.FileSystem
   | Git

@@ -1,6 +1,6 @@
 import type { ReaderEngineStartError } from "@tackup/definitions";
 import { Effect } from "effect";
-import type { DocsError } from "../../domain/docs/docs-schema.ts";
+import type { DocsError } from "../../features/docs/docs-error.ts";
 import type { HistoryNotFoundError } from "../../features/execution/execution.ts";
 import type { ExecutionError } from "../../services/execution-platform.ts";
 import type { ReaderSearchError } from "../../services/reader-corpus.ts";

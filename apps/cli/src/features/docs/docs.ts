@@ -1,54 +1,42 @@
 import {
+  type DocsCatalogView,
+  DocsDestinationSchema,
+  DocsHost,
   type DocsList,
   DocsMountStateSchema,
   type DocsProject,
-  type DocsTarget,
-} from "@tackup/definitions";
-import { requireDefaultSelection } from "../../domain/profiles/profile-application.ts";
-import { Effect, Path, Schema } from "effect";
-import { docsSettingsFor, withDocsSettings } from "../../domain/state/state-intent.ts";
-import { mutateState, type StateOptions } from "../../services/state-store.ts";
-import { type State } from "../../domain/state/state-schema.ts";
-import { makeCommandSnapshot, readInvocationSnapshot } from "../snapshot/command-snapshot.ts";
-import { observeDestination } from "../../services/destination.ts";
-import {
-  DocsError,
-  DocsDestinationSchema,
   DocsResourceReferenceSchema,
-  docsResourceIdentity,
-  type DocsResourceReference,
-  type DocsResourceRequest,
-} from "../../domain/docs/docs-schema.ts";
-import { mountLink, managedMountsOf, type MountAction } from "../../domain/links/mount-schema.ts";
+  type DocsStateReader,
+  type DocsTarget,
+  docsSliceOf,
+  type MountStatus,
+  type SourceResource,
+  type StateHandle,
+} from "@tackup/definitions";
+import { Effect, Path, Schema } from "effect";
+import { DocsError, sameDocsResource } from "./docs-error.ts";
 import {
   projectDocsInput,
-  resolveProjectDocsContextFromState,
+  resolveProjectDocsContextFrom,
   selectDocsProject,
   selectDocsProjectName,
+  settingsFor,
   type DocsSelector,
 } from "./docs-selection.ts";
 import {
   docsDestinationPath,
   findDocsEntry,
-  observeDocsSources,
+  inspectCatalog,
   resolveDocsResource,
-  type DocsSources,
 } from "./docs-resource.ts";
 import { docsMountRequests } from "./docs-links.ts";
-import { planRequestedMounts } from "../links/mount-requests.ts";
-import { checkDocsParents, classifyDestination } from "../links/link-delivery.ts";
-import type { Catalog } from "../../domain/sources/catalog-schema.ts";
-import { inspectCatalog, referenceFor } from "../sources/resource-reference.ts";
 import { ReaderCorpus } from "../../services/reader-corpus.ts";
 export { resolveProjectDocs } from "./docs-selection.ts";
 
-const settingsFor = (state: State, projectName: string): DocsProject =>
-  docsSettingsFor(state, projectName) ?? {
-    projectName,
-    attachments: [],
-  };
-const withSettings = withDocsSettings;
-const decodeResource = (resource: DocsResourceReference) =>
+/** A docs resource as an operator names it, optionally qualified by source label or ID. */
+export type DocsResourceRequest = { readonly reference: string };
+
+const decodeResource = (resource: SourceResource) =>
   Schema.decodeUnknownEffect(DocsResourceReferenceSchema)(resource).pipe(
     Effect.mapError(
       (error) => new DocsError({ code: "docs-resource-invalid", message: error.message }),
@@ -62,82 +50,88 @@ const decodeName = (name: string) =>
   );
 /** Validates the requested name, then resolves the request to one source-qualified identity. */
 const resolveRequest = Effect.fnUntraced(function* (
-  sources: DocsSources,
+  catalog: DocsCatalogView,
   request: DocsResourceRequest,
-  selector: DocsSelector,
 ) {
   yield* decodeName(request.reference.split(":").at(-1) ?? "");
-  return yield* decodeResource(yield* resolveDocsResource(sources, request, selector.cwd ?? "."));
+  return yield* decodeResource(yield* resolveDocsResource(catalog, request.reference));
 });
-const isAttached = (settings: DocsProject, resource: DocsResourceReference) =>
-  settings.attachments.some(
-    (entry) => docsResourceIdentity(entry) === docsResourceIdentity(resource),
-  );
+const isAttached = (settings: DocsProject, resource: SourceResource) =>
+  settings.attachments.some((entry) => sameDocsResource(entry, resource));
+
+/**
+ * Changes the docs settings of the project the selector names, after the fixed-profile refusal:
+ * `change` returns the new settings, which the host stores as the project's docs slice.
+ */
+const changeSettings = <E, R>(
+  state: StateHandle,
+  selector: DocsSelector,
+  change: (settings: DocsProject, reader: DocsStateReader) => Effect.Effect<DocsProject, E, R>,
+) =>
+  Effect.gen(function* () {
+    const host = yield* DocsHost;
+    return yield* host.mutate(state, (reader) =>
+      Effect.gen(function* () {
+        const projectName = yield* selectDocsProjectName(reader, selector);
+        yield* reader.refuseFixed(projectName);
+        const next = yield* change(settingsFor(reader, projectName), reader);
+        return { projectName, slice: docsSliceOf(next), value: next };
+      }),
+    );
+  });
 
 /** Attaches one catalog resource as local intent; materialization requires reconcile --apply. */
 export const attachDocs = Effect.fn("docs.attachDocs")(function* (
-  options: StateOptions,
+  state: StateHandle,
   selector: DocsSelector,
   request: DocsResourceRequest,
 ) {
-  return yield* mutateState(options, (state) =>
+  return yield* changeSettings(state, selector, (settings, reader) =>
     Effect.gen(function* () {
-      const projectName = yield* selectDocsProjectName(state, selector);
-      yield* requireDefaultSelection(state, { _tag: "project", projectName });
-      const sources = yield* observeDocsSources(yield* makeCommandSnapshot(state));
-      const resource = yield* resolveRequest(sources, request, selector);
-      if (findDocsEntry(sources.catalog, resource) === undefined)
+      const catalog = yield* reader.catalog;
+      const resource = yield* resolveRequest(catalog, request);
+      if (findDocsEntry(catalog, resource) === undefined)
         return yield* new DocsError({
           code: "docs-resource-unavailable",
           message: `Choose a healthy declared docs resource from ${inspectCatalog.join(" ")}.`,
           details: { resource },
           next: [inspectCatalog],
         });
-      const settings = settingsFor(state, projectName);
-      const next =
-        isAttached(settings, resource) === true
-          ? settings
-          : { ...settings, attachments: [...settings.attachments, resource] };
-      return { state: withSettings(state, next), value: next };
+      return isAttached(settings, resource) === true
+        ? settings
+        : { ...settings, attachments: [...settings.attachments, resource] };
     }),
   );
 });
 
 /** Removes attachment intent and its writing default while retaining link deletion authority. */
 export const detachDocs = Effect.fn("docs.detachDocs")(function* (
-  options: StateOptions,
+  state: StateHandle,
   selector: DocsSelector,
   request: DocsResourceRequest,
 ) {
-  return yield* mutateState(options, (state) =>
+  return yield* changeSettings(state, selector, (settings, reader) =>
     Effect.gen(function* () {
-      const projectName = yield* selectDocsProjectName(state, selector);
-      yield* requireDefaultSelection(state, { _tag: "project", projectName });
-      const decoded = yield* resolveRequest(
-        yield* observeDocsSources(yield* makeCommandSnapshot(state)),
-        request,
-        selector,
-      );
-      const settings = settingsFor(state, projectName);
-      const next = {
+      const decoded = yield* resolveRequest(yield* reader.catalog, request);
+      const next: DocsProject = {
         ...settings,
-        attachments: settings.attachments.filter(
-          (entry) => docsResourceIdentity(entry) !== docsResourceIdentity(decoded),
-        ),
+        attachments: settings.attachments.filter((entry) => !sameDocsResource(entry, decoded)),
       };
       if (
         next.defaultWritingResource !== undefined &&
-        docsResourceIdentity(next.defaultWritingResource) === docsResourceIdentity(decoded)
-      )
-        delete next.defaultWritingResource;
-      return { state: withSettings(state, next), value: next };
+        sameDocsResource(next.defaultWritingResource, decoded)
+      ) {
+        const { defaultWritingResource: _cleared, ...rest } = next;
+        return rest;
+      }
+      return next;
     }),
   );
 });
 
 /** Sets local destination or default-writing intent without writing project files. */
 export const configureDocs = Effect.fn("docs.configureDocs")(function* (
-  options: StateOptions,
+  state: StateHandle,
   selector: DocsSelector,
   changes: {
     readonly destination?: string;
@@ -151,31 +145,22 @@ export const configureDocs = Effect.fn("docs.configureDocs")(function* (
         (error) => new DocsError({ code: "docs-destination-invalid", message: error.message }),
       ),
     );
-  return yield* mutateState(options, (state) =>
+  return yield* changeSettings(state, selector, (settings, reader) =>
     Effect.gen(function* () {
-      const projectName = yield* selectDocsProjectName(state, selector);
-      yield* requireDefaultSelection(state, { _tag: "project", projectName });
-      const settings = settingsFor(state, projectName);
-      const next = {
-        ...settings,
+      const { defaultWritingResource: _cleared, ...rest } = settings;
+      const next: DocsProject = {
+        ...(changes.clearDefault === true ? rest : settings),
         ...(changes.destination === undefined ? {} : { destination: changes.destination }),
       };
-      if (changes.clearDefault === true) delete next.defaultWritingResource;
-      if (changes.defaultWritingResource !== undefined) {
-        const resource = yield* resolveRequest(
-          yield* observeDocsSources(yield* makeCommandSnapshot(state)),
-          changes.defaultWritingResource,
-          selector,
-        );
-        if (isAttached(settings, resource) === false)
-          return yield* new DocsError({
-            code: "docs-default-not-attached",
-            message: "Attach the writing resource before selecting it as the default.",
-            details: { resource },
-          });
-        next.defaultWritingResource = resource;
-      }
-      return { state: withSettings(state, next), value: next };
+      if (changes.defaultWritingResource === undefined) return next;
+      const resource = yield* resolveRequest(yield* reader.catalog, changes.defaultWritingResource);
+      if (isAttached(settings, resource) === false)
+        return yield* new DocsError({
+          code: "docs-default-not-attached",
+          message: "Attach the writing resource before selecting it as the default.",
+          details: { resource },
+        });
+      return { ...next, defaultWritingResource: resource };
     }),
   );
 });
@@ -185,7 +170,7 @@ const mountState = {
   create: "unmounted",
   keep: "mounted",
   remove: "stale",
-} as const satisfies Record<MountAction["action"], typeof DocsMountStateSchema.Type>;
+} as const satisfies Record<MountStatus["action"], typeof DocsMountStateSchema.Type>;
 
 /**
  * Reports the whole docs picture of one project: its attachments, how each is mounted, and the
@@ -194,32 +179,26 @@ const mountState = {
  * healthy siblings stay counted.
  */
 export const inspectDocs = Effect.fn("docs.inspectDocs")(function* (
-  options: StateOptions,
+  state: StateHandle,
   selector: DocsSelector,
 ) {
-  const snapshot = yield* readInvocationSnapshot(options);
-  const state = snapshot.state;
-  const catalog = yield* snapshot.catalog;
-  const { input, setup } = yield* resolveProjectDocsContextFromState(state, catalog, selector);
-  const { destination, defaultWritingResource } = settingsFor(state, input.project.name);
+  const reader = yield* (yield* DocsHost).read(state);
+  const catalog = yield* reader.catalog;
+  const { input, setup } = yield* resolveProjectDocsContextFrom(reader, catalog, selector);
+  const { destination, defaultWritingResource } = settingsFor(reader, input.project.name);
   const corpus = yield* (yield* ReaderCorpus).loadProject(input);
-  const plan = yield* planRequestedMounts(
-    state,
-    catalog,
-    { projectName: input.project.name },
-    "docs",
-    docsMountRequests,
-  );
+  const mounts = yield* reader.mountStatus(input.project.name, docsMountRequests);
   const docs: DocsList = {
     project: input.project,
     resources: input.resources,
     issues: corpus.issues,
     documents: corpus.documents.length,
-    mounts: plan.actions.map((action) => ({
-      resource: action.evidence.resource,
-      destinationPath: action.evidence.destinationPath,
-      state: mountState[action.action],
-      ...(action.action === "conflict" ? { message: action.message } : {}),
+    mounts: mounts.map((mount) => ({
+      // The public payload has always named the kind of each mounted resource.
+      resource: { kind: "docs", ...mount.resource },
+      destinationPath: mount.destinationPath,
+      state: mountState[mount.action],
+      ...(mount.message === undefined ? {} : { message: mount.message }),
     })),
     settings: {
       ...(destination === undefined ? {} : { destination }),
@@ -248,7 +227,7 @@ const mostConfigureHints = 3;
  * Explains an unresolved writing target with the exact command that fixes it: attaching a
  * resource, or choosing one of the attached resources as the default.
  */
-const defaultUnset = (settings: DocsProject, catalog: Catalog) => {
+const defaultUnset = (settings: DocsProject, catalog: DocsCatalogView) => {
   const project = settings.projectName;
   const configure = settings.attachments.map((resource) => [
     "tack",
@@ -257,7 +236,7 @@ const defaultUnset = (settings: DocsProject, catalog: Catalog) => {
     "--project",
     project,
     "--default",
-    referenceFor(catalog, { kind: "docs", ...resource }),
+    catalog.reference(resource),
   ]);
   return new DocsError({
     code: "docs-default-unset",
@@ -276,21 +255,20 @@ const defaultUnset = (settings: DocsProject, catalog: Catalog) => {
  * attachment when no default is set.
  */
 export const resolveDocsTarget = Effect.fn("docs.resolveDocsTarget")(function* (
-  options: StateOptions,
+  state: StateHandle,
   selector: DocsSelector & { readonly resource?: DocsResourceRequest },
 ) {
-  const snapshot = yield* readInvocationSnapshot(options);
-  const state = snapshot.state;
-  const { project, root } = yield* selectDocsProject(state, selector);
-  const settings = settingsFor(state, project.name);
-  const sources = yield* observeDocsSources(snapshot);
+  const reader = yield* (yield* DocsHost).read(state);
+  const { project, root } = yield* selectDocsProject(reader, selector);
+  const settings = settingsFor(reader, project.name);
+  const catalog = yield* reader.catalog;
   const [onlyAttachment, ...otherAttachments] = settings.attachments;
   const resource =
     selector.resource === undefined
       ? (settings.defaultWritingResource ??
         (otherAttachments.length === 0 ? onlyAttachment : undefined))
-      : yield* resolveRequest(sources, selector.resource, selector);
-  if (resource === undefined) return yield* defaultUnset(settings, sources.catalog);
+      : yield* resolveRequest(catalog, selector.resource);
+  if (resource === undefined) return yield* defaultUnset(settings, catalog);
   if (isAttached(settings, resource) === false)
     return yield* new DocsError({
       code: "docs-resource-not-attached",
@@ -298,27 +276,25 @@ export const resolveDocsTarget = Effect.fn("docs.resolveDocsTarget")(function* (
       details: { resource },
     });
   const destinationPath = docsDestinationPath(yield* Path.Path, root, settings, resource);
-  const evidence = managedMountsOf(state.data.links).find(
+  const evidence = reader.mounts.find(
     (entry) =>
-      entry.destinationPath === destinationPath &&
-      docsResourceIdentity(entry.resource) === docsResourceIdentity(resource),
+      entry.destinationPath === destinationPath && sameDocsResource(entry.resource, resource),
   );
-  const input = projectDocsInput(state, sources.catalog, project.name, root);
-  const current = input.resources.find(
-    (entry) => docsResourceIdentity(entry) === docsResourceIdentity(resource),
-  );
+  const input = projectDocsInput(reader, catalog, project.name, root);
+  const current = input.resources.find((entry) => sameDocsResource(entry, resource));
   if (evidence !== undefined)
-    yield* checkDocsParents(mountLink(evidence), false).pipe(
-      Effect.mapError(
-        (error) => new DocsError({ code: "docs-mount-unavailable", message: error.message }),
-      ),
-    );
-  const observation = yield* observeDestination(destinationPath);
+    yield* reader
+      .mountParents(evidence)
+      .pipe(
+        Effect.mapError(
+          (error) => new DocsError({ code: "docs-mount-unavailable", message: error.message }),
+        ),
+      );
   if (
     evidence === undefined ||
     current === undefined ||
     current.directoryPath !== evidence.sourceDirectoryPath ||
-    (yield* classifyDestination(observation, mountLink(evidence))) !== "linked"
+    (yield* reader.mountLinked(evidence)) === false
   )
     return yield* new DocsError({
       code: "docs-mount-unavailable",

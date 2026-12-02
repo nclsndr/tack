@@ -15,7 +15,7 @@ import {
   ChoiceProjectRemovingError,
   ChoiceUserLinkedError,
 } from "../src/features/choices/choice.ts";
-import { DocsError } from "../src/domain/docs/docs-schema.ts";
+import { DocsError } from "../src/features/docs/docs-error.ts";
 import { HistoryNotFoundError } from "../src/features/execution/execution.ts";
 import { ImportError } from "../src/features/imports/import-error.ts";
 import { ResourceReferenceError } from "../src/features/sources/resource-reference.ts";

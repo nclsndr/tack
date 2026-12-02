@@ -110,7 +110,7 @@ export class TargetSelectionError extends Schema.TaggedError<TargetSelectionErro
 const projectRootsFrom = (state: State) => state.data.projects;
 
 /** Returns the registered projects whose lifecycle is active. */
-export const activeProjects = (state: State): ReadonlyArray<ProjectRecord> =>
+const activeProjects = (state: State): ReadonlyArray<ProjectRecord> =>
   projectRootsFrom(state).filter((project) => projectLifecycle(project) === "active");
 
 /** Returns active and retained handoff roots for ownership checks. */

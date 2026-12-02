@@ -1,16 +1,15 @@
-import { type ReaderSearch } from "@tackup/definitions";
+import { type ReaderSearch, type StateHandle } from "@tackup/definitions";
 import { Effect } from "effect";
 import { searchDocuments, type ReaderSearchQuery } from "@tackup/reader/search-core";
 import { ReaderCorpus } from "../../services/reader-corpus.ts";
 import { resolveProjectDocsContext, type DocsSelector } from "../docs/docs-selection.ts";
-import type { StateOptions } from "../../services/state-store.ts";
 
 /** Searches the registered project's attached resources with shared completeness and provenance. */
 export const searchReader = Effect.fn("reader.searchReader")(function* (
-  options: StateOptions,
+  state: StateHandle,
   request: ReaderSearchQuery & DocsSelector,
 ) {
-  const { input, setup } = yield* resolveProjectDocsContext(options, request);
+  const { input, setup } = yield* resolveProjectDocsContext(state, request);
   const corpus = yield* (yield* ReaderCorpus).loadProject(input);
   const search: ReaderSearch = {
     project: input.project,

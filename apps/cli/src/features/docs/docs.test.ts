@@ -1,6 +1,7 @@
 import { resolveCatalogAt } from "#test/support/snapshot-helpers.ts";
 import { mutateStateFixture } from "#test/support/state-fixture.ts";
 import { allDocsSettings } from "../../domain/state/state-intent.ts";
+import { DocsError } from "./docs-error.ts";
 import { expect, it } from "@effect/vitest";
 import { chmodSync } from "node:fs";
 import { Effect, FileSystem, Path, Schema } from "effect";
@@ -589,7 +590,9 @@ it.layer(LiveTestLayer)("registered docs", (test) => {
               ]),
             },
           });
-          expect("details" in ambiguous ? ambiguous.details?.["candidates"] : []).toHaveLength(2);
+          expect(
+            ambiguous instanceof DocsError ? ambiguous.details?.["candidates"] : [],
+          ).toHaveLength(2);
           yield* attachDocs(options, demo, { reference: `second:${handbook.name}` });
           yield* configureDocs(options, demo, {
             defaultWritingResource: { reference: `second:${handbook.name}` },
@@ -761,6 +764,11 @@ it.layer(LiveTestLayer)("registered docs", (test) => {
           };
           yield* attachDocs(options, { projectName: "demo" }, docsRequest(resource));
           yield* syncDocsReport(options, { projectName: "demo", apply: true });
+          const mounted = { resource: { kind: "docs", ...resource }, state: "mounted" };
+          expect((yield* inspectDocs(options, { projectName: "demo" })).mounts).toMatchObject([
+            mounted,
+            mounted,
+          ]);
           yield* fs.writeFileString(
             path.join(source, "tack.yaml"),
             "version: 1\nname: source\ndocs:\n  - name: handbook\n    path: ../invalid\n",

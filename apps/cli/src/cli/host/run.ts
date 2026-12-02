@@ -12,6 +12,8 @@ import { hostStateOptions } from "./host-state-options.ts";
 import { readEnabledExtensions } from "./enabled-extensions.ts";
 import { EnabledExtensions } from "../commands/enabled-extensions.ts";
 import { InvocationSnapshot, makeSnapshotCell } from "../../features/snapshot/command-snapshot.ts";
+import { makeDocsHost } from "../../features/hosts/docs-host.ts";
+import { DocsHost } from "@tackup/definitions";
 import { loadReferenceIndex } from "../human/reference-index.ts";
 import { nextCommandsOf, renderHuman } from "../human/render.ts";
 import { withCheckoutHint } from "../../features/projects/checkout.ts";
@@ -270,6 +272,8 @@ export const runCli = Effect.fnUntraced(function* () {
       return undefined;
     }),
   ).pipe(
+    // The docs host answers from this run's services and snapshot, so each run makes its own.
+    Effect.provideServiceEffect(DocsHost, makeDocsHost),
     Effect.provideService(InvocationSnapshot, snapshotCell),
     Effect.provideService(EnabledExtensions, enabled),
   );

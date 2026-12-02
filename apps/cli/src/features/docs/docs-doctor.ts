@@ -1,12 +1,10 @@
+import { DocsHost, docsSettingsOf, type StateHandle } from "@tackup/definitions";
 import { Effect } from "effect";
 import type { DoctorCheck } from "../../domain/doctor/doctor-schema.ts";
-import { allDocsSettings } from "../../domain/state/state-intent.ts";
-import type { StatusReport } from "../../domain/status/status-schema.ts";
-import type { StateOptions } from "../../services/state-store.ts";
 import { plural, skippedCheck, sorted } from "../../domain/doctor/doctor-checks.ts";
 import type { NextCommand } from "../extensions/slot-contract.ts";
-import { readInvocationSnapshot } from "../snapshot/command-snapshot.ts";
 import { inspectDocs } from "./docs.ts";
+import { DocsError } from "./docs-error.ts";
 
 /**
  * Attached docs per project: resources or documents that fail to load and conflicting mounts fail
@@ -15,20 +13,23 @@ import { inspectDocs } from "./docs.ts";
  * its cause: an observation that did not happen is never reported as healthy.
  */
 export const docsCheck = Effect.fnUntraced(function* (
-  stateOptions: StateOptions,
-  status: StatusReport,
+  state: StateHandle,
+  status: { readonly projects: ReadonlyArray<{ readonly name: string }> },
   next: NextCommand,
 ) {
-  const { state } = yield* readInvocationSnapshot(stateOptions);
-  const attached = allDocsSettings(state).filter(
-    (settings) =>
+  const reader = yield* (yield* DocsHost).read(state);
+  const attached = reader.projects.flatMap((project) => {
+    const settings = docsSettingsOf(project.name, project.slice, project.fixed);
+    return settings !== undefined &&
       settings.attachments.length > 0 &&
-      status.projects.some((project) => project.name === settings.projectName),
-  );
+      status.projects.some((reported) => reported.name === project.name)
+      ? [settings]
+      : [];
+  });
   if (attached.length === 0)
     return skippedCheck("docs", "No docs resource is attached to a project.");
   const findings = yield* Effect.forEach(attached, ({ projectName }) =>
-    inspectDocs(stateOptions, { projectName }).pipe(
+    inspectDocs(state, { projectName }).pipe(
       Effect.map((docs) => ({
         projectName,
         unloadable: docs.issues.length > 0,
@@ -45,7 +46,7 @@ export const docsCheck = Effect.fnUntraced(function* (
           // Only the root-ineligible case belongs to the `projects` check; anything else did not
           // observe the docs, so it cannot be a pass.
           failure:
-            error._tag === "DocsError" && error.code === "docs-project-unavailable"
+            error instanceof DocsError && error.code === "docs-project-unavailable"
               ? undefined
               : error.message,
         }),

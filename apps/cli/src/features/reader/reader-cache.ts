@@ -1,6 +1,6 @@
 import { Effect, FileSystem, Option } from "effect";
 import { posixPath, sha256 } from "../../domain/identity/portable.ts";
-import { acquireExclusiveLock, processLockProtocol } from "../../services/exclusive-lock.ts";
+import { DocsHost } from "@tackup/definitions";
 
 /** The project checkout one reader session serves. */
 type ReaderCacheProject = { readonly name: string; readonly root: string };
@@ -28,16 +28,12 @@ export const holdReaderCache = Effect.fnUntraced(function* (
   project: ReaderCacheProject,
 ) {
   const fileSystem = yield* FileSystem.FileSystem;
+  const host = yield* DocsHost;
   const directory = readerCacheDirectory(stateDirectory, project);
   const held = yield* Effect.acquireRelease(
     fileSystem
       .makeDirectory(directory, { recursive: true, mode: 0o700 })
-      .pipe(
-        Effect.andThen(
-          acquireExclusiveLock(posixPath.join(directory, "session.lock"), processLockProtocol),
-        ),
-        Effect.option,
-      ),
+      .pipe(Effect.andThen(host.lock(posixPath.join(directory, "session.lock"))), Effect.option),
     (ownership) =>
       Option.isSome(ownership) ? ownership.value.release.pipe(Effect.ignore) : Effect.void,
   );

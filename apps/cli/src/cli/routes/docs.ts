@@ -12,7 +12,6 @@ import { lookUpDocsIcons } from "../../features/reader/icon-lookup.ts";
 import { holdReaderCache } from "../../features/reader/reader-cache.ts";
 import { searchReader } from "../../features/reader/search.ts";
 import { Reader } from "../../services/reader.ts";
-import { resolveStateDirectory } from "../../services/state-store.ts";
 import {
   docsAttach,
   docsConfigure,
@@ -22,6 +21,7 @@ import {
   docsSearch,
   docsServe,
   docsTarget,
+  DocsHost,
 } from "@tackup/definitions";
 import {
   appliedAs,
@@ -111,7 +111,7 @@ const serveCommand = implement(docsServe, {
         yield* requireReaderPayload();
         // Held before the reader starts, so it is released only once the reader has stopped.
         const cacheDirectory = yield* holdReaderCache(
-          yield* resolveStateDirectory(stateOptions),
+          yield* (yield* DocsHost).stateDirectory(stateOptions),
           project.project,
         );
         const reader = yield* Reader;

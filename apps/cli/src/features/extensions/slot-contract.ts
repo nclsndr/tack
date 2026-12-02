@@ -1,4 +1,7 @@
 import type {
+  DocsHost,
+  HostError,
+  StateHandle,
   ExtensionId,
   KindEntry,
   MountRequests,
@@ -14,15 +17,7 @@ import type { Destination } from "../../services/destination.ts";
 import type { RunHistory } from "../../services/execution-platform.ts";
 import type { ReaderCorpus } from "../../services/reader-corpus.ts";
 import type { Source } from "../sources/source.ts";
-import type {
-  StateConfigurationError,
-  StateCorruptError,
-  StateFormatUnsupportedError,
-  StateNotInitializedError,
-  StateOptions,
-  StateStorageError,
-  StateStore,
-} from "../../services/state-store.ts";
+import type { StateStore } from "../../services/state-store.ts";
 
 /**
  * A rule `tack check` runs on each Markdown page it finds, as an extension contributes it. It
@@ -69,16 +64,13 @@ export type ExtensionSlots<Id extends ExtensionId = ExtensionId> = {
   readonly checkRules?: ReadonlyArray<PageRule>;
   /** Doctor: the extension's checks, joined to the core's after its own; it reads the state. */
   readonly doctorChecks?: (
-    stateOptions: StateOptions,
+    state: StateHandle,
     status: StatusReport,
     next: NextCommand,
   ) => Effect.Effect<
     ReadonlyArray<DoctorCheck>,
-    | StateConfigurationError
-    | StateCorruptError
-    | StateFormatUnsupportedError
-    | StateNotInitializedError
-    | StateStorageError,
+    HostError,
+    | DocsHost
     | Destination
     | FileSystem.FileSystem
     | Path.Path

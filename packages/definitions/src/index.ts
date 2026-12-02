@@ -12,7 +12,7 @@ export {
 } from "./identity.ts";
 export * from "./docs-commands.ts";
 export * from "./docs-payloads.ts";
-export { docsSettingsOf } from "./docs-settings.ts";
+export { docsSettingsOf, docsSliceOf } from "./docs-settings.ts";
 export { ExtensionFailure, failureClassifications } from "./failure.ts";
 export * from "./grammar.ts";
 export * from "./scripts-commands.ts";
@@ -75,3 +75,14 @@ export {
 } from "./implementation.ts";
 export type * from "./view-kit.ts";
 export type * from "./slots.ts";
+export { DocsHost } from "./docs-host.ts";
+export type {
+  DocsCatalogView,
+  DocsEntryView,
+  DocsProjectView,
+  DocsStateReader,
+  HostError,
+  MountStatus,
+  RecordedMount,
+  StateHandle,
+} from "./docs-host.ts";

@@ -1,6 +1,6 @@
 import { Effect } from "effect";
 import { runDoctor } from "../../features/doctor/doctor.ts";
-import { HostConfigurationError } from "../envelope/errors.ts";
+import { asHostFailure, HostConfigurationError } from "../envelope/errors.ts";
 import { doctorOutcome } from "../envelope/outcomes.ts";
 import { doctor } from "../commands/doctor.ts";
 import { renderDoctor } from "../human/doctor.ts";
@@ -20,6 +20,8 @@ export const doctorCommand = implement(doctor, {
           code: "home-directory-unavailable",
           message: "The operator home directory is unavailable.",
         });
-      return doctorOutcome(yield* runDoctor(stateOptions, home));
+      return doctorOutcome(
+        yield* runDoctor(stateOptions, home).pipe(Effect.mapError(asHostFailure)),
+      );
     }),
 });

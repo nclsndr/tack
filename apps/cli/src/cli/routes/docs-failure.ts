@@ -1,6 +1,7 @@
-import { ExtensionFailure, type ReaderEngineStartError } from "@tackup/definitions";
+import { ExtensionFailure, type HostError, type ReaderEngineStartError } from "@tackup/definitions";
+import { asHostFailure, type HostFailure } from "../envelope/errors.ts";
 import { Effect, Match, Predicate, Schema } from "effect";
-import type { DocsError } from "../../domain/docs/docs-schema.ts";
+import type { DocsError } from "../../features/docs/docs-error.ts";
 import type { ReaderSearchError } from "../../services/reader-corpus.ts";
 
 /** Every failure of its own a docs command can end with. */
@@ -76,15 +77,13 @@ const docsFailure = (error: DocsRunError): ExtensionFailure =>
       }),
   });
 
-/** Ends a docs run with an {@link ExtensionFailure} in place of each failure docs owns. */
-export const withDocsFailures = <A, E, R>(
-  run: Effect.Effect<A, E, R>,
-): Effect.Effect<A, Exclude<E, DocsRunError> | ExtensionFailure, R> =>
+/**
+ * Ends a docs run with an {@link ExtensionFailure} in place of each failure docs owns, and passes
+ * on what its host raised as the core's own failure.
+ */
+export const withDocsFailures = <A, R>(
+  run: Effect.Effect<A, DocsRunError | HostError, R>,
+): Effect.Effect<A, HostFailure, R> =>
   run.pipe(
-    Effect.mapError((error) =>
-      isDocsRunError(error)
-        ? docsFailure(error)
-        : // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- The guard above removed every docs failure.
-          (error as Exclude<E, DocsRunError>),
-    ),
+    Effect.mapError((error) => (isDocsRunError(error) ? docsFailure(error) : asHostFailure(error))),
   );

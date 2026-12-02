@@ -1,31 +1,40 @@
-import { type DocsSetupGap } from "@tackup/definitions";
+import {
+  type DocsCatalogView,
+  DocsHost,
+  type DocsProject,
+  type DocsSetupGap,
+  type DocsStateReader,
+  docsSettingsOf,
+  type StateHandle,
+} from "@tackup/definitions";
 import { Effect, FileSystem } from "effect";
 import type {
   ReaderProjectInput,
   ReaderResource,
   ReaderResourceIssue,
 } from "@tackup/reader/search-core";
-import type { State } from "../../domain/state/state-schema.ts";
-import type { StateOptions } from "../../services/state-store.ts";
-import { readInvocationSnapshot } from "../snapshot/command-snapshot.ts";
-import { docsSettingsFor } from "../../domain/state/state-intent.ts";
-import {
-  activeProjects,
-  bareSelectionRefusal,
-  ProjectNotFoundError,
-  resolveContainingRoot,
-} from "../projects/project.ts";
-import type { Catalog } from "../../domain/sources/catalog-schema.ts";
-import { shortestReference } from "../sources/resource-reference.ts";
-import { DocsError } from "../../domain/docs/docs-schema.ts";
+import { DocsError } from "./docs-error.ts";
 import { findDocsEntry } from "./docs-resource.ts";
 
 export type DocsSelector = { readonly projectName?: string; readonly cwd?: string };
 
-const projectNotFound = (selector: DocsSelector, canonicalCwd: string) =>
-  selector.projectName === undefined
-    ? bareSelectionRefusal(["project"], canonicalCwd)
-    : new ProjectNotFoundError({ code: "project-not-found", projectName: selector.projectName });
+/** The project's docs settings, or none yet: an empty attachment list. */
+export const settingsFor = (reader: DocsStateReader, projectName: string): DocsProject => {
+  const project = reader.projects.find((entry) => entry.name === projectName);
+  return (
+    docsSettingsOf(projectName, project?.slice, project?.fixed) ?? { projectName, attachments: [] }
+  );
+};
+
+/** The deepest registered root that holds the selector's cwd, worded as a docs failure. */
+const containingRootOf = (reader: DocsStateReader, selector: DocsSelector) =>
+  reader
+    .containingRoot(selector.cwd ?? ".", selector.projectName)
+    .pipe(
+      Effect.mapError(
+        (error) => new DocsError({ code: "docs-project-unavailable", message: error.message }),
+      ),
+    );
 
 /**
  * Names the project a docs mutation changes. An explicit project wins and must be an active
@@ -33,53 +42,40 @@ const projectNotFound = (selector: DocsSelector, canonicalCwd: string) =>
  * root, as `docs` and `docs target` do. Mutations change only state, so no root is observed.
  */
 export const selectDocsProjectName = Effect.fnUntraced(function* (
-  state: State,
+  reader: DocsStateReader,
   selector: DocsSelector,
 ) {
   if (selector.projectName !== undefined) {
-    const registered = activeProjects(state).some(
-      (project) => project.name === selector.projectName,
+    const registered = reader.projects.some(
+      (project) => project.active === true && project.name === selector.projectName,
     );
     if (registered === false)
-      return yield* new ProjectNotFoundError({
-        code: "project-not-found",
-        projectName: selector.projectName,
-      });
+      return yield* Effect.fail(reader.projectNotFound(selector.projectName, ""));
     return selector.projectName;
   }
-  const { canonicalCwd, containing } = yield* resolveContainingRoot(
-    state,
-    selector.cwd ?? ".",
-  ).pipe(
-    Effect.mapError(
-      (error) => new DocsError({ code: "docs-project-unavailable", message: error.message }),
-    ),
-  );
-  if (containing === undefined) return yield* projectNotFound(selector, canonicalCwd);
+  const { canonicalCwd, containing } = yield* containingRootOf(reader, selector);
+  if (containing === undefined)
+    return yield* Effect.fail(reader.projectNotFound(undefined, canonicalCwd));
   return containing.projectName;
 });
+
 /**
  * Resolves only an active registered project and one of its canonical roots. Without an explicit
  * project, the cwd selects the project owning its deepest containing root, as target selection
  * does. With an explicit project, the cwd only chooses which of that project's roots to use.
  */
 export const selectDocsProject = Effect.fnUntraced(function* (
-  state: State,
+  reader: DocsStateReader,
   selector: DocsSelector,
 ) {
   const fs = yield* FileSystem.FileSystem;
-  const { canonicalCwd, containing } = yield* resolveContainingRoot(
-    state,
-    selector.cwd ?? ".",
-    selector.projectName === undefined ? {} : { projectName: selector.projectName },
-  ).pipe(
-    Effect.mapError(
-      (error) => new DocsError({ code: "docs-project-unavailable", message: error.message }),
-    ),
-  );
+  const { canonicalCwd, containing } = yield* containingRootOf(reader, selector);
   const projectName = selector.projectName ?? containing?.projectName;
-  const project = activeProjects(state).find((candidate) => candidate.name === projectName);
-  if (project === undefined) return yield* projectNotFound(selector, canonicalCwd);
+  const project = reader.projects.find(
+    (candidate) => candidate.active === true && candidate.name === projectName,
+  );
+  if (project === undefined)
+    return yield* Effect.fail(reader.projectNotFound(selector.projectName, canonicalCwd));
   const root = containing?.root ?? project.roots[0];
   if (root === undefined)
     return yield* new DocsError({
@@ -107,11 +103,11 @@ export const selectDocsProject = Effect.fnUntraced(function* (
  */
 const docsSetupGap = (
   input: ReaderProjectInput,
-  catalog: Pick<Catalog, "entries">,
+  catalog: DocsCatalogView,
 ): DocsSetupGap | undefined => {
   if (input.resources.length + input.issues.length > 0) return undefined;
   const project = input.project.name;
-  const candidate = catalog.entries.find((entry) => entry.address.kind === "docs");
+  const [candidate] = catalog.entries;
   if (candidate === undefined)
     return {
       code: "no-docs-attached",
@@ -121,42 +117,21 @@ const docsSetupGap = (
   return {
     code: "no-docs-attached",
     message: `Project ${project} has no attached docs, so there is nothing to search or serve. Attach one of the declared docs resources.`,
-    next: `tack docs attach ${shortestReference(catalog, candidate)} --project ${project}`,
+    next: `tack docs attach ${catalog.reference(candidate)} --project ${project}`,
   };
 };
 
-/** Resolves the project's attached resources and the catalog they were resolved against. */
-export const resolveProjectDocsContextFromState = Effect.fnUntraced(function* (
-  state: State,
-  catalog: Catalog,
-  selector: DocsSelector,
-) {
-  const { project, root } = yield* selectDocsProject(state, selector);
-  const input = projectDocsInput(state, catalog, project.name, root);
-  const setup = docsSetupGap(input, catalog);
-  return { input, ...(setup === undefined ? {} : { setup }) };
-});
-
-/** Resolves the project's attached resources through the existing source catalog. */
-const resolveProjectDocsFromState = Effect.fnUntraced(function* (
-  state: State,
-  catalog: Catalog,
-  selector: DocsSelector,
-) {
-  return (yield* resolveProjectDocsContextFromState(state, catalog, selector)).input;
-});
-
 /** Splits one selected project's attachments into healthy reader resources and issues. */
 export const projectDocsInput = (
-  state: State,
-  catalog: Catalog,
+  reader: DocsStateReader,
+  catalog: DocsCatalogView,
   projectName: string,
   root: string,
 ) => {
-  const settings = docsSettingsFor(state, projectName);
+  const settings = settingsFor(reader, projectName);
   const resources: ReaderResource[] = [];
   const issues: ReaderResourceIssue[] = [];
-  for (const resource of settings?.attachments ?? []) {
+  for (const resource of settings.attachments) {
     const entry = findDocsEntry(catalog, resource);
     if (entry !== undefined) {
       resources.push({
@@ -166,25 +141,22 @@ export const projectDocsInput = (
         readerConfig: entry.readerConfig,
       });
     } else {
-      const source = state.data.sources.find(
+      const source = reader.sources.find(
         (candidate) => candidate.id === resource.sourceRegistrationId,
       );
       const quarantine = catalog.quarantined.find(
         (item) =>
           item.sourceRegistrationId === resource.sourceRegistrationId &&
-          item.address?.kind === "docs" &&
-          item.address.name === resource.name,
+          item.name === resource.name,
       );
-      const unhealthy = catalog.unhealthySources.find(
-        (item) => item.registration.id === resource.sourceRegistrationId,
-      );
+      const unhealthy = catalog.unhealthySourceIds.includes(resource.sourceRegistrationId);
       issues.push({
         resource,
         sourcePath: source?.canonicalPath ?? "",
         code: quarantine?.code ?? "docs-resource-unavailable",
         message:
           quarantine?.message ??
-          (unhealthy === undefined
+          (unhealthy === false
             ? "The attached docs resource is no longer declared by its registered source."
             : "The registered source is unavailable."),
       });
@@ -194,30 +166,37 @@ export const projectDocsInput = (
     project: { name: projectName, root },
     resources,
     issues,
-    ...(settings?.defaultWritingResource === undefined
+    ...(settings.defaultWritingResource === undefined
       ? {}
       : { defaultWritingResource: settings.defaultWritingResource }),
   } satisfies ReaderProjectInput;
 };
 
-/** Resolves one registered reader input and its setup gap without changing state or links. */
-export const resolveProjectDocsContext = Effect.fnUntraced(function* (
-  options: StateOptions,
+/** Resolves the project's attached resources and the catalog they were resolved against. */
+export const resolveProjectDocsContextFrom = Effect.fnUntraced(function* (
+  reader: DocsStateReader,
+  catalog: DocsCatalogView,
   selector: DocsSelector,
 ) {
-  const snapshot = yield* readInvocationSnapshot(options);
-  return yield* resolveProjectDocsContextFromState(
-    snapshot.state,
-    yield* snapshot.catalog,
-    selector,
-  );
+  const { project, root } = yield* selectDocsProject(reader, selector);
+  const input = projectDocsInput(reader, catalog, project.name, root);
+  const setup = docsSetupGap(input, catalog);
+  return { input, ...(setup === undefined ? {} : { setup }) };
+});
+
+/** Resolves one registered reader input and its setup gap without changing state or links. */
+export const resolveProjectDocsContext = Effect.fnUntraced(function* (
+  state: StateHandle,
+  selector: DocsSelector,
+) {
+  const reader = yield* (yield* DocsHost).read(state);
+  return yield* resolveProjectDocsContextFrom(reader, yield* reader.catalog, selector);
 });
 
 /** Resolves one registered reader input without changing local state or links. */
 export const resolveProjectDocs = Effect.fn("docs.resolveProjectDocs")(function* (
-  options: StateOptions,
+  state: StateHandle,
   selector: DocsSelector,
 ) {
-  const snapshot = yield* readInvocationSnapshot(options);
-  return yield* resolveProjectDocsFromState(snapshot.state, yield* snapshot.catalog, selector);
+  return (yield* resolveProjectDocsContext(state, selector)).input;
 });

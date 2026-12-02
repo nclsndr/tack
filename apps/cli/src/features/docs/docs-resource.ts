@@ -1,21 +1,18 @@
-import { type DocsProject } from "@tackup/definitions";
-import { Effect, Path, Schema } from "effect";
-import type { CommandSnapshot } from "../snapshot/command-snapshot.ts";
-import { inspectCatalog, sourceQualifier } from "../sources/resource-reference.ts";
-import type { Catalog, DocsCatalogEntry } from "../../domain/sources/catalog-schema.ts";
 import {
+  type DocsCatalogView,
+  type DocsEntryView,
+  type DocsProject,
   SourceRegistrationIdSchema,
-  type SourceRegistration,
-} from "../../domain/sources/source-schema.ts";
-import {
-  DocsError,
-  docsResourceIdentity,
-  type DocsResourceReference,
-  type DocsResourceRequest,
-} from "../../domain/docs/docs-schema.ts";
+  type SourceResource,
+} from "@tackup/definitions";
+import { Effect, type Path, Schema } from "effect";
+import { DocsError, sameDocsResource } from "./docs-error.ts";
 
 /** The project-relative directory that holds docs mounts when none is configured. */
 const defaultDocsDestination = ".tack/docs";
+
+/** The command that lists the healthy catalog, which a docs error names as its fix. */
+export const inspectCatalog = ["tack", "catalog"];
 
 /** The project-relative directory that holds a project's docs mounts. */
 export const docsMountDirectory = (settings: Pick<DocsProject, "destination">) =>
@@ -26,63 +23,37 @@ export const docsDestinationPath = (
   path: Path.Path,
   root: string,
   settings: Pick<DocsProject, "destination">,
-  resource: DocsResourceReference,
+  resource: SourceResource,
 ) => path.join(root, docsMountDirectory(settings), resource.sourceRegistrationId, resource.name);
 
 /** Finds the healthy catalog entry for one source-qualified docs identity. */
 export const findDocsEntry = (
-  catalog: Pick<Catalog, "entries">,
-  resource: DocsResourceReference,
-): DocsCatalogEntry | undefined =>
-  catalog.entries.find(
-    (entry): entry is DocsCatalogEntry =>
-      entry.address.kind === "docs" &&
-      docsResourceIdentity({
-        ...entry.address,
-        sourceRegistrationId: entry.sourceRegistrationId,
-      }) === docsResourceIdentity(resource),
-  );
+  catalog: Pick<DocsCatalogView, "entries">,
+  resource: SourceResource,
+): DocsEntryView | undefined => catalog.entries.find((entry) => sameDocsResource(entry, resource));
 
-/** The registered sources and healthy catalog one docs operation resolves resources against. */
-export type DocsSources = {
-  readonly registrations: ReadonlyArray<SourceRegistration>;
-  readonly catalog: Catalog;
-};
-
-/** Reads the registered sources and catalog of one snapshot for one docs operation. */
-export const observeDocsSources = Effect.fnUntraced(function* (
-  snapshot: Pick<CommandSnapshot, "catalog" | "sourceInspections">,
-) {
-  const inspections = yield* snapshot.sourceInspections;
-  return {
-    registrations: inspections.map((inspection) => inspection.registration),
-    catalog: yield* snapshot.catalog,
-  } satisfies DocsSources;
-});
-
-const isRegistrationId = Schema.is(SourceRegistrationIdSchema);
+const isRegistrationIdOf = Schema.is(SourceRegistrationIdSchema);
 
 /**
  * Resolves a docs reference to a source-qualified identity without guessing on a clash.
  */
 export const resolveDocsResource = Effect.fnUntraced(function* (
-  sources: DocsSources,
-  request: DocsResourceRequest,
-  _cwd: string,
+  catalog: DocsCatalogView,
+  reference: string,
 ) {
-  const separator = request.reference.indexOf(":");
-  const prefix = separator < 0 ? undefined : request.reference.slice(0, separator);
-  const labels = sources.catalog.sources ?? [];
+  const separator = reference.indexOf(":");
+  const prefix = separator < 0 ? undefined : reference.slice(0, separator);
   const matchingLabels =
-    prefix === undefined ? [] : labels.filter((source) => source.label === prefix);
-  const name = prefix === undefined ? request.reference : request.reference.slice(separator + 1);
+    prefix === undefined ? [] : catalog.labels.filter((source) => source.label === prefix);
+  const name = prefix === undefined ? reference : reference.slice(separator + 1);
   if (matchingLabels.length > 1)
     return yield* new DocsError({
       code: "docs-source-label-ambiguous",
-      message: `Source label ${String(prefix)} matches several registrations: ${matchingLabels.map((source) => source.registration.id).join(", ")}. Use a registration ID.`,
-      details: { candidates: matchingLabels.map((source) => source.registration.id) },
+      message: `Source label ${String(prefix)} matches several registrations: ${matchingLabels.map((source) => source.sourceRegistrationId).join(", ")}. Use a registration ID.`,
+      details: { candidates: matchingLabels.map((source) => source.sourceRegistrationId) },
     });
-  if (prefix !== undefined && !isRegistrationId(prefix) && matchingLabels.length === 0)
+  const isRegistrationId = prefix !== undefined && isRegistrationIdOf(prefix);
+  if (prefix !== undefined && isRegistrationId === false && matchingLabels.length === 0)
     return yield* new DocsError({
       code: "docs-source-not-registered",
       message: `No registered source has label ${String(prefix)}. Run tack source list, then use a source label or registration ID.`,
@@ -91,14 +62,11 @@ export const resolveDocsResource = Effect.fnUntraced(function* (
   const sourceRegistrationId =
     prefix === undefined
       ? undefined
-      : isRegistrationId(prefix)
+      : isRegistrationId === true
         ? prefix
-        : matchingLabels[0]?.registration.id;
+        : matchingLabels[0]?.sourceRegistrationId;
   if (sourceRegistrationId !== undefined) return { sourceRegistrationId, name };
-  const candidates = sources.catalog.entries.filter(
-    (entry): entry is DocsCatalogEntry =>
-      entry.address.kind === "docs" && entry.address.name === name,
-  );
+  const candidates = catalog.entries.filter((entry) => entry.name === name);
   const [only, ...others] = candidates;
   if (only === undefined)
     return yield* new DocsError({
@@ -110,18 +78,15 @@ export const resolveDocsResource = Effect.fnUntraced(function* (
   if (others.length > 0)
     return yield* new DocsError({
       code: "docs-resource-ambiguous",
-      message: `${candidates.length} registered sources declare docs resource ${name}. Use ${candidates.map((entry) => `tack docs attach ${sourceQualifier(sources.catalog, entry.sourceRegistrationId)}:${name}`).join(" or ")}.`,
+      message: `${candidates.length} registered sources declare docs resource ${name}. Use ${candidates.map((entry) => `tack docs attach ${catalog.qualifier(entry.sourceRegistrationId)}:${name}`).join(" or ")}.`,
       details: {
         name,
         candidates: candidates.map((entry) => ({
-          name: entry.address.name,
+          name: entry.name,
           sourceRegistrationId: entry.sourceRegistrationId,
           sourcePath: entry.sourcePath,
         })),
       },
     });
-  return {
-    sourceRegistrationId: only.sourceRegistrationId,
-    name,
-  };
+  return { sourceRegistrationId: only.sourceRegistrationId, name };
 });

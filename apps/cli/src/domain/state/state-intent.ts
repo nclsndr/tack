@@ -1,6 +1,10 @@
-import { type DocsProject, docsSettingsOf, type ExtensionId } from "@tackup/definitions";
+import {
+  type DocsProject,
+  docsSettingsOf,
+  docsSliceOf,
+  type ExtensionId,
+} from "@tackup/definitions";
 import { resourceKinds } from "../resources/kinds.ts";
-import { docsResourceIdentity } from "../docs/docs-schema.ts";
 import type { Choice } from "../choices/choice-schema.ts";
 import type { State } from "./state-schema.ts";
 
@@ -48,33 +52,24 @@ export const allDocsSettings = (state: State): DocsProject[] =>
     return settings === undefined ? [] : [settings];
   });
 
-/** Updates one project's docs intent without a separate collection to retire later. */
-export const withDocsSettings = (state: State, settings: DocsProject): State => ({
+/** Stores one extension's slice on one project record. */
+export const withProjectSlice = <Id extends ExtensionId>(
+  state: State,
+  projectName: string,
+  id: Id,
+  slice: NonNullable<NonNullable<State["data"]["projects"][number]["extensions"]>[Id]>,
+): State => ({
   ...state,
   data: {
     ...state.data,
     projects: state.data.projects.map((project) =>
-      project.name === settings.projectName
-        ? {
-            ...project,
-            extensions: {
-              ...project.extensions,
-              docs: {
-                attachments: settings.attachments.map((resource) => ({
-                  ...resource,
-                  ...(settings.defaultWritingResource !== undefined &&
-                  docsResourceIdentity(resource) ===
-                    docsResourceIdentity(settings.defaultWritingResource)
-                    ? { writingDefault: true as const }
-                    : {}),
-                })),
-                ...(settings.destination === undefined
-                  ? {}
-                  : { destination: settings.destination }),
-              },
-            },
-          }
+      project.name === projectName
+        ? { ...project, extensions: { ...project.extensions, [id]: slice } }
         : project,
     ),
   },
 });
+
+/** Updates one project's docs intent without a separate collection to retire later. */
+export const withDocsSettings = (state: State, settings: DocsProject): State =>
+  withProjectSlice(state, settings.projectName, "docs", docsSliceOf(settings));

@@ -1,3 +1,4 @@
+import type { HostError } from "@tackup/definitions";
 import type { ExtensionFailure } from "@tackup/definitions";
 import { BundleError } from "../../domain/bundles/bundle-error.ts";
 import type { FixedProfileError } from "../../domain/profiles/profile-application.ts";
@@ -428,6 +429,14 @@ const ruleFor = <K extends HostFailure["_tag"]>(
 ): ErrorRule<Extract<HostFailure, { readonly _tag: K }>> => errorRegistry[tag];
 
 /** Maps one typed failure to its public outcome through {@link errorRegistry}. */
+/**
+ * A failure an extension passed on from its host, as the core's own: a host hands out only the
+ * core's failures, and {@link outcomeForError} redacts any tag it does not know.
+ */
+export const asHostFailure = (error: HostError): HostFailure =>
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Every host failure is one of the core's own, and an unknown tag still words as an internal failure.
+  error as HostFailure;
+
 export const outcomeForError = (error: HostFailure): PublicOutcome => {
   const tag = error._tag;
   // Typed failures always carry a registered tag; anything else stays a redacted internal failure.
