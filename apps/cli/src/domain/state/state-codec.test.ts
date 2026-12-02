@@ -117,7 +117,10 @@ it.effect("orders every collection canonically whatever order it arrives in", ()
   }),
 );
 
-it.effect("writes each extension slice in the extensions' order", () =>
+it.effect.each([
+  ["docs and scripts", { scripts: {}, docs: { attachments: [] } }, ["docs", "scripts"]],
+  ["scripts alone", { scripts: {} }, ["scripts"]],
+] as const)("writes a project's %s slices in the extensions' order", ([, slices, keys]) =>
   Effect.gen(function* () {
     const base = runtimeFixture({
       data: { projects: [{ name: "app", gitCommonDirectory: "/app/.git", roots: ["/app"] }] },
@@ -128,15 +131,12 @@ it.effect("writes each extension slice in the extensions' order", () =>
         ...base.data,
         enabledExtensions: ["docs", "scripts"],
         extensions: { scripts: {}, docs: {} },
-        projects: base.data.projects.map((project) => ({
-          ...project,
-          extensions: { scripts: {}, docs: {} },
-        })),
+        projects: base.data.projects.map((project) => ({ ...project, extensions: slices })),
       },
     };
     const document = yield* encodeState(state);
     expect(Object.keys(document.data.extensions ?? {})).toEqual(["docs", "scripts"]);
-    expect(Object.keys(document.data.projects[0]?.extensions ?? {})).toEqual(["docs", "scripts"]);
+    expect(Object.keys(document.data.projects[0]?.extensions ?? {})).toEqual(keys);
     expect(yield* encodeState(yield* decodeState(JSON.parse(JSON.stringify(document))))).toEqual(
       document,
     );

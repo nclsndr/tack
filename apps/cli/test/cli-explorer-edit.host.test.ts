@@ -599,7 +599,7 @@ it.layer(LiveTestLayer)("explore write sessions", (test) => {
           decision: "include",
         },
       ]);
-      expect(state.data.projects[0]?.docs?.attachments).toHaveLength(1);
+      expect(state.data.projects[0]?.extensions?.docs?.attachments).toHaveLength(1);
       expect(state.data.userChoices).toEqual([]);
       expect(yield* fs.exists(projectLink)).toBe(true);
       const mount =

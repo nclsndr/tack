@@ -203,7 +203,7 @@ it.layer(LiveTestLayer)("source and project removal", (removalIt) => {
           expect(after.data.sources.map((source) => source.id)).toEqual([toolsId]);
           expect(after.data.userChoices).toEqual([]);
           expect(after.data.projects[0]?.choices ?? []).toEqual([]);
-          expect(after.data.projects[0]?.docs?.attachments ?? []).toEqual([]);
+          expect(after.data.projects[0]?.extensions?.docs?.attachments ?? []).toEqual([]);
           expect(
             after.data.links.filter((record) => record.resource.sourceRegistrationId === brainId),
           ).toEqual([]);

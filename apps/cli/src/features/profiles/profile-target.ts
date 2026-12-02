@@ -89,9 +89,9 @@ const observeProfileTarget = Effect.fnUntraced(function* (
       : (project?.choices ?? []).some(
           (choice) => builtinIds.has(choice.address.sourceRegistrationId) === false,
         );
+  const docs = project?.extensions?.docs;
   const hasDocs =
-    project?.docs !== undefined &&
-    (project.docs.attachments.length > 0 || project.docs.destination !== undefined);
+    docs !== undefined && (docs.attachments.length > 0 || docs.destination !== undefined);
   const existing = [
     ...(relevantJournal.length > 0 ? ["target recovery journal"] : []),
     ...(hasChoices ? ["saved picks or exclusions"] : []),
@@ -172,7 +172,11 @@ export const withProfileApplication = (state: State, application: ProfileApplica
     userChoices: application.namespace._tag === "user" ? [] : state.data.userChoices,
     projects: state.data.projects.map((project) =>
       application.namespace._tag === "project" && project.name === application.namespace.projectName
-        ? { ...project, choices: [], docs: { attachments: [] } }
+        ? {
+            ...project,
+            choices: [],
+            extensions: { ...project.extensions, docs: { attachments: [] } },
+          }
         : project,
     ),
     profileApplications: [

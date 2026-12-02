@@ -91,7 +91,7 @@ it.layer(LiveTestLayer)("profile workflow agreements", (test) => {
             ],
           ).toBe("Failure");
           expect(yield* readState(f.options)).toEqual(before);
-          expect(before.data.projects[0]?.docs?.attachments ?? []).toEqual([]);
+          expect(before.data.projects[0]?.extensions?.docs?.attachments ?? []).toEqual([]);
         }),
     );
   }

@@ -393,7 +393,7 @@ it.layer(LiveTestLayer)("registered docs", (test) => {
           yield* fs.readFileString(path.join(root, "state", "state.json")),
         );
         expect(persisted.data.docsProjects).toBeUndefined();
-        expect(persisted.data.projects[0].docs.attachments).toEqual([resource]);
+        expect(persisted.data.projects[0].extensions.docs.attachments).toEqual([resource]);
         expect(docsEvidence(persisted)).toHaveLength(2);
         expect(
           docsEvidence(persisted).every(

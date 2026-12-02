@@ -2,7 +2,6 @@ import { ExtensionIdSchema, MachineSlicesSchema, ProjectSlicesSchema } from "@ta
 import { Result, Schema } from "effect";
 import { ProfileApplicationSchema } from "./profile-application-schema.ts";
 import { ChoiceDecisionSchema, choiceNamespaceIdentity } from "../choices/choice-schema.ts";
-import { DocsDestinationSchema, DocsResourceReferenceSchema } from "../docs/docs-schema.ts";
 import { ProjectPathSchema, ProjectRecordSchema } from "../projects/project-schema.ts";
 import { SelectableAddressSchema } from "../sources/catalog-schema.ts";
 import { SourceRegistrationSchema } from "../sources/source-schema.ts";
@@ -12,7 +11,6 @@ import {
   LinkRecordsSchema,
   physicalDestinationIdentity,
 } from "../links/link-record-schema.ts";
-import { docsResourceIdentity } from "../docs/docs-schema.ts";
 import { resourceAddressIdentity } from "../sources/catalog-schema.ts";
 import { stateFormat } from "./state-format.ts";
 import { sortedUnique } from "../identity/ordering.ts";
@@ -33,34 +31,11 @@ const ChoicesSchema = Schema.Array(StoredChoiceSchema).check(
   ),
 );
 
-const DocsAttachmentSchema = Schema.Struct({
-  ...DocsResourceReferenceSchema.fields,
-  writingDefault: Schema.optionalKey(Schema.Literal(true)),
-});
-
-const DocsSettingsSchema = Schema.Struct({
-  attachments: Schema.Array(DocsAttachmentSchema),
-  destination: Schema.optionalKey(DocsDestinationSchema),
-}).check(
-  Schema.makeFilter((settings) => {
-    const identities = settings.attachments.map((attachment) => docsResourceIdentity(attachment));
-    return [
-      ...(new Set(identities).size === identities.length
-        ? []
-        : ["Docs attachments must be unique."]),
-      ...(settings.attachments.filter((attachment) => attachment.writingDefault === true).length > 1
-        ? ["Docs settings can have at most one explicit writing default."]
-        : []),
-    ];
-  }),
-);
-
 const ProjectSchema = Schema.Struct({
   ...ProjectRecordSchema.fields,
   removingRoots: Schema.Array(ProjectPathSchema),
   choices: Schema.optionalKey(ChoicesSchema),
-  docs: Schema.optionalKey(DocsSettingsSchema),
-  /** The parts of the extensions' state slices that belong to this project. */
+  /** The parts of the extensions' state slices that belong to this project, such as docs settings. */
   extensions: Schema.optionalKey(ProjectSlicesSchema),
 }).check(
   Schema.makeFilter((project) => {

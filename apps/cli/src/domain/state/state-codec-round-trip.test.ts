@@ -286,12 +286,15 @@ const permute = (state: State, seed: number): State => {
       projects: shuffle(data.projects, seed + 1).map((project) => ({
         ...project,
         ...(project.choices === undefined ? {} : { choices: shuffle(project.choices, seed + 2) }),
-        ...(project.docs === undefined
+        ...(project.extensions?.docs === undefined
           ? {}
           : {
-              docs: {
-                ...project.docs,
-                attachments: shuffle(project.docs.attachments, seed + 5),
+              extensions: {
+                ...project.extensions,
+                docs: {
+                  ...project.extensions.docs,
+                  attachments: shuffle(project.extensions.docs.attachments, seed + 5),
+                },
               },
             }),
       })),
@@ -349,15 +352,18 @@ it.effect("keeps format 1 bytes when runtime docs property order changes", () =>
       data: {
         ...state.data,
         projects: (state.data.projects ?? []).map((project) =>
-          project.docs === undefined
+          project.extensions?.docs === undefined
             ? project
             : {
                 ...project,
-                docs: {
-                  ...(project.docs.destination === undefined
-                    ? {}
-                    : { destination: project.docs.destination }),
-                  attachments: project.docs.attachments,
+                extensions: {
+                  ...project.extensions,
+                  docs: {
+                    ...(project.extensions.docs.destination === undefined
+                      ? {}
+                      : { destination: project.extensions.docs.destination }),
+                    attachments: project.extensions.docs.attachments,
+                  },
                 },
               },
         ),
@@ -403,11 +409,19 @@ it.effect("pins the on-disk document of the combined fixture", () =>
       "journal",
     ]);
     expect(document.data.projects?.map((project) => Object.keys(project))).toEqual([
-      ["name", "gitCommonDirectory", "roots", "removingRoots", "choices", "docs"],
-      ["name", "gitCommonDirectory", "roots", "removingRoots", "removalIntent", "choices", "docs"],
+      ["name", "gitCommonDirectory", "roots", "removingRoots", "choices", "extensions"],
+      [
+        "name",
+        "gitCommonDirectory",
+        "roots",
+        "removingRoots",
+        "removalIntent",
+        "choices",
+        "extensions",
+      ],
       ["name", "gitCommonDirectory", "roots", "removingRoots"],
     ]);
-    expect(document.data.projects?.[0]?.docs).toEqual({
+    expect(document.data.projects?.[0]?.extensions?.docs).toEqual({
       attachments: [guide, { ...handbook, writingDefault: true }],
       destination: "manual/docs",
     });

@@ -26,9 +26,10 @@ export const docsSettingsFor = (state: State, projectName: string): DocsProject 
       application.namespace["_tag"] === "project" &&
       application.namespace.projectName === projectName,
   );
+  const docs = project.extensions?.docs;
   const attachments =
     fixed === undefined
-      ? project.docs?.attachments
+      ? docs?.attachments
       : fixed.inventory
           .filter((address) => address.kind === "docs")
           .map((address) => ({
@@ -36,16 +37,14 @@ export const docsSettingsFor = (state: State, projectName: string): DocsProject 
             sourceRegistrationId: address.sourceRegistrationId,
           }));
   if (attachments === undefined) return undefined;
-  const writing = project.docs?.attachments.find(
-    (attachment) => attachment.writingDefault === true,
-  );
+  const writing = docs?.attachments.find((attachment) => attachment.writingDefault === true);
   return {
     projectName,
     attachments: attachments.map(({ sourceRegistrationId, name }) => ({
       sourceRegistrationId,
       name,
     })),
-    ...(project.docs?.destination === undefined ? {} : { destination: project.docs?.destination }),
+    ...(docs?.destination === undefined ? {} : { destination: docs.destination }),
     ...(writing === undefined
       ? {}
       : {
@@ -73,16 +72,21 @@ export const withDocsSettings = (state: State, settings: DocsProject): State => 
       project.name === settings.projectName
         ? {
             ...project,
-            docs: {
-              attachments: settings.attachments.map((resource) => ({
-                ...resource,
-                ...(settings.defaultWritingResource !== undefined &&
-                docsResourceIdentity(resource) ===
-                  docsResourceIdentity(settings.defaultWritingResource)
-                  ? { writingDefault: true as const }
-                  : {}),
-              })),
-              ...(settings.destination === undefined ? {} : { destination: settings.destination }),
+            extensions: {
+              ...project.extensions,
+              docs: {
+                attachments: settings.attachments.map((resource) => ({
+                  ...resource,
+                  ...(settings.defaultWritingResource !== undefined &&
+                  docsResourceIdentity(resource) ===
+                    docsResourceIdentity(settings.defaultWritingResource)
+                    ? { writingDefault: true as const }
+                    : {}),
+                })),
+                ...(settings.destination === undefined
+                  ? {}
+                  : { destination: settings.destination }),
+              },
             },
           }
         : project,

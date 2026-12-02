@@ -232,7 +232,7 @@ it.layer(LiveTestLayer)("project registration and targeting", (projectIt) => {
                   decision: "exclude" as const,
                 },
               ],
-              docs: { attachments: [] },
+              extensions: { docs: { attachments: [] } },
             })),
           },
         }));

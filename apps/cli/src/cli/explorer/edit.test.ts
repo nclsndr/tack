@@ -60,13 +60,15 @@ describe("staged state", () => {
           gitCommonDirectory: "/home/me/demo/.git",
           roots: ["/home/me/demo"],
           removingRoots: [],
-          docs: { attachments: [{ ...docs("guide"), writingDefault: true }, docs("notes")] },
+          extensions: {
+            docs: { attachments: [{ ...docs("guide"), writingDefault: true }, docs("notes")] },
+          },
         },
       ],
     });
     const project = { _tag: "project", projectName: "demo" } as const;
     const attachments = (changes: Parameters<typeof stagedState>[2]) =>
-      stagedState(before, project, changes).data.projects[0]?.docs?.attachments;
+      stagedState(before, project, changes).data.projects[0]?.extensions?.docs?.attachments;
     expect(attachments([{ kind: "docs", resource: docs("notes"), attached: false }])).toEqual([
       { ...docs("guide"), writingDefault: true },
     ]);

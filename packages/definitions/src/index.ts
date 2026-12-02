@@ -1,4 +1,11 @@
 export {
+  DocsDestinationSchema,
+  type DocsProjectSlice,
+  DocsProjectSliceSchema,
+  DocsResourceReferenceSchema,
+} from "./docs-slice.ts";
+export { PortableNameSchema, SourceRegistrationIdSchema } from "./identity.ts";
+export {
   type ExtensionId,
   ExtensionIdSchema,
   extensionIds,

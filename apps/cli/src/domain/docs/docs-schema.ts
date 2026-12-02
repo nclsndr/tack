@@ -1,13 +1,11 @@
 import { Schema } from "effect";
 import { NextCommandsSchema } from "../hints/next-commands.ts";
 import { ProjectNameSchema } from "../projects/project-schema.ts";
-import { SkillNameSchema, resourceAddressIdentity } from "../sources/catalog-schema.ts";
-import { SourceRegistrationIdSchema } from "../sources/source-schema.ts";
+import { resourceAddressIdentity } from "../sources/catalog-schema.ts";
 
-export const DocsResourceReferenceSchema = Schema.Struct({
-  sourceRegistrationId: SourceRegistrationIdSchema,
-  name: SkillNameSchema,
-});
+/** One docs resource by source and name, as the docs slice of state stores it. */
+export { DocsResourceReferenceSchema } from "@tackup/definitions";
+import { DocsDestinationSchema, DocsResourceReferenceSchema } from "@tackup/definitions";
 export type DocsResourceReference = typeof DocsResourceReferenceSchema.Type;
 /**
  * A docs resource as an operator names it, optionally qualified by source label or ID.
@@ -18,16 +16,8 @@ export type DocsResourceRequest = {
 /** Compares docs identities without conflating resources from different sources. */
 export const docsResourceIdentity = (resource: DocsResourceReference): string =>
   resourceAddressIdentity({ ...resource, kind: "docs" });
-export const DocsDestinationSchema = Schema.String.check(
-  Schema.makeFilter((value) =>
-    value.length > 0 &&
-    value.startsWith("/") === false &&
-    value.includes("\\") === false &&
-    value.split("/").every((part) => part.length > 0 && part !== "." && part !== "..")
-      ? []
-      : ["Docs destination must be a relative path inside each project root."],
-  ),
-);
+/** The folder, relative to each project root, that docs mount under. */
+export { DocsDestinationSchema } from "@tackup/definitions";
 export const DocsProjectSchema = Schema.Struct({
   projectName: ProjectNameSchema,
   attachments: Schema.Array(DocsResourceReferenceSchema),

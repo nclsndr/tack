@@ -6,8 +6,9 @@ import { Yaml } from "../runtime-neutral.ts";
 /** The one source declaration version Tack reads and writes. */
 export const sourceDeclarationVersion = 1 as const;
 
-/** The identity Tack gives one registration: a version-4 UUID. */
-export const SourceRegistrationIdSchema = Schema.String.check(Schema.isUUID(4));
+/** The identity Tack gives one registration, shared with the extensions. */
+export { SourceRegistrationIdSchema } from "@tackup/definitions";
+import { SourceRegistrationIdSchema } from "@tackup/definitions";
 
 /** A human-facing label that cannot be confused with a registration ID. */
 export const SourceLabelSchema = PortableNameSchema.check(

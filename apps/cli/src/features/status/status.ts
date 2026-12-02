@@ -1,3 +1,4 @@
+import type { DocsProjectSlice } from "@tackup/definitions";
 import { profileDelivery } from "../../domain/profiles/profile-delivery.ts";
 import { resolveContextSelection } from "../../domain/profiles/profile-application.ts";
 import { pendingRemovalsOf } from "../../domain/links/link-record-schema.ts";
@@ -150,7 +151,7 @@ const statusRoot = (
 
 const statusProject = Effect.fnUntraced(function* (
   inspection: ProjectInspection,
-  docs: State["data"]["projects"][number]["docs"],
+  docs: DocsProjectSlice | undefined,
 ): Effect.fn.Return<StatusProject, never, FileSystem.FileSystem | Path.Path> {
   const lifecycle = projectLifecycle(inspection.project);
   const activeRoots = inspection.roots.map((root) => statusRoot(root, "active"));
@@ -643,7 +644,8 @@ export const statusFromSnapshot = Effect.fn("status.statusFromSnapshot")(functio
   const projects = yield* Effect.forEach(scopedInspections, (inspection) =>
     statusProject(
       inspection,
-      state.data.projects.find((project) => project.name === inspection.project.name)?.docs,
+      state.data.projects.find((project) => project.name === inspection.project.name)?.extensions
+        ?.docs,
     ),
   );
   const scopedProjectRecords = state.data.projects

@@ -7,6 +7,7 @@ import {
   type LinkRecord,
 } from "../links/link-record-schema.ts";
 import { compareCodeUnits } from "../identity/ordering.ts";
+import { readLegacyDocsSettings } from "./legacy-docs-settings.ts";
 import { readLegacyLinks } from "./legacy-links.ts";
 import { StateSchema, type State } from "./state-schema.ts";
 
@@ -57,14 +58,14 @@ const validateKnownFields = Schema.decodeUnknownEffect(PersistableStateSchema, l
  * every field it does know is valid, so a newer release most likely added the rest.
  */
 export const failsOnlyOnExcessProperties = (input: unknown): Effect.Effect<boolean> =>
-  validateKnownFields(readLegacyLinks(input)).pipe(
+  validateKnownFields(readLegacyDocsSettings(readLegacyLinks(input))).pipe(
     Effect.as(true),
     Effect.orElseSucceed(() => false),
   );
 
 /** Decodes the state document of the current format. */
 export const decodeState = (input: unknown): Effect.Effect<State, Schema.SchemaError> =>
-  validatePersistableState(readLegacyLinks(input));
+  validatePersistableState(readLegacyDocsSettings(readLegacyLinks(input)));
 
 /** The link record as the document spells it, with the identity fields before the obligation. */
 const linkRecordOf = (record: LinkRecord): LinkRecord => ({
@@ -77,6 +78,24 @@ const linkRecordOf = (record: LinkRecord): LinkRecord => ({
   ...(record.removal === undefined ? {} : { removal: record.removal }),
   ...(record.pendingOnly === true ? { pendingOnly: true as const } : {}),
 });
+
+type ProjectSlices = NonNullable<State["data"]["projects"][number]["extensions"]>;
+
+/** A project's extension slices with the docs attachments in canonical order. */
+const canonicalProjectSlices = (slices: ProjectSlices): ProjectSlices =>
+  slices.docs === undefined
+    ? slices
+    : {
+        ...slices,
+        docs: {
+          attachments: byKey(slices.docs.attachments, (attachment) =>
+            docsResourceIdentity(attachment),
+          ),
+          ...(slices.docs.destination === undefined
+            ? {}
+            : { destination: slices.docs.destination }),
+        },
+      };
 
 /**
  * Validates and canonically orders the state document for stable, readable bytes. `format` is the
@@ -109,19 +128,9 @@ export const encodeState = (input: State): Effect.Effect<State, Schema.SchemaErr
                   resourceAddressIdentity(choice.address),
                 ),
               }),
-          ...(project.docs === undefined
+          ...(project.extensions === undefined
             ? {}
-            : {
-                docs: {
-                  attachments: byKey(project.docs.attachments, (attachment) =>
-                    docsResourceIdentity(attachment),
-                  ),
-                  ...(project.docs.destination === undefined
-                    ? {}
-                    : { destination: project.docs.destination }),
-                },
-              }),
-          ...(project.extensions === undefined ? {} : { extensions: project.extensions }),
+            : { extensions: canonicalProjectSlices(project.extensions) }),
         })),
         userChoices: byKey(state.data.userChoices, (choice) =>
           resourceAddressIdentity(choice.address),

@@ -81,7 +81,7 @@ it("starts from an empty directory and writes one format 1 file that status read
       decision: "include",
     },
   ]);
-  expect(document.data.projects[0].docs.attachments).toEqual([
+  expect(document.data.projects[0].extensions.docs.attachments).toEqual([
     expect.objectContaining({ name: "handbook" }),
   ]);
   expect(document.data).not.toHaveProperty("docsManagedLinks");

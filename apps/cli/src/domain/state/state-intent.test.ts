@@ -14,9 +14,11 @@ const state: State = {
         name: "demo",
         roots: ["/work/demo"],
         removingRoots: [],
-        docs: {
-          attachments: [{ sourceRegistrationId: source, name: "guide", writingDefault: true }],
-          destination: "docs/shared",
+        extensions: {
+          docs: {
+            attachments: [{ sourceRegistrationId: source, name: "guide", writingDefault: true }],
+            destination: "docs/shared",
+          },
         },
       },
       {

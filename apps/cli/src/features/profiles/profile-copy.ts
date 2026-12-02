@@ -190,7 +190,7 @@ export const collectProfileInput = Effect.fnUntraced(function* (
       });
     const addresses: ResourceAddress[] = [
       ...selectedDependencyAddresses(selected.resolution),
-      ...(project?.docs?.attachments ?? []).map((resource) => ({
+      ...(project?.extensions?.docs?.attachments ?? []).map((resource) => ({
         ...resource,
         kind: "docs" as const,
       })),

@@ -251,14 +251,17 @@ it.layer(LiveTestLayer)("combined sync", (test) => {
           ...state.data,
           projects: state.data.projects.map((entry) => ({
             ...entry,
-            ...(entry.docs === undefined
+            ...(entry.extensions?.docs === undefined
               ? {}
               : {
-                  docs: {
-                    ...entry.docs,
-                    attachments: entry.docs.attachments.filter(
-                      (attachment) => attachment.sourceRegistrationId !== firstId,
-                    ),
+                  extensions: {
+                    ...entry.extensions,
+                    docs: {
+                      ...entry.extensions.docs,
+                      attachments: entry.extensions.docs.attachments.filter(
+                        (attachment) => attachment.sourceRegistrationId !== firstId,
+                      ),
+                    },
                   },
                 }),
             choices: [

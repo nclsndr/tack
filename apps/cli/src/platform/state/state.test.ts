@@ -484,7 +484,7 @@ it.layer(LiveTestLayer)("state", (stateIt) => {
             removal: { cause: "reset" },
           });
           expect(encoded.data.journal[0]).toMatchObject({ _tag: "remove" });
-          expect(encoded.data.projects[0].docs.attachments[0]).toMatchObject({
+          expect(encoded.data.projects[0].extensions.docs.attachments[0]).toMatchObject({
             writingDefault: true,
           });
           const beforeRead = yield* fileSystem.readFileString(statePath);

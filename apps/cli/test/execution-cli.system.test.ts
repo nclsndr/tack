@@ -852,7 +852,7 @@ it("round-trips normalized ownership across CLI restarts, roots, adapters, docs,
     expect(installed.data.links.every((link) => link.removal === undefined)).toBe(true);
     expect(installed.data.projects?.[0]).toMatchObject({
       choices: [{ address: { kind: "skill", name: "review" }, decision: "include" }],
-      docs: { attachments: [{ ...resource, writingDefault: true }] },
+      extensions: { docs: { attachments: [{ ...resource, writingDefault: true }] } },
     });
     expect(docsLinks(installed.data.links)).toHaveLength(2);
     expect(JSON.stringify(installed)).not.toContain('"docsManagedLinks"');

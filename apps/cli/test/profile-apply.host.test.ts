@@ -64,7 +64,7 @@ it.layer(LiveTestLayer)("exact profile application", (test) => {
           ...state.data,
           projects: state.data.projects.map((entry) => ({
             ...entry,
-            docs: { attachments: [], destination: "handbook" },
+            extensions: { docs: { attachments: [], destination: "handbook" } },
           })),
         },
       }));

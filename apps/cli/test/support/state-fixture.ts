@@ -147,17 +147,22 @@ export const runtimeFixture = (fixture: FlatFixture): State => {
       ...(settings === undefined
         ? {}
         : {
-            docs: {
-              attachments: settings.attachments.map((resource) => ({
-                ...resource,
-                ...(settings.defaultWritingResource !== undefined &&
-                resource.sourceRegistrationId ===
-                  settings.defaultWritingResource.sourceRegistrationId &&
-                resource.name === settings.defaultWritingResource.name
-                  ? { writingDefault: true as const }
-                  : {}),
-              })),
-              ...(settings.destination === undefined ? {} : { destination: settings.destination }),
+            extensions: {
+              ...project.extensions,
+              docs: {
+                attachments: settings.attachments.map((resource) => ({
+                  ...resource,
+                  ...(settings.defaultWritingResource !== undefined &&
+                  resource.sourceRegistrationId ===
+                    settings.defaultWritingResource.sourceRegistrationId &&
+                  resource.name === settings.defaultWritingResource.name
+                    ? { writingDefault: true as const }
+                    : {}),
+                })),
+                ...(settings.destination === undefined
+                  ? {}
+                  : { destination: settings.destination }),
+              },
             },
           }),
     };

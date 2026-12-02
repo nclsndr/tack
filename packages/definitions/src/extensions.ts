@@ -1,4 +1,5 @@
 import { Schema } from "effect";
+import { DocsProjectSliceSchema } from "./docs-slice.ts";
 
 /** The first-party extensions Tack knows when it is built: a closed list. */
 export const extensionIds = ["docs", "scripts"] as const;
@@ -44,7 +45,7 @@ export const extensionManifests = {
  * with its project. While the extension is off, nothing else changes them.
  */
 const extensionSlices = {
-  docs: { machine: Schema.Struct({}), project: Schema.Struct({}) },
+  docs: { machine: Schema.Struct({}), project: DocsProjectSliceSchema },
   scripts: { machine: Schema.Struct({}), project: Schema.Struct({}) },
 } as const;
 

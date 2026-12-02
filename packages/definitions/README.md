@@ -21,7 +21,9 @@ It holds:
 | ----------------------- | ------------------------------------------------------------------ |
 | `src/command.ts`        | Specs, write reach and modes, help groups and rows, `previewApply` |
 | `src/implementation.ts` | The implementation contract and `implementFor`                     |
-| `src/extensions.ts`     | The extension list                                                 |
+| `src/extensions.ts`     | The extension list, its manifests and state slices                 |
+| `src/docs-slice.ts`     | The docs slice of a project record: attachments and destination    |
+| `src/identity.ts`       | Portable names and source registration IDs, shared with the core   |
 
 ## Test
 
