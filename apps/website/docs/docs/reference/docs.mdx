@@ -44,7 +44,9 @@ tack docs target --project demo
 ```
 
 The docs members of a [profile enabled](./profiles#enable-and-disable-a-profile) for the project are
-attached too while it is on, and detach does not change them.
+attached too while it is on. `tack docs` marks them, and detach refuses them with
+`docs-attached-by-profile`: turn the profile off instead. To make one the writing default, attach it
+first.
 
 Attach, detach and configure take effect at once and write no link. `tack sync --no-adapters`
 previews the mounts; `--apply` writes them. Every active worktree of the project gets its own

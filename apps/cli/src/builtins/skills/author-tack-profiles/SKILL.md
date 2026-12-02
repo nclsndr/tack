@@ -53,7 +53,7 @@ Before application, verify an isolated context and every resolved destination, o
 
 ## Daily selection and profiles
 
-Built-in release-owned skills are always delivered and locked. Selection copies omit them and say so in preview. A hand-written profile may still name them: check warns with `profile-builtin-omitted`, while apply skips those members with a note. They do not become fixed inventory. Ordinary resources with the same name in another source remain normal members.
+Built-in release-owned skills are always delivered and locked. Selection copies omit them and say so in preview. A hand-written profile may still name them: check warns with `profile-builtin-omitted`, while apply and enable skip those members with a note. They do not become fixed inventory. Ordinary resources with the same name in another source remain normal members.
 
 Use `tack profile save /path/to/source NAME --project PROJECT` to preview effective user + one project membership, its origins and file/declaration changes. `--apply` saves only the source profile. `--input user` and `--input project --project PROJECT` narrow the input; `--edit` explicitly updates an existing profile. Saving delivers nothing.
 

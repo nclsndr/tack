@@ -30,7 +30,7 @@ Refresh updates registered worktrees and their managed resources. A new worktree
 
 The printed view is the result: check the status on its first line, the diagnostics and the `Next` commands. A partial operation can change healthy targets while another target fails. Each partial diagnostic has a specific `code`, such as `no-adapters-enabled` or `root-missing`.
 
-Read the reason beside each planned removal before applying. `deselected` follows the operator's choices, and `linked-for-user` removes a project's link to a resource the user's folder already has. `source-unhealthy` (the registered source cannot be read) and `quarantined` (the resource's own file no longer validates) mean a broken file, not a choice: fix it with `tack check <source-path>` instead of applying the removal.
+Read the reason beside each planned removal before applying. `deselected` follows the operator's choices or an enabled profile that dropped the member, and `linked-for-user` removes a project's link to a resource the user's folder already has. `source-unhealthy` (the registered source cannot be read) and `quarantined` (the resource's own file no longer validates) mean a broken file, not a choice: fix it with `tack check <source-path>` instead of applying the removal. So does a `deselected` beside the diagnostic `profile-layer-unresolved`: an enabled profile's file or member is broken, and the diagnostic names the check to run. A docs mount whose source or folder cannot be read is kept meanwhile.
 
 A link whose removal could not be made safely stays on disk as a pending removal. Retry with `state clean --pending` for the same scope once the cause is fixed.
 

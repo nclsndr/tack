@@ -47,7 +47,7 @@ Extensions add a tool to Tack per machine: `tack extension` lists the extensions
 
 Move a registered source with `tack source relocate SOURCE_ID /absolute/path/to/new/location`. This preserves its registration identity. Reconcile affected links afterward.
 
-Retire a source with `tack source remove SOURCE` (a label, or the registration ID of a source whose directory is gone) and a whole project with `tack project remove PROJECT`. Both preview first. The source preview lists its links everywhere, the picks and enabled profiles that go, the fixed profile applications it drops or leaves with unresolved members, and the sources whose `depends-on` still names it. The project preview lists its links, picks and fixed profile application. `--apply` removes them and the registration. Neither touches the source directory or the worktrees. Built-in and bundle-provided sources cannot be removed. Run them only when the operator asks to retire that source or project.
+Retire a source with `tack source remove SOURCE` (a label, or the registration ID of a source whose directory is gone) and a whole project with `tack project remove PROJECT`. Both preview first. The source preview lists its links everywhere, the picks and enabled profiles that go, the enabled profiles of other sources that stay incomplete, the fixed profile applications it drops or leaves with unresolved members, and the sources whose `depends-on` still names it. The project preview lists its links, picks, enabled profiles and fixed profile application. `--apply` removes them and the registration. Neither touches the source directory or the worktrees. Built-in and bundle-provided sources cannot be removed. Run them only when the operator asks to retire that source or project.
 
 ## Upgrade Tack
 

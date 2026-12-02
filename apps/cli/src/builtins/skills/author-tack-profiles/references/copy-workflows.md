@@ -2,7 +2,7 @@
 
 Saving, enabling and applying have different effects. Enable turns a live layer on for one project or the user, and disable turns it off; picks never change. Save writes a source profile/declaration. Apply retains exact inventory for a complete dedicated target. None of these operations executes resource content.
 
-Built-in release-owned skills are always delivered and locked. Selection copies omit them and say so in preview. A hand-written profile may still name them: check warns with `profile-builtin-omitted`, while apply skips those members with a note. They do not become fixed inventory. Ordinary resources with the same name in another source remain normal members.
+Built-in release-owned skills are always delivered and locked. Selection copies omit them and say so in preview. A hand-written profile may still name them: check warns with `profile-builtin-omitted`, while apply and enable skip those members with a note. They do not become fixed inventory. Ordinary resources with the same name in another source remain normal members.
 
 ## CI agent for one repository
 
@@ -21,7 +21,7 @@ tack profile save /path/to/source ci-review --project demo --apply
 
 `--input user+project` is the default. `--project` may be omitted inside the intended registered repository. Use `--input project --project demo` to narrow the copy. Use `--edit` for an explicit existing-profile update after reviewing the diff. The command copies the complete chosen input; use `tack explore` to adjust individual members before source/name choice.
 
-Later daily picks and new source defaults do not rewrite the saved file. Required dependencies are resolved when a profile is checked/applied; explicitly reapply changed inventory to a fixed target.
+Later daily picks and new source defaults do not rewrite the saved file. An edit of the file reaches the next sync of every project or user it is enabled for. Required dependencies are resolved when a profile is checked/applied; explicitly reapply changed inventory to a fixed target.
 
 ## General or repository-bound VPS
 
@@ -41,6 +41,6 @@ tack sync --project demo
 tack sync --project demo --apply
 ```
 
-The profile's members join the project's selection at every sync, as the file lists them then, so a `git pull` in the source reaches the next sync preview. A teammate's own excludes and includes win. `tack profile disable tools:ci-review --project demo`, then a sync, returns to exactly their own selection. Enable lists the includes that equal a member: `tack pick remove` each one the profile should own. An earlier Tack could copy a profile into picks: it left such includes, and the excludes it turned into includes cannot be recovered.
+The profile's members join the project's selection at every sync, as the file lists them then, so a `git pull` in the source reaches the next sync preview. A teammate's own excludes and includes win. `tack profile disable tools:ci-review --project demo`, then a sync, returns to exactly their own selection. Enable lists the includes that equal a member: `tack pick remove` each one the profile should own. An earlier Tack could copy a profile into picks: it left such includes, includes of the members' required dependencies, which enable does not list, and docs attachments. Remove those with `tack pick remove` and `tack docs detach`. The excludes it turned into includes cannot be recovered.
 
 To share a setup this way, save it project-only to leave personal user picks out, or keep the combined input after reviewing origins. The teammate registers the same sources, then enables the profile. A fixed context refuses enabling: choose a daily context.

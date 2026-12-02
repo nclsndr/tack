@@ -65,34 +65,42 @@ unlink. The selection decides a resource in this order:
 | 3     | An enabled profile names it, and you include no other resource of that name | Selected, whatever its activation     |
 | 4     | Its metadata selects it by default                                          | Selected, unless 2 or 3 took the name |
 
-Required dependencies of a member follow the ordinary rules, so an exclude of one blocks the member.
+Required dependencies of a member follow the ordinary rules: an exclude of one blocks the member, and
+one that shares its name with a default-selected resource collides with it, until you exclude that
+resource or include the dependency.
 Two profiles that name the same resource select it once. Two that bring different resources of one
 name collide: `selection-collision` names both profiles, neither resource is linked, and an include
 or an exclude of one settles it. Layers have no order.
 
-Docs members of a project's layer are attached while it is on, beside your own attachments; your
-writing default stays yours. A user layer skips docs, which need a
+Docs members of a project's layer are attached while it is on, beside your own attachments. Your
+writing default stays yours, and a member can be the default only once you attach it too. A user layer skips docs, which need a
 project, and members of an extension that is off wait unused. Scripts run by reference
-as before, and built-in skills are never members.
+as before. Built-in skills are never members: enable marks one a profile names, and a member that
+shares the name of a built-in skill is left out.
 
 Enable refuses, and writes nothing, when the reference names no declared profile
 (`profile-source-linkage`, `profile-undeclared`), when a member does not resolve, such as
-`profile-member-missing`, and in a fixed project (`profile-fixed-context`). It lists your includes
+`profile-member-missing`; its Next is the `tack check` of the source. Enable and disable refuse in a
+fixed project and for a fixed user (`profile-fixed-context`). Enable lists your includes
 that equal a member: they are redundant while the profile is on, and each keeps its member after you
 turn it off. Disable takes the registration ID in place of the label when the source is gone, and
-reports `profile-layer-not-found` for a reference nothing declares or enables.
+reports `profile-layer-not-found` for a reference nothing declares or enables, and
+`profile-layer-ambiguous` for one that names several enabled profiles.
 
-A layer that stops resolving makes sync, status and doctor report `profile-layer-unresolved`, a
-partial outcome that names the profile, what does not resolve and the `tack check` to run. Members
-that still resolve stay selected. When the source is unhealthy or the profile file does not parse,
-the layer brings nothing. `profile-layer-overridden` is a note, not a problem: your exclude keeps out
+A layer that stops resolving makes sync, status and `tack project refresh` report
+`profile-layer-unresolved`, a partial outcome that names the profile, what does not resolve and the
+`tack check` to run. `tack doctor` fails its `profiles` check, with that `tack check` as its next.
+Members that still resolve stay selected, and a broken sibling in `profiles:` changes nothing. When
+the source is unhealthy or the profile file does not parse, the layer brings nothing. A docs mount
+whose source or folder cannot be read is kept. `profile-layer-overridden` is a note, not a problem: your exclude keeps out
 a resource an enabled profile names.
 
-`tack status` gives each namespace one line per enabled profile, and with `--details` the origin of
+`tack status` gives each namespace one line per enabled profile and, where one is on, the origin of
 each selected resource: `yours`, `default`, `dependency` or the profile. In JSON, a namespace carries
 `layers`, a decision of reason `profile` lists its `profiles`, and so does an `exclude` or
 `superseded` decision that keeps a member out. `tack pick` lists the enabled profiles after your
-picks. `tack source remove` and `tack project remove` list the layers that go with them.
+picks. `tack source remove` and `tack project remove` list the layers that go with them, and
+`tack source remove` the layers of other sources that stay incomplete.
 
 In `tack explore`, `p` lists the profiles of the open selection and stages them beside the picks.
 
@@ -131,8 +139,9 @@ save input in the destination chooser, adjust the members, choose the source and
 the change.
 
 Saving creates no subscription: later picks leave the profile unchanged. An earlier Tack could also
-copy a profile's members into picks. Those picks stay yours; after you enable the profile, remove
-each one that it should own with `tack pick remove`.
+copy a profile's members, their required dependencies and its docs into picks and attachments. Those
+stay yours; after you enable the profile, remove each one that it should own with `tack pick remove`
+or `tack docs detach`.
 
 ## Bundles
 

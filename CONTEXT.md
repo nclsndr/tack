@@ -272,17 +272,17 @@ _Avoid_: Tack CLI command, shell command, script entrypoint
 **Context item**:
 An uninterpreted file found by a context declaration, named by its path relative to the declared
 folder, including extension.
-It is selected only by an explicit positive choice and has no agent delivery.
+It is selected only by an explicit positive choice or an enabled profile, and has no agent delivery.
 _Avoid_: docs resource, attachment, automatically loaded context
 
 **Activation**:
 A skill or command's default selection policy for one namespace. Project and user activation are
-independent, and explicit choices can override them.
+independent, and explicit choices and enabled profiles can override them.
 _Avoid_: loading, invocation, installed state
 
 **Project compatibility**:
 A skill or command's declared restriction on default selection in project namespaces. An explicit
-positive choice can force selection outside that restriction.
+positive choice or an enabled profile can force selection outside that restriction.
 _Avoid_: activation, agent compatibility, run-target applicability
 
 **Choice**:
@@ -625,8 +625,8 @@ A profile a source declares under `profiles:` in its `tack.yaml`, with a `{ name
 separately versioned, fixed list of resources to include. It references source-owned resources and
 adds no resource kind. A bare member name stays within the declaring source, an external member
 keeps a portable source qualifier, and required closure follows resource dependency rules.
-Authoring or checking a profile changes no daily selection or delivery. `author-tack-profiles`
-teaches the file and the checker.
+Authoring or checking a profile changes no state or delivery; where a profile is enabled, the next
+sync follows its file. `author-tack-profiles` teaches the file and the checker.
 _Avoid_: preset, pack, resource kind, published profile
 
 **Profile layer**:

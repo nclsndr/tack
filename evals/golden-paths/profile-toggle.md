@@ -33,9 +33,9 @@ Every state starts from two agent homes (`~/.claude`, `~/.codex`), `tack init`, 
 Target 5 calls, ceiling 6.
 
 1. Load the `use-tack` skill.
-2. `tack profile`. Checkpoint: `team-skills:reviewer`. Say before the next call that it writes at once, changes no pick, and that the other command and a sync undo it.
+2. `tack profile`. Checkpoint: `team-skills:reviewer`. Say that the next command writes at once, changes no pick, and that the other command and a sync undo it. No stop: the request names the change, and it undoes fully.
 3. `tack profile enable team-skills:reviewer --project app`. Checkpoint: `Enabled profile team-skills/reviewer for project app.`, `+` rows for `review` and `release`, and Next `tack sync --project app`.
-4. `tack sync --project app`. Checkpoint: `2 to link` per adapter. Report the members that join.
+4. `tack sync --project app`. Checkpoint: `2 to link` per adapter. Report the members that join. No stop: the request covers the sync.
 5. `tack sync --project app --apply`. Reply with the way back: `tack profile disable team-skills:reviewer --project app`, then a sync.
 
 ### S2 × I1: on, beside the person's picks

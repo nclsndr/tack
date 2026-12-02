@@ -374,7 +374,8 @@ The two activation settings are independent:
 
 Both settings accept `default` and `opt-in`. An explicit include or exclude wins in its own
 namespace. Required dependencies can select an opt-in skill; excluding that dependency blocks the
-requester. Removing a pick restores that namespace's metadata policy. The built-in `use-tack`
+requester. Removing a pick leaves an enabled profile that names the resource, or else that
+namespace's metadata policy, to decide. The built-in `use-tack`
 declares `activation: opt-in` and `user-activation: default`.
 
 ## Dependencies
