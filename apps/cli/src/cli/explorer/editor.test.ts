@@ -12,6 +12,7 @@ import { initializeState, readState } from "../../services/state-store.ts";
 import type { RouteServices } from "../envelope/route-services.ts";
 import { skillText, write } from "#test/support/source-tree.ts";
 import { makeStyle } from "../human/style.ts";
+import { activityText } from "./activity.ts";
 import type { PendingChange } from "./edit.ts";
 import { loadExplorer, makeExplorerEditor } from "./editor.ts";
 
@@ -557,6 +558,131 @@ it.layer(LiveTestLayer)("explorer editor", (test) => {
       expect(blocked.lines).toContain("docs    0 applied, 1 not applied");
       expect(blocked.lines.some((line) => line.startsWith("  blocked "))).toBe(true);
       expect(yield* fs.readFileString(path.join(mount, "mine.md"))).toBe("mine\n");
+    }).pipe(Effect.provideService(Git, fakeGit("/tmp", []))),
+  );
+
+  test.effect("turns profiles on and off, and names them as the reason a row is active", () =>
+    Effect.gen(function* () {
+      const { fs, path, root, source, project, options, style, editorFor } = yield* workspace();
+      const skill = (name: string) =>
+        write(
+          path.join(source, "skills", name, "SKILL.md"),
+          skillText(name, { tack: ["activation: opt-in"] }),
+        );
+      yield* skill("notes");
+      yield* skill("lint");
+      yield* skill("format");
+      const declared = (...names: ReadonlyArray<string>) =>
+        write(
+          path.join(source, "tack.yaml"),
+          `version: 1\nname: source\nskills:\n  - path: skills\ndocs:\n  - name: handbook\n    path: knowledge\nprofiles:\n${names.map((name) => `  - name: ${name}\n    path: profiles/${name}.yaml\n`).join("")}`,
+        );
+      yield* declared("dev", "extra");
+      yield* write(
+        path.join(source, "profiles", "dev.yaml"),
+        "version: 1\nname: dev\nmembers: [notes, lint, format, handbook]\n",
+      );
+      yield* write(
+        path.join(source, "profiles", "extra.yaml"),
+        "version: 1\nname: extra\nmembers: [lint]\n",
+      );
+      const demo: Namespace = { _tag: "project", projectName: "demo" };
+      const { editor } = yield* editorFor(demo);
+      const load = loadExplorer(options, style, demo);
+      const [dev, extra, ...none] = (yield* load).profiles ?? [];
+      expect(none).toEqual([]);
+      expect(dev).toMatchObject({ label: "source/dev", reference: "source:dev", enabled: false });
+      if (dev?.reference === undefined || extra?.reference === undefined)
+        throw new Error("Missing profiles.");
+      const toggle = (
+        { label, layer, reference = "" }: typeof dev,
+        enabled: boolean,
+      ): PendingChange => ({ kind: "layer", layer, label, reference, enabled });
+      const before = yield* readState(options);
+
+      const preview = yield* editor.preview([toggle(dev, true)]);
+      expect(preview).toContain("  enable  profile source/dev");
+      expect(preview.join("\n")).toMatch(/link +\.claude\/skills\/notes {2}skill source:notes/);
+      expect(preview).toContain("Docs mounts:");
+      expect(yield* readState(options)).toEqual(before);
+
+      const applied = yield* editor.apply([
+        toggle(dev, true),
+        toggle(extra, true),
+        {
+          kind: "choice",
+          address: {
+            kind: "skill",
+            name: "format",
+            sourceRegistrationId: dev.layer.sourceRegistrationId,
+          },
+          decision: "exclude",
+        },
+      ]);
+      expect(applied.lines).toContain("saved   enable profile source/dev");
+      expect(applied.profiles?.map(({ enabled }) => enabled)).toEqual([true, true]);
+      expect(yield* fs.exists(path.join(project, ".claude", "skills", "notes"))).toBe(true);
+
+      const { entries } = yield* load;
+      const entry = (title: string) => entries.find((item) => item.title === title);
+      expect(
+        ["notes", "lint", "format", "handbook"].map((title) => {
+          const activity = entry(title)?.activity;
+          return [title, activity === undefined ? undefined : activityText(activity)];
+        }),
+      ).toEqual([
+        ["notes", "● source/dev"],
+        ["lint", "● source/dev +1"],
+        ["format", "○ excluded · source/dev"],
+        ["handbook", "● source/dev"],
+      ]);
+      expect(entry("handbook")?.editable).toMatchObject({ kind: "attachment", attached: false });
+      expect(stateLines(entry("lint")?.facts ?? [])).toEqual([
+        ["user", "                ○ opt-in"],
+        ["projects", "› demo          ● source/dev +1  profiles source/dev, source/extra"],
+        ["profiles", "  source/dev    ● member         on for demo"],
+        ["", "  source/extra  ● member         on for demo"],
+      ]);
+      const handbookLayer = stateLines(entry("handbook")?.facts ?? []);
+      expect(handbookLayer[0]).toEqual(["projects", "› demo  ● source/dev"]);
+
+      // An enabled profile whose declaration is gone can still be turned off.
+      yield* declared("extra");
+      const orphaned = (yield* load).profiles ?? [];
+      expect(orphaned.map(({ label, enabled, reference }) => [label, enabled, reference])).toEqual([
+        ["source/extra", true, "source:extra"],
+        ["source/dev", true, undefined],
+      ]);
+      const off = yield* editor.apply([
+        toggle(
+          {
+            ...dev,
+            reference: `${dev.layer.sourceRegistrationId}:${dev.layer.profileName}`,
+          },
+          false,
+        ),
+        toggle(extra, false),
+      ]);
+      expect(off.lines).toContain("saved   disable profile source/dev");
+      expect(off.profiles?.map(({ label }) => label)).toEqual(["source/extra"]);
+      expect(yield* fs.exists(path.join(project, ".claude", "skills", "notes"))).toBe(false);
+
+      // A profile that no longer resolves is refused before any staged change is saved.
+      yield* write(
+        path.join(source, "profiles", "extra.yaml"),
+        "version: 1\nname: extra\nmembers: [gone]\n",
+      );
+      const refused = yield* editor.preview([toggle(extra, true)]);
+      expect(refused.join("\n")).toContain("Cannot preview these changes: ");
+      const unsaved = yield* readState(options);
+      yield* editor.apply([toggle(extra, true)]);
+      expect(yield* readState(options)).toEqual(unsaved);
+
+      // A source whose label clashes has no reference that names its profile.
+      const twin = path.join(root, "twin");
+      yield* write(path.join(twin, "tack.yaml"), "version: 1\nname: source\nskills: []\n");
+      yield* registerSource(options, { sourcePath: twin });
+      expect((yield* load).profiles?.map(({ reference }) => reference)).toEqual([undefined]);
     }).pipe(Effect.provideService(Git, fakeGit("/tmp", []))),
   );
 });

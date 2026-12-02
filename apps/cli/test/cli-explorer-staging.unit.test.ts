@@ -9,6 +9,7 @@ import {
 import {
   initialExplorerState,
   pendingChanges,
+  stepExplorer,
   type ExplorerEntry,
   type ExplorerState,
 } from "../src/cli/explorer/model.ts";
@@ -21,7 +22,9 @@ import {
   fixed,
   footer,
   frame,
+  frameLines,
   hint,
+  key,
   inactive,
   locked,
   member,
@@ -889,4 +892,76 @@ it("names the fixing profile and read-only in the header", () => {
 it.each([90, 100, 120])("wraps the details panel at spaces at %i columns", (columns) => {
   const text = frame(on(editing([fixed], project), "pinned"), columns);
   for (const word of fixedSelectionReason("kit/ci").split(" ")) expect(text).toContain(word);
+});
+
+const layer = (profileName: string) => ({ sourceRegistrationId, profileName });
+const profiles = [
+  { label: "kit/ci", layer: layer("ci"), reference: "kit:ci", enabled: true },
+  { label: "kit/docs", layer: layer("docs"), reference: "kit:docs", enabled: false },
+  { label: "twin/ops", layer: layer("ops"), enabled: false },
+];
+const withProfiles = (enabled: typeof profiles | [] = profiles, fixedBy?: string) => ({
+  ...editing([choice("alpha")], project),
+  edit: initialEditState(project, fixedBy, enabled),
+});
+const menuLines = (state: ExplorerState) =>
+  frameLines(state)
+    .map((line) => line.trimEnd())
+    .filter((line) => /[●○]/.test(line));
+
+it("stages profiles from a menu, beside the picks, and reviews them together", () => {
+  const opened = press(withProfiles(), "p");
+  expect(frame(opened)).toContain("Profiles of project demo");
+  expect(menuLines(opened)).toEqual(["› ● on   kit/ci", "  ○ off  kit/docs", "  ○ off  twin/ops"]);
+  const staged = press(opened, "return", "down", "space");
+  expect(menuLines(staged)).toEqual([
+    "  ● on   kit/ci    → off",
+    "› ○ off  kit/docs  → on",
+    "  ○ off  twin/ops",
+  ]);
+  expect(pendingChanges(staged)).toEqual([
+    { kind: "layer", layer: layer("ci"), label: "kit/ci", reference: "kit:ci", enabled: false },
+    {
+      kind: "layer",
+      layer: layer("docs"),
+      label: "kit/docs",
+      reference: "kit:docs",
+      enabled: true,
+    },
+  ]);
+  expect(frame(staged)).toContain("editing project demo  ·  2 staged");
+  expect(pendingChanges(press(staged, "up", "return"))).toHaveLength(1);
+
+  const back = press(staged, "escape");
+  expect(back.edit?.profileMenu).toBeUndefined();
+  expect(pendingChanges(press(on(back, "alpha"), "i"))).toHaveLength(3);
+  const review = stepExplorer(staged, key("c"));
+  expect(review).toMatchObject({ _tag: "review" });
+  if (review._tag === "review") expect(review.state.edit?.profileMenu).toBeUndefined();
+});
+
+it("turns a profile without a declared reference off by its registration, and never on", () => {
+  const refused = press(withProfiles(), "p", "j", "j", "return");
+  expect(refused.edit?.notice).toBe(
+    "No unique source name names twin/ops. Give clashing sources distinct names first.",
+  );
+  expect(press(refused, "k").edit?.notice).toBeUndefined();
+  const orphan = withProfiles([{ label: "kit/gone", layer: layer("gone"), enabled: true }]);
+  expect(pendingChanges(press(orphan, "p", "return"))).toMatchObject([
+    { reference: `${sourceRegistrationId}:gone`, enabled: false },
+  ]);
+});
+
+it("says why no profile can be turned on", () => {
+  expect(press(withProfiles([]), "p").edit?.notice).toBe(
+    "No declared profile can be turned on here.",
+  );
+  expect(press(withProfiles(profiles, "kit/ci"), "p").edit?.notice).toBe(
+    fixedSelectionReason("kit/ci"),
+  );
+  // Outside a user or project selection the key does nothing, and its footer does not offer it.
+  const authoring = editing([choice("alpha")], profile);
+  expect(press(authoring, "p")).toEqual(authoring);
+  expect(frame(withProfiles())).toContain("d destination  p profiles");
+  expect(frame(withProfiles([]))).not.toContain("p profiles");
 });

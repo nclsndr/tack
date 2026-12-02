@@ -92,6 +92,12 @@ const stateNote = (destination: DestinationActivity, activity: ExplorerActivity)
     ...(destination.fixedBy === undefined ? [] : [`fixed by ${destination.fixedBy}`]),
     ...(destination.scope._tag === "user" && activity.active ? ["loads in every project"] : []),
     ...(activity.viaUser === true ? ["loaded through user"] : []),
+    ...(activity.profiles === undefined || activity.profiles.length < 2
+      ? []
+      : [`profiles ${activity.profiles.join(", ")}`]),
+    ...(destination.onFor === undefined || destination.onFor.length === 0
+      ? []
+      : [`on for ${destination.onFor.join(", ")}`]),
     ...(destination.appliedTo === undefined || destination.appliedTo.length === 0
       ? []
       : [`applied to ${destination.appliedTo.join(", ")}`]),

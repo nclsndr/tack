@@ -15,6 +15,7 @@ import {
 import { profileContext } from "../../features/profiles/profile-check.ts";
 import { readProfileFile } from "../../features/sources/profile-files.ts";
 import { profileDeclarations } from "../../features/sources/profile-declarations.ts";
+import { allProfileLayers } from "../../domain/state/state-intent.ts";
 import { saveProfile } from "../../features/profiles/profile-save.ts";
 import { readInvocationSnapshot } from "../../features/snapshot/command-snapshot.ts";
 import type { StateOptions } from "../../services/state-store.ts";
@@ -24,7 +25,7 @@ import { profileCheckLines } from "../human/profile.ts";
 import { initialEditState, type PendingChange } from "./edit.ts";
 import { loadExplorer, makeExplorerEditor, type ExplorerEditor } from "./editor.ts";
 import type { DestinationOption, OpenableDestination, ProfileDestination } from "./destination.ts";
-import { profileLabel } from "./activity.ts";
+import { profileLabel, profileNamespaces } from "./activity.ts";
 import { choiceNamespaceIdentity, type Namespace } from "../../domain/choices/choice-schema.ts";
 import type { ProfileCopyInput } from "../../features/profiles/profile-copy.ts";
 import type { ExplorerEntry, ExplorerState } from "./model.ts";
@@ -32,6 +33,8 @@ import type { ExplorerEntry, ExplorerState } from "./model.ts";
 /** Session effects for changing destinations without leaving the catalog window. */
 export type ExplorerDestinations = {
   readonly options: ReadonlyArray<DestinationOption>;
+  /** The options after a write, whose notes say where each profile is on or applied. */
+  readonly reload: Effect.Effect<ReadonlyArray<DestinationOption>>;
   readonly open: (
     state: ExplorerState,
     destination: OpenableDestination,
@@ -41,22 +44,22 @@ export type ExplorerDestinations = {
   }>;
 };
 
-/** Loads available namespaces and declared profiles without changing state. */
-export const makeExplorerDestinations = Effect.fnUntraced(function* (options: {
+type DestinationsRequest = {
   readonly stateOptions: StateOptions;
   readonly style: Style;
   readonly cwd: string;
   readonly context: Context.Context<RouteServices>;
-}) {
-  const { stateOptions, style, context } = options;
-  const run = <A, E>(effect: Effect.Effect<A, E, RouteServices>) =>
-    Effect.provideContext(effect, context);
+};
+
+/** Lists the namespaces and the declared profiles the chooser offers, as the state is now. */
+const destinationOptions = Effect.fnUntraced(function* ({
+  stateOptions,
+  cwd,
+}: Pick<DestinationsRequest, "stateOptions" | "cwd">) {
   const snapshot = yield* readInvocationSnapshot(stateOptions);
   const sources = yield* snapshot.sourceInspections;
   const catalog = yield* snapshot.catalog;
   const applications = snapshot.state.data.profileApplications ?? [];
-  const namespaceLabel = (namespace: Namespace) =>
-    namespace._tag === "user" ? "user" : namespace.projectName;
   // A fixed selection still opens, read-only; the note says which profile owns it.
   const fixedNote = (namespace: Namespace) => {
     const application = applications.find(
@@ -79,7 +82,7 @@ export const makeExplorerDestinations = Effect.fnUntraced(function* (options: {
     group: "Save selection as profile",
     destination: { _tag: "copy", input },
   });
-  const destinations: ReadonlyArray<DestinationOption> = [
+  const options: ReadonlyArray<DestinationOption> = [
     { label: "Browse only", destination: { _tag: "browse" } },
     daily("User", { _tag: "user" }),
     ...snapshot.state.data.projects.map((project) =>
@@ -95,17 +98,22 @@ export const makeExplorerDestinations = Effect.fnUntraced(function* (options: {
               source.registration.canonicalPath,
               source.declaration,
             ).declarations.map((profileDeclaration): DestinationOption => {
-              const appliedTo = applications
-                .filter(
-                  (application) =>
-                    application.sourceRegistrationId === source.registration.id &&
-                    application.profileName === profileDeclaration.name,
+              const profile = {
+                sourceRegistrationId: source.registration.id,
+                profileName: profileDeclaration.name,
+              };
+              const note = [
+                ["on for", profileNamespaces(allProfileLayers(snapshot.state), profile)] as const,
+                ["applied to", profileNamespaces(applications, profile)] as const,
+              ]
+                .flatMap(([how, names]) =>
+                  names.length === 0 ? [] : [`${how} ${names.join(", ")}`],
                 )
-                .map((application) => namespaceLabel(application.namespace));
+                .join(" · ");
               return {
                 label: profileLabel(catalog, source.registration.id, profileDeclaration.name),
                 group: "Profiles",
-                ...(appliedTo.length === 0 ? {} : { note: `applied to ${appliedTo.join(", ")}` }),
+                ...(note === "" ? {} : { note }),
                 destination: {
                   _tag: "profile",
                   sourcePath: source.registration.canonicalPath,
@@ -124,12 +132,8 @@ export const makeExplorerDestinations = Effect.fnUntraced(function* (options: {
     ...[...snapshot.state.data.projects]
       .sort(
         (left, right) =>
-          Number(
-            right.roots.some((root) => options.cwd === root || options.cwd.startsWith(`${root}/`)),
-          ) -
-          Number(
-            left.roots.some((root) => options.cwd === root || options.cwd.startsWith(`${root}/`)),
-          ),
+          Number(right.roots.some((root) => cwd === root || cwd.startsWith(`${root}/`))) -
+          Number(left.roots.some((root) => cwd === root || cwd.startsWith(`${root}/`))),
       )
       .flatMap((project): ReadonlyArray<DestinationOption> => [
         copy(`User + project ${project.name} (default)`, { user: true, projectName: project.name }),
@@ -137,6 +141,15 @@ export const makeExplorerDestinations = Effect.fnUntraced(function* (options: {
       ]),
     copy("User only", { user: true }),
   ];
+  return options;
+});
+
+/** Loads available namespaces and declared profiles without changing state. */
+export const makeExplorerDestinations = Effect.fnUntraced(function* (options: DestinationsRequest) {
+  const { stateOptions, style, context } = options;
+  const run = <A, E>(effect: Effect.Effect<A, E, RouteServices>) =>
+    Effect.provideContext(effect, context);
+  const destinations = yield* destinationOptions(options);
 
   const openProfile = Effect.fnUntraced(function* (
     state: ExplorerState,
@@ -395,7 +408,7 @@ export const makeExplorerDestinations = Effect.fnUntraced(function* (options: {
                     entries: loaded.entries,
                     cursor: 0,
                     query: "",
-                    edit: initialEditState(destination, loaded.fixedBy),
+                    edit: initialEditState(destination, loaded.fixedBy, loaded.profiles),
                   },
                   editor: makeExplorerEditor({ ...options, namespace: destination }),
                 })),
@@ -411,5 +424,8 @@ export const makeExplorerDestinations = Effect.fnUntraced(function* (options: {
         }),
       ),
     );
-  return { options: destinations, open } satisfies ExplorerDestinations;
+  const reload = run(destinationOptions(options)).pipe(
+    Effect.catch(() => Effect.succeed(destinations)),
+  );
+  return { options: destinations, reload, open } satisfies ExplorerDestinations;
 });

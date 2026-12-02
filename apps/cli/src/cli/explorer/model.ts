@@ -5,6 +5,7 @@ import type { ExplorerActivity } from "./activity.ts";
 import type { DestinationMenu, DestinationOption, OpenableDestination } from "./destination.ts";
 import { stepDestination } from "./destination.ts";
 import { stageFolder, undoFolder } from "./folder.ts";
+import { openProfileMenu, stepProfileMenu, type ExplorerProfile } from "./profile-menu.ts";
 import {
   initialEditState,
   stageChange,
@@ -107,12 +108,16 @@ export type ExplorerStep =
   | { readonly _tag: "quit" }
   | { readonly _tag: "interrupt" };
 
-/** Creates a session with the first catalog entry selected; `fixedBy` makes the selection read-only. */
+/**
+ * Creates a session with the first catalog entry selected; `fixedBy` makes the selection read-only,
+ * and `profiles` are the ones it can turn on or off.
+ */
 export const initialExplorerState = (
   heading: string,
   entries: ReadonlyArray<ExplorerEntry>,
   namespace?: Namespace,
   fixedBy?: string,
+  profiles?: ReadonlyArray<ExplorerProfile>,
 ): ExplorerState => ({
   heading,
   entries,
@@ -121,7 +126,7 @@ export const initialExplorerState = (
   cursor: 0,
   preview: undefined,
   collapsed: new Set(),
-  ...(namespace === undefined ? {} : { edit: initialEditState(namespace, fixedBy) }),
+  ...(namespace === undefined ? {} : { edit: initialEditState(namespace, fixedBy, profiles) }),
 });
 
 /** The staged changes in a stable order, ready to preview or apply. */
@@ -289,6 +294,13 @@ const stepKey = (state: ExplorerState, key: ExplorerKey): ExplorerStep => {
   const destination = stepDestination(state, key);
   if (destination !== undefined) return destination;
   const edit = state.edit;
+  if (edit?.profileMenu !== undefined) {
+    const { profileMenu, ...closed } = edit;
+    // Review closes the menu first, so the plan shows in its place.
+    return key.input === "c"
+      ? stepKey({ ...state, edit: closed }, key)
+      : next({ ...state, edit: stepProfileMenu(edit, profileMenu, key) });
+  }
   if (edit?.review !== undefined) {
     const review = edit.review;
     const close = { ...state, edit: { ...edit, review: undefined, notice: undefined } };
@@ -412,6 +424,8 @@ const stepKey = (state: ExplorerState, key: ExplorerKey): ExplorerStep => {
         : entry === undefined
           ? next({ ...state, edit: { ...edit, notice: "Select a resource first." } })
           : next({ ...state, edit: undoChange(edit, entry.id, entry.editable, undo) });
+    if (key.input === "p" && edit.profiles !== undefined)
+      return next({ ...state, edit: openProfileMenu(edit) });
     if (key.input === "c") {
       const authoringDraft =
         edit.namespace._tag === "copy" ||
@@ -443,6 +457,7 @@ export const withAppliedEntries = (
   state: ExplorerState,
   entries: ReadonlyArray<ExplorerEntry> | undefined,
   review: Omit<ExplorerReview, "offset">,
+  profiles?: ReadonlyArray<ExplorerProfile>,
 ): ExplorerState => {
   if (state.edit === undefined) return state;
   const reloaded = { ...state, entries: entries ?? state.entries };
@@ -462,6 +477,7 @@ export const withAppliedEntries = (
           : state.edit.namespace,
       // A failed reload keeps the list, so keep what is staged rather than hide it.
       pending: entries === undefined ? state.edit.pending : new Map(),
+      ...(profiles === undefined ? {} : { profiles }),
       review: { ...review, offset: 0 },
     },
   };

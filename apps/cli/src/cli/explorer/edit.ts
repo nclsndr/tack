@@ -12,7 +12,17 @@ import type { ResourceAddress, SelectableAddress } from "../../domain/sources/ca
 import type { ExplorerDestination } from "./destination.ts";
 import { namespaceText } from "../human/view.ts";
 import { withChoice } from "../../features/choices/choice.ts";
-import { allChoices, withProjectSlice } from "../../domain/state/state-intent.ts";
+import {
+  allChoices,
+  profileLayersOf,
+  withProfileLayers,
+  withProjectSlice,
+} from "../../domain/state/state-intent.ts";
+import {
+  profileLayerIdentity,
+  type ProfileLayer,
+} from "../../domain/choices/profile-layer-schema.ts";
+import type { ExplorerProfile, ProfileMenu } from "./profile-menu.ts";
 import type { State } from "../../domain/state/state-schema.ts";
 
 /** Whether an entry is locked or can stage changes, with its persisted starting value. */
@@ -46,6 +56,16 @@ export type PendingChange =
       readonly kind: "attachment";
       readonly address: ResourceAddress;
       readonly attached: boolean;
+    }
+  | {
+      /** A profile to turn on or off in the edited user or project selection. */
+      readonly kind: "layer";
+      readonly layer: ProfileLayer;
+      /** The profile as `source/name`. */
+      readonly label: string;
+      /** The profile as `profile enable` and `profile disable` take it. */
+      readonly reference: string;
+      readonly enabled: boolean;
     };
 
 /** The plan or result screen shown before and after a confirmed apply. */
@@ -66,6 +86,10 @@ export type EditState = {
   readonly notice: string | undefined;
   /** The profile, as `source/name`, that fixes the edited user or project selection. */
   readonly fixedBy?: string;
+  /** The profiles a user or project selection can turn on or off. */
+  readonly profiles?: ReadonlyArray<ExplorerProfile>;
+  /** The open profile menu. */
+  readonly profileMenu?: ProfileMenu;
 };
 
 /** The keys that stage a change on the selected row, with the request each one makes. */
@@ -87,13 +111,21 @@ export const undoKeys = [
 /** The undo requests an operator can make on the selected entry. */
 export type UndoRequest = (typeof undoKeys)[number][1];
 
-/** Starts edit mode with nothing staged; `fixedBy` names the profile that fixes the selection. */
-export const initialEditState = (namespace: ExplorerDestination, fixedBy?: string): EditState => ({
+/**
+ * Starts edit mode with nothing staged; `fixedBy` names the profile that fixes the selection, and
+ * `profiles` the ones it can turn on or off.
+ */
+export const initialEditState = (
+  namespace: ExplorerDestination,
+  fixedBy?: string,
+  profiles?: ReadonlyArray<ExplorerProfile>,
+): EditState => ({
   namespace,
   pending: new Map(),
   review: undefined,
   notice: undefined,
   ...(fixedBy === undefined ? {} : { fixedBy }),
+  ...(profiles === undefined ? {} : { profiles }),
 });
 
 /** The name of the destination being edited, for headings and titles. */
@@ -120,13 +152,17 @@ export const pendingText = (change: PendingChange): string =>
     ? change.included
       ? "include"
       : "exclude"
-    : change.kind === "attachment"
-      ? change.attached
-        ? "attach"
-        : "detach"
-      : change.decision === "unset"
-        ? "reset"
-        : change.decision;
+    : change.kind === "layer"
+      ? change.enabled
+        ? "enable"
+        : "disable"
+      : change.kind === "attachment"
+        ? change.attached
+          ? "attach"
+          : "detach"
+        : change.decision === "unset"
+          ? "reset"
+          : change.decision;
 
 const withPending = (edit: EditState, id: string, change: PendingChange | undefined): EditState => {
   const pending = new Map(edit.pending);
@@ -264,6 +300,7 @@ export const stagedState = (
   slots: ExplorerSlots,
 ): State => {
   let choices: ReadonlyArray<Choice> = allChoices(state);
+  let latest = state;
   for (const change of pending) {
     if (change.kind === "choice") {
       const identity = choiceIdentity({ address: change.address, namespace });
@@ -273,10 +310,20 @@ export const stagedState = (
           ? []
           : [{ address: change.address, decision: change.decision, namespace }]),
       ];
+    } else if (change.kind === "layer") {
+      const identity = profileLayerIdentity(change.layer);
+      const others = profileLayersOf(latest, namespace).filter(
+        (layer) => profileLayerIdentity(layer) !== identity,
+      );
+      latest = withProfileLayers(
+        latest,
+        namespace,
+        change.enabled ? [...others, change.layer] : others,
+      );
     }
   }
   const projectName = namespace._tag === "project" ? namespace.projectName : undefined;
-  const withAttachments = slots.reduce((latest, { owner, fill }) => {
+  const withAttachments = slots.reduce((current, { owner, fill }) => {
     const changes = pending.flatMap((change) =>
       change.kind === "attachment" && attachmentOwner(change.address.kind) === owner
         ? [
@@ -290,16 +337,16 @@ export const stagedState = (
           ]
         : [],
     );
-    const project = latest.data.projects.find(({ name }) => name === projectName);
+    const project = current.data.projects.find(({ name }) => name === projectName);
     return project === undefined || changes.length === 0
-      ? latest
+      ? current
       : withProjectSlice(
-          latest,
+          current,
           project.name,
           owner,
-          fill.staged(slotProjectOf(latest, [], owner, project), changes),
+          fill.staged(slotProjectOf(current, [], owner, project), changes),
         );
-  }, state);
+  }, latest);
   return withChoice(withAttachments, namespace, choices);
 };
 

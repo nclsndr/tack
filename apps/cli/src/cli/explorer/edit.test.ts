@@ -54,6 +54,24 @@ describe("staged state", () => {
     expect(staged.data.userChoices).toEqual([{ address: skill("lint"), decision: "exclude" }]);
   });
 
+  it("adds and drops a layer of the edited namespace only", () => {
+    const layer = (profileName: string) => ({ sourceRegistrationId, profileName });
+    const before = state({ userProfileLayers: [layer("dev")] });
+    const change = (profileName: string, enabled: boolean) =>
+      ({
+        kind: "layer",
+        layer: layer(profileName),
+        label: `kit/${profileName}`,
+        reference: `kit:${profileName}`,
+        enabled,
+      }) as const;
+    expect(
+      stagedState(before, { _tag: "user" }, [change("ci", true), change("dev", true)], []).data
+        .userProfileLayers,
+    ).toEqual([layer("ci"), layer("dev")]);
+    expect(stagedState(before, { _tag: "user" }, [change("dev", false)], [])).toEqual(state());
+  });
+
   it("ignores a docs change outside a project", () => {
     const before = state();
     expect(stagedState(before, { _tag: "user" }, [attachment("guide", true)], slots)).toEqual(

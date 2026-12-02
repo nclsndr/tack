@@ -161,8 +161,8 @@ Inside the window, `d` opens the destination chooser. It lists `Browse only`, th
 source) and "Save selection as profile". `Browse only`, and Esc on the opening chooser, leave the
 window read-only.
 
-In a selection, the explorer stages, previews and applies choices and docs attachments. It checks
-the whole staged batch before its first write, and refuses what `tack pick` refuses, such as a
+In a selection, the explorer stages, previews and applies choices, docs attachments and profiles. It
+checks the whole staged batch before its first write, and refuses what `tack pick` refuses, such as a
 project exclude of a resource linked for you, in its preview as well as on apply. Each row shows
 whether that destination gets the resource and why:
 
@@ -171,7 +171,9 @@ whether that destination gets the resource and why:
 | `● default`                | Selected by its metadata.                         |
 | `● included`               | Selected by a pick.                               |
 | `● dependency`             | Selected because a selected resource requires it. |
+| `● team/dev`               | Brought by an enabled profile; `+1` adds another. |
 | `○ excluded`               | Kept out by a pick.                               |
+| `○ excluded · team/dev`    | Kept out of an enabled profile by a pick.         |
 | `○ opt-in`                 | Selected only by a pick.                          |
 | `○ other project`          | Its `projects` metadata names other projects.     |
 | `○ superseded`             | Another resource of that name wins.               |
@@ -185,6 +187,13 @@ shows what `tack sync` would deliver, not the links on disk. A staged change fol
 as `● default → include`; an include of an active resource saves an explicit pick and changes no
 link.
 
+`p` opens the profiles of the selection. Each declared profile reads `● on` or `○ off`, and Enter or
+space stages the other state. A staged profile joins the staged picks: `c` reviews them together,
+and applying saves what [`tack profile enable` and `tack profile
+disable`](./profiles#enable-and-disable-a-profile) save. A profile that does not fully resolve is
+refused before the first write. An enabled profile whose declaration is gone stays listed, so it can
+be turned off.
+
 A project that a fixed profile owns opens read-only: its header says `fixed by SOURCE/PROFILE`, its
 rows show `● member`, `● required` or `○ not a member`, and the staging keys say to edit the profile
 instead. A profile destination's rows use the same three words.
@@ -193,13 +202,15 @@ The detail pane shows `activation` for both scopes, such as `project default · 
 the resource's state in three groups: `user`, `projects` and, when a source declares a profile,
 `profiles`. `›` marks the edited destination. After each state it says where the state comes from:
 `pick`, `fixed by SOURCE/PROFILE`, `loads in every project` (user), `loaded through user` (a project
-the user scope covers) or `applied to PROJECT` (a profile).
+the user scope covers), `profiles A, B` (several enabled profiles), `on for PROJECT` or `applied to
+PROJECT` (a profile).
 
 | Key | On a resource row                               | On a source or folder row                      |
 | --- | ----------------------------------------------- | ---------------------------------------------- |
 | `i` | Include it.                                     | Include every descendant that is not included. |
 | `x` | Exclude it.                                     | Exclude every descendant that is not excluded. |
 | `a` | Attach or detach docs.                          | Attach or detach every docs descendant.        |
+| `p` | List the profiles to turn on or off.            | The same.                                      |
 | `u` | Unstage the row.                                | Unstage every descendant.                      |
 | `r` | Stage the removal of its saved pick.            | Stage the removal of every descendant's pick.  |
 | `c` | Review each child's change before confirmation. | The same.                                      |

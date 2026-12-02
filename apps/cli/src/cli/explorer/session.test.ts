@@ -177,6 +177,7 @@ it.layer(LiveTestLayer)("explorer session", (test) => {
             destination: { _tag: "project", projectName: "demo" },
           },
         ],
+        reload: Effect.succeed([]),
         open: (state, destination) => {
           opened.push(destination._tag);
           return Effect.succeed({

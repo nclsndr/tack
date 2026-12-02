@@ -9,6 +9,7 @@ import {
 } from "./edit.ts";
 import { destinationMenuLines } from "./destination.ts";
 import { aggregateText, folderSummary } from "./folder.ts";
+import { profileMenuLines } from "./profile-menu.ts";
 import {
   entryHints,
   entryUndoHints,
@@ -324,6 +325,9 @@ export const renderExplorerFrame = (
   if (state.destinationMenu !== undefined) {
     const lines = destinationMenuLines(state.destinationMenu, state.destinations ?? [], height);
     body = Array.from({ length: height }, (_, index) => fit(lines[index] ?? "", columns));
+  } else if (edit?.profileMenu !== undefined) {
+    const lines = profileMenuLines(edit, edit.profileMenu, height);
+    body = Array.from({ length: height }, (_, index) => fit(lines[index] ?? "", columns));
   } else if (edit?.review !== undefined) {
     const review = edit.review;
     body = [
@@ -383,7 +387,7 @@ export const renderExplorerFrame = (
           : edit?.notice !== undefined
             ? ` ${edit.notice}`
             : edit !== undefined
-              ? ` d destination  ${footerKeys(hints, undo)}  c review/save  / filter  q quit`
+              ? ` d destination  ${edit.profiles === undefined || edit.profiles.length === 0 ? "" : "p profiles  "}${footerKeys(hints, undo)}  c review/save  / filter  q quit`
               : " d destination  ↑↓ move  ←→ fold  / filter  Enter open  q quit";
   const lines = [
     header,

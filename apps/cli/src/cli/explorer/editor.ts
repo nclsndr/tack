@@ -15,11 +15,21 @@ import {
 } from "../../features/snapshot/command-snapshot.ts";
 import { kindIsOn } from "../../domain/extensions/extension-need.ts";
 import { catalogReport } from "../../domain/sources/catalog-report.ts";
+import { profileLayersOf } from "../../domain/state/state-intent.ts";
 import { withStateCheckpointWriter, type StateOptions } from "../../services/state-store.ts";
 import { referencesOf } from "../human/catalog.ts";
 import { withReferences, type Style } from "../human/style.ts";
 import type { Catalog } from "../../domain/sources/catalog-schema.ts";
-import { explorerActivity, scopeKey } from "./activity.ts";
+import type { State } from "../../domain/state/state-schema.ts";
+import { profileLayerIdentity } from "../../domain/choices/profile-layer-schema.ts";
+import {
+  disableProfileLayer,
+  enableProfileLayer,
+  requireEnableableLayer,
+} from "../../features/profiles/profile-layer.ts";
+import { withCommandWriter } from "../../features/writer/recovered-writer.ts";
+import { explorerActivity, profileLabel, scopeKey, type DeclaredProfile } from "./activity.ts";
+import type { ExplorerProfile } from "./profile-menu.ts";
 import { declaredProfiles } from "./declared-profiles.ts";
 import { explorerEntries, labelledAddress } from "./entries.ts";
 import { pendingText, stagedState, type PendingChange } from "./edit.ts";
@@ -39,6 +49,8 @@ export type ExplorerEditor = {
     readonly lines: ReadonlyArray<string>;
     /** The reloaded entries; absent when reloading failed, so the list keeps what it had. */
     readonly entries: ReadonlyArray<ExplorerEntry> | undefined;
+    /** The reloaded profiles of a user or project selection. */
+    readonly profiles?: ReadonlyArray<ExplorerProfile>;
   }>;
 };
 
@@ -73,15 +85,12 @@ export const loadExplorer = Effect.fnUntraced(function* (
   const choices = yield* listChoices(state);
   const slots = yield* explorerSlots(state);
   const layers = yield* snapshot.profileLayers;
-  const destinations = explorerActivity(
-    state,
-    catalog,
-    layers,
-    yield* declaredProfiles(snapshot, catalog),
-    slots,
-  );
+  const declared = yield* declaredProfiles(snapshot, catalog);
+  const destinations = explorerActivity(state, catalog, layers, declared, slots);
   if (destination === undefined || destination._tag === "profile")
     return {
+      fixedBy: undefined,
+      profiles: undefined,
       report,
       entries: explorerEntries(
         report,
@@ -108,9 +117,39 @@ export const loadExplorer = Effect.fnUntraced(function* (
       { namespace: destination, attachments },
       destinations,
     ),
-    ...(fixedBy === undefined ? {} : { fixedBy }),
+    profiles: layerOptions(state, catalog, destination, declared),
+    fixedBy,
   };
 });
+
+/**
+ * The profiles a user or project selection can turn on or off: each declared one, and each layer it
+ * holds whose profile is no longer declared, which can only be turned off.
+ */
+const layerOptions = (
+  state: State,
+  catalog: Catalog,
+  namespace: Namespace,
+  declared: ReadonlyArray<DeclaredProfile>,
+): ReadonlyArray<ExplorerProfile> => {
+  const enabled = profileLayersOf(state, namespace);
+  const enabledKeys = new Set(enabled.map(profileLayerIdentity));
+  const offered = declared.map(({ name, reference, sourceRegistrationId }) => ({
+    layer: { sourceRegistrationId, profileName: name },
+    ...(reference === undefined ? {} : { reference }),
+  }));
+  const offeredKeys = new Set(offered.map(({ layer }) => profileLayerIdentity(layer)));
+  return [
+    ...offered,
+    ...enabled
+      .filter((layer) => offeredKeys.has(profileLayerIdentity(layer)) === false)
+      .map((layer) => ({ layer })),
+  ].map((profile) => ({
+    ...profile,
+    label: profileLabel(catalog, profile.layer.sourceRegistrationId, profile.layer.profileName),
+    enabled: enabledKeys.has(profileLayerIdentity(profile.layer)),
+  }));
+};
 
 const describe = (error: unknown): string => {
   if (typeof error === "object" && error !== null) {
@@ -146,7 +185,12 @@ const actionLine = (
 
 const changeLines = (pending: ReadonlyArray<PendingChange>, namespace: Namespace, style: Style) => [
   `Staged changes in ${namespaceText(namespace, "prose")}`,
-  ...pending.map((change) => `  ${pendingText(change)}  ${labelled(change.address, style)}`),
+  ...pending.map(
+    (change) =>
+      `  ${pendingText(change)}  ${
+        change.kind === "layer" ? `profile ${change.label}` : labelled(change.address, style)
+      }`,
+  ),
 ];
 
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
@@ -183,9 +227,13 @@ export const makeExplorerEditor = (options: {
   // refused change leaves no half-saved batch. A reset only needs the resource to be mutable.
   const requireBatch = Effect.fnUntraced(function* (
     catalog: Catalog,
-    { state, profileLayers }: CommandSnapshot,
+    snapshot: CommandSnapshot,
     pending: ReadonlyArray<PendingChange>,
   ) {
+    const { state, profileLayers } = snapshot;
+    for (const change of pending)
+      if (change.kind === "layer" && change.enabled)
+        yield* requireEnableableLayer(snapshot, { reference: change.reference, namespace });
     const changes = pending.flatMap((change) => (change.kind === "choice" ? [change] : []));
     for (const { address } of changes) yield* requireMutableChoice(catalog, address);
     yield* requireVisibleExcludes(
@@ -206,7 +254,7 @@ export const makeExplorerEditor = (options: {
         const catalog = yield* current.catalog;
         const style = named(catalog);
         yield* requireBatch(catalog, current, pending);
-        // Staging changes picks and attachments, never sources, so the staged snapshot shares the catalog.
+        // Staging changes picks, attachments and layers, never sources, so the staged snapshot shares the catalog.
         const staged = yield* makeCommandSnapshot(
           stagedState(current.state, namespace, pending, yield* explorerSlots(current.state)),
           current,
@@ -288,6 +336,14 @@ export const makeExplorerEditor = (options: {
               );
             }
             lines.push(`saved   ${pendingText(change)} ${labelled(change.address, style)}`);
+          } else if (change.kind === "layer") {
+            const request = { reference: change.reference, namespace };
+            yield* withCommandWriter(stateOptions, (writer, current) =>
+              change.enabled
+                ? enableProfileLayer(writer, current, request)
+                : disableProfileLayer(writer, current, request),
+            );
+            lines.push(`saved   ${pendingText(change)} profile ${change.label}`);
           } else if (change.kind === "attachment" && projectName !== undefined) {
             const { address, attached } = change;
             const reference = `${address.sourceRegistrationId}:${address.name}`;
@@ -345,12 +401,16 @@ export const makeExplorerEditor = (options: {
         `stopped ${failure}`,
         ...(saved ? ["Changes saved before this point remain; rerun to finish."] : []),
       );
-    const entries = yield* run(
-      loadExplorer(stateOptions, options.style, namespace).pipe(
-        Effect.map((loaded) => loaded.entries),
-      ),
-    ).pipe(Effect.catch(() => Effect.succeed(undefined)));
-    return { lines, entries };
+    const reloaded = yield* run(loadExplorer(stateOptions, options.style, namespace)).pipe(
+      Effect.catch(() => Effect.succeed(undefined)),
+    );
+    return {
+      lines,
+      entries: reloaded?.entries,
+      ...(reloaded === undefined || reloaded.profiles === undefined
+        ? {}
+        : { profiles: reloaded.profiles }),
+    };
   });
 
   return { preview, apply };

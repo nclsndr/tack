@@ -243,6 +243,28 @@ const writeLayers = (
   );
 
 /**
+ * The layer a request would enable, or the refusal that says why it cannot: an unregistered
+ * namespace, a fixed one, a reference nothing declares, or a member that does not resolve.
+ */
+export const requireEnableableLayer = Effect.fnUntraced(function* (
+  snapshot: CommandSnapshot,
+  { reference, namespace }: ProfileLayerRequest,
+) {
+  yield* requireChoiceNamespace(snapshot.state, namespace);
+  yield* requireDefaultSelection(snapshot.state, namespace);
+  const sources = yield* snapshot.sourceInspections;
+  const named = registeredProfileOwner(sources, reference);
+  if (named.owner === undefined) return yield* refuse(named.finding);
+  const layer = yield* resolveProfileLayer(sources, yield* snapshot.catalog, {
+    sourceRegistrationId: named.owner.registration.id,
+    profileName: named.profileName,
+  });
+  const [first, ...rest] = layer.issues;
+  if (first !== undefined) return yield* refuse(first, ...rest);
+  return { ...layer, namespace };
+});
+
+/**
  * Enables a declared profile as a layer of one namespace: its members join that namespace's
  * selection at every sync until the layer is disabled. It writes one layer record and no pick, and
  * refuses a profile that does not fully resolve.
@@ -250,26 +272,21 @@ const writeLayers = (
 export const enableProfileLayer = Effect.fn("profiles.enableProfileLayer")(function* (
   writer: StateCheckpointWriter,
   snapshot: CommandSnapshot,
-  { reference, namespace }: ProfileLayerRequest,
+  request: ProfileLayerRequest,
 ) {
   const { state } = snapshot;
-  yield* requireChoiceNamespace(state, namespace);
-  yield* requireDefaultSelection(state, namespace);
-  const sources = yield* snapshot.sourceInspections;
+  const { namespace } = request;
+  const layer = yield* requireEnableableLayer(snapshot, request);
   const catalog = yield* snapshot.catalog;
-  const named = registeredProfileOwner(sources, reference);
-  if (named.owner === undefined) return yield* refuse(named.finding);
-  const key = {
-    sourceRegistrationId: named.owner.registration.id,
-    profileName: named.profileName,
-  };
-  const layer = { ...(yield* resolveProfileLayer(sources, catalog, key)), namespace };
-  const [first, ...rest] = layer.issues;
-  if (first !== undefined) return yield* refuse(first, ...rest);
+  const { profileName, sourceRegistrationId } = layer;
   const changed = profileLayersOf(state, namespace).every(
-    (stored) => profileLayerIdentity(stored) !== profileLayerIdentity(key),
+    (stored) => profileLayerIdentity(stored) !== profileLayerIdentity(layer),
   );
-  if (changed) yield* writeLayers(writer, namespace, (layers) => [...layers, key]);
+  if (changed)
+    yield* writeLayers(writer, namespace, (layers) => [
+      ...layers,
+      { sourceRegistrationId, profileName },
+    ]);
   return layerChange({ state, catalog }, yield* snapshot.profileLayers, layer, true, changed);
 });
 

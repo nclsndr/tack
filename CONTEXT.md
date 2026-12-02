@@ -478,7 +478,8 @@ _Avoid_: test, repair, lint
 **Explorer**:
 The interactive terminal window that `tack explore` opens for an operator; agents and
 non-interactive callers are refused. It shows the catalog and edits one destination: the user or a
-project selection (picks and docs attachments, applied with a sync), a profile file, or a selection
+project selection (picks, docs attachments and profile
+layers, applied with a sync), a profile file, or a selection
 copy saved as a profile. It opens the containing project, else the destination chooser, whose
 `Browse only` entry edits nothing. Staged changes are written only after the operator confirms
 their review. `tack catalog` is its read-only, scriptable counterpart.

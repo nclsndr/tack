@@ -119,11 +119,18 @@ export const runExplorer = Effect.fnUntraced(function* (
             const applied = yield* activeEditor.apply(pendingChanges(step.state));
             current =
               applied.nextState ??
-              withAppliedEntries(step.state, applied.entries, {
-                phase: "result",
-                title: `${step.state.edit.namespace._tag === "profile" ? "Saved" : "Applied"}: ${destinationText(step.state.edit.namespace)}`,
-                lines: applied.lines,
-              });
+              withAppliedEntries(
+                step.state,
+                applied.entries,
+                {
+                  phase: "result",
+                  title: `${step.state.edit.namespace._tag === "profile" ? "Saved" : "Applied"}: ${destinationText(step.state.edit.namespace)}`,
+                  lines: applied.lines,
+                },
+                applied.profiles,
+              );
+            if (destinations !== undefined)
+              current = { ...current, destinations: yield* destinations.reload };
           } else if (
             step._tag === "review" ||
             step._tag === "apply" ||
