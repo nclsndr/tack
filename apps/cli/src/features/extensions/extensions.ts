@@ -1,7 +1,9 @@
 import {
+  commandPathOf,
   ExtensionIdSchema,
   extensionIds,
   extensionManifests,
+  extensionSpecs,
   type ExtensionId,
   type NextCommand,
 } from "@tackup/definitions";
@@ -45,7 +47,10 @@ const PayloadStateSchema = Schema.Union([
   }),
 ]);
 
-/** The `extension` payload: every extension, whether it is enabled, and the package it needs. */
+/**
+ * The `extension` payload: every extension, whether it is enabled, the package it needs, the sources
+ * that need it, and what it brings.
+ */
 export const ExtensionListPayloadSchema = Schema.Struct({
   kind: Schema.Literal("extensions"),
   extensions: Schema.Array(
@@ -55,30 +60,36 @@ export const ExtensionListPayloadSchema = Schema.Struct({
       summary: Schema.String,
       enabled: Schema.Boolean,
       payloadPackage: Schema.optionalKey(PayloadStateSchema),
+      /** The registered sources that declare what it handles, by label, sorted. */
+      sources: Schema.Array(Schema.String),
+      /** Its commands, as the words after `tack`. */
+      commands: Schema.Array(Schema.String),
+      /** Its built-in skills, linked for the user while it is on. */
+      skills: Schema.Array(Schema.String),
     }),
   ),
 });
 type ExtensionListPayload = typeof ExtensionListPayloadSchema.Type;
 
-/** The `extension enable` and `extension disable` payload: the switch after the command. */
+/** The `extension enable` and `extension disable` payload: the switches after the command. */
 export const ExtensionChangeSchema = Schema.Struct({
   kind: Schema.Literal("extension-change"),
-  extension: ExtensionIdSchema,
-  enabled: Schema.Boolean,
-  /** Whether the command changed the switch; false when it already was as asked. */
-  changed: Schema.Boolean,
+  /** The extensions the command named, in Tack's order. */
+  extensions: Schema.Array(ExtensionIdSchema),
+  /** Those whose switch it changed; the others already were as asked, or stay after a failure. */
+  changed: Schema.Array(ExtensionIdSchema),
   enabledExtensions: Schema.Array(ExtensionIdSchema),
-  /** The links of the extension's built-in skills that switching it on made, sorted. */
+  /** The links of the extensions' built-in skills that switching them on made, sorted. */
   linked: Schema.optionalKey(Schema.Array(Schema.String)),
-  /** The links of the extension's built-in skills that switching it off removed, sorted. */
+  /** The links of the extensions' built-in skills that switching them off removed, sorted. */
   unlinked: Schema.optionalKey(Schema.Array(Schema.String)),
   /** The links it could not make or remove, each with the reason; the same command tries again. */
   failures: Schema.optionalKey(
     Schema.Array(Schema.Struct({ path: Schema.String, message: Schema.String })),
   ),
-  /** The mounts an extension that is off keeps, sorted. */
+  /** The mounts the extensions keep while they are off, sorted. */
   kept: Schema.optionalKey(Schema.Array(Schema.String)),
-  /** The projects a sync has yet to bring in line with the switch, sorted. */
+  /** The projects a sync has yet to bring in line with the switches, sorted. */
   projects: Schema.optionalKey(Schema.Array(Schema.String)),
 });
 export type ExtensionChange = typeof ExtensionChangeSchema.Type;
@@ -114,15 +125,20 @@ export const payloadRefusal = (extension: ExtensionId, retry?: string) =>
     );
   });
 
-/** Lists every extension, whether it is enabled, and what this run finds of its payload package. */
+/**
+ * Lists every extension: whether it is enabled, what this run finds of its payload package, the
+ * registered sources that need it, and the commands and skills it brings.
+ */
 export const listExtensions = Effect.fn("extensions.listExtensions")(function* (
   stateOptions: StateOptions,
 ) {
   const installation = yield* Installation;
   const enabled = enabledExtensionsOf((yield* readInvocationSnapshot(stateOptions)).state);
+  // Every declaration of an extension's kinds is a need, whether the extension is on or off.
+  const needs = extensionNeeds(yield* resolveInvocationCatalog(stateOptions), []);
   const extensions = yield* Effect.forEach(extensionIds, (id) =>
     Effect.gen(function* () {
-      const { title, summary } = extensionManifests[id];
+      const { title, summary, skills } = extensionManifests[id];
       const packageName = payloadPackageOf(id);
       const payload =
         packageName === undefined ? undefined : yield* installation.payloadPackage(packageName);
@@ -139,43 +155,50 @@ export const listExtensions = Effect.fn("extensions.listExtensions")(function* (
                   ? { name: packageName, state: payload._tag, version: payload.version }
                   : { name: packageName, state: payload._tag },
             }),
+        sources: needs.flatMap((need) => (need.extension === id ? need.sources : [])),
+        commands: extensionSpecs[id].map((spec) => commandPathOf(spec.tag).join(" ")),
+        skills,
       };
     }),
   );
   return { kind: "extensions" as const, extensions } satisfies ExtensionListPayload;
 });
 
-/** The state with one extension's switch set, keeping the others and every slice, and the change. */
-export const switchedState = (state: State, extension: ExtensionId, enabled: boolean) => {
+/** The state with some switches set, keeping the others and every slice, and the change. */
+export const switchedState = (
+  state: State,
+  extensions: ReadonlyArray<ExtensionId>,
+  enabled: boolean,
+) => {
   const before = enabledExtensionsOf(state);
-  const after = extensionIds.filter((id) => (id === extension ? enabled : before.includes(id)));
+  const after = extensionIds.filter((id) =>
+    extensions.includes(id) ? enabled : before.includes(id),
+  );
   const { enabledExtensions: _previous, ...data } = state.data;
   return {
     state: { ...state, data: after.length === 0 ? data : { ...data, enabledExtensions: after } },
     value: {
       kind: "extension-change",
-      extension,
-      enabled,
-      changed: before.includes(extension) !== enabled,
+      extensions,
+      changed: extensions.filter((id) => before.includes(id) !== enabled),
       enabledExtensions: after,
     } satisfies ExtensionChange,
   };
 };
 
 /**
- * Refuses an extension whose payload package is out of this install's reach, naming the command
- * that installs it. It writes nothing.
+ * Refuses the first of some extensions whose payload package is out of this install's reach, naming
+ * the command that installs it. It writes nothing.
  */
 export const requireInstallable = Effect.fn("extensions.requireInstallable")(function* (
-  extension: ExtensionId,
+  extensions: ReadonlyArray<ExtensionId>,
 ) {
-  const refusal = yield* payloadRefusal(extension);
-  if (refusal !== undefined)
-    yield* new ExtensionError({
-      ...refusal,
-      extension,
-      next: [refusal.command, ["tack", "extension", "enable", extension]],
-    });
+  const retry = ["tack", "extension", "enable", ...extensions];
+  for (const extension of extensions) {
+    const refusal = yield* payloadRefusal(extension, retry.join(" "));
+    if (refusal !== undefined)
+      yield* new ExtensionError({ ...refusal, extension, next: [refusal.command, retry] });
+  }
 });
 
 /**

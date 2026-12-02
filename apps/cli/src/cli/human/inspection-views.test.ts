@@ -470,6 +470,9 @@ describe("extension", () => {
       /off\s+docs\s+attach, mount, search and serve documentation · @tackup\/docs included/,
     );
     expect(output).toMatch(/off\s+scripts\s+run the scripts sources declare\n/);
+    expect(output).toMatch(/needed by\s+no registered source/);
+    expect(output).toMatch(/commands\s+docs, docs attach/);
+    expect(output).toMatch(/skills\s+author-tack-scripts/);
     expect(hintsIn(output)).toEqual(["tack extension enable docs"]);
   });
 
@@ -524,32 +527,31 @@ describe("extension", () => {
   it("names a switch's kept mounts, its failed removals and the syncs its projects need", () => {
     const change = {
       kind: "extension-change",
-      extension: "docs",
-      enabled: false,
-      changed: true,
+      extensions: ["docs"],
+      changed: ["docs"],
       enabledExtensions: [],
     } as const;
     const shown = (fields: object) =>
       render(createPublicEnvelope("extension disable", appliedOutcome({ ...change, ...fields })));
     const kept = shown({ kept: ["/app/.tack/docs/a/handbook"] });
     expect(kept).toContain("Kept\n  /app/.tack/docs/a/handbook");
-    expect(joined(kept)).toContain("Its mounts and its data stay");
+    expect(joined(kept)).toContain("Its mounts and data stay");
     expect(hintsIn(shown({ projects: ["app"] }))).toContain("tack sync --project app");
     expect(hintsIn(shown({ projects: ["app", "web"] }))).toContain("tack sync --all");
     const failed = shown({
-      enabled: true,
-      changed: false,
+      changed: [],
+      enabledExtensions: ["docs"],
       failures: [{ path: "/home/ada/.claude/skills/use-tack-docs", message: "denied" }],
     });
     expect(joined(failed)).toContain(
-      "The docs extension is still on: 1 link of its built-in skills",
+      "The docs extension is still on: 1 link of the built-in skills",
     );
     expect(hintsIn(failed)).toContain("tack extension disable docs");
     const enabling = (fields: object) =>
       render(
         createPublicEnvelope(
           "extension enable",
-          appliedOutcome({ ...change, enabled: true, changed: false, ...fields }),
+          appliedOutcome({ ...change, changed: [], enabledExtensions: ["docs"], ...fields }),
         ),
       );
     expect(joined(enabling({ linked: ["/home/ada/.claude/skills/use-tack-docs"] }))).toContain(
@@ -558,8 +560,16 @@ describe("extension", () => {
     const missing = enabling({
       failures: [{ path: "/home/ada/.claude/skills/use-tack-docs", message: "denied" }],
     });
-    expect(joined(missing)).toContain("Not linked: 1 link of its built-in skills.");
+    expect(joined(missing)).toContain("Not linked: 1 link of the built-in skills.");
     expect(hintsIn(missing)).toContain("tack extension enable docs");
+    const both = shown({ extensions: ["docs", "scripts"], changed: ["docs", "scripts"] });
+    expect(joined(both)).toContain("The docs and scripts extensions are now off");
+    expect(joined(both)).toContain(
+      "Their data stays; tack extension enable docs scripts uses it again.",
+    );
+    expect(
+      joined(enabling({ extensions: ["docs", "scripts"], enabledExtensions: ["docs", "scripts"] })),
+    ).toContain("The docs and scripts extensions were already on; nothing changed.");
   });
 });
 

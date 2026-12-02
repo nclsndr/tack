@@ -30,6 +30,7 @@ export {
   type PayloadRefusal,
   ProjectSlicesSchema,
 } from "./extensions.ts";
+export { extensionSpecs } from "./extension-specs.ts";
 export {
   ReaderEngineRpcs,
   ReaderEngineStartError,

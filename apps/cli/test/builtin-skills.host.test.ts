@@ -10,14 +10,17 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { expect, it } from "vitest";
 import { Schema } from "effect";
-import { builtinSourceNames } from "@tackup/definitions";
+import { builtinSourceNames, extensionIds, extensionManifests } from "@tackup/definitions";
 import { builtinSkills, builtinWorld } from "#test/support/builtin-world.ts";
 
 const CatalogViewSchema = Schema.Struct({
   complete: Schema.Boolean,
   issues: Schema.Array(Schema.Unknown),
   resources: Schema.Array(
-    Schema.Struct({ address: Schema.Struct({ name: Schema.String }), sourcePath: Schema.String }),
+    Schema.Struct({
+      address: Schema.Struct({ name: Schema.String, sourceRegistrationId: Schema.String }),
+      sourcePath: Schema.String,
+    }),
   ),
 });
 const decodeCatalog = Schema.decodeUnknownSync(CatalogViewSchema);
@@ -35,14 +38,28 @@ it("lists the docs extension's skills while docs is on, and unlinks them when it
   for (const name of skills) expect(existsSync(link(name)), name).toBe(true);
 
   const disabled = await run(["extension", "disable", "docs"]);
-  expect(disabled.applied).toMatchObject({ changed: true });
+  expect(disabled.applied).toMatchObject({ changed: [expect.any(String)] });
   expect(JSON.stringify(disabled.applied)).toContain(link("use-tack-docs"));
   for (const name of skills) expect(existsSync(link(name)), name).toBe(false);
   expect(existsSync(link("use-tack"))).toBe(true);
   expect(await catalogNames()).toEqual(expect.not.arrayContaining(skills));
   const again = await run(["extension", "disable", "docs"]);
-  expect(again.applied).toMatchObject({ changed: false });
+  expect(again.applied).toMatchObject({ changed: [] });
   expect(again.applied).not.toHaveProperty("unlinked");
+});
+
+it("ships the skills each extension's manifest names", async () => {
+  const { run } = await builtinWorld("in-process");
+  await run(["extension", "enable", ...extensionIds]);
+  const { resources } = decodeCatalog((await run(["catalog"])).result);
+  for (const id of extensionIds)
+    expect(
+      resources.flatMap(({ address }) =>
+        address.sourceRegistrationId === extensionManifests[id].builtinSourceId
+          ? [address.name]
+          : [],
+      ),
+    ).toEqual(extensionManifests[id].skills);
 });
 
 it("names each built-in source by the label it declares while the extensions are on", async () => {

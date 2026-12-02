@@ -6,7 +6,7 @@ import type { PayloadPackage } from "../../domain/self/packages.ts";
 import { Installation } from "../../services/installation.ts";
 import { readState, type StateOptions } from "../../services/state-store.ts";
 import type { ExtensionId } from "@tackup/definitions";
-import { switchExtensionOff, switchExtensionOn } from "../switches/extension-switch.ts";
+import { switchExtensionsOff, switchExtensionsOn } from "../switches/extension-switch.ts";
 import { currentVersionReport } from "../../version.ts";
 import { extensionsCheck, listExtensions } from "./extensions.ts";
 
@@ -23,9 +23,9 @@ const version = currentVersionReport().version;
 
 /** Switches an extension on or off, as its command does from the home. */
 const enableExtension = (options: StateOptions, extension: ExtensionId) =>
-  switchExtensionOn(options, extension, { cwd: "/", slots: { id: extension } });
+  switchExtensionsOn(options, [extension], { cwd: "/", slots: [{ id: extension }] });
 const disableExtension = (options: StateOptions, extension: ExtensionId) =>
-  switchExtensionOff(options, extension, "/");
+  switchExtensionsOff(options, [extension], "/");
 
 it.layer(LiveTestLayer)("extensions", (extensionIt) => {
   extensionIt.effect(
@@ -42,12 +42,34 @@ it.layer(LiveTestLayer)("extensions", (extensionIt) => {
                 summary: "attach, mount, search and serve documentation",
                 enabled: false,
                 payloadPackage: { name: "@tackup/docs", state: "included" },
+                sources: [],
+                commands: [
+                  "docs",
+                  "docs attach",
+                  "docs detach",
+                  "docs search",
+                  "docs icons",
+                  "docs serve",
+                  "docs configure",
+                  "docs target",
+                ],
+                skills: ["use-tack-docs", "write-reader-figures"],
               },
               {
                 id: "scripts",
                 title: "Scripts",
                 summary: "run the scripts sources declare",
                 enabled: false,
+                sources: [],
+                commands: [
+                  "script run",
+                  "script show",
+                  "script history",
+                  "script history show",
+                  "script history clear",
+                  "types",
+                ],
+                skills: ["author-tack-scripts"],
               },
             ],
           });
@@ -67,24 +89,22 @@ it.layer(LiveTestLayer)("extensions", (extensionIt) => {
         Effect.gen(function* () {
           expect(yield* enableExtension(options, "scripts")).toEqual({
             kind: "extension-change",
-            extension: "scripts",
-            enabled: true,
-            changed: true,
+            extensions: ["scripts"],
+            changed: ["scripts"],
             enabledExtensions: ["scripts"],
           });
           expect((yield* enableExtension(options, "docs")).enabledExtensions).toEqual([
             "docs",
             "scripts",
           ]);
-          expect((yield* enableExtension(options, "docs")).changed).toBe(false);
+          expect((yield* enableExtension(options, "docs")).changed).toEqual([]);
           expect((yield* readState(options)).data.enabledExtensions).toEqual(["docs", "scripts"]);
           expect((yield* extensionsCheck(options, (argv) => argv)).message).toBe(
             "Enabled: docs, scripts.",
           );
 
           expect(yield* disableExtension(options, "docs")).toMatchObject({
-            enabled: false,
-            changed: true,
+            changed: ["docs"],
             enabledExtensions: ["scripts"],
           });
           yield* disableExtension(options, "scripts");

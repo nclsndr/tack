@@ -205,6 +205,23 @@ it.layer(LiveTestLayer)("an extension a source needs while it is off", (test) =>
     }),
   );
 
+  test.effect("lists the sources that need each extension, off or on", () =>
+    Effect.gen(function* () {
+      const { team, tack } = yield* fixture;
+      yield* tack(["init"]);
+      yield* tack(["source", "add", team, "--apply"]);
+      const listed = {
+        extensions: [
+          { id: "docs", sources: ["team"] },
+          { id: "scripts", sources: [] },
+        ],
+      };
+      expect((yield* tack(["extension"])).result).toMatchObject(listed);
+      yield* tack(["extension", "enable", "docs"]);
+      expect((yield* tack(["extension"])).result).toMatchObject(listed);
+    }),
+  );
+
   test.effect("leaves docs out of the root help while it is off, and lists it once on", () =>
     Effect.gen(function* () {
       const { root, git, tack } = yield* fixture;

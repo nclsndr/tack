@@ -28,6 +28,8 @@ export type ExtensionManifest = {
    * Every extension ships at least the skill that teaches it.
    */
   readonly builtinSourceId: string;
+  /** The skills that source ships, sorted. */
+  readonly skills: ReadonlyArray<string>;
   /** The name that source declares, its label; reserved for it whether the extension is on or off. */
   readonly builtinSourceName: string;
 };
@@ -53,6 +55,7 @@ export const extensionManifests = {
     summary: "attach, mount, search and serve documentation",
     payloadPackage: "@tackup/docs",
     builtinSourceId: "8d4cfca7-0c75-43d7-b28c-b9d5cdb780a0",
+    skills: ["use-tack-docs", "write-reader-figures"],
     builtinSourceName: "tack-docs",
   },
   scripts: {
@@ -60,6 +63,7 @@ export const extensionManifests = {
     title: "Scripts",
     summary: "run the scripts sources declare",
     builtinSourceId: "666950ac-a903-4505-aaef-dacd3780abdc",
+    skills: ["author-tack-scripts"],
     builtinSourceName: "tack-scripts",
   },
 } as const satisfies { readonly [Id in ExtensionId]: ExtensionManifest & { readonly id: Id } };

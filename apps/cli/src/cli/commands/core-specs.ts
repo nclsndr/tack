@@ -1,20 +1,5 @@
 import { adapterDisable, adapterEnable, adapterList } from "./adapter.ts";
-import {
-  docsAttach,
-  docsConfigure,
-  docsDetach,
-  docsIcons,
-  docsList,
-  docsSearch,
-  docsServe,
-  docsTarget,
-  scriptHistoryClear,
-  scriptHistoryList,
-  scriptHistoryShow,
-  scriptRun,
-  scriptShow,
-  types,
-} from "@tackup/definitions";
+import { extensionSpecs } from "@tackup/definitions";
 import { catalog } from "./catalog.ts";
 import { check } from "./check.ts";
 import { doctor } from "./doctor.ts";
@@ -50,20 +35,8 @@ export const coreSpecs = [
   extensionList,
   extensionEnable,
   extensionDisable,
-  docsList,
-  docsAttach,
-  docsDetach,
-  docsSearch,
-  docsIcons,
-  docsServe,
-  docsConfigure,
-  docsTarget,
-  scriptRun,
-  scriptShow,
-  scriptHistoryList,
-  scriptHistoryShow,
-  scriptHistoryClear,
-  types,
+  ...extensionSpecs.docs,
+  ...extensionSpecs.scripts,
   guide,
   check,
   doctor,

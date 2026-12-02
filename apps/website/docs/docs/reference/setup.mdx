@@ -115,10 +115,11 @@ on: `tack-docs` for docs and `tack-scripts` for scripts.
 | `write-reader-figures` | docs      | Writing figures in docs.                                    |
 | `author-tack-scripts`  | scripts   | Writing, declaring, running and inspecting scripts.         |
 
-`tack extension enable ID` switches the extension on, then links its skills in the user folder of
-every enabled agent and lists the new links under `linked`. `tack extension disable ID` removes
+`tack extension enable ID...` switches each extension on, then links its skills in the user folder of
+every enabled agent and lists the new links under `linked`. `tack extension disable ID...` removes
 their links, then switches the extension off; it lists the removed links under `unlinked` and the
-mounts it keeps under `kept`. Neither applies anything else a sync would change. A link either
+mounts it keeps under `kept`. Several IDs switch together or not at all. Neither
+applies anything else a sync would change. A link either
 cannot make or remove is listed under `failures` with a warning, and the run is partial (exit 1):
 `extension-skill-not-linked` after enabling, with the extension on, and
 `extension-skill-not-unlinked` before disabling, which leaves it on. Run the command again to retry.
@@ -157,7 +158,8 @@ registration cannot adopt the built-in source, and relocation cannot move it.
 
 An extension adds one tool to Tack on a machine: `docs` attaches, mounts, searches and serves
 documentation, and `scripts` runs the scripts sources declare. Each machine switches them on and
-off; `tack extension` lists both, which are on and the package each needs.
+off; `tack extension` lists both: which are on, the package each needs, the registered sources that
+need it, and the commands and skills it brings.
 
 ```sh
 tack extension                  # list the extensions

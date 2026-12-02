@@ -1,7 +1,10 @@
 import { Effect } from "effect";
 import { extensionDisable, extensionEnable, extensionList } from "../commands/extension.ts";
 import { listExtensions } from "../../features/extensions/extensions.ts";
-import { switchExtensionOff, switchExtensionOn } from "../../features/switches/extension-switch.ts";
+import {
+  switchExtensionsOff,
+  switchExtensionsOn,
+} from "../../features/switches/extension-switch.ts";
 import {
   extensionDisableView,
   extensionEnableView,
@@ -10,7 +13,7 @@ import {
 import { loadExtension } from "../envelope/loaded-extensions.ts";
 import { cwdOrCurrent, implement } from "./route.ts";
 
-/** `tack extension`: every extension and what registered sources need. */
+/** `tack extension`: every extension, what it brings and which registered sources need it. */
 const listCommand = implement(extensionList, {
   run: (_, { stateOptions, outcome }) =>
     listExtensions(stateOptions).pipe(
@@ -20,17 +23,19 @@ const listCommand = implement(extensionList, {
 });
 
 /**
- * `tack extension enable`: switch an extension on, once what it needs is installed, and link its
+ * `tack extension enable`: switch extensions on, once what they need is installed, and link their
  * built-in skills.
  */
 const enableCommand = implement(extensionEnable, {
   // Its skills are linked in the user's agent folders.
   needsHome: () => true,
-  run: ({ extension }, { stateOptions, outcome }) =>
+  run: ({ extensions }, { stateOptions, outcome }) =>
     Effect.gen(function* () {
       const cwd = yield* cwdOrCurrent(undefined);
-      const { slots } = yield* loadExtension(extension);
-      const { kind: _kind, ...change } = yield* switchExtensionOn(stateOptions, extension, {
+      const slots = yield* Effect.forEach(extensions, (id) =>
+        Effect.map(loadExtension(id), (extension) => extension.slots),
+      );
+      const { kind: _kind, ...change } = yield* switchExtensionsOn(stateOptions, extensions, {
         cwd,
         slots,
       });
@@ -46,16 +51,16 @@ const enableCommand = implement(extensionEnable, {
 });
 
 /**
- * `tack extension disable`: unlink an extension's built-in skills, then switch it off; its mounts
- * and its data stay.
+ * `tack extension disable`: unlink extensions' built-in skills, then switch them off; their mounts
+ * and their data stay.
  */
 const disableCommand = implement(extensionDisable, {
   // Its skills are linked in the user's agent folders.
   needsHome: () => true,
-  run: ({ extension }, { stateOptions, outcome }) =>
+  run: ({ extensions }, { stateOptions, outcome }) =>
     Effect.gen(function* () {
       const cwd = yield* cwdOrCurrent(undefined);
-      const { kind: _kind, ...change } = yield* switchExtensionOff(stateOptions, extension, cwd);
+      const { kind: _kind, ...change } = yield* switchExtensionsOff(stateOptions, extensions, cwd);
       return outcome.applied(change, {
         warnings: (change.failures ?? []).map(({ path, message }) => ({
           code: "extension-skill-not-unlinked",

@@ -1,4 +1,5 @@
 import { Option } from "effect";
+import type { ExtensionChangeSchema } from "../../features/extensions/extensions.ts";
 import { commandLine } from "../envelope/command-line.ts";
 import { frameView } from "./frame.ts";
 import type { HumanView } from "./human-view.ts";
@@ -16,7 +17,7 @@ const payloadText = (
     ? `${payload.name} ${payload.version}`
     : `${payload.name} ${payload.state === "included" ? "included" : "not installed"}`;
 
-/** Shows `tack extension`: every extension, whether it is on, and the package it needs. */
+/** Shows `tack extension`: every extension, whether it is on, what it needs and what it brings. */
 export const extensionListView = resultView<"extension-list">(
   ({ extensions }, _envelope, style) => {
     const enabled = extensions.filter((extension) => extension.enabled);
@@ -39,6 +40,24 @@ export const extensionListView = resultView<"extension-list">(
           ]),
           { width: style.width },
         ),
+        ...extensions.map((extension) => [
+          style.bold(extension.title),
+          ...table(
+            [
+              [
+                cell("needed by"),
+                cell(
+                  extension.sources.length === 0
+                    ? "no registered source"
+                    : extension.sources.join(", "),
+                ),
+              ],
+              [cell("commands"), cell(extension.commands.join(", "))],
+              [cell("skills"), cell(extension.skills.join(", "))],
+            ],
+            { width: style.width },
+          ),
+        ]),
       ],
       hints:
         off === undefined ? [commandLine("status")] : [commandLine("extension-enable", off.id)],
@@ -55,52 +74,80 @@ const projectSyncs = (projects: ReadonlyArray<string>): ReadonlyArray<string> =>
   ];
 };
 
+/** The extensions of a switch as a sentence's subject: `The docs extension`, or both. */
+const subjectOf = (extensions: ReadonlyArray<string>) => ({
+  named: `The ${extensions.join(" and ")} ${extensions.length === 1 ? "extension" : "extensions"}`,
+  is: extensions.length === 1 ? "is" : "are",
+  was: extensions.length === 1 ? "was" : "were",
+  its: extensions.length === 1 ? "Its" : "Their",
+});
+
+/** What a switch did or left, in one sentence. */
+const changeSentence = (
+  tag: "extension-enable" | "extension-disable",
+  {
+    extensions,
+    changed,
+    linked = [],
+    unlinked = [],
+    failures = [],
+  }: typeof ExtensionChangeSchema.Type,
+) => {
+  const state = tag === "extension-enable" ? "on" : "off";
+  if (changed.length > 0) {
+    const { named, is } = subjectOf(changed);
+    return `${named} ${is} now ${state} for this machine.`;
+  }
+  const { named, is, was } = subjectOf(extensions);
+  if (tag === "extension-disable" && failures.length > 0)
+    return `${named} ${is} still on: ${plural(failures.length, "link")} of the built-in skills could not be removed.`;
+  return linked.length + failures.length + unlinked.length > 0
+    ? `${named} ${was} already ${state}.`
+    : `${named} ${was} already ${state}; nothing changed.`;
+};
+
 /** Shows what `tack extension enable` or `tack extension disable` changed. */
 const extensionChangeView =
   <Tag extends "extension-enable" | "extension-disable">(tag: Tag): HumanView<Tag> =>
   (envelope, { applied }, style) => {
     if (Option.isNone(applied)) return undefined;
+    const change: typeof ExtensionChangeSchema.Type = applied.value;
     const {
-      extension,
-      enabled,
-      changed,
+      extensions,
+      enabledExtensions,
       linked = [],
       unlinked = [],
       failures = [],
       kept = [],
       projects = [],
-    } = applied.value;
-    const state = enabled ? "on" : "off";
+    } = change;
+    const { its } = subjectOf(extensions);
+    const isOff = extensions.every((id) => enabledExtensions.includes(id) === false);
+    const enable = commandLine("extension-enable", ...extensions);
     const sentences = [
-      changed
-        ? `The ${extension} extension is now ${state} for this machine.`
-        : failures.length > 0 && tag === "extension-disable"
-          ? `The ${extension} extension is still on: ${plural(failures.length, "link")} of its built-in skills could not be removed.`
-          : linked.length > 0 || failures.length > 0 || unlinked.length > 0
-            ? `The ${extension} extension was already ${state}.`
-            : `The ${extension} extension was already ${state}; nothing changed.`,
+      changeSentence(tag, change),
       ...(linked.length === 0
         ? []
-        : [`Its built-in skills are linked (links made: ${linked.length}).`]),
+        : [`${its} built-in skills are linked (links made: ${linked.length}).`]),
       ...(failures.length === 0 || tag === "extension-disable"
         ? []
-        : [`Not linked: ${plural(failures.length, "link")} of its built-in skills.`]),
+        : [`Not linked: ${plural(failures.length, "link")} of the built-in skills.`]),
       ...(unlinked.length === 0
         ? []
-        : [`Its built-in skills are unlinked (links removed: ${unlinked.length}).`]),
+        : [`${its} built-in skills are unlinked (links removed: ${unlinked.length}).`]),
     ];
     return frameView(envelope, style, {
-      scope: `extension ${extension}`,
+      scope: `extension ${extensions.join(", ")}`,
       body: [
         paragraph(sentences.join(" "), { width: style.width }),
-        enabled
-          ? undefined
-          : paragraph(
+        isOff
+          ? paragraph(
               kept.length === 0
-                ? `Its data stays; tack extension enable ${extension} uses it again.`
-                : `Its mounts and its data stay; tack extension enable ${extension} uses them again.`,
+                ? `${its} data stays; ${enable} uses it again.`
+                : `${its} mounts and data stay; ${enable} uses them again.`,
               { width: style.width },
-            ),
+            )
+          : undefined,
         kept.length === 0
           ? undefined
           : [
@@ -111,7 +158,7 @@ const extensionChangeView =
             ],
       ],
       hints: [
-        ...(failures.length === 0 ? [] : [commandLine(tag, extension)]),
+        ...(failures.length === 0 ? [] : [commandLine(tag, ...extensions)]),
         ...projectSyncs(projects),
         commandLine("extension-list"),
       ],
