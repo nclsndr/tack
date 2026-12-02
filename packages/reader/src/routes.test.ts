@@ -304,34 +304,24 @@ describe("reader review route", () => {
     await rm(directory, { recursive: true, force: true });
   });
 
-  it("answers a sent review whose drafts cannot be removed", async () => {
+  it("saves one review when two readers of the project are sent it at once", async () => {
     const directory = await mkdtemp(join(tmpdir(), "tack-review-route-"));
+    const reader = () =>
+      readerRoutes({ token: "session", load: async () => corpus, reviews: { directory, project } });
+    const drafts = { comments: [], answers: [], note: "Looks good." };
     const page = corpus.documents[0]!.path;
-    const routes = readerRoutes({
-      token: "session",
-      // The drafts change into something unreadable while the review is saved.
-      load: async () => {
-        const [name = ""] = await readdir(join(directory, "drafts"));
-        await writeFile(join(directory, "drafts", name), "{");
-        return corpus;
-      },
-      reviews: { directory, project },
-    });
-    const { revision } = await (
-      await routes.handle(
-        action(
-          "/__tack/review/drafts",
-          JSON.stringify({
-            page,
-            save: { revision: "", drafts: { comments: [], answers: [], note: "Looks good." } },
-          }),
-        ),
-      )
-    ).json();
-    const response = await routes.handle(
-      action("/__tack/review", note(corpus.documents[0]!, revision)),
+    const saved = await reader().handle(
+      action("/__tack/review/drafts", JSON.stringify({ page, save: { revision: "", drafts } })),
     );
-    expect(response.status).toBe(200);
+    const { revision } = await saved.json();
+    const answers = await Promise.all(
+      [reader(), reader(), reader()].map(async (routes) =>
+        (
+          await routes.handle(action("/__tack/review", note(corpus.documents[0]!, revision)))
+        ).json(),
+      ),
+    );
+    expect(answers.filter(({ batch }) => batch !== undefined)).toHaveLength(1);
     expect(await readdir(join(directory, "pending"))).toHaveLength(1);
     await rm(directory, { recursive: true, force: true });
   });

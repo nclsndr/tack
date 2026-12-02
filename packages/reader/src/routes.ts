@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { Schema } from "effect";
 import type { ReviewBatch } from "@tackup/definitions";
 import { copyFromCorpus, corpusRevision, editorUrl } from "./api.ts";
-import { draftsRequest, removeDrafts } from "./review-draft-store.ts";
+import { draftsRequest, sendDrafts } from "./review-draft-store.ts";
 import { answeredCount, saveReviewBatch } from "./review-store.ts";
 import type { ReaderCheckout, ReaderProjectCorpus } from "./types.ts";
 
@@ -146,13 +146,13 @@ export function readerRoutes(options: {
         return json({ error: "This reader session takes no reviews." }, 404);
       const input = await readBody(request, reviewLimit);
       const { page, revision } = decodeSent(input);
-      const drafts = await draftsRequest(reviews.directory, { page });
-      // Another tab changed or sent these drafts: the browser shows them before anything is sent.
-      if (drafts.revision !== revision) return json(drafts);
       const corpus = await options.load();
-      const batch = await saveReviewBatch(reviews.directory, reviews.project, corpus, input);
-      // The review is saved: drafts that cannot be removed must not make it look refused.
-      await removeDrafts(reviews.directory, page, revision).catch(() => undefined);
+      const outcome = await sendDrafts(reviews.directory, page, revision, () =>
+        saveReviewBatch(reviews.directory, reviews.project, corpus, input),
+      );
+      // Another tab changed or sent these drafts: the browser shows them before anything is sent.
+      if ("sent" in outcome === false) return json(outcome);
+      const batch = outcome.sent;
       reviews.saved?.(batch);
       return json({
         batch: batch.id,

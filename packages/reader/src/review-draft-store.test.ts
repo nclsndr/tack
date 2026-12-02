@@ -1,8 +1,8 @@
-import { mkdtemp, readdir, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { draftsRequest, removeDrafts } from "./review-draft-store.ts";
+import { draftsRequest, sendDrafts } from "./review-draft-store.ts";
 import { emptyDrafts, type ReviewDrafts } from "./review-drafts.ts";
 
 const page = "/Users/ada/plans/docs/plan.mdx";
@@ -60,8 +60,49 @@ describe("review drafts", () => {
     await save(emptyDrafts);
     expect(await readdir(join(directory, "drafts"))).toEqual([]);
     await save(drafts);
-    await removeDrafts(directory, page, (await draftsRequest(directory, { page })).revision);
+    const { revision } = await draftsRequest(directory, { page });
+    expect(await sendDrafts(directory, page, revision, async () => "batch")).toEqual({
+      sent: "batch",
+    });
     expect(await load()).toEqual(emptyDrafts);
+    expect(await readdir(join(directory, "drafts"))).toEqual([]);
+  });
+
+  it("sends drafts once, however many ask at the same time", async () => {
+    const { revision } = await save(drafts);
+    const sent: number[] = [];
+    const outcomes = await Promise.all(
+      [1, 2, 3].map((index) =>
+        sendDrafts(directory, page, revision, async () => {
+          await new Promise((resolve) => setTimeout(resolve, 5));
+          return sent.push(index);
+        }),
+      ),
+    );
+    expect(sent).toHaveLength(1);
+    expect(outcomes.filter((outcome) => "sent" in outcome)).toHaveLength(1);
+    expect(outcomes).toContainEqual({ drafts: emptyDrafts, revision: "", saved: false });
+  });
+
+  it("keeps the drafts of a review that was refused", async () => {
+    const { revision } = await save(drafts);
+    await expect(
+      sendDrafts(directory, page, revision, () => Promise.reject(new Error("Refused"))),
+    ).rejects.toThrow("Refused");
+    expect(await load()).toEqual(drafts);
+  });
+
+  it("answers a sent review whose drafts cannot be removed", async () => {
+    const { revision } = await save(drafts);
+    const [name = ""] = await readdir(join(directory, "drafts"));
+    const file = join(directory, "drafts", name);
+    expect(
+      await sendDrafts(directory, page, revision, async () => {
+        await rm(file);
+        await mkdir(file);
+        return "batch";
+      }),
+    ).toEqual({ sent: "batch" });
   });
 
   it("refuses drafts made from others than the saved ones, and answers those", async () => {
@@ -90,7 +131,7 @@ describe("review drafts", () => {
       ),
     );
     expect(answers.filter(({ saved }) => saved === true)).toHaveLength(1);
-    expect((await load()).note).toBe("Note 0");
+    expect((await load()).note).toBe(answers.find(({ saved }) => saved === true)?.drafts.note);
     expect(await readdir(join(directory, "drafts"))).toHaveLength(1);
   });
 
@@ -101,10 +142,14 @@ describe("review drafts", () => {
     expect(await load()).toEqual(emptyDrafts);
   });
 
-  it("keeps what another tab saved while the review was sent", async () => {
+  it("sends nothing when another tab saved since", async () => {
     const { revision } = await save(drafts);
-    await save({ ...drafts, note: "Later" });
-    await removeDrafts(directory, page, revision);
+    const later = await save({ ...drafts, note: "Later" });
+    expect(await sendDrafts(directory, page, revision, async () => "batch")).toEqual({
+      drafts: later.drafts,
+      revision: later.revision,
+      saved: false,
+    });
     expect((await load()).note).toBe("Later");
   });
 

@@ -7,6 +7,7 @@ import { readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { Result, Schema } from "effect";
 import { emptyDrafts, isEmpty, type ReviewDrafts, ReviewDraftsSchema } from "./review-drafts.ts";
+import { withLock } from "./page-lock.ts";
 import { writeWhole } from "./write-whole.ts";
 
 const decodeRequest = Schema.decodeUnknownResult(
@@ -44,22 +45,37 @@ async function load(path: string): Promise<ReviewDrafts> {
   return decoded.success;
 }
 
-/** The last action on each drafts file, so two actions on one file never mix. */
-const running = new Map<string, Promise<unknown>>();
-
-const inTurn = <A>(path: string, action: () => Promise<A>): Promise<A> => {
-  const turn = (running.get(path) ?? Promise.resolve()).then(action, action);
-  running.set(path, turn);
-  return turn;
+/** The drafts of a page as they are saved, and their revision. */
+type SavedDrafts = {
+  readonly drafts: ReviewDrafts;
+  readonly revision: string;
+  readonly saved: boolean;
 };
 
-/** Removes a page's drafts once they were sent, unless another tab changed them since `revision`. */
-export const removeDrafts = (directory: string, page: string, revision: string): Promise<void> => {
+/**
+ * Sends a page's drafts: runs `send` unless another tab changed or sent them since `revision`, then
+ * removes them. No other reader of the project saves or sends the page's drafts meanwhile, so one
+ * review is sent once.
+ *
+ * @returns What `send` answers, or the drafts as they are now when nothing was sent.
+ */
+export async function sendDrafts<A>(
+  directory: string,
+  page: string,
+  revision: string,
+  send: () => Promise<A>,
+): Promise<{ readonly sent: A } | SavedDrafts> {
   const path = fileOf(directory, page);
-  return inTurn(path, async () => {
-    if (revisionOf(await load(path)) === revision) await rm(path, { force: true });
+  return withLock(path, async () => {
+    const drafts = await load(path);
+    const current = revisionOf(drafts);
+    if (current !== revision) return { drafts, revision: current, saved: false };
+    const sent = await send();
+    // The review is saved: drafts that cannot be removed must not make it look refused.
+    await rm(path, { force: true }).catch(() => undefined);
+    return { sent };
   });
-};
+}
 
 /**
  * Answers one drafts action of the browser: with `save` it saves the drafts it carries, unless
@@ -68,24 +84,20 @@ export const removeDrafts = (directory: string, page: string, revision: string):
  *
  * @param input - The browser's request body, checked here.
  */
-export async function draftsRequest(
-  directory: string,
-  input: unknown,
-): Promise<{
-  readonly drafts: ReviewDrafts;
-  readonly revision: string;
-  readonly saved: boolean;
-}> {
+export async function draftsRequest(directory: string, input: unknown): Promise<SavedDrafts> {
   const decoded = decodeRequest(input);
   if (Result.isFailure(decoded) === true)
     throw new Error(`The drafts are not valid: ${decoded.failure.message}`);
   const { page, save } = decoded.success;
   const path = fileOf(directory, page);
-  return inTurn(path, async () => {
-    const current = await load(path);
-    const revision = revisionOf(current);
-    if (save === undefined || save.revision !== revision)
-      return { drafts: current, revision, saved: false };
+  if (save === undefined) {
+    const drafts = await load(path);
+    return { drafts, revision: revisionOf(drafts), saved: false };
+  }
+  return withLock(path, async () => {
+    const drafts = await load(path);
+    const revision = revisionOf(drafts);
+    if (save.revision !== revision) return { drafts, revision, saved: false };
     if (isEmpty(save.drafts) === true) await rm(path, { force: true });
     else await writeWhole(path, save.drafts);
     return { drafts: save.drafts, revision: revisionOf(save.drafts), saved: true };
