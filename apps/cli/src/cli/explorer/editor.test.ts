@@ -508,7 +508,7 @@ it.layer(LiveTestLayer)("explorer editor", (test) => {
       const resource = { sourceRegistrationId: handbook.sourceRegistrationId, name: handbook.name };
       yield* editor.apply([{ kind: "docs", resource, attached: true }]);
       const mount =
-        (yield* readState(options)).data.links.find((link) => link.delivery._tag === "docs")
+        (yield* readState(options)).data.links.find((link) => link.delivery._tag === "mount")
           ?.destinationPath ?? "";
       expect(mount.startsWith(path.join(project, ".tack", "docs"))).toBe(true);
 

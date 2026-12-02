@@ -17,7 +17,7 @@ import { docsLink, managedDocsLinksOf } from "../../domain/docs/docs-schema.ts";
 import { observeDestination } from "../../services/destination.ts";
 import { deliveryKindOf } from "./link-delivery.ts";
 import { DestinationObservationSchema } from "../../domain/reconciliation/destination-observation-schema.ts";
-import { docsChangeFailures } from "../docs/docs-links.ts";
+import { mountChangeFailures } from "./mount-links.ts";
 import { reconciliationLinkFailureCodes } from "../reconciliation/reconciliation-application.ts";
 import {
   adoptLink,
@@ -381,7 +381,7 @@ it.layer(LiveTestLayer)("one link engine for both delivery kinds", (engine) => {
           yield* withStateCheckpointWriter(world.options, recoverLinkJournal);
           const state = yield* readState(world.options);
           // The agent entry settled; the blocked docs entry is the only one left.
-          expect(state.data.journal?.map((entry) => entry.link.delivery._tag)).toEqual(["docs"]);
+          expect(state.data.journal?.map((entry) => entry.link.delivery._tag)).toEqual(["mount"]);
           expect(managedLinksOf(state.data.links)).toHaveLength(1);
           expect(managedDocsLinksOf(state.data.links)).toEqual([]);
 
@@ -610,7 +610,7 @@ it("describes every way a create or remove ends, once for every caller", () => {
     code: "docs-destination-changed",
     message: "The destination changed after planning; retry reconciliation.",
   };
-  expect(docsChangeFailures).toStrictEqual({
+  expect(mountChangeFailures).toStrictEqual({
     "source-changed": {
       code: "docs-source-changed",
       message: "The docs directory changed after planning.",

@@ -105,12 +105,13 @@ export const docsLink = (evidence: DocsManagedLink): LinkEvidence => ({
     canonicalPath: evidence.root,
     projectName: evidence.projectName,
   },
-  delivery: { _tag: "docs" },
+  delivery: { _tag: "mount" },
+  owner: "docs",
 });
 
 /** The docs evidence a link holds, or absence for a link of another delivery kind. */
 export const managedDocsEvidence = (link: LinkEvidence): DocsManagedLink | undefined =>
-  link.delivery._tag === "docs" &&
+  link.delivery._tag === "mount" &&
   link.resource.kind === "docs" &&
   link.target._tag === "project-root"
     ? {

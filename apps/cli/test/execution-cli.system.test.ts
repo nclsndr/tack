@@ -822,7 +822,7 @@ it("round-trips normalized ownership across CLI restarts, roots, adapters, docs,
     const sourcesSkillLinks = (links: typeof installed.data.links) =>
       links.filter((link) => link.resource.sourceRegistrationId === generatedSkillRegistrationId);
     const docsLinks = (links: typeof installed.data.links) =>
-      links.filter((link) => link.delivery._tag === "docs");
+      links.filter((link) => link.delivery._tag === "mount");
     // One ledger holds the four agent links, the four links of the project's sources skill and the
     // two docs mounts.
     expect(installed.data.links).toHaveLength(10);

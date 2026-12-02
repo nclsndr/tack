@@ -4,7 +4,7 @@ import { SecureRandom } from "effect/crypto";
 import { agentAdapterDescriptor } from "../../src/domain/agents/agent-adapter.ts";
 import { withRecoveredWriter } from "../../src/features/writer/recovered-writer.ts";
 import { Destination } from "../../src/services/destination.ts";
-import { applyDocsActions, docsPreparedBatchOf } from "../../src/features/docs/docs-links.ts";
+import { applyMountActions, mountPreparedBatchOf } from "../../src/features/links/mount-links.ts";
 import { runPreparedBatch } from "../../src/features/links/link-engine.ts";
 import {
   applyReconciliationUnits,
@@ -102,13 +102,13 @@ const program = Effect.gen(function* () {
     yield* withRecoveredWriter(options, (writer) =>
       runPreparedBatch(
         writer,
-        [...preparedBatchOfPlan(plan), ...(mixed ? docsPreparedBatchOf([docsPlan]) : [])],
+        [...preparedBatchOfPlan(plan), ...(mixed ? mountPreparedBatchOf([docsPlan]) : [])],
         (ledger) =>
           Effect.gen(function* () {
             yield* applyReconciliationUnits(ledger, plan).pipe(
               Effect.map((units) => reconciliationResultOf(plan, units)),
             );
-            if (mixed) yield* applyDocsActions(ledger, docsPlan);
+            if (mixed) yield* applyMountActions(ledger, docsPlan);
           }),
       ),
     ).pipe(Effect.provideService(FileSystem.FileSystem, crashingFileSystem));

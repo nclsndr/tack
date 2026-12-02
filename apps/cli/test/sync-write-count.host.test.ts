@@ -118,7 +118,7 @@ it.layer(LiveTestLayer)("a mixed sync of agent links and docs mounts", (mixedIt)
 
           const state = yield* readState(stateOptionsAt(stateDirectory, homeDirectory));
           expect(state.data.journal).toBeUndefined();
-          expect(state.data.links.filter((link) => link.delivery._tag === "docs")).toHaveLength(1);
+          expect(state.data.links.filter((link) => link.delivery._tag === "mount")).toHaveLength(1);
           expect(
             state.data.links.filter((link) => link.delivery._tag === "agent").length,
           ).toBeGreaterThanOrEqual(20);

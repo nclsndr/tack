@@ -1,3 +1,4 @@
+export { type ExtensionId, ExtensionIdSchema, extensionIds } from "./extensions.ts";
 export {
   type AnyCommandSpec,
   booleanFlag,

@@ -476,7 +476,7 @@ it.layer(LiveTestLayer)("state", (stateIt) => {
             encoded.data.links.map(
               (record: { delivery: { _tag: string } }) => record.delivery._tag,
             ),
-          ).toEqual(["agent", "docs"]);
+          ).toEqual(["agent", "mount"]);
           expect(encoded.data.links[0]).toMatchObject({
             destinationPath: agentLink(evidence).destinationPath,
             resource: address,

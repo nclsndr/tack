@@ -603,7 +603,7 @@ it.layer(LiveTestLayer)("explore write sessions", (test) => {
       expect(state.data.userChoices).toEqual([]);
       expect(yield* fs.exists(projectLink)).toBe(true);
       const mount =
-        state.data.links.find((link) => link.delivery._tag === "docs")?.destinationPath ?? "";
+        state.data.links.find((link) => link.delivery._tag === "mount")?.destinationPath ?? "";
       expect(mount.startsWith(path.join(project, ".tack", "docs"))).toBe(true);
       expect(yield* fs.exists(mount)).toBe(true);
     }),

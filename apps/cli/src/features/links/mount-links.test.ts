@@ -1,8 +1,8 @@
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
 import { LiveTestLayer, provideTestFileSystem } from "#test/support/live-test-layer.ts";
-import { makeLinkLedger } from "../links/link-engine.ts";
-import { applyDocsActions, removeDocsMounts } from "./docs-links.ts";
+import { makeLinkLedger } from "./link-engine.ts";
+import { applyMountActions, removeMounts } from "./mount-links.ts";
 import {
   docsLink,
   docsRelativeTarget,
@@ -54,7 +54,7 @@ const actionOf = (action: "create" | "remove", mount: DocsManagedLink): DocsLink
 });
 
 const apply = (action: DocsLinkAction) =>
-  applyDocsActions(makeLinkLedger(), { actions: [action], issues: [] }).pipe(
+  applyMountActions(makeLinkLedger(), { actions: [action], issues: [] }).pipe(
     Effect.map((result) => result.actions[0]),
   );
 
@@ -173,7 +173,7 @@ it.layer(LiveTestLayer)("docs outcomes of the one link engine", (docs) => {
         const path = yield* Path.Path;
         const evidence = [reportDocsManagedLink(mount)];
         const ledger = () => makeLinkLedger();
-        const removeAll = (use: ReturnType<typeof ledger>) => removeDocsMounts(use, evidence);
+        const removeAll = (use: ReturnType<typeof ledger>) => removeMounts(use, evidence);
         yield* fileSystem.makeDirectory(path.dirname(mount.destinationPath), { recursive: true });
 
         // Gone already, or an owned link: settled.

@@ -399,12 +399,16 @@ facts authorize removal even after a source or project is gone.
 _Avoid_: link list, installed skills
 
 **Link record**:
-The one record for a physical managed-link destination, of either delivery kind, with its stored destination, ownership evidence and any pending removal.
+The one record for a physical managed-link destination, of either delivery kind, with its stored destination, ownership evidence, its owner when an extension asked for it, and any pending removal.
 _Avoid_: managed-link entry, membership
 
 **Delivery kind**:
-What a link delivers: an agent resource through an adapter, or a docs mount. Both kinds share one way to apply, recover and prove a link. The kind decides only the parent policy (agent links resolve through directory aliases; a docs mount needs ordinary, unredirected parents), the ownership proof and where the destination comes from.
+How a link delivers its resource: `agent`, an agent resource through an adapter, or `mount`, a resource of a kind its owner mounts into a project's folder, such as a docs mount. Both kinds share one way to apply, recover and prove a link. The kind decides only the parent policy (agent links resolve through directory aliases; a mount needs ordinary, unredirected parents), the ownership proof and where the destination comes from. It is not who asked for the link: the owner is.
 _Avoid_: link type, engine, adapter
+
+**Owner**:
+The extension whose sync asked for a link, stored on its link record and in the recovery journal, such as `docs` on a docs mount. A link without an owner is the core selection's, as every agent link is. The core proves, recovers and removes a link whatever its owner.
+_Avoid_: delivery kind, source owner
 
 **Recovery journal**:
 The prepared actions of one apply, saved in one checkpoint before its first filesystem change and settled in one checkpoint after its last, so the number of state writes does not grow with the number of links. A later run settles any entry left behind by observing its destination; an entry whose parent its delivery kind refuses stays prepared and blocks only its own destination.
@@ -501,7 +505,7 @@ without selecting a revision or transferring ownership of the documents.
 _Avoid_: resource choice, copied documentation, source registration
 
 **Docs mount**:
-The managed link, of the docs delivery kind, that makes one attached docs resource readable in
+The managed link, of the mount delivery kind and owned by docs, that makes one attached docs resource readable in
 every active root of a project, at `SOURCE_ID/NAME` under the project's docs destination
 (`.tack/docs` unless `docs configure --destination` changes it). `sync` plans and applies it with agent links; `--no-docs` and `--no-adapters` narrow
 that.

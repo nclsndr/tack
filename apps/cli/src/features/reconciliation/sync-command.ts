@@ -5,7 +5,8 @@ import {
   type DocsLinkPlan,
   type DocsPendingRemoval,
 } from "../../domain/docs/docs-schema.ts";
-import { applyDocsActions, docsPreparedBatchOf, planDocsLinks } from "../docs/docs-links.ts";
+import { planDocsLinks } from "../docs/docs-links.ts";
+import { applyMountActions, mountPreparedBatchOf } from "../links/mount-links.ts";
 import { previewOrApply } from "../writer/recovered-writer.ts";
 import type { StateCheckpointWriter, StateOptions } from "../../services/state-store.ts";
 import type { CommandSnapshot } from "../snapshot/command-snapshot.ts";
@@ -126,7 +127,7 @@ export const applySyncPlan = (writer: StateCheckpointWriter, plan: SyncPlan) =>
       writer,
       [
         ...(plan.resources === undefined ? [] : preparedBatchOfPlan(plan.resources.plan)),
-        ...docsPreparedBatchOf(plan.docs),
+        ...mountPreparedBatchOf(plan.docs),
       ],
       (ledger) =>
         Effect.gen(function* () {
@@ -138,7 +139,7 @@ export const applySyncPlan = (writer: StateCheckpointWriter, plan: SyncPlan) =>
                   yield* applyReconciliationUnits(ledger, plan.resources.plan),
                 );
           const docs: DocsLinkApplication[] = [];
-          for (const entry of plan.docs) docs.push(yield* applyDocsActions(ledger, entry));
+          for (const entry of plan.docs) docs.push(yield* applyMountActions(ledger, entry));
           // A sync never owes or settles a removal, so what it reports is what the plan found.
           return {
             resources,

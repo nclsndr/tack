@@ -413,13 +413,14 @@ it.effect("pins the on-disk document of the combined fixture", () =>
     });
     // Agent links and docs mounts share one ledger, ordered by destination.
     expect(document.data.links).toHaveLength(8);
-    const mount = document.data.links.find((record) => record.delivery._tag === "docs");
+    const mount = document.data.links.find((record) => record.delivery._tag === "mount");
     expect(mount).toEqual({
       destinationPath: `${alphaRoot}/.tack/docs/${sourceB}/shared/guide`,
       sourceDirectoryPath: "/sources/b/docs/guide",
       resource: { kind: "docs", ...guide },
       target: { _tag: "project-root", projectName: "alpha", canonicalPath: alphaRoot },
-      delivery: { _tag: "docs" },
+      delivery: { _tag: "mount" },
+      owner: "docs",
     });
     // The agent journal entry and the docs journal entry live in the one list.
     expect(document.data.journal?.map((entry) => entry._tag)).toEqual(["replace", "remove"]);

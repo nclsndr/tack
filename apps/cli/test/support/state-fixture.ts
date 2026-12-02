@@ -178,7 +178,7 @@ export const runtimeFixture = (fixture: FlatFixture): State => {
             agentLinks ?? managedLinksOf(links ?? []),
             pendingRemovals ?? pendingRemovalsOf(links ?? []),
           ),
-          ...(links ?? []).filter((record) => record.delivery._tag === "docs"),
+          ...(links ?? []).filter((record) => record.delivery._tag === "mount"),
         ];
   return {
     format: fixture.format ?? stateFormat,

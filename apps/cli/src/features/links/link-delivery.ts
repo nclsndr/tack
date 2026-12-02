@@ -24,7 +24,7 @@ export type ParentVerdict =
 const safeParents: ParentVerdict = { _tag: "safe" };
 
 /** Proves a recorded relative link still names the exact stored target, including a missing target. */
-const matchesDocsLink = (
+const matchesMountLink = (
   observation: DestinationObservation,
   evidence: Pick<LinkEvidence, "destinationPath" | "sourceDirectoryPath">,
 ) =>
@@ -83,8 +83,8 @@ export const checkDocsParents = Effect.fnUntraced(function* (
 
 const isConflictCode = Schema.is(DocsConflictCodeSchema);
 
-/** The docs parent policy as a verdict: every way the check can fail names its cause. */
-const docsParents = (link: LinkEvidence, create: boolean) =>
+/** The mount parent policy as a verdict: every way the check can fail names its cause. */
+const mountParents = (link: LinkEvidence, create: boolean) =>
   checkDocsParents(link, create).pipe(
     Effect.map((): ParentVerdict => safeParents),
     Effect.catch((error) =>
@@ -111,7 +111,7 @@ export const isOwnedClaim = (claim: DestinationClaim): boolean =>
   claim === "linked" || claim === "dangling";
 
 /**
- * What the engine asks of a delivery kind. These are the only facts on which agent links and docs
+ * What the engine asks of a delivery kind. These are the only facts on which agent links and
  * mounts differ once a link is planned; each is defined once per kind below.
  */
 export type LinkDeliveryKind = {
@@ -153,10 +153,10 @@ const classifyAgent: LinkDeliveryKind["classify"] = (observation, link) => {
   );
 };
 
-/** A docs mount is Tack's only while it is a relative link with the exact stored text. */
-const classifyDocs: LinkDeliveryKind["classify"] = (observation, link) => {
+/** A mount is Tack's only while it is a relative link with the exact stored text. */
+const classifyMount: LinkDeliveryKind["classify"] = (observation, link) => {
   if (observation._tag === "absent") return Effect.succeed("absent");
-  if (matchesDocsLink(observation, link) === false) return Effect.succeed("foreign");
+  if (matchesMountLink(observation, link) === false) return Effect.succeed("foreign");
   return Effect.succeed(observation._tag === "relative-link" ? "linked" : "dangling");
 };
 
@@ -176,20 +176,20 @@ const agentKind: LinkDeliveryKind = {
 };
 
 /**
- * Docs mounts sit under a canonical root through ordinary, unredirected directories, so the link
+ * Mounts sit under a canonical root through ordinary, unredirected directories, so the link
  * text is derived from the destination alone. The one proof, a relative link with that text that
  * resolves to the recorded source or dangles, both records a creation and authorizes a removal.
  */
-const docsKind: LinkDeliveryKind = {
-  parents: docsParents,
-  created: matchesDocsLink,
-  classify: classifyDocs,
-  owns: ownsBy(classifyDocs),
+const mountKind: LinkDeliveryKind = {
+  parents: mountParents,
+  created: matchesMountLink,
+  classify: classifyMount,
+  owns: ownsBy(classifyMount),
 };
 
 /** The delivery kind that decides the parent policy and the proofs for one link. */
 export const deliveryKindOf = (link: LinkEvidence): LinkDeliveryKind =>
-  link.delivery._tag === "docs" ? docsKind : agentKind;
+  link.delivery._tag === "mount" ? mountKind : agentKind;
 
 /** Asks the delivery kind of a link what an observed destination is to its evidence. */
 export const classifyDestination = (observation: DestinationObservation, link: LinkEvidence) =>

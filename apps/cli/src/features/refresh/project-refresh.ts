@@ -10,7 +10,8 @@ import { managedDocsLinksOf } from "../../domain/docs/docs-schema.ts";
 import { Effect, FileSystem, Path, Schema } from "effect";
 import { Git, type GitCommandError, type GitOutputParseError } from "../../services/git.ts";
 import { compareCodeUnits, sortAndDedupeBy } from "../../domain/identity/ordering.ts";
-import { applyDocsPlan, planDocsLinks, type DocsLinkScope } from "../docs/docs-links.ts";
+import { planDocsLinks, type DocsLinkScope } from "../docs/docs-links.ts";
+import { applyMountPlan } from "../links/mount-links.ts";
 import { observeRootHandMadeEntries } from "../hand-made/hand-made-entries.ts";
 import { previewOrApply } from "../writer/recovered-writer.ts";
 import type { CommandSnapshot } from "../snapshot/command-snapshot.ts";
@@ -468,7 +469,7 @@ const planCommand = Effect.fnUntraced(function* (
         ...projected.data,
         links: projected.data.links.filter(
           (record) =>
-            record.delivery._tag !== "docs" || removedDocs.has(record.destinationPath) === false,
+            record.delivery._tag !== "mount" || removedDocs.has(record.destinationPath) === false,
         ),
       },
     },
@@ -507,7 +508,7 @@ const applyCommand = Effect.fnUntraced(function* (
   const removals: Array<RemovalResult> = [];
   for (const removal of plan.removals)
     removals.push(yield* applyRemovalWithWriter(writer, removal));
-  const docs = yield* applyDocsPlan(writer, plan.docs);
+  const docs = yield* applyMountPlan(writer, plan.docs);
   return {
     docs,
     kind: "project-refresh-command-application",

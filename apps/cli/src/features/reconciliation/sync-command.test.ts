@@ -98,7 +98,7 @@ it.layer(LiveTestLayer)("combined sync", (test) => {
         data: {
           ...state.data,
           links: state.data.links.map((record) =>
-            record.delivery._tag === "docs"
+            record.delivery._tag === "mount"
               ? { ...record, removal: { cause: "clean" as const } }
               : record,
           ),
@@ -227,7 +227,7 @@ it.layer(LiveTestLayer)("combined sync", (test) => {
         data: {
           ...state.data,
           links: state.data.links.map((record) =>
-            record.delivery._tag === "docs"
+            record.delivery._tag === "mount"
               ? { ...record, removal: { cause: "clean" as const } }
               : record,
           ),

@@ -188,7 +188,7 @@ it("keeps one record per destination across both delivery kinds", () => {
   );
 });
 
-it("converts a docs mount to a ledger record and back", () => {
+it("converts a docs mount to a ledger record owned by docs, and back", () => {
   const mount = {
     projectName: "demo",
     root: "/work/demo",
@@ -197,7 +197,7 @@ it("converts a docs mount to a ledger record and back", () => {
     sourceDirectoryPath: "/sources/docs/guide",
   };
   const stored = docsLink(mount);
-  expect(stored.delivery).toEqual({ _tag: "docs" });
+  expect(stored).toMatchObject({ delivery: { _tag: "mount" }, owner: "docs" });
   expect(Schema.is(LinkRecordSchema)(stored)).toBe(true);
   expect(managedDocsEvidence(stored)).toEqual(mount);
   expect(managedAgentEvidence(stored)).toBeUndefined();
@@ -214,8 +214,10 @@ it("refuses a record whose delivery does not fit its resource", () => {
   const cases = [
     // An agent link must sit where its adapter places the resource.
     { ...agent, destinationPath: "/work/demo/elsewhere/a" },
-    // A docs delivery must deliver a docs resource, to a project root, inside that root.
-    { ...agent, delivery: { _tag: "docs" } },
+    // A mount must deliver a kind that mounts, owned by the extension that owns the kind, to a
+    // project root, inside that root; an agent link has no owner.
+    { ...agent, delivery: { _tag: "mount" } },
+    { ...agent, owner: "docs" },
     {
       ...docsLink({
         projectName: "demo",
@@ -225,6 +227,16 @@ it("refuses a record whose delivery does not fit its resource", () => {
         sourceDirectoryPath: "/sources/docs/guide",
       }),
       destinationPath: "/elsewhere/guide",
+    },
+    {
+      ...docsLink({
+        projectName: "demo",
+        root: "/work/demo",
+        resource: { sourceRegistrationId: source, name: "guide" },
+        destinationPath: "/work/demo/.tack/docs/guide",
+        sourceDirectoryPath: "/sources/docs/guide",
+      }),
+      owner: "scripts",
     },
     // An agent delivery cannot deliver docs.
     {
@@ -397,5 +409,5 @@ it("refuses a docs link that does not belong to a project root", () => {
       ...mount,
       target: { _tag: "user", canonicalPath: "/home/me" },
     }),
-  ).toThrow("A docs link must belong to a project root.");
+  ).toThrow("A mount must belong to a project root.");
 });

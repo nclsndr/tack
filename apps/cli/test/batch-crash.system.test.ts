@@ -28,7 +28,7 @@ import {
   mixedProjectRoot,
 } from "#test/support/crash-mixed-world.ts";
 import { managedDocsLinksOf } from "../src/domain/docs/docs-schema.ts";
-import { applyDocsActions, docsPreparedBatchOf } from "../src/features/docs/docs-links.ts";
+import { applyMountActions, mountPreparedBatchOf } from "../src/features/links/mount-links.ts";
 import { runPreparedBatch } from "../src/features/links/link-engine.ts";
 import {
   applyReconciliationUnits,
@@ -493,11 +493,11 @@ it.layer(LiveTestLayer)(
                 );
                 yield* runPreparedBatch(
                   writer,
-                  [...preparedBatchOfPlan(plan), ...docsPreparedBatchOf([docsPlan])],
+                  [...preparedBatchOfPlan(plan), ...mountPreparedBatchOf([docsPlan])],
                   (ledger) =>
                     Effect.gen(function* () {
                       yield* applyReconciliationUnits(ledger, plan);
-                      yield* applyDocsActions(ledger, docsPlan);
+                      yield* applyMountActions(ledger, docsPlan);
                     }),
                 );
               }),

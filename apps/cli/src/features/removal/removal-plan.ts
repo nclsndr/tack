@@ -31,7 +31,7 @@ import {
 import { type DestinationObservation } from "../../domain/reconciliation/destination-observation-schema.ts";
 import { destinationObservationMessage } from "../links/managed-link-ownership.ts";
 import { classifyDestination, isOwnedClaim } from "../links/link-delivery.ts";
-import { planDocsRemoval } from "../docs/docs-links.ts";
+import { planMountRemoval } from "../links/mount-links.ts";
 import {
   RemovalProjectNotFoundError,
   RemovalRootNotFoundError,
@@ -367,7 +367,7 @@ export const planRemoval = Effect.fnUntraced(function* (
   const cause = causeForRemovalRequest(scope, request.cause);
   const docsActions = yield* Effect.forEach(
     docsEvidenceForRemoval(state, evidenceScope),
-    planDocsRemoval,
+    planMountRemoval,
   );
   return {
     actions: [...actions].sort((left, right) =>

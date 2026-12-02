@@ -50,8 +50,9 @@
             "projectName": "alpha"
           },
           "delivery": {
-            "_tag": "docs"
-          }
+            "_tag": "mount"
+          },
+          "owner": "docs"
         }
       }
     ]

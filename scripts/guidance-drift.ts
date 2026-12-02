@@ -38,6 +38,11 @@ const allowed: ReadonlyArray<{
   },
   {
     file: /(^|\/)CONTEXT\.md$/,
+    line: /\bextension\b|its owner mounts/,
+    reason: "A link's owner is the extension that asked for the link: a different sense.",
+  },
+  {
+    file: /(^|\/)CONTEXT\.md$/,
     line: /^_Avoid_: /,
     reason: "The glossary lists the retired owner, and `source owner`, as terms to avoid.",
   },

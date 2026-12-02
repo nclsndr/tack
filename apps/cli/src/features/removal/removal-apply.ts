@@ -15,7 +15,7 @@ import {
   reportPendingRemoval,
   type PendingRemovalLastResult,
 } from "../../domain/links/pending-removal-schema.ts";
-import { removeDocsMounts } from "../docs/docs-links.ts";
+import { removeMounts } from "../links/mount-links.ts";
 import {
   docsLink,
   docsPendingRemovalsOf,
@@ -288,7 +288,7 @@ export const applyRemovalWithWriter = Effect.fnUntraced(function* (
         const agent = yield* Effect.forEach(plan.actions, (action) =>
           applyRemovalAction(ledger, action),
         );
-        const docs = yield* removeDocsMounts(ledger, docsEvidenceOf(plan));
+        const docs = yield* removeMounts(ledger, docsEvidenceOf(plan));
         return { actions: agent, docsActions: docs };
       }),
     extension,

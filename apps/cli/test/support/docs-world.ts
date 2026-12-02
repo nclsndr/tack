@@ -67,10 +67,10 @@ export const docsEvidence = (state: State) => managedDocsLinksOf(state.data.link
 
 /** The docs journal entry a state still holds. */
 export const docsJournal = (state: State) =>
-  journalOf(state).find((entry) => entry.link.delivery._tag === "docs");
+  journalOf(state).find((entry) => entry.link.delivery._tag === "mount");
 
 /** Swaps the docs mounts of a state for the given ones, keeping every other link. */
 export const replaceDocsLinks = (state: State, mounts: ReadonlyArray<DocsManagedLink>) => [
-  ...state.data.links.filter((link) => link.delivery._tag !== "docs"),
+  ...state.data.links.filter((link) => link.delivery._tag !== "mount"),
   ...mounts.map((mount) => docsLink(mount)),
 ];

@@ -7,6 +7,7 @@ import {
   type LinkRecord,
 } from "../links/link-record-schema.ts";
 import { compareCodeUnits } from "../identity/ordering.ts";
+import { readLegacyLinks } from "./legacy-links.ts";
 import { StateSchema, type State } from "./state-schema.ts";
 
 const byKey = <A>(values: ReadonlyArray<A>, key: (value: A) => string): A[] =>
@@ -56,14 +57,14 @@ const validateKnownFields = Schema.decodeUnknownEffect(PersistableStateSchema, l
  * every field it does know is valid, so a newer release most likely added the rest.
  */
 export const failsOnlyOnExcessProperties = (input: unknown): Effect.Effect<boolean> =>
-  validateKnownFields(input).pipe(
+  validateKnownFields(readLegacyLinks(input)).pipe(
     Effect.as(true),
     Effect.orElseSucceed(() => false),
   );
 
 /** Decodes the state document of the current format. */
 export const decodeState = (input: unknown): Effect.Effect<State, Schema.SchemaError> =>
-  validatePersistableState(input);
+  validatePersistableState(readLegacyLinks(input));
 
 /** The link record as the document spells it, with the identity fields before the obligation. */
 const linkRecordOf = (record: LinkRecord): LinkRecord => ({
@@ -72,6 +73,7 @@ const linkRecordOf = (record: LinkRecord): LinkRecord => ({
   resource: record.resource,
   target: record.target,
   delivery: record.delivery,
+  ...(record.owner === undefined ? {} : { owner: record.owner }),
   ...(record.removal === undefined ? {} : { removal: record.removal }),
   ...(record.pendingOnly === true ? { pendingOnly: true as const } : {}),
 });
