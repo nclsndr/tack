@@ -7,7 +7,7 @@ import { decodeEnvelope } from "#test/support/envelope.ts";
 import { hintsIn } from "#test/support/hints.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path, Schema } from "effect";
-import { ExecutionPlatformLive } from "../src/platform/execution/execution-platform.ts";
+import { ExecutionPlatformLive } from "../src/bootstrap/execution-platform.ts";
 import { DoctorReportSchema } from "../src/domain/doctor/doctor-schema.ts";
 import { SyncPlanSchema } from "../src/domain/reconciliation/sync-schema.ts";
 import type { PublicEnvelope } from "../src/cli/envelope/public-outcome.ts";

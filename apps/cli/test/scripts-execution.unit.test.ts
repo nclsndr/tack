@@ -1,5 +1,5 @@
 import { mutateStateFixture, stateOptionsAt } from "#test/support/state-fixture.ts";
-import { historyDirectory } from "../src/domain/execution/history-location.ts";
+import { historyDirectory } from "@tackup/extension-scripts/platform";
 import { Effect, FileSystem, Path } from "effect";
 import { expect, it } from "@effect/vitest";
 import { TestClock } from "effect/testing";
@@ -9,7 +9,7 @@ import {
   ExecutionWorker,
   RunHistory,
 } from "@tackup/extension-scripts/services/execution-platform";
-import { ExecutionPlatformLive } from "../src/platform/execution/execution-platform.ts";
+import { ExecutionPlatformLive } from "../src/bootstrap/execution-platform.ts";
 import {
   initializeState,
   StateStore,

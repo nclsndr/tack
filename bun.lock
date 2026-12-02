@@ -27,7 +27,6 @@
       "dependencies": {
         "@babel/parser": "7.29.9",
         "@effect/platform-node-shared": "catalog:",
-        "@tackup/core": "workspace:*",
         "@tackup/definitions": "workspace:*",
         "@tackup/extension-docs": "workspace:*",
         "@tackup/extension-scripts": "workspace:*",
@@ -38,7 +37,6 @@
         "remark-frontmatter": "5.0.0",
         "remark-mdx": "3.1.1",
         "remark-parse": "11.0.0",
-        "sucrase": "3.35.1",
         "unified": "11.0.5",
         "yaml": "2.8.3",
       },
@@ -100,9 +98,11 @@
       "name": "@tackup/extension-scripts",
       "version": "0.1.0",
       "dependencies": {
+        "@tackup/core": "workspace:*",
         "@tackup/definitions": "workspace:*",
         "effect": "catalog:",
         "picomatch": "4.0.7",
+        "sucrase": "3.35.1",
       },
       "devDependencies": {
         "@types/picomatch": "4.0.2",

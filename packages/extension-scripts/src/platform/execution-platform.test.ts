@@ -3,10 +3,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
-import { ExecutionWorker, RunHistory } from "@tackup/extension-scripts/services/execution-platform";
+import { ExecutionWorker, RunHistory } from "../services/execution-platform.ts";
 import type { HistoryRecord, OperatorRunRequest } from "@tackup/definitions";
-import { ExecutionPlatformLive, makeRunCancellation } from "./execution-platform.ts";
-import { interruptSignals } from "../process/main-runtime.ts";
+import { executionPlatformLayer, makeRunCancellation } from "./execution-platform.ts";
+import { testHost } from "./run-host.test-support.ts";
+
+const { interruptSignals } = testHost;
 
 const request: OperatorRunRequest = {
   address: {
@@ -38,7 +40,7 @@ const platformError = <A>(use: (platform: Platform) => Effect.Effect<A, unknown>
       Effect.flip,
       Effect.map((error): unknown => error),
       Effect.catch(() => Effect.succeed(undefined)),
-      Effect.provide(ExecutionPlatformLive),
+      Effect.provide(executionPlatformLayer(testHost)),
     ),
   );
 
@@ -46,7 +48,7 @@ const run = <A, E>(use: (platform: Platform) => Effect.Effect<A, E>) =>
   Effect.runPromise(
     Effect.gen(function* () {
       return yield* use({ ...(yield* ExecutionWorker), ...(yield* RunHistory) });
-    }).pipe(Effect.provide(ExecutionPlatformLive)),
+    }).pipe(Effect.provide(executionPlatformLayer(testHost))),
   );
 
 describe("source package readiness", () => {
@@ -248,7 +250,7 @@ describe("production execution adapters", () => {
 describe("operator run cancellation", () => {
   it("aborts on the first signal, notifies repeat listeners after it and detaches on close", () => {
     const before = interruptSignals.map((signal) => new Set(process.listeners(signal)));
-    const cancellation = makeRunCancellation();
+    const cancellation = makeRunCancellation(interruptSignals);
     const added = interruptSignals.flatMap((signal, index) =>
       process.listeners(signal).filter((listener) => before[index]?.has(listener) === false),
     );

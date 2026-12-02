@@ -1,4 +1,4 @@
-import { workerCommand } from "../../release.ts";
+import type { RunHost } from "./run-host.ts";
 
 /** The JavaScript runtime that runs Tack, as far as starting a worker is concerned. */
 export type WorkerRuntime = "bun" | "node";
@@ -21,20 +21,19 @@ const runtimeFlags = {
  * sidecar as Bun. Any other Tack re-runs its own entry point behind the hidden worker argument, so
  * nothing ships beside it. A caller may name a worker file instead, which tests use for fakes.
  */
-export const workerInvocation = (options: {
-  readonly compiled: boolean;
-  readonly runtime: WorkerRuntime;
-  readonly entryPoint: string;
-  readonly sidecar: string;
-  readonly workerPath?: string;
-}): { readonly args: ReadonlyArray<string>; readonly environment: Record<string, string> } =>
+export const workerInvocation = (
+  options: Omit<RunHost, "interruptSignals"> & {
+    readonly runtime: WorkerRuntime;
+    readonly workerPath?: string;
+  },
+): { readonly args: ReadonlyArray<string>; readonly environment: Record<string, string> } =>
   options.compiled === true
     ? { args: ["--no-env-file", options.sidecar], environment: { BUN_BE_BUN: "1" } }
     : {
         args: [
           ...runtimeFlags[options.runtime],
           ...(options.workerPath === undefined
-            ? [options.entryPoint, workerCommand]
+            ? [options.entryPoint, options.workerArgument]
             : [options.workerPath]),
         ],
         environment: {},

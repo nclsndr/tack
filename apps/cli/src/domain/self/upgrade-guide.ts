@@ -1,5 +1,5 @@
 import { Schema } from "effect";
-import { publishedPackageName } from "./published-name.ts";
+import { publishedPackageName } from "@tackup/definitions";
 
 import { globalInstall, InstallKindSchema, type InstallKind } from "./packages.ts";
 

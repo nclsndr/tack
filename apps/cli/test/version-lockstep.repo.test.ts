@@ -11,7 +11,7 @@ import {
   setManifestVersions,
   stateFormatVersionProblems,
 } from "../../../scripts/version-lockstep.ts";
-import { publishedPackageName } from "../src/domain/self/published-name.ts";
+import { publishedPackageName } from "@tackup/definitions";
 import { stateFormat } from "../src/domain/state/state-format.ts";
 
 const repositoryRoot = resolve(import.meta.dirname, "../../..");

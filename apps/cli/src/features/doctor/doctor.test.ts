@@ -2,15 +2,15 @@ import { mutateStateFixture, stateOptionsAt } from "#test/support/state-fixture.
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
-import { ExecutionPlatformLive } from "../../platform/execution/execution-platform.ts";
+import { ExecutionPlatformLive } from "../../bootstrap/execution-platform.ts";
 import { ImportFetchError, ImportRemote } from "../../services/import-remote.ts";
 import { initializeState, type StateOptions } from "../../services/state-store.ts";
 import { registerSource } from "../sources/source.ts";
 import { attachDocs } from "@tackup/extension-docs/docs";
 import { syncDocs } from "#test/support/reconciliation.ts";
 import { runDoctor } from "./doctor.ts";
-import { createPendingHistory } from "../../platform/execution/history.ts";
-import { historyDirectory } from "../../domain/execution/history-location.ts";
+import { RunHistory } from "@tackup/extension-scripts/services/execution-platform";
+import { historyDirectory } from "@tackup/extension-scripts/platform";
 import { BunServices } from "@effect/platform-bun";
 import { parseInvocation } from "../../cli/commands/index.ts";
 import { Git } from "../../services/git.ts";
@@ -203,15 +203,15 @@ it.layer(LiveTestLayer)("doctor", (doctorIt) => {
           outcome: "skipped",
           message: "No script run is retained.",
         });
-        yield* Effect.promise(() =>
-          createPendingHistory(stateDirectory, {
+        yield* RunHistory.use((runs) =>
+          runs.createHistory(stateDirectory, {
             version: 1,
             runId: crypto.randomUUID(),
             status: "pending",
             startedAt: "2026-01-01T00:00:00.000Z",
             address: { kind: "script", name: "report", sourceRegistrationId: crypto.randomUUID() },
           }),
-        );
+        ).pipe(Effect.provide(ExecutionPlatformLive));
         expect(checkOf(yield* doctorIn(options, home), "scripts")).toEqual({
           id: "scripts",
           outcome: "ok",

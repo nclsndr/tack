@@ -100,3 +100,5 @@ export type {
   RecordedMount,
   StateHandle,
 } from "./docs-host.ts";
+export { extensionDirectory, extensionsDirectory } from "./extension-folders.ts";
+export { publishedPackageName } from "./published-name.ts";

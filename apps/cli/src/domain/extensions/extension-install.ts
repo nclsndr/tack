@@ -6,7 +6,7 @@ import {
   type PayloadPackage,
   type UnsupportedManager,
 } from "../self/packages.ts";
-import { publishedPackageName } from "../self/published-name.ts";
+import { publishedPackageName } from "@tackup/definitions";
 
 /** What enabling an extension needs to know about the running Tack. */
 export type ExtensionInstallFacts = {

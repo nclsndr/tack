@@ -7,7 +7,7 @@ import {
   executionError,
   RunHistory,
   type RunCancellation,
-} from "@tackup/extension-scripts/services/execution-platform";
+} from "../services/execution-platform.ts";
 import {
   createPendingHistory,
   finishHistory,
@@ -20,7 +20,9 @@ import {
 import { readRunInput, InputFailure } from "./input.ts";
 import { superviseWorker } from "./supervisor.ts";
 import { SecretFailure } from "./secrets.ts";
-import { interruptSignals } from "../process/main-runtime.ts";
+import type { RunHost } from "./run-host.ts";
+
+export { historyDirectory } from "./history-location.ts";
 
 const toError = (error: unknown): ExecutionError => {
   if (error instanceof ExecutionError) return error;
@@ -112,7 +114,9 @@ const inspectPackage = async (sourcePath: string, entrypoint: string): Promise<v
   }
 };
 /** Owns operator signals before asynchronous history, resolution, or preflight begins. */
-export const makeRunCancellation = (): RunCancellation => {
+export const makeRunCancellation = (
+  interruptSignals: RunHost["interruptSignals"],
+): RunCancellation => {
   const controller = new AbortController();
   const repeated = new Set<() => void>();
   const interrupt = () => {
@@ -135,15 +139,18 @@ export const makeRunCancellation = (): RunCancellation => {
   };
 };
 /** The production worker adapter: process signals, stdin, package checks and supervised workers. */
-const ExecutionWorkerLive = Layer.succeed(ExecutionWorker, {
-  cancellation: () => Effect.sync(makeRunCancellation),
-  input: (request, signal) => promise(() => readRunInput(request, process.stdin, signal)),
-  packageReady: (sourcePath, entrypoint) => promise(() => inspectPackage(sourcePath, entrypoint)),
-  worker: (request) =>
-    Effect.clockWith((clock) =>
-      promise(() => superviseWorker({ ...request, now: () => clock.currentTimeMillisUnsafe() })),
-    ),
-});
+const executionWorkerLayer = ({ interruptSignals, ...host }: RunHost) =>
+  Layer.succeed(ExecutionWorker, {
+    cancellation: () => Effect.sync(() => makeRunCancellation(interruptSignals)),
+    input: (request, signal) => promise(() => readRunInput(request, process.stdin, signal)),
+    packageReady: (sourcePath, entrypoint) => promise(() => inspectPackage(sourcePath, entrypoint)),
+    worker: (request) =>
+      Effect.clockWith((clock) =>
+        promise(() =>
+          superviseWorker({ ...request, host, now: () => clock.currentTimeMillisUnsafe() }),
+        ),
+      ),
+  });
 
 /** The production run history: one record file per run in the state directory. */
 export const RunHistoryLive = Layer.succeed(RunHistory, {
@@ -155,5 +162,6 @@ export const RunHistoryLive = Layer.succeed(RunHistory, {
   clearHistory: (directory) => promise(() => clearHistory(directory)),
 });
 
-/** Both production execution adapters, selected only by the CLI composition root. */
-export const ExecutionPlatformLive = Layer.mergeAll(ExecutionWorkerLive, RunHistoryLive);
+/** Both production execution adapters over the running Tack; only a composition root builds them. */
+export const executionPlatformLayer = (host: RunHost) =>
+  Layer.mergeAll(executionWorkerLayer(host), RunHistoryLive);

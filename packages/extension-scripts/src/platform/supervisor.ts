@@ -30,7 +30,7 @@ import {
   SecretFailure,
 } from "./secrets.ts";
 import { signalCommandTree } from "./shell.ts";
-import { cliEntryPoint, compiledRelease, releaseSidecar } from "../../release.ts";
+import type { RunHost } from "./run-host.ts";
 import { currentRuntime, workerInvocation } from "./worker-invocation.ts";
 
 /** Validates the encoded contract before exposing safe fields and local diagnostic evidence. */
@@ -135,6 +135,7 @@ export const superviseWorker = async (options: {
   readonly signal: AbortSignal;
   readonly onRepeatSignal?: (listener: () => void) => () => void;
   readonly environment?: NodeJS.ProcessEnv;
+  readonly host: Omit<RunHost, "interruptSignals">;
   readonly workerPath?: string;
   readonly graceMs?: number;
   readonly mirror?: (content: string) => void;
@@ -174,15 +175,13 @@ export const superviseWorker = async (options: {
       },
     };
   const worker = workerInvocation({
-    compiled: compiledRelease,
+    ...options.host,
     runtime: currentRuntime(),
-    entryPoint: cliEntryPoint,
-    sidecar: releaseSidecar("worker.js"),
     ...(options.workerPath === undefined ? {} : { workerPath: options.workerPath }),
   });
   // Coverage skip: only a compiled release, which tests run as a subprocess, has a worker sidecar.
   /* v8 ignore next -- @preserve */
-  if (compiledRelease && !existsSync(releaseSidecar("worker.js")))
+  if (options.host.compiled && !existsSync(options.host.sidecar))
     return {
       result: {
         runId: options.runId,

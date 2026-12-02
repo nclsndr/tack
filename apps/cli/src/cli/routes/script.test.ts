@@ -8,7 +8,8 @@ import {
   RunHistory,
   type WorkerRequest,
 } from "@tackup/extension-scripts/services/execution-platform";
-import { makeRunCancellation } from "../../platform/execution/execution-platform.ts";
+import { interruptSignals } from "../../platform/process/main-runtime.ts";
+import { makeRunCancellation } from "@tackup/extension-scripts/platform";
 import { initializeState } from "../../services/state-store.ts";
 import { registerSource } from "../../features/sources/source.ts";
 import {
@@ -95,7 +96,7 @@ const scene = (
         }),
     });
     const worker = ExecutionWorker.of({
-      cancellation: () => Effect.sync(makeRunCancellation),
+      cancellation: () => Effect.sync(() => makeRunCancellation(interruptSignals)),
       input: () => Effect.succeed(null),
       packageReady: () => Effect.void,
       worker: (request) =>

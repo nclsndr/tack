@@ -1,5 +1,5 @@
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
-import { historyDirectory } from "../src/domain/execution/history-location.ts";
+import { historyDirectory } from "@tackup/extension-scripts/platform";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Schema } from "effect";

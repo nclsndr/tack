@@ -22,7 +22,7 @@ import {
   clearHistory,
   countHistory,
 } from "./history.ts";
-import { historyDirectory } from "../../domain/execution/history-location.ts";
+import { historyDirectory } from "./history-location.ts";
 import { readRunInput } from "./input.ts";
 import {
   prepareSecretLookup,
@@ -31,7 +31,7 @@ import {
   redactOwnedJson,
 } from "./secrets.ts";
 import { encodeFrame, FrameDecoder, maximumFrameBytes } from "./protocol.ts";
-import { superviseWorker } from "./supervisor.ts";
+import { superviseInTest as superviseWorker } from "./run-host.test-support.ts";
 import { makeLiveShell } from "./shell.ts";
 import { makeRunLogs } from "./logs.ts";
 import type { HistoryRecord, OperatorRunRequest } from "@tackup/definitions";

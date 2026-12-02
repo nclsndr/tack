@@ -10,7 +10,7 @@ import {
 } from "@tackup/core";
 import { Effect, Schema } from "effect";
 import { describe, expect, it, vi } from "vitest";
-import { superviseWorker } from "./supervisor.ts";
+import { superviseInTest as superviseWorker } from "./run-host.test-support.ts";
 
 /** Supervised runs require a caller-owned cancellation signal; these tests never abort it. */
 const unused = new AbortController().signal;

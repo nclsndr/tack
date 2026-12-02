@@ -6,7 +6,7 @@ import { BundleScannerLive } from "../platform/bundles/bundle-scanner.ts";
 import { CompressionLive } from "../platform/compression/compression.ts";
 import { InstallationLive } from "../platform/installation/installation.ts";
 import { ReaderCorpusLive, ReaderLive } from "./reader-layers.ts";
-import { ExecutionPlatformLive } from "../platform/execution/execution-platform.ts";
+import { ExecutionPlatformLive } from "./execution-platform.ts";
 import { TerminalContextLive } from "../cli/human/terminal-context.ts";
 import { PortableLive } from "./portable-layer.ts";
 import { PlatformServicesLive } from "./platform-services.ts";

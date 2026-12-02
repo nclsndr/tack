@@ -7,7 +7,7 @@ import {
   encodeState,
   failsOnlyOnExcessProperties,
 } from "../../domain/state/state-codec.ts";
-import { extensionsDirectory } from "../../domain/state/extension-folders.ts";
+import { extensionsDirectory } from "@tackup/definitions";
 import {
   acquireExclusiveLock,
   processLockProtocol,

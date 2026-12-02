@@ -1,5 +1,5 @@
 import { generatedSkillRegistrationId } from "../src/domain/generated/sources-skill.ts";
-import { historyDirectory } from "../src/domain/execution/history-location.ts";
+import { historyDirectory } from "@tackup/extension-scripts/platform";
 import { encodeStateFixture } from "#test/support/state-fixture.ts";
 import { spawn } from "node:child_process";
 import {

@@ -10,7 +10,7 @@ import {
   lockedVersion,
   shippedWorkspaces,
 } from "./build-recipe.ts";
-import { publishedPackageName as packageName } from "../apps/cli/src/domain/self/published-name.ts";
+import { publishedPackageName as packageName } from "../packages/definitions/src/published-name.ts";
 import { scriptApiDeclarations } from "../apps/cli/src/domain/execution/script-api-declarations.ts";
 import { typesStub } from "../packages/extension-scripts/src/script-types.ts";
 import { extensionManifests } from "../packages/definitions/src/extensions.ts";
@@ -189,7 +189,7 @@ const cliBuilds = [
   await build({
     ...shared,
     plugins: [externalPackages()],
-    entryPoints: [join(checkout, "apps/cli/src/platform/execution/script-api-loader.ts")],
+    entryPoints: [join(checkout, "packages/extension-scripts/src/platform/script-api-loader.ts")],
     outfile: join(cliDist, "script-loader.js"),
   }),
 ];

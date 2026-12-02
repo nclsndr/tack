@@ -1,7 +1,7 @@
 import { open, mkdir, readdir, readFile, rename, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { Schema } from "effect";
-import { historyDirectory } from "../../domain/execution/history-location.ts";
+import { historyDirectory } from "./history-location.ts";
 import {
   HistoryRecordSchema,
   isHistoryRunId,
@@ -10,7 +10,7 @@ import {
   type HistoryRecord,
   type HistorySummary,
 } from "@tackup/definitions";
-import { compareCodeUnits } from "../../domain/identity/ordering.ts";
+import { compareCodeUnits } from "@tackup/definitions";
 
 /** A safe persistence failure; underlying filesystem messages stay out of public records. */
 export class HistoryFailure extends Error {

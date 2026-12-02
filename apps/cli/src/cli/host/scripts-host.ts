@@ -7,7 +7,7 @@ import {
 } from "../../domain/sources/catalog-schema.ts";
 import { resolveStateDirectory, type StateOptions } from "../../services/state-store.ts";
 import { scriptApiDeclarations } from "../../domain/execution/script-api-declarations.ts";
-import { publishedPackageName } from "../../domain/self/published-name.ts";
+import { publishedPackageName } from "@tackup/definitions";
 import { sourceFileFailure } from "../../features/sources/source.ts";
 import { tackVersion } from "../../version.ts";
 import {

@@ -60,7 +60,7 @@ run(
 run(
   [
     "build",
-    "./apps/cli/src/platform/execution/worker.ts",
+    "./packages/extension-scripts/src/platform/worker.ts",
     "--outfile",
     join(release, "worker.js"),
     "--target",

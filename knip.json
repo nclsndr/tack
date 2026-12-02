@@ -7,12 +7,7 @@
       "project": ["**/*.ts"]
     },
     "apps/cli": {
-      "entry": [
-        "src/platform/execution/worker.ts",
-        "src/**/*.test.ts",
-        "test/**/*.test.ts",
-        "test/fixtures/*.ts"
-      ],
+      "entry": ["src/**/*.test.ts", "test/**/*.test.ts", "test/fixtures/*.ts"],
       "project": ["src/**/*.ts", "test/**/*.ts"]
     },
     "packages/harness": {
@@ -28,6 +23,7 @@
       "project": ["src/**/*.ts"]
     },
     "packages/extension-scripts": {
+      "entry": ["src/platform/script-api-loader.ts", "src/**/*.test.ts"],
       "project": ["src/**/*.ts"]
     },
     "packages/core": {

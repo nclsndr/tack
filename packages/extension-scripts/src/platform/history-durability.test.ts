@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { HistoryRecord } from "@tackup/definitions";
 import { clearHistory, createPendingHistory, finishHistory, readHistory } from "./history.ts";
-import { historyDirectory } from "../../domain/execution/history-location.ts";
+import { historyDirectory } from "./history-location.ts";
 
 /** Device failures the history module meets through `node:fs/promises`, injected per call. */
 const faults = vi.hoisted(() => ({

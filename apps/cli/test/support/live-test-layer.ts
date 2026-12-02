@@ -19,7 +19,7 @@ import { InstallationLive } from "../../src/platform/installation/installation.t
 import { Reader } from "@tackup/extension-docs/services/reader";
 import { ReaderCorpusLive } from "../../src/bootstrap/reader-layers.ts";
 import { ExecutionWorker } from "@tackup/extension-scripts/services/execution-platform";
-import { RunHistoryLive } from "../../src/platform/execution/execution-platform.ts";
+import { RunHistoryLive } from "@tackup/extension-scripts/platform";
 import { StateStore } from "../../src/services/state-store.ts";
 import { StateStoreLive, makeStateStoreService } from "../../src/platform/state/state.ts";
 

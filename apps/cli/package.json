@@ -16,14 +16,13 @@
     "./test/file-system-contract": "./test/support/file-system-contract.ts"
   },
   "scripts": {
-    "build": "bun build ./src/main.ts --outdir ./dist --target bun --external '@tackup/reader/*' && bun build ./src/platform/execution/worker.ts --outfile ./dist/worker.js --target bun && rm -rf ./dist/builtins && cp -R ./src/builtins ./dist/builtins && chmod +x ./dist/main.js",
+    "build": "bun build ./src/main.ts --outdir ./dist --target bun --external '@tackup/reader/*' && bun build ../../packages/extension-scripts/src/platform/worker.ts --outfile ./dist/worker.js --target bun && rm -rf ./dist/builtins && cp -R ./src/builtins ./dist/builtins && chmod +x ./dist/main.js",
     "start": "bun run ./src/main.ts",
     "typecheck": "tsc --project tsconfig.json"
   },
   "dependencies": {
     "@babel/parser": "7.29.9",
     "@effect/platform-node-shared": "catalog:",
-    "@tackup/core": "workspace:*",
     "@tackup/definitions": "workspace:*",
     "@tackup/extension-docs": "workspace:*",
     "@tackup/extension-scripts": "workspace:*",
@@ -34,7 +33,6 @@
     "remark-frontmatter": "5.0.0",
     "remark-mdx": "3.1.1",
     "remark-parse": "11.0.0",
-    "sucrase": "3.35.1",
     "unified": "11.0.5",
     "yaml": "2.8.3"
   },

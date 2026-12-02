@@ -12,7 +12,8 @@ import { type TerminalContextShape } from "../src/cli/human/terminal-context.ts"
 import { runHost } from "#test/support/host-runner.ts";
 import { decodeEnvelope } from "#test/support/envelope.ts";
 import { ExecutionWorker } from "@tackup/extension-scripts/services/execution-platform";
-import { makeRunCancellation } from "../src/platform/execution/execution-platform.ts";
+import { interruptSignals } from "../src/platform/process/main-runtime.ts";
+import { makeRunCancellation } from "@tackup/extension-scripts/platform";
 import { initializeState, readState } from "../src/services/state-store.ts";
 import { enableAdapters } from "../src/features/reconciliation/agent.test-support.ts";
 
@@ -977,7 +978,7 @@ it.layer(LiveTestLayer)("CLI host dispatch", (hostIt) => {
       const projectRoot = path.join(root, "project");
       yield* fileSystem.makeDirectory(projectRoot, { recursive: true });
       const runs = ExecutionWorker.of({
-        cancellation: () => Effect.sync(makeRunCancellation),
+        cancellation: () => Effect.sync(() => makeRunCancellation(interruptSignals)),
         input: () => Effect.succeed(null),
         packageReady: () => Effect.die("not reached"),
         worker: () => Effect.die("not reached"),
