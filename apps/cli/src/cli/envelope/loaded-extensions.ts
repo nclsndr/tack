@@ -8,18 +8,13 @@ import type { RouteServices } from "./route-services.ts";
 export type LoadedExtension = ExtensionImplementation<ExtensionId, RouteServices, SlotServices>;
 
 /**
- * One extension a run loaded, as the core runs it: the composition root checked each package
+ * An extension's implementation as the core runs it: the composition root checked each package
  * against the services the core provides, which the modules service names loosely.
  */
-const asLoadedOne = (extension: ExtensionImplementation<ExtensionId, unknown, unknown>) =>
+export const asLoaded = (extension: ExtensionImplementation<ExtensionId, unknown, unknown>) =>
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- `bootstrap/extension-modules.ts` checks every package against `RouteServices` and `SlotServices`.
   extension as LoadedExtension;
 
-/** The extensions a run loaded, as the core runs them. */
-export const asLoaded = (
-  extensions: ReadonlyArray<ExtensionImplementation<ExtensionId, unknown, unknown>>,
-): ReadonlyArray<LoadedExtension> => extensions.map(asLoadedOne);
-
 /** Loads one extension's implementation, the first time a run needs it. */
 export const loadExtension = (id: ExtensionId) =>
-  ExtensionModules.use((modules) => modules.load(id)).pipe(Effect.map(asLoadedOne));
+  ExtensionModules.use((modules) => modules.load(id)).pipe(Effect.map(asLoaded));

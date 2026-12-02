@@ -193,7 +193,7 @@ it.layer(LiveTestLayer)("CLI host", (test) => {
     }),
   );
 
-  test.effect("loads the package of an enabled extension only", () =>
+  test.effect("loads an extension's package only for its commands and the slots it fills", () =>
     Effect.gen(function* () {
       const { tack } = yield* world;
       const modules = yield* ExtensionModules;
@@ -209,10 +209,20 @@ it.layer(LiveTestLayer)("CLI host", (test) => {
       yield* run(["--version"]);
       yield* run(["state", "init"]);
       expect(loaded).toEqual([]);
-      yield* run(["extension", "enable", "scripts"]);
-      loaded.length = 0;
-      expect(yield* run(["script", "history"])).toMatchObject({ classification: "success" });
-      expect(loaded).toEqual(["scripts"]);
+      yield* run(["extension", "enable", "docs", "scripts"]);
+      const loadedBy = (words: ReadonlyArray<string>) =>
+        Effect.sync(() => {
+          loaded.length = 0;
+        }).pipe(
+          Effect.andThen(run(words)),
+          Effect.map(() => [...new Set(loaded)].sort()),
+        );
+      expect(yield* loadedBy(["script", "history"])).toEqual(["scripts"]);
+      expect(yield* loadedBy(["docs", "icons", "book"])).toEqual(["docs"]);
+      expect(yield* loadedBy(["source"])).toEqual([]);
+      expect(yield* loadedBy(["--help"])).toEqual([]);
+      expect(yield* loadedBy(["status", "--all"])).toEqual(["docs"]);
+      expect(yield* loadedBy(["doctor"])).toEqual(["docs", "scripts"]);
     }),
   );
 

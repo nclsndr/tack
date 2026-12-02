@@ -11,7 +11,6 @@ import type {
 import type { Selector } from "../../domain/projects/project-schema.ts";
 import type { LinkableAddress } from "../../domain/sources/catalog-schema.ts";
 import type { StateCheckpointWriter, StateOptions } from "../../services/state-store.ts";
-import type { ExtensionSlots } from "../extensions/slot-contract.ts";
 import {
   enabledExtensionsOf,
   requireInstallable,
@@ -26,7 +25,6 @@ import {
 import { writeSourcesSkills } from "../reconciliation/sources-skill.ts";
 import type { PreparedReconciliation } from "../reconciliation/reconcile-command.ts";
 import { planSync, type SyncPlan } from "../reconciliation/sync-command.ts";
-import { ExtensionContributions } from "../slots/extension-slots.ts";
 import { makeCommandSnapshot, type CommandSnapshot } from "../snapshot/command-snapshot.ts";
 import { withCommandWriter } from "../writer/recovered-writer.ts";
 
@@ -218,30 +216,25 @@ const settleTargets = Effect.fnUntraced(function* (
  * nothing else a sync would change. One that cannot be installed leaves every switch as it was. A
  * link it cannot make is reported, and the same command tries again. A sync makes their mounts, and
  * the change names the projects that need one.
- *
- * @param slots - The extensions' slots, which a run that started with them off has not loaded.
  */
 export const switchExtensionsOn = Effect.fn("switches.switchExtensionsOn")(function* (
   stateOptions: StateOptions,
   extensions: ReadonlyArray<ExtensionId>,
-  options: { readonly cwd: string; readonly slots: ReadonlyArray<ExtensionSlots> },
+  cwd: string,
 ) {
   yield* requireInstallable(extensions);
-  const contributions = (yield* ExtensionContributions).filter(
-    ({ id }) => extensions.includes(id) === false,
-  );
   const sources = builtinSourcesOf(extensions);
   return yield* withCommandWriter(
     stateOptions,
     (writer, snapshot) =>
       Effect.gen(function* () {
-        const before = yield* planAll(stateOptions, options.cwd, snapshot);
+        const before = yield* planAll(stateOptions, cwd, snapshot);
         const change = yield* writer.checkpoint((state) =>
           Effect.succeed(switchedState(state, extensions, true)),
         );
         const after = yield* planAll(
           stateOptions,
-          options.cwd,
+          cwd,
           yield* makeCommandSnapshot(writer.current(), snapshot),
         );
         const projects = change.changed.length > 0 ? yield* settleTargets(before, after) : [];
@@ -257,7 +250,7 @@ export const switchExtensionsOn = Effect.fn("switches.switchExtensionsOn")(funct
           ...(missing.length === 0 ? {} : { failures: missing }),
           ...(projects.length === 0 ? {} : { projects }),
         } satisfies ExtensionChange;
-      }).pipe(Effect.provideService(ExtensionContributions, [...contributions, ...options.slots])),
+      }),
     true,
   );
 });

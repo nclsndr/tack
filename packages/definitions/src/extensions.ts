@@ -1,4 +1,5 @@
 import { Schema } from "effect";
+import type { SlotName } from "./slots.ts";
 import { DocsProjectSliceSchema } from "./docs-slice.ts";
 
 /** The first-party extensions Tack knows when it is built: a closed list. */
@@ -28,6 +29,8 @@ export type ExtensionManifest = {
    * Every extension ships at least the skill that teaches it.
    */
   readonly builtinSourceId: string;
+  /** The slots its implementation fills, so a run loads it only for one of them or its commands. */
+  readonly fills: ReadonlyArray<SlotName>;
   /** The skills that source ships, sorted. */
   readonly skills: ReadonlyArray<string>;
   /** The name that source declares, its label; reserved for it whether the extension is on or off. */
@@ -55,6 +58,7 @@ export const extensionManifests = {
     summary: "attach, mount, search and serve documentation",
     payloadPackage: "@tackup/docs",
     builtinSourceId: "8d4cfca7-0c75-43d7-b28c-b9d5cdb780a0",
+    fills: ["mountRequests", "sourceMounts", "statusProject", "checkRules", "doctorChecks"],
     skills: ["use-tack-docs", "write-reader-figures"],
     builtinSourceName: "tack-docs",
   },
@@ -63,6 +67,7 @@ export const extensionManifests = {
     title: "Scripts",
     summary: "run the scripts sources declare",
     builtinSourceId: "666950ac-a903-4505-aaef-dacd3780abdc",
+    fills: ["doctorChecks"],
     skills: ["author-tack-scripts"],
     builtinSourceName: "tack-scripts",
   },
@@ -70,6 +75,10 @@ export const extensionManifests = {
 
 /** Every manifest, each read through the full manifest type. */
 const manifests: { readonly [Id in ExtensionId]: ExtensionManifest } = extensionManifests;
+
+/** Whether an extension's implementation fills a slot, known without loading it. */
+export const fillsSlot = (id: ExtensionId, slot: SlotName): boolean =>
+  manifests[id].fills.includes(slot);
 
 /** The registration ID of an extension's built-in source. */
 export const builtinSourceIdOf = (id: ExtensionId): string => manifests[id].builtinSourceId;

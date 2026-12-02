@@ -23,7 +23,7 @@ const version = currentVersionReport().version;
 
 /** Switches an extension on or off, as its command does from the home. */
 const enableExtension = (options: StateOptions, extension: ExtensionId) =>
-  switchExtensionsOn(options, [extension], { cwd: "/", slots: [{ id: extension }] });
+  switchExtensionsOn(options, [extension], "/");
 const disableExtension = (options: StateOptions, extension: ExtensionId) =>
   switchExtensionsOff(options, [extension], "/");
 

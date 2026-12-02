@@ -24,6 +24,7 @@ export {
   type ExtensionManifest,
   extensionManifests,
   extensionOfBuiltinSource,
+  fillsSlot,
   builtinSourceIdOf,
   builtinSourceNames,
   MachineSlicesSchema,

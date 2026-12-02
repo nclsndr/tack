@@ -72,7 +72,7 @@ export const LiveTestLayer = Layer.mergeAll(
   ExtensionModulesLive,
   Layer.succeed(
     ExtensionContributions,
-    allExtensions.map((extension) => extension.slots),
+    allExtensions.map(({ id, slots }) => ({ id, load: Effect.succeed(slots) })),
   ),
 ).pipe(Layer.provideMerge(PlatformTestLayer));
 

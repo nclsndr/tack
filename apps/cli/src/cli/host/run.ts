@@ -44,7 +44,9 @@ import {
   type PublicEnvelope,
 } from "../envelope/public-outcome.ts";
 import { assembled, PublicExit, type Route } from "../routes/index.ts";
-import { asLoaded } from "../envelope/loaded-extensions.ts";
+import { loadExtension } from "../envelope/loaded-extensions.ts";
+import { commandOwnerOf } from "../commands/core-specs.ts";
+import { extensionIds } from "@tackup/definitions";
 import type { HumanViews } from "../human/human-view.ts";
 import { ExtensionModules } from "../../services/extension-modules.ts";
 import { ExtensionContributions } from "../../features/slots/extension-slots.ts";
@@ -169,6 +171,15 @@ const render = Effect.fnUntraced(function* (envelope: PublicEnvelope, output: Ou
   yield* Stream.succeed(text).pipe(Stream.run(stdio.stdout()));
 });
 
+/** The routes and views of the core's own commands. */
+const coreCommandsAssembled = assembled([]);
+
+/** The route for one tag, its invocation type tied to that tag. */
+const routeFor = <K extends Invocation["_tag"]>(
+  routes: ReturnType<typeof assembled>["routes"],
+  tag: K,
+): Route<Extract<Invocation, { readonly _tag: K }>> => routes[tag];
+
 /** Runs one invocation through the shared host boundary. */
 export const runCli = Effect.fnUntraced(function* () {
   // One snapshot cell and one notice collector serve the whole invocation: the command and the
@@ -177,14 +188,15 @@ export const runCli = Effect.fnUntraced(function* () {
   const noticeCollector = makeStateNoticeCollector(snapshotCell.invalidate);
   // The grammar, help and completion hold the commands of the extensions enabled on this machine.
   const enabled = yield* readEnabledExtensions(yield* (yield* Stdio.Stdio).args);
-  // Only the extensions enabled on this machine load; their commands, views and slots join the core's.
+  // An extension's slots load with its package, the first time a command calls one it fills.
   const modules = yield* ExtensionModules;
-  const extensions = asLoaded(yield* Effect.forEach([...enabled], (id) => modules.load(id)));
-  const { routes, views } = assembled(extensions);
-  /** The route for one tag, its invocation type tied to that tag. */
-  const routeFor = <K extends Invocation["_tag"]>(
-    tag: K,
-  ): Route<Extract<Invocation, { readonly _tag: K }>> => routes[tag];
+  const contributions = extensionIds.map((id) => ({
+    id,
+    load: loadExtension(id).pipe(
+      Effect.map((extension) => extension.slots),
+      Effect.provideService(ExtensionModules, modules),
+    ),
+  }));
   return yield* Effect.uninterruptibleMask((restore) =>
     Effect.gen(function* () {
       const stdio = yield* Stdio.Stdio;
@@ -194,7 +206,7 @@ export const runCli = Effect.fnUntraced(function* () {
         format: resolveOutputFormat(jsonRequestInArguments(args)).format,
         terminal,
         details: false,
-        views,
+        views: coreCommandsAssembled.views,
       };
       const envelope = yield* parseInvocation(args).pipe(
         Effect.matchEffect({
@@ -209,7 +221,14 @@ export const runCli = Effect.fnUntraced(function* () {
                 };
                 const tag = invocation._tag;
                 const command = commandNameOf(tag);
-                const route: Route<Invocation> = routeFor(tag);
+                // A command of an extension loads the extension, with its routes and views.
+                const owner = commandOwnerOf(tag);
+                const { routes, views } =
+                  owner === "core"
+                    ? coreCommandsAssembled
+                    : assembled([yield* loadExtension(owner)]);
+                output = { ...output, views };
+                const route: Route<Invocation> = routeFor(routes, tag);
                 const stateOptions: Effect.Effect<
                   StateOptions,
                   HostConfigurationError,
@@ -282,9 +301,6 @@ export const runCli = Effect.fnUntraced(function* () {
   ).pipe(
     Effect.provideService(InvocationSnapshot, snapshotCell),
     Effect.provideService(EnabledExtensions, enabled),
-    Effect.provideService(
-      ExtensionContributions,
-      extensions.map((extension) => extension.slots),
-    ),
+    Effect.provideService(ExtensionContributions, contributions),
   );
 });

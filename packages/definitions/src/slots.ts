@@ -144,3 +144,6 @@ export type ExtensionSlots<Id extends ExtensionId = ExtensionId, R = never> = {
     next: NextCommand,
   ) => Effect.Effect<ReadonlyArray<SlotDoctorCheck<Id>>, HostError, R>;
 };
+
+/** One slot's name. */
+export type SlotName = Exclude<keyof ExtensionSlots, "id">;

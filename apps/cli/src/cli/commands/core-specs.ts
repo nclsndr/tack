@@ -1,5 +1,5 @@
 import { adapterDisable, adapterEnable, adapterList } from "./adapter.ts";
-import { extensionSpecs } from "@tackup/definitions";
+import { extensionSpecs, type Owner } from "@tackup/definitions";
 import { catalog } from "./catalog.ts";
 import { check } from "./check.ts";
 import { doctor } from "./doctor.ts";
@@ -76,3 +76,8 @@ export const coreSpecs = [
 
 /** One core spec. */
 export type CoreSpec = (typeof coreSpecs)[number];
+
+const owners: ReadonlyMap<string, Owner> = new Map(coreSpecs.map(({ tag, owner }) => [tag, owner]));
+
+/** Who owns the command of a tag; a request a root flag selects is the core's. */
+export const commandOwnerOf = (tag: string): Owner => owners.get(tag) ?? "core";

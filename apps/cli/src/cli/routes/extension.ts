@@ -10,7 +10,6 @@ import {
   extensionEnableView,
   extensionListView,
 } from "../human/extension-views.ts";
-import { loadExtension } from "../envelope/loaded-extensions.ts";
 import { cwdOrCurrent, implement } from "./route.ts";
 
 /** `tack extension`: every extension, what it brings and which registered sources need it. */
@@ -32,13 +31,7 @@ const enableCommand = implement(extensionEnable, {
   run: ({ extensions }, { stateOptions, outcome }) =>
     Effect.gen(function* () {
       const cwd = yield* cwdOrCurrent(undefined);
-      const slots = yield* Effect.forEach(extensions, (id) =>
-        Effect.map(loadExtension(id), (extension) => extension.slots),
-      );
-      const { kind: _kind, ...change } = yield* switchExtensionsOn(stateOptions, extensions, {
-        cwd,
-        slots,
-      });
+      const { kind: _kind, ...change } = yield* switchExtensionsOn(stateOptions, extensions, cwd);
       return outcome.applied(change, {
         warnings: (change.failures ?? []).map(({ path, message }) => ({
           code: "extension-skill-not-linked",

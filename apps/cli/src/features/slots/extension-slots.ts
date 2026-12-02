@@ -1,33 +1,36 @@
-import type { ExtensionId } from "@tackup/definitions";
+import { type ExtensionId, fillsSlot, type SlotName } from "@tackup/definitions";
 import { Context, Effect } from "effect";
 import type { ExtensionSlots } from "../extensions/slot-contract.ts";
 
+/** One extension's slots, loaded when a slot it fills is first called. */
+type Contribution = { readonly id: ExtensionId; readonly load: Effect.Effect<ExtensionSlots> };
+
 /**
- * The slots of the extensions this run loaded, which the host provides; without one, no extension
+ * The extensions a run can load the slots of, which the host provides; without one, no extension
  * contributes.
  */
-export const ExtensionContributions = Context.Reference<ReadonlyArray<ExtensionSlots>>(
+export const ExtensionContributions = Context.Reference<ReadonlyArray<Contribution>>(
   "tack/cli/features/slots/extension-slots/ExtensionContributions",
   { defaultValue: () => [] },
 );
 
-/** One slot's name. */
-type Slot = Exclude<keyof ExtensionSlots, "id">;
-
 /**
  * What the enabled extensions, as the state lists them, put in one slot, in the order Tack lists
  * them, each with the extension that owns it. An enabled extension that leaves the slot empty is
- * not listed.
+ * not listed, and not loaded.
  */
-export const filledSlots = <Name extends Slot>(
+export const filledSlots = Effect.fnUntraced(function* <Name extends SlotName>(
   enabled: ReadonlyArray<ExtensionId> | undefined,
   slot: Name,
-) =>
-  Effect.map(ExtensionContributions, (contributions) =>
-    contributions.flatMap((contribution) => {
-      const fill = contribution[slot];
-      return enabled?.includes(contribution.id) === true && fill !== undefined
-        ? [{ owner: contribution.id satisfies ExtensionId, fill }]
-        : [];
-    }),
+) {
+  const contributions = (yield* ExtensionContributions).filter(
+    ({ id }) => enabled?.includes(id) === true && fillsSlot(id, slot),
   );
+  return yield* Effect.forEach(contributions, ({ id, load }) =>
+    Effect.map(load, (slots) => ({ owner: id, fill: slots[slot] })),
+  ).pipe(
+    Effect.map((fills) =>
+      fills.flatMap(({ owner, fill }) => (fill === undefined ? [] : [{ owner, fill }])),
+    ),
+  );
+});
