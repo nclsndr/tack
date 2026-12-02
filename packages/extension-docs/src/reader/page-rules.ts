@@ -1,10 +1,11 @@
 import { Effect } from "effect";
-import type { CheckFinding } from "../../domain/check/check-schema.ts";
-import type { PageRule } from "../extensions/slot-contract.ts";
+import type { PageRule, SlotFinding } from "@tackup/definitions";
+import type { FileSystem, Path } from "effect";
+import type { ReaderCorpus } from "../services/reader-corpus.ts";
 import { checkDocsFigures } from "./figure-check.ts";
 
 /** Uses the reader's static figure, icon and component validators without executing authored code. */
-export const figureDetector: PageRule = {
+export const figureDetector: PageRule<ReaderCorpus | FileSystem.FileSystem | Path.Path> = {
   name: "figures",
   inspect: (file) =>
     checkDocsFigures([file]).pipe(
@@ -15,7 +16,7 @@ export const figureDetector: PageRule = {
           `Author components (${report.components})`,
         ],
         findings: report.documents.flatMap((document) => [
-          ...document.figures.flatMap((figure): ReadonlyArray<CheckFinding> =>
+          ...document.figures.flatMap((figure): ReadonlyArray<SlotFinding> =>
             figure.status === "issues"
               ? [
                   {
@@ -44,14 +45,14 @@ export const figureDetector: PageRule = {
                     message: `${figure.id}: ${message}`,
                   })),
           ),
-          ...document.iconIssues.map((issue): CheckFinding => ({
+          ...document.iconIssues.map((issue): SlotFinding => ({
             code: "icon-unknown",
             severity: "error",
             file: document.path,
             line: Math.max(1, issue.line),
             message: issue.message,
           })),
-          ...document.componentIssues.map((issue): CheckFinding => ({
+          ...document.componentIssues.map((issue): SlotFinding => ({
             code: "component-issue",
             severity: "error",
             file: document.path,

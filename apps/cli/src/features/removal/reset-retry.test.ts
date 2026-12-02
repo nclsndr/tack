@@ -33,7 +33,7 @@ import {
   mountPendingRemovalsOf,
   reportMountLink,
 } from "../../domain/links/mount-schema.ts";
-import { attachDocs } from "../docs/docs.ts";
+import { attachDocs } from "@tackup/extension-docs/docs";
 import { retryPendingRemovals } from "#test/support/removal.ts";
 import {
   docsEvidence,

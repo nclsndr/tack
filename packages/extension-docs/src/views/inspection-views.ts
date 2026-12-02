@@ -1,5 +1,5 @@
-import type { DocsResourceReference as Reference } from "../../domain/docs/docs-schema.ts";
 import {
+  type SourceResource as Reference,
   type DocsList,
   DocsListPayloadSchema,
   DocsTargetPayloadSchema,

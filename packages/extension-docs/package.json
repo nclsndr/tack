@@ -1,0 +1,28 @@
+{
+  "name": "@tackup/extension-docs",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The docs extension of Tack: attach, mount, search and serve the docs registered sources declare.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    "./commands": "./src/commands.ts",
+    "./docs": "./src/docs.ts",
+    "./docs-error": "./src/docs-error.ts",
+    "./failure": "./src/failure.ts",
+    "./reader/icon-lookup": "./src/reader/icon-lookup.ts",
+    "./reader/reader-cache": "./src/reader/reader-cache.ts",
+    "./reader/search": "./src/reader/search.ts",
+    "./services/reader": "./src/services/reader.ts",
+    "./services/reader-corpus": "./src/services/reader-corpus.ts",
+    "./slots": "./src/slots.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --project tsconfig.json"
+  },
+  "dependencies": {
+    "@tackup/definitions": "workspace:*",
+    "@tackup/reader": "workspace:*",
+    "effect": "catalog:"
+  }
+}

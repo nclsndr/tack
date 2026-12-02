@@ -6,7 +6,7 @@ import { ExecutionPlatformLive } from "../../platform/execution/execution-platfo
 import { ImportFetchError, ImportRemote } from "../../services/import-remote.ts";
 import { initializeState, type StateOptions } from "../../services/state-store.ts";
 import { registerSource } from "../sources/source.ts";
-import { attachDocs } from "../docs/docs.ts";
+import { attachDocs } from "@tackup/extension-docs/docs";
 import { syncDocs } from "#test/support/reconciliation.ts";
 import { runDoctor } from "./doctor.ts";
 import { createPendingHistory } from "../../platform/execution/history.ts";

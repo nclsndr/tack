@@ -1,17 +1,22 @@
 import { docsSettingsOf } from "@tackup/definitions";
 import { Effect } from "effect";
-import type { ExtensionSlots } from "../extensions/slot-contract.ts";
-import { docsMountRequests } from "../docs/docs-links.ts";
-import { figureDetector } from "../reader/page-rules.ts";
-import { docsCheck } from "../docs/docs-doctor.ts";
-import { docsMountDirectory } from "../docs/docs-resource.ts";
+import type { DocsHost, ExtensionSlots } from "@tackup/definitions";
+import type { FileSystem, Path } from "effect";
+import type { ReaderCorpus } from "./services/reader-corpus.ts";
+import { docsMountRequests } from "./docs-links.ts";
+import { figureDetector } from "./reader/page-rules.ts";
+import { docsCheck } from "./docs-doctor.ts";
+import { docsMountDirectory } from "./docs-resource.ts";
 
 /**
  * What docs puts in the core's slots: the mounts of each project's attached docs, their folders in
  * the sources skill, the mount folder in status, the page rules of `tack check`, and the `docs`
  * doctor check.
  */
-export const docsSlots: ExtensionSlots<"docs"> = {
+export const docsSlots: ExtensionSlots<
+  "docs",
+  DocsHost | ReaderCorpus | FileSystem.FileSystem | Path.Path
+> = {
   id: "docs",
   mountRequests: docsMountRequests,
   sourceMounts: (project) => {

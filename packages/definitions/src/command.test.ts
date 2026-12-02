@@ -142,6 +142,7 @@ describe("implementFor", () => {
     const implement = implementFor<{
       stateOptions: undefined;
       outcome: string;
+      built: string;
       failure: never;
       services: never;
       envelope: undefined;

@@ -11,6 +11,7 @@ export const shippedWorkspaces = [
   "packages/reader",
   "packages/core",
   "packages/definitions",
+  "packages/extension-docs",
 ] as const;
 
 /** Whether a copied file ships: tests, and the test helpers beside production source, stay behind. */

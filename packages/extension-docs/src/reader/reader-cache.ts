@@ -1,6 +1,12 @@
-import { Effect, FileSystem, Option } from "effect";
-import { posixPath, sha256 } from "../../domain/identity/portable.ts";
-import { DocsHost } from "@tackup/definitions";
+import { Effect, FileSystem, Option, Path } from "effect";
+import { DocsHost, sha256 } from "@tackup/definitions";
+
+/** POSIX path operations, which hold wherever the reader cache lives. */
+const posixPath: Path.Path = Effect.runSync(
+  Effect.gen(function* () {
+    return yield* Path.Path;
+  }).pipe(Effect.provide(Path.layer)),
+);
 
 /** The project checkout one reader session serves. */
 type ReaderCacheProject = { readonly name: string; readonly root: string };

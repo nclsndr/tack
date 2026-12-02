@@ -7,11 +7,11 @@ import { expect, it } from "@effect/vitest";
 import { Cause, Deferred, Effect, Exit, Fiber, Ref, Stdio } from "effect";
 import { runCli } from "../src/cli/host/run.ts";
 import { ReaderEngineStartError } from "@tackup/definitions";
-import { Reader, type ReaderService } from "../src/services/reader.ts";
+import { Reader, type ReaderService } from "@tackup/extension-docs/services/reader";
 import { TestClock } from "effect/testing";
 import { Git } from "../src/services/git.ts";
 import { captureStdio } from "#test/support/host-runner.ts";
-import { readerCacheDirectory } from "../src/features/reader/reader-cache.ts";
+import { readerCacheDirectory } from "@tackup/extension-docs/reader/reader-cache";
 import { existsSync } from "node:fs";
 
 const unusedGit = Git.of({

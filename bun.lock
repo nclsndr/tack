@@ -29,6 +29,7 @@
         "@effect/platform-node-shared": "catalog:",
         "@tackup/core": "workspace:*",
         "@tackup/definitions": "workspace:*",
+        "@tackup/extension-docs": "workspace:*",
         "@tackup/reader": "workspace:*",
         "effect": "catalog:",
         "parse5": "7.3.0",
@@ -82,6 +83,15 @@
       "name": "@tackup/definitions",
       "version": "0.1.0",
       "dependencies": {
+        "effect": "catalog:",
+      },
+    },
+    "packages/extension-docs": {
+      "name": "@tackup/extension-docs",
+      "version": "0.1.0",
+      "dependencies": {
+        "@tackup/definitions": "workspace:*",
+        "@tackup/reader": "workspace:*",
         "effect": "catalog:",
       },
     },
@@ -540,6 +550,8 @@
     "@tackup/definitions": ["@tackup/definitions@workspace:packages/definitions"],
 
     "@tackup/evals": ["@tackup/evals@workspace:evals"],
+
+    "@tackup/extension-docs": ["@tackup/extension-docs@workspace:packages/extension-docs"],
 
     "@tackup/harness": ["@tackup/harness@workspace:packages/harness"],
 

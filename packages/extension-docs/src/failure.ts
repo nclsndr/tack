@@ -1,7 +1,7 @@
 import { ExtensionFailure, type HostError, type ReaderEngineStartError } from "@tackup/definitions";
 import { Effect, Match, Predicate, Schema } from "effect";
-import type { DocsError } from "../../features/docs/docs-error.ts";
-import type { ReaderSearchError } from "../../services/reader-corpus.ts";
+import type { DocsError } from "./docs-error.ts";
+import type { ReaderSearchError } from "./services/reader-corpus.ts";
 
 /** Every failure of its own a docs command can end with. */
 type DocsRunError = DocsError | ReaderEngineStartError | ReaderSearchError;

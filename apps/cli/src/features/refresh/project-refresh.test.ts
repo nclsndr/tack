@@ -23,7 +23,7 @@ import { managedLinkDestinationPath } from "../../domain/agents/agent-layout.ts"
 import { removeProjectRoot, retryPendingRemovals } from "#test/support/removal.ts";
 import { initializeState, readState, type StateOptions } from "../../services/state-store.ts";
 import { mountPendingRemovalsOf } from "../../domain/links/mount-schema.ts";
-import { attachDocs } from "../docs/docs.ts";
+import { attachDocs } from "@tackup/extension-docs/docs";
 import { relocateSource } from "../sources/source.ts";
 import {
   docsEvidence,

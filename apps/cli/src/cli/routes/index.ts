@@ -4,7 +4,7 @@ import { catalogCommand } from "./catalog.ts";
 import { checkCommand } from "./check.ts";
 import type { Invocation } from "../commands/index.ts";
 import { flagRequestCommands } from "./discovery.ts";
-import { docsCommands } from "./docs.ts";
+import { docsCommands } from "@tackup/extension-docs/commands";
 import { doctorCommand } from "./doctor.ts";
 import { exploreCommand } from "./explore.ts";
 import { guideCommand } from "./guide.ts";

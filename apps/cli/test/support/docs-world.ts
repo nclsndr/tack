@@ -1,6 +1,6 @@
 import { Effect, FileSystem, Path } from "effect";
 import type { DocsResourceReference } from "../../src/domain/docs/docs-schema.ts";
-import type { DocsResourceRequest } from "../../src/features/docs/docs.ts";
+import type { DocsResourceRequest } from "@tackup/extension-docs/docs";
 import { mountLink, type MountLink, managedMountsOf } from "../../src/domain/links/mount-schema.ts";
 import { journalOf } from "../../src/domain/state/state-journal.ts";
 import type { State } from "../../src/domain/state/state-schema.ts";

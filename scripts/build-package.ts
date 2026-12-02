@@ -150,7 +150,12 @@ const shared = {
 } satisfies BuildOptions;
 
 /** The workspaces whose code the CLI package is, besides the reader code it inlines. */
-const cliWorkspaces = ["apps/cli", "packages/core", "packages/definitions"];
+const cliWorkspaces = [
+  "apps/cli",
+  "packages/core",
+  "packages/definitions",
+  "packages/extension-docs",
+];
 
 const cli = join(output, "cli");
 const cliDist = join(cli, "dist");

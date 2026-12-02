@@ -6,7 +6,7 @@ import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { profileFixture } from "#test/support/profile-fixture.ts";
 import { StateStore } from "../src/services/state-store.ts";
 import { checkPaths } from "../src/features/check/check-paths.ts";
-import { docsSlots } from "../src/features/slots/docs-contribution.ts";
+import { docsSlots } from "@tackup/extension-docs/slots";
 import { profileDefinitionsCheck } from "../src/features/doctor/profile-definitions.ts";
 import { readInvocationSnapshot } from "../src/features/snapshot/command-snapshot.ts";
 import { runBundleExport } from "../src/features/profiles/bundle-export.ts";

@@ -1,6 +1,6 @@
 import { Data, Effect, FileSystem, Option, Queue, Terminal } from "effect";
 import { Prompt } from "effect/cli";
-import { ReaderCorpus } from "../../services/reader-corpus.ts";
+import { ReaderCorpus } from "@tackup/extension-docs/services/reader-corpus";
 import type { Style } from "../human/style.ts";
 import { renderExplorerFrame } from "./frame.ts";
 import { destinationText } from "./edit.ts";

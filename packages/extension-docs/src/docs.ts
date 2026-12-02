@@ -30,7 +30,7 @@ import {
   resolveDocsResource,
 } from "./docs-resource.ts";
 import { docsMountRequests } from "./docs-links.ts";
-import { ReaderCorpus } from "../../services/reader-corpus.ts";
+import { ReaderCorpus } from "./services/reader-corpus.ts";
 export { resolveProjectDocs } from "./docs-selection.ts";
 
 /** A docs resource as an operator names it, optionally qualified by source label or ID. */

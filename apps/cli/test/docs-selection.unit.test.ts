@@ -2,12 +2,12 @@ import { mutateStateFixture, stateOptionsAt } from "#test/support/state-fixture.
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
-import { initializeState } from "../../services/state-store.ts";
-import { registerSource } from "../sources/source.ts";
-import { attachDocs, configureDocs, inspectDocs } from "./docs.ts";
+import { initializeState } from "../src/services/state-store.ts";
+import { registerSource } from "../src/features/sources/source.ts";
+import { attachDocs, configureDocs, inspectDocs } from "@tackup/extension-docs/docs";
 import { syncDocs } from "#test/support/reconciliation.ts";
-import { runProjectRefreshCommand } from "../refresh/project-refresh.ts";
-import { Git } from "../../services/git.ts";
+import { runProjectRefreshCommand } from "../src/features/refresh/project-refresh.ts";
+import { Git } from "../src/services/git.ts";
 import { fakeGit } from "#test/support/fake-git.ts";
 
 /** A project `demo` with one root and two sources that both declare themselves `personal-brain`. */

@@ -7,11 +7,9 @@ import type {
 import type { FileSystem, Path } from "effect";
 import type { Destination } from "../../services/destination.ts";
 import type { RunHistory } from "../../services/execution-platform.ts";
-import type { ReaderCorpus } from "../../services/reader-corpus.ts";
+import type { ReaderCorpus } from "@tackup/extension-docs/services/reader-corpus";
 import type { Source } from "../sources/source.ts";
 import type { StateStore } from "../../services/state-store.ts";
-
-export type { NextCommand } from "@tackup/definitions";
 
 /** The services an extension's slots may use, which the core provides to every slot it calls. */
 type SlotServices =

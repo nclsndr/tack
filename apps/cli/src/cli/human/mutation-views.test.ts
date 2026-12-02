@@ -9,7 +9,7 @@ import {
   ChoiceProjectNotFoundError,
   ChoiceProjectRemovingError,
 } from "../../features/choices/choice.ts";
-import { DocsError } from "../../features/docs/docs-error.ts";
+import { DocsError } from "@tackup/extension-docs/docs-error";
 import { ProjectRegistrationConflictError } from "../../features/projects/project.ts";
 import {
   SourcePathConflictError,

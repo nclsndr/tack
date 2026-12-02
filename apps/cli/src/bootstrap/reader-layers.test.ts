@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { expect, it } from "@effect/vitest";
 import { readerEngine } from "@tackup/reader/server";
 import { Effect } from "effect";
-import { Reader } from "../services/reader.ts";
+import { Reader } from "@tackup/extension-docs/services/reader";
 import { ReaderLive } from "./reader-layers.ts";
 
 it.effect("starts the reader through its engine contract, and ends it with the scope", () =>

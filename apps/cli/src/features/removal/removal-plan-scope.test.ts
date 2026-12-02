@@ -5,7 +5,7 @@ import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
 import { mountLink } from "../../domain/links/mount-schema.ts";
 import { initializeState, type StateOptions } from "../../services/state-store.ts";
-import { attachDocs } from "../docs/docs.ts";
+import { attachDocs } from "@tackup/extension-docs/docs";
 import { docsRequest, syncDocsReport, withDocsWorld } from "#test/support/docs-world.ts";
 
 const sourceId = "00000000-0000-4000-8000-000000000001";

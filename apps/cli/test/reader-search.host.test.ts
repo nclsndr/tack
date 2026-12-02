@@ -9,7 +9,7 @@ import {
   ReaderCorpus,
   ReaderSearchError,
   type ReaderCorpusService,
-} from "../src/services/reader-corpus.ts";
+} from "@tackup/extension-docs/services/reader-corpus";
 import { ReaderCorpusLive } from "../src/bootstrap/reader-layers.ts";
 import { Git } from "../src/services/git.ts";
 

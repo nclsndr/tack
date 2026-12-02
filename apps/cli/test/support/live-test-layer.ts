@@ -13,7 +13,7 @@ import { ImportRemoteLive } from "../../src/platform/git/import-remote.ts";
 import { BundleScannerLive } from "../../src/platform/bundles/bundle-scanner.ts";
 import { CompressionLive } from "../../src/platform/compression/compression.ts";
 import { InstallationLive } from "../../src/platform/installation/installation.ts";
-import { Reader } from "../../src/services/reader.ts";
+import { Reader } from "@tackup/extension-docs/services/reader";
 import { ReaderCorpusLive } from "../../src/bootstrap/reader-layers.ts";
 import { ExecutionWorker } from "../../src/services/execution-platform.ts";
 import { RunHistoryLive } from "../../src/platform/execution/execution-platform.ts";

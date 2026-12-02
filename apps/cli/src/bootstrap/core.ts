@@ -22,9 +22,13 @@ export { executionError, ExecutionWorker, RunHistory } from "../services/executi
 export { Git, GitCommandError, type GitService } from "../services/git.ts";
 export { defaultImportLimits, ImportFetchError, ImportRemote } from "../services/import-remote.ts";
 export { Installation } from "../services/installation.ts";
-export { Reader } from "../services/reader.ts";
+export { Reader } from "@tackup/extension-docs/services/reader";
 export { ReaderEngineStartError } from "@tackup/definitions";
-export { FigureCheckError, ReaderCorpus, ReaderSearchError } from "../services/reader-corpus.ts";
+export {
+  FigureCheckError,
+  ReaderCorpus,
+  ReaderSearchError,
+} from "@tackup/extension-docs/services/reader-corpus";
 
 type Cli = ReturnType<typeof runCli>;
 

@@ -1,4 +1,4 @@
-import { docsListOutcome } from "../routes/docs.ts";
+import { docsListOutcome } from "@tackup/extension-docs/commands";
 import { docsList } from "@tackup/definitions";
 import { outcomeBuildersOf } from "../envelope/outcomes.ts";
 import { fakeGit } from "#test/support/fake-git.ts";

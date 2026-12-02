@@ -3,7 +3,7 @@ import { requireVisibleExcludes } from "../../features/choices/pick.ts";
 import { Effect, type Context } from "effect";
 import { listChoices, removeChoice, setChoice } from "../../features/choices/choice.ts";
 import type { Namespace } from "../../domain/choices/choice-schema.ts";
-import { attachDocs, detachDocs } from "../../features/docs/docs.ts";
+import { attachDocs, detachDocs } from "@tackup/extension-docs/docs";
 import type { ReconcileCommandOptions } from "../../features/reconciliation/reconcile-command.ts";
 import { planSync, runSyncCommand } from "../../features/reconciliation/sync-command.ts";
 import type { ReconciliationAction } from "../../domain/reconciliation/reconciliation-schema.ts";

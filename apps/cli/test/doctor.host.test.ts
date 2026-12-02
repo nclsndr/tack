@@ -3,7 +3,7 @@ import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
 import { runDoctor } from "../src/features/doctor/doctor.ts";
 import type { DoctorReport } from "../src/domain/doctor/doctor-schema.ts";
-import { ReaderCorpus, ReaderSearchError } from "../src/services/reader-corpus.ts";
+import { ReaderCorpus, ReaderSearchError } from "@tackup/extension-docs/services/reader-corpus";
 import { ExecutionPlatformLive } from "../src/platform/execution/execution-platform.ts";
 import { expectPartial, expectSuccess } from "#test/support/envelope.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";

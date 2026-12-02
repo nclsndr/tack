@@ -6,12 +6,12 @@ import {
   inspectDocs,
   resolveDocsTarget,
   resolveProjectDocs,
-} from "../../features/docs/docs.ts";
-import { lookUpDocsIcons } from "../../features/reader/icon-lookup.ts";
-import { holdReaderCache } from "../../features/reader/reader-cache.ts";
-import { searchReader } from "../../features/reader/search.ts";
-import { Reader } from "../../services/reader.ts";
-import type { ReaderCorpus } from "../../services/reader-corpus.ts";
+} from "./docs.ts";
+import { lookUpDocsIcons } from "./reader/icon-lookup.ts";
+import { holdReaderCache } from "./reader/reader-cache.ts";
+import { searchReader } from "./reader/search.ts";
+import { Reader } from "./services/reader.ts";
+import type { ReaderCorpus } from "./services/reader-corpus.ts";
 import {
   docsAttach,
   docsConfigure,
@@ -32,11 +32,11 @@ import {
   SessionStopped,
   type ViewKit,
 } from "@tackup/definitions";
-import { docsMutationViews } from "../human/docs-mutation-views.ts";
-import { docsInspectionViews } from "../human/inspection-docs.ts";
-import { docsIconsViews } from "../human/run-icons.ts";
-import { readerViews } from "../human/run-reader.ts";
-import { withDocsFailures } from "./docs-failure.ts";
+import { docsMutationViews } from "./views/mutation-views.ts";
+import { docsInspectionViews } from "./views/inspection-views.ts";
+import { docsIconsViews } from "./views/icons-view.ts";
+import { readerViews } from "./views/reader-views.ts";
+import { withDocsFailures } from "./failure.ts";
 
 /** The services a docs command uses, which the core provides. */
 type DocsServices =

@@ -1,6 +1,6 @@
 import { Effect, Layer } from "effect";
-import { Reader } from "../services/reader.ts";
-import { ReaderCorpus } from "../services/reader-corpus.ts";
+import { Reader } from "@tackup/extension-docs/services/reader";
+import { ReaderCorpus } from "@tackup/extension-docs/services/reader-corpus";
 import { currentVersionReport } from "../version.ts";
 
 // The reader loads only for the commands that use it: each module is imported on first use.

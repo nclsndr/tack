@@ -1,11 +1,11 @@
 import type { ReaderEngineStartError } from "@tackup/definitions";
 import { Effect } from "effect";
-import type { DocsError } from "../../features/docs/docs-error.ts";
+import type { DocsError } from "@tackup/extension-docs/docs-error";
 import type { HistoryNotFoundError } from "../../features/execution/execution.ts";
 import type { ExecutionError } from "../../services/execution-platform.ts";
-import type { ReaderSearchError } from "../../services/reader-corpus.ts";
+import type { ReaderSearchError } from "@tackup/extension-docs/services/reader-corpus";
 import { asHostFailure, type HostFailure } from "../envelope/errors.ts";
-import { withDocsFailures } from "./docs-failure.ts";
+import { withDocsFailures } from "@tackup/extension-docs/failure";
 import { withScriptFailures } from "./script-failure.ts";
 
 /** A failure a route can raise before the docs and scripts extensions word their own. */

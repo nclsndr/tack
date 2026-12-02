@@ -1,6 +1,6 @@
 import { Option } from "effect";
-import type { DocsResourceReference } from "../../domain/docs/docs-schema.ts";
 import {
+  type SourceResource as DocsResourceReference,
   type docsSearch,
   type docsServe,
   type ExtensionView,

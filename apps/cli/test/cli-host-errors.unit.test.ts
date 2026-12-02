@@ -15,7 +15,7 @@ import {
   ChoiceProjectRemovingError,
   ChoiceUserLinkedError,
 } from "../src/features/choices/choice.ts";
-import { DocsError } from "../src/features/docs/docs-error.ts";
+import { DocsError } from "@tackup/extension-docs/docs-error";
 import { HistoryNotFoundError } from "../src/features/execution/execution.ts";
 import { ImportError } from "../src/features/imports/import-error.ts";
 import { ResourceReferenceError } from "../src/features/sources/resource-reference.ts";
@@ -52,7 +52,7 @@ import { ExecutionError } from "../src/services/execution-platform.ts";
 import { GitCommandError, GitOutputParseError } from "../src/services/git.ts";
 import { ImportFetchError } from "../src/services/import-remote.ts";
 import { ReaderEngineStartError } from "@tackup/definitions";
-import { ReaderSearchError } from "../src/services/reader-corpus.ts";
+import { ReaderSearchError } from "@tackup/extension-docs/services/reader-corpus";
 import {
   StateBusyError,
   StateConfigurationError,

@@ -1,23 +1,23 @@
 import { resolveCatalogAt } from "#test/support/snapshot-helpers.ts";
 import { mutateStateFixture } from "#test/support/state-fixture.ts";
-import { allDocsSettings } from "../../domain/state/state-intent.ts";
-import { DocsError } from "./docs-error.ts";
+import { allDocsSettings } from "../src/domain/state/state-intent.ts";
+import { DocsError } from "@tackup/extension-docs/docs-error";
 import { expect, it } from "@effect/vitest";
 import { chmodSync } from "node:fs";
 import { Effect, FileSystem, Path, Schema } from "effect";
 import { loadProjectCorpus } from "@tackup/reader/search";
 import { LiveTestLayer, provideTestFileSystem } from "#test/support/live-test-layer.ts";
-import { readState } from "../../services/state-store.ts";
-import { StateSchema } from "../../domain/state/state-schema.ts";
-import { registerSource } from "../sources/source.ts";
-import { Destination } from "../../services/destination.ts";
+import { readState } from "../src/services/state-store.ts";
+import { StateSchema } from "../src/domain/state/state-schema.ts";
+import { registerSource } from "../src/features/sources/source.ts";
+import { Destination } from "../src/services/destination.ts";
 import {
   mountLink,
   mountRelativeTarget,
   reportMountLink,
-} from "../../domain/links/mount-schema.ts";
-import { withCommandWriter } from "../writer/recovered-writer.ts";
-import { runSyncCommand } from "../reconciliation/sync-command.ts";
+} from "../src/domain/links/mount-schema.ts";
+import { withCommandWriter } from "../src/features/writer/recovered-writer.ts";
+import { runSyncCommand } from "../src/features/reconciliation/sync-command.ts";
 import { syncDocs } from "#test/support/reconciliation.ts";
 import {
   docsEvidence,
@@ -35,7 +35,7 @@ import {
   inspectDocs,
   resolveDocsTarget,
   resolveProjectDocs,
-} from "./docs.ts";
+} from "@tackup/extension-docs/docs";
 
 it.layer(LiveTestLayer)("registered docs", (test) => {
   test.effect("passes inline and linked YAML reader settings through the registered catalog", () =>

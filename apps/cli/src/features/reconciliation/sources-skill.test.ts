@@ -9,7 +9,7 @@ import {
   userSourcesSkillName,
 } from "../../domain/generated/sources-skill.ts";
 import { initializeState, type StateOptions } from "../../services/state-store.ts";
-import { attachDocs } from "../docs/docs.ts";
+import { attachDocs } from "@tackup/extension-docs/docs";
 import { registerSource } from "../sources/source.ts";
 import { runStatus, statusPartialCauses } from "../status/status.ts";
 import { enableAdapters } from "./agent.test-support.ts";

@@ -1,7 +1,7 @@
 import { expect, it } from "@effect/vitest";
 import { Effect, Exit, FileSystem, Path, Scope } from "effect";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
-import { holdReaderCache, readerCacheDirectory } from "./reader-cache.ts";
+import { holdReaderCache, readerCacheDirectory } from "@tackup/extension-docs/reader/reader-cache";
 
 const project = { name: "demo", root: "/Users/ada/code/app" };
 

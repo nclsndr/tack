@@ -32,7 +32,7 @@ import {
 import { readState } from "../../services/state-store.ts";
 import { StateSchema } from "../../domain/state/state-schema.ts";
 import { mountPendingRemovalsOf, reportMountLink } from "../../domain/links/mount-schema.ts";
-import { attachDocs } from "../docs/docs.ts";
+import { attachDocs } from "@tackup/extension-docs/docs";
 import { linksCheck } from "../doctor/doctor-observations.ts";
 import { resetTack, retrySelectedPendingRemovals } from "./selected-removal.ts";
 import { runStatus } from "../status/status.ts";

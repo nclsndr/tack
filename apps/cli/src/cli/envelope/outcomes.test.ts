@@ -1,4 +1,4 @@
-import { docsSearchOutcome } from "../routes/docs.ts";
+import { docsSearchOutcome } from "@tackup/extension-docs/commands";
 import { docsSearch } from "@tackup/definitions";
 import { outcomeBuildersOf } from "./outcomes.ts";
 import { describe, expect, it } from "@effect/vitest";

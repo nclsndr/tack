@@ -1,6 +1,6 @@
 import type { ExtensionId } from "@tackup/definitions";
 import { Context, Effect } from "effect";
-import { docsSlots } from "./docs-contribution.ts";
+import { docsSlots } from "@tackup/extension-docs/slots";
 import { scriptsSlots } from "./scripts-contribution.ts";
 import type { ExtensionSlots } from "../extensions/slot-contract.ts";
 
