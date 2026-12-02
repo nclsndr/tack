@@ -1,5 +1,5 @@
 import { type ExtensionId, fillsSlot, type SlotName } from "@tackup/definitions";
-import { Context, Effect } from "effect";
+import { Context, Effect, Predicate } from "effect";
 import type { ExtensionSlots } from "../extensions/slot-contract.ts";
 
 /** One extension's slots, loaded when a slot it fills is first called. */
@@ -27,10 +27,8 @@ export const filledSlots = Effect.fnUntraced(function* <Name extends SlotName>(
     ({ id }) => enabled?.includes(id) === true && fillsSlot(id, slot),
   );
   return yield* Effect.forEach(contributions, ({ id, load }) =>
-    Effect.map(load, (slots) => ({ owner: id, fill: slots[slot] })),
-  ).pipe(
-    Effect.map((fills) =>
-      fills.flatMap(({ owner, fill }) => (fill === undefined ? [] : [{ owner, fill }])),
+    Effect.map(load, (slots) =>
+      [slots[slot]].filter(Predicate.isNotUndefined).map((fill) => ({ owner: id, fill })),
     ),
-  );
+  ).pipe(Effect.map((fills) => fills.flat()));
 });
