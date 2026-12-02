@@ -1,8 +1,5 @@
 import { type AnyCommandSpec, modeOf, type MutationMode } from "@tackup/definitions";
 import { Schema } from "effect";
-import { CheckReportSchema } from "../../domain/check/check-schema.ts";
-import { DoctorReportSchema } from "../../domain/doctor/doctor-schema.ts";
-import { GuideIndexSchema, GuideSchema } from "../../domain/guides/guide-schema.ts";
 import {
   ImportApplicationSchema,
   ImportListSchema,
@@ -12,9 +9,7 @@ import {
 } from "../../domain/imports/import-schema.ts";
 import { RemovalResultSchema } from "../../domain/reconciliation/removal-schema.ts";
 import { SyncApplicationSchema, SyncPlanSchema } from "../../domain/reconciliation/sync-schema.ts";
-import { UpgradeGuideSchema } from "../../domain/self/upgrade-guide.ts";
 import { InitApplicationSchema, InitPlanSchema } from "../../domain/setup/machine-init-schema.ts";
-import { CatalogReportSchema } from "../../domain/sources/catalog-report.ts";
 import { StatusPayloadSchema } from "../../domain/status/status-schema.ts";
 import {
   ChoiceChangePayloadSchema,
@@ -164,11 +159,7 @@ const builtDeclarations =
  * path declared where the words differ. Parser tests keep this table in agreement with the tree.
  */
 const declaredDeclarations = {
-  catalog: { result: CatalogReportSchema },
-  check: { result: CheckReportSchema },
-  doctor: { stable: true, result: DoctorReportSchema },
   explore: { mode: "conditional", result: ExploreSessionSchema },
-  guide: { result: Schema.Union([GuideIndexSchema, GuideSchema]) },
   "import-add": { plan: ImportPlanSchema, applied: ImportApplicationSchema },
   "import-list": { result: ImportListSchema },
   "import-remove": { plan: ImportRemovalPlanSchema, applied: ImportRemovalApplicationSchema },
@@ -216,8 +207,6 @@ const declaredDeclarations = {
   status: { stable: true, result: StatusPayloadSchema },
   sync: { stable: true, plan: SyncPlanSchema, applied: SyncApplicationSchema },
   // `--apply` publishes the plan it wrote as `applied`, so both slots hold the same plan.
-  upgrade: { stable: true, result: UpgradeGuideSchema },
-  "upgrade-status": { stable: true, result: UpgradeGuideSchema },
 } as const satisfies Record<Exclude<DeclaredTag, FlagRequestTag>, CommandDeclaration>;
 
 /** Every command's declaration, by tag: the built ones and the declared ones, each tag once. */

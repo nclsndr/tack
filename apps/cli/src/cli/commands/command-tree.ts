@@ -1,6 +1,7 @@
 import type { ExtensionId } from "@tackup/definitions";
-import { checkCommand } from "./check.ts";
-import { guideCommand } from "./guide.ts";
+import { catalog } from "./catalog.ts";
+import { check } from "./check.ts";
+import { guide } from "./guide.ts";
 import { Command } from "effect/cli";
 import { pickCommand } from "./pick.ts";
 import { docsList } from "./docs-specs.ts";
@@ -8,14 +9,14 @@ import { importCommands } from "./imports.ts";
 import { stateCommand } from "./state.ts";
 import { statusCommand } from "./status.ts";
 import { projectCommand } from "./projects.ts";
-import { doctorCommand } from "./doctor.ts";
+import { doctor } from "./doctor.ts";
 import { exploreCommand } from "./explore.ts";
 import { adapterList } from "./adapter.ts";
 import { extensionList } from "./extension.ts";
 import { groupCommand, leafCommand, parentCommand } from "./command-builder.ts";
 import { scriptGroup, types } from "./script-specs.ts";
 import { syncCommand } from "./sync.ts";
-import { upgradeCommand } from "./upgrade.ts";
+import { upgrade } from "./upgrade.ts";
 import { rootCommand } from "./root-command.ts";
 import { sourceCommands } from "./sources.ts";
 import { initCommand } from "./init.ts";
@@ -33,13 +34,14 @@ const makeTree = (enabled: ReadonlySet<ExtensionId>) =>
   rootCommand.pipe(
     Command.withSubcommands([
       initCommand,
-      guideCommand,
-      checkCommand,
-      doctorCommand,
+      leafCommand(guide),
+      leafCommand(check),
+      leafCommand(doctor),
       ...(enabled.has(docsGroupCommand.owner) ? [docsGroupCommand.group] : []),
       ...(enabled.has(scriptGroupCommand.owner) ? [scriptGroupCommand.group] : []),
       ...(enabled.has(typesLeafCommand.owner) ? [typesLeafCommand.group] : []),
       ...sourceCommands,
+      leafCommand(catalog),
       exploreCommand,
       profileCommand,
       ...importCommands,
@@ -50,7 +52,7 @@ const makeTree = (enabled: ReadonlySet<ExtensionId>) =>
       syncCommand,
       statusCommand,
       stateCommand,
-      upgradeCommand,
+      groupCommand(upgrade),
     ]),
   );
 

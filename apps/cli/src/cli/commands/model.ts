@@ -11,7 +11,7 @@ import { commandDeclarations, type CommandDeclaration } from "./declarations.ts"
 import type { Namespace } from "../../domain/choices/choice-schema.ts";
 import type { Selector } from "../../domain/projects/project-schema.ts";
 import type { AgentAdapterId, AgentCapability } from "../../domain/agents/agent-adapter-schema.ts";
-import type { ResourceKind, SelectableKind } from "../../domain/resources/kinds.ts";
+import type { SelectableKind } from "../../domain/resources/kinds.ts";
 
 export { InvocationIssue } from "@tackup/definitions";
 export { invocationErrorCodes };
@@ -57,16 +57,6 @@ type BuiltInvocation = CoreSpec extends infer Spec
 type DeclaredInvocation =
   | { readonly _tag: "help"; readonly commandPath: ReadonlyArray<string> }
   | { readonly _tag: "version" }
-  | { readonly _tag: "doctor" }
-  | {
-      readonly _tag: "check";
-      readonly paths: ReadonlyArray<string>;
-    }
-  | {
-      readonly _tag: "guide";
-      /** The guide to print, as typed; absent, the guides are listed. */
-      readonly topic?: string;
-    }
   | { readonly _tag: "state-init" }
   | {
       readonly _tag: "init";
@@ -165,12 +155,6 @@ type DeclaredInvocation =
       readonly selector: Extract<Selector, { readonly _tag: "bare" | "project" | "all" }>;
     }
   | {
-      readonly _tag: "catalog";
-      readonly details: boolean;
-      /** Restricts the report to one resource kind. */
-      readonly kind?: ResourceKind;
-    }
-  | {
       readonly _tag: "explore";
       /**
        * The selection the explorer opens on. Absent, it opens the project that contains the
@@ -207,8 +191,6 @@ type DeclaredInvocation =
   | ({ readonly _tag: "state-clean" } & SelectedRemoval)
   | ({ readonly _tag: "state-clean-pending" } & SelectedRemoval)
   | { readonly _tag: "state-reset"; readonly apply: boolean; readonly details: boolean }
-  | { readonly _tag: "upgrade-status" }
-  | { readonly _tag: "upgrade" }
   | ({ readonly _tag: "sync"; readonly apply: boolean } & ReconcilePlanningRequest);
 
 /** The parsed, transport-free request handled by the CLI application boundary. */

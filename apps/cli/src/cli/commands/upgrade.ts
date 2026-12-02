@@ -1,16 +1,34 @@
-import { Command } from "effect/cli";
-import { receive } from "./invocation-receiver.ts";
+import { defineCommand, type HelpRow } from "@tackup/definitions";
+import { UpgradeGuideSchema } from "../../domain/self/upgrade-guide.ts";
 
-const guide =
+const description =
   "Tack never upgrades itself: report how this Tack was installed and the command that upgrades it, such as npm install --global @tackup/cli@latest. Uses no network and changes nothing";
 
-const upgradeStatusCommand = Command.make("status", {}, () =>
-  receive({ _tag: "upgrade-status" }),
-).pipe(Command.withDescription(guide), Command.withExamples([{ command: "tack upgrade status" }]));
+/** The row `upgrade` and `upgrade status` share. */
+const upgradeRow: HelpRow = {
+  group: "maintain",
+  usage: "upgrade [status]",
+  summary: "the command that upgrades this Tack",
+};
 
-/** How to upgrade the running Tack, which its package manager owns. */
-export const upgradeCommand = Command.make("upgrade", {}, () => receive({ _tag: "upgrade" })).pipe(
-  Command.withSubcommands([upgradeStatusCommand]),
-  Command.withDescription(guide),
-  Command.withExamples([{ command: "tack upgrade" }]),
-);
+/** `tack upgrade`: how to upgrade the running Tack, which its package manager owns. */
+export const upgrade = defineCommand({
+  tag: "upgrade",
+  owner: "core",
+  grammar: {},
+  writes: "nothing",
+  stable: true,
+  payloads: { result: UpgradeGuideSchema },
+  help: { row: upgradeRow, description, examples: [{ command: "tack upgrade" }] },
+});
+
+/** `tack upgrade status`: the same report as `tack upgrade`. */
+export const upgradeStatus = defineCommand({
+  tag: "upgrade-status",
+  owner: "core",
+  grammar: {},
+  writes: "nothing",
+  stable: true,
+  payloads: { result: UpgradeGuideSchema },
+  help: { row: upgradeRow, description, examples: [{ command: "tack upgrade status" }] },
+});

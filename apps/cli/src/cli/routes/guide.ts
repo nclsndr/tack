@@ -11,7 +11,9 @@ import { invocation } from "../envelope/command-line.ts";
 import { resultOutcome } from "../envelope/outcomes.ts";
 import type { PublicOutcome } from "../envelope/public-outcome.ts";
 import { EnabledExtensions } from "../commands/enabled-extensions.ts";
-import type { RoutesFor } from "./route.ts";
+import { guide } from "../commands/guide.ts";
+import { renderGuide } from "../human/guide.ts";
+import { implement } from "./route.ts";
 
 /** A topic that names no guide: the outcome lists the ones there are and how to see them. */
 const unknownTopic = (topic: string): PublicOutcome => ({
@@ -40,34 +42,32 @@ const unreadable = (error: GuideUnreadableError): PublicOutcome => ({
   ],
 });
 
-/** The guides of the running Tack. They need no HOME and no state, so they work before setup. */
-export const guideRoutes: RoutesFor<"guide"> = {
-  guide: {
-    needsHome: false,
-    stateless: true,
-    run: ({ topic }) => {
-      if (topic !== undefined && isGuideTopic(topic) === false)
-        return Effect.succeed(unknownTopic(topic));
-      const outcome = Effect.flatMap(EnabledExtensions, (enabledSet) => {
-        const enabled = [...enabledSet];
-        return topic === undefined
-          ? listGuides(enabled).pipe(
-              Effect.map((guides) => resultOutcome({ kind: "guide-index", guides })),
-            )
-          : readGuide(topic, enabled).pipe(
-              Effect.map((markdown) =>
-                resultOutcome({
-                  kind: "guide",
-                  topic,
-                  version: currentVersionReport().stamp,
-                  markdown,
-                }),
-              ),
-            );
-      });
-      return outcome.pipe(
-        Effect.catchTag("GuideUnreadableError", (error) => Effect.succeed(unreadable(error))),
-      );
-    },
+/** `tack guide`: the guides of the running Tack. They need no HOME and no state. */
+export const guideCommand = implement(guide, {
+  stateless: true,
+  view: renderGuide,
+  run: ({ topic }) => {
+    if (topic !== undefined && isGuideTopic(topic) === false)
+      return Effect.succeed(unknownTopic(topic));
+    const outcome = Effect.flatMap(EnabledExtensions, (enabledSet) => {
+      const enabled = [...enabledSet];
+      return topic === undefined
+        ? listGuides(enabled).pipe(
+            Effect.map((guides) => resultOutcome({ kind: "guide-index", guides })),
+          )
+        : readGuide(topic, enabled).pipe(
+            Effect.map((markdown) =>
+              resultOutcome({
+                kind: "guide",
+                topic,
+                version: currentVersionReport().stamp,
+                markdown,
+              }),
+            ),
+          );
+    });
+    return outcome.pipe(
+      Effect.catchTag("GuideUnreadableError", (error) => Effect.succeed(unreadable(error))),
+    );
   },
-};
+});

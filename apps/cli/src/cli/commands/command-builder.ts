@@ -127,9 +127,11 @@ export const parentCommand = (group: GroupSpec) =>
  */
 const groupOf = (bare: AnyCommandSpec) => {
   const children = childrenOf(pathOf(bare));
+  // Only a bare command that lists takes `list` and `ls` as other spellings.
+  const aliases = bare.tag.endsWith("-list") ? [listAlias(bare.grammar, handlerOf(bare))] : [];
   if (bare.group === undefined)
     return Command.make(wordOf(bare), bare.grammar, handlerOf(bare)).pipe(
-      Command.withSubcommands([...children, listAlias(bare.grammar, handlerOf(bare))]),
+      Command.withSubcommands([...children, ...aliases]),
       Command.withDescription(bare.help.description),
       Command.withExamples(bare.help.examples),
     );
@@ -142,6 +144,8 @@ const groupOf = (bare: AnyCommandSpec) => {
   );
 };
 
-/** The command group a bare `list` spec heads, as {@link groupOf} builds it. */
-export const groupCommand = (bare: Extract<CoreSpec, { readonly tag: `${string}-list` }>) =>
-  groupOf(bare);
+/**
+ * The command group a bare spec heads, as {@link groupOf} builds it: a bare `list` spec, such as
+ * `tack adapter`, or another bare command with subcommands, such as `tack upgrade`.
+ */
+export const groupCommand = (bare: CoreSpec) => groupOf(bare);

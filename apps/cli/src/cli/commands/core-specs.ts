@@ -9,7 +9,12 @@ import {
   docsServe,
   docsTarget,
 } from "./docs-specs.ts";
+import { catalog } from "./catalog.ts";
+import { check } from "./check.ts";
+import { doctor } from "./doctor.ts";
 import { extensionDisable, extensionEnable, extensionList } from "./extension.ts";
+import { guide } from "./guide.ts";
+import { upgrade, upgradeStatus } from "./upgrade.ts";
 import {
   scriptHistoryClear,
   scriptHistoryList,
@@ -45,6 +50,12 @@ export const coreSpecs = [
   scriptHistoryShow,
   scriptHistoryClear,
   types,
+  guide,
+  check,
+  doctor,
+  catalog,
+  upgrade,
+  upgradeStatus,
 ] as const;
 
 /** One core spec. */

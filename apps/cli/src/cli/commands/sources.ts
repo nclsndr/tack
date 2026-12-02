@@ -1,38 +1,13 @@
-import { Argument, Command, Flag } from "effect/cli";
-import { ResourceKindSchema } from "../../domain/resources/kinds.ts";
+import { Argument, Command } from "effect/cli";
 import { listAlias } from "./list-alias.ts";
-import { booleanFlag, cleanupDetailsFlag, optionalFlag, optionalStringFlag } from "./flag-utils.ts";
+import { cleanupDetailsFlag, optionalStringFlag } from "./flag-utils.ts";
 import { receive } from "./invocation-receiver.ts";
 import { applyFlag } from "./operation-contract.ts";
-
-/** Adds each catalog resource's complete authored frontmatter to `catalog`. */
-const detailsFlag = booleanFlag("details", "Include each resource's complete authored frontmatter");
 
 const sourcePathArgument = Argument.String("source-path").pipe(
   Argument.withDescription("Directory that contains the source's tack.yaml declaration"),
 );
 
-const catalogCommand = Command.make(
-  "catalog",
-  {
-    details: detailsFlag,
-    kind: optionalFlag(
-      Flag.Literals("kind", ResourceKindSchema.literals),
-      "Report only this resource kind and the issues that can concern it",
-    ),
-  },
-  ({ details, kind }) =>
-    receive({ _tag: "catalog", details, ...(kind === undefined ? {} : { kind }) }),
-).pipe(
-  Command.withDescription(
-    "Resolve declared resources and issues; --details adds authored frontmatter and declaration paths; --kind narrows by kind. To browse and edit selections in an interactive terminal, run tack explore.",
-  ),
-  Command.withExamples([
-    { command: "tack catalog" },
-    { command: "tack catalog --details", description: "Include authored frontmatter" },
-    { command: "tack catalog --kind script", description: "List declared scripts only" },
-  ]),
-);
 const sourceAddCommand = Command.make(
   "add",
   {
@@ -130,4 +105,4 @@ const sourceCommand = Command.make("source", {}, () => receive({ _tag: "source-l
 );
 
 /** Commands owned by source registration and catalog discovery. */
-export const sourceCommands = [sourceCommand, catalogCommand] as const;
+export const sourceCommands = [sourceCommand] as const;

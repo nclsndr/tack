@@ -3,8 +3,18 @@ import { describe, expect, it } from "vitest";
 import { agentAdapterIds } from "../../domain/agents/agent-adapter.ts";
 import { HelpPayloadSchema } from "../commands/index.ts";
 import { envelopeOf, flat, hintRecorder, humanFixture, plainStyle } from "./human.test-support.ts";
-import { renderDedicated } from "./render.ts";
+import { renderDedicated as renderWith } from "./render.ts";
+import type { HumanViewRegistry } from "./human-view.ts";
+import type { PublicEnvelope } from "../envelope/public-outcome.ts";
+import type { Style } from "./style.ts";
 import { views } from "../routes/index.ts";
+
+/** The dedicated view of `envelope`, from the views every command declares unless one is given. */
+const renderDedicated = (
+  envelope: PublicEnvelope,
+  style: Style,
+  registry: HumanViewRegistry = views,
+) => renderWith(envelope, style, registry);
 import { diagnosticLines } from "./view.ts";
 import { period } from "./run-text.ts";
 import { withReferences } from "./style.ts";

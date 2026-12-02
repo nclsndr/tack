@@ -15,7 +15,12 @@ import {
   docsServe,
   docsTarget,
 } from "../commands/docs-specs.ts";
+import { catalog } from "../commands/catalog.ts";
+import { check } from "../commands/check.ts";
+import { doctor } from "../commands/doctor.ts";
 import { extensionDisable, extensionEnable, extensionList } from "../commands/extension.ts";
+import { guide } from "../commands/guide.ts";
+import { upgrade, upgradeStatus } from "../commands/upgrade.ts";
 import {
   scriptHistoryClear,
   scriptHistoryList,
@@ -94,24 +99,14 @@ export const operationMap: ReadonlyArray<MapGroup> = [
         summary:
           "set up this machine: state, agents and the built-in skills; rerun after an upgrade",
       },
-      {
-        operations: ["guide"],
-        usage: "guide [<topic>]",
-        mode: "read-only",
-        summary: "print a guide for agents, such as onboarding; bare, list them",
-      },
+      specRow(guide),
       {
         operations: ["state init"],
         usage: "state init",
         mode: "immediate",
         summary: "create Tack state",
       },
-      {
-        operations: ["check"],
-        usage: "check [path...]",
-        mode: "read-only",
-        summary: "check sources, profile files and bundles without state",
-      },
+      specRow(check),
       {
         operations: ["source add"],
         usage: "source add <path>",
@@ -143,24 +138,14 @@ export const operationMap: ReadonlyArray<MapGroup> = [
         mode: "read-only",
         summary: "read the content bundle inventory; use tack check to validate",
       },
-      {
-        operations: ["doctor"],
-        usage: "doctor",
-        mode: "read-only",
-        summary: "machine-wide health; each problem names its next command",
-      },
+      specRow(doctor),
       {
         operations: ["status"],
         usage: "status",
         mode: "read-only",
         summary: "health and links of one target; --details lists every link",
       },
-      {
-        operations: ["catalog"],
-        usage: "catalog",
-        mode: "read-only",
-        summary: "every resource the sources declare; --kind, --details",
-      },
+      specRow(catalog),
       {
         // `source` and `project` are not built with the command builder yet.
         ...specRow(adapterList),
@@ -279,10 +264,8 @@ export const operationMap: ReadonlyArray<MapGroup> = [
         summary: "remove managed links, or links and all state",
       },
       {
-        operations: ["upgrade", "upgrade status"],
-        usage: "upgrade [status]",
-        mode: "read-only",
-        summary: "the command that upgrades this Tack",
+        ...specRow(upgrade),
+        operations: [...specRow(upgrade).operations, ...specRow(upgradeStatus).operations],
       },
     ],
   },

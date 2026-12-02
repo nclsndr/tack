@@ -1,12 +1,13 @@
 import { adapterCommands } from "./adapter.ts";
 import { extensionCommands } from "./extension.ts";
-import { checkRoutes } from "./check.ts";
+import { catalogCommand } from "./catalog.ts";
+import { checkCommand } from "./check.ts";
 import type { Invocation } from "../commands/index.ts";
 import { discoveryRoutes } from "./discovery.ts";
 import { docsCommands } from "./docs.ts";
-import { doctorRoutes } from "./doctor.ts";
+import { doctorCommand } from "./doctor.ts";
 import { exploreRoutes } from "./explore.ts";
-import { guideRoutes } from "./guide.ts";
+import { guideCommand } from "./guide.ts";
 import { importRoutes } from "./imports.ts";
 import { initRoutes } from "./init.ts";
 import { pickRoutes } from "./pick.ts";
@@ -21,7 +22,7 @@ import { stateRoutes } from "./state.ts";
 import { statusRoutes } from "./status.ts";
 import { syncRoutes } from "./sync.ts";
 import { typesCommand } from "./types.ts";
-import { upgradeRoutes } from "./upgrade.ts";
+import { upgradeCommands } from "./upgrade.ts";
 
 export { PublicExit, type Route } from "./route.ts";
 
@@ -35,6 +36,11 @@ const coreCommands = [
   ...docsCommands,
   ...scriptCommands,
   typesCommand,
+  guideCommand,
+  checkCommand,
+  doctorCommand,
+  catalogCommand,
+  ...upgradeCommands,
 ] as const;
 
 /**
@@ -44,11 +50,8 @@ const coreCommands = [
  */
 export const routes: RoutesFor<Invocation["_tag"]> = {
   ...routesOf(coreCommands),
-  ...checkRoutes,
   ...discoveryRoutes,
-  ...doctorRoutes,
   ...exploreRoutes,
-  ...guideRoutes,
   ...importRoutes,
   ...initRoutes,
   ...pickRoutes,
@@ -58,7 +61,6 @@ export const routes: RoutesFor<Invocation["_tag"]> = {
   ...stateRoutes,
   ...statusRoutes,
   ...syncRoutes,
-  ...upgradeRoutes,
 };
 
 /** The text view of every invocation: the built commands' and the declared ones'. */

@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { envelopeOf, expectViewContract, hintRecorder, styleOf } from "./human.test-support.ts";
-import { renderDedicated } from "./render.ts";
+import { renderDedicated as renderWith } from "./render.ts";
+import type { PublicEnvelope } from "../envelope/public-outcome.ts";
+import type { Style } from "./style.ts";
+import { views } from "../routes/index.ts";
+
+/** The dedicated view of `envelope`, from the views every command declares. */
+const renderDedicated = (envelope: PublicEnvelope, style: Style) =>
+  renderWith(envelope, style, views);
 
 const markdown = [
   "# Onboard a machine to Tack",

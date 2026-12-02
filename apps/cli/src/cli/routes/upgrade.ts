@@ -5,7 +5,9 @@ import { upgradeGuide } from "../../domain/self/upgrade-guide.ts";
 import { Installation } from "../../services/installation.ts";
 import { currentVersionReport } from "../../version.ts";
 import { resultOutcome } from "../envelope/outcomes.ts";
-import type { RoutesFor } from "./route.ts";
+import { upgrade, upgradeStatus } from "../commands/upgrade.ts";
+import { renderUpgradeGuide } from "../human/upgrade.ts";
+import { implement } from "./route.ts";
 
 /**
  * How to upgrade the running Tack and the payload packages of its enabled extensions. It changes
@@ -22,8 +24,8 @@ const guide = () =>
     return resultOutcome(upgradeGuide(installation.kind, version, stamp, payloads));
   });
 
-/** Tack never upgrades itself; these name the package manager command that does. */
-export const upgradeRoutes: RoutesFor<"upgrade" | "upgrade-status"> = {
-  upgrade: { needsHome: false, stateless: true, run: guide },
-  "upgrade-status": { needsHome: false, stateless: true, run: guide },
-};
+/** Tack never upgrades itself; `tack upgrade` and `upgrade status` name the command that does. */
+export const upgradeCommands = [
+  implement(upgrade, { stateless: true, view: renderUpgradeGuide, run: guide }),
+  implement(upgradeStatus, { stateless: true, view: renderUpgradeGuide, run: guide }),
+] as const;

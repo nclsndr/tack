@@ -1,4 +1,3 @@
-import { renderCheck } from "./check.ts";
 import { renderBundleExport, renderBundleInspection } from "./profile-bundle.ts";
 import { renderProfileSave, renderProfileAdopt } from "./profile-copy.ts";
 import { Option, Schema } from "effect";
@@ -7,9 +6,6 @@ import type { DeclaredTag } from "../commands/model.ts";
 import { payloadSchemasOf, payloadSlots } from "../commands/declarations.ts";
 import type { PublicEnvelope } from "../envelope/public-outcome.ts";
 import { renderProfileApply } from "./profile.ts";
-import { renderCatalog } from "./catalog.ts";
-import { renderDoctor } from "./doctor.ts";
-import { renderGuide } from "./guide.ts";
 import { renderHelp } from "./help.ts";
 import { renderInit } from "./init.ts";
 import { renderSync } from "./sync.ts";
@@ -19,7 +15,6 @@ import { importViews } from "./import-views.ts";
 import { inspectionViews } from "./inspection-views.ts";
 import { mutationViews } from "./mutation-views.ts";
 import { removalViews } from "./removal-views.ts";
-import { renderUpgradeGuide } from "./upgrade.ts";
 import type { Style } from "./style.ts";
 import type { HumanView, HumanViewRegistry, Payloads } from "./human-view.ts";
 import { diagnosticLines, headerLines, sections, withoutPayload } from "./view.ts";
@@ -36,11 +31,7 @@ export const humanViews = {
   ...removalViews,
   ...importViews,
   ...inspectionViews,
-  catalog: renderCatalog,
   explore: renderExplore,
-  doctor: renderDoctor,
-  check: renderCheck,
-  guide: renderGuide,
   "profile-apply": renderProfileApply,
   "profile-apply-bundle": renderProfileApply,
   "profile-export": renderBundleExport,
@@ -50,8 +41,6 @@ export const humanViews = {
   help: renderHelp,
   init: renderInit,
   sync: renderSync,
-  "upgrade-status": renderUpgradeGuide,
-  upgrade: renderUpgradeGuide,
   status: renderStatus,
   version: renderVersion,
 } satisfies { readonly [Tag in DeclaredTag]: HumanView<Tag> };
