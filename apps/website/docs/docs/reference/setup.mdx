@@ -116,8 +116,14 @@ on: `tack-docs` for docs and `tack-scripts` for scripts.
 | `author-tack-scripts`  | scripts   | Writing, declaring, running and inspecting scripts.         |
 
 `tack extension enable ID` names `tack sync --user --apply`, which links them.
-`tack extension disable ID` runs that user sync itself, which unlinks them, and lists their removed
-links under `unlinked`.
+`tack extension disable ID` removes their links itself, applying nothing else a sync would change,
+then switches the extension off. It lists the removed links under `unlinked` and the mounts it keeps
+under `kept`. A link it cannot remove is listed under `notUnlinked` with a warning
+`extension-skill-not-unlinked`, and the extension stays on (exit 1): run the command again.
+
+A switch also rewrites the sources skills it would otherwise leave stale, of each project and, when
+switching off, of the user, unless another pending change outdated them already. When a project
+still needs a sync, such as to make its mounts, `projects` names it and `next` the sync.
 
 `tack catalog` and `tack source` report this source without a registration. Its resources have
 `origin: "builtin"`; resources from sources a profile bundle provides have `origin: "bundle"`, and
@@ -154,7 +160,7 @@ off; `tack extension` lists both, which are on and the package each needs.
 ```sh
 tack extension                  # list the extensions
 tack extension enable docs      # switch docs on for this machine, at once
-tack extension disable docs     # switch it off; its links and data stay
+tack extension disable docs     # unlink its skills, then switch it off; its mounts and data stay
 tack extension enable scripts   # switch scripts on, at once
 ```
 

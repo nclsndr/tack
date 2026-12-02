@@ -1,12 +1,13 @@
 import { Effect } from "effect";
 import { extensionDisable, extensionEnable, extensionList } from "../commands/extension.ts";
-import { enableExtension, listExtensions } from "../../features/extensions/extensions.ts";
-import { switchExtensionOff } from "../../features/switches/extension-switch.ts";
+import { listExtensions } from "../../features/extensions/extensions.ts";
+import { switchExtensionOff, switchExtensionOn } from "../../features/switches/extension-switch.ts";
 import {
   extensionDisableView,
   extensionEnableView,
   extensionListView,
 } from "../human/extension-views.ts";
+import { loadExtension } from "../envelope/loaded-extensions.ts";
 import { cwdOrCurrent, implement } from "./route.ts";
 
 /** `tack extension`: every extension and what registered sources need. */
@@ -21,24 +22,37 @@ const listCommand = implement(extensionList, {
 /** `tack extension enable`: switch an extension on, once what it needs is installed. */
 const enableCommand = implement(extensionEnable, {
   run: ({ extension }, { stateOptions, outcome }) =>
-    enableExtension(stateOptions, extension).pipe(
-      Effect.map(({ kind: _kind, ...change }) => outcome.applied(change)),
-    ),
+    Effect.gen(function* () {
+      const cwd = yield* cwdOrCurrent(undefined);
+      const { slots } = yield* loadExtension(extension);
+      const { kind: _kind, ...change } = yield* switchExtensionOn(stateOptions, extension, {
+        cwd,
+        slots,
+      });
+      return outcome.applied(change);
+    }),
   view: extensionEnableView,
 });
 
 /**
- * `tack extension disable`: switch an extension off at once and unlink its built-in skills; its
- * other links and its data stay.
+ * `tack extension disable`: unlink an extension's built-in skills, then switch it off; its mounts
+ * and its data stay.
  */
 const disableCommand = implement(extensionDisable, {
-  // The user sync that unlinks its skills plans the user's agent folders.
+  // Its skills are linked in the user's agent folders.
   needsHome: () => true,
   run: ({ extension }, { stateOptions, outcome }) =>
-    cwdOrCurrent(undefined).pipe(
-      Effect.flatMap((cwd) => switchExtensionOff(stateOptions, extension, cwd)),
-      Effect.map(({ kind: _kind, ...change }) => outcome.applied(change)),
-    ),
+    Effect.gen(function* () {
+      const cwd = yield* cwdOrCurrent(undefined);
+      const { kind: _kind, ...change } = yield* switchExtensionOff(stateOptions, extension, cwd);
+      return outcome.applied(change, {
+        warnings: (change.notUnlinked ?? []).map(({ path, message }) => ({
+          code: "extension-skill-not-unlinked",
+          details: { path },
+          message: `A link of its built-in skills stays: ${message}`,
+        })),
+      });
+    }),
   view: extensionDisableView,
 });
 

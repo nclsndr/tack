@@ -19,7 +19,12 @@ import { renderDedicated } from "./render.ts";
 import { views } from "#test/support/views.ts";
 import { commandNameOf } from "../commands/index.ts";
 import { createPublicEnvelope, type PublicEnvelope } from "../envelope/public-outcome.ts";
-import { projectsOutcome, resultOutcome, sourcesOutcome } from "../envelope/outcomes.ts";
+import {
+  appliedOutcome,
+  projectsOutcome,
+  resultOutcome,
+  sourcesOutcome,
+} from "../envelope/outcomes.ts";
 import { runHost } from "#test/support/host-runner.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { hintsIn, parseHintsIn } from "#test/support/hints.ts";
@@ -515,9 +520,35 @@ describe("extension", () => {
 
   it("says that disabling keeps the extension's other links and data", () => {
     expect(joined(render(envelopeOf("extensionDisable")))).toContain(
-      "Its other links and its data stay; tack extension enable docs uses them again.",
+      "Its data stays; tack extension enable docs uses it again.",
     );
-    expect(render(envelopeOf("extensionEnable"))).not.toContain("Its links and data stay");
+    expect(render(envelopeOf("extensionEnable"))).not.toContain("Its data stays");
+  });
+
+  it("names a switch's kept mounts, its failed removals and the syncs its projects need", () => {
+    const change = {
+      kind: "extension-change",
+      extension: "docs",
+      enabled: false,
+      changed: true,
+      enabledExtensions: [],
+    } as const;
+    const shown = (fields: object) =>
+      render(createPublicEnvelope("extension disable", appliedOutcome({ ...change, ...fields })));
+    const kept = shown({ kept: ["/app/.tack/docs/a/handbook"] });
+    expect(kept).toContain("Kept\n  /app/.tack/docs/a/handbook");
+    expect(joined(kept)).toContain("Its mounts and its data stay");
+    expect(hintsIn(shown({ projects: ["app"] }))).toContain("tack sync --project app");
+    expect(hintsIn(shown({ projects: ["app", "web"] }))).toContain("tack sync --all");
+    const failed = shown({
+      enabled: true,
+      changed: false,
+      notUnlinked: [{ path: "/home/ada/.claude/skills/use-tack-docs", message: "denied" }],
+    });
+    expect(joined(failed)).toContain(
+      "The docs extension is still on: 1 link of its built-in skills",
+    );
+    expect(hintsIn(failed)).toContain("tack extension disable docs");
   });
 });
 

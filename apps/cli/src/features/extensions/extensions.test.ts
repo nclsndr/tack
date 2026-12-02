@@ -4,15 +4,11 @@ import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem } from "effect";
 import type { PayloadPackage } from "../../domain/self/packages.ts";
 import { Installation } from "../../services/installation.ts";
-import { readState } from "../../services/state-store.ts";
+import { readState, type StateOptions } from "../../services/state-store.ts";
+import type { ExtensionId } from "@tackup/definitions";
+import { switchExtensionOff, switchExtensionOn } from "../switches/extension-switch.ts";
 import { currentVersionReport } from "../../version.ts";
-import {
-  disableExtension,
-  enableExtension,
-  extensionsCheck,
-  listExtensions,
-  requireReaderPayload,
-} from "./extensions.ts";
+import { extensionsCheck, listExtensions, requireReaderPayload } from "./extensions.ts";
 
 /** An npm package run that finds `@tackup/docs` as `docs`, or a pnpm one when `manager` says so. */
 const packageRun = (docs: PayloadPackage, manager?: "pnpm") =>
@@ -24,6 +20,12 @@ const packageRun = (docs: PayloadPackage, manager?: "pnpm") =>
   });
 
 const version = currentVersionReport().version;
+
+/** Switches an extension on or off, as its command does from the home. */
+const enableExtension = (options: StateOptions, extension: ExtensionId) =>
+  switchExtensionOn(options, extension, { cwd: "/", slots: { id: extension } });
+const disableExtension = (options: StateOptions, extension: ExtensionId) =>
+  switchExtensionOff(options, extension, "/");
 
 it.layer(LiveTestLayer)("extensions", (extensionIt) => {
   extensionIt.effect("starts the reader only while its payload is at Tack's version", () =>

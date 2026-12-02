@@ -31,16 +31,20 @@ export type CommandSnapshot = {
 };
 
 /**
- * Snapshots `state`. The registered sources are the only part of the document the catalog depends
- * on, so a snapshot of a document with the same sources as `previous` shares its source
- * inspection and catalog instead of resolving them again.
+ * Snapshots `state`. The catalog depends on the registered sources and on the enabled extensions,
+ * whose built-in sources it holds, so a snapshot of a document with the same ones as `previous`
+ * shares its source inspection and catalog instead of resolving them again.
  */
 export const makeCommandSnapshot = Effect.fnUntraced(function* (
   state: State,
   previous?: CommandSnapshot,
 ) {
   const projectInspections = yield* Effect.cached(inspectProjects(state));
-  if (previous !== undefined && previous.state.data.sources === state.data.sources)
+  if (
+    previous !== undefined &&
+    previous.state.data.sources === state.data.sources &&
+    previous.state.data.enabledExtensions === state.data.enabledExtensions
+  )
     return {
       state,
       sourceInspections: previous.sourceInspections,
@@ -126,7 +130,7 @@ export const readInvocationSnapshot = Effect.fnUntraced(function* (stateOptions:
 
 /**
  * Snapshots the document a writer session holds, sharing the catalog with the invocation's last
- * snapshot when the registered sources did not change.
+ * snapshot when neither the registered sources nor the enabled extensions changed.
  */
 export const writerInvocationSnapshot = Effect.fnUntraced(function* (state: State) {
   const cell = yield* Effect.serviceOption(InvocationSnapshot);

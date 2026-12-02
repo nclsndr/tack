@@ -4,6 +4,7 @@ import { frameView } from "./frame.ts";
 import type { HumanView } from "./human-view.ts";
 import { resultView } from "./inspection-support.ts";
 import { cell, paragraph, table } from "./text.ts";
+import { plural } from "./view.ts";
 
 /** What this run finds of one extension's payload package, in words. */
 const payloadText = (
@@ -45,36 +46,66 @@ export const extensionListView = resultView<"extension-list">(
   },
 );
 
+/** The syncs that bring the projects of a switch in line: the one project's, or every target's. */
+const projectSyncs = (projects: ReadonlyArray<string>): ReadonlyArray<string> => {
+  const [only, ...others] = projects;
+  if (only === undefined) return [];
+  return [
+    others.length === 0 ? commandLine("sync", "--project", only) : commandLine("sync", "--all"),
+  ];
+};
+
 /** Shows what `tack extension enable` or `tack extension disable` changed. */
 const extensionChangeView =
   <Tag extends "extension-enable" | "extension-disable">(): HumanView<Tag> =>
   (envelope, { applied }, style) => {
     if (Option.isNone(applied)) return undefined;
-    const { extension, enabled, changed, unlinked = [] } = applied.value;
+    const {
+      extension,
+      enabled,
+      changed,
+      unlinked = [],
+      notUnlinked = [],
+      kept = [],
+      projects = [],
+    } = applied.value;
     const state = enabled ? "on" : "off";
+    const sentences = [
+      changed
+        ? `The ${extension} extension is now ${state} for this machine.`
+        : notUnlinked.length > 0
+          ? `The ${extension} extension is still ${state}: ${plural(notUnlinked.length, "link")} of its built-in skills could not be removed.`
+          : `The ${extension} extension was already ${state}; nothing changed.`,
+      ...(unlinked.length === 0
+        ? []
+        : [`Its built-in skills are unlinked (links removed: ${unlinked.length}).`]),
+    ];
     return frameView(envelope, style, {
       scope: `extension ${extension}`,
       body: [
-        paragraph(
-          changed
-            ? `The ${extension} extension is now ${state} for this machine.`
-            : `The ${extension} extension was already ${state}; nothing changed.`,
-          { width: style.width },
-        ),
+        paragraph(sentences.join(" "), { width: style.width }),
         enabled
           ? undefined
           : paragraph(
-              `${
-                unlinked.length === 0
-                  ? ""
-                  : `Its built-in skills are unlinked (links removed: ${unlinked.length}). `
-              }Its other links and its data stay; tack extension enable ${extension} uses them again.`,
+              kept.length === 0
+                ? `Its data stays; tack extension enable ${extension} uses it again.`
+                : `Its mounts and its data stay; tack extension enable ${extension} uses them again.`,
               { width: style.width },
             ),
+        kept.length === 0
+          ? undefined
+          : [
+              style.bold("Kept"),
+              ...kept.flatMap((path) =>
+                paragraph(style.path(path), { width: style.width, indent: 2 }),
+              ),
+            ],
       ],
-      // Turning on an extension adds its skills to the catalog; a user sync links them.
       hints: [
+        ...(notUnlinked.length === 0 ? [] : [commandLine("extension-disable", extension)]),
+        // Turning on an extension adds its skills to the catalog; a user sync links them.
         ...(enabled && changed ? ["tack sync --user --apply"] : []),
+        ...projectSyncs(projects),
         commandLine("extension-list"),
       ],
     });

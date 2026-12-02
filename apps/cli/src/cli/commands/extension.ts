@@ -63,7 +63,7 @@ export const extensionDisable = defineCommand({
       summary: "switch an extension off and unlink its skills; its data stays",
     },
     description:
-      "Switch an extension off for this machine at once, then run the user sync that unlinks its built-in skills. Its mounts and its data stay, and enabling it again uses them",
+      "Unlink an extension's built-in skills, then switch it off for this machine, at once and changing no other link. Its data and its other links stay, and enabling it again uses them",
     examples: [{ command: "tack extension disable docs" }],
   },
 });

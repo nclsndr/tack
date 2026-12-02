@@ -11,7 +11,7 @@ import { extensionNeedText, extensionNeeds } from "../../domain/extensions/exten
 import { NextCommandsSchema } from "../../domain/hints/next-commands.ts";
 import type { State } from "../../domain/state/state-schema.ts";
 import { Installation } from "../../services/installation.ts";
-import { mutateState, type StateOptions } from "../../services/state-store.ts";
+import type { StateOptions } from "../../services/state-store.ts";
 import { currentVersionReport } from "../../version.ts";
 import { readInvocationSnapshot, resolveInvocationCatalog } from "../snapshot/command-snapshot.ts";
 
@@ -67,11 +67,19 @@ export const ExtensionChangeSchema = Schema.Struct({
   enabledExtensions: Schema.Array(ExtensionIdSchema),
   /** The links of the extension's built-in skills that switching it off removed, sorted. */
   unlinked: Schema.optionalKey(Schema.Array(Schema.String)),
+  /** The links it could not remove, each with the reason; the extension then stays as it was. */
+  notUnlinked: Schema.optionalKey(
+    Schema.Array(Schema.Struct({ path: Schema.String, message: Schema.String })),
+  ),
+  /** The mounts an extension that is off keeps, sorted. */
+  kept: Schema.optionalKey(Schema.Array(Schema.String)),
+  /** The projects a sync has yet to bring in line with the switch, sorted. */
+  projects: Schema.optionalKey(Schema.Array(Schema.String)),
 });
-type ExtensionChange = typeof ExtensionChangeSchema.Type;
+export type ExtensionChange = typeof ExtensionChangeSchema.Type;
 
 /** The extensions a state enables, in the extensions' order. */
-const enabledExtensionsOf = (state: State): ReadonlyArray<ExtensionId> =>
+export const enabledExtensionsOf = (state: State): ReadonlyArray<ExtensionId> =>
   state.data.enabledExtensions ?? [];
 
 /** The payload package an extension needs, or `undefined` when it needs none. */
@@ -160,50 +168,39 @@ export const listExtensions = Effect.fn("extensions.listExtensions")(function* (
   return { kind: "extensions" as const, extensions } satisfies ExtensionListPayload;
 });
 
-/** Sets one extension's switch in state, keeping the others and every slice. */
-const setSwitch = (stateOptions: StateOptions, extension: ExtensionId, enabled: boolean) =>
-  mutateState(stateOptions, (state) => {
-    const before = enabledExtensionsOf(state);
-    const after = extensionIds.filter((id) => (id === extension ? enabled : before.includes(id)));
-    const { enabledExtensions: _previous, ...data } = state.data;
-    return Effect.succeed({
-      state: { ...state, data: after.length === 0 ? data : { ...data, enabledExtensions: after } },
-      value: {
-        kind: "extension-change" as const,
-        extension,
-        enabled,
-        changed: before.includes(extension) !== enabled,
-        enabledExtensions: after,
-      } satisfies ExtensionChange,
-    });
-  });
+/** The state with one extension's switch set, keeping the others and every slice, and the change. */
+export const switchedState = (state: State, extension: ExtensionId, enabled: boolean) => {
+  const before = enabledExtensionsOf(state);
+  const after = extensionIds.filter((id) => (id === extension ? enabled : before.includes(id)));
+  const { enabledExtensions: _previous, ...data } = state.data;
+  return {
+    state: { ...state, data: after.length === 0 ? data : { ...data, enabledExtensions: after } },
+    value: {
+      kind: "extension-change",
+      extension,
+      enabled,
+      changed: before.includes(extension) !== enabled,
+      enabledExtensions: after,
+    } satisfies ExtensionChange,
+  };
+};
 
 /**
- * Enables an extension on this machine. It refuses, before any write, when the extension's payload
- * package is out of this install's reach, naming the command that installs it.
+ * Refuses an extension whose payload package is out of this install's reach, naming the command
+ * that installs it. It writes nothing.
  */
-export const enableExtension = Effect.fn("extensions.enableExtension")(function* (
-  stateOptions: StateOptions,
+export const requireInstallable = Effect.fn("extensions.requireInstallable")(function* (
   extension: ExtensionId,
 ) {
   const refusal = yield* installRefusal(extension);
   if (refusal !== undefined)
-    return yield* new ExtensionError({
+    yield* new ExtensionError({
       ...refusal,
       extension,
       ...(refusal.command === undefined
         ? {}
         : { next: [refusal.command, ["tack", "extension", "enable", extension]] }),
     });
-  return yield* setSwitch(stateOptions, extension, true);
-});
-
-/** Disables an extension on this machine at once; its links and its slice stay as they are. */
-export const disableExtension = Effect.fn("extensions.disableExtension")(function* (
-  stateOptions: StateOptions,
-  extension: ExtensionId,
-) {
-  return yield* setSwitch(stateOptions, extension, false);
 });
 
 /**
