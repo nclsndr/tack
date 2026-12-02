@@ -75,7 +75,21 @@ describe("tack docs review wait", () => {
     Effect.gen(function* () {
       const { reviews, wait } = yield* reviewWorld;
       const oldest = reviewBatch({
-        unanswered: [{ question: "name", title: "Its name?", context: "It shows in `--help`." }],
+        questions: [
+          {
+            number: "1",
+            id: "name",
+            title: "Its name?",
+            context: "It shows in `--help`.",
+            multiple: false,
+            options: [
+              { letter: "a", value: "wait", label: "wait", recommended: true, selected: true },
+              { letter: "b", value: "next", label: "next", recommended: false, selected: false },
+            ],
+            answered: true,
+            comment: "",
+          },
+        ],
       });
       const newest = reviewBatch({ id: "20261203T000000Z-bbbbbb" });
       yield* Effect.promise(async () => {

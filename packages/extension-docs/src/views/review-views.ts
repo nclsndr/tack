@@ -8,11 +8,11 @@ import type {
 } from "@tackup/definitions";
 
 type Comment = ReviewBatch["comments"][number];
+type Question = ReviewBatch["questions"][number];
 
 /** The `docs review wait` view, over the core's view kit. */
 export const reviewViews = (kit: ViewKit) => {
-  const { cell, commandLine, factRows, frameView, oneLine, paragraph, plural, withoutPayload } =
-    kit;
+  const { cell, commandLine, factRows, frameView, oneLine, paragraph, withoutPayload } = kit;
 
   /** What the person wrote, marked as theirs, each of their lines on its own. */
   const words = (text: string, indent: number, style: ViewStyle) =>
@@ -76,19 +76,22 @@ export const reviewViews = (kit: ViewKit) => {
     ...words(comment.body, 5, style),
   ];
 
-  const answerLines = (answer: ReviewBatch["answers"][number], style: ViewStyle) => [
+  /** A question as the page asks it: its number and title, every option, and the person's words. */
+  const questionLines = (question: Question, style: ViewStyle) => [
     ...paragraph(
-      `${answer.question}: ${
-        answer.selected.length === 0
-          ? "no option picked"
-          : answer.selected.map((option) => option.label).join(", ")
-      }`,
+      `#${question.number} ${oneLine(question.title)}${question.answered === true ? "" : " (not answered)"}`,
       { width: style.width, indent: 2 },
     ),
-    ...words(answer.comment, 5, style),
+    ...question.options.flatMap((option) =>
+      paragraph(
+        `[${option.selected === true ? "x" : " "}] ${option.letter}. ${oneLine(option.label)}${option.recommended === true ? " (recommended)" : ""}`,
+        { width: style.width, indent: 5 },
+      ),
+    ),
+    ...words(question.comment, 5, style),
   ];
 
-  /** The review: comments by file and lines, then answers, unanswered questions and the note. */
+  /** The review: comments by file and lines, then every question with its options, and the note. */
   const docsReviewWaitView: ExtensionView<typeof docsReviewWait> = (
     envelope,
     { applied },
@@ -116,7 +119,7 @@ export const reviewViews = (kit: ViewKit) => {
           ),
         ],
       });
-    const asked = batch.answers.length + batch.unanswered.length;
+    const answered = batch.questions.filter((question) => question.answered === true);
     return frameView(envelope, style, {
       scope: delivery.project,
       body: [
@@ -133,14 +136,11 @@ export const reviewViews = (kit: ViewKit) => {
               style.bold(`Comments (${batch.comments.length})`),
               ...batch.comments.flatMap((comment, index) => commentLines(comment, index, style)),
             ],
-        asked === 0
+        batch.questions.length === 0
           ? undefined
           : [
-              style.bold(`Answers (${batch.answers.length} of ${plural(asked, "question")})`),
-              ...batch.answers.flatMap((answer) => answerLines(answer, style)),
-              ...batch.unanswered.flatMap(({ question }) =>
-                paragraph(`${question}: not answered`, { width: style.width, indent: 2 }),
-              ),
+              style.bold(`Questions (${answered.length} of ${batch.questions.length} answered)`),
+              ...batch.questions.flatMap((question) => questionLines(question, style)),
             ],
         batch.note === undefined ? undefined : [style.bold("Note"), ...words(batch.note, 2, style)],
       ],

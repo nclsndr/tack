@@ -54,25 +54,55 @@ const full = reviewBatch({
       figure: { state: {} },
     },
   ],
-  answers: [
+  questions: [
     {
-      question: "agents",
+      number: "1",
+      id: "agents",
       title: "Which agents?",
-      selected: [
-        { value: "claude-code", label: "Claude Code" },
-        { value: "codex", label: "Codex" },
+      context: "The first release teaches few.",
+      multiple: true,
+      options: [
+        {
+          letter: "a",
+          value: "claude-code",
+          label: "Claude Code",
+          recommended: true,
+          selected: true,
+        },
+        { letter: "b", value: "codex", label: "Codex", recommended: false, selected: true },
+        { letter: "c", value: "cursor", label: "Cursor", recommended: false, selected: false },
       ],
+      answered: true,
+      comment: "Both\n\nat once.",
+    },
+    {
+      number: "1.1",
+      id: "name",
+      title: "Its name?",
+      multiple: false,
+      options: [],
+      answered: true,
+      comment: "review wait",
+    },
+    {
+      number: "2",
+      id: "storage",
+      title: "Where?",
+      multiple: false,
+      options: [
+        { letter: "a", value: "state", label: "State", recommended: true, selected: false },
+        { letter: "b", value: "page", label: "Page", recommended: false, selected: false },
+      ],
+      answered: false,
       comment: "",
     },
-    { question: "name", title: "Its name?", selected: [], comment: "review wait" },
   ],
-  unanswered: [{ question: "storage", title: "Where?" }],
 });
 
 const { note: _, ...withoutNote } = reviewBatch({ comments: full.comments.slice(2, 3) });
 
 describe("the docs review wait view", () => {
-  it("lists comments by file and lines, then answers, unanswered questions and the note", () => {
+  it("lists comments by file and lines, then every question with its options, and the note", () => {
     expect(view(received(full)).trimEnd().split("\n")).toEqual([
       "tack docs review wait · demo · ✓ success",
       "",
@@ -96,11 +126,18 @@ describe("the docs review wait view", () => {
       "     figure",
       "     > Which?",
       "",
-      "Answers (2 of 3 questions)",
-      "  agents: Claude Code, Codex",
-      "  name: no option picked",
+      "Questions (2 of 3 answered)",
+      "  #1 Which agents?",
+      "     [x] a. Claude Code (recommended)",
+      "     [x] b. Codex",
+      "     [ ] c. Cursor",
+      "     > Both",
+      "     > at once.",
+      "  #1.1 Its name?",
       "     > review wait",
-      "  storage: not answered",
+      "  #2 Where? (not answered)",
+      "     [ ] a. State (recommended)",
+      "     [ ] b. Page",
       "",
       "Note",
       "  > Good direction.",
@@ -110,7 +147,7 @@ describe("the docs review wait view", () => {
 
   it("shows only the parts a review has", () => {
     const text = view(received(withoutNote));
-    expect(text).not.toContain("Answers");
+    expect(text).not.toContain("Questions");
     expect(text).not.toContain("Note");
     expect(view(received(reviewBatch()))).not.toContain("Comments");
   });

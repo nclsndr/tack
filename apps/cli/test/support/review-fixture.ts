@@ -12,8 +12,7 @@ export const reviewBatch = (overrides: Partial<ReviewBatch> = {}): ReviewBatch =
   project: { name: "demo", root: "/Users/ada/app" },
   page: { path: "/Users/ada/plans/docs/plan.mdx", title: "Plan", route: "/plan" },
   comments: [],
-  answers: [],
-  unanswered: [],
+  questions: [],
   note: "Good direction.",
   ...overrides,
 });

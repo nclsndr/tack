@@ -130,18 +130,21 @@ once: when two commands wait, one of them receives it.
   review arrives.
 
 The text view lists each comment as a file and lines, the words it is on and what the person wrote,
-then the answers by question, the questions left unanswered and the note. `--json` is
-[stable](./automation#stable-payloads): `applied` is a `docs-review-delivery` with `status`
-`received` and the `batch`, or `timed-out` without one. `project` and, when given, `page` repeat
-what the wait was for. A batch holds:
+then every question with its number, its options by letter, the picked ones marked `[x]` and the
+recommended one noted, and the note. `--json` is [stable](./automation#stable-payloads): `applied`
+is a `docs-review-delivery` with `status` `received` and the `batch`, or `timed-out` without one.
+`project` and, when given, `page` repeat what the wait was for. A batch holds:
 
-| Key          | What it holds                                                                                       |
-| ------------ | --------------------------------------------------------------------------------------------------- |
-| `page`       | The page's path, title, route and docs resource.                                                    |
-| `comments`   | Each comment's `target` (`text`, `block` or `figure`), `body` and `anchor`.                         |
-| `answers`    | Each answered question's id, title and context, the picked options by value and label, the comment. |
-| `unanswered` | The questions left unanswered, with their context.                                                  |
-| `note`       | A note on the whole page, when there is one.                                                        |
+| Key         | What it holds                                                               |
+| ----------- | --------------------------------------------------------------------------- |
+| `page`      | The page's path, title, route and docs resource.                            |
+| `comments`  | Each comment's `target` (`text`, `block` or `figure`), `body` and `anchor`. |
+| `questions` | Every question in page order, answered or not.                              |
+| `note`      | A note on the whole page, when there is one.                                |
+
+A question has its `number`, such as `2.1`, its `id`, `title` and `context`, whether it is `multiple`
+and `answered`, its `options`, each with its `letter`, `value`, `label`, `recommended` and `selected`,
+and the `comment`. The page may change after the review was sent, and numbers with it; the `id` stays.
 
 An anchor's `status` is `current` when the block is where the person saw it, `moved` when the same
 text is on other lines, `edited` when the block changed and the quoted words are found, and `stale`
