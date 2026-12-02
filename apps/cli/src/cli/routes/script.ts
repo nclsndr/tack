@@ -6,7 +6,14 @@ import {
   runOperatorScript,
   showScriptHistory,
 } from "../../features/execution/execution.ts";
-import { RunResultSchema } from "../../domain/execution/execution-schema.ts";
+import {
+  RunResultSchema,
+  scriptHistoryClear,
+  scriptHistoryList,
+  scriptHistoryShow,
+  scriptRun,
+  scriptShow,
+} from "@tackup/definitions";
 import { ExecutionError } from "../../services/execution-platform.ts";
 import {
   readInvocationSnapshot,
@@ -26,13 +33,6 @@ import {
   resultOutcome,
   scriptRunOutcome,
 } from "../envelope/outcomes.ts";
-import {
-  scriptHistoryClear,
-  scriptHistoryList,
-  scriptHistoryShow,
-  scriptRun,
-  scriptShow,
-} from "../commands/script-specs.ts";
 import { historyClearView } from "../human/removal-views.ts";
 import { historyListView, historyShowView } from "../human/run-history.ts";
 import { scriptRunView } from "../human/run-script.ts";

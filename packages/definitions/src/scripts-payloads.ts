@@ -1,6 +1,13 @@
 import { Schema } from "effect";
-import type { Selector } from "../projects/project-schema.ts";
-import { ScriptAddressSchema } from "../sources/catalog-schema.ts";
+import type { Selector } from "./grammar.ts";
+import { SourceRegistrationIdSchema } from "./identity.ts";
+
+/** The extensionless declared identity of one script entrypoint. */
+export const ScriptAddressSchema = Schema.Struct({
+  kind: Schema.Literal("script"),
+  name: Schema.String.check(Schema.isMinLength(1)),
+  sourceRegistrationId: SourceRegistrationIdSchema,
+});
 
 /** One argument a script declares, as `defineScript` takes it. */
 const ArgumentDeclarationSchema = Schema.Struct({
@@ -259,3 +266,33 @@ export const summarizeHistory = (record: HistoryRecord): HistorySummary => ({
         },
       }),
 });
+
+/** The `script history clear` preview: how many run records a clear would remove. */
+export const HistoryClearPlanSchema = Schema.Struct({
+  kind: Schema.Literal("history-clear-plan"),
+  count: Schema.Number,
+});
+
+/** The `script history clear` application: how many run records it removed. */
+export const HistoryClearApplicationSchema = Schema.Struct({
+  kind: Schema.Literal("history-clear-application"),
+  removedCount: Schema.Number,
+});
+
+/** What `tack types` does, or did, to one file. */
+const TypesFileActionSchema = Schema.Literals(["create", "update", "unchanged", "keep"]);
+export type TypesFileAction = typeof TypesFileActionSchema.Type;
+
+/** The `types` plan: the source folder, each file's action, and whether the stub is in scope. */
+export const TypesPlanSchema = Schema.Struct({
+  directory: Schema.String,
+  files: Schema.Array(Schema.Struct({ path: Schema.String, action: TypesFileActionSchema })),
+  /**
+   * Whether the source's `tsconfig.json` includes the stub; `null` when Tack cannot read it, so the
+   * author checks it by hand.
+   */
+  inScope: Schema.NullOr(Schema.Boolean),
+});
+
+/** The `types` plan, as {@link TypesPlanSchema} describes it. */
+export type TypesPlan = typeof TypesPlanSchema.Type;

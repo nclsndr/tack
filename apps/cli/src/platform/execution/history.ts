@@ -10,7 +10,7 @@ import {
   type HistoryIssue,
   type HistoryRecord,
   type HistorySummary,
-} from "../../domain/execution/execution-schema.ts";
+} from "@tackup/definitions";
 import { compareCodeUnits } from "../../domain/identity/ordering.ts";
 
 /** A safe persistence failure; underlying filesystem messages stay out of public records. */

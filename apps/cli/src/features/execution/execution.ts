@@ -15,16 +15,18 @@ import { isEntryOfKind, resourceAddressIdentity } from "../../domain/sources/cat
 import { resolveContainingRoot, selectTargets } from "../projects/project.ts";
 import { compareCodeUnits } from "../../domain/identity/ordering.ts";
 import {
-  runFailure,
-  historyListBounds,
+  HistoryClearApplicationSchema,
+  HistoryClearPlanSchema,
   type HistoryList,
+  historyListBounds,
   type HistoryRecord,
   type HistorySummary,
   type OperatorRunRequest,
   type OperatorRunResult,
+  runFailure,
   type RunFailure,
   type RunTarget,
-} from "../../domain/execution/execution-schema.ts";
+} from "@tackup/definitions";
 
 const emptyResult = (runId: string, outcome: RunFailure): OperatorRunResult => ({
   runId,
@@ -424,18 +426,6 @@ export const showScriptHistory = Effect.fn("execution.showScriptHistory")(functi
   if (record === undefined) return yield* new HistoryNotFoundError({ runId });
   return record;
 });
-/** The `script history clear` preview: how many run records a clear would remove. */
-export const HistoryClearPlanSchema = Schema.Struct({
-  kind: Schema.Literal("history-clear-plan"),
-  count: Schema.Number,
-});
-
-/** The `script history clear` application: how many run records it removed. */
-export const HistoryClearApplicationSchema = Schema.Struct({
-  kind: Schema.Literal("history-clear-application"),
-  removedCount: Schema.Number,
-});
-
 /** A history clear preview, plus its application when one ran. */
 type HistoryClearExecution = PreviewOrApplied<
   typeof HistoryClearPlanSchema.Type,

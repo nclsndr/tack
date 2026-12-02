@@ -4,7 +4,17 @@ export {
   DocsProjectSliceSchema,
   DocsResourceReferenceSchema,
 } from "./docs-slice.ts";
-export { PortableNameSchema, SourceRegistrationIdSchema } from "./identity.ts";
+export {
+  IdentifierSchema,
+  PortableNameSchema,
+  ProjectNameSchema,
+  SourceRegistrationIdSchema,
+} from "./identity.ts";
+export * from "./docs-commands.ts";
+export * from "./docs-payloads.ts";
+export * from "./grammar.ts";
+export * from "./scripts-commands.ts";
+export * from "./scripts-payloads.ts";
 export {
   type ExtensionId,
   ExtensionIdSchema,

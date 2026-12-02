@@ -1,9 +1,5 @@
 import { StringDecoder } from "node:string_decoder";
-import {
-  executionLimits,
-  type OperatorRunResult,
-  type RunLog,
-} from "../../domain/execution/execution-schema.ts";
+import { executionLimits, type OperatorRunResult, type RunLog } from "@tackup/definitions";
 
 /**
  * Merges host-observed sources into one bounded sequence and mirrors each retained event to stderr.

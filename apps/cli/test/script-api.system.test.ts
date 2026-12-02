@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Schema } from "effect";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { RunResultSchema } from "../src/domain/execution/execution-schema.ts";
+import { RunResultSchema } from "@tackup/definitions";
 import { encodeStateFixture } from "#test/support/state-fixture.ts";
 import { builtEntrypoint } from "#test/support/paths.ts";
 import { decodeEnvelope } from "#test/support/envelope.ts";

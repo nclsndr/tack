@@ -1,4 +1,5 @@
-import { Effect, FileSystem, Schema } from "effect";
+import { type DocsSetupGap } from "@tackup/definitions";
+import { Effect, FileSystem } from "effect";
 import type {
   ReaderProjectInput,
   ReaderResource,
@@ -16,7 +17,7 @@ import {
 } from "../projects/project.ts";
 import type { Catalog } from "../../domain/sources/catalog-schema.ts";
 import { shortestReference } from "../sources/resource-reference.ts";
-import { DocsError, DocsResourceReferenceSchema } from "../../domain/docs/docs-schema.ts";
+import { DocsError } from "../../domain/docs/docs-schema.ts";
 import { findDocsEntry } from "./docs-resource.ts";
 
 export type DocsSelector = { readonly projectName?: string; readonly cwd?: string };
@@ -99,28 +100,6 @@ export const selectDocsProject = Effect.fnUntraced(function* (
     });
   return { project, root };
 });
-
-/** The registered project a reader input belongs to. */
-export const ReaderProjectSchema = Schema.Struct({ name: Schema.String, root: Schema.String });
-
-/** An attached resource, or one document inside it, that did not load; a document has a `path`. */
-export const ReaderResourceIssueSchema = Schema.Struct({
-  resource: DocsResourceReferenceSchema,
-  sourcePath: Schema.String,
-  code: Schema.String,
-  message: Schema.String,
-  path: Schema.optional(Schema.String),
-});
-
-/** An incomplete reader setup: the project has no attached docs, with a valid way to attach one. */
-export const DocsSetupGapSchema = Schema.Struct({
-  code: Schema.Literal("no-docs-attached"),
-  message: Schema.String,
-  next: Schema.String,
-});
-
-/** An incomplete reader setup: the project has no attached docs, with a valid way to attach one. */
-export type DocsSetupGap = typeof DocsSetupGapSchema.Type;
 
 /**
  * Reports an empty setup, which no search or serve can call complete. The next step names a

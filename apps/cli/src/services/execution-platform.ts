@@ -1,14 +1,15 @@
 import { Context, Effect, Schema } from "effect";
-import { classifyRunFailure, RunFailureSchema } from "../domain/execution/execution-schema.ts";
-import type {
-  HistoryIssue,
-  HistoryRecord,
-  HistorySummary,
-  OperatorRunRequest,
-  OperatorRunResult,
-  RunFailure,
-  ScriptDeclarations,
-} from "../domain/execution/execution-schema.ts";
+import {
+  classifyRunFailure,
+  type HistoryIssue,
+  type HistoryRecord,
+  type HistorySummary,
+  type OperatorRunRequest,
+  type OperatorRunResult,
+  type RunFailure,
+  RunFailureSchema,
+  type ScriptDeclarations,
+} from "@tackup/definitions";
 
 /** Carries only safe expected operational details across the host adapter boundary. */
 export class ExecutionError extends Schema.TaggedError<ExecutionError>()("ExecutionError", {

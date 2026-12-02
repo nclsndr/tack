@@ -1,3 +1,4 @@
+import { type DocsProject } from "@tackup/definitions";
 import { expect } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
 import type { State } from "../../src/domain/state/state-schema.ts";
@@ -8,7 +9,6 @@ import { initializeState, mutateState } from "../../src/services/state-store.ts"
 import type { JournalEntry, StateProject } from "../../src/domain/state/state-schema.ts";
 import type { ReconciliationAction } from "../../src/domain/reconciliation/reconciliation-schema.ts";
 import type { Choice } from "../../src/domain/choices/choice-schema.ts";
-import { type DocsProject } from "../../src/domain/docs/docs-schema.ts";
 import { mountLink, type MountLink } from "../../src/domain/links/mount-schema.ts";
 import { projectRecordView } from "../../src/domain/projects/project-schema.ts";
 import {

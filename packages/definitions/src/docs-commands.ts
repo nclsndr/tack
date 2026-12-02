@@ -1,27 +1,24 @@
-import { defineCommand, defineGroup, InvocationIssue } from "@tackup/definitions";
 import { Effect, Option, Schema } from "effect";
 import { Argument, Flag } from "effect/cli";
+import { booleanFlag, defineCommand, defineGroup, InvocationIssue } from "./command.ts";
 import {
   defaultSearchLimit,
-  maximumSearchLimit,
-  maximumSearchQueryLength,
-} from "@tackup/reader/search-core";
-import {
+  DocsIconsPayloadSchema,
   DocsListPayloadSchema,
   DocsSettingsPayloadSchema,
   DocsTargetPayloadSchema,
-} from "../../features/docs/docs.ts";
-import { DocsIconsPayloadSchema } from "../../features/reader/icon-lookup.ts";
-import { ReaderSearchPayloadSchema } from "../../features/reader/search.ts";
-import { ReaderSessionPayloadSchema } from "../../features/reader/session.ts";
+  maximumSearchLimit,
+  maximumSearchQueryLength,
+  ReaderSearchPayloadSchema,
+  ReaderSessionPayloadSchema,
+} from "./docs-payloads.ts";
 import {
-  booleanFlag,
+  cwdFlag,
   optionalFlag,
   optionalIntegerFlag,
   optionalStringFlag,
-} from "./flag-utils.ts";
-import { inspectListRow } from "./help-rows.ts";
-import { cwdFlag, projectFlag } from "./selector-flags.ts";
+  projectFlag,
+} from "./grammar.ts";
 
 /**
  * The `docs` group: its commands share the project selector, `--project`, or the registered
@@ -68,7 +65,12 @@ export const docsList = defineCommand({
   writes: "nothing",
   payloads: { result: DocsListPayloadSchema },
   help: {
-    row: inspectListRow,
+    // The core's list commands share this row, which the help map prints once for all three.
+    row: {
+      group: "inspect",
+      usage: "pick | import | docs",
+      summary: "bare, list choices, imported skills or attached docs",
+    },
     description: `Attach source-owned docs, mount them, search and serve them, and resolve writing targets; bare \`docs\` lists a project's attachments. ${projectRule}`,
     examples: [
       { command: "tack docs --project demo" },

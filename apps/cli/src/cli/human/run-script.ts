@@ -4,7 +4,7 @@ import {
   type OperatorRunResult,
   type RunFailure,
   RunFailureSchema,
-} from "../../domain/execution/execution-schema.ts";
+} from "@tackup/definitions";
 import { commandLine } from "../envelope/command-line.ts";
 import { oneLine } from "../envelope/one-line.ts";
 import { frameView, isRecord } from "./frame.ts";

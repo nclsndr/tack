@@ -3,11 +3,10 @@ import {
   TypesTargetError,
   typesStubName,
   writeTypes,
-  type TypesPlan,
 } from "../../features/execution/script-types.ts";
 import { tackVersion } from "../../version.ts";
 import { toJson } from "../envelope/outcomes.ts";
-import { types } from "../commands/script-specs.ts";
+import { types, type TypesPlan } from "@tackup/definitions";
 import { typesView } from "../human/types-view.ts";
 import { implement } from "./route.ts";
 

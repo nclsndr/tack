@@ -11,9 +11,13 @@ export type {
   ReaderResourceIssue,
 } from "./types.ts";
 
-export const defaultSearchLimit = 10;
-export const maximumSearchLimit = 50;
-export const maximumSearchQueryLength = 512;
+import {
+  defaultSearchLimit,
+  maximumSearchLimit,
+  maximumSearchQueryLength,
+} from "@tackup/definitions";
+
+export { defaultSearchLimit, maximumSearchLimit, maximumSearchQueryLength };
 
 export type ViewFilters = { query: string; type: string; status: string; tag: string };
 export type ReaderSearchQuery = {

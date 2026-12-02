@@ -1,3 +1,4 @@
+import { ScriptAddressSchema } from "@tackup/definitions";
 import { Schema } from "effect";
 import { CanonicalPathSchema, PortableNameSchema } from "../identity/identity-schema.ts";
 import { ProjectNameSchema } from "../projects/project-schema.ts";
@@ -42,12 +43,6 @@ export const CommandAddressSchema = Schema.Struct({
 export const ContextAddressSchema = Schema.Struct({
   kind: Schema.Literal("context"),
   name: Schema.String,
-  sourceRegistrationId: SourceRegistrationIdSchema,
-});
-/** The extensionless declared identity of one script entrypoint. */
-export const ScriptAddressSchema = Schema.Struct({
-  kind: Schema.Literal("script"),
-  name: Schema.String.check(Schema.isMinLength(1)),
   sourceRegistrationId: SourceRegistrationIdSchema,
 });
 /** The source-local identity of a declared document directory. */

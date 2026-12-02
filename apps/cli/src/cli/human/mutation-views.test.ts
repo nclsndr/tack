@@ -1,3 +1,4 @@
+import { type DocsProject } from "@tackup/definitions";
 import { describe, expect, it } from "@effect/vitest";
 import { Effect, Record, Schema } from "effect";
 import { SyncApplicationSchema, SyncPlanSchema } from "../../domain/reconciliation/sync-schema.ts";
@@ -8,7 +9,7 @@ import {
   ChoiceProjectNotFoundError,
   ChoiceProjectRemovingError,
 } from "../../features/choices/choice.ts";
-import { DocsError, type DocsProject } from "../../domain/docs/docs-schema.ts";
+import { DocsError } from "../../domain/docs/docs-schema.ts";
 import { ProjectRegistrationConflictError } from "../../features/projects/project.ts";
 import {
   SourcePathConflictError,

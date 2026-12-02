@@ -35,7 +35,7 @@ import { encodeFrame, FrameDecoder, maximumFrameBytes } from "./protocol.ts";
 import { superviseWorker } from "./supervisor.ts";
 import { makeLiveShell } from "./shell.ts";
 import { makeRunLogs } from "./logs.ts";
-import type { HistoryRecord, OperatorRunRequest } from "../../domain/execution/execution-schema.ts";
+import type { HistoryRecord, OperatorRunRequest } from "@tackup/definitions";
 
 const request: OperatorRunRequest = {
   address: {

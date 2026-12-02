@@ -1,3 +1,9 @@
+import {
+  type DocsList,
+  DocsMountStateSchema,
+  type DocsProject,
+  type DocsTarget,
+} from "@tackup/definitions";
 import { requireDefaultSelection } from "../../domain/profiles/profile-application.ts";
 import { Effect, Path, Schema } from "effect";
 import { docsSettingsFor, withDocsSettings } from "../../domain/state/state-intent.ts";
@@ -8,18 +14,13 @@ import { observeDestination } from "../../services/destination.ts";
 import {
   DocsError,
   DocsDestinationSchema,
-  DocsProjectSchema,
   DocsResourceReferenceSchema,
   docsResourceIdentity,
-  type DocsProject,
   type DocsResourceReference,
   type DocsResourceRequest,
 } from "../../domain/docs/docs-schema.ts";
 import { mountLink, managedMountsOf, type MountAction } from "../../domain/links/mount-schema.ts";
 import {
-  DocsSetupGapSchema,
-  ReaderProjectSchema,
-  ReaderResourceIssueSchema,
   projectDocsInput,
   resolveProjectDocsContextFromState,
   selectDocsProject,
@@ -71,12 +72,6 @@ const isAttached = (settings: DocsProject, resource: DocsResourceReference) =>
   settings.attachments.some(
     (entry) => docsResourceIdentity(entry) === docsResourceIdentity(resource),
   );
-
-/** The `docs attach`, `docs detach` and `docs configure` payload: the project's docs settings after the call. */
-export const DocsSettingsPayloadSchema = Schema.Struct({
-  kind: Schema.Literal("docs-settings"),
-  ...DocsProjectSchema.fields,
-});
 
 /** Attaches one catalog resource as local intent; materialization requires reconcile --apply. */
 export const attachDocs = Effect.fn("docs.attachDocs")(function* (
@@ -184,54 +179,12 @@ export const configureDocs = Effect.fn("docs.configureDocs")(function* (
   );
 });
 
-/** How one attached resource is mounted in the project, as `docs` reports it. */
-const DocsMountStateSchema = Schema.Literals(["mounted", "unmounted", "conflict", "stale"]);
-
 const mountState = {
   conflict: "conflict",
   create: "unmounted",
   keep: "mounted",
   remove: "stale",
 } as const satisfies Record<MountAction["action"], typeof DocsMountStateSchema.Type>;
-
-/** An attached resource the reader can load, with its source checkout and reader config. */
-const ReaderResourceSchema = Schema.Struct({
-  ...DocsResourceReferenceSchema.fields,
-  sourcePath: Schema.String,
-  directoryPath: Schema.String,
-  readerConfig: Schema.optional(
-    Schema.Struct({ kind: Schema.Literals(["source", "file"]), path: Schema.String }),
-  ),
-});
-
-/**
- * The `docs` payload: the project's attachments, the corpus search and serve would read, how each
- * attachment is mounted, its docs settings, and whether the coverage is complete.
- */
-export const DocsListPayloadSchema = Schema.Struct({
-  kind: Schema.Literal("docs-list"),
-  project: ReaderProjectSchema,
-  resources: Schema.Array(ReaderResourceSchema),
-  issues: Schema.Array(ReaderResourceIssueSchema),
-  documents: Schema.Number,
-  mounts: Schema.Array(
-    Schema.Struct({
-      resource: DocsResourceReferenceSchema,
-      destinationPath: Schema.String,
-      state: DocsMountStateSchema,
-      message: Schema.optionalKey(Schema.String),
-    }),
-  ),
-  settings: Schema.Struct({
-    destination: Schema.optionalKey(DocsDestinationSchema),
-    defaultWritingResource: Schema.optionalKey(DocsResourceReferenceSchema),
-  }),
-  setup: Schema.optionalKey(DocsSetupGapSchema),
-  complete: Schema.Boolean,
-});
-
-/** What inspecting one project's docs reports. */
-export type DocsList = Omit<typeof DocsListPayloadSchema.Type, "kind">;
 
 /**
  * Reports the whole docs picture of one project: its attachments, how each is mounted, and the
@@ -309,19 +262,6 @@ const defaultUnset = (settings: DocsProject, catalog: Catalog) => {
     next: configure.length === 0 ? [mountDocs(project)] : configure.slice(0, mostConfigureHints),
   });
 };
-
-/** The `docs target` payload: a verified writing mount and the resource behind it. */
-export const DocsTargetPayloadSchema = Schema.Struct({
-  kind: Schema.Literal("docs-target"),
-  projectName: Schema.String,
-  root: Schema.String,
-  resource: DocsResourceReferenceSchema,
-  sourceDirectoryPath: Schema.String,
-  destinationPath: Schema.String,
-});
-
-/** What resolving a writing target reports. */
-type DocsTarget = Omit<typeof DocsTargetPayloadSchema.Type, "kind">;
 
 /**
  * Returns a safe writing mount only after verifying persisted link ownership and its physical

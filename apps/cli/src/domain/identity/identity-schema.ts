@@ -1,10 +1,5 @@
 import { Schema } from "effect";
 
-/** A label safe to use as a structured Tack identity component. */
-export const IdentifierSchema = Schema.String.check(
-  Schema.isPattern(/^[A-Za-z0-9][A-Za-z0-9._-]*$/),
-);
-
 /** A portable lowercase name, shared with the extensions through `@tackup/definitions`. */
 export { PortableNameSchema } from "@tackup/definitions";
 

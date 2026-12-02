@@ -1,6 +1,13 @@
-import type { OutcomeBuilders, PayloadSchemas } from "@tackup/definitions";
+import {
+  type DocsIconLookup,
+  type DocsList,
+  type HistoryList,
+  type OperatorRunResult,
+  type OutcomeBuilders,
+  type PayloadSchemas,
+  type ReaderSearch,
+} from "@tackup/definitions";
 import { Schema, SchemaAST } from "effect";
-import type { HistoryList, OperatorRunResult } from "../../domain/execution/execution-schema.ts";
 import { statusPayload, type StatusReport } from "../../domain/status/status-schema.ts";
 import {
   MountApplicationSchema,
@@ -35,9 +42,6 @@ import { compareCodeUnits } from "../../domain/identity/ordering.ts";
 import { sourceLoadsNothing, type SourceListEntry } from "../../features/imports/import-display.ts";
 import type { RemovalPlan, RemovalResult } from "../../domain/reconciliation/removal-schema.ts";
 import type { DoctorReport } from "../../domain/doctor/doctor-schema.ts";
-import type { DocsIconLookup } from "../../features/reader/icon-lookup.ts";
-import type { ReaderSearch } from "../../features/reader/search.ts";
-import type { DocsList } from "../../features/docs/docs.ts";
 import type { ChoiceAddressCandidates, SetChoiceResult } from "../../features/choices/choice.ts";
 import type { SelectableAddress } from "../../domain/sources/catalog-schema.ts";
 import {

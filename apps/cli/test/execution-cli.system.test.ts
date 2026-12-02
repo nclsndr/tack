@@ -25,7 +25,7 @@ import {
   HistoryListPayloadSchema,
   HistoryRecordSchema,
   RunResultSchema,
-} from "../src/domain/execution/execution-schema.ts";
+} from "@tackup/definitions";
 import { builtEntrypoint } from "#test/support/paths.ts";
 import { decodeEnvelope } from "#test/support/envelope.ts";
 import { runTack, tackEnvironment } from "#test/support/tack-process.ts";

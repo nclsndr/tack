@@ -1,3 +1,4 @@
+import { DocsSettingsPayloadSchema } from "@tackup/definitions";
 import { Option, Schema } from "effect";
 import {
   renderSourceRegistrationPlan,
@@ -7,7 +8,6 @@ import {
 import type { DocsResourceReference } from "../../domain/docs/docs-schema.ts";
 import type { SelectableAddress } from "../../domain/sources/catalog-schema.ts";
 import { ChoiceAddressCandidatesSchema } from "../../features/choices/choice.ts";
-import type { DocsSettingsPayloadSchema } from "../../features/docs/docs.ts";
 import { ProjectRegistrationConflictDetailsSchema } from "../../features/projects/project.ts";
 import type { DeclaredPayload } from "../commands/declarations.ts";
 import type { Invocation } from "../commands/index.ts";

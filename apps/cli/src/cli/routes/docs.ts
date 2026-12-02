@@ -22,7 +22,7 @@ import {
   docsSearch,
   docsServe,
   docsTarget,
-} from "../commands/docs-specs.ts";
+} from "@tackup/definitions";
 import {
   appliedAs,
   docsIconsOutcome,

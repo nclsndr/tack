@@ -85,7 +85,7 @@ it("recognizes unknown commands and flags, list aliases and placeholders", () =>
  * Diagnostic codes are string literals in the executable's source, never computed. The reader is
  * part of the executable and defines the issue codes of `tack docs search`.
  */
-const codeCorpus = ["apps/cli/src", "packages/reader/src"]
+const codeCorpus = ["apps/cli/src", "packages/definitions/src", "packages/reader/src"]
   .flatMap((directory) => filesUnder(join(repository, directory), ".ts"))
   .filter((path) => path.endsWith(".test.ts") === false)
   .map((path) => readFileSync(path, "utf8"))

@@ -1,6 +1,6 @@
+import { DocsProjectSchema } from "./docs-payloads.ts";
 import { expect, it } from "@effect/vitest";
 import { Schema } from "effect";
-import { DocsProjectSchema } from "./docs-schema.ts";
 
 const source = "21380456-fa78-4ed4-95ae-110da2a6d41c";
 const otherSource = "7d3f1c2a-9b4e-4f6a-8c1d-2e5b6a7c8d9e";

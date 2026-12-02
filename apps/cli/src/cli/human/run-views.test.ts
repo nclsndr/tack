@@ -18,7 +18,7 @@ import {
   type HistoryList,
   type HistoryRecord,
   type OperatorRunResult,
-} from "../../domain/execution/execution-schema.ts";
+} from "@tackup/definitions";
 import { hintsIn, parseHintsIn } from "#test/support/hints.ts";
 
 const terminal = { homeDirectory: "/Users/ada", views } as const;

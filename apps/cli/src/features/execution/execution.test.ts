@@ -23,11 +23,7 @@ import {
   clearScriptHistory,
   HistoryNotFoundError,
 } from "./execution.ts";
-import type {
-  HistoryRecord,
-  OperatorRunRequest,
-  OperatorRunResult,
-} from "../../domain/execution/execution-schema.ts";
+import type { HistoryRecord, OperatorRunRequest, OperatorRunResult } from "@tackup/definitions";
 import type { RunCancellation, WorkerRequest } from "../../services/execution-platform.ts";
 
 const request: OperatorRunRequest = {

@@ -3,9 +3,9 @@
  * A test checks it against the command tree, so a new operation cannot be left off the map and a
  * row cannot name a mode the operation does not have.
  */
-import { type AnyCommandSpec, commandPathOf, helpGroupTitles, modeOf } from "@tackup/definitions";
-import { adapterDisable, adapterEnable, adapterList } from "../commands/adapter.ts";
 import {
+  type AnyCommandSpec,
+  commandPathOf,
   docsAttach,
   docsConfigure,
   docsDetach,
@@ -14,7 +14,16 @@ import {
   docsSearch,
   docsServe,
   docsTarget,
-} from "../commands/docs-specs.ts";
+  helpGroupTitles,
+  modeOf,
+  scriptHistoryClear,
+  scriptHistoryList,
+  scriptHistoryShow,
+  scriptRun,
+  scriptShow,
+  types,
+} from "@tackup/definitions";
+import { adapterDisable, adapterEnable, adapterList } from "../commands/adapter.ts";
 import { catalog } from "../commands/catalog.ts";
 import { check } from "../commands/check.ts";
 import { doctor } from "../commands/doctor.ts";
@@ -39,14 +48,6 @@ import { init } from "../commands/init.ts";
 import { status } from "../commands/status.ts";
 import { sync } from "../commands/sync.ts";
 import { upgrade, upgradeStatus } from "../commands/upgrade.ts";
-import {
-  scriptHistoryClear,
-  scriptHistoryList,
-  scriptHistoryShow,
-  scriptRun,
-  scriptShow,
-  types,
-} from "../commands/script-specs.ts";
 import { MutationModeSchema, type MutationMode } from "../commands/operation-contract.ts";
 
 /** One map row: the operations it covers, as `tack` command paths, and how it is written. */

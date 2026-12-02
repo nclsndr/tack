@@ -1,5 +1,5 @@
 import { Option } from "effect";
-import type { ScriptShowPayloadSchema } from "../../domain/execution/execution-schema.ts";
+import type { ScriptShowPayloadSchema } from "@tackup/definitions";
 import { commandLine } from "../envelope/command-line.ts";
 import { frameView } from "./frame.ts";
 import type { HumanView } from "./human-view.ts";

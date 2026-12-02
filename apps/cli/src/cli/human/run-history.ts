@@ -1,9 +1,5 @@
 import { Option, Schema } from "effect";
-import {
-  historyListBounds,
-  RunTargetSchema,
-  type HistorySummary,
-} from "../../domain/execution/execution-schema.ts";
+import { historyListBounds, RunTargetSchema, type HistorySummary } from "@tackup/definitions";
 import { commandLine } from "../envelope/command-line.ts";
 import { shellWord } from "../../domain/hints/next-commands.ts";
 import { frameView } from "./frame.ts";

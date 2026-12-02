@@ -1,5 +1,5 @@
+import { TypesPlanSchema } from "@tackup/definitions";
 import { Option } from "effect";
-import type { TypesPlanSchema } from "../../features/execution/script-types.ts";
 import { commandLine } from "../envelope/command-line.ts";
 import { frameView } from "./frame.ts";
 import type { HumanView } from "./human-view.ts";

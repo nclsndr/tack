@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 import { ExecutionWorker, RunHistory } from "../../services/execution-platform.ts";
-import type { HistoryRecord, OperatorRunRequest } from "../../domain/execution/execution-schema.ts";
+import type { HistoryRecord, OperatorRunRequest } from "@tackup/definitions";
 import { ExecutionPlatformLive, makeRunCancellation } from "./execution-platform.ts";
 import { interruptSignals } from "../process/main-runtime.ts";
 

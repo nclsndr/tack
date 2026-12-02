@@ -1,4 +1,4 @@
-import type { DocsProject } from "../docs/docs-schema.ts";
+import { type DocsProject } from "@tackup/definitions";
 import { docsResourceIdentity } from "../docs/docs-schema.ts";
 import type { Choice } from "../choices/choice-schema.ts";
 import type { State } from "./state-schema.ts";

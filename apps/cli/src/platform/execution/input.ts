@@ -5,7 +5,7 @@ import {
   runFailure,
   type OperatorRunRequest,
   type RunFailure,
-} from "../../domain/execution/execution-schema.ts";
+} from "@tackup/definitions";
 import { Schema } from "effect";
 
 /** Classifies input transport failures before schema decoding or program construction. */

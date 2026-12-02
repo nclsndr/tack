@@ -1,6 +1,6 @@
 import { Schema } from "effect";
 import { definitionFailureCodes } from "@tackup/core";
-import { ScriptDeclarationsSchema } from "../../domain/execution/execution-schema.ts";
+import { ScriptDeclarationsSchema } from "@tackup/definitions";
 
 /** Maximum bytes in one private worker frame. */
 export const maximumFrameBytes = 16 * 1024 * 1024;

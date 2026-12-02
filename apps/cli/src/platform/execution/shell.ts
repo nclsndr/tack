@@ -2,7 +2,7 @@ import { StringDecoder } from "node:string_decoder";
 import { spawn } from "node:child_process";
 import { Effect } from "effect";
 import { ShellFailure, type ShellService, type ShellResult, type ShellCommand } from "@tackup/core";
-import { executionLimits } from "../../domain/execution/execution-schema.ts";
+import { executionLimits } from "@tackup/definitions";
 
 /** Signals an independently owned command tree, tolerating an already exited group. */
 export const signalCommandTree = (pid: number, signal: NodeJS.Signals): void => {

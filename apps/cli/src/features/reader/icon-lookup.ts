@@ -1,31 +1,5 @@
-import { Schema } from "effect";
+import { type DocsIconHit, type DocsIconLookup } from "@tackup/definitions";
 import { lucideVersion, searchDocsIcons, docsIconCategories } from "@tackup/reader/icons";
-
-/** One docs icon a lookup found, with the old Lucide name that matched, if any. */
-const DocsIconHitSchema = Schema.Struct({
-  name: Schema.String,
-  alias: Schema.optionalKey(Schema.String),
-});
-
-/** One docs icon a lookup found, with the old Lucide name that matched, if any. */
-type DocsIconHit = typeof DocsIconHitSchema.Type;
-
-/**
- * The `docs icons` payload: the matches by category and the Lucide version they come from. The
- * query is absent when every icon is listed.
- */
-export const DocsIconsPayloadSchema = Schema.Struct({
-  kind: Schema.Literal("docs-icons"),
-  query: Schema.optionalKey(Schema.String),
-  lucideVersion: Schema.String,
-  count: Schema.Number,
-  categories: Schema.Array(
-    Schema.Struct({ category: Schema.String, icons: Schema.Array(DocsIconHitSchema) }),
-  ),
-});
-
-/** What `tack docs icons` reports. */
-export type DocsIconLookup = Omit<typeof DocsIconsPayloadSchema.Type, "kind">;
 
 /**
  * The docs icons matching `word` in their name, category or old Lucide name, grouped by category;

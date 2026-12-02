@@ -1,8 +1,4 @@
-import {
-  runFailure,
-  type OperatorRunResult,
-  type RunFailure,
-} from "../../domain/execution/execution-schema.ts";
+import { runFailure, type OperatorRunResult, type RunFailure } from "@tackup/definitions";
 
 /** Evidence the supervisor observed by the time a worker settles. */
 export type WorkerEvidence = {

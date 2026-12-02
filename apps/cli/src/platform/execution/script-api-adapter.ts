@@ -10,10 +10,7 @@ import {
   type ShellService,
 } from "@tackup/core";
 import { expectedArgumentValue, recognizeScript } from "@tackup/core/script-api";
-import {
-  ScriptDeclarationsSchema,
-  type ScriptDeclarations,
-} from "../../domain/execution/execution-schema.ts";
+import { ScriptDeclarationsSchema, type ScriptDeclarations } from "@tackup/definitions";
 import type {
   ArgSpec,
   Exec,

@@ -16,7 +16,7 @@ import {
   summarizeHistory,
   type HistoryRecord,
   type OperatorRunResult,
-} from "../../domain/execution/execution-schema.ts";
+} from "@tackup/definitions";
 import type { Invocation } from "../commands/index.ts";
 import type { PublicOutcome } from "../envelope/public-outcome.ts";
 import { routes } from "./index.ts";

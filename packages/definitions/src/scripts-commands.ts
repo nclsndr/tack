@@ -1,21 +1,25 @@
-import { defineCommand, defineGroup, type HelpRow, previewApply } from "@tackup/definitions";
 import { Effect, Option, Schema } from "effect";
 import { Argument, Flag } from "effect/cli";
+import { booleanFlag, defineCommand, defineGroup, type HelpRow, previewApply } from "./command.ts";
 import {
+  cwdFlag,
+  optionalIntegerFlag,
+  optionalStringFlag,
+  projectFlag,
+  selectorOf,
+  userFlag,
+} from "./grammar.ts";
+import {
+  HistoryClearApplicationSchema,
+  HistoryClearPlanSchema,
   HistoryListPayloadSchema,
   HistoryRecordSchema,
   historyListBounds,
   isHistoryRunId,
   ScriptRunPayloadSchema,
   ScriptShowPayloadSchema,
-} from "../../domain/execution/execution-schema.ts";
-import {
-  HistoryClearApplicationSchema,
-  HistoryClearPlanSchema,
-} from "../../features/execution/execution.ts";
-import { TypesPlanSchema } from "../../features/execution/script-types.ts";
-import { booleanFlag, optionalIntegerFlag, optionalStringFlag } from "./flag-utils.ts";
-import { cwdFlag, projectFlag, selectorOf, userFlag } from "./selector-flags.ts";
+  TypesPlanSchema,
+} from "./scripts-payloads.ts";
 
 /** The `script` group: its parent only holds the script commands, and shares no flag. */
 export const scriptGroup = defineGroup({

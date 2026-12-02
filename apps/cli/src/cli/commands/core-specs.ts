@@ -8,7 +8,13 @@ import {
   docsSearch,
   docsServe,
   docsTarget,
-} from "./docs-specs.ts";
+  scriptHistoryClear,
+  scriptHistoryList,
+  scriptHistoryShow,
+  scriptRun,
+  scriptShow,
+  types,
+} from "@tackup/definitions";
 import { catalog } from "./catalog.ts";
 import { check } from "./check.ts";
 import { doctor } from "./doctor.ts";
@@ -33,14 +39,6 @@ import { init } from "./init.ts";
 import { status } from "./status.ts";
 import { sync } from "./sync.ts";
 import { upgrade, upgradeStatus } from "./upgrade.ts";
-import {
-  scriptHistoryClear,
-  scriptHistoryList,
-  scriptHistoryShow,
-  scriptRun,
-  scriptShow,
-  types,
-} from "./script-specs.ts";
 
 /**
  * The specs of the core commands built with the command builder, in the order each group lists

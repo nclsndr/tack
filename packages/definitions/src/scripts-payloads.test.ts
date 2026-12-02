@@ -5,7 +5,7 @@ import {
   HistoryRecordSchema,
   runFailure,
   type RunFailure,
-} from "./execution-schema.ts";
+} from "./scripts-payloads.ts";
 
 type Pin = readonly [RunFailure["stage"], string, RunFailure["classification"]];
 

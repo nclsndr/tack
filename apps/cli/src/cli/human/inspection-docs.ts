@@ -1,5 +1,5 @@
+import { type DocsList } from "@tackup/definitions";
 import type { DocsResourceReference as Reference } from "../../domain/docs/docs-schema.ts";
-import type { DocsList } from "../../features/docs/docs.ts";
 import type { Style } from "./style.ts";
 import { cell, paragraph } from "./text.ts";
 import { factRows, headingLines, plural } from "./view.ts";

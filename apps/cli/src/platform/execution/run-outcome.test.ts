@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { RunFailure } from "../../domain/execution/execution-schema.ts";
+import type { RunFailure } from "@tackup/definitions";
 import { resolveRunOutcome, type WorkerEvidence } from "./run-outcome.ts";
 
 const protocolFailure: RunFailure = {

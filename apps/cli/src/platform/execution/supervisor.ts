@@ -11,7 +11,7 @@ import {
   type OperatorRunResult,
   type RunFailure,
   type ScriptDeclarations,
-} from "../../domain/execution/execution-schema.ts";
+} from "@tackup/definitions";
 import {
   admitFrame,
   encodeFrame,

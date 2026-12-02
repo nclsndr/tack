@@ -1,3 +1,4 @@
+import { type DocsProject } from "@tackup/definitions";
 import { Effect, Path, Schema } from "effect";
 import type { CommandSnapshot } from "../snapshot/command-snapshot.ts";
 import { inspectCatalog, sourceQualifier } from "../sources/resource-reference.ts";
@@ -9,7 +10,6 @@ import {
 import {
   DocsError,
   docsResourceIdentity,
-  type DocsProject,
   type DocsResourceReference,
   type DocsResourceRequest,
 } from "../../domain/docs/docs-schema.ts";

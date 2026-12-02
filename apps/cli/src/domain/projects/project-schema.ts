@@ -1,9 +1,10 @@
 import { Schema } from "effect";
-import { CanonicalPathSchema, IdentifierSchema } from "../identity/identity-schema.ts";
+import { ProjectNameSchema, type Selector } from "@tackup/definitions";
+import { CanonicalPathSchema } from "../identity/identity-schema.ts";
 import { isSortedUnique } from "../identity/ordering.ts";
 
-/** A canonical project namespace name. */
-export const ProjectNameSchema = IdentifierSchema;
+/** A canonical project namespace name, and the scope a command requests. */
+export { ProjectNameSchema, type Selector };
 
 /** A non-empty path stored in project state after filesystem canonicalization. */
 export const ProjectPathSchema = CanonicalPathSchema;
@@ -107,13 +108,6 @@ export const reportProjectRecord = (project: ProjectRecord) => ({
 /** Derives the lifecycle from active roots. */
 export const projectLifecycle = (project: ProjectRecord) =>
   project.roots.length === 0 ? ("removing" as const) : ("active" as const);
-
-/** The scope a command requests: bare, one project, the user, or all. */
-export type Selector =
-  | { readonly _tag: "bare" }
-  | { readonly _tag: "all" }
-  | { readonly _tag: "project"; readonly projectName: string }
-  | { readonly _tag: "user" };
 
 /** A selector after the working directory chose the project of a bare one. */
 export type ResolvedSelector = Exclude<Selector, { readonly _tag: "bare" }>;
