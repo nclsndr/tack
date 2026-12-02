@@ -19,7 +19,7 @@ import {
 } from "@tackup/definitions";
 import type { Invocation } from "../commands/index.ts";
 import type { PublicOutcome } from "../envelope/public-outcome.ts";
-import { routes } from "./index.ts";
+import { routes } from "#test/support/views.ts";
 import type { ForegroundSession } from "./route.ts";
 import { routeOutcome } from "./route.test-support.ts";
 

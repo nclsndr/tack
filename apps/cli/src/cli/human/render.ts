@@ -51,7 +51,8 @@ const renderAs = <Tag extends InvocationTag>(
 
 /**
  * Shows an envelope through the dedicated view of the invocation its command names; `undefined`
- * when no view shows that command or the view declines the payload.
+ * when no command has that name or the view declines the payload. A command of an extension that
+ * is off has no view loaded: its refusal shows with the command that turns the extension on.
  */
 export const renderDedicated = (
   envelope: PublicEnvelope,
@@ -60,7 +61,10 @@ export const renderDedicated = (
   details = false,
 ): string | undefined => {
   const tag = commandTagOf(envelope.command);
-  return tag === undefined ? undefined : renderAs(tag, views, envelope, style, details);
+  if (tag === undefined) return undefined;
+  return views[tag] === undefined
+    ? withoutPayload(envelope, undefined, style)
+    : renderAs(tag, views, envelope, style, details);
 };
 
 /** Renders a validated envelope through its dedicated view, or the generic view. */

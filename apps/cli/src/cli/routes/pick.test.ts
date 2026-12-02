@@ -6,7 +6,7 @@ import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { initializeState, readState, type StateOptions } from "../../services/state-store.ts";
 import { registerSource } from "../../features/sources/source.ts";
 import { ResourceReferenceError } from "../../features/sources/resource-reference.ts";
-import { routes } from "./index.ts";
+import { routes } from "#test/support/views.ts";
 import { routeOutcome } from "./route.test-support.ts";
 
 /** Two sources: `tools` with a skill and a command named review, `more` with a skill review. */

@@ -2,7 +2,7 @@ import { expect, it } from "@effect/vitest";
 import { Schema } from "effect";
 import { readFileSync, readdirSync } from "node:fs";
 import { nextCommandsOf, renderHuman } from "../src/cli/human/render.ts";
-import { views } from "../src/cli/routes/index.ts";
+import { views } from "#test/support/views.ts";
 import { makeStyle } from "../src/cli/human/style.ts";
 import {
   PublicEnvelopeSchema,

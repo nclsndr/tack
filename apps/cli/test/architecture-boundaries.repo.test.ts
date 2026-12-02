@@ -84,9 +84,9 @@ const cliFolders: ReadonlyArray<string> = [
  * `domain` may read them. The entries that read files or start the reader belong to `platform`, which
  * implements the reader services; `services` names their types only. `@tackup/core` runs scripts, so
  * only the execution adapter in `platform` imports it. The docs extension names the reader services
- * and the scripts extension the execution services, which any layer above `domain` may name; their
- * slots are filled from `features` up, and their commands and use cases are run from `cli` up. An entry missing here is under no rule yet, so importing it
- * fails until it is added.
+ * and the scripts extension the execution services, which any layer above `domain` may name. Only
+ * the composition root loads an extension package itself, with its commands and slots. An entry
+ * missing here is under no rule yet, so importing it fails until it is added.
  */
 const packageImports: Readonly<Record<string, ReadonlyArray<string>>> = {
   "@tackup/reader/icons": ["services", "platform", "features", "cli", "bootstrap"],
@@ -113,9 +113,7 @@ const packageImports: Readonly<Record<string, ReadonlyArray<string>>> = {
     "cli",
     "bootstrap",
   ],
-  "@tackup/extension-docs/slots": ["features", "cli", "bootstrap"],
-  "@tackup/extension-docs/commands": ["cli", "bootstrap"],
-  "@tackup/extension-docs/docs": ["cli", "bootstrap"],
+  "@tackup/extension-docs": ["bootstrap"],
   // The routes' test support words docs failures the way the docs commands do.
   "@tackup/extension-docs/docs-error": ["cli"],
   "@tackup/extension-docs/failure": ["cli"],
@@ -126,9 +124,7 @@ const packageImports: Readonly<Record<string, ReadonlyArray<string>>> = {
     "cli",
     "bootstrap",
   ],
-  "@tackup/extension-scripts/slots": ["features", "cli", "bootstrap"],
-  "@tackup/extension-scripts/commands": ["cli", "bootstrap"],
-  "@tackup/extension-scripts/types-command": ["cli", "bootstrap"],
+  "@tackup/extension-scripts": ["bootstrap"],
   // The routes' test support words script failures the way the script commands do.
   "@tackup/extension-scripts/execution": ["cli"],
   "@tackup/extension-scripts/failure": ["cli"],

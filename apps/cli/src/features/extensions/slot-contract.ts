@@ -13,7 +13,7 @@ import type { Source } from "../sources/source.ts";
 import type { StateStore } from "../../services/state-store.ts";
 
 /** The services an extension's slots may use, which the core provides to every slot it calls. */
-type SlotServices =
+export type SlotServices =
   | ReaderCorpus
   | FileSystem.FileSystem
   | Path.Path

@@ -1,6 +1,9 @@
 import { BunCrypto, BunServices } from "@effect/platform-bun";
 import { DocsHostLive } from "../../src/cli/host/docs-host.ts";
 import { ScriptsHostLive } from "../../src/cli/host/scripts-host.ts";
+import { ExtensionModulesLive } from "../../src/bootstrap/extension-modules.ts";
+import { ExtensionContributions } from "../../src/features/slots/extension-slots.ts";
+import { allExtensions } from "./views.ts";
 import { Effect, FileSystem, Layer, Path } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { Destination } from "../../src/services/destination.ts";
@@ -59,10 +62,19 @@ const PlatformTestLayer = Layer.mergeAll(
   ),
 ).pipe(Layer.provideMerge(Layer.mergeAll(BunServices.layer, BunCrypto.layerSecureRandom)));
 
-/** Supplies the live platform plus feature-facing adapters for integration-focused tests. */
-export const LiveTestLayer = Layer.mergeAll(DocsHostLive, ScriptsHostLive).pipe(
-  Layer.provideMerge(PlatformTestLayer),
-);
+/**
+ * Supplies the live platform plus feature-facing adapters for integration-focused tests, with the
+ * slots of every extension, as a run with every extension enabled has them.
+ */
+export const LiveTestLayer = Layer.mergeAll(
+  DocsHostLive,
+  ScriptsHostLive,
+  ExtensionModulesLive,
+  Layer.succeed(
+    ExtensionContributions,
+    allExtensions.map((extension) => extension.slots),
+  ),
+).pipe(Layer.provideMerge(PlatformTestLayer));
 
 /** Rebinds every filesystem-backed capability to one test filesystem override. */
 export const provideTestFileSystem = <A, E, R>(

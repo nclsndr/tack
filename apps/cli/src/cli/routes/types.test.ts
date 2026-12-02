@@ -6,7 +6,7 @@ import { makeStyle } from "../human/style.ts";
 import { createPublicEnvelope, type PublicOutcome } from "../envelope/public-outcome.ts";
 import { outcomeForError } from "../envelope/errors.ts";
 import { routeOutcome } from "./route.test-support.ts";
-import { routes, views } from "./index.ts";
+import { routes, views } from "#test/support/views.ts";
 
 const style = makeStyle({ color: false, width: 100, homeDirectory: "/nowhere" });
 const options = { homeDirectory: "/nowhere" };

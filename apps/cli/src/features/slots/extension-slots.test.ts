@@ -21,3 +21,9 @@ it.effect.each([
     expect(filled.every(({ fill }) => fill === statusOf)).toBe(true);
   }).pipe(Effect.provideService(ExtensionContributions, contributions)),
 );
+
+it.effect("fills no slot when the run loaded no extension", () =>
+  Effect.gen(function* () {
+    expect(yield* filledSlots(["docs", "scripts"], "statusProject")).toEqual([]);
+  }),
+);

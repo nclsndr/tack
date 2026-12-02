@@ -6,7 +6,7 @@ import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { withImportWorld, type ImportWorld } from "#test/support/import-world.ts";
 import { stagingPathOf } from "../../features/imports/import-write.ts";
 import { crashAtVariable } from "../../services/installation.ts";
-import { routes } from "./index.ts";
+import { routes } from "#test/support/views.ts";
 import { routeOutcome } from "./route.test-support.ts";
 
 const commit = {

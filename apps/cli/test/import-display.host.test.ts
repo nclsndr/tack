@@ -6,7 +6,7 @@ import { renderHuman as renderWith } from "../src/cli/human/render.ts";
 import type { HumanViewRegistry } from "../src/cli/human/human-view.ts";
 import type { Style } from "../src/cli/human/style.ts";
 import type { PublicEnvelope } from "../src/cli/envelope/public-outcome.ts";
-import { views } from "../src/cli/routes/index.ts";
+import { views } from "#test/support/views.ts";
 
 /** Renders `envelope` with the views every command declares, unless a test passes its own. */
 const renderHuman = (

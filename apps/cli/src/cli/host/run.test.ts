@@ -5,6 +5,7 @@ import { vi } from "vitest";
 import { runTackInProcess } from "#test/support/host-runner.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { mutateStateFixture, stateOptionsAt } from "#test/support/state-fixture.ts";
+import { ExtensionModules } from "../../services/extension-modules.ts";
 import { Git } from "../../services/git.ts";
 import { decodeEnvelope } from "#test/support/envelope.ts";
 import { HelpPayloadSchema } from "../commands/index.ts";
@@ -143,6 +144,29 @@ it.layer(LiveTestLayer)("CLI host", (test) => {
         next: ["tack extension enable docs"],
       });
       expect(yield* fs.exists(state)).toBe(false);
+    }),
+  );
+
+  test.effect("loads the package of an enabled extension only", () =>
+    Effect.gen(function* () {
+      const { tack } = yield* world;
+      const modules = yield* ExtensionModules;
+      const loaded: Array<string> = [];
+      const recording = ExtensionModules.of({
+        load: (id) => {
+          loaded.push(id);
+          return modules.load(id);
+        },
+      });
+      const run = (words: ReadonlyArray<string>) =>
+        tack(words).pipe(Effect.provideService(ExtensionModules, recording));
+      yield* run(["--version"]);
+      yield* run(["state", "init"]);
+      expect(loaded).toEqual([]);
+      yield* run(["extension", "enable", "scripts"]);
+      loaded.length = 0;
+      expect(yield* run(["script", "history"])).toMatchObject({ classification: "success" });
+      expect(loaded).toEqual(["scripts"]);
     }),
   );
 

@@ -5,7 +5,7 @@ import { hostTack, withTackWorld } from "#test/support/tack-world.ts";
 import { beforeAll, describe, expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
 import type { PublicEnvelope } from "../envelope/public-outcome.ts";
-import { views } from "../routes/index.ts";
+import { views } from "#test/support/views.ts";
 import { envelopeOf, expectViewContract, flat, renderView } from "./human.test-support.ts";
 
 type Captured = Readonly<

@@ -1,16 +1,14 @@
 import type { ExtensionId } from "@tackup/definitions";
 import { Context, Effect } from "effect";
-import { docsSlots } from "@tackup/extension-docs/slots";
-import { scriptsSlots } from "@tackup/extension-scripts/slots";
 import type { ExtensionSlots } from "../extensions/slot-contract.ts";
 
 /**
- * The contribution of every extension Tack is built with. A test replaces it to run a slot without
- * an extension's contribution.
+ * The slots of the extensions this run loaded, which the host provides; without one, no extension
+ * contributes.
  */
 export const ExtensionContributions = Context.Reference<ReadonlyArray<ExtensionSlots>>(
   "tack/cli/features/slots/extension-slots/ExtensionContributions",
-  { defaultValue: () => [docsSlots, scriptsSlots] },
+  { defaultValue: () => [] },
 );
 
 /** One slot's name. */

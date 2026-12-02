@@ -31,7 +31,7 @@ const DeliveryUnits = Schema.Struct({
     }),
   }),
 });
-import { routes } from "./index.ts";
+import { routes } from "#test/support/views.ts";
 
 it.layer(LiveTestLayer)("source add route", (test) => {
   test.effect(

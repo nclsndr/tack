@@ -30,7 +30,7 @@ import {
   styleOf,
   testHome,
 } from "./human.test-support.ts";
-import { views } from "../routes/index.ts";
+import { views } from "#test/support/views.ts";
 import { renderDedicated, renderHuman } from "./render.ts";
 import { commandNameOf } from "../commands/index.ts";
 import { createPublicEnvelope, type PublicEnvelope } from "../envelope/public-outcome.ts";

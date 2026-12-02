@@ -1,5 +1,17 @@
+import docsExtension from "@tackup/extension-docs";
+import scriptsExtension from "@tackup/extension-scripts";
+import { asLoaded } from "../../src/cli/envelope/loaded-extensions.ts";
+import { assembled } from "../../src/cli/routes/index.ts";
+
 /**
- * The text view of every command, as the host renders with: the views each built command declares
- * and those the old registry still holds. View tests render with it unless they pass their own.
+ * The extensions a machine with every extension enabled loads, as the core runs them. Tests that
+ * need one extension's commands, slots or explorer changes read them here.
  */
-export { views } from "../../src/cli/routes/index.ts";
+export const allExtensions = asLoaded([docsExtension, scriptsExtension]);
+
+/**
+ * The route and text view of every command of the core and of every extension, as the host builds
+ * them on a machine with every extension enabled. Route and view tests use them unless they pass
+ * their own.
+ */
+export const { routes, views } = assembled(allExtensions);

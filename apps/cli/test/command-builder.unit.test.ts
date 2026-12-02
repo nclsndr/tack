@@ -6,7 +6,7 @@ import { commandDeclarations, declarationOf } from "../src/cli/commands/declarat
 import type { BuiltTag, FlagRequestTag } from "../src/cli/commands/model.ts";
 import { outcomeBuildersOf } from "../src/cli/envelope/outcomes.ts";
 import { operationMap } from "../src/cli/human/help-map.ts";
-import { routes, views } from "../src/cli/routes/index.ts";
+import { routes, views } from "#test/support/views.ts";
 import { implement, routesOf } from "../src/cli/routes/route.ts";
 
 const nameOf = (spec: (typeof coreSpecs)[number]) => commandPathOf(spec.tag, spec.path).join(" ");

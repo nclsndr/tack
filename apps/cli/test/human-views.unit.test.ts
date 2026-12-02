@@ -8,7 +8,7 @@ import { mapModeWords, operationMap } from "../src/cli/human/help-map.ts";
 import { renderGeneric, renderHuman as renderWith } from "../src/cli/human/render.ts";
 import type { HumanViewRegistry } from "../src/cli/human/human-view.ts";
 import type { Style } from "../src/cli/human/style.ts";
-import { views } from "../src/cli/routes/index.ts";
+import { views } from "#test/support/views.ts";
 
 /** Renders `envelope` with the views every command declares, unless a test passes its own. */
 const renderHuman = (

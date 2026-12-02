@@ -1,4 +1,4 @@
-import { Effect, type Path, Schema, type Scope } from "effect";
+import { Effect, type FileSystem, type Path, Schema, type Scope } from "effect";
 import type { SecureRandom } from "effect/crypto";
 import {
   clearScriptHistory,
@@ -34,9 +34,10 @@ import { scriptRunViews } from "./views/run-views.ts";
 import { scriptShowViews } from "./views/show-view.ts";
 import { withScriptFailures } from "./failure.ts";
 
-/** The services a script command uses, which the core provides. */
-type ScriptServices =
+/** The services a script or `types` command uses, which the core provides. */
+export type ScriptServices =
   | ScriptsHost
+  | FileSystem.FileSystem
   | ExecutionWorker
   | RunHistory
   | Path.Path

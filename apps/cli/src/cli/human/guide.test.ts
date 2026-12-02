@@ -3,7 +3,7 @@ import { envelopeOf, expectViewContract, hintRecorder, styleOf } from "./human.t
 import { renderDedicated as renderWith } from "./render.ts";
 import type { PublicEnvelope } from "../envelope/public-outcome.ts";
 import type { Style } from "./style.ts";
-import { views } from "../routes/index.ts";
+import { views } from "#test/support/views.ts";
 
 /** The dedicated view of `envelope`, from the views every command declares. */
 const renderDedicated = (envelope: PublicEnvelope, style: Style) =>

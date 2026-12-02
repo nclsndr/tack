@@ -16,7 +16,7 @@ import {
 import { docsSummary, removalScopeBlock, removalScopeText } from "./removal-rows.ts";
 import { views as allViews } from "#test/support/views.ts";
 import { nextCommandsOf, renderDedicated } from "./render.ts";
-import { views } from "../routes/index.ts";
+import { views } from "#test/support/views.ts";
 import { commandNameOf } from "../commands/index.ts";
 import { previewOutcome, removalOutcome, syncOutcome } from "../envelope/outcomes.ts";
 import { createPublicEnvelope, type PublicEnvelope } from "../envelope/public-outcome.ts";

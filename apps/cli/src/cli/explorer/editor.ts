@@ -3,7 +3,7 @@ import { requireVisibleExcludes } from "../../features/choices/pick.ts";
 import { Effect, type Context } from "effect";
 import { listChoices, removeChoice, setChoice } from "../../features/choices/choice.ts";
 import type { Namespace } from "../../domain/choices/choice-schema.ts";
-import { attachDocs, detachDocs } from "@tackup/extension-docs/docs";
+import { loadExtension } from "../envelope/loaded-extensions.ts";
 import type { ReconcileCommandOptions } from "../../features/reconciliation/reconcile-command.ts";
 import { planSync, runSyncCommand } from "../../features/reconciliation/sync-command.ts";
 import type { ReconciliationAction } from "../../domain/reconciliation/reconciliation-schema.ts";
@@ -282,12 +282,15 @@ export const makeExplorerEditor = (options: {
             }
             lines.push(`saved   ${pendingText(change)} ${labelled(change.address, style)}`);
           } else if (change.kind === "docs" && projectName !== undefined) {
-            const request = {
-              reference: `${change.resource.sourceRegistrationId}:${change.resource.name}`,
-            };
+            const reference = `${change.resource.sourceRegistrationId}:${change.resource.name}`;
+            // Docs rows show only while docs is on, so its package is loaded to stage them.
+            const explorer = (yield* loadExtension("docs")).explorer;
+            // Coverage skip: unreachable guard; the docs extension always stages its explorer changes.
+            /* v8 ignore next -- @preserve */
+            if (explorer === undefined) continue;
             yield* change.attached
-              ? attachDocs(stateOptions, { projectName }, request)
-              : detachDocs(stateOptions, { projectName }, request);
+              ? explorer.attach(stateOptions, projectName, reference)
+              : explorer.detach(stateOptions, projectName, reference);
             lines.push(`saved   ${pendingText(change)} docs ${change.resource.name}`);
           }
         }

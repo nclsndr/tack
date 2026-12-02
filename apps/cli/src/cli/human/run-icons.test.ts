@@ -4,7 +4,7 @@ import { outcomeBuildersOf } from "../envelope/outcomes.ts";
 import { describe, expect, it } from "vitest";
 import { lookUpDocsIcons } from "@tackup/extension-docs/reader/icon-lookup";
 import { createPublicEnvelope } from "../envelope/public-outcome.ts";
-import { views } from "../routes/index.ts";
+import { views } from "#test/support/views.ts";
 import { renderDedicated } from "./render.ts";
 import { makeStyle } from "./style.ts";
 

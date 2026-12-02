@@ -7,7 +7,7 @@ import { expect, it } from "@effect/vitest";
 import { Effect, Record, type Schema } from "effect";
 import { expectViewContract, flat, lines, renderView, styleOf } from "./human.test-support.ts";
 import { renderDedicated } from "./render.ts";
-import { views } from "../routes/index.ts";
+import { views } from "#test/support/views.ts";
 import { commandNameOf } from "../commands/index.ts";
 import { resultAs, resultOutcome } from "../envelope/outcomes.ts";
 import { createPublicEnvelope, type PublicEnvelope } from "../envelope/public-outcome.ts";

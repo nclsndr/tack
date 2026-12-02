@@ -5,6 +5,7 @@ import type { SecureRandom } from "effect/crypto";
 import type { BundleScanner } from "../../services/bundle-scanner.ts";
 import type { Compression } from "../../services/compression.ts";
 import type { Destination } from "../../services/destination.ts";
+import type { ExtensionModules } from "../../services/extension-modules.ts";
 import type { Source } from "../../features/sources/source.ts";
 import type {
   ExecutionWorker,
@@ -23,6 +24,7 @@ export type RouteServices =
   | Command.Environment
   | Compression
   | Destination
+  | ExtensionModules
   | DocsHost
   | ScriptsHost
   | ExecutionWorker

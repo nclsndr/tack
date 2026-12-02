@@ -11,6 +11,7 @@ nothing from the CLI. The user docs are on [tackup.dev](https://tackup.dev/docs/
 
 | Path                   | Holds                                                               |
 | ---------------------- | ------------------------------------------------------------------- |
+| `src/index.ts`         | What the core loads while scripts is on: its commands and slots     |
 | `src/commands.ts`      | The `script` commands, and the outcome each run reports             |
 | `src/types-command.ts` | `tack types`                                                        |
 | `src/failure.ts`       | How a script failure reads in the envelope                          |

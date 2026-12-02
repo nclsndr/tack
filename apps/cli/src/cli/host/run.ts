@@ -43,7 +43,11 @@ import {
   renderPublicEnvelope,
   type PublicEnvelope,
 } from "../envelope/public-outcome.ts";
-import { PublicExit, type Route, routes, views } from "../routes/index.ts";
+import { assembled, PublicExit, type Route } from "../routes/index.ts";
+import { asLoaded } from "../envelope/loaded-extensions.ts";
+import type { HumanViews } from "../human/human-view.ts";
+import { ExtensionModules } from "../../services/extension-modules.ts";
+import { ExtensionContributions } from "../../features/slots/extension-slots.ts";
 
 const redactedCommandName = (candidate: unknown) =>
   Predicate.isObject(candidate) && isCommandName(candidate["command"])
@@ -71,11 +75,6 @@ export const validatePublicEnvelope = (candidate: unknown) =>
       ),
     ),
   );
-
-/** Reads the route for one tag while keeping the route's invocation type tied to that tag. */
-const routeFor = <K extends Invocation["_tag"]>(
-  tag: K,
-): Route<Extract<Invocation, { readonly _tag: K }>> => routes[tag];
 
 /** The state options of a route that reads state, with the home when its invocation needs it. */
 const resolveStateOptions = Effect.fnUntraced(function* (
@@ -123,6 +122,8 @@ type Output = {
   readonly details: boolean;
   /** Where the invocation read its state; absent when it ran without state. */
   readonly stateOptions?: StateOptions;
+  /** The text view of every invocation of the core and the loaded extensions. */
+  readonly views: HumanViews;
 };
 
 const render = Effect.fnUntraced(function* (envelope: PublicEnvelope, output: Output) {
@@ -139,7 +140,7 @@ const render = Effect.fnUntraced(function* (envelope: PublicEnvelope, output: Ou
       ? Effect.succeed(undefined)
       : loadReferenceIndex(envelope, output.stateOptions);
   if (output.format !== "json") {
-    const text = renderHuman(envelope, styleWith(yield* loadReferences()), views, {
+    const text = renderHuman(envelope, styleWith(yield* loadReferences()), output.views, {
       details: output.details,
     });
     yield* Stream.succeed(text).pipe(Stream.run(stdio.stdout()));
@@ -160,9 +161,9 @@ const render = Effect.fnUntraced(function* (envelope: PublicEnvelope, output: Ou
       return unlabeled.source(registrationId);
     },
   };
-  const firstTry = nextCommandsOf(envelope, probe, views);
+  const firstTry = nextCommandsOf(envelope, probe, output.views);
   const next = namesResource
-    ? nextCommandsOf(envelope, styleWith(yield* loadReferences()), views)
+    ? nextCommandsOf(envelope, styleWith(yield* loadReferences()), output.views)
     : firstTry;
   const text = `${renderPublicEnvelope({ ...envelope, next })}\n`;
   yield* Stream.succeed(text).pipe(Stream.run(stdio.stdout()));
@@ -176,6 +177,14 @@ export const runCli = Effect.fnUntraced(function* () {
   const noticeCollector = makeStateNoticeCollector(snapshotCell.invalidate);
   // The grammar, help and completion hold the commands of the extensions enabled on this machine.
   const enabled = yield* readEnabledExtensions(yield* (yield* Stdio.Stdio).args);
+  // Only the extensions enabled on this machine load; their commands, views and slots join the core's.
+  const modules = yield* ExtensionModules;
+  const extensions = asLoaded(yield* Effect.forEach([...enabled], (id) => modules.load(id)));
+  const { routes, views } = assembled(extensions);
+  /** The route for one tag, its invocation type tied to that tag. */
+  const routeFor = <K extends Invocation["_tag"]>(
+    tag: K,
+  ): Route<Extract<Invocation, { readonly _tag: K }>> => routes[tag];
   return yield* Effect.uninterruptibleMask((restore) =>
     Effect.gen(function* () {
       const stdio = yield* Stdio.Stdio;
@@ -185,6 +194,7 @@ export const runCli = Effect.fnUntraced(function* () {
         format: resolveOutputFormat(jsonRequestInArguments(args)).format,
         terminal,
         details: false,
+        views,
       };
       const envelope = yield* parseInvocation(args).pipe(
         Effect.matchEffect({
@@ -272,5 +282,9 @@ export const runCli = Effect.fnUntraced(function* () {
   ).pipe(
     Effect.provideService(InvocationSnapshot, snapshotCell),
     Effect.provideService(EnabledExtensions, enabled),
+    Effect.provideService(
+      ExtensionContributions,
+      extensions.map((extension) => extension.slots),
+    ),
   );
 });

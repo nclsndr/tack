@@ -79,6 +79,7 @@ export type * from "./view-kit.ts";
 export type * from "./slots.ts";
 export { SessionStopped } from "./extension-host.ts";
 export type { ExtensionHost, ExtensionOutcome, ExtensionSession } from "./extension-host.ts";
+export type { ExtensionImplementation } from "./extension-implementation.ts";
 export { plural, skippedCheck, sorted } from "./doctor-checks.ts";
 export { sha256 } from "./sha256.ts";
 export { compareCodeUnits, selectorFlags, shellWord } from "./command-line.ts";

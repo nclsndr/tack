@@ -39,7 +39,7 @@ import { readerViews } from "./views/reader-views.ts";
 import { withDocsFailures } from "./failure.ts";
 
 /** The services a docs command uses, which the core provides. */
-type DocsServices =
+export type DocsServices =
   | DocsHost
   | FileSystem.FileSystem
   | Path.Path

@@ -6,7 +6,7 @@ import { profileFixture } from "#test/support/profile-fixture.ts";
 import { mutateStateFixture } from "#test/support/state-fixture.ts";
 import { readState } from "../../services/state-store.ts";
 import type { Invocation } from "../commands/index.ts";
-import { routes } from "./index.ts";
+import { routes } from "#test/support/views.ts";
 import { outcomeOf } from "./route.test-support.ts";
 import type { Route } from "./route.ts";
 

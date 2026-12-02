@@ -10,7 +10,7 @@ import {
   styleOf,
 } from "./human.test-support.ts";
 import { renderHuman } from "./render.ts";
-import { views } from "../routes/index.ts";
+import { views } from "#test/support/views.ts";
 
 /** Every public operation: the command paths of the tree and the two flag requests. */
 const operations = [
