@@ -632,6 +632,19 @@ const cases: ReadonlyArray<Case> = [
     details: { statePath: "/state/s.json" },
   },
   {
+    error: new StateCorruptError({
+      message: 'Expected no excess property\n  at ["extension"]',
+      statePath: "/state/s.json",
+      writtenByNewerTack: true,
+    }),
+    classification: "persistence",
+    code: "state-corrupt",
+    message:
+      'The state file /state/s.json holds fields this release does not know, so a newer tack most likely wrote it: Expected no excess property at ["extension"]. Tack changed nothing in it. Run `tack upgrade`.',
+    details: { statePath: "/state/s.json", writtenByNewerTack: true },
+    next: [["tack", "upgrade"]],
+  },
+  {
     error: new StateFormatUnsupportedError({ foundFormat: 5, statePath: "/state/s.json" }),
     classification: "persistence",
     code: "state-format-unsupported",

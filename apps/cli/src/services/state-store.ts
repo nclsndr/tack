@@ -44,12 +44,16 @@ export class StateFormatUnsupportedError extends Schema.TaggedError<StateFormatU
   { foundFormat: Schema.Number, statePath: Schema.String },
 ) {}
 
-/** Reports a state document that does not satisfy the supported schema. */
+/**
+ * Reports a state document that does not satisfy the supported schema. `writtenByNewerTack` marks a
+ * document whose only fault is fields this release does not know, which a newer release writes.
+ */
 export class StateCorruptError extends Schema.TaggedError<StateCorruptError>()(
   "StateCorruptError",
   {
     message: Schema.String,
     statePath: Schema.String,
+    writtenByNewerTack: Schema.optional(Schema.Boolean),
   },
 ) {}
 

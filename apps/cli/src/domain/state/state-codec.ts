@@ -46,6 +46,21 @@ const PersistableStateSchema = StateSchema.check(
 /** Validates a state document against its supported format schema, refusing unknown fields. */
 const validatePersistableState = Schema.decodeUnknownEffect(PersistableStateSchema, strict);
 
+const lenient = { onExcessProperty: "ignore" } as const;
+
+/** Validates a state document like {@link decodeState}, but skips fields the schema does not name. */
+const validateKnownFields = Schema.decodeUnknownEffect(PersistableStateSchema, lenient);
+
+/**
+ * Whether a document that {@link decodeState} refuses holds only fields this release does not know:
+ * every field it does know is valid, so a newer release most likely added the rest.
+ */
+export const failsOnlyOnExcessProperties = (input: unknown): Effect.Effect<boolean> =>
+  validateKnownFields(input).pipe(
+    Effect.as(true),
+    Effect.orElseSucceed(() => false),
+  );
+
 /** Decodes the state document of the current format. */
 export const decodeState = (input: unknown): Effect.Effect<State, Schema.SchemaError> =>
   validatePersistableState(input);

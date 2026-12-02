@@ -2,7 +2,11 @@ import { Effect, FileSystem, Layer, Path, PlatformError, Schema } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { emptyState, type State } from "../../domain/state/state-schema.ts";
 import { routeStateDocument, stateFileName, stateFormat } from "../../domain/state/state-format.ts";
-import { decodeState, encodeState } from "../../domain/state/state-codec.ts";
+import {
+  decodeState,
+  encodeState,
+  failsOnlyOnExcessProperties,
+} from "../../domain/state/state-codec.ts";
 import { historyDirectory } from "../../domain/execution/history-location.ts";
 import {
   acquireExclusiveLock,
@@ -74,7 +78,17 @@ const parseState = (
     if (route.format > stateFormat)
       return yield* new StateFormatUnsupportedError({ foundFormat: route.format, statePath });
     return yield* decodeState(document).pipe(
-      Effect.mapError((cause) => new StateCorruptError({ message: cause.message, statePath })),
+      Effect.catch((cause) =>
+        Effect.flatMap(failsOnlyOnExcessProperties(document), (newer) =>
+          Effect.fail(
+            new StateCorruptError({
+              message: cause.message,
+              statePath,
+              ...(newer ? { writtenByNewerTack: true } : {}),
+            }),
+          ),
+        ),
+      ),
     );
   });
 
