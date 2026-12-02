@@ -8,6 +8,7 @@ import { mkdir, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { type ReviewBatch, ReviewQuoteSchema } from "@tackup/definitions";
 import { Result, Schema } from "effect";
+import type { PageQuestion } from "./authoring/questions.ts";
 import type { ReaderDocument, SourceBlock } from "./types.ts";
 
 /** The most a reader writes in one comment, answer comment or note. */
@@ -188,6 +189,13 @@ async function pruneReceived(directory: string, now: Date) {
   );
 }
 
+/** A question as a batch names it: by its id and title, with the context the page gave. */
+const asked = ({ id, title, context }: PageQuestion) => ({
+  question: id,
+  title,
+  ...(context === undefined ? {} : { context }),
+});
+
 /**
  * Saves one review batch in `pending/` under `directory`, the project's review folder, and removes
  * batches an agent received more than 30 days ago. The batch is written whole, through a rename, so
@@ -224,8 +232,7 @@ export async function saveReviewBatch(
       ? []
       : [
           {
-            question: question.id,
-            title: question.title,
+            ...asked(question),
             selected: selected.map(({ value, label }) => ({ value, label })),
             comment,
           },
@@ -258,7 +265,7 @@ export async function saveReviewBatch(
     answers: answered,
     unanswered: questions
       .filter((question) => answered.some((answer) => answer.question === question.id) === false)
-      .map((question) => ({ question: question.id, title: question.title })),
+      .map(asked),
     ...(note === "" ? {} : { note }),
   };
   const pending = join(directory, "pending");

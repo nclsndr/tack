@@ -54,8 +54,15 @@ const ReviewCommentSchema = Schema.Struct({
   ),
 });
 
-/** A question of the page, by the `id` and `title` the page declares. */
-const ReviewQuestionSchema = Schema.Struct({ question: Schema.String, title: Schema.String });
+/**
+ * A question of the page, by the `id` and `title` the page declares, with the context it gave for
+ * the decision, as authored.
+ */
+const ReviewQuestionSchema = Schema.Struct({
+  question: Schema.String,
+  title: Schema.String,
+  context: Schema.optionalKey(Schema.String),
+});
 
 /**
  * One review a reader sent from a page to the agent that wrote it: comments anchored to the

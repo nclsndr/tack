@@ -56,6 +56,44 @@ const request = (overrides: Record<string, unknown> = {}) => ({
 });
 
 describe("saveReviewBatch", () => {
+  it("carries a question's context as authored, whether it was answered or not", async () => {
+    const asking = [
+      "# Plan",
+      "",
+      '<Question id="storage" title="Where?">',
+      "  Both are **private**.",
+      "",
+      '  <Option value="state">State</Option>',
+      '  <Option value="page">Page</Option>',
+      "</Question>",
+      "",
+      '<Question id="name" title="Its name?">',
+      "  It shows in `--help`.",
+      "</Question>",
+    ].join("\n");
+    const batch = await saveReviewBatch(
+      directory,
+      project,
+      [page(asking)],
+      request({ answers: [{ question: "storage", selected: ["state"], comment: "" }] }),
+      now,
+    );
+    expect(batch.answers).toEqual([
+      {
+        question: "storage",
+        title: "Where?",
+        context: "Both are **private**.",
+        selected: [{ value: "state", label: "State" }],
+        comment: "",
+      },
+    ]);
+    expect(batch.unanswered).toEqual([
+      { question: "name", title: "Its name?", context: "It shows in `--help`." },
+    ]);
+    const file = JSON.parse(await readFile(join(directory, "pending", `${batch.id}.json`), "utf8"));
+    expect(file.unanswered).toEqual(batch.unanswered);
+  });
+
   it("writes one private batch file, with answers named by the page's own questions", async () => {
     const document = {
       ...page(original),
