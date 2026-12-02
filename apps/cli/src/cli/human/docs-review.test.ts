@@ -148,6 +148,15 @@ describe("the docs review wait view", () => {
     expectViewContract(received(full), { homeDirectory: "/Users/ada", views });
   });
 
+  it("leaves a delivery it cannot read to the general view", () => {
+    const envelope = createPublicEnvelope("docs review wait", {
+      classification: "success",
+      diagnostics: [],
+      applied: { kind: "docs-review-delivery", status: "unknown" },
+    });
+    expect(renderDedicated(envelope, style, views)).toBeUndefined();
+  });
+
   it("marks every line of the person's words, and keeps their indentation", () => {
     const long = "word ".repeat(30).trim();
     const text = view(
