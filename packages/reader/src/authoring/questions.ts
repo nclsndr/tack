@@ -4,7 +4,7 @@ import { authoredTree } from "../parsed-source.ts";
 import { flag, isElement, literal, type Element } from "./elements.ts";
 
 /** One choice of a declared question, as the page states it. */
-export type QuestionOption = {
+type QuestionOption = {
   readonly value: string;
   readonly label: string;
   readonly recommended: boolean;
