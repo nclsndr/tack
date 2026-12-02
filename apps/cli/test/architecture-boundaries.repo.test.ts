@@ -89,14 +89,8 @@ const cliFolders: ReadonlyArray<string> = [
  * missing here is under no rule yet, so importing it fails until it is added.
  */
 const packageImports: Readonly<Record<string, ReadonlyArray<string>>> = {
-  "@tackup/reader/icons": ["services", "platform", "features", "cli", "bootstrap"],
-  "@tackup/reader/search-core": ["services", "platform", "features", "cli", "bootstrap"],
-  "@tackup/reader/source-edges": ["services", "platform", "features", "cli", "bootstrap"],
-  "@tackup/reader/figure-check": ["services", "platform", "bootstrap"],
-  "@tackup/reader/search": ["services", "platform", "bootstrap"],
   "@tackup/reader/server": ["bootstrap"],
   "@tackup/reader/corpus": ["bootstrap"],
-  "@tackup/reader/errors": ["services", "platform", "features", "cli", "bootstrap"],
   "@tackup/core": ["platform", "bootstrap"],
   "@tackup/core/script-api": ["platform", "bootstrap"],
   "@tackup/extension-docs/services/reader": [
@@ -256,10 +250,10 @@ describe("CLI architecture boundaries", () => {
     expect(violations).toEqual([]);
   });
 
-  // An extension imports effect, the definitions, the reader's pure entries and its own modules,
-  // and the scripts extension the glob matcher its editor types read a tsconfig.json with.
+  // An extension imports effect, the definitions and its own modules; the docs extension also the
+  // reader, and the scripts extension the glob matcher its editor types read a tsconfig.json with.
   it.each([
-    ["extension-docs", []],
+    ["extension-docs", ["@tackup/reader/"]],
     ["extension-scripts", ["picomatch"]],
   ])("keeps @tackup/%s free of the core", (workspace, allowed: ReadonlyArray<string>) => {
     const root = resolve(import.meta.dirname, `../../../packages/${workspace}/src`);
@@ -270,9 +264,8 @@ describe("CLI architecture boundaries", () => {
           (specifier) =>
             specifier !== "effect" &&
             !specifier.startsWith("effect/") &&
-            specifier !== "@tackup/definitions" &&
-            !specifier.startsWith("@tackup/reader/") &&
-            !allowed.includes(specifier) &&
+            !/^@tackup\/definitions(?:\/|$)/.test(specifier) &&
+            !allowed.some((prefix) => specifier.startsWith(prefix)) &&
             !specifier.startsWith("./") &&
             !specifier.startsWith("../"),
         )

@@ -20,7 +20,7 @@ import {
 } from "../../domain/sources/source-schema.ts";
 import { compareCodeUnits } from "../../domain/identity/ordering.ts";
 import { declarationFileName } from "./declaration-file.ts";
-import { docsWalkSkips, marksSourceEdge } from "@tackup/reader/source-edges";
+import { docsWalkSkips, marksSourceEdge } from "@tackup/definitions/source-edges";
 import { checkDocs, discoverDocs, docsFolders, type DocsFolder } from "./docs-discovery.ts";
 import { profileDeclarations } from "./profile-declarations.ts";
 

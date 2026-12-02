@@ -9,7 +9,7 @@ import { ReaderConfigurationError } from "./config.ts";
 import { globMatcher } from "./host.ts";
 import { authoredTree } from "./parsed-source.ts";
 import { readerFile } from "./reader-files.ts";
-import { docsWalkSkips, marksSourceEdge } from "./source-edges.ts";
+import { docsWalkSkips, marksSourceEdge } from "@tackup/definitions/source-edges";
 import { treeFences } from "./figures/tree-fences.ts";
 import type {
   CopyInput,

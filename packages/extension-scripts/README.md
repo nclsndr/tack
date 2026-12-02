@@ -2,7 +2,7 @@
 
 `@tackup/extension-scripts` is the scripts extension of Tack: it runs and describes the scripts
 registered sources declare, keeps their run history, and writes the editor types a source's scripts
-import. It depends on `effect`, `@tackup/definitions`, the reader's pure `source-edges` entry and
+import. It depends on `effect`, `@tackup/definitions` and
 `picomatch` only. It reads Tack state through the scripts host the core implements, runs its
 commands on the extension host, and names the execution services the core implements, so it imports
 nothing from the CLI. The user docs are on [tackup.dev](https://tackup.dev/docs/).

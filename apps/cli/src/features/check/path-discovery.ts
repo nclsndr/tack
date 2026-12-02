@@ -1,6 +1,6 @@
 import { Effect, FileSystem, Path } from "effect";
 import type { CheckFinding, CheckItem } from "../../domain/check/check-schema.ts";
-import { docsWalkSkips, marksSourceEdge } from "@tackup/reader/source-edges";
+import { docsWalkSkips, marksSourceEdge } from "@tackup/definitions/source-edges";
 import { declarationFileName } from "../sources/declaration-file.ts";
 import { topLevelSkillFolders } from "./top-level-skills.ts";
 import { oneSkillMessage } from "../sources/source.ts";

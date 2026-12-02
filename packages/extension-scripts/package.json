@@ -18,7 +18,6 @@
   },
   "dependencies": {
     "@tackup/definitions": "workspace:*",
-    "@tackup/reader": "workspace:*",
     "effect": "catalog:",
     "picomatch": "4.0.7"
   },

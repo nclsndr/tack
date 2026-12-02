@@ -1,6 +1,6 @@
 import { Effect, FileSystem, Path, Predicate } from "effect";
 import { decodeSourceDeclaration } from "../../domain/sources/source-schema.ts";
-import { declarationFileName } from "@tackup/reader/source-edges";
+import { declarationFileName } from "@tackup/definitions/source-edges";
 
 export { declarationFileName };
 

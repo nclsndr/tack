@@ -1,7 +1,7 @@
 import { ScriptsHost, type TypesFileAction, type TypesPlan } from "@tackup/definitions";
 import picomatch from "picomatch";
 import { Effect, FileSystem, Path, Schema } from "effect";
-import { declarationFileName } from "@tackup/reader/source-edges";
+import { declarationFileName } from "@tackup/definitions/source-edges";
 
 /** The editor stub's file name, at the root of a source. */
 export const typesStubName = "tack-env.d.ts";

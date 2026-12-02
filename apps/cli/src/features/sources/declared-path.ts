@@ -1,5 +1,5 @@
 import { Effect, FileSystem, Path } from "effect";
-import { marksSourceEdge } from "@tackup/reader/source-edges";
+import { marksSourceEdge } from "@tackup/definitions/source-edges";
 import { isStrictlyInside } from "../../domain/identity/path-containment.ts";
 import { sourceFolderPath } from "../../domain/sources/source-schema.ts";
 
