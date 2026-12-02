@@ -12,7 +12,7 @@ import { hostStateOptions } from "./host-state-options.ts";
 import { readEnabledExtensions } from "./enabled-extensions.ts";
 import { EnabledExtensions } from "../commands/enabled-extensions.ts";
 import { InvocationSnapshot, makeSnapshotCell } from "../../features/snapshot/command-snapshot.ts";
-import { makeDocsHost } from "../../features/hosts/docs-host.ts";
+import { makeDocsHost } from "./docs-host.ts";
 import { DocsHost } from "@tackup/definitions";
 import { loadReferenceIndex } from "../human/reference-index.ts";
 import { nextCommandsOf, renderHuman } from "../human/render.ts";

@@ -10,6 +10,8 @@ export type Host = {
   readonly stateOptions: unknown;
   /** What a successful or partial run returns. */
   readonly outcome: unknown;
+  /** What the outcome builders the host hands a run make, which a run returns or wraps. */
+  readonly built: unknown;
   /** How a run fails. */
   readonly failure: unknown;
   /** The services every run may use. */
@@ -29,13 +31,29 @@ type KindedSlot<P extends PayloadSchemas> = {
     : never;
 }[keyof P];
 
+/** One warning a run reports beside its payload. */
+export type OutcomeWarning = {
+  readonly code: string;
+  readonly message: string;
+  /** Public facts that let an operator act on the warning. */
+  readonly details?: { readonly [key: string]: Schema.Json };
+};
+
+/** What a run reports beside its payload: its warnings, and whether they make it partial. */
+export type OutcomeNotes = {
+  readonly warnings: ReadonlyArray<OutcomeWarning>;
+  /** Whether a warning makes the run partial; absent, it does. */
+  readonly partial?: boolean;
+};
+
 /**
  * One builder per kinded slot of a spec: it takes every field of the slot's payload but `kind`,
- * which the builder adds from the schema.
+ * which the builder adds from the schema, and the run's notes. Without a warning, the run succeeds.
  */
 export type OutcomeBuilders<P extends PayloadSchemas, Outcome> = {
   readonly [Slot in KindedSlot<P>]: (
     fields: Omit<Schema.Schema.Type<NonNullable<P[Slot]>>, "kind">,
+    notes?: OutcomeNotes,
   ) => Outcome;
 };
 
@@ -44,7 +62,7 @@ export type CommandContext<S extends AnySpec, H extends Host> = {
   /** Where this run reads and writes state. */
   readonly stateOptions: H["stateOptions"];
   /** The outcome of each kinded slot of the spec, led by the slot's `kind`. */
-  readonly outcome: OutcomeBuilders<S["payloads"], H["outcome"]>;
+  readonly outcome: OutcomeBuilders<S["payloads"], H["built"]>;
 };
 
 /** The slots of an envelope decoded with the schemas a spec declares; an undeclared slot is `never`. */

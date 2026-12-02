@@ -71,10 +71,15 @@ export {
   type ImplementedCommand,
   implementFor,
   type OutcomeBuilders,
+  type OutcomeNotes,
+  type OutcomeWarning,
   type PayloadsOf,
 } from "./implementation.ts";
 export type * from "./view-kit.ts";
 export type * from "./slots.ts";
+export { SessionStopped } from "./extension-host.ts";
+export type { ExtensionHost, ExtensionOutcome, ExtensionSession } from "./extension-host.ts";
+export { plural, skippedCheck, sorted } from "./doctor-checks.ts";
 export { DocsHost } from "./docs-host.ts";
 export type {
   DocsCatalogView,

@@ -13,16 +13,21 @@ import {
   resolveStateDirectory,
   type StateOptions,
 } from "../../services/state-store.ts";
-import { slotProjectOf } from "../extensions/slot-input.ts";
-import { checkDocsParents, classifyDestination } from "../links/link-delivery.ts";
-import { planRequestedMounts } from "../links/mount-requests.ts";
+import { requireReaderPayload } from "../../features/extensions/extensions.ts";
+import { slotProjectOf } from "../../features/extensions/slot-input.ts";
+import { interactiveAllowed, TerminalContext } from "../human/terminal-context.ts";
+import { checkDocsParents, classifyDestination } from "../../features/links/link-delivery.ts";
+import { planRequestedMounts } from "../../features/links/mount-requests.ts";
 import {
   bareSelectionRefusal,
   ProjectNotFoundError,
   resolveContainingRoot,
-} from "../projects/project.ts";
-import { makeCommandSnapshot, readInvocationSnapshot } from "../snapshot/command-snapshot.ts";
-import { referenceFor, sourceQualifier } from "../sources/resource-reference.ts";
+} from "../../features/projects/project.ts";
+import {
+  makeCommandSnapshot,
+  readInvocationSnapshot,
+} from "../../features/snapshot/command-snapshot.ts";
+import { referenceFor, sourceQualifier } from "../../features/sources/resource-reference.ts";
 
 /** The state options the core handed the docs extension as an opaque handle. */
 const optionsOf = (handle: StateHandle): StateOptions => handle;
@@ -163,6 +168,8 @@ export const makeDocsHost = Effect.gen(function* () {
           }),
         ),
       ),
+    requireReaderPayload: () => inRun(requireReaderPayload()),
+    interactive: () => inRun(Effect.map(TerminalContext, interactiveAllowed)),
     stateDirectory: (handle) => inRun(resolveStateDirectory(optionsOf(handle))),
     lock: (path) => inRun(acquireExclusiveLock(path, processLockProtocol)),
   } satisfies DocsHost["Service"];

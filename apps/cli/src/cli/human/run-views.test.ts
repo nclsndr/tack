@@ -1,3 +1,6 @@
+import { docsSearchOutcome } from "../routes/docs.ts";
+import { docsSearch } from "@tackup/definitions";
+import { outcomeBuildersOf } from "../envelope/outcomes.ts";
 import { searchDocuments, type ReaderDocument } from "@tackup/reader/search-core";
 import { expect, it } from "@effect/vitest";
 import { Effect, Record, type Schema } from "effect";
@@ -7,7 +10,6 @@ import { views } from "../routes/index.ts";
 import { commandNameOf } from "../commands/index.ts";
 import {
   historyListOutcome,
-  docsSearchOutcome,
   resultAs,
   resultOutcome,
   scriptRunOutcome,
@@ -191,7 +193,10 @@ const searchEnvelope = (
         ],
     ...search,
   };
-  return createPublicEnvelope("docs search", docsSearchOutcome(result));
+  return createPublicEnvelope(
+    "docs search",
+    docsSearchOutcome(outcomeBuildersOf(docsSearch.payloads), result),
+  );
 };
 
 it("lists search hits with resource, location, excerpt and the total", () => {

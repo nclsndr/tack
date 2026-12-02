@@ -1,5 +1,4 @@
 import { ExtensionFailure, type HostError, type ReaderEngineStartError } from "@tackup/definitions";
-import { asHostFailure, type HostFailure } from "../envelope/errors.ts";
 import { Effect, Match, Predicate, Schema } from "effect";
 import type { DocsError } from "../../features/docs/docs-error.ts";
 import type { ReaderSearchError } from "../../services/reader-corpus.ts";
@@ -79,11 +78,9 @@ const docsFailure = (error: DocsRunError): ExtensionFailure =>
 
 /**
  * Ends a docs run with an {@link ExtensionFailure} in place of each failure docs owns, and passes
- * on what its host raised as the core's own failure.
+ * on what its host raised as it is.
  */
 export const withDocsFailures = <A, R>(
   run: Effect.Effect<A, DocsRunError | HostError, R>,
-): Effect.Effect<A, HostFailure, R> =>
-  run.pipe(
-    Effect.mapError((error) => (isDocsRunError(error) ? docsFailure(error) : asHostFailure(error))),
-  );
+): Effect.Effect<A, ExtensionFailure | HostError, R> =>
+  run.pipe(Effect.mapError((error) => (isDocsRunError(error) ? docsFailure(error) : error)));

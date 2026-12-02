@@ -1,6 +1,6 @@
 import { BunCrypto, BunServices } from "@effect/platform-bun";
 import { DocsHost } from "@tackup/definitions";
-import { makeDocsHost } from "../../src/features/hosts/docs-host.ts";
+import { makeDocsHost } from "../../src/cli/host/docs-host.ts";
 import { Effect, FileSystem, Layer, Path } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { Destination } from "../../src/services/destination.ts";

@@ -1,3 +1,6 @@
+import { docsListOutcome } from "../routes/docs.ts";
+import { docsList } from "@tackup/definitions";
+import { outcomeBuildersOf } from "../envelope/outcomes.ts";
 import { fakeGit } from "#test/support/fake-git.ts";
 import { write } from "#test/support/source-tree.ts";
 import { beforeAll, describe, expect, it } from "@effect/vitest";
@@ -14,12 +17,7 @@ import { renderDedicated } from "./render.ts";
 import { views } from "../routes/index.ts";
 import { commandNameOf } from "../commands/index.ts";
 import { createPublicEnvelope, type PublicEnvelope } from "../envelope/public-outcome.ts";
-import {
-  docsListOutcome,
-  projectsOutcome,
-  resultOutcome,
-  sourcesOutcome,
-} from "../envelope/outcomes.ts";
+import { projectsOutcome, resultOutcome, sourcesOutcome } from "../envelope/outcomes.ts";
 import { runHost } from "#test/support/host-runner.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { hintsIn, parseHintsIn } from "#test/support/hints.ts";
@@ -600,7 +598,10 @@ describe("docs", () => {
       ],
       settings: { defaultWritingResource: resource, destination: "docs/mounts" },
     };
-    const envelope = createPublicEnvelope("docs", docsListOutcome(payload));
+    const envelope = createPublicEnvelope(
+      "docs",
+      docsListOutcome(outcomeBuildersOf(docsList.payloads), payload),
+    );
     const output = render(envelope);
     expect(output).toMatch(/destination\s+docs\/mounts/);
     expect(flat(output)).toContain("reader config (file) /src/reader.yaml");
@@ -628,7 +629,10 @@ describe("docs", () => {
       resources: [],
       settings: {},
     };
-    const envelope = createPublicEnvelope("docs", docsListOutcome(payload));
+    const envelope = createPublicEnvelope(
+      "docs",
+      docsListOutcome(outcomeBuildersOf(docsList.payloads), payload),
+    );
     expectViewContract(envelope, { views });
     for (const width of [40, 80, 120])
       expect(render(envelope, width)).toContain("登録されたソース");

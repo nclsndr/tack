@@ -1,14 +1,18 @@
 import {
   type AnySpec,
+  type ExtensionHost,
+  type ExtensionOutcome,
+  type ExtensionSession,
   type ImplementedCommand,
   implementFor,
   type InputOf,
+  type OutcomeBuilders,
 } from "@tackup/definitions";
-import { Effect, Path, Runtime, Schema } from "effect";
-import type { PlatformError, Stdio } from "effect";
+import { Effect, Path, Runtime, Schema, Stdio, Stream } from "effect";
+import type { PlatformError } from "effect";
 import type { Invocation } from "../commands/index.ts";
 import type { StateOptions } from "../../services/state-store.ts";
-import type { HostFailure } from "../envelope/errors.ts";
+import { asHostFailure, type HostFailure } from "../envelope/errors.ts";
 import { outcomeBuildersOf } from "../envelope/outcomes.ts";
 import type { PublicEnvelope, PublicOutcome } from "../envelope/public-outcome.ts";
 import type { RouteServices } from "../envelope/route-services.ts";
@@ -65,6 +69,7 @@ export type RoutesFor<Tag extends Invocation["_tag"]> = {
 type CoreHost = {
   readonly stateOptions: StateOptions;
   readonly outcome: PublicOutcome | ForegroundSession;
+  readonly built: PublicOutcome;
   readonly failure: HostFailure;
   readonly services: RouteServices;
   readonly envelope: PublicEnvelope;
@@ -76,6 +81,53 @@ export const implement = implementFor<CoreHost>();
 
 /** One core command built with the command builder. */
 type CoreCommand<S extends AnySpec = AnySpec> = ImplementedCommand<S, CoreHost>;
+
+/** Reports why a foreground session stopped on stderr, then ends the process as a failure. */
+const stopped = Effect.fnUntraced(function* (message: string) {
+  const stdio = yield* Stdio.Stdio;
+  yield* Stream.succeed(`${message}\n`).pipe(Stream.run(stdio.stderr()));
+  return yield* new PublicExit({ exitCode: 1 });
+});
+
+/** An extension outcome as the core's own: only the core's outcome builders make one. */
+const publicOutcomeOf = (outcome: ExtensionOutcome): PublicOutcome =>
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- The brand hides the core's outcome from the extension; the core's builders made it.
+  outcome as unknown as PublicOutcome;
+
+/** The core's outcome of an extension run; a foreground session reports its stop on stderr. */
+const coreOutcomeOf = (
+  outcome: ExtensionOutcome | ExtensionSession,
+): PublicOutcome | ForegroundSession =>
+  "serve" in outcome
+    ? {
+        outcome: publicOutcomeOf(outcome.outcome),
+        serve: outcome.serve.pipe(
+          Effect.catchTag("SessionStopped", (stop) => stopped(stop.message)),
+        ),
+      }
+    : publicOutcomeOf(outcome);
+
+/**
+ * One extension command as a core command: its run receives the core's outcome builders, its
+ * outcome is the core's own, and what its host raised fails it as the core's own failure.
+ */
+export const fromExtension = <S extends AnySpec>({
+  spec,
+  implementation,
+}: ImplementedCommand<S, ExtensionHost<RouteServices>>): CoreCommand<S> => ({
+  spec,
+  implementation: {
+    ...implementation,
+    run: (input, context) =>
+      implementation
+        .run(input, {
+          stateOptions: context.stateOptions,
+          // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- An extension outcome is the core's outcome, behind a brand only the core's builders make.
+          outcome: context.outcome as unknown as OutcomeBuilders<S["payloads"], ExtensionOutcome>,
+        })
+        .pipe(Effect.mapError(asHostFailure), Effect.map(coreOutcomeOf)),
+  },
+});
 
 /** The request a built command's implementation receives: its invocation without the tag. */
 const inputOf = <S extends AnySpec>({ _tag: _routed, ...input }: Invocation): InputOf<S> =>

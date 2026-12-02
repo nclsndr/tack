@@ -116,6 +116,10 @@ export class DocsHost extends Context.Service<
         R
       >,
     ): Effect.Effect<A, E | HostError, R>;
+    /** Fails, naming the command that installs it, unless this run can start the reader. */
+    requireReaderPayload(this: void): Effect.Effect<void, HostError>;
+    /** Whether this run may open a browser: an operator at a terminal, not CI or an agent. */
+    interactive(this: void): Effect.Effect<boolean>;
     /** The state directory, which holds the reader's cache. */
     stateDirectory(this: void, state: StateHandle): Effect.Effect<string, HostError>;
     /**

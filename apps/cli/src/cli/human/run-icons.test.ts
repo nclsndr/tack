@@ -1,6 +1,8 @@
+import { docsIconsOutcome } from "../routes/docs.ts";
+import { docsIcons } from "@tackup/definitions";
+import { outcomeBuildersOf } from "../envelope/outcomes.ts";
 import { describe, expect, it } from "vitest";
 import { lookUpDocsIcons } from "../../features/reader/icon-lookup.ts";
-import { docsIconsOutcome } from "../envelope/outcomes.ts";
 import { createPublicEnvelope } from "../envelope/public-outcome.ts";
 import { views } from "../routes/index.ts";
 import { renderDedicated } from "./render.ts";
@@ -9,7 +11,10 @@ import { makeStyle } from "./style.ts";
 const style = makeStyle({ color: false, homeDirectory: "/home/me", width: 100 });
 const view = (word: string | undefined) =>
   renderDedicated(
-    createPublicEnvelope("docs icons", docsIconsOutcome(lookUpDocsIcons(word))),
+    createPublicEnvelope(
+      "docs icons",
+      docsIconsOutcome(outcomeBuildersOf(docsIcons.payloads), lookUpDocsIcons(word)),
+    ),
     style,
     views,
   ) ?? "";
@@ -24,7 +29,10 @@ describe("the docs icons view", () => {
   });
 
   it("warns when nothing matches", () => {
-    const outcome = docsIconsOutcome(lookUpDocsIcons("qqqq"));
+    const outcome = docsIconsOutcome(
+      outcomeBuildersOf(docsIcons.payloads),
+      lookUpDocsIcons("qqqq"),
+    );
     expect(outcome.classification).toBe("success");
     expect(outcome.diagnostics).toEqual([
       {

@@ -1,3 +1,5 @@
+import type { Effect } from "effect";
+import type { HostError, StateHandle } from "./docs-host.ts";
 import type { ExtensionId, ProjectSlicesSchema } from "./extensions.ts";
 
 /** The part of one project record an extension owns, as its slice schema decodes it. */
@@ -63,3 +65,82 @@ export type MountRequests = {
 
 /** One folder a project mounts from a source, as its path from the project root. */
 export type SourceMount = SourceResource & { readonly path: string };
+
+/** One finding a page rule of `tack check` reports, at a line of the page. */
+export type SlotFinding = {
+  readonly code: string;
+  readonly severity: "error" | "warning";
+  readonly file: string;
+  readonly line: number;
+  readonly message: string;
+  readonly remedy?: string;
+  /** The commands the remedy names, each as argv starting with `tack`. */
+  readonly next?: ReadonlyArray<ReadonlyArray<string>>;
+};
+
+/**
+ * A rule `tack check` runs on each Markdown page it finds, as an extension contributes it. It
+ * returns observations without executing authored content.
+ */
+export type PageRule<R = never> = {
+  readonly name: string;
+  readonly inspect: (
+    file: string,
+  ) => Effect.Effect<
+    { readonly details: ReadonlyArray<string>; readonly findings: ReadonlyArray<SlotFinding> },
+    never,
+    R
+  >;
+};
+
+/** One health check an extension adds to `tack doctor`, under the extension's own ID. */
+export type SlotDoctorCheck<Id extends ExtensionId = ExtensionId> = {
+  readonly id: Id;
+  readonly outcome: "ok" | "warning" | "failed" | "skipped";
+  /** What the check found, in one sentence. */
+  readonly message: string;
+  /** Who or what the check is about, such as project names, in code-unit order. */
+  readonly subjects?: ReadonlyArray<string>;
+  /** The command that addresses the first observed cause, as argv starting with `tack`. */
+  readonly next?: ReadonlyArray<string>;
+};
+
+/** Builds the argv of a suggested command, carrying the operator's state directory. */
+export type NextCommand = (argv: ReadonlyArray<string>) => ReadonlyArray<string>;
+
+/**
+ * What one extension contributes to the core's slots. The core calls a contribution only while
+ * the state enables its extension; each slot it leaves out is one the extension does not fill. `R`
+ * names the services its rules and checks use, which the core provides.
+ */
+export type ExtensionSlots<Id extends ExtensionId = ExtensionId, R = never> = {
+  readonly id: Id;
+  /**
+   * Sync and refresh: the mounts each active project wants, from its slice and the catalog. The
+   * core plans them against the mounts it recorded for the extension, writes them and journals
+   * them with the extension as owner.
+   */
+  mountRequests?(
+    this: void,
+    input: {
+      readonly projects: ReadonlyArray<SlotProject<Id>>;
+      readonly entries: ReadonlyArray<KindEntry>;
+      readonly scope: MountScope;
+    },
+  ): MountRequests;
+  /** The sources skill: the folders a project mounts, which its section of each source lists. */
+  sourceMounts?(this: void, project: SlotProject<Id>): ReadonlyArray<SourceMount>;
+  /** Status: the fields the extension adds to one project of the report. */
+  statusProject?(this: void, project: SlotProject<Id>): { readonly docsDestination?: string };
+  /** `tack check`: the rules the extension runs on each Markdown page the check finds. */
+  readonly checkRules?: ReadonlyArray<PageRule<R>>;
+  /**
+   * Doctor: the extension's checks, joined to the core's after its own. It reads the state, and
+   * the report names the projects the core observed.
+   */
+  readonly doctorChecks?: (
+    state: StateHandle,
+    status: { readonly projects: ReadonlyArray<{ readonly name: string }> },
+    next: NextCommand,
+  ) => Effect.Effect<ReadonlyArray<SlotDoctorCheck<Id>>, HostError, R>;
+};

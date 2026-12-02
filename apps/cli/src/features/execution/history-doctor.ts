@@ -1,8 +1,6 @@
 import { Effect } from "effect";
-import { plural, skippedCheck } from "../../domain/doctor/doctor-checks.ts";
-import type { DoctorCheck } from "../../domain/doctor/doctor-schema.ts";
+import { type NextCommand, plural, skippedCheck, type SlotDoctorCheck } from "@tackup/definitions";
 import type { StateOptions } from "../../services/state-store.ts";
-import type { NextCommand } from "../extensions/slot-contract.ts";
 import { listScriptHistory } from "./execution.ts";
 
 /**
@@ -23,7 +21,7 @@ export const scriptsCheck = Effect.fnUntraced(function* (
       outcome: "failed",
       message: `The retained script runs could not be listed: ${listed.error.message}`,
       next: next(["tack", "script", "history"]),
-    } satisfies DoctorCheck;
+    } satisfies SlotDoctorCheck<"scripts">;
   const { history } = listed;
   if (history.issues.length > 0)
     return {
@@ -32,12 +30,12 @@ export const scriptsCheck = Effect.fnUntraced(function* (
       message: `${plural(history.issues.length, "retained script run record")} could not be read.`,
       subjects: history.issues.map(({ path }) => path),
       next: next(["tack", "script", "history"]),
-    } satisfies DoctorCheck;
+    } satisfies SlotDoctorCheck<"scripts">;
   return history.total === 0
     ? skippedCheck("scripts", "No script run is retained.")
     : ({
         id: "scripts",
         outcome: "ok",
         message: `${plural(history.total, "retained script run record")} can be read.`,
-      } satisfies DoctorCheck);
+      } satisfies SlotDoctorCheck<"scripts">);
 });

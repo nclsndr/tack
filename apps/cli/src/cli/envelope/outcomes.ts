@@ -1,11 +1,9 @@
 import {
-  type DocsIconLookup,
-  type DocsList,
   type HistoryList,
   type OperatorRunResult,
   type OutcomeBuilders,
+  type OutcomeNotes,
   type PayloadSchemas,
-  type ReaderSearch,
 } from "@tackup/definitions";
 import { Schema, SchemaAST } from "effect";
 import { statusPayload, type StatusReport } from "../../domain/status/status-schema.ts";
@@ -51,7 +49,6 @@ import {
   payloadSlots,
 } from "../commands/declarations.ts";
 import { extensionNeedText, type ExtensionNeed } from "../../domain/extensions/extension-need.ts";
-import { commandLine } from "./command-line.ts";
 import { partialCauseDiagnostic } from "./partial-causes.ts";
 import type { PublicDiagnosticSchema, PublicOutcome } from "./public-outcome.ts";
 
@@ -102,9 +99,15 @@ export const outcomeBuildersOf = <P extends PayloadSchemas>(
         : [
             [
               slot,
-              (fields: object): PublicOutcome => ({
-                classification: "success",
-                diagnostics: [],
+              (fields: object, notes?: OutcomeNotes): PublicOutcome => ({
+                classification:
+                  notes === undefined || notes.warnings.length === 0 || notes.partial === false
+                    ? "success"
+                    : "partial",
+                diagnostics: (notes?.warnings ?? []).map((warning) => ({
+                  ...warning,
+                  severity: "warning",
+                })),
                 [slot]: toJson({ kind, ...fields }),
               }),
             ],
@@ -381,32 +384,6 @@ export const profileApplyOutcome = ({
 };
 
 /** The setup gap an empty project reports, with the step that closes it. */
-const setupWarning = (setup: { readonly message: string; readonly next: string }) => ({
-  code: "docs-setup-incomplete",
-  details: { next: setup.next },
-  message: `${setup.message} Next: ${setup.next}`,
-});
-
-/**
- * Presents a docs list, partial when the setup is empty or any attached resource or document is
- * unavailable.
- */
-export const docsListOutcome = (result: DocsList): PublicOutcome => ({
-  ...partialWhen([
-    ...(result.setup === undefined ? [] : [setupWarning(result.setup)]),
-    ...(result.issues.length === 0
-      ? []
-      : [
-          {
-            code: "docs-partial",
-            details: { issues: result.issues.length },
-            message: "Some attached docs resources or documents are unavailable.",
-          },
-        ]),
-  ]),
-  result: toJson(payloadAs("docs-list", "result", result)),
-});
-
 const validCatalogReport = Schema.decodeUnknownSync(commandDeclarations.catalog.result, strict);
 
 /**
@@ -566,24 +543,6 @@ export const withOutsidePendingDiagnostic = (
   };
 };
 
-/** Presents docs search, partial when the setup is empty or any resource or document is unavailable. */
-export const docsSearchOutcome = (result: ReaderSearch): PublicOutcome => ({
-  ...partialWhen(
-    result.complete === true
-      ? []
-      : result.setup === undefined
-        ? [
-            {
-              code: "reader-incomplete",
-              message:
-                "Some attached docs resources or documents are unavailable; search covers everything that loaded.",
-            },
-          ]
-        : [setupWarning(result.setup)],
-  ),
-  result: toJson(payloadAs("docs-search", "result", result)),
-});
-
 /** Presents one script run; a failed run keeps its run-outcome code and its full result. */
 export const scriptRunOutcome = (result: OperatorRunResult): PublicOutcome => ({
   classification: result.outcome.classification,
@@ -638,22 +597,6 @@ export const doctorOutcome = (candidate: DoctorReport): PublicOutcome => {
     result: toJson(report),
   };
 };
-
-/** The docs icon lookup: a warning when the word matches nothing. */
-export const docsIconsOutcome = (lookup: DocsIconLookup): PublicOutcome => ({
-  classification: "success",
-  diagnostics:
-    lookup.count === 0 && lookup.query !== undefined
-      ? [
-          {
-            code: "docs-icons-none",
-            message: `No docs icon matches "${lookup.query}". Names say what an icon draws, so search for that (flask, not research), or run \`${commandLine("docs-icons")}\` without a word to list them all.`,
-            severity: "warning",
-          },
-        ]
-      : [],
-  result: toJson(payloadAs("docs-icons", "result", lookup)),
-});
 
 /**
  * Adds one `extension-needed` diagnostic per need to an outcome, without changing its

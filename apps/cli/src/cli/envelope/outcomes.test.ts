@@ -1,3 +1,6 @@
+import { docsSearchOutcome } from "../routes/docs.ts";
+import { docsSearch } from "@tackup/definitions";
+import { outcomeBuildersOf } from "./outcomes.ts";
 import { describe, expect, it } from "@effect/vitest";
 import { Cause, Exit } from "effect";
 import { emptyState, type State } from "../../domain/state/state-schema.ts";
@@ -7,7 +10,6 @@ import { ExecutionError } from "../../services/execution-platform.ts";
 import { errorRegistry, outcomeForError, type HostFailure } from "./errors.ts";
 import {
   appliedAs,
-  docsSearchOutcome,
   resultAs,
   sourcesOutcome,
   withOutsidePendingDiagnostic,
@@ -162,7 +164,7 @@ describe("source and docs outcomes", () => {
 
   it("names the next setup step when docs search has nothing to search", () => {
     expect(
-      docsSearchOutcome({
+      docsSearchOutcome(outcomeBuildersOf(docsSearch.payloads), {
         project: { name: "demo", root: "/work/demo" },
         complete: false,
         issues: [],

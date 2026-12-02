@@ -1,8 +1,14 @@
-import { DocsHost, docsSettingsOf, type StateHandle } from "@tackup/definitions";
+import {
+  DocsHost,
+  docsSettingsOf,
+  type NextCommand,
+  plural,
+  skippedCheck,
+  type SlotDoctorCheck,
+  sorted,
+  type StateHandle,
+} from "@tackup/definitions";
 import { Effect } from "effect";
-import type { DoctorCheck } from "../../domain/doctor/doctor-schema.ts";
-import { plural, skippedCheck, sorted } from "../../domain/doctor/doctor-checks.ts";
-import type { NextCommand } from "../extensions/slot-contract.ts";
 import { inspectDocs } from "./docs.ts";
 import { DocsError } from "./docs-error.ts";
 
@@ -62,7 +68,7 @@ export const docsCheck = Effect.fnUntraced(function* (
       message: `${plural(unobserved.length, "project")} whose docs could not be observed: ${firstUnobserved.failure}`,
       subjects: sorted(unobserved.map(({ projectName }) => projectName)),
       next: next(["tack", "docs", "--project", firstUnobserved.projectName]),
-    } satisfies DoctorCheck;
+    } satisfies SlotDoctorCheck<"docs">;
   const problems = findings
     .filter(({ unloadable, pending }) => unloadable || pending)
     .map((finding) => ({ ...finding, failing: finding.unloadable || finding.conflict }));
@@ -72,7 +78,7 @@ export const docsCheck = Effect.fnUntraced(function* (
       id: "docs",
       outcome: "ok",
       message: `${plural(attached.length, "project")} with attached docs, all mounted and loading.`,
-    } satisfies DoctorCheck;
+    } satisfies SlotDoctorCheck<"docs">;
   return {
     id: "docs",
     outcome: first.failing ? "failed" : "warning",
@@ -86,5 +92,5 @@ export const docsCheck = Effect.fnUntraced(function* (
         ? ["tack", "docs", "--project", first.projectName]
         : ["tack", "sync", "--project", first.projectName],
     ),
-  } satisfies DoctorCheck;
+  } satisfies SlotDoctorCheck<"docs">;
 });
