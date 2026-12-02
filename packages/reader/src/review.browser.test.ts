@@ -281,6 +281,18 @@ describe("commenting", () => {
     ]);
   });
 
+  it("closes without giving focus back to what cannot take it", async () => {
+    await mountReady();
+    const node = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    node.setAttribute("tabindex", "0");
+    find('[data-source-id="figure"]').append(node);
+    node.focus();
+    expect(document.activeElement).toBe(node);
+    await commentOn("figure");
+    await click(button("Cancel"));
+    expect(document.activeElement).toBe(document.body);
+  });
+
   it("closes the composer without a comment on Escape and on Cancel", async () => {
     await mountReady();
     await commentOn("prose");
@@ -473,6 +485,12 @@ describe("drafts", () => {
     await type(note(), "ab");
     await waitForReact(() => expect(status()).toBe(""));
     expect(engine.drafts.note).toBe("ab");
+  });
+
+  it("says a failure that is not an error", async () => {
+    vi.stubGlobal("fetch", () => Promise.reject("offline"));
+    await mount();
+    await waitForReact(() => expect(status()).toBe("offline"));
   });
 
   it.each(["answers", "fails"])("ignores a load that %s after the page closed", async (how) => {

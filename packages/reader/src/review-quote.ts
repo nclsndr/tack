@@ -20,6 +20,8 @@ function textNodes(root: Element): readonly Text[] {
   const nodes: Text[] = [];
   // A tree walker is an iterator; this loop is its only reading.
   for (let node = walker.nextNode(); node !== null; node = walker.nextNode())
+    // Coverage skip: the walker only shows text nodes; the check narrows their type.
+    /* v8 ignore else -- @preserve */
     if (node instanceof Text) nodes.push(node);
   return nodes;
 }

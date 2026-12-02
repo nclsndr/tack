@@ -214,12 +214,12 @@ const blockOf = (element: Element | null) => {
       };
 };
 
-const decodeState = Schema.decodeUnknownOption(Schema.Record(Schema.String, Schema.Json));
+/** A figure state comes from JSON, so it always decodes. */
+const decodeState = Schema.decodeUnknownSync(Schema.Record(Schema.String, Schema.Json));
 
 /** What a comment on `figure` carries: its id, caption and nodes, and the state it was left in. */
 const figureOf = (figure: Element): NonNullable<DraftComment["figure"]> => {
   const title = figure.querySelector("figcaption")?.textContent?.trim() ?? "";
-  const state = decodeState(interactionContext(figure).state);
   return {
     ...(figure.id === "" ? {} : { id: figure.id }),
     ...(title === "" ? {} : { title }),
@@ -231,7 +231,7 @@ const figureOf = (figure: Element): NonNullable<DraftComment["figure"]> => {
         ),
       ),
     ].slice(0, 500),
-    state: state._tag === "Some" ? state.value : {},
+    state: decodeState(interactionContext(figure).state),
   };
 };
 
@@ -305,8 +305,11 @@ function useHighlights(root: RefObject<HTMLElement | null>, comments: ReviewDraf
 function useSelected(root: RefObject<HTMLElement | null>) {
   const [selected, setSelected] = useState<ReturnType<typeof selectedText>>();
   useEffect(() => {
-    const update = () =>
-      setSelected(root.current === null ? undefined : selectedText(root.current));
+    const element = root.current;
+    // Coverage skip: the sheet is mounted whenever its effects run.
+    /* v8 ignore next -- @preserve */
+    if (element === null) return undefined;
+    const update = () => setSelected(selectedText(element));
     document.addEventListener("selectionchange", update);
     window.addEventListener("scroll", update, { passive: true });
     return () => {
