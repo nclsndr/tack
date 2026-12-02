@@ -3,19 +3,22 @@ import {
   mkdirSync,
   mkdtempSync,
   readdirSync,
+  readFileSync,
   realpathSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { runtimeDependencies } from "./build-recipe.ts";
 
 /**
  * The package gate. It builds the npm packages, packs them, installs the tarballs into a throwaway
  * prefix with npm (Node) or `bun add -g` (Bun), and runs the runtime gate against the installed CLI
  * with only that runtime and git on `PATH`. It installs `@tackup/docs` beside `@tackup/cli`, or with
- * `core` the CLI alone, which must then refuse to turn docs on and name the install command. Every
- * install and cache stays inside one new directory under `GATE_ROOT` (default: the system temporary
+ * `core` the CLI alone, which must then refuse to turn docs on and name the install command. It
+ * fails when the installed CLI has a runtime dependency, or the install brought one. Every install
+ * and cache stays inside one new directory under `GATE_ROOT` (default: the system temporary
  * directory), which it leaves in place.
  *
  * Usage: bun scripts/gate-package.ts node <path to a node binary> [core]
@@ -85,6 +88,7 @@ const pack = (packOne: (directory: string, destination: string) => void) =>
   });
 
 let command: ReadonlyArray<string>;
+let modules: string;
 if (runtime === "node") {
   const npm = join(dirname(realpathSync(binary)), "npm");
   const tarballs = pack((directory, destination) => {
@@ -92,19 +96,38 @@ if (runtime === "node") {
   });
   run(npm, ["install", "--global", "--no-audit", "--no-fund", ...tarballs]);
   command = [join(root, "prefix/bin/tack")];
+  modules = join(root, "prefix/lib/node_modules");
 } else {
   const tarballs = pack((directory, destination) => {
     run(binary, ["pm", "pack", "--destination", destination], directory);
   });
   run(binary, ["add", "--global", ...tarballs]);
+  modules = join(root, "bun/install/global/node_modules");
   command = [
     join(tools, "bun"),
     "--bun",
     "--no-env-file",
     `--config=${join(root, "empty-bunfig.toml")}`,
-    join(root, "bun/install/global/node_modules/@tackup/cli/dist/main.js"),
+    join(modules, "@tackup/cli/dist/main.js"),
   ];
 }
+
+const installedCli = join(modules, "@tackup/cli");
+const manifest: Readonly<Record<string, unknown>> = JSON.parse(
+  readFileSync(join(installedCli, "package.json"), "utf8"),
+);
+// Without docs, the CLI must be the only package installed, whatever its manifest lists.
+const brought =
+  lane === "core"
+    ? readdirSync(modules).filter((name) => name.startsWith(".") === false && name !== "@tackup")
+    : [];
+const dependencies = [
+  ...runtimeDependencies(manifest),
+  ...brought,
+  ...readdirSync(installedCli).filter((name) => name === "node_modules"),
+];
+if (dependencies.length > 0)
+  throw new Error(`@tackup/cli installs runtime dependencies: ${dependencies.join(", ")}.`);
 
 const gate = spawnSync(
   process.execPath,

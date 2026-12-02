@@ -12,6 +12,7 @@ import {
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 /**
  * The runtime gate. It runs one Tack command, a source run or an installed package under Node or
@@ -26,6 +27,7 @@ import { delimiter, join } from "node:path";
  * `GATE_PACKAGE=1` checks that an installed package links its built-ins from `~/.tack/builtins`.
  * `GATE_READER=absent` checks that, without `@tackup/docs`, turning docs on names its install
  * command, instead of searching and serving the docs.
+ * With `GATE_RUNTIME=node` it also checks that no process of that package loads two Effects.
  * `GATE_TSC` (a `tsc`) checks that `tack types --apply` lets it type a script.
  */
 const [label, separator, ...command] = process.argv.slice(2);
@@ -61,10 +63,14 @@ const record = (value: unknown): Readonly<Record<string, unknown>> =>
 type CheckResult = { readonly check: string; readonly ok: boolean; readonly detail?: unknown };
 const results: Array<CheckResult> = [];
 
-const tack = (args: ReadonlyArray<string>, cwd = hostile): Envelope => {
+const tack = (
+  args: ReadonlyArray<string>,
+  cwd = hostile,
+  extra: NodeJS.ProcessEnv = {},
+): Envelope => {
   const run = spawnSync(executable, [...prefix, "--json", ...args], {
     cwd,
-    env: environment,
+    env: { ...environment, ...extra },
     encoding: "utf8",
     timeout: 120_000,
   });
@@ -75,8 +81,8 @@ const tack = (args: ReadonlyArray<string>, cwd = hostile): Envelope => {
     throw new Error(`No JSON envelope from ${args.join(" ")}: ${run.stdout}${run.stderr}`);
   }
 };
-const succeed = (args: ReadonlyArray<string>, cwd = hostile) => {
-  const envelope = tack(args, cwd);
+const succeed = (args: ReadonlyArray<string>, cwd = hostile, extra: NodeJS.ProcessEnv = {}) => {
+  const envelope = tack(args, cwd, extra);
   if (envelope["classification"] !== "success")
     throw new Error(`${args.join(" ")}: ${JSON.stringify(envelope["diagnostics"] ?? envelope)}`);
   return envelope;
@@ -426,6 +432,36 @@ else {
   });
   await check("reader-http", readerServesPage);
 }
+
+/** The class every Effect fiber is made from: a file that defines it holds an Effect runtime. */
+const effectRuntime = /\bclass FiberImpl\b|\bFiberImpl = class\b/;
+if (process.env["GATE_PACKAGE"] === "1" && process.env["GATE_RUNTIME"] === "node")
+  await check("one-effect", () => {
+    // Node writes one file per process that lists every file the process loaded.
+    const coverage = join(scratch, "coverage");
+    const commands = [
+      ["script", "run", "gate", "--user", "--input-json", "{}"],
+      ...(process.env["GATE_READER"] === "absent"
+        ? []
+        : [["docs", "search", "ownership", "--project", "gate", "--limit", "1"]]),
+    ];
+    for (const args of commands) succeed(args, hostile, { NODE_V8_COVERAGE: coverage });
+    const runtimes = readdirSync(coverage).map((name) => {
+      const loaded: unknown = JSON.parse(readFileSync(join(coverage, name), "utf8"));
+      const scripts = record(loaded)["result"];
+      return (Array.isArray(scripts) ? scripts : [])
+        .map((script) => String(record(script)["url"]))
+        .filter((url) => url.startsWith("file:"))
+        .map((url) => fileURLToPath(url))
+        .filter((path) => effectRuntime.test(readFileSync(path, "utf8")));
+    });
+    if (
+      runtimes.some((files) => files.length > 1) ||
+      runtimes.filter((files) => files.length === 1).length < commands.length
+    )
+      throw new Error(`Expected one Effect in each process: ${JSON.stringify(runtimes)}`);
+    return runtimes.flat();
+  });
 
 const failed = results.filter((result) => result.ok === false);
 process.stdout.write(
