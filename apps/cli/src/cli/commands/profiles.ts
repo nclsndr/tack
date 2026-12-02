@@ -1,6 +1,7 @@
 import { Effect, Option } from "effect";
 import { booleanFlag, optionalFlag, optionalStringFlag } from "./flag-utils.ts";
 import { handle } from "./invocation-receiver.ts";
+import { listAlias } from "./list-alias.ts";
 import { applyFlag } from "./operation-contract.ts";
 import { namespaceFrom, projectFlag, userFlag } from "./target-selector.ts";
 import { Argument, Command, Flag } from "effect/cli";
@@ -157,9 +158,20 @@ const applyBundle = Command.make(
 );
 
 /** Authoring and explicit target operations for fixed profiles. */
-export const profileCommand = Command.make("profile").pipe(
-  Command.withSubcommands([apply, save, adopt, exportBundle, inspectBundle, applyBundle]),
+export const profileCommand = Command.make("profile", {}, () =>
+  receive({ _tag: "profile-list" }),
+).pipe(
+  Command.withSubcommands([
+    apply,
+    save,
+    adopt,
+    exportBundle,
+    inspectBundle,
+    applyBundle,
+    listAlias({}, () => receive({ _tag: "profile-list" })),
+  ]),
   Command.withDescription(
-    "Author, copy, inspect and apply fixed profiles; use tack check for validation",
+    "Author, copy, inspect and apply fixed profiles; bare `profile` lists the profiles registered sources publish, with the SOURCE:PROFILE reference apply takes. Use tack check for validation",
   ),
+  Command.withExamples([{ command: "tack profile" }]),
 );

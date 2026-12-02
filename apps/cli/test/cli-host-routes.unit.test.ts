@@ -18,13 +18,14 @@ describe("CLI host routes", () => {
     ["adapter enable", "adapter-enable"],
     ["pick", "pick-list"],
     ["state clean", "state-clean"],
+    ["profile", "profile-list"],
     ["help", "help"],
     ["version", "version"],
   ] as const)("names the invocation of the command name %s", (name, tag) => {
     expect(commandTagOf(name)).toBe(tag);
   });
 
-  it.each(["unknown", "profile", "state"])("names no invocation for %s", (name) => {
+  it.each(["unknown", "state"])("names no invocation for %s", (name) => {
     expect(commandTagOf(name)).toBeUndefined();
   });
 });

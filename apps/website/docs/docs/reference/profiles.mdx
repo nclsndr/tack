@@ -29,6 +29,14 @@ preview. A hand-written profile may still name them: `tack check` warns with
 `profile-builtin-omitted`, and adopt and apply skip those members with a note. A resource with the
 same name in another source stays an ordinary member.
 
+## List the published profiles
+
+`tack profile`, or `tack profile list`, lists the profiles that registered sources publish, with the
+`SOURCE:PROFILE` reference that apply, adopt and export take, the profile file, and the user or
+projects it is applied to. It reads only the `profiles` key of each `tack.yaml` and writes nothing. A
+broken publication is reported as a warning and the run is partial; `tack check` validates the
+profile files. A source whose name another source shares has no reference until the names differ.
+
 ## Apply a profile
 
 `tack profile apply SOURCE:PROFILE --project PROJECT --target-root ROOT` applies a profile; repeat

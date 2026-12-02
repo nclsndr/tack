@@ -2,8 +2,8 @@ import { choiceNamespaceIdentity, type Choice } from "../../domain/choices/choic
 import { AgentAdapterIdSchema } from "../../domain/agents/agent-adapter-schema.ts";
 import type { HumanViewRegistry } from "./human-view.ts";
 import { cell, paragraph, table } from "./text.ts";
-import { addressText, factRows, headingLines, plural } from "./view.ts";
-import { resultView } from "./inspection-support.ts";
+import { addressText, factRows, headingLines, namespaceText, plural } from "./view.ts";
+import { entryLines, indented, resultView } from "./inspection-support.ts";
 import { commandLine } from "../envelope/command-line.ts";
 
 const namespaceTitle = (namespace: Choice["namespace"]) =>
@@ -81,8 +81,49 @@ const adapterListView = resultView<"adapter-list">(
   },
 );
 
-/** Choice and adapter list views. */
+const profileListView = resultView<"profile-list">(({ profiles }, _envelope, style) => {
+  const [first] = profiles;
+  return {
+    scope: plural(profiles.length, "profile"),
+    body: [
+      profiles.length === 0
+        ? paragraph("No registered source publishes a profile.", { width: style.width })
+        : [
+            ...headingLines("Profiles", `${profiles.length} published`, style),
+            ...entryLines(
+              profiles.map((profile) => ({
+                head: [
+                  cell(profile.reference ?? profile.name),
+                  cell(profile.path, style.dim),
+                  cell(
+                    profile.appliedTo.length === 0
+                      ? ""
+                      : `applied to ${profile.appliedTo.map((namespace) => namespaceText(namespace, "label").replace(/^project /, "")).join(", ")}`,
+                  ),
+                ],
+                details:
+                  profile.reference === undefined
+                    ? indented(
+                        `${style.path(profile.source.path)} has no unique source name; give clashing sources distinct names to apply it.`,
+                        2,
+                        style,
+                      )
+                    : [],
+              })),
+              style,
+            ),
+          ],
+    ],
+    hints:
+      first === undefined
+        ? [commandLine("catalog")]
+        : [commandLine("check", `${first.source.path}/${first.path}`)],
+  };
+});
+
+/** Choice, adapter and profile list views. */
 export const listViews = {
   "pick-list": choiceListView,
   "adapter-list": adapterListView,
+  "profile-list": profileListView,
 } satisfies HumanViewRegistry;

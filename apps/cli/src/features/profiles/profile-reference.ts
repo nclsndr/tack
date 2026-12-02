@@ -2,7 +2,22 @@ import { Effect } from "effect";
 import { resolveProfile } from "../../domain/profiles/profile-resolution.ts";
 import { readProfileFile } from "../sources/profile-files.ts";
 import { profilePublications } from "../sources/profile-publications.ts";
+import type { DeclaredSourceInspection } from "../../domain/sources/source-inspection.ts";
 import type { CommandSnapshot } from "../snapshot/command-snapshot.ts";
+
+/**
+ * The one healthy source a `SOURCE:PROFILE` reference names by its label, or `undefined` when no
+ * healthy source or more than one carries that label.
+ */
+export const profileOwner = <Source extends DeclaredSourceInspection>(
+  sources: ReadonlyArray<Source>,
+  sourceName: string | undefined,
+) => {
+  const matches = sources.filter(
+    (source) => source.label === sourceName && source.status === "healthy",
+  );
+  return matches.length === 1 ? matches[0] : undefined;
+};
 
 /** Reads one published profile through registered source identity, without fetching or executing. */
 export const readRegisteredProfile = Effect.fnUntraced(function* (
@@ -11,10 +26,7 @@ export const readRegisteredProfile = Effect.fnUntraced(function* (
 ) {
   const sources = yield* snapshot.sourceInspections;
   const [sourceName, profileName, extra] = reference.split(":");
-  const matches = sources.filter(
-    (source) => source.label === sourceName && source.status === "healthy",
-  );
-  const owner = matches.length === 1 ? matches[0] : undefined;
+  const owner = profileOwner(sources, sourceName);
   if (owner?.status !== "healthy" || profileName === undefined || extra !== undefined)
     return {
       resolved: undefined,

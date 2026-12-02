@@ -56,6 +56,7 @@ import {
   BundleExportPlanSchema,
 } from "../../features/profiles/bundle-export.ts";
 import { BundleInspectionPayloadSchema } from "../../features/profiles/bundle-read.ts";
+import { ProfileListPayloadSchema } from "../../features/profiles/profile-list.ts";
 import {
   ProfileApplyPlanSchema,
   ProfileDeliveryApplicationSchema,
@@ -205,6 +206,7 @@ export const commandDeclarations = {
     path: ["profile", "inspect-bundle"],
     result: BundleInspectionPayloadSchema,
   },
+  "profile-list": { result: ProfileListPayloadSchema },
   "profile-save": { plan: ProfileSavePlanSchema, applied: ProfileSavedSchema },
   "project-add": { applied: ProjectRegistrationPayloadSchema },
   "project-list": { result: ProjectInspectionsPayloadSchema },

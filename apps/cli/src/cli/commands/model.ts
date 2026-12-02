@@ -176,6 +176,7 @@ export type Invocation =
       readonly apply: boolean;
     }
   | { readonly _tag: "profile-inspect-bundle"; readonly file: string }
+  | { readonly _tag: "profile-list" }
   | {
       readonly _tag: "profile-apply-bundle";
       readonly file: string;
