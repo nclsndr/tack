@@ -90,7 +90,7 @@ export const reviewViews = (kit: ViewKit) => {
   /** A question as the page asks it: its number and title, every option, and the person's words. */
   const questionLines = (question: Question, style: ViewStyle) => [
     ...paragraph(
-      `#${question.number} ${oneLine(question.title)}${question.answered === true ? "" : " (not answered)"}${question.changed === true ? " (changed after it was answered)" : ""}`,
+      `#${question.number} ${oneLine(question.title)}${question.answered === true || question.lostPicks !== undefined ? "" : " (not answered)"}${question.changed === true ? " (changed after it was answered)" : ""}`,
       { width: style.width, indent: 2 },
     ),
     ...question.options.flatMap((option) =>
@@ -98,6 +98,12 @@ export const reviewViews = (kit: ViewKit) => {
         `[${option.selected === true ? "x" : " "}] ${option.letter}. ${oneLine(option.label)}${option.recommended === true ? " (recommended)" : ""}`,
         { width: style.width, indent: 5 },
       ),
+    ),
+    ...(question.lostPicks ?? []).flatMap(({ value, label }) =>
+      paragraph(`[x] ${oneLine(label ?? value)} (no longer offered)`, {
+        width: style.width,
+        indent: 5,
+      }),
     ),
     ...words(question.comment, 5, style),
   ];
@@ -126,6 +132,7 @@ export const reviewViews = (kit: ViewKit) => {
             "docs-review-wait",
             "--project",
             delivery.project,
+            ...(delivery.cwd === undefined ? [] : ["--cwd", delivery.cwd]),
             ...(delivery.page === undefined ? [] : ["--page", delivery.page]),
             ...(delivery.timeout === undefined ? [] : ["--timeout", `${delivery.timeout}`]),
           ),

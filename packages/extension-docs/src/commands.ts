@@ -264,6 +264,7 @@ export const docsCommands = (kit: ViewKit) => {
                 status: Option.isSome(batch) ? "received" : "timed-out",
                 project,
                 ...(input.page === undefined ? {} : { page: input.page }),
+                ...(input.cwd === undefined ? {} : { cwd: input.cwd }),
                 ...(input.timeoutSeconds === undefined ? {} : { timeout: input.timeoutSeconds }),
                 ...(Option.isSome(batch) ? { batch: batch.value } : {}),
               },

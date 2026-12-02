@@ -17,8 +17,10 @@ import {
   Schema,
   Stream,
 } from "effect";
+import type { ReaderProjectInput } from "@tackup/reader/search-core";
 import { DocsError } from "../docs-error.ts";
 import { type DocsSelector, resolveProjectDocs } from "../docs-selection.ts";
+import { ReaderCorpus } from "../services/reader-corpus.ts";
 import { posixPath } from "./posix-path.ts";
 
 /**
@@ -58,41 +60,41 @@ const isRunning = (processId: number) =>
     }
   });
 
+/** Every page of the project's docs, also one that cannot be read right now. */
+const pagesOf = Effect.fnUntraced(function* (input: ReaderProjectInput) {
+  const { documents, issues } = yield* (yield* ReaderCorpus).loadProject(input);
+  return [...documents, ...issues].flatMap(({ path }) => (path === undefined ? [] : [path]));
+});
+
 /**
- * The page a wait names, as the path its reviews carry. A path that leads to a file, also through a
- * mount, is that file. Anything else is the end of one page's path, among the project's docs and the
- * pages with a pending review; a name for none or for several pages is refused.
+ * The page a wait names, as the path its reviews carry, among `pages`: the project's docs and the
+ * pages with a pending review. It is a page's file, also through a mount, or the end of one page's
+ * path; a name for none or for several pages is refused.
  */
 const pageNamed = Effect.fnUntraced(function* (
   named: string,
   cwd: string,
-  reviewed: ReadonlyArray<string>,
-  folders: ReadonlyArray<string>,
+  pages: ReadonlyArray<string>,
 ) {
   const fileSystem = yield* FileSystem.FileSystem;
   const full = posixPath.resolve(cwd, named);
-  const file = yield* fileSystem.realPath(full).pipe(Effect.option);
-  if (named !== "" && Option.isSome(file) === true) return file.value;
+  const file = yield* fileSystem.realPath(full).pipe(Effect.orElseSucceed(() => full));
   const suffix = `/${named.replace(/^(?:\.\/)+/, "")}`;
-  const documents = yield* Effect.forEach(folders, (folder) =>
-    fileSystem.readDirectory(folder, { recursive: true }).pipe(
-      Effect.map((names) => names.map((name) => posixPath.join(folder, name))),
-      Effect.orElseSucceed((): ReadonlyArray<string> => []),
-    ),
-  );
-  const pages = [...new Set([...reviewed, ...documents.flat()])].filter(
-    (page) =>
-      named !== "" &&
-      (page === full || (posixPath.isAbsolute(named) === false && page.endsWith(suffix))),
-  );
-  const [page] = pages;
-  if (page !== undefined && pages.length === 1) return page;
+  const exact = pages.filter((page) => page === full || page === file);
+  const found =
+    named === ""
+      ? []
+      : exact.length > 0 || posixPath.isAbsolute(named) === true
+        ? exact
+        : pages.filter((page) => page.endsWith(suffix));
+  const [page] = found;
+  if (page !== undefined && found.length === 1) return page;
   return yield* new DocsError({
     code: "docs-review-page",
     message:
       page === undefined
         ? `No page of this project is named "${named}". Name the page's file.`
-        : `"${named}" names ${pages.length} pages. Name one by its file: ${pages.toSorted().join(", ")}.`,
+        : `"${named}" names ${found.length} pages. Name one by its file: ${found.toSorted().join(", ")}.`,
   });
 });
 
@@ -109,7 +111,8 @@ export const waitForReview = Effect.fn("docs.waitForReview")(
   function* (state: StateHandle, request: ReviewWaitRequest) {
     const fileSystem = yield* FileSystem.FileSystem;
     const host = yield* DocsHost;
-    const { project, resources } = yield* resolveProjectDocs(state, request);
+    const input = yield* resolveProjectDocs(state, request);
+    const { project } = input;
     const directory = reviewDirectory(yield* host.stateDirectory(state), project.name);
     const pending = posixPath.join(directory, "pending");
     const claimed = posixPath.join(directory, "claimed");
@@ -198,14 +201,14 @@ export const waitForReview = Effect.fn("docs.waitForReview")(
     const page =
       named === undefined
         ? undefined
-        : yield* pageNamed(
-            named,
-            request.cwd ?? ".",
-            (yield* Effect.forEach(yield* pendingNames, read)).flatMap((batch) =>
-              Option.isSome(batch) === true ? [batch.value.page.path] : [],
-            ),
-            resources.map((resource) => resource.directoryPath),
-          );
+        : yield* pageNamed(named, request.cwd ?? ".", [
+            ...new Set([
+              ...(yield* Effect.forEach(yield* pendingNames, read)).flatMap((batch) =>
+                Option.isSome(batch) === true ? [batch.value.page.path] : [],
+              ),
+              ...(yield* pagesOf(input)),
+            ]),
+          ]);
     const wanted = (batch: ReviewBatch) =>
       batch.project.name === project.name && (page === undefined || batch.page.path === page);
 

@@ -183,6 +183,16 @@ describe("the docs review wait view", () => {
               comment: "yes",
               changed: true,
             },
+            {
+              number: "2",
+              id: "agents",
+              title: "Which?",
+              multiple: true,
+              options: [],
+              answered: false,
+              comment: "",
+              lostPicks: [{ value: "cursor", label: "Cursor" }, { value: "pi" }],
+            },
           ],
           lostAnswers: [
             { id: "name", title: "Its name?", selected: ["a", "b"], comment: "review wait" },
@@ -191,6 +201,9 @@ describe("the docs review wait view", () => {
       ),
     );
     expect(text).toContain("  #1 Delete it? (changed after it was answered)\n     > yes\n");
+    expect(text).toContain(
+      "  #2 Which?\n     [x] Cursor (no longer offered)\n     [x] pi (no longer offered)\n",
+    );
     expect(text).toContain(
       "Answers to questions no longer on the page (1)\n  Its name? [a] [b]\n     > review wait\n",
     );
@@ -204,7 +217,7 @@ describe("the docs review wait view", () => {
   });
 
   it("says a timed-out wait loses nothing, and gives the same wait again", () => {
-    const timedOut = (page?: string, timeout?: number) =>
+    const timedOut = (page?: string, timeout?: number, cwd?: string) =>
       view(
         createPublicEnvelope(
           "docs review wait",
@@ -213,13 +226,14 @@ describe("the docs review wait view", () => {
             project: "demo",
             ...(page === undefined ? {} : { page }),
             ...(timeout === undefined ? {} : { timeout }),
+            ...(cwd === undefined ? {} : { cwd }),
           }),
         ),
       );
     expect(timedOut()).toContain("a review sent meanwhile is kept");
     expect(timedOut().trimEnd().endsWith("tack docs review wait --project demo")).toBe(true);
-    expect(timedOut("docs/plan.mdx", 540)).toContain(
-      "tack docs review wait --project demo --page docs/plan.mdx --timeout 540",
+    expect(timedOut("docs/plan.mdx", 540, "/Users/ada/app")).toContain(
+      "tack docs review wait --project demo --cwd /Users/ada/app --page docs/plan.mdx --timeout 540",
     );
   });
 });

@@ -17,7 +17,7 @@ import { describe, expect, it } from "@effect/vitest";
 import { Effect, Exit, Fiber, FileSystem, PlatformError, Stream } from "effect";
 import { withDocsWorld } from "#test/support/docs-world.ts";
 import { decodeEnvelope } from "#test/support/envelope.ts";
-import { faultyFileSystem, platformTestError } from "#test/support/faults.ts";
+import { faultyFileSystem } from "#test/support/faults.ts";
 import { runHost } from "#test/support/host-runner.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { reviewBatch, savePending } from "#test/support/review-fixture.ts";
@@ -325,28 +325,6 @@ describe("tack docs review wait", () => {
     }).pipe(Effect.scoped, Effect.provide(LiveTestLayer)),
   );
 
-  it.live("takes only the page whose file is named, not another that ends the same", () =>
-    Effect.gen(function* () {
-      const { root, reviews, wait } = yield* reviewWorld;
-      const docs = join(root, "source", "docs");
-      const archived = reviewBatch({
-        page: { path: join(docs, "archive", "plan.mdx"), title: "Old", route: "/old" },
-      });
-      yield* Effect.promise(async () => {
-        await mkdir(join(docs, "archive"), { recursive: true });
-        await writeFile(join(docs, "plan.mdx"), "# Plan\n");
-        await writeFile(join(docs, "archive", "plan.mdx"), "# Old\n");
-        await savePending(reviews, archived);
-      });
-      const named = yield* wait("--page", join(docs, "plan.mdx"), "--timeout", "1");
-      expect(named.envelope).toMatchObject({ applied: { status: "timed-out", timeout: 1 } });
-      // A relative page is read from the folder the command is for.
-      const relative = yield* wait("--cwd", docs, "--page", "plan.mdx", "--timeout", "1");
-      expect(relative.envelope).toMatchObject({ applied: { status: "timed-out" } });
-      expect(yield* names(join(reviews, "pending"))).toEqual([`${archived.id}.json`]);
-    }).pipe(Effect.scoped, Effect.provide(LiveTestLayer)),
-  );
-
   it.live.each([
     ["no page", "gone.mdx", 'No page of this project is named "gone.mdx"'],
     ["no page by an absolute path", "/Users/ada/gone.mdx", "No page of this project is named"],
@@ -391,7 +369,7 @@ describe("tack docs review wait", () => {
               git: unusedGit,
             });
           yield* run("docs", "attach", "handbook", "--project", "demo");
-          const wait = (page: string) =>
+          const wait = (page: string, ...flags: ReadonlyArray<string>) =>
             run(
               "docs",
               "review",
@@ -402,6 +380,7 @@ describe("tack docs review wait", () => {
               page,
               "--timeout",
               "1",
+              ...flags,
             ).pipe(Effect.map(({ stdout }) => decodeEnvelope(stdout)));
           expect(yield* wait("knowledge/hello.md")).toMatchObject({
             applied: { status: "timed-out" },
@@ -409,17 +388,57 @@ describe("tack docs review wait", () => {
           expect(yield* wait("missing.md")).toMatchObject({
             diagnostics: [{ code: "docs-review-page" }],
           });
-          const unlisted = yield* faultyFileSystem({
-            readDirectory: (path) =>
-              path === join(source, "knowledge")
-                ? platformTestError("readDirectory", path)
-                : undefined,
+          // A page named by its file is that page, not another whose path ends the same.
+          const knowledge = join(source, "knowledge");
+          const reviews = join(root, "state", "extensions", "docs", "reviews", "demo");
+          const archived = reviewBatch({
+            page: { path: join(knowledge, "archive", "hello.md"), title: "Old", route: "/old" },
           });
-          expect(
-            yield* wait("knowledge/hello.md").pipe(
-              Effect.provideService(FileSystem.FileSystem, unlisted),
-            ),
-          ).toMatchObject({ diagnostics: [{ code: "docs-review-page" }] });
+          yield* Effect.promise(async () => {
+            await mkdir(join(knowledge, "archive"));
+            await writeFile(archived.page.path, "# Old\n");
+            await savePending(reviews, archived);
+          });
+          for (const answer of [
+            yield* wait(join(knowledge, "hello.md")),
+            yield* wait("hello.md", "--cwd", knowledge),
+          ])
+            expect(answer).toMatchObject({ applied: { status: "timed-out", timeout: 1 } });
+          expect(yield* wait("hello.md")).toMatchObject({
+            diagnostics: [
+              { code: "docs-review-page", message: expect.stringContaining("2 pages") },
+            ],
+          });
+          expect(yield* names(join(reviews, "pending"))).toEqual([`${archived.id}.json`]);
+          yield* Effect.promise(() => rm(join(knowledge, "archive"), { recursive: true }));
+          yield* Effect.promise(() => rm(join(reviews, "pending"), { recursive: true }));
+          // A file of the project that is not one of its pages is no page, and neither is a folder.
+          yield* Effect.promise(async () => {
+            await writeFile(join(root, "project-a", "README.md"), "# Mine\n");
+            await writeFile(join(root, "project-a", "hello.md"), "# Not the page\n");
+            await writeFile(join(source, "knowledge", "broken.md"), "---\ntitle: [\n---\n");
+          });
+          const from = join(root, "project-a");
+          for (const page of ["README.md", "knowledge", join(from, "README.md"), source])
+            expect(yield* wait(page, "--cwd", from)).toMatchObject({
+              diagnostics: [{ code: "docs-review-page" }],
+            });
+          // The end of a page's path names it, whatever else is called so here.
+          expect(yield* wait("hello.md", "--cwd", from)).toMatchObject({
+            applied: { status: "timed-out", cwd: from },
+            next: [
+              `tack docs review wait --project demo --cwd ${from} --page hello.md --timeout 1`,
+            ],
+          });
+          // A page that cannot be read right now is still the page its agent waits for.
+          expect(yield* wait("knowledge/broken.md")).toMatchObject({
+            applied: { status: "timed-out" },
+          });
+          // Docs that are gone hold no page.
+          yield* Effect.promise(() => rm(knowledge, { recursive: true }));
+          expect(yield* wait("knowledge/hello.md")).toMatchObject({
+            diagnostics: [{ code: "docs-review-page" }],
+          });
         }),
       ).pipe(Effect.scoped, Effect.provide(LiveTestLayer)),
   );

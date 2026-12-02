@@ -76,9 +76,13 @@ const ReviewQuestionSchema = Schema.Struct({
       selected: Schema.Boolean,
     }),
   ),
-  /** Whether the reader picked an option or wrote a comment. */
+  /** Whether the reader picked an option the page still offers, or wrote a comment. */
   answered: Schema.Boolean,
   comment: Schema.String,
+  /** What the reader picked that the page no longer offers, with its label when it was picked. */
+  lostPicks: Schema.optionalKey(
+    Schema.Array(Schema.Struct({ value: Schema.String, label: Schema.optionalKey(Schema.String) })),
+  ),
   /** Set when the question changed after the reader answered it: ask again before acting on it. */
   changed: Schema.optionalKey(Schema.Literal(true)),
 });
@@ -139,6 +143,8 @@ export const ReviewDeliverySchema = Schema.Struct({
   project: Schema.String,
   /** The page the wait was for, as it was named; absent, any page of the project. */
   page: Schema.optionalKey(Schema.String),
+  /** The folder the wait was given with `--cwd`, which a relative page is read from. */
+  cwd: Schema.optionalKey(Schema.String),
   /** The seconds the wait was given; absent, it had no deadline. */
   timeout: Schema.optionalKey(Schema.Int),
   batch: Schema.optionalKey(ReviewBatchSchema),
