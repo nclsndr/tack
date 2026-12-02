@@ -30,14 +30,21 @@ process.stderr.write("engine diagnostic\n");
 
 const handlers = ReaderEngineRpcs.toLayer({
   Diagnostics: () => Stream.make("engine log line"),
-  Start: ({ port, theme }) => {
+  Reviews: () =>
+    Stream.make({
+      batch: "20261202T002655Z-abcdef",
+      page: "/Users/ada/plan.mdx",
+      comments: 2,
+      answers: 1,
+    }),
+  Start: ({ port, theme, reviews }) => {
     switch (script.start) {
       case "ready": {
         const exitAfter = script.exitAfterReady;
         if (exitAfter !== undefined)
           setTimeout(() => process.exit(exitAfter.code), exitAfter.after);
         return Effect.succeed({
-          url: `http://127.0.0.1:${port}/?theme=${encodeURIComponent(theme)}`,
+          url: `http://127.0.0.1:${port}/?theme=${encodeURIComponent(theme)}${reviews === undefined ? "" : `&reviews=${encodeURIComponent(reviews)}`}`,
         });
       }
       case "exit":

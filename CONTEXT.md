@@ -554,6 +554,13 @@ directory. One `docs serve` session holds it at a time and keeps its compiled pa
 launch; a second session on the same root starts from a private, cold cache instead.
 _Avoid_: theme (the files one session generates there and removes when it stops), project cache
 
+**Review batch**:
+What a reader sends from one page to the agent that wrote it, in one go: comments anchored to the
+page's authored source, answers to the page's questions and a note. The reader saves it as one JSON
+file in `reviews/<project>/pending/` in the state directory; it moves to `received/` once an agent
+receives it, and a received batch is removed after 30 days.
+_Avoid_: feedback file, annotation, comment thread
+
 ### Script execution
 
 **Tack script**:

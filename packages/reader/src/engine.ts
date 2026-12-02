@@ -12,7 +12,7 @@ import { randomUUID } from "node:crypto";
 import { dev } from "@rspress/core";
 import type { PostCSSLoaderOptions, RsbuildPluginAPI } from "@rsbuild/core";
 import tailwindcss from "@tailwindcss/postcss";
-import { ReaderEngineRpcs, ReaderEngineStartError } from "@tackup/definitions";
+import { ReaderEngineRpcs, ReaderEngineStartError, type ReviewSaved } from "@tackup/definitions";
 import { Cause, Effect, Exit, Latch, Layer, PubSub, Queue, Schema, Scope, Stream } from "effect";
 import { RpcServer } from "effect/rpc";
 import { engineRunnerPlatform } from "./engine-channel.ts";
@@ -105,7 +105,7 @@ const portFor = (requested: number) =>
 
 /**
  * One served project: the dev server and the corpus it serves, rebuilt by `restart`. `log` writes
- * one of the engine's own log lines.
+ * one of the engine's own log lines, and `reviewed` reports each review batch the reader saved.
  */
 function startSite(
   options: {
@@ -113,15 +113,36 @@ function startSite(
     readonly theme: string;
     readonly buildCache: string;
     readonly version?: string;
+    readonly reviews?: string;
   },
   url: string,
   port: number,
   log: (line: string) => void,
+  reviewed: (saved: ReviewSaved) => void,
 ) {
   const token = randomUUID();
   const theme = options.theme;
   const checkout = () => readCheckout(options.input.project.root);
-  const routes = readerRoutes({ token, load: () => loadProjectCorpus(options.input), checkout });
+  const routes = readerRoutes({
+    token,
+    load: () => loadProjectCorpus(options.input),
+    checkout,
+    ...(options.reviews === undefined
+      ? {}
+      : {
+          reviews: {
+            directory: options.reviews,
+            project: options.input.project,
+            saved: (batch) =>
+              reviewed({
+                batch: batch.id,
+                page: batch.page.path,
+                comments: batch.comments.length,
+                answers: batch.answers.length,
+              }),
+          },
+        }),
+  });
   const engineOptions = { host: "127.0.0.1", port, strictPort: true, printUrls: false };
   let server: Awaited<ReturnType<typeof dev>> | undefined;
   let documents: ReaderDocument[] = [];
@@ -443,15 +464,19 @@ const handlers = ReaderEngineRpcs.toLayer(
     const log = (line: string) => {
       PubSub.publishUnsafe(diagnostics, line);
     };
+    const reviews = yield* PubSub.unbounded<ReviewSaved>({ replay: 64 });
     return {
       Diagnostics: () => Stream.fromPubSub(diagnostics),
+      Reviews: () => Stream.fromPubSub(reviews),
       Start: (request) =>
         Effect.gen(function* () {
           const port = yield* portFor(request.port).pipe(
             Effect.mapError((error) => startError(error, request.port, log)),
           );
           const url = `http://127.0.0.1:${port}`;
-          const site = startSite(request, url, port, log);
+          const site = startSite(request, url, port, log, (saved) => {
+            PubSub.publishUnsafe(reviews, saved);
+          });
           // The site lives until the engine ends, beyond this request; a failed start closes it.
           const scope = yield* Scope.fork(engineScope);
           const changes = yield* Queue.unbounded<string>();

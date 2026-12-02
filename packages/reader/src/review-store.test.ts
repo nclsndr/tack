@@ -1,0 +1,331 @@
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { ReviewBatchSchema } from "@tackup/definitions";
+import { Schema } from "effect";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { saveReviewBatch } from "./review-store.ts";
+import { analyzeDocument } from "./source.ts";
+import type { ReaderDocument } from "./types.ts";
+
+const path = "/Users/ada/plans/docs/plan.mdx";
+const project = { name: "demo", root: "/Users/ada/app" };
+const now = new Date("2026-12-02T00:26:55.123Z");
+
+const original = [
+  "# Plan",
+  "",
+  "The agent may start waiting before or after the person sends.",
+  "",
+  "Nothing leaves the machine.",
+  "",
+  '<Question id="storage" title="Where should batches live?">',
+  '  <Option value="state" recommended>In the state directory</Option>',
+  '  <Option value="page">Beside the page</Option>',
+  "</Question>",
+  "",
+  '<Question id="name" title="What should it be called?" />',
+].join("\n");
+
+const page = (text: string): ReaderDocument => analyzeDocument(path, text, { requireTitle: false });
+
+/** The block of `document` whose readable text contains `words`. */
+const blockOf = (document: ReaderDocument, words: string) => {
+  const found = document.blocks.find((block) => block.readable.includes(words));
+  if (found === undefined) throw new Error(`No block holds "${words}".`);
+  return { id: found.id, version: found.version };
+};
+
+let directory: string;
+
+beforeEach(async () => {
+  directory = await mkdtemp(join(tmpdir(), "tack-reviews-"));
+});
+
+afterEach(async () => {
+  await rm(directory, { recursive: true, force: true });
+});
+
+const request = (overrides: Record<string, unknown> = {}) => ({
+  page: path,
+  url: "http://127.0.0.1:4173/plan",
+  comments: [],
+  answers: [],
+  note: "",
+  ...overrides,
+});
+
+describe("saveReviewBatch", () => {
+  it("writes one private batch file, with answers named by the page's own questions", async () => {
+    const document = {
+      ...page(original),
+      resource: { sourceRegistrationId: "plans-1", name: "plans", sourcePath: "/Users/ada/plans" },
+    };
+    const batch = await saveReviewBatch(
+      directory,
+      project,
+      [document],
+      request({
+        answers: [
+          { question: "storage", selected: ["state", "elsewhere"], comment: "  Keep it local. " },
+          { question: "name", selected: [], comment: "   " },
+          { question: "undeclared", selected: ["x"], comment: "dropped" },
+        ],
+        note: "  Good direction.  ",
+      }),
+      now,
+    );
+
+    expect(batch).toMatchObject({
+      kind: "docs-review-batch",
+      version: 1,
+      id: expect.stringMatching(/^20261202T002655Z-[0-9a-f]{6}$/),
+      submittedAt: "2026-12-02T00:26:55.123Z",
+      url: "http://127.0.0.1:4173/plan",
+      project,
+      page: {
+        path,
+        title: "Plan",
+        route: "/plan",
+        resource: { sourceRegistrationId: "plans-1", name: "plans" },
+      },
+      comments: [],
+      answers: [
+        {
+          question: "storage",
+          title: "Where should batches live?",
+          selected: [{ value: "state", label: "In the state directory" }],
+          comment: "Keep it local.",
+        },
+      ],
+      unanswered: [{ question: "name", title: "What should it be called?" }],
+      note: "Good direction.",
+    });
+    const file = join(directory, "pending", `${batch.id}.json`);
+    expect(
+      Schema.decodeUnknownSync(Schema.fromJsonString(ReviewBatchSchema))(
+        await readFile(file, "utf8"),
+      ),
+    ).toEqual(batch);
+    expect((await stat(file)).mode & 0o777).toBe(0o600);
+    expect((await stat(join(directory, "pending"))).mode & 0o777).toBe(0o700);
+    expect(await readdir(join(directory, "pending"))).toEqual([`${batch.id}.json`]);
+  });
+
+  it("leaves the note out when the reader wrote none", async () => {
+    const batch = await saveReviewBatch(
+      directory,
+      project,
+      [page(original)],
+      request({ answers: [{ question: "name", selected: [], comment: "review wait" }] }),
+      now,
+    );
+    expect("note" in batch).toBe(false);
+  });
+
+  it.each([
+    {
+      status: "current",
+      edited: original,
+      words: "The agent may start",
+      lines: [3, 3],
+    },
+    {
+      status: "moved",
+      edited: original.replace("# Plan\n", "# Plan\n\nA new paragraph above.\n"),
+      words: "The agent may start",
+      lines: [5, 5],
+    },
+    {
+      status: "edited",
+      edited: original.replace("after the person sends", "after a person sends"),
+      words: "The agent may start",
+      lines: [3, 3],
+    },
+    {
+      status: "stale",
+      edited: original.replace("The agent may start waiting before or", "Either side may start"),
+      words: "The agent may start",
+      lines: undefined,
+    },
+  ])(
+    "anchors a comment as $status against the page as it is now",
+    async ({ status, edited, lines }) => {
+      const drafted = blockOf(page(original), "The agent may start");
+      const batch = await saveReviewBatch(
+        directory,
+        project,
+        [page(edited)],
+        request({
+          comments: [
+            {
+              id: "c1",
+              target: "text",
+              body: "Say how long a batch is kept.",
+              block: drafted,
+              quote: { exact: "may start waiting", prefix: "The agent ", suffix: " before" },
+            },
+          ],
+        }),
+        now,
+      );
+      const [comment] = batch.comments;
+      expect(comment?.anchor.status).toBe(status);
+      expect(comment?.anchor.quote?.exact).toBe("may start waiting");
+      expect(
+        comment?.anchor.source === undefined
+          ? undefined
+          : [comment.anchor.source.startLine, comment.anchor.source.endLine],
+      ).toEqual(lines);
+      expect(comment?.anchor.block.id).toBe(
+        lines === undefined ? drafted.id : `${path}:${lines[0]}:${lines[1]}`,
+      );
+    },
+  );
+
+  it.each([
+    ["first", ["Ship it on Monday, said the agent.", "Ship it on Monday, said the lead."], 3],
+    ["last", ["Ship it on Monday, said the lead.", "Ship it on Monday, said the agent."], 5],
+  ])(
+    "finds an edited quote in the block whose context matches best, %s on the page",
+    async (_, sentences, line) => {
+      const text = ["# Plan", "", sentences[0], "", sentences[1]].join("\n");
+      const drafted = blockOf(page(text), "said the agent");
+      const batch = await saveReviewBatch(
+        directory,
+        project,
+        [page(text.replace("said the agent", "said the agent today"))],
+        request({
+          comments: [
+            {
+              id: "c1",
+              target: "text",
+              body: "Which Monday?",
+              block: drafted,
+              quote: { exact: "Ship it on Monday", prefix: "", suffix: ", said the agent" },
+            },
+          ],
+        }),
+        now,
+      );
+      expect(batch.comments[0]?.anchor).toMatchObject({
+        status: "edited",
+        source: { startLine: line, endLine: line },
+      });
+    },
+  );
+
+  it("keeps a stale comment without a quote on the block the reader saw, without source", async () => {
+    const drafted = { id: `${path}:3:3`, version: "gone" };
+    const batch = await saveReviewBatch(
+      directory,
+      project,
+      [page(original)],
+      request({
+        comments: [
+          {
+            id: "f1",
+            target: "figure",
+            body: "This figure is gone.",
+            block: drafted,
+            figure: { id: "flow", state: {} },
+          },
+        ],
+      }),
+      now,
+    );
+    expect(batch.comments[0]).toEqual({
+      id: "f1",
+      target: "figure",
+      body: "This figure is gone.",
+      anchor: { status: "stale", block: drafted },
+      figure: { id: "flow", state: {} },
+    });
+  });
+
+  it("gives a figure comment the figure's id, caption, state and authored source", async () => {
+    const text = [
+      "# Plan",
+      "",
+      '<System id="flow" title="A batch reaches the agent through a file" nodes={[]} />',
+    ].join("\n");
+    const document = page(text);
+    const batch = await saveReviewBatch(
+      directory,
+      project,
+      [document],
+      request({
+        comments: [
+          {
+            id: "f1",
+            target: "figure",
+            body: "Record who received a batch.",
+            block: blockOf(document, "A batch reaches the agent"),
+            figure: {
+              id: "flow",
+              title: "A batch reaches the agent through a file",
+              state: { pinned: "store" },
+            },
+          },
+        ],
+      }),
+      now,
+    );
+    expect(batch.comments).toEqual([
+      {
+        id: "f1",
+        target: "figure",
+        body: "Record who received a batch.",
+        anchor: {
+          status: "current",
+          block: { ...blockOf(document, "A batch reaches the agent"), kind: "mdxJsxFlowElement" },
+          source: { path, startLine: 3, endLine: 3 },
+        },
+        figure: {
+          id: "flow",
+          title: "A batch reaches the agent through a file",
+          state: { pinned: "store" },
+          source:
+            '<System id="flow" title="A batch reaches the agent through a file" nodes={[]} />',
+        },
+      },
+    ]);
+  });
+
+  it.each([
+    {
+      refusal: "a page that is not in the project",
+      body: request({ page: "/Users/ada/plans/docs/gone.mdx" }),
+      message: "This page is no longer in the project's docs. Reload the reader, then send again.",
+    },
+    {
+      refusal: "a comment without words",
+      body: request({
+        comments: [{ id: "c1", target: "block", body: "   ", block: { id: "a", version: "b" } }],
+      }),
+      message: "The review is not valid",
+    },
+    {
+      refusal: "a review with nothing in it",
+      body: request({ answers: [{ question: "name", selected: [], comment: "" }] }),
+      message: "The review is empty: add a comment, an answer or a note, then send again.",
+    },
+  ])("refuses $refusal and writes nothing", async ({ body, message }) => {
+    await expect(saveReviewBatch(directory, project, [page(original)], body, now)).rejects.toThrow(
+      message,
+    );
+    expect(await readdir(directory)).toEqual([]);
+  });
+
+  it("removes received batches older than 30 days, and keeps pending ones", async () => {
+    await mkdir(join(directory, "received"), { recursive: true });
+    await mkdir(join(directory, "pending"), { recursive: true });
+    const old = "20261101T000000Z-aaaaaa.json";
+    const recent = "20261103T000000Z-bbbbbb.json";
+    for (const name of [old, recent]) await writeFile(join(directory, "received", name), "{}");
+    await writeFile(join(directory, "pending", old), "{}");
+    await saveReviewBatch(directory, project, [page(original)], request({ note: "Hi" }), now);
+    expect(await readdir(join(directory, "received"))).toEqual([recent]);
+    expect(await readdir(join(directory, "pending"))).toContain(old);
+  });
+});

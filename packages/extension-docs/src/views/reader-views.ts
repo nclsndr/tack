@@ -6,6 +6,7 @@ import {
   type ExtensionView,
   type FactRow,
   maximumSearchLimit,
+  type ReviewSaved,
   type ViewKit,
   type ViewStyle,
 } from "@tackup/definitions";
@@ -51,6 +52,10 @@ export const readerViews = (kit: ViewKit) => {
       ],
     });
   };
+
+  /** The line `tack docs serve` writes on stderr once the reader saved a review. */
+  const reviewSavedLine = (saved: ReviewSaved) =>
+    `Review ${saved.batch} saved for ${saved.page}: ${plural(saved.comments, "comment")}, ${plural(saved.answers, "answer")}.\n`;
 
   const resourceText = (resource: DocsResourceReference, style: ViewStyle) =>
     style.reference({
@@ -190,5 +195,5 @@ export const readerViews = (kit: ViewKit) => {
         : [search.setup?.next ?? commandLine("docs-list", "--project", search.project.name)],
     });
   };
-  return { readerView, readerSearchView };
+  return { readerView, readerSearchView, reviewSavedLine };
 };

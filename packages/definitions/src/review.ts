@@ -1,0 +1,108 @@
+import { Schema } from "effect";
+
+/** Lines of a saved, authored file. Lines are one-based and inclusive. */
+const ReviewSourceSchema = Schema.Struct({
+  path: Schema.String,
+  startLine: Schema.Int,
+  endLine: Schema.Int,
+});
+
+/** A W3C-style text quote: the words, with a little context on each side to tell copies apart. */
+export const ReviewQuoteSchema = Schema.Struct({
+  exact: Schema.String.check(Schema.isMinLength(1)),
+  prefix: Schema.String,
+  suffix: Schema.String,
+});
+
+/**
+ * Where a comment's anchor stands in the source as it is now: `current` when its block is on the
+ * same lines with the same text, `moved` when the same text sits on other lines, `edited` when the
+ * block changed but its quote is still found in a block, `stale` when neither holds. A stale
+ * comment keeps its quote, which the agent can look for in the file.
+ */
+const ReviewAnchorStatusSchema = Schema.Literals(["current", "moved", "edited", "stale"]);
+
+/** One comment of a batch: what the reader wrote, and where on the page. */
+const ReviewCommentSchema = Schema.Struct({
+  id: Schema.String,
+  /** A selected passage, a whole block, or a figure. */
+  target: Schema.Literals(["text", "block", "figure"]),
+  body: Schema.String,
+  anchor: Schema.Struct({
+    status: ReviewAnchorStatusSchema,
+    /** The block the reader saw: its id and content hash, and its kind once it is found again. */
+    block: Schema.Struct({
+      id: Schema.String,
+      version: Schema.String,
+      kind: Schema.optionalKey(Schema.String),
+    }),
+    /** The block's lines in the file as it is now; absent when the anchor is stale. */
+    source: Schema.optionalKey(ReviewSourceSchema),
+    quote: Schema.optionalKey(ReviewQuoteSchema),
+  }),
+  /**
+   * The figure a comment is on: its `id`, its caption, the state the reader left it in (a pinned
+   * node, a case), and the authored source of its block as it is now.
+   */
+  figure: Schema.optionalKey(
+    Schema.Struct({
+      id: Schema.optionalKey(Schema.String),
+      title: Schema.optionalKey(Schema.String),
+      state: Schema.Record(Schema.String, Schema.Json),
+      source: Schema.optionalKey(Schema.String),
+    }),
+  ),
+});
+
+/** A question of the page, by the `id` and `title` the page declares. */
+const ReviewQuestionSchema = Schema.Struct({ question: Schema.String, title: Schema.String });
+
+/**
+ * One review a reader sent from a page to the agent that wrote it: comments anchored to the
+ * authored source, answers to the page's questions, and a note. The reader writes it as one JSON
+ * file in Tack's state directory; `tack docs review wait` hands it to the agent.
+ */
+export const ReviewBatchSchema = Schema.Struct({
+  kind: Schema.Literal("docs-review-batch"),
+  version: Schema.Literal(1),
+  /** Sortable and unique: the time it was sent, then random hex digits. */
+  id: Schema.String,
+  submittedAt: Schema.String,
+  /** The reader URL of the page. */
+  url: Schema.String,
+  project: Schema.Struct({ name: Schema.String, root: Schema.String }),
+  page: Schema.Struct({
+    path: Schema.String,
+    title: Schema.String,
+    route: Schema.String,
+    resource: Schema.optionalKey(
+      Schema.Struct({ sourceRegistrationId: Schema.String, name: Schema.String }),
+    ),
+  }),
+  comments: Schema.Array(ReviewCommentSchema),
+  /** The answered questions, in page order, each option by its value and label. */
+  answers: Schema.Array(
+    Schema.Struct({
+      ...ReviewQuestionSchema.fields,
+      selected: Schema.Array(Schema.Struct({ value: Schema.String, label: Schema.String })),
+      comment: Schema.String,
+    }),
+  ),
+  /** The page's questions the reader left unanswered, in page order. */
+  unanswered: Schema.Array(ReviewQuestionSchema),
+  note: Schema.optionalKey(Schema.String),
+});
+
+/** One review batch, as the reader writes it and the agent receives it. */
+export type ReviewBatch = typeof ReviewBatchSchema.Type;
+
+/** What the reader engine reports once it saved a batch, so `tack docs serve` can say so. */
+export const ReviewSavedSchema = Schema.Struct({
+  batch: Schema.String,
+  page: Schema.String,
+  comments: Schema.Int,
+  answers: Schema.Int,
+});
+
+/** One saved review, as the engine reports it. */
+export type ReviewSaved = typeof ReviewSavedSchema.Type;

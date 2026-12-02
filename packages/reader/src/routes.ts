@@ -1,10 +1,14 @@
 import { createHash } from "node:crypto";
 import { Schema } from "effect";
+import type { ReviewBatch } from "@tackup/definitions";
 import { copyFromCorpus, corpusRevision, editorUrl } from "./api.ts";
+import { saveReviewBatch } from "./review-store.ts";
 import type { ReaderCheckout, ReaderProjectCorpus } from "./types.ts";
 
 /** The largest reader action body the server reads before refusing the request. */
-const requestLimit = 1_000_000;
+const requestLimit = { bytes: 1_000_000, refusal: "Copy request is too large." };
+/** A review holds up to 200 comments and answers of up to 10,000 characters each. */
+const reviewLimit = { bytes: 4_000_000, refusal: "Review is too large." };
 const decodeEditorTarget = Schema.decodeUnknownSync(
   Schema.Struct({ path: Schema.String, line: Schema.optional(Schema.Finite) }),
   { errors: "all" },
@@ -51,14 +55,14 @@ function json(body: unknown, status = 200): Response {
   });
 }
 
-/** Reads a request body while refusing anything larger than the reader action limit. */
-async function readBody(request: Request): Promise<unknown> {
+/** Reads a request body while refusing anything larger than `limit`. */
+async function readBody(request: Request, limit = requestLimit): Promise<unknown> {
   const chunks: Uint8Array[] = [];
   let size = 0;
   // Leaving the loop early cancels the stream, so an oversized body is never read to its end.
   for await (const chunk of request.body ?? []) {
     size += chunk.byteLength;
-    if (size > requestLimit) throw new Error("Copy request is too large.");
+    if (size > limit.bytes) throw new Error(limit.refusal);
     chunks.push(chunk);
   }
   return JSON.parse(Buffer.concat(chunks).toString("utf8"));
@@ -70,11 +74,18 @@ async function readBody(request: Request): Promise<unknown> {
  * @param options.load - Rebuilds the project corpus from saved files.
  * @param options.checkout - Reads what the project root has checked out. Every status check calls
  * it, so a branch switch reaches the reader without a rebuild; it defaults to no checkout.
+ * @param options.reviews - The project's review folder, the project a batch names, and what to do
+ * once one is saved; without it the session takes no reviews.
  */
 export function readerRoutes(options: {
   token: string;
   load: () => Promise<ReaderProjectCorpus>;
   checkout?: () => Promise<ReaderCheckout | null>;
+  reviews?: {
+    directory: string;
+    project: ReviewBatch["project"];
+    saved?: (batch: ReviewBatch) => void;
+  };
 }): ReaderRoutes {
   const checkout = options.checkout ?? (async () => null);
   let generation = "";
@@ -108,6 +119,25 @@ export function readerRoutes(options: {
     }
     if (request.method !== "POST" || request.headers.get("x-tack-token") !== options.token)
       return json({ error: "A reader session token is required." }, 403);
+    if (pathname === "/__tack/review") {
+      const reviews = options.reviews;
+      if (reviews === undefined)
+        return json({ error: "This reader session takes no reviews." }, 404);
+      const input = await readBody(request, reviewLimit);
+      const corpus = await options.load();
+      const batch = await saveReviewBatch(
+        reviews.directory,
+        reviews.project,
+        corpus.documents,
+        input,
+      );
+      reviews.saved?.(batch);
+      return json({
+        batch: batch.id,
+        comments: batch.comments.length,
+        answers: batch.answers.length,
+      });
+    }
     const input = await readBody(request);
     const corpus = await options.load();
     if (pathname === "/__tack/copy")

@@ -1,5 +1,5 @@
-import type { ReaderEngineStartError } from "@tackup/definitions";
-import { Context, type Effect, type Scope } from "effect";
+import type { ReaderEngineStartError, ReviewSaved } from "@tackup/definitions";
+import { Context, type Effect, type Scope, type Stream } from "effect";
 import type { ReaderProjectInput } from "@tackup/reader/search-core";
 
 /** One resolved worktree reader startup request. */
@@ -7,6 +7,8 @@ type ReaderOptions = {
   readonly input: ReaderProjectInput;
   /** The project's reader cache, which this session holds; without it the reader builds cold. */
   readonly cacheDirectory?: string;
+  /** The project's review folder, where the reader saves the reviews it is sent. */
+  readonly reviewDirectory?: string;
   readonly port?: number;
   readonly open: boolean;
 };
@@ -18,6 +20,8 @@ type ReaderOptions = {
 type ReaderSession = {
   readonly url: string;
   readonly closed: Effect.Effect<never, ReaderEngineStartError>;
+  /** Each review the reader saved, from the session's start on. */
+  readonly reviews: Stream.Stream<ReviewSaved>;
 };
 
 /** Replaces the reader server lifecycle in host tests. */

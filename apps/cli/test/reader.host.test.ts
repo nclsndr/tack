@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { expect, it } from "@effect/vitest";
-import { Cause, Deferred, Effect, Exit, Fiber, Ref, Stdio } from "effect";
+import { Cause, Deferred, Effect, Exit, Fiber, Ref, Stdio, Stream } from "effect";
 import { runCli } from "../src/cli/host/run.ts";
 import { ReaderEngineStartError } from "@tackup/definitions";
 import { Reader, type ReaderService } from "@tackup/extension-docs/services/reader";
@@ -117,7 +117,7 @@ it.effect.each([
           Effect.gen(function* () {
             yield* Ref.update(requests, (previous) => [...previous, request]);
             yield* Effect.addFinalizer(() => Ref.update(closed, (count) => count + 1));
-            return { url: "http://127.0.0.1:3000", closed: Effect.never };
+            return { url: "http://127.0.0.1:3000", closed: Effect.never, reviews: Stream.empty };
           }),
       });
       const fiber = yield* runCli().pipe(
@@ -142,6 +142,7 @@ it.effect.each([
         {
           input: { project, resources: [], issues: [] },
           ...(busy === true ? {} : { cacheDirectory }),
+          reviewDirectory: join(fixture.root, "reviews", "demo"),
           port: 0,
           open: false,
         },
@@ -175,6 +176,7 @@ it.effect(
                   message: "Reader engine stopped (exit 1).",
                 }),
               ),
+              reviews: Stream.empty,
             };
           }),
       });
@@ -192,6 +194,43 @@ it.effect(
       expect((yield* fixture.stdout).trim().split("\n")).toHaveLength(1);
       expect(yield* fixture.stderr).toBe("Reader engine stopped (exit 1).\n");
     }),
+);
+
+it.effect("says on stderr each review the reader saves while it serves", () =>
+  Effect.gen(function* () {
+    const fixture = yield* hostFixture(["docs", "serve"]);
+    const told = yield* Deferred.make<void>();
+    const saved = { batch: "20261202T002655Z-abcdef", page: "/Users/ada/plans/plan.mdx" };
+    const reader = Reader.of({
+      start: () =>
+        Effect.succeed({
+          url: "http://127.0.0.1:3000",
+          closed: Effect.never,
+          reviews: Stream.make(
+            { ...saved, comments: 2, answers: 1 },
+            { ...saved, comments: 1, answers: 0 },
+          ).pipe(
+            Stream.concat(Stream.fromEffect(Deferred.succeed(told, undefined)).pipe(Stream.drain)),
+          ),
+        }),
+    });
+    const fiber = yield* runCli().pipe(
+      Effect.provideService(Reader, reader),
+      Effect.provideService(Stdio.Stdio, fixture.stdio),
+      Effect.provideService(Git, unusedGit),
+      Effect.provide(LiveTestLayer),
+      Effect.forkChild,
+    );
+    yield* Deferred.await(told);
+    yield* Fiber.interrupt(fiber);
+    expect(yield* fixture.stderr).toBe(
+      [
+        "Review 20261202T002655Z-abcdef saved for /Users/ada/plans/plan.mdx: 2 comments, 1 answer.",
+        "Review 20261202T002655Z-abcdef saved for /Users/ada/plans/plan.mdx: 1 comment, 0 answers.",
+        "",
+      ].join("\n"),
+    );
+  }),
 );
 
 it.effect("renders actionable reader startup failures without initializing state", () =>

@@ -1,4 +1,4 @@
-import { Effect, type FileSystem, type Path, type Scope } from "effect";
+import { Effect, type FileSystem, type Path, type Scope, Stdio, Stream } from "effect";
 import {
   attachDocs,
   configureDocs,
@@ -9,6 +9,7 @@ import {
 } from "./docs.ts";
 import { lookUpDocsIcons } from "./reader/icon-lookup.ts";
 import { holdReaderCache } from "./reader/reader-cache.ts";
+import { reviewDirectory } from "./reader/reviews.ts";
 import { searchReader } from "./reader/search.ts";
 import { Reader } from "./services/reader.ts";
 import type { ReaderCorpus } from "./services/reader-corpus.ts";
@@ -45,7 +46,8 @@ export type DocsServices =
   | Path.Path
   | Reader
   | ReaderCorpus
-  | Scope.Scope;
+  | Scope.Scope
+  | Stdio.Stdio;
 
 /** Pairs a docs spec with its implementation, for the core as the docs extension's host. */
 const implement = implementFor<ExtensionHost<DocsServices>>();
@@ -126,7 +128,7 @@ export const docsCommands = (kit: ViewKit) => {
   const { docsListView, docsTargetView } = docsInspectionViews(kit);
   const { docsAttachView, docsConfigureView, docsDetachView } = docsMutationViews(kit);
   const { docsIconsView } = docsIconsViews(kit);
-  const { readerSearchView, readerView } = readerViews(kit);
+  const { readerSearchView, readerView, reviewSavedLine } = readerViews(kit);
 
   /** `tack docs`: a project's attached docs. */
   const listCommand = implement(docsList, {
@@ -190,18 +192,24 @@ export const docsCommands = (kit: ViewKit) => {
           const refusal = yield* host.payloadRefusal("tack docs serve");
           if (refusal !== undefined) return yield* readerUnavailable(refusal);
           // Held before the reader starts, so it is released only once the reader has stopped.
-          const cacheDirectory = yield* holdReaderCache(
-            yield* host.stateDirectory(stateOptions),
-            project.project,
-          );
+          const stateDirectory = yield* host.stateDirectory(stateOptions);
+          const cacheDirectory = yield* holdReaderCache(stateDirectory, project.project);
           const reader = yield* Reader;
           // The session ends with the route's scope, after the engine and before the cache is released.
           const session = yield* reader.start({
             input: project,
             ...(cacheDirectory === undefined ? {} : { cacheDirectory }),
+            reviewDirectory: reviewDirectory(stateDirectory, project.project.name),
             open: input.open ?? (yield* host.interactive()),
             ...(input.port === undefined ? {} : { port: input.port }),
           });
+          const stdio = yield* Stdio.Stdio;
+          yield* session.reviews.pipe(
+            Stream.map(reviewSavedLine),
+            Stream.run(stdio.stderr()),
+            Effect.ignore,
+            Effect.forkScoped,
+          );
           return {
             outcome: outcome.result({ url: session.url, project: project.project }),
             // Startup success reports readiness; a later engine failure uses stderr and the exit.
