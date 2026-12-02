@@ -48,7 +48,10 @@ it.layer(LiveTestLayer)("project reset and retry", (resetIt) => {
           yield* fileSystem.writeFileString(dotenvPath, "TACK_TOKEN=operator-value\n");
           const sourceBefore = yield* fileSystem.readFileString(sourceSkillPath);
           const beforeDryRun = yield* fileSystem.readFileString(statePath);
-          const historyPath = path.join(fixture.stateDirectory, "history", "retained.json");
+          const historyPath = path.join(
+            fixture.stateDirectory,
+            "extensions/scripts/history/retained.json",
+          );
           yield* fileSystem.makeDirectory(path.dirname(historyPath), { recursive: true });
           yield* fileSystem.writeFileString(historyPath, "retained run evidence");
 
@@ -120,7 +123,10 @@ it.layer(LiveTestLayer)("project reset and retry", (resetIt) => {
             projectDestination,
           );
           const statePath = path.join(fixture.stateDirectory, "state.json");
-          const historyPath = path.join(fixture.stateDirectory, "history", "retained.json");
+          const historyPath = path.join(
+            fixture.stateDirectory,
+            "extensions/scripts/history/retained.json",
+          );
           yield* fileSystem.makeDirectory(path.dirname(historyPath), { recursive: true });
           yield* fileSystem.writeFileString(historyPath, "retained run evidence");
           const dryRun = expectPartial(yield* hostTack(fixture, ["state", "reset"]));

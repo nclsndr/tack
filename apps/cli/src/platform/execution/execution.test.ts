@@ -5,7 +5,6 @@ import {
   readdir,
   readFile,
   realpath,
-  rename,
   rm,
   symlink,
   writeFile,
@@ -250,21 +249,6 @@ describe("durable run history", () => {
       expect(await clearHistory(directory)).toBe(1);
       expect(await listHistory(directory)).toEqual({ runs: [], issues: [] });
       await expect(readHistory(directory, "../../state")).rejects.toThrow();
-    }));
-  it("adopts the run history an older Tack kept beside the state", () =>
-    fixture(async (directory) => {
-      const record: HistoryRecord = {
-        version: 1,
-        runId: crypto.randomUUID(),
-        status: "pending",
-        startedAt: "2026-01-01T00:00:00.000Z",
-        address: request.address,
-      };
-      await createPendingHistory(directory, record);
-      await rename(historyDirectory(directory), join(directory, "history"));
-      expect((await listHistory(directory)).runs).toMatchObject([{ runId: record.runId }]);
-      await expect(access(join(directory, "history"))).rejects.toThrow();
-      expect(await readdir(historyDirectory(directory))).toEqual([`${record.runId}.json`]);
     }));
   it("skips and reports unreadable, invalid, misnamed and mismatched records, then clears them unread", () =>
     fixture(async (directory) => {

@@ -113,8 +113,7 @@ before it resolves the target and the script, reads input or imports the module.
 fails, the script does not run. If the final write fails, the pending record stays visibly
 incomplete and the run reports the failure beside its outcome. History stores the original input
 within bounds, the encoded values when available, logs, the outcome and its cleanup. It lives in the
-scripts extension's folder of the state directory, `extensions/scripts/history`; a history an older
-Tack kept in `history` moves there on its first read. Records stay
+scripts extension's folder of the state directory, `extensions/scripts/history`. Records stay
 until `tack script history clear --apply`, which the preview counts, or a completed
 `tack state reset`. Records name the source registration and the script name. With `--json`,
 `tack script history` returns `kind: "run-history"` with its `runs`, `total`, `offset`, `limit`,
