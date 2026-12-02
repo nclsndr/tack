@@ -4,7 +4,7 @@ import {
   type Namespace,
   type Choice,
 } from "../../domain/choices/choice-schema.ts";
-import { docsResourceIdentity, type DocsResourceReference } from "../../domain/docs/docs-schema.ts";
+import { type Attached, attachmentOwner, isAttachedIn } from "./attachments.ts";
 import type {
   CatalogIssue,
   CatalogReport,
@@ -27,10 +27,10 @@ import { posixPath } from "../../domain/identity/portable.ts";
 import type { Editable } from "./edit.ts";
 import type { ExplorerEntry } from "./model.ts";
 
-/** What edit mode needs beyond the catalog: the namespace and its current docs attachments. */
+/** What edit mode needs beyond the catalog: the namespace and what it holds through extensions. */
 export type ExplorerEditing = {
   readonly namespace: Namespace;
-  readonly attachments: ReadonlyArray<DocsResourceReference>;
+  readonly attachments: ReadonlyArray<Attached>;
 };
 
 const editableOf = (
@@ -40,24 +40,15 @@ const editableOf = (
   fixedBy: string | undefined,
 ): Editable | undefined => {
   if (isBuiltinSkill(resource)) return { kind: "builtin" };
-  // A fixed profile owns the whole selection, docs included: nothing here can stage.
+  // A fixed profile owns the whole selection, attachments included: nothing here can stage.
   if (fixedBy !== undefined) return { kind: "fixed", profile: fixedBy };
   const address = resource.address;
-  if (address.kind === "docs") {
-    // Docs attach to a project only; the user namespace has no attachments.
-    if (editing.namespace._tag !== "project" || resource.kind !== "docs") return undefined;
-    const reference = {
-      sourceRegistrationId: resource.sourceRegistrationId,
-      name: address.name,
-    };
-    return {
-      kind: "docs",
-      resource: reference,
-      attached: editing.attachments.some(
-        (attached) => docsResourceIdentity(attached) === docsResourceIdentity(reference),
-      ),
-    };
-  }
+  const owner = attachmentOwner(address.kind);
+  if (owner !== undefined)
+    // A resource attaches to a project only; the user namespace has no attachments.
+    return editing.namespace._tag === "project"
+      ? { kind: "attachment", address, attached: isAttachedIn(editing.attachments, owner, address) }
+      : undefined;
   if (isSelectableAddress(address) === false) return undefined;
   const namespace = choiceNamespaceIdentity(editing.namespace);
   const current = choices.find(
@@ -184,7 +175,7 @@ const resourceEntry = (
       "declared by",
       `${resourceKinds[resource.kind].declarationKey}: ${resource.declaredPath}`,
     ]);
-  if (resource.kind !== "docs") facts.push(["file", path(resource.filePath)]);
+  if ("filePath" in resource) facts.push(["file", path(resource.filePath)]);
   if (hasActivation(resource)) {
     facts.push([
       "activation",
@@ -211,22 +202,28 @@ const resourceEntry = (
     description: "description" in resource ? (resource.description ?? "") : "",
     tags: [
       ...(locked ? ["built-in", "locked"] : resource.origin === "builtin" ? ["builtin"] : []),
-      ...(editable?.kind === "docs" && editable.attached ? ["attached"] : []),
+      ...(editable?.kind === "attachment" && editable.attached ? ["attached"] : []),
     ],
     facts,
     issue: false,
     tree: { ...(source === undefined ? {} : { source }), folders: foldersUnder(resource) },
     preview:
-      resource.kind === "docs"
-        ? {
-            kind: "docs",
-            path: resource.directoryPath,
-            sourcePath: resource.sourcePath,
-            sourceRegistrationId: resource.sourceRegistrationId,
-            name: resource.address.name,
-            readerConfig: resource.readerConfig,
-          }
-        : { kind: "file", path: resource.filePath },
+      "filePath" in resource
+        ? { kind: "file", path: resource.filePath }
+        : {
+            kind: "extension",
+            owner: resourceKinds[resource.kind].owner,
+            resource: {
+              kind: resource.kind,
+              name: resource.address.name,
+              sourceRegistrationId: resource.sourceRegistrationId,
+              directoryPath: resource.directoryPath,
+              sourcePath: resource.sourcePath,
+              ...(resource.readerConfig === undefined
+                ? {}
+                : { readerConfig: resource.readerConfig }),
+            },
+          },
   };
 };
 

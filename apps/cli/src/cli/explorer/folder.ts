@@ -35,7 +35,7 @@ export const folderSummary = (edit: EditState, entries: ReadonlyArray<ExplorerEn
     detached,
     members,
     choices: included + excluded + unset,
-    docs: attached + detached,
+    attachable: attached + detached,
     membership: members + count("absent"),
     locked: count("locked"),
     unavailable: count("unavailable"),

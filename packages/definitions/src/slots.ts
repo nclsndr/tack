@@ -1,6 +1,7 @@
 import type { Effect } from "effect";
 import type { HostError, StateHandle } from "./docs-host.ts";
 import type { ExtensionId, ProjectSlicesSchema } from "./extensions.ts";
+import type { ExtensionFailure } from "./failure.ts";
 
 /** The part of one project record an extension owns, as its slice schema decodes it. */
 type ProjectSliceOf<Id extends ExtensionId> = (typeof ProjectSlicesSchema.Type)[Id];
@@ -105,6 +106,43 @@ export type SlotDoctorCheck<Id extends ExtensionId = ExtensionId> = {
   readonly next?: ReadonlyArray<string>;
 };
 
+/** A catalog entry of an extension's kind as an explorer row opens it. */
+export type ExplorerResource = KindEntry & {
+  readonly sourcePath: string;
+  /** The reader configuration a docs entry declares. */
+  readonly readerConfig?: { readonly kind: "source"; readonly path: string };
+};
+
+/** One staged change of a project: a resource, and whether the project holds it afterwards. */
+export type StagedAttachment = { readonly resource: SourceResource; readonly attached: boolean };
+
+/** One explorer change an extension stores: attaching or detaching one of its resources. */
+type ExplorerChange<R> = (
+  this: void,
+  state: StateHandle,
+  projectName: string,
+  reference: string,
+) => Effect.Effect<void, ExtensionFailure | HostError, R>;
+
+/**
+ * The explorer rows of an extension's kinds, which a project attaches or detaches. The session
+ * stages changes in memory; the extension's own use cases store them.
+ */
+export type ExplorerSlot<Id extends ExtensionId, R> = {
+  /** The resources of its kinds a project holds. */
+  attached(this: void, project: SlotProject<Id>): ReadonlyArray<SourceResource>;
+  /** The project's slice with staged changes, which a preview plans and nothing stores. */
+  staged(
+    this: void,
+    project: SlotProject<Id>,
+    changes: ReadonlyArray<StagedAttachment>,
+  ): NonNullable<ProjectSliceOf<Id>>;
+  readonly attach: ExplorerChange<R>;
+  readonly detach: ExplorerChange<R>;
+  /** The lines an opened row shows; a resource it cannot read is one of them. */
+  preview(this: void, resource: ExplorerResource): Effect.Effect<ReadonlyArray<string>, never, R>;
+};
+
 /** Builds the argv of a suggested command, carrying the operator's state directory. */
 export type NextCommand = (argv: ReadonlyArray<string>) => ReadonlyArray<string>;
 
@@ -134,6 +172,8 @@ export type ExtensionSlots<Id extends ExtensionId = ExtensionId, R = never> = {
   statusProject?(this: void, project: SlotProject<Id>): { readonly docsDestination?: string };
   /** `tack check`: the rules the extension runs on each Markdown page the check finds. */
   readonly checkRules?: ReadonlyArray<PageRule<R>>;
+  /** Explorer: the rows of the extension's kinds. */
+  readonly explorer?: ExplorerSlot<Id, R>;
   /**
    * Doctor: the extension's checks, joined to the core's after its own. It reads the state, and
    * the report names the projects the core observed.

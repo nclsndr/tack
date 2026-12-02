@@ -336,8 +336,8 @@ it.layer(LiveTestLayer)("explorer editor", (test) => {
       });
       const batch: ReadonlyArray<PendingChange> = [
         {
-          kind: "docs",
-          resource: { sourceRegistrationId: handbook.sourceRegistrationId, name: handbook.name },
+          kind: "attachment",
+          address: handbook,
           attached: true,
         },
         { kind: "choice", address: review, decision: "exclude" },
@@ -362,8 +362,8 @@ it.layer(LiveTestLayer)("explorer editor", (test) => {
       const applied = yield* editor.apply([
         { kind: "choice", address: review, decision: "include" },
         {
-          kind: "docs",
-          resource: { sourceRegistrationId: handbook.sourceRegistrationId, name: "missing" },
+          kind: "attachment",
+          address: { ...handbook, name: "missing" },
           attached: true,
         },
       ]);
@@ -506,8 +506,8 @@ it.layer(LiveTestLayer)("explorer editor", (test) => {
       const before = yield* readState(options);
       const applied = yield* editor.apply([
         {
-          kind: "docs",
-          resource: { sourceRegistrationId: handbook.sourceRegistrationId, name: handbook.name },
+          kind: "attachment",
+          address: handbook,
           attached: true,
         },
       ]);
@@ -520,23 +520,28 @@ it.layer(LiveTestLayer)("explorer editor", (test) => {
     Effect.gen(function* () {
       const { fs, path, project, options, editorFor } = yield* workspace();
       const { editor, handbook } = yield* editorFor({ _tag: "project", projectName: "demo" });
-      const resource = { sourceRegistrationId: handbook.sourceRegistrationId, name: handbook.name };
-      yield* editor.apply([{ kind: "docs", resource, attached: true }]);
+      yield* editor.apply([{ kind: "attachment", address: handbook, attached: true }]);
       const mount =
         (yield* readState(options)).data.links.find((link) => link.delivery._tag === "mount")
           ?.destinationPath ?? "";
       expect(mount.startsWith(path.join(project, ".tack", "docs"))).toBe(true);
 
-      const preview = yield* editor.preview([{ kind: "docs", resource, attached: false }]);
+      const preview = yield* editor.preview([
+        { kind: "attachment", address: handbook, attached: false },
+      ]);
       expect(preview).toContain("  detach  docs source:handbook");
-      const detached = yield* editor.apply([{ kind: "docs", resource, attached: false }]);
+      const detached = yield* editor.apply([
+        { kind: "attachment", address: handbook, attached: false },
+      ]);
       expect(detached.lines).toContain("saved   detach docs handbook");
       expect(yield* fs.exists(mount)).toBe(false);
 
       // Something the operator owns now sits where the mount goes, and Tack leaves it alone.
       yield* fs.makeDirectory(mount, { recursive: true });
       yield* fs.writeFileString(path.join(mount, "mine.md"), "mine\n");
-      const blocked = yield* editor.apply([{ kind: "docs", resource, attached: true }]);
+      const blocked = yield* editor.apply([
+        { kind: "attachment", address: handbook, attached: true },
+      ]);
       expect(blocked.lines).toContain("docs    0 applied, 1 not applied");
       expect(blocked.lines.some((line) => line.startsWith("  blocked "))).toBe(true);
       expect(yield* fs.readFileString(path.join(mount, "mine.md"))).toBe("mine\n");

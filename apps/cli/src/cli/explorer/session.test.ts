@@ -67,6 +67,24 @@ const session = (
     return { result, frames: yield* frames };
   });
 
+/** What opening a docs row shows: the docs extension's own preview of that folder. */
+const docsPreview = (
+  sourcePath: string,
+  directoryPath: string,
+  config?: string,
+): NonNullable<ExplorerEntry["preview"]> => ({
+  kind: "extension",
+  owner: "docs",
+  resource: {
+    kind: "docs",
+    name: "guide",
+    sourceRegistrationId: "00000000-0000-4000-8000-000000000001",
+    sourcePath,
+    directoryPath,
+    ...(config === undefined ? {} : { readerConfig: { kind: "source", path: config } }),
+  },
+});
+
 it.layer(LiveTestLayer)("explorer session", (test) => {
   test.effect("reads a key that carries no text by its name", () =>
     Effect.gen(function* () {
@@ -94,7 +112,7 @@ it.layer(LiveTestLayer)("explorer session", (test) => {
         tags: [],
         facts: [],
         issue: false,
-        preview: { kind: "docs", path: directory, sourcePath: source, name: "guide" },
+        preview: docsPreview(source, directory),
       };
       const { frames } = yield* session(initialExplorerState("Tack", [docs]), [
         typed("return", ""),
@@ -121,13 +139,7 @@ it.layer(LiveTestLayer)("explorer session", (test) => {
         tags: [],
         facts: [],
         issue: false,
-        preview: {
-          kind: "docs",
-          path: directory,
-          sourcePath: source,
-          name: "guide",
-          readerConfig: { kind: "source", path: path.join(source, "missing.json") },
-        },
+        preview: docsPreview(source, directory, path.join(source, "missing.json")),
       };
       const { frames } = yield* session(initialExplorerState("Tack", [docs]), [
         typed("return", ""),

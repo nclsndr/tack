@@ -47,7 +47,11 @@ const joins = (name: string) =>
 const leaves = (name: string) =>
   ({ kind: "member", address: skillAddress(name), included: false }) satisfies PendingChange;
 const attaches = (name: string, attached = true) =>
-  ({ kind: "docs", resource: { sourceRegistrationId, name }, attached }) satisfies PendingChange;
+  ({
+    kind: "attachment",
+    address: { kind: "docs", sourceRegistrationId, name },
+    attached,
+  }) satisfies PendingChange;
 
 /** What the session shows after the keys: each field present is asserted exactly. */
 type Expected = {

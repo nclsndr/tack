@@ -1,3 +1,4 @@
+import type { ExplorerResource, ExtensionId } from "@tackup/definitions";
 import type { Namespace } from "../../domain/choices/choice-schema.ts";
 import type { ResourceAddress } from "../../domain/sources/catalog-schema.ts";
 import type { ExplorerActivity } from "./activity.ts";
@@ -23,16 +24,16 @@ export type ExplorerEntry = {
   readonly description: string;
   readonly tags: ReadonlyArray<string>;
   readonly facts: ReadonlyArray<readonly [string, string]>;
-  readonly preview?: {
-    readonly kind: "file" | "docs";
-    readonly path: string;
-    readonly sourcePath?: string;
-    readonly sourceRegistrationId?: string;
-    readonly name?: string;
-    readonly readerConfig?: { readonly kind: "source"; readonly path: string };
-  };
+  /** What opening the row shows: a file, or what the extension that owns its kind shows. */
+  readonly preview?:
+    | { readonly kind: "file"; readonly path: string }
+    | {
+        readonly kind: "extension";
+        readonly owner: ExtensionId;
+        readonly resource: ExplorerResource;
+      };
   readonly address?: ResourceAddress;
-  /** Present in edit mode for locked built-ins, choices, and docs attachments. */
+  /** Present in edit mode for locked built-ins, choices, and attachments. */
   readonly editable?: Editable;
   /** Whether the edited destination delivers the resource, and why; absent without one. */
   readonly activity?: ExplorerActivity;

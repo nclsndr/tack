@@ -1,6 +1,7 @@
 import { Data, Effect, FileSystem, Option, Queue, Terminal } from "effect";
 import { Prompt } from "effect/cli";
-import { ReaderCorpus } from "@tackup/extension-docs/services/reader-corpus";
+import type { SlotServices } from "../../features/extensions/slot-contract.ts";
+import { filledSlots } from "../../features/slots/extension-slots.ts";
 import type { Style } from "../human/style.ts";
 import { renderExplorerFrame } from "./frame.ts";
 import { destinationText } from "./edit.ts";
@@ -41,35 +42,12 @@ const loadPreview = Effect.fnUntraced(function* (entry: ExplorerEntry, style: St
   // Coverage skip: unreachable guard; the model opens only entries that have a preview.
   /* v8 ignore next -- @preserve */
   if (preview === undefined) return [entry.title, []] as const;
-  if (preview.kind === "docs") {
-    const reader = yield* ReaderCorpus;
-    const corpus = yield* reader
-      .loadProject({
-        project: { name: "explore", root: preview.sourcePath ?? preview.path },
-        resources: [
-          {
-            name: preview.name ?? entry.title,
-            sourceRegistrationId: preview.sourceRegistrationId ?? "explore",
-            sourcePath: preview.sourcePath ?? preview.path,
-            directoryPath: preview.path,
-            ...(preview.readerConfig === undefined ? {} : { readerConfig: preview.readerConfig }),
-          },
-        ],
-        issues: [],
-      })
-      .pipe(
-        Effect.catch((error) =>
-          Effect.succeed({ documents: [], issues: [{ message: error.message }] }),
-        ),
-      );
-    const lines = [
-      ...corpus.documents.map((document) => document.relativePath),
-      ...corpus.issues.map((issue) => `Cannot load docs: ${issue.message}`),
-    ];
-    return [
-      style.path(preview.path),
-      lines.length === 0 ? ["No Markdown files in the reader corpus."] : lines,
-    ] as const;
+  if (preview.kind === "extension") {
+    const { owner, resource } = preview;
+    const lines = yield* Effect.forEach(yield* filledSlots([owner], "explorer"), ({ fill }) =>
+      fill.preview(resource),
+    );
+    return [style.path(resource.directoryPath), lines.flat()] as const;
   }
   const fs = yield* FileSystem.FileSystem;
   const lines = yield* fs.readFileString(preview.path).pipe(
@@ -94,8 +72,7 @@ export const runExplorer = Effect.fnUntraced(function* (
 ) {
   let activeEditor = editor;
   const terminal = yield* Terminal.Terminal;
-  const fileSystem = yield* FileSystem.FileSystem;
-  const readerCorpus = yield* ReaderCorpus;
+  const services = yield* Effect.context<SlotServices>();
   const events = suppliedResizeEvents ?? (yield* Queue.unbounded<"resize">());
   const listener = () => {
     Queue.offerUnsafe(events, "resize");
@@ -155,8 +132,7 @@ export const runExplorer = Effect.fnUntraced(function* (
             current = step.state;
           } else if (step._tag === "open") {
             const [title, lines] = yield* loadPreview(step.entry, style).pipe(
-              Effect.provideService(FileSystem.FileSystem, fileSystem),
-              Effect.provideService(ReaderCorpus, readerCorpus),
+              Effect.provideContext(services),
             );
             current = withPreview(step.state, title, lines);
           } else current = step.state;

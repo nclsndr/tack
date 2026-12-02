@@ -57,7 +57,7 @@ it("previews staged state in memory without touching the snapshot", () => {
     "i",
   );
   const snapshot = emptyState();
-  const staged = stagedState(snapshot, user, pendingChanges(editing));
+  const staged = stagedState(snapshot, user, pendingChanges(editing), []);
   expect(staged.data.userChoices).toEqual([
     { address: { kind: "skill", name: "review", sourceRegistrationId }, decision: "include" },
   ]);
@@ -722,7 +722,9 @@ it.each([user, projectNamespace])(
         "Built-in skills are managed by the release and cannot be changed here.",
       );
       expect(pendingChanges(refused)).toEqual([]);
-      expect(stagedState(emptyState(), namespace, pendingChanges(refused))).toEqual(emptyState());
+      expect(stagedState(emptyState(), namespace, pendingChanges(refused), [])).toEqual(
+        emptyState(),
+      );
       expect(press(refused, "c").edit?.notice).toBe("Nothing is staged.");
     }
     const frame = renderExplorerFrame(

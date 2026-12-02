@@ -3,7 +3,8 @@ import { requireVisibleExcludes } from "../../features/choices/pick.ts";
 import { Effect, type Context } from "effect";
 import { listChoices, removeChoice, setChoice } from "../../features/choices/choice.ts";
 import type { Namespace } from "../../domain/choices/choice-schema.ts";
-import { loadExtension } from "../envelope/loaded-extensions.ts";
+import { attachedTo, attachmentOwner, explorerSlots } from "./attachments.ts";
+import { extensionIds, extensionManifests } from "@tackup/definitions";
 import type { ReconcileCommandOptions } from "../../features/reconciliation/reconcile-command.ts";
 import { planSync, runSyncCommand } from "../../features/reconciliation/sync-command.ts";
 import type { ReconciliationAction } from "../../domain/reconciliation/reconciliation-schema.ts";
@@ -13,7 +14,6 @@ import {
 } from "../../features/snapshot/command-snapshot.ts";
 import { kindIsOn } from "../../domain/extensions/extension-need.ts";
 import { catalogReport } from "../../domain/sources/catalog-report.ts";
-import { docsSettingsFor } from "../../domain/state/state-intent.ts";
 import { withStateCheckpointWriter, type StateOptions } from "../../services/state-store.ts";
 import { referencesOf } from "../human/catalog.ts";
 import { withReferences, type Style } from "../human/style.ts";
@@ -71,7 +71,13 @@ export const loadExplorer = Effect.fnUntraced(function* (
     ),
   };
   const choices = yield* listChoices(state);
-  const destinations = explorerActivity(state, catalog, yield* declaredProfiles(snapshot, catalog));
+  const slots = yield* explorerSlots(state);
+  const destinations = explorerActivity(
+    state,
+    catalog,
+    yield* declaredProfiles(snapshot, catalog),
+    slots,
+  );
   if (destination === undefined || destination._tag === "profile")
     return {
       report,
@@ -87,9 +93,7 @@ export const loadExplorer = Effect.fnUntraced(function* (
   // Listing the namespace first reports an unregistered project before the session opens.
   yield* listChoices(state, destination);
   const attachments =
-    destination._tag === "project"
-      ? (docsSettingsFor(state, destination.projectName)?.attachments ?? [])
-      : [];
+    destination._tag === "project" ? attachedTo(slots, state, destination.projectName) : [];
   const fixedBy = destinations.find(
     (item) => scopeKey(item.scope) === scopeKey(destination),
   )?.fixedBy;
@@ -140,18 +144,14 @@ const actionLine = (
 
 const changeLines = (pending: ReadonlyArray<PendingChange>, namespace: Namespace, style: Style) => [
   `Staged changes in ${namespaceText(namespace, "prose")}`,
-  ...pending.map((change) =>
-    change.kind === "docs"
-      ? `  ${pendingText(change)}  ${labelled({ kind: "docs", ...change.resource }, style)}`
-      : `  ${pendingText(change)}  ${labelled(change.address, style)}`,
-  ),
+  ...pending.map((change) => `  ${pendingText(change)}  ${labelled(change.address, style)}`),
 ];
 
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
 /**
  * Builds the edit-mode effects. Previews plan against `stagedState`, so nothing is persisted until
- * `apply`, which uses the same choice, docs and reconcile operations as the matching commands.
+ * `apply`, which uses the same choice, extension and reconcile operations as the matching commands.
  */
 export const makeExplorerEditor = (options: {
   readonly stateOptions: StateOptions;
@@ -204,9 +204,9 @@ export const makeExplorerEditor = (options: {
         const catalog = yield* current.catalog;
         const style = named(catalog);
         yield* requireBatch(catalog, current.state, pending);
-        // Staging changes picks and docs, never sources, so the staged snapshot shares the catalog.
+        // Staging changes picks and attachments, never sources, so the staged snapshot shares the catalog.
         const staged = yield* makeCommandSnapshot(
-          stagedState(current.state, namespace, pending),
+          stagedState(current.state, namespace, pending, yield* explorerSlots(current.state)),
           current,
         );
         const plan = yield* planSync(stateOptions, syncOptions, staged);
@@ -243,15 +243,19 @@ export const makeExplorerEditor = (options: {
         );
         for (const cause of prepared?.causes ?? [])
           if (!conflictTags.has(cause.code)) lines.push(`  note        ${cause.code}`);
-        const docsActions = plan.mounts.flatMap((entry) => entry.actions);
-        const docsIssues = plan.mounts.flatMap((entry) => entry.issues);
-        if (docsActions.length > 0 || docsIssues.length > 0) {
-          lines.push("", "Docs mounts:");
-          for (const action of docsActions)
-            lines.push(
-              `  ${action.action.padEnd(11)} ${relativeTo(action.evidence.root, action.evidence.destinationPath, style)}`,
-            );
-          for (const issue of docsIssues) lines.push(`  note        ${issue.code}`);
+        for (const id of extensionIds) {
+          const mounts = plan.mounts.filter(({ owner }) => owner === id);
+          const mountLines = [
+            ...mounts.flatMap(({ actions }) =>
+              actions.map(
+                (action) =>
+                  `  ${action.action.padEnd(11)} ${relativeTo(action.evidence.root, action.evidence.destinationPath, style)}`,
+              ),
+            ),
+            ...mounts.flatMap(({ issues }) => issues.map(({ code }) => `  note        ${code}`)),
+          ];
+          if (mountLines.length > 0)
+            lines.push("", `${extensionManifests[id].title} mounts:`, ...mountLines);
         }
         return lines;
       }),
@@ -266,6 +270,7 @@ export const makeExplorerEditor = (options: {
         const snapshot = yield* readInvocationSnapshot(stateOptions);
         const catalog = yield* snapshot.catalog;
         const style = named(catalog);
+        const slots = yield* explorerSlots(snapshot.state);
         // Validate the whole batch before its first write, including forged or stale staging.
         yield* requireBatch(catalog, snapshot.state, pending);
         for (const change of pending) {
@@ -281,17 +286,16 @@ export const makeExplorerEditor = (options: {
               );
             }
             lines.push(`saved   ${pendingText(change)} ${labelled(change.address, style)}`);
-          } else if (change.kind === "docs" && projectName !== undefined) {
-            const reference = `${change.resource.sourceRegistrationId}:${change.resource.name}`;
-            // Docs rows show only while docs is on, so its package is loaded to stage them.
-            const explorer = (yield* loadExtension("docs")).explorer;
-            // Coverage skip: unreachable guard; the docs extension always stages its explorer changes.
-            /* v8 ignore next -- @preserve */
-            if (explorer === undefined) continue;
-            yield* change.attached
-              ? explorer.attach(stateOptions, projectName, reference)
-              : explorer.detach(stateOptions, projectName, reference);
-            lines.push(`saved   ${pendingText(change)} docs ${change.resource.name}`);
+          } else if (change.kind === "attachment" && projectName !== undefined) {
+            const { address, attached } = change;
+            const reference = `${address.sourceRegistrationId}:${address.name}`;
+            const owner = attachmentOwner(address.kind);
+            // A row shows only while its extension is on, so exactly its slot is here.
+            for (const { fill } of slots.filter((slot) => slot.owner === owner))
+              yield* attached
+                ? fill.attach(stateOptions, projectName, reference)
+                : fill.detach(stateOptions, projectName, reference);
+            lines.push(`saved   ${pendingText(change)} ${address.kind} ${address.name}`);
           }
         }
         const result = yield* runSyncCommand(stateOptions, { ...syncOptions, apply: true });
@@ -317,14 +321,18 @@ export const makeExplorerEditor = (options: {
         );
         for (const outcome of outcomes)
           if (outcome._tag === "failed") lines.push(`  failed ${outcome.code}: ${outcome.message}`);
-        const docs = (result.applied?.mounts ?? []).flatMap((entry) => entry.actions);
-        if (docs.length > 0)
-          lines.push(
-            `docs    ${docs.filter((outcome) => outcome._tag === "applied").length} applied, ${docs.filter((outcome) => outcome._tag !== "applied").length} not applied`,
+        for (const id of extensionIds) {
+          const mounted = (result.applied?.mounts ?? []).flatMap((entry) =>
+            entry.owner === id ? entry.actions : [],
           );
-        for (const outcome of docs)
-          if (outcome._tag === "failed" || outcome._tag === "blocked")
-            lines.push(`  ${outcome._tag} ${outcome.message}`);
+          if (mounted.length > 0)
+            lines.push(
+              `${id.padEnd(7)} ${mounted.filter((outcome) => outcome._tag === "applied").length} applied, ${mounted.filter((outcome) => outcome._tag !== "applied").length} not applied`,
+            );
+          for (const outcome of mounted)
+            if (outcome._tag === "failed" || outcome._tag === "blocked")
+              lines.push(`  ${outcome._tag} ${outcome.message}`);
+        }
         return undefined;
       }),
     ).pipe(Effect.catch((error) => Effect.succeed(describe(error))));

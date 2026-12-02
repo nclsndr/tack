@@ -409,12 +409,15 @@ it.layer(LiveTestLayer)("explorer sessions", (test) => {
       );
       yield* fs.writeFileString(path.join(directory, "chapter.md"), "# Chapter\n");
       const docs = entry("guide", "Docs", {
-        kind: "docs",
-        path: directory,
-        sourcePath: source,
-        sourceRegistrationId: "00000000-0000-4000-8000-000000000001",
-
-        name: "guide",
+        kind: "extension",
+        owner: "docs",
+        resource: {
+          kind: "docs",
+          name: "guide",
+          sourceRegistrationId: "00000000-0000-4000-8000-000000000001",
+          sourcePath: source,
+          directoryPath: directory,
+        },
       });
       const { terminal, displayed } = yield* scriptedTerminal([
         input("return", ""),

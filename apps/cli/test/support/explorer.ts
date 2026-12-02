@@ -81,7 +81,7 @@ export const member = (name: string, included: boolean): ExplorerEntry => ({
 export const docs = (name: string, attached: boolean): ExplorerEntry => ({
   ...entry(name),
   section: "Docs",
-  editable: { kind: "docs", resource: { sourceRegistrationId, name }, attached },
+  editable: { kind: "attachment", address: { kind: "docs", sourceRegistrationId, name }, attached },
 });
 
 /** A built-in skill row, which no key may stage. */
