@@ -424,6 +424,14 @@ it.layer(LiveTestLayer)("profile layers", (test) => {
         );
         expect(layer?.message).toContain("Profile ci:");
         expect(layer?.message).not.toContain("tack check");
+        // No folder is left to check, so status is what names the profile.
+        expect((yield* f.json("docs", "--project", "ci")).result).toMatchObject({
+          setup: { next: "tack status --project ci" },
+        });
+        const doctor = yield* f.json("doctor");
+        expect(doctor.diagnostics.map(({ message }) => message).join(" ")).toContain(
+          "Enabled profile ci:",
+        );
         expect(yield* f.tack("status", "--project", "ci")).toContain("(unavailable)");
         const orphan = yield* f.json("profile", "disable", "nobody:ci", "--project", "ci");
         expect(orphan.diagnostics[0]?.message).toContain(`Enabled here: ${f.sourceId}:ci`);

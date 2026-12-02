@@ -934,6 +934,10 @@ it("stages profiles from a menu, beside the picks, and reviews them together", (
   ]);
   expect(frame(staged)).toContain("editing project demo  ·  2 staged");
   expect(pendingChanges(press(staged, "up", "return"))).toHaveLength(1);
+  expect(pendingChanges(press(staged, "k", "return"))).toHaveLength(1);
+  expect(menuLines(press(staged, "down", "up"))).toEqual(menuLines(staged));
+  // A key the menu does not use changes nothing.
+  expect(menuLines(press(staged, "z"))).toEqual(menuLines(staged));
 
   const back = press(staged, "escape");
   expect(back.edit?.profileMenu).toBeUndefined();
