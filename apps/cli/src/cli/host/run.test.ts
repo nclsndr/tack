@@ -199,6 +199,7 @@ it.layer(LiveTestLayer)("CLI host", (test) => {
       const modules = yield* ExtensionModules;
       const loaded: Array<string> = [];
       const recording = ExtensionModules.of({
+        ...modules,
         load: (id) => {
           loaded.push(id);
           return modules.load(id);

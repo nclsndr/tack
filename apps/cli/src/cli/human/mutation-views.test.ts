@@ -37,7 +37,7 @@ import { renderDedicated, renderHuman } from "./render.ts";
 import { commandNameOf } from "../commands/index.ts";
 import { createPublicEnvelope, type PublicEnvelope } from "../envelope/public-outcome.ts";
 import { hintsIn, parseHintsIn } from "#test/support/hints.ts";
-import { hostFailureOf } from "../routes/extension-failures.test-support.ts";
+import { hostFailureOf } from "#test/support/extension-failures.ts";
 
 /** The catalog the views read their shortest references from: `review` is unique, `reveiw` is not in it. */
 const references = {

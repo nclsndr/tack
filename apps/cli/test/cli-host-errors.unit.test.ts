@@ -2,7 +2,7 @@ import { ExtensionError } from "../src/features/extensions/extensions.ts";
 import { BundleError } from "../src/domain/bundles/bundle-error.ts";
 import { FixedProfileError } from "../src/domain/profiles/profile-application.ts";
 import { describe, expect, it } from "@effect/vitest";
-import { hostFailureOf } from "../src/cli/routes/extension-failures.test-support.ts";
+import { hostFailureOf } from "#test/support/extension-failures.ts";
 import { InvocationError } from "../src/cli/commands/index.ts";
 import {
   errorRegistry,

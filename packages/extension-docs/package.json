@@ -11,6 +11,7 @@
     "./docs": "./src/docs.ts",
     "./docs-error": "./src/docs-error.ts",
     "./failure": "./src/failure.ts",
+    "./platform": "./src/platform/reader-layers.ts",
     "./reader/icon-lookup": "./src/reader/icon-lookup.ts",
     "./reader/reader-cache": "./src/reader/reader-cache.ts",
     "./reader/search": "./src/reader/search.ts",

@@ -4,7 +4,7 @@ import type { DocsError } from "@tackup/extension-docs/docs-error";
 import type { HistoryNotFoundError } from "@tackup/extension-scripts/execution";
 import type { ExecutionError } from "@tackup/extension-scripts/services/execution-platform";
 import type { ReaderSearchError } from "@tackup/extension-docs/services/reader-corpus";
-import { asHostFailure, type HostFailure } from "../envelope/errors.ts";
+import { asHostFailure, type HostFailure } from "../../src/cli/envelope/errors.ts";
 import { withDocsFailures } from "@tackup/extension-docs/failure";
 import { withScriptFailures } from "@tackup/extension-scripts/failure";
 

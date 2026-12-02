@@ -6,7 +6,7 @@ import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { profileFixture } from "#test/support/profile-fixture.ts";
 import { StateStore } from "../src/services/state-store.ts";
 import { checkPaths } from "../src/features/check/check-paths.ts";
-import { docsSlots } from "@tackup/extension-docs/slots";
+import { allExtensions } from "#test/support/views.ts";
 import { profileDefinitionsCheck } from "../src/features/doctor/profile-definitions.ts";
 import { readInvocationSnapshot } from "../src/features/snapshot/command-snapshot.ts";
 import { runBundleExport } from "../src/features/profiles/bundle-export.ts";
@@ -35,7 +35,9 @@ const fixture = Effect.gen(function* () {
 
 /** `tack check` while docs is on: the paths, with the page rules docs contributes. */
 const checkWithDocs = (paths: ReadonlyArray<string>) =>
-  checkPaths(paths, { documentationDetectors: docsSlots.checkRules ?? [] });
+  checkPaths(paths, {
+    documentationDetectors: allExtensions.flatMap(({ slots }) => slots.checkRules ?? []),
+  });
 
 it.layer(LiveTestLayer)("unified read-only path checks", (test) => {
   test.effect("checks a source's resources, declared profiles and docs without reading state", () =>

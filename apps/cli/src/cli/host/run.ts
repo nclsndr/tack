@@ -1,4 +1,4 @@
-import { Effect, Exit, FileSystem, Path, Predicate, Schema, Stdio, Stream } from "effect";
+import { Context, Effect, Exit, FileSystem, Path, Predicate, Schema, Stdio, Stream } from "effect";
 import { agentsFoundIn } from "../../features/setup/machine-init.ts";
 import { commandLine } from "../envelope/command-line.ts";
 import {
@@ -197,7 +197,7 @@ export const runCli = Effect.fnUntraced(function* () {
       Effect.provideService(ExtensionModules, modules),
     ),
   }));
-  return yield* Effect.uninterruptibleMask((restore) =>
+  const run = Effect.uninterruptibleMask((restore) =>
     Effect.gen(function* () {
       const stdio = yield* Stdio.Stdio;
       const args = yield* stdio.args;
@@ -302,5 +302,9 @@ export const runCli = Effect.fnUntraced(function* () {
     Effect.provideService(InvocationSnapshot, snapshotCell),
     Effect.provideService(EnabledExtensions, enabled),
     Effect.provideService(ExtensionContributions, contributions),
+  );
+  // The run's own services win, so a host can replace one of an extension's.
+  return yield* Effect.updateContext(run, (context: Context.Context<Effect.Services<typeof run>>) =>
+    Context.merge(modules.services, context),
   );
 });

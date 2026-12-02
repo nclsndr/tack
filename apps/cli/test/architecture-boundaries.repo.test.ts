@@ -91,52 +91,10 @@ const cliFolders: ReadonlyArray<string> = [
 ];
 
 /**
- * The layers that may import each entry of the workspace packages the CLI uses. `domain` imports
- * none of them. The reader's pure entries hold facts and functions without I/O, so any layer above
- * `domain` may read them. The entries that read files or start the reader belong to `platform`, which
- * implements the reader services; `services` names their types only. `@tackup/core` runs scripts, so
- * only the scripts extension imports it. The docs extension names the reader services
- * and the scripts extension the execution services, which any layer above `domain` may name. Only
- * the composition root loads an extension package itself, with its commands and slots. An entry
- * missing here is under no rule yet, so importing it fails until it is added.
+ * Whether a specifier names the reader, the script API or an extension package. Only the composition
+ * root, `bootstrap`, names an extension package, to load it and to build its services. The reader and
+ * `@tackup/core` belong to the extensions, so no module of the core imports them.
  */
-const packageImports: Readonly<Record<string, ReadonlyArray<string>>> = {
-  "@tackup/reader/server": ["bootstrap"],
-  "@tackup/reader/corpus": ["bootstrap"],
-  "@tackup/extension-docs/services/reader": [
-    "services",
-    "platform",
-    "features",
-    "cli",
-    "bootstrap",
-  ],
-  "@tackup/extension-docs/services/reader-corpus": [
-    "services",
-    "platform",
-    "features",
-    "cli",
-    "bootstrap",
-  ],
-  "@tackup/extension-docs": ["bootstrap"],
-  // The routes' test support words docs failures the way the docs commands do.
-  "@tackup/extension-docs/docs-error": ["cli"],
-  "@tackup/extension-docs/failure": ["cli"],
-  "@tackup/extension-scripts/services/execution-platform": [
-    "services",
-    "platform",
-    "features",
-    "cli",
-    "bootstrap",
-  ],
-  "@tackup/extension-scripts": ["bootstrap"],
-  "@tackup/extension-scripts/platform": ["bootstrap"],
-  "@tackup/extension-scripts/worker": ["bootstrap"],
-  // The routes' test support words script failures the way the script commands do.
-  "@tackup/extension-scripts/execution": ["cli"],
-  "@tackup/extension-scripts/failure": ["cli"],
-};
-
-/** Whether a specifier names the reader, core or an extension package, which `packageImports` rules. */
 const isWorkspacePackage = (specifier: string) =>
   /^@tackup\/(?:reader|core|extension-docs|extension-scripts)(?:\/|$)/.test(specifier);
 
@@ -231,16 +189,14 @@ describe("CLI architecture boundaries", () => {
     expect(violations).toEqual([]);
   });
 
-  it("imports the reader and core packages only from the layers their rule allows", () => {
-    const violations = productionSourceFiles().flatMap((path) => {
-      const module = modulePath(path);
-      const layer = layerOf(module);
-      return [...new Set(importsOf(path).filter(isWorkspacePackage))].flatMap((specifier) =>
-        layer !== undefined && packageImports[specifier]?.includes(layer) === true
+  it("imports an extension package only from bootstrap, and the reader or core package nowhere", () => {
+    const violations = productionSourceFiles().flatMap((path) =>
+      [...new Set(importsOf(path).filter(isWorkspacePackage))].flatMap((specifier) =>
+        layerOf(modulePath(path)) === "bootstrap" && specifier.startsWith("@tackup/extension-")
           ? []
-          : [`${module} -> ${specifier}`],
-      );
-    });
+          : [`${modulePath(path)} -> ${specifier}`],
+      ),
+    );
 
     expect(violations).toEqual([]);
   });
@@ -287,12 +243,6 @@ describe("CLI architecture boundaries", () => {
 
     expect(modules.length).toBeGreaterThan(0);
     expect(violations).toEqual([]);
-  });
-
-  it("keeps domain free of the reader and core packages", () => {
-    expect(
-      Object.entries(packageImports).filter(([, layers]) => layers.includes("domain")),
-    ).toEqual([]);
   });
 
   // `domain` holds what is stored, or what two features share. A plan, report or result schema

@@ -4,7 +4,10 @@ import type { SlotServices } from "../../features/extensions/slot-contract.ts";
 import { ExtensionModules } from "../../services/extension-modules.ts";
 import type { RouteServices } from "./route-services.ts";
 
-/** One extension as the core runs it, over the services the core provides. */
+/**
+ * One extension as the core runs it, over the services the core provides. A run also provides the
+ * extensions' own services, which `ExtensionModules` holds.
+ */
 export type LoadedExtension = ExtensionImplementation<ExtensionId, RouteServices, SlotServices>;
 
 /**
@@ -12,7 +15,7 @@ export type LoadedExtension = ExtensionImplementation<ExtensionId, RouteServices
  * against the services the core provides, which the modules service names loosely.
  */
 export const asLoaded = (extension: ExtensionImplementation<ExtensionId, unknown, unknown>) =>
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- `bootstrap/extension-modules.ts` checks every package against `RouteServices` and `SlotServices`.
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- `bootstrap/extension-modules.ts` checks every package against `RouteServices`, `SlotServices` and the extensions' own services.
   extension as LoadedExtension;
 
 /** Loads one extension's implementation, the first time a run needs it. */

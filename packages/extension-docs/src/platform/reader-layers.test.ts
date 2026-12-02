@@ -5,8 +5,8 @@ import { join } from "node:path";
 import { expect, it } from "@effect/vitest";
 import { readerEngine } from "@tackup/reader/server";
 import { Effect } from "effect";
-import { Reader } from "@tackup/extension-docs/services/reader";
-import { ReaderLive } from "./reader-layers.ts";
+import { Reader } from "../services/reader.ts";
+import { readerLayer } from "./reader-layers.ts";
 
 it.effect("starts the reader through its engine contract, and ends it with the scope", () =>
   Effect.gen(function* () {
@@ -18,10 +18,7 @@ it.effect("starts the reader through its engine contract, and ends it with the s
     yield* Effect.acquireRelease(
       Effect.sync(() => {
         readerEngine.entry = fileURLToPath(
-          new URL(
-            "../../../../packages/reader/fixtures/engine/scripted-engine.ts",
-            import.meta.url,
-          ),
+          new URL("../../../reader/fixtures/engine/scripted-engine.ts", import.meta.url),
         );
       }),
       () => Effect.sync(() => (readerEngine.entry = entry)),
@@ -36,7 +33,7 @@ it.effect("starts the reader through its engine contract, and ends it with the s
         });
         return session.url;
       }),
-    ).pipe(Effect.provide(ReaderLive));
+    ).pipe(Effect.provide(readerLayer("0.0.0")));
     expect(url).toMatch(/^http:\/\/127\.0\.0\.1:0\/\?theme=/);
   }).pipe(Effect.scoped),
 );

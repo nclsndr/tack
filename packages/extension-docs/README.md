@@ -8,16 +8,18 @@ nothing from the CLI. The user docs are on [tackup.dev](https://tackup.dev/docs/
 
 ## Layout
 
-| Path              | Holds                                                                          |
-| ----------------- | ------------------------------------------------------------------------------ |
-| `src/index.ts`    | What the core loads while docs is on: its commands, slots and explorer changes |
-| `src/commands.ts` | The `docs` commands, and the outcome each run reports                          |
-| `src/failure.ts`  | How a docs failure reads in the envelope                                       |
-| `src/docs*.ts`    | The use cases: attach, detach, configure, inspect, target, the doctor check    |
-| `src/slots.ts`    | What docs puts in the core's slots: mounts, status, check rules, doctor        |
-| `src/reader/`     | Search, the reader cache, the icon lookup and the figure check                 |
-| `src/services/`   | The reader services, which the core implements over the reader                 |
-| `src/views/`      | The text views, over the core's view kit                                       |
+| Path              | Holds                                                                                  |
+| ----------------- | -------------------------------------------------------------------------------------- |
+| `src/index.ts`    | What the core loads while docs is on: its commands and slots                           |
+| `src/commands.ts` | The `docs` commands, and the outcome each run reports                                  |
+| `src/failure.ts`  | How a docs failure reads in the envelope                                               |
+| `src/docs*.ts`    | The use cases: attach, detach, configure, inspect, target, the doctor check            |
+| `src/explorer.ts` | The explorer rows of docs: what a project holds, and what a row opens                  |
+| `src/slots.ts`    | What docs puts in the core's slots: mounts, status, check rules, explorer rows, doctor |
+| `src/reader/`     | Search, the reader cache, the icon lookup and the figure check                         |
+| `src/services/`   | The reader services                                                                    |
+| `src/platform/`   | Their live layers, over the reader                                                     |
+| `src/views/`      | The text views, over the core's view kit                                               |
 
 ## Test
 

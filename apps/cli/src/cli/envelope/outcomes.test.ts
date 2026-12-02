@@ -16,7 +16,7 @@ import {
   withUnregisteredWorktree,
 } from "./outcomes.ts";
 import { envelopeFromExit } from "./public-outcome.ts";
-import { hostFailureOf } from "../routes/extension-failures.test-support.ts";
+import { hostFailureOf } from "#test/support/extension-failures.ts";
 
 const registrationId = "00000000-0000-4000-8000-000000000001";
 const success = { classification: "success", diagnostics: [] } as const;

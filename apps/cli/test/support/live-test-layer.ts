@@ -17,7 +17,7 @@ import { BundleScannerLive } from "../../src/platform/bundles/bundle-scanner.ts"
 import { CompressionLive } from "../../src/platform/compression/compression.ts";
 import { InstallationLive } from "../../src/platform/installation/installation.ts";
 import { Reader } from "@tackup/extension-docs/services/reader";
-import { ReaderCorpusLive } from "../../src/bootstrap/reader-layers.ts";
+import { ReaderCorpusLive } from "@tackup/extension-docs/platform";
 import { ExecutionWorker } from "@tackup/extension-scripts/services/execution-platform";
 import { RunHistoryLive } from "@tackup/extension-scripts/platform";
 import { StateStore } from "../../src/services/state-store.ts";

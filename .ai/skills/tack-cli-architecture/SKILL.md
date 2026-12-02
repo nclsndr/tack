@@ -13,7 +13,7 @@ The public contract (modes, the envelope, payload kinds, the stable set, exit co
 | ----------- | ------------------------------------------------------------------------------------ | -------------------------------- |
 | `domain`    | Schemas, identities, policy and plans: what is stored or two features share. No I/O. | `domain`                         |
 | `services`  | The tag and interface of each injected capability                                    | `domain`                         |
-| `platform`  | Live implementations of services over files, Git, processes, the reader              | `domain`, `services`             |
+| `platform`  | Live implementations of services over files, Git and processes                       | `domain`, `services`             |
 | `features`  | Use cases that drive services and domain policy                                      | `domain`, `services`             |
 | `cli`       | From argv to the public envelope and its text view                                   | `domain`, `services`, `features` |
 | `bootstrap` | The composition root: builds the live layers once                                    | everything                       |

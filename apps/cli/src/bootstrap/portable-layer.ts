@@ -7,7 +7,8 @@ import { StateStoreLive } from "../platform/state/state.ts";
 
 /**
  * The layers that run on any file system Effect can reach: Tack state, destination observation, the
- * hosts the extensions ask and the loader of their packages. They need `FileSystem`, `Path` and `Crypto`.
+ * hosts the extensions ask and the loader of their packages. They need `FileSystem`, `Path` and `Crypto`,
+ * and the services of the extensions.
  */
 export const PortableLive = Layer.mergeAll(
   StateStoreLive,
