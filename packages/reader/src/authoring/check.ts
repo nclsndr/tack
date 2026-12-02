@@ -1,8 +1,9 @@
 import { extname } from "node:path";
 import type { Root, RootContent } from "mdast";
-import type { MdxJsxFlowElement, MdxJsxTextElement } from "mdast-util-mdx-jsx";
 import { authoredTree } from "../parsed-source.ts";
+import { isElement, literal, type Element } from "./elements.ts";
 import { authorComponentNames, calloutLabels, type AuthorComponentName } from "./kinds.ts";
+import { optionsOf, pageQuestions } from "./questions.ts";
 
 /** A misused author component of one document, by file and line. */
 export type ComponentFinding = {
@@ -18,21 +19,8 @@ export type ComponentCheck = {
   readonly findings: readonly ComponentFinding[];
 };
 
-type Element = MdxJsxFlowElement | MdxJsxTextElement;
-
 const authored: ReadonlySet<string> = new Set(authorComponentNames);
 const kinds = Object.keys(calloutLabels);
-
-const isElement = (node: Root | RootContent): node is Element =>
-  node.type === "mdxJsxFlowElement" || node.type === "mdxJsxTextElement";
-
-/** A plain-string attribute, `undefined` when absent or not a plain string. */
-const literal = (element: Element, name: string): string | undefined => {
-  const value = element.attributes.find(
-    (attribute) => attribute.type === "mdxJsxAttribute" && attribute.name === name,
-  )?.value;
-  return typeof value === "string" ? value : undefined;
-};
 
 /** The author components under `node`, each with whether it sits directly in a `Tabs`. */
 function elements(node: Root | RootContent, inTabs: boolean): readonly [Element, boolean][] {
@@ -59,8 +47,8 @@ const tabsOf = (tabs: Element): readonly Element[] =>
   );
 
 /**
- * The component check of one document: every `Callout`, `Tabs`, `Tab` and `Term` of its MDX, and
- * each one used so the reader cannot show it as meant. It reads nothing from disk, and reads the
+ * The component check of one document: every `Callout`, `Tabs`, `Tab`, `Term`, `Question` and
+ * `Option` of its MDX, and each one used so the reader cannot show it as meant. It reads nothing from disk, and reads the
  * document's shared tree, so a document the corpus already loaded is not parsed again. A `.md`
  * document renders no components.
  *
@@ -89,6 +77,10 @@ export function checkDocumentComponents(source: string, path: string): Component
         return (literal(element, "title") ?? "") === ""
           ? finding("Term", 'a Term needs its definition, such as title="A folder Tack reads"')
           : [];
+      case "Question":
+      case "Option":
+        // Checked below, with the page's whole question set.
+        return [];
       default: {
         if (inTabs === false) return finding("Tab", "a Tab only works inside Tabs");
         const label = literal(element, "label") ?? "";
@@ -117,6 +109,69 @@ export function checkDocumentComponents(source: string, path: string): Component
   });
   return {
     components: found.length,
-    findings: [...findings, ...duplicates].toSorted((left, right) => left.line - right.line),
+    findings: [...findings, ...duplicates, ...questionFindings(source, path, found)].toSorted(
+      (left, right) => left.line - right.line,
+    ),
   };
+}
+
+const slug = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+/**
+ * The misuses of the page's question set: a question needs a unique slug `id` and a `title`, and
+ * either no option (a free answer) or at least two, each with a unique `value`; a single-choice
+ * question recommends at most one; an `Option` only works inside a `Question`.
+ */
+function questionFindings(
+  source: string,
+  path: string,
+  found: readonly (readonly [Element, boolean])[],
+): readonly ComponentFinding[] {
+  const finding = (line: number, component: AuthorComponentName, message: string) => [
+    { path, line, component, message },
+  ];
+  const owned = new Set(
+    found.flatMap(([element]) => (element.name === "Question" ? optionsOf(element) : [])),
+  );
+  const strays = found.flatMap(([element]) =>
+    element.name === "Option" && owned.has(element) === false
+      ? finding(
+          element.position?.start.line ?? 0,
+          "Option",
+          "an Option only works inside a Question",
+        )
+      : [],
+  );
+  const questions = pageQuestions(source, path);
+  const misused = questions.flatMap((question, index) => {
+    const { line } = question;
+    const values = question.options.map((option) => option.value);
+    const recommended = question.options.filter((option) => option.recommended === true);
+    return [
+      ...(slug.test(question.id) === false
+        ? finding(line, "Question", 'a Question needs a slug id, such as id="storage"')
+        : questions.findIndex((other) => other.id === question.id) === index
+          ? []
+          : finding(line, "Question", `Question id "${question.id}" is used twice on the page`)),
+      ...(question.title === ""
+        ? finding(
+            line,
+            "Question",
+            'a Question needs its title, such as title="Where do batches live?"',
+          )
+        : []),
+      ...(question.options.length === 1
+        ? finding(line, "Question", "a Question needs no Option (a free answer) or at least two")
+        : []),
+      ...(values.includes("") === true
+        ? finding(line, "Option", 'every Option needs a value, such as value="state"')
+        : values.some((value, at) => values.indexOf(value) !== at) === true
+          ? finding(line, "Option", `Question "${question.id}" uses an Option value twice`)
+          : []),
+      ...(question.multiple === false && recommended.length > 1
+        ? finding(line, "Question", "a single-choice Question recommends at most one Option")
+        : []),
+    ];
+  });
+  return [...strays, ...misused];
 }

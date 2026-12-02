@@ -1,3 +1,5 @@
+import type { PageQuestion } from "./authoring/questions.ts";
+
 /** A physical range in a saved, authored file. Lines are one-based and inclusive. */
 export type SourceReference = {
   path: string;
@@ -85,6 +87,8 @@ export type ReaderDocument = {
   metadata: DocumentMetadata;
   blocks: SourceBlock[];
   imports: DocumentImport[];
+  /** The questions the page asks with `<Question>`; a document built by hand may leave it out. */
+  questions?: readonly PageQuestion[];
   searchText: string;
   source: string;
   resource?: ReaderDocumentResource;

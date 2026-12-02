@@ -233,7 +233,24 @@ Every `.mdx` document can use:
 | `Callout`        | `kind` note, tip, warning or decision, with an optional `title` and `icon`.             |
 | `Tabs` and `Tab` | Alternatives, each `Tab` with a `label`. Copy carries every tab.                        |
 | `Term`           | A defined word, with its definition in `title`; the definition also stays in the text.  |
+| `Question`       | A question to the reader, with a slug `id` and a `title`: `Option`s or a free answer.   |
 | Figures          | `ArchitectureMap`, `System`, `Schema`, `FileTree`, `Walkthrough`, `Chart` and `Figure`. |
+
+A `Question` holds no option, a free answer, or at least two `Option`s, each with a unique `value`
+and its label as children. One `Option` may carry `recommended`; with `multiple` the reader picks any
+number and several may. Every question also takes a free comment, and copy carries the title and every
+option.
+
+```mdx
+<Question id="storage" title="Where should review batches live?">
+  <Option value="state" recommended>
+    In Tack's state directory
+  </Option>
+  <Option value="page">Beside the page, in the docs source</Option>
+</Question>
+
+<Question id="name" title="What should the command be called?" />
+```
 
 A fenced block with the language `tree` draws a `FileTree` in `.md` and `.mdx` documents. Figures
 take meaning, never positions, except `Figure`, which places boxes, links, bands, badges, notes and
@@ -278,9 +295,12 @@ without running any page or component:
 - Every `<Icon name="...">` is checked against the icon set. An unknown name is an `icon-unknown`
   finding by line, with the closest names in the set, or Lucide's current name for an old one, and
   exits `1`.
-- `Callout`, `Tabs`, `Tab` and `Term` misuse is a `component-issue` finding by line, and exits `1`:
-  an unknown `kind`, a `Tab` without a label, outside `Tabs` or labelled twice, `Tabs` with fewer
-  than two tabs, a `Term` without `title`.
+- `Callout`, `Tabs`, `Tab`, `Term`, `Question` and `Option` misuse is a `component-issue` finding by
+  line, and exits `1`: an unknown `kind`, a `Tab` without a label, outside `Tabs` or labelled twice,
+  `Tabs` with fewer than two tabs, a `Term` without `title`; a `Question` without a slug `id`, with an
+  `id` used twice on the page, without `title` or with one option, an `Option` without a `value`, a
+  `value` used twice in one question, two recommended options in a single-choice question, an
+  `Option` outside a `Question`.
 
 Like the reader, it skips dot, underscore and `node_modules` entries and the folders of another
 source. These rules come with the docs extension: while docs is off, `tack check` lists the pages it

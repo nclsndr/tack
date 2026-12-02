@@ -5,7 +5,7 @@ import { interactionContext } from "../browser.ts";
 import { pressKey, settle } from "../popover.test-support.ts";
 import { House } from "lucide-react";
 import { DocsIconSet } from "../icons/docs-icon.tsx";
-import { Callout, Tab, Tabs, Term } from "./components.tsx";
+import { Callout, Option, Question, Tab, Tabs, Term } from "./components.tsx";
 import { testRoot } from "../react.test-support.ts";
 
 const ui = testRoot();
@@ -127,5 +127,88 @@ describe("Term", () => {
     expect(dfn?.getAttribute("tabindex")).toBe("0");
     expect(dfn?.textContent).toBe("source (A folder of resources Tack reads)");
     expect(dfn?.querySelector(".sr-only")?.textContent).toBe(" (A folder of resources Tack reads)");
+  });
+});
+
+describe("Question", () => {
+  const storage = () =>
+    createElement(
+      Question,
+      { id: "storage", title: "Where do batches live?" },
+      createElement(Option, { value: "state", recommended: true }, "In the state directory"),
+      createElement(Option, { value: "page" }, "Beside the page"),
+    );
+  const inputs = () => Array.from(ui.container.querySelectorAll<HTMLInputElement>("input"));
+
+  it("asks a single choice with radios, marks the recommended option, and takes a comment", async () => {
+    await render(storage());
+    expect(ui.container.querySelector("fieldset legend")?.textContent).toBe(
+      "Where do batches live?",
+    );
+    expect(ui.container.querySelector('[role="radiogroup"]')).not.toBeNull();
+    expect(inputs().map((input) => [input.type, input.name, input.value])).toEqual([
+      ["radio", "question-storage", "state"],
+      ["radio", "question-storage", "page"],
+    ]);
+    expect(
+      ui.container.querySelector(".tack-question-recommended")?.closest("label")?.textContent,
+    ).toContain("In the state directory");
+    await act(async () => inputs()[1]?.click());
+    expect(inputs().map((input) => input.checked)).toEqual([false, true]);
+    await act(async () => inputs()[0]?.click());
+    expect(inputs().map((input) => input.checked)).toEqual([true, false]);
+    expect(ui.container.querySelector("textarea")?.getAttribute("aria-label")).toBe(
+      "Comment on: Where do batches live?",
+    );
+  });
+
+  it("asks a multiple choice with checkboxes that pick and unpick", async () => {
+    await render(
+      createElement(
+        Question,
+        { id: "agents", title: "Which agents?", multiple: true },
+        createElement(
+          "p",
+          null,
+          createElement(Option, { value: "claude" }, "Claude Code"),
+          " or ",
+          createElement(Option, { value: "codex" }, "Codex"),
+        ),
+      ),
+    );
+    expect(ui.container.querySelector('[role="group"]')).not.toBeNull();
+    expect(inputs().map((input) => input.type)).toEqual(["checkbox", "checkbox"]);
+    await act(async () => inputs()[0]?.click());
+    await act(async () => inputs()[1]?.click());
+    expect(inputs().map((input) => input.checked)).toEqual([true, true]);
+    await act(async () => inputs()[0]?.click());
+    expect(inputs().map((input) => input.checked)).toEqual([false, true]);
+  });
+
+  it("asks a free answer with only a text field", async () => {
+    await render(createElement(Question, { id: "name", title: "What should it be called?" }));
+    expect(inputs()).toEqual([]);
+    const field = ui.container.querySelector("textarea");
+    expect(field?.getAttribute("placeholder")).toBe("Your answer");
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(
+        field,
+        "tack docs review wait",
+      );
+      field?.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(field?.value).toBe("tack docs review wait");
+  });
+
+  it("copies its title and every option, with the recommended one marked", async () => {
+    await render(storage());
+    expect(interactionContext(ui.container).readable).toBe(
+      "Question: Where do batches live?\n- In the state directory (recommended)\n- Beside the page",
+    );
+  });
+
+  it("shows an Option outside a Question as its label alone", async () => {
+    await render(createElement(Option, { value: "loose" }, "Loose"));
+    expect(ui.container.innerHTML).toBe("Loose");
   });
 });

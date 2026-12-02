@@ -7,6 +7,7 @@ import { parse as parseYaml } from "yaml";
 import { Result, Schema } from "effect";
 import { ReaderConfigurationError } from "./config.ts";
 import { globMatcher } from "./host.ts";
+import { pageQuestions } from "./authoring/questions.ts";
 import { authoredTree } from "./parsed-source.ts";
 import { readerFile } from "./reader-files.ts";
 import { docsWalkSkips, marksSourceEdge } from "@tackup/definitions/source-edges";
@@ -278,6 +279,7 @@ export function analyzeDocument(
     metadata: normalized,
     blocks: parsed.blocks,
     imports: parsed.imports,
+    questions: pageQuestions(text, absolute),
     searchText: [
       normalized.title,
       normalized.type ?? "",

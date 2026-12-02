@@ -1,6 +1,7 @@
 /**
- * Components authors use in MDX beside the figures: a callout, tabs and a defined term. Each keeps
- * its whole text in readable copy and search, and `tack check` checks its props.
+ * Components authors use in MDX beside the figures: a callout, tabs, a defined term and a question
+ * to the reader. Each keeps its whole text in readable copy and search, and `tack check` checks
+ * its props.
  */
 import { Tabs as BaseTabs } from "@base-ui/react/tabs";
 import { Tooltip } from "@base-ui/react/tooltip";
@@ -168,5 +169,118 @@ export function Term({ title, children }: { title: string; children?: ReactNode 
   );
 }
 
+/**
+ * One choice of a `<Question>`: its children are the label, `recommended` marks the author's pick.
+ * Outside a `Question` it shows its label alone.
+ */
+export function Option({
+  children,
+}: {
+  value: string;
+  recommended?: boolean;
+  children?: ReactNode;
+}): ReactNode {
+  return children;
+}
+
+type OptionElement = ReactElement<{ value: string; recommended?: boolean; children?: ReactNode }>;
+
+const isOption = (child: ReactNode): child is OptionElement =>
+  isValidElement(child) && child.type === Option;
+
+/** The `Option`s among `children`, also those MDX wrapped in a paragraph. */
+const optionsIn = (children: ReactNode): readonly OptionElement[] =>
+  Children.toArray(children).flatMap((child): readonly OptionElement[] =>
+    isOption(child)
+      ? [child]
+      : isValidElement<{ children?: ReactNode }>(child)
+        ? optionsIn(child.props.children)
+        : [],
+  );
+
+/** A reader's answer to one question: the option values picked, and a free comment. */
+type QuestionAnswer = { readonly selected: readonly string[]; readonly comment: string };
+
+/**
+ * A question the page asks its reader: options to pick, one or with `multiple` any number, and a
+ * free comment; with no `Option` it is a free answer. Copy carries the title and every option,
+ * the recommended one marked.
+ *
+ * @param id - The question's slug, unique on the page, that names its answer.
+ */
+export function Question({
+  id,
+  title,
+  multiple = false,
+  children,
+}: {
+  id: string;
+  title: string;
+  multiple?: boolean;
+  children?: ReactNode;
+}): ReactNode {
+  const options = optionsIn(children);
+  const [answer, setAnswer] = useState<QuestionAnswer>({ selected: [], comment: "" });
+  const root = useRef<HTMLFieldSetElement>(null);
+  const [readable, setReadable] = useState(`Question: ${title}`);
+  const recommended = options.map((option) => option.props.recommended === true).join();
+  useEffect(() => {
+    const labels = Array.from(
+      root.current?.querySelectorAll(".tack-question-label") ?? [],
+      (label, index) =>
+        `- ${textOf(label)}${options[index]?.props.recommended === true ? " (recommended)" : ""}`,
+    );
+    setReadable([`Question: ${title}`, ...labels].join("\n"));
+    // The title, the recommendations and the children identify what the labels hold.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- `options` is rebuilt every render.
+  }, [title, recommended, children]);
+  const pick = (value: string, checked: boolean) =>
+    setAnswer((current) => ({
+      ...current,
+      selected:
+        multiple === false
+          ? [value]
+          : checked === true
+            ? [...current.selected, value]
+            : current.selected.filter((other) => other !== value),
+    }));
+  return (
+    <fieldset
+      ref={root}
+      className="tack-question"
+      data-question={id}
+      data-reader-readable={readable}
+    >
+      <legend>{title}</legend>
+      {options.length === 0 ? null : (
+        <div className="tack-question-options" role={multiple === true ? "group" : "radiogroup"}>
+          {options.map((option) => (
+            <label key={option.props.value}>
+              <input
+                type={multiple === true ? "checkbox" : "radio"}
+                name={`question-${id}`}
+                value={option.props.value}
+                checked={answer.selected.includes(option.props.value)}
+                onChange={(event) => pick(option.props.value, event.target.checked)}
+              />
+              <span className="tack-question-label">{option.props.children}</span>
+              {option.props.recommended === true ? (
+                <em className="tack-question-recommended">Recommended</em>
+              ) : null}
+            </label>
+          ))}
+        </div>
+      )}
+      <textarea
+        aria-label={`Comment on: ${title}`}
+        placeholder={options.length === 0 ? "Your answer" : "Add a comment (optional)"}
+        rows={2}
+        value={answer.comment}
+        onChange={(event) => setAnswer({ ...answer, comment: event.target.value })}
+      />
+    </fieldset>
+  );
+}
+
 /** The author components the reader gives every MDX document. */
-export const authoringComponents = { Callout, Tabs, Tab, Term };
+export const authoringComponents = { Callout, Tabs, Tab, Term, Question, Option };

@@ -40,7 +40,9 @@ modules name, one Lucide module each, which is why names must be plain strings.
 
 ## Author components
 
-`Callout`, `Tabs`, `Tab` and `Term` are built on Base UI. `checkDocumentComponents(source, path)` in
+`Callout`, `Tabs`, `Tab` and `Term` are built on Base UI; `Question` and `Option` ask the reader
+questions, which `pageQuestions` in [`src/authoring/questions.ts`](src/authoring/questions.ts) reads
+onto each document. `checkDocumentComponents(source, path)` in
 [`src/authoring/check.ts`](src/authoring/check.ts) finds each misuse by line; `tack check` and the
 issue popover report it.
 

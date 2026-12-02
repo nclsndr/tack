@@ -90,3 +90,95 @@ describe("checkDocumentComponents", () => {
     });
   });
 });
+
+describe("checkDocumentComponents on questions", () => {
+  const questions = [
+    '<Question id="storage" title="Where do batches live?">',
+    '  <Option value="state" recommended>In the state directory</Option>',
+    '  <Option value="page">Beside the page</Option>',
+    "</Question>",
+    "",
+    '<Question id="agents" title="Which agents?" multiple>',
+    '  <Option value="claude" recommended>Claude Code</Option>',
+    '  <Option value="codex" recommended>Codex</Option>',
+    "</Question>",
+    "",
+    '<Question id="name" title="What should the command be called?" />',
+  ].join("\n");
+
+  it("passes a single-choice, a multiple-choice and a free-answer question", () => {
+    expect(checkDocumentComponents(questions, "/docs/plan.mdx")).toEqual({
+      components: 7,
+      findings: [],
+    });
+  });
+
+  it.each([
+    {
+      misuse: "no id",
+      source: '<Question title="Where?" />',
+      message: 'a Question needs a slug id, such as id="storage"',
+    },
+    {
+      misuse: "an id that is not a slug",
+      source: '<Question id="Where Now" title="Where?" />',
+      message: 'a Question needs a slug id, such as id="storage"',
+    },
+    {
+      misuse: "no title",
+      source: '<Question id="where" />',
+      message: 'a Question needs its title, such as title="Where do batches live?"',
+    },
+    {
+      misuse: "one option",
+      source: '<Question id="where" title="Where?">\n  <Option value="a">A</Option>\n</Question>',
+      message: "a Question needs no Option (a free answer) or at least two",
+    },
+    {
+      misuse: "an option without a value",
+      source:
+        '<Question id="where" title="Where?">\n  <Option value="a">A</Option>\n  <Option>B</Option>\n</Question>',
+      message: 'every Option needs a value, such as value="state"',
+    },
+    {
+      misuse: "an option value used twice",
+      source:
+        '<Question id="where" title="Where?">\n  <Option value="a">A</Option>\n  <Option value="a">B</Option>\n</Question>',
+      message: 'Question "where" uses an Option value twice',
+    },
+    {
+      misuse: "two recommendations on a single choice",
+      source:
+        '<Question id="where" title="Where?">\n  <Option value="a" recommended>A</Option>\n  <Option value="b" recommended>B</Option>\n</Question>',
+      message: "a single-choice Question recommends at most one Option",
+    },
+  ])("finds a Question with $misuse on its line", ({ source, message }) => {
+    expect(checkDocumentComponents(`# Plan\n\n${source}`, "/docs/plan.mdx").findings).toEqual([
+      { path: "/docs/plan.mdx", line: 3, component: expect.any(String), message },
+    ]);
+  });
+
+  it("finds an id used twice and an Option outside a Question, each on its own line", () => {
+    const source = [
+      '<Question id="where" title="Where?" />',
+      "",
+      '<Question id="where" title="Where again?" />',
+      "",
+      '<Option value="loose">Loose</Option>',
+    ].join("\n");
+    expect(checkDocumentComponents(source, "/docs/plan.mdx").findings).toEqual([
+      {
+        path: "/docs/plan.mdx",
+        line: 3,
+        component: "Question",
+        message: 'Question id "where" is used twice on the page',
+      },
+      {
+        path: "/docs/plan.mdx",
+        line: 5,
+        component: "Option",
+        message: "an Option only works inside a Question",
+      },
+    ]);
+  });
+});

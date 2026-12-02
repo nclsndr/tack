@@ -1,6 +1,6 @@
 # Page components
 
-Authored figures, icons, callouts, tabs and terms in `.mdx` pages. The `write-reader-figures` skill says when to draw; [figure-components.md](figure-components.md) lists the props of every figure component and kit element, and the token classes.
+Authored figures, icons, callouts, tabs, terms and questions in `.mdx` pages. The `write-reader-figures` skill says when to draw; [figure-components.md](figure-components.md) lists the props of every figure component and kit element, and the token classes.
 
 ## Authored figures
 
@@ -42,3 +42,30 @@ A <Term title="A folder of resources Tack reads through its tack.yaml">source</T
 - `<details><summary>…</summary>…</details>` folds long evidence; it needs no component.
 
 `tack check` reports an unknown `kind`, a `Tab` without a label or outside `Tabs`, a label used twice, `Tabs` with fewer than two tabs and a `Term` without `title`, by line, and so does the reader's issue list.
+
+## Questions
+
+When a page needs the reader's decision, ask it in place with `Question`, beside the text it is about:
+
+```mdx
+<Question id="storage" title="Where should review batches live?">
+  <Option value="state" recommended>
+    In Tack's state directory
+  </Option>
+  <Option value="page">Beside the page, in the docs source</Option>
+</Question>
+
+<Question id="agents" title="Which agents should the first release teach?" multiple>
+  <Option value="claude-code">Claude Code</Option>
+  <Option value="codex">Codex</Option>
+</Question>
+
+<Question id="name" title="What should the command be called?" />
+```
+
+- `id` is a slug, unique on the page: the answer is named by it. `title` is the question itself.
+- Give two or more `Option`s, each with a unique `value` and its label as children, or none for a free answer. Every question also takes a free comment.
+- Mark your pick with `recommended`: at most one, unless the question is `multiple`.
+- Ask only what you cannot decide from the code or the request, with options that differ in substance.
+
+`tack check` reports a `Question` without a slug `id`, with an `id` used twice, without `title` or with one option, an `Option` without a `value` or outside a `Question`, a `value` used twice and two recommendations in a single-choice question.
