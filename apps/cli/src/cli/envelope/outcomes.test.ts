@@ -1,6 +1,8 @@
 import { docsSearchOutcome } from "@tackup/extension-docs/commands";
 import { docsSearch } from "@tackup/definitions";
 import { outcomeBuildersOf } from "./outcomes.ts";
+import { appliedAs, resultAs } from "./outcomes.test-support.ts";
+import { sourceList } from "../commands/sources.ts";
 import { describe, expect, it } from "@effect/vitest";
 import { Cause, Exit } from "effect";
 import { emptyState, type State } from "../../domain/state/state-schema.ts";
@@ -9,8 +11,6 @@ import type { SelectionEcho } from "../../features/projects/project.ts";
 import { ExecutionError } from "@tackup/extension-scripts/services/execution-platform";
 import { errorRegistry, outcomeForError, type HostFailure } from "./errors.ts";
 import {
-  appliedAs,
-  resultAs,
   sourcesOutcome,
   withOutsidePendingDiagnostic,
   withUnregisteredWorktree,
@@ -141,7 +141,7 @@ describe("payloads of a declared slot", () => {
 
 describe("source and docs outcomes", () => {
   it("reports each source label issue with its registration", () => {
-    const outcome = sourcesOutcome([
+    const outcome = sourcesOutcome(outcomeBuildersOf(sourceList.payloads), [
       {
         status: "healthy",
         registration: { id: registrationId, canonicalPath: "/sources/tools" },

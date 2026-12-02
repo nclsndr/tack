@@ -19,7 +19,7 @@ import { selectableKinds, type SelectableKind } from "../../domain/resources/kin
 import type { Namespace, Choice } from "../../domain/choices/choice-schema.ts";
 import { commandLine, selectorFlags, userExcludeCommand } from "../envelope/command-line.ts";
 import { argvLine, shellWord } from "../../domain/hints/next-commands.ts";
-import { appliedAs, choiceSetOutcome, resultAs } from "../envelope/outcomes.ts";
+import { choiceSetOutcome } from "../envelope/outcomes.ts";
 import { implement } from "./route.ts";
 import { pickExclude, pickInclude, pickList, pickRemove } from "../commands/pick.ts";
 import { choiceListView } from "../human/inspection-lists.ts";
@@ -111,6 +111,7 @@ const resolveStoredPick = Effect.fnUntraced(function* (
 /** Sets one pick after resolving its reference, from the document the writer holds. */
 const setPick = (
   stateOptions: StateOptions,
+  outcome: Parameters<typeof choiceSetOutcome>[0],
   request: {
     readonly tag: "pick-include" | "pick-exclude";
     readonly decision: "include" | "exclude";
@@ -138,7 +139,7 @@ const setPick = (
         userExcludeCommand,
       );
       return choiceSetOutcome(
-        request.tag,
+        outcome,
         applied,
         catalogAddressCandidates(catalog, applied.choice.address),
       );
@@ -149,17 +150,17 @@ const setPick = (
 export const pickCommands = [
   implement(pickList, {
     view: choiceListView,
-    run: (invocation, { stateOptions }) =>
+    run: (invocation, { stateOptions, outcome }) =>
       Effect.gen(function* () {
         const { state } = yield* readInvocationSnapshot(stateOptions);
         const choices = yield* listChoices(state, invocation.namespace);
-        return resultAs("pick-list")({ choices });
+        return outcome.result({ choices });
       }),
   }),
   implement(pickInclude, {
     view: choiceSetView,
-    run: (invocation, { stateOptions }) =>
-      setPick(stateOptions, {
+    run: (invocation, { stateOptions, outcome }) =>
+      setPick(stateOptions, outcome, {
         tag: "pick-include",
         decision: "include",
         namespace: invocation.namespace,
@@ -169,8 +170,8 @@ export const pickCommands = [
   }),
   implement(pickExclude, {
     view: choiceSetView,
-    run: (invocation, { stateOptions }) =>
-      setPick(stateOptions, {
+    run: (invocation, { stateOptions, outcome }) =>
+      setPick(stateOptions, outcome, {
         tag: "pick-exclude",
         decision: "exclude",
         namespace: invocation.namespace,
@@ -180,7 +181,7 @@ export const pickCommands = [
   }),
   implement(pickRemove, {
     view: choiceRemoveView,
-    run: (invocation, { stateOptions }) =>
+    run: (invocation, { stateOptions, outcome }) =>
       withCommandWriter(stateOptions, (writer, snapshot) =>
         Effect.gen(function* () {
           const catalog = yield* snapshot.catalog;
@@ -192,7 +193,7 @@ export const pickCommands = [
             invocation.reference,
             invocation.kind,
           );
-          return appliedAs("pick-remove")(
+          return outcome.applied(
             yield* removeChoice(writer, { address, namespace: invocation.namespace }),
           );
         }),

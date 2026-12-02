@@ -10,7 +10,6 @@ import { makeStyle, withReferences } from "../human/style.ts";
 import { colorEnabled, interactiveAllowed, TerminalContext } from "../human/terminal-context.ts";
 import type { StateOptions } from "../../services/state-store.ts";
 import { ExplorerInterruptedError } from "../envelope/errors.ts";
-import { resultAs } from "../envelope/outcomes.ts";
 import { resolveContainingRoot } from "../../features/projects/project.ts";
 import { readInvocationSnapshot } from "../../features/snapshot/command-snapshot.ts";
 import type { RouteServices } from "../envelope/route-services.ts";
@@ -81,14 +80,14 @@ export const exploreSelection = Effect.fn("explore.exploreSelection")(function* 
       code: "interrupted",
       message: "The command was interrupted.",
     });
-  return resultAs("explore")({});
+  return undefined;
 });
 
 /** `tack explore`: the interactive explorer; every session can choose the user destination inside the window. */
 export const exploreCommand = implement(explore, {
   needsHome: () => true,
   view: renderExplore,
-  run: (invocation, { stateOptions }) =>
+  run: (invocation, { stateOptions, outcome }) =>
     cwdOrCurrent(undefined).pipe(
       Effect.flatMap((cwd) =>
         exploreSelection(stateOptions, {
@@ -96,5 +95,6 @@ export const exploreCommand = implement(explore, {
           ...(invocation.destination === undefined ? {} : { destination: invocation.destination }),
         }),
       ),
+      Effect.as(outcome.result({})),
     ),
 });

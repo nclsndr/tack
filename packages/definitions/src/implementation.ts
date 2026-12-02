@@ -45,7 +45,7 @@ export type OutcomeWarning = {
   readonly code: string;
   readonly message: string;
   /** Public facts that let an operator act on the warning. */
-  readonly details?: { readonly [key: string]: Schema.Json };
+  readonly details?: Schema.Json;
 };
 
 /**

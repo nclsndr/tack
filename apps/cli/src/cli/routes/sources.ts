@@ -3,7 +3,7 @@ import { listSources } from "../../features/imports/import-display.ts";
 import { relocateSource } from "../../features/sources/source.ts";
 import { removeSource } from "../../features/removal/source-removal.ts";
 import { sourceAddOutcome } from "./source-add.ts";
-import { appliedAs, removalOutcome, sourcesOutcome } from "../envelope/outcomes.ts";
+import { removalOutcome, sourcesOutcome } from "../envelope/outcomes.ts";
 import { sourceAdd, sourceList, sourceRelocate, sourceRemove } from "../commands/sources.ts";
 import { sourceAddView, sourceRelocateView } from "../human/mutation-views.ts";
 import { sourceInspectView } from "../human/inspection-sources.ts";
@@ -14,18 +14,22 @@ import { implement } from "./route.ts";
 export const sourceCommands = [
   implement(sourceList, {
     view: sourceInspectView,
-    run: (_, { stateOptions }) => listSources(stateOptions).pipe(Effect.map(sourcesOutcome)),
+    run: (_, { stateOptions, outcome }) =>
+      listSources(stateOptions).pipe(Effect.map((sources) => sourcesOutcome(outcome, sources))),
   }),
   implement(sourceAdd, {
     // Its delivery reaches the user target as well as every project.
     needsHome: () => true,
     view: sourceAddView,
-    run: (invocation, { stateOptions }) => sourceAddOutcome(stateOptions, invocation),
+    run: (invocation, { stateOptions, outcome }) =>
+      sourceAddOutcome(stateOptions, outcome, invocation),
   }),
   implement(sourceRelocate, {
     view: sourceRelocateView,
-    run: (invocation, { stateOptions }) =>
-      relocateSource(stateOptions, invocation).pipe(Effect.map(appliedAs("source-relocate"))),
+    run: (invocation, { stateOptions, outcome }) =>
+      relocateSource(stateOptions, invocation).pipe(
+        Effect.map((applied) => outcome.applied(applied)),
+      ),
   }),
   implement(sourceRemove, {
     view: sourceRemoveView,

@@ -21,7 +21,9 @@ import {
 import { StateNotInitializedError } from "../../services/state-store.ts";
 import { SourceAddRequestError } from "../../features/sources/source-scaffold.ts";
 import { outcomeForError } from "../envelope/errors.ts";
-import { appliedAs, appliedOutcome, choiceSetOutcome } from "../envelope/outcomes.ts";
+import { appliedOutcome, choiceSetOutcome, outcomeBuildersOf } from "../envelope/outcomes.ts";
+import { pickExclude, pickInclude } from "../commands/pick.ts";
+import { appliedAs } from "../envelope/outcomes.test-support.ts";
 import {
   expectViewContract,
   flat,
@@ -215,7 +217,11 @@ const choiceSet = (
   const tag = decision === "exclude" ? "pick-exclude" : "pick-include";
   return createPublicEnvelope(
     commandNameOf(tag),
-    choiceSetOutcome(tag, result, catalogAddressCandidates(catalog, address)),
+    choiceSetOutcome(
+      outcomeBuildersOf((decision === "exclude" ? pickExclude : pickInclude).payloads),
+      result,
+      catalogAddressCandidates(catalog, address),
+    ),
   );
 };
 

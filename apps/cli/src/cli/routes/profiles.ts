@@ -11,7 +11,6 @@ import { readExtensionNeeds } from "../../features/extensions/extensions.ts";
 import {
   profileApplyOutcome,
   profileListOutcome,
-  resultAs,
   toJson,
   withExtensionNeeds,
 } from "../envelope/outcomes.ts";
@@ -47,7 +46,8 @@ const withNeeds =
 export const profileCommands = [
   implement(profileList, {
     view: profileListView,
-    run: (_, { stateOptions }) => listProfiles(stateOptions).pipe(Effect.map(profileListOutcome)),
+    run: (_, { stateOptions, outcome }) =>
+      listProfiles(stateOptions).pipe(Effect.map((list) => profileListOutcome(outcome, list))),
   }),
   implement(profileApply, {
     view: renderProfileApply,
@@ -130,11 +130,9 @@ export const profileCommands = [
   implement(profileInspectBundle, {
     view: renderBundleInspection,
     stateless: true,
-    run: (invocation) =>
+    run: (invocation, { outcome }) =>
       readBundleArchive(invocation.file).pipe(
-        Effect.map(({ manifest }) =>
-          resultAs("profile-inspect-bundle")({ file: invocation.file, manifest }),
-        ),
+        Effect.map(({ manifest }) => outcome.result({ file: invocation.file, manifest })),
       ),
   }),
   implement(profileApplyBundle, {

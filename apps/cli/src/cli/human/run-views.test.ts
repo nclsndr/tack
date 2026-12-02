@@ -2,6 +2,7 @@ import { historyListOutcome, scriptRunOutcome } from "@tackup/extension-scripts/
 import { docsSearchOutcome } from "@tackup/extension-docs/commands";
 import { docsSearch, scriptHistoryList, scriptRun } from "@tackup/definitions";
 import { outcomeBuildersOf } from "../envelope/outcomes.ts";
+import { resultAs } from "../envelope/outcomes.test-support.ts";
 import { searchDocuments, type ReaderDocument } from "@tackup/reader/search-core";
 import { expect, it } from "@effect/vitest";
 import { Effect, Record, type Schema } from "effect";
@@ -9,7 +10,7 @@ import { expectViewContract, flat, lines, renderView, styleOf } from "./human.te
 import { renderDedicated } from "./render.ts";
 import { views } from "#test/support/views.ts";
 import { commandNameOf } from "../commands/index.ts";
-import { resultAs, resultOutcome } from "../envelope/outcomes.ts";
+import { resultOutcome } from "../envelope/outcomes.ts";
 import { createPublicEnvelope, type PublicEnvelope } from "../envelope/public-outcome.ts";
 import {
   summarizeHistory,

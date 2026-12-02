@@ -1,6 +1,8 @@
 import { docsListOutcome } from "@tackup/extension-docs/commands";
 import { docsList } from "@tackup/definitions";
 import { outcomeBuildersOf } from "../envelope/outcomes.ts";
+import { projectList } from "../commands/projects.ts";
+import { sourceList } from "../commands/sources.ts";
 import { fakeGit } from "#test/support/fake-git.ts";
 import { write } from "#test/support/source-tree.ts";
 import { beforeAll, describe, expect, it } from "@effect/vitest";
@@ -225,7 +227,7 @@ describe("source", () => {
     const problem = { code: "declaration-path-missing", message: "The folder is missing." };
     const envelope = createPublicEnvelope(
       "source",
-      sourcesOutcome([
+      sourcesOutcome(outcomeBuildersOf(sourceList.payloads), [
         {
           declarations: [{ ...declaration, resources: 2, problems: [problem] }],
           registration: healthy,
@@ -266,7 +268,7 @@ describe("source", () => {
     };
     const envelope = createPublicEnvelope(
       "source",
-      sourcesOutcome([
+      sourcesOutcome(outcomeBuildersOf(sourceList.payloads), [
         { declarations: [], registration, status: "healthy" },
         {
           issue: {
@@ -329,7 +331,7 @@ describe("project", () => {
   it("shows removing projects, handoff roots and removal intent", () => {
     const envelope = createPublicEnvelope(
       "project",
-      projectsOutcome([
+      projectsOutcome(outcomeBuildersOf(projectList.payloads), [
         {
           anchor: { path: "/repo/.git", status: "healthy" },
           project: {

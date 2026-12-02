@@ -484,18 +484,17 @@ it.layer(LiveTestLayer)("explorer sessions", (test) => {
         input("q"),
         input("q"),
       ]);
-      const outcome = yield* Effect.scoped(
+      // The session ends when the operator quits, and the route reports it as a success.
+      const ended = yield* Effect.scoped(
         exploreSelection(options, { cwd: root }).pipe(
           Effect.provideService(Terminal.Terminal, terminal),
           Effect.provideService(TerminalContext, interactive),
           Effect.provideService(Git, fakeGit("/tmp", [])),
           Effect.provide(BunServices.layer),
+          Effect.exit,
         ),
       );
-      expect(outcome).toMatchObject({
-        classification: "success",
-        result: { kind: "explore-session" },
-      });
+      expect(Exit.isSuccess(ended)).toBe(true);
       expect(yield* readState(options)).toEqual(before);
       expect(yield* fs.readFileString(destination)).toBe("managed link marker");
       expect(yield* fs.readFileString(history)).toBe("run history marker");

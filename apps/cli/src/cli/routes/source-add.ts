@@ -11,7 +11,6 @@ import {
 import { SourceRegistrationPlanSchema } from "../../features/sources/source.ts";
 import type { StateOptions } from "../../services/state-store.ts";
 import {
-  appliedAs,
   syncApplicationPayload,
   syncPlanPayload,
   syncWarnings,
@@ -21,6 +20,8 @@ import {
 import { sourceExtensionNeeds } from "../../domain/extensions/extension-need.ts";
 import { enabledExtensionsOrNone } from "../../features/extensions/extensions.ts";
 import type { PublicOutcome } from "../envelope/public-outcome.ts";
+import type { OutcomeBuilders } from "@tackup/definitions";
+import type { sourceAdd } from "../commands/sources.ts";
 
 /** Diagnostic details without the ones a finding or an issue leaves out. */
 const definedDetails = (details: Readonly<Record<string, string | number | undefined>>) =>
@@ -134,6 +135,7 @@ const warningsOf = (warnings: ReturnType<typeof syncWarnings>) =>
 export const sourceAddOutcome = Effect.fnUntraced(
   function* (
     stateOptions: StateOptions,
+    outcome: OutcomeBuilders<typeof sourceAdd.payloads, PublicOutcome>,
     invocation: {
       readonly sourcePath: string;
       readonly apply?: boolean;
@@ -215,7 +217,7 @@ export const sourceAddOutcome = Effect.fnUntraced(
         const needs = sourceExtensionNeeds(source.name, source.inspection.counts, enabled);
         return withExtensionNeeds(
           {
-            ...appliedAs("source-add")({
+            ...outcome.applied({
               ...source,
               delivery: syncPlanPayload(delivery.plan, undefined),
               delivered: syncApplicationPayload(delivery.plan, delivery.applied),

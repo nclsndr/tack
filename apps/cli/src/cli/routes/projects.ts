@@ -5,7 +5,6 @@ import { removeProject } from "../../features/removal/project-removal.ts";
 import { addProject, type ProjectAddition } from "../../features/registration/project-add.ts";
 import { ProjectRegistrationPlanSchema } from "../../features/projects/project.ts";
 import {
-  appliedAs,
   projectsOutcome,
   removalOutcome,
   syncApplicationPayload,
@@ -14,6 +13,7 @@ import {
   toJson,
 } from "../envelope/outcomes.ts";
 import type { PublicOutcome } from "../envelope/public-outcome.ts";
+import type { OutcomeBuilders } from "@tackup/definitions";
 import { initializationNotice } from "./source-add.ts";
 import { afterSync } from "./sync.ts";
 import { projectAdd, projectList, projectRefresh, projectRemove } from "../commands/projects.ts";
@@ -34,6 +34,7 @@ const warningsOf = (warnings: ReturnType<typeof syncWarnings>) =>
  * `--apply`, with the repository it was given, and the state that `--apply` would initialize.
  */
 const projectAddOutcome = (
+  outcome: OutcomeBuilders<typeof projectAdd.payloads, PublicOutcome>,
   addition: ProjectAddition,
   invocation: { readonly name: string; readonly repositoryCwd?: string },
 ): PublicOutcome => {
@@ -69,7 +70,7 @@ const projectAddOutcome = (
   const { plan, applied } = addition.delivery;
   const warnings = warningsOf(syncWarnings(addition.delivery));
   return {
-    ...appliedAs("project-add")({
+    ...outcome.applied({
       ...addition.registration,
       delivery: syncPlanPayload(plan, undefined),
       delivered: syncApplicationPayload(plan, applied),
@@ -83,15 +84,15 @@ const projectAddOutcome = (
 export const projectCommands = [
   implement(projectList, {
     view: projectInspectView,
-    run: (_, { stateOptions }) =>
+    run: (_, { stateOptions, outcome }) =>
       readInvocationSnapshot(stateOptions).pipe(
         Effect.flatMap((snapshot) => snapshot.projectInspections),
-        Effect.map(projectsOutcome),
+        Effect.map((projects) => projectsOutcome(outcome, projects)),
       ),
   }),
   implement(projectAdd, {
     view: projectAddView,
-    run: (invocation, { stateOptions }) =>
+    run: (invocation, { stateOptions, outcome }) =>
       Effect.gen(function* () {
         const repositoryCwd = yield* cwdOrCurrent(invocation.repositoryCwd);
         const addition = yield* addProject(stateOptions, {
@@ -100,7 +101,7 @@ export const projectCommands = [
           apply: invocation.apply,
         });
         yield* afterSync(stateOptions, addition._tag === "registered");
-        return projectAddOutcome(addition, invocation);
+        return projectAddOutcome(outcome, addition, invocation);
       }),
   }),
   implement(projectRefresh, {

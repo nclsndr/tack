@@ -6,7 +6,7 @@ import {
 } from "../../features/removal/selected-removal.ts";
 import type { RemovalExecution } from "../../features/removal/removal.ts";
 import { initializeState } from "../../services/state-store.ts";
-import { appliedAs, removalOutcome, withOutsidePendingDiagnostic } from "../envelope/outcomes.ts";
+import { removalOutcome, withOutsidePendingDiagnostic } from "../envelope/outcomes.ts";
 import { stateClean, stateInit, stateReset } from "../commands/state.ts";
 import { stateInitView } from "../human/mutation-views.ts";
 import { stateCleanView, stateResetView } from "../human/removal-views.ts";
@@ -22,8 +22,8 @@ const cleanupOutcome = (execution: RemovalExecution) =>
 export const stateCommands = [
   implement(stateInit, {
     view: stateInitView,
-    run: (_, { stateOptions }) =>
-      initializeState(stateOptions).pipe(Effect.map(appliedAs("state-init"))),
+    run: (_, { stateOptions, outcome }) =>
+      initializeState(stateOptions).pipe(Effect.map((applied) => outcome.applied(applied))),
   }),
   implement(stateClean, {
     needsHome: onlyUserOrAllSelector,

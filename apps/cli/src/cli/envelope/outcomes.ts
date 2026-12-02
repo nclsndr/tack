@@ -36,14 +36,13 @@ import type { RemovalPlan, RemovalResult } from "../../domain/reconciliation/rem
 import type { DoctorReport } from "../../domain/doctor/doctor-schema.ts";
 import type { ChoiceAddressCandidates, SetChoiceResult } from "../../features/choices/choice.ts";
 import type { SelectableAddress } from "../../domain/sources/catalog-schema.ts";
-import {
-  commandDeclarations,
-  type DeclaredPayload,
-  type PayloadSlot,
-  payloadSlots,
-} from "../commands/declarations.ts";
+import { commandDeclarations, type PayloadSlot, payloadSlots } from "../commands/declarations.ts";
 import { extensionNeedText, type ExtensionNeed } from "../../domain/extensions/extension-need.ts";
 import { partialCauseDiagnostic } from "./partial-causes.ts";
+import type { pickInclude } from "../commands/pick.ts";
+import type { profileList } from "../commands/profiles.ts";
+import type { projectList } from "../commands/projects.ts";
+import type { sourceList } from "../commands/sources.ts";
 import type { PublicDiagnosticSchema, PublicOutcome } from "./public-outcome.ts";
 
 type Diagnostic = typeof PublicDiagnosticSchema.Type;
@@ -64,9 +63,6 @@ export const appliedOutcome = (applied: unknown): PublicOutcome => ({
   classification: "success",
   diagnostics: [],
 });
-
-/** A payload schema whose `kind` literal names the response family and leads the payload. */
-type KindedPayloadSchema = { readonly fields: { readonly kind: Schema.Literal<string> } };
 
 /** The `kind` literal that leads a payload schema, or `undefined` for a schema without one. */
 const kindOf = (schema: PayloadSchemas[PayloadSlot]): string | undefined => {
@@ -136,75 +132,33 @@ export const outcomeBuildersOf = <P extends PayloadSchemas>(
     ],
   ]) as OutcomeBuilders<P, PublicOutcome>;
 
-type Declarations = typeof commandDeclarations;
-
-/** The commands that declare, for one slot, a schema led by a `kind` literal. */
-type KindedTag<Slot extends PayloadSlot> = {
-  readonly [Tag in keyof Declarations]: Declarations[Tag] extends {
-    readonly [K in Slot]: KindedPayloadSchema;
-  }
-    ? Tag
-    : never;
-}[keyof Declarations];
-
-/** The declarations of each slot, seen only through their kinded schema for that slot. */
-const kindedDeclarations: {
-  readonly [Slot in PayloadSlot]: {
-    readonly [Tag in KindedTag<Slot>]: { readonly [K in Slot]: KindedPayloadSchema };
-  };
-} = { result: commandDeclarations, plan: commandDeclarations, applied: commandDeclarations };
-
-/** What a producer returns for a declared slot: every field but the `kind` the schema adds. */
-type PayloadFields<Tag extends KindedTag<Slot>, Slot extends PayloadSlot> = Omit<
-  DeclaredPayload<Tag, Slot>,
-  "kind"
->;
-
-/** The payload of one command's slot, led by the `kind` of the schema its declaration names. */
-const payloadAs = <Slot extends PayloadSlot, Tag extends KindedTag<Slot>>(
-  tag: Tag,
-  slot: Slot,
-  fields: PayloadFields<Tag, Slot>,
-) => ({ kind: kindedDeclarations[slot][tag][slot].fields.kind.literal, ...fields });
-
-/** A successful read-only observation whose payload follows the command's declared schema. */
-export const resultAs =
-  <Tag extends KindedTag<"result">>(tag: Tag) =>
-  (result: PayloadFields<Tag, "result">): PublicOutcome =>
-    resultOutcome(payloadAs(tag, "result", result));
-
-/** A successful immediate mutation whose payload follows the command's declared schema. */
-export const appliedAs =
-  <Tag extends KindedTag<"applied">>(tag: Tag) =>
-  (applied: PayloadFields<Tag, "applied">): PublicOutcome =>
-    appliedOutcome(payloadAs(tag, "applied", applied));
-
 /**
  * Presents a persisted choice. A choice whose address the catalog lacks is still kept, since a
  * source can provide it later, but it is not accepted silently: a warning names the address and
  * the catalog addresses the operator probably meant.
  */
 export const choiceSetOutcome = (
-  tag: "pick-include" | "pick-exclude",
+  outcome: Pick<OutcomeBuilders<typeof pickInclude.payloads, PublicOutcome>, "applied">,
   applied: SetChoiceResult,
   candidates: ReadonlyArray<SelectableAddress> | undefined,
-): PublicOutcome => ({
-  ...appliedAs(tag)(applied),
-  diagnostics:
-    candidates === undefined
-      ? []
-      : [
-          {
-            code: "choice-address-not-in-catalog",
-            details: toJson({
-              candidates,
-              subject: { address: applied.choice.address },
-            } satisfies ChoiceAddressCandidates),
-            message: "The chosen address is not in the current catalog; check it for a typo.",
-            severity: "warning",
-          },
-        ],
-});
+): PublicOutcome =>
+  outcome.applied(applied, {
+    // The choice is kept, so the run succeeds with the warning.
+    partial: false,
+    warnings:
+      candidates === undefined
+        ? []
+        : [
+            {
+              code: "choice-address-not-in-catalog",
+              details: toJson({
+                candidates,
+                subject: { address: applied.choice.address },
+              } satisfies ChoiceAddressCandidates),
+              message: "The chosen address is not in the current catalog; check it for a typo.",
+            },
+          ],
+  });
 
 /** Reports `partial` with the given warnings when any are present, and success otherwise. */
 const partialWhen = (
@@ -434,39 +388,46 @@ export const catalogOutcome = (candidate: unknown): PublicOutcome => {
  * Presents source inspection, partial when health or label issues need attention, or when a source
  * loads nothing because every declaration has a problem.
  */
-export const sourcesOutcome = (sources: ReadonlyArray<SourceListEntry>): PublicOutcome => ({
-  ...partialWhen([
-    ...sourceCauses(
-      sources.flatMap((source) => (source.status === "unhealthy" ? [source] : [])),
-    ).map(partialCauseDiagnostic),
-    ...sources.flatMap((source) =>
-      sourceLoadsNothing(source)
-        ? [
-            {
-              code: "source-loads-nothing",
-              details: { sourceRegistrationId: source.registration.id },
-              message: `${source.registration.canonicalPath} loads nothing: every declaration has a problem and finds no resource. tack check on the source shows what to fix.`,
-            },
-          ]
-        : [],
-    ),
-    ...sources.flatMap((source) =>
-      (source.labelIssues ?? []).map((issue) => ({
-        code: issue.code,
-        details: { sourceRegistrationId: source.registration.id },
-        message: issue.message,
-      })),
-    ),
-  ]),
-  result: toJson(payloadAs("source-list", "result", { sources })),
-});
+export const sourcesOutcome = (
+  outcome: OutcomeBuilders<typeof sourceList.payloads, PublicOutcome>,
+  sources: ReadonlyArray<SourceListEntry>,
+): PublicOutcome =>
+  outcome.result(
+    { sources },
+    {
+      warnings: [
+        ...sourceCauses(
+          sources.flatMap((source) => (source.status === "unhealthy" ? [source] : [])),
+        ).map(partialCauseDiagnostic),
+        ...sources.flatMap((source) =>
+          sourceLoadsNothing(source)
+            ? [
+                {
+                  code: "source-loads-nothing",
+                  details: { sourceRegistrationId: source.registration.id },
+                  message: `${source.registration.canonicalPath} loads nothing: every declaration has a problem and finds no resource. tack check on the source shows what to fix.`,
+                },
+              ]
+            : [],
+        ),
+        ...sources.flatMap((source) =>
+          (source.labelIssues ?? []).map((issue) => ({
+            code: issue.code,
+            details: { sourceRegistrationId: source.registration.id },
+            message: issue.message,
+          })),
+        ),
+      ],
+    },
+  );
 
 /** Presents the declared profiles, partial with one warning per broken declaration. */
 export const profileListOutcome = (
-  list: PayloadFields<"profile-list", "result">,
-): PublicOutcome => ({
-  ...partialWhen(
-    list.findings.map((finding) => ({
+  outcome: OutcomeBuilders<typeof profileList.payloads, PublicOutcome>,
+  list: Omit<(typeof profileList.payloads.result)["Type"], "kind">,
+): PublicOutcome =>
+  outcome.result(list, {
+    warnings: list.findings.map((finding) => ({
       code: finding.code,
       details: {
         file: finding.file,
@@ -474,18 +435,20 @@ export const profileListOutcome = (
       },
       message: `${finding.message} ${finding.remedy}`,
     })),
-  ),
-  result: toJson(payloadAs("profile-list", "result", list)),
-});
+  });
 
 /**
  * Presents project inspection, partial with one warning per removing project, unhealthy anchor,
  * and missing, unhealthy or removing root, as `status` reports them.
  */
-export const projectsOutcome = (projects: ReadonlyArray<ProjectInspection>): PublicOutcome => ({
-  ...partialWhen(projects.flatMap(projectInspectionCauses).map(partialCauseDiagnostic)),
-  result: toJson(payloadAs("project-list", "result", { projects })),
-});
+export const projectsOutcome = (
+  outcome: OutcomeBuilders<typeof projectList.payloads, PublicOutcome>,
+  projects: ReadonlyArray<ProjectInspection>,
+): PublicOutcome =>
+  outcome.result(
+    { projects },
+    { warnings: projects.flatMap(projectInspectionCauses).map(partialCauseDiagnostic) },
+  );
 
 /** Presents status, partial with one warning per unhealthy, unresolved or unreconciled cause. */
 export const statusOutcome = (report: StatusReport): PublicOutcome => ({
