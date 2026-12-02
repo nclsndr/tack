@@ -31,12 +31,14 @@ A first `init`, the one that creates the state, names `tack guide onboarding` fi
 tack check /absolute/path/to/source
 tack init # if the machine is not set up
 tack source add /absolute/path/to/source  # preview a source that has tack.yaml
-tack source add /absolute/path/to/source --apply  # register it
+tack source add /absolute/path/to/source --apply  # register and link it
 tack source add /absolute/path/to/skills --config '{"version": 1, "name": "skills", "skills": [{"path": "."}]}'  # preview its tack.yaml
 tack guide tack-yaml  # every key a tack.yaml takes
 tack project add PROJECT --repository-cwd /absolute/path/to/repository
 tack catalog --details
 ```
+
+`source add` previews the source's check and the links its `--apply` makes after registering: the source's default skills and commands in every registered project and for the user, as `tack sync --all --source SOURCE` plans them, with the sources skill of each namespace that lists the source. It changes no other source's links. A name its resource shares with another source's selected resource is a `selection-collision`, and with no agent enabled it links nothing and reports `no-adapters-enabled`; either makes it partial, as sync does, and the source stays registered. On a source registered already, `--apply` delivers what is missing.
 
 `tack state init` creates state and an operator-owned `.env` without overwriting existing files, and nothing else; `init` uses it. Without state, the first `source add`, `project add` or other registration initializes the default state and enables the agents found in the home, and its `state-initialized` note names them; run `tack init` to link the built-in skills too. Projects are Git repositories; registration records the repository and its reachable non-bare worktrees. `project add` registers at once, with no preview, and lists, as information, the hand-made entries in the enabled agents' project skill and command folders of every worktree; `project refresh` lists them for the worktrees it adds. Both leave them untouched. `tack adapter enable claude codex cursor` adds adapters to the enabled list; it never removes one. Use `adapter disable` to remove an adapter and its managed links.
 

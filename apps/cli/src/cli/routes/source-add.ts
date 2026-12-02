@@ -9,7 +9,13 @@ import {
 } from "../../features/sources/source-scaffold.ts";
 import { SourceRegistrationPlanSchema } from "../../features/sources/source.ts";
 import type { StateOptions } from "../../services/state-store.ts";
-import { appliedAs, toJson } from "../envelope/outcomes.ts";
+import {
+  appliedAs,
+  syncApplicationPayload,
+  syncPlanPayload,
+  syncWarnings,
+  toJson,
+} from "../envelope/outcomes.ts";
 import type { PublicOutcome } from "../envelope/public-outcome.ts";
 
 /** Diagnostic details without the ones a finding or an issue leaves out. */
@@ -107,6 +113,17 @@ const initializationNotice = (initialization: PlannedInitialization | undefined)
 const encodeRegistrationPlan = Schema.encodeSync(SourceRegistrationPlanSchema);
 
 /**
+ * The warnings of a source's delivery, as its sync reports them, but for the source's own catalog
+ * problems: the source's check already reports each of them.
+ */
+const warningsOf = (warnings: ReturnType<typeof syncWarnings>) =>
+  warnings.flatMap((warning) =>
+    warning.code === "catalog-quarantined" || warning.code === "source-unhealthy"
+      ? []
+      : [{ ...warning, severity: "warning" as const }],
+  );
+
+/**
  * Previews registering a source, and registers it with --apply, as `addSource` does. A config that
  * does not validate reports each of its issues.
  */
@@ -127,54 +144,77 @@ export const sourceAddOutcome = Effect.fnUntraced(
       config,
     });
     return Match.valueTags(addition, {
-      "registration-preview": ({ plan, initialization, linking }) => {
+      "registration-preview": ({ plan, initialization, delivery }) => {
         const problems = findingProblems(plan.inspection.findings);
+        const warnings = warningsOf(syncWarnings({ plan: delivery.plan }));
         return {
-          classification: problems.length === 0 ? ("success" as const) : ("partial" as const),
-          diagnostics: [...problems, ...initializationNotice(initialization)],
-          next:
-            linking === undefined
-              ? [["tack", "source", "add", plan.sourcePath, "--apply"]]
-              : [linking],
-          plan: toJson(encodeRegistrationPlan(plan)),
+          classification:
+            problems.length + warnings.length === 0 ? ("success" as const) : ("partial" as const),
+          diagnostics: [...problems, ...warnings, ...initializationNotice(initialization)],
+          next: [["tack", "source", "add", plan.sourcePath, "--apply"]],
+          plan: toJson(
+            encodeRegistrationPlan({
+              ...plan,
+              delivery: syncPlanPayload(delivery.plan, undefined),
+              registrationId: delivery.registrationId,
+            }),
+          ),
         };
       },
       // The JSON is not echoed back: the view says to run the same command with --apply.
-      "scaffold-preview": ({ plan, loadsNothing, initialization }) => {
+      "scaffold-preview": (preview) => {
         // A resource the declaration finds but cannot read is a problem of the preview, not a success.
-        const problems = scaffoldProblems(plan);
-        return loadsNothing === undefined
-          ? {
-              classification: problems.length === 0 ? ("success" as const) : ("partial" as const),
-              diagnostics: [...problems, ...initializationNotice(initialization)],
-              next: [],
-              plan: toJson(scaffoldPlanJson(plan)),
-            }
-          : {
-              classification: "partial" as const,
-              diagnostics: [
-                ...problems,
-                {
-                  code: loadsNothing.code,
-                  message: loadsNothing.message,
-                  severity: "warning" as const,
-                },
-              ],
-              next: [],
-              plan: toJson(scaffoldPlanJson(plan)),
-            };
+        const problems = scaffoldProblems(preview.plan);
+        if (preview.loadsNothing !== undefined)
+          return {
+            classification: "partial" as const,
+            diagnostics: [
+              ...problems,
+              {
+                code: preview.loadsNothing.code,
+                message: preview.loadsNothing.message,
+                severity: "warning" as const,
+              },
+            ],
+            next: [],
+            plan: toJson(scaffoldPlanJson(preview.plan)),
+          };
+        const { delivery } = preview;
+        const warnings = warningsOf(syncWarnings(delivery));
+        return {
+          classification:
+            problems.length + warnings.length === 0 ? ("success" as const) : ("partial" as const),
+          diagnostics: [...problems, ...warnings, ...initializationNotice(preview.initialization)],
+          next: [],
+          plan: toJson(
+            scaffoldPlanJson({
+              ...preview.plan,
+              delivery: syncPlanPayload(delivery.plan, undefined),
+              registrationId: delivery.registrationId,
+            }),
+          ),
+        };
       },
-      registered: ({ source, scaffold, linking }) => ({
-        // Problems the check found come first; then where the new resources go.
-        next: [
-          ...(source.inspection.findings.length === 0
-            ? []
-            : [["tack", "check", source.registration.canonicalPath]]),
-          linking,
-        ],
-        ...appliedAs("source-add")(source),
-        ...(scaffold === undefined ? {} : { plan: toJson(scaffoldPlanJson(scaffold)) }),
-      }),
+      registered: ({ source, scaffold, delivery, projectToRegister }) => {
+        const warnings = warningsOf(syncWarnings(delivery));
+        return {
+          ...appliedAs("source-add")({
+            ...source,
+            delivery: syncPlanPayload(delivery.plan, undefined),
+            delivered: syncApplicationPayload(delivery.plan, delivery.applied),
+          }),
+          classification: warnings.length === 0 ? ("success" as const) : ("partial" as const),
+          diagnostics: warnings,
+          // Problems the check found come first; then the project that would receive the resources.
+          next: [
+            ...(source.inspection.findings.length === 0
+              ? []
+              : [["tack", "check", source.registration.canonicalPath]]),
+            ...(projectToRegister === undefined ? [] : [projectToRegister]),
+          ],
+          ...(scaffold === undefined ? {} : { plan: toJson(scaffoldPlanJson(scaffold)) }),
+        };
+      },
     });
   },
   Effect.catchTag("SourceConfigInvalidError", (error) => Effect.succeed(invalidConfig(error))),

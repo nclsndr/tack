@@ -12,6 +12,9 @@ export const teamSourceOutput = [
   "",
   "  id  ed6c54a9-ed70-4a81-97d8-507fcdc5a004",
   "",
+  "Delivery",
+  "Nothing was linked.",
+  "",
   "2 skills · 0 commands · 0 context · 0 scripts · 0 docs",
   "",
   "Next",
@@ -24,6 +27,9 @@ export const repoSourceOutput = [
   "Registered source app (~/code/app).",
   "",
   "  id  0a76b8f1-0853-4143-863b-c1924adfa6ed",
+  "",
+  "Delivery",
+  "Nothing was linked.",
   "",
   "1 skill · 0 commands · 0 context · 0 scripts · 0 docs",
   "",
@@ -159,8 +165,9 @@ git clone git@github.com:acme/agent-skills.git ~/code/acme-agent-skills
 git clone git@github.com:acme/app.git ~/code/app
 ```
 
-Register the team source. `tack source add ~/code/acme-agent-skills` previews what it holds and the
-name it takes; `--apply` registers it:
+Register the team source. `tack source add ~/code/acme-agent-skills` previews what it holds, the
+name it takes and what it links; `--apply` registers it and links its default skills into every
+registered project, of which there is none yet:
 
 <Terminal
   commands={["tack source add ~/code/acme-agent-skills --apply"]}

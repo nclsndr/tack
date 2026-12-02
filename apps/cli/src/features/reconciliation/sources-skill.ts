@@ -37,6 +37,8 @@ const generatedFolder = "generated";
  */
 export type SourcesSkill = {
   readonly namespace: Namespace;
+  /** The registrations of the sources it lists. */
+  readonly sourceRegistrationIds: ReadonlyArray<string>;
   readonly entry: SkillCatalogEntry;
   readonly inputs: string;
   readonly text: string;
@@ -135,19 +137,19 @@ const plannedSourcesSkills = (
   input.selections.flatMap(({ namespace, resolution }): ReadonlyArray<SourcesSkill> => {
     const ids = linkedSourceIds(input, { namespace, resolution });
     const mounts = docsMountsOf(input.state, namespace);
-    const sources = input.sources.flatMap((inspection) =>
-      inspection.status === "healthy" && ids.has(inspection.registration.id)
-        ? [
-            skillSource(
-              inspection,
-              mounts.flatMap((mount) =>
-                mount.sourceRegistrationId === inspection.registration.id
-                  ? [{ name: mount.name, path: mount.path }]
-                  : [],
-              ),
-            ),
-          ]
-        : [],
+    const listed = input.sources.filter(
+      (inspection): inspection is Extract<SourceInspection, { status: "healthy" }> =>
+        inspection.status === "healthy" && ids.has(inspection.registration.id),
+    );
+    const sources = listed.map((inspection) =>
+      skillSource(
+        inspection,
+        mounts.flatMap((mount) =>
+          mount.sourceRegistrationId === inspection.registration.id
+            ? [{ name: mount.name, path: mount.path }]
+            : [],
+        ),
+      ),
     );
     if (sources.length === 0) return [];
     const { text, inputs } = renderSourcesSkill({ namespace, sources });
@@ -156,6 +158,7 @@ const plannedSourcesSkills = (
     return [
       {
         namespace,
+        sourceRegistrationIds: listed.map((inspection) => inspection.registration.id),
         inputs,
         text,
         entry: {

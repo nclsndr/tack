@@ -18,13 +18,13 @@ import {
   type SourceRegistration,
 } from "../../domain/sources/source-schema.ts";
 import { CanonicalPathSchema } from "../../domain/identity/identity-schema.ts";
-import { compareCodeUnits } from "../../domain/identity/ordering.ts";
 import type { State, StateProject } from "../../domain/state/state-schema.ts";
 import type { StateCheckpointWriter, StateOptions } from "../../services/state-store.ts";
 import { applyRemovalWithWriter } from "./removal-apply.ts";
 import { planRemoval } from "./removal-plan.ts";
 import type { CommandSnapshot } from "../snapshot/command-snapshot.ts";
 import { previewOrApply } from "../writer/recovered-writer.ts";
+import { resolveSourceReference } from "../sources/source-reference.ts";
 
 /** The registered source a removal names, as the operator knows it. */
 const RemovedSourceSchema = Schema.Struct({
@@ -79,64 +79,39 @@ export const SourceRemovalResultSchema = Schema.Struct({
 /** A validated source removal plan. */
 export type SourceRemovalPlan = typeof SourceRemovalPlanSchema.Type;
 
-/** Reports a source reference that names no removable registration. */
+/** Refuses a source that `source remove` cannot remove: the built-in one or a bundle-provided one. */
 export class SourceRemovalError extends Schema.TaggedError<SourceRemovalError>()(
   "SourceRemovalError",
   {
-    code: Schema.Literals([
-      "source-not-found",
-      "source-label-ambiguous",
-      "source-builtin",
-      "source-bundle-provided",
-    ]),
+    code: Schema.Literals(["source-builtin", "source-bundle-provided"]),
     message: Schema.String,
-    /** The registration IDs an ambiguous label names, for the operator to choose from. */
-    candidates: Schema.Array(Schema.String),
   },
 ) {}
 
-const isRegistrationId = Schema.is(SourceRegistrationIdSchema);
-
-const refuse = (
-  code: SourceRemovalError["code"],
-  message: string,
-  candidates: ReadonlyArray<string> = [],
-) => Effect.fail(new SourceRemovalError({ code, message, candidates }));
+const refuse = (code: SourceRemovalError["code"], message: string) =>
+  Effect.fail(new SourceRemovalError({ code, message }));
 
 /**
  * Resolves a source label or registration ID to exactly one removable inspection. A source that is
  * gone has no label, so only its registration ID names it.
  */
-const resolveRemovedSource = (
+const resolveRemovedSource = Effect.fnUntraced(function* (
   inspections: ReadonlyArray<DeclaredSourceInspection>,
   reference: string,
-) => {
-  const matches = inspections.filter((inspection) =>
-    isRegistrationId(reference)
-      ? inspection.registration.id === reference
-      : inspection.label === reference,
-  );
-  const [only] = matches;
-  if (matches.length > 1)
-    return refuse(
-      "source-label-ambiguous",
-      `Source label ${reference} belongs to several registrations. Use one registration ID.`,
-      matches.map((inspection) => inspection.registration.id).sort(compareCodeUnits),
-    );
-  if (only === undefined)
-    return refuse(
-      "source-not-found",
-      `No registered source has the label or registration ID ${reference}. A source that is gone has no label: use its registration ID from \`tack source\`.`,
-    );
+) {
+  const only = yield* resolveSourceReference(inspections, reference);
   if (only.origin === "builtin")
-    return refuse("source-builtin", "The built-in source ships with Tack and cannot be removed.");
+    return yield* refuse(
+      "source-builtin",
+      "The built-in source ships with Tack and cannot be removed.",
+    );
   if (only.registration.bundle !== undefined)
-    return refuse(
+    return yield* refuse(
       "source-bundle-provided",
       "A bundle-provided source keeps verified content under the state directory, and source remove does not remove it.",
     );
-  return Effect.succeed(only);
-};
+  return only;
+});
 
 const fromSource = (id: string) => (address: { readonly sourceRegistrationId: string }) =>
   address.sourceRegistrationId === id;

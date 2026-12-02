@@ -69,9 +69,11 @@ const fixture = Effect.gen(function* () {
   );
   const git = fakeGit(anchor, [{ path: projectRoot }]);
   const tack = (arguments_: ReadonlyArray<string>) =>
-    runHost({ args: ["--json", "--state-dir", stateDirectory, ...arguments_], git }).pipe(
-      Effect.map(({ stdout }) => decodeEnvelope(stdout)),
-    );
+    runHost({
+      args: ["--json", "--state-dir", stateDirectory, ...arguments_],
+      git,
+      env: { HOME: root },
+    }).pipe(Effect.map(({ stdout }) => decodeEnvelope(stdout)));
   yield* tack(["state", "init"]);
   yield* tack(["source", "add", source, "--apply"]);
   yield* tack(["project", "add", "workspace", "--repository-cwd", projectRoot]);

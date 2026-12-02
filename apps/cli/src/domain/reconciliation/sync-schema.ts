@@ -19,6 +19,8 @@ const SyncOptionsSchema = Schema.Struct({
   includeOptional: Schema.optionalKey(Schema.Literal(true)),
   noDocs: Schema.optionalKey(Schema.Literal(true)),
   requiredCapability: Schema.optionalKey(AgentCapabilitySchema),
+  /** The source label or registration ID `--source` named, as the request gave it. */
+  source: Schema.optionalKey(Schema.String),
 });
 
 /** The narrowing flags a sync request carried. */

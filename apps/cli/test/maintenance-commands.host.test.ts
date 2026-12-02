@@ -247,7 +247,13 @@ it.layer(LiveTestLayer)("maintenance commands", (maintenanceIt) => {
             "version: 1\nname: alternate-source\nskills:\n  - path: skills\n",
           );
           yield* writeSkill(alternateSource, "collision");
-          expectSuccess(yield* hostTack(fixture, ["source", "add", alternateSource, "--apply"]));
+          // Its skill takes a name the project already selects, so its delivery links neither.
+          const collided = expectPartial(
+            yield* hostTack(fixture, ["source", "add", alternateSource, "--apply"]),
+          );
+          expect(collided.diagnostics.map((diagnostic) => diagnostic.code)).toContain(
+            "selection-collision",
+          );
           const unhealthySource = path.join(
             path.dirname(fixture.sourceDirectory),
             "unhealthy-source",

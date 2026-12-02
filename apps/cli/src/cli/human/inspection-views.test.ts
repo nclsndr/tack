@@ -58,9 +58,11 @@ const capture = Effect.gen(function* () {
   const git = fakeGit(directory("anchor"), [{ path: directory("project") }]);
   const state = directory("state");
   const invoke = (...arguments_: ReadonlyArray<string>) =>
-    runHost({ args: ["--state-dir", state, ...arguments_, "--json"], git }).pipe(
-      Effect.map(({ stdout }) => decodeEnvelope(stdout)),
-    );
+    runHost({
+      args: ["--state-dir", state, ...arguments_, "--json"],
+      git,
+      env: { HOME: root },
+    }).pipe(Effect.map(({ stdout }) => decodeEnvelope(stdout)));
   const out: Record<string, PublicEnvelope> = {};
   const record = (name: string, ...arguments_: ReadonlyArray<string>) =>
     invoke(...arguments_).pipe(

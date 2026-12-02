@@ -46,6 +46,7 @@ import {
   SourceValidationError,
 } from "../src/features/sources/source.ts";
 import { SourceRemovalError } from "../src/features/removal/source-removal.ts";
+import { SourceReferenceError } from "../src/features/sources/source-reference.ts";
 import { SourceAddRequestError } from "../src/features/sources/source-scaffold.ts";
 import { ExecutionError } from "../src/services/execution-platform.ts";
 import { GitCommandError, GitOutputParseError } from "../src/services/git.ts";
@@ -534,7 +535,7 @@ const cases: ReadonlyArray<Case> = [
     details: { conflictingRegistrationId: "id-1", registrationId: "id-2", sourcePath: "/source" },
   },
   {
-    error: new SourceRemovalError({
+    error: new SourceReferenceError({
       code: "source-not-found",
       message: "No registered source has the label or registration ID gone.",
       candidates: [],
@@ -545,7 +546,7 @@ const cases: ReadonlyArray<Case> = [
     next: [["tack", "source"]],
   },
   {
-    error: new SourceRemovalError({
+    error: new SourceReferenceError({
       code: "source-label-ambiguous",
       message: "Source label twin belongs to several registrations. Use one registration ID.",
       candidates: ["id-1", "id-2"],
@@ -554,6 +555,15 @@ const cases: ReadonlyArray<Case> = [
     code: "source-label-ambiguous",
     message: "Source label twin belongs to several registrations. Use one registration ID.",
     details: { candidates: ["id-1", "id-2"] },
+  },
+  {
+    error: new SourceRemovalError({
+      code: "source-builtin",
+      message: "The built-in source ships with Tack and cannot be removed.",
+    }),
+    classification: "domain",
+    code: "source-builtin",
+    message: "The built-in source ships with Tack and cannot be removed.",
   },
   {
     error: new SourceRegistrationNotFoundError({

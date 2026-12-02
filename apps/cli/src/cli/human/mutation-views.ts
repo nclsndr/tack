@@ -14,6 +14,8 @@ import type { Invocation } from "../commands/index.ts";
 import { commandLine, selectorFlags } from "../envelope/command-line.ts";
 import type { PublicEnvelope } from "../envelope/public-outcome.ts";
 import { handMadeLines } from "./hand-made.ts";
+import { repeatedByRows } from "./plan.ts";
+import { deliverySections } from "./sync.ts";
 import { displayWidth, padEnd, wrapText } from "./text.ts";
 import {
   addressText,
@@ -38,6 +40,8 @@ type Parts = {
   readonly confirmation: string;
   /** Supporting facts, one block of labelled rows. */
   readonly facts?: ReadonlyArray<Fact>;
+  /** Blocks that follow the facts, before the diagnostics, such as what a command linked. */
+  readonly body?: ReadonlyArray<ReadonlyArray<string>>;
   /** Blocks that belong after the diagnostics, such as the catalog candidates. */
   readonly after?: ReadonlyArray<string>;
   readonly hints?: ReadonlyArray<string>;
@@ -75,7 +79,13 @@ const compose = (envelope: PublicEnvelope, style: Style, parts: Parts): string =
     headerLines(envelope, parts.scope, style),
     wrapText(parts.confirmation, style.width, { keepWords: true }),
     factLines(parts.facts ?? [], style),
-    diagnosticLines(envelope.diagnostics, style),
+    ...(parts.body ?? []),
+    diagnosticLines(
+      envelope.diagnostics.filter(
+        ({ code }) => parts.body === undefined || !repeatedByRows.has(code),
+      ),
+      style,
+    ),
     parts.after,
     hintLines(parts.hints ?? [], style),
   );
@@ -174,7 +184,8 @@ const sourceRegistrationView = mutationView<"source-add">((applied, style, envel
       ["id", [applied.registration.id]],
       ["docs", applied.docs.map((docs) => docs.name)],
     ],
-    // The route names where the new resources go next: a project to register or to sync.
+    body: deliverySections(applied.delivery, applied.delivered, style),
+    // The route names what comes next: the check of a source with problems, a project to register.
     hints: envelope.next,
     ...(applied.inspection === undefined
       ? {}

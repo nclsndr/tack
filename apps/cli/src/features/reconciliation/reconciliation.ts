@@ -67,6 +67,7 @@ import { managedLinksOf } from "../../domain/links/link-record-schema.ts";
 import { profileApplicationFor } from "../../domain/profiles/profile-application.ts";
 import type { State } from "../../domain/state/state-schema.ts";
 import { linkedForUser, type UserLink } from "./linked-for-user.ts";
+import { generatedSkillRegistrationId } from "../../domain/generated/sources-skill.ts";
 
 export { ReconciliationPlanSchema } from "../../domain/reconciliation/reconciliation-schema.ts";
 export type { NamespaceDependencyResolution } from "../../domain/reconciliation/reconciliation-schema.ts";
@@ -110,6 +111,14 @@ export type PlanReconciliationInput = {
   readonly namespaces: ReadonlyArray<ReconciliationNamespace>;
   /** A capability every planned adapter must support; a unit whose adapter lacks it is blocked. */
   readonly requiredCapability?: AgentCapability;
+  /**
+   * The one source whose destinations are planned, as `sync --source` names it: a destination is
+   * planned when a resource of this source wants its name, or a skill Tack generates for a
+   * namespace that is given one, or when Tack's evidence there is of one of them. Every other
+   * destination is left as it is, and each decision is still made from the whole selection, so a
+   * name two sources want still collides. Absent, every destination is planned.
+   */
+  readonly sourceRegistrationId?: string;
   /**
    * The registrations of the sources Tack cannot read. A link from one of them is removed because
    * its source is unhealthy, not because it was deselected. Absent, every source is healthy.
@@ -580,11 +589,15 @@ const planKind = Effect.fnUntraced(function* (
   );
   const shared = sharers.length > 1 && sharers.some((member) => member.alias);
   const selected = new Set(selectedDependencyAddresses(resolution).map(resourceAddressIdentity));
+  const inScope = (address: { readonly sourceRegistrationId: string }) =>
+    input.sourceRegistrationId === undefined ||
+    address.sourceRegistrationId === input.sourceRegistrationId ||
+    (address.sourceRegistrationId === generatedSkillRegistrationId && generated.length > 0);
   const blockersByAddress = new Map<string, Blockers>(
     resolution.groups.flatMap((group) =>
       group._tag === "blocked"
         ? group.members
-            .filter((member) => member.kind === kind)
+            .filter((member) => member.kind === kind && inScope(member))
             .map((member) => [resourceAddressIdentity(member), group.blockers] as const)
         : [],
     ),
@@ -632,7 +645,7 @@ const planKind = Effect.fnUntraced(function* (
     }
   }
   const collisions = [...desiredByName]
-    .filter(([, links]) => links.length > 1)
+    .filter(([, links]) => links.length > 1 && links.some((link) => inScope(link.entry.address)))
     .map(([name, links]) => ({
       addresses: links
         .map((link) => link.entry.address)
@@ -649,13 +662,19 @@ const planKind = Effect.fnUntraced(function* (
       sameTarget(item.target, target),
   );
   const evidenceByName = new Map(unitEvidence.map((item) => [item.address.name, item]));
-  const names = [...new Set([...desiredByName.keys(), ...evidenceByName.keys()])].sort(
-    compareCodeUnits,
-  );
+  const names = [...new Set([...desiredByName.keys(), ...evidenceByName.keys()])]
+    .filter((name) => {
+      const retained = evidenceByName.get(name);
+      return (
+        (retained !== undefined && inScope(retained.address)) ||
+        (desiredByName.get(name) ?? []).some((link) => inScope(link.entry.address))
+      );
+    })
+    .sort(compareCodeUnits);
   const conflicts: Array<ReconciliationConflict> = [];
 
   for (const link of desired) {
-    if (link.relativeTarget === undefined) {
+    if (link.relativeTarget === undefined && inScope(link.entry.address)) {
       conflicts.push({
         _tag: "relative-target-unavailable",
         address: link.entry.address,
@@ -671,7 +690,7 @@ const planKind = Effect.fnUntraced(function* (
       blocked: blockersByAddress.size,
       collisions,
       conflicts,
-      linkedForUser: forUser,
+      linkedForUser: forUser.filter(inScope),
     };
   }
 
@@ -798,7 +817,7 @@ const planKind = Effect.fnUntraced(function* (
           },
         ]
       : [],
-    linkedForUser: forUser,
+    linkedForUser: forUser.filter(inScope),
   };
 });
 

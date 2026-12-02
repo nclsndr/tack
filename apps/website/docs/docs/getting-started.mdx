@@ -90,7 +90,8 @@ folder without `--config`, Tack reads the top of the folder and suggests a JSON 
 fits what it finds there. `tack guide tack-yaml` lists every key the JSON takes, scripts included.
 
 A folder that already has a `tack.yaml`, such as a team repository you cloned, previews too:
-`tack source add ~/code/acme-agent-skills`, then the same command with `--apply`. In a repository
+`tack source add ~/code/acme-agent-skills`, then the same command with `--apply`, which registers
+it and links its skills into the agents and projects already set up. In a repository
 you share, commit the `tack.yaml` that Tack writes, so others get the same source. Repeat this
 section for each folder of skills. To change a source later, edit its `tack.yaml`; your agent's
 `manage-tack-sources` skill knows how.

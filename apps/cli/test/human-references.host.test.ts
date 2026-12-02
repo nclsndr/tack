@@ -61,9 +61,11 @@ const fixture = Effect.gen(function* () {
   const git = fakeGit(anchor, [{ path: projectRoot }]);
   /** Runs one command and returns what the operator would read, without the exit result. */
   const tack = (arguments_: ReadonlyArray<string>) =>
-    runHost({ args: ["--state-dir", stateDirectory, ...arguments_], git }).pipe(
-      Effect.map(({ stdout }) => stdout),
-    );
+    runHost({
+      args: ["--state-dir", stateDirectory, ...arguments_],
+      git,
+      env: { HOME: root },
+    }).pipe(Effect.map(({ stdout }) => stdout));
   yield* tack(["state", "init"]);
   yield* tack(["source", "add", team, "--apply"]);
   yield* tack(["source", "add", me, "--apply"]);

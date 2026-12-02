@@ -19,6 +19,7 @@ const syncOptionsOf = (request: ReconcilePlanningRequest) => {
     ...(request.requiredCapability === undefined
       ? {}
       : { requiredCapability: request.requiredCapability }),
+    ...(request.source === undefined ? {} : { source: request.source }),
   } satisfies SyncOptions;
   return Object.keys(options).length === 0 ? undefined : options;
 };
@@ -71,6 +72,7 @@ const sync = (stateOptions: StateOptions, request: ReconcilePlanningRequest, app
           ? {}
           : { requiredCapability: request.requiredCapability }),
         selector: request.selector,
+        ...(request.source === undefined ? {} : { source: request.source }),
       }),
     ),
     Effect.tap((execution) => afterSync(stateOptions, execution.applied !== undefined)),

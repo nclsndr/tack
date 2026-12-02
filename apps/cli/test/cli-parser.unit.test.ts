@@ -318,6 +318,17 @@ const syncRows: Rows = [
     },
   ],
   [
+    ["sync", "--project", "workspace", "--source", "brain"],
+    {
+      _tag: "sync",
+      apply: false,
+      includeOptional: false,
+      noDocs: false,
+      selector: { _tag: "project", projectName: "workspace" },
+      source: "brain",
+    },
+  ],
+  [
     ["sync", "--no-adapters"],
     {
       _tag: "sync",

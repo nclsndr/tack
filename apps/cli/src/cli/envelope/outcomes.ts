@@ -9,7 +9,11 @@ import {
 } from "../../domain/docs/docs-schema.ts";
 import { ReconciliationApplyResultSchema } from "../../domain/reconciliation/reconciliation-application-schema.ts";
 import { ReconciliationCommandPlanSchema } from "../../domain/reconciliation/reconciliation-schema.ts";
-import type { SyncOptions } from "../../domain/reconciliation/sync-schema.ts";
+import {
+  SyncApplicationSchema,
+  SyncPlanSchema,
+  type SyncOptions,
+} from "../../domain/reconciliation/sync-schema.ts";
 import { statusPartialCauses } from "../../features/status/status.ts";
 import {
   projectInspectionCauses,
@@ -229,58 +233,81 @@ const docsWarnings = (
   ];
 };
 
+/** The docs mounts of the synced projects whose removal is owed, as both payloads carry them. */
+const docsPendingField = (plan: SyncPlan) =>
+  plan.docsPendingRemovals.length === 0 ? {} : { docsPendingRemovals: plan.docsPendingRemovals };
+
+/** What applying a sync did to agent links and docs mounts, as its payload publishes it. */
+const applicationOf = (applied: SyncApplication) => ({
+  resources: applied.resources === undefined ? null : validApplyResult(applied.resources),
+  docs: applied.docs.map((docs) => validDocsApplication(docs)),
+});
+
 /**
- * Presents a sync preview or application: the agent-link part with the selection it was planned
- * for, one docs part per project, and the owed docs removals. It is partial with one warning per
- * agent-link cause, docs issue or conflict, and owed docs removal.
+ * The warnings of a sync preview or application: one per agent-link cause, docs issue or conflict,
+ * and owed docs removal. `source add` reports the same warnings for the delivery of its source.
  */
-export const syncOutcome = (
-  { plan, applied }: { readonly plan: SyncPlan; readonly applied?: SyncApplication },
-  options: SyncOptions | undefined,
-): PublicOutcome => {
-  const docsPlans = plan.docs.map((docs) => validDocsPlan(docs));
-  const application =
-    applied === undefined
-      ? undefined
-      : {
-          resources: applied.resources === undefined ? null : validApplyResult(applied.resources),
-          docs: applied.docs.map((docs) => validDocsApplication(docs)),
-        };
-  const pendingField =
-    plan.docsPendingRemovals.length === 0 ? {} : { docsPendingRemovals: plan.docsPendingRemovals };
-  return {
-    ...partialWhen([
-      ...[
-        ...(plan.resources?.causes ?? []),
-        ...(applied?.resources === undefined
-          ? []
-          : reconciliationApplicationCauses(applied.resources)),
-      ].map(partialCauseDiagnostic),
-      ...docsPlans.flatMap((docs, index) => docsWarnings(docs, application?.docs[index])),
-      ...plan.docsPendingRemovals.map((pending) =>
-        partialCauseDiagnostic({
-          code: "pending-removal",
-          subject: { cause: pending.cause, destinationPath: pending.evidence.destinationPath },
-        }),
-      ),
-    ]),
-    plan: toJson(
-      payloadAs("sync", "plan", {
-        resources:
-          plan.resources === undefined
-            ? null
-            : validCommandPlan({ ...plan.resources.plan, selection: plan.resources.selection }),
-        docs: docsPlans,
-        ...pendingField,
-        ...(plan.sourcesSkills.length === 0 ? {} : { sourcesSkills: plan.sourcesSkills }),
-        ...(options === undefined ? {} : { options }),
+export const syncWarnings = ({
+  plan,
+  applied,
+}: {
+  readonly plan: SyncPlan;
+  readonly applied?: SyncApplication;
+}) => {
+  const docs = applied === undefined ? undefined : applicationOf(applied).docs;
+  return [
+    ...[
+      ...(plan.resources?.causes ?? []),
+      ...(applied?.resources === undefined
+        ? []
+        : reconciliationApplicationCauses(applied.resources)),
+    ].map(partialCauseDiagnostic),
+    ...plan.docs.flatMap((entry, index) => docsWarnings(validDocsPlan(entry), docs?.[index])),
+    ...plan.docsPendingRemovals.map((pending) =>
+      partialCauseDiagnostic({
+        code: "pending-removal",
+        subject: { cause: pending.cause, destinationPath: pending.evidence.destinationPath },
       }),
     ),
-    ...(application === undefined
-      ? {}
-      : { applied: toJson(payloadAs("sync", "applied", { ...application, ...pendingField })) }),
-  };
+  ];
 };
+
+/**
+ * The public payload of a sync preview: the agent-link part with the selection it was planned for,
+ * one docs part per project, and the owed docs removals.
+ */
+export const syncPlanPayload = (plan: SyncPlan, options: SyncOptions | undefined) =>
+  ({
+    kind: SyncPlanSchema.fields.kind.literal,
+    resources:
+      plan.resources === undefined
+        ? null
+        : validCommandPlan({ ...plan.resources.plan, selection: plan.resources.selection }),
+    docs: plan.docs.map((docs) => validDocsPlan(docs)),
+    ...docsPendingField(plan),
+    ...(plan.sourcesSkills.length === 0 ? {} : { sourcesSkills: plan.sourcesSkills }),
+    ...(options === undefined ? {} : { options }),
+  }) satisfies typeof SyncPlanSchema.Type;
+
+/** The public payload of what applying a sync plan did, with the docs removals still owed. */
+export const syncApplicationPayload = (plan: SyncPlan, applied: SyncApplication) =>
+  ({
+    kind: SyncApplicationSchema.fields.kind.literal,
+    ...applicationOf(applied),
+    ...docsPendingField(plan),
+  }) satisfies typeof SyncApplicationSchema.Type;
+
+/** Presents a sync preview or application, partial with one warning per `syncWarnings` cause. */
+export const syncOutcome = (
+  execution: { readonly plan: SyncPlan; readonly applied?: SyncApplication },
+  options: SyncOptions | undefined,
+): PublicOutcome => ({
+  ...partialWhen(syncWarnings(execution)),
+  plan: toJson(syncPlanPayload(execution.plan, options)),
+  ...(execution.applied === undefined
+    ? {}
+    : { applied: toJson(syncApplicationPayload(execution.plan, execution.applied)) }),
+});
 
 /**
  * Presents a fixed profile application of `profile apply` or `profile apply-bundle`. It is a domain

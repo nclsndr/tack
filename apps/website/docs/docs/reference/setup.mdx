@@ -55,9 +55,9 @@ files.
 
 On a machine without state, the first command that registers something, such as `tack source add`
 or `tack project add`, initializes the default state itself and enables the agents it finds in the
-home, as `tack init` does. Its `state-initialized` note names them. It links nothing, so run
-`tack init` to link the built-in skills. A `tack source add` preview writes nothing and says what
-its `--apply` initializes. `tack adapter enable` enables only the adapters it names. With
+home, as `tack init` does. Its `state-initialized` note names them. `tack source add` links only the
+source's own resources and `tack project add` links nothing, so run `tack init` to link the built-in
+skills. A `tack source add` preview writes nothing and says what its `--apply` initializes. `tack adapter enable` enables only the adapters it names. With
 `--state-dir` or `TACK_STATE_DIR`, absent state is refused with `state-not-initialized`, so a
 mistyped directory is never created.
 

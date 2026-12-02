@@ -224,7 +224,7 @@ it.layer(LiveTestLayer)("setup hints", (hintIt) => {
     }),
   );
 
-  hintIt.effect("points a registered source at the project it can be linked into", () =>
+  hintIt.effect("points a registered source at a project to register, and no further", () =>
     Effect.gen(function* () {
       const { at, json } = yield* machine();
       // Inside a repository no project registers, register it by its folder's name, as project
@@ -238,22 +238,15 @@ it.layer(LiveTestLayer)("setup hints", (hintIt) => {
       expect(yield* json(["project", "add", "app", "--repository-cwd", at("app")])).toMatchObject({
         status: "success",
       });
-      expect((yield* json(["source", "add", at("source"), "--apply"], "loose")).next).toEqual([
-        "tack sync --project app",
-      ]);
+      // Its delivery already reached every registered project, so no sync is left to name.
+      expect((yield* json(["source", "add", at("source"), "--apply"], "loose")).next).toEqual([]);
       expect((yield* json(["source", "add", at("source"), "--apply"], "other")).next).toEqual([
         "tack project add other",
       ]);
       expect(
         yield* json(["project", "add", "second", "--repository-cwd", at("other")]),
       ).toMatchObject({ status: "success" });
-      // With projects: the one holding the directory; outside every one of several, the list.
-      expect((yield* json(["source", "add", at("source"), "--apply"], "other")).next).toEqual([
-        "tack sync --project second",
-      ]);
-      expect((yield* json(["source", "add", at("source"), "--apply"], "loose")).next).toEqual([
-        "tack project",
-      ]);
+      expect((yield* json(["source", "add", at("source"), "--apply"], "other")).next).toEqual([]);
     }),
   );
 

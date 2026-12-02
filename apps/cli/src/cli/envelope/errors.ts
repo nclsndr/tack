@@ -40,6 +40,7 @@ import type {
   SourceValidationError,
 } from "../../features/sources/source.ts";
 import type { SourceRemovalError } from "../../features/removal/source-removal.ts";
+import type { SourceReferenceError } from "../../features/sources/source-reference.ts";
 import type { SourceAddRequestError } from "../../features/sources/source-scaffold.ts";
 import type { ImportError } from "../../features/imports/import-error.ts";
 import type { ExecutionError } from "../../services/execution-platform.ts";
@@ -116,6 +117,7 @@ export type HostFailure =
   | SourceAddRequestError
   | SourcePathConflictError
   | SourceRegistrationNotFoundError
+  | SourceReferenceError
   | SourceRemovalError
   | SourceStorageError
   | SourceValidationError
@@ -399,11 +401,12 @@ export const errorRegistry: ErrorRegistry = {
       `No source registration has id ${error.registrationId}. Run \`${argvLine(listSources)}\` to list registered sources.`,
     next: () => [listSources],
   },
-  SourceRemovalError: {
+  SourceReferenceError: {
     classification: (error) => (error.code === "source-not-found" ? unresolvedTarget : "domain"),
     details: (error) => (error.candidates.length === 0 ? {} : { candidates: error.candidates }),
     next: (error) => (error.code === "source-not-found" ? [listSources] : []),
   },
+  SourceRemovalError: { classification: "domain" },
   SourceStorageError: { classification: "persistence", message: storageFailureMessage },
   SourceValidationError: { classification: "invalid-configuration" },
   StateBusyError: {

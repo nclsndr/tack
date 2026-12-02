@@ -1,11 +1,16 @@
 import { Option } from "effect";
 import { frameView } from "./frame.ts";
 import type { HumanView } from "./human-view.ts";
-import { renderPlan } from "./plan.ts";
+import { attentionOf, renderPlan, unitSections, workOf } from "./plan.ts";
 import { docsSyncPart, type DocsSyncPart } from "./removal-views.ts";
 import type { Style } from "./style.ts";
 import { syncFlagWords } from "./sync-flags.ts";
 import { headerLines, sections } from "./view.ts";
+import { wrapText } from "./text.ts";
+import type {
+  SyncApplicationSchema,
+  SyncPlanSchema,
+} from "../../domain/reconciliation/sync-schema.ts";
 import { sourcesSkillName } from "../../domain/generated/sources-skill.ts";
 import type { SourcesSkillReport } from "../../domain/generated/sources-skill-schema.ts";
 
@@ -61,6 +66,59 @@ const sourcesSkillsSection = (
           }),
         ],
       ];
+};
+
+/**
+ * The delivery of one source that `source add` previews or applied, under one heading: each agent
+ * and target with a change or something that needs attention, the sources skills it writes and the
+ * docs mounts it changes. A delivery with none of them says that it links nothing.
+ */
+export const deliverySections = (
+  plan: typeof SyncPlanSchema.Type,
+  applied: typeof SyncApplicationSchema.Type | undefined,
+  style: Style,
+): ReadonlyArray<ReadonlyArray<string>> => {
+  const resources = plan.resources;
+  const units =
+    resources === null
+      ? []
+      : unitSections(
+          {
+            ...resources,
+            units: resources.units.filter((unit) => workOf(unit) + attentionOf(unit) > 0),
+          },
+          applied?.resources ?? undefined,
+          style,
+        );
+  const parts = plan.docs
+    .map((entry, index) => docsSyncPart(entry, applied?.docs[index], [], style))
+    .filter((part) => part.empty === false);
+  const body = [
+    ...units,
+    ...sourcesSkillsSection(plan.sourcesSkills ?? [], applied !== undefined, style),
+    ...docsSections(parts, true, style),
+  ];
+  const heading = style.bold("Delivery");
+  const lead = (text: string) => [
+    heading,
+    ...wrapText(text, style.width).map((line) => style.dim(line)),
+  ];
+  if (body.length === 0)
+    return [
+      lead(
+        applied === undefined
+          ? "Nothing to link: no enabled agent or registered project takes a resource of this source."
+          : "Nothing was linked.",
+      ),
+    ];
+  return [
+    lead(
+      applied === undefined
+        ? "What --apply links for this source in every project and for the user:"
+        : "Linked for this source in every project and for the user:",
+    ),
+    ...body,
+  ];
 };
 
 /** Shows both parts of a sync in one frame, with every docs mount action named. */

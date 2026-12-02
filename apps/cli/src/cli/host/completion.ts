@@ -34,6 +34,7 @@ type ValueSource =
 const flagSources: Readonly<Record<string, ValueSource>> = {
   "--state-dir": "directories",
   "--project": "projects",
+  "--source": "sources",
   "--cwd": "directories",
   "--repository-cwd": "directories",
   "--root": "directories",

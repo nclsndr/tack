@@ -40,10 +40,17 @@ import {
 import { activeProjects } from "../projects/project.ts";
 import { docsDestinationPath, findDocsEntry } from "./docs-resource.ts";
 
-/** Limits docs reconciliation to one project; omitted, every project is reconciled. */
+/** Limits docs reconciliation to one project, one source, or both; omitted, everything is reconciled. */
 export type DocsLinkScope = {
   readonly projectName?: string;
+  /** The registration of the one source whose docs mounts are planned, as `sync --source` names it. */
+  readonly sourceRegistrationId?: string;
 };
+
+/** Whether a docs resource is of the scope's source, when the scope names one. */
+const ofScopeSource = (scope: DocsLinkScope, resource: { readonly sourceRegistrationId: string }) =>
+  scope.sourceRegistrationId === undefined ||
+  resource.sourceRegistrationId === scope.sourceRegistrationId;
 export type { DocsLinkAction } from "../../domain/docs/docs-schema.ts";
 
 /** Reports why a planned link's parents are unsafe, or undefined when they are ordinary directories. */
@@ -97,7 +104,9 @@ export const planDocsLinks = Effect.fnUntraced(function* (
     if (scope.projectName !== undefined && settings.projectName !== scope.projectName) continue;
     const project = activeProjects(state).find((entry) => entry.name === settings.projectName);
     if (project === undefined) continue;
-    for (const resource of settings.attachments) {
+    for (const resource of settings.attachments.filter((attachment) =>
+      ofScopeSource(scope, attachment),
+    )) {
       const entry = findDocsEntry(catalog, resource);
       for (const root of project.roots) {
         const destinationPath = docsDestinationPath(path, root, settings, resource);
@@ -122,7 +131,9 @@ export const planDocsLinks = Effect.fnUntraced(function* (
     }
   }
   const owned = managedDocsLinksOf(state.data.links).filter(
-    (entry) => scope.projectName === undefined || scope.projectName === entry.projectName,
+    (entry) =>
+      (scope.projectName === undefined || scope.projectName === entry.projectName) &&
+      ofScopeSource(scope, entry.resource),
   );
   const actions: DocsLinkAction[] = [];
   for (const evidence of owned) {

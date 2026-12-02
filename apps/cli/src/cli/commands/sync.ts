@@ -6,7 +6,7 @@ import {
 } from "../../domain/agents/agent-adapter-schema.ts";
 import { decodeAdapters, repeatableAdapterFlag } from "./adapter.ts";
 import type { ReconcilePlanningRequest } from "./model.ts";
-import { booleanFlag, optionalFlag } from "./flag-utils.ts";
+import { booleanFlag, optionalFlag, optionalStringFlag } from "./flag-utils.ts";
 import { handle, invalid } from "./invocation-receiver.ts";
 import { applyFlag } from "./operation-contract.ts";
 import { allFlag, cwdFlag, projectFlag, selectorFrom, userFlag } from "./target-selector.ts";
@@ -23,6 +23,10 @@ const planningFlags = {
   includeOptional: booleanFlag("include-optional", "Include optional skill dependencies"),
   noAdapters: booleanFlag("no-adapters", "Plan without any adapter; cannot combine with --adapter"),
   noDocs: booleanFlag("no-docs", "Omit project docs mounts"),
+  source: optionalStringFlag(
+    "source",
+    "Plan only the links and docs mounts of this source label or registration ID",
+  ),
   projectName: projectFlag,
   user: userFlag,
 } as const;
@@ -35,6 +39,7 @@ const planningRequest = Effect.fnUntraced(function* ({
   includeOptional,
   noAdapters,
   noDocs,
+  source,
   projectName,
   user,
 }: Command.Command.Config.Infer<typeof planningFlags>) {
@@ -58,6 +63,7 @@ const planningRequest = Effect.fnUntraced(function* ({
     noDocs,
     ...(requiredCapability === undefined ? {} : { requiredCapability }),
     selector,
+    ...(source === undefined ? {} : { source }),
   } satisfies ReconcilePlanningRequest;
 });
 
@@ -79,5 +85,9 @@ export const syncCommand = Command.make(
     { command: "tack sync --project demo" },
     { command: "tack sync --project demo --no-adapters --apply" },
     { command: "tack sync --user --apply" },
+    {
+      command: "tack sync --all --source brain",
+      description: "Preview only the links and docs mounts of one source",
+    },
   ]),
 );

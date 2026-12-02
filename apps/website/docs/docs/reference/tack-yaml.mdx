@@ -228,7 +228,7 @@ broken, with the warning `source-loads-nothing`, a partial outcome and a `tack c
 
 ```sh
 tack source add /path/to/my-source   # preview registering a source that has tack.yaml
-tack source add /path/to/my-source --apply   # register it
+tack source add /path/to/my-source --apply   # register it and link its resources
 tack source add /path/to/skills --config '{"version": 1, "name": "skills", "skills": [{"path": "."}]}'   # preview the tack.yaml it writes
 tack guide tack-yaml   # every key a tack.yaml takes
 tack source
@@ -237,8 +237,10 @@ tack catalog
 ```
 
 `tack source add` previews registering an existing declaration: the name the source would take, its
-counts and issues, and any state its `--apply` would set up. `--apply` registers it and adds a
-`tack check` hint when the check found issues.
+counts and issues, any state its `--apply` would set up, and the links and docs mounts its `--apply`
+makes. `--apply` registers it, then links its resources in every project and for the user as
+[`tack sync --all --source`](./sync#one-source) plans them, and adds a `tack check` hint when the
+check found issues. It changes no other source's links.
 
 For a folder without `tack.yaml`, give its declaration as JSON, as the value of `--config`, or
 `--config -` to read it from standard input. A value is never read as a path. The JSON takes the

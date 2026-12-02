@@ -12,7 +12,13 @@ import {
 } from "../../domain/sources/source-schema.ts";
 import { NextCommandsSchema } from "../../domain/hints/next-commands.ts";
 import { fieldLine } from "../../domain/sources/field-line.ts";
-import { Source, SourceStorageError, validateDeclaration } from "./source.ts";
+import {
+  Source,
+  SourceDeliveryIdSchema,
+  SourceDeliveryPlanSchema,
+  SourceStorageError,
+  validateDeclaration,
+} from "./source.ts";
 import { declarationFileName } from "./declaration-file.ts";
 import { inspectValidatedSource } from "./source-check.ts";
 import { declarationReaching } from "./resource-declarations.ts";
@@ -50,6 +56,10 @@ export const SourceScaffoldPlanSchema = Schema.Struct({
   entries: Schema.Array(PlannedEntrySchema),
   /** The findings of the declaration as a whole: its profile publications and its warnings. */
   findings: Schema.Array(SourceFindingSchema),
+  /** Absent when the declaration loads nothing, so `--apply` would never write it. */
+  delivery: Schema.optionalKey(SourceDeliveryPlanSchema),
+  /** The registration ID the delivery names the source by; absent with the delivery. */
+  registrationId: Schema.optionalKey(SourceDeliveryIdSchema),
 });
 
 /** The plan as `source add` publishes it: the schema's fields only, without the declaration. */
