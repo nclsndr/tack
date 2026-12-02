@@ -246,17 +246,12 @@ export const builtInSource = {
   canonicalPath: builtInsDirectory,
 };
 
-/** The built-in source of each extension that ships skills, beside the core's, by its manifest's ID. */
-export const extensionBuiltInSources = Object.values(extensionManifests).flatMap(
-  (manifest: ExtensionManifest) =>
-    manifest.builtinSourceId === undefined
-      ? []
-      : [
-          {
-            id: manifest.builtinSourceId,
-            canonicalPath: join(builtInsDirectory, "extensions", manifest.id),
-          },
-        ],
+/** The built-in source of each extension, beside the core's, by its manifest's ID. */
+export const extensionBuiltInSources = Object.values(extensionManifests).map(
+  (manifest: ExtensionManifest) => ({
+    id: manifest.builtinSourceId,
+    canonicalPath: join(builtInsDirectory, "extensions", manifest.id),
+  }),
 );
 
 /** The entry point a worker re-runs. */

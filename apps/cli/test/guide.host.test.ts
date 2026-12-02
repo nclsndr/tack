@@ -1,3 +1,4 @@
+import type { ExtensionId } from "@tackup/definitions";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Schema } from "effect";
 import { readFileSync } from "node:fs";
@@ -101,10 +102,10 @@ it.layer(LiveTestLayer)("tack guide", (guideIt) => {
       }),
   );
 
-  guideIt.effect("adds each docs section while docs is on, and names no docs while it is off", () =>
+  guideIt.effect("adds each extension's sections while it is on, and names neither while off", () =>
     Effect.gen(function* () {
       const source = yield* Source;
-      const read = (topic: GuideTopic, enabled: ReadonlyArray<"docs">) =>
+      const read = (topic: GuideTopic, enabled: ReadonlyArray<ExtensionId>) =>
         readGuide(topic, enabled).pipe(
           Effect.provideService(Source, {
             ...source,
@@ -115,14 +116,20 @@ it.layer(LiveTestLayer)("tack guide", (guideIt) => {
         const off = yield* read(topic, []);
         // The section a project's AGENTS.md takes is versioned text, kept as it was written.
         if (topic !== "agent-instructions")
-          expect(off, topic).not.toMatch(/\bdocs?\b|\bmounts?\b|\breader\b/i);
-        const on = yield* read(topic, ["docs"]);
+          expect(off, topic).not.toMatch(
+            /\bdocs?\b|\bmounts?\b|\breader\b|\bscripts?\b|\btack types\b/i,
+          );
+        const on = yield* read(topic, ["docs", "scripts"]);
         expect(on.length, topic).toBeLessThan(7500);
         // A part that names the next one still ends with it.
         const last = off.trimEnd().split("\n").at(-1) ?? "";
         if (last.startsWith("Next:")) expect(on.trimEnd().endsWith(last), topic).toBe(true);
       }
       expect(yield* read("day-two", ["docs"])).toContain("## Docs in a registered source");
+      expect(yield* read("day-two", ["scripts"])).toContain(
+        "## A new script in a registered source",
+      );
+      expect(yield* read("day-two", ["docs"])).not.toContain("script");
       expect(yield* read("onboarding-2", ["docs"])).toMatch(
         /## Docs folders\n[\s\S]*\n\nNext: run `tack guide onboarding-3` and follow it\.\n$/,
       );

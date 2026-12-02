@@ -25,7 +25,7 @@ profiles:
     path: profiles/ci.yaml
 ```
 
-3. Write the separately versioned file. Only `version`, `name`, `depends-on` and `members` are accepted. The file's name must match its declaration. Paths are source-relative regular files inside the source, with no dot or parent segments. A profile file inside a declared resource folder, or on a script, overlaps that entry, and both are refused with `declaration-path-overlap` until the folder entry excludes the file or the file moves.
+3. Write the separately versioned file. Only `version`, `name`, `depends-on` and `members` are accepted. The file's name must match its declaration. Paths are source-relative regular files inside the source, with no dot or parent segments. A profile file inside a declared resource folder, or on a declared file, overlaps that entry, and both are refused with `declaration-path-overlap` until the folder entry excludes the file or the file moves.
 
 ```yaml
 # profiles/ci.yaml
@@ -41,7 +41,7 @@ members:
 
 A bare member always belongs to this profile's own source, even if another source has the same name. An external member always needs `source`, and that name must appear in the profile's `depends-on`. Add `kind` when several kinds share a name in that source. Missing members never retarget. External sources need distinct portable names; repair missing or clashing names in their declarations. Machine-local registration UUIDs and commit pins do not belong in a manifest. Required dependencies follow each resource's source `depends-on` rules. Optional edges are not expanded. New defaults never enter a saved profile without an explicit edit.
 
-4. Write the files, run `tack check /absolute/path/to/source /absolute/path/to/companion-source`, and repeat until clean. A source folder checks declarations, resources and every profile file. A profile file can be checked directly with its companion source folders. This authoring scope is stateless: it does not read registrations or require state initialization. The combined report gives file:line findings, structure, source linkage and direct/required inventory. Errors exit 1; warnings exit 0. No scripts or hooks run.
+4. Write the files, run `tack check /absolute/path/to/source /absolute/path/to/companion-source`, and repeat until clean. A source folder checks declarations, resources and every profile file. A profile file can be checked directly with its companion source folders. This authoring scope is stateless: it does not read registrations or require state initialization. The combined report gives file:line findings, structure, source linkage and direct/required inventory. Errors exit 1; warnings exit 0. No authored code or hooks run.
 
 For source-based use, required external sources must already be available and registered. Check does not fetch or register them. A content bundle supplies retained source projections and registers them locally before delivery, without original source access.
 
@@ -57,7 +57,7 @@ Built-in release-owned skills are always delivered and locked. Selection copies 
 
 Use `tack profile save /path/to/source NAME --project PROJECT` to preview effective user + one project membership, its origins and file/declaration changes. `--apply` saves only the source profile. `--input user` and `--input project --project PROJECT` narrow the input; `--edit` explicitly updates an existing profile. Saving delivers nothing.
 
-Use `tack profile adopt SOURCE:PROFILE --project PROJECT` (or `--user`) to preview a one-time copy into ordinary includes. `--apply` writes intent without sync, preserving unrelated picks. Normal defaults and later daily edits still apply; later profile edits have no effect. Fixed contexts refuse. Scripts remain explicit-run; context keeps its ordinary selection role. The preview names remaining ordinary delivery blockers.
+Use `tack profile adopt SOURCE:PROFILE --project PROJECT` (or `--user`) to preview a one-time copy into ordinary includes. `--apply` writes intent without sync, preserving unrelated picks. Normal defaults and later daily edits still apply; later profile edits have no effect. Fixed contexts refuse. Context keeps its ordinary selection role. The preview names remaining ordinary delivery blockers.
 
 Follow [copy workflows](references/copy-workflows.md) for CI, VPS and team-sharing walkthroughs, input narrowing, explicit existing-profile edits and cancellation without writes.
 

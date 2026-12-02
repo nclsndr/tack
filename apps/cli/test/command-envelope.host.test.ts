@@ -1069,6 +1069,7 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
             "skill",
             "skill",
             "skill",
+            "skill",
           ]);
           expect(facts.resources.some((resource) => "frontmatter" in resource)).toBe(false);
           // Status counts what `catalog` lists: it no longer carries a copy of the catalog.

@@ -105,16 +105,17 @@ Tack includes a built-in source, labelled `tack`, with four skills:
 | `author-tack-profiles`  | Writing and checking fixed profiles.                                  |
 | `prepare-tack-checkout` | Linking a repository's skills at the start of work in a new checkout. |
 
-The docs extension brings a built-in source of its own, labelled `tack-docs`, which joins the
-catalog while docs is on:
+Each extension brings a built-in source of its own, which joins the catalog while the extension is
+on: `tack-docs` for docs and `tack-scripts` for scripts.
 
-| Skill                  | What it teaches an agent                                    |
-| ---------------------- | ----------------------------------------------------------- |
-| `use-tack-docs`        | Attaching, searching, reading and writing a project's docs. |
-| `write-reader-figures` | Writing figures in docs.                                    |
+| Skill                  | Extension | What it teaches an agent                                    |
+| ---------------------- | --------- | ----------------------------------------------------------- |
+| `use-tack-docs`        | docs      | Attaching, searching, reading and writing a project's docs. |
+| `write-reader-figures` | docs      | Writing figures in docs.                                    |
+| `author-tack-scripts`  | scripts   | Writing, declaring, running and inspecting scripts.         |
 
-`tack extension enable docs` names `tack sync --user --apply`, which links them.
-`tack extension disable docs` runs that user sync itself, which unlinks them, and lists their removed
+`tack extension enable ID` names `tack sync --user --apply`, which links them.
+`tack extension disable ID` runs that user sync itself, which unlinks them, and lists their removed
 links under `unlinked`.
 
 `tack catalog` and `tack source` report this source without a registration. Its resources have

@@ -17,7 +17,7 @@ export const switchExtensionOff = Effect.fn("switches.switchExtensionOff")(funct
 ) {
   const change = yield* disableExtension(stateOptions, extension);
   const sourceId = builtinSourceIdOf(extension);
-  if (change.changed === false || sourceId === undefined) return change;
+  if (change.changed === false) return change;
   const sync = yield* runSyncCommand(stateOptions, {
     apply: true,
     cwd,

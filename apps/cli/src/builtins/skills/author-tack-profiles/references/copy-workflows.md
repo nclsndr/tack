@@ -42,6 +42,6 @@ tack profile adopt tools:ci-review --project demo
 tack profile adopt tools:ci-review --project demo --apply
 ```
 
-Adoption changes copied exclusions to positive includes and preserves unrelated picks. It does not sync or promise exact physical delivery; the preview names remaining ordinary blockers. Context keeps its ordinary selection role. Scripts remain explicit-run resources, with no pick, attachment, execution or invented execution allowlist.
+Adoption changes copied exclusions to positive includes and preserves unrelated picks. It does not sync or promise exact physical delivery; the preview names remaining ordinary blockers. Context keeps its ordinary selection role.
 
 Profile edits after adoption leave those picks unchanged. Daily picks and future defaults can continue evolving without changing the source profile. A fixed application context refuses adoption before writing choices that fixed sync would ignore; choose a separate daily context.

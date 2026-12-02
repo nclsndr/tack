@@ -14,7 +14,7 @@ Preview `tack profile apply SOURCE:PROFILE --project PROJECT --target-root /abso
 
 ## Apply for the user
 
-For user application, use `tack profile apply SOURCE:PROFILE --user --target-home /isolated/home` with matching HOME and an explicit state directory inside that home. Verify adapter parents resolve inside every authorized root. A different HOME that reuses ordinary state, a parent link reaching outside the target, or a partial root list refuses even with force. Project application leaves user paths and other projects alone; ambient user instructions and release skills remain outside profile control. Context stays inspectable, and scripts remain explicit-run resources.
+For user application, use `tack profile apply SOURCE:PROFILE --user --target-home /isolated/home` with matching HOME and an explicit state directory inside that home. Verify adapter parents resolve inside every authorized root. A different HOME that reuses ordinary state, a parent link reaching outside the target, or a partial root list refuses even with force. Project application leaves user paths and other projects alone; ambient user instructions and release skills remain outside profile control. Context stays inspectable.
 
 ## What application retains
 

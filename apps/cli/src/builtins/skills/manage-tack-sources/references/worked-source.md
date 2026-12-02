@@ -20,7 +20,6 @@ quality-tools/
   prompts/review.md
   context/architecture.md
   context/generated/snapshot.md
-  tools/report.ts
 ```
 
 Write `quality-tools/tack.yaml`:
@@ -44,17 +43,13 @@ context:
   - path: context
     include: ["**/*.md"]
     exclude: ["generated/**"]
-scripts:
-  - name: report
-    path: tools/report.ts
-    description: Summarize the current project's checks.
 ```
 
 The skill names are `review`, `git`, `format` and `one-off`. `delivery` is a group folder; it never prefixes `review`. Every skill's frontmatter name must match its folder. `references/checklist.md` is content delivered with `review`. A skill is a leaf: another `SKILL.md` inside `review` would remain content, not become a second skill.
 
 Patterns match paths relative to each declared folder. Under `skills`, `delivery/review` matches `delivery/**`; `delivery/_drafts/` matches the exclude and is not entered. `git` is included explicitly. Under `context`, `architecture.md` loads and `generated/snapshot.md` does not. The single-skill entry `labs/one-off` takes no patterns. The three skills paths are disjoint: do not also declare `skills/delivery`, because it overlaps `skills`, whose walk enters `delivery`. Only an `exclude` that prunes `delivery` on the `skills` entry would end that overlap; an `include` does not.
 
-The command `review` and skill `review` coexist because they have different kinds. The script's reference is `report`, from its declared name, and its module must default-export a `defineScript` definition imported from `@tackup/cli`, which Tack provides at run time; see [scripts.md](scripts.md). `catalog` does not execute scripts.
+The command `review` and skill `review` coexist because they have different kinds.
 
 ## Pair source dependencies with skill metadata
 

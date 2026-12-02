@@ -45,6 +45,20 @@ it("lists the docs extension's skills while docs is on, and unlinks them when it
   expect(again.applied).not.toHaveProperty("unlinked");
 });
 
+it("lists the scripts extension's skill while scripts is on, and unlinks it when it goes off", async () => {
+  const { run, link } = await builtinWorld("in-process");
+  const catalogNames = async () =>
+    decodeCatalog((await run(["catalog"])).result).resources.map(({ address }) => address.name);
+  expect(await catalogNames()).not.toContain("author-tack-scripts");
+  await run(["extension", "enable", "scripts"]);
+  expect(await catalogNames()).toContain("author-tack-scripts");
+  await run(["sync", "--user", "--apply"]);
+  expect(existsSync(link("author-tack-scripts"))).toBe(true);
+  await run(["extension", "disable", "scripts"]);
+  expect(existsSync(link("author-tack-scripts"))).toBe(false);
+  expect(await catalogNames()).not.toContain("author-tack-scripts");
+});
+
 it("requires a global choice for ordinary skills and preserves dependency selection", async () => {
   const { run, addSkill, link } = await builtinWorld("in-process");
   const source = addSkill(

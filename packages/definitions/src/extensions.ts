@@ -25,9 +25,9 @@ export type ExtensionManifest = {
   /**
    * The registration ID of the extension's built-in source, which ships its skills in the
    * `extensions/ID` folder of Tack's built-ins and joins the catalog while the extension is on.
-   * Absent when the extension ships no skill.
+   * Every extension ships at least the skill that teaches it.
    */
-  readonly builtinSourceId?: string;
+  readonly builtinSourceId: string;
 };
 
 /** The manifest of every extension, read by the core whatever the switches. */
@@ -43,15 +43,15 @@ export const extensionManifests = {
     id: "scripts",
     title: "Scripts",
     summary: "run the scripts sources declare",
+    builtinSourceId: "666950ac-a903-4505-aaef-dacd3780abdc",
   },
 } as const satisfies { readonly [Id in ExtensionId]: ExtensionManifest & { readonly id: Id } };
 
 /** Every manifest, each read through the full manifest type. */
 const manifests: { readonly [Id in ExtensionId]: ExtensionManifest } = extensionManifests;
 
-/** The registration ID of an extension's built-in source; none for one that ships no skill. */
-export const builtinSourceIdOf = (id: ExtensionId): string | undefined =>
-  manifests[id].builtinSourceId;
+/** The registration ID of an extension's built-in source. */
+export const builtinSourceIdOf = (id: ExtensionId): string => manifests[id].builtinSourceId;
 
 /** The extension whose built-in source has this registration ID; none for any other source. */
 export const extensionOfBuiltinSource = (sourceId: string): ExtensionId | undefined =>

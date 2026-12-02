@@ -14,10 +14,9 @@ Follow the `prepare-tack-checkout` skill. Without it, from the new worktree: `ta
 
 Declare it with the `manage-tack-sources` skill. `tack source add PATH` previews the registration and what it links: the source's default skills in every project and for the user, and no other source's pending change. After the yes, the same command with `--apply` registers and links them.
 
-## A new skill or script in a registered source
+## A new skill in a registered source
 
-- Skill: write it inside a declared skills folder, run `tack check PATH` (no path checks the current folder), then `tack sync --all --source SOURCE`, which plans that source's links only. An edit to an existing skill needs no sync: the links point at the source. A project that ignores its links needs a line for each new link: show the new lines from `tack status --project NAME --details`.
-- Script: follow `manage-tack-sources` (its scripts reference). Scripts run by reference and need no sync.
+Write it inside a declared skills folder, run `tack check PATH` (no path checks the current folder), then `tack sync --all --source SOURCE`, which plans that source's links only. An edit to an existing skill needs no sync: the links point at the source. A project that ignores its links needs a line for each new link: show the new lines from `tack status --project NAME --details`.
 
 ## A skill everywhere
 

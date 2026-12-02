@@ -1,0 +1,10 @@
+version: 1
+name: tack-scripts
+description: The skill that ships with Tack's scripts extension, for writing, running and inspecting the scripts sources declare.
+guidance:
+  - when: Before you edit any built-in skill.
+    body: |
+      Do not edit these skills. They ship with Tack, and the next upgrade replaces them. Report a
+      wrong or missing instruction to the operator instead.
+skills:
+  - path: skills

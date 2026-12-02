@@ -1,4 +1,3 @@
-import { builtinSourceIdOf } from "@tackup/definitions";
 import { Option } from "effect";
 import { commandLine } from "../envelope/command-line.ts";
 import { frameView } from "./frame.ts";
@@ -52,7 +51,6 @@ const extensionChangeView =
   (envelope, { applied }, style) => {
     if (Option.isNone(applied)) return undefined;
     const { extension, enabled, changed, unlinked = [] } = applied.value;
-    const shipsSkills = builtinSourceIdOf(extension) !== undefined;
     const state = enabled ? "on" : "off";
     return frameView(envelope, style, {
       scope: `extension ${extension}`,
@@ -74,9 +72,9 @@ const extensionChangeView =
               { width: style.width },
             ),
       ],
-      // Turning on an extension that ships skills adds them to the catalog; a user sync links them.
+      // Turning on an extension adds its skills to the catalog; a user sync links them.
       hints: [
-        ...(enabled && changed && shipsSkills ? ["tack sync --user --apply"] : []),
+        ...(enabled && changed ? ["tack sync --user --apply"] : []),
         commandLine("extension-list"),
       ],
     });
