@@ -20,11 +20,13 @@ import {
   resolveContextSelection,
 } from "../../domain/profiles/profile-application.ts";
 import {
+  isLinkableAddress,
   ResourceAddressSchema,
   resourceAddressIdentity,
   SelectableAddressSchema,
   type Catalog,
   type ResourceAddress,
+  type SelectableAddress,
 } from "../../domain/sources/catalog-schema.ts";
 import type { DeclaredSourceInspection } from "../../domain/sources/source-inspection.ts";
 import { allChoices, profileLayersOf, withProfileLayers } from "../../domain/state/state-intent.ts";
@@ -32,10 +34,11 @@ import { isBuiltinSkill } from "../../domain/choices/builtin.ts";
 import { kindIsOn } from "../../domain/extensions/extension-need.ts";
 import { heldMembers } from "../../domain/profiles/profile-parts.ts";
 import { resourceKinds } from "../../domain/resources/kinds.ts";
-import { profileParts } from "@tackup/definitions";
+import { profileParts, selectorFlags } from "@tackup/definitions";
 import type { State } from "../../domain/state/state-schema.ts";
 import type { StateCheckpointWriter } from "../../services/state-store.ts";
 import { requireChoiceNamespace } from "../choices/choice.ts";
+import { namedSources } from "../sources/resource-reference.ts";
 import type { CommandSnapshot } from "../snapshot/command-snapshot.ts";
 import { profileReference } from "../sources/declared-profile.ts";
 import { profileDeclarations } from "../sources/profile-declarations.ts";
@@ -45,7 +48,8 @@ import { registeredProfileOwner } from "./profile-reference.ts";
 /**
  * What a layer does to one of its members: it `added` or `removed` it, `kept` it because something
  * else selects it too, or never brings it because an exclude, a same-name include, a built-in
- * skill or a blocked dependency keeps it out. A member that needs a project does nothing in a user layer, a script
+ * skill or a blocked dependency keeps it out. A member that `collides` once the change is made is
+ * selected but not linked, because another selected resource has its name. A member that needs a project does nothing in a user layer, a script
  * only runs by reference, and a member of a kind whose extension is off waits for it.
  */
 const LayerMemberSchema = Schema.Struct({
@@ -56,6 +60,7 @@ const LayerMemberSchema = Schema.Struct({
     "kept",
     "excluded",
     "superseded",
+    "collides",
     "built-in",
     "blocked",
     "needs-project",
@@ -81,6 +86,8 @@ export const ProfileLayerChangeSchema = Schema.Struct({
   profileName: ResolvedProfileLayerSchema.fields.profileName,
   reference: ResolvedProfileLayerSchema.fields.reference,
   members: Schema.Array(LayerMemberSchema),
+  /** The selected resources that share a kind and a name because of the change: none is linked. */
+  collisions: Schema.optionalKey(Schema.Array(Schema.NonEmptyArray(ResourceAddressSchema))),
   /** How many picks the namespace holds; neither command changes one. */
   picks: Schema.Struct({ include: Schema.Number, exclude: Schema.Number }),
   /** Your includes that equal a member, so they are redundant while the layer is on. */
@@ -128,6 +135,14 @@ export type ProfileLayerRequest = {
   readonly expected?: ProfileLayer;
 };
 
+/** The groups of selected skills, and of selected commands, that share one name. */
+const collisionsOf = (addresses: ReadonlyArray<SelectableAddress>) =>
+  [...Map.groupBy(addresses, kindAndNameKey).values()].flatMap(([first, ...rest]) =>
+    first === undefined || rest.length === 0 || isLinkableAddress(first) === false
+      ? []
+      : [[first, ...rest] as const],
+  );
+
 /** What each member of a layer gains from it, by selecting the namespace with and without it. */
 const layerMembers = (
   state: State,
@@ -135,7 +150,7 @@ const layerMembers = (
   others: ReadonlyArray<ResolvedProfileLayer>,
   layer: ResolvedProfileLayer,
   gained: "added" | "removed",
-): ReadonlyArray<LayerMember> => {
+): Required<Pick<ProfileLayerChange, "members" | "collisions">> => {
   const { namespace } = layer;
   const select = (layers: ReadonlyArray<ResolvedProfileLayer>) => {
     const { selection, resolution } = resolveContextSelection(
@@ -145,18 +160,23 @@ const layerMembers = (
       namespace,
       false,
     );
+    const selected = selectedDependencyAddresses(resolution);
+    const collisions = collisionsOf(selected);
     return {
+      collisions,
+      colliding: new Set(collisions.flat().map(resourceAddressIdentity)),
       decisions: new Map(
         selection.decisions.map((decision) => [
           resourceAddressIdentity(decision.address),
           decision,
         ]),
       ),
-      selected: new Set(selectedDependencyAddresses(resolution).map(resourceAddressIdentity)),
+      selected: new Set(selected.map(resourceAddressIdentity)),
     };
   };
   const without = select(others);
   const withLayer = select([...others, layer]);
+  const [before, after] = gained === "added" ? [without, withLayer] : [withLayer, without];
   const delivered = catalog.entries.filter(
     (entry) =>
       isBuiltinSkill(entry) && withLayer.selected.has(resourceAddressIdentity(entry.address)),
@@ -195,14 +215,21 @@ const layerMembers = (
           : "superseded",
       };
     }
+    if (after.colliding.has(identity)) return { outcome: "collides" };
     if (without.selected.has(identity) === false) return { outcome: gained };
+    // It was selected but not linked, so enabling the layer is what links it.
+    if (gained === "added" && without.colliding.has(identity)) return { outcome: gained };
     const decision = without.decisions.get(identity);
     return {
       outcome: "kept",
       by: decision?._tag === "selected" ? decision.reason : "dependency",
     };
   };
-  return layer.members.map((address) => ({ address, ...outcomeOf(address) }));
+  const known = new Set(before.collisions.map(([first]) => kindAndNameKey(first)));
+  return {
+    members: layer.members.map((address) => ({ address, ...outcomeOf(address) })),
+    collisions: after.collisions.filter(([first]) => known.has(kindAndNameKey(first)) === false),
+  };
 };
 
 /** The change payload of a layer, from the state, the other layers and the layer's resolution. */
@@ -220,8 +247,9 @@ const layerChange = (
   const others = layersIn(layers, namespace).filter(
     (other) => profileLayerIdentity(other) !== identity,
   );
+  const change = layerMembers(state, catalog, others, layer, enabled ? "added" : "removed");
   const members: ReadonlyArray<LayerMember> = [
-    ...layerMembers(state, catalog, others, layer, enabled ? "added" : "removed"),
+    ...change.members,
     ...builtins.map((address) => ({ address, outcome: "built-in" as const })),
   ];
   const scope = choiceNamespaceIdentity(namespace);
@@ -238,6 +266,7 @@ const layerChange = (
     profileName,
     ...(reference === undefined ? {} : { reference }),
     members,
+    ...(change.collisions.length === 0 ? {} : { collisions: change.collisions }),
     picks: { include: includes.length, exclude: picks.length - includes.length },
     redundantPicks: enabled
       ? includes
@@ -330,16 +359,21 @@ export const enableProfileLayer = Effect.fn("profiles.enableProfileLayer")(funct
   return layerChange({ state, catalog }, layers, layer, true, changed, builtins);
 });
 
-/** Whether a source inspection is the one the first part of a `SOURCE:PROFILE` names. */
+/** Whether a source is the one the first part of a `SOURCE:PROFILE` names, as views name it. */
 const namesSource = (
   sources: ReadonlyArray<DeclaredSourceInspection>,
   id: string,
   sourceName: string | undefined,
 ) =>
   id === sourceName ||
-  sources.some((source) => source.registration.id === id && source.label === sourceName);
+  namedSources(sources).some(
+    (source) => source.registration.id === id && source.label === sourceName,
+  );
 
-/** The layers a `SOURCE:PROFILE` names; SOURCE is a label, or the ID of a source without one. */
+/**
+ * The layers a `SOURCE:PROFILE` names. SOURCE is a label, the folder name the views give a source
+ * that does not read, or a registration ID.
+ */
 const layersNamed = (
   sources: ReadonlyArray<DeclaredSourceInspection>,
   layers: ReadonlyArray<ProfileLayer>,
@@ -415,14 +449,26 @@ export const disableProfileLayer = Effect.fn("profiles.disableProfileLayer")(fun
         (entry) => entry.name !== profileName,
       )
     )
-      return yield* refuse({
-        code: "profile-layer-not-found",
-        message: `${reference} names no declared or enabled profile. ${
-          stored.length === 0
-            ? "No profile is enabled here."
-            : `Enabled here: ${stored.map((layer) => layerName(sources, layer)).join(", ")}.`
-        }`,
-      });
+      return yield* refuseWith(
+        // A layer of that name is what a reference to a source that does not read most likely means.
+        stored
+          .filter((layer) => layer.profileName === reference.split(":")[1])
+          .map((layer) => [
+            "tack",
+            "profile",
+            "disable",
+            layerName(sources, layer),
+            ...selectorFlags(namespace),
+          ]),
+        {
+          code: "profile-layer-not-found",
+          message: `${reference} names no declared or enabled profile. ${
+            stored.length === 0
+              ? "No profile is enabled here."
+              : `Enabled here: ${stored.map((layer) => layerName(sources, layer)).join(", ")}.`
+          }`,
+        },
+      );
     const absent = {
       sourceRegistrationId: owner.registration.id,
       profileName,

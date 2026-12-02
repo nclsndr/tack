@@ -83,12 +83,14 @@ Enable refuses, and writes nothing, when the reference names no declared profile
 `profile-member-missing`; its Next is the `tack check` of the source. Enable and disable refuse in a
 fixed project and for a fixed user (`profile-fixed-context`). Enable lists your includes
 that equal a member: they are redundant while the profile is on, and each keeps its member after you
-turn it off. Disable takes the registration ID in place of the label when the source is gone, and
-reports `profile-layer-not-found` for a reference nothing declares or enables, and
+turn it off. Both mark a member that the next sync cannot link because another selected resource has
+its name, and name the resources that collide, a member's dependency included. Disable takes the
+registration ID in place of the label when the source is gone or does not read, or the folder name
+that `tack status` shows for it. It reports `profile-layer-not-found` for a reference nothing declares or enables, and
 `profile-layer-ambiguous` for one that names several enabled profiles.
 
-A layer that stops resolving makes sync, status and `tack project refresh` report
-`profile-layer-unresolved`, a partial outcome that names the profile, what does not resolve and the
+A layer that stops resolving makes sync and status report `profile-layer-unresolved`, as does a
+`tack project refresh` that plans docs mounts. It is a partial outcome that names the profile, what does not resolve and the
 `tack check` to run. `tack doctor` fails its `profiles` check, with that `tack check` as its next.
 Members that still resolve stay selected, and a broken sibling in `profiles:` changes nothing. When
 the source is unhealthy or the profile file does not parse, the layer brings nothing. A docs mount

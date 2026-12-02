@@ -18,6 +18,7 @@ const outcomeMark: { readonly [K in LayerMember["outcome"]]: string } = {
   added: "+",
   blocked: "!",
   "built-in": "○",
+  collides: "!",
   "by-reference": "·",
   "extension-off": "·",
   excluded: "○",
@@ -39,6 +40,7 @@ const outcomeText = (
     Match.when("kept", () => (enabled ? `from ${profile} (already ${why})` : `stays: ${why}`)),
     Match.when("excluded", () => "kept out by your exclude"),
     Match.when("superseded", () => "kept out by your include of the same name"),
+    Match.when("collides", () => "collides with another resource of its name"),
     Match.when("built-in", () => "Tack delivers its built-in skill of this name"),
     Match.when("blocked", () => "blocked by a required dependency"),
     Match.when("needs-project", () => "needs a project, so a user profile skips it"),
@@ -75,6 +77,12 @@ export const profileLayerView = mutationView<"profile-enable" | "profile-disable
             cell(outcomeText(member, change.enabled, profile), style.dim),
           ]),
           { width: style.width },
+        ),
+        ...(change.collisions ?? []).map((addresses) =>
+          paragraph(
+            `${addresses[0].kind} ${addresses[0].name} is needed by ${addresses.map((address) => style.source(address.sourceRegistrationId)).join(", ")}: sync links none of them until an exclude or an include leaves one.`,
+            { width: style.width, paint: style.yellow },
+          ),
         ),
         paragraph(
           `Your picks are unchanged: ${plural(picks.include, "include")}, ${plural(picks.exclude, "exclude")}.`,

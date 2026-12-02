@@ -568,6 +568,7 @@ it.layer(LiveTestLayer)("profile layers", (test) => {
       const refresh = f.json("project", "refresh", "--project", "ci");
       const codes = (envelope: Effect.Success<typeof docsOnly>) =>
         envelope.diagnostics.map(({ code }) => code);
+      const docsText = f.tack("sync", "--no-adapters", "--project", "ci");
       const removed = (envelope: Effect.Success<typeof docsOnly>) =>
         JSON.stringify(envelope.plan).includes('"action":"remove"');
 
@@ -594,8 +595,45 @@ it.layer(LiveTestLayer)("profile layers", (test) => {
         expect(result.classification).toBe("partial");
         expect(codes(result)).toContain("profile-layer-unresolved");
       }
+      // The text says why the links go, and no docs row of it repeats as a diagnostic.
+      const said = (yield* docsText).replace(/\s+/g, " ");
+      expect(said).toContain("profile-layer-unresolved");
+      expect(said).toContain("Profile tools:ci:");
+      expect(said).toContain("tack check");
       yield* f.write("source/ci.yaml", profile);
       expect(codes(yield* docsOnly)).toEqual([]);
+      expect(yield* docsText).not.toContain("Warnings");
+      yield* f.json("docs", "attach", "guide", "--project", "ci");
+      yield* f.fs.rename(`${f.source}/docs`, `${f.source}/moved`);
+      const attached = yield* docsText;
+      expect(attached.match(/docs-resource-unavailable/g)).toHaveLength(1);
+      expect(attached).toContain("profile-layer-unresolved");
+      yield* f.json("docs", "detach", `${f.sourceId}:guide`, "--project", "ci");
+      yield* f.fs.rename(`${f.source}/moved`, `${f.source}/docs`);
+
+      // With the docs extension off there is no docs row at all, and the reason still shows.
+      yield* f.write("source/ci.yaml", "version: 1\nname: ci\nmembers: [\n");
+      const listed = yield* f.json("docs", "--project", "ci");
+      expect(listed.result).toMatchObject({
+        setup: {
+          code: "no-docs-attached",
+          message: expect.stringContaining("its enabled profile tools:ci does not fully resolve"),
+          next: `tack check ${f.source}`,
+        },
+      });
+      expect(yield* f.tack("docs", "--project", "ci")).not.toContain("docs attach");
+      yield* mutateStateFixture(f.options, ({ data: { enabledExtensions: _all, ...data } }) => ({
+        format: 1,
+        data,
+      }));
+      const none = yield* docsText;
+      expect(none).toContain("No docs mounts are attached.");
+      expect(none).toContain("profile-layer-unresolved");
+      yield* mutateStateFixture(f.options, (state) => ({
+        ...state,
+        data: { ...state.data, enabledExtensions: ["docs"] },
+      }));
+      yield* f.write("source/ci.yaml", profile);
 
       // A mount nobody wants is removed although its resource does not read.
       yield* f.fs.rename(`${f.source}/docs`, `${f.source}/moved`);
@@ -759,6 +797,96 @@ it.layer(LiveTestLayer)("profile layers", (test) => {
       expect(gone).toContain("tools/ci");
       expect(gone).toContain("tack sync --project ci");
       expect(registration.id).not.toBe(f.sourceId);
+    }),
+  );
+
+  test.effect("says which members the next sync links, and which collide", () =>
+    Effect.gen(function* () {
+      const f = yield* fixture;
+      const ops = f.path.join(f.root, "ops");
+      yield* seedSource(
+        ops,
+        profileSourceFiles({
+          "tack.yaml":
+            "version: 1\nname: ops\nskills: [{path: skills}]\nprofiles: [{name: base, path: base.yaml}]\n",
+          "base.yaml": "version: 1\nname: base\nmembers: [notes]\n",
+          "skills/notes/SKILL.md": bareSkillText("notes"),
+          "skills/style/SKILL.md": bareSkillText("style", { tack: ["activation: opt-in"] }),
+        }),
+      );
+      yield* registerSource(f.options, { sourcePath: ops });
+      yield* f.write("source/ci.yaml", "version: 1\nname: ci\nmembers: [notes]\n");
+      const change = (command: string, profile: string) =>
+        f
+          .json("profile", command, profile, "--project", "ci")
+          .pipe(Effect.map(({ applied }) => decodeChange(applied)));
+
+      // Both notes are defaults and collide, so enabling one profile is what links its member.
+      yield* f.json("sync", "--project", "ci", "--apply");
+      const enabled = yield* change("enable", "tools:ci");
+      expect(enabled.members).toMatchObject([{ outcome: "added" }]);
+      expect(enabled.collisions).toBeUndefined();
+      expect(plannedLinks((yield* f.json("sync", "--project", "ci")).plan)).toContain(
+        "link-create notes",
+      );
+      yield* f.json("sync", "--project", "ci", "--apply");
+      // A second profile with the same name collides with the first.
+      const second = yield* change("enable", "ops:base");
+      expect(second.members).toMatchObject([{ outcome: "collides" }]);
+      expect(second.collisions).toMatchObject([[{ name: "notes" }, { name: "notes" }]]);
+      yield* change("disable", "ops:base");
+      // Disabling returns to the collision of the defaults.
+      const disabled = yield* change("disable", "tools:ci");
+      expect(disabled.members).toMatchObject([{ outcome: "collides" }]);
+      expect(disabled.collisions).toHaveLength(1);
+      expect(plannedLinks((yield* f.json("sync", "--project", "ci")).plan)).toContain(
+        "link-remove notes",
+      );
+      yield* f.tack("profile", "enable", "tools:ci", "--project", "ci");
+      const text = yield* f.tack("profile", "disable", "tools:ci", "--project", "ci");
+      expect(text).toContain("collides with another resource of its name");
+      expect(text.replace(/\s+/g, " ")).toMatch(
+        /skill notes is needed by (ops, tools|tools, ops): sync links none of them/,
+      );
+    }),
+  );
+
+  test.effect("says that a dependency of a member collides, which no member row shows", () =>
+    Effect.gen(function* () {
+      const f = yield* fixture;
+      const ops = f.path.join(f.root, "ops");
+      yield* seedSource(
+        ops,
+        profileSourceFiles({
+          "tack.yaml": "version: 1\nname: ops\nskills: [{path: skills}]\n",
+          "skills/style/SKILL.md": bareSkillText("style"),
+        }),
+      );
+      yield* registerSource(f.options, { sourcePath: ops });
+      yield* f.write(
+        "source/skills/style/SKILL.md",
+        bareSkillText("style", { tack: ["activation: opt-in"] }),
+      );
+      const enabled = yield* f.json("profile", "enable", "tools:ci", "--project", "ci");
+      expect(decodeChange(enabled.applied)).toMatchObject({
+        members: [{ address: { name: "review" }, outcome: "added" }],
+        collisions: [[{ name: "style" }, { name: "style" }]],
+      });
+    }),
+  );
+
+  test.effect("takes the name that views give a source that does not read", () =>
+    Effect.gen(function* () {
+      const f = yield* fixture;
+      yield* f.json("profile", "enable", "tools:ci", "--project", "ci");
+      yield* f.write("source/tack.yaml", "version: 1\nname: [\n");
+      expect(yield* f.tack("status", "--project", "ci")).toContain("source/ci on");
+      const refused = yield* f.json("profile", "disable", "tools:ci", "--project", "ci");
+      expect(refused.diagnostics[0]?.code).toBe("profile-layer-not-found");
+      expect(refused.next).toEqual([`tack profile disable ${f.sourceId}:ci --project ci`]);
+      const disabled = yield* f.json("profile", "disable", "source:ci", "--project", "ci");
+      expect(decodeChange(disabled.applied)).toMatchObject({ changed: true });
+      expect(yield* f.stateBytes).not.toContain("profileLayers");
     }),
   );
 
