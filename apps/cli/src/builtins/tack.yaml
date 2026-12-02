@@ -1,6 +1,6 @@
 version: 1
 name: tack
-description: The skills that ship with Tack, for operating it, authoring sources and profiles, and writing docs figures.
+description: The skills that ship with Tack, for operating it and authoring sources and profiles.
 guidance:
   - when: Before you edit any built-in skill.
     body: |

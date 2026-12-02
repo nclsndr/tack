@@ -64,7 +64,6 @@ type LinkedSourcesInput = {
   readonly adapters: ReadonlyArray<AgentAdapterId>;
   readonly state: State;
   readonly userLinks: ReadonlyArray<UserLink>;
-  /** The source mounts of the enabled extensions; none for the user. */
   /** Each enabled extension's folders of one project, by the project's name. */
   readonly sourceMounts: ReadonlyArray<
     (state: State, projectName: string) => ReadonlyArray<SourceMount>
@@ -151,7 +150,13 @@ const plannedSourcesSkills = (
       ),
     );
     if (sources.length === 0) return [];
-    const { text, inputs } = renderSourcesSkill({ namespace, sources });
+    // No enabled extension mounts a folder, so the skill says nothing of mounts.
+    const unmounted =
+      namespace._tag === "project" && input.sourceMounts.length === 0
+        ? { withoutMounts: true as const }
+        : {};
+    const { text, inputs } = renderSourcesSkill({ namespace, sources, ...unmounted });
+    const description = sourcesSkillDescription(namespace, unmounted.withoutMounts);
     const directoryPath = skillFolder(input.path, input.stateDirectory, namespace);
     const name = sourcesSkillName(namespace);
     return [
@@ -164,9 +169,9 @@ const plannedSourcesSkills = (
           activation: "default",
           address: { kind: "skill", name, sourceRegistrationId: generatedSkillRegistrationId },
           dependencies: [],
-          description: sourcesSkillDescription(namespace),
+          description,
           directoryPath,
-          frontmatter: { name, description: sourcesSkillDescription(namespace) },
+          frontmatter: { name, description },
           projects: [],
           skillFilePath: input.path.join(directoryPath, "SKILL.md"),
           sourcePath: input.path.join(input.stateDirectory, generatedFolder),

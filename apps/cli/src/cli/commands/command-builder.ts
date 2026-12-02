@@ -2,7 +2,6 @@ import { type AnyCommandSpec, commandPathOf, type GroupSpec } from "@tackup/defi
 import { Effect } from "effect";
 import { Command } from "effect/cli";
 import { type CoreSpec, coreSpecs } from "./core-specs.ts";
-import { EnabledExtensions } from "./enabled-extensions.ts";
 import { receive } from "./invocation-receiver.ts";
 import { helpNotes } from "./help-notes.ts";
 import { listAlias } from "./list-alias.ts";
@@ -36,20 +35,15 @@ const rootOf = (group: GroupSpec) => {
 
 /**
  * Sends one parsed command to the parser's receiver: it decodes the parsed grammar with the spec's
- * `decode`, which also reads the enabled extensions. A decode failure is attributed to the
- * command's name.
+ * `decode`. A decode failure is attributed to the command's name.
  */
 const decodeAndReceive =
   ({ decode, ...spec }: AnyCommandSpec) =>
   (parsed: unknown) =>
     (decode === undefined
       ? Effect.succeed(parsed)
-      : EnabledExtensions.pipe(
-          Effect.flatMap((enabledExtensions) =>
-            // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- The grammar parsed this value, and `decode` takes what its own grammar parses.
-            decode(parsed as never, { enabledExtensions }),
-          ),
-        )
+      : // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- The grammar parsed this value, and `decode` takes what its own grammar parses.
+        decode(parsed as never)
     ).pipe(
       Effect.mapError(
         (issue) =>
@@ -124,7 +118,7 @@ const childrenOf = (path: ReadonlyArray<string>): ReadonlyArray<Child> =>
   });
 
 /** The top-level command of a spec that is neither a group nor in one, such as `tack types`. */
-export const leafCommand = (spec: CoreSpec) => commandOf(spec);
+export const leafCommand = (spec: AnyCommandSpec) => commandOf(spec);
 
 /**
  * The parent of a group that has no bare command, such as `tack script`: it holds the commands

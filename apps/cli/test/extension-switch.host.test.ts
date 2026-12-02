@@ -1,4 +1,12 @@
-import { chmodSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { afterEach, expect, it } from "vitest";
 import { builtinWorld } from "#test/support/builtin-world.ts";
@@ -95,9 +103,14 @@ it("stays on when a skill cannot be unlinked, and unlinks it when run again", as
 });
 
 it("names the mounts it keeps, and leaves the project's status as it was, off and on again", async () => {
-  const { run, mount } = await mountedWorld();
+  const { root, run, mount } = await mountedWorld();
   await run(["status", "--project", "app"]);
+  const skills = ["projects/app/tack-sources", "user/tack-user-sources"].map((skill) =>
+    join(root, "state", "generated", skill, "SKILL.md"),
+  );
   const disabled = await run(["extension", "disable", "docs"]);
+  for (const skill of skills)
+    expect(readFileSync(skill, "utf8"), skill).not.toMatch(/\b(docs|mounts?)\b/i);
   expect(disabled.applied).toMatchObject({ kept: [mount] });
   expect(disabled.applied).not.toHaveProperty("projects");
   expect(existsSync(mount)).toBe(true);

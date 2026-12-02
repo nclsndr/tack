@@ -187,12 +187,6 @@ type ReachShape<
           : never
       : unknown;
 
-/** What a spec's `decode` may read besides the parsed grammar. */
-type DecodeContext = {
-  /** The extensions enabled on this machine, so a flag of one that is off can be refused. */
-  readonly enabledExtensions: ReadonlySet<ExtensionId>;
-};
-
 /** The spec half of a CLI command: what parsing, help, completion and discovery need. */
 export type CommandSpec<
   Tag extends string = string,
@@ -213,10 +207,7 @@ export type CommandSpec<
    * Validates the parsed grammar, with the group's shared flags, into the request; absent, the
    * request is what was parsed.
    */
-  readonly decode?: (
-    parsed: Parsed<G> & Parsed<Shared>,
-    context: DecodeContext,
-  ) => Effect.Effect<Input, InvocationIssue>;
+  readonly decode?: (parsed: Parsed<G> & Parsed<Shared>) => Effect.Effect<Input, InvocationIssue>;
   readonly writes: WriteReach;
   /** The tag of the command that undoes this one, which must have the same mode. */
   readonly inverse?: string;
@@ -234,10 +225,7 @@ export type CommandSpec<
 /** Any spec, whatever its tag, grammar, payloads and request. */
 export type AnyCommandSpec = Omit<CommandSpec, "decode" | "group"> & {
   readonly group?: GroupSpec;
-  readonly decode?: (
-    parsed: never,
-    context: DecodeContext,
-  ) => Effect.Effect<unknown, InvocationIssue>;
+  readonly decode?: (parsed: never) => Effect.Effect<unknown, InvocationIssue>;
 };
 
 /**

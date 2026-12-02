@@ -4,6 +4,8 @@ import { runHost } from "#test/support/host-runner.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { skillText, write, writeUnder } from "#test/support/source-tree.ts";
 import { expect, it } from "@effect/vitest";
+import { commandPathOf } from "@tackup/definitions";
+import { coreSpecs } from "../src/cli/commands/core-specs.ts";
 import { Effect, FileSystem, Path } from "effect";
 
 /*
@@ -215,6 +217,44 @@ it.layer(LiveTestLayer)("an extension a source needs while it is off", (test) =>
       expect(yield* rootHelp).not.toMatch(/\bdocs\b|\bmounts?\b/i);
       yield* tack(["extension", "enable", "docs"]);
       expect(yield* rootHelp).toMatch(/\bdocs attach\b/);
+    }),
+  );
+
+  test.effect("leaves every docs word out of core help, guides and skills while it is off", () =>
+    Effect.gen(function* () {
+      const path = yield* Path.Path;
+      const fileSystem = yield* FileSystem.FileSystem;
+      const { root, team, projectRoot, git, tack } = yield* fixture;
+      const text = (arguments_: ReadonlyArray<string>) =>
+        runHost({
+          git,
+          args: ["--state-dir", path.join(root, "state"), ...arguments_],
+          env: { HOME: root, NO_COLOR: "1" },
+        }).pipe(Effect.map(({ stdout }) => stdout));
+      yield* tack(["init"]);
+      yield* tack(["source", "add", team, "--apply"]);
+      yield* tack(["project", "add", "app", "--repository-cwd", projectRoot, "--apply"]);
+      const docsWord = /\b(docs|mounts?)\b/i;
+      // `extension` names the extensions on purpose, and `catalog` lists its kinds from the kind table.
+      const words = coreSpecs
+        .filter((spec) => spec.owner === "core")
+        .map((spec) => commandPathOf(spec.tag, spec.path))
+        .filter(([first]) => first !== "extension" && first !== "catalog");
+      for (const command of words)
+        expect(yield* text([...command, "--help"]), command.join(" ")).not.toMatch(docsWord);
+      expect(yield* text(["guide", "agent-instructions"])).not.toMatch(docsWord);
+      expect(
+        yield* fileSystem.readFileString(
+          path.join(root, "state/generated/projects/app/tack-sources/SKILL.md"),
+        ),
+      ).not.toMatch(docsWord);
+      expect(yield* tack(["sync", "--no-docs"])).toMatchObject({
+        command: "sync",
+        diagnostics: [{ code: "extension-disabled" }],
+        next: ["tack extension enable docs"],
+      });
+      yield* tack(["extension", "enable", "docs"]);
+      expect(yield* text(["sync", "--help"])).toContain("--no-docs");
     }),
   );
 

@@ -28,11 +28,14 @@ export const sourcesSkillName = (namespace: Namespace) =>
  * The description of a namespace's sources skill. It is fixed, whatever the sources, so it stays
  * well under the 1,024 characters that the Agent Skills format allows. It tells an agent to load
  * the skill before it reads, edits or adds a linked resource, the moments the skill matters, and
- * the project's one names the docs mounts that a plain file search misses.
+ * the project's one names the docs mounts that a plain file search misses, while an extension
+ * mounts any.
  */
-export const sourcesSkillDescription = (namespace: Namespace) =>
+export const sourcesSkillDescription = (namespace: Namespace, withoutMounts = false) =>
   namespace._tag === "project"
-    ? "The Tack sources behind the skills, commands and docs this project links - what each source holds, where it lives, who maintains it and its guidance. Use before reading, following, editing or adding a skill, command or doc in this project's agent folders (such as .claude/skills or .agents/skills) or in .tack/docs: each is a link into a shared Tack source, with its own maintainers and guidance. The docs in .tack/docs are symbolic links that find -type f, grep -r and git ls-files do not enter; this skill names each one."
+    ? withoutMounts
+      ? "The Tack sources behind the skills and commands this project links - what each source holds, where it lives, who maintains it and its guidance. Use before reading, following, editing or adding a skill or command in this project's agent folders (such as .claude/skills or .agents/skills): each is a link into a shared Tack source, with its own maintainers and guidance."
+      : "The Tack sources behind the skills, commands and docs this project links - what each source holds, where it lives, who maintains it and its guidance. Use before reading, following, editing or adding a skill, command or doc in this project's agent folders (such as .claude/skills or .agents/skills) or in .tack/docs: each is a link into a shared Tack source, with its own maintainers and guidance. The docs in .tack/docs are symbolic links that find -type f, grep -r and git ls-files do not enter; this skill names each one."
     : "The Tack sources behind the skills and commands linked for the user, in every project - what each source holds, where it lives, who maintains it and its guidance. Use before reading, following, editing or adding a skill, command or personal preference in the user's agent folders (such as ~/.claude/skills or ~/.agents/skills): each is a link into a Tack source, with its own maintainers and guidance.";
 
 /** The UTF-8 bytes the body of a sources skill keeps to, past which it shows less of each source. */
@@ -55,6 +58,8 @@ export type SourcesSkillSource = {
 export type SourcesSkillInputs = {
   readonly namespace: Namespace;
   readonly sources: ReadonlyArray<SourcesSkillSource>;
+  /** Present while no enabled extension mounts folders, so the text says nothing of mounts. */
+  readonly withoutMounts?: true;
 };
 
 /**
@@ -170,6 +175,14 @@ const projectIntro = [
   "The skills and commands linked for the user come from the sources of the `tack-user-sources` skill.",
 ];
 
+const projectIntroWithoutMounts = [
+  "The skills and commands in this project's agent folders are links into these sources. Editing a file through a link changes the source, not this repository, and reaches everyone who links that source. Before you read, use, edit or add a skill or command:",
+  "",
+  ...steps,
+  "",
+  "The skills and commands linked for the user come from the sources of the `tack-user-sources` skill.",
+];
+
 const userIntro = [
   "The skills and commands in the user's agent folders are links into these sources, and reach every project. Editing a file through a link changes the source and reaches everyone who links that source. Before you read, use, edit or add a skill or command:",
   "",
@@ -184,7 +197,11 @@ const bodyOf = (inputs: SourcesSkillInputs, shown: ReadonlyArray<Shown>) =>
     "",
     `Tack wrote this skill at the last \`tack sync\`, from the \`tack.yaml\` of each source below. Do not edit it: the next sync rewrites it. Inputs: \`${inputsHash(inputs)}\`.`,
     "",
-    ...(inputs.namespace._tag === "project" ? projectIntro : userIntro),
+    ...(inputs.namespace._tag === "user"
+      ? userIntro
+      : inputs.withoutMounts === true
+        ? projectIntroWithoutMounts
+        : projectIntro),
     "",
     "## Sources",
     "",
@@ -233,12 +250,13 @@ export const renderSourcesSkill = (
       (left, right) =>
         compareCodeUnits(left.label, right.label) || compareCodeUnits(left.path, right.path),
     ),
+    ...(inputs.withoutMounts === undefined ? {} : { withoutMounts: inputs.withoutMounts }),
   };
   return {
     text: [
       "---",
       `name: ${sourcesSkillName(inputs.namespace)}`,
-      `description: ${JSON.stringify(sourcesSkillDescription(inputs.namespace))}`,
+      `description: ${JSON.stringify(sourcesSkillDescription(inputs.namespace, inputs.withoutMounts))}`,
       "---",
       "",
       fittingBody(sorted),

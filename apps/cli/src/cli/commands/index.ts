@@ -3,6 +3,7 @@ import { Console, Effect, Ref } from "effect";
 import { CliConfig, CliError, Command } from "effect/cli";
 import { tackCommandFor } from "./command-tree.ts";
 import { coreSpecs } from "./core-specs.ts";
+import { syncExtensionFlags } from "./sync.ts";
 import { EnabledExtensions, extensionOff } from "./enabled-extensions.ts";
 import {
   commandNameOf,
@@ -94,6 +95,13 @@ const invocationErrorFromCli = (
     });
   }
   /* v8 ignore stop -- @preserve */
+  // A flag of an extension that is off is out of the grammar, and refused by its own name.
+  const flagOwner =
+    cause._tag === "UnrecognizedOption" && command === commandNameOf("sync")
+      ? syncExtensionFlags.get(cause.option)
+      : undefined;
+  if (flagOwner !== undefined && cause._tag === "UnrecognizedOption")
+    return new InvocationError({ ...extensionOff(flagOwner, cause.option), command });
   if (cause._tag === "UnknownSubcommand") {
     return (
       disabledExtensionError(cause, enabled) ??

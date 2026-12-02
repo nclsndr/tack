@@ -13,7 +13,7 @@ import { explore } from "./explore.ts";
 import { adapterList } from "./adapter.ts";
 import { extensionList } from "./extension.ts";
 import { groupCommand, leafCommand, parentCommand } from "./command-builder.ts";
-import { sync } from "./sync.ts";
+import { syncFor } from "./sync.ts";
 import { upgrade } from "./upgrade.ts";
 import { rootCommand } from "./root-command.ts";
 import { sourceList } from "./sources.ts";
@@ -47,7 +47,7 @@ const makeTree = (enabled: ReadonlySet<ExtensionId>) =>
       groupCommand(pickList),
       groupCommand(adapterList),
       groupCommand(extensionList),
-      leafCommand(sync),
+      leafCommand(syncFor(enabled)),
       leafCommand(status),
       parentCommand(stateGroup),
       groupCommand(upgrade),

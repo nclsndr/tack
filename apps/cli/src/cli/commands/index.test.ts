@@ -18,7 +18,7 @@ describe("flag combinations the grammar refuses", () => {
       expect(yield* parseFailure(["sync", "--no-adapters", "--user"])).toMatchObject({
         code: "invalid-flag",
         command: "sync",
-        message: "--no-adapters has no docs mounts for --user.",
+        message: "--no-adapters leaves nothing to plan for --user.",
       });
     }),
   );

@@ -167,7 +167,7 @@ export const profileAdopt = defineCommand({
   help: {
     row: copyRow,
     description:
-      "Copy a registered profile into ordinary positive picks and project docs attachments. Preview only by default; --apply writes choices without sync. Unrelated picks and organic defaults remain. Fixed contexts refuse.",
+      "Copy a registered profile into ordinary positive picks and project attachments. Preview only by default; --apply writes choices without sync. Unrelated picks and organic defaults remain. Fixed contexts refuse.",
     examples: [
       { command: "tack profile adopt tools:ci --project demo" },
       { command: "tack profile adopt tools:toolbox --user --apply" },

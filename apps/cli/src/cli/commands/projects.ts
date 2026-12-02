@@ -64,7 +64,7 @@ export const projectAdd = defineCommand({
       summary: "register the Git project in the current directory, and link it",
     },
     description:
-      "Preview registering the Git repository at the current directory, with its anchor and every non-bare worktree root, and the links and docs mounts a sync of the project makes; --apply registers it, then syncs it",
+      "Preview registering the Git repository at the current directory, with its anchor and every non-bare worktree root, and the links a sync of the project makes; --apply registers it, then syncs it",
     examples: [
       { command: "tack project add demo" },
       { command: "tack project add demo --apply" },
@@ -73,7 +73,7 @@ export const projectAdd = defineCommand({
   },
 });
 
-/** `tack project refresh`: preview worktree root and mount changes of the selected projects. */
+/** `tack project refresh`: preview worktree root and link changes of the selected projects. */
 export const projectRefresh = defineCommand({
   tag: "project-refresh",
   owner: "core",
@@ -109,7 +109,7 @@ export const projectRefresh = defineCommand({
       summary: "update a project's worktree roots and their links",
     },
     description:
-      "Preview worktree root and docs mount changes for the containing project; --all selects every project; --apply writes them",
+      "Preview worktree root changes, and the links they change, for the containing project; --all selects every project; --apply writes them",
     examples: [
       { command: "tack project refresh" },
       { command: "tack project refresh --project demo --apply" },
@@ -132,7 +132,7 @@ export const projectRemove = defineCommand({
   help: {
     row: removeRow,
     description:
-      "Preview removing a whole project: every link and docs mount in its roots, its picks, docs settings and fixed profile application; --apply removes them, then the registration. The worktrees are never touched.",
+      "Preview removing a whole project: every link in its roots, its picks, its extensions' settings and its fixed profile application; --apply removes them, then the registration. The worktrees are never touched.",
     examples: [
       { command: "tack project remove demo" },
       { command: "tack project remove demo --apply" },

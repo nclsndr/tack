@@ -27,7 +27,7 @@ Write exactly this, with `PROJECT` replaced by the project name:
 
 ## Tack
 
-This repository's agent skills and docs come from Tack (project `PROJECT`). Before you work in a
+This repository's agent skills come from Tack (project `PROJECT`). Before you work in a
 new clone or worktree, load the `prepare-tack-checkout` skill. Without it, run from the
 repository root: `tack project refresh --apply`, then `tack sync` and `tack sync --apply`. In a
 clone Tack does not know, run `tack project add PROJECT --apply` instead: it registers and links

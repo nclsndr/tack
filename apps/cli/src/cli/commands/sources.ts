@@ -138,7 +138,7 @@ export const sourceRemove = defineCommand({
   help: {
     row: removeRow,
     description:
-      "Preview removing a registered source: every link and docs mount of its resources, its picks in every namespace, its docs attachments and the fixed profile applications of the profiles it declares; --apply removes them, then the registration. The source directory is never touched.",
+      "Preview removing a registered source: every link of its resources, its picks and attachments in every namespace and the fixed profile applications of the profiles it declares; --apply removes them, then the registration. The source directory is never touched.",
     examples: [
       { command: "tack source remove brain" },
       { command: "tack source remove 00000000-0000-4000-8000-000000000001 --apply" },
