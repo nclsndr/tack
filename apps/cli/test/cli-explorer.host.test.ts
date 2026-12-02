@@ -783,9 +783,9 @@ it("projects directories relative to each source and groups several sources", ()
     { folders: [] },
   ]);
   const several = project([
+    { ...skill("use-tack", "/opt/tack/builtin", "skills/use-tack"), origin: "builtin" },
     skill("ai", "/home/me/personal-brain", "skills/00_effect/ai"),
     skill("other", "/home/me/other", "skills/other"),
-    { ...skill("use-tack", "/opt/tack/builtin", "skills/use-tack"), origin: "builtin" },
   ]);
   expect(outline(initialExplorerState("Tack explorer", several))).toEqual([
     "v ~/personal-brain (1)",
@@ -794,7 +794,7 @@ it("projects directories relative to each source and groups several sources", ()
     "v ~/other (1)",
     "  v skills (1)",
     "    other",
-    "v built-in (1)",
+    "v [built-in] (1)",
     "  use-tack",
   ]);
 });

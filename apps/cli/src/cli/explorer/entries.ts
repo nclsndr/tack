@@ -274,7 +274,12 @@ export const explorerEntries = (
   edited: string | undefined = editing === undefined ? undefined : scopeKey(editing.namespace),
 ): ReadonlyArray<ExplorerEntry> => [
   ...ResourceKindSchema.literals.flatMap((kind) => {
-    const resources = report.resources.filter((resource) => resource.kind === kind);
+    const ofKind = report.resources.filter((resource) => resource.kind === kind);
+    // Built-ins are not a source, so their group follows every source group.
+    const resources = [
+      ...ofKind.filter((resource) => resource.origin !== "builtin"),
+      ...ofKind.filter((resource) => resource.origin === "builtin"),
+    ];
     // Sources become the top folders only when a section draws from more than one.
     const several = new Set(resources.map((resource) => resource.sourcePath)).size > 1;
     return resources.map((resource) =>
@@ -285,7 +290,7 @@ export const explorerEntries = (
         path,
         several
           ? resource.origin === "builtin"
-            ? "built-in"
+            ? "[built-in]"
             : path(resource.sourcePath)
           : undefined,
         editing,
