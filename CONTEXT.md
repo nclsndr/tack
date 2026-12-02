@@ -556,9 +556,10 @@ _Avoid_: theme (the files one session generates there and removes when it stops)
 
 **Review batch**:
 What a reader sends from one page to the agent that wrote it, in one go: comments anchored to the
-page's authored source, answers to the page's questions and a note. The reader saves it as one JSON
-file in `reviews/<project>/pending/` in the state directory; it moves to `received/` once an agent
-receives it, and a received batch is removed after 30 days.
+page's authored source, every question of the page with its answer, and a note. The reader saves it
+as one JSON file in `extensions/docs/reviews/<project>/pending/` in the state directory; it moves to
+`received/` once an agent receives it. Saving a review removes the batches received over 30 days
+ago.
 _Avoid_: feedback file, annotation, comment thread
 
 ### Script execution

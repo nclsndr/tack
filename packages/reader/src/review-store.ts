@@ -4,43 +4,59 @@
  * the batch as one JSON file that the page's agent receives with `tack docs review wait`.
  */
 import { randomBytes } from "node:crypto";
-import { mkdir, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
+import { readdir, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { type ReviewBatch, ReviewQuoteSchema } from "@tackup/definitions";
 import { Result, Schema } from "effect";
 import type { PageQuestion } from "./authoring/questions.ts";
-import type { ReaderDocument, SourceBlock } from "./types.ts";
+import { anchorOf } from "./review-anchor.ts";
+import type { ReaderDocument, ReaderProjectCorpus } from "./types.ts";
+import { writeWhole } from "./write-whole.ts";
 
 /** The most a reader writes in one comment, answer comment or note. */
 const textLimit = 10_000;
 
 const Words = Schema.String.check(Schema.isMaxLength(textLimit));
 
+/** A comment says something, and has what its target needs to be found again. */
+const CommentSchema = Schema.Struct({
+  id: Schema.String.check(Schema.isPattern(/^[A-Za-z0-9-]{1,64}$/)),
+  target: Schema.Literals(["text", "block", "figure"]),
+  body: Words.check(
+    Schema.makeFilter((body) => (body.trim() === "" ? "a comment needs words" : undefined)),
+  ),
+  /** The block as the reader saw it: its id and content hash. */
+  block: Schema.Struct({ id: Schema.String, version: Schema.String }),
+  quote: Schema.optionalKey(ReviewQuoteSchema),
+  figure: Schema.optionalKey(
+    Schema.Struct({
+      id: Schema.optionalKey(Schema.String),
+      title: Schema.optionalKey(Schema.String),
+      state: Schema.Record(Schema.String, Schema.Json),
+    }),
+  ),
+}).check(
+  Schema.makeFilter(({ target, quote, figure }) =>
+    target === "text" && (quote === undefined || quote.exact.trim() === "")
+      ? "a comment on text needs its quote"
+      : target === "figure" && figure === undefined
+        ? "a comment on a figure needs its figure"
+        : undefined,
+  ),
+);
+
 /** What the browser sends: the drafts of one page, as the reader saw it. */
 const ReviewRequestSchema = Schema.Struct({
   /** The page's absolute path, as its document names it. */
   page: Schema.String,
   url: Schema.String,
-  comments: Schema.Array(
-    Schema.Struct({
-      id: Schema.String.check(Schema.isPattern(/^[A-Za-z0-9-]{1,64}$/)),
-      target: Schema.Literals(["text", "block", "figure"]),
-      body: Words.check(Schema.makeFilter((body) => body.trim() !== "")),
-      /** The block as the reader saw it: its id and content hash. */
-      block: Schema.Struct({ id: Schema.String, version: Schema.String }),
-      quote: Schema.optionalKey(ReviewQuoteSchema),
-      figure: Schema.optionalKey(
-        Schema.Struct({
-          id: Schema.optionalKey(Schema.String),
-          title: Schema.optionalKey(Schema.String),
-          state: Schema.Record(Schema.String, Schema.Json),
-        }),
-      ),
-    }),
-  ).check(Schema.isMaxLength(200)),
+  comments: Schema.Array(CommentSchema).check(Schema.isMaxLength(200)),
   answers: Schema.Array(
     Schema.Struct({
       question: Schema.String,
+      /** The question's title and version when it was answered. */
+      title: Schema.optionalKey(Schema.String),
+      version: Schema.optionalKey(Schema.String),
       selected: Schema.Array(Schema.String),
       comment: Words,
     }),
@@ -56,74 +72,9 @@ const decodeRequest = Schema.decodeUnknownResult(ReviewRequestSchema, { errors: 
 /** How long a batch an agent received stays in `received/`, in days. */
 const receivedDays = 30;
 
-/** A sortable, unique batch id: the time it was sent, to the second, then six random hex digits. */
+/** A sortable, unique batch id: the time it was sent, to the millisecond, then six random hex digits. */
 const batchId = (now: Date) =>
-  `${now
-    .toISOString()
-    .replace(/[-:]/g, "")
-    .replace(/\.\d+Z$/, "Z")}-${randomBytes(3).toString("hex")}`;
-
-/** `text` with every run of blank space folded to one space. */
-const folded = (text: string) => text.replace(/\s+/g, " ").trim();
-
-/** How many characters `left` and `right` share, counted from their ends (`fromEnd`) or starts. */
-const shared = (left: string, right: string, fromEnd: boolean) => {
-  const length = Math.min(left.length, right.length);
-  const at = (text: string, index: number) =>
-    fromEnd === true ? text[text.length - 1 - index] : text[index];
-  const differs = Array.from({ length }, (_, index) => index).find(
-    (index) => at(left, index) !== at(right, index),
-  );
-  return differs ?? length;
-};
-
-/** Where `words` start in `text`, from `from` on. */
-const occurrences = (text: string, words: string, from: number): readonly number[] => {
-  const at = text.indexOf(words, from);
-  return at === -1 ? [] : [at, ...occurrences(text, words, at + 1)];
-};
-
-/**
- * The block that now holds a quote, with how well its context matches: each place the exact words
- * occur scores the characters it shares with the quote's prefix and suffix, and the best wins.
- */
-function quoteIn(blocks: readonly SourceBlock[], quote: typeof ReviewQuoteSchema.Type) {
-  const exact = folded(quote.exact);
-  const prefix = folded(quote.prefix);
-  const suffix = folded(quote.suffix);
-  const places = blocks.flatMap((block) => {
-    const text = folded(block.readable);
-    return occurrences(text, exact, 0).map((start) => ({
-      block,
-      score:
-        shared(text.slice(0, start), prefix, true) +
-        shared(text.slice(start + exact.length), suffix, false),
-    }));
-  });
-  return places.reduce<(typeof places)[number] | undefined>(
-    (best, place) => (best === undefined || place.score > best.score ? place : best),
-    undefined,
-  )?.block;
-}
-
-/**
- * Where a comment's block is now: `current` on the same lines with the same text, `moved` when the
- * same text sits elsewhere, `edited` when the text changed but the quote is still found, `stale`
- * when nothing is.
- */
-function anchorOf(
-  blocks: readonly SourceBlock[],
-  drafted: ReviewRequest["comments"][number],
-): { status: ReviewBatch["comments"][number]["anchor"]["status"]; block?: SourceBlock } {
-  const same = blocks.find(
-    (block) => block.id === drafted.block.id && block.version === drafted.block.version,
-  );
-  if (same !== undefined) return { status: "current", block: same };
-  const moved = blocks.find((block) => block.version === drafted.block.version);
-  if (moved !== undefined) return { status: "moved", block: moved };
-  const quoted = drafted.quote === undefined ? undefined : quoteIn(blocks, drafted.quote);
-  return quoted === undefined ? { status: "stale" } : { status: "edited", block: quoted };
-}
+  `${now.toISOString().replace(/[-:.]/g, "")}-${randomBytes(3).toString("hex")}`;
 
 /** One comment of the batch, anchored to the page as it is now. */
 function commentOf(
@@ -138,13 +89,11 @@ function commentOf(
     body: drafted.body.trim(),
     anchor: {
       status: found.status,
-      block:
-        block === undefined
-          ? drafted.block
-          : { id: block.id, version: block.version, kind: block.kind },
+      block: drafted.block,
       ...(block === undefined
         ? {}
         : {
+            found: { id: block.id, version: block.version, kind: block.kind },
             source: {
               path: block.source.path,
               startLine: block.source.startLine,
@@ -164,22 +113,16 @@ function commentOf(
   };
 }
 
-/** Writes `contents` so a reader of `path` never sees half of it. */
-async function writeWhole(path: string, contents: string) {
-  const partial = `${path}.partial`;
-  await writeFile(partial, contents, { mode: 0o600 });
-  await rename(partial, path);
-}
-
 /**
  * Removes the batches an agent received more than `receivedDays` ago. Receiving a batch stamps its
- * file, so its age counts from then and not from when it was sent.
+ * file, so its age counts from then and not from when it was sent. A file that cannot be removed
+ * stays: the review being saved matters more.
  */
 async function pruneReceived(directory: string, now: Date) {
   const received = join(directory, "received");
   const cutoff = now.getTime() - receivedDays * 86_400_000;
   const names = await readdir(received).catch(() => []);
-  await Promise.all(
+  await Promise.allSettled(
     names
       .filter((name) => name.endsWith(".json"))
       .map(async (name) => {
@@ -191,14 +134,20 @@ async function pruneReceived(directory: string, now: Date) {
 
 /** A question as a batch repeats it, with what the reader answered. */
 const answered = (
-  { id, number, title, context, multiple, options }: PageQuestion,
+  { id, number, title, context, multiple, options, version }: PageQuestion,
   answer: ReviewRequest["answers"][number] | undefined,
 ): ReviewBatch["questions"][number] => {
+  const values = answer?.selected.filter((value) =>
+    options.some((option) => option.value === value),
+  );
+  const selected = multiple === true ? values : values?.slice(0, 1);
   const picked = options.map((option) => ({
     ...option,
-    selected: answer?.selected.includes(option.value) === true,
+    selected: selected?.includes(option.value) === true,
   }));
   const comment = answer?.comment.trim() ?? "";
+  const isAnswered = comment !== "" || picked.some((option) => option.selected === true);
+  const given = answer !== undefined && (answer.selected.length > 0 || comment !== "");
   return {
     number,
     id,
@@ -206,10 +155,28 @@ const answered = (
     ...(context === undefined ? {} : { context }),
     multiple,
     options: picked,
-    answered: comment !== "" || picked.some((option) => option.selected === true),
+    answered: isAnswered,
     comment,
+    ...(given === true && answer.version !== undefined && answer.version !== version
+      ? { changed: true as const }
+      : {}),
   };
 };
+
+/** What the reader answered to questions the page no longer asks. */
+const lostAnswersOf = (request: ReviewRequest, questions: readonly PageQuestion[]) =>
+  request.answers
+    .filter(
+      ({ question, selected, comment }) =>
+        questions.some(({ id }) => id === question) === false &&
+        (selected.length > 0 || comment.trim() !== ""),
+    )
+    .map(({ question, title, selected, comment }) => ({
+      id: question,
+      title: title ?? question,
+      selected,
+      comment: comment.trim(),
+    }));
 
 /** How many questions of a review the reader answered. */
 export const answeredCount = ({ questions }: ReviewBatch): number =>
@@ -218,16 +185,17 @@ export const answeredCount = ({ questions }: ReviewBatch): number =>
 /**
  * Saves one review batch in `pending/` under `directory`, the project's review folder, and removes
  * batches an agent received more than 30 days ago. The batch is written whole, through a rename, so
- * a waiting agent never reads half of it. An answer to a question the page does not declare is
- * dropped, and so is an option it does not declare.
+ * a waiting agent never reads half of it. An answer to a question the page no longer asks is kept
+ * apart, and an option the question does not declare is dropped.
  *
- * @param documents - The project's documents as they are now; the review's page must be one.
+ * @param corpus - The project's documents as they are now, of which the review's page must be one,
+ *   and the issues of those that could not be read.
  * @param input - The browser's request body, checked here.
  */
 export async function saveReviewBatch(
   directory: string,
   project: ReviewBatch["project"],
-  documents: readonly ReaderDocument[],
+  { documents, issues }: Pick<ReaderProjectCorpus, "documents" | "issues">,
   input: unknown,
   now = new Date(),
 ): Promise<ReviewBatch> {
@@ -236,20 +204,27 @@ export async function saveReviewBatch(
     throw new Error(`The review is not valid: ${decoded.failure.message}`);
   const request = decoded.success;
   const document = documents.find((candidate) => candidate.path === request.page);
-  if (document === undefined)
+  if (document === undefined) {
+    const issue = issues.find(({ path }) => path === request.page);
     throw new Error(
-      "This page is no longer in the project's docs. Reload the reader, then send again.",
+      issue === undefined
+        ? "This page is no longer in the project's docs. Reload the reader, then send again."
+        : `This page cannot be read right now: ${issue.message}`,
     );
-  const questions = (document.questions ?? []).map((question) =>
+  }
+  const declared = document.questions ?? [];
+  const questions = declared.map((question) =>
     answered(
       question,
       request.answers.find((answer) => answer.question === question.id),
     ),
   );
+  const lostAnswers = lostAnswersOf(request, declared);
   const note = request.note.trim();
   if (
     request.comments.length === 0 &&
     questions.every((question) => question.answered === false) &&
+    lostAnswers.length === 0 &&
     note === ""
   )
     throw new Error("The review is empty: add a comment, an answer or a note, then send again.");
@@ -275,11 +250,10 @@ export async function saveReviewBatch(
     },
     comments: request.comments.map((drafted) => commentOf(document, drafted)),
     questions,
+    ...(lostAnswers.length === 0 ? {} : { lostAnswers }),
     ...(note === "" ? {} : { note }),
   };
-  const pending = join(directory, "pending");
-  await mkdir(pending, { recursive: true, mode: 0o700 });
-  await writeWhole(join(pending, `${batch.id}.json`), `${JSON.stringify(batch, null, 2)}\n`);
+  await writeWhole(join(directory, "pending", `${batch.id}.json`), batch);
   await pruneReceived(directory, now);
   return batch;
 }

@@ -15,10 +15,10 @@ export const ReviewQuoteSchema = Schema.Struct({
 });
 
 /**
- * Where a comment's anchor stands in the source as it is now: `current` when its block is on the
- * same lines with the same text, `moved` when the same text sits on other lines, `edited` when the
- * block changed but its quote is still found in a block, `stale` when neither holds. A stale
- * comment keeps its quote, which the agent can look for in the file.
+ * Where a comment's anchor stands in the source as it was when the review was sent: `current` when
+ * its block is on the same lines with the same text, `moved` when the same text sits on other lines,
+ * `edited` when the block changed but its figure's id or its quote is found, `stale` when neither is.
+ * A stale comment keeps its quote, which the agent can look for in the file.
  */
 const ReviewAnchorStatusSchema = Schema.Literals(["current", "moved", "edited", "stale"]);
 
@@ -30,13 +30,13 @@ const ReviewCommentSchema = Schema.Struct({
   body: Schema.String,
   anchor: Schema.Struct({
     status: ReviewAnchorStatusSchema,
-    /** The block the reader saw: its id and content hash, and its kind once it is found again. */
-    block: Schema.Struct({
-      id: Schema.String,
-      version: Schema.String,
-      kind: Schema.optionalKey(Schema.String),
-    }),
-    /** The block's lines in the file as it is now; absent when the anchor is stale. */
+    /** The block the reader saw: its id, which names its lines, and its content hash. */
+    block: Schema.Struct({ id: Schema.String, version: Schema.String }),
+    /** The block found for it when the review was sent; absent when the anchor is stale. */
+    found: Schema.optionalKey(
+      Schema.Struct({ id: Schema.String, version: Schema.String, kind: Schema.String }),
+    ),
+    /** The found block's lines in the file; absent when the anchor is stale. */
     source: Schema.optionalKey(ReviewSourceSchema),
     quote: Schema.optionalKey(ReviewQuoteSchema),
   }),
@@ -55,7 +55,7 @@ const ReviewCommentSchema = Schema.Struct({
 });
 
 /**
- * A question of the page as the reader saw it, so the batch reads without the page: its number and
+ * A question of the page when the review was sent, so the batch reads without the page: its number and
  * every option's letter, which people cite as `#2: b`, its `id`, title and context as the page
  * declares them, and what the reader answered.
  */
@@ -77,6 +77,17 @@ const ReviewQuestionSchema = Schema.Struct({
   ),
   /** Whether the reader picked an option or wrote a comment. */
   answered: Schema.Boolean,
+  comment: Schema.String,
+  /** Set when the question changed after the reader answered it: ask again before acting on it. */
+  changed: Schema.optionalKey(Schema.Literal(true)),
+});
+
+/** An answer to a question that was no longer on the page when the review was sent. */
+const ReviewLostAnswerSchema = Schema.Struct({
+  id: Schema.String,
+  title: Schema.String,
+  /** The values of the options the reader picked. */
+  selected: Schema.Array(Schema.String),
   comment: Schema.String,
 });
 
@@ -105,6 +116,8 @@ export const ReviewBatchSchema = Schema.Struct({
   comments: Schema.Array(ReviewCommentSchema),
   /** Every question of the page, in page order, answered or not. */
   questions: Schema.Array(ReviewQuestionSchema),
+  /** What the reader answered to questions the page no longer asks, when there is any. */
+  lostAnswers: Schema.optionalKey(Schema.Array(ReviewLostAnswerSchema)),
   note: Schema.optionalKey(Schema.String),
 });
 

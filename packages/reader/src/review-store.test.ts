@@ -1,4 +1,14 @@
-import { mkdir, mkdtemp, readdir, readFile, rm, stat, utimes, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  stat,
+  symlink,
+  utimes,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ReviewBatchSchema } from "@tackup/definitions";
@@ -28,6 +38,11 @@ const original = [
 ].join("\n");
 
 const page = (text: string): ReaderDocument => analyzeDocument(path, text, { requireTitle: false });
+
+const corpusOf = (...documents: readonly ReaderDocument[]) => ({
+  documents: [...documents],
+  issues: [],
+});
 
 /** The block of `document` whose readable text contains `words`. */
 const blockOf = (document: ReaderDocument, words: string) => {
@@ -74,7 +89,7 @@ describe("saveReviewBatch", () => {
     const batch = await saveReviewBatch(
       directory,
       project,
-      [page(asking)],
+      corpusOf(page(asking)),
       request({ answers: [{ question: "storage", selected: ["state"], comment: "" }] }),
       now,
     );
@@ -115,7 +130,7 @@ describe("saveReviewBatch", () => {
     const batch = await saveReviewBatch(
       directory,
       project,
-      [document],
+      corpusOf(document),
       request({
         answers: [
           { question: "storage", selected: ["state", "elsewhere"], comment: "  Keep it local. " },
@@ -130,7 +145,7 @@ describe("saveReviewBatch", () => {
     expect(batch).toMatchObject({
       kind: "docs-review-batch",
       version: 1,
-      id: expect.stringMatching(/^20261202T002655Z-[0-9a-f]{6}$/),
+      id: expect.stringMatching(/^20261202T002655123Z-[0-9a-f]{6}$/),
       submittedAt: "2026-12-02T00:26:55.123Z",
       url: "http://127.0.0.1:4173/plan",
       project,
@@ -180,7 +195,7 @@ describe("saveReviewBatch", () => {
     const batch = await saveReviewBatch(
       directory,
       project,
-      [page(original)],
+      corpusOf(page(original)),
       request({ answers: [{ question: "name", selected: [], comment: "review wait" }] }),
       now,
     );
@@ -219,7 +234,7 @@ describe("saveReviewBatch", () => {
       const batch = await saveReviewBatch(
         directory,
         project,
-        [page(edited)],
+        corpusOf(page(edited)),
         request({
           comments: [
             {
@@ -241,8 +256,9 @@ describe("saveReviewBatch", () => {
           ? undefined
           : [comment.anchor.source.startLine, comment.anchor.source.endLine],
       ).toEqual(lines);
-      expect(comment?.anchor.block.id).toBe(
-        lines === undefined ? drafted.id : `${path}:${lines[0]}:${lines[1]}`,
+      expect(comment?.anchor.block).toEqual(drafted);
+      expect(comment?.anchor.found?.id).toBe(
+        lines === undefined ? undefined : `${path}:${lines[0]}:${lines[1]}`,
       );
     },
   );
@@ -258,7 +274,7 @@ describe("saveReviewBatch", () => {
       const batch = await saveReviewBatch(
         directory,
         project,
-        [page(text.replace("said the agent", "said the agent today"))],
+        corpusOf(page(text.replace("said the agent", "said the agent today"))),
         request({
           comments: [
             {
@@ -266,7 +282,7 @@ describe("saveReviewBatch", () => {
               target: "text",
               body: "Which Monday?",
               block: drafted,
-              quote: { exact: "Ship it on Monday", prefix: "", suffix: ", said the agent" },
+              quote: { exact: "Ship it on Monday", prefix: "", suffix: ", said the agent." },
             },
           ],
         }),
@@ -284,7 +300,7 @@ describe("saveReviewBatch", () => {
     const batch = await saveReviewBatch(
       directory,
       project,
-      [page(original)],
+      corpusOf(page(original)),
       request({
         comments: [
           {
@@ -317,7 +333,7 @@ describe("saveReviewBatch", () => {
     const batch = await saveReviewBatch(
       directory,
       project,
-      [document],
+      corpusOf(document),
       request({
         comments: [
           {
@@ -342,7 +358,11 @@ describe("saveReviewBatch", () => {
         body: "Record who received a batch.",
         anchor: {
           status: "current",
-          block: { ...blockOf(document, "A batch reaches the agent"), kind: "mdxJsxFlowElement" },
+          block: blockOf(document, "A batch reaches the agent"),
+          found: {
+            ...blockOf(document, "A batch reaches the agent"),
+            kind: "mdxJsxFlowElement",
+          },
           source: { path, startLine: 3, endLine: 3 },
         },
         figure: {
@@ -367,7 +387,36 @@ describe("saveReviewBatch", () => {
       body: request({
         comments: [{ id: "c1", target: "block", body: "   ", block: { id: "a", version: "b" } }],
       }),
-      message: "The review is not valid",
+      message: "a comment needs words",
+    },
+    {
+      refusal: "a comment on text without its quote",
+      body: request({
+        comments: [{ id: "c1", target: "text", body: "Hm", block: { id: "a", version: "b" } }],
+      }),
+      message: "a comment on text needs its quote",
+    },
+    {
+      refusal: "a comment on blank text",
+      body: request({
+        comments: [
+          {
+            id: "c1",
+            target: "text",
+            body: "Hm",
+            block: { id: "a", version: "b" },
+            quote: { exact: " ", prefix: "", suffix: "" },
+          },
+        ],
+      }),
+      message: "a comment on text needs its quote",
+    },
+    {
+      refusal: "a comment on a figure without it",
+      body: request({
+        comments: [{ id: "c1", target: "figure", body: "Hm", block: { id: "a", version: "b" } }],
+      }),
+      message: "a comment on a figure needs its figure",
     },
     {
       refusal: "a review with nothing in it",
@@ -375,10 +424,105 @@ describe("saveReviewBatch", () => {
       message: "The review is empty: add a comment, an answer or a note, then send again.",
     },
   ])("refuses $refusal and writes nothing", async ({ body, message }) => {
-    await expect(saveReviewBatch(directory, project, [page(original)], body, now)).rejects.toThrow(
-      message,
-    );
+    await expect(
+      saveReviewBatch(directory, project, corpusOf(page(original)), body, now),
+    ).rejects.toThrow(message);
     expect(await readdir(directory)).toEqual([]);
+  });
+
+  it("says why a page that cannot be read takes no review", async () => {
+    const issue = {
+      resource: { sourceRegistrationId: "plans-1", name: "plans" },
+      sourcePath: "/Users/ada/plans",
+      code: "document",
+      message: "plan.mdx: cannot parse authored MDX",
+      path,
+    };
+    await expect(
+      saveReviewBatch(directory, project, { documents: [], issues: [issue] }, request(), now),
+    ).rejects.toThrow("This page cannot be read right now: plan.mdx: cannot parse authored MDX");
+  });
+
+  it("says an answer is to another wording, and keeps answers to questions that are gone", async () => {
+    const asking = (title: string) =>
+      page(
+        `# Plan\n\n<Question id="keep" title="${title}">\n<Option value="yes">Yes</Option>\n<Option value="no">No</Option>\n</Question>`,
+      );
+    const version = asking("Keep the data?").questions?.[0]?.version ?? "";
+    const send = (document: ReaderDocument, answers: readonly unknown[]) =>
+      saveReviewBatch(directory, project, corpusOf(document), request({ answers }), now);
+    const same = await send(asking("Keep the data?"), [
+      { question: "keep", title: "Keep the data?", version, selected: ["yes", "no"], comment: "" },
+    ]);
+    // One choice is one answer, whatever the browser sends.
+    expect(same.questions[0]?.options.map((option) => option.selected)).toEqual([true, false]);
+    expect("changed" in (same.questions[0] ?? {})).toBe(false);
+    expect("lostAnswers" in same).toBe(false);
+    const changed = await send(asking("Delete the data?"), [
+      { question: "keep", title: "Keep the data?", version, selected: ["yes"], comment: "" },
+      { question: "gone", title: "Its name?", version, selected: [], comment: " review wait " },
+      { question: "older", selected: ["a"], comment: "" },
+      { question: "untouched", selected: [], comment: " " },
+    ]);
+    expect(changed.questions[0]).toMatchObject({ title: "Delete the data?", changed: true });
+    expect(changed.lostAnswers).toEqual([
+      { id: "gone", title: "Its name?", selected: [], comment: "review wait" },
+      { id: "older", title: "older", selected: ["a"], comment: "" },
+    ]);
+    const untouched = await send(asking("Delete the data?"), [
+      { question: "keep", version, selected: [], comment: "" },
+      { question: "gone", selected: [], comment: "Alone" },
+    ]);
+    expect("changed" in (untouched.questions[0] ?? {})).toBe(false);
+    expect(untouched.lostAnswers).toHaveLength(1);
+  });
+
+  it("keeps every pick of a question that takes several", async () => {
+    const document = page(
+      '# Plan\n\n<Question id="agents" title="Which?" multiple>\n<Option value="a">A</Option>\n<Option value="b">B</Option>\n</Question>',
+    );
+    const batch = await saveReviewBatch(
+      directory,
+      project,
+      corpusOf(document),
+      request({ answers: [{ question: "agents", selected: ["b", "a", "gone"], comment: "" }] }),
+      now,
+    );
+    expect(batch.questions[0]?.options.map((option) => option.selected)).toEqual([true, true]);
+  });
+
+  it("saves a review even when an old received one cannot be removed", async () => {
+    await mkdir(join(directory, "received"), { recursive: true });
+    await symlink(
+      "/Users/ada/nowhere",
+      join(directory, "received", "20261001T000000000Z-aaaaaa.json"),
+    );
+    const batch = await saveReviewBatch(
+      directory,
+      project,
+      corpusOf(page(original)),
+      request({ note: "Hi" }),
+      now,
+    );
+    expect(await readdir(join(directory, "pending"))).toEqual([`${batch.id}.json`]);
+  });
+
+  it("sorts reviews by when they were sent, within a second too", async () => {
+    const ids = await Promise.all(
+      [1, 2, 3].map(
+        async (milliseconds) =>
+          (
+            await saveReviewBatch(
+              directory,
+              project,
+              corpusOf(page(original)),
+              request({ note: "Hi" }),
+              new Date(now.getTime() + milliseconds),
+            )
+          ).id,
+      ),
+    );
+    expect(ids.toSorted()).toEqual(ids);
   });
 
   it("removes batches an agent received over 30 days ago, however old, and keeps pending ones", async () => {
@@ -396,7 +540,13 @@ describe("saveReviewBatch", () => {
     }
     await writeFile(join(directory, "pending", long), "{}");
     await utimes(join(directory, "pending", long), daysAgo(31), daysAgo(31));
-    await saveReviewBatch(directory, project, [page(original)], request({ note: "Hi" }), now);
+    await saveReviewBatch(
+      directory,
+      project,
+      corpusOf(page(original)),
+      request({ note: "Hi" }),
+      now,
+    );
     expect(await readdir(join(directory, "received"))).toEqual([lately]);
     expect(await readdir(join(directory, "pending"))).toContain(long);
   });

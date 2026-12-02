@@ -142,7 +142,7 @@ it.effect.each([
         {
           input: { project, resources: [], issues: [] },
           ...(busy === true ? {} : { cacheDirectory }),
-          reviewDirectory: join(fixture.root, "reviews", "demo"),
+          reviewDirectory: join(fixture.root, "extensions", "docs", "reviews", "demo"),
           port: 0,
           open: false,
         },

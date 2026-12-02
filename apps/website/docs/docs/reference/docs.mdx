@@ -99,10 +99,10 @@ terminal stops the reader without another envelope and exits with code `130`. An
 reports on standard error and exits with code `1`.
 
 The reader saves each review it is sent as one review batch, a JSON file under
-`reviews/<project>/pending/` in the state directory, private to this machine, and the command
-writes `Review <id> saved for <page>: <n> comments, <n> answers.` on standard error. A batch moves
-to `received/` once an agent receives it, and a received batch is removed after 30 days. Nothing is
-written into the docs source.
+`extensions/docs/reviews/<project>/pending/` in the state directory, private to this machine, and
+the command writes `Review <id> saved for <page>: <n> comments, <n> answers.` on standard error. A
+batch moves to `received/` once an agent receives it, and one received over 30 days ago is removed
+when the next review of the project is saved. Nothing is written into the docs source.
 
 Saved edits in every source folder reload the open page, including resources that are broken.
 Inline settings, linked YAML files and their edits reload without a restart. Changing the project,

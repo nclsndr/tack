@@ -1,6 +1,7 @@
 import { extname } from "node:path";
 import type { Root, RootContent } from "mdast";
 import { authoredTree } from "../parsed-source.ts";
+import { sourceVersion } from "../source-version.ts";
 import { flag, isComment, isElement, literal, type Element } from "./elements.ts";
 
 /** One choice of a declared question, as the page states it. */
@@ -29,6 +30,8 @@ export type PageQuestion = {
   readonly context?: string;
   readonly options: readonly QuestionOption[];
   readonly line: number;
+  /** A hash of what the question asks, so an answer says which wording it answers. */
+  readonly version: string;
 };
 
 /** What an expression shows when it is a plain string, such as `{"Label"}`. */
@@ -158,22 +161,26 @@ const questionsIn = (
   nearest(node, "Question").flatMap((element, position) => {
     const number = `${prefix}${position + 1}`;
     const context = contextOf(source, element);
+    const asked = {
+      title: literal(element, "title") ?? "",
+      multiple: flag(element, "multiple"),
+      ...(context === undefined ? {} : { context }),
+      options: partsOf(element)
+        .filter((part) => part.name === "Option")
+        .map((option, at) => ({
+          letter: optionLetter(at),
+          value: literal(option, "value") ?? "",
+          label: textOf(option).replace(/\s+/g, " ").trim(),
+          recommended: flag(option, "recommended"),
+        })),
+    };
     return [
       {
         id: literal(element, "id") ?? "",
         number,
-        title: literal(element, "title") ?? "",
-        multiple: flag(element, "multiple"),
+        ...asked,
         line: element.position?.start.line ?? 0,
-        ...(context === undefined ? {} : { context }),
-        options: partsOf(element)
-          .filter((part) => part.name === "Option")
-          .map((option, at) => ({
-            letter: optionLetter(at),
-            value: literal(option, "value") ?? "",
-            label: textOf(option).replace(/\s+/g, " ").trim(),
-            recommended: flag(option, "recommended"),
-          })),
+        version: sourceVersion(JSON.stringify(asked)),
       },
       ...questionsIn(source, element, `${number}.`),
     ];

@@ -7,7 +7,13 @@ import type { ReaderCheckout, ReaderProjectCorpus } from "./types.ts";
 
 /** The largest reader action body the server reads before refusing the request. */
 const requestLimit = { bytes: 1_000_000, refusal: "Copy request is too large." };
-/** A review holds up to 200 comments and answers of up to 10,000 characters each. */
+/**
+ * The names a browser reaches the reader by. A page on another name that resolves to this machine
+ * could otherwise read the session token and act as the reader.
+ */
+const thisMachine = /^(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/;
+
+/** The largest review the server reads: far above what people write, below what the limits of one add up to. */
 const reviewLimit = { bytes: 4_000_000, refusal: "Review is too large." };
 const decodeEditorTarget = Schema.decodeUnknownSync(
   Schema.Struct({ path: Schema.String, line: Schema.optional(Schema.Finite) }),
@@ -93,6 +99,9 @@ export function readerRoutes(options: {
   let current: { revision: string; error: string } | undefined;
   const revisionOf = (corpus: ReaderProjectCorpus) => readerRevision(corpus, generation);
   const route = async (request: Request): Promise<Response> => {
+    const host = request.headers.get("host");
+    if (host !== null && thisMachine.test(host) === false)
+      return json({ error: "The reader answers only to this machine." }, 403);
     const { pathname } = new URL(request.url);
     if (pathname === "/__tack/status") {
       if (current === undefined) return json({ error: "The reader is still compiling." }, 503);
@@ -125,12 +134,7 @@ export function readerRoutes(options: {
         return json({ error: "This reader session takes no reviews." }, 404);
       const input = await readBody(request, reviewLimit);
       const corpus = await options.load();
-      const batch = await saveReviewBatch(
-        reviews.directory,
-        reviews.project,
-        corpus.documents,
-        input,
-      );
+      const batch = await saveReviewBatch(reviews.directory, reviews.project, corpus, input);
       reviews.saved?.(batch);
       return json({
         batch: batch.id,

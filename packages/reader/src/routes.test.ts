@@ -232,6 +232,22 @@ describe("reader action routes", () => {
   });
 });
 
+describe("the host a reader is reached by", () => {
+  it.each([
+    ["127.0.0.1:4173", 200],
+    ["localhost:8080", 200],
+    ["[::1]", 200],
+    ["evil.example:4173", 403],
+    ["127.0.0.1.evil.example", 403],
+  ])("answers %s with %i, so another site's name cannot read the token", async (host, status) => {
+    const { routes } = session();
+    const response = await routes.handle(
+      new Request("http://127.0.0.1:4173/__tack/corpus", { headers: { host } }),
+    );
+    expect(response.status).toBe(status);
+  });
+});
+
 describe("reader review route", () => {
   const project = { name: "demo", root: "/Users/ada/app" };
   const note = (document: ReaderProjectCorpus["documents"][number]) =>

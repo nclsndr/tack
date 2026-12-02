@@ -26,6 +26,7 @@ describe("pageQuestions", () => {
         title: "Where do batches live?",
         multiple: false,
         line: 3,
+        version: expect.any(String),
         options: [
           { letter: "a", value: "state", label: "In the state directory", recommended: true },
           { letter: "b", value: "page", label: "Beside the page", recommended: false },
@@ -37,6 +38,7 @@ describe("pageQuestions", () => {
         title: "Which agents?",
         multiple: true,
         line: 8,
+        version: expect.any(String),
         options: [
           { letter: "a", value: "claude", label: "Claude Code", recommended: false },
           { letter: "b", value: "codex", label: "Codex", recommended: false },
@@ -48,6 +50,7 @@ describe("pageQuestions", () => {
         title: "What should the command be called?",
         multiple: false,
         line: 12,
+        version: expect.any(String),
         options: [],
       },
     ]);
@@ -243,6 +246,14 @@ describe("pageQuestions", () => {
   ])("reads the label of an option that is %s", (_, label, expected) => {
     const source = `<Question id="q" title="T?">\n\n<Option value="a">\n\n  ${label}\n\n</Option>\n\n<Option value="b">B</Option>\n\n</Question>`;
     expect(pageQuestions(source, "/docs/plan.mdx")[0]?.options[0]?.label).toBe(expected);
+  });
+
+  it("changes a question's version with what it asks, and not with where it is", () => {
+    const version = (title: string, before = "") =>
+      pageQuestions(`${before}<Question id="q" title="${title}" />`, "/docs/plan.mdx").at(-1)
+        ?.version;
+    expect(version("Keep it?", "# Plan\n\n")).toBe(version("Keep it?"));
+    expect(version("Delete it?")).not.toBe(version("Keep it?"));
   });
 
   it("gives a question without context none", () => {

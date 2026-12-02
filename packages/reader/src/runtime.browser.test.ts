@@ -243,7 +243,15 @@ describe("questions", () => {
   it("shows the numbers the served page declares, and those of the page it goes to", async () => {
     asksQuestion = true;
     const asked = (number: string) => [
-      { id: "storage", number, title: "Where?", multiple: false, options: [], line: 3 },
+      {
+        id: "storage",
+        number,
+        title: "Where?",
+        multiple: false,
+        options: [],
+        line: 3,
+        version: "v",
+      },
     ];
     const served = {
       ...boot,
