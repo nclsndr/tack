@@ -55,6 +55,7 @@ const fixture = Effect.gen(function* () {
     ...state,
     data: {
       ...state.data,
+      enabledExtensions: ["docs"],
       projects: [
         { name: "shop", gitCommonDirectory: path.join(root, "git"), roots: [project] },
         { name: "blog", gitCommonDirectory: path.join(root, "blog-git"), roots: [home] },

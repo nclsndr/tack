@@ -165,6 +165,12 @@ flag it adds to another command such as `tack sync --no-docs`, fails with `exten
 (exit 2), and `next` names `tack extension enable docs`. Tack reads which extensions are on from the
 state before it parses the command, so before `tack init` none is.
 
+An off extension keeps what it made. While docs is off, `tack sync` and `tack project refresh`
+neither create nor remove its mounts, which stay where they are, and the attachments stay in state.
+`tack status` leaves out a project's `docsDestination`, the sources skill leaves out the mounted
+folders, and `tack doctor` has no `docs` check. Once docs is on again, the next sync plans the
+mounts as before.
+
 ## Upgrade Tack
 
 Tack never upgrades itself: the package manager that installed it does. `tack upgrade` and

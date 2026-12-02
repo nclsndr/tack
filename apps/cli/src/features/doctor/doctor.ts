@@ -1,3 +1,4 @@
+import { filledSlots } from "../slots/extension-slots.ts";
 import { extensionsCheck } from "../extensions/extensions.ts";
 import { profileDefinitionsCheck } from "./profile-definitions.ts";
 import { skipNote } from "../../domain/profiles/profile-delivery.ts";
@@ -14,16 +15,15 @@ import { observeImportsDisplay } from "../imports/import-display.ts";
 import { observeCheckout } from "../projects/checkout.ts";
 import {
   adaptersCheck,
-  docsCheck,
   identityChecks,
   importsCheck,
   type GitProbe,
   linksCheck,
   projectsCheck,
-  skippedCheck,
   sourcesCheck,
 } from "./doctor-observations.ts";
 import type { DoctorCheck, DoctorReport } from "../../domain/doctor/doctor-schema.ts";
+import { skippedCheck } from "../../domain/doctor/doctor-checks.ts";
 
 /** Carries `--state-dir` into a suggested command when the operator chose the state directory. */
 const withStateDirectory = (stateOptions: StateOptions, argv: ReadonlyArray<string>) => {
@@ -172,7 +172,10 @@ export const runDoctor = Effect.fn("doctor.runDoctor")(function* (
           ...identityChecks(status, nextWith),
           projectsCheck(status, yield* observeCheckout(snapshot.state, cwd), nextWith),
           linksCheck(status, nextWith),
-          yield* docsCheck(stateOptions, status, nextWith),
+          ...(yield* Effect.forEach(
+            yield* filledSlots(snapshot.state, "doctorChecks"),
+            ({ fill }) => fill(stateOptions, status, nextWith),
+          )).flat(),
           yield* extensionsCheck(stateOptions),
         ];
       })
@@ -185,7 +188,6 @@ export const runDoctor = Effect.fn("doctor.runDoctor")(function* (
         skippedCheck("unregistered-dependency-source", unreadable),
         skippedCheck("projects", unreadable),
         skippedCheck("links", unreadable),
-        skippedCheck("docs", unreadable),
         skippedCheck("extensions", unreadable),
       ];
   const checks = [release, state.check, ...rest];

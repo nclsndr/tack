@@ -371,6 +371,7 @@ const withWorkspace = Effect.fnUntraced(function* () {
     ...state,
     data: {
       ...state.data,
+      enabledExtensions: ["docs"],
       projects: [{ name: "demo", gitCommonDirectory: path.join(root, "git"), roots: [project] }],
     },
   }));

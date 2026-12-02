@@ -1,11 +1,12 @@
 import { Effect } from "effect";
 import {
   mountPendingRemovalsOf,
+  ownerOf,
   type MountApplication,
   type MountPlan,
   type MountPendingRemoval,
 } from "../../domain/links/mount-schema.ts";
-import { planDocsLinks } from "../docs/docs-links.ts";
+import { filledSlots } from "../slots/extension-slots.ts";
 import { applyMountActions, mountPreparedBatchOf } from "../links/mount-links.ts";
 import { previewOrApply } from "../writer/recovered-writer.ts";
 import type { StateCheckpointWriter, StateOptions } from "../../services/state-store.ts";
@@ -45,22 +46,21 @@ export type SyncApplication = {
 };
 
 /**
- * The owed mount removals of the projects a sync covers, and of its one source when it names one;
- * none when docs are left out.
+ * The owed mount removals of the projects a sync covers, and of its one source when it names one,
+ * for the owners whose mounts it plans.
  */
 const mountsPendingOf = (
   links: Parameters<typeof mountPendingRemovalsOf>[0],
   { projectNames, sourceRegistrationId }: PreparedReconciliation,
-  noDocs: boolean,
+  owners: ReadonlyArray<string>,
 ) =>
-  noDocs
-    ? []
-    : mountPendingRemovalsOf(links).filter(
-        (pending) =>
-          projectNames.includes(pending.evidence.projectName) &&
-          (sourceRegistrationId === undefined ||
-            pending.evidence.resource.sourceRegistrationId === sourceRegistrationId),
-      );
+  mountPendingRemovalsOf(links).filter(
+    (pending) =>
+      owners.includes(ownerOf(pending.evidence)) &&
+      projectNames.includes(pending.evidence.projectName) &&
+      (sourceRegistrationId === undefined ||
+        pending.evidence.resource.sourceRegistrationId === sourceRegistrationId),
+  );
 
 /** Plans selected resources and attached docs against the supplied state without writing. */
 export const planSync = Effect.fnUntraced(function* (
@@ -69,28 +69,33 @@ export const planSync = Effect.fnUntraced(function* (
   snapshot: CommandSnapshot,
 ) {
   const prepared = yield* prepareReconciliation(stateOptions, options, snapshot);
-  const mounts = options.noDocs
-    ? []
-    : yield* Effect.forEach(
-        prepared.projectNames.filter(
-          (projectName) =>
-            prepared.causes.some(
-              (cause) =>
-                cause.code === "profile-inventory-unresolved" &&
-                cause.subject.namespace["_tag"] === "project" &&
-                cause.subject.namespace.projectName === projectName,
-            ) === false,
-        ),
-        (projectName) =>
-          Effect.flatMap(snapshot.catalog, (catalog) =>
-            planDocsLinks(snapshot.state, catalog, {
-              projectName,
-              ...(prepared.sourceRegistrationId === undefined
-                ? {}
-                : { sourceRegistrationId: prepared.sourceRegistrationId }),
-            }),
+  // `--no-docs` leaves out every mount: docs is the one extension that mounts.
+  const planners = options.noDocs ? [] : yield* filledSlots(snapshot.state, "mounts");
+  const mounts =
+    planners.length === 0
+      ? []
+      : yield* Effect.forEach(
+          prepared.projectNames.filter(
+            (projectName) =>
+              prepared.causes.some(
+                (cause) =>
+                  cause.code === "profile-inventory-unresolved" &&
+                  cause.subject.namespace["_tag"] === "project" &&
+                  cause.subject.namespace.projectName === projectName,
+              ) === false,
           ),
-      );
+          (projectName) =>
+            Effect.flatMap(snapshot.catalog, (catalog) =>
+              Effect.forEach(planners, ({ fill }) =>
+                fill(snapshot.state, catalog, {
+                  projectName,
+                  ...(prepared.sourceRegistrationId === undefined
+                    ? {}
+                    : { sourceRegistrationId: prepared.sourceRegistrationId }),
+                }),
+              ),
+            ),
+        ).pipe(Effect.map((plans) => plans.flat()));
   const linksPlanned = options.adapterOverride?.length !== 0;
   return {
     ...(linksPlanned ? { resources: prepared } : {}),
@@ -98,7 +103,11 @@ export const planSync = Effect.fnUntraced(function* (
       ? yield* Effect.forEach(prepared.sourcesSkills.skills, observeSourcesSkill)
       : [],
     mounts,
-    pendingRemovals: mountsPendingOf(snapshot.state.data.links, prepared, options.noDocs),
+    pendingRemovals: mountsPendingOf(
+      snapshot.state.data.links,
+      prepared,
+      planners.map(({ owner }) => owner),
+    ),
   } satisfies SyncPlan;
 });
 

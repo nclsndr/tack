@@ -57,6 +57,7 @@ const workspace = Effect.fnUntraced(function* (adapters: ReadonlyArray<"claude">
     ...state,
     data: {
       ...state.data,
+      enabledExtensions: ["docs"],
       projects: [{ name: "demo", gitCommonDirectory: path.join(root, "git"), roots: [project] }],
     },
   }));

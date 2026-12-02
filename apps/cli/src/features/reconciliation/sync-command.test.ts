@@ -38,6 +38,7 @@ it.layer(LiveTestLayer)("combined sync", (test) => {
         ...state,
         data: {
           ...state.data,
+          enabledExtensions: ["docs"],
           projects: [
             { name: "demo", gitCommonDirectory: path.join(root, "git"), roots: [project] },
           ],
@@ -161,6 +162,7 @@ it.layer(LiveTestLayer)("combined sync", (test) => {
         ...state,
         data: {
           ...state.data,
+          enabledExtensions: ["docs"],
           projects: [
             { name: "demo", gitCommonDirectory: path.join(root, "git"), roots: [project] },
           ],

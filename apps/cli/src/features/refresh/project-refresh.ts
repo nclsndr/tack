@@ -10,7 +10,8 @@ import { managedMountsOf } from "../../domain/links/mount-schema.ts";
 import { Effect, FileSystem, Path, Schema } from "effect";
 import { Git, type GitCommandError, type GitOutputParseError } from "../../services/git.ts";
 import { compareCodeUnits, sortAndDedupeBy } from "../../domain/identity/ordering.ts";
-import { planDocsLinks, type DocsLinkScope } from "../docs/docs-links.ts";
+import { filledSlots } from "../slots/extension-slots.ts";
+import type { MountScope } from "../extensions/slot-contract.ts";
 import { applyMountPlan } from "../links/mount-links.ts";
 import type { MountApplication } from "../../domain/links/mount-schema.ts";
 import { observeRootHandMadeEntries } from "../hand-made/hand-made-entries.ts";
@@ -441,7 +442,7 @@ const cleanupTargets = (plan: ProjectRefreshPlan, projected: State) =>
     managedLinkTargetIdentity,
   );
 
-const docsScope = (scope: ProjectRefreshScope): DocsLinkScope =>
+const mountScope = (scope: ProjectRefreshScope): MountScope =>
   scope._tag === "project" ? { projectName: scope.projectName } : {};
 
 const planCommand = Effect.fnUntraced(function* (
@@ -463,19 +464,19 @@ const planCommand = Effect.fnUntraced(function* (
       (removal.mountActions ?? []).map((action) => action.evidence.destinationPath),
     ),
   );
-  const docs = yield* planDocsLinks(
-    {
-      ...projected,
-      data: {
-        ...projected.data,
-        links: projected.data.links.filter(
-          (record) =>
-            record.delivery._tag !== "mount" || removedMounts.has(record.destinationPath) === false,
-        ),
-      },
+  const remaining = {
+    ...projected,
+    data: {
+      ...projected.data,
+      links: projected.data.links.filter(
+        (record) =>
+          record.delivery._tag !== "mount" || removedMounts.has(record.destinationPath) === false,
+      ),
     },
-    yield* snapshot.catalog,
-    docsScope(scope),
+  };
+  const catalog = yield* snapshot.catalog;
+  const mounts = yield* Effect.forEach(yield* filledSlots(state, "mounts"), ({ fill }) =>
+    fill(remaining, catalog, mountScope(scope)),
   );
   // Only the roots refresh adds or brings back are new here; the kept ones were reported before.
   const handMade = yield* observeRootHandMadeEntries(
@@ -483,7 +484,7 @@ const planCommand = Effect.fnUntraced(function* (
     refresh.projects.flatMap((project) => [...project.additions, ...project.reactivations]),
   );
   return {
-    mounts: [docs],
+    mounts,
     handMade,
     kind: "project-refresh-command-plan",
     refresh,

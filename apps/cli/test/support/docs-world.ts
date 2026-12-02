@@ -37,6 +37,8 @@ export const withDocsWorld = <A, E, R>(use: (world: DocsWorld) => Effect.Effect<
       ...state,
       data: {
         ...state.data,
+        // A docs world plans the mounts docs contributes, which it does only while it is on.
+        enabledExtensions: ["docs"],
         projects: [{ name: "demo", gitCommonDirectory: path.join(root, "git"), roots }],
       },
     }));

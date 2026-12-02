@@ -51,6 +51,7 @@ const docsWorld = Effect.gen(function* () {
     ...state,
     data: {
       ...state.data,
+      enabledExtensions: ["docs"],
       projects: [{ name: "demo", gitCommonDirectory: path.join(home, "git"), roots: [root] }],
     },
   }));
@@ -94,7 +95,9 @@ it.layer(LiveTestLayer)("doctor", (doctorIt) => {
         outcome: "skipped",
         message: "Not observed: there is no state to read.",
       });
-      expect(report.summary.skipped).toBe(10);
+      // No extension is on without state, so no extension's check is listed.
+      expect(checkOf(report, "docs")).toBeUndefined();
+      expect(report.summary.skipped).toBe(9);
       expect(report.summary.total).toBe(report.checks.length);
     }),
   );
@@ -134,11 +137,12 @@ it.layer(LiveTestLayer)("doctor", (doctorIt) => {
         message: expect.stringContaining("State format 99"),
         next: ["tack", "upgrade"],
       });
-      expect(checkOf(report, "docs")).toEqual({
-        id: "docs",
+      expect(checkOf(report, "links")).toEqual({
+        id: "links",
         outcome: "skipped",
         message: "Not observed: this release cannot read the state.",
       });
+      expect(checkOf(report, "docs")).toBeUndefined();
     }),
   );
 

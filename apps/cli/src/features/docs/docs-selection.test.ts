@@ -26,7 +26,7 @@ const world = Effect.gen(function* () {
   };
   yield* mutateStateFixture(options, (state) => ({
     ...state,
-    data: { ...state.data, projects: [project] },
+    data: { ...state.data, enabledExtensions: ["docs"], projects: [project] },
   }));
   const ids: Array<string> = [];
   for (const name of ["first", "second"]) {

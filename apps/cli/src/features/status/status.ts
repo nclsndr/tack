@@ -1,4 +1,3 @@
-import type { DocsProjectSlice } from "@tackup/definitions";
 import { profileDelivery } from "../../domain/profiles/profile-delivery.ts";
 import { resolveContextSelection } from "../../domain/profiles/profile-application.ts";
 import { pendingRemovalsOf } from "../../domain/links/link-record-schema.ts";
@@ -34,7 +33,7 @@ import {
 } from "../../domain/links/managed-link-schema.ts";
 import { compareCodeUnits } from "../../domain/identity/ordering.ts";
 import { mountPendingRemovalsOf, owedRemovalsOf } from "../../domain/links/mount-schema.ts";
-import { docsMountDirectory } from "../docs/docs-resource.ts";
+import { filledSlots } from "../slots/extension-slots.ts";
 import {
   reportPendingRemoval,
   type PendingRemoval,
@@ -151,7 +150,7 @@ const statusRoot = (
 
 const statusProject = Effect.fnUntraced(function* (
   inspection: ProjectInspection,
-  docs: DocsProjectSlice | undefined,
+  contributed: Pick<StatusProject, "docsDestination">,
 ): Effect.fn.Return<StatusProject, never, FileSystem.FileSystem | Path.Path> {
   const lifecycle = projectLifecycle(inspection.project);
   const activeRoots = inspection.roots.map((root) => statusRoot(root, "active"));
@@ -167,9 +166,7 @@ const statusProject = Effect.fnUntraced(function* (
             path: inspection.anchor.path,
             status: "unhealthy",
           },
-    ...(docs === undefined || docs.attachments.length === 0
-      ? {}
-      : { docsDestination: docsMountDirectory(docs) }),
+    ...contributed,
     lifecycle,
     name: inspection.project.name,
     roots: [...activeRoots, ...removingRoots].sort((left, right) =>
@@ -641,11 +638,14 @@ export const statusFromSnapshot = Effect.fn("status.statusFromSnapshot")(functio
         (scope._tag === "project" && inspection.project.name === scope.projectName),
     )
     .sort((left, right) => compareCodeUnits(left.project.name, right.project.name));
+  const slots = (yield* filledSlots(state, "statusProject")).map(({ fill }) => fill);
   const projects = yield* Effect.forEach(scopedInspections, (inspection) =>
     statusProject(
       inspection,
-      state.data.projects.find((project) => project.name === inspection.project.name)?.extensions
-        ?.docs,
+      slots.reduce<Pick<StatusProject, "docsDestination">>(
+        (fields, statusOf) => ({ ...fields, ...statusOf(state, inspection.project.name) }),
+        {},
+      ),
     ),
   );
   const scopedProjectRecords = state.data.projects

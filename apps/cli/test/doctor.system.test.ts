@@ -39,12 +39,12 @@ it.layer(LiveTestLayer)("doctor", (doctorIt) => {
         "imports",
         "projects",
         "links",
-        "docs",
         "extensions",
         "unregistered-dependency-source",
       ])
         expect(outcomeOf(report, id)?.outcome, id).toBe("skipped");
-      expect(report.summary).toMatchObject({ failed: 0, total: 12 });
+      expect(outcomeOf(report, "docs")).toBeUndefined();
+      expect(report.summary).toMatchObject({ failed: 0, total: 11 });
       expect(yield* fileSystem.exists(path.join(home, ".tack"))).toBe(false);
     }).pipe(Effect.scoped),
   );

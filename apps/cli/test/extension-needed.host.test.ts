@@ -121,4 +121,43 @@ it.layer(LiveTestLayer)("an extension a source needs while it is off", (test) =>
       expect(needsOf(yield* tack(["catalog"]))).toEqual([]);
     }),
   );
+
+  test.effect(
+    "keeps its mounts while it is off, and leaves its part out of sync, status and doctor",
+    () =>
+      Effect.gen(function* () {
+        const fileSystem = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const { team, projectRoot, tack } = yield* fixture;
+        yield* tack(["init"]);
+        yield* tack(["source", "add", team, "--apply"]);
+        yield* tack(["project", "add", "app", "--repository-cwd", projectRoot]);
+        yield* tack(["extension", "enable", "docs"]);
+        yield* tack(["docs", "attach", "team:handbook", "--project", "app"]);
+        yield* tack(["sync", "--project", "app", "--apply"]);
+        const before = yield* tack(["status", "--project", "app"]);
+        expect(before.result).toMatchObject({ projects: [{ docsDestination: ".tack/docs" }] });
+        const mounts = path.join(projectRoot, ".tack", "docs");
+        const [registration = ""] = yield* fileSystem.readDirectory(mounts);
+        const guide = path.join(mounts, registration, "handbook", "guide.md");
+        expect(yield* fileSystem.readFileString(guide)).toBe("# Guide\n");
+        yield* tack(["extension", "disable", "docs"]);
+
+        const sync = yield* tack(["sync", "--project", "app", "--apply"]);
+        expect(sync.status).toBe("success");
+        expect(needsOf(sync)).toEqual([{ ...need, severity: "warning" }]);
+        expect(sync).toMatchObject({ plan: { mounts: [] } });
+        expect(yield* fileSystem.readFileString(guide)).toBe("# Guide\n");
+        const status = yield* tack(["status", "--project", "app"]);
+        expect(JSON.stringify(status.result)).not.toContain("docsDestination");
+        const doctor = yield* tack(["doctor"]);
+        expect(doctor.result).toMatchObject({
+          checks: expect.not.arrayContaining([expect.objectContaining({ id: "docs" })]),
+        });
+
+        yield* tack(["extension", "enable", "docs"]);
+        const again = yield* tack(["status", "--project", "app"]);
+        expect(again.result).toMatchObject({ projects: [{ docsDestination: ".tack/docs" }] });
+      }),
+  );
 });
