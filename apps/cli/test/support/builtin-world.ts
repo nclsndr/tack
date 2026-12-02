@@ -25,7 +25,6 @@ export const builtinSkills = [
   "manage-tack-sources",
   "prepare-tack-checkout",
   "use-tack",
-  "write-reader-figures",
 ] as const;
 
 /**

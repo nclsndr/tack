@@ -1,3 +1,4 @@
+import { builtinSourceIdOf } from "@tackup/definitions";
 import { Option } from "effect";
 import { commandLine } from "../envelope/command-line.ts";
 import { frameView } from "./frame.ts";
@@ -50,7 +51,8 @@ const extensionChangeView =
   <Tag extends "extension-enable" | "extension-disable">(): HumanView<Tag> =>
   (envelope, { applied }, style) => {
     if (Option.isNone(applied)) return undefined;
-    const { extension, enabled, changed } = applied.value;
+    const { extension, enabled, changed, unlinked = [] } = applied.value;
+    const shipsSkills = builtinSourceIdOf(extension) !== undefined;
     const state = enabled ? "on" : "off";
     return frameView(envelope, style, {
       scope: `extension ${extension}`,
@@ -64,11 +66,19 @@ const extensionChangeView =
         enabled
           ? undefined
           : paragraph(
-              `Its links and data stay; tack extension enable ${extension} uses them again.`,
+              `${
+                unlinked.length === 0
+                  ? ""
+                  : `Its built-in skills are unlinked (links removed: ${unlinked.length}). `
+              }Its other links and its data stay; tack extension enable ${extension} uses them again.`,
               { width: style.width },
             ),
       ],
-      hints: [commandLine("extension-list")],
+      // Turning on an extension that ships skills adds them to the catalog; a user sync links them.
+      hints: [
+        ...(enabled && changed && shipsSkills ? ["tack sync --user --apply"] : []),
+        commandLine("extension-list"),
+      ],
     });
   };
 

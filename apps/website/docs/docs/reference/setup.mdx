@@ -91,15 +91,26 @@ the command for the next, and its JSON `next` names it. It needs no state and wr
 
 ## Built-in skills
 
-Tack includes a built-in source, labelled `tack`, with five skills:
+Tack includes a built-in source, labelled `tack`, with four skills:
 
 | Skill                   | What it teaches an agent                                              |
 | ----------------------- | --------------------------------------------------------------------- |
 | `use-tack`              | Operating Tack.                                                       |
 | `manage-tack-sources`   | Creating and maintaining a source.                                    |
 | `author-tack-profiles`  | Writing and checking fixed profiles.                                  |
-| `write-reader-figures`  | Writing figures in docs.                                              |
 | `prepare-tack-checkout` | Linking a repository's skills at the start of work in a new checkout. |
+
+The docs extension brings a built-in source of its own, labelled `tack-docs`, which joins the
+catalog while docs is on:
+
+| Skill                  | What it teaches an agent                                    |
+| ---------------------- | ----------------------------------------------------------- |
+| `use-tack-docs`        | Attaching, searching, reading and writing a project's docs. |
+| `write-reader-figures` | Writing figures in docs.                                    |
+
+`tack extension enable docs` names `tack sync --user --apply`, which links them.
+`tack extension disable docs` runs that user sync itself, which unlinks them, and lists their removed
+links under `unlinked`.
 
 `tack catalog` and `tack source` report this source without a registration. Its resources have
 `origin: "builtin"`; resources from sources a profile bundle provides have `origin: "bundle"`, and

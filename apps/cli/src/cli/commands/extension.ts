@@ -48,7 +48,7 @@ export const extensionEnable = defineCommand({
   },
 });
 
-/** `tack extension disable`: switch an extension off; its links and its data stay. */
+/** `tack extension disable`: switch an extension off and unlink its skills; its data stays. */
 export const extensionDisable = defineCommand({
   tag: "extension-disable",
   owner: "core",
@@ -60,10 +60,10 @@ export const extensionDisable = defineCommand({
     row: {
       group: "maintain",
       usage: "extension disable <extension>",
-      summary: "switch an extension off; its links and data stay",
+      summary: "switch an extension off and unlink its skills; its data stays",
     },
     description:
-      "Switch an extension off for this machine at once. Its mounts and its data stay, and enabling it again uses them",
+      "Switch an extension off for this machine at once, then run the user sync that unlinks its built-in skills. Its mounts and its data stay, and enabling it again uses them",
     examples: [{ command: "tack extension disable docs" }],
   },
 });

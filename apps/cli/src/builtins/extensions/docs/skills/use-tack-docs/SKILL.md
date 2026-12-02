@@ -1,8 +1,20 @@
-# Attach, search and write documentation
+---
+name: use-tack-docs
+description: Attach, search, read and write the docs of a project with Tack's docs extension. Use for any `tack docs` command - list, attach, detach, configure, search, target, icons, serve - and for `tack check` on Markdown pages. The `write-reader-figures` skill teaches figures; the `use-tack` skill covers every other `tack` command.
+metadata:
+  tack: |
+    version: 1
+    activation: opt-in
+    user-activation: default
+---
 
-Attaching docs to a project, searching them, writing to the verified destination and checking pages.
+# Use Tack docs
 
-Replace uppercase arguments with values obtained from inspection. Examples use the installed `tack`; a source run swaps in the form `use-tack` gives. Read the text view; add `--json` only when a program parses a stable payload.
+Docs are folders of Markdown a source declares. Attach them to a project and every worktree of the project gets a link to them under `.tack/docs`, so agents read and search the same files people edit. This skill ships with the docs extension and is linked while it is on.
+
+Replace uppercase arguments with values obtained from inspection. Examples use the installed `tack`; a source run swaps in the form the `use-tack` skill gives. Read the text view; add `--json` only when a program parses a stable payload.
+
+Read-only commands: `tack docs --project PROJECT`, `tack docs search "QUERY" --project PROJECT --limit 5` and `tack docs target --project PROJECT`.
 
 ## Attach documentation
 

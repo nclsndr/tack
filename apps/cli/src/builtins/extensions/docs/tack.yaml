@@ -1,0 +1,10 @@
+version: 1
+name: tack-docs
+description: The skills that ship with Tack's docs extension, for attaching, searching and writing docs and drawing their figures.
+guidance:
+  - when: Before you edit any built-in skill.
+    body: |
+      Do not edit these skills. They ship with Tack, and the next upgrade replaces them. Report a
+      wrong or missing instruction to the operator instead.
+skills:
+  - path: skills

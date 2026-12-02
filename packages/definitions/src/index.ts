@@ -11,6 +11,8 @@ export {
   extensionIds,
   type ExtensionManifest,
   extensionManifests,
+  extensionOfBuiltinSource,
+  builtinSourceIdOf,
   MachineSlicesSchema,
   ProjectSlicesSchema,
 } from "./extensions.ts";

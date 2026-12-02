@@ -497,18 +497,26 @@ describe("extension", () => {
   });
 
   it.each([
-    ["extensionEnable", "The docs extension is now on for this machine."],
-    ["extensionEnableAgain", "The docs extension was already on; nothing changed."],
-    ["extensionDisable", "The docs extension is now off for this machine."],
-  ])("says what %s changed", (name, sentence) => {
+    [
+      "extensionEnable",
+      "The docs extension is now on for this machine.",
+      ["tack sync --user --apply", "tack extension"],
+    ],
+    [
+      "extensionEnableAgain",
+      "The docs extension was already on; nothing changed.",
+      ["tack extension"],
+    ],
+    ["extensionDisable", "The docs extension is now off for this machine.", ["tack extension"]],
+  ])("says what %s changed", (name, sentence, hints) => {
     const output = render(envelopeOf(name));
     expect(output).toContain(sentence);
-    expect(hintsIn(output)).toEqual(["tack extension"]);
+    expect(hintsIn(output)).toEqual(hints);
   });
 
-  it("says that disabling keeps the extension's links and data", () => {
+  it("says that disabling keeps the extension's other links and data", () => {
     expect(joined(render(envelopeOf("extensionDisable")))).toContain(
-      "Its links and data stay; tack extension enable docs uses them again.",
+      "Its other links and its data stay; tack extension enable docs uses them again.",
     );
     expect(render(envelopeOf("extensionEnable"))).not.toContain("Its links and data stay");
   });

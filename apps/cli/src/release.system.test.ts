@@ -21,7 +21,6 @@ import { fileURLToPath } from "node:url";
 const builtinSkillNames = [
   "use-tack",
   "manage-tack-sources",
-  "write-reader-figures",
   "author-tack-profiles",
   "prepare-tack-checkout",
 ] as const;

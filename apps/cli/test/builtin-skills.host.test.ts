@@ -22,6 +22,29 @@ const CatalogViewSchema = Schema.Struct({
 const decodeCatalog = Schema.decodeUnknownSync(CatalogViewSchema);
 
 // Tack runs in process. The process-level smoke test is in `builtin-skills.system.test.ts`.
+it("lists the docs extension's skills while docs is on, and unlinks them when it goes off", async () => {
+  const { run, link } = await builtinWorld("in-process");
+  const skills = ["use-tack-docs", "write-reader-figures"];
+  const catalogNames = async () =>
+    decodeCatalog((await run(["catalog"])).result).resources.map(({ address }) => address.name);
+  await run(["sync", "--user", "--apply"]);
+  expect(await catalogNames()).toEqual(expect.not.arrayContaining(skills));
+  expect((await run(["extension", "enable", "docs"])).next).toContain("tack sync --user --apply");
+  expect(await catalogNames()).toEqual(expect.arrayContaining(skills));
+  await run(["sync", "--user", "--apply"]);
+  for (const name of skills) expect(existsSync(link(name)), name).toBe(true);
+
+  const disabled = await run(["extension", "disable", "docs"]);
+  expect(disabled.applied).toMatchObject({ changed: true });
+  expect(JSON.stringify(disabled.applied)).toContain(link("use-tack-docs"));
+  for (const name of skills) expect(existsSync(link(name)), name).toBe(false);
+  expect(existsSync(link("use-tack"))).toBe(true);
+  expect(await catalogNames()).toEqual(expect.not.arrayContaining(skills));
+  const again = await run(["extension", "disable", "docs"]);
+  expect(again.applied).toMatchObject({ changed: false });
+  expect(again.applied).not.toHaveProperty("unlinked");
+});
+
 it("requires a global choice for ordinary skills and preserves dependency selection", async () => {
   const { run, addSkill, link } = await builtinWorld("in-process");
   const source = addSkill(
@@ -70,7 +93,6 @@ it.each(locations)(
       "prepare-tack-checkout",
       "use-tack",
       "use-tack",
-      "write-reader-figures",
     ]);
     expect(resources.filter(({ sourcePath }) => sourcePath === source)).toHaveLength(1);
     expect(resources.filter(({ sourcePath }) => sourcePath !== source)).toHaveLength(

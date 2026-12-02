@@ -22,6 +22,12 @@ export type ExtensionManifest = {
    * Tack by the package manager that installed it. Absent when the extension needs none.
    */
   readonly payloadPackage?: string;
+  /**
+   * The registration ID of the extension's built-in source, which ships its skills in the
+   * `extensions/ID` folder of Tack's built-ins and joins the catalog while the extension is on.
+   * Absent when the extension ships no skill.
+   */
+  readonly builtinSourceId?: string;
 };
 
 /** The manifest of every extension, read by the core whatever the switches. */
@@ -31,6 +37,7 @@ export const extensionManifests = {
     title: "Docs",
     summary: "attach, mount, search and serve documentation",
     payloadPackage: "@tackup/docs",
+    builtinSourceId: "8d4cfca7-0c75-43d7-b28c-b9d5cdb780a0",
   },
   scripts: {
     id: "scripts",
@@ -38,6 +45,17 @@ export const extensionManifests = {
     summary: "run the scripts sources declare",
   },
 } as const satisfies { readonly [Id in ExtensionId]: ExtensionManifest & { readonly id: Id } };
+
+/** Every manifest, each read through the full manifest type. */
+const manifests: { readonly [Id in ExtensionId]: ExtensionManifest } = extensionManifests;
+
+/** The registration ID of an extension's built-in source; none for one that ships no skill. */
+export const builtinSourceIdOf = (id: ExtensionId): string | undefined =>
+  manifests[id].builtinSourceId;
+
+/** The extension whose built-in source has this registration ID; none for any other source. */
+export const extensionOfBuiltinSource = (sourceId: string): ExtensionId | undefined =>
+  extensionIds.find((id) => manifests[id].builtinSourceId === sourceId);
 
 /**
  * The state slice of each extension: one machine-wide part and one part on each project record.

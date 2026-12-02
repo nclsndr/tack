@@ -1,16 +1,13 @@
 import { Effect } from "effect";
 import { extensionDisable, extensionEnable, extensionList } from "../commands/extension.ts";
-import {
-  disableExtension,
-  enableExtension,
-  listExtensions,
-} from "../../features/extensions/extensions.ts";
+import { enableExtension, listExtensions } from "../../features/extensions/extensions.ts";
+import { switchExtensionOff } from "../../features/switches/extension-switch.ts";
 import {
   extensionDisableView,
   extensionEnableView,
   extensionListView,
 } from "../human/extension-views.ts";
-import { implement } from "./route.ts";
+import { cwdOrCurrent, implement } from "./route.ts";
 
 /** `tack extension`: every extension and what registered sources need. */
 const listCommand = implement(extensionList, {
@@ -30,10 +27,16 @@ const enableCommand = implement(extensionEnable, {
   view: extensionEnableView,
 });
 
-/** `tack extension disable`: switch an extension off at once; its links and data stay. */
+/**
+ * `tack extension disable`: switch an extension off at once and unlink its built-in skills; its
+ * other links and its data stay.
+ */
 const disableCommand = implement(extensionDisable, {
+  // The user sync that unlinks its skills plans the user's agent folders.
+  needsHome: () => true,
   run: ({ extension }, { stateOptions, outcome }) =>
-    disableExtension(stateOptions, extension).pipe(
+    cwdOrCurrent(undefined).pipe(
+      Effect.flatMap((cwd) => switchExtensionOff(stateOptions, extension, cwd)),
       Effect.map(({ kind: _kind, ...change }) => outcome.applied(change)),
     ),
   view: extensionDisableView,

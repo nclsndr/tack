@@ -1,3 +1,4 @@
+import { extensionOfBuiltinSource } from "@tackup/definitions";
 import { declarationWarnings } from "../../domain/sources/source-guidance.ts";
 import { RepeatedYamlKeyError, Yaml } from "../../domain/runtime-neutral.ts";
 import { bundleSourceLabel } from "../../domain/bundles/bundle-registration.ts";
@@ -748,7 +749,11 @@ export const prospectiveSourceLabel = (
 /** Inspects sources retained by one validated state snapshot, keeping healthy declarations. */
 export const inspectSources = Effect.fnUntraced(function* (state: State) {
   const sourceService = yield* Source;
-  const builtInSources = sourceService.builtInSources ?? [];
+  // An extension's built-in source joins the catalog only while the extension is on.
+  const builtInSources = (sourceService.builtInSources ?? []).filter((builtin) => {
+    const extension = extensionOfBuiltinSource(builtin.id);
+    return extension === undefined || state.data.enabledExtensions?.includes(extension) === true;
+  });
   const registeredSources = registrationsFrom(state).filter((registration) =>
     builtInSources.every((builtin) => builtin.canonicalPath !== registration.canonicalPath),
   );

@@ -1,6 +1,6 @@
 ---
 name: use-tack
-description: Operate Tack, which manages cross-agent skills, commands, context, docs and scripts. Use for any `tack` command - discover resources, pick and sync them into Claude Code, Codex, Cursor, GitHub Copilot CLI, Gemini CLI, Cline, OpenCode or Pi, attach and search docs, run declared scripts, check health and upgrades. To create or edit a source, use the `manage-tack-sources` skill.
+description: Operate Tack, which manages cross-agent skills, commands, context and scripts. Use for any `tack` command - discover resources, pick and sync them into Claude Code, Codex, Cursor, GitHub Copilot CLI, Gemini CLI, Cline, OpenCode or Pi, run declared scripts, check health and upgrades. To create or edit a source, use the `manage-tack-sources` skill.
 metadata:
   tack: |
     version: 1
@@ -10,10 +10,10 @@ metadata:
 
 # Use Tack
 
-Tack links skills and commands from registered sources into supported agents, attaches docs to projects and runs declared scripts. Source files stay where they are.
+Tack links skills and commands from registered sources into supported agents and runs declared scripts. Source files stay where they are. Extensions add tools; `tack extension` lists them, and each one that is on brings its own skill.
 
 - First-time setup, or a request to set up Tack: run `tack guide onboarding` and follow it, through the part each part names last.
-- A new project, worktree, clone, source, skill, script or docs after setup, or an agent turned on or off: `tack guide day-two`.
+- A new project, worktree, clone, source, skill or script after setup, or an agent turned on or off: `tack guide day-two`.
 - Start of work in a repository that uses Tack: the `prepare-tack-checkout` skill.
 - Creating or changing a source: `manage-tack-sources`. Profiles and bundles: `author-tack-profiles`.
 
@@ -22,7 +22,6 @@ Read the reference for the topic of the task:
 - [setup](references/setup.md): `init`, built-in skills, sources and projects, upgrade, state.
 - [selection](references/selection.md): defaults, picks, `sync`, adapters and delivery paths.
 - [imports](references/imports.md): copy skills from GitHub into a source.
-- [docs](references/docs.md): attach, search and write docs.
 - [scripts](references/scripts.md): run scripts and their history.
 - [maintenance](references/maintenance.md): refresh, cleanup, removals, links in the way, checks.
 - [output](references/output.md): the JSON envelope and exit codes.
@@ -54,11 +53,9 @@ Built-in skills ship with Tack and are always delivered; `pick` refuses them wit
 
 ## Find and deliver
 
-Read-only commands, each for the fact the task needs: `tack catalog`, `tack doctor`, `tack source`, `tack project`, `tack adapter`, `tack status --project PROJECT` or `--user`, `tack docs --project PROJECT`, `tack docs search "QUERY" --project PROJECT --limit 5` and `tack docs target --project PROJECT`.
+Read-only commands, each for the fact the task needs: `tack catalog`, `tack doctor`, `tack source`, `tack project`, `tack adapter` and `tack status --project PROJECT` or `--user`.
 
 To deliver a registered skill: `tack pick include SOURCE:NAME --project PROJECT`, then preview `tack sync --project PROJECT` and apply it with `--apply`. A preview that plans nothing usually means the skill is not picked yet. Read the first line and the unit headings of a `sync` preview, and state its selector and targets in your reply before you apply.
-
-Read the files a search cites before relying on them; an incomplete search proves no absence. Write documentation only to the verified destination of `docs target`; it is the attached source, shared by every project attached to it.
 
 ## Preview, apply and verify
 

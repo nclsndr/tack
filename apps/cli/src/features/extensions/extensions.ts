@@ -65,6 +65,8 @@ export const ExtensionChangeSchema = Schema.Struct({
   /** Whether the command changed the switch; false when it already was as asked. */
   changed: Schema.Boolean,
   enabledExtensions: Schema.Array(ExtensionIdSchema),
+  /** The links of the extension's built-in skills that switching it off removed, sorted. */
+  unlinked: Schema.optionalKey(Schema.Array(Schema.String)),
 });
 type ExtensionChange = typeof ExtensionChangeSchema.Type;
 

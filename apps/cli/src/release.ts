@@ -13,6 +13,7 @@ import {
 } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { extensionManifests, type ExtensionManifest } from "@tackup/definitions";
 import type { InstallKind, PayloadPackage, UnsupportedManager } from "./domain/self/packages.ts";
 import { currentVersionReport } from "./version.ts";
 
@@ -237,11 +238,26 @@ const builtInsPath = (): string => {
   return resolveBuiltIns(import.meta.url, executablePath);
 };
 
+const builtInsDirectory = builtInsPath();
+
 /** The stable identity and installation-relative location of Tack's bundled source. */
 export const builtInSource = {
   id: "98a032d9-b6da-4f82-89ed-782fcd821af6",
-  canonicalPath: builtInsPath(),
+  canonicalPath: builtInsDirectory,
 };
+
+/** The built-in source of each extension that ships skills, beside the core's, by its manifest's ID. */
+export const extensionBuiltInSources = Object.values(extensionManifests).flatMap(
+  (manifest: ExtensionManifest) =>
+    manifest.builtinSourceId === undefined
+      ? []
+      : [
+          {
+            id: manifest.builtinSourceId,
+            canonicalPath: join(builtInsDirectory, "extensions", manifest.id),
+          },
+        ],
+);
 
 /** The entry point a worker re-runs. */
 export const cliEntryPoint = entryPointOf(import.meta.url);

@@ -15,24 +15,35 @@ const skillFileBudget = 7000;
  */
 const referenceBudget = 20 * 1024;
 
-const skills = resolve(dirname(entrypoint), "builtins/skills");
-const files = readdirSync(skills, { recursive: true, withFileTypes: true })
-  .filter((entry) => entry.isFile() === true && entry.name.endsWith(".md"))
-  .map((entry) => relative(skills, join(entry.parentPath, entry.name)))
-  .map((path) => ({
-    path,
-    budget: path.endsWith("/SKILL.md") === true ? skillFileBudget : referenceBudget,
-  }));
+const builtins = resolve(dirname(entrypoint), "builtins");
+/** The skills folder of the core's built-in source and of each extension's. */
+const skillFolders = [
+  join(builtins, "skills"),
+  ...readdirSync(join(builtins, "extensions")).map((extension) =>
+    join(builtins, "extensions", extension, "skills"),
+  ),
+];
+const files = skillFolders.flatMap((skills) =>
+  readdirSync(skills, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile() === true && entry.name.endsWith(".md"))
+    .map((entry) => relative(builtins, join(entry.parentPath, entry.name)))
+    .map((path) => ({
+      path,
+      budget: path.endsWith("/SKILL.md") === true ? skillFileBudget : referenceBudget,
+    })),
+);
 
 it("finds every built-in skill file and its references", () => {
   expect(files.filter(({ budget }) => budget === skillFileBudget).length).toBe(
-    readdirSync(skills).length,
+    skillFolders.reduce((count, skills) => count + readdirSync(skills).length, 0),
   );
   expect(
-    files.some(({ path }) => path.startsWith("write-reader-figures/references/figures/")),
+    files.some(({ path }) =>
+      path.startsWith("extensions/docs/skills/write-reader-figures/references/figures/"),
+    ),
   ).toBe(true);
 });
 
 it.each(files)("keeps $path within $budget bytes", ({ path, budget }) => {
-  expect(Buffer.byteLength(readFileSync(join(skills, path), "utf8"))).toBeLessThanOrEqual(budget);
+  expect(Buffer.byteLength(readFileSync(join(builtins, path), "utf8"))).toBeLessThanOrEqual(budget);
 });

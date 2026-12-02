@@ -26,16 +26,30 @@ const undocumentedCommands = (
       );
     });
 
-it("documents every executable command of the command tree in the use-tack skill", async () => {
+it("documents every executable command of the command tree in the use-tack skills", async () => {
   const { commands } = await readContracts();
   const commandPaths = commands.map(({ commandPath }) => commandPath);
-  const skill = resolve(dirname(entrypoint), "builtins/skills/use-tack");
-  // The body and every reference it links: setup, selection, imports, docs, scripts and more.
+  const builtins = resolve(dirname(entrypoint), "builtins");
+  const skill = join(builtins, "skills/use-tack");
+  // The body and every reference it links: setup, selection, imports, scripts and more, then the
+  // skill of each extension that teaches its commands, such as use-tack-docs.
   const text = [
     "SKILL.md",
     ...readdirSync(join(skill, "references")).map((name) => `references/${name}`),
   ]
     .map((file) => readFileSync(join(skill, file), "utf8"))
+    .concat(
+      readdirSync(join(builtins, "extensions")).flatMap((extension) =>
+        readdirSync(join(builtins, "extensions", extension, "skills"))
+          .filter((name) => name.startsWith("use-tack-"))
+          .map((name) =>
+            readFileSync(
+              join(builtins, "extensions", extension, "skills", name, "SKILL.md"),
+              "utf8",
+            ),
+          ),
+      ),
+    )
     .join("\n");
 
   expect(commandPaths.length).toBeGreaterThan(30);

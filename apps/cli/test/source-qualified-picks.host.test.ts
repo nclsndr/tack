@@ -165,7 +165,7 @@ describe("release-owned picks", () => {
     const references = [
       "use-tack",
       "tack:manage-tack-sources",
-      "98a032d9-b6da-4f82-89ed-782fcd821af6:write-reader-figures",
+      "98a032d9-b6da-4f82-89ed-782fcd821af6:prepare-tack-checkout",
       "98a032d9-b6da-4f82-89ed-782fcd821af6:author-tack-profiles",
     ];
     for (const scope of [["--user"], ["--project", "demo"]]) {
