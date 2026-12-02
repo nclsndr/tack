@@ -40,6 +40,12 @@ export const namespaceText = (namespace: Namespace, form: "label" | "prose"): st
       ? "user"
       : "the user namespace";
 
+/** Names a profile by its source and its name, as `team/dev`. */
+export const profileText = (
+  profile: { readonly sourceRegistrationId: string; readonly profileName: string },
+  style: Style,
+) => `${style.source(profile.sourceRegistrationId)}/${profile.profileName}`;
+
 /** `1 skill`, `2 skills`. */
 export const plural = (count: number, singular: string, pluralForm = `${singular}s`) =>
   `${count} ${count === 1 ? singular : pluralForm}`;

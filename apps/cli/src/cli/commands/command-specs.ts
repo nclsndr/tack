@@ -12,6 +12,8 @@ import { sourceAdd, sourceList, sourceRelocate, sourceRemove } from "./sources.t
 import { stateClean, stateInit, stateReset } from "./state.ts";
 import {
   profileAdopt,
+  profileDisable,
+  profileEnable,
   profileApply,
   profileApplyBundle,
   profileExport,
@@ -49,6 +51,8 @@ export const commandSpecs = [
   extensionList,
   pickList,
   importList,
+  profileEnable,
+  profileDisable,
   profileSave,
   profileAdopt,
   profileExport,

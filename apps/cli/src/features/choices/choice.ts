@@ -11,9 +11,10 @@ import {
   type Namespace,
   type Choice,
 } from "../../domain/choices/choice-schema.ts";
+import { ProfileLayerSchema } from "../../domain/choices/profile-layer-schema.ts";
 import { NextCommandsSchema } from "../../domain/hints/next-commands.ts";
 import { compareCodeUnits } from "../../domain/identity/ordering.ts";
-import { allChoices } from "../../domain/state/state-intent.ts";
+import { allChoices, allProfileLayers } from "../../domain/state/state-intent.ts";
 import { projectLifecycle } from "../../domain/projects/project-schema.ts";
 import {
   isSelectableAddress,
@@ -290,7 +291,19 @@ export const removeChoice = Effect.fn("choices.removeChoice")(function* (
 export const ChoiceListPayloadSchema = Schema.Struct({
   kind: Schema.Literal("choices"),
   choices: Schema.Array(ChoiceSchema),
+  /** The profile layers enabled in the listed namespaces; absent when there are none. */
+  profileLayers: Schema.optionalKey(
+    Schema.Array(Schema.Struct({ namespace: NamespaceSchema, ...ProfileLayerSchema.fields })),
+  ),
 });
+
+/** The profile layers of every namespace, or of one, in state order. */
+export const listProfileLayers = (state: State, namespace: Namespace | undefined) =>
+  allProfileLayers(state).filter(
+    (layer) =>
+      namespace === undefined ||
+      choiceNamespaceIdentity(layer.namespace) === choiceNamespaceIdentity(namespace),
+  );
 
 /** Lists persisted choices in deterministic order, optionally narrowed to one namespace. */
 export const listChoices = Effect.fn("choices.listChoices")(function* (

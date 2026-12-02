@@ -13,7 +13,7 @@ metadata:
 Tack links skills and commands from registered sources into supported agents. Source files stay where they are. Extensions add tools; `tack extension` lists them, and each one that is on brings its own skill.
 
 - First-time setup, or a request to set up Tack: run `tack guide onboarding` and follow it, through the part each part names last.
-- A new project, worktree, clone, source or skill after setup, or an agent turned on or off: `tack guide day-two`.
+- A new project, worktree, clone, source or skill after setup, or an agent or a profile turned on or off: `tack guide day-two`.
 - Start of work in a repository that uses Tack: the `prepare-tack-checkout` skill.
 - Creating or changing a source: `manage-tack-sources`. Profiles and bundles: `author-tack-profiles`.
 
@@ -52,7 +52,7 @@ Built-in skills ship with Tack and are always delivered; `pick` refuses them wit
 
 ## Find and deliver
 
-Read-only commands, each for the fact the task needs: `tack catalog`, `tack doctor`, `tack source`, `tack project`, `tack adapter` and `tack status --project PROJECT` or `--user`.
+Read-only commands, each for the fact the task needs: `tack catalog`, `tack doctor`, `tack source`, `tack project`, `tack adapter`, `tack profile` and `tack status --project PROJECT` or `--user`.
 
 To deliver a registered skill: `tack pick include SOURCE:NAME --project PROJECT`, then preview `tack sync --project PROJECT` and apply it with `--apply`. A preview that plans nothing usually means the skill is not picked yet. Read the first line and the unit headings of a `sync` preview, and state its selector and targets in your reply before you apply.
 

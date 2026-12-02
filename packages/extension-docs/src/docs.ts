@@ -21,6 +21,7 @@ import {
   selectDocsProject,
   selectDocsProjectName,
   settingsFor,
+  storedSettingsFor,
   type DocsSelector,
 } from "./docs-selection.ts";
 import {
@@ -74,7 +75,7 @@ const changeSettings = <E, R>(
       Effect.gen(function* () {
         const projectName = yield* selectDocsProjectName(reader, selector);
         yield* reader.refuseFixed(projectName);
-        const next = yield* change(settingsFor(reader, projectName), reader);
+        const next = yield* change(storedSettingsFor(reader, projectName), reader);
         return { projectName, slice: docsSliceOf(next), value: next };
       }),
     );

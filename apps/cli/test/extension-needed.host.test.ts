@@ -194,6 +194,12 @@ it.layer(LiveTestLayer)("an extension a source needs while it is off", (test) =>
       const adoption = yield* text(["profile", "adopt", "team:ci", "--project", "app"], "state");
       expect(adoption).toContain("extension-needed");
 
+      const enabling = yield* tack(["profile", "enable", "team:ci", "--project", "app"]);
+      expect(needsOf(enabling)).toEqual([{ ...need, severity: "warning" }]);
+      const enabled = yield* text(["profile", "enable", "team:ci", "--project", "app"], "state");
+      expect(enabled).toContain("extension-needed");
+      expect(enabled).toContain("unused while the docs extension is off");
+
       const file = path.join(root, "ci.tar.gz");
       expect((yield* tack(["profile", "export", "team:ci", file, "--apply"])).status).toBe(
         "success",

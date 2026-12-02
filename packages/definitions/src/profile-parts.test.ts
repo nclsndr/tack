@@ -8,6 +8,7 @@ const project = (attachments: ReadonlyArray<ReturnType<typeof docs>>) => ({
   roots: ["/app"],
   slice: { attachments, destination: "wiki" },
   fixed: undefined,
+  layered: [],
 });
 
 it("adds docs a profile brings to a project's own, each once, and keeps its other settings", () => {

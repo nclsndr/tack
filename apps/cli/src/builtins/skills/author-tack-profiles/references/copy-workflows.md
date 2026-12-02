@@ -1,6 +1,6 @@
 # Copy workflows
 
-Saving, adopting and applying have different effects. Save writes a source profile/declaration. Adopt writes ordinary includes once. Apply retains exact inventory for a complete dedicated target. None of these operations executes resource content.
+Saving, enabling, adopting and applying have different effects. Enable turns a live layer on for one project or the user, and disable turns it off; picks never change. Save writes a source profile/declaration. Adopt writes ordinary includes once. Apply retains exact inventory for a complete dedicated target. None of these operations executes resource content.
 
 Built-in release-owned skills are always delivered and locked. Selection copies omit them and say so in preview. A hand-written profile may still name them: check warns with `profile-builtin-omitted`, while adopt/apply skip those members with a note. They do not become picks or fixed inventory. Ordinary resources with the same name in another source remain normal members.
 
@@ -32,6 +32,16 @@ tack profile save /path/to/source toolbox --input user
 ```
 
 A repository-bound agent can keep user + one deployment project, then explicitly remove user resources in `tack explore`. Review external source linkage and runtime requirements. Every external member keeps its source qualifier even when globally unique. Missing or clashing portable source names require a distinct `name` in their declarations; UUIDs are never substituted.
+
+## Use a team profile day to day
+
+```sh
+tack profile enable tools:ci-review --project demo
+tack sync --project demo
+tack sync --project demo --apply
+```
+
+The profile's members join the project's selection at every sync, as the file lists them then, so a `git pull` in the source reaches the next sync preview. A teammate's own excludes and includes win. `tack profile disable tools:ci-review --project demo`, then a sync, returns to exactly their own selection. Enable lists the includes that equal a member, as after an earlier adoption: `tack pick remove` each one the profile should own. Excludes an adoption turned into includes cannot be recovered.
 
 ## Share a team setup and adopt it for daily work
 

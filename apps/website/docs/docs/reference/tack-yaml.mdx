@@ -55,7 +55,7 @@ docs:
 | `commands`       | Entries with a `path` to a folder or one `.md` file, and optional patterns. Every `.md` file below a declared folder is a command.                                                                                                                                                                                                               |
 | `context`        | Entries with a `path` to a folder or one file, and optional patterns. Every regular file below a declared folder is a context item.                                                                                                                                                                                                              |
 | `scripts`        | Entries with a `name`, a `path` to one `.ts` file and a `description`. See [Scripts](./scripts).                                                                                                                                                                                                                                                 |
-| `profiles`       | `{ name, path }` declarations of fixed profiles. See [Profiles and bundles](./profiles).                                                                                                                                                                                                                                                         |
+| `profiles`       | `{ name, path }` declarations of profiles. See [Profiles and bundles](./profiles).                                                                                                                                                                                                                                                               |
 | `bundle-support` | Support files and folders, a complete closure and non-secret runtime prerequisites per resource. See [Profiles and bundles](./profiles#bundle-support).                                                                                                                                                                                          |
 | `docs`           | Entries with a `name`, a `path` to a folder and optional `reader` settings. Names are unique within the source. See [Docs and the reader](./docs).                                                                                                                                                                                               |
 
@@ -291,16 +291,16 @@ whether their dependencies are ready.
 `tack source remove` names the source by label or registration ID; a source whose folder is gone has
 no label, so use its ID from `tack source`. The preview lists every agent link and docs mount Tack
 made for the source's resources, in every project and for the user, the picks and docs attachments
-that name the source, the fixed profile applications it affects, and the registered sources that
-still refer to it.
+that name the source, the enabled profiles it declares, the fixed profile applications it affects,
+and the registered sources that still refer to it.
 
 ```sh
 tack source remove brain             # preview
 tack source remove brain --apply
 ```
 
-`--apply` removes those links and mounts, then the registration, the picks and the docs
-attachments. A fixed profile application of a profile the source declares is dropped, so its project returns to
+`--apply` removes those links and mounts, then the registration, the picks, the docs attachments and
+the enabled profiles. A fixed profile application of a profile the source declares is dropped, so its project returns to
 daily selection on its next sync. An application that only holds members of the source keeps them
 as unresolved members. A source that names the removed one in `depends-on` is reported, because its
 resources that require the removed source's resources become blocked. A link that cannot be removed

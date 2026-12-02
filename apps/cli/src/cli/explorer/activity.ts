@@ -1,4 +1,5 @@
 import { isBuiltinSkill } from "../../domain/choices/builtin.ts";
+import type { ResolvedProfileLayer } from "../../domain/choices/profile-layer.ts";
 import { choiceNamespaceIdentity, type Namespace } from "../../domain/choices/choice-schema.ts";
 import type { InitialSelectionDecision } from "../../domain/choices/selection.ts";
 import { attachedTo, attachmentOwner, type ExplorerSlots, isAttachedIn } from "./attachments.ts";
@@ -16,6 +17,7 @@ import { sourceQualifier } from "../../features/sources/resource-reference.ts";
 const activityReasons = [
   "default",
   "included",
+  "profile",
   "dependency",
   "blocked",
   "excluded",
@@ -74,6 +76,15 @@ export const scopeKey = (scope: ActivityScope): string =>
     ? `profile:${scope.sourcePath}\u0000${scope.profileName}`
     : choiceNamespaceIdentity(scope);
 
+const selectedFor = {
+  default: "default",
+  include: "included",
+  profile: "profile",
+} as const satisfies Record<
+  Extract<InitialSelectionDecision, { _tag: "selected" }>["reason"],
+  ExplorerActivity["reason"]
+>;
+
 const notSelected = {
   exclude: "excluded",
   "opt-in": "opt-in",
@@ -108,12 +119,14 @@ export const profileLabel = (catalog: Catalog, sourceRegistrationId: string, nam
 const selectionActivity = (
   state: State,
   catalog: Catalog,
+  layers: ReadonlyArray<ResolvedProfileLayer>,
   namespace: Namespace,
   slots: ExplorerSlots,
 ): DestinationActivity => {
   const { selection, resolution, application } = resolveContextSelection(
     state,
     catalog,
+    layers,
     namespace,
     false,
   );
@@ -146,16 +159,16 @@ const selectionActivity = (
           : decision === undefined
             ? "dependency"
             : decision._tag === "selected"
-              ? decision.reason === "include"
-                ? "included"
-                : "default"
+              ? selectedFor[decision.reason]
               : active
                 ? "dependency"
                 : notSelected[decision.reason];
     return [identity, { active, reason }];
   });
   const attachments =
-    namespace._tag === "project" ? attachedTo(slots, state, namespace.projectName) : undefined;
+    namespace._tag === "project"
+      ? attachedTo(slots, state, layers, namespace.projectName)
+      : undefined;
   const attachable =
     attachments === undefined
       ? []
@@ -246,15 +259,22 @@ const withUserReach = (
 export const explorerActivity = (
   state: State,
   catalog: Catalog,
+  layers: ReadonlyArray<ResolvedProfileLayer>,
   profiles: ReadonlyArray<DeclaredProfile>,
   slots: ExplorerSlots,
 ): ReadonlyArray<DestinationActivity> => {
-  const user = selectionActivity(state, catalog, { _tag: "user" }, slots);
+  const user = selectionActivity(state, catalog, layers, { _tag: "user" }, slots);
   return [
     user,
     ...state.data.projects.map((project) =>
       withUserReach(
-        selectionActivity(state, catalog, { _tag: "project", projectName: project.name }, slots),
+        selectionActivity(
+          state,
+          catalog,
+          layers,
+          { _tag: "project", projectName: project.name },
+          slots,
+        ),
         user,
       ),
     ),

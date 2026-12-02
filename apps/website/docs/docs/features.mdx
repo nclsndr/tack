@@ -159,6 +159,7 @@ teammate or runner applies it themselves, and a bundle carries it to a machine w
 
 | Feature            | What it does                                                                                                        | Command                                                                         |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| A set to turn on   | Adds the profile's members to your selection; your picks win, and turning it off gives your own selection back.     | `tack profile enable agent-setup:reviewer --project app`                        |
 | Save what you use  | Copies the set you use now, defaults and picks, into a profile file, after a preview.                               | `tack profile save ~/agent-setup reviewer --project app`                        |
 | A fixed set        | Previews the profile's exact list at one explicit target; `--apply` writes it, and ordinary picks cannot change it. | `tack profile apply agent-setup:reviewer --project ci --target-root ~/ci/app`   |
 | One file to carry  | Previews, then packs the profile's files into one `.tar.gz` with checksums. No code, hook or installer runs.        | `tack profile export agent-setup:reviewer reviewer.tar.gz`                      |

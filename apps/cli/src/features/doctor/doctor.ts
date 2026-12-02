@@ -119,11 +119,14 @@ export const runDoctor = Effect.fn("doctor.runDoctor")(function* (
           userTarget: home,
         });
         const snapshot = yield* readInvocationSnapshot(stateOptions);
-        const profiles = status.namespaces.flatMap((entry) =>
-          entry.profile === undefined
+        const profiles = status.namespaces.flatMap((entry) => [
+          ...(entry.profile === undefined
             ? []
-            : [...entry.profile.issues, ...entry.profile.delivery.issues],
-        );
+            : [...entry.profile.issues, ...entry.profile.delivery.issues]),
+          ...(entry.layers ?? []).flatMap(({ issues, profileName, reference }) =>
+            issues.map(({ message }) => `Enabled profile ${reference ?? profileName}: ${message}`),
+          ),
+        ]);
         // A member an enabled agent cannot take is a note, not a failure.
         const skipped = [
           ...new Set(
@@ -140,8 +143,8 @@ export const runDoctor = Effect.fn("doctor.runDoctor")(function* (
               profiles.length > 0
                 ? profiles.join(" ")
                 : skipped.length === 0
-                  ? "Retained profile inventories are resolved."
-                  : `Retained profile inventories are resolved. Skipped where an agent cannot take them: ${skipped.join("; ")}.`,
+                  ? "Enabled profiles and retained profile inventories are resolved."
+                  : `Enabled profiles and retained profile inventories are resolved. Skipped where an agent cannot take them: ${skipped.join("; ")}.`,
           },
           yield* profileDefinitionsCheck(snapshot),
           adaptersCheck(status, nextWith),

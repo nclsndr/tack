@@ -297,7 +297,7 @@ export const stagedState = (
           latest,
           project.name,
           owner,
-          fill.staged(slotProjectOf(latest, owner, project), changes),
+          fill.staged(slotProjectOf(latest, [], owner, project), changes),
         );
   }, state);
   return withChoice(withAttachments, namespace, choices);

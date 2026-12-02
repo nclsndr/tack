@@ -1,5 +1,6 @@
 import { ExtensionIdSchema } from "@tackup/definitions";
 import { SourcesSkillReportSchema } from "../generated/sources-skill-schema.ts";
+import { ResolvedProfileLayerSchema } from "../choices/profile-layer.ts";
 import { ProfileDeliverySchema } from "../profiles/profile-delivery.ts";
 import { ProfileApplicationSchema } from "../state/profile-application-schema.ts";
 import { Schema, Struct } from "effect";
@@ -131,6 +132,8 @@ export const StatusNamespaceSchema = Schema.Struct({
     }),
   ),
   choices: Schema.Array(ChoiceSchema),
+  /** The profile layers enabled in the namespace, as their sources declare them now. */
+  layers: Schema.optionalKey(Schema.Array(ResolvedProfileLayerSchema)),
   desired: Schema.Array(SelectableAddressSchema),
   undelivered: Schema.Array(
     Schema.Struct({

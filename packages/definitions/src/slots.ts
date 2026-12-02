@@ -20,6 +20,11 @@ export type SlotProject<Id extends ExtensionId> = {
    * replace its own choices; absent when no profile is applied to it.
    */
   readonly fixed: ReadonlyArray<SourceResource> | undefined;
+  /**
+   * The resources of the extension's kinds that the project's enabled profile layers bring, which
+   * join its own choices; a fixed application replaces them too.
+   */
+  readonly layered: ReadonlyArray<SourceResource>;
 };
 
 /** One healthy catalog entry of a kind the extension owns. */

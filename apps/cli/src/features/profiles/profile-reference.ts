@@ -1,22 +1,27 @@
 import { Effect } from "effect";
 import { resolveProfile } from "../../domain/profiles/profile-resolution.ts";
-import { readProfileFile } from "../sources/profile-files.ts";
-import { profileDeclarations } from "../sources/profile-declarations.ts";
+import { profileOwner, readDeclaredProfile } from "../sources/declared-profile.ts";
 import type { DeclaredSourceInspection } from "../../domain/sources/source-inspection.ts";
 import type { CommandSnapshot } from "../snapshot/command-snapshot.ts";
 
-/**
- * The one healthy source a `SOURCE:PROFILE` reference names by its label, or `undefined` when no
- * healthy source or more than one carries that label.
- */
-export const profileOwner = <Source extends DeclaredSourceInspection>(
-  sources: ReadonlyArray<Source>,
-  sourceName: string | undefined,
+/** The healthy source and the profile a `SOURCE:PROFILE` names, or why it names none. */
+export const registeredProfileOwner = (
+  sources: ReadonlyArray<DeclaredSourceInspection>,
+  reference: string,
 ) => {
-  const matches = sources.filter(
-    (source) => source.label === sourceName && source.status === "healthy",
-  );
-  return matches.length === 1 ? matches[0] : undefined;
+  const [sourceName, profileName, extra] = reference.split(":");
+  const owner = profileOwner(sources, sourceName);
+  return owner?.status !== "healthy" || profileName === undefined || extra !== undefined
+    ? {
+        owner: undefined,
+        profileName: undefined,
+        finding: {
+          code: "profile-source-linkage",
+          message:
+            "Use an unambiguous registered SOURCE:PROFILE. Register missing sources or give clashing sources distinct portable names; this operation never fetches them.",
+        },
+      }
+    : { owner, profileName };
 };
 
 /** Reads one declared profile through registered source identity, without fetching or executing. */
@@ -25,39 +30,11 @@ export const readRegisteredProfile = Effect.fnUntraced(function* (
   reference: string,
 ) {
   const sources = yield* snapshot.sourceInspections;
-  const [sourceName, profileName, extra] = reference.split(":");
-  const owner = profileOwner(sources, sourceName);
-  if (owner?.status !== "healthy" || profileName === undefined || extra !== undefined)
-    return {
-      resolved: undefined,
-      findings: [
-        {
-          code: "profile-source-linkage",
-          message:
-            "Use an unambiguous registered SOURCE:PROFILE. Register missing sources or give clashing sources distinct portable names; this operation never fetches them.",
-        },
-      ],
-    };
-  const declared = profileDeclarations(owner.registration.canonicalPath, owner.declaration);
-  const profileDeclaration = declared.declarations.find((entry) => entry.name === profileName);
-  if (profileDeclaration === undefined)
-    return {
-      resolved: undefined,
-      findings: [
-        ...declared.findings,
-        {
-          code: "profile-undeclared",
-          message: `${reference} is not declared. Declare it in the profiles list of its tack.yaml.`,
-        },
-      ],
-    };
-  const loaded = yield* readProfileFile(
-    owner.registration.canonicalPath,
-    owner.declaration,
-    profileDeclaration,
-  );
-  if (loaded.profile === undefined || declared.findings.length > 0)
-    return { resolved: undefined, findings: [...declared.findings, ...loaded.findings] };
+  const named = registeredProfileOwner(sources, reference);
+  if (named.owner === undefined) return { resolved: undefined, findings: [named.finding] };
+  const { owner, profileName } = named;
+  const loaded = yield* readDeclaredProfile(owner, profileName, reference);
+  if (loaded.profile === undefined) return { resolved: undefined, findings: loaded.findings };
   const catalog = yield* snapshot.catalog;
   const inventory = resolveProfile(loaded.profile, owner.registration.id, catalog, loaded.file);
   return {

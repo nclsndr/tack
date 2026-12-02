@@ -1,6 +1,6 @@
 ---
 title: Share a fixed set with a profile
-description: Save the skills, commands and docs a project uses as a profile, apply exactly that set to another project, and carry it to a machine without the source in one bundle.
+description: Turn a team's profile on and off beside your own picks, save the set a project uses as a profile, apply exactly that set to another project, and carry it to a machine without the source in one bundle.
 ---
 
 import { Terminal } from "../../../components/terminal.tsx";
@@ -255,11 +255,59 @@ export const bundleOutput = [
   "…",
 ].join("\n");
 
+export const enableOutput = [
+  "tack profile enable · project app · ✓ success",
+  "",
+  "Enabled profile agent-setup/reviewer for project app.",
+  "",
+  "  ·  skill commit-message    from agent-setup/reviewer (already included by you)",
+  "  +  skill release-notes     from agent-setup/reviewer",
+  "  ·  command ship            from agent-setup/reviewer (already selected by",
+  "                             default)",
+  "  ·  skill debug-flaky-test  from agent-setup/reviewer (already selected by",
+  "                             default)",
+  "  ·  skill pr-review         from agent-setup/reviewer (already selected by",
+  "                             default)",
+  "  ○  skill triage-issue      kept out by your exclude",
+  "  +  docs handbook           from agent-setup/reviewer",
+  "",
+  "Your picks are unchanged: 1 include, 1 exclude.",
+  "",
+  "1 of your includes equals a member: redundant while the profile is on, and each",
+  "keeps its member after you turn it off.",
+  "",
+  "Next",
+  "  tack pick remove acme:commit-message --kind skill --project app",
+  "  tack sync --project app",
+].join("\n");
+
+export const disableOutput = [
+  "tack profile disable · project app · ✓ success",
+  "",
+  "Disabled profile agent-setup/reviewer for project app.",
+  "",
+  "  ·  skill commit-message    stays: included by you",
+  "  −  skill release-notes     leaves the selection",
+  "  ·  command ship            stays: selected by default",
+  "  ·  skill debug-flaky-test  stays: selected by default",
+  "  ·  skill pr-review         stays: selected by default",
+  "  ○  skill triage-issue      kept out by your exclude",
+  "  −  docs handbook           leaves the selection",
+  "",
+  "Your picks are unchanged: 1 include, 1 exclude.",
+  "",
+  "Next",
+  "  tack sync --project app",
+].join("\n");
+
 # Share a fixed set with a profile
 
 Picks drift: each teammate includes and excludes what suits them. A profile is a file in a source
 that lists the exact skills, commands and docs a project gets. You review it like any other change,
 and whoever applies it gets that set and nothing else, until they apply another one.
+
+To use a set day to day and still make your own picks,
+[turn the profile on](#turn-a-profile-on-and-off) instead.
 
 This guide saves what the project `app` uses as the profile `reviewer`, applies it to the project
 `ci`, then carries it in one file to a CI runner that has never seen the sources.
@@ -305,11 +353,15 @@ tack profile apply agent-setup:reviewer --project ci --target-root ~/ci/app --ap
 ```
 
 Repeat `--target-root` for every worktree of the project. A project that already has picks, docs
-or another profile needs `--force` to replace them. From now on the project's set is fixed: a pick is refused,
+or a profile, enabled or applied, needs `--force` to replace them. From now on the project's set is fixed: a pick is refused,
 a new skill in one of its sources does not reach it, and `tack status` and `tack doctor` name the
 profile.
 
 <Terminal commands={["tack pick include incident-report --project ci"]} output={fixedOutput} />
+
+Applying is one-way: it replaces the project's own selection and does not keep it. A fixed project
+ends with `tack project remove`, with `tack source remove` of the source that declares the profile,
+or with `tack state reset`.
 
 To change the set, edit the profile and commit it, then apply it again. The project already holds
 the profile, so the new apply stops with `profile-existing-selection` until you add `--force`:
@@ -384,6 +436,37 @@ the result lists `ship` under `Skipped for claude` and still exits `0`. See
 
 The bundle's sources get labels that start with `bundle-`, so they never mix with a source of the
 same name on that machine. No script, hook or installer in a bundle runs while it is applied.
+
+## Turn a profile on and off
+
+A fixed set is for machines that must match. For daily work, enable the profile: its members join
+what the project already selects, your picks win, and turning it off gives your own selection back.
+`tack profile` lists the profiles you can enable.
+
+<Terminal
+  commands={["tack profile enable agent-setup:reviewer --project app"]}
+  output={enableOutput}
+/>
+
+It writes at once and changes no pick. Preview the links, then apply:
+
+```sh
+tack sync --project app
+tack sync --project app --apply
+```
+
+When the team edits the profile, `git pull` in the source and run `tack sync --project app`: the
+preview shows the members that join and leave. Keep one out with
+`tack pick exclude incident-report --project app`, or use your own with
+`tack pick include me:pr-review --project app`; both stay yours after you turn the profile off.
+
+<Terminal
+  commands={["tack profile disable agent-setup:reviewer --project app"]}
+  output={disableOutput}
+/>
+
+`--user` enables a profile for you in every project. Its docs members need a project, so a user
+profile skips them.
 
 ## Next
 

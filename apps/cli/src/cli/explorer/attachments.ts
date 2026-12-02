@@ -1,5 +1,6 @@
 import { type ExtensionId, fillsSlot, type SourceResource } from "@tackup/definitions";
 import type { Effect } from "effect";
+import type { ResolvedProfileLayer } from "../../domain/choices/profile-layer.ts";
 import { resourceKinds, type ResourceKind } from "../../domain/resources/kinds.ts";
 import type { State } from "../../domain/state/state-schema.ts";
 import { slotProjectOf } from "../../features/extensions/slot-input.ts";
@@ -20,10 +21,11 @@ export const attachmentOwner = (kind: ResourceKind): ExtensionId | undefined => 
 /** One resource a project holds through an extension. */
 export type Attached = SourceResource & { readonly owner: ExtensionId };
 
-/** The resources a project holds through each extension. */
+/** The resources a project holds through each extension, with the ones these layers bring it. */
 export const attachedTo = (
   slots: ExplorerSlots,
   state: State,
+  layers: ReadonlyArray<ResolvedProfileLayer>,
   projectName: string,
 ): ReadonlyArray<Attached> =>
   state.data.projects
@@ -31,7 +33,7 @@ export const attachedTo = (
     .flatMap((project) =>
       slots.flatMap(({ owner, fill }) =>
         fill
-          .attached(slotProjectOf(state, owner, project))
+          .attached(slotProjectOf(state, layers, owner, project))
           .map(({ sourceRegistrationId, name }) => ({ owner, sourceRegistrationId, name })),
       ),
     );

@@ -90,21 +90,24 @@ export const planSync = Effect.fnUntraced(function* (
               ) === false,
           ),
           (projectName) =>
-            Effect.flatMap(snapshot.catalog, (catalog) =>
-              Effect.forEach(planners, ({ owner, fill }) =>
-                planRequestedMounts(
-                  snapshot.state,
-                  catalog,
-                  {
-                    projectName,
-                    ...(prepared.sourceRegistrationId === undefined
-                      ? {}
-                      : { sourceRegistrationId: prepared.sourceRegistrationId }),
-                  },
-                  owner,
-                  fill,
+            Effect.flatMap(
+              Effect.all([snapshot.catalog, snapshot.profileLayers]),
+              ([catalog, layers]) =>
+                Effect.forEach(planners, ({ owner, fill }) =>
+                  planRequestedMounts(
+                    snapshot.state,
+                    catalog,
+                    layers,
+                    {
+                      projectName,
+                      ...(prepared.sourceRegistrationId === undefined
+                        ? {}
+                        : { sourceRegistrationId: prepared.sourceRegistrationId }),
+                    },
+                    owner,
+                    fill,
+                  ),
                 ),
-              ),
             ),
         ).pipe(Effect.map((plans) => plans.flat()));
   const linksPlanned = options.adapterOverride?.length !== 0;

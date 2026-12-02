@@ -65,7 +65,7 @@ export const profileParts: { readonly [Id in ExtensionId]: ProfilePart<Id> } = {
         name,
       })),
     merged: (project, added) => {
-      const settings = docsSettingsOf(project.name, project.slice, project.fixed) ?? {
+      const settings = docsSettingsOf(project.name, project.slice, project.fixed, []) ?? {
         projectName: project.name,
         attachments: [],
       };

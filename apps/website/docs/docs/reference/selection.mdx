@@ -42,7 +42,8 @@ tack project refresh --project tack --apply
 ```
 
 Retire a whole project with `tack project remove`. The preview lists every agent link and docs mount
-in the project's roots, its picks, its docs attachments and its fixed profile application.
+in the project's roots, its picks, its docs attachments, its enabled profiles and its fixed profile
+application.
 `--apply` removes the links and docs mounts, then the project with all of its intent. When a link
 cannot be removed safely, the project stays as `removal requested` until a second
 `tack project remove --apply` or `tack state clean --pending --project NAME --apply` settles it. The
@@ -91,6 +92,12 @@ every project's agent also loads the user's resources.
 Which resources a namespace gets without a pick depends on their metadata: see
 [skill metadata](./tack-yaml#skill-metadata).
 
+### Enabled profiles
+
+A profile you enable adds its members to a namespace's selection, above the defaults and below your
+picks: an exclude keeps a member out, and an include of another resource of the same name wins. See
+[Enable and disable a profile](./profiles#enable-and-disable-a-profile).
+
 ## Selectors
 
 For `tack sync`, `tack status` and `tack state clean`, `--project NAME` selects that project's
@@ -114,7 +121,10 @@ name each candidate.
 
 If two sources both provide a default-activated skill with one name, neither is delivered until you
 run `tack pick include SOURCE:NAME` for the one you want, which wins over its default-activated
-twin, or `tack pick exclude SOURCE:NAME` for the one you do not. Including both still collides.
+twin, or `tack pick exclude SOURCE:NAME` for the one you do not. Including both still collides. A
+member of an enabled profile wins over a default-activated twin, and your include wins over the
+member. Two enabled profiles with different resources of one name collide, and the diagnostic and the
+sync preview name both profiles.
 `tack status` and `tack sync` report a collision as the same `selection-collision` diagnostic, and
 name the exclude command for each candidate, with the namespace flag of the colliding target.
 

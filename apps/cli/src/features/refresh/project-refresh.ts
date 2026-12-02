@@ -476,9 +476,11 @@ const planCommand = Effect.fnUntraced(function* (
     },
   };
   const catalog = yield* snapshot.catalog;
+  const layers = yield* snapshot.profileLayers;
   const mounts = yield* Effect.forEach(
     yield* filledSlots(state.data.enabledExtensions, "mountRequests"),
-    ({ owner, fill }) => planRequestedMounts(remaining, catalog, mountScope(scope), owner, fill),
+    ({ owner, fill }) =>
+      planRequestedMounts(remaining, catalog, layers, mountScope(scope), owner, fill),
   );
   // Only the roots refresh adds or brings back are new here; the kept ones were reported before.
   const handMade = yield* observeRootHandMadeEntries(

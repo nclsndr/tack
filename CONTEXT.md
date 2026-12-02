@@ -303,8 +303,9 @@ extend selection; optional dependencies participate only when requested for the 
 _Avoid_: package dependency, name-only dependency, capability requirement
 
 **Selection**:
-The desired resource set for one namespace after activation, compatibility, choices, and requested
-dependency closure have been resolved. Script entrypoints are run by reference rather than selected.
+The desired resource set for one namespace after activation, compatibility, choices, profile layers
+and requested dependency closure have been resolved. A choice decides before a layer, and a layer
+before activation. Script entrypoints are run by reference rather than selected.
 _Avoid_: delivery, instruction loading, invocation
 
 **Global skill**:
@@ -386,13 +387,13 @@ _Avoid_: whole run, project, script run target
 **Source removal**:
 The preview-apply operation that retires one source registration. It removes every managed link and
 docs mount of the source's resources, then the registration, its picks in every namespace, its docs
-attachments and the fixed profile applications of the profiles it declares. It never touches the source directory.
+attachments and the layers and fixed applications of the profiles it declares. It never touches the source directory.
 _Avoid_: unregister, delete source
 
 **Project removal**:
 The preview-apply operation that retires one whole project. It removes every managed link and docs
-mount in the project's roots, then the project with its picks, docs settings and fixed profile
-application. A link it cannot remove safely keeps the project in removal until that cleanup settles.
+mount in the project's roots, then the project with its picks, docs settings, profile layers
+and fixed profile application. A link it cannot remove safely keeps the project in removal until that cleanup settles.
 It never touches a worktree.
 _Avoid_: unregister, root removal (one worktree leaving through refresh)
 
@@ -627,12 +628,26 @@ Authoring or checking a profile changes no daily selection or delivery. `author-
 teaches the file and the checker.
 _Avoid_: preset, pack, resource kind, published profile
 
+**Profile layer**:
+A declared profile that the operator enabled for one namespace: one project, or the user. Its
+members join that namespace's selection at every sync, above the activation defaults and below the
+operator's choices. The profile file stays the source's, and disabling the layer removes only its
+record. `tack profile enable` and `tack profile disable` change it.
+_Avoid_: adopted profile, applied profile (the fixed mode), subscription
+
+**Own selection**:
+What a namespace selects without profile layers: its choices and its activation defaults. Disabling
+every layer returns to it.
+_Avoid_: base selection, daily profile
+
 **Fixed profile application**:
 Local, exact membership intent for one completely authorized project or isolated user target. It
 keeps its direct and required identities across incomplete delivery. Sync does not follow later
 defaults, manifest edits or a changed closure, and ordinary daily selection stays independent of
-it. Saving and adoption are explicit, one-time membership copies.
-_Avoid_: subscription, profile sync, choice
+it. It is one-way: it ends with its project, its declaring source or the state. A profile layer is
+the live way to use a profile day to day. Saving and adoption are explicit, one-time membership
+copies.
+_Avoid_: subscription, profile sync, choice, layer
 
 **Profile bundle**:
 An independently versioned content snapshot with one projection per source, integrity facts for the

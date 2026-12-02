@@ -223,8 +223,10 @@ starts in a fresh clone loads `prepare-tack-checkout` and runs these steps, and
 | A teammate added or deleted a skill     | `git pull`, then `tack sync --all` and `--apply`         |
 | A new worktree of the project           | `tack project refresh --apply`, then `tack sync --apply` |
 | Someone wants a skill the others do not | `tack pick include NAME --project app` on their machine  |
+| Someone wants a set the team declares   | `tack profile enable SOURCE:PROFILE --project app`       |
 
-Picks are local to each machine. When every teammate and every CI runner must get exactly the same
+Picks and enabled profiles are local to each machine, and both come off again: see
+[Turn a profile on and off](./profiles#turn-a-profile-on-and-off). When every teammate and every CI runner must get exactly the same
 set, declare a profile: see [Share a fixed set with a profile](./profiles).
 
 ## Check the skills in CI

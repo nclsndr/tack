@@ -12,6 +12,10 @@ import {
 } from "../../domain/reconciliation/reconciliation-schema.ts";
 import type { DestinationObservation } from "../../domain/reconciliation/destination-observation-schema.ts";
 import { agentAdapterDescriptor } from "../../domain/agents/agent-adapter.ts";
+import {
+  resourceAddressIdentity,
+  type LinkableAddress,
+} from "../../domain/sources/catalog-schema.ts";
 import type { ManagedLinkTarget } from "../../domain/links/managed-link-schema.ts";
 import { selectedDependencyAddresses } from "../../domain/choices/dependency-resolution.ts";
 import { collisionExcludeCommands, userExcludeCommands } from "../envelope/collision-hints.ts";
@@ -27,6 +31,7 @@ import {
   linkAddressText,
   needAttention,
   plural,
+  profileText,
   sections,
   withoutPayload,
 } from "./view.ts";
@@ -255,6 +260,20 @@ export const unitSummary = (unit: ReconciliationUnitPlan): string => {
   return parts.length === 0 ? "up to date" : parts.join(", ");
 };
 
+/** ` (profile team/dev)` for a collision's candidate that enabled profile layers bring. */
+const broughtBy = (
+  address: LinkableAddress,
+  layers: ReconciliationUnitPlan["collisions"][number]["layers"],
+  style: Style,
+) => {
+  const profiles = (layers ?? []).flatMap((layer) =>
+    resourceAddressIdentity(layer.address) === resourceAddressIdentity(address)
+      ? layer.profiles.map((profile) => profileText(profile, style))
+      : [],
+  );
+  return profiles.length === 0 ? "" : ` (profile ${profiles.join(", ")})`;
+};
+
 const unitLines = (
   unit: ReconciliationUnitPlan,
   outcome: ReconciliationApplyResult["units"][number] | undefined,
@@ -303,7 +322,12 @@ const unitLines = (
       cell("collision", style.red),
       cell(collision.name),
       cell(
-        `needed by ${collision.addresses.map((address) => addressText(address, style)).join(", ")}`,
+        `needed by ${collision.addresses
+          .map(
+            (address) =>
+              `${addressText(address, style)}${broughtBy(address, collision.layers, style)}`,
+          )
+          .join(", ")}`,
         style.red,
       ),
     ]),

@@ -5,6 +5,7 @@ import { type State } from "../../domain/state/state-schema.ts";
 import { readInvocationSnapshot } from "../snapshot/command-snapshot.ts";
 import { compareCodeUnits } from "../../domain/identity/ordering.ts";
 import { resolveCatalog } from "../sources/catalog.ts";
+import { resolveProfileLayers } from "../sources/profile-layers.ts";
 import { inspectSources } from "../sources/source.ts";
 import { analyzeCandidates, loadSkillFiles } from "./import-candidates.ts";
 import {
@@ -242,6 +243,8 @@ const run = Effect.fnUntraced(function* (
   const destination =
     destinationResult._tag === "resolved" ? destinationResult.destination : undefined;
   const catalog = destination === undefined ? undefined : yield* resolveCatalog(inspections);
+  const layers =
+    catalog === undefined ? [] : yield* resolveProfileLayers(state, inspections, catalog);
   const records = destination === undefined ? [] : yield* readRecords(destination);
   // A refusal's commands stay beside its candidate: the candidate's verdict is public plan data.
   const judged: ReadonlyArray<Judged> =
@@ -290,7 +293,9 @@ const run = Effect.fnUntraced(function* (
   const reach: ReadonlyArray<ImportReach> =
     destination === undefined || catalog === undefined
       ? []
-      : selected.map((candidate) => computeReach({ state, catalog, destination, candidate }));
+      : selected.map((candidate) =>
+          computeReach({ state, catalog, layers, destination, candidate }),
+        );
   const visible = candidates.filter((candidate) => candidate.hidden === false);
   const importable = visible.filter((candidate) => candidate.verdict.importable);
   const outcome: ImportPlan["outcome"] =

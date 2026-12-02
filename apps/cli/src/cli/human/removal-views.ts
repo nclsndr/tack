@@ -10,6 +10,7 @@ import type { SourceRemovalPlan } from "../../features/removal/source-removal.ts
 import type {
   DroppedDocsAttachment,
   DroppedPick,
+  DroppedProfileLayer,
 } from "../../domain/reconciliation/dropped-intent-schema.ts";
 import type {
   ProjectRefreshChange,
@@ -46,7 +47,7 @@ import {
 } from "./removal-rows.ts";
 import type { Style } from "./style.ts";
 import { cell, flow, paragraph, type Paint } from "./text.ts";
-import { headingLines, namespaceText, plural } from "./view.ts";
+import { headingLines, namespaceText, plural, profileText } from "./view.ts";
 
 // The view builder
 
@@ -276,10 +277,11 @@ export const adapterDisableView = removalView<"adapter-disable">(
 
 // source remove, project remove
 
-/** Summary phrases for the picks and docs attachments a removal deletes. */
+/** Summary phrases for the picks, docs attachments and profile layers a removal deletes. */
 const intentSummary = (
   picks: ReadonlyArray<DroppedPick>,
   attachments: ReadonlyArray<DroppedDocsAttachment>,
+  layers: ReadonlyArray<DroppedProfileLayer>,
   applied: boolean,
 ) => {
   const verb = applied ? "deleted" : "to delete";
@@ -288,13 +290,15 @@ const intentSummary = (
     ...(attachments.length === 0
       ? []
       : [`${plural(attachments.length, "docs attachment")} ${applied ? "detached" : "to detach"}`]),
+    ...(layers.length === 0 ? [] : [`${plural(layers.length, "profile layer")} ${verb}`]),
   ];
 };
 
-/** The picks and docs attachments a removal deletes, one block each. */
+/** The picks, docs attachments and profile layers a removal deletes, one block each. */
 const intentBlocks = (
   picks: ReadonlyArray<DroppedPick>,
   attachments: ReadonlyArray<DroppedDocsAttachment>,
+  layers: ReadonlyArray<DroppedProfileLayer>,
   style: Style,
 ): ReadonlyArray<ReadonlyArray<string>> => [
   picks.length === 0
@@ -325,6 +329,19 @@ const intentBlocks = (
               cell(attachment.name),
               cell(attachment.writingDefault === true ? "writing default" : "", style.dim),
             ],
+            notes: [],
+            paintNotes: style.dim,
+          })),
+          style,
+        ),
+      ],
+  layers.length === 0
+    ? []
+    : [
+        style.bold("Profile layers"),
+        ...rowLines(
+          layers.map((layer): Row => ({
+            cells: [cell(namespaceText(layer.namespace, "label")), cell(profileText(layer, style))],
             notes: [],
             paintNotes: style.dim,
           })),
@@ -399,7 +416,12 @@ export const sourceRemoveView = removalView<"source-remove">(
           applied !== undefined,
           [
             ...cleanupSummary(plan.removal, removal),
-            ...intentSummary(plan.picks, plan.docsAttachments, applied !== undefined),
+            ...intentSummary(
+              plan.picks,
+              plan.docsAttachments,
+              plan.profileLayers,
+              applied !== undefined,
+            ),
             applied === undefined
               ? "1 source registration to remove"
               : "1 source registration removed",
@@ -413,7 +435,7 @@ export const sourceRemoveView = removalView<"source-remove">(
           ...removalScopeBlock(plan.removal.scope, undefined, style),
         ],
         ...cleanupBlocks(plan.removal, removal, style, spansTargets([plan.removal]), details),
-        ...intentBlocks(plan.picks, plan.docsAttachments, style),
+        ...intentBlocks(plan.picks, plan.docsAttachments, plan.profileLayers, style),
         profileRows(plan, style),
         dependantRows(plan, style),
       ],
@@ -438,7 +460,12 @@ export const projectRemoveView = removalView<"project-remove">(
           applied !== undefined,
           [
             ...cleanupSummary(plan.removal, removal),
-            ...intentSummary(plan.picks, plan.docsAttachments, applied !== undefined),
+            ...intentSummary(
+              plan.picks,
+              plan.docsAttachments,
+              plan.profileLayers,
+              applied !== undefined,
+            ),
             // A finalized removal already says "1 project registration removed".
             ...(removal === undefined || removal.finalizedProject
               ? []
@@ -449,7 +476,7 @@ export const projectRemoveView = removalView<"project-remove">(
         ),
         removalScopeBlock(plan.removal.scope, undefined, style),
         ...cleanupBlocks(plan.removal, removal, style, spansTargets([plan.removal]), details),
-        ...intentBlocks(plan.picks, plan.docsAttachments, style),
+        ...intentBlocks(plan.picks, plan.docsAttachments, plan.profileLayers, style),
         application === undefined
           ? []
           : labelLines("Fixed profile application", `${application.profileName}, dropped`, style),

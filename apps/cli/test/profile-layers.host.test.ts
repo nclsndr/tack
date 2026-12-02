@@ -1,0 +1,602 @@
+import { expect, it } from "@effect/vitest";
+import { Effect, FileSystem, Schema } from "effect";
+import { runHost } from "#test/support/host-runner.ts";
+import { decodeEnvelope } from "#test/support/envelope.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
+import { profileFixture } from "#test/support/profile-fixture.ts";
+import { bareSkillText, seedSource, profileSourceFiles } from "#test/support/source-tree.ts";
+import { mutateStateFixture } from "#test/support/state-fixture.ts";
+import { registerSource } from "../src/features/sources/source.ts";
+import { ProfileLayerChangeSchema } from "../src/features/profiles/profile-layer.ts";
+
+/**
+ * One project `ci` on the `codex` adapter. Its source `tools` declares profile `ci` with the opt-in
+ * member `review`, which requires `style`; `style` and `notes` are selected by default.
+ */
+const fixture = Effect.gen(function* () {
+  const f = yield* profileFixture;
+  const stateFile = f.path.join(f.home, "state", "state.json");
+  const tack = (...args: ReadonlyArray<string>) =>
+    f
+      .run(
+        runHost({
+          args: ["--state-dir", f.path.join(f.home, "state"), ...args],
+          env: { HOME: f.home },
+        }),
+      )
+      .pipe(Effect.map((result) => result.stdout));
+  const json = (...args: ReadonlyArray<string>) =>
+    tack(...args, "--json").pipe(Effect.map(decodeEnvelope));
+  return { ...f, tack, json, stateBytes: Effect.suspend(() => f.fs.readFileString(stateFile)) };
+});
+
+const decodeChange = Schema.decodeUnknownSync(ProfileLayerChangeSchema);
+
+/** The skill links a sync of the project plans to create and to remove. */
+const plannedLinks = (plan: unknown) => {
+  const found = Schema.decodeUnknownSync(
+    Schema.Struct({
+      resources: Schema.Struct({
+        units: Schema.Array(
+          Schema.Struct({
+            actions: Schema.Array(
+              Schema.Struct({
+                _tag: Schema.String,
+                destinationPath: Schema.optionalKey(Schema.String),
+              }),
+            ),
+          }),
+        ),
+      }),
+    }),
+  )(plan);
+  return found.resources.units.flatMap(({ actions }) =>
+    actions.flatMap(({ _tag, destinationPath }) =>
+      destinationPath === undefined ? [] : [`${_tag} ${destinationPath.split("/").at(-1)}`],
+    ),
+  );
+};
+
+it.layer(LiveTestLayer)("profile layers", (test) => {
+  test.effect(
+    "enables a profile at once, and disabling it restores the state and the sync plan",
+    () =>
+      Effect.gen(function* () {
+        const f = yield* fixture;
+        yield* f.tack("pick", "exclude", "notes", "--project", "ci");
+        const before = yield* f.stateBytes;
+        const planned = (yield* f.json("sync", "--project", "ci")).plan;
+
+        const enabled = yield* f.json("profile", "enable", "tools:ci", "--project", "ci");
+        expect(enabled.classification).toBe("success");
+        expect(decodeChange(enabled.applied)).toMatchObject({
+          enabled: true,
+          changed: true,
+          reference: "tools:ci",
+          namespace: { _tag: "project", projectName: "ci" },
+          members: [{ address: { name: "review" }, outcome: "added" }],
+          picks: { include: 0, exclude: 1 },
+        });
+        expect(plannedLinks((yield* f.json("sync", "--project", "ci")).plan)).toContain(
+          "link-create review",
+        );
+        const again = yield* f.stateBytes;
+        expect(
+          decodeChange((yield* f.json("profile", "enable", "tools:ci", "--project", "ci")).applied),
+        ).toMatchObject({ enabled: true, changed: false });
+        expect(yield* f.stateBytes).toBe(again);
+
+        const disabled = yield* f.json("profile", "disable", "tools:ci", "--project", "ci");
+        expect(decodeChange(disabled.applied)).toMatchObject({
+          enabled: false,
+          changed: true,
+          members: [{ address: { name: "review" }, outcome: "removed" }],
+        });
+        expect(yield* f.stateBytes).toBe(before);
+        expect((yield* f.json("sync", "--project", "ci")).plan).toEqual(planned);
+      }),
+  );
+
+  test.effect("reads the profile file at every sync, so an edit reaches the next preview", () =>
+    Effect.gen(function* () {
+      const f = yield* fixture;
+      yield* f.tack("pick", "exclude", "style", "--project", "ci");
+      yield* f.tack("pick", "exclude", "notes", "--project", "ci");
+      yield* f.write(
+        "source/skills/deploy/SKILL.md",
+        bareSkillText("deploy", { tack: ["activation: opt-in"] }),
+      );
+      yield* f.write(
+        "source/skills/lint/SKILL.md",
+        bareSkillText("lint", { tack: ["activation: opt-in"] }),
+      );
+      yield* f.write("source/ci.yaml", "version: 1\nname: ci\nmembers: [deploy]\n");
+      yield* f.json("profile", "enable", "tools:ci", "--project", "ci");
+      yield* f.json("sync", "--project", "ci", "--apply");
+
+      yield* f.write("source/ci.yaml", "version: 1\nname: ci\nmembers: [lint]\n");
+      expect(plannedLinks((yield* f.json("sync", "--project", "ci")).plan)).toEqual(
+        expect.arrayContaining(["link-create lint", "link-remove deploy"]),
+      );
+    }),
+  );
+
+  test.effect("keeps the members that resolve and reports each layer it cannot fully read", () =>
+    Effect.gen(function* () {
+      const f = yield* fixture;
+      yield* f.json("profile", "enable", "tools:ci", "--project", "ci");
+      yield* f.write("source/ci.yaml", "version: 1\nname: ci\nmembers: [review, gone]\n");
+      const partial = yield* f.json("sync", "--project", "ci");
+      expect(partial.classification).toBe("partial");
+      expect(plannedLinks(partial.plan)).toContain("link-create review");
+      expect(partial.diagnostics).toContainEqual(
+        expect.objectContaining({
+          code: "profile-layer-unresolved",
+          severity: "warning",
+          message: expect.stringContaining(`tack check ${f.source}`),
+        }),
+      );
+
+      yield* f.write("source/ci.yaml", "version: 1\nname: ci\n");
+      const unavailable = yield* f.json("status", "--project", "ci");
+      expect(unavailable.result).toMatchObject({
+        namespaces: [
+          {
+            layers: [
+              {
+                reference: "tools:ci",
+                resolution: "unavailable",
+                members: [],
+                issues: [{ code: "profile-schema-invalid" }],
+              },
+            ],
+          },
+        ],
+      });
+      expect(unavailable.diagnostics.map(({ code }) => code)).toContain("profile-layer-unresolved");
+      const doctor = yield* f.json("doctor");
+      expect(doctor.result).toMatchObject({
+        checks: expect.arrayContaining([
+          expect.objectContaining({
+            id: "profiles",
+            outcome: "failed",
+            message: expect.stringContaining("tools:ci"),
+          }),
+        ]),
+      });
+
+      // A source that is gone takes its layer's members with it, and the layer can still be disabled.
+      yield* f.fs.remove(f.source, { recursive: true });
+      const gone = yield* f.json("status", "--project", "ci");
+      expect(gone.result).toMatchObject({
+        namespaces: [{ layers: [{ issues: [{ code: "profile-source-unregistered" }] }] }],
+      });
+      const disabled = yield* f.json("profile", "disable", `${f.sourceId}:ci`, "--project", "ci");
+      expect(decodeChange(disabled.applied)).toMatchObject({ changed: true, members: [] });
+      expect(yield* f.stateBytes).not.toContain("profileLayers");
+    }),
+  );
+
+  test.effect("names your exclude and your include beside the layer members they decide", () =>
+    Effect.gen(function* () {
+      const f = yield* fixture;
+      yield* f.write("source/ci.yaml", "version: 1\nname: ci\nmembers: [review, notes, style]\n");
+      yield* f.tack("pick", "exclude", "notes", "--project", "ci");
+      yield* f.tack("pick", "include", "review", "--project", "ci");
+      const enabled = decodeChange(
+        (yield* f.json("profile", "enable", "tools:ci", "--project", "ci")).applied,
+      );
+      expect(
+        enabled.members.map(({ address, outcome, by }) => [address.name, outcome, by]),
+      ).toEqual([
+        ["review", "kept", "include"],
+        ["notes", "excluded", undefined],
+        ["style", "kept", "default"],
+      ]);
+      expect(enabled.redundantPicks.map(({ name }) => name)).toEqual(["review"]);
+
+      const status = yield* f.json("status", "--project", "ci");
+      expect(status.diagnostics).toContainEqual(
+        expect.objectContaining({ code: "profile-layer-overridden", severity: "info" }),
+      );
+      const text = yield* f.tack("profile", "enable", "tools:ci", "--project", "ci");
+      expect(text).toContain("notes");
+      expect(text).toContain("kept out by your exclude");
+      expect(text).toContain("tack pick remove tools:review --kind skill --project ci");
+      expect(text).toContain("Your picks are unchanged: 1 include, 1 exclude.");
+    }),
+  );
+
+  test.effect("reports members of two layers that share a name, naming both layers", () =>
+    Effect.gen(function* () {
+      const f = yield* fixture;
+      const ops = f.path.join(f.root, "ops");
+      yield* seedSource(
+        ops,
+        profileSourceFiles({
+          "tack.yaml":
+            "version: 1\nname: ops\nskills: [{path: skills}]\nprofiles: [{name: base, path: base.yaml}]\n",
+          "base.yaml": "version: 1\nname: base\nmembers: [review]\n",
+        }),
+      );
+      yield* registerSource(f.options, { sourcePath: ops });
+      yield* f.json("profile", "enable", "tools:ci", "--project", "ci");
+      yield* f.json("profile", "enable", "ops:base", "--project", "ci");
+      const collided = yield* f.json("sync", "--project", "ci");
+      const collision = collided.diagnostics.find(({ code }) => code === "selection-collision");
+      expect(collision?.message).toContain(":base");
+      expect(collision?.message).toContain(":ci");
+      const view = yield* f.tack("sync", "--project", "ci");
+      expect(view).toMatch(/\(profile\s+ops\/base\)/);
+      expect(view).toMatch(/\(profile\s+tools\/ci\)/);
+      expect(
+        (yield* f.json("status", "--project", "ci")).diagnostics.find(
+          ({ code }) => code === "selection-collision",
+        )?.message,
+      ).toContain(":base");
+
+      yield* f.tack("pick", "include", "ops:review", "--project", "ci");
+      expect(
+        (yield* f.json("sync", "--project", "ci")).diagnostics.map(({ code }) => code),
+      ).not.toContain("selection-collision");
+    }),
+  );
+
+  test.effect("mounts the docs members of a project layer and needs a project for them", () =>
+    Effect.gen(function* () {
+      const f = yield* fixture;
+      const fs = yield* FileSystem.FileSystem;
+      yield* f.write(
+        "source/tack.yaml",
+        "version: 1\nname: tools\nskills: [{path: skills}]\nscripts: [{name: run, path: run.ts, description: Run it}]\ndocs: [{name: guide, path: docs}]\nprofiles: [{name: ci, path: ci.yaml}]\n",
+      );
+      yield* f.write("source/run.ts", "export default {};\n");
+      yield* f.write("source/docs/index.md", "# Guide\n");
+      yield* f.write(
+        "source/ci.yaml",
+        "version: 1\nname: ci\nmembers: [review, {name: guide, kind: docs}, {name: run, kind: script}]\n",
+      );
+      const enabled = yield* f.json("profile", "enable", "tools:ci", "--project", "ci");
+      expect(
+        decodeChange(enabled.applied).members.map(({ address, outcome }) => [
+          address.name,
+          outcome,
+        ]),
+      ).toEqual([
+        ["review", "added"],
+        ["guide", "added"],
+        ["run", "by-reference"],
+      ]);
+      const sync = yield* f.json("sync", "--project", "ci", "--apply");
+      expect(sync.plan).toMatchObject({ mounts: [{ actions: [{ action: "create" }] }] });
+      const mounted = f.path.join(f.project, ".tack/docs", f.sourceId, "guide");
+      expect(yield* fs.exists(mounted)).toBe(true);
+      expect((yield* f.json("docs", "--project", "ci")).result).toMatchObject({
+        resources: [{ name: "guide" }],
+      });
+      expect((yield* f.json("status", "--project", "ci")).result).toMatchObject({
+        projects: [{ docsDestination: ".tack/docs" }],
+      });
+      // Your own attachment is stored apart, so turning the layer off keeps it.
+      yield* f.json("docs", "configure", "--destination", "team-docs", "--project", "ci");
+      expect(yield* f.stateBytes).toContain('"attachments": []');
+      expect(
+        decodeChange(
+          (yield* f.json("profile", "disable", "tools:ci", "--project", "ci")).applied,
+        ).members.map(({ address, outcome }) => [address.name, outcome]),
+      ).toEqual([
+        ["review", "removed"],
+        ["guide", "removed"],
+        ["run", "by-reference"],
+      ]);
+
+      const user = yield* f.json("profile", "enable", "tools:ci", "--user");
+      expect(
+        decodeChange(user.applied).members.map(({ address, outcome }) => [address.name, outcome]),
+      ).toEqual([
+        ["review", "added"],
+        ["guide", "needs-project"],
+        ["run", "by-reference"],
+      ]);
+
+      // A member of an extension that is off waits in the profile, and no mount is planned for it.
+      yield* mutateStateFixture(f.options, ({ data: { enabledExtensions: _all, ...data } }) => ({
+        format: 1,
+        data,
+      }));
+      const off = yield* f.json("profile", "enable", "tools:ci", "--project", "ci");
+      expect(
+        decodeChange(off.applied).members.map(({ address, outcome }) => [address.name, outcome]),
+      ).toEqual([
+        ["review", "added"],
+        ["guide", "extension-off"],
+        ["run", "extension-off"],
+      ]);
+      expect((yield* f.json("sync", "--project", "ci")).plan).toMatchObject({ mounts: [] });
+    }),
+  );
+
+  test.effect("says what else selects, replaces or blocks a member", () =>
+    Effect.gen(function* () {
+      const f = yield* fixture;
+      const ops = f.path.join(f.root, "ops");
+      yield* seedSource(
+        ops,
+        profileSourceFiles({
+          "tack.yaml":
+            "version: 1\nname: ops\nskills: [{path: skills}]\nprofiles: [{name: base, path: base.yaml}]\n",
+          "base.yaml": "version: 1\nname: base\nmembers: [review]\n",
+        }),
+      );
+      yield* registerSource(f.options, { sourcePath: ops });
+      const optIn = (name: string, ...more: ReadonlyArray<string>) =>
+        f.write(
+          `source/skills/${name}/SKILL.md`,
+          bareSkillText(name, { tack: ["activation: opt-in", ...more] }),
+        );
+      const needs = (name: string) => ["dependencies:", "  - kind: skill", `    name: ${name}`];
+      yield* optIn("base");
+      yield* optIn("kit");
+      yield* optIn("tool");
+      yield* optIn("user", ...needs("kit"), "  - kind: skill", "    name: tool");
+      yield* optIn("stuck", ...needs("notes"));
+      yield* f.write(
+        "source/tack.yaml",
+        "version: 1\nname: tools\nskills: [{path: skills}]\ndocs: [{name: guide, path: docs}, {name: more, path: more}]\nprofiles: [{name: ci, path: ci.yaml}, {name: other, path: other.yaml}]\n",
+      );
+      yield* f.write("source/docs/index.md", "# Guide\n");
+      yield* f.write("source/more/index.md", "# More\n");
+      yield* f.write(
+        "source/ci.yaml",
+        "version: 1\nname: ci\nmembers: [review, base, kit, stuck, guide, more]\n",
+      );
+      yield* f.write("source/other.yaml", "version: 1\nname: other\nmembers: [base, more]\n");
+      yield* f.tack("pick", "include", "ops:review", "--project", "ci");
+      yield* f.tack("pick", "include", "user", "--project", "ci");
+      yield* f.tack("pick", "exclude", "notes", "--project", "ci");
+      yield* f.tack("docs", "attach", "guide", "--project", "ci");
+      yield* f.json("profile", "enable", "tools:other", "--project", "ci");
+      const enabled = yield* f.json("profile", "enable", "tools:ci", "--project", "ci");
+      expect(
+        decodeChange(enabled.applied).members.map(({ address, outcome, by }) => [
+          address.name,
+          outcome,
+          by,
+        ]),
+      ).toEqual([
+        ["review", "superseded", undefined],
+        ["base", "kept", "profile"],
+        ["kit", "kept", "dependency"],
+        ["stuck", "blocked", undefined],
+        ["guide", "kept", "attachment"],
+        ["more", "kept", "profile"],
+      ]);
+      // A docs resource you attach and a profile names, or two profiles name, is mounted once.
+      expect((yield* f.json("docs", "--project", "ci")).result).toMatchObject({
+        resources: [{ name: "guide" }, { name: "more" }],
+      });
+      const details = yield* f.tack("status", "--project", "ci", "--details");
+      expect(details.replace(/\s+/g, " ")).toContain("user (yours)");
+      expect(details.replace(/\s+/g, " ")).toContain("base (tools/ci, tools/other)");
+      expect(details.replace(/\s+/g, " ")).toContain("style (default)");
+      expect(details.replace(/\s+/g, " ")).toContain("tool (dependency)");
+    }),
+  );
+
+  test.effect(
+    "names a layer by its registration when its label is shared or its source is gone",
+    () =>
+      Effect.gen(function* () {
+        const f = yield* fixture;
+        const twin = f.path.join(f.root, "twin");
+        const named = (name: string) =>
+          `version: 1\nname: ${name}\nskills: [{path: skills}]\nprofiles: [{name: ci, path: ci.yaml}]\n`;
+        yield* seedSource(twin, profileSourceFiles({ "tack.yaml": named("twin") }));
+        const { registration } = yield* registerSource(f.options, { sourcePath: twin });
+        yield* f.json("profile", "enable", "tools:ci", "--project", "ci");
+        yield* f.json("profile", "enable", "twin:ci", "--project", "ci");
+        yield* f.write("twin/tack.yaml", named("tools"));
+
+        const ambiguous = yield* f.json("profile", "disable", "tools:ci", "--project", "ci");
+        expect(ambiguous.diagnostics[0]).toMatchObject({
+          code: "profile-layer-ambiguous",
+          message: expect.stringContaining(`${registration.id}:ci`),
+        });
+        const missing = yield* f.json("profile", "disable", "tools:gone", "--project", "ci");
+        expect(missing.diagnostics[0]).toMatchObject({
+          code: "profile-layer-not-found",
+          message: expect.stringContaining(`Enabled here: `),
+        });
+        yield* f.json("profile", "disable", `${registration.id}:ci`, "--project", "ci");
+        expect(yield* f.stateBytes).not.toContain(`"sourceRegistrationId": "${registration.id}"`);
+
+        // A layer of a source the state no longer registers names neither a label nor a folder.
+        yield* mutateStateFixture(f.options, (state) => ({
+          ...state,
+          data: {
+            ...state.data,
+            sources: state.data.sources.filter(({ id }) => id !== f.sourceId),
+          },
+        }));
+        const unresolved = yield* f.json("status", "--project", "ci");
+        const layer = unresolved.diagnostics.find(
+          ({ code }) => code === "profile-layer-unresolved",
+        );
+        expect(layer?.message).toContain("Profile ci:");
+        expect(layer?.message).not.toContain("tack check");
+        expect(yield* f.tack("status", "--project", "ci")).toContain("(unavailable)");
+        const orphan = yield* f.json("profile", "disable", "nobody:ci", "--project", "ci");
+        expect(orphan.diagnostics[0]?.message).toContain(`Enabled here: ${f.sourceId}:ci`);
+        const save = yield* f.json(
+          "profile",
+          "save",
+          twin,
+          "copy",
+          "--input",
+          "project",
+          "--project",
+          "ci",
+        );
+        expect(save.plan).toMatchObject({
+          findings: expect.arrayContaining([
+            expect.objectContaining({
+              code: "profile-copy-input-unresolved",
+              message: expect.stringContaining("enabled profile ci does not resolve"),
+            }),
+          ]),
+        });
+      }),
+  );
+
+  test.effect("saves the members and docs an enabled profile brings", () =>
+    Effect.gen(function* () {
+      const f = yield* fixture;
+      yield* f.write(
+        "source/tack.yaml",
+        "version: 1\nname: tools\nskills: [{path: skills}]\ndocs: [{name: guide, path: docs}]\nprofiles: [{name: ci, path: ci.yaml}]\n",
+      );
+      yield* f.write("source/docs/index.md", "# Guide\n");
+      yield* f.write("source/ci.yaml", "version: 1\nname: ci\nmembers: [review, guide]\n");
+      yield* f.json("profile", "enable", "tools:ci", "--project", "ci");
+      const save = yield* f.json(
+        "profile",
+        "save",
+        f.source,
+        "copy",
+        "--input",
+        "project",
+        "--project",
+        "ci",
+      );
+      expect(save.plan).toMatchObject({
+        findings: [],
+        members: expect.arrayContaining([
+          expect.objectContaining({ address: expect.objectContaining({ name: "review" }) }),
+          expect.objectContaining({ address: expect.objectContaining({ name: "guide" }) }),
+        ]),
+      });
+      // The edited file no longer resolves whole, so the save names the profile by its reference.
+      yield* f.write("source/ci.yaml", "version: 1\nname: ci\nmembers: [gone]\n");
+      const refused = yield* f.json(
+        "profile",
+        "save",
+        f.source,
+        "copy",
+        "--input",
+        "project",
+        "--project",
+        "ci",
+      );
+      expect(refused.plan).toMatchObject({
+        findings: [
+          { message: expect.stringContaining("enabled profile tools:ci does not resolve") },
+        ],
+      });
+    }),
+  );
+
+  test.effect.each([
+    ["an unknown source", ["profile", "enable", "nowhere:ci"], "profile-source-linkage"],
+    ["a reference with no profile", ["profile", "enable", "tools"], "profile-source-linkage"],
+    ["an undeclared profile", ["profile", "enable", "tools:gone"], "profile-undeclared"],
+    [
+      "a member that does not resolve",
+      ["profile", "enable", "tools:broken"],
+      "profile-member-missing",
+    ],
+    [
+      "disabling a profile nothing declares",
+      ["profile", "disable", "tools:gone"],
+      "profile-layer-not-found",
+    ],
+  ] as const)("refuses %s and writes nothing", ([, args, code]) =>
+    Effect.gen(function* () {
+      const f = yield* fixture;
+      yield* f.write(
+        "source/tack.yaml",
+        "version: 1\nname: tools\nskills: [{path: skills}]\nprofiles: [{name: ci, path: ci.yaml}, {name: broken, path: broken.yaml}]\n",
+      );
+      yield* f.write("source/broken.yaml", "version: 1\nname: broken\nmembers: [gone]\n");
+      const before = yield* f.stateBytes;
+      const refused = yield* f.json(...args, "--project", "ci");
+      expect(refused).toMatchObject({ classification: "domain", applied: null });
+      expect(refused.diagnostics[0]?.code).toBe(code);
+      expect(yield* f.stateBytes).toBe(before);
+    }),
+  );
+
+  test.effect(
+    "refuses a fixed context, and fixed apply replaces the layers it is forced over",
+    () =>
+      Effect.gen(function* () {
+        const f = yield* fixture;
+        const apply = [
+          "profile",
+          "apply",
+          "tools:ci",
+          "--project",
+          "ci",
+          "--target-root",
+          f.project,
+        ];
+        yield* f.json("profile", "enable", "tools:ci", "--project", "ci");
+        expect((yield* f.json(...apply)).plan).toMatchObject({
+          refused: true,
+          existing: ["enabled profile layers"],
+        });
+        yield* f.json(...apply, "--force", "--apply");
+        expect(yield* f.stateBytes).not.toContain("profileLayers");
+        const refused = yield* f.json("profile", "enable", "tools:ci", "--project", "ci");
+        expect(refused.diagnostics[0]?.code).toBe("profile-fixed-context");
+      }),
+  );
+
+  test.effect("disabling a declared profile that is not enabled changes nothing", () =>
+    Effect.gen(function* () {
+      const f = yield* fixture;
+      const before = yield* f.stateBytes;
+      const disabled = yield* f.json("profile", "disable", "tools:ci", "--user");
+      expect(decodeChange(disabled.applied)).toMatchObject({ changed: false, enabled: false });
+      expect(yield* f.stateBytes).toBe(before);
+      expect(yield* f.tack("profile", "disable", "tools:ci", "--user")).toContain(
+        "is not enabled for the user namespace; nothing changed.",
+      );
+    }),
+  );
+
+  test.effect(
+    "lists where a profile is enabled, and removal previews name the layers that go",
+    () =>
+      Effect.gen(function* () {
+        const f = yield* fixture;
+        yield* mutateStateFixture(f.options, (state) => ({
+          ...state,
+          data: {
+            ...state.data,
+            projects: [
+              ...state.data.projects,
+              { name: "plain", gitCommonDirectory: f.path.join(f.root, "plain"), roots: [f.home] },
+            ],
+          },
+        }));
+        yield* f.json("profile", "enable", "tools:ci", "--project", "ci");
+        yield* f.json("profile", "enable", "tools:ci", "--user");
+        const both = [{ _tag: "user" }, { _tag: "project", projectName: "ci" }];
+        expect((yield* f.json("profile")).result).toMatchObject({
+          profiles: [{ reference: "tools:ci", enabledFor: both }],
+        });
+        expect(yield* f.tack("profile")).toContain("enabled for user, ci");
+        expect((yield* f.json("pick")).result).toMatchObject({
+          choices: [],
+          profileLayers: both.map((namespace) => ({ namespace, profileName: "ci" })),
+        });
+        expect(yield* f.tack("pick", "--project", "ci")).toContain("tools/ci");
+        expect((yield* f.json("project", "remove", "ci")).plan).toMatchObject({
+          profileLayers: [{ namespace: both[1], profileName: "ci" }],
+        });
+        expect(yield* f.tack("source", "remove", "tools")).toContain("2 profile layers to delete");
+        yield* f.json("source", "remove", "tools", "--apply");
+        expect(yield* f.stateBytes).not.toMatch(/profileLayers|userProfileLayers/i);
+      }),
+  );
+});

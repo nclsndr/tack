@@ -11,6 +11,7 @@ import type { ReconciliationAction } from "../../domain/reconciliation/reconcili
 import {
   makeCommandSnapshot,
   readInvocationSnapshot,
+  type CommandSnapshot,
 } from "../../features/snapshot/command-snapshot.ts";
 import { kindIsOn } from "../../domain/extensions/extension-need.ts";
 import { catalogReport } from "../../domain/sources/catalog-report.ts";
@@ -27,7 +28,6 @@ import { namespaceText } from "../human/view.ts";
 import type { ExplorerState, ExplorerEntry } from "./model.ts";
 import type { RouteServices } from "../envelope/route-services.ts";
 import { userExcludeCommand } from "../envelope/command-line.ts";
-import type { State } from "../../domain/state/state-schema.ts";
 
 /** The effects the session runs for edit mode, with every service already provided. */
 export type ExplorerEditor = {
@@ -72,9 +72,11 @@ export const loadExplorer = Effect.fnUntraced(function* (
   };
   const choices = yield* listChoices(state);
   const slots = yield* explorerSlots(state);
+  const layers = yield* snapshot.profileLayers;
   const destinations = explorerActivity(
     state,
     catalog,
+    layers,
     yield* declaredProfiles(snapshot, catalog),
     slots,
   );
@@ -93,7 +95,7 @@ export const loadExplorer = Effect.fnUntraced(function* (
   // Listing the namespace first reports an unregistered project before the session opens.
   yield* listChoices(state, destination);
   const attachments =
-    destination._tag === "project" ? attachedTo(slots, state, destination.projectName) : [];
+    destination._tag === "project" ? attachedTo(slots, state, [], destination.projectName) : [];
   const fixedBy = destinations.find(
     (item) => scopeKey(item.scope) === scopeKey(destination),
   )?.fixedBy;
@@ -181,7 +183,7 @@ export const makeExplorerEditor = (options: {
   // refused change leaves no half-saved batch. A reset only needs the resource to be mutable.
   const requireBatch = Effect.fnUntraced(function* (
     catalog: Catalog,
-    state: State,
+    { state, profileLayers }: CommandSnapshot,
     pending: ReadonlyArray<PendingChange>,
   ) {
     const changes = pending.flatMap((change) => (change.kind === "choice" ? [change] : []));
@@ -189,6 +191,7 @@ export const makeExplorerEditor = (options: {
     yield* requireVisibleExcludes(
       catalog,
       state,
+      yield* profileLayers,
       changes.flatMap(({ address, decision }) =>
         decision === "unset" ? [] : [{ address, decision, namespace }],
       ),
@@ -202,7 +205,7 @@ export const makeExplorerEditor = (options: {
         const current = yield* readInvocationSnapshot(stateOptions);
         const catalog = yield* current.catalog;
         const style = named(catalog);
-        yield* requireBatch(catalog, current.state, pending);
+        yield* requireBatch(catalog, current, pending);
         // Staging changes picks and attachments, never sources, so the staged snapshot shares the catalog.
         const staged = yield* makeCommandSnapshot(
           stagedState(current.state, namespace, pending, yield* explorerSlots(current.state)),
@@ -271,7 +274,7 @@ export const makeExplorerEditor = (options: {
         const style = named(catalog);
         const slots = yield* explorerSlots(snapshot.state);
         // Validate the whole batch before its first write, including forged or stale staging.
-        yield* requireBatch(catalog, snapshot.state, pending);
+        yield* requireBatch(catalog, snapshot, pending);
         for (const change of pending) {
           if (change.kind === "choice") {
             if (change.decision === "unset")

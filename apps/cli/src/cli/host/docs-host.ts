@@ -7,6 +7,7 @@ import {
 import { Effect, Layer } from "effect";
 import { managedMountsOf, mountLink, type MountLink } from "../../domain/links/mount-schema.ts";
 import { requireDefaultSelection } from "../../domain/profiles/profile-application.ts";
+import type { ResolvedProfileLayer } from "../../domain/choices/profile-layer.ts";
 import { projectLifecycle } from "../../domain/projects/project-schema.ts";
 import type { Catalog, DocsCatalogEntry } from "../../domain/sources/catalog-schema.ts";
 import { withProjectSlice } from "../../domain/state/state-intent.ts";
@@ -92,9 +93,10 @@ export const DocsHostLive = Layer.succeed(
     const readerOf = (
       state: State,
       catalog: Effect.Effect<Catalog, never, unknown>,
+      layers: ReadonlyArray<ResolvedProfileLayer>,
     ): DocsStateReader => ({
       projects: state.data.projects.map((project) => ({
-        ...slotProjectOf(state, "docs", project),
+        ...slotProjectOf(state, layers, "docs", project),
         active: projectLifecycle(project) === "active",
       })),
       sources: state.data.sources.map((source) => ({
@@ -132,7 +134,7 @@ export const DocsHostLive = Layer.succeed(
       mountStatus: (projectName, requestsOf) =>
         inRun(
           Effect.flatMap(catalog, (resolved) =>
-            planRequestedMounts(state, resolved, { projectName }, "docs", requestsOf),
+            planRequestedMounts(state, resolved, layers, { projectName }, "docs", requestsOf),
           ),
         ).pipe(
           Effect.map((plan) =>
@@ -161,8 +163,11 @@ export const DocsHostLive = Layer.succeed(
     });
     return {
       read: (handle) =>
-        inRun(readInvocationSnapshot(optionsOf(handle))).pipe(
-          Effect.map((snapshot) => readerOf(snapshot.state, snapshot.catalog)),
+        inRun(
+          Effect.gen(function* () {
+            const snapshot = yield* readInvocationSnapshot(optionsOf(handle));
+            return readerOf(snapshot.state, snapshot.catalog, yield* snapshot.profileLayers);
+          }),
         ),
       mutate: (handle, change) =>
         inRun(
@@ -170,7 +175,7 @@ export const DocsHostLive = Layer.succeed(
             Effect.gen(function* () {
               const snapshot = yield* makeCommandSnapshot(state);
               const { projectName, slice, value } = yield* change(
-                readerOf(state, snapshot.catalog),
+                readerOf(state, snapshot.catalog, yield* snapshot.profileLayers),
               );
               return { state: withProjectSlice(state, projectName, "docs", slice), value };
             }),

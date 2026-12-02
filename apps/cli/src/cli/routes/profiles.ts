@@ -14,12 +14,16 @@ import {
   toJson,
   withExtensionNeeds,
 } from "../envelope/outcomes.ts";
+import { disableProfileLayer, enableProfileLayer } from "../../features/profiles/profile-layer.ts";
+import { withCommandWriter } from "../../features/writer/recovered-writer.ts";
 import { listProfiles } from "../../features/profiles/profile-list.ts";
 import { profileListView } from "../human/inspection-lists.ts";
 import {
   profileAdopt,
   profileApply,
   profileApplyBundle,
+  profileDisable,
+  profileEnable,
   profileExport,
   profileInspectBundle,
   profileList,
@@ -27,6 +31,7 @@ import {
 } from "../commands/profiles.ts";
 import { renderBundleExport, renderBundleInspection } from "../human/profile-bundle.ts";
 import { renderProfileAdopt, renderProfileSave } from "../human/profile-copy.ts";
+import { profileLayerView } from "../human/profile-layer.ts";
 import { renderProfileApply } from "../human/profile.ts";
 import type { StateOptions } from "../../services/state-store.ts";
 import { bundleSourceLabel } from "../../domain/bundles/bundle-registration.ts";
@@ -74,12 +79,29 @@ const withNeeds =
       );
     });
 
-/** Authoring, copying, inspecting and applying fixed profiles. */
+/** Listing, enabling, authoring, copying, inspecting and applying profiles. */
 export const profileCommands = [
   implement(profileList, {
     view: profileListView,
     run: (_, { stateOptions, outcome }) =>
       listProfiles(stateOptions).pipe(Effect.map((list) => profileListOutcome(outcome, list))),
+  }),
+  implement(profileEnable, {
+    view: profileLayerView,
+    run: (invocation, { stateOptions, outcome }) =>
+      Effect.gen(function* () {
+        const change = yield* withCommandWriter(stateOptions, (writer, snapshot) =>
+          enableProfileLayer(writer, snapshot, invocation),
+        );
+        return withExtensionNeeds(outcome.applied(change), yield* readExtensionNeeds(stateOptions));
+      }),
+  }),
+  implement(profileDisable, {
+    view: profileLayerView,
+    run: (invocation, { stateOptions, outcome }) =>
+      withCommandWriter(stateOptions, (writer, snapshot) =>
+        disableProfileLayer(writer, snapshot, invocation).pipe(Effect.map(outcome.applied)),
+      ),
   }),
   implement(profileApply, {
     view: renderProfileApply,

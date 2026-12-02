@@ -44,7 +44,7 @@ For authoring, use one loop: write files, run `tack check PATH...`, and repeat u
 
 `tack check PROFILE_FILE [COMPANION_SOURCE...]` reports a source-declared manifest and its required closure without writes or execution. Use `author-tack-profiles` to create or repair it.
 
-For fixed target deployment, `tack profile` lists the declared profiles by the SOURCE:PROFILE that apply takes. Preview `tack profile apply SOURCE:PROFILE --project PROJECT --target-root /absolute/project`, then add `--apply` after review. Use `author-tack-profiles` for complete roots, isolated user contexts, replacement guards and retained inventory.
+For fixed target deployment, `tack profile` lists the declared profiles by the SOURCE:PROFILE that enable and apply take. Preview `tack profile apply SOURCE:PROFILE --project PROJECT --target-root /absolute/project`, then add `--apply` after review. Use `author-tack-profiles` for complete roots, isolated user contexts, replacement guards and retained inventory.
 
 Profiles can copy membership without changing the daily workflow's meaning. Preview `tack profile save /path/to/source NAME --project PROJECT` (user + one project by default), or use `--input user` / `--input project --project PROJECT`. `--apply` saves only the profile; `--edit` explicitly updates an existing one. Browse offers origin review and individual adjustment before source/name choice and final file/declaration review. Preview `tack profile adopt SOURCE:PROFILE --project PROJECT` (or `--user`); `--apply` writes ordinary includes without sync, preserving unrelated picks. Profile edits do not subscribe daily selection. Fixed contexts refuse. See `author-tack-profiles` for copy walkthroughs and the distinct exact-application contract.
 

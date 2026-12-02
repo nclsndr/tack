@@ -1,3 +1,4 @@
+import { CollisionLayersSchema } from "../choices/selection.ts";
 import { Schema } from "effect";
 import {
   AgentCapabilityDecisionSchema,
@@ -35,6 +36,8 @@ const NamespaceDependencyResolutionSchema = Schema.Struct({
 /** Two or more exact selected addresses that need one destination name. */
 const SkillNameCollisionSchema = Schema.Struct({
   addresses: Schema.Array(LinkableAddressSchema).check(Schema.isMinLength(2)),
+  /** The candidates that enabled profile layers bring, with those layers. */
+  layers: Schema.optionalKey(CollisionLayersSchema),
   name: SkillNameSchema,
 });
 

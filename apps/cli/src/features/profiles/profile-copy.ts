@@ -1,5 +1,9 @@
 import { type ExtensionId, extensionIds, profileParts } from "@tackup/definitions";
-import { membersByOwner, projectOnlyParts } from "../../domain/profiles/profile-parts.ts";
+import {
+  heldMembers,
+  membersByOwner,
+  projectOnlyParts,
+} from "../../domain/profiles/profile-parts.ts";
 import { slotProjectOf } from "../extensions/slot-input.ts";
 import { Yaml } from "../../domain/runtime-neutral.ts";
 import {
@@ -24,6 +28,7 @@ import {
   profileApplicationFor,
   resolveContextSelection,
 } from "../../domain/profiles/profile-application.ts";
+import { layersIn, type ResolvedProfileLayer } from "../../domain/choices/profile-layer.ts";
 import { resolveProfile } from "../../domain/profiles/profile-resolution.ts";
 import { portableProfile } from "../../domain/profiles/portable-profile.ts";
 import { declareProfileText } from "../../domain/profiles/profile-declaration-text.ts";
@@ -146,6 +151,7 @@ export const collectProfileInput = Effect.fnUntraced(function* (
   input: ProfileCopyInput,
 ) {
   const catalog = yield* snapshot.catalog;
+  const layers = yield* snapshot.profileLayers;
   const findings: ProfilePlanFinding[] = [];
   const levels: Namespace[] = [
     ...(input.user ? [{ _tag: "user" as const }] : []),
@@ -182,7 +188,7 @@ export const collectProfileInput = Effect.fnUntraced(function* (
       });
       continue;
     }
-    const selected = resolveContextSelection(snapshot.state, catalog, namespace, false);
+    const selected = resolveContextSelection(snapshot.state, catalog, layers, namespace, false);
     if (
       selected.selection.unresolvedChoices.length > 0 ||
       resolutionIsUnresolved(selected.resolution)
@@ -191,11 +197,22 @@ export const collectProfileInput = Effect.fnUntraced(function* (
         code: "profile-copy-input-unresolved",
         message: `${origin} has missing or blocked identities: ${unresolvedIdentities(selected.selection.unresolvedChoices, selected.resolution).join(", ")}. Restore their sources/members or repair picks before saving; nothing is silently omitted.`,
       });
+    findings.push(
+      ...layersIn(layers, namespace).flatMap(({ issues, profileName, reference }) =>
+        issues.map(({ message }) => ({
+          code: "profile-copy-input-unresolved",
+          message: `${origin}: enabled profile ${reference ?? profileName} does not resolve. ${message}`,
+        })),
+      ),
+    );
     const addresses: ResourceAddress[] = [
       ...selectedDependencyAddresses(selected.resolution),
       ...extensionIds.flatMap((id) => heldMembers(project, id)),
+      ...layeredMembers(layers, namespace),
     ];
-    for (const address of profileControlledAddresses(catalog, addresses)) {
+    for (const address of profileControlledAddresses(catalog, [
+      ...new Map(addresses.map((entry) => [resourceAddressIdentity(entry), entry])).values(),
+    ])) {
       const identity = resourceAddressIdentity(address);
       if (catalog.entries.every((entry) => resourceAddressIdentity(entry.address) !== identity))
         findings.push({
@@ -336,12 +353,13 @@ export type ProfileAdoptRequest = {
   readonly cwd: string;
 };
 
-/** The members of one extension's kinds a project holds in its slice. */
-// oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- The parameter ties a part to its own slice.
-const heldMembers = <Id extends ExtensionId>(
-  project: State["data"]["projects"][number] | undefined,
-  id: Id,
-) => profileParts[id].members?.(project?.extensions?.[id]) ?? [];
+/** The members of extension kinds the layers of a project bring it. */
+const layeredMembers = (layers: ReadonlyArray<ResolvedProfileLayer>, namespace: Namespace) =>
+  namespace._tag === "user"
+    ? []
+    : membersByOwner(layersIn(layers, namespace).flatMap(({ members }) => members)).flatMap(
+        ({ id, members }) => (profileParts[id].members === undefined ? [] : members),
+      );
 
 /** What adoption says about a kind it copies without a managed link; nothing for linked kinds. */
 const adoptionNotes: Readonly<Record<ResourceKind, ((name: string) => string) | undefined>> = {
@@ -372,7 +390,7 @@ const withMergedPart = <Id extends ExtensionId>(
               projectName,
               id,
               merged(
-                slotProjectOf(state, id, project),
+                slotProjectOf(state, [], id, project),
                 members.map(({ name, sourceRegistrationId }) => ({ name, sourceRegistrationId })),
               ),
             ),

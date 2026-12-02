@@ -7,6 +7,8 @@ import {
   type UserLinkedExclude,
 } from "../../domain/choices/choice-schema.ts";
 import { RequiredDependencyBlockerSchema } from "../../domain/choices/dependency-resolution.ts";
+import type { CollisionLayers } from "../../domain/choices/selection.ts";
+import type { ResolvedProfileLayer } from "../../domain/choices/profile-layer.ts";
 import { projectLifecycle } from "../../domain/projects/project-schema.ts";
 import { type ProjectInspection, type TargetSelection } from "../projects/project.ts";
 import type { CatalogIssue } from "../../domain/sources/catalog-report.ts";
@@ -52,6 +54,13 @@ export type PartialCause =
         readonly namespace: Namespace;
         readonly issues: ReadonlyArray<string>;
       };
+    }
+  | {
+      readonly code: "profile-layer-unresolved";
+      readonly subject: Pick<
+        ResolvedProfileLayer,
+        "namespace" | "sourceRegistrationId" | "profileName" | "reference" | "sourcePath" | "issues"
+      >;
     }
   | {
       readonly code: "catalog-quarantined";
@@ -129,6 +138,8 @@ export type PartialCause =
       readonly subject: UnitSubject & {
         readonly addresses: ReadonlyArray<ResourceAddress>;
         readonly name: string;
+        /** The enabled profile layers that bring the candidates. */
+        readonly layers?: CollisionLayers;
       };
     }
   | {
@@ -189,6 +200,14 @@ export const catalogCauses = (issues: ReadonlyArray<CatalogIssue>): ReadonlyArra
     const { _tag, ...candidate } = subject;
     return [{ code: "catalog-quarantined", subject: { ...candidate, issue: { code, message } } }];
   });
+
+/** One cause per enabled profile layer that its source does not fully resolve. */
+export const layerCauses = (
+  layers: ReadonlyArray<ResolvedProfileLayer>,
+): ReadonlyArray<PartialCause> =>
+  layers.flatMap(({ resolution, members: _members, ...subject }): ReadonlyArray<PartialCause> =>
+    resolution === "complete" ? [] : [{ code: "profile-layer-unresolved", subject }],
+  );
 
 /** One cause per unhealthy source registration. */
 export const sourceCauses = (
@@ -336,7 +355,7 @@ const unitCauses = (unit: ReconciliationUnitPlan): ReadonlyArray<PartialCause> =
       : []),
     ...unit.collisions.map((collision): PartialCause => ({
       code: "selection-collision",
-      subject: { ...subject, addresses: collision.addresses, name: collision.name },
+      subject: { ...subject, ...collision },
     })),
     ...unit.conflicts.map((conflict): PartialCause => ({
       code: conflict._tag,

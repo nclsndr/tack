@@ -277,3 +277,123 @@ it("keeps an excluded twin excluded and leaves a different name or namespace alo
   });
   expect(otherNamespace.decisions.map(({ _tag }) => _tag)).toEqual(["selected", "selected"]);
 });
+
+const sharedSource = shared.sourceRegistrationId;
+const devLayer = { sourceRegistrationId: sharedSource, profileName: "dev" };
+const opsLayer = { sourceRegistrationId: mine.sourceRegistrationId, profileName: "ops" };
+const dev = { ...devLayer, members: [shared.address] };
+const ops = { ...opsLayer, members: [mine.address] };
+
+it.each([
+  ["selects a member", "default", true, "none", "selected", "profile", "compatible"],
+  ["selects an opt-in member", "opt-in", true, "none", "selected", "profile", "compatible"],
+  ["forces an incompatible member", "opt-in", false, "none", "selected", "profile", "forced"],
+  ["lets an include win over a layer", "opt-in", true, "include", "selected", "include", undefined],
+  [
+    "lets an exclude win over a layer",
+    "default",
+    true,
+    "exclude",
+    "not-selected",
+    "exclude",
+    undefined,
+  ],
+] as const)(
+  "%s of an enabled profile layer",
+  (_rule, activation, compatible, decision, tag, reason, compatibility) => {
+    const member = entry(activation, compatible);
+    const [decided] = resolveInitialSelection({
+      choices: decision === "none" ? [] : [choice(projectNamespace, member, decision)],
+      entries: [member],
+      layers: [
+        { ...opsLayer, members: [member.address] },
+        { ...devLayer, members: [member.address] },
+      ],
+      namespace: projectNamespace,
+    }).decisions;
+
+    expect(decided).toMatchObject({
+      _tag: tag,
+      reason,
+      ...(compatibility === undefined ? {} : { compatibility }),
+    });
+    // An include is yours alone; a member the layers bring, or would bring, names them in order.
+    expect(decided).toMatchObject(reason === "include" ? {} : { profiles: [devLayer, opsLayer] });
+    expect(decided !== undefined && "profiles" in decided).toBe(reason !== "include");
+  },
+);
+
+it("selects a bundle-provided member and a context member of a layer", () => {
+  const bundled = { ...entry("default", true), origin: "bundle" as const };
+  const context = {
+    address: { kind: "context", name: "tone", sourceRegistrationId: sharedSource },
+    description: "Tone",
+    directoryPath: "/sources/shared",
+    filePath: "/sources/shared/tone.md",
+    sourcePath: "/sources/shared",
+    sourceRegistrationId: sharedSource,
+  } as const;
+  const { decisions } = resolveInitialSelection({
+    choices: [],
+    entries: [bundled, context],
+    layers: [{ ...devLayer, members: [bundled.address, context.address] }],
+    namespace: userNamespace,
+  });
+
+  expect(decisions).toMatchObject([
+    { _tag: "selected", reason: "profile", compatibility: "not-applicable" },
+    { _tag: "selected", reason: "profile", compatibility: "not-applicable" },
+  ]);
+});
+
+const decidedTwins = (
+  choices: ReadonlyArray<Choice>,
+  layers: ReadonlyArray<typeof dev>,
+): ReadonlyArray<unknown> =>
+  resolveInitialSelection({
+    choices,
+    entries: [shared, mine],
+    layers,
+    namespace: projectNamespace,
+  }).decisions.map(({ _tag, reason }) => [_tag, reason]);
+
+it.each([
+  [
+    "a layer member supersedes a default twin",
+    [],
+    [dev],
+    [
+      ["selected", "profile"],
+      ["not-selected", "superseded"],
+    ],
+  ],
+  [
+    "your include supersedes a layer member",
+    [choice(projectNamespace, mine, "include")],
+    [dev],
+    [
+      ["not-selected", "superseded"],
+      ["selected", "include"],
+    ],
+  ],
+  [
+    "an excluded member claims no name",
+    [choice(projectNamespace, shared, "exclude")],
+    [dev],
+    [
+      ["not-selected", "exclude"],
+      ["selected", "default"],
+    ],
+  ],
+  [
+    "two layers keep both twins, so the collision stays visible",
+    [],
+    [dev, ops],
+    [
+      ["selected", "profile"],
+      ["selected", "profile"],
+    ],
+  ],
+] as const)("with one name from two sources, %s", (_rule, choices, layers, expected) => {
+  expect(decidedTwins(choices, layers)).toEqual(expected);
+});

@@ -2,9 +2,11 @@ import {
   type DocsCatalogView,
   DocsHost,
   type DocsProject,
+  type DocsProjectView,
   type DocsSetupGap,
   type DocsStateReader,
   docsSettingsOf,
+  type SourceResource,
   type StateHandle,
 } from "@tackup/definitions";
 import { Effect, FileSystem } from "effect";
@@ -18,13 +20,26 @@ import { findDocsEntry } from "./docs-resource.ts";
 
 export type DocsSelector = { readonly projectName?: string; readonly cwd?: string };
 
-/** The project's docs settings, or none yet: an empty attachment list. */
-export const settingsFor = (reader: DocsStateReader, projectName: string): DocsProject => {
-  const project = reader.projects.find((entry) => entry.name === projectName);
-  return (
-    docsSettingsOf(projectName, project?.slice, project?.fixed) ?? { projectName, attachments: [] }
+const projectSettings = (
+  reader: DocsStateReader,
+  projectName: string,
+  layeredOf: (project: DocsProjectView) => ReadonlyArray<SourceResource>,
+): DocsProject => {
+  const [settings] = reader.projects.flatMap((project) =>
+    project.name === projectName
+      ? [docsSettingsOf(projectName, project.slice, project.fixed, layeredOf(project))]
+      : [],
   );
+  return settings ?? { projectName, attachments: [] };
 };
+
+/** The project's docs settings with the docs its profiles bring; no attachments when it has none. */
+export const settingsFor = (reader: DocsStateReader, projectName: string): DocsProject =>
+  projectSettings(reader, projectName, (project) => project.layered);
+
+/** The docs settings the project itself stores, which a docs command changes. */
+export const storedSettingsFor = (reader: DocsStateReader, projectName: string): DocsProject =>
+  projectSettings(reader, projectName, () => []);
 
 /** The deepest registered root that holds the selector's cwd, worded as a docs failure. */
 const containingRootOf = (reader: DocsStateReader, selector: DocsSelector) =>
