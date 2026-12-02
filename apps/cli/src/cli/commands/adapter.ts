@@ -63,6 +63,7 @@ export const adapterEnable = defineCommand({
   grammar: { adapters: adapterArgument.pipe(Argument.variadic()), ...previewApply },
   decode: ({ adapters, apply }) =>
     decodeAdapters(adapters).pipe(Effect.map((decoded) => ({ adapters: decoded, apply }))),
+  operands: { adapter: "adapters" },
   writes: "files",
   userTarget: "always",
   inverse: "adapter-disable",
@@ -87,6 +88,7 @@ export const adapterDisable = defineCommand({
   tag: "adapter-disable",
   owner: "core",
   grammar: { adapter: adapterArgument, ...previewApply, details: cleanupDetailsFlag },
+  operands: { adapter: "adapters" },
   writes: "files",
   inverse: "adapter-enable",
   payloads: { plan: AdapterDisablementPlanSchema, applied: AdapterDisablementResultSchema },

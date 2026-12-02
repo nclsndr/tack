@@ -95,6 +95,7 @@ export const profileApply = defineCommand({
         namespace,
       })),
     ),
+  operands: { profile: "free" },
   writes: "files",
   userTarget: "selected",
   payloads: { plan: ProfileApplyPlanSchema, applied: ProfileDeliveryApplicationSchema },
@@ -134,6 +135,7 @@ export const profileSave = defineCommand({
       input: input ?? "user+project",
       ...(projectName === undefined ? {} : { projectName }),
     }),
+  operands: { "source-path": "directories", "profile-name": "free" },
   writes: "files",
   payloads: { plan: ProfileSavePlanSchema, applied: ProfileSavedSchema },
   help: {
@@ -163,6 +165,7 @@ export const profileAdopt = defineCommand({
       Effect.map((namespace) => ({ ...request, namespace })),
     ),
   // It writes only intent, yet keeps its preview: the copy is reviewed before any pick is written.
+  operands: { profile: "free" },
   writes: "files",
   userTarget: "selected",
   payloads: { plan: ProfileAdoptPlanSchema, applied: ProfileAdoptedSchema },
@@ -183,6 +186,7 @@ export const profileExport = defineCommand({
   owner: "core",
   group: profileGroup,
   grammar: { reference: profileArgument, output: Argument.String("output"), ...previewApply },
+  operands: { profile: "free", output: "paths" },
   writes: "files",
   payloads: { plan: BundleExportPlanSchema, applied: BundleExportedSchema },
   help: {
@@ -200,6 +204,7 @@ export const profileInspectBundle = defineCommand({
   group: profileGroup,
   path: ["profile", "inspect-bundle"],
   grammar: { file: Argument.String("file") },
+  operands: { file: "paths" },
   writes: "nothing",
   payloads: { result: BundleInspectionPayloadSchema },
   help: {
@@ -229,6 +234,7 @@ export const profileApplyBundle = defineCommand({
         namespace,
       })),
     ),
+  operands: { file: "paths" },
   writes: "files",
   userTarget: "selected",
   payloads: { plan: BundleApplyPlanSchema, applied: ProfileDeliveryApplicationSchema },

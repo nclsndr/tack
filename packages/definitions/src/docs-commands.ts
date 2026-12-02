@@ -87,6 +87,7 @@ export const docsAttach = defineCommand({
   grammar: { name: reference },
   decode: ({ name, ...selection }) =>
     Effect.succeed({ ...docsSelection(selection), resource: requested(name) }),
+  operands: { reference: "owned" },
   writes: "intent",
   inverse: "docs-detach",
   payloads: { applied: DocsSettingsPayloadSchema },
@@ -108,6 +109,7 @@ export const docsDetach = defineCommand({
   grammar: { name: reference },
   decode: ({ name, ...selection }) =>
     Effect.succeed({ ...docsSelection(selection), resource: requested(name) }),
+  operands: { reference: "owned" },
   writes: "intent",
   inverse: "docs-attach",
   payloads: { applied: DocsSettingsPayloadSchema },
@@ -164,6 +166,7 @@ export const docsSearch = defineCommand({
           ...(status === undefined ? {} : { status }),
           ...(tag === undefined ? {} : { tag }),
         }),
+  operands: { query: "free" },
   writes: "nothing",
   payloads: { result: ReaderSearchPayloadSchema },
   help: {
@@ -193,6 +196,7 @@ export const docsIcons = defineCommand({
   },
   // The command reads no project: the shared selector is accepted and left unused.
   decode: ({ word }) => Effect.succeed(Option.isSome(word) ? { word: word.value } : {}),
+  operands: { word: "free" },
   writes: "nothing",
   payloads: { result: DocsIconsPayloadSchema },
   help: {

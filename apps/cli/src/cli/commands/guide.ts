@@ -15,6 +15,7 @@ export const guide = defineCommand({
     ),
   },
   decode: ({ topic }) => Effect.succeed(Option.isSome(topic) ? { topic: topic.value } : {}),
+  operands: { topic: "guides" },
   writes: "nothing",
   payloads: { result: Schema.Union([GuideIndexSchema, GuideSchema]) },
   help: {

@@ -1,6 +1,8 @@
 import { fakeGit } from "#test/support/fake-git.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
+import { type AnyCommandSpec, commandPathOf } from "@tackup/definitions";
+import { commandSpecs } from "../src/cli/commands/command-specs.ts";
 import { describeTree } from "../src/cli/commands/manifest.ts";
 import { choicesOf, completeTack, valueSourceOf } from "../src/cli/host/completion.ts";
 import { HostEnvironment } from "../src/cli/host/host-environment.ts";
@@ -276,6 +278,14 @@ it.layer(LiveTestLayer)("tack completion", (completionIt) => {
       ]);
 
       expect(undeclared).toEqual([]);
+      // A spec declares no operand its grammar does not have.
+      const unknown = commandSpecs.flatMap((spec: AnyCommandSpec) => {
+        const path = commandPathOf(spec.tag, spec.path).join(" ");
+        const node = tree.find(({ grammar }) => grammar.commandPath.join(" ") === path);
+        const names = node?.grammar.arguments.map(({ name }) => name) ?? [];
+        return Object.keys(spec.operands ?? {}).filter((name) => names.includes(name) === false);
+      });
+      expect(unknown).toEqual([]);
     }),
   );
 });

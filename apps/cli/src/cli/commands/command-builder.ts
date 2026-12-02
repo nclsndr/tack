@@ -4,13 +4,13 @@ import {
   type ExtensionId,
   type GroupSpec,
 } from "@tackup/definitions";
-import { Effect, Predicate } from "effect";
+import { Effect, Predicate, Schema } from "effect";
 import { Command } from "effect/cli";
 import { commandSpecs } from "./command-specs.ts";
 import { receive } from "./invocation-receiver.ts";
 import { helpNotes } from "./help-notes.ts";
 import { listAlias } from "./list-alias.ts";
-import { InvocationError, type Invocation } from "./model.ts";
+import { InvocationError, type Invocation, type ParsedInvocation } from "./model.ts";
 import { rootCommand } from "./root-command.ts";
 import { sync, syncFor } from "./sync.ts";
 
@@ -40,6 +40,21 @@ const rootOf = (group: GroupSpec) => {
   return made;
 };
 
+const decodeWords = Schema.decodeUnknownSync(Schema.Array(Schema.String));
+
+/** The words a command's grammar collected for the operand that takes only those after `--`. */
+const wordsAfterTerminator = (
+  { afterTerminator, ...spec }: Omit<AnyCommandSpec, "decode">,
+  parsed: unknown,
+): ParsedInvocation["afterTerminator"] =>
+  afterTerminator === undefined || Predicate.hasProperty(parsed, afterTerminator.operand) === false
+    ? undefined
+    : {
+        words: decodeWords(parsed[afterTerminator.operand]),
+        command: pathOf(spec).join(" "),
+        advice: afterTerminator.advice,
+      };
+
 /**
  * Sends one parsed command to the parser's receiver: it decodes the parsed grammar with the spec's
  * `decode`. A decode failure is attributed to the command's name.
@@ -64,6 +79,7 @@ const decodeAndReceive =
         receive(
           // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- A spec's tag and its decoded input form its member of `Invocation`, which derives from the same specs.
           { _tag: spec.tag, ...(input as object) } as Invocation,
+          wordsAfterTerminator(spec, parsed),
         ),
       ),
     );

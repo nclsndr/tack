@@ -54,6 +54,7 @@ export const projectAdd = defineCommand({
   },
   decode: ({ name, repositoryCwd, apply }) =>
     Effect.succeed({ name, ...(repositoryCwd === undefined ? {} : { repositoryCwd }), apply }),
+  operands: { name: "free" },
   writes: "files",
   inverse: "project-remove",
   payloads: { plan: ProjectRegistrationPlanSchema, applied: ProjectRegistrationPayloadSchema },
@@ -126,6 +127,7 @@ export const projectRemove = defineCommand({
     ...previewApply,
     details: cleanupDetailsFlag,
   },
+  operands: { name: "projects" },
   writes: "files",
   inverse: "project-add",
   payloads: { plan: ProjectRemovalPlanSchema, applied: ProjectRemovalResultSchema },

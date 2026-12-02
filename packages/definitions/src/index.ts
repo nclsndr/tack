@@ -63,6 +63,7 @@ export {
   type MutationMode,
   MutationModeSchema,
   type Owner,
+  type ValueSource,
   type Parsed,
   type PayloadSchemas,
   previewApply,

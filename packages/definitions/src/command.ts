@@ -123,6 +123,22 @@ export type PayloadSchemas = {
   readonly applied?: PayloadSchema;
 };
 
+/** Where the values completion offers for an operand come from. `free` text has none to offer. */
+export type ValueSource =
+  | "free"
+  | "projects"
+  | "sources"
+  | "registrations"
+  /** References to the resources a pick can name. */
+  | "selectable"
+  /** References to the resources of the kinds the command's owner handles. */
+  | "owned"
+  | "adapters"
+  | "extensions"
+  | "guides"
+  | "directories"
+  | "paths";
+
 /** The grammar of one leaf command: its positional arguments and flags. */
 export type Grammar = Command.Command.Config;
 
@@ -206,6 +222,13 @@ export type CommandSpec<
    * request is what was parsed.
    */
   readonly decode?: (parsed: Parsed<G> & Parsed<Shared>) => Effect.Effect<Input, InvocationIssue>;
+  /** Where the values of each operand come from, by the name its help prints. */
+  readonly operands?: Readonly<Record<string, ValueSource>>;
+  /**
+   * The operand that takes only the words after `--`, by its grammar key, and the advice a word
+   * given before it gets. The parser alone would collect every extra word there.
+   */
+  readonly afterTerminator?: { readonly operand: keyof G & string; readonly advice: string };
   readonly writes: WriteReach;
   /**
    * When the run addresses the user target, which is in the operator's home: `always`, or only for a

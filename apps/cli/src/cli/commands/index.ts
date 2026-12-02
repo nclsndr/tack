@@ -187,10 +187,10 @@ const runParser = Effect.fnUntraced(function* (arguments_: ReadonlyArray<string>
  */
 const parseOperation = (arguments_: ReadonlyArray<string>) =>
   runParser(arguments_).pipe(
-    Effect.flatMap((parsed) => {
-      // The grammar collects every extra word as a script argument; only words after `--` are.
-      const words =
-        parsed.invocation._tag === "script-run" ? (parsed.invocation.request.words ?? []) : [];
+    Effect.flatMap(({ afterTerminator, ...parsed }) => {
+      if (afterTerminator === undefined) return Effect.succeed(parsed);
+      // The grammar collects every extra word as that operand; only the words after `--` are.
+      const { words, command, advice } = afterTerminator;
       const terminator = arguments_.indexOf("--");
       const stray = words.slice(
         0,
@@ -201,8 +201,8 @@ const parseOperation = (arguments_: ReadonlyArray<string>) =>
         : Effect.fail(
             new InvocationError({
               code: "invalid-flag",
-              command: commandNameOf("script-run"),
-              message: `Unexpected argument "${stray[0]}". Put the script's own arguments after --, such as: tack script run report -- --name Ada.`,
+              command,
+              message: `Unexpected argument "${stray[0]}". ${advice}`,
             }),
           );
     }),

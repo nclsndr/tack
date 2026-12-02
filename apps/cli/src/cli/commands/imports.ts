@@ -67,6 +67,7 @@ export const importAdd = defineCommand({
           fullDepth,
           apply,
         }),
+  operands: { location: "free" },
   writes: "files",
   payloads: { plan: ImportPlanSchema, applied: ImportApplicationSchema },
   help: {
@@ -103,6 +104,7 @@ export const importRemove = defineCommand({
     force: booleanFlag("force", "Delete the folder even when it has local changes"),
     ...previewApply,
   },
+  operands: { reference: "free" },
   writes: "files",
   payloads: { plan: ImportRemovalPlanSchema, applied: ImportRemovalApplicationSchema },
   help: {

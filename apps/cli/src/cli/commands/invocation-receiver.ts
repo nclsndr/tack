@@ -19,11 +19,13 @@ export class InvocationReceiver extends Context.Service<
  */
 export const receive = Effect.fnUntraced(function* (
   invocation: Invocation,
+  afterTerminator?: ParsedInvocation["afterTerminator"],
 ): Effect.fn.Return<void, never, InvocationReceiver | Command.CommandContext<"tack">> {
   const { stateDirectory } = yield* rootCommand;
   const receiver = yield* InvocationReceiver;
   yield* receiver.receive({
     invocation,
     ...(stateDirectory === undefined ? {} : { stateDirectory }),
+    ...(afterTerminator === undefined ? {} : { afterTerminator }),
   });
 });

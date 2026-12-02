@@ -55,6 +55,7 @@ export const sourceAdd = defineCommand({
   },
   decode: ({ sourcePath, apply, config }) =>
     Effect.succeed({ sourcePath, apply, ...(config === undefined ? {} : { config }) }),
+  operands: { "source-path": "directories" },
   writes: "files",
   userTarget: "always",
   payloads: {
@@ -104,6 +105,7 @@ export const sourceRelocate = defineCommand({
     ),
     sourcePath: sourcePathArgument,
   },
+  operands: { "registration-id": "registrations", "source-path": "directories" },
   writes: "intent",
   payloads: { applied: SourceRelocationPayloadSchema },
   help: {
@@ -134,6 +136,7 @@ export const sourceRemove = defineCommand({
     ...previewApply,
     details: cleanupDetailsFlag,
   },
+  operands: { source: "sources" },
   writes: "files",
   payloads: { plan: SourceRemovalPlanSchema, applied: SourceRemovalResultSchema },
   help: {

@@ -89,6 +89,12 @@ export const scriptRun = defineCommand({
       },
     });
   },
+  operands: { reference: "owned", arguments: "free" },
+  afterTerminator: {
+    operand: "words",
+    advice:
+      "Put the script's own arguments after --, such as: tack script run report -- --name Ada.",
+  },
   writes: "script",
   userTarget: "always",
   payloads: { result: ScriptRunPayloadSchema },
@@ -111,6 +117,7 @@ export const scriptShow = defineCommand({
   owner: "scripts",
   group: scriptGroup,
   grammar: { reference: scriptReference },
+  operands: { reference: "owned" },
   writes: "nothing",
   payloads: { result: ScriptShowPayloadSchema },
   help: {
@@ -140,6 +147,7 @@ export const types = defineCommand({
   },
   decode: ({ path, apply }) =>
     Effect.succeed({ ...(Option.isSome(path) ? { path: path.value } : {}), apply }),
+  operands: { path: "directories" },
   writes: "files",
   payloads: { plan: TypesPlanSchema, applied: TypesPlanSchema },
   help: {
@@ -207,6 +215,7 @@ export const scriptHistoryShow = defineCommand({
       Argument.withDescription("Run ID from script run or script history"),
     ),
   },
+  operands: { "run-id": "free" },
   writes: "nothing",
   payloads: { result: HistoryRecordSchema },
   help: {

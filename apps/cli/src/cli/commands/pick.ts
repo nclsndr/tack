@@ -79,6 +79,7 @@ export const pickInclude = defineCommand({
   group: pickGroup,
   grammar: resourceAddress,
   decode: choiceRequest,
+  operands: { reference: "selectable" },
   writes: "intent",
   payloads: { applied: ChoiceChangePayloadSchema },
   help: {
@@ -95,6 +96,7 @@ export const pickExclude = defineCommand({
   group: pickGroup,
   grammar: resourceAddress,
   decode: choiceRequest,
+  operands: { reference: "selectable" },
   writes: "intent",
   payloads: { applied: ChoiceChangePayloadSchema },
   help: {
@@ -111,6 +113,7 @@ export const pickRemove = defineCommand({
   group: pickGroup,
   grammar: resourceAddress,
   decode: choiceRequest,
+  operands: { reference: "selectable" },
   writes: "intent",
   payloads: { applied: ChoiceRemovalPayloadSchema },
   help: {

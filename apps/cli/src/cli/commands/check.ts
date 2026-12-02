@@ -16,6 +16,7 @@ export const check = defineCommand({
     ),
   },
   decode: ({ paths }) => Effect.succeed({ paths: paths.length === 0 ? ["."] : paths }),
+  operands: { path: "directories" },
   writes: "nothing",
   payloads: { result: CheckReportSchema },
   help: {

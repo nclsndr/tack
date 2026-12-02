@@ -63,6 +63,12 @@ export type BuiltTag = BuiltInvocation["_tag"];
 export type ParsedInvocation = {
   readonly invocation: Invocation;
   readonly stateDirectory?: string;
+  /** The words of an operand that takes only those after `--`, which the parser checks. */
+  readonly afterTerminator?: {
+    readonly words: ReadonlyArray<string>;
+    readonly command: string;
+    readonly advice: string;
+  };
 };
 
 /**
