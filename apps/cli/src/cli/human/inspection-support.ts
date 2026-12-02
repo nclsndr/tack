@@ -57,15 +57,13 @@ export type ViewParts = {
  * header, diagnostics and the commands its failure names as the fix, the envelope's `next`. A
  * payload of another shape returns `undefined`, which selects the generic view.
  */
-export const resultView =
-  <Tag extends Invocation["_tag"]>(
-    parts: (
-      payload: DeclaredPayload<Tag, "result">,
-      envelope: PublicEnvelope,
-      style: Style,
-    ) => ViewParts,
-  ): HumanView<Tag> =>
-  (envelope, { result }, style) => {
+export const resultViewOf =
+  <P>(parts: (payload: P, envelope: PublicEnvelope, style: Style) => ViewParts) =>
+  (
+    envelope: PublicEnvelope,
+    { result }: { readonly result: Option.Option<P> },
+    style: Style,
+  ): string | undefined => {
     if (envelope.result === null)
       return envelope.status === "failure"
         ? frameView(envelope, style, { body: [], hints: envelope.next })
@@ -74,3 +72,12 @@ export const resultView =
     const { scope, body, hints = [] } = parts(result.value, envelope, style);
     return frameView(envelope, style, { ...(scope === undefined ? {} : { scope }), body, hints });
   };
+
+/** {@link resultViewOf} for one invocation, its payload typed by the invocation's declaration. */
+export const resultView = <Tag extends Invocation["_tag"]>(
+  parts: (
+    payload: DeclaredPayload<Tag, "result">,
+    envelope: PublicEnvelope,
+    style: Style,
+  ) => ViewParts,
+): HumanView<Tag> => resultViewOf(parts);

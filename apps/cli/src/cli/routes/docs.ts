@@ -30,13 +30,19 @@ import {
   docsSearchOutcome,
   resultAs,
 } from "../envelope/outcomes.ts";
-import { docsListView, docsTargetView } from "../human/inspection-docs.ts";
-import { docsAttachView, docsConfigureView, docsDetachView } from "../human/mutation-views.ts";
-import { docsIconsView } from "../human/run-icons.ts";
-import { readerSearchView, readerView } from "../human/run-reader.ts";
+import { docsMutationViews } from "../human/docs-mutation-views.ts";
+import { docsInspectionViews } from "../human/inspection-docs.ts";
+import { docsIconsViews } from "../human/run-icons.ts";
+import { readerViews } from "../human/run-reader.ts";
+import { viewKit } from "../human/view-kit.ts";
 import { interactiveAllowed, TerminalContext } from "../human/terminal-context.ts";
 import { withDocsFailures } from "./docs-failure.ts";
 import { implement, PublicExit, type ForegroundSession } from "./route.ts";
+
+const { docsListView, docsTargetView } = docsInspectionViews(viewKit);
+const { docsAttachView, docsConfigureView, docsDetachView } = docsMutationViews(viewKit);
+const { docsIconsView } = docsIconsViews(viewKit);
+const { readerSearchView, readerView } = readerViews(viewKit);
 
 /** The project selector of a docs request: the selectors the operator passed. */
 const docsSelector = (input: { readonly projectName?: string; readonly cwd?: string }) => ({

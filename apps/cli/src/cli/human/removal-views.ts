@@ -61,11 +61,24 @@ type Slots<Tag extends Invocation["_tag"]> = {
  * commands they name as the fix. Otherwise the plan must decode, and the application too when the
  * slot is filled; either failing declines.
  */
-const removalView =
-  <Tag extends Invocation["_tag"]>(
-    view: (slots: Slots<Tag>, envelope: PublicEnvelope, style: Style, details: boolean) => string,
-  ): HumanView<Tag> =>
-  (envelope, payloads, style, details) => {
+export const removalViewOf =
+  <Plan, Applied>(
+    view: (
+      slots: { readonly plan: Plan; readonly applied: Applied | undefined },
+      envelope: PublicEnvelope,
+      style: Style,
+      details: boolean,
+    ) => string,
+  ) =>
+  (
+    envelope: PublicEnvelope,
+    payloads: {
+      readonly plan: Option.Option<Plan>;
+      readonly applied: Option.Option<Applied>;
+    },
+    style: Style,
+    details: boolean,
+  ): string | undefined => {
     if (envelope.status === "failure" && envelope.plan === null && envelope.applied === null)
       return frameView(envelope, style, { body: [], hints: envelope.next });
     if (Option.isNone(payloads.plan)) return undefined;
@@ -76,6 +89,11 @@ const removalView =
       ? undefined
       : view({ plan, applied: payloads.applied.value }, envelope, style, details);
   };
+
+/** {@link removalViewOf} for one invocation, its payloads typed by the invocation's declaration. */
+const removalView = <Tag extends Invocation["_tag"]>(
+  view: (slots: Slots<Tag>, envelope: PublicEnvelope, style: Style, details: boolean) => string,
+): HumanView<Tag> => removalViewOf(view);
 
 // Shared cleanup body
 
@@ -554,41 +572,6 @@ export const docsSyncPart = (
             : [],
   };
 };
-
-// history clear
-
-/** `script history clear`: how many retained run records go, or went. */
-export const historyClearView = removalView<"script-history-clear">(
-  ({ plan, applied }, envelope, style) =>
-    frameView(envelope, style, {
-      body: [
-        statementLines(
-          applied !== undefined,
-          applied === undefined
-            ? plan.count === 0
-              ? []
-              : [`${plural(plan.count, "run record")} would be removed`]
-            : applied.removedCount === 0
-              ? []
-              : [
-                  `${plural(applied.removedCount, "run record")} removed${
-                    applied.removedCount === plan.count ? "" : ` (${plan.count} were planned)`
-                  }`,
-                ],
-          applied === undefined
-            ? "There is no run history to clear."
-            : plan.count === 0
-              ? "There was no run history to clear."
-              : `No run records were removed (${plan.count} were planned).`,
-          style,
-        ),
-      ],
-      hints:
-        applied === undefined && plan.count > 0
-          ? [commandLine("script-history-clear", "--apply")]
-          : [],
-    }),
-);
 
 // project refresh
 

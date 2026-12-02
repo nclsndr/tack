@@ -1,11 +1,9 @@
-import { DocsSettingsPayloadSchema } from "@tackup/definitions";
 import { Option, Schema } from "effect";
 import {
   renderSourceRegistrationPlan,
   renderSourceScaffold,
   sourceCheckLines,
 } from "./source-authoring.ts";
-import type { DocsResourceReference } from "../../domain/docs/docs-schema.ts";
 import type { SelectableAddress } from "../../domain/sources/catalog-schema.ts";
 import { ChoiceAddressCandidatesSchema } from "../../features/choices/choice.ts";
 import { ProjectRegistrationConflictDetailsSchema } from "../../features/projects/project.ts";
@@ -23,7 +21,6 @@ import {
   headerLines,
   hintLines,
   namespaceText,
-  plural,
   sections,
 } from "./view.ts";
 import type { HumanView } from "./human-view.ts";
@@ -96,9 +93,6 @@ const addressOperands = (address: SelectableAddress, style: Style) => [
   address.kind,
 ];
 
-const resourceText = (resource: DocsResourceReference, style: Style) =>
-  style.reference({ ...resource, kind: "docs" });
-
 /** A hint naming what the failure's own message tells the operator to run next. */
 const failureHints = (envelope: PublicEnvelope): ReadonlyArray<string> =>
   envelope.diagnostics.flatMap((diagnostic): ReadonlyArray<string> => {
@@ -140,20 +134,27 @@ const failureView = (envelope: PublicEnvelope, style: Style): string => {
  * Builds one mutation view: failures keep header and diagnostics; successes read the decoded
  * `applied` payload, and leave a payload of another shape to the generic view.
  */
-const mutationView =
-  <Tag extends Invocation["_tag"]>(
-    build: (
-      applied: DeclaredPayload<Tag, "applied">,
-      style: Style,
-      envelope: PublicEnvelope,
-    ) => Parts,
-  ): HumanView<Tag> =>
-  (envelope, { applied }, style) => {
+export const mutationViewOf =
+  <P>(build: (applied: P, style: Style, envelope: PublicEnvelope) => Parts) =>
+  (
+    envelope: PublicEnvelope,
+    { applied }: { readonly applied: Option.Option<P> },
+    style: Style,
+  ): string | undefined => {
     if (envelope.status === "failure") return failureView(envelope, style);
     return Option.isSome(applied)
       ? compose(envelope, style, build(applied.value, style, envelope))
       : undefined;
   };
+
+/** {@link mutationViewOf} for one invocation, its payload typed by the invocation's declaration. */
+const mutationView = <Tag extends Invocation["_tag"]>(
+  build: (
+    applied: DeclaredPayload<Tag, "applied">,
+    style: Style,
+    envelope: PublicEnvelope,
+  ) => Parts,
+): HumanView<Tag> => mutationViewOf(build);
 
 /** `tack state init`: the state created or already there. */
 export const stateInitView = mutationView<"state-init">((applied, style) => {
@@ -312,54 +313,6 @@ export const choiceRemoveView = mutationView<"pick-remove">((applied, style) => 
 });
 
 /** The docs settings the three docs mutations all return, after the change. */
-const docsFacts = (
-  settings: typeof DocsSettingsPayloadSchema.Type,
-  style: Style,
-): ReadonlyArray<Fact> => [
-  [
-    "attached",
-    settings.attachments.length === 0
-      ? ["none"]
-      : settings.attachments.map((resource) => resourceText(resource, style)),
-  ],
-  ["destination", settings.destination === undefined ? [] : [settings.destination]],
-  [
-    "default",
-    settings.defaultWritingResource === undefined
-      ? []
-      : [resourceText(settings.defaultWritingResource, style)],
-  ],
-];
-
-const docsReconcileHint = (projectName: string) =>
-  commandLine("sync", "--no-adapters", "--project", projectName);
-
-// The envelope returns the project's docs settings, not which resource the call named or whether
-// the settings changed, so these confirmations state only what is certain after the call.
-export const docsAttachView = mutationView<"docs-attach">((settings, style) => ({
-  scope: settings.projectName,
-  confirmation: `Docs attach saved for project ${settings.projectName}; it has ${plural(settings.attachments.length, "attached resource")}.`,
-  facts: docsFacts(settings, style),
-  hints: [docsReconcileHint(settings.projectName)],
-}));
-
-export const docsDetachView = mutationView<"docs-detach">((settings, style) => ({
-  scope: settings.projectName,
-  confirmation: `Docs detach saved for project ${settings.projectName}; ${
-    settings.attachments.length === 0
-      ? "no attached resources remain"
-      : `${plural(settings.attachments.length, "attached resource")} remain${settings.attachments.length === 1 ? "s" : ""}`
-  }.`,
-  facts: docsFacts(settings, style),
-  hints: [docsReconcileHint(settings.projectName)],
-}));
-
-export const docsConfigureView = mutationView<"docs-configure">((settings, style) => ({
-  scope: settings.projectName,
-  confirmation: `Docs settings saved for project ${settings.projectName}.`,
-  facts: docsFacts(settings, style),
-}));
-
 /** `source add` plans a scaffold or a registration, then applies a registration. */
 /** `tack source add`: the registration or `tack.yaml` planned or written. */
 export const sourceAddView: HumanView<"source-add"> = (envelope, payloads, style, details) => {

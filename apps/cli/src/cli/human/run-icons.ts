@@ -1,30 +1,32 @@
 import { Option } from "effect";
-import { frameView } from "./frame.ts";
-import type { HumanView } from "./human-view.ts";
-import { withoutPayload } from "./run-text.ts";
-import { cell } from "./text.ts";
-import { factRows } from "./view.ts";
+import { type docsIcons, type ExtensionView, type ViewKit } from "@tackup/definitions";
 
-/** The matching docs icons under their category, an old Lucide name beside its current one. */
-export const docsIconsView: HumanView<"docs-icons"> = (envelope, { result }, style) => {
-  if (envelope.result === null) return withoutPayload(envelope, style);
-  if (Option.isNone(result) === true) return undefined;
-  const lookup = result.value;
-  return frameView(envelope, style, {
-    body: [
-      factRows(
-        [
-          ["Lucide", [cell(lookup.lucideVersion)]],
-          ["Matches", [cell(String(lookup.count))]],
-        ],
-        style,
-      ),
-      lookup.categories.flatMap(({ category, icons }) => [
-        category,
-        ...icons.map(
-          ({ name, alias }) => `  ${name}${alias === undefined ? "" : ` (was ${alias})`}`,
+/** The `docs icons` view, over the core's view kit. */
+export const docsIconsViews = (kit: ViewKit) => {
+  const { cell, factRows, frameView, withoutPayload } = kit;
+
+  /** The matching docs icons under their category, an old Lucide name beside its current one. */
+  const docsIconsView: ExtensionView<typeof docsIcons> = (envelope, { result }, style) => {
+    if (envelope.result === null) return withoutPayload(envelope, style);
+    if (Option.isNone(result) === true) return undefined;
+    const lookup = result.value;
+    return frameView(envelope, style, {
+      body: [
+        factRows(
+          [
+            ["Lucide", [cell(lookup.lucideVersion)]],
+            ["Matches", [cell(String(lookup.count))]],
+          ],
+          style,
         ),
-      ]),
-    ],
-  });
+        lookup.categories.flatMap(({ category, icons }) => [
+          category,
+          ...icons.map(
+            ({ name, alias }) => `  ${name}${alias === undefined ? "" : ` (was ${alias})`}`,
+          ),
+        ]),
+      ],
+    });
+  };
+  return { docsIconsView };
 };

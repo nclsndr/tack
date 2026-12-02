@@ -33,13 +33,16 @@ import {
   resultOutcome,
   scriptRunOutcome,
 } from "../envelope/outcomes.ts";
-import { historyClearView } from "../human/removal-views.ts";
-import { historyListView, historyShowView } from "../human/run-history.ts";
-import { scriptRunView } from "../human/run-script.ts";
-import { scriptShowView } from "../human/script-show.ts";
+import { historyViews } from "../human/run-history.ts";
+import { scriptRunViews } from "../human/run-script.ts";
+import { scriptShowViews } from "../human/script-show.ts";
+import { viewKit } from "../human/view-kit.ts";
 import { withScriptFailures } from "./script-failure.ts";
 import { implement } from "./route.ts";
 
+const { historyClearView, historyListView, historyShowView } = historyViews(viewKit);
+const { scriptRunView } = scriptRunViews(viewKit);
+const { scriptShowView } = scriptShowViews(viewKit);
 /** The target flags a run was asked for, quoted, so that a suggested command keeps them. */
 const scriptTargetFlags = (request: {
   readonly selector: { readonly _tag: string; readonly projectName?: string };

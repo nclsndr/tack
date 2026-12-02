@@ -72,3 +72,4 @@ export {
   type OutcomeBuilders,
   type PayloadsOf,
 } from "./implementation.ts";
+export type * from "./view-kit.ts";

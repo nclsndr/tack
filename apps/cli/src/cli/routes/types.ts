@@ -7,8 +7,11 @@ import {
 import { tackVersion } from "../../version.ts";
 import { toJson } from "../envelope/outcomes.ts";
 import { types, type TypesPlan } from "@tackup/definitions";
-import { typesView } from "../human/types-view.ts";
+import { typesViews } from "../human/types-view.ts";
+import { viewKit } from "../human/view-kit.ts";
 import { implement } from "./route.ts";
+
+const { typesView } = typesViews(viewKit);
 
 /** A warning when the source's own `tsconfig.json` may leave the stub out of the editor's project. */
 const scopeDiagnostics = (plan: TypesPlan) =>
