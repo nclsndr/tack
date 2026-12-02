@@ -49,10 +49,17 @@ When a page needs the reader's decision, ask it in place with `Question`, beside
 
 ```mdx
 <Question id="storage" title="Where should review batches live?">
-  <Option value="state" recommended>
-    In Tack's state directory
-  </Option>
-  <Option value="page">Beside the page, in the docs source</Option>
+
+A batch holds the reader's words and local paths.
+
+- The **state directory** is private to this machine.
+- The **docs source** is versioned, and may be shared.
+
+<Option value="state" recommended>
+  In Tack's state directory
+</Option>
+<Option value="page">Beside the page, in the docs source</Option>
+
 </Question>
 
 <Question id="agents" title="Which agents should the first release teach?" multiple>
@@ -64,8 +71,9 @@ When a page needs the reader's decision, ask it in place with `Question`, beside
 ```
 
 - `id` is a slug, unique on the page: the answer is named by it. `title` is the question itself.
-- Give two or more `Option`s, each with a unique `value` and its label as children, or none for a free answer. Every question also takes a free comment.
-- Mark your pick with `recommended`: at most one, unless the question is `multiple`.
+- Put what the reader needs to decide inside the `Question`, as Markdown or MDX: what is at stake, what each option costs, code or a figure. It shows between the title and the options. Start it at the beginning of the line with blank lines around it, as above: a formatter moves Markdown indented inside a component. Keep the title one question and move the rest there.
+- Give two or more `Option`s, each with a unique `value` and its label as children, directly in the `Question` and on a line of its own, or none for a free answer. Every question also takes a free comment.
+- Mark your pick with `recommended`, which shows as a small mark after the label; say why in the context: at most one, unless the question is `multiple`.
 - Ask only what you cannot decide from the code or the request, with options that differ in substance.
 
-`tack check` reports a `Question` without a slug `id`, with an `id` used twice, without `title` or with one option, an `Option` without a `value` or outside a `Question`, a `value` used twice and two recommendations in a single-choice question.
+`tack check` reports a `Question` without a slug `id`, with an `id` used twice, without `title` or with one option, an `Option` without a `value`, outside a `Question` or not directly in it, a `Question` inside another, a `value` used twice and two recommendations in a single-choice question.

@@ -158,6 +158,61 @@ describe("checkDocumentComponents on questions", () => {
     ]);
   });
 
+  it("passes a question whose context comes before, between or after its options", () => {
+    const source = [
+      '<Question id="where" title="Where?">',
+      "  Two stores are possible.",
+      "",
+      '  <Callout kind="note">Both are private.</Callout>',
+      "",
+      '  <Option value="a">A</Option>',
+      '  <Option value="b">B</Option>',
+      "",
+      "  - A list after them",
+      "</Question>",
+    ].join("\n");
+    expect(checkDocumentComponents(source, "/docs/plan.mdx").findings).toEqual([]);
+  });
+
+  it.each([
+    ["in a paragraph with context", '  Pick <Option value="b">B</Option> if unsure.'],
+    ["inside another component", '  <Callout><Option value="b">B</Option></Callout>'],
+    ["inside a list", '  - <Option value="b">B</Option>'],
+  ])("finds an Option %s, which the question could not show apart", (_, line) => {
+    const source = [
+      '<Question id="where" title="Where?">',
+      '  <Option value="a">A</Option>',
+      "",
+      line,
+      "",
+      "</Question>",
+    ].join("\n");
+    expect(checkDocumentComponents(source, "/docs/plan.mdx").findings).toEqual([
+      {
+        path: "/docs/plan.mdx",
+        line: 4,
+        component: "Option",
+        message: "an Option goes directly in its Question, on a line of its own",
+      },
+    ]);
+  });
+
+  it("finds a Question inside a Question", () => {
+    const source = [
+      '<Question id="outer" title="Outer?">',
+      '  <Question id="inner" title="Inner?" />',
+      "</Question>",
+    ].join("\n");
+    expect(checkDocumentComponents(source, "/docs/plan.mdx").findings).toEqual([
+      {
+        path: "/docs/plan.mdx",
+        line: 2,
+        component: "Question",
+        message: "a Question does not go inside another Question",
+      },
+    ]);
+  });
+
   it("finds an id used twice and an Option outside a Question, each on its own line", () => {
     const source = [
       '<Question id="where" title="Where?" />',

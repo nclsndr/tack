@@ -233,20 +233,31 @@ Every `.mdx` document can use:
 | `Callout`        | `kind` note, tip, warning or decision, with an optional `title` and `icon`.             |
 | `Tabs` and `Tab` | Alternatives, each `Tab` with a `label`. Copy carries every tab.                        |
 | `Term`           | A defined word, with its definition in `title`; the definition also stays in the text.  |
-| `Question`       | A question to the reader, with a slug `id` and a `title`: `Option`s or a free answer.   |
+| `Question`       | A question to the reader: a slug `id`, a `title`, its context, `Option`s or none.       |
 | Figures          | `ArchitectureMap`, `System`, `Schema`, `FileTree`, `Walkthrough`, `Chart` and `Figure`. |
 
-A `Question` holds no option, a free answer, or at least two `Option`s, each with a unique `value`
-and its label as children. One `Option` may carry `recommended`; with `multiple` the reader picks any
-number and several may. Every question also takes a free comment, and copy carries the title and every
-option.
+A `Question` holds its context and its options. The context is any Markdown or MDX that helps the
+reader decide: paragraphs, lists, code, figures. The reader shows it between the title and the
+options, and copy and search carry it. Give no `Option`, for a free answer, or at least two, each
+with a unique `value` and its label as children, directly in the `Question` and on a line of its
+own. Start the context at the beginning of the line, with blank lines around it: a formatter moves
+Markdown indented inside a component. One `Option` may carry `recommended`, a small mark after its
+label; with `multiple` the reader picks any number and several may. Every question also takes a free
+comment.
 
 ```mdx
 <Question id="storage" title="Where should review batches live?">
-  <Option value="state" recommended>
-    In Tack's state directory
-  </Option>
-  <Option value="page">Beside the page, in the docs source</Option>
+
+A batch holds the reader's words and local paths.
+
+- The **state directory** is private to this machine.
+- The **docs source** is versioned, and may be shared.
+
+<Option value="state" recommended>
+  In Tack's state directory
+</Option>
+<Option value="page">Beside the page, in the docs source</Option>
+
 </Question>
 
 <Question id="name" title="What should the command be called?" />
@@ -300,7 +311,7 @@ without running any page or component:
   `Tabs` with fewer than two tabs, a `Term` without `title`; a `Question` without a slug `id`, with an
   `id` used twice on the page, without `title` or with one option, an `Option` without a `value`, a
   `value` used twice in one question, two recommended options in a single-choice question, an
-  `Option` outside a `Question`.
+  `Option` outside a `Question` or not directly in it, a `Question` inside another.
 
 Like the reader, it skips dot, underscore and `node_modules` entries and the folders of another
 source. These rules come with the docs extension: while docs is off, `tack check` lists the pages it

@@ -140,19 +140,21 @@ describe("Question", () => {
     );
   const inputs = () => Array.from(ui.container.querySelectorAll<HTMLInputElement>("input"));
 
-  it("asks a single choice with radios, marks the recommended option, and takes a comment", async () => {
+  it("asks a single choice with radios, under a title inside the box, and takes a comment", async () => {
     await render(storage());
-    expect(ui.container.querySelector("fieldset legend")?.textContent).toBe(
-      "Where do batches live?",
+    const box = ui.container.querySelector("fieldset");
+    const title = box?.querySelector('[role="heading"]');
+    expect(box?.querySelector("legend")).toBeNull();
+    expect(title?.textContent).toBe("Where do batches live?");
+    // The box and its choices are named by the title a reader sees.
+    expect(box?.getAttribute("aria-labelledby")).toBe(title?.id);
+    expect(ui.container.querySelector('[role="radiogroup"]')?.getAttribute("aria-labelledby")).toBe(
+      title?.id,
     );
-    expect(ui.container.querySelector('[role="radiogroup"]')).not.toBeNull();
     expect(inputs().map((input) => [input.type, input.name, input.value])).toEqual([
       ["radio", "question-storage", "state"],
       ["radio", "question-storage", "page"],
     ]);
-    expect(
-      ui.container.querySelector(".tack-question-recommended")?.closest("label")?.textContent,
-    ).toContain("In the state directory");
     await act(async () => inputs()[1]?.click());
     expect(inputs().map((input) => input.checked)).toEqual([false, true]);
     await act(async () => inputs()[0]?.click());
@@ -160,6 +162,49 @@ describe("Question", () => {
     expect(ui.container.querySelector("textarea")?.getAttribute("aria-label")).toBe(
       "Comment on: Where do batches live?",
     );
+  });
+
+  it("marks the recommended option right after its label, and no other", async () => {
+    await render(storage());
+    const marks = Array.from(ui.container.querySelectorAll(".tack-question-recommended"));
+    expect(marks.map((mark) => mark.textContent)).toEqual(["Recommended"]);
+    expect(marks[0]?.previousElementSibling?.textContent).toBe("In the state directory");
+  });
+
+  it("shows its context between the title and the options, wherever the author put it", async () => {
+    await render(
+      createElement(
+        Question,
+        { id: "storage", title: "Where?" },
+        createElement(Option, { value: "state" }, "State"),
+        createElement("p", null, "Both are private."),
+        createElement("p", null, createElement(Option, { value: "page" }, "Page")),
+        createElement("ul", null, createElement("li", null, "One can move.")),
+      ),
+    );
+    const parts = Array.from(ui.container.querySelector("fieldset")?.children ?? []);
+    expect(parts.map((part) => part.className)).toEqual([
+      "tack-question-title",
+      "tack-question-context",
+      "tack-question-options",
+      "",
+    ]);
+    expect(parts[1]?.textContent).toBe("Both are private.One can move.");
+    expect(inputs().map((input) => input.value)).toEqual(["state", "page"]);
+    expect(interactionContext(ui.container).readable).toBe(
+      "Question: Where?\n\nBoth are private.\n\nOne can move.\n\n- State\n- Page",
+    );
+  });
+
+  it("shows and copies context that is bare text", async () => {
+    await render(createElement(Question, { id: "why", title: "Why?" }, "Two words."));
+    expect(ui.container.querySelector(".tack-question-context")?.textContent).toBe("Two words.");
+    expect(interactionContext(ui.container).readable).toBe("Question: Why?\n\nTwo words.");
+  });
+
+  it("shows no context box for a question without one", async () => {
+    await render(storage());
+    expect(ui.container.querySelector(".tack-question-context")).toBeNull();
   });
 
   it("asks a multiple choice with checkboxes that pick and unpick", async () => {
@@ -203,7 +248,7 @@ describe("Question", () => {
   it("copies its title and every option, with the recommended one marked", async () => {
     await render(storage());
     expect(interactionContext(ui.container).readable).toBe(
-      "Question: Where do batches live?\n- In the state directory (recommended)\n- Beside the page",
+      "Question: Where do batches live?\n\n- In the state directory (recommended)\n- Beside the page",
     );
   });
 

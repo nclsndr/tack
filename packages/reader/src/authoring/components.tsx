@@ -11,6 +11,7 @@ import {
   isValidElement,
   useContext,
   useEffect,
+  useId,
   useRef,
   useState,
   type ReactElement,
@@ -202,9 +203,10 @@ const optionsIn = (children: ReactNode): readonly OptionElement[] =>
 type QuestionAnswer = { readonly selected: readonly string[]; readonly comment: string };
 
 /**
- * A question the page asks its reader: options to pick, one or with `multiple` any number, and a
- * free comment; with no `Option` it is a free answer. Copy carries the title and every option,
- * the recommended one marked.
+ * A question the page asks its reader: its title, the context its author gives for the decision, the
+ * options to pick, one or with `multiple` any number, and a free comment; with no `Option` it is a
+ * free answer. Everything inside that is not an `Option` is context, shown before the options. Copy
+ * carries the title, the context and every option, the recommended one marked.
  *
  * @param id - The question's slug, unique on the page, that names its answer.
  */
@@ -220,18 +222,30 @@ export function Question({
   children?: ReactNode;
 }): ReactNode {
   const options = optionsIn(children);
+  const context = Children.toArray(children).filter(
+    (child) => optionsIn(child).length === 0 && (typeof child !== "string" || child.trim() !== ""),
+  );
+  const titleId = useId();
   const [answer, setAnswer] = useState<QuestionAnswer>({ selected: [], comment: "" });
   const root = useRef<HTMLFieldSetElement>(null);
   const [readable, setReadable] = useState(`Question: ${title}`);
   const recommended = options.map((option) => option.props.recommended === true).join();
   useEffect(() => {
+    const body = root.current?.querySelector(".tack-question-context") ?? null;
+    const blocks = Array.from(body?.childNodes ?? [], (node) =>
+      node instanceof Element ? textOf(node) : (node.textContent?.trim() ?? ""),
+    ).filter((text) => text !== "");
     const labels = Array.from(
       root.current?.querySelectorAll(".tack-question-label") ?? [],
       (label, index) =>
         `- ${textOf(label)}${options[index]?.props.recommended === true ? " (recommended)" : ""}`,
     );
-    setReadable([`Question: ${title}`, ...labels].join("\n"));
-    // The title, the recommendations and the children identify what the labels hold.
+    setReadable(
+      [`Question: ${title}`, ...blocks, ...(labels.length === 0 ? [] : [labels.join("\n")])].join(
+        "\n\n",
+      ),
+    );
+    // The title, the recommendations and the children identify what the question shows.
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- `options` is rebuilt every render.
   }, [title, recommended, children]);
   const pick = (value: string, checked: boolean) =>
@@ -248,12 +262,21 @@ export function Question({
     <fieldset
       ref={root}
       className="tack-question"
+      aria-labelledby={titleId}
       data-question={id}
       data-reader-readable={readable}
     >
-      <legend>{title}</legend>
+      {/* A heading by role: a long question would crowd the page's Contents. */}
+      <div id={titleId} className="tack-question-title" role="heading" aria-level={3}>
+        {title}
+      </div>
+      {context.length === 0 ? null : <div className="tack-question-context">{context}</div>}
       {options.length === 0 ? null : (
-        <div className="tack-question-options" role={multiple === true ? "group" : "radiogroup"}>
+        <div
+          className="tack-question-options"
+          role={multiple === true ? "group" : "radiogroup"}
+          aria-labelledby={titleId}
+        >
           {options.map((option) => (
             <label key={option.props.value}>
               <input
@@ -263,10 +286,12 @@ export function Question({
                 checked={answer.selected.includes(option.props.value)}
                 onChange={(event) => pick(option.props.value, event.target.checked)}
               />
-              <span className="tack-question-label">{option.props.children}</span>
-              {option.props.recommended === true ? (
-                <em className="tack-question-recommended">Recommended</em>
-              ) : null}
+              <span>
+                <span className="tack-question-label">{option.props.children}</span>
+                {option.props.recommended === true ? (
+                  <span className="tack-question-recommended">Recommended</span>
+                ) : null}
+              </span>
             </label>
           ))}
         </div>

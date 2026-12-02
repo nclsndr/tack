@@ -362,8 +362,9 @@
   .tack-tabs-panel > :first-child {
     margin-top: 0;
   }
-  /* Blocks nested in a tab, a callout or a fold keep the gap the article puts between blocks. */
-  :is(.tack-tabs-panel, .tack-callout-body, details) > * + * {
+  /* Blocks nested in a tab, a callout, a question or a fold keep the gap the article puts between
+     blocks; `.tack-article` makes the rule outrank the one that gives `pre` no margin. */
+  .tack-article :is(.tack-tabs-panel, .tack-callout-body, .tack-question-context, details) > * + * {
     margin-top: 16px;
   }
   .tack-term {
@@ -372,49 +373,66 @@
     text-underline-offset: 0.2em;
     cursor: help;
   }
-  /* A question to the reader: a framed set of choices and a comment field. */
+  /* A question to the reader: its title, its context as article text, the choices, a comment. */
   .tack-question {
+    min-width: 0;
     margin: 1.25em 0;
-    padding: 0.6em 0.9em 0.8em;
+    padding: 1.1rem 1.25rem 1.25rem;
     border: 1px solid var(--tack-rule-strong);
     border-radius: var(--radius-sm);
     background: var(--tack-sheet);
-    font: var(--text-sm) / 1.45 var(--tack-font-ui);
   }
-  .tack-question legend {
-    padding: 0 0.3em;
+  .tack-question-title {
     color: var(--tack-ink);
-    font-weight: 600;
+    font: 600 1.0625rem / 1.4 var(--tack-font-ui);
+    overflow-wrap: anywhere;
+    text-wrap: pretty;
+  }
+  .tack-question-context {
+    margin-top: 0.6rem;
+  }
+  .tack-question-context > :first-child {
+    margin-top: 0;
+  }
+  .tack-question-context > :last-child {
+    margin-bottom: 0;
   }
   .tack-question-options {
     display: grid;
-    gap: 0.4em;
+    gap: 0.5rem;
+    margin-top: 0.9rem;
+    font: var(--text-sm) / 1.5 var(--tack-font-ui);
+  }
+  .tack-question > .tack-question-context + * {
+    margin-top: 1.25rem;
   }
   .tack-question-options label {
-    display: flex;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
     align-items: baseline;
     gap: 0.6em;
+    overflow-wrap: anywhere;
     cursor: pointer;
   }
   .tack-question-recommended {
-    margin-left: auto;
-    color: var(--tack-print);
-    font-size: var(--text-xs);
-    font-style: normal;
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    margin-left: 0.5em;
+    padding: 0 0.4em;
+    border: 1px solid var(--tack-rule);
+    border-radius: var(--radius-xs);
+    color: var(--tack-muted);
+    font-size: 0.85em;
+    white-space: nowrap;
   }
   .tack-question textarea {
     display: block;
     width: 100%;
-    margin-top: 0.6em;
+    margin-top: 0.9rem;
     padding: 0.4em 0.6em;
     border: 1px solid var(--tack-rule-strong);
     border-radius: var(--radius-sm);
     background: var(--tack-paper);
     color: var(--tack-ink);
-    font: inherit;
+    font: var(--text-sm) / 1.45 var(--tack-font-ui);
   }
 
   .tack-article {

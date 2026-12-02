@@ -3,7 +3,7 @@ import type { Root, RootContent } from "mdast";
 import { authoredTree } from "../parsed-source.ts";
 import { isElement, literal, type Element } from "./elements.ts";
 import { authorComponentNames, calloutLabels, type AuthorComponentName } from "./kinds.ts";
-import { optionsOf, pageQuestions } from "./questions.ts";
+import { named, optionsOf, pageQuestions } from "./questions.ts";
 
 /** A misused author component of one document, by file and line. */
 export type ComponentFinding = {
@@ -120,7 +120,8 @@ const slug = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 /**
  * The misuses of the page's question set: a question needs a unique slug `id` and a `title`, and
  * either no option (a free answer) or at least two, each with a unique `value`; a single-choice
- * question recommends at most one; an `Option` only works inside a `Question`.
+ * question recommends at most one; an `Option` stands directly inside a `Question`, and a `Question`
+ * inside no other.
  */
 function questionFindings(
   source: string,
@@ -130,15 +131,26 @@ function questionFindings(
   const finding = (line: number, component: AuthorComponentName, message: string) => [
     { path, line, component, message },
   ];
-  const owned = new Set(
-    found.flatMap(([element]) => (element.name === "Question" ? optionsOf(element) : [])),
-  );
+  const asked = found.flatMap(([element]) => (element.name === "Question" ? [element] : []));
+  const owned = new Set(asked.flatMap(optionsOf));
+  const inside = new Set(asked.flatMap((question) => named(question, "Option")));
   const strays = found.flatMap(([element]) =>
     element.name === "Option" && owned.has(element) === false
       ? finding(
           element.position?.start.line ?? 0,
           "Option",
-          "an Option only works inside a Question",
+          inside.has(element) === true
+            ? "an Option goes directly in its Question, on a line of its own"
+            : "an Option only works inside a Question",
+        )
+      : [],
+  );
+  const nested = asked.flatMap((question) =>
+    asked.some((other) => other !== question && named(other, "Question").includes(question))
+      ? finding(
+          question.position?.start.line ?? 0,
+          "Question",
+          "a Question does not go inside another Question",
         )
       : [],
   );
@@ -160,7 +172,7 @@ function questionFindings(
             'a Question needs its title, such as title="Where do batches live?"',
           )
         : []),
-      ...(question.options.length === 1
+      ...(asked[index] !== undefined && named(asked[index], "Option").length === 1
         ? finding(line, "Question", "a Question needs no Option (a free answer) or at least two")
         : []),
       ...(values.includes("") === true
@@ -173,5 +185,5 @@ function questionFindings(
         : []),
     ];
   });
-  return [...strays, ...misused];
+  return [...strays, ...nested, ...misused];
 }

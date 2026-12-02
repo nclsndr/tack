@@ -50,6 +50,71 @@ describe("pageQuestions", () => {
     ]);
   });
 
+  it("reads a question's context as its author wrote it, apart from its options", () => {
+    const source = [
+      '<Question id="storage" title="Where?">',
+      "  Two **stores** are possible:",
+      "",
+      "  - the state directory",
+      "    - private",
+      "",
+      "  ```sh",
+      "  tack state init",
+      "  ```",
+      "",
+      '  <Option value="state">State</Option>',
+      '  <Option value="page">Page</Option>',
+      "",
+      "  Both can move later.",
+      "</Question>",
+    ].join("\n");
+    const [question] = pageQuestions(source, "/docs/plan.mdx");
+    expect(question?.context).toBe(
+      [
+        "Two **stores** are possible:",
+        "",
+        "- the state directory",
+        "  - private",
+        "",
+        "```sh",
+        "tack state init",
+        "```",
+        "",
+        "Both can move later.",
+      ].join("\n"),
+    );
+    expect(question?.options.map(({ value }) => value)).toEqual(["state", "page"]);
+  });
+
+  it("reads an option written over several lines, apart from the context", () => {
+    const source = [
+      '<Question id="a" title="A?">',
+      "  Why.",
+      "",
+      '  <Option value="long" recommended>',
+      "    A long label",
+      "  </Option>",
+      "",
+      '  <Option value="short">Short</Option>',
+      "</Question>",
+    ].join("\n");
+    expect(pageQuestions(source, "/docs/plan.mdx")[0]).toMatchObject({
+      context: "Why.",
+      options: [
+        { value: "long", label: "A long label", recommended: true },
+        { value: "short", label: "Short", recommended: false },
+      ],
+    });
+  });
+
+  it("gives a question without context none", () => {
+    expect(pageQuestions(page, "/docs/plan.mdx").map(({ context }) => context)).toEqual([
+      undefined,
+      undefined,
+      undefined,
+    ]);
+  });
+
   it("reads no question from Markdown, which renders no components", () => {
     expect(pageQuestions('<Question id="a" title="A?" />', "/docs/plan.md")).toEqual([]);
   });
@@ -63,5 +128,11 @@ describe("pageQuestions", () => {
     ]);
     expect(document.searchText).toContain("Where do batches live?");
     expect(document.searchText).toContain("Beside the page");
+    const withContext = analyzeDocument(
+      "/docs/plan.mdx",
+      '<Question id="a" title="A?">\n  Why it **matters** here.\n</Question>',
+      { requireTitle: false },
+    );
+    expect(withContext.searchText).toMatch(/Why it matters here\./);
   });
 });
