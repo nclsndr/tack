@@ -6,7 +6,10 @@ import type { BundleScanner } from "../../services/bundle-scanner.ts";
 import type { Compression } from "../../services/compression.ts";
 import type { Destination } from "../../services/destination.ts";
 import type { Source } from "../../features/sources/source.ts";
-import type { ExecutionWorker, RunHistory } from "../../services/execution-platform.ts";
+import type {
+  ExecutionWorker,
+  RunHistory,
+} from "@tackup/extension-scripts/services/execution-platform";
 import type { Git } from "../../services/git.ts";
 import type { ImportRemote } from "../../services/import-remote.ts";
 import type { Installation } from "../../services/installation.ts";

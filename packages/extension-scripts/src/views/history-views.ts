@@ -13,7 +13,7 @@ import {
   type ViewKit,
   type ViewStyle,
 } from "@tackup/definitions";
-import { scriptRunViews } from "./run-script.ts";
+import { scriptRunViews } from "./run-views.ts";
 
 /** The `script history` views, over the core's view kit. */
 export const historyViews = (kit: ViewKit) => {

@@ -7,7 +7,7 @@ import type {
 } from "@tackup/definitions";
 import type { FileSystem, Path } from "effect";
 import type { Destination } from "../../services/destination.ts";
-import type { RunHistory } from "../../services/execution-platform.ts";
+import type { RunHistory } from "@tackup/extension-scripts/services/execution-platform";
 import type { ReaderCorpus } from "@tackup/extension-docs/services/reader-corpus";
 import type { Source } from "../sources/source.ts";
 import type { StateStore } from "../../services/state-store.ts";

@@ -83,9 +83,9 @@ const cliFolders: ReadonlyArray<string> = [
  * none of them. The reader's pure entries hold facts and functions without I/O, so any layer above
  * `domain` may read them. The entries that read files or start the reader belong to `platform`, which
  * implements the reader services; `services` names their types only. `@tackup/core` runs scripts, so
- * only the execution adapter in `platform` imports it. The docs extension names the reader services,
- * which any layer above `domain` may name; its slots are filled from `features` up, and its commands
- * and use cases are run from `cli` up. An entry missing here is under no rule yet, so importing it
+ * only the execution adapter in `platform` imports it. The docs extension names the reader services
+ * and the scripts extension the execution services, which any layer above `domain` may name; their
+ * slots are filled from `features` up, and their commands and use cases are run from `cli` up. An entry missing here is under no rule yet, so importing it
  * fails until it is added.
  */
 const packageImports: Readonly<Record<string, ReadonlyArray<string>>> = {
@@ -119,11 +119,24 @@ const packageImports: Readonly<Record<string, ReadonlyArray<string>>> = {
   // The routes' test support words docs failures the way the docs commands do.
   "@tackup/extension-docs/docs-error": ["cli"],
   "@tackup/extension-docs/failure": ["cli"],
+  "@tackup/extension-scripts/services/execution-platform": [
+    "services",
+    "platform",
+    "features",
+    "cli",
+    "bootstrap",
+  ],
+  "@tackup/extension-scripts/slots": ["features", "cli", "bootstrap"],
+  "@tackup/extension-scripts/commands": ["cli", "bootstrap"],
+  "@tackup/extension-scripts/types-command": ["cli", "bootstrap"],
+  // The routes' test support words script failures the way the script commands do.
+  "@tackup/extension-scripts/execution": ["cli"],
+  "@tackup/extension-scripts/failure": ["cli"],
 };
 
-/** Whether a specifier names the reader, core or docs package, which `packageImports` rules. */
+/** Whether a specifier names the reader, core or an extension package, which `packageImports` rules. */
 const isWorkspacePackage = (specifier: string) =>
-  /^@tackup\/(?:reader|core|extension-docs)(?:\/|$)/.test(specifier);
+  /^@tackup\/(?:reader|core|extension-docs|extension-scripts)(?:\/|$)/.test(specifier);
 
 /** Root modules every layer may read; each is a leaf that imports at most `domain`. */
 const rootModules: ReadonlyArray<string> = ["release.ts", "version.ts"];
@@ -247,9 +260,14 @@ describe("CLI architecture boundaries", () => {
     expect(violations).toEqual([]);
   });
 
-  it("keeps the docs extension free of the core: it imports effect, the definitions, the reader and its own modules", () => {
-    const docsRoot = resolve(import.meta.dirname, "../../../packages/extension-docs/src");
-    const modules = sourceFiles(docsRoot).filter((path) => !path.endsWith(".test.ts"));
+  // An extension imports effect, the definitions, the reader's pure entries and its own modules,
+  // and the scripts extension the glob matcher its editor types read a tsconfig.json with.
+  it.each([
+    ["extension-docs", []],
+    ["extension-scripts", ["picomatch"]],
+  ])("keeps @tackup/%s free of the core", (workspace, allowed: ReadonlyArray<string>) => {
+    const root = resolve(import.meta.dirname, `../../../packages/${workspace}/src`);
+    const modules = sourceFiles(root).filter((path) => !path.endsWith(".test.ts"));
     const violations = modules.flatMap((path) =>
       importsOf(path)
         .filter(
@@ -258,10 +276,11 @@ describe("CLI architecture boundaries", () => {
             !specifier.startsWith("effect/") &&
             specifier !== "@tackup/definitions" &&
             !specifier.startsWith("@tackup/reader/") &&
+            !allowed.includes(specifier) &&
             !specifier.startsWith("./") &&
             !specifier.startsWith("../"),
         )
-        .map((specifier) => `${relative(docsRoot, path)} -> ${specifier}`),
+        .map((specifier) => `${relative(root, path)} -> ${specifier}`),
     );
 
     expect(modules.length).toBeGreaterThan(0);

@@ -89,6 +89,7 @@ const codeCorpus = [
   "apps/cli/src",
   "packages/definitions/src",
   "packages/extension-docs/src",
+  "packages/extension-scripts/src",
   "packages/reader/src",
 ]
   .flatMap((directory) => filesUnder(join(repository, directory), ".ts"))

@@ -1,4 +1,4 @@
-import { historyListOutcome, scriptRunOutcome } from "../routes/script.ts";
+import { historyListOutcome, scriptRunOutcome } from "@tackup/extension-scripts/commands";
 import { docsSearchOutcome } from "@tackup/extension-docs/commands";
 import { docsSearch, scriptHistoryList, scriptRun } from "@tackup/definitions";
 import { outcomeBuildersOf } from "../envelope/outcomes.ts";

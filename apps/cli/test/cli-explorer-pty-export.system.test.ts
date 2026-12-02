@@ -28,6 +28,8 @@ it("passes the explorer PTY system test from an export with no .git", (context) 
     "packages/definitions/src",
     "packages/extension-docs/package.json",
     "packages/extension-docs/src",
+    "packages/extension-scripts/package.json",
+    "packages/extension-scripts/src",
     "packages/reader/package.json",
     "packages/reader/src",
   ])

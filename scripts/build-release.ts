@@ -79,6 +79,7 @@ for (const path of [
   "packages/core/src",
   "packages/definitions/src",
   "packages/extension-docs/src",
+  "packages/extension-scripts/src",
   "apps/cli/src/builtins",
 ])
   await copy(path, path === "apps/cli/src/builtins" ? "builtins" : path);

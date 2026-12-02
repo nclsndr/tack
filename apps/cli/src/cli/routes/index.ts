@@ -17,12 +17,12 @@ import type { AnySpec } from "@tackup/definitions";
 import { fromExtension, type RoutesFor, routesOf, viewsOf } from "./route.ts";
 import { viewKit } from "../human/view-kit.ts";
 import type { HumanViews } from "../human/human-view.ts";
-import { scriptCommands } from "./script.ts";
+import { scriptCommands } from "@tackup/extension-scripts/commands";
 import { sourceCommands } from "./sources.ts";
 import { stateCommands } from "./state.ts";
 import { statusCommand } from "./status.ts";
 import { syncCommand } from "./sync.ts";
-import { typesCommand } from "./types.ts";
+import { typesCommand } from "@tackup/extension-scripts/types-command";
 import { upgradeCommands } from "./upgrade.ts";
 
 export { PublicExit, type Route } from "./route.ts";

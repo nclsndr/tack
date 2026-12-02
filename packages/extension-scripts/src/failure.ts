@@ -1,7 +1,7 @@
 import { ExtensionFailure, type HostError } from "@tackup/definitions";
 import { Effect, Predicate } from "effect";
-import type { HistoryNotFoundError } from "../../features/execution/execution.ts";
-import type { ExecutionError } from "../../services/execution-platform.ts";
+import type { HistoryNotFoundError } from "./execution.ts";
+import type { ExecutionError } from "./services/execution-platform.ts";
 
 /** Every failure of its own a script command can end with. */
 type ScriptRunError = ExecutionError | HistoryNotFoundError;

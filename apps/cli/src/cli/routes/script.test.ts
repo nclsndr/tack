@@ -7,7 +7,7 @@ import {
   ExecutionWorker,
   RunHistory,
   type WorkerRequest,
-} from "../../services/execution-platform.ts";
+} from "@tackup/extension-scripts/services/execution-platform";
 import { makeRunCancellation } from "../../platform/execution/execution-platform.ts";
 import { initializeState } from "../../services/state-store.ts";
 import { registerSource } from "../../features/sources/source.ts";

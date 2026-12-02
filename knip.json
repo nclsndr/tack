@@ -27,6 +27,9 @@
       "entry": ["src/**/*.test.ts"],
       "project": ["src/**/*.ts"]
     },
+    "packages/extension-scripts": {
+      "project": ["src/**/*.ts"]
+    },
     "packages/core": {
       "entry": ["test/**/*.ts"],
       "project": ["src/**/*.ts", "test/**/*.ts"]

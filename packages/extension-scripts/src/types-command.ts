@@ -8,12 +8,8 @@ import {
   type TypesPlan,
   type ViewKit,
 } from "@tackup/definitions";
-import {
-  TypesTargetError,
-  typesStubName,
-  writeTypes,
-} from "../../features/execution/script-types.ts";
-import { typesViews } from "../human/types-view.ts";
+import { TypesTargetError, typesStubName, writeTypes } from "./script-types.ts";
+import { typesViews } from "./views/types-view.ts";
 
 /** Pairs the `types` spec with its implementation, for the core as the scripts extension's host. */
 const implement = implementFor<ExtensionHost<ScriptsHost | FileSystem.FileSystem | Path.Path>>();

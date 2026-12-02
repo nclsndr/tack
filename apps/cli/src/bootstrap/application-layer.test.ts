@@ -3,7 +3,7 @@ import { Effect } from "effect";
 import { TerminalContext } from "../cli/human/terminal-context.ts";
 import { Source } from "../features/sources/source.ts";
 import { Destination } from "../services/destination.ts";
-import { ExecutionWorker, RunHistory } from "../services/execution-platform.ts";
+import { ExecutionWorker, RunHistory } from "@tackup/extension-scripts/services/execution-platform";
 import { Git } from "../services/git.ts";
 import { ImportRemote } from "../services/import-remote.ts";
 import { Reader } from "@tackup/extension-docs/services/reader";

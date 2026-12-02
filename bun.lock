@@ -30,6 +30,7 @@
         "@tackup/core": "workspace:*",
         "@tackup/definitions": "workspace:*",
         "@tackup/extension-docs": "workspace:*",
+        "@tackup/extension-scripts": "workspace:*",
         "@tackup/reader": "workspace:*",
         "effect": "catalog:",
         "parse5": "7.3.0",
@@ -93,6 +94,19 @@
         "@tackup/definitions": "workspace:*",
         "@tackup/reader": "workspace:*",
         "effect": "catalog:",
+      },
+    },
+    "packages/extension-scripts": {
+      "name": "@tackup/extension-scripts",
+      "version": "0.1.0",
+      "dependencies": {
+        "@tackup/definitions": "workspace:*",
+        "@tackup/reader": "workspace:*",
+        "effect": "catalog:",
+        "picomatch": "4.0.7",
+      },
+      "devDependencies": {
+        "@types/picomatch": "4.0.2",
       },
     },
     "packages/harness": {
@@ -552,6 +566,8 @@
     "@tackup/evals": ["@tackup/evals@workspace:evals"],
 
     "@tackup/extension-docs": ["@tackup/extension-docs@workspace:packages/extension-docs"],
+
+    "@tackup/extension-scripts": ["@tackup/extension-scripts@workspace:packages/extension-scripts"],
 
     "@tackup/harness": ["@tackup/harness@workspace:packages/harness"],
 

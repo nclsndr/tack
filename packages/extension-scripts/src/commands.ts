@@ -6,7 +6,7 @@ import {
   listScriptHistory,
   runOperatorScript,
   showScriptHistory,
-} from "../../features/execution/execution.ts";
+} from "./execution.ts";
 import {
   type ExtensionHost,
   type HistoryList,
@@ -28,11 +28,11 @@ import {
   ExecutionError,
   type ExecutionWorker,
   type RunHistory,
-} from "../../services/execution-platform.ts";
-import { historyViews } from "../human/run-history.ts";
-import { scriptRunViews } from "../human/run-script.ts";
-import { scriptShowViews } from "../human/script-show.ts";
-import { withScriptFailures } from "./script-failure.ts";
+} from "./services/execution-platform.ts";
+import { historyViews } from "./views/history-views.ts";
+import { scriptRunViews } from "./views/run-views.ts";
+import { scriptShowViews } from "./views/show-view.ts";
+import { withScriptFailures } from "./failure.ts";
 
 /** The services a script command uses, which the core provides. */
 type ScriptServices =

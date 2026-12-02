@@ -7,6 +7,7 @@ COPY apps/cli/package.json apps/cli/package.json
 COPY packages/core/package.json packages/core/package.json
 COPY packages/definitions/package.json packages/definitions/package.json
 COPY packages/extension-docs/package.json packages/extension-docs/package.json
+COPY packages/extension-scripts/package.json packages/extension-scripts/package.json
 COPY packages/reader/package.json packages/reader/package.json
 COPY scripts/package.json scripts/package.json
 RUN bun install --frozen-lockfile
@@ -14,6 +15,7 @@ COPY apps/cli/src apps/cli/src
 COPY packages/core/src packages/core/src
 COPY packages/definitions/src packages/definitions/src
 COPY packages/extension-docs/src packages/extension-docs/src
+COPY packages/extension-scripts/src packages/extension-scripts/src
 COPY packages/reader/src packages/reader/src
 COPY scripts/build-release.ts scripts/build-release.ts
 COPY scripts/build-recipe.ts scripts/build-recipe.ts

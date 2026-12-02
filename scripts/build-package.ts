@@ -12,7 +12,7 @@ import {
 } from "./build-recipe.ts";
 import { publishedPackageName as packageName } from "../apps/cli/src/domain/self/published-name.ts";
 import { scriptApiDeclarations } from "../apps/cli/src/domain/execution/script-api-declarations.ts";
-import { typesStub } from "../apps/cli/src/features/execution/script-types.ts";
+import { typesStub } from "../packages/extension-scripts/src/script-types.ts";
 import { extensionManifests } from "../packages/definitions/src/extensions.ts";
 
 /** The docs extension's payload package, as its manifest names it. */
@@ -155,6 +155,7 @@ const cliWorkspaces = [
   "packages/core",
   "packages/definitions",
   "packages/extension-docs",
+  "packages/extension-scripts",
 ];
 
 const cli = join(output, "cli");

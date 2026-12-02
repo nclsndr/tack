@@ -6,7 +6,7 @@ import {
   executionFailureOutcome,
   ExecutionWorker,
   RunHistory,
-} from "../../services/execution-platform.ts";
+} from "./services/execution-platform.ts";
 import {
   compareCodeUnits,
   ScriptsHost,
@@ -188,7 +188,7 @@ const declaredScript = Effect.fnUntraced(function* (
 const runWithCancellation = Effect.fnUntraced(function* (
   state: StateHandle,
   request: OperatorRunRequest,
-  cancellation: import("../../services/execution-platform.ts").RunCancellation,
+  cancellation: import("./services/execution-platform.ts").RunCancellation,
 ) {
   const platform = yield* ExecutionWorker;
   const history = yield* RunHistory;

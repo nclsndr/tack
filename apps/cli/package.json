@@ -26,6 +26,7 @@
     "@tackup/core": "workspace:*",
     "@tackup/definitions": "workspace:*",
     "@tackup/extension-docs": "workspace:*",
+    "@tackup/extension-scripts": "workspace:*",
     "@tackup/reader": "workspace:*",
     "effect": "catalog:",
     "parse5": "7.3.0",

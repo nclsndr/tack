@@ -1,11 +1,15 @@
 import { mutateStateFixture, stateOptionsAt } from "#test/support/state-fixture.ts";
-import { historyDirectory } from "../../domain/execution/history-location.ts";
+import { historyDirectory } from "../src/domain/execution/history-location.ts";
 import { Effect, FileSystem, Path } from "effect";
 import { expect, it } from "@effect/vitest";
 import { TestClock } from "effect/testing";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
-import { ExecutionError, ExecutionWorker, RunHistory } from "../../services/execution-platform.ts";
-import { ExecutionPlatformLive } from "../../platform/execution/execution-platform.ts";
+import {
+  ExecutionError,
+  ExecutionWorker,
+  RunHistory,
+} from "@tackup/extension-scripts/services/execution-platform";
+import { ExecutionPlatformLive } from "../src/platform/execution/execution-platform.ts";
 import {
   initializeState,
   StateStore,
@@ -13,8 +17,8 @@ import {
   StateFormatUnsupportedError,
   StateNotInitializedError,
   type StateOptions,
-} from "../../services/state-store.ts";
-import { registerSource } from "../sources/source.ts";
+} from "../src/services/state-store.ts";
+import { registerSource } from "../src/features/sources/source.ts";
 import {
   describeScript,
   runOperatorScript,
@@ -22,9 +26,12 @@ import {
   showScriptHistory,
   clearScriptHistory,
   HistoryNotFoundError,
-} from "./execution.ts";
+} from "@tackup/extension-scripts/execution";
 import type { HistoryRecord, OperatorRunRequest, OperatorRunResult } from "@tackup/definitions";
-import type { RunCancellation, WorkerRequest } from "../../services/execution-platform.ts";
+import type {
+  RunCancellation,
+  WorkerRequest,
+} from "@tackup/extension-scripts/services/execution-platform";
 
 const request: OperatorRunRequest = {
   address: {

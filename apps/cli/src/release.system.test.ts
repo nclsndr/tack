@@ -74,6 +74,8 @@ it("builds a movable release from a clean export and runs its complete flow", as
     "packages/definitions/src",
     "packages/extension-docs/package.json",
     "packages/extension-docs/src",
+    "packages/extension-scripts/package.json",
+    "packages/extension-scripts/src",
     "packages/reader/package.json",
     "packages/reader/src",
   ]) {

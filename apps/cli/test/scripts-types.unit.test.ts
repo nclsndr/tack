@@ -1,15 +1,15 @@
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
-import { emitScriptApiDeclarations } from "../../../../../scripts/script-api-declarations.ts";
-import { scriptApiDeclarations } from "../../domain/execution/script-api-declarations.ts";
+import { emitScriptApiDeclarations } from "../../../scripts/script-api-declarations.ts";
+import { scriptApiDeclarations } from "../src/domain/execution/script-api-declarations.ts";
 import {
   generatedTsconfig,
   TypesTargetError,
   tsconfigCovers,
   typesStub,
   writeTypes,
-} from "./script-types.ts";
+} from "@tackup/extension-scripts/script-types";
 
 /** The script API a Tack of `version` gives scripts. */
 const apiAt = (version: string) => ({

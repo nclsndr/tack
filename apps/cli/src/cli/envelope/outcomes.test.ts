@@ -6,7 +6,7 @@ import { Cause, Exit } from "effect";
 import { emptyState, type State } from "../../domain/state/state-schema.ts";
 import type { LinkRecord } from "../../domain/links/link-record-schema.ts";
 import type { SelectionEcho } from "../../features/projects/project.ts";
-import { ExecutionError } from "../../services/execution-platform.ts";
+import { ExecutionError } from "@tackup/extension-scripts/services/execution-platform";
 import { errorRegistry, outcomeForError, type HostFailure } from "./errors.ts";
 import {
   appliedAs,

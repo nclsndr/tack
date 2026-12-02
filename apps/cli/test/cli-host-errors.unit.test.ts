@@ -16,7 +16,7 @@ import {
   ChoiceUserLinkedError,
 } from "../src/features/choices/choice.ts";
 import { DocsError } from "@tackup/extension-docs/docs-error";
-import { HistoryNotFoundError } from "../src/features/execution/execution.ts";
+import { HistoryNotFoundError } from "@tackup/extension-scripts/execution";
 import { ImportError } from "../src/features/imports/import-error.ts";
 import { ResourceReferenceError } from "../src/features/sources/resource-reference.ts";
 import { AdapterDisablementValidationError } from "../src/features/removal/adapter-disablement.ts";
@@ -48,7 +48,7 @@ import {
 import { SourceRemovalError } from "../src/features/removal/source-removal.ts";
 import { SourceReferenceError } from "../src/features/sources/source-reference.ts";
 import { SourceAddRequestError } from "../src/features/sources/source-scaffold.ts";
-import { ExecutionError } from "../src/services/execution-platform.ts";
+import { ExecutionError } from "@tackup/extension-scripts/services/execution-platform";
 import { GitCommandError, GitOutputParseError } from "../src/services/git.ts";
 import { ImportFetchError } from "../src/services/import-remote.ts";
 import { ReaderEngineStartError } from "@tackup/definitions";

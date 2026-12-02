@@ -7,7 +7,7 @@ import {
   executionError,
   RunHistory,
   type RunCancellation,
-} from "../../services/execution-platform.ts";
+} from "@tackup/extension-scripts/services/execution-platform";
 import {
   createPendingHistory,
   finishHistory,
