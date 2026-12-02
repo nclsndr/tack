@@ -196,36 +196,89 @@ it("removes its skills and nothing else on a machine that never synced", async (
   expect(existsSync(link("tack-user-sources"))).toBe(false);
 });
 
-it.each([
-  ["follows no link", (home: string) => home],
-  [
-    "follows a symbolic link",
-    (home: string) => {
-      symlinkSync(home, `${home}-link`);
-      return `${home}-link`;
-    },
-  ],
-])("unlinks its skills under a fixed user profile when HOME %s", async (_, homeOf) => {
-  const { addSkill, link, runIn, home: real } = await builtinWorld("in-process");
-  const home = homeOf(real);
+/**
+ * A home with a fixed user profile of the skill `member`, and what links it: a run of `tack` with
+ * the home spelled as `linked` says, and the link of a skill in that spelling.
+ */
+const profiledHome = async (
+  linked: boolean,
+  member: string,
+  before: ReadonlyArray<ReadonlyArray<string>>,
+) => {
+  const { addSkill, runIn, home: real } = await builtinWorld("in-process");
+  const home = linked ? `${real}-link` : real;
+  if (linked) symlinkSync(real, home);
   // A user profile takes a state directory inside the home it applies to.
-  const run = (args: ReadonlyArray<string>) => runIn({ home, state: join(home, "state") }, args);
-  const source = addSkill("review");
+  const run = (args: ReadonlyArray<string>, exitCode = 0) =>
+    runIn({ home, state: join(home, "state") }, args, exitCode);
+  const source = addSkill(member);
   appendFileSync(join(source, "tack.yaml"), "profiles:\n  - name: team\n    path: team.yaml\n");
-  writeFileSync(join(source, "team.yaml"), "version: 1\nname: team\nmembers: [review]\n");
+  writeFileSync(join(source, "team.yaml"), `version: 1\nname: team\nmembers: [${member}]\n`);
   await run(["state", "init"]);
   await run(["adapter", "enable", "claude", "--apply"]);
   await run(["source", "add", source, "--apply"]);
-  await run(["extension", "enable", "docs"]);
+  for (const args of before) await run(args);
   await run(["profile", "apply", "source:team", "--user", "--target-home", home, "--apply"]);
-  const disabled = await run(["extension", "disable", "docs"]);
-  expect(disabled.applied).toMatchObject({
-    changed: ["docs"],
-    unlinked: docsSkills.map((name) => link(name, ".claude").replace(real, home)),
-  });
-  for (const name of docsSkills) expect(existsSync(link(name, ".claude")), name).toBe(false);
-  expect(existsSync(link("review", ".claude"))).toBe(true);
-});
+  return { run, link: (name: string) => join(home, ".claude", "skills", name) };
+};
+
+const switched = [
+  { id: "docs", skills: docsSkills },
+  { id: "scripts", skills: ["author-tack-scripts"] },
+];
+
+it.each(
+  switched.flatMap(({ id, skills }) =>
+    [false, true].map((linked) => ({ id, skills, linked, home: linked ? "linked" : "real" })),
+  ),
+)(
+  "links and unlinks the skills of $id under a fixed user profile in a $home home",
+  async ({ id, skills, linked }) => {
+    const { run, link } = await profiledHome(linked, "review", [["extension", "enable", id]]);
+    const paths = skills.map(link);
+    // A core skill stays the profile's rule: no switch brings a removed one back.
+    rmSync(link("use-tack"));
+    const disable = ["extension", "disable", id];
+    expect((await run(disable)).applied).toMatchObject({ changed: [id], unlinked: paths });
+    for (const path of paths) expect(existsSync(path), path).toBe(false);
+
+    const enable = ["extension", "enable", id];
+    expect((await run(enable)).applied).toMatchObject({ changed: [id], linked: paths });
+    expect((await run(enable)).applied).not.toHaveProperty("linked");
+    await run(["sync", "--user", "--apply"]);
+    for (const path of paths) expect(existsSync(path), path).toBe(true);
+
+    expect((await run(disable)).applied).toMatchObject({ changed: [id], unlinked: paths });
+    for (const path of paths) expect(existsSync(path), path).toBe(false);
+    expect(existsSync(link("review"))).toBe(true);
+    expect(existsSync(link("use-tack"))).toBe(false);
+  },
+);
+
+it.each(switched)(
+  "links the skills of $id first switched on under a fixed user profile",
+  async ({ id, skills }) => {
+    const { run, link } = await profiledHome(false, "review", []);
+    expect((await run(["extension", "enable", id])).applied).toMatchObject({
+      linked: skills.map(link),
+    });
+  },
+);
+
+it.each(switched)(
+  "leaves a fixed user profile's link where a skill of $id belongs",
+  async ({ id, skills: [name = ""] }) => {
+    const { run, link } = await profiledHome(false, name, []);
+    const target = realpathSync(link(name));
+    expect(await run(["extension", "enable", id], 1)).toMatchObject({
+      applied: { changed: [id] },
+      diagnostics: [{ code: "extension-skill-not-linked", details: { path: link(name) } }],
+    });
+    expect(realpathSync(link(name))).toBe(target);
+    expect((await run(["extension", "disable", id])).applied).toMatchObject({ changed: [id] });
+    expect(realpathSync(link(name))).toBe(target);
+  },
+);
 
 it("stays on when a skill cannot be unlinked, and unlinks it when run again", async () => {
   const { home, run, link } = await builtinWorld("in-process");

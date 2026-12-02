@@ -3,7 +3,7 @@ import { Array as Arr, Effect, FileSystem, Option, Predicate } from "effect";
 import { agentAdapterDescriptor } from "../../domain/agents/agent-adapter.ts";
 import { compareCodeUnits } from "../../domain/identity/ordering.ts";
 import { managedLinksOf } from "../../domain/links/link-record-schema.ts";
-import { managedLinkTargetIdentity } from "../../domain/links/managed-link-schema.ts";
+import type { ManagedLinkTarget } from "../../domain/links/managed-link-schema.ts";
 import { managedMountsOf, ownerOf } from "../../domain/links/mount-schema.ts";
 import type { ReconciliationActionOutcome } from "../../domain/reconciliation/reconciliation-application-schema.ts";
 import type {
@@ -12,7 +12,11 @@ import type {
   ReconciliationPlan,
 } from "../../domain/reconciliation/reconciliation-schema.ts";
 import type { Selector } from "../../domain/projects/project-schema.ts";
-import type { LinkableAddress } from "../../domain/sources/catalog-schema.ts";
+import { profileApplicationFor } from "../../domain/profiles/profile-application.ts";
+import {
+  catalogLinkableEntries,
+  type LinkableAddress,
+} from "../../domain/sources/catalog-schema.ts";
 import type { StateCheckpointWriter, StateOptions } from "../../services/state-store.ts";
 import {
   enabledExtensionsOf,
@@ -20,6 +24,8 @@ import {
   switchedState,
   type ExtensionChange,
 } from "../extensions/extensions.ts";
+import { linkTargetsOf, selectTargets } from "../projects/project.ts";
+import { resolveEffectiveAdapters } from "../reconciliation/agent.ts";
 import { runPreparedBatch } from "../links/link-engine.ts";
 import {
   applyReconciliationUnits,
@@ -90,47 +96,68 @@ const onlySources = (plan: ReconciliationPlan, sources: BuiltinSources): Reconci
 };
 
 /**
- * The removal of some built-in sources' links recorded for the same home under another spelling. A
- * fixed user profile targets the real path of the home, while a link made before it keeps the path
- * as it was given, which a plan of the user target then does not cover.
+ * The plan of exactly some built-in sources' skills for the user, whatever a fixed user profile
+ * holds. Only their own links are evidence, so any other link at their place is left and reported.
+ * It targets the home as their links spell it, because a profile applied since then targets the real
+ * path of the home, or else as this run spells it.
  */
-const planOtherSpellings = Effect.fnUntraced(function* (
-  { state }: CommandSnapshot,
-  planned: ReadonlyArray<PreparedReconciliation>,
+const planBuiltinSkills = Effect.fnUntraced(function* (
+  stateOptions: StateOptions,
+  cwd: string,
+  { state, catalog }: CommandSnapshot,
   sources: BuiltinSources,
 ) {
   const fs = yield* FileSystem.FileSystem;
-  // A home that is gone is the same as none.
-  const realHome = (home: string) => Effect.option(fs.realPath(home));
-  const covered = planned.flatMap(({ plan }) => plan.units.map(({ target }) => target));
-  const selected = planned.flatMap(({ selection }) => selection.targets);
-  const homes = new Set(
-    Arr.getSomes(yield* Effect.forEach(selected, ({ canonicalPath }) => realHome(canonicalPath))),
+  const own = managedLinksOf(state.data.links).filter(
+    ({ address, target }) => target._tag === "user" && sources.has(address.sourceRegistrationId),
   );
-  const identities = new Set(covered.map(managedLinkTargetIdentity));
-  const links = yield* Effect.filter(managedLinksOf(state.data.links), ({ address, target }) =>
-    target._tag === "user" &&
-    sources.has(address.sourceRegistrationId) &&
-    identities.has(managedLinkTargetIdentity(target)) === false
-      ? Effect.map(
-          realHome(target.canonicalPath),
-          Option.exists((home) => homes.has(home)),
-        )
-      : Effect.succeed(false),
+  // Without its profile, the state selects the home as this run spells it.
+  const profileFree = { ...state, data: { ...state.data, profileApplications: [] } };
+  const selected = linkTargetsOf(
+    yield* selectTargets(profileFree, stateOptions, { cwd, selector: { _tag: "user" } }),
+  );
+  // A home that is gone is the same as none.
+  const realHomes = (targets: ReadonlyArray<ManagedLinkTarget>) =>
+    Effect.forEach(targets, ({ canonicalPath }) => Effect.option(fs.realPath(canonicalPath)));
+  const homes = new Set(Arr.getSomes(yield* realHomes(selected)));
+  const real = yield* realHomes(own.map(({ target }) => target));
+  const recorded = own.flatMap(({ target }, index) =>
+    Option.exists(real[index] ?? Option.none(), (home) => homes.has(home)) ? [target] : [],
+  );
+  const entries = catalogLinkableEntries(yield* catalog).filter((entry) =>
+    sources.has(entry.sourceRegistrationId),
   );
   return yield* planReconciliation({
-    adapters: links.map(({ adapter }) => agentAdapterDescriptor(adapter)),
-    catalogEntries: [],
-    managedLinks: links,
+    adapters: (yield* resolveEffectiveAdapters(state.data.enabledAdapters)).map(
+      agentAdapterDescriptor,
+    ),
+    catalogEntries: entries,
+    managedLinks: own,
     namespaces: [
       {
         namespace: { _tag: "user" },
         resolution: { groups: [], optionalSkips: [], requestBlockers: [] },
-        targets: links.map(({ target }) => target),
+        generated: entries,
+        targets: recorded.length === 0 ? selected : recorded,
       },
     ],
   });
 });
+
+/**
+ * What a switch does to the user's links of some built-in sources: what the user sync plans for
+ * them, or under a fixed user profile, whose inventory never holds them, their own plan.
+ */
+const planSwitch = (
+  stateOptions: StateOptions,
+  cwd: string,
+  snapshot: CommandSnapshot,
+  user: SyncPlan,
+  sources: BuiltinSources,
+) =>
+  profileApplicationFor(snapshot.state, { _tag: "user" }) === undefined
+    ? Effect.succeed(linksOf(user).map(({ plan }) => plan))
+    : planBuiltinSkills(stateOptions, cwd, snapshot, sources).pipe(Effect.map((plan) => [plan]));
 
 /** Why one planned action did not happen; nothing for one that did. */
 const failureOf = (outcome: ReconciliationActionOutcome) => {
@@ -274,22 +301,12 @@ export const switchExtensionsOn = Effect.fn("switches.switchExtensionsOn")(funct
         const change = yield* writer.checkpoint((state) =>
           Effect.succeed(switchedState(state, extensions, true)),
         );
-        const after = yield* planAll(
-          stateOptions,
-          cwd,
-          yield* makeCommandSnapshot(writer.current(), snapshot),
-        );
+        const onSnapshot = yield* makeCommandSnapshot(writer.current(), snapshot);
+        const after = yield* planAll(stateOptions, cwd, onSnapshot);
         const projects = change.changed.length > 0 ? yield* settleTargets(before, after) : [];
-        const prepared = linksOf(after.user);
-        const { linked, failures } = yield* applySources(
-          writer,
-          prepared.map(({ plan }) => plan),
-          sources,
-        );
-        const missing = [
-          ...prepared.flatMap(({ plan }) => obstaclesOf(plan, sources)),
-          ...failures,
-        ];
+        const plans = yield* planSwitch(stateOptions, cwd, onSnapshot, after.user, sources);
+        const { linked, failures } = yield* applySources(writer, plans, sources);
+        const missing = [...plans.flatMap((plan) => obstaclesOf(plan, sources)), ...failures];
         return {
           ...change,
           ...(linked.length === 0 ? {} : { linked }),
@@ -320,13 +337,9 @@ export const switchExtensionsOff = Effect.fn("switches.switchExtensionsOff")(fun
         const before = yield* planAll(stateOptions, cwd, snapshot);
         const after = yield* planAll(stateOptions, cwd, offSnapshot);
         const sources = builtinSourcesOf(extensions);
-        const prepared = linksOf(after.user);
         const { unlinked, failures } = yield* applySources(
           writer,
-          [
-            ...prepared.map(({ plan }) => plan),
-            yield* planOtherSpellings(snapshot, prepared, sources),
-          ],
+          yield* planSwitch(stateOptions, cwd, offSnapshot, after.user, sources),
           sources,
         );
         const kept = managedMountsOf(writer.current().data.links)
