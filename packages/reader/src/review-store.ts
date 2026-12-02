@@ -4,7 +4,7 @@
  * the batch as one JSON file that the page's agent receives with `tack docs review wait`.
  */
 import { randomBytes } from "node:crypto";
-import { mkdir, readdir, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { type ReviewBatch, ReviewQuoteSchema } from "@tackup/definitions";
 import { Result, Schema } from "effect";
@@ -56,14 +56,11 @@ const decodeRequest = Schema.decodeUnknownResult(ReviewRequestSchema, { errors: 
 const receivedDays = 30;
 
 /** A sortable, unique batch id: the time it was sent, to the second, then six random hex digits. */
-const batchId = (now: Date) => `${stamp(now)}-${randomBytes(3).toString("hex")}`;
-
-/** A time as the start of a batch id, so ids compare in time order. */
-const stamp = (time: Date) =>
-  time
+const batchId = (now: Date) =>
+  `${now
     .toISOString()
     .replace(/[-:]/g, "")
-    .replace(/\.\d+Z$/, "Z");
+    .replace(/\.\d+Z$/, "Z")}-${randomBytes(3).toString("hex")}`;
 
 /** `text` with every run of blank space folded to one space. */
 const folded = (text: string) => text.replace(/\s+/g, " ").trim();
@@ -173,15 +170,21 @@ async function writeWhole(path: string, contents: string) {
   await rename(partial, path);
 }
 
-/** Removes the batches an agent received more than `receivedDays` ago. */
+/**
+ * Removes the batches an agent received more than `receivedDays` ago. Receiving a batch stamps its
+ * file, so its age counts from then and not from when it was sent.
+ */
 async function pruneReceived(directory: string, now: Date) {
   const received = join(directory, "received");
-  const cutoff = stamp(new Date(now.getTime() - receivedDays * 86_400_000));
+  const cutoff = now.getTime() - receivedDays * 86_400_000;
   const names = await readdir(received).catch(() => []);
   await Promise.all(
     names
-      .filter((name) => name.endsWith(".json") && name < cutoff)
-      .map((name) => rm(join(received, name), { force: true })),
+      .filter((name) => name.endsWith(".json"))
+      .map(async (name) => {
+        const path = join(received, name);
+        if ((await stat(path)).mtimeMs < cutoff) await rm(path, { force: true });
+      }),
   );
 }
 

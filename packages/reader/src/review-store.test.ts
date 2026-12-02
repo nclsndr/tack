@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ReviewBatchSchema } from "@tackup/definitions";
@@ -317,15 +317,23 @@ describe("saveReviewBatch", () => {
     expect(await readdir(directory)).toEqual([]);
   });
 
-  it("removes received batches older than 30 days, and keeps pending ones", async () => {
+  it("removes batches an agent received over 30 days ago, however old, and keeps pending ones", async () => {
     await mkdir(join(directory, "received"), { recursive: true });
     await mkdir(join(directory, "pending"), { recursive: true });
-    const old = "20261101T000000Z-aaaaaa.json";
-    const recent = "20261103T000000Z-bbbbbb.json";
-    for (const name of [old, recent]) await writeFile(join(directory, "received", name), "{}");
-    await writeFile(join(directory, "pending", old), "{}");
+    const long = "20261001T000000Z-aaaaaa.json";
+    const lately = "20261001T000000Z-bbbbbb.json";
+    const daysAgo = (days: number) => new Date(now.getTime() - days * 86_400_000);
+    for (const [name, received] of [
+      [long, daysAgo(31)],
+      [lately, daysAgo(29)],
+    ] as const) {
+      await writeFile(join(directory, "received", name), "{}");
+      await utimes(join(directory, "received", name), received, received);
+    }
+    await writeFile(join(directory, "pending", long), "{}");
+    await utimes(join(directory, "pending", long), daysAgo(31), daysAgo(31));
     await saveReviewBatch(directory, project, [page(original)], request({ note: "Hi" }), now);
-    expect(await readdir(join(directory, "received"))).toEqual([recent]);
-    expect(await readdir(join(directory, "pending"))).toContain(old);
+    expect(await readdir(join(directory, "received"))).toEqual([lately]);
+    expect(await readdir(join(directory, "pending"))).toContain(long);
   });
 });
