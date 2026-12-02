@@ -124,6 +124,23 @@ export const ReviewBatchSchema = Schema.Struct({
 /** One review batch, as the reader writes it and the agent receives it. */
 export type ReviewBatch = typeof ReviewBatchSchema.Type;
 
+/**
+ * What `tack docs review wait` hands its agent: the batch it received, or `timed-out` when none came
+ * before the deadline. A batch sent later is kept for the next wait.
+ */
+export const ReviewDeliverySchema = Schema.Struct({
+  kind: Schema.Literal("docs-review-delivery"),
+  status: Schema.Literals(["received", "timed-out"]).annotate({
+    description:
+      "`received` comes with the batch; `timed-out` has none, and waiting again loses nothing.",
+  }),
+  /** The project the wait was for. */
+  project: Schema.String,
+  /** The page the wait was for, as it was named; absent, any page of the project. */
+  page: Schema.optionalKey(Schema.String),
+  batch: Schema.optionalKey(ReviewBatchSchema),
+});
+
 /** What the reader engine reports once it saved a batch, so `tack docs serve` can say so. */
 export const ReviewSavedSchema = Schema.Struct({
   batch: Schema.String,

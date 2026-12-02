@@ -15,6 +15,7 @@ export type PayloadSlot = (typeof payloadSlots)[number];
  * `kind` literal of the schema that describes it.
  */
 export const stablePayloadKinds = [
+  "docs-review-delivery",
   "doctor-report",
   "skill-status",
   "sync-plan",

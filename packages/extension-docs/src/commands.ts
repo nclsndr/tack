@@ -1,4 +1,4 @@
-import { Effect, type FileSystem, type Path, type Scope, Stdio, Stream } from "effect";
+import { Effect, type FileSystem, Option, type Path, type Scope, Stdio, Stream } from "effect";
 import {
   attachDocs,
   configureDocs,
@@ -9,7 +9,7 @@ import {
 } from "./docs.ts";
 import { lookUpDocsIcons } from "./reader/icon-lookup.ts";
 import { holdReaderCache } from "./reader/reader-cache.ts";
-import { reviewDirectory } from "./reader/reviews.ts";
+import { reviewDirectory, waitForReview } from "./reader/reviews.ts";
 import { searchReader } from "./reader/search.ts";
 import { Reader } from "./services/reader.ts";
 import type { ReaderCorpus } from "./services/reader-corpus.ts";
@@ -20,6 +20,7 @@ import {
   DocsHost,
   docsIcons,
   docsList,
+  docsReviewWait,
   docsSearch,
   docsServe,
   docsTarget,
@@ -36,6 +37,7 @@ import {
 import { docsMutationViews } from "./views/mutation-views.ts";
 import { docsInspectionViews } from "./views/inspection-views.ts";
 import { docsIconsViews } from "./views/icons-view.ts";
+import { reviewViews } from "./views/review-views.ts";
 import { readerViews } from "./views/reader-views.ts";
 import { readerUnavailable, withDocsFailures } from "./failure.ts";
 
@@ -130,6 +132,8 @@ export const docsCommands = (kit: ViewKit) => {
   const { docsIconsView } = docsIconsViews(kit);
   const { readerSearchView, readerView, reviewSavedLine } = readerViews(kit);
 
+  const { docsReviewWaitView } = reviewViews(kit);
+
   /** `tack docs`: a project's attached docs. */
   const listCommand = implement(docsList, {
     run: (input, { stateOptions, outcome }) =>
@@ -205,7 +209,7 @@ export const docsCommands = (kit: ViewKit) => {
           });
           const stdio = yield* Stdio.Stdio;
           yield* session.reviews.pipe(
-            Stream.map(reviewSavedLine),
+            Stream.map((saved) => reviewSavedLine(saved, project.project.name)),
             Stream.run(stdio.stderr()),
             Effect.ignore,
             Effect.forkScoped,
@@ -249,6 +253,24 @@ export const docsCommands = (kit: ViewKit) => {
     view: docsTargetView,
   });
 
+  /** `tack docs review wait`: the next review a person sends, marked received. */
+  const reviewWaitCommand = implement(docsReviewWait, {
+    run: (input, { stateOptions, outcome }) =>
+      withDocsFailures(
+        waitForReview(stateOptions, input).pipe(
+          Effect.map(({ project, batch }) =>
+            outcome.applied({
+              status: Option.isSome(batch) ? "received" : "timed-out",
+              project,
+              ...(input.page === undefined ? {} : { page: input.page }),
+              ...(Option.isSome(batch) ? { batch: batch.value } : {}),
+            }),
+          ),
+        ),
+      ),
+    view: docsReviewWaitView,
+  });
+
   /** The `docs` group, in the order the group lists its subcommands. */
   return [
     listCommand,
@@ -259,5 +281,6 @@ export const docsCommands = (kit: ViewKit) => {
     serveCommand,
     configureCommand,
     targetCommand,
+    reviewWaitCommand,
   ] as const;
 };

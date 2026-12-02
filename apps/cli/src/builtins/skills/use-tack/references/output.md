@@ -6,7 +6,7 @@ Replace uppercase arguments with values obtained from inspection. Examples use t
 
 ## JSON output
 
-Use the text view by default. Add `--json` after `tack` when you need exact state fields (selection, link state, plan actions) or the task asks for a structured answer. It prints the version 1 envelope: `status`, `classification`, `diagnostics`, `next` (the commands the text view lists), `plan`, `applied` and `result`. Only `status`, `sync`, `init`, `doctor`, `upgrade` (with `upgrade status`) and `--version` carry a stable payload (`--version` is the fixed `kind: "version"` object). Every other command, including `import`, prints JSON with no schema: never script against its shape. In `status --json`, a healthy link has `_tag: "matching"`; every other `_tag` needs attention, and `expected-absent` means a link is expected and missing. `--format` is gone and `TACK_FORMAT` has no effect.
+Use the text view by default. Add `--json` after `tack` when you need exact state fields (selection, link state, plan actions) or the task asks for a structured answer. It prints the version 1 envelope: `status`, `classification`, `diagnostics`, `next` (the commands the text view lists), `plan`, `applied` and `result`. Only `status`, `sync`, `init`, `doctor`, `upgrade` (with `upgrade status`) and `--version` carry a stable payload (`--version` is the fixed `kind: "version"` object), and so does a docs command its own skill names. Every other command, including `import`, prints JSON with no schema: never script against its shape. In `status --json`, a healthy link has `_tag: "matching"`; every other `_tag` needs attention, and `expected-absent` means a link is expected and missing. `--format` is gone and `TACK_FORMAT` has no effect.
 
 ## Exit codes and internal errors
 

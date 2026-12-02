@@ -24,9 +24,9 @@ import {
 } from "./command-payloads.ts";
 
 /**
- * The payload kind filling a response slot. Only `status`, `sync`, `doctor` and `upgrade` (with
- * `upgrade status`) carry a typed, schema-backed payload. Every other command's payload is `json`:
- * it prints JSON under `--json`, with no schema and no stability promise.
+ * The payload kind filling a response slot. A stable command carries a typed, schema-backed
+ * payload. Every other command's payload is `json`: it prints JSON under `--json`, with no schema
+ * and no stability promise.
  */
 const PayloadKindSchema = Schema.Literals([...stablePayloadKinds, "json"] as const);
 

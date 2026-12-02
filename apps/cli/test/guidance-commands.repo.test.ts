@@ -121,7 +121,15 @@ it("keeps the stable JSON paragraph in step with the commands that publish paylo
     )
     .map((contract) => contract.commandPath.join(" "))
     .toSorted();
-  expect(stable).toEqual(["doctor", "init", "status", "sync", "upgrade", "upgrade status"]);
+  expect(stable).toEqual([
+    "docs review wait",
+    "doctor",
+    "init",
+    "status",
+    "sync",
+    "upgrade",
+    "upgrade status",
+  ]);
   for (const file of ["apps/cli/src/builtins/skills/use-tack/SKILL.md"]) {
     const text = read(file);
     for (const name of ["status", "sync", "init", "doctor", "upgrade", "--version"])

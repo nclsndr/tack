@@ -170,6 +170,12 @@ const docsRows: Rows = [
     { _tag: "docs-target", cwd: "/work", resource: { reference: `${source}:handbook` } },
   ],
   [["docs", "icons", "database"], { _tag: "docs-icons", word: "database" }],
+  [["docs", "review", "wait"], { _tag: "docs-review-wait" }],
+  [
+    ["docs", "--project", "demo", "review", "wait", "--page", "plan.mdx", "--timeout", "540"],
+    { _tag: "docs-review-wait", projectName: "demo", page: "plan.mdx", timeoutSeconds: 540 },
+  ],
+  [["docs", "review", "wait", "--cwd", "/work"], { _tag: "docs-review-wait", cwd: "/work" }],
 ];
 
 const syncRows: Rows = [
@@ -961,6 +967,7 @@ const refusals: ReadonlyArray<readonly [ReadonlyArray<string>, string, string]> 
   [["docs", "search", "query", "--config", "reader.json"], "invalid-flag", "docs search"],
   [["docs", "serve", "--open", "--no-open"], "invalid-flag", "docs serve"],
   [["docs", "serve", "--port", "65536"], "invalid-flag", "docs serve"],
+  [["docs", "review", "wait", "--timeout", "0"], "invalid-flag", "docs review wait"],
   [["docs", "serve", "--port", "-1"], "invalid-flag", "docs serve"],
   [["docs", "serve", "--port", "1.5"], "invalid-flag", "docs serve"],
   [["docs", "serve", "--port", "abc"], "invalid-flag", "docs serve"],
@@ -1352,6 +1359,7 @@ it.effect("keeps every public command path in agreement with the declared comman
       "docs-serve": [],
       "docs-search": ["query"],
       "docs-icons": ["database"],
+      "docs-review-wait": [],
       doctor: [],
       explore: [],
       "script-run": ["report"],

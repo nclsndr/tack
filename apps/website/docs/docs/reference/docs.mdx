@@ -99,10 +99,10 @@ terminal stops the reader without another envelope and exits with code `130`. An
 reports on standard error and exits with code `1`.
 
 The reader saves each review it is sent as one review batch, a JSON file under
-`extensions/docs/reviews/<project>/pending/` in the state directory, private to this machine, and
-the command writes `Review <id> saved for <page>: <n> comments, <n> answers.` on standard error. A
-batch moves to `received/` once an agent receives it, and one received over 30 days ago is removed
-when the next review of the project is saved. Nothing is written into the docs source.
+`extensions/docs/reviews/<project>/pending/` in the state directory, private to this machine, and the command
+writes one line on standard error that names the batch, the page and the command that receives it.
+[Receive a review](#receive-a-review) says how an agent gets it. Nothing is written into the docs
+source.
 
 Saved edits in every source folder reload the open page, including resources that are broken.
 Inline settings, linked YAML files and their edits reload without a restart. Changing the project,
@@ -111,6 +111,46 @@ its attachments or the catalog needs a new `tack docs serve`.
 The reader lists skipped documents and unavailable resources in one place, the issue popover at the
 bottom right, while healthy documents stay open. Every document, search hit and copy names its
 source.
+
+## Receive a review
+
+```sh
+tack docs review wait --project demo --page docs/plan.mdx
+tack docs review wait --project demo --page docs/plan.mdx --timeout 540
+```
+
+The command waits until a person sends a review from the reader, prints it and marks it received. A
+review sent while nothing waited is returned at once, oldest first, and each review is handed out
+once: when two commands wait, one of them receives it.
+
+- `--page` waits for one page: its file, also through a mount, or the end of its path. Without it, a
+  review of any page of the project counts.
+- `--timeout` stops after that many seconds, 1 to 86400. The command then succeeds with the status
+  `timed-out`; a review sent later is kept, so run it again. Without it, the command waits until a
+  review arrives.
+
+The text view lists each comment as a file and lines, the words it is on and what the person wrote,
+then the answers by question, the questions left unanswered and the note. `--json` is
+[stable](./automation#stable-payloads): `applied` is a `docs-review-delivery` with `status`
+`received` and the `batch`, or `timed-out` without one. `project` and, when given, `page` repeat
+what the wait was for. A batch holds:
+
+| Key          | What it holds                                                                              |
+| ------------ | ------------------------------------------------------------------------------------------ |
+| `page`       | The page's path, title, route and docs resource.                                           |
+| `comments`   | Each comment's `target` (`text`, `block` or `figure`), `body` and `anchor`.                |
+| `answers`    | Each answered question's id and title, the picked options by value and label, the comment. |
+| `unanswered` | The questions left unanswered.                                                             |
+| `note`       | A note on the whole page, when there is one.                                               |
+
+An anchor's `status` is `current` when the block is where the person saw it, `moved` when the same
+text is on other lines, `edited` when the block changed and the quoted words are found, and `stale`
+when neither is. `source` gives the lines as they were when the review was sent, except for `stale`.
+A comment on a figure adds its `id`, `title`, `state` and the authored `source` of its block.
+
+A received batch moves to `reviews/<project>/received/` in the state directory and is removed 30 days
+later, when another review is saved. `docs-review-unreadable` names a pending file this Tack cannot
+read, such as one a newer Tack wrote; `docs-review-folder` means the folder cannot be used.
 
 ## Search
 

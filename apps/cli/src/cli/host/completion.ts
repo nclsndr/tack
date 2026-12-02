@@ -45,6 +45,7 @@ const flagSources: Readonly<Record<string, ValueSource>> = {
   "--offset": "free",
   "--port": "free",
   "--timeout": "free",
+  "--page": "paths",
   "--destination": "free",
   "--default": "free",
   "--name": "free",

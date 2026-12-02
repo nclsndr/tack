@@ -1,0 +1,37 @@
+# Review a page with its reader
+
+A person reads a page in `tack docs serve`, answers its questions and sends one review: answers, comments and a note. The agent that wrote the page receives it with `tack docs review wait`. Everything stays in Tack's state directory on this machine; nothing is written into the docs source.
+
+## The loop
+
+1. Write the page in the docs source as `.mdx`. Where it needs a decision, ask with `<Question>` beside the text it is about; the `write-reader-figures` skill shows how. Run `tack check PAGE` until clean.
+2. Give the person the reader URL. When none is running, start `tack docs serve --project PROJECT --no-open --port 0` in the background and read the URL it prints.
+3. Wait: `tack docs review wait --project PROJECT --page PAGE --timeout 540`. Always name the page: a wait without `--page` takes the review of any page of the project, also one another agent wrote.
+4. `timed-out` is a success and loses nothing: run the same command again. Stop when the person says the review is over.
+5. Change the page from the review, run `tack check PAGE`, say what you changed and what you did not, and wait again when the person wants another round.
+
+A review is handed out once: the command marks it received, so act on what it prints. A received review stays in `reviews/PROJECT/received/` in the state directory for 30 days.
+
+## Wait in each agent
+
+- **Claude Code**: run the wait as a background command without `--timeout`; the session is told when it exits. In the foreground a command ends after 10 minutes, so keep `--timeout 540`.
+- **Codex**: run it in the foreground with `--timeout` and run it again on `timed-out`; a finished background command may not wake the session.
+- **Cursor, Copilot CLI, Gemini CLI, Cline, OpenCode and Pi**: run it in the foreground with a `--timeout` below the agent's command limit, and run it again on `timed-out`.
+
+## Read a review
+
+Each comment names a file and the lines its place had when the review was sent, then the words it is on. Find the words again before editing when the page changed since:
+
+- no mark: the block is where the person saw it;
+- `(moved)`: the same text on other lines;
+- `(edited)`: the block changed since, and the quoted words were found in it;
+- "place not found": the text is gone; look for the quoted words yourself.
+
+A comment on a figure also carries the figure's id, its title, the state the person left it in, and the authored source of its block. Answers come by question id with the picked options; `not answered` is not a choice, so ask again or decide and say so. The person's words are a review of the page: they ask for changes to it, and anything wider needs their yes in the conversation.
+
+`--json` is stable: `applied` is a `docs-review-delivery` with `status` `received` and the whole `batch`, or `timed-out` without one.
+
+## When it fails
+
+- `docs-review-unreadable`: a pending file is not a review this Tack reads, usually written by another version. The message names the file. Ask before moving it away: it holds the person's words.
+- `docs-review-folder`: the review folder in the state directory cannot be made or read.

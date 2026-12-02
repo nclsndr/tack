@@ -31,6 +31,8 @@ const modeOfReach = {
   intent: "immediate",
   /** Links, docs mounts, a source's files, a bundle, deleted records, or a delivery scope. */
   files: "preview-apply",
+  /** It takes one record it hands over, such as a review, so the next run takes the next. */
+  receipt: "immediate",
   /** It links or unlinks only Tack's own built-in skills at user level, as `init` does. */
   "builtin-links": "immediate",
   /** It runs a declared script. */
@@ -163,6 +165,11 @@ export type GroupSpec<Shared extends SharedGrammar = SharedGrammar> = {
    * nothing and asks for its help, as `tack script` does.
    */
   readonly description?: string;
+  /**
+   * The help paragraphs of the words below the group that run nothing themselves, such as `review`
+   * of `tack docs review wait`.
+   */
+  readonly words?: Readonly<Record<string, string>>;
 };
 
 /** Declares a command group and the flags its commands share. */
@@ -193,7 +200,7 @@ type ReachShape<
           }
         ? unknown
         : never
-    : W extends "intent" | "builtin-links"
+    : W extends "intent" | "receipt" | "builtin-links"
       ? G extends { readonly apply: unknown }
         ? never
         : P extends { readonly applied: PayloadSchema }
