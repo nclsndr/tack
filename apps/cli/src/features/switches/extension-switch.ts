@@ -1,6 +1,9 @@
 import { builtinSourceIdOf, type ExtensionId } from "@tackup/definitions";
-import { Effect, Predicate } from "effect";
+import { Array as Arr, Effect, FileSystem, Option, Predicate } from "effect";
+import { agentAdapterDescriptor } from "../../domain/agents/agent-adapter.ts";
 import { compareCodeUnits } from "../../domain/identity/ordering.ts";
+import { managedLinksOf } from "../../domain/links/link-record-schema.ts";
+import { managedLinkTargetIdentity } from "../../domain/links/managed-link-schema.ts";
 import { managedMountsOf, ownerOf } from "../../domain/links/mount-schema.ts";
 import type { ReconciliationActionOutcome } from "../../domain/reconciliation/reconciliation-application-schema.ts";
 import type {
@@ -22,6 +25,7 @@ import {
   applyReconciliationUnits,
   preparedBatchOfPlan,
 } from "../reconciliation/reconciliation-application.ts";
+import { planReconciliation } from "../reconciliation/reconciliation.ts";
 import { writeSourcesSkills } from "../reconciliation/sources-skill.ts";
 import type { PreparedReconciliation } from "../reconciliation/reconcile-command.ts";
 import { planSync, type SyncPlan } from "../reconciliation/sync-command.ts";
@@ -85,6 +89,49 @@ const onlySources = (plan: ReconciliationPlan, sources: BuiltinSources): Reconci
   };
 };
 
+/**
+ * The removal of some built-in sources' links recorded for the same home under another spelling. A
+ * fixed user profile targets the real path of the home, while a link made before it keeps the path
+ * as it was given, which a plan of the user target then does not cover.
+ */
+const planOtherSpellings = Effect.fnUntraced(function* (
+  { state }: CommandSnapshot,
+  planned: ReadonlyArray<PreparedReconciliation>,
+  sources: BuiltinSources,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  // A home that is gone is the same as none.
+  const realHome = (home: string) => Effect.option(fs.realPath(home));
+  const covered = planned.flatMap(({ plan }) => plan.units.map(({ target }) => target));
+  const selected = planned.flatMap(({ selection }) => selection.targets);
+  const homes = new Set(
+    Arr.getSomes(yield* Effect.forEach(selected, ({ canonicalPath }) => realHome(canonicalPath))),
+  );
+  const identities = new Set(covered.map(managedLinkTargetIdentity));
+  const links = yield* Effect.filter(managedLinksOf(state.data.links), ({ address, target }) =>
+    target._tag === "user" &&
+    sources.has(address.sourceRegistrationId) &&
+    identities.has(managedLinkTargetIdentity(target)) === false
+      ? Effect.map(
+          realHome(target.canonicalPath),
+          Option.exists((home) => homes.has(home)),
+        )
+      : Effect.succeed(false),
+  );
+  return yield* planReconciliation({
+    adapters: links.map(({ adapter }) => agentAdapterDescriptor(adapter)),
+    catalogEntries: [],
+    managedLinks: links,
+    namespaces: [
+      {
+        namespace: { _tag: "user" },
+        resolution: { groups: [], optionalSkips: [], requestBlockers: [] },
+        targets: links.map(({ target }) => target),
+      },
+    ],
+  });
+});
+
 /** Why one planned action did not happen; nothing for one that did. */
 const failureOf = (outcome: ReconciliationActionOutcome) => {
   if (outcome._tag === "applied") return [];
@@ -140,10 +187,10 @@ const addressesOf = (
  */
 const applySources = Effect.fnUntraced(function* (
   writer: StateCheckpointWriter,
-  prepared: ReadonlyArray<PreparedReconciliation>,
+  planned: ReadonlyArray<ReconciliationPlan>,
   sources: BuiltinSources,
 ) {
-  const plans = prepared.map(({ plan }) => onlySources(plan, sources));
+  const plans = planned.map((plan) => onlySources(plan, sources));
   const units = yield* runPreparedBatch(writer, plans.flatMap(preparedBatchOfPlan), (ledger) =>
     Effect.forEach(plans, (plan) => applyReconciliationUnits(ledger, plan)),
   );
@@ -234,7 +281,11 @@ export const switchExtensionsOn = Effect.fn("switches.switchExtensionsOn")(funct
         );
         const projects = change.changed.length > 0 ? yield* settleTargets(before, after) : [];
         const prepared = linksOf(after.user);
-        const { linked, failures } = yield* applySources(writer, prepared, sources);
+        const { linked, failures } = yield* applySources(
+          writer,
+          prepared.map(({ plan }) => plan),
+          sources,
+        );
         const missing = [
           ...prepared.flatMap(({ plan }) => obstaclesOf(plan, sources)),
           ...failures,
@@ -268,10 +319,15 @@ export const switchExtensionsOff = Effect.fn("switches.switchExtensionsOff")(fun
         const offSnapshot = yield* makeCommandSnapshot(off.state, snapshot);
         const before = yield* planAll(stateOptions, cwd, snapshot);
         const after = yield* planAll(stateOptions, cwd, offSnapshot);
+        const sources = builtinSourcesOf(extensions);
+        const prepared = linksOf(after.user);
         const { unlinked, failures } = yield* applySources(
           writer,
-          linksOf(after.user),
-          builtinSourcesOf(extensions),
+          [
+            ...prepared.map(({ plan }) => plan),
+            yield* planOtherSpellings(snapshot, prepared, sources),
+          ],
+          sources,
         );
         const kept = managedMountsOf(writer.current().data.links)
           .flatMap((mount) =>

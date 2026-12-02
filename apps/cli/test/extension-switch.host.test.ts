@@ -7,6 +7,7 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
@@ -195,6 +196,37 @@ it("removes its skills and nothing else on a machine that never synced", async (
   expect(existsSync(link("tack-user-sources"))).toBe(false);
 });
 
+it.each([
+  ["follows no link", (home: string) => home],
+  [
+    "follows a symbolic link",
+    (home: string) => {
+      symlinkSync(home, `${home}-link`);
+      return `${home}-link`;
+    },
+  ],
+])("unlinks its skills under a fixed user profile when HOME %s", async (_, homeOf) => {
+  const { addSkill, link, runIn, home: real } = await builtinWorld("in-process");
+  const home = homeOf(real);
+  // A user profile takes a state directory inside the home it applies to.
+  const run = (args: ReadonlyArray<string>) => runIn({ home, state: join(home, "state") }, args);
+  const source = addSkill("review");
+  appendFileSync(join(source, "tack.yaml"), "profiles:\n  - name: team\n    path: team.yaml\n");
+  writeFileSync(join(source, "team.yaml"), "version: 1\nname: team\nmembers: [review]\n");
+  await run(["state", "init"]);
+  await run(["adapter", "enable", "claude", "--apply"]);
+  await run(["source", "add", source, "--apply"]);
+  await run(["extension", "enable", "docs"]);
+  await run(["profile", "apply", "source:team", "--user", "--target-home", home, "--apply"]);
+  const disabled = await run(["extension", "disable", "docs"]);
+  expect(disabled.applied).toMatchObject({
+    changed: ["docs"],
+    unlinked: docsSkills.map((name) => link(name, ".claude").replace(real, home)),
+  });
+  for (const name of docsSkills) expect(existsSync(link(name, ".claude")), name).toBe(false);
+  expect(existsSync(link("review", ".claude"))).toBe(true);
+});
+
 it("stays on when a skill cannot be unlinked, and unlinks it when run again", async () => {
   const { home, run, link } = await builtinWorld("in-process");
   await run(["extension", "enable", "docs"]);
@@ -224,7 +256,7 @@ it("stays on when a skill cannot be unlinked, and unlinks it when run again", as
 });
 
 it("names the mounts it keeps, and leaves the project's status as it was, off and on again", async () => {
-  const { root, run, mount } = await mountedWorld();
+  const { root, run, text, mount } = await mountedWorld();
   await run(["status", "--project", "app"]);
   const skills = ["projects/app/tack-sources", "user/tack-user-sources"].map((skill) =>
     join(root, "state", "generated", skill, "SKILL.md"),
@@ -239,6 +271,8 @@ it("names the mounts it keeps, and leaves the project's status as it was, off an
     keptMounts: [{ destinationPath: mount, owner: "docs", projectName: "app", state: "linked" }],
   });
   expect((await run(["status", "--user"])).result).not.toHaveProperty("keptMounts");
+  const { stdout } = await text(["status", "--details", "--project", "app"]);
+  expect(stdout).toMatch(/^For \.gitignore in project app\n(?:.*\n)*\/\.tack\/$/m);
 
   expect((await run(["extension", "enable", "docs"])).applied).not.toHaveProperty("projects");
   await run(["status", "--project", "app"]);
