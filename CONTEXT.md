@@ -25,7 +25,7 @@ _Avoid_: source declaration, resource identity
 A versioned document authored within a source. It describes source content independently of the
 operator's local registration. The `tack.yaml` at the top of a source is version 1.
 It carries a source label, a source description, source guidance, maintainers, source dependencies and
-the resource declarations that say where each kind of resource lives, and may also publish profiles
+the resource declarations that say where each kind of resource lives, and may also declare profiles
 and bundle support. Source, profile, bundle and local-state
 formats are independent. Nothing is a resource unless a declaration covers it. Each `tack.yaml`
 marks the edge of one source: below a source's root, a folder that holds `tack.yaml` and no
@@ -358,7 +358,7 @@ _Avoid_: whole run, project, script run target
 **Source removal**:
 The preview-apply operation that retires one source registration. It removes every managed link and
 docs mount of the source's resources, then the registration, its picks in every namespace, its docs
-attachments and the fixed profile applications it publishes. It never touches the source directory.
+attachments and the fixed profile applications of the profiles it declares. It never touches the source directory.
 _Avoid_: unregister, delete source
 
 **Project removal**:
@@ -586,12 +586,13 @@ _Avoid_: catalog, general application logs, proof that an interrupted run comple
 ### Profiles
 
 **Profile**:
-A separately versioned, fixed list of resources to include, published by a source through
-`profiles: [{ name, path }]`. It references source-owned resources and adds no resource kind. A bare
-member name stays within the publishing source, an external member keeps a portable source
-qualifier, and required closure follows resource dependency rules. Authoring or checking a profile
-changes no daily selection or delivery. `author-tack-profiles` teaches the file and the checker.
-_Avoid_: preset, pack, resource kind
+A profile a source declares under `profiles:` in its `tack.yaml`, with a `{ name, path }` entry: a
+separately versioned, fixed list of resources to include. It references source-owned resources and
+adds no resource kind. A bare member name stays within the declaring source, an external member
+keeps a portable source qualifier, and required closure follows resource dependency rules.
+Authoring or checking a profile changes no daily selection or delivery. `author-tack-profiles`
+teaches the file and the checker.
+_Avoid_: preset, pack, resource kind, published profile
 
 **Fixed profile application**:
 Local, exact membership intent for one completely authorized project or isolated user target. It

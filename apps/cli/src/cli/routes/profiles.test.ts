@@ -78,7 +78,7 @@ it.layer(LiveTestLayer)("profile routes", (test) => {
       );
       expect(outcome).toMatchObject({
         classification: "domain",
-        plan: { refused: true, findings: [{ code: "profile-unpublished" }] },
+        plan: { refused: true, findings: [{ code: "profile-undeclared" }] },
       });
       expect(outcome).not.toHaveProperty("applied");
     }),
@@ -237,7 +237,7 @@ it.layer(LiveTestLayer)("profile routes", (test) => {
       );
       expect(unknown).toMatchObject({
         classification: "domain",
-        plan: { refused: true, files: [], findings: [{ code: "profile-unpublished" }] },
+        plan: { refused: true, files: [], findings: [{ code: "profile-undeclared" }] },
       });
       expect(unknown.plan).not.toHaveProperty("manifest");
     }),

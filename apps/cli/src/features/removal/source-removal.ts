@@ -35,9 +35,9 @@ const RemovedSourceSchema = Schema.Struct({
 });
 
 /**
- * A fixed profile application that depends on the removed source. One the source publishes is
- * `dropped`, which returns its namespace to daily selection on its next sync; one that only holds
- * members of the source is kept and reports those members as `unresolved`.
+ * A fixed profile application that depends on the removed source. One of a profile the source
+ * declares is `dropped`, which returns its namespace to daily selection on its next sync; one that
+ * only holds members of the source is kept and reports those members as `unresolved`.
  */
 const AffectedProfileApplicationSchema = Schema.Struct({
   namespace: NamespaceSchema,
@@ -216,8 +216,8 @@ const withoutSourceIntent = (project: StateProject, id: string): StateProject =>
 
 /**
  * Forgets one source registration and the intent that names it: its picks in every namespace, its
- * docs attachments and the fixed profile applications it publishes. Link evidence alone authorizes
- * any cleanup still owed, so nothing waits for that cleanup to settle.
+ * docs attachments and the fixed profile applications of the profiles it declares. Link evidence
+ * alone authorizes any cleanup still owed, so nothing waits for that cleanup to settle.
  */
 const withoutSource = (state: State, registration: Pick<SourceRegistration, "id">): State => {
   const id = registration.id;

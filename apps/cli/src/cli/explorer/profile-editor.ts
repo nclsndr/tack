@@ -14,7 +14,7 @@ import {
 } from "../../domain/sources/catalog-schema.ts";
 import { profileContext } from "../../features/profiles/profile-check.ts";
 import { readProfileFile } from "../../features/sources/profile-files.ts";
-import { profilePublications } from "../../features/sources/profile-publications.ts";
+import { profileDeclarations } from "../../features/sources/profile-declarations.ts";
 import { saveProfile } from "../../features/profiles/profile-save.ts";
 import { readInvocationSnapshot } from "../../features/snapshot/command-snapshot.ts";
 import type { StateOptions } from "../../services/state-store.ts";
@@ -41,7 +41,7 @@ export type ExplorerDestinations = {
   }>;
 };
 
-/** Loads available namespaces and published profiles without changing state. */
+/** Loads available namespaces and declared profiles without changing state. */
 export const makeExplorerDestinations = Effect.fnUntraced(function* (options: {
   readonly stateOptions: StateOptions;
   readonly style: Style;
@@ -91,25 +91,25 @@ export const makeExplorerDestinations = Effect.fnUntraced(function* (options: {
       source.registration.bundle !== undefined
         ? []
         : [
-            ...profilePublications(
+            ...profileDeclarations(
               source.registration.canonicalPath,
               source.declaration,
-            ).publications.map((publication): DestinationOption => {
+            ).declarations.map((profileDeclaration): DestinationOption => {
               const appliedTo = applications
                 .filter(
                   (application) =>
                     application.sourceRegistrationId === source.registration.id &&
-                    application.profileName === publication.name,
+                    application.profileName === profileDeclaration.name,
                 )
                 .map((application) => namespaceLabel(application.namespace));
               return {
-                label: profileLabel(catalog, source.registration.id, publication.name),
+                label: profileLabel(catalog, source.registration.id, profileDeclaration.name),
                 group: "Profiles",
                 ...(appliedTo.length === 0 ? {} : { note: `applied to ${appliedTo.join(", ")}` }),
                 destination: {
                   _tag: "profile",
                   sourcePath: source.registration.canonicalPath,
-                  profileName: publication.name,
+                  profileName: profileDeclaration.name,
                   create: false,
                 },
               };
@@ -145,20 +145,20 @@ export const makeExplorerDestinations = Effect.fnUntraced(function* (options: {
     const fs = yield* FileSystem.FileSystem;
     const current = yield* profileContext(stateOptions, destination.sourcePath);
     const sourcePath = current.source.canonicalPath;
-    const publication = profilePublications(
+    const profileDeclaration = profileDeclarations(
       sourcePath,
       current.source.declaration,
-    ).publications.find((entry) => entry.name === destination.profileName);
-    if (destination.create === true && publication !== undefined)
-      return yield* Effect.fail("That profile already exists. Choose its published entry.");
+    ).declarations.find((entry) => entry.name === destination.profileName);
+    if (destination.create === true && profileDeclaration !== undefined)
+      return yield* Effect.fail("That profile already exists. Choose its declared entry.");
     const loaded =
-      publication === undefined
+      profileDeclaration === undefined
         ? undefined
-        : yield* readProfileFile(sourcePath, current.source.declaration, publication);
+        : yield* readProfileFile(sourcePath, current.source.declaration, profileDeclaration);
     if (destination.create === false && loaded?.profile === undefined)
       return yield* Effect.fail(
         loaded?.findings.map((finding) => finding.message).join(" ") ??
-          "The profile is no longer published.",
+          "The profile is no longer declared.",
       );
     let profile: Profile = loaded?.profile ?? {
       version: 1,
@@ -301,11 +301,11 @@ export const makeExplorerDestinations = Effect.fnUntraced(function* (options: {
               ...(expectedContent ?? "(new file)").split(/\r?\n/),
               "+++ after",
               ...Yaml.stringify(next).trimEnd().split(/\r?\n/),
-              publication === undefined
-                ? `Publication: add ${destination.profileName} → profiles/${destination.profileName}.yaml to tack.yaml`
-                : "Publication unchanged; explicit membership edit.",
+              profileDeclaration === undefined
+                ? `Declaration: add ${destination.profileName} → profiles/${destination.profileName}.yaml to tack.yaml`
+                : "Declaration unchanged; explicit membership edit.",
               "",
-              "Save writes only this profile and its publication. No picks, registration or delivery changes.",
+              "Save writes only this profile and its declaration. No picks, registration or delivery changes.",
             ],
           }),
         ),

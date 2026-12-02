@@ -54,7 +54,7 @@ export const SourceScaffoldPlanSchema = Schema.Struct({
   /** The tack.yaml `--apply` writes: the decoded config, normalized to YAML. */
   content: Schema.String,
   entries: Schema.Array(PlannedEntrySchema),
-  /** The findings of the declaration as a whole: its profile publications and its warnings. */
+  /** The findings of the declaration as a whole: its profile declarations and its warnings. */
   findings: Schema.Array(SourceFindingSchema),
   /** Absent when the declaration loads nothing, so `--apply` would never write it. */
   delivery: Schema.optionalKey(SourceDeliveryPlanSchema),

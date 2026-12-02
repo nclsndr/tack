@@ -109,7 +109,7 @@ const sourceRemoveCommand = Command.make(
   ({ source, apply, details }) => receive({ _tag: "source-remove", source, apply, details }),
 ).pipe(
   Command.withDescription(
-    "Preview removing a registered source: every link and docs mount of its resources, its picks in every namespace, its docs attachments and the fixed profile applications it publishes; --apply removes them, then the registration. The source directory is never touched.",
+    "Preview removing a registered source: every link and docs mount of its resources, its picks in every namespace, its docs attachments and the fixed profile applications of the profiles it declares; --apply removes them, then the registration. The source directory is never touched.",
   ),
   Command.withExamples([
     { command: "tack source remove brain" },

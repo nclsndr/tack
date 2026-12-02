@@ -2,7 +2,7 @@ import { Yaml } from "../runtime-neutral.ts";
 import { Result, Schema } from "effect";
 import { deepStrictEqual } from "../identity/portable.ts";
 import { isMap, isScalar, isSeq, parseDocument, stringify } from "yaml";
-import type { ProfilePublication } from "./profile-schema.ts";
+import type { ProfileDeclaration } from "./profile-schema.ts";
 import { applyDeclarationTextEdit, type DeclarationTextEdit } from "../sources/declaration-text.ts";
 import { DeclarationSchema } from "../sources/source-schema.ts";
 
@@ -12,9 +12,9 @@ const unsafeEdit = {
 } as const;
 
 /** Edits YAML node ranges, preserving unrelated authored bytes and validating the complete result. */
-export const publishProfileText = (
+export const declareProfileText = (
   text: string,
-  publications: ReadonlyArray<ProfilePublication>,
+  declarations: ReadonlyArray<ProfileDeclaration>,
 ):
   | { readonly text: string; readonly error?: never }
   | { readonly error: string; readonly text?: never } => {
@@ -29,7 +29,7 @@ export const publishProfileText = (
       isMap(document.contents) === false ||
       document.contents.flow === true
     )
-      return { error: "Use a block mapping for tack.yaml before publishing a profile." };
+      return { error: "Use a block mapping for tack.yaml before declaring a profile." };
     const newline = text.includes("\r\n") === true ? "\r\n" : "\n";
     const existing = document.get("profiles", true);
     const key = document.contents.items.find(
@@ -43,17 +43,17 @@ export const publishProfileText = (
         isScalar(key) === false ||
         key.range === undefined)
     )
-      return { error: "Use an explicit profiles list before publishing a profile." };
+      return { error: "Use an explicit profiles list before declaring a profile." };
     const sequence = isSeq(existing) === true ? existing.clone() : document.createNode([]);
     sequence.flow = false;
-    sequence.items = publications.map(
-      (publication) =>
+    sequence.items = declarations.map(
+      (profileDeclaration) =>
         (isSeq(existing) === true ? existing.items : []).find(
           (item) =>
             isMap(item) === true &&
-            item.get("name") === publication.name &&
-            item.get("path") === publication.path,
-        ) ?? document.createNode(publication),
+            item.get("name") === profileDeclaration.name &&
+            item.get("path") === profileDeclaration.path,
+        ) ?? document.createNode(profileDeclaration),
     );
     const section = stringify({ profiles: sequence }).replaceAll("\n", newline);
     const profilesEdit: DeclarationTextEdit =
@@ -72,10 +72,10 @@ export const publishProfileText = (
     const parsedAfter = Yaml.read(edited);
     if (Result.isFailure(parsedAfter)) return unsafeEdit;
     const after = decode(parsedAfter.success);
-    if (deepStrictEqual(after, { ...before, profiles: publications }) === false)
+    if (deepStrictEqual(after, { ...before, profiles: declarations }) === false)
       return {
         error:
-          "Publishing would change unrelated declaration values. Review tack.yaml before saving.",
+          "Declaring the profile would change unrelated declaration values. Review tack.yaml before saving.",
       };
     return { text: edited };
   } catch {

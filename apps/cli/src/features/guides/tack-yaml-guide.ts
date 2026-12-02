@@ -1,5 +1,5 @@
 import { Predicate, Schema } from "effect";
-import { ProfilePublicationSchema } from "../../domain/profiles/profile-schema.ts";
+import { ProfileDeclarationSchema } from "../../domain/profiles/profile-schema.ts";
 import { DeclarationSchema, GuidanceEntrySchema } from "../../domain/sources/source-schema.ts";
 import { BundleSupportEntrySchema } from "../profiles/bundle-support.ts";
 import { authoringJsonSchema } from "./authoring-schema.ts";
@@ -28,7 +28,7 @@ const declarationKeys = {
   context: "A list of folder entries, each a folder or one file of context.",
   scripts: "A list of script entries, each one `.ts` module.",
   docs: "A list of docs entries, each a folder of Markdown.",
-  profiles: "A list of profile publications.",
+  profiles: "A list of profile declarations.",
   "bundle-support": "A list of the support a profile bundle carries for one resource.",
   imports:
     "The records `tack import add` writes, one per imported skill. Never write it: `source add --config` refuses it.",
@@ -79,13 +79,13 @@ const entryShapes = [
     } satisfies Described<typeof docsEntrySchema.fields>,
   },
   {
-    title: "Profile publications",
+    title: "Profile declarations",
     keys: "`profiles`",
-    fields: ProfilePublicationSchema.fields,
+    fields: ProfileDeclarationSchema.fields,
     described: {
       name: "The profile's name: lowercase letters, digits and single hyphens.",
       path: "The profile file, relative to the source.",
-    } satisfies Described<typeof ProfilePublicationSchema.fields>,
+    } satisfies Described<typeof ProfileDeclarationSchema.fields>,
   },
   {
     title: "Bundle support",

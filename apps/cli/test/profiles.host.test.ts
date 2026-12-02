@@ -8,7 +8,7 @@ import { checkSource } from "../src/features/sources/source-check.ts";
 import { initializeState, readState } from "../src/services/state-store.ts";
 import { registerSource } from "../src/features/sources/source.ts";
 import { saveProfile } from "../src/features/profiles/profile-save.ts";
-import { profilePublications } from "../src/features/sources/profile-publications.ts";
+import { profileDeclarations } from "../src/features/sources/profile-declarations.ts";
 import { profileContext } from "../src/features/profiles/profile-check.ts";
 import { resolveProfile } from "../src/domain/profiles/profile-resolution.ts";
 import { provideTestFileSystem } from "#test/support/live-test-layer.ts";
@@ -90,13 +90,13 @@ it.layer(LiveTestLayer)("fixed profile authoring", (test) => {
       expect(yield* readState(options)).toEqual(before);
     }),
   );
-  test.effect("refuses unpublished, broken and escaped profile saves", () =>
+  test.effect("refuses undeclared, broken and escaped profile saves", () =>
     Effect.gen(function* () {
       const { root, path, options, write, check, fs } = yield* fixture;
       yield* write("owner/profiles/absent.yaml", "version: 1\nname: absent\nmembers: []\n");
       expect(
         (yield* checkPaths([path.join(root, "owner/profiles/absent.yaml")])).findings,
-      ).toContainEqual(expect.objectContaining({ code: "profile-unpublished" }));
+      ).toContainEqual(expect.objectContaining({ code: "profile-undeclared" }));
       yield* write("owner/profiles/ci.yaml", "version: 1\nname: ci\nmembers: [42]\n");
       expect(
         (yield* saveProfile(options, {
@@ -131,12 +131,12 @@ it.layer(LiveTestLayer)("fixed profile authoring", (test) => {
           profile: { version: 1, name: "flow", members: [] },
         })).report.findings,
       ).toEqual(
-        expect.arrayContaining([expect.objectContaining({ code: "profile-publication-layout" })]),
+        expect.arrayContaining([expect.objectContaining({ code: "profile-declaration-layout" })]),
       );
     }),
   );
   test.effect(
-    "serializes saves through the final rename and refuses a concurrent publication",
+    "serializes saves through the final rename and refuses a concurrent declaration",
     () =>
       Effect.gen(function* () {
         const { root, path, options, fs } = yield* fixture;
@@ -267,19 +267,19 @@ it.layer(LiveTestLayer)("fixed profile authoring", (test) => {
     }),
   );
   test.effect(
-    "reports independent schema, path and publication problems while healthy resources stay available",
+    "reports independent schema, path and declaration problems while healthy resources stay available",
     () =>
       Effect.gen(function* () {
         const { root, path, write, fs, check } = yield* fixture;
         const declarations = [
-          ["profiles: wrong", "profile-publication-invalid"],
+          ["profiles: wrong", "profile-declaration-invalid"],
           [
             "profiles: [{name: ci, path: profiles/ci.yaml, typo: true}]",
-            "profile-publication-invalid",
+            "profile-declaration-invalid",
           ],
           [
             "profiles: [{name: ci, path: profiles/ci.yaml}, {name: ci, path: another.yaml}]",
-            "profile-publication-duplicate",
+            "profile-declaration-duplicate",
           ],
           ["profiles: [{name: ci, path: ../outside.yaml}]", "profile-path-invalid"],
           ["profiles: [{name: ci, path: tack.yaml}]", "profile-path-invalid"],
@@ -387,7 +387,7 @@ it.layer(LiveTestLayer)("fixed profile authoring", (test) => {
         expect(yield* fs.readFileString(path.join(root, "owner/danger.ts"))).toBe(before);
       }),
   );
-  test.effect("refuses stale and occupied saves and retains the original published bytes", () =>
+  test.effect("refuses stale and occupied saves and retains the original declared bytes", () =>
     Effect.gen(function* () {
       const { root, path, options, write, fs } = yield* fixture;
       const original = yield* fs.readFileString(path.join(root, "owner/profiles/ci.yaml"));
@@ -414,7 +414,7 @@ it.layer(LiveTestLayer)("fixed profile authoring", (test) => {
     }),
   );
   test.effect(
-    "saves a new publication and portable external members without changing daily selection",
+    "saves a new declaration and portable external members without changing daily selection",
     () =>
       Effect.gen(function* () {
         const { root, path, options, write, check, fs } = yield* fixture;
@@ -440,7 +440,7 @@ it.layer(LiveTestLayer)("fixed profile authoring", (test) => {
         expect((yield* check()).summary.errors).toBe(0);
       }),
   );
-  test.effect("refuses incomplete saves before writing either profile or publication", () =>
+  test.effect("refuses incomplete saves before writing either profile or declaration", () =>
     Effect.gen(function* () {
       const { root, path, options, fs } = yield* fixture;
       const declaration = yield* fs.readFileString(path.join(root, "owner/tack.yaml"));
@@ -459,7 +459,7 @@ it.layer(LiveTestLayer)("fixed profile authoring", (test) => {
     }),
   );
   test.effect(
-    "checks an unregistered publication without state and resolves only direct and required members",
+    "checks an unregistered declaration without state and resolves only direct and required members",
     () =>
       Effect.gen(function* () {
         const { check, fs, options } = yield* fixture;
@@ -500,7 +500,7 @@ it.layer(LiveTestLayer)("fixed profile authoring", (test) => {
       expect(yield* readState(options)).toEqual(before);
     }),
   );
-  test.effect("distinguishes schema, publication and incomplete external linkage", () =>
+  test.effect("distinguishes schema, declaration and incomplete external linkage", () =>
     Effect.gen(function* () {
       const { root, path, write, check } = yield* fixture;
       yield* write(
@@ -525,7 +525,7 @@ it.layer(LiveTestLayer)("fixed profile authoring", (test) => {
       );
       yield* write("owner/profiles/ci.yaml", "version: 1\nname: other\nmembers: [review]\n");
       expect((yield* check()).findings).toEqual(
-        expect.arrayContaining([expect.objectContaining({ code: "profile-publication-mismatch" })]),
+        expect.arrayContaining([expect.objectContaining({ code: "profile-declaration-mismatch" })]),
       );
       expect((yield* checkSource(path.join(root, "owner"))).counts.skill).toBe(1);
     }),
@@ -580,7 +580,7 @@ it.layer(LiveTestLayer)("fixed profile authoring", (test) => {
     }),
   );
   test.effect(
-    "saves non-canonical YAML publications safely and refuses unsupported alias edits before any writes",
+    "saves non-canonical YAML declarations safely and refuses unsupported alias edits before any writes",
     () =>
       Effect.gen(function* () {
         const f = yield* fixture;
@@ -589,7 +589,7 @@ it.layer(LiveTestLayer)("fixed profile authoring", (test) => {
         for (const [index, key] of ["profiles", '"profiles"'].entries()) {
           yield* f.write(
             "owner/tack.yaml",
-            `"version": 1\nname: owner\n# keep resource bytes\nskills: [{path: skills}]\ncommands: [{path: commands}]\n${key}:\n- name: ci\n# keep publication note\n  path: profiles/ci.yaml\n`,
+            `"version": 1\nname: owner\n# keep resource bytes\nskills: [{path: skills}]\ncommands: [{path: commands}]\n${key}:\n- name: ci\n# keep declaration note\n  path: profiles/ci.yaml\n`,
           );
           const ci = yield* f.fs.readFileString(f.path.join(sourcePath, "profiles/ci.yaml"));
           const saved = yield* saveProfile(f.options, {
@@ -599,10 +599,10 @@ it.layer(LiveTestLayer)("fixed profile authoring", (test) => {
           expect(saved.saved, JSON.stringify(saved.report.findings)).toBe(true);
           expect((yield* checkPaths([sourcePath])).summary.errors).toBe(0);
           expect(yield* f.fs.readFileString(f.path.join(sourcePath, "profiles/ci.yaml"))).toBe(ci);
-          expect(yield* f.fs.readFileString(declarationFile)).toContain("# keep publication note");
+          expect(yield* f.fs.readFileString(declarationFile)).toContain("# keep declaration note");
         }
         const alias =
-          "version: 1\nname: owner\nskills: []\ncommands: []\nimports: &publications []\nprofiles: *publications\n";
+          "version: 1\nname: owner\nskills: []\ncommands: []\nimports: &declarations []\nprofiles: *declarations\n";
         yield* f.write("owner/tack.yaml", alias);
         const refused = yield* saveProfile(f.options, {
           sourcePath,
@@ -610,7 +610,7 @@ it.layer(LiveTestLayer)("fixed profile authoring", (test) => {
         });
         expect(refused.saved).toBe(false);
         expect(refused.report.findings).toContainEqual(
-          expect.objectContaining({ code: "profile-publication-layout" }),
+          expect.objectContaining({ code: "profile-declaration-layout" }),
         );
         expect(yield* f.fs.readFileString(declarationFile)).toBe(alias);
         expect(yield* f.fs.exists(f.path.join(sourcePath, "profiles/alias-copy.yaml"))).toBe(false);
@@ -618,13 +618,13 @@ it.layer(LiveTestLayer)("fixed profile authoring", (test) => {
   );
 });
 
-it("decodes profile publications separately from resources", () => {
-  expect(profilePublications("/source", { version: 1, name: "source" }).publications).toEqual([]);
+it("decodes profile declarations separately from resources", () => {
+  expect(profileDeclarations("/source", { version: 1, name: "source" }).declarations).toEqual([]);
   expect(
-    profilePublications("/source", {
+    profileDeclarations("/source", {
       version: 1,
       name: "source",
       profiles: [{ name: "ci", path: "ci.yaml" }, 42],
     }),
-  ).toMatchObject({ publications: [{ name: "ci" }], findings: [{ field: "profiles[1]" }] });
+  ).toMatchObject({ declarations: [{ name: "ci" }], findings: [{ field: "profiles[1]" }] });
 });

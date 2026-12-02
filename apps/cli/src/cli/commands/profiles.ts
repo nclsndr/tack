@@ -78,7 +78,7 @@ const save = Command.make(
     }),
 ).pipe(
   Command.withDescription(
-    "Copy effective daily membership into a source profile. Defaults to user + one named/containing project; preview file/publication changes. --apply saves only the profile. Use tack explore to adjust membership before source/name choice.",
+    "Copy effective daily membership into a source profile. Defaults to user + one named/containing project; preview file/declaration changes. --apply saves only the profile. Use tack explore to adjust membership before source/name choice.",
   ),
   Command.withExamples([
     { command: "tack profile save /path/to/source ci --project demo" },
@@ -171,7 +171,7 @@ export const profileCommand = Command.make("profile", {}, () =>
     listAlias({}, () => receive({ _tag: "profile-list" })),
   ]),
   Command.withDescription(
-    "Author, copy, inspect and apply fixed profiles; bare `profile` lists the profiles registered sources publish, with the SOURCE:PROFILE reference apply takes. Use tack check for validation",
+    "Author, copy, inspect and apply fixed profiles; bare `profile` lists the profiles registered sources declare, with the SOURCE:PROFILE reference apply takes. Use tack check for validation",
   ),
   Command.withExamples([{ command: "tack profile" }]),
 );

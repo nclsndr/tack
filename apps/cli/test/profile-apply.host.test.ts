@@ -37,7 +37,7 @@ it.layer(LiveTestLayer)("exact profile application", (test) => {
   );
 
   test.effect(
-    "refuses unavailable boundaries, unpublished or invalid profiles without mutation",
+    "refuses unavailable boundaries, undeclared or invalid profiles without mutation",
     () =>
       Effect.gen(function* () {
         const { options, request, run, root, write } = yield* fixture;
@@ -49,7 +49,7 @@ it.layer(LiveTestLayer)("exact profile application", (test) => {
         expect(
           (yield* run(runProfileApply(options, { ...request, reference: "tools:missing" }))).plan
             .findings[0]?.code,
-        ).toBe("profile-unpublished");
+        ).toBe("profile-undeclared");
         yield* write("source/ci.yaml", "version: 9\nname: ci\nmembers: []\n");
         expect((yield* run(runProfileApply(options, request))).plan.refused).toBe(true);
         expect(yield* readState(options)).toEqual(before);

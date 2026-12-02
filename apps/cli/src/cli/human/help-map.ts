@@ -89,7 +89,7 @@ export const operationMap: ReadonlyArray<MapGroup> = [
         operations: ["profile"],
         usage: "profile",
         mode: "read-only",
-        summary: "bare, list the published profiles by the SOURCE:PROFILE that apply takes",
+        summary: "bare, list the declared profiles by the SOURCE:PROFILE that apply takes",
       },
       {
         operations: ["profile inspect-bundle"],

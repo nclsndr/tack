@@ -14,7 +14,7 @@ export type DeclarationTextEdit = {
  *
  * Each top-level key Tack writes finds its own span. The imports section finds it by lines
  * (`features/imports/imports-section.ts`) and profiles find theirs through the `yaml` CST
- * (`domain/profiles/publication-text.ts`). The two cannot share a locator without changing the
+ * (`domain/profiles/profile-declaration-text.ts`). The two cannot share a locator without changing the
  * bytes they write: the line locator leaves an indented comment after the last record outside the
  * span and refuses a quoted or flow key, while the CST locator takes that comment into the span,
  * accepts those keys, and appends with its own blank-line and line-ending rules.

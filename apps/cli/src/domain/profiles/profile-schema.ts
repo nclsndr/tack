@@ -24,12 +24,12 @@ export const ProfileSchema = Schema.Struct({
 });
 export type Profile = typeof ProfileSchema.Type;
 
-/** Explicit publication of one profile file by a source declaration. */
-export const ProfilePublicationSchema = Schema.Struct({
+/** Explicit declaration of one profile file by a source declaration. */
+export const ProfileDeclarationSchema = Schema.Struct({
   name: PortableNameSchema,
   path: Schema.String,
 });
-export type ProfilePublication = typeof ProfilePublicationSchema.Type;
+export type ProfileDeclaration = typeof ProfileDeclarationSchema.Type;
 
 /** Why a profile or bundle workflow refuses or qualifies its plan: a code and a message. */
 export const ProfilePlanFindingSchema = Schema.Struct({

@@ -23,7 +23,7 @@ import {
 } from "../../domain/profiles/profile-application.ts";
 import { resolveProfile } from "../../domain/profiles/profile-resolution.ts";
 import { portableProfile } from "../../domain/profiles/portable-profile.ts";
-import { publishProfileText } from "../../domain/profiles/publication-text.ts";
+import { declareProfileText } from "../../domain/profiles/profile-declaration-text.ts";
 import {
   ResourceAddressSchema,
   SelectableAddressSchema,
@@ -36,7 +36,7 @@ import { allChoices, docsSettingsFor, withDocsSettings } from "../../domain/stat
 import { withChoice, requireChoiceNamespace } from "../choices/choice.ts";
 import { profileContext } from "./profile-check.ts";
 import { readProfileFile } from "../sources/profile-files.ts";
-import { profilePublications } from "../sources/profile-publications.ts";
+import { profileDeclarations } from "../sources/profile-declarations.ts";
 import { saveProfile } from "./profile-save.ts";
 import { readRegisteredProfile } from "./profile-reference.ts";
 import {
@@ -70,8 +70,8 @@ const ProfileCopyMemberSchema = Schema.Struct({
 export type ProfileCopyMember = typeof ProfileCopyMemberSchema.Type;
 
 /**
- * The `profile save` plan payload: the copied members, the profile file and publication text
- * before and after, the membership diff against the published profile, and why it refuses.
+ * The `profile save` plan payload: the copied members, the profile file and declaration text
+ * before and after, the membership diff against the declared profile, and why it refuses.
  */
 export const ProfileSavePlanSchema = Schema.Struct({
   kind: Schema.Literal("profile-save"),
@@ -81,8 +81,8 @@ export const ProfileSavePlanSchema = Schema.Struct({
   file: Schema.String,
   profileBefore: Schema.String,
   profileAfter: Schema.String,
-  publicationBefore: Schema.String,
-  publicationAfter: Schema.String,
+  declarationBefore: Schema.String,
+  declarationAfter: Schema.String,
   findings: Schema.Array(ProfilePlanFindingSchema),
   added: Schema.Array(ResourceAddressSchema),
   removed: Schema.Array(ResourceAddressSchema),
@@ -223,7 +223,7 @@ export const collectProfileInput = Effect.fnUntraced(function* (
   };
 });
 
-/** Previews source file/publication changes and saves only after explicit acceptance. */
+/** Previews source file/declaration changes and saves only after explicit acceptance. */
 export const runProfileSaveSelection = Effect.fn("profiles.runProfileSaveSelection")(
   function* (
     options: StateOptions,
@@ -246,42 +246,42 @@ export const runProfileSaveSelection = Effect.fn("profiles.runProfileSaveSelecti
       input.members.map((member) => member.address),
       context.catalog,
     );
-    const published = profilePublications(context.source.canonicalPath, context.source.declaration);
-    const publication = published.publications.find((entry) => entry.name === request.name);
-    const findings = [...input.findings, ...portable.findings, ...published.findings];
+    const declared = profileDeclarations(context.source.canonicalPath, context.source.declaration);
+    const profileDeclaration = declared.declarations.find((entry) => entry.name === request.name);
+    const findings = [...input.findings, ...portable.findings, ...declared.findings];
     if (context.registration.bundle !== undefined)
       findings.push({
         code: "profile-bundle-immutable",
         message:
           "Choose an authored source for save. Verified bundle projections retain immutable artifact bytes.",
       });
-    if (publication !== undefined && request.edit === false)
+    if (profileDeclaration !== undefined && request.edit === false)
       findings.push({
         code: "profile-copy-edit-required",
         message:
-          "This profile is already published. Choose its explicit edit entry or use --edit after reviewing its membership diff.",
+          "This profile is already declared. Choose its explicit edit entry or use --edit after reviewing its membership diff.",
       });
     const file = path.join(
       context.source.canonicalPath,
-      publication?.path ?? `profiles/${request.name}.yaml`,
+      profileDeclaration?.path ?? `profiles/${request.name}.yaml`,
     );
-    const profileBefore = publication === undefined ? "" : yield* fs.readFileString(file);
+    const profileBefore = profileDeclaration === undefined ? "" : yield* fs.readFileString(file);
     const profileAfter = `${Yaml.stringify(portable.profile).trimEnd()}\n`;
-    const publicationBefore = yield* readDeclarationText(context.source.canonicalPath);
-    const publicationAfter =
-      publication === undefined
-        ? (publishProfileText(publicationBefore, [
-            ...published.publications,
+    const declarationBefore = yield* readDeclarationText(context.source.canonicalPath);
+    const declarationAfter =
+      profileDeclaration === undefined
+        ? (declareProfileText(declarationBefore, [
+            ...declared.declarations,
             { name: request.name, path: `profiles/${request.name}.yaml` },
-          ]).text ?? publicationBefore)
-        : publicationBefore;
+          ]).text ?? declarationBefore)
+        : declarationBefore;
     const previous =
-      publication === undefined
+      profileDeclaration === undefined
         ? undefined
         : yield* readProfileFile(
             context.source.canonicalPath,
             context.source.declaration,
-            publication,
+            profileDeclaration,
           );
     const prior =
       previous?.profile === undefined
@@ -299,8 +299,8 @@ export const runProfileSaveSelection = Effect.fn("profiles.runProfileSaveSelecti
       file,
       profileBefore,
       profileAfter,
-      publicationBefore,
-      publicationAfter,
+      declarationBefore,
+      declarationAfter,
       findings,
       added: input.members.flatMap((member) =>
         priorKeys.has(resourceAddressIdentity(member.address)) ? [] : [member.address],
@@ -311,7 +311,7 @@ export const runProfileSaveSelection = Effect.fn("profiles.runProfileSaveSelecti
     const result = yield* saveProfile(options, {
       sourcePath: context.source.canonicalPath,
       profile: portable.profile,
-      ...(publication === undefined ? {} : { expectedContent: profileBefore }),
+      ...(profileDeclaration === undefined ? {} : { expectedContent: profileBefore }),
     });
     return {
       plan: {

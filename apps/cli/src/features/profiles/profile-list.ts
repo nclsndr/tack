@@ -4,10 +4,10 @@ import { NamespaceSchema } from "../../domain/choices/choice-schema.ts";
 import { ProfileFindingSchema } from "../../domain/profiles/profile-schema.ts";
 import type { StateOptions } from "../../services/state-store.ts";
 import { readInvocationSnapshot } from "../snapshot/command-snapshot.ts";
-import { profilePublications } from "../sources/profile-publications.ts";
+import { profileDeclarations } from "../sources/profile-declarations.ts";
 import { profileOwner } from "./profile-reference.ts";
 
-/** One published profile, the source that publishes it and where it is applied. */
+/** One declared profile, the source that declares it and where it is applied. */
 const ListedProfileSchema = Schema.Struct({
   /** The `SOURCE:PROFILE` that `profile apply` takes; absent when no unique label names the source. */
   reference: Schema.optionalKey(Schema.String),
@@ -21,7 +21,7 @@ const ListedProfileSchema = Schema.Struct({
   appliedTo: Schema.Array(NamespaceSchema),
 });
 
-/** The published profiles of every healthy registered source, and the publications that are broken. */
+/** The declared profiles of every healthy registered source, and the declarations that are broken. */
 export const ProfileListPayloadSchema = Schema.Struct({
   kind: Schema.Literal("profile-list"),
   profiles: Schema.Array(ListedProfileSchema),
@@ -30,7 +30,7 @@ export const ProfileListPayloadSchema = Schema.Struct({
 type ProfileList = Omit<typeof ProfileListPayloadSchema.Type, "kind">;
 
 /**
- * Lists the profiles that registered sources publish, by source path, then in declared order, read
+ * Lists the profiles that registered sources declare, by source path, then in declared order, read
  * from the declarations the catalog uses.
  * It reads no profile file and writes nothing; `tack check` validates the files.
  */
@@ -45,7 +45,7 @@ export const listProfiles = Effect.fnUntraced(function* (stateOptions: StateOpti
   return byPath.reduce<ProfileList>(
     (list, source) => {
       if (source.status !== "healthy") return list;
-      const published = profilePublications(source.registration.canonicalPath, source.declaration);
+      const declared = profileDeclarations(source.registration.canonicalPath, source.declaration);
       const reference =
         source.label !== undefined && profileOwner(sources, source.label) === source
           ? source.label
@@ -53,10 +53,12 @@ export const listProfiles = Effect.fnUntraced(function* (stateOptions: StateOpti
       return {
         profiles: [
           ...list.profiles,
-          ...published.publications.map((publication) => ({
-            ...(reference === undefined ? {} : { reference: `${reference}:${publication.name}` }),
-            name: publication.name,
-            path: publication.path,
+          ...declared.declarations.map((profileDeclaration) => ({
+            ...(reference === undefined
+              ? {}
+              : { reference: `${reference}:${profileDeclaration.name}` }),
+            name: profileDeclaration.name,
+            path: profileDeclaration.path,
             source: {
               ...(source.label === undefined ? {} : { label: source.label }),
               path: source.registration.canonicalPath,
@@ -66,12 +68,12 @@ export const listProfiles = Effect.fnUntraced(function* (stateOptions: StateOpti
               .filter(
                 (application) =>
                   application.sourceRegistrationId === source.registration.id &&
-                  application.profileName === publication.name,
+                  application.profileName === profileDeclaration.name,
               )
               .map((application) => application.namespace),
           })),
         ],
-        findings: [...list.findings, ...published.findings],
+        findings: [...list.findings, ...declared.findings],
       };
     },
     { profiles: [], findings: [] },

@@ -18,7 +18,7 @@ import { referencesOf } from "../human/catalog.ts";
 import { withReferences, type Style } from "../human/style.ts";
 import type { Catalog } from "../../domain/sources/catalog-schema.ts";
 import { explorerActivity, scopeKey } from "./activity.ts";
-import { publishedProfiles } from "./published-profiles.ts";
+import { declaredProfiles } from "./declared-profiles.ts";
 import { explorerEntries, labelledAddress } from "./entries.ts";
 import { pendingText, stagedState, type PendingChange } from "./edit.ts";
 import { unitSummary } from "../human/plan.ts";
@@ -41,7 +41,7 @@ export type ExplorerEditor = {
   }>;
 };
 
-/** A published profile the explorer edits; its line in every state block is marked. */
+/** A declared profile the explorer edits; its line in every state block is marked. */
 type EditedProfile = {
   readonly _tag: "profile";
   readonly sourcePath: string;
@@ -63,11 +63,7 @@ export const loadExplorer = Effect.fnUntraced(function* (
   const catalog = yield* snapshot.catalog;
   const report = catalogReport(catalog, { declaredBy: true });
   const choices = yield* listChoices(state);
-  const destinations = explorerActivity(
-    state,
-    catalog,
-    yield* publishedProfiles(snapshot, catalog),
-  );
+  const destinations = explorerActivity(state, catalog, yield* declaredProfiles(snapshot, catalog));
   if (destination === undefined || destination._tag === "profile")
     return {
       report,

@@ -71,7 +71,7 @@ it.layer(LiveTestLayer)("profile save guards", (test) => {
       expect(yield* fs.readFileString(declaration)).toBe(before);
     }),
   );
-  test.effect("a profile the source does not publish checks as invalid and unlinked", () =>
+  test.effect("a profile the source does not declare checks as invalid and unlinked", () =>
     Effect.gen(function* () {
       const { source, options } = yield* profileFixture;
       const context = yield* profileContext(options, source);
@@ -85,8 +85,8 @@ it.layer(LiveTestLayer)("profile save guards", (test) => {
       });
       expect(report.findings).toContainEqual(
         expect.objectContaining({
-          code: "profile-unpublished",
-          message: "Profile missing is not published by this source.",
+          code: "profile-undeclared",
+          message: "Profile missing is not declared by this source.",
         }),
       );
     }),
@@ -117,7 +117,7 @@ it.layer(LiveTestLayer)("profile save guards", (test) => {
     }),
   );
 
-  test.effect("an explicit edit of a published profile replaces its members in place", () =>
+  test.effect("an explicit edit of a declared profile replaces its members in place", () =>
     Effect.gen(function* () {
       const { fs, path, source, options } = yield* profileFixture;
       const request = { input: { user: true }, sourcePath: source, name: "ci", apply: true };

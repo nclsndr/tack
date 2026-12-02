@@ -4,7 +4,7 @@ import type { ExplorerState, ExplorerStep, ExplorerKey } from "./model.ts";
 import type { ProfileCopyInput, ProfileCopyMember } from "../../features/profiles/profile-copy.ts";
 import type { Namespace } from "../../domain/choices/choice-schema.ts";
 
-/** A profile edits only its publication and manifest, independently of daily selections. */
+/** A profile edits only its declaration and manifest, independently of daily selections. */
 export type ProfileDestination = {
   readonly _tag: "profile";
   readonly sourcePath: string;

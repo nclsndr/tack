@@ -1,5 +1,5 @@
 import { Schema, Struct } from "effect";
-import { ProfilePublicationSchema } from "../../domain/profiles/profile-schema.ts";
+import { ProfileDeclarationSchema } from "../../domain/profiles/profile-schema.ts";
 import { DeclarationSchema, oneKindAtSourceFolder } from "../../domain/sources/source-schema.ts";
 import { BundleSupportEntrySchema } from "../profiles/bundle-support.ts";
 import { docsEntrySchema } from "../sources/docs-discovery.ts";
@@ -10,7 +10,7 @@ const entries = {
   folder: folderEntrySchema.annotate({ identifier: "FolderEntry" }),
   script: scriptEntrySchema.annotate({ identifier: "ScriptEntry" }),
   docs: docsEntrySchema.annotate({ identifier: "DocsEntry" }),
-  profile: ProfilePublicationSchema.annotate({ identifier: "ProfilePublication" }),
+  profile: ProfileDeclarationSchema.annotate({ identifier: "ProfileDeclaration" }),
   bundle: BundleSupportEntrySchema.annotate({ identifier: "BundleSupport" }),
 };
 

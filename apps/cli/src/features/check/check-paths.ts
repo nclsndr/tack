@@ -9,7 +9,7 @@ import { emptyState } from "../../domain/state/state-schema.ts";
 import type { DeclaredSourceInspection } from "../../domain/sources/source-inspection.ts";
 import { makeCommandSnapshot } from "../snapshot/command-snapshot.ts";
 import { checkSource } from "../sources/source-check.ts";
-import { profilePublications } from "../sources/profile-publications.ts";
+import { profileDeclarations } from "../sources/profile-declarations.ts";
 import { checkProfileInContext } from "../profiles/profile-check.ts";
 import { inspectBundle } from "../profiles/bundle-check.ts";
 import { discoverCheckInput, documentationFiles } from "./path-discovery.ts";
@@ -84,19 +84,18 @@ export const checkPaths = Effect.fn("check.checkPaths")(function* (
       );
       return;
     }
-    const publication = profilePublications(
+    const profileDeclaration = profileDeclarations(
       source.registration.canonicalPath,
       source.declaration,
-    ).publications.find(
-      (candidatePublication) =>
-        path.join(source.registration.canonicalPath, candidatePublication.path) === file,
+    ).declarations.find(
+      (candidate) => path.join(source.registration.canonicalPath, candidate.path) === file,
     );
-    if (publication === undefined) {
+    if (profileDeclaration === undefined) {
       checks.push({ kind: "profile", path: file, details: [] });
       readFailure(
         file,
-        "profile-unpublished",
-        "This profile file is not published by its source. Add its name/path to the tack.yaml profiles list.",
+        "profile-undeclared",
+        "This profile file is not declared by its source. Add its name/path to the tack.yaml profiles list.",
       );
       return;
     }
@@ -109,7 +108,7 @@ export const checkPaths = Effect.fn("check.checkPaths")(function* (
         registration: source.registration,
         catalog,
       },
-      publication.name,
+      profileDeclaration.name,
     );
     const addressLine = (address: (typeof report.direct)[number]) =>
       `${address.kind} ${catalog.sources?.find((owner) => owner.registration.id === address.sourceRegistrationId)?.label ?? address.sourceRegistrationId}:${address.name}`;
@@ -188,9 +187,9 @@ export const checkPaths = Effect.fn("check.checkPaths")(function* (
         inspected.label ?? directory,
       )),
     );
-    const published = profilePublications(directory, inspected.declaration);
-    for (const publication of published.publications)
-      yield* profile(path.join(directory, publication.path), directory);
+    const declared = profileDeclarations(directory, inspected.declaration);
+    for (const profileDeclaration of declared.declarations)
+      yield* profile(path.join(directory, profileDeclaration.path), directory);
     const docs = catalog.entries.flatMap((entry) =>
       entry.sourceRegistrationId === inspected.registration.id &&
       entry.address.kind === "docs" &&

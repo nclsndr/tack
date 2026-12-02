@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Yaml } from "../../domain/runtime-neutral.ts";
-import { ProfilePublicationSchema } from "../../domain/profiles/profile-schema.ts";
+import { ProfileDeclarationSchema } from "../../domain/profiles/profile-schema.ts";
 import { decodeSourceDeclaration } from "../../domain/sources/source-schema.ts";
 import { BundleSupportSchema } from "../profiles/bundle-support.ts";
 import { AuthoringDeclarationSchema, authoringJsonSchema } from "./authoring-schema.ts";
@@ -43,7 +43,7 @@ const runtimeTakes = (parsed: unknown) => {
     ) &&
     entriesDecode(declaration.scripts, decodesAs("script")) &&
     entriesDecode(declaration.docs, (entry) => decodes(docsEntrySchema, entry)) &&
-    entriesDecode(declaration.profiles, (entry) => decodes(ProfilePublicationSchema, entry)) &&
+    entriesDecode(declaration.profiles, (entry) => decodes(ProfileDeclarationSchema, entry)) &&
     (declaration["bundle-support"] === undefined ||
       decodes(BundleSupportSchema, declaration["bundle-support"]))
   );

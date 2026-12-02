@@ -42,8 +42,8 @@ export type ExplorerActivity = {
   readonly viaUser?: true;
 };
 
-/** A published profile and the inventory its file resolves to. */
-export type PublishedProfile = {
+/** A declared profile and the inventory its file resolves to. */
+export type DeclaredProfile = {
   readonly sourcePath: string;
   readonly sourceRegistrationId: string;
   readonly name: string;
@@ -51,7 +51,7 @@ export type PublishedProfile = {
   readonly required: ReadonlyArray<ResourceAddress>;
 };
 
-/** What a state line describes: the user scope, a project selection or a published profile. */
+/** What a state line describes: the user scope, a project selection or a declared profile. */
 export type ActivityScope =
   | { readonly _tag: "user" }
   | { readonly _tag: "project"; readonly projectName: string }
@@ -192,11 +192,11 @@ const selectionActivity = (
   };
 };
 
-/** What a published profile holds: its members, what they require, and nothing else. */
+/** What a declared profile holds: its members, what they require, and nothing else. */
 const profileActivity = (
   state: State,
   catalog: Catalog,
-  profile: PublishedProfile,
+  profile: DeclaredProfile,
 ): DestinationActivity => {
   const identities = (addresses: ReadonlyArray<ResourceAddress>) =>
     new Set(addresses.map((address) => resourceAddressIdentity(address)));
@@ -251,12 +251,12 @@ const withUserReach = (
 
 /**
  * Every state line in display order: the user scope, each registered project in state order, then
- * each published profile.
+ * each declared profile.
  */
 export const explorerActivity = (
   state: State,
   catalog: Catalog,
-  profiles: ReadonlyArray<PublishedProfile>,
+  profiles: ReadonlyArray<DeclaredProfile>,
 ): ReadonlyArray<DestinationActivity> => {
   const user = selectionActivity(state, catalog, { _tag: "user" });
   return [

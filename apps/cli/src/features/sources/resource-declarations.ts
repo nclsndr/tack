@@ -22,7 +22,7 @@ import { compareCodeUnits } from "../../domain/identity/ordering.ts";
 import { declarationFileName } from "./declaration-file.ts";
 import { docsWalkSkips, marksSourceEdge } from "@tackup/reader/source-edges";
 import { checkDocs, discoverDocs, docsFolders, type DocsFolder } from "./docs-discovery.ts";
-import { profilePublications } from "./profile-publications.ts";
+import { profileDeclarations } from "./profile-declarations.ts";
 
 /** The kinds this module discovers from their resource keys; docs have their own discovery. */
 type DeclaredKind = Exclude<ResourceKind, "docs">;
@@ -363,7 +363,7 @@ const folderKinds: { readonly [K in FolderKind]: FolderKindRules } = {
 
 /**
  * A path one entry owns, as the overlap rule compares it: a skills, commands, context, scripts or
- * docs entry, or a profile publication.
+ * docs entry, or a profile declaration.
  */
 type Owner = {
   readonly kind: ResourceKind | "profile";
@@ -436,7 +436,7 @@ const overlapMessage = (path: Path.Path, owner: Owner, others: ReadonlyArray<Own
 /**
  * Checks every resource entry of a declaration against the syntax, location and type rules, and
  * returns the ones that pass, with every path an entry owns: theirs, each docs folder that passes
- * its own rules and each readable profile publication. Entries that fail are reported through
+ * its own rules and each readable profile declaration. Entries that fail are reported through
  * `report`; docs entries are reported where docs are discovered.
  */
 const declaredOwners = Effect.fnUntraced(function* (
@@ -602,20 +602,20 @@ const declaredOwners = Effect.fnUntraced(function* (
       });
     }
   }
-  // A publication that fails its own rules is reported where the profile is read.
+  // A profile declaration that fails its own rules is reported where the profile is read.
   const profiles = yield* Effect.forEach(
-    profilePublications(root, declaration).publications,
-    (publication) =>
-      declaredPathSyntaxIssue(publication.path) !== undefined
+    profileDeclarations(root, declaration).declarations,
+    (profileDeclaration) =>
+      declaredPathSyntaxIssue(profileDeclaration.path) !== undefined
         ? Effect.succeed([])
-        : resolveDeclaredPath(root, publication.path).pipe(
+        : resolveDeclaredPath(root, profileDeclaration.path).pipe(
             Effect.map((resolved): ReadonlyArray<Owner> =>
               resolved.ok === true && resolved.type === "File"
                 ? [
                     {
                       kind: "profile",
-                      label: `profiles entry "${publication.name}"`,
-                      declaredPath: publication.path,
+                      label: `profiles entry "${profileDeclaration.name}"`,
+                      declaredPath: profileDeclaration.path,
                       resolved: resolved.resolved,
                       file: true,
                       patterns: undefined,
@@ -697,18 +697,18 @@ const acceptDeclarations = Effect.fnUntraced(function* (
 });
 
 /**
- * Why the profile published at `publicationPath` is refused because a skills, commands, context,
+ * Why the profile declared at `profilePath` is refused because a skills, commands, context,
  * scripts or docs entry also owns its file, or undefined when none does.
  */
 export const profileOverlap = Effect.fnUntraced(function* (
   root: string,
   declaration: SourceDeclaration,
-  publicationPath: string,
+  profilePath: string,
 ) {
   const path = yield* Path.Path;
   const { owners } = yield* declaredOwners(root, declaration, ignoreIssues, []);
   return owners
-    .filter((owner) => owner.kind === "profile" && owner.declaredPath === publicationPath)
+    .filter((owner) => owner.kind === "profile" && owner.declaredPath === profilePath)
     .flatMap((owner) => {
       const others = overlapsOf(path, owners, owner);
       return others.length === 0 ? [] : [overlapMessage(path, owner, others)];

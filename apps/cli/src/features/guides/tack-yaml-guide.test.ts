@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { Effect, Schema } from "effect";
-import { ProfilePublicationSchema } from "../../domain/profiles/profile-schema.ts";
+import { ProfileDeclarationSchema } from "../../domain/profiles/profile-schema.ts";
 import { declarationIssues, decodeSourceDeclaration } from "../../domain/sources/source-schema.ts";
 import { BundleSupportEntrySchema } from "../profiles/bundle-support.ts";
 import { docsEntrySchema } from "../sources/docs-discovery.ts";
@@ -104,10 +104,10 @@ const tables: ReadonlyArray<Table> = [
     refused: entryFieldIssues(schemaMessage(docsEntrySchema)),
   },
   {
-    heading: "### Profile publications",
+    heading: "### Profile declarations",
     minimal: { name: "ci", path: "ci.yaml" },
     sample: () => "x",
-    refused: entryFieldIssues(schemaMessage(ProfilePublicationSchema)),
+    refused: entryFieldIssues(schemaMessage(ProfileDeclarationSchema)),
   },
   {
     heading: "### Bundle support",

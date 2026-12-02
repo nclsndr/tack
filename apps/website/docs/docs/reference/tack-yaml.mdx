@@ -55,7 +55,7 @@ docs:
 | `commands`       | Entries with a `path` to a folder or one `.md` file, and optional patterns. Every `.md` file below a declared folder is a command.                                                                                                                                                                             |
 | `context`        | Entries with a `path` to a folder or one file, and optional patterns. Every regular file below a declared folder is a context item.                                                                                                                                                                            |
 | `scripts`        | Entries with a `name`, a `path` to one `.ts` file and a `description`. See [Scripts](./scripts).                                                                                                                                                                                                               |
-| `profiles`       | `{ name, path }` publications of fixed profiles. See [Profiles and bundles](./profiles).                                                                                                                                                                                                                       |
+| `profiles`       | `{ name, path }` declarations of fixed profiles. See [Profiles and bundles](./profiles).                                                                                                                                                                                                                       |
 | `bundle-support` | Support files and folders, a complete closure and non-secret runtime prerequisites per resource. See [Profiles and bundles](./profiles#bundle-support).                                                                                                                                                        |
 | `docs`           | Entries with a `name`, a `path` to a folder and optional `reader` settings. Names are unique within the source. See [Docs and the reader](./docs).                                                                                                                                                             |
 
@@ -153,7 +153,7 @@ inside that folder, or it is refused with `resource-boundary-violation`; to use 
 the source, declare that path.
 
 Declarations may not overlap, so each file belongs to at most one declaration: equal or nested paths
-overlap, a profile publication counts as a file entry, and only an `exclude` on the outer folder
+overlap, a profile declaration counts as a file entry, and only an `exclude` on the outer folder
 entry that prunes the inner path ends an overlap. A docs entry takes no `exclude`, so nothing ends an
 overlap where docs hold another entry.
 
@@ -300,7 +300,7 @@ tack source remove brain --apply
 ```
 
 `--apply` removes those links and mounts, then the registration, the picks and the docs
-attachments. A fixed profile application the source publishes is dropped, so its project returns to
+attachments. A fixed profile application of a profile the source declares is dropped, so its project returns to
 daily selection on its next sync. An application that only holds members of the source keeps them
 as unresolved members. A source that names the removed one in `depends-on` is reported, because its
 resources that require the removed source's resources become blocked. A link that cannot be removed
@@ -321,7 +321,7 @@ tack check docs/architecture.mdx docs /artifacts/ci.tar.gz
 
 Each path is detected as a source folder (or its `tack.yaml`), a profile file, a profile bundle, or
 Markdown docs. A source check covers its declaration and resources, the dependency edges of its
-skills and commands, its published profiles and its docs. A `tack.yaml` that does not decode reports
+skills and commands, its declared profiles and its docs. A `tack.yaml` that does not decode reports
 every issue at once, each at its field and line; an unknown key names the keys its form takes.
 
 A dependency edge that names no single resource is reported at its line: `dependency-missing`,
@@ -334,7 +334,7 @@ against a source missing from the check, which could still make it ambiguous at 
 Profile linkage and dependency edges use only the source folders passed in the same check, plus the
 built-in skills. Pass companion sources together. `tack check` never reads state, fetches a source,
 registers anything or runs authored code. A profile file passed directly needs an owning source
-that publishes it.
+that declares it.
 
 One combined report gives file:line findings. Overlapping paths are checked once. Errors exit `1`,
 warnings exit `0`; an unavailable input is `check-path-unavailable` and an unsupported file is

@@ -87,9 +87,9 @@ const profileListView = resultView<"profile-list">(({ profiles }, _envelope, sty
     scope: plural(profiles.length, "profile"),
     body: [
       profiles.length === 0
-        ? paragraph("No registered source publishes a profile.", { width: style.width })
+        ? paragraph("No registered source declares a profile.", { width: style.width })
         : [
-            ...headingLines("Profiles", `${profiles.length} published`, style),
+            ...headingLines("Profiles", `${profiles.length} declared`, style),
             ...entryLines(
               profiles.map((profile) => ({
                 head: [

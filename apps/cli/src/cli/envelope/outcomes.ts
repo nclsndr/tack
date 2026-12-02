@@ -420,7 +420,7 @@ export const sourcesOutcome = (sources: ReadonlyArray<SourceListEntry>): PublicO
   result: toJson(payloadAs("source-list", "result", { sources })),
 });
 
-/** Presents the published profiles, partial with one warning per broken publication. */
+/** Presents the declared profiles, partial with one warning per broken declaration. */
 export const profileListOutcome = (
   list: PayloadFields<"profile-list", "result">,
 ): PublicOutcome => ({
