@@ -90,7 +90,8 @@ it.layer(LiveTestLayer)("an extension a source needs while it is off", (test) =>
 
   test.effect("warns sync and status without making them partial, until docs is on", () =>
     Effect.gen(function* () {
-      const { team, projectRoot, tack } = yield* fixture;
+      const path = yield* Path.Path;
+      const { root, team, projectRoot, tack } = yield* fixture;
       yield* tack(["init"]);
       yield* tack(["source", "add", team, "--apply"]);
       yield* tack(["project", "add", "app", "--repository-cwd", projectRoot, "--apply"]);
@@ -111,7 +112,8 @@ it.layer(LiveTestLayer)("an extension a source needs while it is off", (test) =>
             outcome: "warning",
             message: need.message,
             subjects: ["docs"],
-            next: ["tack", "extension", "enable", "docs"],
+            // Like every check, it names the state this run read, when the operator chose one.
+            next: ["tack", "extension", "enable", "docs", "--state-dir", path.join(root, "state")],
           }),
         ]),
       });

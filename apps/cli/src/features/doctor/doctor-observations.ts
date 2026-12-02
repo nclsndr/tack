@@ -271,15 +271,24 @@ export const linksCheck = (status: StatusReport, next: NextCommand): DoctorCheck
         }) as const,
     ),
   ];
-  if (unhealthy.length === 0 && pending.length === 0 && handMade.length === 0)
+  // The mounts of an extension that is on are its own check's; those it left when switched off are
+  // the core's alone.
+  const kept = status.keptMounts ?? [];
+  const broken = kept.filter(({ state }) => state !== "linked");
+  if (
+    unhealthy.length === 0 &&
+    pending.length === 0 &&
+    broken.length === 0 &&
+    handMade.length === 0
+  )
     return {
       id: "links",
       outcome: "ok",
-      message: `${plural(status.destinations.length, "managed destination")}, all matching.`,
+      message: `${plural(status.destinations.length, "managed destination")}${kept.length === 0 ? "" : ` and ${plural(kept.length, "kept mount")}`}, all matching.`,
     };
   const handMadeSubjects = handMade.map(targetNameOf);
   const keep = handMade[0] === undefined ? undefined : keepHandMade(status, handMade[0]);
-  if (unhealthy.length === 0 && pending.length === 0)
+  if (unhealthy.length === 0 && pending.length === 0 && broken.length === 0)
     return {
       id: "links",
       outcome: "warning",
@@ -289,6 +298,7 @@ export const linksCheck = (status: StatusReport, next: NextCommand): DoctorCheck
     };
   const fixable = unhealthy.find((destination) => destination._tag !== "foreign-entry");
   const settle = pending[0];
+  const lost = broken[0];
   const foreign = unhealthy.filter((destination) => destination._tag === "foreign-entry");
   const parts = [
     ...(unhealthy.length === 0
@@ -298,6 +308,11 @@ export const linksCheck = (status: StatusReport, next: NextCommand): DoctorCheck
         ]),
     ...(foreign.length === 0 ? [] : [`${plural(foreign.length, "foreign entry")} left untouched`]),
     ...(pending.length === 0 ? [] : [plural(pending.length, "pending removal")]),
+    ...(broken.length === 0
+      ? []
+      : [
+          `${plural(broken.length, "kept mount")} of an extension that is off ${broken.length === 1 ? "is" : "are"} gone or changed`,
+        ]),
     ...(handMade.length === 0
       ? []
       : [`${handMade.length} hand-made ${handMade.length === 1 ? "entry" : "entries"} kept`]),
@@ -313,7 +328,9 @@ export const linksCheck = (status: StatusReport, next: NextCommand): DoctorCheck
             "--pending",
             ...(settle._tag === "user" ? ["--user"] : ["--project", settle.projectName]),
           ]
-        : keep;
+        : lost !== undefined
+          ? ["tack", "extension", "enable", lost.owner]
+          : keep;
   return {
     id: "links",
     outcome: "failed",
@@ -322,6 +339,7 @@ export const linksCheck = (status: StatusReport, next: NextCommand): DoctorCheck
       ...unhealthy.map(targetNameOf),
       ...handMadeSubjects,
       ...pending.map((target) => (target._tag === "user" ? "user" : target.projectName)),
+      ...broken.map(({ projectName }) => projectName),
     ]),
     ...(repair === undefined ? {} : { next: next(repair) }),
   };

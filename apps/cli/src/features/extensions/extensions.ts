@@ -3,6 +3,7 @@ import {
   extensionIds,
   extensionManifests,
   type ExtensionId,
+  type NextCommand,
 } from "@tackup/definitions";
 import { Effect, Schema } from "effect";
 import type { DoctorCheck } from "../../domain/doctor/doctor-schema.ts";
@@ -209,6 +210,7 @@ export const requireInstallable = Effect.fn("extensions.requireInstallable")(fun
  */
 export const extensionsCheck = Effect.fn("extensions.extensionsCheck")(function* (
   stateOptions: StateOptions,
+  next: NextCommand,
 ) {
   const enabled = enabledExtensionsOf((yield* readInvocationSnapshot(stateOptions)).state);
   const refusals = (yield* Effect.forEach(enabled, (extension) =>
@@ -234,7 +236,7 @@ export const extensionsCheck = Effect.fn("extensions.extensionsCheck")(function*
       outcome: "warning",
       message: needs.map(extensionNeedText).join(" "),
       subjects: needs.map(({ extension }) => extension),
-      next: ["tack", "extension", "enable", needed.extension],
+      next: next(["tack", "extension", "enable", needed.extension]),
     } satisfies DoctorCheck;
   return {
     id: "extensions",

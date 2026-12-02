@@ -10,7 +10,7 @@ import { collisionExcludeCommands, userExcludeCommands } from "../envelope/colli
 import { commandLine, selectorFlags } from "../envelope/command-line.ts";
 import type { HumanView } from "./human-view.ts";
 import type { Style } from "./style.ts";
-import { cell, sanitize, table, wrapText, type Cell } from "./text.ts";
+import { cell, paragraph, sanitize, table, wrapText, type Cell } from "./text.ts";
 import {
   capRows,
   cappedRows,
@@ -280,6 +280,23 @@ const namespaceLines = (namespace: StatusNamespace, style: Style): ReadonlyArray
   ),
 ];
 
+/** How many mounts the extensions that are off keep; none shows no row. */
+const keptFacts = (report: StatusPayload) => {
+  const kept = report.keptMounts ?? [];
+  return kept.length === 0
+    ? []
+    : [
+        [
+          "Kept",
+          [
+            cell(
+              `${plural(kept.length, "mount")} of ${[...new Set(kept.map(({ owner }) => owner))].join(", ")}, off on this machine`,
+            ),
+          ],
+        ] as const,
+      ];
+};
+
 const overviewLines = (report: StatusPayload, style: Style): ReadonlyArray<string> => {
   const unhealthySources = report.sources.filter(({ status }) => status === "unhealthy").length;
   const declaringNothing = report.sources.filter(
@@ -350,11 +367,22 @@ const overviewLines = (report: StatusPayload, style: Style): ReadonlyArray<strin
               [cell(plural(obligationCount(report), "cleanup obligation"), style.yellow)],
             ] as const,
           ]),
+      ...keptFacts(report),
       ["State", [cell(style.path(report.stateDirectory))]],
     ],
     style,
   );
 };
+
+/** Each mount an extension that is off keeps, with what became of one that is not as recorded. */
+const keptLines = (report: StatusPayload, style: Style): ReadonlyArray<string> =>
+  (report.keptMounts ?? []).flatMap(({ destinationPath, owner, state }, index) => [
+    ...(index === 0 ? [style.bold("Kept mounts")] : []),
+    ...paragraph(
+      `${style.path(destinationPath)} (${owner}${state === "linked" ? "" : `, ${state}`})`,
+      { width: style.width, indent: 2 },
+    ),
+  ]);
 
 /** The removals a status report says are owed, for agent links and docs mounts alike. */
 const obligationCount = (report: StatusPayload) => report.pendingRemovals.length;
@@ -442,7 +470,9 @@ export const renderStatus: HumanView<"status"> = (envelope, { result }, style, d
         ...report.namespaces
           .filter((namespace) => details || namespace.profile !== undefined)
           .map((namespace) => namespaceLines(namespace, style)),
-        ...(details ? [aliasLines(report, style), ...ignoreLines(report, style)] : []),
+        ...(details
+          ? [keptLines(report, style), aliasLines(report, style), ...ignoreLines(report, style)]
+          : []),
         diagnosticLines(
           (details ? envelope.diagnostics : envelope.diagnostics.slice(0, cappedRows)).filter(
             ({ code }) => !repeatedByView(code),

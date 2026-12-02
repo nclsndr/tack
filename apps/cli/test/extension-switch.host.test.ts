@@ -3,7 +3,10 @@ import { join } from "node:path";
 import { afterEach, expect, it } from "vitest";
 import { builtinWorld } from "#test/support/builtin-world.ts";
 import { git } from "#test/support/git.ts";
+import { Schema } from "effect";
+import { DoctorReportSchema } from "../src/domain/doctor/doctor-schema.ts";
 
+const decodeDoctor = Schema.decodeUnknownSync(DoctorReportSchema);
 const docsSkills = ["use-tack-docs", "write-reader-figures"];
 
 /** Folders a test made read-only, which its cleanup must write again. */
@@ -98,10 +101,43 @@ it("names the mounts it keeps, and leaves the project's status as it was, off an
   expect(disabled.applied).toMatchObject({ kept: [mount] });
   expect(disabled.applied).not.toHaveProperty("projects");
   expect(existsSync(mount)).toBe(true);
-  await run(["status", "--project", "app"]);
+  expect((await run(["status", "--project", "app"])).result).toMatchObject({
+    keptMounts: [{ destinationPath: mount, owner: "docs", projectName: "app", state: "linked" }],
+  });
+  expect((await run(["status", "--user"])).result).not.toHaveProperty("keptMounts");
 
   expect((await run(["extension", "enable", "docs"])).applied).not.toHaveProperty("projects");
   await run(["status", "--project", "app"]);
+});
+
+it.each([
+  ["absent", (mount: string) => rmSync(mount)],
+  [
+    "changed",
+    (mount: string) => {
+      rmSync(mount);
+      mkdirSync(mount);
+    },
+  ],
+] as const)("doctor fails a kept mount that is %s while docs is off", async (state, change) => {
+  const { run, mount } = await mountedWorld();
+  const links = async (exitCode: number) =>
+    decodeDoctor((await run(["doctor"], exitCode)).result).checks.find(({ id }) => id === "links");
+  await run(["extension", "disable", "docs"]);
+  expect(await links(0)).toMatchObject({
+    outcome: "ok",
+    message: expect.stringContaining("1 kept mount"),
+  });
+  change(mount);
+  expect(await links(1)).toMatchObject({
+    outcome: "failed",
+    message: "1 kept mount of an extension that is off is gone or changed.",
+    subjects: ["app"],
+    next: expect.arrayContaining(["extension", "enable", "docs"]),
+  });
+  expect((await run(["status", "--project", "app"])).result).toMatchObject({
+    keptMounts: [{ destinationPath: mount, state }],
+  });
 });
 
 it("names the project sync when switching docs on leaves a mount to make", async () => {

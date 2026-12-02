@@ -80,7 +80,7 @@ it.layer(LiveTestLayer)("extensions", (extensionIt) => {
               },
             ],
           });
-          expect(yield* extensionsCheck(options)).toEqual({
+          expect(yield* extensionsCheck(options, (argv) => argv)).toEqual({
             id: "extensions",
             outcome: "ok",
             message: "No extension is enabled.",
@@ -107,7 +107,9 @@ it.layer(LiveTestLayer)("extensions", (extensionIt) => {
           ]);
           expect((yield* enableExtension(options, "docs")).changed).toBe(false);
           expect((yield* readState(options)).data.enabledExtensions).toEqual(["docs", "scripts"]);
-          expect((yield* extensionsCheck(options)).message).toBe("Enabled: docs, scripts.");
+          expect((yield* extensionsCheck(options, (argv) => argv)).message).toBe(
+            "Enabled: docs, scripts.",
+          );
 
           expect(yield* disableExtension(options, "docs")).toMatchObject({
             enabled: false,
@@ -184,7 +186,9 @@ it.layer(LiveTestLayer)("extensions", (extensionIt) => {
         yield* enableExtension(options, "docs");
         yield* enableExtension(options, "scripts");
         expect(
-          yield* extensionsCheck(options).pipe(packageRun({ _tag: "installed", version: "0.0.1" })),
+          yield* extensionsCheck(options, (argv) => argv).pipe(
+            packageRun({ _tag: "installed", version: "0.0.1" }),
+          ),
         ).toEqual({
           id: "extensions",
           outcome: "failed",
@@ -192,7 +196,7 @@ it.layer(LiveTestLayer)("extensions", (extensionIt) => {
           subjects: ["docs"],
           next: ["npm", "install", "--global", `@tackup/docs@${version}`],
         });
-        const unsupported = yield* extensionsCheck(options).pipe(
+        const unsupported = yield* extensionsCheck(options, (argv) => argv).pipe(
           packageRun({ _tag: "installed", version }, "pnpm"),
         );
         expect(unsupported).toMatchObject({ outcome: "failed", subjects: ["docs"] });

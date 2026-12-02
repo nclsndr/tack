@@ -1,3 +1,4 @@
+import { ExtensionIdSchema } from "@tackup/definitions";
 import { SourcesSkillReportSchema } from "../generated/sources-skill-schema.ts";
 import { ProfileDeliverySchema } from "../profiles/profile-delivery.ts";
 import { ProfileApplicationSchema } from "../state/profile-application-schema.ts";
@@ -275,6 +276,17 @@ const StatusImportsSchema = Schema.Struct({
   problems: Schema.Array(StatusImportProblemSchema),
 });
 
+/** A mount of an extension that is off: the core keeps its link and its record as they are. */
+const KeptMountSchema = Schema.Struct({
+  destinationPath: CanonicalPathSchema,
+  owner: ExtensionIdSchema,
+  projectName: ProjectNameSchema,
+  state: Schema.Literals(["linked", "absent", "changed"]).annotate({
+    description:
+      "`linked`: as recorded. `absent`: gone. `changed`: replaced, or its source is gone.",
+  }),
+});
+
 /** A deterministic, versioned snapshot that never changes persisted or observed state. */
 export const StatusReportSchema = Schema.Struct({
   /** The concise catalog report `catalog` returns for the same sources. */
@@ -287,6 +299,15 @@ export const StatusReportSchema = Schema.Struct({
   ),
   enabledAdapters: EnabledAdaptersSchema,
   imports: StatusImportsSchema,
+  /** The mounts of the reported projects whose extension is off; absent when there is none. */
+  keptMounts: Schema.optionalKey(
+    Schema.Array(KeptMountSchema).check(
+      sortedUnique(
+        (mount) => mount.destinationPath,
+        "Kept mounts must use unique canonical code-unit ordering.",
+      ),
+    ),
+  ),
   kind: Schema.Literal("skill-status"),
   namespaces: Schema.Array(StatusNamespaceSchema),
   /** Every removal still owed, agent links and mounts alike, each mount with its owner. */

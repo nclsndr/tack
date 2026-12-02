@@ -96,7 +96,9 @@ Script run outcome codes are snake_case: see [Scripts](./scripts#target).
 **Links and mounts.** A docs mount is a link like an agent link, of the `mount` delivery kind, and
 each one names its `owner`, the extension that asked for it (`docs`), and its `resource` with its
 `kind`. The `tack sync`, `tack project refresh` and `tack profile apply` payloads carry `mounts`, one
-plan or result per owner and project, each with its `owner` and its actions.
+plan or result per owner and project, each with its `owner` and its actions. `tack status` carries
+`keptMounts` while an extension that is off still has mounts in the reported projects: each with its
+`owner`, `projectName`, `destinationPath` and `state` (`linked`, `absent` or `changed`).
 
 **Removals still owed.** `tack status`, the `tack sync` plan and result, and every removal result
 carry `pendingRemovals`: one list of the removals still owed, agent links and mounts alike, in

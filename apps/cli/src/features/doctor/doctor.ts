@@ -162,7 +162,7 @@ export const runDoctor = Effect.fn("doctor.runDoctor")(function* (
             yield* filledSlots(snapshot.state.data.enabledExtensions, "doctorChecks"),
             ({ fill }) => fill(stateOptions, status, nextWith),
           )).flat(),
-          yield* extensionsCheck(stateOptions),
+          yield* extensionsCheck(stateOptions, nextWith),
         ];
       })
     : [

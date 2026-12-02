@@ -195,6 +195,8 @@ is.
 
 An off extension keeps what it made. While docs is off, `tack sync` and `tack project refresh`
 neither create nor remove its mounts, which stay where they are, and the attachments stay in state.
+`tack status` counts those mounts and lists each under `--details` and in `keptMounts`, as `linked`,
+`absent` or `changed`; `tack doctor`'s `links` check fails for one that is absent or changed.
 `tack status` leaves out a project's `docsDestination`, the sources skill leaves out the mounted
 folders, and `tack doctor` has no `docs` check; while scripts is off it has no `scripts` check. `tack explore` lists no docs resource, and
 `tack check` runs no rule on a page, as [Docs](./docs#check-docs) says. `tack profile apply` keeps a

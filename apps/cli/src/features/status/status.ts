@@ -7,7 +7,7 @@ import { agentAdapterDescriptor } from "../../domain/agents/agent-adapter.ts";
 import { deliversKind, managedLinkDestinationPath } from "../../domain/agents/agent-layout.ts";
 import { choiceNamespaceIdentity, type Namespace } from "../../domain/choices/choice-schema.ts";
 import { selectedDependencyAddresses } from "../../domain/choices/dependency-resolution.ts";
-import { Destination } from "../../services/destination.ts";
+import { Destination, observeDestination } from "../../services/destination.ts";
 import {
   catalogCauses,
   noAdaptersCause,
@@ -32,7 +32,14 @@ import {
   type ManagedLinkTarget,
 } from "../../domain/links/managed-link-schema.ts";
 import { compareCodeUnits } from "../../domain/identity/ordering.ts";
-import { mountPendingRemovalsOf, owedRemovalsOf } from "../../domain/links/mount-schema.ts";
+import {
+  managedMountsOf,
+  mountLink,
+  mountPendingRemovalsOf,
+  owedRemovalsOf,
+  ownerOf,
+} from "../../domain/links/mount-schema.ts";
+import { classifyDestination } from "../links/link-delivery.ts";
 import { filledSlots } from "../slots/extension-slots.ts";
 import {
   reportPendingRemoval,
@@ -736,6 +743,32 @@ export const statusFromSnapshot = Effect.fn("status.statusFromSnapshot")(functio
     }),
   );
 
+  const owed = new Set(mountPendingRemovals.map(({ evidence }) => evidence.destinationPath));
+  const keptMounts = yield* Effect.forEach(
+    managedMountsOf(state.data.links)
+      .filter(
+        (mount) =>
+          state.data.enabledExtensions?.includes(ownerOf(mount)) !== true &&
+          owed.has(mount.destinationPath) === false &&
+          scopeIncludesTarget(scope, {
+            _tag: "project-root",
+            canonicalPath: mount.root,
+            projectName: mount.projectName,
+          }),
+      )
+      .toSorted((left, right) => compareCodeUnits(left.destinationPath, right.destinationPath)),
+    (mount) =>
+      observeDestination(mount.destinationPath).pipe(
+        Effect.flatMap((observed) => classifyDestination(observed, mountLink(mount))),
+        Effect.map((claim) => ({
+          destinationPath: mount.destinationPath,
+          owner: ownerOf(mount),
+          projectName: mount.projectName,
+          state: claim === "linked" || claim === "absent" ? claim : "changed",
+        })),
+      ),
+  );
+
   return yield* Schema.decodeUnknownEffect(StatusReportSchema, {
     onExcessProperty: "error",
   })({
@@ -746,6 +779,7 @@ export const statusFromSnapshot = Effect.fn("status.statusFromSnapshot")(functio
     destinations,
     enabledAdapters: state.data.enabledAdapters,
     imports: statusImports(importsDisplay),
+    ...(keptMounts.length === 0 ? {} : { keptMounts }),
     kind: "skill-status",
     namespaces,
     pendingRemovals: owedRemovalsOf(

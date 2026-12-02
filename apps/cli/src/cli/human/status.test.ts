@@ -39,6 +39,21 @@ const byPath = (left: { destinationPath: string }, right: { destinationPath: str
       : 0;
 
 describe("status view", () => {
+  it("counts the mounts an extension that is off keeps, and lists each under --details", () => {
+    const mount = (name: string, state: "linked" | "absent") => ({
+      destinationPath: `${root}/.tack/docs/${name}`,
+      owner: "docs" as const,
+      projectName: "demo",
+      state,
+    });
+    const keptMounts = [mount("a", "linked"), mount("b", "absent")];
+    expect(render({ keptMounts }).flatText).toContain("Kept 2 mounts of docs, off on this machine");
+    expect(render({ keptMounts }).text).not.toContain("Kept mounts");
+    expect(render({ keptMounts }, true).flatText).toContain(
+      `Kept mounts ${root}/.tack/docs/a (docs) ${root}/.tack/docs/b (docs, absent)`,
+    );
+  });
+
   it("shows a directory alias once, naming each adapter's own directory", () => {
     const sharing = (adapter: "claude" | "codex") => ({
       adapters: ["claude", "codex"] as const,
