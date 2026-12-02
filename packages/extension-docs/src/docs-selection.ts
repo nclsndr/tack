@@ -15,7 +15,7 @@ import type {
   ReaderResource,
   ReaderResourceIssue,
 } from "@tackup/reader/search-core";
-import { DocsError } from "./docs-error.ts";
+import { DocsError, sameDocsResource } from "./docs-error.ts";
 import { findDocsEntry } from "./docs-resource.ts";
 
 export type DocsSelector = { readonly projectName?: string; readonly cwd?: string };
@@ -40,6 +40,17 @@ export const settingsFor = (reader: DocsStateReader, projectName: string): DocsP
 /** The docs settings the project itself stores, which a docs command changes. */
 export const storedSettingsFor = (reader: DocsStateReader, projectName: string): DocsProject =>
   projectSettings(reader, projectName, () => []);
+
+/** The docs that only an enabled profile attaches to the project. */
+export const docsFromProfiles = (
+  reader: DocsStateReader,
+  projectName: string,
+): ReadonlyArray<SourceResource> => {
+  const stored = storedSettingsFor(reader, projectName).attachments;
+  return settingsFor(reader, projectName).attachments.filter(
+    (resource) => stored.some((entry) => sameDocsResource(entry, resource)) === false,
+  );
+};
 
 /** The deepest registered root that holds the selector's cwd, worded as a docs failure. */
 const containingRootOf = (reader: DocsStateReader, selector: DocsSelector) =>

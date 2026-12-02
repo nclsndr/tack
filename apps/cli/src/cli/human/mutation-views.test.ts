@@ -751,7 +751,7 @@ describe("docs attach, detach and configure", () => {
       applied("docs-detach", { attachments: [], projectName: "demo" } satisfies DocsProject),
     );
     expect(lines(output)).toContain(
-      "Docs detach saved for project demo; no attached resources remain.",
+      "Docs detach saved for project demo; the project itself attaches no resources.",
     );
     expect(lines(output)).toContain("  attached  none");
   });

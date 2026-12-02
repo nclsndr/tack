@@ -100,6 +100,8 @@ export const DocsListPayloadSchema = Schema.Struct({
     destination: Schema.optionalKey(DocsDestinationSchema),
     defaultWritingResource: Schema.optionalKey(DocsResourceReferenceSchema),
   }),
+  /** The resources only an enabled profile attaches, which the project itself does not store. */
+  fromProfiles: Schema.optionalKey(Schema.Array(DocsResourceReferenceSchema)),
   setup: Schema.optionalKey(DocsSetupGapSchema),
   complete: Schema.Boolean,
 });

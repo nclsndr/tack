@@ -36,28 +36,34 @@ export const docsInspectionViews = (kit: ViewKit) => {
    * resolves (a default, or one attachment), and otherwise at choosing the default.
    */
   const docsListHints = (
-    { project, resources, issues, settings, setup, mounts }: DocsList,
+    { project, resources, issues, settings, setup, mounts, fromProfiles = [] }: DocsList,
     style: ViewStyle,
   ) => {
-    const [first, ...others] = resources;
+    const [only, ...others] = resources;
+    // A writing default needs an attachment of the project itself.
+    const own = resources.find(
+      (resource) => fromProfiles.some((layered) => sameResource(resource, layered)) === false,
+    );
     const unmounted = mounts.some((mount) => mount.state !== "mounted");
     return [
       ...(setup === undefined ? [] : [setup.next]),
       ...(issues.length === 0 && !unmounted
         ? []
         : [commandLine("sync", "--project", project.name)]),
-      ...(first === undefined
+      ...(only === undefined
         ? []
         : settings.defaultWritingResource !== undefined || others.length === 0
           ? [commandLine("docs-target", "--project", project.name)]
           : [
-              commandLine(
-                "docs-configure",
-                "--project",
-                project.name,
-                "--default",
-                referenceText(first, style),
-              ),
+              own === undefined
+                ? commandLine("docs-attach", referenceText(only, style), "--project", project.name)
+                : commandLine(
+                    "docs-configure",
+                    "--project",
+                    project.name,
+                    "--default",
+                    referenceText(own, style),
+                  ),
             ]),
     ];
   };
@@ -66,7 +72,7 @@ export const docsInspectionViews = (kit: ViewKit) => {
     sameResource(resource, writing) ? [`    ${style.cyan("default writing resource")}`] : [];
 
   const docsListView = resultView<typeof DocsListPayloadSchema.Type>((docs, _envelope, style) => {
-    const { project, resources, issues, settings } = docs;
+    const { project, resources, issues, settings, fromProfiles = [] } = docs;
     const writing = settings.defaultWritingResource;
     const resourceEntries = resources.map((resource): Entry => ({
       head: [cell("✓ available", style.green), cell(referenceText(resource, style), style.bold)],
@@ -74,6 +80,9 @@ export const docsInspectionViews = (kit: ViewKit) => {
         ...writingMark(resource, writing, style),
         ...facts(
           [
+            ...(fromProfiles.some((layered) => sameResource(resource, layered))
+              ? [["attached by", "an enabled profile"] as const]
+              : []),
             ["source", style.source(resource.sourceRegistrationId)],
             ["source path", style.path(resource.sourcePath)],
             ["docs", style.path(resource.directoryPath)],
