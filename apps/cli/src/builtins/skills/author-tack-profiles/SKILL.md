@@ -1,6 +1,6 @@
 ---
 name: author-tack-profiles
-description: Author, publish, inspect and repair fixed Tack profiles. Use for profile files, source linkage, independent membership copies, explicit application and portable content bundles. Use manage-tack-sources for resource declarations and use-tack for daily selection.
+description: Author, declare, inspect and repair fixed Tack profiles. Use for profile files, source linkage, independent membership copies, explicit application and portable content bundles. Use manage-tack-sources for resource declarations and use-tack for daily selection.
 metadata:
   tack: |
     version: 1
@@ -13,7 +13,7 @@ metadata:
 Authoring, checking and source-based application support fixed positive resource manifests. Profiles reference existing resources; they are not a resource kind. Use `manage-tack-sources` before changing the owning source, including its maintainers check.
 
 1. Inspect the resources with `tack catalog --details`. Agents use this noninteractive command; the terminal explorer is for people ([edit a profile in it](references/apply.md#edit-a-profile-in-the-terminal-explorer)).
-2. Publish the file in the owning source's `tack.yaml`, under its `profiles` key. A source declaration is version 1, with or without profiles. Any other source version fails before resource discovery. A broken profile leaves unrelated resources usable.
+2. Declare the file in the owning source's `tack.yaml`, under its `profiles` key. A source declaration is version 1, with or without profiles. Any other source version fails before resource discovery. A broken profile leaves unrelated resources usable.
 
 ```yaml
 version: 1
@@ -25,7 +25,7 @@ profiles:
     path: profiles/ci.yaml
 ```
 
-3. Write the separately versioned file. Only `version`, `name`, `depends-on` and `members` are accepted. The file's name must match its publication. Paths are source-relative regular files inside the source, with no dot or parent segments. A profile file inside a declared skills, commands, context or docs folder, or on a script, overlaps that entry, and both are refused with `declaration-path-overlap` until the folder entry excludes the file or the file moves. A docs entry takes no exclude, so a profile inside a docs folder must move.
+3. Write the separately versioned file. Only `version`, `name`, `depends-on` and `members` are accepted. The file's name must match its declaration. Paths are source-relative regular files inside the source, with no dot or parent segments. A profile file inside a declared skills, commands, context or docs folder, or on a script, overlaps that entry, and both are refused with `declaration-path-overlap` until the folder entry excludes the file or the file moves. A docs entry takes no exclude, so a profile inside a docs folder must move.
 
 ```yaml
 # profiles/ci.yaml
@@ -49,13 +49,13 @@ Before application, verify an isolated context and every resolved destination, o
 
 ## Apply from registered sources
 
-`tack profile` lists the published profiles by their SOURCE:PROFILE. Preview `tack profile apply SOURCE:PROFILE --project PROJECT --target-root /absolute/project`, with one `--target-root` for every registered root of the project, or `--user --target-home /isolated/home` with a matching HOME and an explicit state directory inside that home. Review the destinations, members and additions and removals, then repeat with `--apply`. Existing picks, exclusions, docs intent or owned deliveries need `--force`. A fixed context then refuses ordinary `pick`, `explore` and docs edits with `profile-fixed-context`.
+`tack profile` lists the declared profiles by their SOURCE:PROFILE. Preview `tack profile apply SOURCE:PROFILE --project PROJECT --target-root /absolute/project`, with one `--target-root` for every registered root of the project, or `--user --target-home /isolated/home` with a matching HOME and an explicit state directory inside that home. Review the destinations, members and additions and removals, then repeat with `--apply`. Existing picks, exclusions, docs intent or owned deliveries need `--force`. A fixed context then refuses ordinary `pick`, `explore` and docs edits with `profile-fixed-context`.
 
 ## Copy between daily selection and profiles
 
 Built-in release-owned skills are always delivered and locked. Selection copies omit them and say so in preview. A hand-written profile may still name them: check warns with `profile-builtin-omitted`, while adopt/apply skip those members with a note. They do not become picks or fixed inventory. Ordinary resources with the same name in another source remain normal members.
 
-Use `tack profile save /path/to/source NAME --project PROJECT` to preview effective user + one project membership, its origins and file/publication changes. `--apply` saves only the source profile. `--input user` and `--input project --project PROJECT` narrow the input; `--edit` explicitly updates an existing profile. Saving delivers nothing.
+Use `tack profile save /path/to/source NAME --project PROJECT` to preview effective user + one project membership, its origins and file/declaration changes. `--apply` saves only the source profile. `--input user` and `--input project --project PROJECT` narrow the input; `--edit` explicitly updates an existing profile. Saving delivers nothing.
 
 Use `tack profile adopt SOURCE:PROFILE --project PROJECT` (or `--user`) to preview a one-time copy into ordinary includes and applicable docs attachments. `--apply` writes intent without sync, preserving unrelated picks. Normal defaults and later daily edits still apply; later profile edits have no effect. User docs and fixed contexts refuse. Scripts remain explicit-run; context keeps its ordinary selection role. The preview names remaining ordinary delivery blockers.
 

@@ -27,7 +27,7 @@ const fixture = Effect.gen(function* () {
 
 it.layer(LiveTestLayer)("profile list", (test) => {
   test.effect(
-    "lists each published profile by the reference apply takes and where it is applied, without writing state",
+    "lists each declared profile by the reference apply takes and where it is applied, without writing state",
     () =>
       Effect.gen(function* () {
         const f = yield* fixture;
@@ -112,7 +112,7 @@ it.layer(LiveTestLayer)("profile list", (test) => {
     }),
   );
 
-  test.effect("reports a broken publication as a finding beside the valid ones", () =>
+  test.effect("reports a broken declaration as a finding beside the valid ones", () =>
     Effect.gen(function* () {
       const f = yield* fixture;
       yield* f.write(
@@ -124,15 +124,15 @@ it.layer(LiveTestLayer)("profile list", (test) => {
       expect(envelope.result).toMatchObject({
         profiles: [],
         findings: [
-          { code: "profile-publication-invalid", field: "profiles[2]" },
-          { code: "profile-publication-duplicate" },
-          { code: "profile-publication-duplicate" },
+          { code: "profile-declaration-invalid", field: "profiles[2]" },
+          { code: "profile-declaration-duplicate" },
+          { code: "profile-declaration-duplicate" },
         ],
       });
       // The envelope sorts its warnings and keeps one per code and location.
       expect(envelope.diagnostics.map(({ code }) => code)).toEqual([
-        "profile-publication-duplicate",
-        "profile-publication-invalid",
+        "profile-declaration-duplicate",
+        "profile-declaration-invalid",
       ]);
     }),
   );

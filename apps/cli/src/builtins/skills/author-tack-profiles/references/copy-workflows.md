@@ -1,6 +1,6 @@
 # Copy workflows
 
-Saving, adopting and applying have different effects. Save writes a source profile/publication. Adopt writes ordinary includes and project docs attachments once. Apply retains exact inventory for a complete dedicated target. None of these operations executes resource content.
+Saving, adopting and applying have different effects. Save writes a source profile/declaration. Adopt writes ordinary includes and project docs attachments once. Apply retains exact inventory for a complete dedicated target. None of these operations executes resource content.
 
 Built-in release-owned skills are always delivered and locked. Selection copies omit them and say so in preview. A hand-written profile may still name them: check warns with `profile-builtin-omitted`, while adopt/apply skip those members with a note. They do not become picks or fixed inventory. Ordinary resources with the same name in another source remain normal members.
 
@@ -8,9 +8,9 @@ Built-in release-owned skills are always delivered and locked. Selection copies 
 
 In a registered repository, open `tack explore`, press `d`, then choose “User + project … (default)” under “Save selection as profile”. The containing project is offered first. Outside a registered repository, choose one named project. User-only and project-only are explicit choices in this same window; there is no every-project composition or precedence between levels.
 
-Review the effective membership and user/project origins. Exact duplicates appear once with both origins, and required dependencies remain visible. Use `i` or `x` to adjust members explicitly; select project-only if personal tools should not enter CI. Review with `c`, confirm the membership, choose the destination source, then enter “ci-review”. Review the before/after file and publication, then confirm save. Cancel at any review or source/name chooser before saving to leave files, picks and links unchanged. A pending destination change asks for save, discard or cancel.
+Review the effective membership and user/project origins. Exact duplicates appear once with both origins, and required dependencies remain visible. Use `i` or `x` to adjust members explicitly; select project-only if personal tools should not enter CI. Review with `c`, confirm the membership, choose the destination source, then enter “ci-review”. Review the before/after file and declaration, then confirm save. Cancel at any review or source/name chooser before saving to leave files, picks and links unchanged. A pending destination change asks for save, discard or cancel.
 
-For an existing profile, choose its published entry at the source/name step. This is an explicit edit, with its prior file and proposed membership shown before save. A new-name collision refuses; it never silently overwrites a published profile.
+For an existing profile, choose its declared entry at the source/name step. This is an explicit edit, with its prior file and proposed membership shown before save. A new-name collision refuses; it never silently overwrites a declared profile.
 
 Agents can preview the same copy without an interactive terminal:
 

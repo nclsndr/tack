@@ -33,31 +33,29 @@ const fixture = Effect.gen(function* () {
 });
 
 it.layer(LiveTestLayer)("unified read-only path checks", (test) => {
-  test.effect(
-    "checks a source's resources, published profiles and docs without reading state",
-    () =>
-      Effect.gen(function* () {
-        const f = yield* fixture;
-        const store = yield* StateStore;
-        const report = yield* checkPaths([f.source]).pipe(
-          Effect.provideService(StateStore, {
-            ...store,
-            read: () => Effect.die("check must never read operator state"),
-          }),
-        );
-        expect(report.summary.errors).toBe(0);
-        expect(report.checks).toEqual(
-          expect.arrayContaining([
-            expect.objectContaining({ kind: "source", path: f.source }),
-            expect.objectContaining({ kind: "profile", path: f.profile }),
-            expect.objectContaining({ kind: "docs", path: f.path.join(f.source, "docs/page.md") }),
-          ]),
-        );
-        expect(report.checks.find((item) => item.kind === "profile")?.details.join(" ")).toContain(
-          "Direct members (1)",
-        );
-        expect(yield* f.fs.exists(f.path.join(f.root, "state.json"))).toBe(false);
-      }),
+  test.effect("checks a source's resources, declared profiles and docs without reading state", () =>
+    Effect.gen(function* () {
+      const f = yield* fixture;
+      const store = yield* StateStore;
+      const report = yield* checkPaths([f.source]).pipe(
+        Effect.provideService(StateStore, {
+          ...store,
+          read: () => Effect.die("check must never read operator state"),
+        }),
+      );
+      expect(report.summary.errors).toBe(0);
+      expect(report.checks).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ kind: "source", path: f.source }),
+          expect.objectContaining({ kind: "profile", path: f.profile }),
+          expect.objectContaining({ kind: "docs", path: f.path.join(f.source, "docs/page.md") }),
+        ]),
+      );
+      expect(report.checks.find((item) => item.kind === "profile")?.details.join(" ")).toContain(
+        "Direct members (1)",
+      );
+      expect(yield* f.fs.exists(f.path.join(f.root, "state.json"))).toBe(false);
+    }),
   );
   test.effect(
     "resolves external profile linkage only from explicit companion source folders, with no registration",
@@ -104,7 +102,7 @@ it.layer(LiveTestLayer)("unified read-only path checks", (test) => {
         expect(report.findings).toEqual(
           expect.arrayContaining([
             expect.objectContaining({
-              code: "profile-publication-mismatch",
+              code: "profile-declaration-mismatch",
               file: f.profile,
               line: expect.any(Number),
             }),
@@ -117,7 +115,7 @@ it.layer(LiveTestLayer)("unified read-only path checks", (test) => {
           ]),
         );
         expect(
-          report.findings.filter((finding) => finding.code === "profile-publication-mismatch"),
+          report.findings.filter((finding) => finding.code === "profile-declaration-mismatch"),
         ).toHaveLength(1);
         expect(report.checks.filter((item) => item.path === f.profile)).toHaveLength(1);
         expect(report.summary.errors).toBe(
@@ -245,25 +243,25 @@ it.layer(LiveTestLayer)("unified read-only path checks", (test) => {
     }),
   );
   test.effect(
-    "anchors profile mismatches to their name field and reports unpublished/ownerless files honestly",
+    "anchors profile mismatches to their name field and reports undeclared/ownerless files honestly",
     () =>
       Effect.gen(function* () {
         const f = yield* fixture;
         yield* f.write("tools/ci.yaml", "version: 1\nname: wrong\nmembers: [review]\n");
         yield* f.write(
-          "tools/unpublished.yaml",
-          "version: 1\nname: unpublished\nmembers: [review]\n",
+          "tools/undeclared.yaml",
+          "version: 1\nname: undeclared\nmembers: [review]\n",
         );
         yield* f.write("orphan.yaml", "version: 1\nname: orphan\nmembers: []\n");
         const report = yield* checkPaths([
           f.profile,
-          f.path.join(f.source, "unpublished.yaml"),
+          f.path.join(f.source, "undeclared.yaml"),
           f.path.join(f.root, "orphan.yaml"),
         ]);
         expect(report.findings).toEqual(
           expect.arrayContaining([
-            expect.objectContaining({ code: "profile-publication-mismatch", line: 2 }),
-            expect.objectContaining({ code: "profile-unpublished" }),
+            expect.objectContaining({ code: "profile-declaration-mismatch", line: 2 }),
+            expect.objectContaining({ code: "profile-undeclared" }),
             expect.objectContaining({ code: "check-profile-source" }),
           ]),
         );

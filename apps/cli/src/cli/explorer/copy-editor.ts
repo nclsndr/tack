@@ -105,7 +105,7 @@ export const openSelectionCopy = Effect.fnUntraced(function* (
       ...next.findings.map((finding) => `${finding.code}: ${finding.message}`),
       "",
       "Docs need project attachments on adoption; scripts remain explicit-run resources; context keeps its ordinary selection role.",
-      "Confirm to choose source and name, then review the file/publication diff. Nothing has been written.",
+      "Confirm to choose source and name, then review the file/declaration diff. Nothing has been written.",
     ];
   };
   const opened: ExplorerState = {

@@ -3,7 +3,7 @@ import type { DoctorCheck } from "../../domain/doctor/doctor-schema.ts";
 import { profileDefinitionFindings } from "../profiles/profile-check.ts";
 import type { CommandSnapshot } from "../snapshot/command-snapshot.ts";
 
-/** Flags malformed/unresolved source publications independently of applied profile inventories. */
+/** Flags malformed/unresolved profile declarations independently of applied profile inventories. */
 export const profileDefinitionsCheck = Effect.fnUntraced(function* (snapshot: CommandSnapshot) {
   const sources = yield* snapshot.sourceInspections;
   const findings = yield* profileDefinitionFindings(sources, yield* snapshot.catalog);
@@ -18,7 +18,7 @@ export const profileDefinitionsCheck = Effect.fnUntraced(function* (snapshot: Co
     outcome: errors.length > 0 ? "failed" : findings.length > 0 ? "warning" : "ok",
     message:
       findings.length === 0
-        ? "Published profile definitions are valid and linked."
+        ? "Declared profile definitions are valid and linked."
         : findings
             .map((finding) => `${finding.file}: ${finding.code}: ${finding.message}`)
             .join(" "),

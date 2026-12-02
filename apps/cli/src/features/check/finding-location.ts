@@ -87,7 +87,7 @@ export const locateFinding = Effect.fnUntraced(function* (
   const fs = yield* FileSystem.FileSystem;
   const text = yield* fs.readFileString(finding.file).pipe(Effect.option);
   const field =
-    finding.field ?? (finding.code === "profile-publication-mismatch" ? "name" : undefined);
+    finding.field ?? (finding.code === "profile-declaration-mismatch" ? "name" : undefined);
   return {
     ...finding,
     line: Option.isSome(text) === true ? fieldLine(text.value, field) : 1,

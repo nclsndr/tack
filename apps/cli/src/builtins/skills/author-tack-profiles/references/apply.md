@@ -24,6 +24,6 @@ Saves serialize updates to a source. A concurrent save or an intervening file ed
 
 ## Edit a profile in the terminal explorer
 
-The terminal explorer is for people; agents use `tack catalog --details`. In `tack explore`, press `d` and choose a profile or a new profile under Profiles. Profile mode lists opt-in and incompatible resources too, and rows show `● member`, `● required` or `○ not a member`. A project the profile is applied to opens read-only and says `fixed by SOURCE/PROFILE`. `i` toggles a positive member, `x` removes one, and `c` reviews direct and required inventory before save. Destination changes require save, discard or cancel when edits are pending. Profile save writes only its file and publication.
+The terminal explorer is for people; agents use `tack catalog --details`. In `tack explore`, press `d` and choose a profile or a new profile under Profiles. Profile mode lists opt-in and incompatible resources too, and rows show `● member`, `● required` or `○ not a member`. A project the profile is applied to opens read-only and says `fixed by SOURCE/PROFILE`. `i` toggles a positive member, `x` removes one, and `c` reviews direct and required inventory before save. Destination changes require save, discard or cancel when edits are pending. Profile save writes only its file and declaration.
 
 In `tack explore`, the in-window save flow reviews/adjusts members before source/name choice, then shows the authoring diff before final save.

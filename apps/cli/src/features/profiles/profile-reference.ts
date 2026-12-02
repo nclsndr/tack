@@ -1,7 +1,7 @@
 import { Effect } from "effect";
 import { resolveProfile } from "../../domain/profiles/profile-resolution.ts";
 import { readProfileFile } from "../sources/profile-files.ts";
-import { profilePublications } from "../sources/profile-publications.ts";
+import { profileDeclarations } from "../sources/profile-declarations.ts";
 import type { DeclaredSourceInspection } from "../../domain/sources/source-inspection.ts";
 import type { CommandSnapshot } from "../snapshot/command-snapshot.ts";
 
@@ -19,7 +19,7 @@ export const profileOwner = <Source extends DeclaredSourceInspection>(
   return matches.length === 1 ? matches[0] : undefined;
 };
 
-/** Reads one published profile through registered source identity, without fetching or executing. */
+/** Reads one declared profile through registered source identity, without fetching or executing. */
 export const readRegisteredProfile = Effect.fnUntraced(function* (
   snapshot: CommandSnapshot,
   reference: string,
@@ -38,26 +38,26 @@ export const readRegisteredProfile = Effect.fnUntraced(function* (
         },
       ],
     };
-  const published = profilePublications(owner.registration.canonicalPath, owner.declaration);
-  const publication = published.publications.find((entry) => entry.name === profileName);
-  if (publication === undefined)
+  const declared = profileDeclarations(owner.registration.canonicalPath, owner.declaration);
+  const profileDeclaration = declared.declarations.find((entry) => entry.name === profileName);
+  if (profileDeclaration === undefined)
     return {
       resolved: undefined,
       findings: [
-        ...published.findings,
+        ...declared.findings,
         {
-          code: "profile-unpublished",
-          message: `${reference} is not published. Publish it in the profiles list of its tack.yaml.`,
+          code: "profile-undeclared",
+          message: `${reference} is not declared. Declare it in the profiles list of its tack.yaml.`,
         },
       ],
     };
   const loaded = yield* readProfileFile(
     owner.registration.canonicalPath,
     owner.declaration,
-    publication,
+    profileDeclaration,
   );
-  if (loaded.profile === undefined || published.findings.length > 0)
-    return { resolved: undefined, findings: [...published.findings, ...loaded.findings] };
+  if (loaded.profile === undefined || declared.findings.length > 0)
+    return { resolved: undefined, findings: [...declared.findings, ...loaded.findings] };
   const catalog = yield* snapshot.catalog;
   const inventory = resolveProfile(loaded.profile, owner.registration.id, catalog, loaded.file);
   return {
@@ -66,7 +66,7 @@ export const readRegisteredProfile = Effect.fnUntraced(function* (
   };
 });
 
-/** A profile whose publication, source mapping and fixed inventory were observed together. */
+/** A profile whose declaration, source mapping and fixed inventory were observed together. */
 export type RegisteredProfile = NonNullable<
   Effect.Success<ReturnType<typeof readRegisteredProfile>>["resolved"]
 >;

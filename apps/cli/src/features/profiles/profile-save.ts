@@ -12,11 +12,11 @@ import {
   type ProfileCheckReport,
 } from "../../domain/profiles/profile-schema.ts";
 import { resolveProfile } from "../../domain/profiles/profile-resolution.ts";
-import { publishProfileText } from "../../domain/profiles/publication-text.ts";
+import { declareProfileText } from "../../domain/profiles/profile-declaration-text.ts";
 import type { StateOptions } from "../../services/state-store.ts";
 import { profileContext } from "./profile-check.ts";
 import { readProfileFile } from "../sources/profile-files.ts";
-import { profilePublications, profileStructureFinding } from "../sources/profile-publications.ts";
+import { profileDeclarations, profileStructureFinding } from "../sources/profile-declarations.ts";
 import {
   declarationFileName,
   decodeDeclaration,
@@ -35,7 +35,7 @@ const saveLockProtocol: LockProtocol = {
   directoryMode: 0o700,
 };
 
-/** Validates complete linkage, then writes only the manifest and its explicit publication. */
+/** Validates complete linkage, then writes only the manifest and its explicit declaration. */
 export const saveProfile = Effect.fnUntraced(function* (
   options: StateOptions,
   request: {
@@ -51,18 +51,21 @@ export const saveProfile = Effect.fnUntraced(function* (
   const profile = yield* Schema.decodeUnknownEffect(ProfileSchema, { onExcessProperty: "error" })(
     request.profile,
   ).pipe(Effect.orDie);
-  const published = profilePublications(sourcePath, context.source.declaration);
-  const existing = published.publications.find((entry) => entry.name === profile.name);
-  const publication = existing ?? { name: profile.name, path: `profiles/${profile.name}.yaml` };
-  const file = path.join(sourcePath, publication.path);
+  const declared = profileDeclarations(sourcePath, context.source.declaration);
+  const existing = declared.declarations.find((entry) => entry.name === profile.name);
+  const profileDeclaration = existing ?? {
+    name: profile.name,
+    path: `profiles/${profile.name}.yaml`,
+  };
+  const file = path.join(sourcePath, profileDeclaration.path);
   const resolution = resolveProfile(profile, context.registration.id, context.catalog, file);
   const report: ProfileCheckReport = {
     kind: "profile-check",
     sourcePath,
     profileName: profile.name,
-    structural: published.findings.length === 0 ? "valid" : "invalid",
+    structural: declared.findings.length === 0 ? "valid" : "invalid",
     ...resolution,
-    findings: [...published.findings, ...resolution.findings],
+    findings: [...declared.findings, ...resolution.findings],
   };
   const refused = (code: string, message: string) => ({
     saved: false,
@@ -114,7 +117,7 @@ export const saveProfile = Effect.fnUntraced(function* (
             if (request.expectedContent !== undefined && profileBefore !== request.expectedContent)
               return refused("profile-save-conflict", "The profile changed after editing began.");
           } else if (yield* fs.exists(file))
-            return refused("profile-save-conflict", "The unpublished destination already exists.");
+            return refused("profile-save-conflict", "The undeclared destination already exists.");
           const declarationFile = path.join(sourcePath, declarationFileName);
           const declarationBefore = yield* readDeclarationText(sourcePath);
           // A declaration that no longer parses changed after validation, as an edited one did.
@@ -130,12 +133,12 @@ export const saveProfile = Effect.fnUntraced(function* (
               "profile-save-conflict",
               "The source declaration changed after validation.",
             );
-          const publishedText = publishProfileText(declarationBefore, [
-            ...published.publications,
-            publication,
+          const declaredText = declareProfileText(declarationBefore, [
+            ...declared.declarations,
+            profileDeclaration,
           ]);
-          if (existing === undefined && publishedText.error !== undefined)
-            return refused("profile-publication-layout", publishedText.error);
+          if (existing === undefined && declaredText.error !== undefined)
+            return refused("profile-declaration-layout", declaredText.error);
           // Resolve the parent before writing: scratch HOME/state do not make source paths safe.
           yield* fs.makeDirectory(path.dirname(file), { recursive: true });
           const parent = yield* fs.realPath(path.dirname(file));
@@ -155,10 +158,10 @@ export const saveProfile = Effect.fnUntraced(function* (
           );
           const staged =
             existing === undefined
-              ? yield* fs.makeTempFileScoped({ directory: sourcePath, prefix: ".publication-" })
+              ? yield* fs.makeTempFileScoped({ directory: sourcePath, prefix: ".declaration-" })
               : undefined;
           if (staged !== undefined) {
-            yield* fs.writeFileString(staged, publishedText.text ?? declarationBefore);
+            yield* fs.writeFileString(staged, declaredText.text ?? declarationBefore);
             yield* fs.chmod(staged, (yield* fs.stat(declarationFile)).mode & 0o777);
           }
           if ((yield* readDeclarationText(sourcePath)) !== declarationBefore)

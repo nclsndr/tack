@@ -12,7 +12,7 @@ is the step-by-step version, and the built-in `author-tack-profiles` skill holds
 
 ## The profile file
 
-A `tack.yaml` publishes each profile with a `{ name, path }` entry in `profiles`. Each
+A `tack.yaml` declares each profile with a `{ name, path }` entry in `profiles`. Each
 profile file has its own version-1 schema: a `name`, optional `depends-on` source labels and at least
 one entry in `members`. A bare member resolves only in the owning source; a member of another source
 is written `{ name, source, kind? }`. Required dependencies of members are added; defaults, picks and
@@ -21,7 +21,7 @@ optional dependencies are not.
 `tack check SOURCE_PATH [COMPANION_SOURCE...]` checks every profile of the source; a profile file can
 also be passed directly. It reads only the files passed and reports structure, linkage, and the
 direct and required members apart. In `tack explore`, press `d` and choose a profile under
-Profiles, or a new one. Saving writes only the profile and its publication; pending edits must be
+Profiles, or a new one. Saving writes only the profile and its declaration; pending edits must be
 saved, discarded or cancelled before you change destinations.
 
 Built-in skills are always delivered and locked. Saved selections leave them out and say so in the
@@ -29,12 +29,12 @@ preview. A hand-written profile may still name them: `tack check` warns with
 `profile-builtin-omitted`, and adopt and apply skip those members with a note. A resource with the
 same name in another source stays an ordinary member.
 
-## List the published profiles
+## List the declared profiles
 
-`tack profile`, or `tack profile list`, lists the profiles that registered sources publish, with the
+`tack profile`, or `tack profile list`, lists the profiles that registered sources declare, with the
 `SOURCE:PROFILE` reference that apply, adopt and export take, the profile file, and the user or
 projects it is applied to. It reads only the `profiles` key of each `tack.yaml` and writes nothing. A
-broken publication is reported as a warning and the run is partial; `tack check` validates the
+broken declaration is reported as a warning and the run is partial; `tack check` validates the
 profile files. A source whose name another source shares has no reference until the names differ.
 
 ## Apply a profile
@@ -58,7 +58,7 @@ reference.
 
 `tack profile save SOURCE_PATH NAME --project PROJECT` copies daily choices into a profile: by
 default the user's and one project's, or only one with `--input user` or `--input project`. The
-preview shows where each member comes from and the changes to the profile file and its publication;
+preview shows where each member comes from and the changes to the profile file and its declaration;
 `--apply` saves only the profile. An existing profile needs `--edit`. In `tack explore`, choose a
 save input in the destination chooser, adjust the members, choose the source and name, then review
 the change.

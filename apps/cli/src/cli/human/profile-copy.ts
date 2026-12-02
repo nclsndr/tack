@@ -26,17 +26,17 @@ export const renderProfileSave: HumanView<"profile-save"> = (envelope, payloads,
       "+++ profile after",
       plan.profileAfter,
     ],
-    plan.publicationBefore === plan.publicationAfter
-      ? ["Publication unchanged."]
+    plan.declarationBefore === plan.declarationAfter
+      ? ["Declaration unchanged."]
       : [
           "--- tack.yaml before",
-          plan.publicationBefore,
+          plan.declarationBefore,
           "+++ tack.yaml after",
-          plan.publicationAfter,
+          plan.declarationAfter,
         ],
     plan.findings.map((finding) => `${finding.code}: ${finding.message}`),
     [
-      "Save changes only the source profile/publication. Daily choices and links remain independent.",
+      "Save changes only the source profile/declaration. Daily choices and links remain independent.",
     ],
   );
 };

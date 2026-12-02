@@ -252,7 +252,7 @@ it.layer(LiveTestLayer)("independent profile copies", (test) => {
       const diff = preview.join("\n");
       expect(diff).toContain("--- before");
       expect(diff).toContain("+++ after");
-      expect(diff).toContain("Publication: add copied");
+      expect(diff).toContain("Declaration: add copied");
       expect(yield* readState(options)).toEqual(before);
       expect((yield* target.editor.apply([])).lines.join("\n")).toContain("Saved profile copied");
       expect(yield* readState(options)).toEqual(before);
@@ -466,7 +466,7 @@ it.layer(LiveTestLayer)("independent profile copies", (test) => {
       }),
   );
   test.effect(
-    "previews file/publication changes, requires explicit edits and leaves copies independent",
+    "previews file/declaration changes, requires explicit edits and leaves copies independent",
     () =>
       Effect.gen(function* () {
         const { options, source, write, fs, path } = yield* profileFixture;
@@ -479,7 +479,7 @@ it.layer(LiveTestLayer)("independent profile copies", (test) => {
         };
         const preview = yield* runProfileSaveSelection(options, request);
         expect(preview.plan.profileAfter).toContain("notes");
-        expect(preview.plan.publicationAfter).toContain("copied");
+        expect(preview.plan.declarationAfter).toContain("copied");
         expect(yield* fs.exists(path.join(source, "profiles/copied.yaml"))).toBe(false);
         expect((yield* runProfileSaveSelection(options, { ...request, apply: true })).saved).toBe(
           true,

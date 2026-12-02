@@ -2,53 +2,53 @@ import { Yaml } from "../../domain/runtime-neutral.ts";
 import { Effect, FileSystem, Path, Result, Schema } from "effect";
 import {
   ProfileSchema,
-  type ProfilePublication,
+  type ProfileDeclaration,
   type ProfileFinding,
 } from "../../domain/profiles/profile-schema.ts";
 import type { SourceDeclaration } from "../../domain/sources/source-schema.ts";
-import { profilePublications, profileStructureFinding } from "./profile-publications.ts";
+import { profileDeclarations, profileStructureFinding } from "./profile-declarations.ts";
 import { profileOverlap } from "./resource-declarations.ts";
 import { declaredPathSyntaxIssue, resolveDeclaredPath } from "./declared-path.ts";
 import { checkDeclarationVersion, declarationFileName } from "./declaration-file.ts";
 
 /**
- * Reads a published file without importing any source content. A file that a skills, commands,
+ * Reads a declared file without importing any source content. A file that a skills, commands,
  * context, scripts or docs entry also owns is refused, like any two overlapping entries.
  */
 export const readProfileFile = Effect.fnUntraced(function* (
   sourcePath: string,
   declaration: SourceDeclaration,
-  publication: ProfilePublication,
+  profileDeclaration: ProfileDeclaration,
 ) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const file = path.join(sourcePath, publication.path);
+  const file = path.join(sourcePath, profileDeclaration.path);
   const fail = (code: string, message: string, remedy: string) => ({
     profile: undefined,
     file,
     findings: [profileStructureFinding(file, code, message, remedy)],
   });
-  const syntax = declaredPathSyntaxIssue(publication.path);
-  if (syntax !== undefined || publication.path === declarationFileName)
+  const syntax = declaredPathSyntaxIssue(profileDeclaration.path);
+  if (syntax !== undefined || profileDeclaration.path === declarationFileName)
     return fail(
       "profile-path-invalid",
       syntax ?? "A profile cannot be tack.yaml.",
       "Choose a source-relative profile file without . or .. segments.",
     );
-  const resolved = yield* resolveDeclaredPath(sourcePath, publication.path);
+  const resolved = yield* resolveDeclaredPath(sourcePath, profileDeclaration.path);
   if (resolved.ok === false)
     return fail(
       `profile-${resolved.code}`,
       resolved.message,
-      "Create the profile file inside its source, or repair its publication path.",
+      "Create the profile file inside its source, or repair its declaration path.",
     );
   if (resolved.type !== "File")
     return fail(
       "profile-path-wrong-type",
       "A profile must be a regular file.",
-      "Publish a YAML file.",
+      "Declare a YAML file.",
     );
-  const overlap = yield* profileOverlap(sourcePath, declaration, publication.path);
+  const overlap = yield* profileOverlap(sourcePath, declaration, profileDeclaration.path);
   if (overlap !== undefined)
     return fail(
       "declaration-path-overlap",
@@ -67,11 +67,11 @@ export const readProfileFile = Effect.fnUntraced(function* (
     const profile = yield* Schema.decodeUnknownEffect(ProfileSchema, { onExcessProperty: "error" })(
       raw,
     ).pipe(Effect.mapError((error) => error.message));
-    if (profile.name !== publication.name)
+    if (profile.name !== profileDeclaration.name)
       return fail(
-        "profile-publication-mismatch",
-        `The file names ${profile.name}, but tack.yaml publishes ${publication.name}.`,
-        "Make the file name field and publication name agree.",
+        "profile-declaration-mismatch",
+        `The file names ${profile.name}, but tack.yaml declares ${profileDeclaration.name}.`,
+        "Make the name field of the file and its declared name agree.",
       );
     return {
       profile,
@@ -91,14 +91,14 @@ export const readProfileFile = Effect.fnUntraced(function* (
   );
 });
 
-/** Checks all published files, with no recipient state or external source resolution. */
-export const checkProfilePublications = Effect.fnUntraced(function* (
+/** Checks all declared files, with no recipient state or external source resolution. */
+export const checkProfileDeclarations = Effect.fnUntraced(function* (
   sourcePath: string,
   declaration: SourceDeclaration,
 ) {
-  const publications = profilePublications(sourcePath, declaration);
-  const files = yield* Effect.forEach(publications.publications, (publication) =>
-    readProfileFile(sourcePath, declaration, publication),
+  const declarations = profileDeclarations(sourcePath, declaration);
+  const files = yield* Effect.forEach(declarations.declarations, (profileDeclaration) =>
+    readProfileFile(sourcePath, declaration, profileDeclaration),
   );
-  return [...publications.findings, ...files.flatMap((file) => file.findings)];
+  return [...declarations.findings, ...files.flatMap((file) => file.findings)];
 });

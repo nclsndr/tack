@@ -10,7 +10,7 @@ import { type StateOptions } from "../../services/state-store.ts";
 import { resolveSourceLabels, Source } from "../sources/source.ts";
 import { resolveCatalog } from "../sources/catalog.ts";
 import { readProfileFile } from "../sources/profile-files.ts";
-import { profilePublications, profileStructureFinding } from "../sources/profile-publications.ts";
+import { profileDeclarations, profileStructureFinding } from "../sources/profile-declarations.ts";
 
 /** Reads recipient registrations, adding the authored source without registering it. */
 export const profileContext = Effect.fnUntraced(function* (
@@ -43,7 +43,7 @@ export const profileContext = Effect.fnUntraced(function* (
   };
 });
 
-/** Checks one publication against an already observed catalog, without reading operator state. */
+/** Checks one declared profile against an already observed catalog, without reading operator state. */
 export const checkProfileInContext = Effect.fnUntraced(function* (
   context: {
     readonly source: { readonly canonicalPath: string; readonly declaration: SourceDeclaration };
@@ -57,21 +57,21 @@ export const checkProfileInContext = Effect.fnUntraced(function* (
   Effect.Services<ReturnType<typeof readProfileFile>>
 > {
   const sourcePath = context.source.canonicalPath;
-  const published = profilePublications(sourcePath, context.source.declaration);
-  const publication = published.publications.find((entry) => entry.name === profileName);
+  const declared = profileDeclarations(sourcePath, context.source.declaration);
+  const profileDeclaration = declared.declarations.find((entry) => entry.name === profileName);
   const findings: ReadonlyArray<ProfileFinding> =
-    publication === undefined
+    profileDeclaration === undefined
       ? [
-          ...published.findings,
+          ...declared.findings,
           profileStructureFinding(
             `${sourcePath}/tack.yaml`,
-            "profile-unpublished",
-            `Profile ${profileName} is not published by this source.`,
-            "Publish its name and file in the profiles list of tack.yaml.",
+            "profile-undeclared",
+            `Profile ${profileName} is not declared by this source.`,
+            "Declare its name and file in the profiles list of tack.yaml.",
             "profiles",
           ),
         ]
-      : published.findings;
+      : declared.findings;
   const base = {
     kind: "profile-check" as const,
     sourcePath,
@@ -79,9 +79,9 @@ export const checkProfileInContext = Effect.fnUntraced(function* (
     direct: [],
     required: [],
   };
-  if (publication === undefined)
+  if (profileDeclaration === undefined)
     return { ...base, structural: "invalid", linkage: "unchecked", findings };
-  const loaded = yield* readProfileFile(sourcePath, context.source.declaration, publication);
+  const loaded = yield* readProfileFile(sourcePath, context.source.declaration, profileDeclaration);
   if (loaded.profile === undefined || findings.length > 0)
     return {
       ...base,
@@ -96,7 +96,7 @@ export const checkProfileInContext = Effect.fnUntraced(function* (
   };
 });
 
-/** Observes all published definitions, including profiles that have never been applied. */
+/** Observes every declared profile, including profiles that have never been applied. */
 export const profileDefinitionFindings = Effect.fnUntraced(function* (
   sources: ReadonlyArray<DeclaredSourceInspection>,
   catalog: Catalog,
@@ -104,8 +104,8 @@ export const profileDefinitionFindings = Effect.fnUntraced(function* (
   const reports = yield* Effect.forEach(sources, (source) =>
     Effect.gen(function* () {
       if (source.status !== "healthy" || source.origin === "builtin") return [];
-      const published = profilePublications(source.registration.canonicalPath, source.declaration);
-      const checked = yield* Effect.forEach(published.publications, (publication) =>
+      const declared = profileDeclarations(source.registration.canonicalPath, source.declaration);
+      const checked = yield* Effect.forEach(declared.declarations, (profileDeclaration) =>
         checkProfileInContext(
           {
             source: {
@@ -115,10 +115,10 @@ export const profileDefinitionFindings = Effect.fnUntraced(function* (
             registration: source.registration,
             catalog,
           },
-          publication.name,
+          profileDeclaration.name,
         ),
       );
-      return [...published.findings, ...checked.flatMap((report) => report.findings)];
+      return [...declared.findings, ...checked.flatMap((report) => report.findings)];
     }),
   );
   return reports.flat();

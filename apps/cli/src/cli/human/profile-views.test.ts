@@ -490,8 +490,8 @@ const savePlan = (overrides: Record<string, unknown> = {}) => ({
   notes: ["Copied from the daily selection."],
   profileBefore: "",
   profileAfter: "members: [review]",
-  publicationBefore: "profiles: []",
-  publicationAfter: "profiles: [daily]",
+  declarationBefore: "profiles: []",
+  declarationAfter: "profiles: [daily]",
   added: [skill("review")],
   removed: [command("ship")],
   findings: [{ code: "profile-copy-note", message: "One member is opt-in." }],
@@ -499,7 +499,7 @@ const savePlan = (overrides: Record<string, unknown> = {}) => ({
 });
 
 describe("profile save view", () => {
-  it("previews the new profile file and the publication change", () => {
+  it("previews the new profile file and the declaration change", () => {
     expect(
       renderDedicated(envelopeOf({ command: "profile save", plan: savePlan() }), labelled),
     ).toBe(
@@ -528,19 +528,19 @@ describe("profile save view", () => {
         "",
         "profile-copy-note: One member is opt-in.",
         "",
-        "Save changes only the source profile/publication. Daily choices and links remain independent.",
+        "Save changes only the source profile/declaration. Daily choices and links remain independent.",
         "",
       ].join("\n"),
     );
   });
 
-  it("shows the old profile and an unchanged publication once saved", () => {
+  it("shows the old profile and an unchanged declaration once saved", () => {
     const text = renderDedicated(
       envelopeOf({
         command: "profile save",
         plan: savePlan({
           profileBefore: "members: []",
-          publicationAfter: "profiles: []",
+          declarationAfter: "profiles: []",
         }),
         applied: { kind: "profile-save-application" },
       }),
@@ -548,7 +548,7 @@ describe("profile save view", () => {
     );
     expect(text).toContain("Copy daily selection → profile · saved\n");
     expect(text).toContain("--- profile before\nmembers: []\n");
-    expect(text).toContain("\nPublication unchanged.\n");
+    expect(text).toContain("\nDeclaration unchanged.\n");
     expect(text).not.toContain("tack.yaml before");
   });
 });

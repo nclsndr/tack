@@ -5,7 +5,7 @@ import { compareCodeUnits } from "../../domain/identity/ordering.ts";
 import { resolveCatalog } from "./catalog.ts";
 import type { SourceDeclaration } from "../../domain/sources/source-schema.ts";
 import { Source } from "./source.ts";
-import { checkProfilePublications } from "./profile-files.ts";
+import { checkProfileDeclarations } from "./profile-files.ts";
 import { declarationFileName } from "./declaration-file.ts";
 
 /** Inspects a directory through catalog discovery without registration, state or network. */
@@ -45,7 +45,7 @@ const noResources = { skill: 0, command: 0, context: 0, script: 0, docs: 0 };
 
 /**
  * What a validated declaration holds, as `tack check` reports it: each entry with what it finds,
- * and the findings of the declaration as a whole: its profile publications and its warnings. The
+ * and the findings of the declaration as a whole: its profile declarations and its warnings. The
  * declaration need not be on disk yet, as for one submitted to `source add --config`.
  */
 export const inspectValidatedSource = Effect.fnUntraced(function* (
@@ -55,7 +55,7 @@ export const inspectValidatedSource = Effect.fnUntraced(function* (
   return {
     entries: yield* inspectDeclaration(value.canonicalPath, value.declaration),
     findings: [
-      ...(yield* checkProfilePublications(value.canonicalPath, value.declaration)),
+      ...(yield* checkProfileDeclarations(value.canonicalPath, value.declaration)),
       ...(value.warnings ?? []).map((warning): SourceFinding => ({
         ...warning,
         severity: "warning",
