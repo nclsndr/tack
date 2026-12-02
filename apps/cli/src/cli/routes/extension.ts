@@ -19,8 +19,13 @@ const listCommand = implement(extensionList, {
   view: extensionListView,
 });
 
-/** `tack extension enable`: switch an extension on, once what it needs is installed. */
+/**
+ * `tack extension enable`: switch an extension on, once what it needs is installed, and link its
+ * built-in skills.
+ */
 const enableCommand = implement(extensionEnable, {
+  // Its skills are linked in the user's agent folders.
+  needsHome: () => true,
   run: ({ extension }, { stateOptions, outcome }) =>
     Effect.gen(function* () {
       const cwd = yield* cwdOrCurrent(undefined);
@@ -29,7 +34,13 @@ const enableCommand = implement(extensionEnable, {
         cwd,
         slots,
       });
-      return outcome.applied(change);
+      return outcome.applied(change, {
+        warnings: (change.failures ?? []).map(({ path, message }) => ({
+          code: "extension-skill-not-linked",
+          details: { path },
+          message: `A link of its built-in skills is missing: ${message}`,
+        })),
+      });
     }),
   view: extensionEnableView,
 });
@@ -46,7 +57,7 @@ const disableCommand = implement(extensionDisable, {
       const cwd = yield* cwdOrCurrent(undefined);
       const { kind: _kind, ...change } = yield* switchExtensionOff(stateOptions, extension, cwd);
       return outcome.applied(change, {
-        warnings: (change.notUnlinked ?? []).map(({ path, message }) => ({
+        warnings: (change.failures ?? []).map(({ path, message }) => ({
           code: "extension-skill-not-unlinked",
           details: { path },
           message: `A link of its built-in skills stays: ${message}`,

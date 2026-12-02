@@ -57,15 +57,16 @@ const projectSyncs = (projects: ReadonlyArray<string>): ReadonlyArray<string> =>
 
 /** Shows what `tack extension enable` or `tack extension disable` changed. */
 const extensionChangeView =
-  <Tag extends "extension-enable" | "extension-disable">(): HumanView<Tag> =>
+  <Tag extends "extension-enable" | "extension-disable">(tag: Tag): HumanView<Tag> =>
   (envelope, { applied }, style) => {
     if (Option.isNone(applied)) return undefined;
     const {
       extension,
       enabled,
       changed,
+      linked = [],
       unlinked = [],
-      notUnlinked = [],
+      failures = [],
       kept = [],
       projects = [],
     } = applied.value;
@@ -73,9 +74,17 @@ const extensionChangeView =
     const sentences = [
       changed
         ? `The ${extension} extension is now ${state} for this machine.`
-        : notUnlinked.length > 0
-          ? `The ${extension} extension is still ${state}: ${plural(notUnlinked.length, "link")} of its built-in skills could not be removed.`
-          : `The ${extension} extension was already ${state}; nothing changed.`,
+        : failures.length > 0 && tag === "extension-disable"
+          ? `The ${extension} extension is still on: ${plural(failures.length, "link")} of its built-in skills could not be removed.`
+          : linked.length > 0 || failures.length > 0 || unlinked.length > 0
+            ? `The ${extension} extension was already ${state}.`
+            : `The ${extension} extension was already ${state}; nothing changed.`,
+      ...(linked.length === 0
+        ? []
+        : [`Its built-in skills are linked (links made: ${linked.length}).`]),
+      ...(failures.length === 0 || tag === "extension-disable"
+        ? []
+        : [`Not linked: ${plural(failures.length, "link")} of its built-in skills.`]),
       ...(unlinked.length === 0
         ? []
         : [`Its built-in skills are unlinked (links removed: ${unlinked.length}).`]),
@@ -102,9 +111,7 @@ const extensionChangeView =
             ],
       ],
       hints: [
-        ...(notUnlinked.length === 0 ? [] : [commandLine("extension-disable", extension)]),
-        // Turning on an extension adds its skills to the catalog; a user sync links them.
-        ...(enabled && changed ? ["tack sync --user --apply"] : []),
+        ...(failures.length === 0 ? [] : [commandLine(tag, extension)]),
         ...projectSyncs(projects),
         commandLine("extension-list"),
       ],
@@ -112,7 +119,7 @@ const extensionChangeView =
   };
 
 /** `tack extension enable`. */
-export const extensionEnableView = extensionChangeView<"extension-enable">();
+export const extensionEnableView = extensionChangeView("extension-enable");
 
 /** `tack extension disable`. */
-export const extensionDisableView = extensionChangeView<"extension-disable">();
+export const extensionDisableView = extensionChangeView("extension-disable");

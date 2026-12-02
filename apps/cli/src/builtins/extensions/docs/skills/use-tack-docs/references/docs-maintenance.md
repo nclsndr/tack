@@ -4,7 +4,7 @@ How the docs extension takes part in the commands the `use-tack` skill teaches. 
 
 ## The extension
 
-`tack extension enable docs` turns docs on for the machine. The extension ships `use-tack-docs` and `write-reader-figures` through its own built-in source, `tack-docs`, in the catalog while docs is on: enabling names `sync --user --apply` to link them, and `tack extension disable docs` unlinks them at once. While docs is off, every `docs` command and `sync --no-docs` fail with `extension-disabled`.
+`tack extension enable docs` turns docs on for the machine. The extension ships `use-tack-docs` and `write-reader-figures` through its own built-in source, `tack-docs`, in the catalog while docs is on: enabling links them at once, and `tack extension disable docs` unlinks them. While docs is off, every `docs` command and `sync --no-docs` fail with `extension-disabled`.
 
 Docs off keeps what it made. Sync and project refresh leave its mounts as they are, `status` lists them in `keptMounts` and the doctor `links` check fails for one that is gone or changed, status has no `docsDestination`, the sources skill lists no mounted folders, doctor has no `docs` check, explore lists no docs, and `tack check` runs no page rule (it says so with an info `extension-needed`). `profile apply` keeps a profile's docs in its inventory without mounting them. The next sync after turning docs on plans the mounts again, without applying the profile again.
 

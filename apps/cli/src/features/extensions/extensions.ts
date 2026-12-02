@@ -70,10 +70,12 @@ export const ExtensionChangeSchema = Schema.Struct({
   /** Whether the command changed the switch; false when it already was as asked. */
   changed: Schema.Boolean,
   enabledExtensions: Schema.Array(ExtensionIdSchema),
+  /** The links of the extension's built-in skills that switching it on made, sorted. */
+  linked: Schema.optionalKey(Schema.Array(Schema.String)),
   /** The links of the extension's built-in skills that switching it off removed, sorted. */
   unlinked: Schema.optionalKey(Schema.Array(Schema.String)),
-  /** The links it could not remove, each with the reason; the extension then stays as it was. */
-  notUnlinked: Schema.optionalKey(
+  /** The links it could not make or remove, each with the reason; the same command tries again. */
+  failures: Schema.optionalKey(
     Schema.Array(Schema.Struct({ path: Schema.String, message: Schema.String })),
   ),
   /** The mounts an extension that is off keeps, sorted. */

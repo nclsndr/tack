@@ -70,7 +70,7 @@ const fixture = (skillCount: number, withDocs = false) =>
         return { output: stdout, stateWrites };
       });
     yield* tack(["state", "init"]);
-    yield* tack(["extension", "enable", "docs"]);
+    yield* tack(["extension", "enable", "docs"], homeDirectory);
     // Registered before any agent or project, so its delivery links nothing yet.
     yield* tack(["source", "add", source, "--apply"], homeDirectory);
     // Registered before any agent too, so the sync of the project links nothing yet either.

@@ -3,8 +3,13 @@ import { Effect, Predicate } from "effect";
 import { compareCodeUnits } from "../../domain/identity/ordering.ts";
 import { managedMountsOf, ownerOf } from "../../domain/links/mount-schema.ts";
 import type { ReconciliationActionOutcome } from "../../domain/reconciliation/reconciliation-application-schema.ts";
-import type { ReconciliationPlan } from "../../domain/reconciliation/reconciliation-schema.ts";
+import type {
+  ReconciliationAction,
+  ReconciliationConflict,
+  ReconciliationPlan,
+} from "../../domain/reconciliation/reconciliation-schema.ts";
 import type { Selector } from "../../domain/projects/project-schema.ts";
+import type { LinkableAddress } from "../../domain/sources/catalog-schema.ts";
 import type { StateCheckpointWriter, StateOptions } from "../../services/state-store.ts";
 import type { ExtensionSlots } from "../extensions/slot-contract.ts";
 import {
@@ -43,30 +48,49 @@ const linksOf = (plan: SyncPlan): ReadonlyArray<PreparedReconciliation> =>
   // Only `--no-adapters` plans no links, and a switch never passes it.
   [plan.resources].filter(Predicate.isNotUndefined);
 
-/** What a sync of each project plans from a snapshot. It needs no home: it reaches no user target. */
-const planProjects = (stateOptions: StateOptions, cwd: string, snapshot: CommandSnapshot) =>
-  Effect.forEach(snapshot.state.data.projects, ({ name }) =>
-    planTarget(stateOptions, cwd, snapshot, { _tag: "project", projectName: name }),
-  );
+/** What a sync of the user target and of each project plans from one snapshot. */
+type TargetPlans = { readonly user: SyncPlan; readonly projects: ReadonlyArray<SyncPlan> };
 
-/** Only what a plan does to the links of one built-in source: their removal, and nothing else. */
-const removalsOf = (plan: ReconciliationPlan, sourceId: string): ReconciliationPlan => ({
-  ...plan,
-  units: plan.units.map((unit) => ({
-    ...unit,
-    actions: unit.actions.filter(
-      (action) =>
-        (action._tag === "link-remove" || action._tag === "evidence-retire") &&
-        action.evidence.address.sourceRegistrationId === sourceId,
+const planAll = (stateOptions: StateOptions, cwd: string, snapshot: CommandSnapshot) =>
+  Effect.all({
+    user: planTarget(stateOptions, cwd, snapshot, { _tag: "user" }),
+    projects: Effect.forEach(snapshot.state.data.projects, ({ name }) =>
+      planTarget(stateOptions, cwd, snapshot, { _tag: "project", projectName: name }),
     ),
-  })),
-});
+  });
 
-/** Why one planned removal did not happen; nothing for one that did. */
+/**
+ * Only what a plan does to the links of one built-in source, so a switch applies no other pending
+ * change: each link it creates, adopts, removes or forgets, another link it replaces, and the
+ * folders its new links need.
+ */
+const onlySource = (plan: ReconciliationPlan, sourceId: string): ReconciliationPlan => {
+  const isOwn = (action: ReconciliationAction) =>
+    action._tag !== "directory-create" && action.evidence.address.sourceRegistrationId === sourceId;
+  const created = plan.units
+    .flatMap((unit) => unit.actions)
+    .flatMap((action) =>
+      action._tag === "link-create" && isOwn(action) ? [action.destinationPath] : [],
+    );
+  return {
+    ...plan,
+    units: plan.units.map((unit) => ({
+      ...unit,
+      actions: unit.actions.filter((action) =>
+        action._tag === "directory-create"
+          ? created.some((path) => path.startsWith(`${action.directoryPath}/`))
+          : isOwn(action) ||
+            (action._tag === "link-remove" && created.includes(action.destinationPath)),
+      ),
+    })),
+  };
+};
+
+/** Why one planned action did not happen; nothing for one that did. */
 const failureOf = (outcome: ReconciliationActionOutcome) => {
   if (outcome._tag === "applied") return [];
   // Coverage skip: an entry of an interrupted change that recovery could not settle; the
-  // application tests cover it, and no plan of removals holds a folder to create.
+  // application tests cover it, and it always has a destination.
   /* v8 ignore else -- @preserve */
   if (outcome._tag === "failed") return [{ path: outcome.path, message: outcome.message }];
   /* v8 ignore start -- @preserve */
@@ -77,24 +101,67 @@ const failureOf = (outcome: ReconciliationActionOutcome) => {
   /* v8 ignore stop -- @preserve */
 };
 
-/** Removes the links of an extension's built-in skills, and reports each removed and each left. */
-const unlinkSkills = Effect.fnUntraced(function* (
+/** Why a plan links no skill of one built-in source where it should: what is in the way. */
+const obstaclesOf = (plan: ReconciliationPlan, sourceId: string) =>
+  plan.units
+    .flatMap((unit) => unit.conflicts)
+    .flatMap((conflict) => {
+      if (conflict._tag === "destination-directory-conflict")
+        return [
+          {
+            path: conflict.observation.destinationPath,
+            message: "An entry Tack cannot use is where the agent's folder belongs.",
+          },
+        ];
+      return addressesOf(conflict).some((address) => address.sourceRegistrationId === sourceId)
+        ? [
+            {
+              path: conflict.destinationPath,
+              message: "An entry that is not the link Tack would write is in the way.",
+            },
+          ]
+        : [];
+    });
+
+/** The resources whose link a conflict prevents. */
+const addressesOf = (
+  conflict: Exclude<ReconciliationConflict, { readonly _tag: "destination-directory-conflict" }>,
+): ReadonlyArray<LinkableAddress> => {
+  if (conflict._tag === "foreign-destination") return conflict.addresses;
+  // Coverage skip: no relative link exists only between two Windows drives.
+  /* v8 ignore else -- @preserve */
+  if (conflict._tag === "managed-link-drift") return [conflict.evidence.address];
+  /* v8 ignore next -- @preserve */
+  return [conflict.address];
+};
+
+/**
+ * Applies only what some plans do to the links of one built-in source, and reports each link it
+ * made, each it removed and each it could not change.
+ */
+const applySource = Effect.fnUntraced(function* (
   writer: StateCheckpointWriter,
-  plans: ReadonlyArray<ReconciliationPlan>,
+  prepared: ReadonlyArray<PreparedReconciliation>,
+  sourceId: string,
 ) {
+  const plans = prepared.map(({ plan }) => onlySource(plan, sourceId));
   const units = yield* runPreparedBatch(writer, plans.flatMap(preparedBatchOfPlan), (ledger) =>
     Effect.forEach(plans, (plan) => applyReconciliationUnits(ledger, plan)),
   );
   const outcomes = units.flat().flatMap((unit) => unit.actions);
+  const applied = outcomes.flatMap(({ _tag, action }) => (_tag === "applied" ? [action] : []));
   return {
-    unlinked: outcomes
-      .flatMap((outcome) =>
-        outcome._tag === "applied" && outcome.action._tag === "link-remove"
-          ? [outcome.action.destinationPath]
+    linked: applied
+      .flatMap((action) =>
+        action._tag === "link-create" || action._tag === "link-adopt"
+          ? [action.destinationPath]
           : [],
       )
       .sort(compareCodeUnits),
-    notUnlinked: outcomes.flatMap(failureOf),
+    unlinked: applied
+      .flatMap((action) => (action._tag === "link-remove" ? [action.destinationPath] : []))
+      .sort(compareCodeUnits),
+    failures: outcomes.flatMap(failureOf),
   };
 });
 
@@ -105,9 +172,11 @@ const unlinkSkills = Effect.fnUntraced(function* (
  * line.
  */
 const settleTargets = Effect.fnUntraced(function* (
-  before: ReadonlyArray<SyncPlan>,
-  after: ReadonlyArray<SyncPlan>,
+  plansBefore: TargetPlans,
+  plansAfter: TargetPlans,
 ) {
+  const before = [plansBefore.user, ...plansBefore.projects];
+  const after = [plansAfter.user, ...plansAfter.projects];
   const current = new Set(
     before
       .flatMap((plan) => plan.sourcesSkills)
@@ -139,8 +208,9 @@ const settleTargets = Effect.fnUntraced(function* (
 });
 
 /**
- * Switches an extension on, once what it needs is installed. It links nothing: a sync links its
- * skills and its mounts, and the change names the projects that need one.
+ * Switches an extension on, once what it needs is installed, then links its built-in skills, and
+ * nothing else a sync would change. A link it cannot make is reported, and the same command tries
+ * again. A sync makes its mounts, and the change names the projects that need one.
  *
  * @param slots - The extension's slots, which a run that started with it off has not loaded.
  */
@@ -151,25 +221,33 @@ export const switchExtensionOn = Effect.fn("switches.switchExtensionOn")(functio
 ) {
   yield* requireInstallable(extension);
   const contributions = (yield* ExtensionContributions).filter(({ id }) => id !== extension);
+  const sourceId = builtinSourceIdOf(extension);
   return yield* withCommandWriter(
     stateOptions,
     (writer, snapshot) =>
       Effect.gen(function* () {
-        const before = yield* planProjects(stateOptions, options.cwd, snapshot);
+        const before = yield* planAll(stateOptions, options.cwd, snapshot);
         const change = yield* writer.checkpoint((state) =>
           Effect.succeed(switchedState(state, extension, true)),
         );
-        if (change.changed === false) return change;
-        // The user's sources skill lists the extension's skills, so it waits for the sync that links them.
-        const projects = yield* settleTargets(
-          before,
-          yield* planProjects(
-            stateOptions,
-            options.cwd,
-            yield* makeCommandSnapshot(writer.current(), snapshot),
-          ),
+        const after = yield* planAll(
+          stateOptions,
+          options.cwd,
+          yield* makeCommandSnapshot(writer.current(), snapshot),
         );
-        return { ...change, ...(projects.length === 0 ? {} : { projects }) };
+        const projects = change.changed === true ? yield* settleTargets(before, after) : [];
+        const prepared = linksOf(after.user);
+        const { linked, failures } = yield* applySource(writer, prepared, sourceId);
+        const missing = [
+          ...prepared.flatMap(({ plan }) => obstaclesOf(plan, sourceId)),
+          ...failures,
+        ];
+        return {
+          ...change,
+          ...(linked.length === 0 ? {} : { linked }),
+          ...(missing.length === 0 ? {} : { failures: missing }),
+          ...(projects.length === 0 ? {} : { projects }),
+        } satisfies ExtensionChange;
       }).pipe(Effect.provideService(ExtensionContributions, [...contributions, options.slots])),
     true,
   );
@@ -191,26 +269,22 @@ export const switchExtensionOff = Effect.fn("switches.switchExtensionOff")(funct
       Effect.gen(function* () {
         const off = switchedState(snapshot.state, extension, false);
         const offSnapshot = yield* makeCommandSnapshot(off.state, snapshot);
-        const planBoth = (from: CommandSnapshot) =>
-          Effect.all({
-            user: planTarget(stateOptions, cwd, from, { _tag: "user" }),
-            projects: planProjects(stateOptions, cwd, from),
-          });
-        const before = yield* planBoth(snapshot);
-        const after = yield* planBoth(offSnapshot);
-        const { unlinked, notUnlinked } = yield* unlinkSkills(
+        const before = yield* planAll(stateOptions, cwd, snapshot);
+        const after = yield* planAll(stateOptions, cwd, offSnapshot);
+        const { unlinked, failures } = yield* applySource(
           writer,
-          linksOf(after.user).map(({ plan }) => removalsOf(plan, builtinSourceIdOf(extension))),
+          linksOf(after.user),
+          builtinSourceIdOf(extension),
         );
         const kept = managedMountsOf(writer.current().data.links)
           .flatMap((mount) => (ownerOf(mount) === extension ? [mount.destinationPath] : []))
           .sort(compareCodeUnits);
         const links = {
           ...(unlinked.length === 0 ? {} : { unlinked }),
-          ...(notUnlinked.length === 0 ? {} : { notUnlinked }),
+          ...(failures.length === 0 ? {} : { failures }),
           ...(kept.length === 0 ? {} : { kept }),
         };
-        if (notUnlinked.length > 0 || off.value.changed === false) {
+        if (failures.length > 0 || off.value.changed === false) {
           const enabledExtensions = enabledExtensionsOf(writer.current());
           return {
             kind: "extension-change",
@@ -224,10 +298,7 @@ export const switchExtensionOff = Effect.fn("switches.switchExtensionOff")(funct
         const change = yield* writer.checkpoint((state) =>
           Effect.succeed(switchedState(state, extension, false)),
         );
-        const projects = yield* settleTargets(
-          [before.user, ...before.projects],
-          [after.user, ...after.projects],
-        );
+        const projects = yield* settleTargets(before, after);
         return {
           ...change,
           ...links,

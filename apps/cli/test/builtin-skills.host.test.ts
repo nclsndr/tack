@@ -30,9 +30,8 @@ it("lists the docs extension's skills while docs is on, and unlinks them when it
     decodeCatalog((await run(["catalog"])).result).resources.map(({ address }) => address.name);
   await run(["sync", "--user", "--apply"]);
   expect(await catalogNames()).toEqual(expect.not.arrayContaining(skills));
-  expect((await run(["extension", "enable", "docs"])).next).toContain("tack sync --user --apply");
+  await run(["extension", "enable", "docs"]);
   expect(await catalogNames()).toEqual(expect.arrayContaining(skills));
-  await run(["sync", "--user", "--apply"]);
   for (const name of skills) expect(existsSync(link(name)), name).toBe(true);
 
   const disabled = await run(["extension", "disable", "docs"]);

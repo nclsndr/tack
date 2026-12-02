@@ -28,7 +28,7 @@ export const extensionList = defineCommand({
   },
 });
 
-/** `tack extension enable`: switch an extension on, once what it needs is installed. */
+/** `tack extension enable`: switch an extension on and link its skills. */
 export const extensionEnable = defineCommand({
   tag: "extension-enable",
   owner: "core",
@@ -40,10 +40,10 @@ export const extensionEnable = defineCommand({
     row: {
       group: "set-up",
       usage: "extension enable <extension>",
-      summary: "switch an extension on for this machine",
+      summary: "switch an extension on for this machine and link its skills",
     },
     description:
-      "Switch an extension on for this machine at once. It refuses, naming the install command, when a package the extension needs is not installed beside Tack",
+      "Switch an extension on for this machine and link its built-in skills, at once and changing no other link. It refuses, naming the install command, when a package the extension needs is not installed beside Tack",
     examples: [{ command: "tack extension enable docs" }],
   },
 });

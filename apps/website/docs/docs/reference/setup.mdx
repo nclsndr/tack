@@ -115,11 +115,13 @@ on: `tack-docs` for docs and `tack-scripts` for scripts.
 | `write-reader-figures` | docs      | Writing figures in docs.                                    |
 | `author-tack-scripts`  | scripts   | Writing, declaring, running and inspecting scripts.         |
 
-`tack extension enable ID` names `tack sync --user --apply`, which links them.
-`tack extension disable ID` removes their links itself, applying nothing else a sync would change,
-then switches the extension off. It lists the removed links under `unlinked` and the mounts it keeps
-under `kept`. A link it cannot remove is listed under `notUnlinked` with a warning
-`extension-skill-not-unlinked`, and the extension stays on (exit 1): run the command again.
+`tack extension enable ID` switches the extension on, then links its skills in the user folder of
+every enabled agent and lists the new links under `linked`. `tack extension disable ID` removes
+their links, then switches the extension off; it lists the removed links under `unlinked` and the
+mounts it keeps under `kept`. Neither applies anything else a sync would change. A link either
+cannot make or remove is listed under `failures` with a warning, and the run is partial (exit 1):
+`extension-skill-not-linked` after enabling, with the extension on, and
+`extension-skill-not-unlinked` before disabling, which leaves it on. Run the command again to retry.
 
 A switch also rewrites the sources skills it would otherwise leave stale, of each project and, when
 switching off, of the user, unless another pending change outdated them already. When a project
@@ -159,9 +161,9 @@ off; `tack extension` lists both, which are on and the package each needs.
 
 ```sh
 tack extension                  # list the extensions
-tack extension enable docs      # switch docs on for this machine, at once
+tack extension enable docs      # switch docs on for this machine and link its skills
 tack extension disable docs     # unlink its skills, then switch it off; its mounts and data stay
-tack extension enable scripts   # switch scripts on, at once
+tack extension enable scripts   # switch scripts on and link its skill
 ```
 
 The docs reader is the package `@tackup/docs`, which installs apart from Tack, at Tack's own

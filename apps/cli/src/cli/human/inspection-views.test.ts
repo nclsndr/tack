@@ -501,11 +501,7 @@ describe("extension", () => {
   });
 
   it.each([
-    [
-      "extensionEnable",
-      "The docs extension is now on for this machine.",
-      ["tack sync --user --apply", "tack extension"],
-    ],
+    ["extensionEnable", "The docs extension is now on for this machine.", ["tack extension"]],
     [
       "extensionEnableAgain",
       "The docs extension was already on; nothing changed.",
@@ -543,12 +539,27 @@ describe("extension", () => {
     const failed = shown({
       enabled: true,
       changed: false,
-      notUnlinked: [{ path: "/home/ada/.claude/skills/use-tack-docs", message: "denied" }],
+      failures: [{ path: "/home/ada/.claude/skills/use-tack-docs", message: "denied" }],
     });
     expect(joined(failed)).toContain(
       "The docs extension is still on: 1 link of its built-in skills",
     );
     expect(hintsIn(failed)).toContain("tack extension disable docs");
+    const enabling = (fields: object) =>
+      render(
+        createPublicEnvelope(
+          "extension enable",
+          appliedOutcome({ ...change, enabled: true, changed: false, ...fields }),
+        ),
+      );
+    expect(joined(enabling({ linked: ["/home/ada/.claude/skills/use-tack-docs"] }))).toContain(
+      "The docs extension was already on. Its built-in skills are linked",
+    );
+    const missing = enabling({
+      failures: [{ path: "/home/ada/.claude/skills/use-tack-docs", message: "denied" }],
+    });
+    expect(joined(missing)).toContain("Not linked: 1 link of its built-in skills.");
+    expect(hintsIn(missing)).toContain("tack extension enable docs");
   });
 });
 
