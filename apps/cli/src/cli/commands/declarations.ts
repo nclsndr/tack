@@ -1,9 +1,7 @@
 import { type AnyCommandSpec, modeOf, type MutationMode } from "@tackup/definitions";
 import { Schema } from "effect";
-import { RemovalResultSchema } from "../../domain/reconciliation/removal-schema.ts";
 import { SyncApplicationSchema, SyncPlanSchema } from "../../domain/reconciliation/sync-schema.ts";
 import { InitApplicationSchema, InitPlanSchema } from "../../domain/setup/machine-init-schema.ts";
-import { SelectedRemovalPlanSchema } from "../../features/removal/selected-removal.ts";
 import { BundleApplyPlanSchema } from "../../features/profiles/bundle-apply.ts";
 import {
   BundleExportedSchema,
@@ -21,7 +19,6 @@ import {
   ProfileSavedSchema,
   ProfileSavePlanSchema,
 } from "../../features/profiles/profile-copy.ts";
-import { StateInitializationPayloadSchema } from "../../services/state-store.ts";
 import { VersionReportSchema } from "../../version.ts";
 import { ExploreSessionSchema, HelpPayloadSchema } from "./command-payloads.ts";
 import { type CoreSpec, coreSpecs } from "./core-specs.ts";
@@ -77,22 +74,11 @@ export type CommandDeclaration = {
 
 /**
  * How a command changes state: its declared mode, or else read from its slots. A plan is previewed
- * and applied with `--apply`, an applied payload alone is written at once, and a result alone is
- * read-only.
+ * and applied with `--apply`, and a result alone is read-only. A command that writes at once names
+ * its mode, as `init` does; every other one is built from a spec, whose write reach decides it.
  */
 export const modeOfDeclaration = (declaration: CommandDeclaration): MutationMode =>
-  declaration.mode ??
-  (declaration.plan !== undefined
-    ? "preview-apply"
-    : declaration.applied === undefined
-      ? "read-only"
-      : "immediate");
-
-/** `state clean`, with or without `--pending`, and `state reset` plan and apply one removal. */
-const stateRemoval = {
-  plan: SelectedRemovalPlanSchema,
-  applied: RemovalResultSchema,
-} as const satisfies CommandDeclaration;
+  declaration.mode ?? (declaration.plan === undefined ? "read-only" : "preview-apply");
 
 /**
  * The declaration a spec gives its command: the mode its write reach decides, its payload schemas,
@@ -140,11 +126,6 @@ const declaredDeclarations = {
   },
   "profile-list": { result: ProfileListPayloadSchema },
   "profile-save": { plan: ProfileSavePlanSchema, applied: ProfileSavedSchema },
-  "state-clean": stateRemoval,
-  // `state clean --pending`: the flag, not a word, selects it.
-  "state-clean-pending": { ...stateRemoval, path: ["state", "clean"] },
-  "state-init": { applied: StateInitializationPayloadSchema },
-  "state-reset": stateRemoval,
   sync: { stable: true, plan: SyncPlanSchema, applied: SyncApplicationSchema },
   // `--apply` publishes the plan it wrote as `applied`, so both slots hold the same plan.
 } as const satisfies Record<Exclude<DeclaredTag, FlagRequestTag>, CommandDeclaration>;

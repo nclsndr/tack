@@ -14,7 +14,6 @@ import {
   styleOf,
 } from "./human.test-support.ts";
 import { docsSummary, removalScopeBlock, removalScopeText } from "./removal-rows.ts";
-import { removalViews } from "./removal-views.ts";
 import { views as allViews } from "#test/support/views.ts";
 import { nextCommandsOf, renderDedicated } from "./render.ts";
 import { views } from "../routes/index.ts";
@@ -192,7 +191,7 @@ const planned = (plan: RemovalPlan) => [plan];
 
 /** The envelope a cleanup route produces, built by the production outcome builder. */
 const cleanupEnvelope = (
-  command: "state-clean" | "state-reset" | "state-clean-pending",
+  command: "state-clean" | "state-reset",
   plan: RemovalPlan,
   applied?: RemovalResult,
   selection?: object,
@@ -533,7 +532,7 @@ describe("retry", () => {
         ],
         finalizeProject: true,
       });
-      const output = render(cleanupEnvelope("state-clean-pending", plan, undefined, bareSelection));
+      const output = render(cleanupEnvelope("state-clean", plan, undefined, bareSelection));
       const rows = lines(output);
       expect(rows[0]).toBe("tack state clean · project demo · ✓ success");
       expect(statementOf(output)).toBe("Preview only: nothing was written. 1 to remove.");
@@ -559,7 +558,7 @@ describe("retry", () => {
       };
       const output = render(
         cleanupEnvelope(
-          "state-clean-pending",
+          "state-clean",
           plan,
           removalResult([failed], {
             pendingRemovals: [pendingOf(evidence("review", userTarget), "clean")],
@@ -1822,31 +1821,25 @@ describe("project refresh", () => {
 
 describe("undecodable payloads", () => {
   it("returns undefined so the generic view is used", () => {
-    for (const tag of Record.keys(removalViews)) {
+    for (const tag of [
+      "state-clean",
+      "state-reset",
+      "project-refresh",
+      "project-remove",
+      "source-remove",
+    ] as const) {
       const command = commandNameOf(tag);
       for (const payload of [{ unexpected: true }, { kind: "other" }, [], null]) {
         const envelope = createPublicEnvelope(command, previewOutcome({ plan: payload }));
-        expect(renderDedicated(envelope, styleOf(), removalViews), command).toBeUndefined();
+        expect(renderDedicated(envelope, styleOf(), allViews), command).toBeUndefined();
         expect(render(envelope)).toContain(`tack ${command}`);
       }
     }
     // A readable plan with an unreadable application is declined too.
     const cleaned = cleanupEnvelope("state-clean", mixedPlan, undefined, projectSelection);
     expect(
-      renderDedicated({ ...cleaned, applied: { kind: "other" } }, styleOf(), removalViews),
+      renderDedicated({ ...cleaned, applied: { kind: "other" } }, styleOf(), allViews),
     ).toBeUndefined();
-  });
-});
-
-// Other-operation sanity: unrelated commands are not claimed by this family.
-
-describe("registry", () => {
-  it("covers exactly the preview/apply removal operations", () => {
-    expect(Object.keys(removalViews).sort()).toEqual([
-      "state-clean",
-      "state-clean-pending",
-      "state-reset",
-    ]);
   });
 });
 

@@ -83,11 +83,7 @@ it.effect("parses every documented example as the operation it documents", () =>
       expect(contract.examples.length, contract.command).toBeGreaterThan(0);
       for (const example of contract.examples) {
         const { invocation } = yield* parseInvocation(argvOf(example));
-        expect(invocation["_tag"], example.command).toBe(
-          contract.command === "state clean" && example.command.includes("--pending")
-            ? "state-clean-pending"
-            : tagOf(contract.commandPath),
-        );
+        expect(invocation["_tag"], example.command).toBe(tagOf(contract.commandPath));
       }
     }
   }),

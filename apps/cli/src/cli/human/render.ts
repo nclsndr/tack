@@ -11,8 +11,6 @@ import { renderInit } from "./init.ts";
 import { renderSync } from "./sync.ts";
 import { renderVersion } from "./version.ts";
 import { listViews } from "./inspection-lists.ts";
-import { mutationViews } from "./mutation-views.ts";
-import { removalViews } from "./removal-views.ts";
 import type { Style } from "./style.ts";
 import type { HumanView, HumanViewRegistry, Payloads } from "./human-view.ts";
 import { diagnosticLines, headerLines, sections, withoutPayload } from "./view.ts";
@@ -25,8 +23,6 @@ type InvocationTag = Invocation["_tag"];
  * declares its own view, and the routes join both into the registry the host renders with.
  */
 export const humanViews = {
-  ...mutationViews,
-  ...removalViews,
   ...listViews,
   explore: renderExplore,
   "profile-apply": renderProfileApply,

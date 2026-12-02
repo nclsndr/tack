@@ -6,7 +6,7 @@ import { Command } from "effect/cli";
 import { pickList } from "./pick.ts";
 import { docsList } from "./docs-specs.ts";
 import { importList } from "./imports.ts";
-import { stateCommand } from "./state.ts";
+import { stateGroup } from "./state.ts";
 import { status } from "./status.ts";
 import { projectList } from "./projects.ts";
 import { doctor } from "./doctor.ts";
@@ -51,7 +51,7 @@ const makeTree = (enabled: ReadonlySet<ExtensionId>) =>
       groupCommand(extensionList),
       syncCommand,
       leafCommand(status),
-      stateCommand,
+      parentCommand(stateGroup),
       groupCommand(upgrade),
     ]),
   );

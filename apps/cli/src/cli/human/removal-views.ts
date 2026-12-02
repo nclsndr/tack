@@ -23,7 +23,7 @@ import type { PublicEnvelope } from "../envelope/public-outcome.ts";
 import { commandLine, selectorFlags } from "../envelope/command-line.ts";
 import { frameView } from "./frame.ts";
 import { handMadeLines } from "./hand-made.ts";
-import type { HumanView, HumanViewRegistry } from "./human-view.ts";
+import type { HumanView } from "./human-view.ts";
 import { blockedStatusHints, retryHints, uniqueHints } from "./removal-hints.ts";
 import {
   cleanupDocsRows,
@@ -134,7 +134,7 @@ const finalizeLines = (plan: RemovalPlan, style: Style): ReadonlyArray<string> =
 
 // state clean, state clean --pending, state reset
 
-type SelectedCommand = "state-clean" | "state-reset" | "state-clean-pending";
+type SelectedCommand = "state-clean" | "state-reset";
 
 /** The flags that reproduce the selection a `state clean` echoes, with or without `--pending`. */
 const selectionArgs = (selection: (typeof SelectedRemovalPlanSchema.Type)["selection"]) => {
@@ -798,12 +798,8 @@ export const projectRefreshView = removalView<"project-refresh">(
   },
 );
 
-const stateCleanView = selectedRemovalView("state-clean");
+/** `tack state clean`, with or without `--pending`: the cleanup planned or done. */
+export const stateCleanView = selectedRemovalView("state-clean");
 
-/** Dedicated views for the preview/apply operations that remove or reconcile. */
-export const removalViews = {
-  "state-clean": stateCleanView,
-  // `state clean --pending`: its envelope names `state clean`, so it shares that view.
-  "state-clean-pending": stateCleanView,
-  "state-reset": selectedRemovalView("state-reset"),
-} satisfies HumanViewRegistry;
+/** `tack state reset`: the cleanup planned or done, and whether the state went. */
+export const stateResetView = selectedRemovalView("state-reset");

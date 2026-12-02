@@ -25,14 +25,6 @@ export class InvocationError extends Schema.TaggedError<InvocationError>()("Invo
   next: Schema.optionalKey(NextCommandsSchema),
 }) {}
 
-type SelectedRemoval = {
-  readonly apply: boolean;
-  /** Lists every cleanup action in the text view. */
-  readonly details: boolean;
-  readonly cwd?: string;
-  readonly selector: Selector;
-};
-
 /** Planning inputs for selected links and attached project docs mounts. */
 export type ReconcilePlanningRequest = {
   readonly adapterOverride?: ReadonlyArray<AgentAdapterId>;
@@ -56,7 +48,6 @@ type BuiltInvocation = CoreSpec extends infer Spec
 type DeclaredInvocation =
   | { readonly _tag: "help"; readonly commandPath: ReadonlyArray<string> }
   | { readonly _tag: "version" }
-  | { readonly _tag: "state-init" }
   | {
       readonly _tag: "init";
       /** The adapters `--adapter` named, replacing detection; absent when none was given. */
@@ -111,9 +102,6 @@ type DeclaredInvocation =
        */
       readonly destination?: Namespace;
     }
-  | ({ readonly _tag: "state-clean" } & SelectedRemoval)
-  | ({ readonly _tag: "state-clean-pending" } & SelectedRemoval)
-  | { readonly _tag: "state-reset"; readonly apply: boolean; readonly details: boolean }
   | ({ readonly _tag: "sync"; readonly apply: boolean } & ReconcilePlanningRequest);
 
 /** The parsed, transport-free request handled by the CLI application boundary. */
@@ -166,7 +154,7 @@ const invocationTags: ReadonlyArray<Invocation["_tag"]> = [
   "version",
 ];
 
-/** The invocation each command name names; the first tag declared wins, so `state-clean` over `state-clean-pending`. */
+/** The invocation each command name names. */
 const tagsByCommandName: ReadonlyMap<string, Invocation["_tag"]> = new Map(
   invocationTags.toReversed().map((tag) => [commandNameOf(tag), tag]),
 );

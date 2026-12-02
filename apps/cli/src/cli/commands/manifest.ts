@@ -126,7 +126,7 @@ const argumentOf = (argument: HelpDoc.ArgDoc): typeof CommandArgumentSchema.Type
   variadic: argument.variadic,
 });
 
-/** The declaration of the command a path selects; `state-clean` and `state-clean-pending` share theirs. */
+/** The declaration of the command a path selects. */
 const declarationOf = (commandPath: ReadonlyArray<string>) => {
   const tag = Record.keys(commandDeclarations).find((candidate) =>
     samePath(commandPathOf(candidate), commandPath),

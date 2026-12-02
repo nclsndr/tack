@@ -24,6 +24,7 @@ import { importAdd, importList, importRemove } from "../commands/imports.ts";
 import { pickExclude, pickInclude, pickList, pickRemove } from "../commands/pick.ts";
 import { projectAdd, projectList, projectRefresh, projectRemove } from "../commands/projects.ts";
 import { sourceAdd, sourceList, sourceRelocate, sourceRemove } from "../commands/sources.ts";
+import { stateClean, stateInit, stateReset } from "../commands/state.ts";
 import { status } from "../commands/status.ts";
 import { upgrade, upgradeStatus } from "../commands/upgrade.ts";
 import {
@@ -104,12 +105,7 @@ export const operationMap: ReadonlyArray<MapGroup> = [
           "set up this machine: state, agents and the built-in skills; rerun after an upgrade",
       },
       specRow(guide),
-      {
-        operations: ["state init"],
-        usage: "state init",
-        mode: "immediate",
-        summary: "create Tack state",
-      },
+      specRow(stateInit),
       specRow(check),
       specRow(sourceAdd),
       specRow(projectAdd),
@@ -226,10 +222,8 @@ export const operationMap: ReadonlyArray<MapGroup> = [
       specRow(adapterDisable),
       specRow(extensionDisable),
       {
-        operations: ["state clean", "state reset"],
-        usage: "state clean | state reset",
-        mode: "preview-apply",
-        summary: "remove managed links, or links and all state",
+        ...specRow(stateClean),
+        operations: [stateClean, stateReset].flatMap((spec) => specRow(spec).operations),
       },
       {
         ...specRow(upgrade),

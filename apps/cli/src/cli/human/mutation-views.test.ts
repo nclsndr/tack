@@ -29,7 +29,6 @@ import {
   styleOf,
   testHome,
 } from "./human.test-support.ts";
-import { mutationViews } from "./mutation-views.ts";
 import { views } from "../routes/index.ts";
 import { renderDedicated, renderHuman } from "./render.ts";
 import { commandNameOf } from "../commands/index.ts";
@@ -54,7 +53,7 @@ const references = {
 const terminal = {
   homeDirectory: testHome,
   references,
-  views: { ...mutationViews, ...views },
+  views,
 } as const;
 
 const view = (envelope: PublicEnvelope, width = 80) => renderView(envelope, { ...terminal, width });
@@ -924,17 +923,21 @@ describe("layout", () => {
 
 describe("undecodable payloads", () => {
   it("returns undefined so the generic view is used", () => {
-    for (const tag of Record.keys(mutationViews)) {
+    for (const tag of [
+      "state-init",
+      "project-add",
+      "source-add",
+      "source-relocate",
+      "pick-include",
+      "pick-exclude",
+      "pick-remove",
+    ] as const) {
       const command = commandNameOf(tag);
       const envelope = createPublicEnvelope(command, appliedOutcome({ unexpected: true }));
-      expect(renderDedicated(envelope, style(), mutationViews)).toBeUndefined();
+      expect(renderDedicated(envelope, style(), views)).toBeUndefined();
       expect(renderHuman(envelope, style())).toContain(`tack ${command}`);
       const empty = createPublicEnvelope(command, { classification: "success", diagnostics: [] });
-      expect(renderDedicated(empty, style(), mutationViews)).toBeUndefined();
+      expect(renderDedicated(empty, style(), views)).toBeUndefined();
     }
-  });
-
-  it("registers exactly the immediate mutations", () => {
-    expect(Object.keys(mutationViews).toSorted()).toEqual(["state-init"]);
   });
 });

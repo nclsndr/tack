@@ -18,7 +18,7 @@ import { humanViews } from "../human/render.ts";
 import type { HumanViews } from "../human/human-view.ts";
 import { scriptCommands } from "./script.ts";
 import { sourceCommands } from "./sources.ts";
-import { stateRoutes } from "./state.ts";
+import { stateCommands } from "./state.ts";
 import { statusCommand } from "./status.ts";
 import { syncRoutes } from "./sync.ts";
 import { typesCommand } from "./types.ts";
@@ -46,6 +46,7 @@ const coreCommands = [
   ...importCommands,
   ...sourceCommands,
   ...projectCommands,
+  ...stateCommands,
 ] as const;
 
 /**
@@ -59,7 +60,6 @@ export const routes: RoutesFor<Invocation["_tag"]> = {
   ...exploreRoutes,
   ...initRoutes,
   ...profileRoutes,
-  ...stateRoutes,
   ...syncRoutes,
 };
 

@@ -483,12 +483,19 @@ const stateRows: Rows = [
   [["state", "init"], { _tag: "state-init" }],
   [
     ["state", "clean"],
-    { _tag: "state-clean", apply: false, details: false, selector: { _tag: "bare" } },
+    {
+      _tag: "state-clean",
+      pending: false,
+      apply: false,
+      details: false,
+      selector: { _tag: "bare" },
+    },
   ],
   [
     ["state", "clean", "--project", "workspace", "--apply"],
     {
       _tag: "state-clean",
+      pending: false,
       apply: true,
       details: false,
       selector: { _tag: "project", projectName: "workspace" },
@@ -498,6 +505,7 @@ const stateRows: Rows = [
     ["state", "clean", "--cwd", "/elsewhere"],
     {
       _tag: "state-clean",
+      pending: false,
       apply: false,
       details: false,
       cwd: "/elsewhere",
@@ -506,16 +514,29 @@ const stateRows: Rows = [
   ],
   [
     ["state", "clean", "--pending"],
-    { _tag: "state-clean-pending", apply: false, details: false, selector: { _tag: "bare" } },
+    {
+      _tag: "state-clean",
+      pending: true,
+      apply: false,
+      details: false,
+      selector: { _tag: "bare" },
+    },
   ],
   [
     ["state", "clean", "--pending", "--user"],
-    { _tag: "state-clean-pending", apply: false, details: false, selector: { _tag: "user" } },
+    {
+      _tag: "state-clean",
+      pending: true,
+      apply: false,
+      details: false,
+      selector: { _tag: "user" },
+    },
   ],
   [
     ["state", "clean", "--pending", "--project", "workspace", "--apply"],
     {
-      _tag: "state-clean-pending",
+      _tag: "state-clean",
+      pending: true,
       apply: true,
       details: false,
       selector: { _tag: "project", projectName: "workspace" },
@@ -524,7 +545,8 @@ const stateRows: Rows = [
   [
     ["state", "clean", "--pending", "--cwd", "/elsewhere"],
     {
-      _tag: "state-clean-pending",
+      _tag: "state-clean",
+      pending: true,
       apply: false,
       details: false,
       cwd: "/elsewhere",
@@ -536,7 +558,13 @@ const stateRows: Rows = [
   [["state", "reset", "--details"], { _tag: "state-reset", apply: false, details: true }],
   [
     ["state", "clean", "--details"],
-    { _tag: "state-clean", apply: false, details: true, selector: { _tag: "bare" } },
+    {
+      _tag: "state-clean",
+      pending: false,
+      apply: false,
+      details: true,
+      selector: { _tag: "bare" },
+    },
   ],
   [
     ["adapter", "disable", "cursor", "--details"],
@@ -1311,7 +1339,6 @@ it.effect("keeps every public command path in agreement with the declared comman
       sync: [],
       status: [],
       "state-clean": [],
-      "state-clean-pending": ["--pending"],
       "state-reset": [],
       "docs-attach": [`${source}:handbook`, "--project", "demo"],
       "docs-detach": [`${source}:handbook`, "--project", "demo"],

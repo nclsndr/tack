@@ -18,6 +18,7 @@ import { importAdd, importList, importRemove } from "./imports.ts";
 import { pickExclude, pickInclude, pickList, pickRemove } from "./pick.ts";
 import { projectAdd, projectList, projectRefresh, projectRemove } from "./projects.ts";
 import { sourceAdd, sourceList, sourceRelocate, sourceRemove } from "./sources.ts";
+import { stateClean, stateInit, stateReset } from "./state.ts";
 import { status } from "./status.ts";
 import { upgrade, upgradeStatus } from "./upgrade.ts";
 import {
@@ -77,6 +78,9 @@ export const coreSpecs = [
   projectAdd,
   projectRefresh,
   projectRemove,
+  stateInit,
+  stateClean,
+  stateReset,
 ] as const;
 
 /** One core spec. */

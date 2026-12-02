@@ -26,7 +26,7 @@ import {
   plural,
   sections,
 } from "./view.ts";
-import type { HumanView, HumanViewRegistry } from "./human-view.ts";
+import type { HumanView } from "./human-view.ts";
 import type { Style } from "./style.ts";
 
 // Diagnostic details are read through the schema of the failure or warning that carries them.
@@ -155,7 +155,8 @@ const mutationView =
       : undefined;
   };
 
-const initView = mutationView<"state-init">((applied, style) => {
+/** `tack state init`: the state created or already there. */
+export const stateInitView = mutationView<"state-init">((applied, style) => {
   const directory = style.path(applied.stateDirectory);
   return {
     confirmation: applied.alreadyInitialized
@@ -338,8 +339,3 @@ export const sourceAddView: HumanView<"source-add"> = (envelope, payloads, style
     ? renderSourceScaffold(envelope, plan, style)
     : renderSourceRegistrationPlan(envelope, plan, style);
 };
-
-/** Dedicated views for the immediate mutations. */
-export const mutationViews = {
-  "state-init": initView,
-} satisfies HumanViewRegistry;

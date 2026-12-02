@@ -64,7 +64,8 @@ type Received = ReturnType<ReturnType<typeof decodeAndReceive>>;
 
 /**
  * The handler of a built command. A command of a group also receives the flags its group's parent
- * parsed; its own flags come last, so they win a name the group also uses.
+ * parsed, without the parser's own symbol-keyed state; its own flags come last, so they win a name
+ * the group also uses.
  */
 const handlerOf =
   (spec: AnyCommandSpec) =>
@@ -73,7 +74,9 @@ const handlerOf =
       ? decodeAndReceive(spec)(parsed)
       : // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- The group's parent provides its context to every command under it; a group name typed as a string hides that from the compiler.
         (rootOf(spec.group).pipe(
-          Effect.flatMap((shared) => decodeAndReceive(spec)({ ...shared, ...parsed })),
+          Effect.flatMap((shared) =>
+            decodeAndReceive(spec)({ ...Object.fromEntries(Object.entries(shared)), ...parsed }),
+          ),
         ) as Received);
 
 /**
