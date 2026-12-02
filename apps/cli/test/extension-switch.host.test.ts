@@ -219,7 +219,12 @@ const profiledHome = async (
   await run(["source", "add", source, "--apply"]);
   for (const args of before) await run(args);
   await run(["profile", "apply", "source:team", "--user", "--target-home", home, "--apply"]);
-  return { run, link: (name: string) => join(home, ".claude", "skills", name) };
+  return {
+    run,
+    runIn: (elsewhere: string, args: ReadonlyArray<string>) =>
+      runIn({ home: elsewhere, state: join(home, "state") }, args),
+    link: (name: string) => join(home, ".claude", "skills", name),
+  };
 };
 
 const switched = [
@@ -264,6 +269,14 @@ it.each(switched)(
     });
   },
 );
+
+it("leaves the links of another home under a fixed user profile", async () => {
+  const { runIn, link } = await profiledHome(false, "review", [["extension", "enable", "docs"]]);
+  const elsewhere = dirname(dirname(dirname(dirname(link("review")))));
+  const disabled = await runIn(elsewhere, ["extension", "disable", "docs"]);
+  expect(disabled.applied).not.toHaveProperty("unlinked");
+  for (const name of docsSkills) expect(existsSync(link(name)), name).toBe(true);
+});
 
 it.each(switched)(
   "leaves a fixed user profile's link where a skill of $id belongs",
