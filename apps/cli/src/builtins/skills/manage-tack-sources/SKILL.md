@@ -1,6 +1,6 @@
 ---
 name: manage-tack-sources
-description: Author Tack sources, folders of skills, commands, context, scripts and docs. Use before editing any file inside a source, to check its maintainers first, and to create or register a source, declare resources in tack.yaml, set dependencies, resolve name clashes or fix catalog issues.
+description: Author Tack sources, folders of skills, commands, context and scripts. Use before editing any file inside a source, to check its maintainers first, and to create or register a source, declare resources in tack.yaml, set dependencies, resolve name clashes or fix catalog issues.
 metadata:
   tack: |
     version: 1
@@ -10,7 +10,7 @@ metadata:
 
 # Manage Tack sources
 
-A source is a directory that holds resources. It is the only grouping Tack has: a resource is identified by its source, its kind and its name. This skill creates, changes and registers sources. `use-tack` operates Tack (pick, sync, scripts, docs) and owns the output and preview-before-`--apply` rules that apply here. `author-tack-profiles` owns `profiles` and `bundle-support`. Tack's state files are Tack's to write.
+A source is a directory that holds resources. It is the only grouping Tack has: a resource is identified by its source, its kind and its name. This skill creates, changes and registers sources. `use-tack` operates Tack (pick, sync, scripts) and owns the output and preview-before-`--apply` rules that apply here. `author-tack-profiles` owns `profiles` and `bundle-support`. Tack's state files are Tack's to write.
 
 ## Before changing a source
 
@@ -33,12 +33,9 @@ name: quality-tools
 skills:
   - path: skills
     exclude: ["**/_*/**"]
-docs:
-  - name: handbook
-    path: knowledge
 ```
 
-`version: 1` is the only version. Every key but `version` and `name` is optional. `name` is the label others write, as in `quality-tools:review`: up to 64 lowercase letters, digits and single hyphens, never taken from the folder. `description`, `guidance`, `maintainers` and `depends-on` describe the source; `skills`, `commands`, `context`, `scripts` and `docs` declare resources. Read [references/tack-yaml.md](references/tack-yaml.md) before writing an entry: paths, overlap, patterns, the leaf rule, scripts, docs, and the `imports` section Tack writes: never edit it. For a complete source with patterns, scripts, docs, dependencies and name clashes, follow [the worked example](references/worked-source.md).
+`version: 1` is the only version. Every key but `version` and `name` is optional. `name` is the label others write, as in `quality-tools:review`: up to 64 lowercase letters, digits and single hyphens, never taken from the folder. `description`, `guidance`, `maintainers` and `depends-on` describe the source; `skills`, `commands`, `context` and `scripts` declare resources; extensions add keys of their own: `tack extension` lists them, and each one that is on brings its own skill. Read [references/tack-yaml.md](references/tack-yaml.md) before writing an entry: paths, overlap, patterns, the leaf rule, scripts, and the `imports` section Tack writes: never edit it. For a complete source with patterns, scripts, dependencies and name clashes, follow [the worked example](references/worked-source.md).
 
 | Kind    | Name                                                                                           |
 | ------- | ---------------------------------------------------------------------------------------------- |

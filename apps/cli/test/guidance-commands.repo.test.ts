@@ -153,17 +153,24 @@ it("documents the adapter table in the selection reference row for row", () => {
 });
 
 it("documents every source declaration key and declaration quarantine code", () => {
+  // The source skill covers the core's keys; a key an extension owns, such as `docs` and its
+  // `reader`, is covered by that extension's skills instead.
+  const extensionSkills = filesUnder(join(repository, "apps/cli/src/builtins/extensions"), ".md")
+    .map((path) => relative(repository, path))
+    .filter((path) => path.split("/").includes("skills"));
+  expect(extensionSkills.length).toBeGreaterThanOrEqual(1);
   const guide = [
     "apps/cli/src/builtins/skills/manage-tack-sources/SKILL.md",
     "apps/cli/src/builtins/skills/manage-tack-sources/references/tack-yaml.md",
     "apps/cli/src/builtins/skills/manage-tack-sources/references/catalog-issues.md",
+    ...extensionSkills,
   ]
     .map(read)
     .join("\n");
   for (const key of [...Object.keys(DeclarationSchema.fields), "reader"])
     expect(
       guide.includes(`\`${key}\``) || guide.includes(`\`${key}:`),
-      `manage-tack-sources names the ${key} key`,
+      `manage-tack-sources or an extension's skill names the ${key} key`,
     ).toBe(true);
   expect(guide.includes("path: ."), "manage-tack-sources shows a . entry").toBe(true);
   const codes = CatalogQuarantineReasonSchema.literals.filter((code) =>

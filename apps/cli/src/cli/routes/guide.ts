@@ -10,6 +10,7 @@ import { currentVersionReport } from "../../version.ts";
 import { invocation } from "../envelope/command-line.ts";
 import { resultOutcome } from "../envelope/outcomes.ts";
 import type { PublicOutcome } from "../envelope/public-outcome.ts";
+import { EnabledExtensions } from "../commands/enabled-extensions.ts";
 import type { RoutesFor } from "./route.ts";
 
 /** A topic that names no guide: the outcome lists the ones there are and how to see them. */
@@ -47,10 +48,13 @@ export const guideRoutes: RoutesFor<"guide"> = {
     run: ({ topic }) => {
       if (topic !== undefined && isGuideTopic(topic) === false)
         return Effect.succeed(unknownTopic(topic));
-      const outcome =
-        topic === undefined
-          ? listGuides.pipe(Effect.map((guides) => resultOutcome({ kind: "guide-index", guides })))
-          : readGuide(topic).pipe(
+      const outcome = Effect.flatMap(EnabledExtensions, (enabledSet) => {
+        const enabled = [...enabledSet];
+        return topic === undefined
+          ? listGuides(enabled).pipe(
+              Effect.map((guides) => resultOutcome({ kind: "guide-index", guides })),
+            )
+          : readGuide(topic, enabled).pipe(
               Effect.map((markdown) =>
                 resultOutcome({
                   kind: "guide",
@@ -60,6 +64,7 @@ export const guideRoutes: RoutesFor<"guide"> = {
                 }),
               ),
             );
+      });
       return outcome.pipe(
         Effect.catchTag("GuideUnreadableError", (error) => Effect.succeed(unreadable(error))),
       );

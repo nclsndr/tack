@@ -4,10 +4,16 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { TerminalContextShape } from "../src/cli/human/terminal-context.ts";
 import { exitCodeForEnvelope } from "../src/cli/envelope/public-outcome.ts";
-import { GuideSchema, guideSequels, guideTopics } from "../src/domain/guides/guide-schema.ts";
+import {
+  GuideSchema,
+  type GuideTopic,
+  guideSequels,
+  guideTopics,
+} from "../src/domain/guides/guide-schema.ts";
 import { Source } from "../src/features/sources/source.ts";
+import { readGuide } from "../src/features/guides/guides.ts";
 import { tackYamlGuide, tackYamlSchemaGuide } from "../src/features/guides/tack-yaml-guide.ts";
-import { builtInSource } from "../src/release.ts";
+import { builtInSource, extensionBuiltInSources } from "../src/release.ts";
 import { StateStore } from "../src/services/state-store.ts";
 import { currentVersionReport } from "../src/version.ts";
 import { outsideRepositoryGit } from "#test/support/fake-git.ts";
@@ -89,9 +95,38 @@ it.layer(LiveTestLayer)("tack guide", (guideIt) => {
           kind: "guide",
           topic: "tack-yaml",
           version: stamp,
-          markdown: tackYamlGuide(),
+          // Without state no extension is on, so the guide leaves their keys out.
+          markdown: tackYamlGuide([]),
         });
       }),
+  );
+
+  guideIt.effect("adds each docs section while docs is on, and names no docs while it is off", () =>
+    Effect.gen(function* () {
+      const source = yield* Source;
+      const read = (topic: GuideTopic, enabled: ReadonlyArray<"docs">) =>
+        readGuide(topic, enabled).pipe(
+          Effect.provideService(Source, {
+            ...source,
+            builtInSources: [builtInSource, ...extensionBuiltInSources],
+          }),
+        );
+      for (const topic of guideTopics) {
+        const off = yield* read(topic, []);
+        // The section a project's AGENTS.md takes is versioned text, kept as it was written.
+        if (topic !== "agent-instructions")
+          expect(off, topic).not.toMatch(/\bdocs?\b|\bmounts?\b|\breader\b/i);
+        const on = yield* read(topic, ["docs"]);
+        expect(on.length, topic).toBeLessThan(7500);
+        // A part that names the next one still ends with it.
+        const last = off.trimEnd().split("\n").at(-1) ?? "";
+        if (last.startsWith("Next:")) expect(on.trimEnd().endsWith(last), topic).toBe(true);
+      }
+      expect(yield* read("day-two", ["docs"])).toContain("## Docs in a registered source");
+      expect(yield* read("onboarding-2", ["docs"])).toMatch(
+        /## Docs folders\n[\s\S]*\n\nNext: run `tack guide onboarding-3` and follow it\.\n$/,
+      );
+    }),
   );
 
   guideIt.effect(

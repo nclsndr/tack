@@ -1,6 +1,6 @@
 # Copy workflows
 
-Saving, adopting and applying have different effects. Save writes a source profile/declaration. Adopt writes ordinary includes and project docs attachments once. Apply retains exact inventory for a complete dedicated target. None of these operations executes resource content.
+Saving, adopting and applying have different effects. Save writes a source profile/declaration. Adopt writes ordinary includes once. Apply retains exact inventory for a complete dedicated target. None of these operations executes resource content.
 
 Built-in release-owned skills are always delivered and locked. Selection copies omit them and say so in preview. A hand-written profile may still name them: check warns with `profile-builtin-omitted`, while adopt/apply skip those members with a note. They do not become picks or fixed inventory. Ordinary resources with the same name in another source remain normal members.
 
@@ -42,6 +42,6 @@ tack profile adopt tools:ci-review --project demo
 tack profile adopt tools:ci-review --project demo --apply
 ```
 
-Adoption changes copied exclusions to positive includes and preserves unrelated picks. It does not sync or promise exact physical delivery; the preview names remaining ordinary blockers. Docs become project attachments with existing writing defaults retained. User-only adoption refuses profiles containing docs; choose a project. Context keeps its ordinary selection role. Scripts remain explicit-run resources, with no pick, attachment, execution or invented execution allowlist.
+Adoption changes copied exclusions to positive includes and preserves unrelated picks. It does not sync or promise exact physical delivery; the preview names remaining ordinary blockers. Context keeps its ordinary selection role. Scripts remain explicit-run resources, with no pick, attachment, execution or invented execution allowlist.
 
 Profile edits after adoption leave those picks unchanged. Daily picks and future defaults can continue evolving without changing the source profile. A fixed application context refuses adoption before writing choices that fixed sync would ignore; choose a separate daily context.

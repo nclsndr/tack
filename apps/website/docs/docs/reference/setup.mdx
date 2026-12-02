@@ -80,7 +80,8 @@ describes its JSON payload and the version format.
 
 `tack guide onboarding` prints the first part of the onboarding guide of the running version: how an agent sets up
 Tack on a machine with a person, or unattended, asking before each change. It is the same Markdown
-the built-in `use-tack` skill reads, printed byte for byte after a header that names the version.
+the built-in `use-tack` skill reads, printed byte for byte after a header that names the version,
+with the sections of the extensions that are on.
 `tack guide` lists every guide: `onboarding`, `onboarding-2` and `onboarding-3`,
 `agent-instructions` (the Tack section for a project's `AGENTS.md`), `day-two` (what to run for a
 new project, worktree, source or skill), `tack-yaml` (every key a `tack.yaml` takes) and
@@ -88,6 +89,10 @@ new project, worktree, source or skill), `tack-yaml` (every key a `tack.yaml` ta
 which some agent tools start to cut a result, so a longer one comes in parts: each part ends with
 the command for the next, and its JSON `next` names it. It needs no state and writes nothing, so it works before
 `tack init`. An unknown topic fails with `guide-topic-unknown` and the list of guides.
+
+An extension that is on adds its own sections: with docs on, `day-two` and the onboarding parts say
+how to declare and attach docs, and `tack-yaml` and `tack-yaml-schema` list the `docs` key. While
+docs is off they leave docs out; `tack check` still validates a `docs` entry.
 
 ## Built-in skills
 

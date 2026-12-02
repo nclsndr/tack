@@ -30,7 +30,13 @@ docs:
     path: knowledge
 ```
 
-The path is source-relative. Plain Markdown needs no frontmatter or reader configuration. The `manage-tack-sources` skill owns the declaration model: the optional `reader` key, and the rule that a `tack.yaml` with `docs` and a folder named for another kind also needs that kind's key (`skills: []` when the folder is ordinary content, as the example shows with a `skills` entry).
+The path is source-relative. Plain Markdown needs no frontmatter or reader configuration. A `tack.yaml` with `docs` and a folder named for another kind also needs that kind's key (`skills: []` when the folder is ordinary content, as the example shows with a `skills` entry).
+
+Read the reference for the topic of the task:
+
+- [declare docs](references/declare-docs.md): the `docs` key of `tack.yaml`, its `reader` settings, the `.` entry, overlap and its catalog issue.
+- [docs maintenance](references/docs-maintenance.md): docs mounts in sync, removal, cleanup, status and explore, and what stays while docs is off.
+- [docs in profiles](references/docs-in-profiles.md): docs in profiles, adoption, fixed contexts and bundles.
 
 Docs is an extension, off until `tack extension enable docs` turns it on for the machine. While it is off, every `docs` command and `sync --no-docs` fail with `extension-disabled`, and `next` names that command.
 

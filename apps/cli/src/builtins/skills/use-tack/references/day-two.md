@@ -1,4 +1,4 @@
-# After setup: projects, sources, docs and agents
+# After setup: projects, sources and agents
 
 Show the previews of a change together and wait for the person's yes before `--apply` (worker mode: your instructions are the approval). Name every command that writes at once before you run it.
 
@@ -14,11 +14,10 @@ Follow the `prepare-tack-checkout` skill. Without it, from the new worktree: `ta
 
 Declare it with the `manage-tack-sources` skill. `tack source add PATH` previews the registration and what it links: the source's default skills in every project and for the user, and no other source's pending change. After the yes, the same command with `--apply` registers and links them.
 
-## A new skill, script or docs in a registered source
+## A new skill or script in a registered source
 
 - Skill: write it inside a declared skills folder, run `tack check PATH` (no path checks the current folder), then `tack sync --all --source SOURCE`, which plans that source's links only. An edit to an existing skill needs no sync: the links point at the source. A project that ignores its links needs a line for each new link: show the new lines from `tack status --project NAME --details`.
 - Script: follow `manage-tack-sources` (its scripts reference). Scripts run by reference and need no sync.
-- Docs: declare them with `manage-tack-sources`, turn docs on once per machine with `tack extension enable docs`, then `tack docs attach NAME --project PROJECT`, `tack sync --no-adapters --project PROJECT` and `--apply`.
 
 ## A skill everywhere
 

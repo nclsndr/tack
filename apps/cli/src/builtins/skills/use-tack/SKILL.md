@@ -35,7 +35,7 @@ Add `--json` after `tack` only for exact state fields or a structured answer. On
 
 ## Stay in scope
 
-Do only what was asked: do not attach, mount, pick or sync beyond the request, and preview before any change. Use `--help` only for the command the task needs, and skip broad inventory sweeps of `catalog`, `source`, `project`, `adapter` and `doctor`, except during onboarding.
+Do only what was asked: do not pick or sync beyond the request, and preview before any change. Use `--help` only for the command the task needs, and skip broad inventory sweeps of `catalog`, `source`, `project`, `adapter` and `doctor`, except during onboarding.
 
 ## Executable, state and selectors
 
@@ -59,7 +59,7 @@ To deliver a registered skill: `tack pick include SOURCE:NAME --project PROJECT`
 
 ## Preview, apply and verify
 
-`sync`, `project refresh`, `project remove`, `source remove`, `adapter enable`, `adapter disable`, `state clean`, `state reset`, `script history clear`, `types`, `import add`, `import remove` and `source add` preview by default: inspect the plan, then add `--apply` within the requested task. `source add --apply` also runs `sync --all --source` for it. Other registrations, choices, docs attachment and `tack init` persist immediately, and `tack script run` executes immediately.
+`sync`, `project refresh`, `project remove`, `source remove`, `adapter enable`, `adapter disable`, `state clean`, `state reset`, `script history clear`, `types`, `import add`, `import remove` and `source add` preview by default: inspect the plan, then add `--apply` within the requested task. `source add --apply` also runs `sync --all --source` for it. Other registrations, choices and `tack init` persist immediately, and `tack script run` executes immediately.
 
 Read the reason beside each planned removal before applying. `source-unhealthy` and `quarantined` mean a broken file, not a choice: fix it with `tack check <source-path>` instead of applying the removal. After applying, run `status` for the same scope and fix what it reports. Leave foreign files and drifted links in place: Tack's ownership evidence decides what it may remove ([links in the way](references/maintenance.md#removal-reasons-and-links-in-the-way)). `tack state reset --apply` answers only an explicit request to remove all Tack-managed links and state.
 

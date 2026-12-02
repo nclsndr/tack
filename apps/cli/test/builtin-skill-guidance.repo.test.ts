@@ -115,8 +115,14 @@ it("ships manage-tack-sources as one short skill that matches the commands", asy
   );
   const workedSource = readFileSync(join(directory, "references/worked-source.md"), "utf8");
   const guide = `${text}\n${workedSource}`;
-  for (const key of ["version: 1", "name:", "maintainers:", "depends-on:", "docs:"])
+  for (const key of ["version: 1", "name:", "maintainers:", "depends-on:"])
     expect(guide).toContain(key);
+  // The `docs` key belongs to the docs extension, whose skill shows it in a declaration.
+  const docsSkill = resolve(dirname(entrypoint), "builtins/extensions/docs/skills/use-tack-docs");
+  const docsGuide = ["SKILL.md", "references/declare-docs.md"]
+    .map((file) => readFileSync(join(docsSkill, file), "utf8"))
+    .join("\n");
+  expect(docsGuide).toContain("docs:");
   for (const word of ["tack source", "tack catalog", "source add", "source relocate"])
     expect(text).toContain(word);
   expect(text).toContain("`source:name`");
@@ -168,7 +174,14 @@ it("ships the guides `tack guide` prints, and points agents at the command, not 
   expect(flat).toContain("Never edit `.gitignore` unless the person asks you to in step 6.");
   expect(flat).toContain("`tack status --project NAME --details`");
   expect(flat).toContain("its line never ends with `/`");
-  expect(flat).toContain("names the docs mount folder, such as `/.tack/`, and ends with `/`");
+  // The docs mount folder's ignore line is the docs extension's section of that step.
+  expect(
+    readFileSync(
+      join(dirname(entrypoint), "builtins/extensions/docs/guides/onboarding-3.md"),
+      "utf8",
+    ).replaceAll(/\s+/g, " "),
+  ).toContain("name the docs mount folder, such as `/.tack/`, and that line ends with `/`");
+  expect(flat).not.toMatch(/\bdocs\b/);
   // A skill picked for everywhere reaches each project through the user's folder.
   expect(flat).toContain("`skip … linked for the user`");
   expect(flat).not.toContain("selected-twice");
