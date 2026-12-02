@@ -89,6 +89,7 @@ import {
   type StatusScope,
   type StatusSource,
 } from "../../domain/status/status-schema.ts";
+import { slotProjectOf } from "../extensions/slot-input.ts";
 
 /**
  * What status says about imports: the totals, and each problem that needs a look. A missing
@@ -639,13 +640,18 @@ export const statusFromSnapshot = Effect.fn("status.statusFromSnapshot")(functio
     )
     .sort((left, right) => compareCodeUnits(left.project.name, right.project.name));
   const slots = (yield* filledSlots(state.data.enabledExtensions, "statusProject")).map(
-    ({ fill }) => fill,
+    ({ owner, fill }) =>
+      (projectName: string) =>
+        state.data.projects
+          .filter((project) => project.name === projectName)
+          .map((project) => fill(slotProjectOf(state, owner, project)))
+          .reduce((fields, more) => ({ ...fields, ...more }), {}),
   );
   const projects = yield* Effect.forEach(scopedInspections, (inspection) =>
     statusProject(
       inspection,
       slots.reduce<Pick<StatusProject, "docsDestination">>(
-        (fields, statusOf) => ({ ...fields, ...statusOf(state, inspection.project.name) }),
+        (fields, statusOf) => ({ ...fields, ...statusOf(inspection.project.name) }),
         {},
       ),
     ),

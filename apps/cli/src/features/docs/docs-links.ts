@@ -1,88 +1,69 @@
-import { Effect, Path } from "effect";
-import type { State } from "../../domain/state/state-schema.ts";
-import type { Catalog } from "../../domain/sources/catalog-schema.ts";
-import { docsSettingsFor } from "../../domain/state/state-intent.ts";
-import { docsResourceIdentity } from "../../domain/docs/docs-schema.ts";
 import {
-  managedMountsOf,
-  type MountIssue,
-  type MountLink,
-} from "../../domain/links/mount-schema.ts";
-import { planMountActions } from "../links/mount-links.ts";
-import { activeProjects } from "../projects/project.ts";
-import { docsDestinationPath, findDocsEntry } from "./docs-resource.ts";
-/** Limits docs reconciliation to one project, one source, or both; omitted, everything is reconciled. */
-export type DocsLinkScope = {
-  readonly projectName?: string;
-  /** The registration of the one source whose docs mounts are planned, as `sync --source` names it. */
-  readonly sourceRegistrationId?: string;
-};
+  docsSettingsOf,
+  type KindEntry,
+  type MountRequest,
+  type MountRequestIssue,
+  type MountRequests,
+  type MountScope,
+  type SlotProject,
+  type SourceResource,
+} from "@tackup/definitions";
+import { docsMountDirectory } from "./docs-resource.ts";
 
 /** Whether a docs resource is of the scope's source, when the scope names one. */
-const ofScopeSource = (scope: DocsLinkScope, resource: { readonly sourceRegistrationId: string }) =>
+const ofScopeSource = (scope: MountScope, resource: SourceResource) =>
   scope.sourceRegistrationId === undefined ||
   resource.sourceRegistrationId === scope.sourceRegistrationId;
 
+const sameResource = (left: SourceResource, right: SourceResource) =>
+  left.sourceRegistrationId === right.sourceRegistrationId && left.name === right.name;
+
 /**
- * Plans the docs mounts of the attached docs resources from the registered catalog: docs says which
- * mounts each project wants, and the core mount planner plans them.
+ * The mounts each project's attached docs want, one per resource and root, from the catalog's
+ * healthy docs entries. An attached resource the catalog lacks is an issue, and its recorded mounts
+ * are retained; the core plans the rest against the mounts it recorded.
  */
-export const planDocsLinks = Effect.fnUntraced(function* (
-  state: State,
-  catalog: Catalog,
-  scope: DocsLinkScope = {},
-) {
-  const path = yield* Path.Path;
-  const desired: MountLink[] = [];
-  const issues: MountIssue[] = [];
-  const keepUnavailable = new Set<string>();
-  for (const projectIntent of state.data.projects) {
-    const settings = docsSettingsFor(state, projectIntent.name);
-    if (settings === undefined) continue;
-    if (scope.projectName !== undefined && settings.projectName !== scope.projectName) continue;
-    const project = activeProjects(state).find((entry) => entry.name === settings.projectName);
-    if (project === undefined) continue;
-    for (const resource of settings.attachments.filter((attachment) =>
-      ofScopeSource(scope, attachment),
-    )) {
-      const entry = findDocsEntry(catalog, resource);
-      for (const root of project.roots) {
-        const destinationPath = docsDestinationPath(path, root, settings, resource);
-        if (entry === undefined) {
-          keepUnavailable.add(docsResourceIdentity(resource));
-          continue;
-        }
-        desired.push({
-          projectName: project.name,
-          root,
-          resource: { kind: "docs", ...resource },
-          destinationPath,
-          sourceDirectoryPath: entry.directoryPath,
-        });
-      }
-      if (entry === undefined)
-        issues.push({
-          code: "docs-resource-unavailable",
-          message: `${resource.sourceRegistrationId}/${resource.name} is unavailable; its existing links are retained.`,
-          subject: { resource },
-        });
-    }
-  }
-  const owned = managedMountsOf(state.data.links).filter(
-    (entry) =>
-      (scope.projectName === undefined || scope.projectName === entry.projectName) &&
-      ofScopeSource(scope, entry.resource),
-  );
-  const actions = yield* planMountActions({
-    desired,
-    owned,
-    retained: (evidence) => keepUnavailable.has(docsResourceIdentity(evidence.resource)),
+export const docsMountRequests = (input: {
+  readonly projects: ReadonlyArray<SlotProject<"docs">>;
+  readonly entries: ReadonlyArray<KindEntry>;
+  readonly scope: MountScope;
+}): MountRequests => {
+  const { scope } = input;
+  const wanted = input.projects.flatMap((project) => {
+    const settings = docsSettingsOf(project.name, project.slice, project.fixed);
+    if (settings === undefined) return [];
+    if (scope.projectName !== undefined && project.name !== scope.projectName) return [];
+    return settings.attachments
+      .filter((attachment) => ofScopeSource(scope, attachment))
+      .map((resource) => ({
+        resource,
+        rooted: project.roots.length > 0,
+        entry: input.entries.find((entry) => sameResource(entry, resource)),
+        requests: (directoryPath: string) =>
+          project.roots.map((root): MountRequest => ({
+            projectName: project.name,
+            root,
+            resource,
+            destination: [
+              docsMountDirectory(settings),
+              resource.sourceRegistrationId,
+              resource.name,
+            ],
+            sourceDirectoryPath: directoryPath,
+          })),
+      }));
   });
+  const unavailable = wanted.filter(({ entry }) => entry === undefined);
   return {
-    actions,
-    issues,
-    kind: "mount-plan" as const,
-    owner: "docs" as const,
-    complete: issues.length === 0 && actions.every((action) => action.action !== "conflict"),
+    requests: wanted.flatMap(({ entry, requests }) =>
+      entry === undefined ? [] : requests(entry.directoryPath),
+    ),
+    issues: unavailable.map(({ resource }): MountRequestIssue => ({
+      code: "docs-resource-unavailable",
+      message: `${resource.sourceRegistrationId}/${resource.name} is unavailable; its existing links are retained.`,
+      subject: { resource },
+    })),
+    // A project without roots retains nothing, as no mount of it could be planned.
+    retained: unavailable.flatMap(({ resource, rooted }) => (rooted ? [resource] : [])),
   };
-});
+};

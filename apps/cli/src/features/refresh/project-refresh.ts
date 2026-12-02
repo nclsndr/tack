@@ -11,7 +11,8 @@ import { Effect, FileSystem, Path, Schema } from "effect";
 import { Git, type GitCommandError, type GitOutputParseError } from "../../services/git.ts";
 import { compareCodeUnits, sortAndDedupeBy } from "../../domain/identity/ordering.ts";
 import { filledSlots } from "../slots/extension-slots.ts";
-import type { MountScope } from "../extensions/slot-contract.ts";
+import type { MountScope } from "@tackup/definitions";
+import { planRequestedMounts } from "../links/mount-requests.ts";
 import { applyMountPlan } from "../links/mount-links.ts";
 import type { MountApplication } from "../../domain/links/mount-schema.ts";
 import { observeRootHandMadeEntries } from "../hand-made/hand-made-entries.ts";
@@ -476,8 +477,8 @@ const planCommand = Effect.fnUntraced(function* (
   };
   const catalog = yield* snapshot.catalog;
   const mounts = yield* Effect.forEach(
-    yield* filledSlots(state.data.enabledExtensions, "mounts"),
-    ({ fill }) => fill(remaining, catalog, mountScope(scope)),
+    yield* filledSlots(state.data.enabledExtensions, "mountRequests"),
+    ({ owner, fill }) => planRequestedMounts(remaining, catalog, mountScope(scope), owner, fill),
   );
   // Only the roots refresh adds or brings back are new here; the kept ones were reported before.
   const handMade = yield* observeRootHandMadeEntries(

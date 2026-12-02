@@ -1,4 +1,5 @@
-import { type DocsProject } from "@tackup/definitions";
+import { type DocsProject, docsSettingsOf, type ExtensionId } from "@tackup/definitions";
+import { resourceKinds } from "../resources/kinds.ts";
 import { docsResourceIdentity } from "../docs/docs-schema.ts";
 import type { Choice } from "../choices/choice-schema.ts";
 import type { State } from "./state-schema.ts";
@@ -17,43 +18,27 @@ export const allChoices = (state: State): Choice[] => [
   ),
 ];
 
+/** The resources of one owner's kinds a fixed profile application gives a project, if one does. */
+export const fixedResourcesOf = (state: State, projectName: string, owner: ExtensionId) =>
+  state.data.profileApplications
+    ?.find(
+      (application) =>
+        application.namespace["_tag"] === "project" &&
+        application.namespace.projectName === projectName,
+    )
+    ?.inventory.filter((address) => resourceKinds[address.kind].owner === owner)
+    .map((address) => ({ name: address.name, sourceRegistrationId: address.sourceRegistrationId }));
+
 /** One effective docs view for reading, writing-target lookup and mounting, including fixed inventory. */
 export const docsSettingsFor = (state: State, projectName: string): DocsProject | undefined => {
   const project = state.data.projects.find((entry) => entry.name === projectName);
-  if (project === undefined) return undefined;
-  const fixed = state.data.profileApplications?.find(
-    (application) =>
-      application.namespace["_tag"] === "project" &&
-      application.namespace.projectName === projectName,
-  );
-  const docs = project.extensions?.docs;
-  const attachments =
-    fixed === undefined
-      ? docs?.attachments
-      : fixed.inventory
-          .filter((address) => address.kind === "docs")
-          .map((address) => ({
-            name: address.name,
-            sourceRegistrationId: address.sourceRegistrationId,
-          }));
-  if (attachments === undefined) return undefined;
-  const writing = docs?.attachments.find((attachment) => attachment.writingDefault === true);
-  return {
-    projectName,
-    attachments: attachments.map(({ sourceRegistrationId, name }) => ({
-      sourceRegistrationId,
-      name,
-    })),
-    ...(docs?.destination === undefined ? {} : { destination: docs.destination }),
-    ...(writing === undefined
-      ? {}
-      : {
-          defaultWritingResource: {
-            sourceRegistrationId: writing.sourceRegistrationId,
-            name: writing.name,
-          },
-        }),
-  };
+  return project === undefined
+    ? undefined
+    : docsSettingsOf(
+        projectName,
+        project.extensions?.docs,
+        fixedResourcesOf(state, projectName, "docs"),
+      );
 };
 
 /** Lists retained docs settings in project order for state inspection. */

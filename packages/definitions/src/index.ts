@@ -12,6 +12,7 @@ export {
 } from "./identity.ts";
 export * from "./docs-commands.ts";
 export * from "./docs-payloads.ts";
+export { docsSettingsOf } from "./docs-settings.ts";
 export { ExtensionFailure, failureClassifications } from "./failure.ts";
 export * from "./grammar.ts";
 export * from "./scripts-commands.ts";
@@ -73,3 +74,4 @@ export {
   type PayloadsOf,
 } from "./implementation.ts";
 export type * from "./view-kit.ts";
+export type * from "./slots.ts";

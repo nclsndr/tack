@@ -247,7 +247,6 @@ const MountIssueSchema = Schema.Struct({
     projectName: Schema.optionalKey(ProjectNameSchema),
   }),
 });
-export type MountIssue = typeof MountIssueSchema.Type;
 
 /** The proposed mount work of one owner, including unavailable resources and known conflicts. */
 export const MountPlanSchema = Schema.Struct({

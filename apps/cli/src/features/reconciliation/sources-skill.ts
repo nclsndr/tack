@@ -24,7 +24,8 @@ import { deliversKind } from "../../domain/agents/agent-layout.ts";
 import { StateStorageError } from "../../services/state-store.ts";
 import { fileAccessFailure } from "../file-access.ts";
 import { filledSlots } from "../slots/extension-slots.ts";
-import type { ExtensionSlots } from "../extensions/slot-contract.ts";
+import type { SourceMount } from "@tackup/definitions";
+import { slotProjectOf } from "../extensions/slot-input.ts";
 import { linkedForUser, type UserLink } from "./linked-for-user.ts";
 import type { NamespacePlanInput } from "./reconciliation.ts";
 
@@ -64,7 +65,10 @@ type LinkedSourcesInput = {
   readonly state: State;
   readonly userLinks: ReadonlyArray<UserLink>;
   /** The source mounts of the enabled extensions; none for the user. */
-  readonly sourceMounts: ReadonlyArray<NonNullable<ExtensionSlots["sourceMounts"]>>;
+  /** Each enabled extension's folders of one project, by the project's name. */
+  readonly sourceMounts: ReadonlyArray<
+    (state: State, projectName: string) => ReadonlyArray<SourceMount>
+  >;
 };
 
 /**
@@ -207,7 +211,11 @@ export const sourcesSkillsFor = Effect.fnUntraced(function* (input: {
     skills: plannedSourcesSkills({
       ...input,
       sourceMounts: (yield* filledSlots(input.state.data.enabledExtensions, "sourceMounts")).map(
-        ({ fill }) => fill,
+        ({ owner, fill }) =>
+          (state: State, projectName: string) =>
+            state.data.projects.flatMap((project) =>
+              project.name === projectName ? fill(slotProjectOf(state, owner, project)) : [],
+            ),
       ),
       path,
       selections: input.selections.filter(({ namespace }) =>

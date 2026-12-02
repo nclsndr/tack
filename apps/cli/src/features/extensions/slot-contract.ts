@@ -1,10 +1,14 @@
-import type { ExtensionId } from "@tackup/definitions";
+import type {
+  ExtensionId,
+  KindEntry,
+  MountRequests,
+  MountScope,
+  SlotProject,
+  SourceMount,
+} from "@tackup/definitions";
 import type { Effect, FileSystem, Path } from "effect";
 import type { CheckFinding } from "../../domain/check/check-schema.ts";
 import type { DoctorCheck } from "../../domain/doctor/doctor-schema.ts";
-import type { MountPlan } from "../../domain/links/mount-schema.ts";
-import type { Catalog } from "../../domain/sources/catalog-schema.ts";
-import type { State } from "../../domain/state/state-schema.ts";
 import type { StatusProject, StatusReport } from "../../domain/status/status-schema.ts";
 import type { Destination } from "../../services/destination.ts";
 import type { RunHistory } from "../../services/execution-platform.ts";
@@ -19,20 +23,6 @@ import type {
   StateStorageError,
   StateStore,
 } from "../../services/state-store.ts";
-
-/** Limits a mount plan to one project, one source, or both; omitted, every project is planned. */
-export type MountScope = {
-  readonly projectName?: string;
-  /** The registration of the one source whose mounts are planned, as `sync --source` names it. */
-  readonly sourceRegistrationId?: string;
-};
-
-/** One folder a project mounts from a source, as its path from the project root. */
-type SourceMount = {
-  readonly sourceRegistrationId: string;
-  readonly name: string;
-  readonly path: string;
-};
 
 /**
  * A rule `tack check` runs on each Markdown page it finds, as an extension contributes it. It
@@ -56,25 +46,25 @@ export type NextCommand = (argv: ReadonlyArray<string>) => ReadonlyArray<string>
  * What one extension contributes to the core's slots. The core calls a contribution only while
  * the state enables its extension; each slot it leaves out is one the extension does not fill.
  */
-export type ExtensionSlots = {
-  readonly id: ExtensionId;
+export type ExtensionSlots<Id extends ExtensionId = ExtensionId> = {
+  readonly id: Id;
   /**
-   * Sync and refresh: the mounts the extension wants from its slice and the catalog. The core
-   * plans them against the links it owns, writes them and journals them with the extension as
-   * owner.
+   * Sync and refresh: the mounts each active project wants, from its slice and the catalog. The
+   * core plans them against the mounts it recorded for the extension, writes them and journals
+   * them with the extension as owner.
    */
-  readonly mounts?: (
-    state: State,
-    catalog: Catalog,
-    scope: MountScope,
-  ) => Effect.Effect<MountPlan, never, Destination | FileSystem.FileSystem | Path.Path>;
+  mountRequests?(
+    this: void,
+    input: {
+      readonly projects: ReadonlyArray<SlotProject<Id>>;
+      readonly entries: ReadonlyArray<KindEntry>;
+      readonly scope: MountScope;
+    },
+  ): MountRequests;
   /** The sources skill: the folders a project mounts, which its section of each source lists. */
-  readonly sourceMounts?: (state: State, projectName: string) => ReadonlyArray<SourceMount>;
+  sourceMounts?(this: void, project: SlotProject<Id>): ReadonlyArray<SourceMount>;
   /** Status: the fields the extension adds to one project of the report. */
-  readonly statusProject?: (
-    state: State,
-    projectName: string,
-  ) => Pick<StatusProject, "docsDestination">;
+  statusProject?(this: void, project: SlotProject<Id>): Pick<StatusProject, "docsDestination">;
   /** `tack check`: the rules the extension runs on each Markdown page the check finds. */
   readonly checkRules?: ReadonlyArray<PageRule>;
   /** Doctor: the extension's checks, joined to the core's after its own; it reads the state. */

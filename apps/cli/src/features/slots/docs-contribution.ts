@@ -1,7 +1,7 @@
+import { docsSettingsOf } from "@tackup/definitions";
 import { Effect } from "effect";
-import { docsSettingsFor } from "../../domain/state/state-intent.ts";
 import type { ExtensionSlots } from "../extensions/slot-contract.ts";
-import { planDocsLinks } from "../docs/docs-links.ts";
+import { docsMountRequests } from "../docs/docs-links.ts";
 import { figureDetector } from "../reader/page-rules.ts";
 import { docsCheck } from "../docs/docs-doctor.ts";
 import { docsMountDirectory } from "../docs/docs-resource.ts";
@@ -11,11 +11,11 @@ import { docsMountDirectory } from "../docs/docs-resource.ts";
  * the sources skill, the mount folder in status, the page rules of `tack check`, and the `docs`
  * doctor check.
  */
-export const docsSlots: ExtensionSlots = {
+export const docsSlots: ExtensionSlots<"docs"> = {
   id: "docs",
-  mounts: planDocsLinks,
-  sourceMounts: (state, projectName) => {
-    const settings = docsSettingsFor(state, projectName);
+  mountRequests: docsMountRequests,
+  sourceMounts: (project) => {
+    const settings = docsSettingsOf(project.name, project.slice, project.fixed);
     return settings === undefined
       ? []
       : settings.attachments.map((attachment) => ({
@@ -24,13 +24,10 @@ export const docsSlots: ExtensionSlots = {
           path: `${docsMountDirectory(settings)}/${attachment.sourceRegistrationId}/${attachment.name}`,
         }));
   },
-  statusProject: (state, projectName) => {
-    const docs = state.data.projects.find((project) => project.name === projectName)?.extensions
-      ?.docs;
-    return docs === undefined || docs.attachments.length === 0
+  statusProject: ({ slice }) =>
+    slice === undefined || slice.attachments.length === 0
       ? {}
-      : { docsDestination: docsMountDirectory(docs) };
-  },
+      : { docsDestination: docsMountDirectory(slice) },
   checkRules: [figureDetector],
   doctorChecks: (stateOptions, status, next) =>
     Effect.map(docsCheck(stateOptions, status, next), (check) => [check]),

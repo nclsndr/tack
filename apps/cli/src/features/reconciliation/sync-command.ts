@@ -25,6 +25,7 @@ import {
   type PreparedReconciliation,
   type ReconcileCommandOptions,
 } from "./reconcile-command.ts";
+import { planRequestedMounts } from "../links/mount-requests.ts";
 
 /** The resource and docs plans one sync computes from a single state snapshot. */
 export type SyncPlan = {
@@ -72,7 +73,7 @@ export const planSync = Effect.fnUntraced(function* (
   // `--no-docs` leaves out every mount: docs is the one extension that mounts.
   const planners = options.noDocs
     ? []
-    : yield* filledSlots(snapshot.state.data.enabledExtensions, "mounts");
+    : yield* filledSlots(snapshot.state.data.enabledExtensions, "mountRequests");
   const mounts =
     planners.length === 0
       ? []
@@ -88,13 +89,19 @@ export const planSync = Effect.fnUntraced(function* (
           ),
           (projectName) =>
             Effect.flatMap(snapshot.catalog, (catalog) =>
-              Effect.forEach(planners, ({ fill }) =>
-                fill(snapshot.state, catalog, {
-                  projectName,
-                  ...(prepared.sourceRegistrationId === undefined
-                    ? {}
-                    : { sourceRegistrationId: prepared.sourceRegistrationId }),
-                }),
+              Effect.forEach(planners, ({ owner, fill }) =>
+                planRequestedMounts(
+                  snapshot.state,
+                  catalog,
+                  {
+                    projectName,
+                    ...(prepared.sourceRegistrationId === undefined
+                      ? {}
+                      : { sourceRegistrationId: prepared.sourceRegistrationId }),
+                  },
+                  owner,
+                  fill,
+                ),
               ),
             ),
         ).pipe(Effect.map((plans) => plans.flat()));

@@ -34,7 +34,8 @@ import {
   resolveDocsResource,
   type DocsSources,
 } from "./docs-resource.ts";
-import { planDocsLinks } from "./docs-links.ts";
+import { docsMountRequests } from "./docs-links.ts";
+import { planRequestedMounts } from "../links/mount-requests.ts";
 import { checkDocsParents, classifyDestination } from "../links/link-delivery.ts";
 import type { Catalog } from "../../domain/sources/catalog-schema.ts";
 import { inspectCatalog, referenceFor } from "../sources/resource-reference.ts";
@@ -202,7 +203,13 @@ export const inspectDocs = Effect.fn("docs.inspectDocs")(function* (
   const { input, setup } = yield* resolveProjectDocsContextFromState(state, catalog, selector);
   const { destination, defaultWritingResource } = settingsFor(state, input.project.name);
   const corpus = yield* (yield* ReaderCorpus).loadProject(input);
-  const plan = yield* planDocsLinks(state, catalog, { projectName: input.project.name });
+  const plan = yield* planRequestedMounts(
+    state,
+    catalog,
+    { projectName: input.project.name },
+    "docs",
+    docsMountRequests,
+  );
   const docs: DocsList = {
     project: input.project,
     resources: input.resources,
