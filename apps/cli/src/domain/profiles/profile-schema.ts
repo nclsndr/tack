@@ -39,7 +39,7 @@ export const ProfilePlanFindingSchema = Schema.Struct({
 export type ProfilePlanFinding = typeof ProfilePlanFindingSchema.Type;
 
 /** An authorable failure with a location and an actionable repair. */
-const ProfileFindingSchema = Schema.Struct({
+export const ProfileFindingSchema = Schema.Struct({
   code: Schema.String,
   category: Schema.Literals(["structure", "linkage"]),
   severity: Schema.Literals(["error", "warning"]),

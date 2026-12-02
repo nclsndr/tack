@@ -86,6 +86,12 @@ export const operationMap: ReadonlyArray<MapGroup> = [
     title: "Inspect",
     rows: [
       {
+        operations: ["profile"],
+        usage: "profile",
+        mode: "read-only",
+        summary: "bare, list the published profiles by the SOURCE:PROFILE that apply takes",
+      },
+      {
         operations: ["profile inspect-bundle"],
         usage: "profile inspect-bundle <file>",
         mode: "read-only",

@@ -385,6 +385,7 @@ it.effect("accepts list and ls as spellings of the bare parents without publishi
       "adapter",
       "docs",
       "pick",
+      "profile",
       "project",
       "script history",
       "source",

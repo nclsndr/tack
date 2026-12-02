@@ -420,6 +420,23 @@ export const sourcesOutcome = (sources: ReadonlyArray<SourceListEntry>): PublicO
   result: toJson(payloadAs("source-list", "result", { sources })),
 });
 
+/** Presents the published profiles, partial with one warning per broken publication. */
+export const profileListOutcome = (
+  list: PayloadFields<"profile-list", "result">,
+): PublicOutcome => ({
+  ...partialWhen(
+    list.findings.map((finding) => ({
+      code: finding.code,
+      details: {
+        file: finding.file,
+        ...(finding.field === undefined ? {} : { field: finding.field }),
+      },
+      message: `${finding.message} ${finding.remedy}`,
+    })),
+  ),
+  result: toJson(payloadAs("profile-list", "result", list)),
+});
+
 /**
  * Presents project inspection, partial with one warning per removing project, unhealthy anchor,
  * and missing, unhealthy or removing root, as `status` reports them.

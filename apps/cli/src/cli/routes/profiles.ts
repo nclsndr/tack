@@ -5,9 +5,10 @@ import { runProfileAdopt, runProfileSaveSelection } from "../../features/profile
 import { readInvocationSnapshot } from "../../features/snapshot/command-snapshot.ts";
 import { selectTargets } from "../../features/projects/project.ts";
 import { runProfileApply } from "../../features/profiles/profile-apply.ts";
+import { listProfiles } from "../../features/profiles/profile-list.ts";
 import { cwdOrCurrent } from "./route.ts";
 import { Effect } from "effect";
-import { profileApplyOutcome, resultAs, toJson } from "../envelope/outcomes.ts";
+import { profileApplyOutcome, profileListOutcome, resultAs, toJson } from "../envelope/outcomes.ts";
 import type { RoutesFor } from "./route.ts";
 
 /** Read-only profile validation through the fixed-inventory resolver. */
@@ -18,7 +19,12 @@ export const profileRoutes: RoutesFor<
   | "profile-export"
   | "profile-inspect-bundle"
   | "profile-apply-bundle"
+  | "profile-list"
 > = {
+  "profile-list": {
+    needsHome: false,
+    run: (_, options) => listProfiles(options).pipe(Effect.map(profileListOutcome)),
+  },
   "profile-export": {
     needsHome: false,
     run: (invocation, options) =>

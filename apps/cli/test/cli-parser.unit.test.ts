@@ -859,6 +859,9 @@ const scriptRows: Rows = [
 ];
 
 const profileRows: Rows = [
+  [["profile"], { _tag: "profile-list" }],
+  [["profile", "list"], { _tag: "profile-list" }],
+  [["profile", "ls"], { _tag: "profile-list" }],
   [
     ["profile", "export", "tools:ci", "/artifacts/ci.tar.gz"],
     { _tag: "profile-export", reference: "tools:ci", output: "/artifacts/ci.tar.gz", apply: false },
@@ -1275,6 +1278,7 @@ it.effect("keeps every public command path in agreement with the declared comman
       "profile-adopt": ["tools:ci", "--user"],
       "profile-export": ["tools:ci", "/artifact.tar.gz"],
       "profile-inspect-bundle": ["/artifact.tar.gz"],
+      "profile-list": [],
       "profile-apply-bundle": ["/artifact.tar.gz", "--project", "ci", "--target-root", "/repo"],
       "profile-apply": ["tools:ci", "--project", "ci", "--target-root", "/project"],
       "source-relocate": ["source-id", "/source"],
