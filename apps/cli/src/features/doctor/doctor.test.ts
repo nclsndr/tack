@@ -9,6 +9,8 @@ import { registerSource } from "../sources/source.ts";
 import { attachDocs } from "../docs/docs.ts";
 import { syncDocs } from "#test/support/reconciliation.ts";
 import { runDoctor } from "./doctor.ts";
+import { createPendingHistory } from "../../platform/execution/history.ts";
+import { historyDirectory } from "../../domain/execution/history-location.ts";
 import { BunServices } from "@effect/platform-bun";
 import { parseInvocation } from "../../cli/commands/index.ts";
 import { Git } from "../../services/git.ts";
@@ -51,7 +53,7 @@ const docsWorld = Effect.gen(function* () {
     ...state,
     data: {
       ...state.data,
-      enabledExtensions: ["docs"],
+      enabledExtensions: ["docs", "scripts"],
       projects: [{ name: "demo", gitCommonDirectory: path.join(home, "git"), roots: [root] }],
     },
   }));
@@ -153,7 +155,7 @@ it.layer(LiveTestLayer)("doctor", (doctorIt) => {
         const fs = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
         const { options, home, stateDirectory } = yield* docsWorld;
-        const history = path.join(stateDirectory, "history");
+        const history = historyDirectory(stateDirectory);
         yield* fs.makeDirectory(history, { recursive: true });
         const records = [crypto.randomUUID(), crypto.randomUUID()].map((id) =>
           path.join(history, `${id}.json`),
@@ -172,8 +174,9 @@ it.layer(LiveTestLayer)("doctor", (doctorIt) => {
             open: () => Effect.die("doctor never fetches"),
           }),
         );
-        expect(checkOf(report, "state")).toEqual({
-          id: "state",
+        expect(checkOf(report, "state")?.outcome).toBe("ok");
+        expect(checkOf(report, "scripts")).toEqual({
+          id: "scripts",
           outcome: "warning",
           message: "2 retained script run records could not be read.",
           subjects: records.toSorted(),
@@ -191,9 +194,41 @@ it.layer(LiveTestLayer)("doctor", (doctorIt) => {
 
         yield* fs.remove(records[1] ?? "");
         const single = yield* doctorIn(options, home);
-        expect(checkOf(single, "state")?.message).toBe(
+        expect(checkOf(single, "scripts")?.message).toBe(
           "1 retained script run record could not be read.",
         );
+        yield* fs.remove(records[0] ?? "");
+        expect(checkOf(yield* doctorIn(options, home), "scripts")).toEqual({
+          id: "scripts",
+          outcome: "skipped",
+          message: "No script run is retained.",
+        });
+        yield* Effect.promise(() =>
+          createPendingHistory(stateDirectory, {
+            version: 1,
+            runId: crypto.randomUUID(),
+            status: "pending",
+            startedAt: "2026-01-01T00:00:00.000Z",
+            address: { kind: "script", name: "report", sourceRegistrationId: crypto.randomUUID() },
+          }),
+        );
+        expect(checkOf(yield* doctorIn(options, home), "scripts")).toEqual({
+          id: "scripts",
+          outcome: "ok",
+          message: "1 retained script run record can be read.",
+        });
+        yield* fs.remove(history, { recursive: true });
+        yield* fs.writeFileString(history, "not a folder");
+        expect(checkOf(yield* doctorIn(options, home), "scripts")).toMatchObject({
+          outcome: "failed",
+          message: expect.stringMatching(/^The retained script runs could not be listed: /),
+          next: ["tack", "script", "history", "--state-dir", stateDirectory],
+        });
+        yield* mutateStateFixture(options, (state) => ({
+          ...state,
+          data: { ...state.data, enabledExtensions: ["docs"] },
+        }));
+        expect(checkOf(yield* doctorIn(options, home), "scripts")).toBeUndefined();
       }),
   );
 

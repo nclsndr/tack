@@ -10,7 +10,7 @@ import {
   lockedVersion,
   shippedWorkspaces,
 } from "./build-recipe.ts";
-import { publishedPackageName as packageName } from "../apps/cli/src/domain/execution/published-name.ts";
+import { publishedPackageName as packageName } from "../apps/cli/src/domain/self/published-name.ts";
 import { scriptApiDeclarations } from "../apps/cli/src/domain/execution/script-api-declarations.ts";
 import { typesStub } from "../apps/cli/src/features/execution/script-types.ts";
 import { extensionManifests } from "../packages/definitions/src/extensions.ts";

@@ -1,7 +1,8 @@
-import { open, mkdir, readdir, readFile, rename, rm } from "node:fs/promises";
-import { join } from "node:path";
+import { access, open, mkdir, readdir, readFile, rename, rm } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import { Schema } from "effect";
 import { historyDirectory } from "../../domain/execution/history-location.ts";
+import { legacyHistoryDirectory } from "../../domain/state/extension-folders.ts";
 import {
   HistoryRecordSchema,
   isHistoryRunId,
@@ -39,12 +40,30 @@ const syncDirectory = async (path: string) => {
   }
 };
 
+const ignore = () => undefined;
+
+/**
+ * Moves the run history an older Tack kept beside the state into the scripts extension's folder,
+ * when it is there. A move that fails leaves it where it was, and the history starts anew.
+ */
+const adoptLegacyHistory = (stateDirectory: string): Promise<void> =>
+  access(legacyHistoryDirectory(stateDirectory)).then(
+    () =>
+      mkdir(dirname(historyDirectory(stateDirectory)), { recursive: true, mode: 0o700 })
+        .then(() =>
+          rename(legacyHistoryDirectory(stateDirectory), historyDirectory(stateDirectory)),
+        )
+        .then(ignore, ignore),
+    ignore,
+  );
+
 /** Durably creates a private pending record before executable work is admitted. */
 export const createPendingHistory = async (
   stateDirectory: string,
   record: HistoryRecord,
 ): Promise<void> => {
   try {
+    await adoptLegacyHistory(stateDirectory);
     await mkdir(historyDirectory(stateDirectory), { recursive: true, mode: 0o700 });
     const file = await open(recordPath(stateDirectory, record.runId), "wx", 0o600);
     try {
@@ -110,6 +129,7 @@ export const readHistory = async (
   stateDirectory: string,
   runId: string,
 ): Promise<HistoryRecord | undefined> => {
+  await adoptLegacyHistory(stateDirectory);
   let text: string;
   try {
     text = await readFile(recordPath(stateDirectory, runId), "utf8");
@@ -128,6 +148,7 @@ export const readHistory = async (
 
 /** Names retained record files in code-unit order; an absent history directory has none. */
 const recordFiles = async (stateDirectory: string): Promise<ReadonlyArray<string>> => {
+  await adoptLegacyHistory(stateDirectory);
   let names: string[];
   try {
     names = await readdir(historyDirectory(stateDirectory));

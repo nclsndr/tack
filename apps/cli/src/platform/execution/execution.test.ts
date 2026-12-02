@@ -5,6 +5,7 @@ import {
   readdir,
   readFile,
   realpath,
+  rename,
   rm,
   symlink,
   writeFile,
@@ -238,20 +239,37 @@ describe("durable run history", () => {
         issues: [],
       });
       expect(await readHistory(directory, crypto.randomUUID())).toBeUndefined();
-      await writeFile(join(directory, "history", `${record.runId}.json`), "{}");
+      await writeFile(join(historyDirectory(directory), `${record.runId}.json`), "{}");
       await expect(readHistory(directory, record.runId)).rejects.toThrow("history read failed");
       expect(await listHistory(directory)).toEqual({
         runs: [],
-        issues: [{ path: join(directory, "history", `${record.runId}.json`), reason: "invalid" }],
+        issues: [
+          { path: join(historyDirectory(directory), `${record.runId}.json`), reason: "invalid" },
+        ],
       });
       expect(await clearHistory(directory)).toBe(1);
       expect(await listHistory(directory)).toEqual({ runs: [], issues: [] });
       await expect(readHistory(directory, "../../state")).rejects.toThrow();
     }));
+  it("adopts the run history an older Tack kept beside the state", () =>
+    fixture(async (directory) => {
+      const record: HistoryRecord = {
+        version: 1,
+        runId: crypto.randomUUID(),
+        status: "pending",
+        startedAt: "2026-01-01T00:00:00.000Z",
+        address: request.address,
+      };
+      await createPendingHistory(directory, record);
+      await rename(historyDirectory(directory), join(directory, "history"));
+      expect((await listHistory(directory)).runs).toMatchObject([{ runId: record.runId }]);
+      await expect(access(join(directory, "history"))).rejects.toThrow();
+      expect(await readdir(historyDirectory(directory))).toEqual([`${record.runId}.json`]);
+    }));
   it("skips and reports unreadable, invalid, misnamed and mismatched records, then clears them unread", () =>
     fixture(async (directory) => {
       const history = historyDirectory(directory);
-      expect(history).toBe(join(directory, "history"));
+      expect(history).toBe(join(directory, "extensions", "scripts", "history"));
       expect(await listHistory(directory)).toEqual({ runs: [], issues: [] });
       expect(await countHistory(directory)).toBe(0);
       expect(await clearHistory(directory)).toBe(0);

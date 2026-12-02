@@ -1,4 +1,5 @@
 import { mutateStateFixture, stateOptionsAt } from "#test/support/state-fixture.ts";
+import { historyDirectory } from "../../domain/execution/history-location.ts";
 import { Effect, FileSystem, Path } from "effect";
 import { expect, it } from "@effect/vitest";
 import { TestClock } from "effect/testing";
@@ -614,7 +615,10 @@ it.layer(LiveTestLayer)("operator attempt lifetime", (test) => {
             address: request.address,
           };
           yield* platform.createHistory(stateDirectory, valid);
-          const corrupt = path.join(stateDirectory, "history", `${crypto.randomUUID()}.json`);
+          const corrupt = path.join(
+            historyDirectory(stateDirectory),
+            `${crypto.randomUUID()}.json`,
+          );
           yield* fs.writeFileString(corrupt, '{"version":1,');
           expect(yield* listScriptHistory(options)).toEqual({
             runs: [
@@ -648,7 +652,7 @@ it.layer(LiveTestLayer)("operator attempt lifetime", (test) => {
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
-        const history = path.join(options.stateDirectory ?? "", "history");
+        const history = historyDirectory(options.stateDirectory ?? "");
         yield* fs.makeDirectory(history, { recursive: true });
         const later = path.join(history, "00000000-0000-4000-8000-00000000000b.json");
         const earlier = path.join(history, "00000000-0000-4000-8000-00000000000a.json");

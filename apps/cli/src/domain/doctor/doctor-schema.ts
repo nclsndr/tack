@@ -12,6 +12,7 @@ const DoctorCheckIdSchema = Schema.Literals([
   "projects",
   "links",
   "docs",
+  "scripts",
   "extensions",
   "unregistered-dependency-source",
 ]);

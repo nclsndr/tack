@@ -1339,29 +1339,31 @@ it.layer(LiveTestLayer)("state", (stateIt) => {
     ),
   );
 
-  stateIt.effect("keeps state when its run history cannot be deleted", () =>
-    withStateDirectory((stateDirectory) =>
-      Effect.gen(function* () {
-        const path = yield* Path.Path;
-        const options = stateOptionsAt(stateDirectory);
-        const historyPath = path.join(stateDirectory, "history");
-        yield* initializeState(options);
+  stateIt.effect.each(["extensions", "history"])(
+    "keeps state when the extension files in %s cannot be deleted",
+    (folder) =>
+      withStateDirectory((stateDirectory) =>
+        Effect.gen(function* () {
+          const path = yield* Path.Path;
+          const options = stateOptionsAt(stateDirectory);
+          const folderPath = path.join(stateDirectory, folder);
+          yield* initializeState(options);
 
-        const deletionError = yield* provideTestFileSystem(
-          Effect.flip(withStateCheckpointWriter(options, (writer) => writer.deleteState())),
-          yield* faultyFileSystem({
-            remove: (targetPath) =>
-              targetPath === historyPath ? platformTestError("remove") : undefined,
-          }),
-        );
+          const deletionError = yield* provideTestFileSystem(
+            Effect.flip(withStateCheckpointWriter(options, (writer) => writer.deleteState())),
+            yield* faultyFileSystem({
+              remove: (targetPath) =>
+                targetPath === folderPath ? platformTestError("remove") : undefined,
+            }),
+          );
 
-        expect(deletionError).toMatchObject({
-          _tag: "StateStorageError",
-          operation: "delete run history",
-          path: historyPath,
-        });
-        expect(yield* readState(options)).toEqual(emptyState());
-      }),
-    ),
+          expect(deletionError).toMatchObject({
+            _tag: "StateStorageError",
+            operation: "delete extension files",
+            path: folderPath,
+          });
+          expect(yield* readState(options)).toEqual(emptyState());
+        }),
+      ),
   );
 });

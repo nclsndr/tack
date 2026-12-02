@@ -7,7 +7,10 @@ import {
   encodeState,
   failsOnlyOnExcessProperties,
 } from "../../domain/state/state-codec.ts";
-import { historyDirectory } from "../../domain/execution/history-location.ts";
+import {
+  extensionsDirectory,
+  legacyHistoryDirectory,
+} from "../../domain/state/extension-folders.ts";
 import {
   acquireExclusiveLock,
   processLockProtocol,
@@ -434,14 +437,21 @@ export const makeStateStoreService = (
                   if (stateExists === false) {
                     return;
                   }
-                  const historyPath = historyDirectory(paths.stateDirectory);
-                  yield* fileSystem
-                    .remove(historyPath, { recursive: true, force: true })
-                    .pipe(
-                      Effect.mapError((error) =>
-                        toStateStorageError("delete run history", historyPath, error),
-                      ),
-                    );
+                  // The extensions' files go with the state, whatever their switches.
+                  yield* Effect.forEach(
+                    [
+                      extensionsDirectory(paths.stateDirectory),
+                      legacyHistoryDirectory(paths.stateDirectory),
+                    ],
+                    (folder) =>
+                      fileSystem
+                        .remove(folder, { recursive: true, force: true })
+                        .pipe(
+                          Effect.mapError((error) =>
+                            toStateStorageError("delete extension files", folder, error),
+                          ),
+                        ),
+                  );
                   yield* fileSystem
                     .remove(paths.statePath)
                     .pipe(

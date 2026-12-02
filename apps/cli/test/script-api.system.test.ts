@@ -1,4 +1,5 @@
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import { historyDirectory } from "../src/domain/execution/history-location.ts";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Schema } from "effect";
@@ -157,7 +158,7 @@ describe("script API through the CLI", () => {
     );
     const result = decodeRun(decodeEnvelope(stdout).result);
     const record = JSON.parse(
-      await readFile(join(state, "history", `${result.runId}.json`), "utf8"),
+      await readFile(join(historyDirectory(state), `${result.runId}.json`), "utf8"),
     );
 
     expect(result.core).toMatchObject({

@@ -15,7 +15,7 @@ import {
   type WorkerFailure,
 } from "./protocol.ts";
 import { makeLiveShell } from "./shell.ts";
-import { publishedPackageName } from "../../domain/execution/published-name.ts";
+import { publishedPackageName } from "../../domain/self/published-name.ts";
 import { declarationsOf, prepareScript } from "./script-api-adapter.ts";
 import { installScriptApi, scriptApiUrl } from "./script-api-hooks.ts";
 

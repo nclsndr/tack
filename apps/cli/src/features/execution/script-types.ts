@@ -1,7 +1,7 @@
 import picomatch from "picomatch";
 import { Effect, FileSystem, Path, Schema } from "effect";
 import { declarationFileName } from "@tackup/reader/source-edges";
-import { publishedPackageName } from "../../domain/execution/published-name.ts";
+import { publishedPackageName } from "../../domain/self/published-name.ts";
 import { scriptApiDeclarations } from "../../domain/execution/script-api-declarations.ts";
 import { sourceFileFailure } from "../sources/source.ts";
 

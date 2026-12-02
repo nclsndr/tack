@@ -7,6 +7,7 @@ import type { Catalog } from "../../domain/sources/catalog-schema.ts";
 import type { State } from "../../domain/state/state-schema.ts";
 import type { StatusProject, StatusReport } from "../../domain/status/status-schema.ts";
 import type { Destination } from "../../services/destination.ts";
+import type { RunHistory } from "../../services/execution-platform.ts";
 import type { ReaderCorpus } from "../../services/reader-corpus.ts";
 import type { Source } from "../sources/source.ts";
 import type {
@@ -88,6 +89,12 @@ export type ExtensionSlots = {
     | StateFormatUnsupportedError
     | StateNotInitializedError
     | StateStorageError,
-    Destination | FileSystem.FileSystem | Path.Path | ReaderCorpus | Source | StateStore
+    | Destination
+    | FileSystem.FileSystem
+    | Path.Path
+    | ReaderCorpus
+    | RunHistory
+    | Source
+    | StateStore
   >;
 };

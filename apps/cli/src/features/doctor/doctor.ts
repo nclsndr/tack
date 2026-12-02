@@ -3,7 +3,6 @@ import { extensionsCheck } from "../extensions/extensions.ts";
 import { profileDefinitionsCheck } from "./profile-definitions.ts";
 import { skipNote } from "../../domain/profiles/profile-delivery.ts";
 import { Effect, Path } from "effect";
-import { listScriptHistory } from "../execution/execution.ts";
 import { runStatus } from "../status/status.ts";
 import { currentVersionReport } from "../../version.ts";
 import { stateFormat } from "../../domain/state/state-format.ts";
@@ -90,24 +89,11 @@ const stateCheck = Effect.fnUntraced(function* (stateOptions: StateOptions) {
     });
   // A corrupt or unreadable document fails here: the report cannot be trusted, so it is not partial.
   yield* readInvocationSnapshot(stateOptions);
-  const history = yield* listScriptHistory(stateOptions, { limit: 1 });
-  return probe(
-    stateDirectory,
-    true,
-    history.issues.length === 0
-      ? {
-          id: "state",
-          outcome: "ok",
-          message: `State format ${found.format ?? "unknown"} at ${stateDirectory} is readable.`,
-        }
-      : {
-          id: "state",
-          outcome: "warning",
-          message: `${history.issues.length} retained script run record${history.issues.length === 1 ? "" : "s"} could not be read.`,
-          subjects: history.issues.map(({ path }) => path),
-          next: withStateDirectory(stateOptions, ["tack", "script", "history"]),
-        },
-  );
+  return probe(stateDirectory, true, {
+    id: "state",
+    outcome: "ok",
+    message: `State format ${found.format ?? "unknown"} at ${stateDirectory} is readable.`,
+  });
 });
 
 /**

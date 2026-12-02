@@ -1,6 +1,7 @@
 import type { ExtensionId } from "@tackup/definitions";
 import { Context, Effect } from "effect";
 import { docsSlots } from "./docs-contribution.ts";
+import { scriptsSlots } from "./scripts-contribution.ts";
 import type { ExtensionSlots } from "../extensions/slot-contract.ts";
 
 /**
@@ -9,7 +10,7 @@ import type { ExtensionSlots } from "../extensions/slot-contract.ts";
  */
 export const ExtensionContributions = Context.Reference<ReadonlyArray<ExtensionSlots>>(
   "tack/cli/features/slots/extension-slots/ExtensionContributions",
-  { defaultValue: () => [docsSlots] },
+  { defaultValue: () => [docsSlots, scriptsSlots] },
 );
 
 /** One slot's name. */

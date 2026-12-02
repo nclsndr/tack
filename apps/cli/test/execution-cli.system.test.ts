@@ -1,4 +1,5 @@
 import { generatedSkillRegistrationId } from "../src/domain/generated/sources-skill.ts";
+import { historyDirectory } from "../src/domain/execution/history-location.ts";
 import { encodeStateFixture } from "#test/support/state-fixture.ts";
 import { spawn } from "node:child_process";
 import {
@@ -13,7 +14,7 @@ import {
   lstat,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { watchFile, unwatchFile } from "node:fs";
 import { Effect, Schema } from "effect";
@@ -172,7 +173,7 @@ describe("operator CLI execution", () => {
     fixture(async (f) => {
       await f.run(["script", "run", "run", "--user", "--input-json", "{}", "--input-stdin"]);
       const [valid] = await listRuns(f);
-      const corrupt = join(f.state, "history", `${crypto.randomUUID()}.json`);
+      const corrupt = join(historyDirectory(f.state), `${crypto.randomUUID()}.json`);
       await writeFile(corrupt, '{"version":1,');
       const partial = await f.run(["script", "history"]);
       expect(partial.code).toBe(1);
@@ -204,7 +205,7 @@ describe("operator CLI execution", () => {
         "script",
         "history",
         "show",
-        corrupt.slice(join(f.state, "history").length + 1, -".json".length),
+        corrupt.slice(historyDirectory(f.state).length + 1, -".json".length),
       ]);
       expect(damaged.envelope).toMatchObject({
         classification: "persistence",
@@ -256,7 +257,7 @@ describe("operator CLI execution", () => {
         expect(run).toMatchObject({ outcome: { code: "success" }, finalization: "complete" });
         expect(run.logs.map((l) => l.content).join("\n")).toContain("captured stdout");
         const retained = JSON.parse(
-          await readFile(join(f.state, "history", `${run.runId}.json`), "utf8"),
+          await readFile(join(historyDirectory(f.state), `${run.runId}.json`), "utf8"),
         );
         expect(retained.result).toEqual(run);
       }),
@@ -518,8 +519,9 @@ it(
         code: "executed_defect",
         message: "private defect message",
       });
-      await rm(join(f.state, "history"), { recursive: true, force: true });
-      await writeFile(join(f.state, "history"), "blocked history");
+      await rm(historyDirectory(f.state), { recursive: true, force: true });
+      await mkdir(dirname(historyDirectory(f.state)), { recursive: true });
+      await writeFile(historyDirectory(f.state), "blocked history");
       const blocked = await f.run(["script", "run", "run", "--user"]);
       expect(blocked.code).toBe(3);
       expect(decodeRun(blocked.envelope.result)).toMatchObject({
@@ -551,7 +553,7 @@ it(
         expect(result.code, result.stdout).toBe(0);
         const run = decodeRun(result.envelope.result);
         const stored = JSON.parse(
-          await readFile(join(f.state, "history", `${run.runId}.json`), "utf8"),
+          await readFile(join(historyDirectory(f.state), `${run.runId}.json`), "utf8"),
         );
         expect(stored.originalInput).toEqual(input);
       }
@@ -581,7 +583,7 @@ it(
         join(f.source, "scripts/run.ts"),
         `await Bun.write(${JSON.stringify(marker)},"imported");`,
       );
-      const pending = fileReady(join(f.state, "history"));
+      const pending = fileReady(historyDirectory(f.state));
       const child = Bun.spawn(
         [
           process.execPath,

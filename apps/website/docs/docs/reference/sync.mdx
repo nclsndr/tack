@@ -236,12 +236,16 @@ and what to run.
 `tack doctor` is the one read-only health report. It is machine-wide, works before `tack init`,
 never prompts, fetches or repairs, and changes no file. It runs one check per area: `release`,
 `state`, `adapters`, `sources`, `imports`, `profiles`, `profile-definitions`,
-`unregistered-dependency-source`, `projects`, `links`, `docs` and `extensions`.
+`unregistered-dependency-source`, `projects`, `links`, `docs`, `scripts` and `extensions`. The
+`docs` and `scripts` checks run only while their extension is on.
 
 - **`extensions`** fails when an enabled extension needs a package that is not installed beside
   Tack, or is at another version, and names the install command. It is a warning when an extension
   is off while a registered source declares what it handles, and names
   `tack extension enable ID`.
+- **`scripts`** warns when a retained script run record cannot be read and names
+  `tack script history`, which lists it; it fails when the history cannot be listed, and is skipped
+  when no run is retained.
 - **`sources`** groups quarantined candidates per source, telling declaration problems from other
   ones, and names `tack catalog` as the next command.
 - **`projects`** reads where doctor runs: with no project registered, a Git repository there is a
@@ -278,7 +282,9 @@ tack state clean --pending --user --apply
 ```
 
 `tack state reset` plans the removal of every managed link and state record. With `--apply` it runs
-that cleanup and deletes the state only after the cleanup settles.
+that cleanup and deletes the state only after the cleanup settles, with the files the extensions
+keep in the state directory's `extensions` folder, such as the script run history, whether they are
+on or off.
 [Remove a source, a project or Tack](../guides/remove) walks through each removal.
 
 ## Next
