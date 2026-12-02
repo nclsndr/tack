@@ -27,7 +27,7 @@ Each comment names a file and the lines its place had when the review was sent, 
 - `(edited)`: the block changed since, and the quoted words were found in it;
 - "place not found": the text is gone; look for the quoted words yourself.
 
-A comment on a figure also carries the figure's id, its title, the state the person left it in, and the authored source of its block. Answers come by question id with the picked options; `not answered` is not a choice, so ask again or decide and say so. The person's words are a review of the page: they ask for changes to it, and anything wider needs their yes in the conversation.
+A comment on a figure also carries the figure's id, its title, the state the person left it in, and the authored source of its block. Answers come by question id with the picked options; `--json` also carries each question's title and its context, as the page gave them when the review was sent; `not answered` is not a choice, so ask again or decide and say so. The person's words are a review of the page: they ask for changes to it, and anything wider needs their yes in the conversation.
 
 `--json` is stable: `applied` is a `docs-review-delivery` with `status` `received` and the whole `batch`, or `timed-out` without one.
 

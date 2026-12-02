@@ -135,13 +135,13 @@ then the answers by question, the questions left unanswered and the note. `--jso
 `received` and the `batch`, or `timed-out` without one. `project` and, when given, `page` repeat
 what the wait was for. A batch holds:
 
-| Key          | What it holds                                                                              |
-| ------------ | ------------------------------------------------------------------------------------------ |
-| `page`       | The page's path, title, route and docs resource.                                           |
-| `comments`   | Each comment's `target` (`text`, `block` or `figure`), `body` and `anchor`.                |
-| `answers`    | Each answered question's id and title, the picked options by value and label, the comment. |
-| `unanswered` | The questions left unanswered.                                                             |
-| `note`       | A note on the whole page, when there is one.                                               |
+| Key          | What it holds                                                                                       |
+| ------------ | --------------------------------------------------------------------------------------------------- |
+| `page`       | The page's path, title, route and docs resource.                                                    |
+| `comments`   | Each comment's `target` (`text`, `block` or `figure`), `body` and `anchor`.                         |
+| `answers`    | Each answered question's id, title and context, the picked options by value and label, the comment. |
+| `unanswered` | The questions left unanswered, with their context.                                                  |
+| `note`       | A note on the whole page, when there is one.                                                        |
 
 An anchor's `status` is `current` when the block is where the person saw it, `moved` when the same
 text is on other lines, `edited` when the block changed and the quoted words are found, and `stale`

@@ -74,7 +74,9 @@ describe("tack docs review wait", () => {
   it.live("hands over the oldest pending review, and dates its receipt", () =>
     Effect.gen(function* () {
       const { reviews, wait } = yield* reviewWorld;
-      const oldest = reviewBatch();
+      const oldest = reviewBatch({
+        unanswered: [{ question: "name", title: "Its name?", context: "It shows in `--help`." }],
+      });
       const newest = reviewBatch({ id: "20261203T000000Z-bbbbbb" });
       yield* Effect.promise(async () => {
         await savePending(reviews, newest);
