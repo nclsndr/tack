@@ -28,7 +28,10 @@ import {
   profileList,
   profileSave,
 } from "./profiles.ts";
+import { explore } from "./explore.ts";
+import { init } from "./init.ts";
 import { status } from "./status.ts";
+import { sync } from "./sync.ts";
 import { upgrade, upgradeStatus } from "./upgrade.ts";
 import {
   scriptHistoryClear,
@@ -97,6 +100,9 @@ export const coreSpecs = [
   profileExport,
   profileInspectBundle,
   profileApplyBundle,
+  explore,
+  sync,
+  init,
 ] as const;
 
 /** One core spec. */

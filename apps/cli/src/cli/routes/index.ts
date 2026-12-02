@@ -6,10 +6,10 @@ import type { Invocation } from "../commands/index.ts";
 import { discoveryRoutes } from "./discovery.ts";
 import { docsCommands } from "./docs.ts";
 import { doctorCommand } from "./doctor.ts";
-import { exploreRoutes } from "./explore.ts";
+import { exploreCommand } from "./explore.ts";
 import { guideCommand } from "./guide.ts";
 import { importCommands } from "./imports.ts";
-import { initRoutes } from "./init.ts";
+import { initCommand } from "./init.ts";
 import { pickCommands } from "./pick.ts";
 import { profileCommands } from "./profiles.ts";
 import { projectCommands } from "./projects.ts";
@@ -20,7 +20,7 @@ import { scriptCommands } from "./script.ts";
 import { sourceCommands } from "./sources.ts";
 import { stateCommands } from "./state.ts";
 import { statusCommand } from "./status.ts";
-import { syncRoutes } from "./sync.ts";
+import { syncCommand } from "./sync.ts";
 import { typesCommand } from "./types.ts";
 import { upgradeCommands } from "./upgrade.ts";
 
@@ -48,6 +48,9 @@ const coreCommands = [
   ...projectCommands,
   ...stateCommands,
   ...profileCommands,
+  exploreCommand,
+  syncCommand,
+  initCommand,
 ] as const;
 
 /**
@@ -58,9 +61,6 @@ const coreCommands = [
 export const routes: RoutesFor<Invocation["_tag"]> = {
   ...routesOf(coreCommands),
   ...discoveryRoutes,
-  ...exploreRoutes,
-  ...initRoutes,
-  ...syncRoutes,
 };
 
 /** The text view of every invocation: the built commands' and the declared ones'. */

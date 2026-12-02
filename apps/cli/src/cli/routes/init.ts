@@ -14,7 +14,9 @@ import { readExtensionNeeds } from "../../features/extensions/extensions.ts";
 import { syncOutcome, toJson, withExtensionNeeds } from "../envelope/outcomes.ts";
 import type { PublicOutcome } from "../envelope/public-outcome.ts";
 import { afterSync } from "./sync.ts";
-import { cwdOrCurrent, type RoutesFor } from "./route.ts";
+import { init } from "../commands/init.ts";
+import { renderInit } from "../human/init.ts";
+import { cwdOrCurrent, implement } from "./route.ts";
 
 const validInitPlan = Schema.decodeUnknownSync(InitPlanSchema, { onExcessProperty: "error" });
 const validInitApplication = Schema.decodeUnknownSync(InitApplicationSchema, {
@@ -84,23 +86,22 @@ const machineInitOutcome = (
   );
 };
 
-/** One machine setup, written at once: state, agents and their user links. */
-export const initRoutes: RoutesFor<"init"> = {
-  init: {
-    needsHome: true,
-    run: (invocation, stateOptions) =>
-      Effect.gen(function* () {
-        const cwd = yield* cwdOrCurrent(undefined);
-        // Read before init writes: no state yet means no source, so nothing is needed.
-        const needs = yield* readExtensionNeeds(stateOptions).pipe(
-          Effect.orElseSucceed((): ReadonlyArray<ExtensionNeed> => []),
-        );
-        const execution = yield* runMachineInit(stateOptions, {
-          cwd,
-          ...(invocation.adapters === undefined ? {} : { adapters: invocation.adapters }),
-        });
-        yield* afterSync(stateOptions, true);
-        return machineInitOutcome(execution, needs);
-      }),
-  },
-};
+/** `tack init`: one machine setup, written at once: state, agents and their user links. */
+export const initCommand = implement(init, {
+  needsHome: () => true,
+  view: renderInit,
+  run: (invocation, { stateOptions }) =>
+    Effect.gen(function* () {
+      const cwd = yield* cwdOrCurrent(undefined);
+      // Read before init writes: no state yet means no source, so nothing is needed.
+      const needs = yield* readExtensionNeeds(stateOptions).pipe(
+        Effect.orElseSucceed((): ReadonlyArray<ExtensionNeed> => []),
+      );
+      const execution = yield* runMachineInit(stateOptions, {
+        cwd,
+        ...(invocation.adapters === undefined ? {} : { adapters: invocation.adapters }),
+      });
+      yield* afterSync(stateOptions, true);
+      return machineInitOutcome(execution, needs);
+    }),
+});

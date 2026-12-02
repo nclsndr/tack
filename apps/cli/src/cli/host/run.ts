@@ -77,16 +77,13 @@ const routeFor = <K extends Invocation["_tag"]>(
   tag: K,
 ): Route<Extract<Invocation, { readonly _tag: K }>> => routes[tag];
 
+/** The state options of a route that reads state, with the home when its invocation needs it. */
 const resolveStateOptions = Effect.fnUntraced(function* (
-  route: Route<Invocation>,
-  invocation: Invocation,
+  needsHome: boolean,
   stateDirectory: string | undefined,
   observer: StateObserver,
 ) {
-  const options = yield* hostStateOptions(
-    stateDirectory,
-    typeof route.needsHome === "function" ? route.needsHome(invocation) : route.needsHome,
-  );
+  const options = yield* hostStateOptions(stateDirectory, needsHome);
   const home = options.homeDirectory;
   if (home === undefined || stateAutoInitializes(options) === false)
     return { ...options, observer } satisfies StateOptions;
@@ -210,7 +207,11 @@ export const runCli = Effect.fnUntraced(function* () {
                 > =
                   route.stateless === true
                     ? Effect.succeed({})
-                    : resolveStateOptions(route, invocation, stateDirectory, noticeCollector.sink);
+                    : resolveStateOptions(
+                        route.needsHome(invocation),
+                        stateDirectory,
+                        noticeCollector.sink,
+                      );
                 const operation = stateOptions.pipe(
                   Effect.tap((options) => {
                     if (route.stateless !== true) output = { ...output, stateOptions: options };

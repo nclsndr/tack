@@ -10,16 +10,16 @@ import { stateGroup } from "./state.ts";
 import { status } from "./status.ts";
 import { projectList } from "./projects.ts";
 import { doctor } from "./doctor.ts";
-import { exploreCommand } from "./explore.ts";
+import { explore } from "./explore.ts";
 import { adapterList } from "./adapter.ts";
 import { extensionList } from "./extension.ts";
 import { groupCommand, leafCommand, parentCommand } from "./command-builder.ts";
 import { scriptGroup, types } from "./script-specs.ts";
-import { syncCommand } from "./sync.ts";
+import { sync } from "./sync.ts";
 import { upgrade } from "./upgrade.ts";
 import { rootCommand } from "./root-command.ts";
 import { sourceList } from "./sources.ts";
-import { initCommand } from "./init.ts";
+import { init } from "./init.ts";
 import { profileList } from "./profiles.ts";
 
 /** One extension's commands, and whether they are in the grammar of a given enabled set. */
@@ -33,7 +33,7 @@ const typesLeafCommand = extensionGroup("scripts", leafCommand(types));
 const makeTree = (enabled: ReadonlySet<ExtensionId>) =>
   rootCommand.pipe(
     Command.withSubcommands([
-      initCommand,
+      leafCommand(init),
       leafCommand(guide),
       leafCommand(check),
       leafCommand(doctor),
@@ -42,14 +42,14 @@ const makeTree = (enabled: ReadonlySet<ExtensionId>) =>
       ...(enabled.has(typesLeafCommand.owner) ? [typesLeafCommand.group] : []),
       groupCommand(sourceList),
       leafCommand(catalog),
-      exploreCommand,
+      leafCommand(explore),
       groupCommand(profileList),
       groupCommand(importList),
       groupCommand(projectList),
       groupCommand(pickList),
       groupCommand(adapterList),
       groupCommand(extensionList),
-      syncCommand,
+      leafCommand(sync),
       leafCommand(status),
       parentCommand(stateGroup),
       groupCommand(upgrade),

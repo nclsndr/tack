@@ -4,13 +4,10 @@ import type { DeclaredTag } from "../commands/model.ts";
 import { payloadSchemasOf, payloadSlots } from "../commands/declarations.ts";
 import type { PublicEnvelope } from "../envelope/public-outcome.ts";
 import { renderHelp } from "./help.ts";
-import { renderInit } from "./init.ts";
-import { renderSync } from "./sync.ts";
 import { renderVersion } from "./version.ts";
 import type { Style } from "./style.ts";
 import type { HumanView, HumanViewRegistry, Payloads } from "./human-view.ts";
 import { diagnosticLines, headerLines, sections, withoutPayload } from "./view.ts";
-import { renderExplore } from "./explore.ts";
 
 type InvocationTag = Invocation["_tag"];
 
@@ -19,10 +16,7 @@ type InvocationTag = Invocation["_tag"];
  * declares its own view, and the routes join both into the registry the host renders with.
  */
 export const humanViews = {
-  explore: renderExplore,
   help: renderHelp,
-  init: renderInit,
-  sync: renderSync,
   version: renderVersion,
 } satisfies { readonly [Tag in DeclaredTag]: HumanView<Tag> };
 

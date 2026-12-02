@@ -2149,6 +2149,7 @@ describe("docs-only sync view", () => {
         plan: docsPlan([{ action: "keep", evidence: mountedDocsLink("demo", "/home/me/demo") }]),
       }),
       style,
+      allViews,
     );
     expect(flat(text)).toContain("tack sync · project demo · ✓ success");
     expect(hints).toEqual([]);
@@ -2169,6 +2170,7 @@ describe("docs-only sync view", () => {
         },
       }),
       style,
+      allViews,
     );
     expect(flat(text)).toContain("Applied: 1 docs link created.");
     expect(hints).toEqual([]);
@@ -2183,6 +2185,7 @@ describe("docs-only sync view", () => {
         ]),
       }),
       plainStyle,
+      allViews,
     );
     expect(text?.split("\n")[0]).toBe("tack sync · ✓ success");
   });

@@ -34,7 +34,10 @@ import {
   profileList,
   profileSave,
 } from "../commands/profiles.ts";
+import { explore } from "../commands/explore.ts";
+import { init } from "../commands/init.ts";
 import { status } from "../commands/status.ts";
+import { sync } from "../commands/sync.ts";
 import { upgrade, upgradeStatus } from "../commands/upgrade.ts";
 import {
   scriptHistoryClear,
@@ -106,13 +109,7 @@ export const operationMap: ReadonlyArray<MapGroup> = [
   {
     title: helpGroupTitles["set-up"],
     rows: [
-      {
-        operations: ["init"],
-        usage: "init [--adapter <adapter>]...",
-        mode: "immediate",
-        summary:
-          "set up this machine: state, agents and the built-in skills; rerun after an upgrade",
-      },
+      specRow(init),
       specRow(guide),
       specRow(stateInit),
       specRow(check),
@@ -153,24 +150,14 @@ export const operationMap: ReadonlyArray<MapGroup> = [
         ...specRow(profileApply),
         operations: [profileApply, profileApplyBundle].flatMap((spec) => specRow(spec).operations),
       },
-      {
-        operations: ["explore"],
-        usage: "explore",
-        mode: "conditional",
-        summary: "browse and edit picks and profiles in a terminal; saves after review",
-      },
+      specRow(explore),
       {
         ...specRow(pickInclude),
         operations: [pickInclude, pickExclude, pickRemove].flatMap(
           (spec) => specRow(spec).operations,
         ),
       },
-      {
-        operations: ["sync"],
-        usage: "sync",
-        mode: "preview-apply",
-        summary: "create and remove links",
-      },
+      specRow(sync),
     ],
   },
   {

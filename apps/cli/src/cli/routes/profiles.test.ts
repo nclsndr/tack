@@ -25,8 +25,9 @@ const applyInvocation = (
   ...overrides,
 });
 
+/** Whether the route reads the operator home for this invocation; a stateless route never does. */
 const homeNeed = <I extends Invocation>(route: Route<I>, invocation: I) =>
-  typeof route.needsHome === "function" ? route.needsHome(invocation) : route.needsHome;
+  route.stateless !== true && route.needsHome(invocation);
 
 it.layer(LiveTestLayer)("profile routes", (test) => {
   test("reads the operator home only for a user namespace", () => {

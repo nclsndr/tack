@@ -1,11 +1,9 @@
 import { type AnyCommandSpec, modeOf, type MutationMode } from "@tackup/definitions";
 import { Schema } from "effect";
-import { SyncApplicationSchema, SyncPlanSchema } from "../../domain/reconciliation/sync-schema.ts";
-import { InitApplicationSchema, InitPlanSchema } from "../../domain/setup/machine-init-schema.ts";
 import { VersionReportSchema } from "../../version.ts";
-import { ExploreSessionSchema, HelpPayloadSchema } from "./command-payloads.ts";
+import { HelpPayloadSchema } from "./command-payloads.ts";
 import { type CoreSpec, coreSpecs } from "./core-specs.ts";
-import type { DeclaredTag, FlagRequestTag, Invocation } from "./model.ts";
+import type { FlagRequestTag, Invocation } from "./model.ts";
 
 /** The envelope slots a successful or partial run can fill. */
 export const payloadSlots = ["result", "plan", "applied"] as const;
@@ -78,28 +76,13 @@ const builtDeclarations =
   };
 
 /**
- * The declarations of the commands not built with the command builder yet, by tag. A tag spells
- * its command path, so envelope command names and command paths derive from the tag, or from the
- * path declared where the words differ. Parser tests keep this table in agreement with the tree.
+ * Every command's declaration, by tag. A tag spells its command path, so envelope command names and
+ * command paths derive from the tag, or from the path its spec declares where the words differ.
  */
-const declaredDeclarations = {
-  explore: { mode: "conditional", result: ExploreSessionSchema },
-  // It writes at once and reports what it planned beside what it applied.
-  init: { mode: "immediate", stable: true, plan: InitPlanSchema, applied: InitApplicationSchema },
-  sync: {
-    mode: "preview-apply",
-    stable: true,
-    plan: SyncPlanSchema,
-    applied: SyncApplicationSchema,
-  },
-  // `--apply` publishes the plan it wrote as `applied`, so both slots hold the same plan.
-} as const satisfies Record<Exclude<DeclaredTag, FlagRequestTag>, CommandDeclaration>;
-
-/** Every command's declaration, by tag: the built ones and the declared ones, each tag once. */
-export const commandDeclarations = {
-  ...declaredDeclarations,
-  ...builtDeclarations,
-} satisfies Record<Exclude<Invocation["_tag"], FlagRequestTag>, CommandDeclaration>;
+export const commandDeclarations = builtDeclarations satisfies Record<
+  Exclude<Invocation["_tag"], FlagRequestTag>,
+  CommandDeclaration
+>;
 
 /** The payload schemas of the `--help` and `--version` requests, which no command word selects. */
 const flagRequestPayloads = {

@@ -2,6 +2,7 @@ import { type AnyCommandSpec, commandPathOf, type GroupSpec } from "@tackup/defi
 import { Effect } from "effect";
 import { Command } from "effect/cli";
 import { type CoreSpec, coreSpecs } from "./core-specs.ts";
+import { EnabledExtensions } from "./enabled-extensions.ts";
 import { receive } from "./invocation-receiver.ts";
 import { helpNotes } from "./help-notes.ts";
 import { listAlias } from "./list-alias.ts";
@@ -35,29 +36,37 @@ const rootOf = (group: GroupSpec) => {
 
 /**
  * Sends one parsed command to the parser's receiver: it decodes the parsed grammar with the spec's
- * `decode`. A decode failure is attributed to the command's name.
+ * `decode`, which also reads the enabled extensions. A decode failure is attributed to the
+ * command's name.
  */
-const decodeAndReceive = (spec: AnyCommandSpec) => (parsed: unknown) =>
-  (spec.decode === undefined
-    ? Effect.succeed(parsed)
-    : // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- The grammar parsed this value, and `decode` takes what its own grammar parses.
-      spec.decode(parsed as never)
-  ).pipe(
-    Effect.mapError(
-      (issue) =>
-        new InvocationError({
-          code: issue.code,
-          command: pathOf(spec).join(" "),
-          message: issue.message,
-        }),
-    ),
-    Effect.flatMap((input) =>
-      receive(
-        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- A spec's tag and its decoded input form its member of `Invocation`, which derives from the same specs.
-        { _tag: spec.tag, ...(input as object) } as Invocation,
+const decodeAndReceive =
+  ({ decode, ...spec }: AnyCommandSpec) =>
+  (parsed: unknown) =>
+    (decode === undefined
+      ? Effect.succeed(parsed)
+      : EnabledExtensions.pipe(
+          Effect.flatMap((enabledExtensions) =>
+            // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- The grammar parsed this value, and `decode` takes what its own grammar parses.
+            decode(parsed as never, { enabledExtensions }),
+          ),
+        )
+    ).pipe(
+      Effect.mapError(
+        (issue) =>
+          new InvocationError({
+            code: issue.code,
+            command: pathOf(spec).join(" "),
+            message: issue.message,
+            ...(issue.next === undefined ? {} : { next: issue.next }),
+          }),
       ),
-    ),
-  );
+      Effect.flatMap((input) =>
+        receive(
+          // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- A spec's tag and its decoded input form its member of `Invocation`, which derives from the same specs.
+          { _tag: spec.tag, ...(input as object) } as Invocation,
+        ),
+      ),
+    );
 
 /** What sending one parsed command to the receiver takes and gives. */
 type Received = ReturnType<ReturnType<typeof decodeAndReceive>>;

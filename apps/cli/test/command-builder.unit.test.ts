@@ -128,18 +128,18 @@ describe("routesOf", () => {
     const route = routeOf(implement(spec, { run }));
     expect(route).not.toHaveProperty("stateless");
     expect(route).not.toHaveProperty("ownsInterruption");
-    expect(
-      typeof route?.needsHome === "function" ? route.needsHome({ _tag: "adapter-list" }) : true,
-    ).toBe(false);
+    expect(route?.stateless !== true && route?.needsHome({ _tag: "adapter-list" })).toBe(false);
   });
 
-  it("carries the implementation's home need, statelessness and interruption ownership", () => {
-    const route = routeOf(
-      implement(spec, { run, needsHome: () => true, stateless: true, ownsInterruption: true }),
-    );
-    expect(route).toMatchObject({ stateless: true, ownsInterruption: true });
-    expect(
-      typeof route?.needsHome === "function" ? route.needsHome({ _tag: "adapter-list" }) : false,
-    ).toBe(true);
+  it("carries the implementation's home need and interruption ownership", () => {
+    const route = routeOf(implement(spec, { run, needsHome: () => true, ownsInterruption: true }));
+    expect(route).toMatchObject({ ownsInterruption: true });
+    expect(route?.stateless !== true && route?.needsHome({ _tag: "adapter-list" })).toBe(true);
+  });
+
+  it("gives a stateless implementation no home need, as it reads no state", () => {
+    const route = routeOf(implement(spec, { run, stateless: true }));
+    expect(route).toMatchObject({ stateless: true });
+    expect(route).not.toHaveProperty("needsHome");
   });
 });

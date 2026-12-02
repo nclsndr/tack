@@ -32,22 +32,29 @@ export type ForegroundSession = {
   readonly serve: Effect.Effect<never, PlatformError.PlatformError | PublicExit, Stdio.Stdio>;
 };
 
-/** How the host runs one invocation kind. */
+/**
+ * How the host runs one invocation kind. A stateless operation never reads Tack state, so the host
+ * resolves no state location and no home for it; any other says whether it needs the home.
+ */
 export type Route<I extends Invocation> = {
-  /**
-   * Whether the operator home is needed beyond locating default state, because the user target
-   * may be selected. The host reads HOME when this holds or when no state directory is configured.
-   */
-  readonly needsHome: boolean | ((invocation: I) => boolean);
-  /** Set when the operation never reads Tack state, so the host resolves no state location. */
-  readonly stateless?: true;
   /** Set when the operation owns interruption until its own terminal output settles. */
   readonly ownsInterruption?: true;
   readonly run: (
     invocation: I,
     stateOptions: StateOptions,
   ) => Effect.Effect<PublicOutcome | ForegroundSession, HostFailure, RouteServices>;
-};
+} & (
+  | { readonly stateless: true }
+  | {
+      readonly stateless?: never;
+      /**
+       * Whether the operator home is needed beyond locating default state, because the user
+       * target may be selected. The host reads HOME when this holds or when no state directory
+       * is configured.
+       */
+      readonly needsHome: (invocation: I) => boolean;
+    }
+);
 
 /** The routes for a set of invocation tags, one per tag. */
 export type RoutesFor<Tag extends Invocation["_tag"]> = {
@@ -80,16 +87,20 @@ const routeOf = <S extends AnyCommandSpec>({
   spec,
   implementation,
 }: CoreCommand<S>): Route<Invocation> => {
-  return {
-    needsHome: (invocation) => implementation.needsHome?.(inputOf<S>(invocation)) === true,
-    ...(implementation.stateless === true ? { stateless: true } : {}),
-    ...(implementation.ownsInterruption === true ? { ownsInterruption: true } : {}),
-    run: (invocation, stateOptions) =>
+  const shared = {
+    ...(implementation.ownsInterruption === true ? { ownsInterruption: true as const } : {}),
+    run: (invocation: Invocation, stateOptions: StateOptions) =>
       implementation.run(inputOf<S>(invocation), {
         stateOptions,
         outcome: outcomeBuildersOf(spec.payloads),
       }),
   };
+  return implementation.stateless === true
+    ? { ...shared, stateless: true }
+    : {
+        ...shared,
+        needsHome: (invocation) => implementation.needsHome?.(inputOf<S>(invocation)) === true,
+      };
 };
 
 /** The routes of the built commands, by tag. */

@@ -14,7 +14,9 @@ import { resultAs } from "../envelope/outcomes.ts";
 import { resolveContainingRoot } from "../../features/projects/project.ts";
 import { readInvocationSnapshot } from "../../features/snapshot/command-snapshot.ts";
 import type { RouteServices } from "../envelope/route-services.ts";
-import { cwdOrCurrent, type RoutesFor } from "./route.ts";
+import { explore } from "../commands/explore.ts";
+import { renderExplore } from "../human/explore.ts";
+import { cwdOrCurrent, implement } from "./route.ts";
 /** The project whose registered root contains the working directory, if one does. */
 const containingProject = Effect.fnUntraced(function* (stateOptions: StateOptions, cwd: string) {
   const { state } = yield* readInvocationSnapshot(stateOptions);
@@ -82,20 +84,17 @@ export const exploreSelection = Effect.fn("explore.exploreSelection")(function* 
   return resultAs("explore")({});
 });
 
-/** The interactive explorer; every session can choose the user destination inside the window. */
-export const exploreRoutes: RoutesFor<"explore"> = {
-  explore: {
-    needsHome: true,
-    run: (invocation, stateOptions) =>
-      cwdOrCurrent(undefined).pipe(
-        Effect.flatMap((cwd) =>
-          exploreSelection(stateOptions, {
-            cwd,
-            ...(invocation.destination === undefined
-              ? {}
-              : { destination: invocation.destination }),
-          }),
-        ),
+/** `tack explore`: the interactive explorer; every session can choose the user destination inside the window. */
+export const exploreCommand = implement(explore, {
+  needsHome: () => true,
+  view: renderExplore,
+  run: (invocation, { stateOptions }) =>
+    cwdOrCurrent(undefined).pipe(
+      Effect.flatMap((cwd) =>
+        exploreSelection(stateOptions, {
+          cwd,
+          ...(invocation.destination === undefined ? {} : { destination: invocation.destination }),
+        }),
       ),
-  },
-};
+    ),
+});

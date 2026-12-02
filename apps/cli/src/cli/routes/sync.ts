@@ -8,7 +8,9 @@ import { runSyncCommand } from "../../features/reconciliation/sync-command.ts";
 import type { StateOptions } from "../../services/state-store.ts";
 import { readExtensionNeeds } from "../../features/extensions/extensions.ts";
 import { syncOutcome, withExtensionNeeds } from "../envelope/outcomes.ts";
-import { cwdOrCurrent, type RoutesFor, onlyUserOrAllSelector } from "./route.ts";
+import { sync as syncSpec } from "../commands/sync.ts";
+import { renderSync } from "../human/sync.ts";
+import { cwdOrCurrent, implement, onlyUserOrAllSelector } from "./route.ts";
 
 /** The narrowing flags a sync request carries, or none when it gave no such flag. */
 const syncOptionsOf = (request: ReconcilePlanningRequest) => {
@@ -87,10 +89,9 @@ const syncOf = (stateOptions: StateOptions, request: ReconcilePlanningRequest, a
     Effect.map((execution) => syncOutcome(execution, syncOptionsOf(request))),
   );
 
-/** Preview, then apply, the selected links and docs mounts. */
-export const syncRoutes: RoutesFor<"sync"> = {
-  sync: {
-    needsHome: onlyUserOrAllSelector,
-    run: (invocation, stateOptions) => sync(stateOptions, invocation, invocation.apply),
-  },
-};
+/** `tack sync`: preview, then apply, the selected links and docs mounts. */
+export const syncCommand = implement(syncSpec, {
+  needsHome: onlyUserOrAllSelector,
+  view: renderSync,
+  run: (invocation, { stateOptions }) => sync(stateOptions, invocation, invocation.apply),
+});

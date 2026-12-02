@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { envelopeOf, hintRecorder, plainStyle } from "./human.test-support.ts";
-import { renderDedicated, renderHuman } from "./render.ts";
+import { views } from "#test/support/views.ts";
+import type { PublicEnvelope } from "../envelope/public-outcome.ts";
+import { renderDedicated as renderWith, renderHuman as renderHumanWith } from "./render.ts";
+import type { Style } from "./style.ts";
+
+/** Render with every view, as the host does. */
+const renderDedicated = (envelope: PublicEnvelope, style: Style) =>
+  renderWith(envelope, style, views);
+const renderHuman = (envelope: PublicEnvelope, style: Style) =>
+  renderHumanWith(envelope, style, views);
 
 const closed = envelopeOf({ command: "explore", result: { kind: "explore-session" } });
 

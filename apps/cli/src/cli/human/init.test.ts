@@ -8,7 +8,14 @@ import {
   hintRecorder,
   humanFixture,
 } from "./human.test-support.ts";
-import { renderDedicated } from "./render.ts";
+import { views } from "#test/support/views.ts";
+import type { PublicEnvelope } from "../envelope/public-outcome.ts";
+import { renderDedicated as renderWith } from "./render.ts";
+import type { Style } from "./style.ts";
+
+/** Renders with every view, as the host does. */
+const renderDedicated = (envelope: PublicEnvelope, style: Style) =>
+  renderWith(envelope, style, views);
 import { makeStyle } from "./style.ts";
 
 const style = makeStyle({ color: false, homeDirectory: "/fx/home", width: 160 });

@@ -8,12 +8,8 @@ import { Record, Schema } from "effect";
 import { NextCommandsSchema } from "../../domain/hints/next-commands.ts";
 import type { CoreSpec } from "./core-specs.ts";
 import { commandDeclarations, type CommandDeclaration } from "./declarations.ts";
-import type { Namespace } from "../../domain/choices/choice-schema.ts";
 import type { Selector } from "../../domain/projects/project-schema.ts";
 import type { AgentAdapterId, AgentCapability } from "../../domain/agents/agent-adapter-schema.ts";
-
-export { InvocationIssue } from "@tackup/definitions";
-export { invocationErrorCodes };
 
 /** Reports transport that cannot name one valid Tack command invocation. */
 export class InvocationError extends Schema.TaggedError<InvocationError>()("InvocationError", {
@@ -47,21 +43,7 @@ type BuiltInvocation = CoreSpec extends infer Spec
 /** The requests of the commands not built with the command builder yet. */
 type DeclaredInvocation =
   | { readonly _tag: "help"; readonly commandPath: ReadonlyArray<string> }
-  | { readonly _tag: "version" }
-  | {
-      readonly _tag: "init";
-      /** The adapters `--adapter` named, replacing detection; absent when none was given. */
-      readonly adapters?: ReadonlyArray<AgentAdapterId>;
-    }
-  | {
-      readonly _tag: "explore";
-      /**
-       * The selection the explorer opens on. Absent, it opens the project that contains the
-       * working directory, or else the destination chooser.
-       */
-      readonly destination?: Namespace;
-    }
-  | ({ readonly _tag: "sync"; readonly apply: boolean } & ReconcilePlanningRequest);
+  | { readonly _tag: "version" };
 
 /** The parsed, transport-free request handled by the CLI application boundary. */
 export type Invocation = DeclaredInvocation | BuiltInvocation;
