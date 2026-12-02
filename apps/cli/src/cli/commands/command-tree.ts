@@ -1,3 +1,4 @@
+import type { ExtensionId } from "@tackup/definitions";
 import { checkCommand } from "./check.ts";
 import { guideCommand } from "./guide.ts";
 import { typesCommand } from "./types.ts";
@@ -21,29 +22,46 @@ import { sourceCommands } from "./sources.ts";
 import { initCommand } from "./init.ts";
 import { profileCommand } from "./profiles.ts";
 
+/** One extension's commands, and whether they are in the grammar of a given enabled set. */
+const extensionGroup = <Group>(owner: ExtensionId, group: Group) => ({ owner, group });
+
+const docsGroupCommand = extensionGroup("docs", groupCommand(docsList));
+
+/** The command tree for one set of enabled extensions: an off extension's commands are absent. */
+const makeTree = (enabled: ReadonlySet<ExtensionId>) =>
+  rootCommand.pipe(
+    Command.withSubcommands([
+      initCommand,
+      guideCommand,
+      checkCommand,
+      doctorCommand,
+      ...(enabled.has(docsGroupCommand.owner) ? [docsGroupCommand.group] : []),
+      scriptCommand,
+      typesCommand,
+      ...sourceCommands,
+      exploreCommand,
+      profileCommand,
+      ...importCommands,
+      projectCommand,
+      pickCommand,
+      groupCommand(adapterList),
+      groupCommand(extensionList),
+      syncCommand,
+      statusCommand,
+      stateCommand,
+      upgradeCommand,
+    ]),
+  );
+
+const trees = new Map<string, ReturnType<typeof makeTree>>();
+
 /**
- * The complete Tack command grammar. The parser runs it, and help describes it, so the published grammar cannot drift from the accepted one.
+ * The complete Tack command grammar for the extensions enabled on this machine. The parser runs
+ * it, and help describes it, so the published grammar cannot drift from the accepted one.
  */
-export const tackCommand = rootCommand.pipe(
-  Command.withSubcommands([
-    initCommand,
-    guideCommand,
-    checkCommand,
-    doctorCommand,
-    groupCommand(docsList),
-    scriptCommand,
-    typesCommand,
-    ...sourceCommands,
-    exploreCommand,
-    profileCommand,
-    ...importCommands,
-    projectCommand,
-    pickCommand,
-    groupCommand(adapterList),
-    groupCommand(extensionList),
-    syncCommand,
-    statusCommand,
-    stateCommand,
-    upgradeCommand,
-  ]),
-);
+export const tackCommandFor = (enabled: ReadonlySet<ExtensionId>) => {
+  const key = [...enabled].sort().join(",");
+  const tree = trees.get(key) ?? makeTree(enabled);
+  trees.set(key, tree);
+  return tree;
+};

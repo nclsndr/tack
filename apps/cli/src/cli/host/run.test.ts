@@ -1,12 +1,13 @@
 import { fakeGit } from "#test/support/fake-git.ts";
 import { expect, it } from "@effect/vitest";
-import { Effect, FileSystem, Path, Ref, Sink, Stdio, Stream } from "effect";
+import { Effect, FileSystem, Path, Ref, Schema, Sink, Stdio, Stream } from "effect";
 import { vi } from "vitest";
 import { runTackInProcess } from "#test/support/host-runner.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { mutateStateFixture, stateOptionsAt } from "#test/support/state-fixture.ts";
 import { Git } from "../../services/git.ts";
 import { decodeEnvelope } from "#test/support/envelope.ts";
+import { HelpPayloadSchema } from "../commands/index.ts";
 import { runCli } from "./run.ts";
 const text = (chunk: string | Uint8Array) =>
   typeof chunk === "string" ? chunk : new TextDecoder().decode(chunk);
@@ -62,6 +63,7 @@ const world = Effect.gen(function* () {
   const setUp = Effect.gen(function* () {
     for (const words of [
       ["state", "init"],
+      ["extension", "enable", "docs"],
       ["source", "add", source, "--apply"],
       ["project", "add", "demo", "--repository-cwd", project],
       ["docs", "attach", "tools:handbook", "--project", "demo"],
@@ -125,7 +127,7 @@ it.layer(LiveTestLayer)("CLI host", (test) => {
     }),
   );
 
-  test.effect("answers version and icon lookups without reading state", () =>
+  test.effect("answers version without state, and refuses docs icons while docs is off", () =>
     Effect.gen(function* () {
       const { fs, tack, state } = yield* world;
       expect(yield* tack(["--version"])).toMatchObject({
@@ -133,6 +135,23 @@ it.layer(LiveTestLayer)("CLI host", (test) => {
         command: "version",
         result: { kind: "version" },
       });
+      // Without state no extension is on, so a docs command is refused, before any flag it takes.
+      expect(yield* tack(["docs", "icons", "book"])).toMatchObject({
+        classification: "invalid-invocation",
+        command: "docs",
+        diagnostics: [{ code: "extension-disabled" }],
+        next: ["tack extension enable docs"],
+      });
+      expect(yield* fs.exists(state)).toBe(false);
+    }),
+  );
+
+  test.effect("answers icon lookups while docs is on, and writes no state", () =>
+    Effect.gen(function* () {
+      const { fs, tack, state } = yield* world;
+      yield* tack(["state", "init"]);
+      yield* tack(["extension", "enable", "docs"]);
+      const before = yield* fs.readFileString(`${state}/state.json`);
       expect(yield* tack(["docs", "icons", "book"])).toMatchObject({
         classification: "success",
         command: "docs icons",
@@ -150,21 +169,47 @@ it.layer(LiveTestLayer)("CLI host", (test) => {
         diagnostics: [{ code: "docs-icons-none", severity: "warning" }],
         result: { count: 0 },
       });
-      expect(yield* fs.exists(state)).toBe(false);
+      expect(yield* fs.readFileString(`${state}/state.json`)).toBe(before);
+    }),
+  );
+
+  test.effect("leaves docs out of help while docs is off, and shows it once docs is on", () =>
+    Effect.gen(function* () {
+      const { tack, state } = yield* world;
+      const commandsOf = (envelope: { readonly result: unknown }) =>
+        Schema.decodeUnknownSync(HelpPayloadSchema)(envelope.result).subcommands.map(
+          ({ name }) => name,
+        );
+      const mapRows = (stdout: string) =>
+        stdout.split("\n").filter((line) => /^ {2}(docs|pick \| import)/u.test(line));
+      expect(commandsOf(yield* tack(["--help"]))).not.toContain("docs");
+      const off = yield* runTackInProcess(["--help"], { state });
+      expect(mapRows(off.stdout).map((line) => line.trim().split(/ {2,}/u)[0])).toEqual([
+        "pick | import",
+      ]);
+      yield* tack(["state", "init"]);
+      yield* tack(["extension", "enable", "docs"]);
+      expect(commandsOf(yield* tack(["--help"]))).toContain("docs");
+      const on = yield* runTackInProcess(["--help"], { state });
+      expect(mapRows(on.stdout).length).toBeGreaterThan(1);
+      expect(mapRows(on.stdout).map((line) => line.trim().split(/ {2,}/u)[0])).toContain(
+        "pick | import | docs",
+      );
     }),
   );
 
   test.effect.each([
     ["docs icons", "Matches"],
     ["docs icons home", "house (was home)"],
-  ] as const)("prints `tack %s` for a person without reading state", ([command, line]) =>
+  ] as const)("prints `tack %s` for a person", ([command, line]) =>
     Effect.gen(function* () {
-      const { fs, state } = yield* world;
+      const { tack, state } = yield* world;
+      yield* tack(["state", "init"]);
+      yield* tack(["extension", "enable", "docs"]);
       const run = yield* runTackInProcess(command.split(" "), { state });
       expect(run).toMatchObject({ exitCode: 0, stderr: "" });
       expect(run.stdout).toContain("tack docs icons · ✓ success");
       expect(run.stdout).toContain(line);
-      expect(yield* fs.exists(state)).toBe(false);
     }),
   );
 });

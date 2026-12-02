@@ -152,6 +152,11 @@ docs` refuses and names the command; a checkout and a compiled release include i
 `tack doctor` fails its `extensions` check when an enabled extension's package is missing or at
 another version, and names the same command.
 
+While an extension is off, `tack --help` and completion leave its commands out. Typing one, or a
+flag it adds to another command such as `tack sync --no-docs`, fails with `extension-disabled`
+(exit 2), and `next` names `tack extension enable docs`. Tack reads which extensions are on from the
+state before it parses the command, so before `tack init` none is.
+
 ## Upgrade Tack
 
 Tack never upgrades itself: the package manager that installed it does. `tack upgrade` and

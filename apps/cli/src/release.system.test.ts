@@ -284,6 +284,8 @@ export default defineScript({
   if (typeof encoded !== "string") throw new Error("Missing script output.");
   expect(encoded.startsWith("absent\n")).toBe(true);
   expect(encoded).toContain(`"stamp":"${packageVersion}+gabcdef0"`);
+  // A compiled release carries the docs reader, so turning docs on needs no package.
+  expect(json(invoke(["extension", "enable", "docs"]))["classification"]).toBe("success");
   expect(json(invoke(["docs", "attach", "handbook", "--project", "demo"]))["classification"]).toBe(
     "success",
   );

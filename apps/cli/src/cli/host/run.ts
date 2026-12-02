@@ -9,6 +9,8 @@ import {
   unknownCommandName,
 } from "../commands/index.ts";
 import { hostStateOptions } from "./host-state-options.ts";
+import { readEnabledExtensions } from "./enabled-extensions.ts";
+import { EnabledExtensions } from "../commands/enabled-extensions.ts";
 import { InvocationSnapshot, makeSnapshotCell } from "../../features/snapshot/command-snapshot.ts";
 import { loadReferenceIndex } from "../human/reference-index.ts";
 import { nextCommandsOf, renderHuman } from "../human/render.ts";
@@ -175,6 +177,8 @@ export const runCli = Effect.fnUntraced(function* () {
   // rendering share one decoded document, and a write outdates it.
   const snapshotCell = makeSnapshotCell();
   const noticeCollector = makeStateNoticeCollector(snapshotCell.invalidate);
+  // The grammar, help and completion hold the commands of the extensions enabled on this machine.
+  const enabled = yield* readEnabledExtensions(yield* (yield* Stdio.Stdio).args);
   return yield* Effect.uninterruptibleMask((restore) =>
     Effect.gen(function* () {
       const stdio = yield* Stdio.Stdio;
@@ -264,5 +268,8 @@ export const runCli = Effect.fnUntraced(function* () {
       }
       return undefined;
     }),
-  ).pipe(Effect.provideService(InvocationSnapshot, snapshotCell));
+  ).pipe(
+    Effect.provideService(InvocationSnapshot, snapshotCell),
+    Effect.provideService(EnabledExtensions, enabled),
+  );
 });

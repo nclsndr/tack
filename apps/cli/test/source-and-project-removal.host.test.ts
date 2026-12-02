@@ -86,6 +86,7 @@ const withRemovalWorld = <A, E, R>(
       return registrationOf(decodeEnvelope(stdout).applied).registration.id;
     };
     yield* tack(["state", "init"]);
+    yield* tack(["extension", "enable", "docs"]);
     const brainId = idOf((yield* tack(["source", "add", brain, "--apply"])).stdout);
     const toolsId = idOf((yield* tack(["source", "add", tools, "--apply"])).stdout);
     yield* tack(["project", "add", "demo", "--repository-cwd", repository]);

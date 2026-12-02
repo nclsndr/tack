@@ -48,6 +48,10 @@ export const demoWalkthrough: ReadonlyArray<WalkthroughStep> = [
     command: "tree ~/code/app",
   },
   {
+    caption: "Turn on docs, which attaches and mounts documentation.",
+    command: "tack extension enable docs",
+  },
+  {
     caption: "Attach the team handbook to app.",
     command: "cd ~/code/app && tack docs attach handbook",
   },

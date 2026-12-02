@@ -792,6 +792,7 @@ it("round-trips normalized ownership across CLI restarts, roots, adapters, docs,
         data: {
           ...initial.data,
           enabledAdapters: ["codex", "cursor"],
+          enabledExtensions: ["docs"],
           projects: [{ name: "demo", gitCommonDirectory: join(f.root, "git"), roots }],
           choices: [
             {

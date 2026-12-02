@@ -18,7 +18,7 @@ Declare it with the `manage-tack-sources` skill. `tack source add PATH` previews
 
 - Skill: write it inside a declared skills folder, run `tack check PATH` (no path checks the current folder), then `tack sync --all --source SOURCE`, which plans that source's links only. An edit to an existing skill needs no sync: the links point at the source. A project that ignores its links needs a line for each new link: show the new lines from `tack status --project NAME --details`.
 - Script: follow `manage-tack-sources` (its scripts reference). Scripts run by reference and need no sync.
-- Docs: declare them with `manage-tack-sources`, then `tack docs attach NAME --project PROJECT`, `tack sync --no-adapters --project PROJECT` and `--apply`.
+- Docs: declare them with `manage-tack-sources`, turn docs on once per machine with `tack extension enable docs`, then `tack docs attach NAME --project PROJECT`, `tack sync --no-adapters --project PROJECT` and `--apply`.
 
 ## A skill everywhere
 

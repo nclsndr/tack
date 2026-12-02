@@ -137,6 +137,8 @@ export const withTackWorld = <A, E, R>(use: (fixture: TackWorld) => Effect.Effec
       worktreeRoot,
     } satisfies TackWorld;
     expectSuccess(yield* hostTack(fixture, ["state", "init"]));
+    // The world attaches and mounts docs, so it turns the docs extension on as an operator does.
+    expectSuccess(yield* hostTack(fixture, ["extension", "enable", "docs"]));
     expectSuccess(yield* hostTack(fixture, ["source", "add", sourceDirectory, "--apply"]));
     expectSuccess(
       yield* hostTack(fixture, [

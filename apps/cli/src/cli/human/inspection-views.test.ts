@@ -85,6 +85,7 @@ const capture = Effect.gen(function* () {
   yield* invoke("extension", "enable", "scripts");
   yield* record("extensionList", "extension");
   yield* record("extensionDisable", "extension", "disable", "docs");
+  yield* invoke("extension", "enable", "docs");
   yield* record("projectInspectEmpty", "project");
   yield* record("docsListNoProject", "docs", "--project", "nope");
   yield* invoke("source", "add", handbook, "--apply");

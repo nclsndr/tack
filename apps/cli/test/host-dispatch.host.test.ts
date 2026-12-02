@@ -465,6 +465,7 @@ it.layer(LiveTestLayer)("CLI host dispatch", (hostIt) => {
       const invoke = (arguments_: ReadonlyArray<string>) =>
         runJson(["--state-dir", stateDirectory, ...arguments_], git).pipe(Effect.map(envelopeFrom));
       expect(yield* invoke(["state", "init"])).toMatchObject({ status: "success" });
+      expect(yield* invoke(["extension", "enable", "docs"])).toMatchObject({ status: "success" });
       const added = (yield* invoke(["source", "add", source, "--apply"])).applied;
       expect(added).toMatchObject({ docs: [{ name: "handbook" }] });
       const sourceId = Schema.decodeUnknownSync(
@@ -640,11 +641,18 @@ it.layer(LiveTestLayer)("CLI host dispatch", (hostIt) => {
       const git = fakeGit(path.join(root, "anchor"), [{ path: path.join(root, "project") }]);
       const invalidInvocations = [
         {
+          // Without state, no extension is on: a docs command is refused before its flags.
           arguments: ["docs", "serve", "--port", "nope"],
-          code: "invalid-flag",
-          command: "docs serve",
+          code: "extension-disabled",
+          command: "docs",
           message:
-            'Invalid value for flag --port: "nope". Expected: Schema validation failed: Expected an integer',
+            "tack docs belongs to the docs extension, which is off on this machine. Run tack extension enable docs to use it.",
+        },
+        {
+          arguments: ["status", "--details", "--project"],
+          code: "missing-argument",
+          command: "status",
+          message: "Missing value for flag --project. Expected: string",
         },
         {
           arguments: ["source", "add"],
@@ -965,6 +973,7 @@ it.layer(LiveTestLayer)("CLI host dispatch", (hostIt) => {
         }).pipe(Effect.provideService(ExecutionWorker, runs));
       for (const setup of [
         ["state", "init"],
+        ["extension", "enable", "docs"],
         ["project", "add", "workspace", "--repository-cwd", projectRoot],
       ])
         expect(envelopeFrom(yield* invoke(setup))).toMatchObject({ status: "success" });

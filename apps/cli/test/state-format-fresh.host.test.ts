@@ -51,6 +51,7 @@ it("starts from an empty directory and writes one format 1 file that status read
   };
 
   await run(["state", "init"]);
+  await run(["extension", "enable", "docs"]);
   // Only the setting: `adapter enable --apply` would also link the built-in skills.
   await Effect.runPromise(
     enableAdapters(stateOptionsAt(state, home), ["claude"]).pipe(Effect.provide(LiveTestLayer)),

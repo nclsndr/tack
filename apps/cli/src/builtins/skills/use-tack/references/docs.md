@@ -20,7 +20,10 @@ docs:
 
 The path is source-relative. Plain Markdown needs no frontmatter or reader configuration. The `manage-tack-sources` skill owns the declaration model: the optional `reader` key, and the rule that a `tack.yaml` with `docs` and a folder named for another kind also needs that kind's key (`skills: []` when the folder is ordinary content, as the example shows with a `skills` entry).
 
+Docs is an extension, off until `tack extension enable docs` turns it on for the machine. While it is off, every `docs` command and `sync --no-docs` fail with `extension-disabled`, and `next` names that command.
+
 ```sh
+tack extension enable docs
 tack docs attach handbook --project PROJECT
 tack docs configure --project PROJECT --default handbook
 tack sync --no-adapters --project PROJECT

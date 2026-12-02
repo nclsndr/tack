@@ -15,6 +15,7 @@ it("exits with one actionable reader failure when the requested port is occupied
       encodeStateFixture({
         version: 1,
         data: {
+          enabledExtensions: ["docs"],
           projects: [{ name: "demo", gitCommonDirectory: join(root, "git"), roots: [root] }],
         },
       }),

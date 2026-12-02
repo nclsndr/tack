@@ -57,6 +57,7 @@ export const handle =
             code: issue.code,
             command: commandNameOf(tag),
             message: issue.message,
+            ...(issue.next === undefined ? {} : { next: issue.next }),
           }),
       ),
       Effect.flatMap(receive),

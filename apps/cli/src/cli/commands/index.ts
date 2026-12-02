@@ -1,6 +1,9 @@
+import { commandPathOf as specPathOf, type ExtensionId } from "@tackup/definitions";
 import { Console, Effect, Ref } from "effect";
 import { CliConfig, CliError, Command } from "effect/cli";
-import { tackCommand } from "./command-tree.ts";
+import { tackCommandFor } from "./command-tree.ts";
+import { coreSpecs } from "./core-specs.ts";
+import { EnabledExtensions, extensionOff } from "./enabled-extensions.ts";
 import {
   commandNameOf,
   commandNameOfPath,
@@ -30,10 +33,15 @@ const parserConsole: Console.Console = Object.create(globalThis.console);
 parserConsole.log = () => undefined;
 
 const cliConfig = CliConfig.make({ builtIns: [] });
-const runTackCommand = Command.runWith(tackCommand, {
-  renderErrors: false,
-  version: tackVersion,
-});
+/** Runs the grammar of the extensions enabled on this machine. */
+const runTackCommand = (arguments_: ReadonlyArray<string>) =>
+  Effect.gen(function* () {
+    const enabled = yield* EnabledExtensions;
+    return yield* Command.runWith(tackCommandFor(enabled), {
+      renderErrors: false,
+      version: tackVersion,
+    })(arguments_);
+  });
 
 const unsupportedCommandMessage = "The command is not supported by this CLI.";
 
@@ -45,7 +53,34 @@ const helpFor = (commandPath: ReadonlyArray<string>): ParsedInvocation => ({
   invocation: { _tag: "help", commandPath },
 });
 
-const invocationErrorFromCli = (error: CliError.CliError): InvocationError => {
+/** The first word of each extension's commands, and the extension that owns it. */
+const extensionWords = new Map(
+  coreSpecs.flatMap((spec) =>
+    spec.owner === "core" ? [] : [[specPathOf(spec.tag, spec.path)[0] ?? "", spec.owner] as const],
+  ),
+);
+
+/**
+ * Refuses a command of an extension that is off on this machine, naming the command that enables
+ * it, when the parser met that command's first word where a command belongs.
+ */
+const disabledExtensionError = (
+  unknown: CliError.UnknownSubcommand,
+  enabled: ReadonlySet<ExtensionId>,
+): InvocationError | undefined => {
+  const owner = extensionWords.get(unknown.subcommand);
+  if (owner === undefined || enabled.has(owner) === true || (unknown.parent ?? []).length > 1)
+    return undefined;
+  return new InvocationError({
+    ...extensionOff(owner, `tack ${unknown.subcommand}`),
+    command: unknown.subcommand,
+  });
+};
+
+const invocationErrorFromCli = (
+  error: CliError.CliError,
+  enabled: ReadonlySet<ExtensionId>,
+): InvocationError => {
   // Coverage skip: this grammar raises only ShowHelp errors, and callers pass only those with causes.
   /* v8 ignore start -- @preserve */
   const command =
@@ -60,7 +95,10 @@ const invocationErrorFromCli = (error: CliError.CliError): InvocationError => {
   }
   /* v8 ignore stop -- @preserve */
   if (cause._tag === "UnknownSubcommand") {
-    return new InvocationError({ code: "invalid-command", command, message: cause.message });
+    return (
+      disabledExtensionError(cause, enabled) ??
+      new InvocationError({ code: "invalid-command", command, message: cause.message })
+    );
   }
   if (cause._tag === "MissingArgument" || cause._tag === "MissingOption") {
     return new InvocationError({ code: "missing-argument", command, message: cause.message });
@@ -160,12 +198,14 @@ const parseOperation = (arguments_: ReadonlyArray<string>) =>
             }),
           );
     }),
-    Effect.catch((error) => {
-      if (!CliError.isCliError(error)) return Effect.fail(error);
-      if (error._tag === "ShowHelp" && error.errors.length === 0)
-        return Effect.succeed(helpFor(tackPathOf(error)));
-      return Effect.fail(invocationErrorFromCli(error));
-    }),
+    Effect.catch((error) =>
+      Effect.gen(function* () {
+        if (!CliError.isCliError(error)) return yield* Effect.fail(error);
+        if (error._tag === "ShowHelp" && error.errors.length === 0)
+          return helpFor(tackPathOf(error));
+        return yield* Effect.fail(invocationErrorFromCli(error, yield* EnabledExtensions));
+      }),
+    ),
   );
 
 /**
@@ -189,16 +229,21 @@ const parseHelpRequest = (arguments_: ReadonlyArray<string>) =>
           : Effect.succeed(helpFor(error.command.split(" ")));
       // Coverage skip: this grammar raises only ShowHelp errors from Effect CLI.
       /* v8 ignore next -- @preserve */
-      if (error._tag !== "ShowHelp") return Effect.fail(invocationErrorFromCli(error));
+      if (error._tag !== "ShowHelp") return Effect.die(error);
       const unknownSubcommand = error.errors.find((cause) => cause._tag === "UnknownSubcommand");
       return unknownSubcommand === undefined
         ? Effect.succeed(helpFor(tackPathOf(error)))
-        : Effect.fail(
-            new InvocationError({
-              code: "invalid-command",
-              command: commandNameOf("help"),
-              message: unknownSubcommand.message,
-            }),
+        : EnabledExtensions.pipe(
+            Effect.flatMap((enabled) =>
+              Effect.fail(
+                disabledExtensionError(unknownSubcommand, enabled) ??
+                  new InvocationError({
+                    code: "invalid-command",
+                    command: commandNameOf("help"),
+                    message: unknownSubcommand.message,
+                  }),
+              ),
+            ),
           );
     }),
   );

@@ -2,7 +2,8 @@ import { BunServices } from "@effect/platform-bun";
 import { expect, it } from "@effect/vitest";
 import { Effect, Record, Result, Schema } from "effect";
 import type { Command } from "effect/cli";
-import { tackCommand } from "../src/cli/commands/command-tree.ts";
+import { extensionIds } from "@tackup/definitions";
+import { tackCommandFor } from "../src/cli/commands/command-tree.ts";
 import { isListAlias } from "../src/cli/commands/list-alias.ts";
 import {
   describeHelp,
@@ -381,7 +382,7 @@ const listAliasParents = (
 
 it.effect("accepts list and ls as spellings of the bare parents without publishing them", () =>
   Effect.gen(function* () {
-    const parents = listAliasParents(tackCommand, []);
+    const parents = listAliasParents(tackCommandFor(new Set(extensionIds)), []);
     expect(parents.map((path) => path.join(" ")).toSorted()).toEqual([
       "adapter",
       "docs",

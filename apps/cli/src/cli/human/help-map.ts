@@ -53,7 +53,22 @@ const specRow = (spec: AnyCommandSpec): MapRow => ({
   summary: spec.help.row.summary,
 });
 
-/** The operation map, in reading order. */
+/** The row of the bare list commands of choices, imports and, while docs is on, docs. */
+const inspectListRow: MapRow = {
+  // `pick` and `import` are not built with the command builder yet.
+  ...specRow(docsList),
+  operations: ["pick", "import", ...specRow(docsList).operations],
+};
+
+/** The same row while docs is off: it names no docs command. */
+const inspectListRowWithoutDocs: MapRow = {
+  operations: ["pick", "import"],
+  usage: "pick | import",
+  mode: "read-only",
+  summary: "bare, list choices or imported skills",
+};
+
+/** The operation map with every extension on, in reading order. */
 export const operationMap: ReadonlyArray<MapGroup> = [
   {
     title: helpGroupTitles["set-up"],
@@ -138,11 +153,7 @@ export const operationMap: ReadonlyArray<MapGroup> = [
         operations: ["source", "project", ...specRow(adapterList).operations],
       },
       specRow(extensionList),
-      {
-        // `pick` and `import` are not built with the command builder yet.
-        ...specRow(docsList),
-        operations: ["pick", "import", ...specRow(docsList).operations],
-      },
+      inspectListRow,
     ],
   },
   {
@@ -281,3 +292,21 @@ export const operationMap: ReadonlyArray<MapGroup> = [
     ],
   },
 ];
+
+/**
+ * The operation map for a grammar whose top-level commands are `available`: a row keeps only the
+ * operations whose first word is available, a row left with none goes, and so does a group. The
+ * shared list row loses its docs wording with the docs commands.
+ */
+export const operationMapFor = (available: ReadonlySet<string>): ReadonlyArray<MapGroup> => {
+  const present = (operation: string) => available.has(operation.split(" ")[0] ?? "");
+  return operationMap.flatMap(({ title, rows }) => {
+    const kept = rows.flatMap((row) => {
+      if (row === inspectListRow && present("docs") === false) return [inspectListRowWithoutDocs];
+      return row.operations.some(present) === true
+        ? [{ ...row, operations: row.operations.filter(present) }]
+        : [];
+    });
+    return kept.length === 0 ? [] : [{ title, rows: kept }];
+  });
+};

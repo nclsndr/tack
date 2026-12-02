@@ -35,6 +35,14 @@ const tackWords = (command: string) => {
   return end === -1 ? words : words.slice(0, end);
 };
 
+/** A demo session whose machine turned docs on, so the docs commands are in its grammar. */
+const sessionWithDocs = async () => {
+  const session = makeDemoSession();
+  await session.run("tack state init", 100);
+  await session.run("tack extension enable docs", 100);
+  return session;
+};
+
 describe("features page commands", () => {
   it("prints only Tack commands", () => {
     expect(commands.length).toBeGreaterThan(20);
@@ -43,7 +51,7 @@ describe("features page commands", () => {
 
   it.each(commands)("%s is a real command with real flags", async (command) => {
     const words = tackWords(command);
-    const session = makeDemoSession();
+    const session = await sessionWithDocs();
     const help = plain((await session.run([...words, "--help"].join(" "), 100)).output);
     const header = /^tack help · (.+) · ✓ success$/mu.exec(help);
     expect(header, help).not.toBeNull();

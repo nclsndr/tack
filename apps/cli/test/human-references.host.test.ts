@@ -69,6 +69,7 @@ const fixture = Effect.gen(function* () {
       env: { HOME: root },
     }).pipe(Effect.map(({ stdout }) => stdout));
   yield* tack(["state", "init"]);
+  yield* tack(["extension", "enable", "docs"]);
   yield* tack(["source", "add", team, "--apply"]);
   yield* tack(["source", "add", me, "--apply"]);
   yield* tack(["project", "add", "workspace", "--repository-cwd", projectRoot]);

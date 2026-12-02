@@ -85,6 +85,7 @@ it(
         encodeStateFixture({
           version: 1,
           data: {
+            enabledExtensions: ["docs"],
             projects: [{ name: "demo", gitCommonDirectory: join(root, "git"), roots: [root] }],
           },
         }),

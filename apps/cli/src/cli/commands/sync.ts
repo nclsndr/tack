@@ -7,6 +7,8 @@ import {
 import { decodeAdapters, repeatableAdapterFlag } from "./adapter.ts";
 import type { ReconcilePlanningRequest } from "./model.ts";
 import { booleanFlag, optionalFlag, optionalStringFlag } from "./flag-utils.ts";
+import { InvocationIssue } from "@tackup/definitions";
+import { EnabledExtensions, extensionOff } from "./enabled-extensions.ts";
 import { handle, invalid } from "./invocation-receiver.ts";
 import { applyFlag } from "./operation-contract.ts";
 import { allFlag, cwdFlag, projectFlag, selectorFrom, userFlag } from "./target-selector.ts";
@@ -45,6 +47,8 @@ const planningRequest = Effect.fnUntraced(function* ({
 }: Command.Command.Config.Infer<typeof planningFlags>) {
   if (noAdapters === true && adapters.length > 0)
     return yield* invalid("invalid-flag", "--no-adapters cannot be combined with --adapter.");
+  if (noDocs === true && (yield* EnabledExtensions).has("docs") === false)
+    return yield* new InvocationIssue(extensionOff("docs", "--no-docs"));
   if (noAdapters && noDocs)
     return yield* invalid("invalid-flag", "--no-adapters cannot be combined with --no-docs.");
   const adapterOverride =

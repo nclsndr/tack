@@ -399,6 +399,7 @@ export default defineScript({
     return errors.map((line) => line.replace(/^.*error /, ""));
   });
 await check("reader-search", () => {
+  succeed(["extension", "enable", "docs"]);
   succeed(["docs", "attach", "handbook", "--project", "gate"]);
   succeed(["sync", "--project", "gate", "--apply"]);
   const hits = record(

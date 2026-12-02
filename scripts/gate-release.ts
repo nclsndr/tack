@@ -239,6 +239,7 @@ const gate = async () => {
       throw new GateFailure("script-run", "The script produced no output.");
   });
   await check("reader-search", () => {
+    expectSuccess("reader-search", ["extension", "enable", "docs"]);
     expectSuccess("reader-search", ["docs", "attach", "handbook", "--project", "gate"]);
     expectSuccess("reader-search", ["sync", "--project", "gate", "--apply"]);
     const result = record(

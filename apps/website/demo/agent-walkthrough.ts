@@ -215,6 +215,12 @@ export const agentWalkthrough: ReadonlyArray<AgentBeat> = [
       {
         kind: "tool-call",
         tool: "shell",
+        command: "tack extension enable docs",
+        checkpoint: stepOf("tack extension enable docs") + 1,
+      },
+      {
+        kind: "tool-call",
+        tool: "shell",
         command: "tack docs attach handbook --project app",
         checkpoint: stepOf("cd ~/code/app && tack docs attach handbook") + 1,
       },
@@ -223,7 +229,7 @@ export const agentWalkthrough: ReadonlyArray<AgentBeat> = [
       {
         kind: "assistant",
         text: [
-          "Both projects are linked, and I left `.gitignore` to you. The handbook is attached to `app`.",
+          "Both projects are linked, and I left `.gitignore` to you. I turned on docs and attached the handbook to `app`.",
           "",
           "**Preview of the mount:** one docs link in `~/code/app/.tack/docs`, back to `~/team-docs/handbook`. Shall I sync `app` to create it?",
         ].join("\n"),

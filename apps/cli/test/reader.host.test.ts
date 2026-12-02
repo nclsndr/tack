@@ -30,6 +30,7 @@ const hostFixture = Effect.fnUntraced(function* (args: ReadonlyArray<string>) {
       encodeStateFixture({
         version: 1,
         data: {
+          enabledExtensions: ["docs"],
           projects: [{ name: "demo", gitCommonDirectory: join(root, "git"), roots: [root] }],
         },
       }),

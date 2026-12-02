@@ -47,6 +47,7 @@ const fixture = Effect.gen(function* () {
   /** The human view of a command, as an operator reads it. */
   const human = (arguments_: ReadonlyArray<string>) => run([], arguments_);
   yield* tack(["state", "init"]);
+  yield* tack(["extension", "enable", "docs"]);
   yield* tack(["source", "add", source, "--apply"]);
   yield* tack(["project", "add", "workspace", "--repository-cwd", projectRoot]);
   /** Records adapters as enabled without linking, so a later sync plans their links. */

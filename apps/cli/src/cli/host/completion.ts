@@ -8,6 +8,8 @@ import { catalogSelectableEntries, type Catalog } from "../../domain/sources/cat
 import { readInvocationSnapshot } from "../../features/snapshot/command-snapshot.ts";
 import { shortestReference, sourceQualifier } from "../../features/sources/resource-reference.ts";
 import { describeTree } from "../commands/manifest.ts";
+import { EnabledExtensions } from "../commands/enabled-extensions.ts";
+import { readEnabledExtensions } from "./enabled-extensions.ts";
 import { HostEnvironment } from "./host-environment.ts";
 import { hostStateOptions } from "./host-state-options.ts";
 
@@ -268,7 +270,10 @@ export const completeTack = Effect.fnUntraced(function* (
   words: ReadonlyArray<string>,
   partial: string,
 ) {
-  const tree = yield* describeTree();
+  // The tree holds the commands of the extensions the state turns on, as the parser's does.
+  const tree = yield* describeTree().pipe(
+    Effect.provideService(EnabledExtensions, yield* readEnabledExtensions(words)),
+  );
   const slot = slotOf(tree, words, partial);
   const matching = (candidates: ReadonlyArray<CompletionCandidate>) =>
     candidates.filter((candidate) => candidate.value.startsWith(partial));

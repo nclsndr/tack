@@ -53,7 +53,7 @@ const fixture = Effect.gen(function* () {
       Effect.map((candidates) => candidates.map((candidate) => candidate.value)),
       Effect.provideService(HostEnvironment, { HOME: root }),
     );
-  return { root, complete };
+  return { root, complete, tack };
 });
 
 it.layer(LiveTestLayer)("tack completion", (completionIt) => {
@@ -69,6 +69,17 @@ it.layer(LiveTestLayer)("tack completion", (completionIt) => {
         expect.stringContaining("new directory"),
         expect.stringContaining("Preview removing a registered source"),
       ]);
+    }),
+  );
+
+  completionIt.effect("offers the docs commands only once the state turns docs on", () =>
+    Effect.gen(function* () {
+      const { complete, tack } = yield* fixture;
+      expect(yield* complete([], "do")).toEqual(["doctor"]);
+      expect(yield* complete(["docs"], "")).toEqual([]);
+      yield* tack(["extension", "enable", "docs"]);
+      expect(yield* complete([], "do")).toEqual(["doctor", "docs"]);
+      expect(yield* complete(["docs"], "s")).toEqual(["search", "serve"]);
     }),
   );
 
@@ -109,7 +120,8 @@ it.layer(LiveTestLayer)("tack completion", (completionIt) => {
 
   completionIt.effect("reads projects, sources and references from the state", () =>
     Effect.gen(function* () {
-      const { complete } = yield* fixture;
+      const { complete, tack } = yield* fixture;
+      yield* tack(["extension", "enable", "docs"]);
 
       expect(yield* complete(["sync", "--project"], "w")).toEqual(["workspace"]);
       expect(yield* complete(["project", "remove"], "")).toEqual(["workspace"]);

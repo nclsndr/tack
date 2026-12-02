@@ -6,7 +6,9 @@ description: How a source declares docs, how projects attach and mount them, wha
 # Docs and the reader
 
 A source declares folders of Markdown as docs. A project attaches them, every worktree gets a mount
-at `.tack/docs`, and `tack docs serve` and `tack docs search` read them.
+at `.tack/docs`, and `tack docs serve` and `tack docs search` read them. Docs is an
+[extension](./setup#extensions): run `tack extension enable docs` once per machine, and every
+`tack docs` command answers.
 [Link docs into a project](../guides/link-docs) and [Add a document](../guides/write-a-document)
 are the step-by-step versions.
 

@@ -42,6 +42,7 @@ const runSearch = Effect.fnUntraced(function* (args: string[], corpus: ReaderCor
       encodeStateFixture({
         version: 1,
         data: {
+          enabledExtensions: ["docs"],
           sources: [{ id: "00000000-0000-4000-8000-000000000001", canonicalPath: root }],
           projects: [{ name: "demo", gitCommonDirectory: join(root, "git"), roots: [root] }],
           docsProjects: [

@@ -7,6 +7,7 @@ import {
   type Invocation,
   parseInvocation as parseInvocationEffect,
 } from "../src/cli/commands/index.ts";
+import { EnabledExtensions } from "../src/cli/commands/enabled-extensions.ts";
 
 const parseInvocation = (arguments_: ReadonlyArray<string>) =>
   parseInvocationEffect(arguments_).pipe(Effect.provide(BunServices.layer));
@@ -1344,3 +1345,72 @@ it.effect("keeps every public command path in agreement with the declared comman
     }
   }),
 );
+
+describe("a command of an extension that is off", () => {
+  const parseWithDocsOff = (arguments_: ReadonlyArray<string>) =>
+    parseInvocationEffect(arguments_).pipe(
+      Effect.provideService(EnabledExtensions, new Set()),
+      Effect.provide(BunServices.layer),
+    );
+
+  it.effect.each(
+    labelled([
+      [["docs"]],
+      [["docs", "--project", "demo", "target"]],
+      [["docs", "serve", "--port", "nope"]],
+      [["docs", "--help"]],
+      [["docs", "search", "release", "--help"]],
+    ]),
+  )("refuses `%s` and names the command that turns docs on", ([, [argv]]) =>
+    Effect.gen(function* () {
+      expect(yield* Effect.flip(parseWithDocsOff(argv))).toMatchObject({
+        code: "extension-disabled",
+        command: "docs",
+        message:
+          "tack docs belongs to the docs extension, which is off on this machine. Run tack extension enable docs to use it.",
+        next: [["tack", "extension", "enable", "docs"]],
+      });
+    }),
+  );
+
+  it.effect.each(
+    labelled([
+      [["wibble"], "unknown"],
+      [["pick", "docs"], "pick"],
+      [["source", "docs", "--help"], "help"],
+    ]),
+  )(
+    "keeps `%s` an unknown command, as the word docs is not where a command starts",
+    ([, [argv, command]]) =>
+      Effect.gen(function* () {
+        expect(yield* Effect.flip(parseWithDocsOff(argv))).toMatchObject({
+          code: "invalid-command",
+          command,
+        });
+      }),
+  );
+
+  it.effect("refuses the --no-docs flag of sync, which docs contributes", () =>
+    Effect.gen(function* () {
+      expect(yield* Effect.flip(parseWithDocsOff(["sync", "--no-docs", "--all"]))).toMatchObject({
+        code: "extension-disabled",
+        command: "sync",
+        message:
+          "--no-docs belongs to the docs extension, which is off on this machine. Run tack extension enable docs to use it.",
+        next: [["tack", "extension", "enable", "docs"]],
+      });
+      expect(yield* parseWithDocsOff(["sync", "--all"])).toMatchObject({
+        invocation: { _tag: "sync", noDocs: false },
+      });
+    }),
+  );
+
+  it.effect("parses every other command as before", () =>
+    Effect.gen(function* () {
+      expect(yield* parseWithDocsOff(["status"])).toMatchObject({ invocation: { _tag: "status" } });
+      expect(yield* parseWithDocsOff(["--help"])).toEqual({
+        invocation: { _tag: "help", commandPath: [] },
+      });
+    }),
+  );
+});

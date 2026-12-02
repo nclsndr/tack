@@ -3,7 +3,7 @@ import type { HelpPayloadSchema } from "../commands/index.ts";
 import { argvLine } from "../../domain/hints/next-commands.ts";
 import type { HumanView } from "./human-view.ts";
 import type { Style } from "./style.ts";
-import { mapModes, mapModeWords, operationMap } from "./help-map.ts";
+import { mapModes, mapModeWords, operationMapFor } from "./help-map.ts";
 import { cell, flow, paragraph, table, type Cell } from "./text.ts";
 import {
   diagnosticLines,
@@ -53,7 +53,7 @@ const nextCommands = (help: Help): ReadonlyArray<string> =>
     : help.subcommands.map(({ name }) => argvLine(["tack", ...help.commandPath, name, "--help"]));
 
 /** The root help page body after the description: usage, the legend and the operation map. */
-const mapLines = (style: Style): ReadonlyArray<string> => [
+const mapLines = (style: Style, available: ReadonlySet<string>): ReadonlyArray<string> => [
   ...factRows(
     [
       ["Usage", [cell("tack [--json] [--state-dir <dir>] <command> [flags]")]],
@@ -67,7 +67,7 @@ const mapLines = (style: Style): ReadonlyArray<string> => [
     mapModes.map(({ word, meaning }) => [cell(word), cell(meaning)]),
     { width: style.width },
   ),
-  ...operationMap.flatMap(({ title, rows }) => [
+  ...operationMapFor(available).flatMap(({ title, rows }) => [
     "",
     style.bold(title),
     ...table(
@@ -125,7 +125,7 @@ export const renderHelp: HumanView<"help"> = (envelope, { result }, style) =>
         headerLines(envelope, isRoot ? "root" : help.commandPath.join(" "), style),
         paragraph(help.description, { width: style.width }),
         isRoot
-          ? mapLines(style)
+          ? mapLines(style, new Set(help.subcommands.map(({ name }) => name)))
           : factRows(
               [
                 ["Usage", [cell(help.usage)]],

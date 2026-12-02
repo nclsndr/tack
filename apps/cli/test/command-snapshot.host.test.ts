@@ -55,7 +55,12 @@ const fixture = Effect.gen(function* () {
   const counts: Counts = { stateReads: 0, catalogResolutions: 0 };
   const statePath = path.join(stateDirectory, "state.json");
   const probeSkill = path.join(source, "skills", "skill-1", "SKILL.md");
-  /** Runs after each read of `state.json`, so a test can change the file between two reads. */
+  /**
+   * The host reads which extensions are on from `state.json` once, before it parses; every read
+   * after it is the command's own.
+   */
+  const enabledListReads = 1;
+  /** Runs after each command read of `state.json`, so a test can change the file between two reads. */
   const afterStateRead: { current: Effect.Effect<void, unknown> | undefined } = {
     current: undefined,
   };
@@ -65,7 +70,7 @@ const fixture = Effect.gen(function* () {
       if (target === statePath) {
         counts.stateReads += 1;
         const hook = afterStateRead.current;
-        if (hook !== undefined)
+        if (hook !== undefined && counts.stateReads > enabledListReads)
           return fileSystem
             .readFileString(target, encoding)
             .pipe(Effect.tap(() => Effect.ignore(hook)));
@@ -94,11 +99,12 @@ const fixture = Effect.gen(function* () {
       );
       return {
         output: stdout,
-        stateReads: counts.stateReads,
+        stateReads: counts.stateReads - enabledListReads,
         catalogResolutions: counts.catalogResolutions,
       };
     });
   yield* tack(["state", "init"]);
+  yield* tack(["extension", "enable", "docs"]);
   // Registered before any agent or project, so its delivery links nothing yet.
   yield* tack(["source", "add", source, "--apply"], homeDirectory);
   yield* enableAdapters(stateOptionsAt(stateDirectory, homeDirectory), ["claude"]);

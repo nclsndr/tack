@@ -70,6 +70,7 @@ const fixture = (skillCount: number, withDocs = false) =>
         return { output: stdout, stateWrites };
       });
     yield* tack(["state", "init"]);
+    yield* tack(["extension", "enable", "docs"]);
     // Registered before any agent or project, so its delivery links nothing yet.
     yield* tack(["source", "add", source, "--apply"], homeDirectory);
     yield* enableAdapters(stateOptionsAt(stateDirectory, homeDirectory), ["claude"]);
