@@ -10,7 +10,7 @@ import { removalOutcome, withOutsidePendingDiagnostic } from "../envelope/outcom
 import { stateClean, stateInit, stateReset } from "../commands/state.ts";
 import { stateInitView } from "../human/mutation-views.ts";
 import { stateCleanView, stateResetView } from "../human/removal-views.ts";
-import { cwdOrCurrent, implement, onlyUserOrAllSelector } from "./route.ts";
+import { cwdOrCurrent, implement } from "./route.ts";
 
 const cleanupOutcome = (execution: RemovalExecution) =>
   removalOutcome(execution, {
@@ -26,7 +26,6 @@ export const stateCommands = [
       initializeState(stateOptions).pipe(Effect.map((applied) => outcome.applied(applied))),
   }),
   implement(stateClean, {
-    needsHome: onlyUserOrAllSelector,
     view: stateCleanView,
     run: (invocation, { stateOptions }) =>
       Effect.gen(function* () {

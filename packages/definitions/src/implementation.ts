@@ -125,11 +125,6 @@ export type CommandImplementation<S extends AnySpec, H extends Host> = {
   ): Effect.Effect<H["outcome"], H["failure"], H["services"]>;
   /** The text view; absent, the generic view shows the payload. */
   readonly view?: Bivariant<CommandView<S, H>>;
-  /**
-   * Whether the run needs the operator home beyond locating default state, because it may address
-   * the user target. Absent, it does not.
-   */
-  needsHome?(input: InputOf<S>): boolean;
   /** Set when the run owns interruption until its own output settles, as `script run` does. */
   readonly ownsInterruption?: true;
   /** Set when the run never reads Tack state, as `check` does. */

@@ -123,8 +123,7 @@ export const scriptCommands = (kit: ViewKit) => {
 
   /** `tack script run`: one supervised run. */
   const runCommand = implement(scriptRun, {
-    // A run may target the user, and its supervisor owns signals until history settles.
-    needsHome: () => true,
+    // Its supervisor owns signals until history settles.
     ownsInterruption: true,
     run: (invocation, { stateOptions, outcome }) =>
       withScriptFailures(

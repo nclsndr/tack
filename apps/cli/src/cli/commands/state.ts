@@ -10,7 +10,7 @@ const targetRule =
   "Bare selects the containing project; --all selects every project and the user target.";
 
 /** The `state` group: explicit state setup, scoped cleanup and the full reset. */
-export const stateGroup = defineGroup({
+const stateGroup = defineGroup({
   name: "state",
   owner: "core",
   shared: {},
@@ -67,6 +67,7 @@ export const stateClean = defineCommand({
       })),
     ),
   writes: "files",
+  userTarget: "selected",
   payloads: stateRemoval,
   help: {
     row: cleanupRow,

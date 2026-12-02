@@ -273,9 +273,7 @@ it.layer(LiveTestLayer)("CLI host", (test) => {
       expect(commandsOf(yield* tack(["--help"]))).toContain("docs");
       const on = yield* runTackInProcess(["--help"], { state });
       expect(mapRows(on.stdout).length).toBeGreaterThan(1);
-      expect(mapRows(on.stdout).map((line) => line.trim().split(/ {2,}/u)[0])).toContain(
-        "pick | import | docs",
-      );
+      expect(mapRows(on.stdout).map((line) => line.trim().split(/ {2,}/u)[0])).toContain("docs");
     }),
   );
 

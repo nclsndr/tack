@@ -68,7 +68,6 @@ const listCommand = implement(adapterList, {
 /** `tack adapter enable`: preview enabling adapters and linking them everywhere; `--apply` writes. */
 const enableCommand = implement(adapterEnable, {
   // It plans the user target among every target.
-  needsHome: () => true,
   run: ({ adapters, apply }, { stateOptions }) =>
     cwdOrCurrent(undefined).pipe(
       Effect.flatMap((cwd) => enableAdapters(stateOptions, adapters, { apply, cwd })),

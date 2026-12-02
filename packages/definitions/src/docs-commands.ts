@@ -67,9 +67,9 @@ export const docsList = defineCommand({
   help: {
     // The core's list commands share this row, which the help map prints once for all three.
     row: {
-      group: "inspect",
-      usage: "pick | import | docs",
-      summary: "bare, list choices, imported skills or attached docs",
+      group: "docs",
+      usage: "docs",
+      summary: "bare, list the attached docs",
     },
     description: `Attach source-owned docs, mount them, search and serve them, and resolve writing targets; bare \`docs\` lists a project's attachments. ${projectRule}`,
     examples: [

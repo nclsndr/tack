@@ -64,6 +64,7 @@ export const adapterEnable = defineCommand({
   decode: ({ adapters, apply }) =>
     decodeAdapters(adapters).pipe(Effect.map((decoded) => ({ adapters: decoded, apply }))),
   writes: "files",
+  userTarget: "always",
   inverse: "adapter-disable",
   payloads: { plan: AdapterEnablementPlanSchema, applied: AdapterEnablementApplicationSchema },
   help: {

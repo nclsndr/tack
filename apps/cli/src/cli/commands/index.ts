@@ -1,8 +1,8 @@
 import { commandPathOf as specPathOf, type ExtensionId } from "@tackup/definitions";
 import { Console, Effect, Ref } from "effect";
 import { CliConfig, CliError, Command } from "effect/cli";
-import { tackCommandFor } from "./command-tree.ts";
-import { coreSpecs } from "./core-specs.ts";
+import { tackCommandFor } from "./command-builder.ts";
+import { commandSpecs } from "./command-specs.ts";
 import { syncFlagOwner } from "./sync.ts";
 import { EnabledExtensions, extensionOff } from "./enabled-extensions.ts";
 import {
@@ -56,7 +56,7 @@ const helpFor = (commandPath: ReadonlyArray<string>): ParsedInvocation => ({
 
 /** The first word of each extension's commands, and the extension that owns it. */
 const extensionWords = new Map(
-  coreSpecs.flatMap((spec) =>
+  commandSpecs.flatMap((spec) =>
     spec.owner === "core" ? [] : [[specPathOf(spec.tag, spec.path)[0] ?? "", spec.owner] as const],
   ),
 );

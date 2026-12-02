@@ -265,7 +265,7 @@ describe("tab completion", () => {
       line: "tack state init && tack s",
       head: "tack state init && tack ",
       // Scripts is off on a new machine, so `script` is not a choice.
-      options: ["source", "sync", "status", "state"],
+      options: ["state", "source", "status", "sync"],
     });
   });
 

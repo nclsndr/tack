@@ -7,7 +7,7 @@ import {
 } from "@tackup/definitions";
 import { Record, Schema } from "effect";
 import { NextCommandsSchema } from "../../domain/hints/next-commands.ts";
-import type { CoreSpec } from "./core-specs.ts";
+import type { KnownSpec } from "./command-specs.ts";
 import type { flagRequestSpecs } from "./flag-requests.ts";
 
 /** The spec of each request a root flag selects. */
@@ -38,7 +38,7 @@ export type ReconcilePlanningRequest = SyncFlags & {
 };
 
 /** The request of each command built with the command builder: its tag and its decoded input. */
-type BuiltInvocation = CoreSpec extends infer Spec
+type BuiltInvocation = KnownSpec extends infer Spec
   ? Spec extends AnyCommandSpec
     ? { readonly _tag: Spec["tag"] } & InputOf<Spec>
     : never

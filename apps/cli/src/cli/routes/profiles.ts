@@ -83,7 +83,6 @@ export const profileCommands = [
   }),
   implement(profileApply, {
     view: renderProfileApply,
-    needsHome: (invocation) => invocation.namespace["_tag"] === "user",
     run: (invocation, { stateOptions: options }) =>
       Effect.gen(function* () {
         const { targetHome, ...request } = invocation;
@@ -125,7 +124,6 @@ export const profileCommands = [
   }),
   implement(profileAdopt, {
     view: renderProfileAdopt,
-    needsHome: (invocation) => invocation.namespace["_tag"] === "user",
     run: (invocation, { stateOptions: options }) =>
       Effect.gen(function* () {
         const result = yield* runProfileAdopt(options, {
@@ -169,7 +167,6 @@ export const profileCommands = [
   }),
   implement(profileApplyBundle, {
     view: renderProfileApply,
-    needsHome: (invocation) => invocation.namespace["_tag"] === "user",
     run: (invocation, { stateOptions: options }) =>
       Effect.gen(function* () {
         return yield* runBundleApply(options, {

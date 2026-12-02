@@ -1,4 +1,4 @@
-import { type Effect, Schema } from "effect";
+import { type Effect, Predicate, Schema } from "effect";
 import { type Command, Flag } from "effect/cli";
 import type { ExtensionId } from "./extensions.ts";
 
@@ -207,6 +207,11 @@ export type CommandSpec<
    */
   readonly decode?: (parsed: Parsed<G> & Parsed<Shared>) => Effect.Effect<Input, InvocationIssue>;
   readonly writes: WriteReach;
+  /**
+   * When the run addresses the user target, which is in the operator's home: `always`, or only for a
+   * request whose selector or namespace is the user's. Absent, it never does.
+   */
+  readonly userTarget?: "always" | "selected";
   /** The tag of the command that undoes this one, which must have the same mode. */
   readonly inverse?: string;
   /** Set when every payload of the command is part of the stable `--json` contract. */
@@ -272,6 +277,25 @@ export type InputOf<S extends AnySpec> = S extends AnyCommandSpec
   : S extends FlagRequestSpec<string, PayloadSchemas, infer R>
     ? R["Type"]
     : never;
+
+/** The tag of the target a decoded request names under one key, when it names one there. */
+const targetTag = (request: object, key: "selector" | "namespace") => {
+  const target = Predicate.hasProperty(request, key) ? request[key] : undefined;
+  return Predicate.hasProperty(target, "_tag") ? target._tag : undefined;
+};
+
+/** Whether one request of a command addresses the user target, as its spec and its target say. */
+export const addressesUser = (
+  { userTarget }: Pick<CommandSpec, "userTarget">,
+  request: object,
+): boolean => {
+  const selector = targetTag(request, "selector");
+  return (
+    userTarget === "always" ||
+    (userTarget === "selected" &&
+      (selector === "user" || selector === "all" || targetTag(request, "namespace") === "user"))
+  );
+};
 
 /**
  * Declares the spec half of a command. Pure, so an extension declares its commands without the

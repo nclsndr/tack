@@ -5,7 +5,7 @@ import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { skillText, write, writeUnder } from "#test/support/source-tree.ts";
 import { expect, it } from "@effect/vitest";
 import { commandPathOf } from "@tackup/definitions";
-import { coreSpecs } from "../src/cli/commands/core-specs.ts";
+import { commandSpecs } from "../src/cli/commands/command-specs.ts";
 import { Effect, FileSystem, Path } from "effect";
 
 /*
@@ -253,7 +253,7 @@ it.layer(LiveTestLayer)("an extension a source needs while it is off", (test) =>
       yield* tack(["project", "add", "app", "--repository-cwd", projectRoot, "--apply"]);
       const docsWord = /\b(docs|mounts?)\b/i;
       // `extension` names the extensions on purpose, and `catalog` lists its kinds from the kind table.
-      const words = coreSpecs
+      const words = commandSpecs
         .filter((spec) => spec.owner === "core")
         .map((spec) => commandPathOf(spec.tag, spec.path))
         .filter(([first]) => first !== "extension" && first !== "catalog");

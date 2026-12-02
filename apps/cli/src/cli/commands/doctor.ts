@@ -7,6 +7,7 @@ export const doctor = defineCommand({
   owner: "core",
   grammar: {},
   writes: "nothing",
+  userTarget: "always",
   stable: true,
   payloads: { result: DoctorReportSchema },
   help: {

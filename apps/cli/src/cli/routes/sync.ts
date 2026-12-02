@@ -11,7 +11,7 @@ import { readExtensionNeeds } from "../../features/extensions/extensions.ts";
 import { syncOutcome, withExtensionNeeds } from "../envelope/outcomes.ts";
 import { sync as syncSpec } from "../commands/sync.ts";
 import { renderSync } from "../human/sync.ts";
-import { cwdOrCurrent, implement, onlyUserOrAllSelector } from "./route.ts";
+import { cwdOrCurrent, implement } from "./route.ts";
 
 /** The flags of extensions a sync request gives. */
 const givenFlags = (request: SyncFlags): Pick<SyncOptions, keyof SyncFlags> =>
@@ -98,7 +98,6 @@ const syncOf = (stateOptions: StateOptions, request: ReconcilePlanningRequest, a
 
 /** `tack sync`: preview, then apply, the selected links and docs mounts. */
 export const syncCommand = implement(syncSpec, {
-  needsHome: onlyUserOrAllSelector,
   view: renderSync,
   run: (invocation, { stateOptions }) => sync(stateOptions, invocation, invocation.apply),
 });

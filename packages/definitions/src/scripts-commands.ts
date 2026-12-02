@@ -38,6 +38,7 @@ const scriptReference = Argument.String("reference").pipe(
 export const scriptRun = defineCommand({
   tag: "script-run",
   owner: "scripts",
+  group: scriptGroup,
   grammar: {
     reference: scriptReference,
     cwd: cwdFlag,
@@ -89,6 +90,7 @@ export const scriptRun = defineCommand({
     });
   },
   writes: "script",
+  userTarget: "always",
   payloads: { result: ScriptRunPayloadSchema },
   help: {
     row: { group: "scripts", usage: "script run <reference>", summary: "run a declared script" },
@@ -107,6 +109,7 @@ export const scriptRun = defineCommand({
 export const scriptShow = defineCommand({
   tag: "script-show",
   owner: "scripts",
+  group: scriptGroup,
   grammar: { reference: scriptReference },
   writes: "nothing",
   payloads: { result: ScriptShowPayloadSchema },
@@ -169,6 +172,7 @@ const historyRow: HelpRow = {
 export const scriptHistoryList = defineCommand({
   tag: "script-history-list",
   owner: "scripts",
+  group: scriptGroup,
   grammar: {
     limit: historyIntegerFlag(
       "limit",
@@ -196,6 +200,7 @@ export const scriptHistoryList = defineCommand({
 export const scriptHistoryShow = defineCommand({
   tag: "script-history-show",
   owner: "scripts",
+  group: scriptGroup,
   grammar: {
     runId: Argument.String("run-id").pipe(
       Argument.withSchema(Schema.String.check(Schema.makeFilter(isHistoryRunId))),
@@ -215,6 +220,7 @@ export const scriptHistoryShow = defineCommand({
 export const scriptHistoryClear = defineCommand({
   tag: "script-history-clear",
   owner: "scripts",
+  group: scriptGroup,
   grammar: { ...previewApply },
   writes: "files",
   payloads: { plan: HistoryClearPlanSchema, applied: HistoryClearApplicationSchema },

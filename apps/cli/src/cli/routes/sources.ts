@@ -19,7 +19,6 @@ export const sourceCommands = [
   }),
   implement(sourceAdd, {
     // Its delivery reaches the user target as well as every project.
-    needsHome: () => true,
     view: sourceAddView,
     run: (invocation, { stateOptions, outcome }) =>
       sourceAddOutcome(stateOptions, outcome, invocation),

@@ -1,7 +1,7 @@
 import { Console, Context, Effect, Option, Record, Schema } from "effect";
 import { CliConfig, CliOutput, Command, GlobalFlag, type HelpDoc } from "effect/cli";
 import { tackVersion } from "../../version.ts";
-import { tackCommandFor } from "./command-tree.ts";
+import { tackCommandFor } from "./command-builder.ts";
 import { EnabledExtensions } from "./enabled-extensions.ts";
 import { isListAlias } from "./list-alias.ts";
 import { commandNameOf, commandPathOf, InvocationError } from "./model.ts";

@@ -101,6 +101,7 @@ export const sync = defineCommand({
   grammar,
   decode: (parsed) => decodeSync(parsed),
   writes: "files",
+  userTarget: "selected",
   stable: true,
   payloads: { plan: SyncPlanSchema, applied: SyncApplicationSchema },
   help: {

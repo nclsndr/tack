@@ -26,58 +26,61 @@ import { sync } from "./sync.ts";
 import { upgrade, upgradeStatus } from "./upgrade.ts";
 
 /**
- * The specs of every command, each exactly once, in the order each group lists its subcommands.
+ * The specs of every command, each exactly once. Their order is the one a reader meets: the rows of
+ * a help group, the top-level commands and the subcommands of a group follow it.
  */
-export const coreSpecs = [
-  adapterList,
-  adapterEnable,
-  adapterDisable,
-  extensionList,
-  extensionEnable,
-  extensionDisable,
-  ...extensionSpecs.docs,
-  ...extensionSpecs.scripts,
+export const commandSpecs = [
+  init,
   guide,
-  check,
-  doctor,
-  catalog,
-  upgrade,
-  upgradeStatus,
-  status,
-  pickList,
-  pickInclude,
-  pickExclude,
-  pickRemove,
-  importList,
-  importAdd,
-  importRemove,
-  sourceList,
-  sourceAdd,
-  sourceRelocate,
-  sourceRemove,
-  projectList,
-  projectAdd,
-  projectRefresh,
-  projectRemove,
   stateInit,
-  stateClean,
-  stateReset,
+  check,
+  sourceAdd,
+  projectAdd,
+  adapterEnable,
+  extensionEnable,
   profileList,
-  profileApply,
+  profileInspectBundle,
+  doctor,
+  status,
+  catalog,
+  sourceList,
+  projectList,
+  adapterList,
+  extensionList,
+  pickList,
+  importList,
   profileSave,
   profileAdopt,
   profileExport,
-  profileInspectBundle,
+  profileApply,
   profileApplyBundle,
   explore,
+  pickInclude,
+  pickExclude,
+  pickRemove,
   sync,
-  init,
+  ...extensionSpecs.docs,
+  ...extensionSpecs.scripts,
+  importAdd,
+  importRemove,
+  sourceRelocate,
+  projectRefresh,
+  sourceRemove,
+  projectRemove,
+  adapterDisable,
+  extensionDisable,
+  stateClean,
+  stateReset,
+  upgrade,
+  upgradeStatus,
 ] as const;
 
-/** One core spec. */
-export type CoreSpec = (typeof coreSpecs)[number];
+/** The spec of one command, the core's or an extension's. */
+export type KnownSpec = (typeof commandSpecs)[number];
 
-const owners: ReadonlyMap<string, Owner> = new Map(coreSpecs.map(({ tag, owner }) => [tag, owner]));
+const owners: ReadonlyMap<string, Owner> = new Map(
+  commandSpecs.map(({ tag, owner }) => [tag, owner]),
+);
 
 /** Who owns the command of a tag; a request a root flag selects is the core's. */
 export const commandOwnerOf = (tag: string): Owner => owners.get(tag) ?? "core";

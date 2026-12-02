@@ -27,7 +27,6 @@ const listCommand = implement(extensionList, {
  */
 const enableCommand = implement(extensionEnable, {
   // Its skills are linked in the user's agent folders.
-  needsHome: () => true,
   run: ({ extensions }, { stateOptions, outcome }) =>
     Effect.gen(function* () {
       const cwd = yield* cwdOrCurrent(undefined);
@@ -49,7 +48,6 @@ const enableCommand = implement(extensionEnable, {
  */
 const disableCommand = implement(extensionDisable, {
   // Its skills are linked in the user's agent folders.
-  needsHome: () => true,
   run: ({ extensions }, { stateOptions, outcome }) =>
     Effect.gen(function* () {
       const cwd = yield* cwdOrCurrent(undefined);

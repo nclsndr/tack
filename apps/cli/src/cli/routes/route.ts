@@ -1,4 +1,5 @@
 import {
+  addressesUser,
   type AnySpec,
   type ExtensionHost,
   type ExtensionOutcome,
@@ -151,7 +152,7 @@ const routeOf = <S extends AnySpec>({
     ? { ...shared, stateless: true }
     : {
         ...shared,
-        needsHome: (invocation) => implementation.needsHome?.(inputOf<S>(invocation)) === true,
+        needsHome: (invocation) => "writes" in spec && addressesUser(spec, invocation),
       };
 };
 
@@ -170,11 +171,6 @@ export const viewsOf = <const Commands extends ReadonlyArray<CoreCommand>>(comma
       implementation.view === undefined ? [] : [[spec.tag, implementation.view]],
     ),
   ) as { readonly [Tag in Commands[number]["spec"]["tag"] & Invocation["_tag"]]: HumanView<Tag> };
-
-/** Only user and all selectors need the operator home to address the user target. */
-export const onlyUserOrAllSelector = (invocation: {
-  readonly selector: { readonly _tag: string };
-}) => invocation.selector["_tag"] === "user" || invocation.selector["_tag"] === "all";
 
 /** Resolves an omitted `--cwd` to the process working directory. */
 export const cwdOrCurrent = Effect.fnUntraced(function* (cwd: string | undefined) {

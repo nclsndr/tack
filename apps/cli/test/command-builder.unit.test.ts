@@ -1,22 +1,29 @@
-import { commandPathOf, defineCommand, helpGroupTitles, modeOf } from "@tackup/definitions";
+import {
+  addressesUser,
+  commandPathOf,
+  defineCommand,
+  helpGroupTitles,
+  modeOf,
+} from "@tackup/definitions";
 import { Effect, Schema } from "effect";
 import { describe, expect, expectTypeOf, it } from "vitest";
-import { coreSpecs } from "../src/cli/commands/core-specs.ts";
+import { commandSpecs } from "../src/cli/commands/command-specs.ts";
 import { commandDeclarations, declarationOf } from "../src/cli/commands/declarations.ts";
 import type { BuiltTag, FlagRequestTag } from "../src/cli/commands/model.ts";
 import { outcomeBuildersOf } from "../src/cli/envelope/outcomes.ts";
-import { operationMap } from "../src/cli/human/help-map.ts";
+import { operationMap } from "../src/cli/human/help-map.test-support.ts";
 import { routes, views } from "#test/support/views.ts";
 import { implement, routesOf } from "../src/cli/routes/route.ts";
 
-const nameOf = (spec: (typeof coreSpecs)[number]) => commandPathOf(spec.tag, spec.path).join(" ");
+const nameOf = (spec: (typeof commandSpecs)[number]) =>
+  commandPathOf(spec.tag, spec.path).join(" ");
 
 describe("the assembled command list", () => {
   it("defines no tag both as a command and as a flag request", () => {
     expectTypeOf<Extract<BuiltTag, FlagRequestTag>>().toBeNever();
   });
 
-  it.each(coreSpecs.map((spec) => [spec.tag, spec] as const))(
+  it.each(commandSpecs.map((spec) => [spec.tag, spec] as const))(
     "derives the declaration, route and view of %s from its spec",
     (tag, spec) => {
       expect(commandDeclarations[tag]).toMatchObject({ mode: modeOf(spec.writes) });
@@ -26,20 +33,20 @@ describe("the assembled command list", () => {
   );
 
   it("gives the two halves of each pair one mode, and each names the other", () => {
-    const paired = coreSpecs.flatMap((spec) => {
+    const paired = commandSpecs.flatMap((spec) => {
       const inverse = "inverse" in spec ? spec.inverse : undefined;
       return inverse === undefined ? [] : [[spec, inverse] as const];
     });
     expect(paired.length).toBeGreaterThan(0);
     for (const [spec, inverse] of paired) {
-      const other = coreSpecs.find((candidate) => candidate.tag === inverse);
+      const other = commandSpecs.find((candidate) => candidate.tag === inverse);
       expect(other, spec.tag).toMatchObject({ inverse: spec.tag });
       expect(modeOf(other?.writes ?? "nothing"), spec.tag).toBe(modeOf(spec.writes));
     }
   });
 
   it("shows each built command in the help row and group its spec names", () => {
-    for (const spec of coreSpecs) {
+    for (const spec of commandSpecs) {
       const group = operationMap.find(({ rows }) =>
         rows.some(({ operations }) => operations.includes(nameOf(spec))),
       );
@@ -136,11 +143,30 @@ describe("routesOf", () => {
     expect(route?.stateless !== true && route?.needsHome({ _tag: "adapter-list" })).toBe(false);
   });
 
-  it("carries the implementation's home need and interruption ownership", () => {
-    const route = routeOf(implement(spec, { run, needsHome: () => true, ownsInterruption: true }));
+  it("carries the spec's user target and the implementation's interruption ownership", () => {
+    const route = routeOf(
+      implement({ ...spec, userTarget: "always" }, { run, ownsInterruption: true }),
+    );
     expect(route).toMatchObject({ ownsInterruption: true });
     expect(route?.stateless !== true && route?.needsHome({ _tag: "adapter-list" })).toBe(true);
   });
+
+  it.each([
+    [{ selector: { _tag: "user" } }, true],
+    [{ selector: { _tag: "all" } }, true],
+    [{ selector: { _tag: "project" } }, false],
+    [{ namespace: { _tag: "user" } }, true],
+    [{ namespace: { _tag: "project" } }, false],
+    [{ selector: undefined }, false],
+    [{}, false],
+  ])(
+    "addresses the user target of the request %o when its spec lets a request select it: %s",
+    (request, expected) => {
+      expect(addressesUser({ userTarget: "selected" }, request)).toBe(expected);
+      expect(addressesUser({ userTarget: "always" }, request)).toBe(true);
+      expect(addressesUser({}, request)).toBe(false);
+    },
+  );
 
   it("gives a stateless implementation no home need, as it reads no state", () => {
     const route = routeOf(implement(spec, { run, stateless: true }));

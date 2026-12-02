@@ -13,6 +13,7 @@ export const explore = defineCommand({
       Effect.map((destination) => (destination === undefined ? {} : { destination })),
     ),
   writes: "interactive",
+  userTarget: "always",
   payloads: { result: ExploreSessionSchema },
   help: {
     row: {

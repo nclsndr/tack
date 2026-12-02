@@ -10,6 +10,6 @@ export const registeredListRow: HelpRow = {
 /** The row of `tack --help` that names each group whose bare command lists choices or intent. */
 export const inspectListRow: HelpRow = {
   group: "inspect",
-  usage: "pick | import | docs",
-  summary: "bare, list choices, imported skills or attached docs",
+  usage: "pick | import",
+  summary: "bare, list choices or imported skills",
 };

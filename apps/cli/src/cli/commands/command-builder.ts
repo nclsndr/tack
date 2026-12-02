@@ -1,11 +1,18 @@
-import { type AnyCommandSpec, commandPathOf, type GroupSpec } from "@tackup/definitions";
+import {
+  type AnyCommandSpec,
+  commandPathOf,
+  type ExtensionId,
+  type GroupSpec,
+} from "@tackup/definitions";
 import { Effect } from "effect";
 import { Command } from "effect/cli";
-import { type CoreSpec, coreSpecs } from "./core-specs.ts";
+import { commandSpecs } from "./command-specs.ts";
 import { receive } from "./invocation-receiver.ts";
 import { helpNotes } from "./help-notes.ts";
 import { listAlias } from "./list-alias.ts";
 import { InvocationError, type Invocation } from "./model.ts";
+import { rootCommand } from "./root-command.ts";
+import { sync, syncFor } from "./sync.ts";
 
 /** The words after `tack` that select a built command. */
 const pathOf = (spec: AnyCommandSpec) => commandPathOf(spec.tag, spec.path);
@@ -98,56 +105,63 @@ const commandOf = (spec: AnyCommandSpec) => {
 };
 
 /**
- * The commands one word below `path`, in the order of `coreSpecs`: a spec whose path ends there is
- * a leaf, and one that heads deeper specs is the bare command of their group.
+ * The commands one word below `path`, in the order of `specs`: a spec whose path ends there is a
+ * leaf, or the bare command of the group its longer paths form; a group with no bare command, such
+ * as `script`, is the one its commands name.
  */
-const childrenOf = (path: ReadonlyArray<string>): ReadonlyArray<Child> =>
+const childrenOf = (
+  specs: ReadonlyArray<AnyCommandSpec>,
+  path: ReadonlyArray<string>,
+): ReadonlyArray<Child> =>
   [
     ...new Set(
-      coreSpecs.flatMap((spec) =>
+      specs.flatMap((spec) =>
         isUnder(path, spec) === true ? pathOf(spec).slice(path.length, path.length + 1) : [],
       ),
     ),
   ].flatMap((word) => {
     const below = [...path, word];
-    const heads = coreSpecs.some((spec) => isUnder(below, spec));
-    return coreSpecs
-      .filter((spec) => pathOf(spec).join(" ") === below.join(" "))
-      .map((spec) => (heads === true ? groupOf(spec) : commandOf(spec)));
+    const deeper = specs.filter((spec) => isUnder(below, spec));
+    const bare = specs.find((spec) => pathOf(spec).join(" ") === below.join(" "));
+    if (bare === undefined) return groupsOf(deeper).map((group) => parentOf(specs, group));
+    return [deeper.length > 0 ? groupOf(specs, bare) : commandOf(bare)];
   });
 
-/** The top-level command of a spec that is neither a group nor in one, such as `tack types`. */
-export const leafCommand = (spec: AnyCommandSpec) => commandOf(spec);
+/** The groups some commands name, each once. */
+const groupsOf = (specs: ReadonlyArray<AnyCommandSpec>): ReadonlyArray<GroupSpec> => [
+  ...new Set(specs.flatMap(({ group }) => (group === undefined ? [] : [group]))),
+];
 
 /**
  * The parent of a group that has no bare command, such as `tack script`: it holds the commands
  * whose paths start with the group's name, and its bare word asks for its help.
  */
-export const parentCommand = (group: GroupSpec) =>
+const parentOf = (specs: ReadonlyArray<AnyCommandSpec>, group: GroupSpec): Child =>
   rootOf(group).pipe(
-    Command.withSubcommands(childrenOf([group.name])),
+    Command.withSubcommands(childrenOf(specs, [group.name])),
     Command.withDescription(group.description ?? ""),
   );
 
 /**
- * The command group a bare `list` spec heads, such as `tack adapter`: the bare command runs the
- * list, each spec one word deeper is a subcommand in the order of `coreSpecs`, and `list` and `ls`
- * are spellings of the bare command.
+ * The command group a bare spec heads, such as `tack adapter` or `tack upgrade`: the bare command
+ * runs, each spec one word deeper is a subcommand, and `list` and `ls` are spellings of a bare
+ * command that lists.
  */
-const groupOf = (bare: AnyCommandSpec) => {
-  const children = childrenOf(pathOf(bare));
+const groupOf = (specs: ReadonlyArray<AnyCommandSpec>, bare: AnyCommandSpec): Child => {
+  const children = childrenOf(specs, pathOf(bare));
   // Only a bare command that lists takes `list` and `ls` as other spellings, unless it opts out.
   const aliases =
     bare.tag.endsWith("-list") && bare.listSpellings !== false
       ? [listAlias(bare.grammar, handlerOf(bare))]
       : [];
-  if (bare.group === undefined)
+  // A group's own bare command takes only the shared flags, which its parent parses; one inside a
+  // group, such as `script history`, parses its own grammar as a leaf does.
+  if (bare.group === undefined || pathOf(bare).length > 1)
     return Command.make(wordOf(bare), bare.grammar, handlerOf(bare)).pipe(
       Command.withSubcommands([...children, ...aliases]),
       Command.withDescription(bare.help.description),
       Command.withExamples(bare.help.examples),
     );
-  // A group's bare command takes only the shared flags, which its parent parses.
   return rootOf(bare.group).pipe(
     Command.withHandler((shared) => decodeAndReceive(bare)(shared)),
     Command.withSubcommands([...children, listAlias({}, handlerOf(bare))]),
@@ -157,7 +171,27 @@ const groupOf = (bare: AnyCommandSpec) => {
 };
 
 /**
- * The command group a bare spec heads, as {@link groupOf} builds it: a bare `list` spec, such as
- * `tack adapter`, or another bare command with subcommands, such as `tack upgrade`.
+ * The specs of the commands the extensions enabled on this machine leave in the grammar, with the
+ * flags they contribute.
  */
-export const groupCommand = (bare: CoreSpec) => groupOf(bare);
+const specsFor = (enabled: ReadonlySet<ExtensionId>): ReadonlyArray<AnyCommandSpec> =>
+  commandSpecs
+    .filter(({ owner }) => owner === "core" || enabled.has(owner))
+    .map((spec) => (spec.tag === sync.tag ? syncFor(enabled) : spec));
+
+const makeTree = (enabled: ReadonlySet<ExtensionId>) =>
+  rootCommand.pipe(Command.withSubcommands(childrenOf(specsFor(enabled), [])));
+
+const trees = new Map<string, ReturnType<typeof makeTree>>();
+
+/**
+ * The complete Tack command grammar for the extensions enabled on this machine, built from the specs.
+ * The parser runs it, and help describes it, so the published grammar cannot drift from the accepted
+ * one.
+ */
+export const tackCommandFor = (enabled: ReadonlySet<ExtensionId>) => {
+  const key = [...enabled].sort().join(",");
+  const tree = trees.get(key) ?? makeTree(enabled);
+  trees.set(key, tree);
+  return tree;
+};

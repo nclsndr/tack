@@ -88,7 +88,6 @@ const machineInitOutcome = (
 
 /** `tack init`: one machine setup, written at once: state, agents and their user links. */
 export const initCommand = implement(init, {
-  needsHome: () => true,
   view: renderInit,
   run: (invocation, { stateOptions }) =>
     Effect.gen(function* () {

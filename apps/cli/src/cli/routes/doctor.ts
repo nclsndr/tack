@@ -8,7 +8,6 @@ import { implement } from "./route.ts";
 
 /** `tack doctor`: the machine-wide health report of the home and the state; it changes nothing. */
 export const doctorCommand = implement(doctor, {
-  needsHome: () => true,
   view: renderDoctor,
   run: (_input, { stateOptions }) =>
     Effect.gen(function* () {

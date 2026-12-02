@@ -3,7 +3,7 @@ import { expect, it } from "@effect/vitest";
 import { Effect, Record, Result, Schema } from "effect";
 import type { Command } from "effect/cli";
 import { extensionIds } from "@tackup/definitions";
-import { tackCommandFor } from "../src/cli/commands/command-tree.ts";
+import { tackCommandFor } from "../src/cli/commands/command-builder.ts";
 import { isListAlias } from "../src/cli/commands/list-alias.ts";
 import {
   describeHelp,

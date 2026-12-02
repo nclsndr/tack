@@ -45,7 +45,7 @@ import {
 } from "../envelope/public-outcome.ts";
 import { assembled, PublicExit, type Route } from "../routes/index.ts";
 import { loadExtension } from "../envelope/loaded-extensions.ts";
-import { commandOwnerOf } from "../commands/core-specs.ts";
+import { commandOwnerOf } from "../commands/command-specs.ts";
 import { extensionIds } from "@tackup/definitions";
 import type { HumanViews } from "../human/human-view.ts";
 import { ExtensionModules } from "../../services/extension-modules.ts";

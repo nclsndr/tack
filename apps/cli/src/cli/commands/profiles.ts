@@ -96,6 +96,7 @@ export const profileApply = defineCommand({
       })),
     ),
   writes: "files",
+  userTarget: "selected",
   payloads: { plan: ProfileApplyPlanSchema, applied: ProfileDeliveryApplicationSchema },
   help: {
     row: applyRow,
@@ -163,6 +164,7 @@ export const profileAdopt = defineCommand({
     ),
   // It writes only intent, yet keeps its preview: the copy is reviewed before any pick is written.
   writes: "files",
+  userTarget: "selected",
   payloads: { plan: ProfileAdoptPlanSchema, applied: ProfileAdoptedSchema },
   help: {
     row: copyRow,
@@ -228,6 +230,7 @@ export const profileApplyBundle = defineCommand({
       })),
     ),
   writes: "files",
+  userTarget: "selected",
   payloads: { plan: BundleApplyPlanSchema, applied: ProfileDeliveryApplicationSchema },
   help: {
     row: applyRow,

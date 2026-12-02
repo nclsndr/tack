@@ -26,7 +26,7 @@ import { upgradeCommands } from "./upgrade.ts";
 export { PublicExit, type Route } from "./route.ts";
 
 /**
- * The core commands built with the command builder, in the order of `coreSpecs`: each pairs its
+ * The core commands built with the command builder, in the order of `commandSpecs`: each pairs its
  * spec with its run and its view.
  */
 const coreCommands = [

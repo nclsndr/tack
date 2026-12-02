@@ -67,6 +67,7 @@ export {
   type PayloadSchemas,
   previewApply,
   type WriteReach,
+  addressesUser,
 } from "./command.ts";
 export {
   type CommandContext,

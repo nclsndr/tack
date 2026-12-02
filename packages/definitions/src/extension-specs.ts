@@ -19,17 +19,17 @@ import {
   types,
 } from "./scripts-commands.ts";
 
-/** The specs of each extension's commands, in the order each group lists its subcommands. */
+/** The specs of each extension's commands, in the order help lists their rows. */
 export const extensionSpecs = {
   docs: [
     docsList,
     docsAttach,
     docsDetach,
+    docsConfigure,
     docsSearch,
     docsIcons,
-    docsServe,
-    docsConfigure,
     docsTarget,
+    docsServe,
   ],
-  scripts: [scriptRun, scriptShow, scriptHistoryList, scriptHistoryShow, scriptHistoryClear, types],
+  scripts: [scriptRun, scriptShow, types, scriptHistoryList, scriptHistoryShow, scriptHistoryClear],
 } as const satisfies { readonly [Id in ExtensionId]: ReadonlyArray<AnyCommandSpec> };

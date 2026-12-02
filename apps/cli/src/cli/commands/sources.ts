@@ -56,6 +56,7 @@ export const sourceAdd = defineCommand({
   decode: ({ sourcePath, apply, config }) =>
     Effect.succeed({ sourcePath, apply, ...(config === undefined ? {} : { config }) }),
   writes: "files",
+  userTarget: "always",
   payloads: {
     // A preview registers a source or scaffolds its tack.yaml; an application publishes the
     // scaffold it wrote, if any, beside the registration.

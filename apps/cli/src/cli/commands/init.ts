@@ -24,6 +24,7 @@ export const init = defineCommand({
         ),
   // It writes at once and reports what it planned beside what it applied.
   writes: "builtin-links",
+  userTarget: "always",
   stable: true,
   payloads: { plan: InitPlanSchema, applied: InitApplicationSchema },
   help: {

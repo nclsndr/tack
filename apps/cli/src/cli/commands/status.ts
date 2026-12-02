@@ -29,6 +29,7 @@ export const status = defineCommand({
       })),
     ),
   writes: "nothing",
+  userTarget: "selected",
   stable: true,
   payloads: { result: StatusPayloadSchema },
   help: {

@@ -1,7 +1,7 @@
 import { type AnyCommandSpec, modeOf, type MutationMode } from "@tackup/definitions";
 import { Schema } from "effect";
 import { helpRequest, versionRequest } from "./flag-requests.ts";
-import { type CoreSpec, coreSpecs } from "./core-specs.ts";
+import { type KnownSpec, commandSpecs } from "./command-specs.ts";
 import type { FlagRequestTag, Invocation } from "./model.ts";
 
 /** The envelope slots a successful or partial run can fill. */
@@ -63,15 +63,15 @@ export const declarationOf = (spec: AnyCommandSpec) => ({
 });
 
 /** The declaration of one built spec, with its payload schemas' own types. */
-type BuiltDeclaration<S extends CoreSpec> = { readonly mode: MutationMode } & S["payloads"] &
+type BuiltDeclaration<S extends KnownSpec> = { readonly mode: MutationMode } & S["payloads"] &
   (S extends { readonly stable: true } ? { readonly stable: true } : unknown) &
   (S extends { readonly path: infer Path } ? { readonly path: Path } : unknown);
 
 /** The declarations of the commands built with the command builder, derived from their specs. */
 const builtDeclarations =
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Each entry is `declarationOf` its spec, keyed by the spec's tag.
-  Object.fromEntries(coreSpecs.map((spec) => [spec.tag, declarationOf(spec)])) as {
-    readonly [S in CoreSpec as S["tag"]]: BuiltDeclaration<S>;
+  Object.fromEntries(commandSpecs.map((spec) => [spec.tag, declarationOf(spec)])) as {
+    readonly [S in KnownSpec as S["tag"]]: BuiltDeclaration<S>;
   };
 
 /**

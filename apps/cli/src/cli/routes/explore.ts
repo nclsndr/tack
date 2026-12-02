@@ -85,7 +85,6 @@ export const exploreSelection = Effect.fn("explore.exploreSelection")(function* 
 
 /** `tack explore`: the interactive explorer; every session can choose the user destination inside the window. */
 export const exploreCommand = implement(explore, {
-  needsHome: () => true,
   view: renderExplore,
   run: (invocation, { stateOptions, outcome }) =>
     cwdOrCurrent(undefined).pipe(

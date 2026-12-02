@@ -60,10 +60,10 @@ it.layer(LiveTestLayer)("tack completion", (completionIt) => {
   completionIt.effect("offers the script commands only once the state turns scripts on", () =>
     Effect.gen(function* () {
       const { complete, tack } = yield* fixture;
-      expect(yield* complete([], "s")).toEqual(["source", "sync", "status", "state"]);
+      expect(yield* complete([], "s")).toEqual(["state", "source", "status", "sync"]);
       expect(yield* complete([], "t")).toEqual([]);
       yield* tack(["extension", "enable", "scripts"]);
-      expect(yield* complete([], "s")).toEqual(["script", "source", "sync", "status", "state"]);
+      expect(yield* complete([], "s")).toEqual(["state", "source", "status", "sync", "script"]);
       expect(yield* complete([], "t")).toEqual(["types"]);
     }),
   );
@@ -74,7 +74,7 @@ it.layer(LiveTestLayer)("tack completion", (completionIt) => {
       yield* tack(["extension", "enable", "scripts"]);
       const described = yield* completeTack(["source"], "re");
 
-      expect(yield* complete([], "s")).toEqual(["script", "source", "sync", "status", "state"]);
+      expect(yield* complete([], "s")).toEqual(["state", "source", "status", "sync", "script"]);
       expect(yield* complete(["source"], "")).toEqual(["add", "relocate", "remove"]);
       expect(yield* complete(["script", "history"], "")).toEqual(["show", "clear"]);
       expect(described.map((candidate) => candidate.description)).toEqual([

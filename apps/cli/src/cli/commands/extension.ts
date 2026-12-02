@@ -37,6 +37,7 @@ export const extensionEnable = defineCommand({
   owner: "core",
   grammar: { extensions: extensionArgument },
   writes: "builtin-links",
+  userTarget: "always",
   inverse: "extension-disable",
   payloads: { applied: ExtensionChangeSchema },
   help: {
@@ -60,6 +61,7 @@ export const extensionDisable = defineCommand({
   owner: "core",
   grammar: { extensions: extensionArgument },
   writes: "builtin-links",
+  userTarget: "always",
   inverse: "extension-enable",
   payloads: { applied: ExtensionChangeSchema },
   help: {

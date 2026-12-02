@@ -11,11 +11,10 @@ import {
 } from "../envelope/outcomes.ts";
 import { status } from "../commands/status.ts";
 import { renderStatus } from "../human/status.ts";
-import { cwdOrCurrent, implement, onlyUserOrAllSelector } from "./route.ts";
+import { cwdOrCurrent, implement } from "./route.ts";
 
 /** `tack status`: read-only status of the links, sources and pending removals of a scope. */
 export const statusCommand = implement(status, {
-  needsHome: onlyUserOrAllSelector,
   view: renderStatus,
   run: (invocation, { stateOptions }) =>
     Effect.gen(function* () {
