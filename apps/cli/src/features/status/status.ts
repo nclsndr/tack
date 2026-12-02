@@ -638,7 +638,9 @@ export const statusFromSnapshot = Effect.fn("status.statusFromSnapshot")(functio
         (scope._tag === "project" && inspection.project.name === scope.projectName),
     )
     .sort((left, right) => compareCodeUnits(left.project.name, right.project.name));
-  const slots = (yield* filledSlots(state, "statusProject")).map(({ fill }) => fill);
+  const slots = (yield* filledSlots(state.data.enabledExtensions, "statusProject")).map(
+    ({ fill }) => fill,
+  );
   const projects = yield* Effect.forEach(scopedInspections, (inspection) =>
     statusProject(
       inspection,

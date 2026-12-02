@@ -485,6 +485,20 @@ it.layer(LiveTestLayer)("explorer editor", (test) => {
     }).pipe(Effect.provideService(Git, fakeGit("/tmp", []))),
   );
 
+  test.effect("lists no row of an off extension's resources, and keeps the core's", () =>
+    Effect.gen(function* () {
+      const { options, style } = yield* workspace();
+      yield* mutateStateFixture(options, (state) => {
+        const { enabledExtensions: _enabled, ...data } = state.data;
+        return { ...state, data };
+      });
+      const loaded = yield* loadExplorer(options, style, { _tag: "project", projectName: "demo" });
+      const titles = loaded.entries.map((entry) => entry.title);
+      expect(titles).toContain("review");
+      expect(titles).not.toContain("handbook");
+    }).pipe(Effect.provideService(Git, fakeGit("/tmp", []))),
+  );
+
   test.effect("a user editor saves no docs change, which only a project can hold", () =>
     Effect.gen(function* () {
       const { options, editorFor } = yield* workspace();

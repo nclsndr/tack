@@ -425,6 +425,43 @@ it.layer(LiveTestLayer)("exact profile application", (test) => {
       }),
   );
   test.effect(
+    "keeps the docs part of a profile in its inventory while docs is off, and mounts it once on",
+    () =>
+      Effect.gen(function* () {
+        const { fs, path, project, options, request, run, write } = yield* fixture;
+        yield* write(
+          "source/tack.yaml",
+          "version: 1\nname: tools\nskills: [{path: skills}]\ndocs: [{name: handbook, path: docs}]\nprofiles: [{name: ci, path: ci.yaml}]\n",
+        );
+        yield* write("source/docs/index.md", "# Guide");
+        yield* write("source/ci.yaml", "version: 1\nname: ci\nmembers: [review, handbook]\n");
+        const setDocs = (enabledExtensions: ReadonlyArray<"docs">) =>
+          mutateStateFixture(options, (state) => ({
+            ...state,
+            data: { ...state.data, enabledExtensions },
+          }));
+        yield* setDocs([]);
+        const result = yield* run(runProfileApply(options, request));
+        expect(result.plan.refused).toBe(false);
+        expect(result.plan.sync?.mounts).toEqual([]);
+        expect(yield* fs.exists(path.join(project, ".tack/docs"))).toBe(false);
+        expect((yield* readState(options)).data.profileApplications?.[0]?.inventory).toContainEqual(
+          expect.objectContaining({ kind: "docs", name: "handbook" }),
+        );
+        yield* setDocs(["docs"]);
+        yield* run(
+          runSyncCommand(options, {
+            apply: true,
+            cwd: project,
+            includeOptional: false,
+            noDocs: false,
+            selector: request.namespace,
+          }),
+        );
+        expect(yield* fs.exists(path.join(project, ".tack/docs"))).toBe(true);
+      }),
+  );
+  test.effect(
     "applies unforced to a fresh defaults-only project and sync retains only direct/required membership",
     () =>
       Effect.gen(function* () {

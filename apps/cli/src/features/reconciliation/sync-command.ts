@@ -70,7 +70,9 @@ export const planSync = Effect.fnUntraced(function* (
 ) {
   const prepared = yield* prepareReconciliation(stateOptions, options, snapshot);
   // `--no-docs` leaves out every mount: docs is the one extension that mounts.
-  const planners = options.noDocs ? [] : yield* filledSlots(snapshot.state, "mounts");
+  const planners = options.noDocs
+    ? []
+    : yield* filledSlots(snapshot.state.data.enabledExtensions, "mounts");
   const mounts =
     planners.length === 0
       ? []

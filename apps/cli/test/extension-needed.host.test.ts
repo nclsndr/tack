@@ -34,7 +34,7 @@ const fixture = Effect.gen(function* () {
       git,
       env: { HOME: root },
     }).pipe(Effect.map(({ stdout }) => decodeEnvelope(stdout)));
-  return { root, team, projectRoot, tack };
+  return { root, team, projectRoot, git, tack };
 });
 
 const need = {
@@ -119,6 +119,58 @@ it.layer(LiveTestLayer)("an extension a source needs while it is off", (test) =>
       expect(needsOf(yield* tack(["sync", "--project", "app"]))).toEqual([]);
       expect(needsOf(yield* tack(["status", "--project", "app"]))).toEqual([]);
       expect(needsOf(yield* tack(["catalog"]))).toEqual([]);
+    }),
+  );
+
+  test.effect("runs no page rule of tack check while docs is off, and says so once", () =>
+    Effect.gen(function* () {
+      const path = yield* Path.Path;
+      const { team, tack } = yield* fixture;
+      const page = path.join(team, "notes", "guide.md");
+      yield* tack(["init"]);
+      const off = yield* tack(["check", page]);
+      expect(off.status).toBe("success");
+      expect(off.result).toMatchObject({ checks: [{ kind: "docs", path: page, details: [] }] });
+      expect(needsOf(off)).toEqual([
+        {
+          code: "extension-needed",
+          details: {
+            extension: "docs",
+            kinds: ["docs"],
+            paths: [page],
+            next: ["tack", "extension", "enable", "docs"],
+          },
+          message:
+            "tack check found a docs page, which the docs extension checks, and it is off on this machine. Run tack extension enable docs to check their figures, icons and components.",
+          severity: "info",
+        },
+      ]);
+      const second = path.join(team, "notes", "second.md");
+      yield* write(second, "# Second\n");
+      expect(needsOf(yield* tack(["check", page, second]))).toMatchObject([
+        { message: expect.stringMatching(/^tack check found 2 docs pages, which/) },
+      ]);
+      yield* tack(["extension", "enable", "docs"]);
+      const on = yield* tack(["check", page]);
+      expect(needsOf(on)).toEqual([]);
+      expect(on.result).toMatchObject({
+        checks: [{ kind: "docs", path: page, details: expect.arrayContaining(["Figures (0)"]) }],
+      });
+    }),
+  );
+
+  test.effect("leaves docs out of the root help while it is off, and lists it once on", () =>
+    Effect.gen(function* () {
+      const { root, git, tack } = yield* fixture;
+      const rootHelp = runHost({
+        git,
+        args: ["--help", "--state-dir", `${root}/state`],
+        env: { HOME: root, NO_COLOR: "1" },
+      }).pipe(Effect.map(({ stdout }) => stdout));
+      yield* tack(["init"]);
+      expect(yield* rootHelp).not.toMatch(/\bdocs\b|\bmounts?\b/i);
+      yield* tack(["extension", "enable", "docs"]);
+      expect(yield* rootHelp).toMatch(/\bdocs attach\b/);
     }),
   );
 

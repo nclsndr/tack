@@ -1,22 +1,10 @@
-import { Effect, type FileSystem, type Path } from "effect";
-import { ReaderCorpus } from "../../services/reader-corpus.ts";
-import { checkDocsFigures } from "../reader/figure-check.ts";
+import { Effect } from "effect";
 import type { CheckFinding } from "../../domain/check/check-schema.ts";
-
-/** Static docs validators return observations without executing authored content. */
-export type DocumentationDetector = {
-  readonly name: string;
-  readonly inspect: (
-    file: string,
-  ) => Effect.Effect<
-    { readonly details: ReadonlyArray<string>; readonly findings: ReadonlyArray<CheckFinding> },
-    never,
-    ReaderCorpus | FileSystem.FileSystem | Path.Path
-  >;
-};
+import type { PageRule } from "../extensions/slot-contract.ts";
+import { checkDocsFigures } from "./figure-check.ts";
 
 /** Uses the reader's static figure, icon and component validators without executing authored code. */
-const figureDetector: DocumentationDetector = {
+export const figureDetector: PageRule = {
   name: "figures",
   inspect: (file) =>
     checkDocsFigures([file]).pipe(
@@ -88,6 +76,3 @@ const figureDetector: DocumentationDetector = {
       ),
     ),
 };
-
-/** Shipped static docs checks; append independent validators here as they become available. */
-export const documentationDetectors: ReadonlyArray<DocumentationDetector> = [figureDetector];

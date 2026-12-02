@@ -173,7 +173,7 @@ export const runDoctor = Effect.fn("doctor.runDoctor")(function* (
           projectsCheck(status, yield* observeCheckout(snapshot.state, cwd), nextWith),
           linksCheck(status, nextWith),
           ...(yield* Effect.forEach(
-            yield* filledSlots(snapshot.state, "doctorChecks"),
+            yield* filledSlots(snapshot.state.data.enabledExtensions, "doctorChecks"),
             ({ fill }) => fill(stateOptions, status, nextWith),
           )).flat(),
           yield* extensionsCheck(stateOptions),

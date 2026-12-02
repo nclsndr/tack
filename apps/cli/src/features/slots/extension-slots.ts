@@ -1,7 +1,6 @@
 import type { ExtensionId } from "@tackup/definitions";
 import { Context, Effect } from "effect";
-import type { State } from "../../domain/state/state-schema.ts";
-import { docsSlots } from "../docs/docs-contribution.ts";
+import { docsSlots } from "./docs-contribution.ts";
 import type { ExtensionSlots } from "../extensions/slot-contract.ts";
 
 /**
@@ -17,14 +16,18 @@ export const ExtensionContributions = Context.Reference<ReadonlyArray<ExtensionS
 type Slot = Exclude<keyof ExtensionSlots, "id">;
 
 /**
- * What the extensions the state enables put in one slot, in the order Tack lists them, each with
- * the extension that owns it. An enabled extension that leaves the slot empty is not listed.
+ * What the enabled extensions, as the state lists them, put in one slot, in the order Tack lists
+ * them, each with the extension that owns it. An enabled extension that leaves the slot empty is
+ * not listed.
  */
-export const filledSlots = <Name extends Slot>(state: State, slot: Name) =>
+export const filledSlots = <Name extends Slot>(
+  enabled: ReadonlyArray<ExtensionId> | undefined,
+  slot: Name,
+) =>
   Effect.map(ExtensionContributions, (contributions) =>
     contributions.flatMap((contribution) => {
       const fill = contribution[slot];
-      return state.data.enabledExtensions?.includes(contribution.id) === true && fill !== undefined
+      return enabled?.includes(contribution.id) === true && fill !== undefined
         ? [{ owner: contribution.id satisfies ExtensionId, fill }]
         : [];
     }),

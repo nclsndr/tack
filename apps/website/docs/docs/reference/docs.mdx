@@ -282,4 +282,7 @@ without running any page or component:
   than two tabs, a `Term` without `title`.
 
 Like the reader, it skips dot, underscore and `node_modules` entries and the folders of another
-source. [Source format](./tack-yaml#check-a-source) covers the rest of `tack check`.
+source. These rules come with the docs extension: while docs is off, `tack check` lists the pages it
+finds and runs none of them, and says so once with the info diagnostic `extension-needed`, which
+names the pages and `tack extension enable docs`. [Source format](./tack-yaml#check-a-source) covers
+the rest of `tack check`.

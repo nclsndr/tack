@@ -206,7 +206,9 @@ export const sourcesSkillsFor = Effect.fnUntraced(function* (input: {
     projectsFolder: projectsFolder(path, stateDirectory),
     skills: plannedSourcesSkills({
       ...input,
-      sourceMounts: (yield* filledSlots(input.state, "sourceMounts")).map(({ fill }) => fill),
+      sourceMounts: (yield* filledSlots(input.state.data.enabledExtensions, "sourceMounts")).map(
+        ({ fill }) => fill,
+      ),
       path,
       selections: input.selections.filter(({ namespace }) =>
         input.adapters.some((adapter) =>

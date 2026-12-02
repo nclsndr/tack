@@ -15,6 +15,12 @@ export type ExtensionNeed = {
 
 const sorted = (values: Iterable<string>) => [...new Set(values)].sort();
 
+/** Whether Tack uses resources of `kind` on this machine: the core's always, an extension's while it is on. */
+export const kindIsOn = (kind: ResourceKind, enabled: ReadonlyArray<ExtensionId> | undefined) => {
+  const owner = resourceKinds[kind].owner;
+  return owner === "core" || enabled?.includes(owner) === true;
+};
+
 /** One kind a source declares resources of, the source named by its label or registration ID. */
 export type DeclaredKind = { readonly source: string; readonly kind: ResourceKind };
 

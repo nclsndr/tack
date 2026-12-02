@@ -1,5 +1,5 @@
 import { Option } from "effect";
-import { headerLines, hintLines, sections } from "./view.ts";
+import { diagnosticLines, headerLines, hintLines, sections } from "./view.ts";
 import type { HumanView } from "./human-view.ts";
 
 /** Shows one combined file:line authoring report, using the same findings that determine exit status. */
@@ -11,10 +11,10 @@ export const renderCheck: HumanView<"check"> = (envelope, { result }, style) => 
     [
       `Checks ${report.summary.checked} · errors ${report.summary.errors} · warnings ${report.summary.warnings}`,
     ],
-    report.checks.flatMap((check) => [
+    report.checks.flatMap((check, index) => [
+      ...(index === 0 ? [] : [""]),
       `${check.kind} ${style.path(check.path)}`,
       ...check.details.map((detail) => `  ${detail}`),
-      "",
     ]),
     report.findings.flatMap((finding) => [
       `${style.path(finding.file)}:${finding.line}: ${finding.severity} ${finding.code}: ${finding.message}`,
@@ -24,6 +24,8 @@ export const renderCheck: HumanView<"check"> = (envelope, { result }, style) => 
     report.findings.length === 0
       ? []
       : ["Write files, run tack check with the relevant paths, and repeat until clean."],
+    // Such as the pages an off extension would check.
+    diagnosticLines(envelope.diagnostics, style),
     hintLines(envelope.next, style),
   );
 };

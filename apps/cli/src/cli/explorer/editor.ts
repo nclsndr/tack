@@ -11,6 +11,7 @@ import {
   makeCommandSnapshot,
   readInvocationSnapshot,
 } from "../../features/snapshot/command-snapshot.ts";
+import { kindIsOn } from "../../domain/extensions/extension-need.ts";
 import { catalogReport } from "../../domain/sources/catalog-report.ts";
 import { docsSettingsFor } from "../../domain/state/state-intent.ts";
 import { withStateCheckpointWriter, type StateOptions } from "../../services/state-store.ts";
@@ -61,7 +62,14 @@ export const loadExplorer = Effect.fnUntraced(function* (
   const snapshot = yield* readInvocationSnapshot(stateOptions);
   const { state } = snapshot;
   const catalog = yield* snapshot.catalog;
-  const report = catalogReport(catalog, { declaredBy: true });
+  const reported = catalogReport(catalog, { declaredBy: true });
+  // An off extension's resources get no row: nothing here could stage them.
+  const report = {
+    ...reported,
+    resources: reported.resources.filter((resource) =>
+      kindIsOn(resource.kind, state.data.enabledExtensions),
+    ),
+  };
   const choices = yield* listChoices(state);
   const destinations = explorerActivity(state, catalog, yield* declaredProfiles(snapshot, catalog));
   if (destination === undefined || destination._tag === "profile")
