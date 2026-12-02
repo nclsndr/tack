@@ -1,7 +1,7 @@
 import { readBundleArchive } from "../../features/profiles/bundle-read.ts";
 import { runBundleExport } from "../../features/profiles/bundle-export.ts";
 import { runBundleApply } from "../../features/profiles/bundle-apply.ts";
-import { runProfileAdopt, runProfileSaveSelection } from "../../features/profiles/profile-copy.ts";
+import { runProfileSaveSelection } from "../../features/profiles/profile-copy.ts";
 import { readInvocationSnapshot } from "../../features/snapshot/command-snapshot.ts";
 import { selectTargets } from "../../features/projects/project.ts";
 import { runProfileApply } from "../../features/profiles/profile-apply.ts";
@@ -19,7 +19,6 @@ import { withCommandWriter } from "../../features/writer/recovered-writer.ts";
 import { listProfiles } from "../../features/profiles/profile-list.ts";
 import { profileListView } from "../human/inspection-lists.ts";
 import {
-  profileAdopt,
   profileApply,
   profileApplyBundle,
   profileDisable,
@@ -30,7 +29,7 @@ import {
   profileSave,
 } from "../commands/profiles.ts";
 import { renderBundleExport, renderBundleInspection } from "../human/profile-bundle.ts";
-import { renderProfileAdopt, renderProfileSave } from "../human/profile-copy.ts";
+import { renderProfileSave } from "../human/profile-copy.ts";
 import { profileLayerView } from "../human/profile-layer.ts";
 import { renderProfileApply } from "../human/profile.ts";
 import type { StateOptions } from "../../services/state-store.ts";
@@ -142,30 +141,6 @@ export const profileCommands = [
           plan: toJson(result.plan),
           ...(result.saved ? { applied: toJson({ saved: true }) } : {}),
         };
-      }),
-  }),
-  implement(profileAdopt, {
-    view: renderProfileAdopt,
-    run: (invocation, { stateOptions: options }) =>
-      Effect.gen(function* () {
-        const result = yield* runProfileAdopt(options, {
-          ...invocation,
-          cwd: yield* cwdOrCurrent(undefined),
-        });
-        const refused = result.plan.findings.length > 0;
-        return withExtensionNeeds(
-          {
-            classification: refused
-              ? "domain"
-              : result.plan.blockers.length > 0
-                ? "partial"
-                : "success",
-            diagnostics: [],
-            plan: toJson(result.plan),
-            ...(result.adopted ? { applied: toJson({ adopted: true }) } : {}),
-          },
-          refused ? [] : yield* readExtensionNeeds(options),
-        );
       }),
   }),
   implement(profileExport, {

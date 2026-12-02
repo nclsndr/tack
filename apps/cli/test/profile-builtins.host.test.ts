@@ -17,7 +17,7 @@ import { profileFixture } from "#test/support/profile-fixture.ts";
 import { Source } from "../src/features/sources/source.ts";
 import { readState } from "../src/services/state-store.ts";
 import { mutateStateFixture } from "#test/support/state-fixture.ts";
-import { runProfileSaveSelection, runProfileAdopt } from "../src/features/profiles/profile-copy.ts";
+import { runProfileSaveSelection } from "../src/features/profiles/profile-copy.ts";
 import { checkPaths } from "../src/features/check/check-paths.ts";
 import { runProfileApply } from "../src/features/profiles/profile-apply.ts";
 import { runSyncCommand } from "../src/features/reconciliation/sync-command.ts";
@@ -90,50 +90,6 @@ it.layer(LiveTestLayer)("release-owned profile members", (test) => {
         );
         expect(profile).not.toHaveProperty("depends-on");
         expect(yield* readState(f.options)).toEqual(before);
-      }),
-  );
-  test.effect(
-    "adopts an older profile without release-owned picks or refusal and preserves unrelated intent",
-    () =>
-      Effect.gen(function* () {
-        const f = yield* fixture;
-        yield* f.legacy();
-        yield* mutateStateFixture(f.options, (state) => ({
-          ...state,
-          data: {
-            ...state.data,
-            userChoices: [
-              {
-                address: { kind: "skill", name: "notes", sourceRegistrationId: f.sourceId },
-                decision: "include",
-              },
-            ],
-          },
-        }));
-        const result = yield* f.withBuiltins(
-          f.run(
-            runProfileAdopt(f.options, {
-              reference: "tools:ci",
-              namespace: { _tag: "user" },
-              apply: true,
-              cwd: f.project,
-            }),
-          ),
-        );
-        expect(result.adopted).toBe(true);
-        expect(result.plan.findings).toEqual([]);
-        expect(result.plan.includes.map((address) => address.name).sort()).toEqual([
-          "review",
-          "style",
-        ]);
-        expect(result.plan.notes.join(" ")).toContain("Built-in skill always-help omitted");
-        expect(result.plan.notes.join(" ")).toContain("Built-in skill retired-help omitted");
-        expect(
-          (yield* readState(f.options)).data.userChoices
-            ?.map((choice) => choice.address.name)
-            .sort(),
-        ).toEqual(["notes", "review", "style"]);
-        expect(yield* f.fs.exists(f.path.join(f.project, ".agents"))).toBe(false);
       }),
   );
   test.effect(

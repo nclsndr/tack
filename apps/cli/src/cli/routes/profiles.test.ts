@@ -35,16 +35,13 @@ it.layer(LiveTestLayer)("profile routes", (test) => {
     const project = { _tag: "project", projectName: "ci" } as const;
     const target = { targetRoots: [], force: false, apply: false } as const;
     const apply = { _tag: "profile-apply", reference: "tools:ci", ...target } as const;
-    const adopt = { _tag: "profile-adopt", reference: "tools:ci", apply: false } as const;
     const bundle = { _tag: "profile-apply-bundle", file: "ci.tar.gz", ...target } as const;
     expect([
       homeNeed(routes["profile-apply"], { ...apply, namespace: user }),
       homeNeed(routes["profile-apply"], { ...apply, namespace: project }),
-      homeNeed(routes["profile-adopt"], { ...adopt, namespace: user }),
-      homeNeed(routes["profile-adopt"], { ...adopt, namespace: project }),
       homeNeed(routes["profile-apply-bundle"], { ...bundle, namespace: user }),
       homeNeed(routes["profile-apply-bundle"], { ...bundle, namespace: project }),
-    ]).toEqual([true, false, true, false, true, false]);
+    ]).toEqual([true, false, true, false]);
   });
 
   test.effect("previews a profile apply as success and reports the applied sync once applied", () =>
@@ -374,50 +371,6 @@ it.layer(LiveTestLayer)("profile routes", (test) => {
       );
       expect(outcome).toMatchObject({ classification: "success" });
       expect(JSON.stringify(outcome.plan)).toContain("notes");
-    }),
-  );
-
-  test.effect("adopts a profile into picks, partial with blockers and domain with findings", () =>
-    Effect.gen(function* () {
-      const world = yield* profileFixture;
-      const route = routes["profile-adopt"];
-      const invocation = {
-        _tag: "profile-adopt",
-        reference: "tools:ci",
-        namespace: { _tag: "project", projectName: "ci" },
-        apply: true,
-      } as const;
-      const adopted = yield* world.run(outcomeOf(route.run(invocation, world.options)));
-      expect(adopted).toMatchObject({ classification: "success", applied: { adopted: true } });
-      expect((yield* readState(world.options)).data.projects[0]?.choices).toBeDefined();
-
-      const refused = yield* world.run(
-        outcomeOf(route.run({ ...invocation, reference: "tools:missing" }, world.options)),
-      );
-      expect(refused).toMatchObject({ classification: "domain" });
-      expect(refused).not.toHaveProperty("applied");
-    }),
-  );
-
-  test.effect("previews an adopt into a project with a missing root as partial", () =>
-    Effect.gen(function* () {
-      const world = yield* profileFixture;
-      yield* world.fs.remove(world.project, { recursive: true });
-      const outcome = yield* world.run(
-        outcomeOf(
-          routes["profile-adopt"].run(
-            {
-              _tag: "profile-adopt",
-              reference: "tools:ci",
-              namespace: { _tag: "project", projectName: "ci" },
-              apply: false,
-            },
-            world.options,
-          ),
-        ),
-      );
-      expect(outcome).toMatchObject({ classification: "partial", plan: { findings: [] } });
-      expect(outcome).not.toHaveProperty("applied");
     }),
   );
 });

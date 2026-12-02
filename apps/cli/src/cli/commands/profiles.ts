@@ -14,12 +14,7 @@ import {
 } from "../../features/profiles/profile-apply.ts";
 import { ProfileLayerChangeSchema } from "../../features/profiles/profile-layer.ts";
 import { ProfileListPayloadSchema } from "../../features/profiles/profile-list.ts";
-import {
-  ProfileAdoptedSchema,
-  ProfileAdoptPlanSchema,
-  ProfileSavedSchema,
-  ProfileSavePlanSchema,
-} from "../../features/profiles/profile-copy.ts";
+import { ProfileSavedSchema, ProfileSavePlanSchema } from "../../features/profiles/profile-copy.ts";
 import { booleanFlag, optionalFlag, optionalStringFlag } from "./flag-utils.ts";
 import { namespaceFrom, projectFlag, userFlag } from "./target-selector.ts";
 
@@ -140,12 +135,11 @@ const explicitTargetFlags = {
 
 const profileArgument = Argument.String("profile");
 
-/** The row `profile save`, `profile adopt` and `profile export` share. */
+/** The row `profile save` and `profile export` share. */
 const copyRow: HelpRow = {
   group: "select-and-deliver",
-  usage: "profile save|adopt|export",
-  summary:
-    "copy daily membership to a profile or profile members to ordinary intent; --apply confirms",
+  usage: "profile save|export",
+  summary: "copy daily membership to a profile, or a profile to a bundle; --apply confirms",
 };
 
 /** The row `profile apply` and `profile apply-bundle` share. */
@@ -219,37 +213,6 @@ export const profileSave = defineCommand({
     examples: [
       { command: "tack profile save /path/to/source ci --project demo" },
       { command: "tack profile save /path/to/source toolbox --input user --apply" },
-    ],
-  },
-});
-
-/** `tack profile adopt`: preview copying a profile into ordinary picks and docs attachments. */
-export const profileAdopt = defineCommand({
-  tag: "profile-adopt",
-  owner: "core",
-  group: profileGroup,
-  grammar: {
-    reference: profileArgument,
-    projectName: projectFlag,
-    user: userFlag,
-    ...previewApply,
-  },
-  decode: ({ projectName, user, ...request }) =>
-    namespaceFrom({ projectName, user }, true).pipe(
-      Effect.map((namespace) => ({ ...request, namespace })),
-    ),
-  // It writes only intent, yet keeps its preview: the copy is reviewed before any pick is written.
-  operands: { profile: "free" },
-  writes: "files",
-  userTarget: "selected",
-  payloads: { plan: ProfileAdoptPlanSchema, applied: ProfileAdoptedSchema },
-  help: {
-    row: copyRow,
-    description:
-      "Copy a registered profile into ordinary positive picks and project attachments. Preview only by default; --apply writes choices without sync. Unrelated picks and organic defaults remain. Fixed contexts refuse.",
-    examples: [
-      { command: "tack profile adopt tools:ci --project demo" },
-      { command: "tack profile adopt tools:toolbox --user --apply" },
     ],
   },
 });

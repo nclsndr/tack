@@ -1,10 +1,5 @@
-import { type ExtensionId, extensionIds, profileParts } from "@tackup/definitions";
-import {
-  heldMembers,
-  membersByOwner,
-  projectOnlyParts,
-} from "../../domain/profiles/profile-parts.ts";
-import { slotProjectOf } from "../extensions/slot-input.ts";
+import { extensionIds, profileParts } from "@tackup/definitions";
+import { heldMembers, membersByOwner } from "../../domain/profiles/profile-parts.ts";
 import { Yaml } from "../../domain/runtime-neutral.ts";
 import {
   builtinProfileOmissionNote,
@@ -12,13 +7,7 @@ import {
 } from "../../domain/profiles/profile-policy.ts";
 import { profileDeliveryCollisions } from "../../domain/profiles/inventory-collisions.ts";
 import { Effect, FileSystem, Path, Schema } from "effect";
-import type { ResourceKind } from "../../domain/resources/kinds.ts";
-import {
-  NamespaceSchema,
-  choiceNamespaceIdentity,
-  type Namespace,
-  type Choice,
-} from "../../domain/choices/choice-schema.ts";
+import { type Namespace, type Choice } from "../../domain/choices/choice-schema.ts";
 import {
   resolutionIsUnresolved,
   selectedDependencyAddresses,
@@ -34,32 +23,19 @@ import { portableProfile } from "../../domain/profiles/portable-profile.ts";
 import { declareProfileText } from "../../domain/profiles/profile-declaration-text.ts";
 import {
   ResourceAddressSchema,
-  SelectableAddressSchema,
-  isSelectableAddress,
   resourceAddressIdentity,
   type ResourceAddress,
-  type SelectableAddress,
 } from "../../domain/sources/catalog-schema.ts";
-import { allChoices, withProjectSlice } from "../../domain/state/state-intent.ts";
-import { withChoice, requireChoiceNamespace } from "../choices/choice.ts";
 import { profileContext } from "./profile-check.ts";
 import { readProfileFile } from "../sources/profile-files.ts";
 import { profileDeclarations } from "../sources/profile-declarations.ts";
 import { saveProfile } from "./profile-save.ts";
-import { readRegisteredProfile } from "./profile-reference.ts";
-import {
-  makeCommandSnapshot,
-  readInvocationSnapshot,
-  writerInvocationSnapshot,
-  type CommandSnapshot,
-} from "../snapshot/command-snapshot.ts";
-import { planSync } from "../reconciliation/sync-command.ts";
-import { withStateCheckpointWriter, type StateOptions } from "../../services/state-store.ts";
+import { readInvocationSnapshot, type CommandSnapshot } from "../snapshot/command-snapshot.ts";
+import { type StateOptions } from "../../services/state-store.ts";
 import {
   ProfilePlanFindingSchema,
   type ProfilePlanFinding,
 } from "../../domain/profiles/profile-schema.ts";
-import type { State } from "../../domain/state/state-schema.ts";
 import { readDeclarationText } from "../sources/declaration-file.ts";
 import { sourceFileFailure } from "../sources/source.ts";
 
@@ -97,27 +73,8 @@ export const ProfileSavePlanSchema = Schema.Struct({
 });
 type ProfileSavePlan = typeof ProfileSavePlanSchema.Type;
 
-/**
- * The `profile adopt` plan payload: the choices it includes and docs it attaches in the daily
- * selection, the ordinary blockers that remain, and why it refuses.
- */
-export const ProfileAdoptPlanSchema = Schema.Struct({
-  kind: Schema.Literal("profile-adopt"),
-  reference: Schema.String,
-  namespace: NamespaceSchema,
-  includes: Schema.Array(SelectableAddressSchema),
-  attachments: Schema.Array(ResourceAddressSchema),
-  notes: Schema.Array(Schema.String),
-  blockers: Schema.Array(Schema.String),
-  findings: Schema.Array(ProfilePlanFindingSchema),
-});
-type ProfileAdoptPlan = typeof ProfileAdoptPlanSchema.Type;
-
 /** The `profile save` application payload: the profile file was written. */
 export const ProfileSavedSchema = Schema.Struct({ saved: Schema.Literal(true) });
-
-/** The `profile adopt` application payload: the selection now holds the profile's content. */
-export const ProfileAdoptedSchema = Schema.Struct({ adopted: Schema.Literal(true) });
 
 /**
  * Each identity that keeps a selection from copying whole, with why: a pick of a resource no source
@@ -144,6 +101,14 @@ const unresolvedIdentities = (
     ),
   ]),
 ];
+
+/** The members of extension kinds the layers of a project bring it. */
+const layeredMembers = (layers: ReadonlyArray<ResolvedProfileLayer>, namespace: Namespace) =>
+  namespace._tag === "user"
+    ? []
+    : membersByOwner(layersIn(layers, namespace).flatMap(({ members }) => members)).flatMap(
+        ({ id, members }) => (profileParts[id].members === undefined ? [] : members),
+      );
 
 /** Resolves independent input levels, folding exact identities while retaining every origin. */
 export const collectProfileInput = Effect.fnUntraced(function* (
@@ -345,181 +310,3 @@ export const runProfileSaveSelection = Effect.fn("profiles.runProfileSaveSelecti
       ),
     ),
 );
-
-export type ProfileAdoptRequest = {
-  readonly reference: string;
-  readonly namespace: Namespace;
-  readonly apply: boolean;
-  readonly cwd: string;
-};
-
-/** The members of extension kinds the layers of a project bring it. */
-const layeredMembers = (layers: ReadonlyArray<ResolvedProfileLayer>, namespace: Namespace) =>
-  namespace._tag === "user"
-    ? []
-    : membersByOwner(layersIn(layers, namespace).flatMap(({ members }) => members)).flatMap(
-        ({ id, members }) => (profileParts[id].members === undefined ? [] : members),
-      );
-
-/** What adoption says about a kind it copies without a managed link; nothing for linked kinds. */
-const adoptionNotes: Readonly<Record<ResourceKind, ((name: string) => string) | undefined>> = {
-  skill: undefined,
-  command: undefined,
-  context: (name) => `Context ${name}: ordinary selection role; no adapter link.`,
-  script: profileParts.scripts.adoption,
-  docs: profileParts.docs.adoption,
-};
-
-/** The state with members merged into one extension's slice of a project, whether it is on or off. */
-// oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- The parameter ties a part to its own slice.
-const withMergedPart = <Id extends ExtensionId>(
-  state: State,
-  projectName: string,
-  id: Id,
-  members: ReadonlyArray<ResourceAddress>,
-): State => {
-  const { merged } = profileParts[id];
-  return merged === undefined
-    ? state
-    : state.data.projects
-        .filter(({ name }) => name === projectName)
-        .reduce(
-          (latest, project) =>
-            withProjectSlice(
-              latest,
-              projectName,
-              id,
-              merged(
-                slotProjectOf(state, [], id, project),
-                members.map(({ name, sourceRegistrationId }) => ({ name, sourceRegistrationId })),
-              ),
-            ),
-          state,
-        );
-};
-
-const planAdoption = Effect.fnUntraced(function* (
-  options: StateOptions,
-  request: ProfileAdoptRequest,
-  snapshot: CommandSnapshot,
-) {
-  const findings: ProfilePlanFinding[] = [];
-  const base = {
-    kind: ProfileAdoptPlanSchema.fields.kind.literal,
-    reference: request.reference,
-    namespace: request.namespace,
-    includes: [] as ReadonlyArray<SelectableAddress>,
-    attachments: [] as ReadonlyArray<ResourceAddress>,
-    notes: [] as ReadonlyArray<string>,
-    blockers: [] as ReadonlyArray<string>,
-  };
-  yield* requireChoiceNamespace(snapshot.state, request.namespace);
-  if (profileApplicationFor(snapshot.state, request.namespace) !== undefined)
-    return {
-      state: snapshot.state,
-      plan: {
-        ...base,
-        findings: [
-          {
-            code: "profile-fixed-context",
-            message:
-              "This context has a fixed application. Choose a separate daily-selection context; adoption cannot write ignored ordinary choices.",
-          },
-        ],
-      } satisfies ProfileAdoptPlan,
-    };
-  const loaded = yield* readRegisteredProfile(snapshot, request.reference);
-  findings.push(...loaded.findings);
-  if (loaded.resolved === undefined || findings.length > 0)
-    return { state: snapshot.state, plan: { ...base, findings } satisfies ProfileAdoptPlan };
-  const { inventory } = loaded.resolved;
-  const addresses = [
-    ...new Map(
-      [...inventory.direct, ...inventory.required].map((address) => [
-        resourceAddressIdentity(address),
-        address,
-      ]),
-    ).values(),
-  ];
-  const includes = addresses.filter(isSelectableAddress);
-  const owned = membersByOwner(addresses).filter(({ members }) => members.length > 0);
-  const attachments = owned.flatMap(({ id, members }) =>
-    profileParts[id].merged === undefined ? [] : members,
-  );
-  if (request.namespace._tag === "user")
-    findings.push(
-      ...projectOnlyParts(addresses).map(({ code, message }) => ({ code, message: message.adopt })),
-    );
-  const copied = new Set(includes.map(resourceAddressIdentity));
-  const namespaceKey = choiceNamespaceIdentity(request.namespace);
-  const choices = allChoices(snapshot.state).filter(
-    (choice) =>
-      choiceNamespaceIdentity(choice.namespace) !== namespaceKey ||
-      copied.has(resourceAddressIdentity(choice.address)) === false,
-  );
-  let state: State = withChoice(snapshot.state, request.namespace, [
-    ...choices,
-    ...includes.map((address) => ({
-      namespace: request.namespace,
-      address,
-      decision: "include" as const,
-    })),
-  ]);
-  if (request.namespace._tag === "project") {
-    const projectName = request.namespace.projectName;
-    state = owned.reduce(
-      (latest, { id, members }) => withMergedPart(latest, projectName, id, members),
-      state,
-    );
-  }
-  const sync = yield* planSync(
-    options,
-    {
-      apply: false,
-      cwd: request.cwd,
-      includeOptional: false,
-      selector: request.namespace,
-    },
-    yield* makeCommandSnapshot(state, snapshot),
-  );
-  const blockers = [
-    ...(sync.resources?.causes ?? []).map((cause) => cause.code),
-    ...sync.mounts.flatMap((plan) => plan.issues.map((issue) => issue.code)),
-  ];
-  const notes = [
-    ...inventory.findings
-      .filter((finding) => finding.severity === "warning")
-      .map((finding) => finding.message),
-    "Copies ordinary positive choices and applicable docs attachments only. Unrelated picks remain; normal defaults and future edits still apply. No links are delivered.",
-    ...addresses.flatMap((address) => {
-      const note = adoptionNotes[address.kind];
-      return note === undefined ? [] : [note(address.name)];
-    }),
-  ];
-  return {
-    state,
-    plan: { ...base, includes, attachments, notes, blockers, findings } satisfies ProfileAdoptPlan,
-  };
-});
-
-/** Copies profile content into ordinary intent once; never applies exact inventory or syncs. */
-export const runProfileAdopt = Effect.fn("profiles.runProfileAdopt")(function* (
-  options: StateOptions,
-  request: ProfileAdoptRequest,
-) {
-  const preview = yield* planAdoption(options, request, yield* readInvocationSnapshot(options));
-  if (request.apply === false || preview.plan.findings.length > 0)
-    return { plan: preview.plan, adopted: false };
-  return yield* withStateCheckpointWriter(options, (writer) =>
-    Effect.gen(function* () {
-      const current = yield* planAdoption(
-        options,
-        request,
-        yield* writerInvocationSnapshot(writer.current()),
-      );
-      if (current.plan.findings.length > 0) return { plan: current.plan, adopted: false };
-      yield* writer.checkpoint(() => Effect.succeed({ state: current.state, value: undefined }));
-      return { plan: current.plan, adopted: true };
-    }),
-  );
-});

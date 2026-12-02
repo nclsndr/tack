@@ -634,7 +634,7 @@ A declared profile that the operator enabled for one namespace: one project, or 
 members join that namespace's selection at every sync, above the activation defaults and below the
 operator's choices. The profile file stays the source's, and disabling the layer removes only its
 record. `tack profile enable` and `tack profile disable` change it.
-_Avoid_: adopted profile, applied profile (the fixed mode), subscription
+_Avoid_: applied profile (the fixed mode), subscription
 
 **Own selection**:
 What a namespace selects without profile layers: its choices and its activation defaults. Disabling
@@ -646,8 +646,8 @@ Local, exact membership intent for one completely authorized project or isolated
 keeps its direct and required identities across incomplete delivery. Sync does not follow later
 defaults, manifest edits or a changed closure, and ordinary daily selection stays independent of
 it. It is one-way: it ends with its project, its declaring source or the state. A profile layer is
-the live way to use a profile day to day. Saving and adoption are explicit, one-time membership
-copies.
+the live way to use a profile day to day. Saving a selection as a profile is an explicit, one-time
+membership copy.
 _Avoid_: subscription, profile sync, choice, layer
 
 **Profile bundle**:

@@ -3,7 +3,7 @@ import type { DocsProjectSlice } from "./docs-slice.ts";
 import type { SourceResource } from "./slots.ts";
 
 /** Whether two references name one resource of one source. */
-export const sameResource = (left: SourceResource, right: SourceResource) =>
+const sameResource = (left: SourceResource, right: SourceResource) =>
   left.sourceRegistrationId === right.sourceRegistrationId && left.name === right.name;
 
 /**

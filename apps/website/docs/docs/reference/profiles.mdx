@@ -1,6 +1,6 @@
 ---
 title: Profiles and bundles
-description: The profile file format, how a profile is turned on as a layer, applied as a fixed set, saved and adopted, what a bundle holds and needs, and the limits and checks a bundle goes through.
+description: The profile file format, how a profile is turned on as a layer, applied as a fixed set and saved, what a bundle holds and needs, and the limits and checks a bundle goes through.
 ---
 
 # Profiles and bundles
@@ -28,13 +28,13 @@ saved, discarded or cancelled before you change destinations.
 
 Built-in skills are always delivered and locked. Saved selections leave them out and say so in the
 preview. A hand-written profile may still name them: `tack check` warns with
-`profile-builtin-omitted`, and adopt and apply skip those members with a note. A resource with the
+`profile-builtin-omitted`, and apply skips those members with a note. A resource with the
 same name in another source stays an ordinary member.
 
 ## List the declared profiles
 
 `tack profile`, or `tack profile list`, lists the profiles that registered sources declare, with the
-`SOURCE:PROFILE` reference that enable, apply, adopt and export take, the profile file, and the user
+`SOURCE:PROFILE` reference that enable, apply and export take, the profile file, and the user
 or projects it is enabled for or applied to. It reads only the `profiles` key of each `tack.yaml` and writes nothing. A
 broken declaration is reported as a warning and the run is partial; `tack check` validates the
 profile files. A source whose name another source shares has no reference until the names differ.
@@ -121,7 +121,7 @@ with `tack state reset`. Register the project again to select resources by defau
 keep your own selection and turn a set on and off, [enable the
 profile](#enable-and-disable-a-profile) instead.
 
-## Save and adopt
+## Save
 
 `tack profile save SOURCE_PATH NAME --project PROJECT` copies daily choices into a profile: by
 default the user's and one project's, enabled profiles included, or only one with `--input user` or `--input project`. The
@@ -130,11 +130,9 @@ preview shows where each member comes from and the changes to the profile file a
 save input in the destination chooser, adjust the members, choose the source and name, then review
 the change.
 
-`tack profile adopt SOURCE:PROFILE --project PROJECT`, or `--user`, previews a one-time copy into
-ordinary include picks and project docs attachments. `--apply` writes the intent without syncing,
-keeps unrelated picks and the writing default, and reports what still blocks. Docs for the user and
-fixed projects are refused. Scripts stay run by reference. Saving and adopting create no
-subscription: later changes on either side leave the other side unchanged.
+Saving creates no subscription: later picks leave the profile unchanged. An earlier Tack could also
+copy a profile's members into picks. Those picks stay yours; after you enable the profile, remove
+each one that it should own with `tack pick remove`.
 
 ## Bundles
 

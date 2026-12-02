@@ -1,8 +1,8 @@
 # Copy workflows
 
-Saving, enabling, adopting and applying have different effects. Enable turns a live layer on for one project or the user, and disable turns it off; picks never change. Save writes a source profile/declaration. Adopt writes ordinary includes once. Apply retains exact inventory for a complete dedicated target. None of these operations executes resource content.
+Saving, enabling and applying have different effects. Enable turns a live layer on for one project or the user, and disable turns it off; picks never change. Save writes a source profile/declaration. Apply retains exact inventory for a complete dedicated target. None of these operations executes resource content.
 
-Built-in release-owned skills are always delivered and locked. Selection copies omit them and say so in preview. A hand-written profile may still name them: check warns with `profile-builtin-omitted`, while adopt/apply skip those members with a note. They do not become picks or fixed inventory. Ordinary resources with the same name in another source remain normal members.
+Built-in release-owned skills are always delivered and locked. Selection copies omit them and say so in preview. A hand-written profile may still name them: check warns with `profile-builtin-omitted`, while apply skips those members with a note. They do not become fixed inventory. Ordinary resources with the same name in another source remain normal members.
 
 ## CI agent for one repository
 
@@ -41,17 +41,6 @@ tack sync --project demo
 tack sync --project demo --apply
 ```
 
-The profile's members join the project's selection at every sync, as the file lists them then, so a `git pull` in the source reaches the next sync preview. A teammate's own excludes and includes win. `tack profile disable tools:ci-review --project demo`, then a sync, returns to exactly their own selection. Enable lists the includes that equal a member, as after an earlier adoption: `tack pick remove` each one the profile should own. Excludes an adoption turned into includes cannot be recovered.
+The profile's members join the project's selection at every sync, as the file lists them then, so a `git pull` in the source reaches the next sync preview. A teammate's own excludes and includes win. `tack profile disable tools:ci-review --project demo`, then a sync, returns to exactly their own selection. Enable lists the includes that equal a member: `tack pick remove` each one the profile should own. An earlier Tack could copy a profile into picks: it left such includes, and the excludes it turned into includes cannot be recovered.
 
-## Share a team setup and adopt it for daily work
-
-Choose project-only to avoid personal user picks, or deliberately retain the combined input after reviewing origins. Save into the chosen source. A teammate with those sources already registered can preview ordinary adoption:
-
-```sh
-tack profile adopt tools:ci-review --project demo
-tack profile adopt tools:ci-review --project demo --apply
-```
-
-Adoption changes copied exclusions to positive includes and preserves unrelated picks. It does not sync or promise exact physical delivery; the preview names remaining ordinary blockers. Context keeps its ordinary selection role.
-
-Profile edits after adoption leave those picks unchanged. Daily picks and future defaults can continue evolving without changing the source profile. A fixed application context refuses adoption before writing choices that fixed sync would ignore; choose a separate daily context.
+To share a setup this way, save it project-only to leave personal user picks out, or keep the combined input after reviewing origins. The teammate registers the same sources, then enables the profile. A fixed context refuses enabling: choose a daily context.

@@ -187,13 +187,6 @@ it.layer(LiveTestLayer)("an extension a source needs while it is off", (test) =>
       expect(applied).toContain("extension-needed");
       expect(applied).toContain("unused while the docs extension is off");
 
-      for (const apply of [[], ["--apply"]]) {
-        const adopted = yield* tack(["profile", "adopt", "team:ci", "--project", "app", ...apply]);
-        expect(needsOf(adopted)).toEqual([{ ...need, severity: "warning" }]);
-      }
-      const adoption = yield* text(["profile", "adopt", "team:ci", "--project", "app"], "state");
-      expect(adoption).toContain("extension-needed");
-
       const enabling = yield* tack(["profile", "enable", "team:ci", "--project", "app"]);
       expect(needsOf(enabling)).toEqual([{ ...need, severity: "warning" }]);
       const enabled = yield* text(["profile", "enable", "team:ci", "--project", "app"], "state");

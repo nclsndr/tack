@@ -17,7 +17,6 @@ import { readState } from "../src/services/state-store.ts";
 import {
   collectProfileInput,
   runProfileSaveSelection,
-  runProfileAdopt,
 } from "../src/features/profiles/profile-copy.ts";
 import { runProfileApply } from "../src/features/profiles/profile-apply.ts";
 import { readInvocationSnapshot } from "../src/features/snapshot/command-snapshot.ts";
@@ -149,50 +148,6 @@ it.layer(LiveTestLayer)("independent profile copies", (test) => {
         expect(checked.findings[0]?.code).toBe("profile-source-unregistered");
       }),
   );
-  test.effect("explains mixed-kind adoption, refuses user docs and keeps scripts inert", () =>
-    Effect.gen(function* () {
-      const { options, request, run, write, sourceId, project } = yield* profileFixture;
-      yield* write(
-        "source/tack.yaml",
-        "version: 1\nname: tools\ncontext: [{path: context.md}]\ndocs: [{name: handbook, path: docs}]\nscripts: [{name: deploy, path: deploy.ts, description: Deploy}]\nprofiles: [{name: ci, path: ci.yaml}]\n",
-      );
-      yield* write("source/context.md", "Context");
-      yield* write("source/docs/intro.md", "# Intro");
-      yield* write("source/deploy.ts", "throw new Error('never execute');");
-      yield* write(
-        "source/ci.yaml",
-        "version: 1\nname: ci\nmembers: [{kind: context, name: context.md}, {kind: docs, name: handbook}, {kind: script, name: deploy}]\n",
-      );
-      const user = yield* run(
-        runProfileAdopt(options, {
-          reference: "tools:ci",
-          namespace: { _tag: "user" },
-          apply: true,
-          cwd: project,
-        }),
-      );
-      expect(user.adopted).toBe(false);
-      expect(user.plan.findings[0]?.code).toBe("profile-docs-require-project");
-      const adopted = yield* run(
-        runProfileAdopt(options, {
-          reference: "tools:ci",
-          namespace: request.namespace,
-          apply: true,
-          cwd: project,
-        }),
-      );
-      expect(adopted.adopted).toBe(true);
-      expect(adopted.plan.notes.join(" ")).toContain("explicit run only");
-      expect(adopted.plan.notes.join(" ")).toContain("ordinary selection role");
-      const state = yield* readState(options);
-      expect(state.data.projects[0]?.extensions?.docs?.attachments).toEqual([
-        { name: "handbook", sourceRegistrationId: sourceId },
-      ]);
-      expect(state.data.projects[0]?.choices?.map((choice) => choice.address.kind)).toEqual([
-        "context",
-      ]);
-    }),
-  );
   test.effect("keeps the full browse save flow in-window and cancellation writes nothing", () =>
     Effect.gen(function* () {
       const { options, project, fs, path, source } = yield* profileFixture;
@@ -283,8 +238,7 @@ it.layer(LiveTestLayer)("independent profile copies", (test) => {
     "refuses incomplete inputs and collisions without hidden winners, and reports remaining ordinary blockers",
     () =>
       Effect.gen(function* () {
-        const { options, request, run, sourceId, project, root, write, path } =
-          yield* profileFixture;
+        const { options, sourceId, root, write, path } = yield* profileFixture;
         const empty = yield* collectProfileInput(yield* readInvocationSnapshot(options), {
           user: false,
         });
@@ -327,20 +281,6 @@ it.layer(LiveTestLayer)("independent profile copies", (test) => {
         expect(unresolved?.message).toContain(
           "user has missing or blocked identities: command ghost (missing), skill phantom (excluded but missing), skill review needs skill style (excluded).",
         );
-        yield* mutateStateFixture(options, (state) => ({
-          ...state,
-          data: { ...state.data, userChoices: state.data.userChoices.slice(0, 1) },
-        }));
-        const adopted = yield* run(
-          runProfileAdopt(options, {
-            reference: "tools:ci",
-            namespace: { _tag: "user" },
-            apply: true,
-            cwd: project,
-          }),
-        );
-        expect(adopted.adopted).toBe(true);
-        expect(adopted.plan.blockers.length).toBeGreaterThan(0);
         yield* write("other/tack.yaml", "version: 1\nname: other\nskills: [{path: skills}]\n");
         yield* write(
           "other/skills/notes/SKILL.md",
@@ -355,16 +295,6 @@ it.layer(LiveTestLayer)("independent profile copies", (test) => {
           2,
         );
         expect(collision.findings[0]?.code).toBe("profile-copy-collision");
-        expect(
-          (yield* run(
-            runProfileAdopt(options, {
-              reference: "missing:ci",
-              namespace: request.namespace,
-              apply: true,
-              cwd: project,
-            }),
-          )).adopted,
-        ).toBe(false);
       }),
   );
   test.effect(
@@ -502,89 +432,6 @@ it.layer(LiveTestLayer)("independent profile copies", (test) => {
         expect(edited.plan.added.map((address) => address.name)).toContain("later");
         expect(edited.saved).toBe(false);
       }),
-  );
-  test.effect(
-    "adopts positive daily picks, preserves unrelated intent and never subscribes or delivers",
-    () =>
-      Effect.gen(function* () {
-        const { options, request, run, sourceId, source, fs, path, project, write } =
-          yield* profileFixture;
-        yield* mutateStateFixture(options, (state) => ({
-          ...state,
-          data: {
-            ...state.data,
-            projects: state.data.projects.map((p) => ({
-              ...p,
-              choices: [
-                {
-                  address: { kind: "skill", name: "review", sourceRegistrationId: sourceId },
-                  decision: "exclude",
-                },
-                {
-                  address: { kind: "skill", name: "notes", sourceRegistrationId: sourceId },
-                  decision: "include",
-                },
-              ],
-            })),
-          },
-        }));
-        const before = yield* readState(options);
-        const preview = yield* run(
-          runProfileAdopt(options, {
-            reference: "tools:ci",
-            namespace: request.namespace,
-            apply: false,
-            cwd: project,
-          }),
-        );
-        expect(preview.plan.includes.map((address) => address.name).sort()).toEqual([
-          "review",
-          "style",
-        ]);
-        expect(yield* readState(options)).toEqual(before);
-        expect(
-          (yield* run(
-            runProfileAdopt(options, {
-              reference: "tools:ci",
-              namespace: request.namespace,
-              apply: true,
-              cwd: project,
-            }),
-          )).adopted,
-        ).toBe(true);
-        const choices = (yield* readState(options)).data.projects[0]?.choices;
-        expect(choices).toEqual(
-          expect.arrayContaining([
-            expect.objectContaining({
-              decision: "include",
-              address: expect.objectContaining({ name: "review" }),
-            }),
-            expect.objectContaining({ address: expect.objectContaining({ name: "notes" }) }),
-          ]),
-        );
-        expect(yield* fs.exists(path.join(project, ".agents"))).toBe(false);
-        const profile = yield* fs.readFileString(path.join(source, "ci.yaml"));
-        yield* write("source/ci.yaml", "version: 1\nname: ci\nmembers: []\n");
-        expect((yield* readState(options)).data.projects[0]?.choices).toEqual(choices);
-        expect(profile).toContain("review");
-      }),
-  );
-  test.effect("refuses adoption into a fixed context before writing ignored picks", () =>
-    Effect.gen(function* () {
-      const { options, request, run, project } = yield* profileFixture;
-      yield* run(runProfileApply(options, request));
-      const before = yield* readState(options);
-      const result = yield* run(
-        runProfileAdopt(options, {
-          reference: "tools:ci",
-          namespace: request.namespace,
-          apply: true,
-          cwd: project,
-        }),
-      );
-      expect(result.plan.findings[0]?.code).toBe("profile-fixed-context");
-      expect(yield* readState(options)).toEqual(before);
-    }),
   );
   test.effect(
     "adjusts an actual copy: adds and removes members, reintroduces required dependencies and narrows cross-level collisions",

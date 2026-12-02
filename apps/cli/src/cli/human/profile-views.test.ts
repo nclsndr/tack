@@ -645,50 +645,6 @@ describe("profile enable and disable view", () => {
   });
 });
 
-describe("profile adopt view", () => {
-  const adoptPlan = {
-    kind: "profile-adopt",
-    reference: "personal-brain:daily",
-    namespace: { _tag: "project", projectName: "demo" },
-    includes: [skill("review")],
-    attachments: [command("ship")],
-    notes: ["Docs stay attached."],
-    blockers: ["dependency-blocked"],
-    findings: [{ code: "profile-opt-in", message: "review is opt-in." }],
-  };
-
-  it("previews what the daily selection would include and attach, and what still blocks it", () => {
-    expect(
-      renderDedicated(envelopeOf({ command: "profile adopt", plan: adoptPlan }), labelled),
-    ).toBe(
-      [
-        "tack profile adopt · ✓ success",
-        "",
-        "Copy profile personal-brain:daily → daily selection · preview",
-        "",
-        "include skill review",
-        "attach command ship",
-        "",
-        "Docs stay attached.",
-        "",
-        "Remaining ordinary blocker: dependency-blocked",
-        "",
-        "profile-opt-in: review is opt-in.",
-        "",
-      ].join("\n"),
-    );
-  });
-
-  it("says adopted once applied", () => {
-    expect(
-      renderDedicated(
-        envelopeOf({ command: "profile adopt", plan: adoptPlan, applied: { done: true } }),
-        plainStyle,
-      ),
-    ).toContain("Copy profile personal-brain:daily → daily selection · adopted\n");
-  });
-});
-
 const manifest = {
   version: 1,
   identity: digest("a"),
@@ -813,7 +769,6 @@ describe("profile views", () => {
       "profile apply",
       "profile apply-bundle",
       "profile save",
-      "profile adopt",
       "profile export",
       "profile inspect-bundle",
     ];
