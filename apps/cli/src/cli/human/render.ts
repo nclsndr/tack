@@ -1,16 +1,12 @@
-import { renderBundleExport, renderBundleInspection } from "./profile-bundle.ts";
-import { renderProfileSave, renderProfileAdopt } from "./profile-copy.ts";
 import { Option, Schema } from "effect";
 import { commandTagOf, type Invocation } from "../commands/index.ts";
 import type { DeclaredTag } from "../commands/model.ts";
 import { payloadSchemasOf, payloadSlots } from "../commands/declarations.ts";
 import type { PublicEnvelope } from "../envelope/public-outcome.ts";
-import { renderProfileApply } from "./profile.ts";
 import { renderHelp } from "./help.ts";
 import { renderInit } from "./init.ts";
 import { renderSync } from "./sync.ts";
 import { renderVersion } from "./version.ts";
-import { listViews } from "./inspection-lists.ts";
 import type { Style } from "./style.ts";
 import type { HumanView, HumanViewRegistry, Payloads } from "./human-view.ts";
 import { diagnosticLines, headerLines, sections, withoutPayload } from "./view.ts";
@@ -23,14 +19,7 @@ type InvocationTag = Invocation["_tag"];
  * declares its own view, and the routes join both into the registry the host renders with.
  */
 export const humanViews = {
-  ...listViews,
   explore: renderExplore,
-  "profile-apply": renderProfileApply,
-  "profile-apply-bundle": renderProfileApply,
-  "profile-export": renderBundleExport,
-  "profile-inspect-bundle": renderBundleInspection,
-  "profile-save": renderProfileSave,
-  "profile-adopt": renderProfileAdopt,
   help: renderHelp,
   init: renderInit,
   sync: renderSync,

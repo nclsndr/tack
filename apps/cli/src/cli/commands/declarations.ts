@@ -2,23 +2,6 @@ import { type AnyCommandSpec, modeOf, type MutationMode } from "@tackup/definiti
 import { Schema } from "effect";
 import { SyncApplicationSchema, SyncPlanSchema } from "../../domain/reconciliation/sync-schema.ts";
 import { InitApplicationSchema, InitPlanSchema } from "../../domain/setup/machine-init-schema.ts";
-import { BundleApplyPlanSchema } from "../../features/profiles/bundle-apply.ts";
-import {
-  BundleExportedSchema,
-  BundleExportPlanSchema,
-} from "../../features/profiles/bundle-export.ts";
-import { BundleInspectionPayloadSchema } from "../../features/profiles/bundle-read.ts";
-import { ProfileListPayloadSchema } from "../../features/profiles/profile-list.ts";
-import {
-  ProfileApplyPlanSchema,
-  ProfileDeliveryApplicationSchema,
-} from "../../features/profiles/profile-apply.ts";
-import {
-  ProfileAdoptedSchema,
-  ProfileAdoptPlanSchema,
-  ProfileSavedSchema,
-  ProfileSavePlanSchema,
-} from "../../features/profiles/profile-copy.ts";
 import { VersionReportSchema } from "../../version.ts";
 import { ExploreSessionSchema, HelpPayloadSchema } from "./command-payloads.ts";
 import { type CoreSpec, coreSpecs } from "./core-specs.ts";
@@ -61,24 +44,15 @@ export type PayloadSchemas<S extends PayloadSchema = PayloadSchema> = {
  * The public contract of one command: how it changes state and the schema of each payload slot. A
  * stable command's payloads are part of the stable `--json` contract, so each of its schemas names
  * a stable kind. The path is declared only where the tag's words do not spell it (see
- * `commandPathOf`). A built command's mode comes from its write reach; a declared command names it
- * only where {@link modeOfDeclaration} would not read it from the slots.
+ * `commandPathOf`). A built command's mode comes from its write reach; a declared command names it.
  */
 export type CommandDeclaration = {
   readonly path?: readonly [string, ...Array<string>];
-  readonly mode?: MutationMode;
+  readonly mode: MutationMode;
 } & (
   | ({ readonly stable?: false } & PayloadSchemas)
   | ({ readonly stable: true } & PayloadSchemas<StablePayloadSchema>)
 );
-
-/**
- * How a command changes state: its declared mode, or else read from its slots. A plan is previewed
- * and applied with `--apply`, and a result alone is read-only. A command that writes at once names
- * its mode, as `init` does; every other one is built from a spec, whose write reach decides it.
- */
-export const modeOfDeclaration = (declaration: CommandDeclaration): MutationMode =>
-  declaration.mode ?? (declaration.plan === undefined ? "read-only" : "preview-apply");
 
 /**
  * The declaration a spec gives its command: the mode its write reach decides, its payload schemas,
@@ -112,21 +86,12 @@ const declaredDeclarations = {
   explore: { mode: "conditional", result: ExploreSessionSchema },
   // It writes at once and reports what it planned beside what it applied.
   init: { mode: "immediate", stable: true, plan: InitPlanSchema, applied: InitApplicationSchema },
-  "profile-adopt": { plan: ProfileAdoptPlanSchema, applied: ProfileAdoptedSchema },
-  "profile-apply": { plan: ProfileApplyPlanSchema, applied: ProfileDeliveryApplicationSchema },
-  "profile-apply-bundle": {
-    path: ["profile", "apply-bundle"],
-    plan: BundleApplyPlanSchema,
-    applied: ProfileDeliveryApplicationSchema,
+  sync: {
+    mode: "preview-apply",
+    stable: true,
+    plan: SyncPlanSchema,
+    applied: SyncApplicationSchema,
   },
-  "profile-export": { plan: BundleExportPlanSchema, applied: BundleExportedSchema },
-  "profile-inspect-bundle": {
-    path: ["profile", "inspect-bundle"],
-    result: BundleInspectionPayloadSchema,
-  },
-  "profile-list": { result: ProfileListPayloadSchema },
-  "profile-save": { plan: ProfileSavePlanSchema, applied: ProfileSavedSchema },
-  sync: { stable: true, plan: SyncPlanSchema, applied: SyncApplicationSchema },
   // `--apply` publishes the plan it wrote as `applied`, so both slots hold the same plan.
 } as const satisfies Record<Exclude<DeclaredTag, FlagRequestTag>, CommandDeclaration>;
 

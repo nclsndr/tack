@@ -4,7 +4,6 @@ import { cell, paragraph, table } from "./text.ts";
 import { addressText, factRows, headingLines, namespaceText, plural } from "./view.ts";
 import { entryLines, indented, resultView } from "./inspection-support.ts";
 import { commandLine } from "../envelope/command-line.ts";
-import type { HumanViewRegistry } from "./human-view.ts";
 
 const namespaceTitle = (namespace: Choice["namespace"]) =>
   namespace._tag === "project" ? `Project ${namespace.projectName}` : "User";
@@ -83,7 +82,8 @@ export const adapterListView = resultView<"adapter-list">(
   },
 );
 
-const profileListView = resultView<"profile-list">(({ profiles }, _envelope, style) => {
+/** `tack profile`: the declared profiles, by reference, with their file and where they apply. */
+export const profileListView = resultView<"profile-list">(({ profiles }, _envelope, style) => {
   const [first] = profiles;
   return {
     scope: plural(profiles.length, "profile"),
@@ -122,8 +122,3 @@ const profileListView = resultView<"profile-list">(({ profiles }, _envelope, sty
         : [commandLine("check", `${first.source.path}/${first.path}`)],
   };
 });
-
-/** The profile list view. */
-export const listViews = {
-  "profile-list": profileListView,
-} satisfies HumanViewRegistry;

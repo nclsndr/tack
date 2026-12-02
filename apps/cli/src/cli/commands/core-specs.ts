@@ -19,6 +19,15 @@ import { pickExclude, pickInclude, pickList, pickRemove } from "./pick.ts";
 import { projectAdd, projectList, projectRefresh, projectRemove } from "./projects.ts";
 import { sourceAdd, sourceList, sourceRelocate, sourceRemove } from "./sources.ts";
 import { stateClean, stateInit, stateReset } from "./state.ts";
+import {
+  profileAdopt,
+  profileApply,
+  profileApplyBundle,
+  profileExport,
+  profileInspectBundle,
+  profileList,
+  profileSave,
+} from "./profiles.ts";
 import { status } from "./status.ts";
 import { upgrade, upgradeStatus } from "./upgrade.ts";
 import {
@@ -81,6 +90,13 @@ export const coreSpecs = [
   stateInit,
   stateClean,
   stateReset,
+  profileList,
+  profileApply,
+  profileSave,
+  profileAdopt,
+  profileExport,
+  profileInspectBundle,
+  profileApplyBundle,
 ] as const;
 
 /** One core spec. */

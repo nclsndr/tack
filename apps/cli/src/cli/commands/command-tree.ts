@@ -20,7 +20,7 @@ import { upgrade } from "./upgrade.ts";
 import { rootCommand } from "./root-command.ts";
 import { sourceList } from "./sources.ts";
 import { initCommand } from "./init.ts";
-import { profileCommand } from "./profiles.ts";
+import { profileList } from "./profiles.ts";
 
 /** One extension's commands, and whether they are in the grammar of a given enabled set. */
 const extensionGroup = <Group>(owner: ExtensionId, group: Group) => ({ owner, group });
@@ -43,7 +43,7 @@ const makeTree = (enabled: ReadonlySet<ExtensionId>) =>
       groupCommand(sourceList),
       leafCommand(catalog),
       exploreCommand,
-      profileCommand,
+      groupCommand(profileList),
       groupCommand(importList),
       groupCommand(projectList),
       groupCommand(pickList),

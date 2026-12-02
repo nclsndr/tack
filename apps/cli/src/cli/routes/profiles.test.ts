@@ -6,7 +6,7 @@ import { profileFixture } from "#test/support/profile-fixture.ts";
 import { mutateStateFixture } from "#test/support/state-fixture.ts";
 import { readState } from "../../services/state-store.ts";
 import type { Invocation } from "../commands/index.ts";
-import { profileRoutes } from "./profiles.ts";
+import { routes } from "./index.ts";
 import { outcomeOf } from "./route.test-support.ts";
 import type { Route } from "./route.ts";
 
@@ -37,19 +37,19 @@ it.layer(LiveTestLayer)("profile routes", (test) => {
     const adopt = { _tag: "profile-adopt", reference: "tools:ci", apply: false } as const;
     const bundle = { _tag: "profile-apply-bundle", file: "ci.tar.gz", ...target } as const;
     expect([
-      homeNeed(profileRoutes["profile-apply"], { ...apply, namespace: user }),
-      homeNeed(profileRoutes["profile-apply"], { ...apply, namespace: project }),
-      homeNeed(profileRoutes["profile-adopt"], { ...adopt, namespace: user }),
-      homeNeed(profileRoutes["profile-adopt"], { ...adopt, namespace: project }),
-      homeNeed(profileRoutes["profile-apply-bundle"], { ...bundle, namespace: user }),
-      homeNeed(profileRoutes["profile-apply-bundle"], { ...bundle, namespace: project }),
+      homeNeed(routes["profile-apply"], { ...apply, namespace: user }),
+      homeNeed(routes["profile-apply"], { ...apply, namespace: project }),
+      homeNeed(routes["profile-adopt"], { ...adopt, namespace: user }),
+      homeNeed(routes["profile-adopt"], { ...adopt, namespace: project }),
+      homeNeed(routes["profile-apply-bundle"], { ...bundle, namespace: user }),
+      homeNeed(routes["profile-apply-bundle"], { ...bundle, namespace: project }),
     ]).toEqual([true, false, true, false, true, false]);
   });
 
   test.effect("previews a profile apply as success and reports the applied sync once applied", () =>
     Effect.gen(function* () {
       const world = yield* profileFixture;
-      const route = profileRoutes["profile-apply"];
+      const route = routes["profile-apply"];
       const preview = yield* world.run(outcomeOf(route.run(applyInvocation(world), world.options)));
       expect(preview).toMatchObject({ classification: "success", diagnostics: [] });
       expect(preview).not.toHaveProperty("applied");
@@ -70,7 +70,7 @@ it.layer(LiveTestLayer)("profile routes", (test) => {
       const world = yield* profileFixture;
       const outcome = yield* world.run(
         outcomeOf(
-          profileRoutes["profile-apply"].run(
+          routes["profile-apply"].run(
             applyInvocation(world, { reference: "tools:missing", apply: true }),
             world.options,
           ),
@@ -90,10 +90,7 @@ it.layer(LiveTestLayer)("profile routes", (test) => {
       yield* world.write("project/.agents/skills/review/SKILL.md", "foreign\n");
       const outcome = yield* world.run(
         outcomeOf(
-          profileRoutes["profile-apply"].run(
-            applyInvocation(world, { apply: true }),
-            world.options,
-          ),
+          routes["profile-apply"].run(applyInvocation(world, { apply: true }), world.options),
         ),
       );
       expect(outcome.classification).toBe("partial");
@@ -120,10 +117,7 @@ it.layer(LiveTestLayer)("profile routes", (test) => {
       }));
       const outcome = yield* world.run(
         outcomeOf(
-          profileRoutes["profile-apply"].run(
-            applyInvocation(world, { apply: true }),
-            world.options,
-          ),
+          routes["profile-apply"].run(applyInvocation(world, { apply: true }), world.options),
         ),
       );
       expect(outcome).toMatchObject({
@@ -158,10 +152,7 @@ it.layer(LiveTestLayer)("profile routes", (test) => {
       yield* world.write("source/ci.yaml", "version: 1\nname: ci\nmembers: [review, handbook]\n");
       const outcome = yield* world.run(
         outcomeOf(
-          profileRoutes["profile-apply"].run(
-            applyInvocation(world, { apply: true }),
-            world.options,
-          ),
+          routes["profile-apply"].run(applyInvocation(world, { apply: true }), world.options),
         ),
       );
       expect(outcome).toMatchObject({
@@ -179,7 +170,7 @@ it.layer(LiveTestLayer)("profile routes", (test) => {
       yield* world.fs.makeDirectory(targetHome);
       const outcome = yield* world.run(
         outcomeOf(
-          profileRoutes["profile-apply"].run(
+          routes["profile-apply"].run(
             applyInvocation(world, {
               namespace: { _tag: "user" },
               targetRoots: [],
@@ -196,7 +187,7 @@ it.layer(LiveTestLayer)("profile routes", (test) => {
   test.effect("exports a profile bundle only on apply and refuses an unknown profile", () =>
     Effect.gen(function* () {
       const world = yield* profileFixture;
-      const route = profileRoutes["profile-export"];
+      const route = routes["profile-export"];
       const output = world.path.join(world.root, "ci.tar.gz");
       const invocation = {
         _tag: "profile-export",
@@ -248,7 +239,7 @@ it.layer(LiveTestLayer)("profile routes", (test) => {
       const world = yield* bundleFixture;
       const outcome = yield* world.run(
         outcomeOf(
-          profileRoutes["profile-inspect-bundle"].run(
+          routes["profile-inspect-bundle"].run(
             { _tag: "profile-inspect-bundle", file: world.file },
             {},
           ),
@@ -277,7 +268,7 @@ it.layer(LiveTestLayer)("profile routes", (test) => {
         apply: true,
       } as const;
       const outcome = yield* world.run(
-        outcomeOf(profileRoutes["profile-apply-bundle"].run(invocation, world.options)),
+        outcomeOf(routes["profile-apply-bundle"].run(invocation, world.options)),
       );
       expect(outcome).toMatchObject({ classification: "success", applied: expect.anything() });
       expect((yield* readState(world.options)).data.profileApplications).toHaveLength(1);
@@ -299,7 +290,7 @@ it.layer(LiveTestLayer)("profile routes", (test) => {
           ],
         },
       }));
-      const route = profileRoutes["profile-save"];
+      const route = routes["profile-save"];
       const invocation = {
         _tag: "profile-save",
         sourcePath: world.source,
@@ -325,7 +316,7 @@ it.layer(LiveTestLayer)("profile routes", (test) => {
       const world = yield* profileFixture;
       const outcome = yield* world.run(
         outcomeOf(
-          profileRoutes["profile-save"].run(
+          routes["profile-save"].run(
             {
               _tag: "profile-save",
               sourcePath: world.source,
@@ -367,7 +358,7 @@ it.layer(LiveTestLayer)("profile routes", (test) => {
       }));
       const outcome = yield* world.run(
         outcomeOf(
-          profileRoutes["profile-save"].run(
+          routes["profile-save"].run(
             {
               _tag: "profile-save",
               sourcePath: world.source,
@@ -388,7 +379,7 @@ it.layer(LiveTestLayer)("profile routes", (test) => {
   test.effect("adopts a profile into picks, partial with blockers and domain with findings", () =>
     Effect.gen(function* () {
       const world = yield* profileFixture;
-      const route = profileRoutes["profile-adopt"];
+      const route = routes["profile-adopt"];
       const invocation = {
         _tag: "profile-adopt",
         reference: "tools:ci",
@@ -413,7 +404,7 @@ it.layer(LiveTestLayer)("profile routes", (test) => {
       yield* world.fs.remove(world.project, { recursive: true });
       const outcome = yield* world.run(
         outcomeOf(
-          profileRoutes["profile-adopt"].run(
+          routes["profile-adopt"].run(
             {
               _tag: "profile-adopt",
               reference: "tools:ci",

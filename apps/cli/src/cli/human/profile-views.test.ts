@@ -2,7 +2,14 @@ import { describe, expect, it } from "vitest";
 import { bundleSourceLabel } from "../../domain/bundles/bundle-registration.ts";
 import { envelopeOf, flat, plainStyle, styleOf, testHome } from "./human.test-support.ts";
 import { profileCheckLines } from "./profile.ts";
-import { renderDedicated } from "./render.ts";
+import { views } from "#test/support/views.ts";
+import type { PublicEnvelope } from "../envelope/public-outcome.ts";
+import { renderDedicated as renderWith } from "./render.ts";
+import type { Style } from "./style.ts";
+
+/** Renders with every view, the profile views included, as the host does. */
+const renderDedicated = (envelope: PublicEnvelope, style: Style) =>
+  renderWith(envelope, style, views);
 
 const sourceId = "00000000-0000-4000-8000-000000000001";
 const skill = (name: string) => ({ kind: "skill", name, sourceRegistrationId: sourceId }) as const;

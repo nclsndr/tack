@@ -25,6 +25,15 @@ import { pickExclude, pickInclude, pickList, pickRemove } from "../commands/pick
 import { projectAdd, projectList, projectRefresh, projectRemove } from "../commands/projects.ts";
 import { sourceAdd, sourceList, sourceRelocate, sourceRemove } from "../commands/sources.ts";
 import { stateClean, stateInit, stateReset } from "../commands/state.ts";
+import {
+  profileAdopt,
+  profileApply,
+  profileApplyBundle,
+  profileExport,
+  profileInspectBundle,
+  profileList,
+  profileSave,
+} from "../commands/profiles.ts";
 import { status } from "../commands/status.ts";
 import { upgrade, upgradeStatus } from "../commands/upgrade.ts";
 import {
@@ -116,18 +125,8 @@ export const operationMap: ReadonlyArray<MapGroup> = [
   {
     title: helpGroupTitles["inspect"],
     rows: [
-      {
-        operations: ["profile"],
-        usage: "profile",
-        mode: "read-only",
-        summary: "bare, list the declared profiles by the SOURCE:PROFILE that apply takes",
-      },
-      {
-        operations: ["profile inspect-bundle"],
-        usage: "profile inspect-bundle <file>",
-        mode: "read-only",
-        summary: "read the content bundle inventory; use tack check to validate",
-      },
+      specRow(profileList),
+      specRow(profileInspectBundle),
       specRow(doctor),
       specRow(status),
       specRow(catalog),
@@ -145,18 +144,14 @@ export const operationMap: ReadonlyArray<MapGroup> = [
     title: helpGroupTitles["select-and-deliver"],
     rows: [
       {
-        operations: ["profile save", "profile adopt", "profile export"],
-        usage: "profile save|adopt|export",
-        mode: "preview-apply",
-        summary:
-          "copy daily membership to a profile or profile members to ordinary intent; --apply confirms",
+        ...specRow(profileSave),
+        operations: [profileSave, profileAdopt, profileExport].flatMap(
+          (spec) => specRow(spec).operations,
+        ),
       },
       {
-        operations: ["profile apply", "profile apply-bundle"],
-        usage: "profile apply|apply-bundle",
-        mode: "preview-apply",
-        summary:
-          "preview fixed inventory at a complete target; --apply writes, --force replaces intent",
+        ...specRow(profileApply),
+        operations: [profileApply, profileApplyBundle].flatMap((spec) => specRow(spec).operations),
       },
       {
         operations: ["explore"],

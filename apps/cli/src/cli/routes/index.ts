@@ -11,7 +11,7 @@ import { guideCommand } from "./guide.ts";
 import { importCommands } from "./imports.ts";
 import { initRoutes } from "./init.ts";
 import { pickCommands } from "./pick.ts";
-import { profileRoutes } from "./profiles.ts";
+import { profileCommands } from "./profiles.ts";
 import { projectCommands } from "./projects.ts";
 import { type RoutesFor, routesOf, viewsOf } from "./route.ts";
 import { humanViews } from "../human/render.ts";
@@ -47,6 +47,7 @@ const coreCommands = [
   ...sourceCommands,
   ...projectCommands,
   ...stateCommands,
+  ...profileCommands,
 ] as const;
 
 /**
@@ -59,7 +60,6 @@ export const routes: RoutesFor<Invocation["_tag"]> = {
   ...discoveryRoutes,
   ...exploreRoutes,
   ...initRoutes,
-  ...profileRoutes,
   ...syncRoutes,
 };
 

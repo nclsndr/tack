@@ -54,47 +54,6 @@ type DeclaredInvocation =
       readonly adapters?: ReadonlyArray<AgentAdapterId>;
     }
   | {
-      readonly _tag: "profile-apply";
-      readonly reference: string;
-      readonly namespace: Namespace;
-      readonly targetRoots: ReadonlyArray<string>;
-      readonly targetHome?: string | undefined;
-      readonly force: boolean;
-      readonly apply: boolean;
-    }
-  | {
-      readonly _tag: "profile-save";
-      readonly sourcePath: string;
-      readonly name: string;
-      readonly input: "user+project" | "user" | "project";
-      readonly projectName?: string;
-      readonly edit: boolean;
-      readonly apply: boolean;
-    }
-  | {
-      readonly _tag: "profile-adopt";
-      readonly reference: string;
-      readonly namespace: Namespace;
-      readonly apply: boolean;
-    }
-  | {
-      readonly _tag: "profile-export";
-      readonly reference: string;
-      readonly output: string;
-      readonly apply: boolean;
-    }
-  | { readonly _tag: "profile-inspect-bundle"; readonly file: string }
-  | { readonly _tag: "profile-list" }
-  | {
-      readonly _tag: "profile-apply-bundle";
-      readonly file: string;
-      readonly namespace: Namespace;
-      readonly targetRoots: ReadonlyArray<string>;
-      readonly targetHome?: string;
-      readonly force: boolean;
-      readonly apply: boolean;
-    }
-  | {
       readonly _tag: "explore";
       /**
        * The selection the explorer opens on. Absent, it opens the project that contains the
