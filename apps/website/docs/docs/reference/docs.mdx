@@ -108,13 +108,26 @@ Saved edits in every source folder reload the open page, including resources tha
 Inline settings, linked YAML files and their edits reload without a restart. Changing the project,
 its attachments or the catalog needs a new `tack docs serve`.
 
+The reader listens on this machine only, and its live routes answer only to this machine's names:
+`127.0.0.1`, `localhost` and `[::1]`, on any port. Under any other name, such as a tunnel's,
+`name.ts.net`, a LAN address or `app.localhost`, they answer `403` with `The reader answers only to
+this machine.` A website whose name was made to lead to this machine could otherwise use the
+reader's session token to act as you, such as to read your drafts or send a review.
+
+So behind a tunnel or a proxy that passes another name on, a page still loads, reads and can be
+searched, and it loses live reload, copy, Open in an editor and review: the sidebar stays on
+Reconnecting and the questions are disabled. Open the URL the command prints, on this machine. A
+proxy that sends one of these names as the `Host` header takes this protection away for every site
+that reaches it.
+
 The reader lists skipped documents and unavailable resources in one place, the issue popover at the
 bottom right, while healthy documents stay open. Every document, search hit and copy names its
 source.
 
 ## Review a page
 
-Every page of `tack docs serve` can be reviewed. The review goes to the agent that wrote the page.
+Every page of `tack docs serve` can be reviewed, on the URL the command prints: [another host
+name](#read-in-the-browser) takes no review. The review goes to the agent that wrote the page.
 
 - Select text and press **Comment**, or use the comment control beside a block's line numbers. A
   figure inside a `Question`, `Callout`, `Tabs` or another container has its own **Comment**

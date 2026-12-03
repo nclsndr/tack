@@ -33,6 +33,7 @@ A comment on a figure also carries the figure's id, its title, its node ids, the
 
 ## When it fails
 
+- The reader says `The reader answers only to this machine.`: the page was opened under another host name, such as a tunnel's, where it loads and takes no review. Give the person the URL `tack docs serve` printed, to open on this machine.
 - `docs-review-unreadable`, a warning: a pending file is not a review this Tack reads, usually written by another version. The message names the file, and the wait goes past it. Ask before moving it away: it holds the person's words.
 - `docs-review-page`: `--page` names no page of the project's docs, or several. Name the page's file.
 - `docs-review-folder`: the review folder in the state directory cannot be made or read.
