@@ -176,7 +176,7 @@ const agentSetupConfig = '{"version": 1, "name": "agent-setup", "skills": [{"pat
 export const getStarted = {
   heading: "Start with one prompt.",
   manualIntro:
-    "tack init sets up Tack at once. Every command after it here prints a preview first, and --apply writes.",
+    "tack init sets up Tack at once. Every command after it here prints a preview first.",
   commands: [
     "npm install --global @tackup/cli",
     "tack init",
