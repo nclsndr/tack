@@ -11,43 +11,58 @@ import {
 import { profileDependencyClosure } from "./profile-closure.ts";
 import type { Profile, ProfileFinding, ProfileCheckReport } from "./profile-schema.ts";
 
-/** Resolves a fixed positive inventory, ignoring picks, activation and project compatibility. */
-export const resolveProfile = (
+/** Collects the linkage findings of one profile file. */
+const collectFindings = (file: string) => {
+  const findings: ProfileFinding[] = [];
+  return {
+    findings,
+    issue: (
+      code: string,
+      message: string,
+      remedy: string,
+      field?: string,
+      candidates?: ReadonlyArray<ResourceAddress>,
+    ) =>
+      findings.push({
+        code,
+        category: "linkage",
+        severity: "error",
+        file,
+        message,
+        remedy,
+        ...(field === undefined ? {} : { field }),
+        ...(candidates === undefined ? {} : { candidates }),
+      }),
+    warnBuiltin: (name: string, field?: string) =>
+      findings.push({
+        code: "profile-builtin-omitted",
+        category: "linkage",
+        severity: "warning",
+        file,
+        message: `Built-in skill ${name} omitted. Release-owned skills are always delivered and locked.`,
+        remedy: "Remove this member from the profile; release-owned delivery remains independent.",
+        ...(field === undefined ? {} : { field }),
+      }),
+  };
+};
+
+/**
+ * Resolves the members a profile names, ignoring picks, activation and project compatibility. A
+ * member that does not resolve is left out with a finding; required dependencies are not read.
+ * `builtins` are the built-in skills it names, which no profile controls.
+ */
+export const resolveProfileMembers = (
   profile: Profile,
   ownerId: string,
   catalog: Catalog,
   file: string,
-): Pick<ProfileCheckReport, "direct" | "required" | "findings" | "linkage"> => {
-  const findings: ProfileFinding[] = [];
-  const issue = (
-    code: string,
-    message: string,
-    remedy: string,
-    field?: string,
-    candidates?: ReadonlyArray<ResourceAddress>,
-  ) =>
-    findings.push({
-      code,
-      category: "linkage",
-      severity: "error",
-      file,
-      message,
-      remedy,
-      ...(field === undefined ? {} : { field }),
-      ...(candidates === undefined ? {} : { candidates }),
-    });
+): Pick<ProfileCheckReport, "direct" | "findings"> & {
+  readonly builtins: ReadonlyArray<ResourceAddress>;
+} => {
+  const { findings, issue, warnBuiltin } = collectFindings(file);
+  const builtins: ResourceAddress[] = [];
   const sources = catalog.sources ?? [];
   const builtinSources = builtinProfileSourceIds(catalog);
-  const warnBuiltin = (name: string, field?: string) =>
-    findings.push({
-      code: "profile-builtin-omitted",
-      category: "linkage",
-      severity: "warning",
-      file,
-      message: `Built-in skill ${name} omitted. Release-owned skills are always delivered and locked.`,
-      remedy: "Remove this member from the profile; release-owned delivery remains independent.",
-      ...(field === undefined ? {} : { field }),
-    });
   const bindings = sources.find((source) => source.registration.id === ownerId)?.registration
     .bundle;
   const sourceId = (name: string, field: string) => {
@@ -96,6 +111,7 @@ export const resolveProfile = (
     if (id === undefined) return [];
     if ((member.kind === undefined || member.kind === "skill") && builtinSources.has(id) === true) {
       warnBuiltin(member.name, field);
+      builtins.push({ sourceRegistrationId: id, kind: "skill", name: member.name });
       return [];
     }
     const matches = catalog.entries.filter(
@@ -128,11 +144,27 @@ export const resolveProfile = (
     }
     return matches.map((entry) => entry.address);
   });
-  const uniqueDirect = [
-    ...new Map(direct.map((address) => [resourceAddressIdentity(address), address])).values(),
-  ];
-  const directKeys = new Set(uniqueDirect.map((address) => resourceAddressIdentity(address)));
-  const closure = profileDependencyClosure(catalog, uniqueDirect);
+  return {
+    direct: [
+      ...new Map(direct.map((address) => [resourceAddressIdentity(address), address])).values(),
+    ],
+    builtins,
+    findings,
+  };
+};
+
+/** Resolves a fixed positive inventory: the members a profile names and what they require. */
+export const resolveProfile = (
+  profile: Profile,
+  ownerId: string,
+  catalog: Catalog,
+  file: string,
+): Pick<ProfileCheckReport, "direct" | "required" | "findings" | "linkage"> => {
+  const members = resolveProfileMembers(profile, ownerId, catalog, file);
+  const { direct } = members;
+  const { findings: closureFindings, issue, warnBuiltin } = collectFindings(file);
+  const directKeys = new Set(direct.map((address) => resourceAddressIdentity(address)));
+  const closure = profileDependencyClosure(catalog, direct);
   const blockers = new Map(
     closure.groups.flatMap((group) =>
       group._tag === "blocked"
@@ -153,8 +185,9 @@ export const resolveProfile = (
   const controlledKeys = new Set(controlledRequired.map(resourceAddressIdentity));
   for (const address of required)
     if (controlledKeys.has(resourceAddressIdentity(address)) === false) warnBuiltin(address.name);
+  const findings = [...members.findings, ...closureFindings];
   return {
-    direct: uniqueDirect,
+    direct,
     required: controlledRequired,
     findings,
     linkage: profileHasErrors(findings) === false ? "complete" : "incomplete",

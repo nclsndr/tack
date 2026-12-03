@@ -563,47 +563,85 @@ describe("profile save view", () => {
   });
 });
 
-describe("profile adopt view", () => {
-  const adoptPlan = {
-    kind: "profile-adopt",
-    reference: "personal-brain:daily",
+describe("profile enable and disable view", () => {
+  const change = {
+    kind: "profile-layer-change",
+    enabled: true,
+    changed: true,
     namespace: { _tag: "project", projectName: "demo" },
-    includes: [skill("review")],
-    attachments: [command("ship")],
-    notes: ["Docs stay attached."],
-    blockers: ["dependency-blocked"],
-    findings: [{ code: "profile-opt-in", message: "review is opt-in." }],
+    sourceRegistrationId: sourceId,
+    profileName: "daily",
+    members: [
+      { address: skill("review"), outcome: "added" },
+      { address: skill("lint"), outcome: "kept", by: "default" },
+      { address: skill("notes"), outcome: "superseded" },
+      { address: command("ship"), outcome: "blocked" },
+      {
+        address: { kind: "docs", name: "guide", sourceRegistrationId: sourceId },
+        outcome: "needs-project",
+      },
+      {
+        address: { kind: "script", name: "run", sourceRegistrationId: sourceId },
+        outcome: "by-reference",
+      },
+    ],
+    picks: { include: 1, exclude: 2 },
+    redundantPicks: [],
   };
+  const view = (applied: Record<string, unknown>) =>
+    renderDedicated(
+      envelopeOf({
+        command: "profile enable",
+        applied: { ...change, ...applied },
+      }),
+      labelled,
+    );
 
-  it("previews what the daily selection would include and attach, and what still blocks it", () => {
-    expect(
-      renderDedicated(envelopeOf({ command: "profile adopt", plan: adoptPlan }), labelled),
-    ).toBe(
-      [
-        "tack profile adopt · ✓ success",
-        "",
-        "Copy profile personal-brain:daily → daily selection · preview",
-        "",
-        "include skill review",
-        "attach command ship",
-        "",
-        "Docs stay attached.",
-        "",
-        "Remaining ordinary blocker: dependency-blocked",
-        "",
-        "profile-opt-in: review is opt-in.",
-        "",
-      ].join("\n"),
+  it("says what the profile does to each member and leaves the picks as they are", () => {
+    expect(flat(view({})).trim()).toBe(
+      flat(
+        [
+          "tack profile enable · project demo · ✓ success",
+          "Enabled profile personal-brain/daily for project demo.",
+          "+ skill review from personal-brain/daily",
+          "· skill personal-brain:lint from personal-brain/daily (already selected by default)",
+          "○ skill personal-brain:notes kept out by your include of the same name",
+          "! command ship blocked by a required dependency",
+          "! docs personal-brain:guide needs a project, so a user profile skips it",
+          "· script personal-brain:run runs by reference, whatever is enabled",
+          "Your picks are unchanged: 1 include, 2 excludes.",
+          "Next",
+          "tack sync --project demo",
+        ].join(" "),
+      ),
     );
   });
 
-  it("says adopted once applied", () => {
-    expect(
-      renderDedicated(
-        envelopeOf({ command: "profile adopt", plan: adoptPlan, applied: { done: true } }),
-        plainStyle,
-      ),
-    ).toContain("Copy profile personal-brain:daily → daily selection · adopted\n");
+  it.each([
+    [{ changed: false }, "is already enabled for project demo; nothing changed."],
+    [{ enabled: false }, "Disabled profile personal-brain/daily for project demo."],
+    [{ enabled: false, changed: false }, "is not enabled for project demo; nothing changed."],
+    [
+      { enabled: false, members: [{ address: skill("lint"), outcome: "kept", by: "include" }] },
+      "stays: included by you",
+    ],
+    [
+      {
+        members: [
+          {
+            address: { kind: "docs", name: "guide", sourceRegistrationId: sourceId },
+            outcome: "extension-off",
+          },
+        ],
+      },
+      "· docs personal-brain:guide unused while the docs extension is off",
+    ],
+    [
+      { enabled: false, members: [{ address: skill("lint"), outcome: "removed" }] },
+      "leaves the selection",
+    ],
+  ])("words %j", (applied, expected) => {
+    expect(flat(view(applied))).toContain(expected);
   });
 });
 
@@ -731,7 +769,6 @@ describe("profile views", () => {
       "profile apply",
       "profile apply-bundle",
       "profile save",
-      "profile adopt",
       "profile export",
       "profile inspect-bundle",
     ];

@@ -59,11 +59,15 @@ const resultLines = [
 const review = () =>
   withReview(staged(), { phase: "preview", title: "Review: user", lines: reviewLines });
 const result = () =>
-  withAppliedEntries(staged(), [{ ...entry, tags: ["+user"] }], {
-    phase: "result",
-    title: "Applied: user",
-    lines: resultLines,
-  });
+  withAppliedEntries(
+    staged(),
+    { entries: [{ ...entry, tags: ["+user"] }] },
+    {
+      phase: "result",
+      title: "Applied: user",
+      lines: resultLines,
+    },
+  );
 
 // Update with: UPDATE_EXPLORER_FRAMES=1 bun --bun vitest run apps/cli/test/cli-explorer-frames.host.test.ts
 // Keep these text files in the same commit as an intentional frame change.

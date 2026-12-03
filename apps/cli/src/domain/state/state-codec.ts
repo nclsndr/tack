@@ -1,4 +1,5 @@
 import { Effect, Predicate, Schema } from "effect";
+import type { ProfileLayer } from "../choices/profile-layer-schema.ts";
 import { docsResourceIdentity } from "../docs/docs-schema.ts";
 import { resourceAddressIdentity } from "../sources/catalog-schema.ts";
 import {
@@ -108,6 +109,11 @@ const canonicalProjectSlices = (slices: ProjectSlices): ProjectSlices =>
         },
       };
 
+/** Whether a namespace has profile layers; one without writes no key for them. */
+const hasLayers = (
+  layers: ReadonlyArray<ProfileLayer> | undefined,
+): layers is ReadonlyArray<ProfileLayer> => layers !== undefined && layers.length > 0;
+
 /**
  * Validates and canonically orders the state document for stable, readable bytes. `format` is the
  * document's first field: routing a file reads nothing else.
@@ -139,6 +145,7 @@ export const encodeState = (input: State): Effect.Effect<State, Schema.SchemaErr
                   resourceAddressIdentity(choice.address),
                 ),
               }),
+          ...(hasLayers(project.profileLayers) ? { profileLayers: project.profileLayers } : {}),
           ...(project.extensions === undefined
             ? {}
             : { extensions: canonicalProjectSlices(project.extensions) }),
@@ -146,6 +153,9 @@ export const encodeState = (input: State): Effect.Effect<State, Schema.SchemaErr
         userChoices: byKey(state.data.userChoices, (choice) =>
           resourceAddressIdentity(choice.address),
         ),
+        ...(hasLayers(state.data.userProfileLayers)
+          ? { userProfileLayers: state.data.userProfileLayers }
+          : {}),
         links: byKey(state.data.links, (record) => record.destinationPath).map(linkRecordOf),
         ...(state.data.journal === undefined ? {} : { journal: state.data.journal }),
       },

@@ -43,6 +43,11 @@ tack docs --project demo
 tack docs target --project demo
 ```
 
+The docs members of a [profile enabled](./profiles#enable-and-disable-a-profile) for the project are
+attached too while it is on. `tack docs` marks them, and detach refuses them with
+`docs-attached-by-profile`: turn the profile off instead. To make one the writing default, attach it
+first.
+
 Attach, detach and configure take effect at once and write no link. `tack sync --no-adapters`
 previews the mounts; `--apply` writes them. Every active worktree of the project gets its own
 relative symbolic link at `.tack/docs/SOURCE_ID/NAME`, and all of them point at the same registered
@@ -219,8 +224,9 @@ then body.
 
 The result has `kind: "reader-search"` with `project`, `complete`, `issues`, `query`, `limit`,
 `total`, `truncated` and `hits`. A project with no attached docs is an incomplete setup: `complete`
-is `false` and a `setup` object names the `no-docs-attached` gap and the `tack docs attach` command
-that closes it. Each hit names its source registration, source path, docs name, file, path inside the
+is `false` and a `setup` object names the `no-docs-attached` gap and the command that closes it:
+`tack docs attach`, or `tack check` of the source of an enabled profile that does not fully resolve.
+Each hit names its source registration, source path, docs name, file, path inside the
 resource, title, route and metadata. Matching blocks carry the saved-file version, the source line
 range, contributors and an excerpt. A hit has at most three blocks and each excerpt at most 400
 characters; full files are not returned, so read the cited files before editing.

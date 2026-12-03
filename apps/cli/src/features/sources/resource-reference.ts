@@ -1,3 +1,4 @@
+import type { SourceInspection } from "../../domain/sources/source-inspection.ts";
 import { Effect, Schema } from "effect";
 import type { ResourceKind } from "../../domain/resources/kinds.ts";
 import type { Catalog, CatalogEntry } from "../../domain/sources/catalog-schema.ts";
@@ -32,6 +33,28 @@ export type ReferenceSource = {
   readonly registration: { readonly id: string };
   readonly label?: string;
   readonly labelOrigin?: string;
+};
+
+const directoryName = (canonicalPath: string) =>
+  canonicalPath.slice(canonicalPath.lastIndexOf("/") + 1);
+
+/**
+ * The sources with a display name for each unhealthy one whose label cannot be read: its directory
+ * name, the name its `source-unhealthy` path ends with. A name another source carries, or that
+ * several unhealthy sources share, would be ambiguous, so that source keeps its registration ID.
+ */
+export const namedSources = <Source extends SourceInspection>(
+  sources: ReadonlyArray<Source>,
+): ReadonlyArray<Source> => {
+  const unnamed = (source: Source) => source.status === "unhealthy" && source.label === undefined;
+  const nameOf = (source: Source) =>
+    unnamed(source) ? directoryName(source.registration.canonicalPath) : source.label;
+  return sources.map((source) => {
+    const name = directoryName(source.registration.canonicalPath);
+    return unnamed(source) && sources.filter((other) => nameOf(other) === name).length === 1
+      ? { ...source, label: name, labelOrigin: "derived" }
+      : source;
+  });
 };
 
 /** The label that qualifies a skill Tack generates, which no registered source has. */

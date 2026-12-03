@@ -4,6 +4,12 @@ import type {
   StatusPayload,
   StatusPayloadDestination,
 } from "../../domain/status/status-schema.ts";
+import { profileLayerIdentity } from "../../domain/choices/profile-layer-schema.ts";
+import { layerOverrides } from "../../domain/choices/selection.ts";
+import {
+  resourceAddressIdentity,
+  type SelectableAddress,
+} from "../../domain/sources/catalog-schema.ts";
 import { destinationPlace } from "../../domain/status/destination-place.ts";
 import { compareCodeUnits } from "../../domain/identity/ordering.ts";
 import { collisionExcludeCommands, userExcludeCommands } from "../envelope/collision-hints.ts";
@@ -22,6 +28,7 @@ import {
   linkAddressText,
   needAttention,
   plural,
+  profileText,
   sections,
   withoutPayload,
 } from "./view.ts";
@@ -249,12 +256,46 @@ const undeliveredRows = (namespace: StatusNamespace, style: Style) => {
   return [...rows.values()];
 };
 
+/** What selects each resource of a namespace with layers: `yours`, `default`, a profile, or a need. */
+const originText = (namespace: StatusNamespace, address: SelectableAddress, style: Style) => {
+  const decision = namespace.selection.decisions.find(
+    (candidate) => resourceAddressIdentity(candidate.address) === resourceAddressIdentity(address),
+  );
+  return decision?._tag !== "selected"
+    ? "dependency"
+    : decision.reason === "profile"
+      ? decision.profiles.map((profile) => profileText(profile, style)).join(", ")
+      : decision.reason === "include"
+        ? "yours"
+        : "default";
+};
+
+/** One line per enabled profile: how many members it has and how many your excludes keep out. */
+const layerRows = (namespace: StatusNamespace, style: Style) =>
+  (namespace.layers ?? []).map((layer) => {
+    const keptOut = layerOverrides(namespace.selection).filter(({ profiles }) =>
+      profiles.some((profile) => profileLayerIdentity(profile) === profileLayerIdentity(layer)),
+    ).length;
+    return [
+      cell("profiles", style.dim),
+      cell(
+        `${profileText(layer, style)} on: ${plural(layer.members.length, "member")}${
+          keptOut === 0 ? "" : `, ${keptOut} kept out by your exclude`
+        }${layer.resolution === "complete" ? "" : ` (${layer.resolution})`}`,
+        layer.resolution === "complete" ? undefined : style.yellow,
+      ),
+    ];
+  });
+
 const selectedRows = (namespace: StatusNamespace, style: Style) => {
   if (namespace.desired.length === 0) return [[cell("selected", style.dim), cell("nothing")]];
   const byKind = new Map<string, string[]>();
   for (const address of namespace.desired) {
     const names = byKind.get(address.kind) ?? [];
-    names.push(style.reference(address));
+    const name = style.reference(address);
+    names.push(
+      namespace.layers === undefined ? name : `${name} (${originText(namespace, address, style)})`,
+    );
     byKind.set(address.kind, names);
   }
   return [...byKind].map(([kind, names]) => [
@@ -275,6 +316,7 @@ const namespaceLines = (namespace: StatusNamespace, style: Style): ReadonlyArray
   `${style.bold(namespaceTitle(namespace))}${namespace.lifecycle === "active" ? "" : style.red("  (removing)")}`,
   ...table(
     [
+      ...layerRows(namespace, style),
       ...selectedRows(namespace, style),
       ...(namespace.choices.length === 0
         ? []
@@ -408,10 +450,11 @@ const keptLines = (report: StatusPayload, style: Style): ReadonlyArray<string> =
 /** The removals a status report says are owed, for agent links and docs mounts alike. */
 const obligationCount = (report: StatusPayload) => report.pendingRemovals.length;
 
-/** Diagnostics the destination rows and the catalog line already carry. */
+/** Diagnostics the destination rows, the catalog line and the profile lines already carry. */
 const repeatedByView = (code: string) =>
   code.startsWith("destination-") ||
   code === "catalog-quarantined" ||
+  code === "profile-layer-overridden" ||
   code === "selection-collision";
 
 /** The command that addresses the first import problem of each kind. */
@@ -489,7 +532,10 @@ export const renderStatus: HumanView<"status"> = (envelope, { result }, style, d
         destinationLines(report, style, details),
         overviewLines(report, style),
         ...report.namespaces
-          .filter((namespace) => details || namespace.profile !== undefined)
+          .filter(
+            (namespace) =>
+              details || namespace.profile !== undefined || namespace.layers !== undefined,
+          )
           .map((namespace) => namespaceLines(namespace, style)),
         ...(details
           ? [keptLines(report, style), aliasLines(report, style), ...ignoreLines(report, style)]

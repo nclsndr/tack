@@ -3,6 +3,7 @@ import { resolveProfile } from "../../domain/profiles/profile-resolution.ts";
 import type { Catalog } from "../../domain/sources/catalog-schema.ts";
 import type { CommandSnapshot } from "../../features/snapshot/command-snapshot.ts";
 import { readProfileFile } from "../../features/sources/profile-files.ts";
+import { profileReference } from "../../features/sources/declared-profile.ts";
 import { profileDeclarations } from "../../features/sources/profile-declarations.ts";
 import type { DeclaredProfile } from "./activity.ts";
 
@@ -15,7 +16,8 @@ export const declaredProfiles = Effect.fnUntraced(function* (
   snapshot: Pick<CommandSnapshot, "sourceInspections">,
   catalog: Catalog,
 ) {
-  const sources = (yield* snapshot.sourceInspections).flatMap((source) =>
+  const inspections = yield* snapshot.sourceInspections;
+  const sources = inspections.flatMap((source) =>
     source.status !== "healthy" ||
     source.origin === "builtin" ||
     source.registration.bundle !== undefined
@@ -39,8 +41,10 @@ export const declaredProfiles = Effect.fnUntraced(function* (
               catalog,
               loaded.file,
             );
+            const reference = profileReference(inspections, source, profileDeclaration.name);
             return [
               {
+                ...(reference === undefined ? {} : { reference }),
                 sourcePath: source.registration.canonicalPath,
                 sourceRegistrationId: source.registration.id,
                 name: profileDeclaration.name,

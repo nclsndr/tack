@@ -42,7 +42,8 @@ tack project refresh --project tack --apply
 ```
 
 Retire a whole project with `tack project remove`. The preview lists every agent link and docs mount
-in the project's roots, its picks, its docs attachments and its fixed profile application.
+in the project's roots, its picks, its docs attachments, its enabled profiles and its fixed profile
+application.
 `--apply` removes the links and docs mounts, then the project with all of its intent. When a link
 cannot be removed safely, the project stays as `removal requested` until a second
 `tack project remove --apply` or `tack state clean --pending --project NAME --apply` settles it. The
@@ -91,6 +92,12 @@ every project's agent also loads the user's resources.
 Which resources a namespace gets without a pick depends on their metadata: see
 [skill metadata](./tack-yaml#skill-metadata).
 
+### Enabled profiles
+
+A profile you enable adds its members to a namespace's selection, above the defaults and below your
+picks: an exclude keeps a member out, and an include of another resource of the same name wins. See
+[Enable and disable a profile](./profiles#enable-and-disable-a-profile).
+
 ## Selectors
 
 For `tack sync`, `tack status` and `tack state clean`, `--project NAME` selects that project's
@@ -114,7 +121,10 @@ name each candidate.
 
 If two sources both provide a default-activated skill with one name, neither is delivered until you
 run `tack pick include SOURCE:NAME` for the one you want, which wins over its default-activated
-twin, or `tack pick exclude SOURCE:NAME` for the one you do not. Including both still collides.
+twin, or `tack pick exclude SOURCE:NAME` for the one you do not. Including both still collides. A
+member of an enabled profile wins over a default-activated twin, and your include wins over the
+member. Two enabled profiles with different resources of one name collide, and the diagnostic and the
+sync preview name both profiles.
 `tack status` and `tack sync` report a collision as the same `selection-collision` diagnostic, and
 name the exclude command for each candidate, with the namespace flag of the colliding target.
 
@@ -151,8 +161,8 @@ Inside the window, `d` opens the destination chooser. It lists `Browse only`, th
 source) and "Save selection as profile". `Browse only`, and Esc on the opening chooser, leave the
 window read-only.
 
-In a selection, the explorer stages, previews and applies choices and docs attachments. It checks
-the whole staged batch before its first write, and refuses what `tack pick` refuses, such as a
+In a selection, the explorer stages, previews and applies choices, docs attachments and profiles. It
+checks the whole staged batch before its first write, and refuses what `tack pick` refuses, such as a
 project exclude of a resource linked for you, in its preview as well as on apply. Each row shows
 whether that destination gets the resource and why:
 
@@ -161,8 +171,10 @@ whether that destination gets the resource and why:
 | `● default`                | Selected by its metadata.                         |
 | `● included`               | Selected by a pick.                               |
 | `● dependency`             | Selected because a selected resource requires it. |
+| `● team/dev`               | Brought by an enabled profile; `+1` adds another. |
 | `○ excluded`               | Kept out by a pick.                               |
-| `○ opt-in`                 | Selected only by a pick.                          |
+| `○ excluded · team/dev`    | Kept out of an enabled profile by a pick.         |
+| `○ opt-in`                 | Selected only by a pick or an enabled profile.    |
 | `○ other project`          | Its `projects` metadata names other projects.     |
 | `○ superseded`             | Another resource of that name wins.               |
 | `✗ blocked`                | A required dependency is missing.                 |
@@ -175,6 +187,14 @@ shows what `tack sync` would deliver, not the links on disk. A staged change fol
 as `● default → include`; an include of an active resource saves an explicit pick and changes no
 link.
 
+`p` opens the profiles of the selection: each declared one whose file reads, and any other one that
+is on. Each reads `● on` or `○ off`, and Enter or
+space stages the other state. A staged profile joins the staged picks: `c` reviews them together,
+and applying saves what [`tack profile enable` and `tack profile
+disable`](./profiles#enable-and-disable-a-profile) save. A profile that does not fully resolve is
+refused before the first write. An enabled profile whose declaration is gone stays listed, so it can
+be turned off.
+
 A project that a fixed profile owns opens read-only: its header says `fixed by SOURCE/PROFILE`, its
 rows show `● member`, `● required` or `○ not a member`, and the staging keys say to edit the profile
 instead. A profile destination's rows use the same three words.
@@ -183,13 +203,15 @@ The detail pane shows `activation` for both scopes, such as `project default · 
 the resource's state in three groups: `user`, `projects` and, when a source declares a profile,
 `profiles`. `›` marks the edited destination. After each state it says where the state comes from:
 `pick`, `fixed by SOURCE/PROFILE`, `loads in every project` (user), `loaded through user` (a project
-the user scope covers) or `applied to PROJECT` (a profile).
+the user scope covers), `profiles A, B` (several enabled profiles), `on for PROJECT` or `applied to
+PROJECT` (a profile).
 
 | Key | On a resource row                               | On a source or folder row                      |
 | --- | ----------------------------------------------- | ---------------------------------------------- |
 | `i` | Include it.                                     | Include every descendant that is not included. |
 | `x` | Exclude it.                                     | Exclude every descendant that is not excluded. |
 | `a` | Attach or detach docs.                          | Attach or detach every docs descendant.        |
+| `p` | List the profiles to turn on or off.            | The same.                                      |
 | `u` | Unstage the row.                                | Unstage every descendant.                      |
 | `r` | Stage the removal of its saved pick.            | Stage the removal of every descendant's pick.  |
 | `c` | Review each child's change before confirmation. | The same.                                      |

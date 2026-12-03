@@ -9,6 +9,7 @@ import type {
 import { Effect, Path } from "effect";
 import { managedMountsOf, ownerOf, type MountLink } from "../../domain/links/mount-schema.ts";
 import { mountedKinds, resourceKinds } from "../../domain/resources/kinds.ts";
+import type { ResolvedProfileLayer } from "../../domain/choices/profile-layer.ts";
 import type { Catalog } from "../../domain/sources/catalog-schema.ts";
 import type { State } from "../../domain/state/state-schema.ts";
 import { projectLifecycle } from "../../domain/projects/project-schema.ts";
@@ -39,6 +40,7 @@ type MountRequestsOf<Id extends ExtensionId> = (input: {
 export const planRequestedMounts = Effect.fnUntraced(function* <Id extends ExtensionId>(
   state: State,
   catalog: Catalog,
+  layers: ReadonlyArray<ResolvedProfileLayer>,
   scope: MountScope,
   owner: Id,
   requestsOf: MountRequestsOf<Id>,
@@ -47,7 +49,7 @@ export const planRequestedMounts = Effect.fnUntraced(function* <Id extends Exten
   const wanted = requestsOf({
     projects: state.data.projects
       .filter((project) => projectLifecycle(project) === "active")
-      .map((project) => slotProjectOf(state, owner, project)),
+      .map((project) => slotProjectOf(state, layers, owner, project)),
     entries: kindEntriesOf(catalog, owner),
     scope,
   });
@@ -56,6 +58,22 @@ export const planRequestedMounts = Effect.fnUntraced(function* <Id extends Exten
   /* v8 ignore next -- @preserve */
   if (kind === undefined) return yield* Effect.die(`${owner} owns no mounted kind`);
   const retained = new Set(wanted.retained.map(resourceKey));
+  // A layer leaves out a member it cannot read, so its mount is kept as an attached one's would be.
+  const unresolved = new Set(
+    layers.flatMap(({ namespace, resolution }) =>
+      namespace._tag === "project" && resolution !== "complete" ? [namespace.projectName] : [],
+    ),
+  );
+  const unreadable = (resource: SourceResource) =>
+    catalog.unhealthySources.some(
+      ({ registration }) => registration.id === resource.sourceRegistrationId,
+    ) ||
+    catalog.quarantined.some(
+      (item) =>
+        item.sourceRegistrationId === resource.sourceRegistrationId &&
+        item.address?.kind === kind &&
+        item.address.name === resource.name,
+    );
   const actions = yield* planMountActions({
     desired: wanted.requests.map((request) => ({
       projectName: request.projectName,
@@ -67,7 +85,9 @@ export const planRequestedMounts = Effect.fnUntraced(function* <Id extends Exten
     owned: managedMountsOf(state.data.links).filter(
       (mount) => ownerOf(mount) === owner && inScope(scope, mount),
     ),
-    retained: (evidence) => retained.has(resourceKey(evidence.resource)),
+    retained: (evidence) =>
+      retained.has(resourceKey(evidence.resource)) ||
+      (unresolved.has(evidence.projectName) && unreadable(evidence.resource)),
   });
   return {
     actions,

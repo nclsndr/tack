@@ -14,6 +14,7 @@ import {
   type DependencyResolution,
 } from "../choices/dependency-resolution.ts";
 import { resolveNamespaceSelection, type InitialSelection } from "../choices/selection.ts";
+import { layersIn, type ResolvedProfileLayer } from "../choices/profile-layer.ts";
 import { allChoices } from "../state/state-intent.ts";
 import type { ProfileApplication } from "../state/profile-application-schema.ts";
 import type { State } from "../state/state-schema.ts";
@@ -118,6 +119,7 @@ const retainedProfileSelection = (
 export const resolveContextSelection = (
   state: State,
   catalog: Catalog,
+  layers: ReadonlyArray<ResolvedProfileLayer>,
   namespace: Namespace,
   includeOptional: boolean,
   actualTargets?: ReadonlyArray<string>,
@@ -129,6 +131,7 @@ export const resolveContextSelection = (
           catalog,
           namespace,
           includeOptional,
+          layers: layersIn(layers, namespace),
           choices: allChoices(state),
         }),
         issues: [],

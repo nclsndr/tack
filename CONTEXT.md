@@ -272,17 +272,17 @@ _Avoid_: Tack CLI command, shell command, script entrypoint
 **Context item**:
 An uninterpreted file found by a context declaration, named by its path relative to the declared
 folder, including extension.
-It is selected only by an explicit positive choice and has no agent delivery.
+It is selected only by an explicit positive choice or an enabled profile, and has no agent delivery.
 _Avoid_: docs resource, attachment, automatically loaded context
 
 **Activation**:
 A skill or command's default selection policy for one namespace. Project and user activation are
-independent, and explicit choices can override them.
+independent, and explicit choices and enabled profiles can override them.
 _Avoid_: loading, invocation, installed state
 
 **Project compatibility**:
 A skill or command's declared restriction on default selection in project namespaces. An explicit
-positive choice can force selection outside that restriction.
+positive choice or an enabled profile can force selection outside that restriction.
 _Avoid_: activation, agent compatibility, run-target applicability
 
 **Choice**:
@@ -303,8 +303,9 @@ extend selection; optional dependencies participate only when requested for the 
 _Avoid_: package dependency, name-only dependency, capability requirement
 
 **Selection**:
-The desired resource set for one namespace after activation, compatibility, choices, and requested
-dependency closure have been resolved. Script entrypoints are run by reference rather than selected.
+The desired resource set for one namespace after activation, compatibility, choices, profile layers
+and requested dependency closure have been resolved. A choice decides before a layer, and a layer
+before activation. Script entrypoints are run by reference rather than selected.
 _Avoid_: delivery, instruction loading, invocation
 
 **Global skill**:
@@ -386,13 +387,13 @@ _Avoid_: whole run, project, script run target
 **Source removal**:
 The preview-apply operation that retires one source registration. It removes every managed link and
 docs mount of the source's resources, then the registration, its picks in every namespace, its docs
-attachments and the fixed profile applications of the profiles it declares. It never touches the source directory.
+attachments and the layers and fixed applications of the profiles it declares. It never touches the source directory.
 _Avoid_: unregister, delete source
 
 **Project removal**:
 The preview-apply operation that retires one whole project. It removes every managed link and docs
-mount in the project's roots, then the project with its picks, docs settings and fixed profile
-application. A link it cannot remove safely keeps the project in removal until that cleanup settles.
+mount in the project's roots, then the project with its picks, docs settings, profile layers
+and fixed profile application. A link it cannot remove safely keeps the project in removal until that cleanup settles.
 It never touches a worktree.
 _Avoid_: unregister, root removal (one worktree leaving through refresh)
 
@@ -477,7 +478,8 @@ _Avoid_: test, repair, lint
 **Explorer**:
 The interactive terminal window that `tack explore` opens for an operator; agents and
 non-interactive callers are refused. It shows the catalog and edits one destination: the user or a
-project selection (picks and docs attachments, applied with a sync), a profile file, or a selection
+project selection (picks, docs attachments and profile
+layers, applied with a sync), a profile file, or a selection
 copy saved as a profile. It opens the containing project, else the destination chooser, whose
 `Browse only` entry edits nothing. Staged changes are written only after the operator confirms
 their review. `tack catalog` is its read-only, scriptable counterpart.
@@ -636,16 +638,30 @@ A profile a source declares under `profiles:` in its `tack.yaml`, with a `{ name
 separately versioned, fixed list of resources to include. It references source-owned resources and
 adds no resource kind. A bare member name stays within the declaring source, an external member
 keeps a portable source qualifier, and required closure follows resource dependency rules.
-Authoring or checking a profile changes no daily selection or delivery. `author-tack-profiles`
-teaches the file and the checker.
+Authoring or checking a profile changes no state or delivery; where a profile is enabled, the next
+sync follows its file. `author-tack-profiles` teaches the file and the checker.
 _Avoid_: preset, pack, resource kind, published profile
+
+**Profile layer**:
+A declared profile that the operator enabled for one namespace: one project, or the user. Its
+members join that namespace's selection at every sync, above the activation defaults and below the
+operator's choices. The profile file stays the source's, and disabling the layer removes only its
+record. `tack profile enable` and `tack profile disable` change it.
+_Avoid_: applied profile (the fixed mode), subscription
+
+**Own selection**:
+What a namespace selects without profile layers: its choices and its activation defaults. Disabling
+every layer returns to it.
+_Avoid_: base selection, daily profile
 
 **Fixed profile application**:
 Local, exact membership intent for one completely authorized project or isolated user target. It
 keeps its direct and required identities across incomplete delivery. Sync does not follow later
 defaults, manifest edits or a changed closure, and ordinary daily selection stays independent of
-it. Saving and adoption are explicit, one-time membership copies.
-_Avoid_: subscription, profile sync, choice
+it. It is one-way: it ends with its project, its declaring source or the state. A profile layer is
+the live way to use a profile day to day. Saving a selection as a profile is an explicit, one-time
+membership copy.
+_Avoid_: subscription, profile sync, choice, layer
 
 **Profile bundle**:
 An independently versioned content snapshot with one projection per source, integrity facts for the

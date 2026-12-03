@@ -1,5 +1,6 @@
 import { type OutcomeBuilders, type OutcomeNotes, type PayloadSchemas } from "@tackup/definitions";
 import { Schema, SchemaAST } from "effect";
+import { layerOverrides, type LayerOverride } from "../../domain/choices/selection.ts";
 import { statusPayload, type StatusReport } from "../../domain/status/status-schema.ts";
 import {
   MountApplicationSchema,
@@ -277,7 +278,7 @@ export const syncWarnings = ({
   const mounts = applied === undefined ? undefined : applicationOf(applied).mounts;
   return [
     ...[
-      ...(plan.resources?.causes ?? []),
+      ...(plan.resources?.causes ?? plan.layerCauses ?? []),
       ...(applied?.resources === undefined
         ? []
         : reconciliationApplicationCauses(applied.resources)),
@@ -317,17 +318,41 @@ export const syncApplicationPayload = (plan: SyncPlan, applied: SyncApplication)
     ...pendingField(plan),
   }) satisfies typeof SyncApplicationSchema.Type;
 
-/** Presents a sync preview or application, partial with one warning per `syncWarnings` cause. */
+/** Adds one quiet note per layer member that an exclude keeps out; it changes no classification. */
+const withLayerOverrides = (
+  outcome: PublicOutcome,
+  overrides: ReadonlyArray<LayerOverride>,
+): PublicOutcome => ({
+  ...outcome,
+  diagnostics: [
+    ...outcome.diagnostics,
+    ...overrides.map((subject) => ({
+      code: "profile-layer-overridden",
+      details: toJson({ subject }),
+      message: "Your exclude keeps out a resource that an enabled profile names.",
+      severity: "info" as const,
+    })),
+  ],
+});
+
+/**
+ * Presents a sync preview or application, partial with one warning per `syncWarnings` cause, with
+ * one note per layer member an exclude keeps out.
+ */
 export const syncOutcome = (
   execution: { readonly plan: SyncPlan; readonly applied?: SyncApplication },
   options: SyncOptions | undefined,
-): PublicOutcome => ({
-  ...partialWhen(syncWarnings(execution)),
-  plan: toJson(syncPlanPayload(execution.plan, options)),
-  ...(execution.applied === undefined
-    ? {}
-    : { applied: toJson(syncApplicationPayload(execution.plan, execution.applied)) }),
-});
+): PublicOutcome =>
+  withLayerOverrides(
+    {
+      ...partialWhen(syncWarnings(execution)),
+      plan: toJson(syncPlanPayload(execution.plan, options)),
+      ...(execution.applied === undefined
+        ? {}
+        : { applied: toJson(syncApplicationPayload(execution.plan, execution.applied)) }),
+    },
+    execution.plan.resources?.overrides ?? [],
+  );
 
 /**
  * Presents a fixed profile application of `profile apply` or `profile apply-bundle`. It is a domain
@@ -451,10 +476,14 @@ export const projectsOutcome = (
   );
 
 /** Presents status, partial with one warning per unhealthy, unresolved or unreconciled cause. */
-export const statusOutcome = (report: StatusReport): PublicOutcome => ({
-  ...partialWhen(statusPartialCauses(report).map(partialCauseDiagnostic)),
-  result: toJson(statusPayload(report)),
-});
+export const statusOutcome = (report: StatusReport): PublicOutcome =>
+  withLayerOverrides(
+    {
+      ...partialWhen(statusPartialCauses(report).map(partialCauseDiagnostic)),
+      result: toJson(statusPayload(report)),
+    },
+    report.namespaces.flatMap(({ selection }) => layerOverrides(selection)),
+  );
 
 /**
  * Warns that the current directory is a worktree of a reported project that Tack has not added,

@@ -119,11 +119,28 @@ export const runDoctor = Effect.fn("doctor.runDoctor")(function* (
           userTarget: home,
         });
         const snapshot = yield* readInvocationSnapshot(stateOptions);
-        const profiles = status.namespaces.flatMap((entry) =>
-          entry.profile === undefined
+        const profiles = status.namespaces.flatMap((entry) => [
+          ...(entry.profile === undefined
             ? []
-            : [...entry.profile.issues, ...entry.profile.delivery.issues],
-        );
+            : [...entry.profile.issues, ...entry.profile.delivery.issues]),
+          ...(entry.layers ?? []).flatMap(({ issues, profileName, reference, resolution }) =>
+            issues.map(({ message }) =>
+              // The issue of a profile that cannot be read names it already.
+              resolution === "unavailable"
+                ? message
+                : `Enabled profile ${reference ?? profileName}: ${message}`,
+            ),
+          ),
+        ]);
+        const brokenLayerSources = [
+          ...new Set(
+            status.namespaces.flatMap((entry) =>
+              (entry.layers ?? []).flatMap(({ issues, sourcePath }) =>
+                issues.length === 0 || sourcePath === undefined ? [] : [sourcePath],
+              ),
+            ),
+          ),
+        ];
         // A member an enabled agent cannot take is a note, not a failure.
         const skipped = [
           ...new Set(
@@ -140,8 +157,11 @@ export const runDoctor = Effect.fn("doctor.runDoctor")(function* (
               profiles.length > 0
                 ? profiles.join(" ")
                 : skipped.length === 0
-                  ? "Retained profile inventories are resolved."
-                  : `Retained profile inventories are resolved. Skipped where an agent cannot take them: ${skipped.join("; ")}.`,
+                  ? "Enabled profiles and retained profile inventories are resolved."
+                  : `Enabled profiles and retained profile inventories are resolved. Skipped where an agent cannot take them: ${skipped.join("; ")}.`,
+            ...(brokenLayerSources.length === 0
+              ? {}
+              : { next: ["tack", "check", ...brokenLayerSources] }),
           },
           yield* profileDefinitionsCheck(snapshot),
           adaptersCheck(status, nextWith),

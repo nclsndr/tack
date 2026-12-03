@@ -1,3 +1,4 @@
+import type { ResolvedProfileLayer } from "../../domain/choices/profile-layer.ts";
 import { Effect, FileSystem, Path } from "effect";
 import { choiceNamespaceIdentity, type Namespace } from "../../domain/choices/choice-schema.ts";
 import { selectedDependencyAddresses } from "../../domain/choices/dependency-resolution.ts";
@@ -197,6 +198,7 @@ export const sourcesSkillsFor = Effect.fnUntraced(function* (input: {
   /** The adapters the command links through; a namespace none of them links skills for gets none. */
   readonly adapters: ReadonlyArray<AgentAdapterId>;
   readonly state: State;
+  readonly layers: ReadonlyArray<ResolvedProfileLayer>;
   /** What a user sync links, which a project leaves to the user's link. */
   readonly userLinks: ReadonlyArray<UserLink>;
   readonly sources: ReadonlyArray<SourceInspection>;
@@ -219,7 +221,9 @@ export const sourcesSkillsFor = Effect.fnUntraced(function* (input: {
         ({ owner, fill }) =>
           (state: State, projectName: string) =>
             state.data.projects.flatMap((project) =>
-              project.name === projectName ? fill(slotProjectOf(state, owner, project)) : [],
+              project.name === projectName
+                ? fill(slotProjectOf(state, input.layers, owner, project))
+                : [],
             ),
       ),
       path,

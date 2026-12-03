@@ -26,11 +26,14 @@ import {
   type PreparedReconciliation,
   type ReconcileCommandOptions,
 } from "./reconcile-command.ts";
+import type { PartialCause } from "./partial-cause.ts";
 import { planRequestedMounts } from "../links/mount-requests.ts";
 
 /** The resource and docs plans one sync computes from a single state snapshot. */
 export type SyncPlan = {
   readonly resources?: PreparedReconciliation;
+  /** The enabled profiles that do not fully resolve, when only mounts are planned. */
+  readonly layerCauses?: ReadonlyArray<PartialCause>;
   /** Each planned sources skill and whether its copy is current; none when no links are planned. */
   readonly sourcesSkills: ReadonlyArray<SourcesSkillReport>;
   /** The mount plan of each owner per synced project. */
@@ -90,26 +93,34 @@ export const planSync = Effect.fnUntraced(function* (
               ) === false,
           ),
           (projectName) =>
-            Effect.flatMap(snapshot.catalog, (catalog) =>
-              Effect.forEach(planners, ({ owner, fill }) =>
-                planRequestedMounts(
-                  snapshot.state,
-                  catalog,
-                  {
-                    projectName,
-                    ...(prepared.sourceRegistrationId === undefined
-                      ? {}
-                      : { sourceRegistrationId: prepared.sourceRegistrationId }),
-                  },
-                  owner,
-                  fill,
+            Effect.flatMap(
+              Effect.all([snapshot.catalog, snapshot.profileLayers]),
+              ([catalog, layers]) =>
+                Effect.forEach(planners, ({ owner, fill }) =>
+                  planRequestedMounts(
+                    snapshot.state,
+                    catalog,
+                    layers,
+                    {
+                      projectName,
+                      ...(prepared.sourceRegistrationId === undefined
+                        ? {}
+                        : { sourceRegistrationId: prepared.sourceRegistrationId }),
+                    },
+                    owner,
+                    fill,
+                  ),
                 ),
-              ),
             ),
         ).pipe(Effect.map((plans) => plans.flat()));
   const linksPlanned = options.adapterOverride?.length !== 0;
   return {
     ...(linksPlanned ? { resources: prepared } : {}),
+    ...(linksPlanned
+      ? {}
+      : {
+          layerCauses: prepared.causes.filter(({ code }) => code === "profile-layer-unresolved"),
+        }),
     sourcesSkills: linksPlanned
       ? yield* Effect.forEach(prepared.sourcesSkills.skills, observeSourcesSkill)
       : [],

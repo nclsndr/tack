@@ -67,7 +67,7 @@ export const docsEvidence = (state: State) => managedMountsOf(state.data.links);
 /** The docs settings each project of a state holds, in project order. */
 export const docsSettingsIn = (state: State) =>
   state.data.projects.flatMap(
-    ({ name, extensions }) => docsSettingsOf(name, extensions?.docs, undefined) ?? [],
+    ({ name, extensions }) => docsSettingsOf(name, extensions?.docs, undefined, []) ?? [],
   );
 
 /** The docs journal entry a state still holds. */

@@ -1,7 +1,7 @@
 import { choiceNamespaceIdentity, type Choice } from "../../domain/choices/choice-schema.ts";
 import { AgentAdapterIdSchema } from "../../domain/agents/agent-adapter-schema.ts";
 import { cell, paragraph, table } from "./text.ts";
-import { addressText, factRows, headingLines, namespaceText, plural } from "./view.ts";
+import { addressText, factRows, headingLines, namespaceText, plural, profileText } from "./view.ts";
 import { entryLines, indented, resultView } from "./inspection-support.ts";
 import { commandLine } from "../envelope/command-line.ts";
 
@@ -20,14 +20,15 @@ const groupByNamespace = (choices: ReadonlyArray<Choice>) => {
   return [...groups.values()];
 };
 
-/** `tack pick`: the persisted choices, grouped by namespace. */
-export const choiceListView = resultView<"pick-list">(({ choices }, _envelope, style) => {
+/** `tack pick`: the persisted choices, grouped by namespace, and the enabled profiles. */
+export const choiceListView = resultView<"pick-list">((payload, _envelope, style) => {
+  const { choices, profileLayers = [] } = payload;
   const groups = groupByNamespace(choices);
   const [first] = groups;
   return {
     scope: plural(choices.length, "choice"),
-    body:
-      groups.length === 0
+    body: [
+      ...(groups.length === 0
         ? [paragraph("No choices are stored.", { width: style.width })]
         : groups.map(({ namespace, choices: members }) => [
             ...headingLines(namespaceTitle(namespace), plural(members.length, "choice"), style),
@@ -38,7 +39,20 @@ export const choiceListView = resultView<"pick-list">(({ choices }, _envelope, s
               ]),
               { width: style.width },
             ),
-          ]),
+          ])),
+      profileLayers.length === 0
+        ? undefined
+        : [
+            ...headingLines("Profiles", `${profileLayers.length} enabled`, style),
+            ...table(
+              profileLayers.map((layer) => [
+                cell(profileText(layer, style)),
+                cell(namespaceText(layer.namespace, "label"), style.dim),
+              ]),
+              { width: style.width },
+            ),
+          ],
+    ],
     hints:
       first === undefined
         ? [commandLine("catalog")]
@@ -82,7 +96,15 @@ export const adapterListView = resultView<"adapter-list">(
   },
 );
 
-/** `tack profile`: the declared profiles, by reference, with their file and where they apply. */
+/** `enabled for user, app`: the namespaces that use a profile one way, when there are any. */
+const usedBy = (how: string, namespaces: ReadonlyArray<Choice["namespace"]>) =>
+  namespaces.length === 0
+    ? []
+    : [
+        `${how} ${namespaces.map((namespace) => namespaceText(namespace, "label").replace(/^project /, "")).join(", ")}`,
+      ];
+
+/** `tack profile`: the declared profiles, by reference, with their file and where each is enabled or applied. */
 export const profileListView = resultView<"profile-list">(({ profiles }, _envelope, style) => {
   const [first] = profiles;
   return {
@@ -98,9 +120,10 @@ export const profileListView = resultView<"profile-list">(({ profiles }, _envelo
                   cell(profile.reference ?? profile.name),
                   cell(profile.path, style.dim),
                   cell(
-                    profile.appliedTo.length === 0
-                      ? ""
-                      : `applied to ${profile.appliedTo.map((namespace) => namespaceText(namespace, "label").replace(/^project /, "")).join(", ")}`,
+                    [
+                      ...usedBy("enabled for", profile.enabledFor),
+                      ...usedBy("applied to", profile.appliedTo),
+                    ].join(" · "),
                   ),
                 ],
                 details:

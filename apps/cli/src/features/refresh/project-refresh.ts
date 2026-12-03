@@ -17,7 +17,8 @@ import { applyMountPlan } from "../links/mount-links.ts";
 import type { MountApplication } from "../../domain/links/mount-schema.ts";
 import { observeRootHandMadeEntries } from "../hand-made/hand-made-entries.ts";
 import { previewOrApply } from "../writer/recovered-writer.ts";
-import type { CommandSnapshot } from "../snapshot/command-snapshot.ts";
+import { readInvocationSnapshot, type CommandSnapshot } from "../snapshot/command-snapshot.ts";
+import { layerCauses } from "../reconciliation/partial-cause.ts";
 import {
   managedLinkTargetIdentity,
   type ManagedLinkTarget,
@@ -476,9 +477,11 @@ const planCommand = Effect.fnUntraced(function* (
     },
   };
   const catalog = yield* snapshot.catalog;
+  const layers = yield* snapshot.profileLayers;
   const mounts = yield* Effect.forEach(
     yield* filledSlots(state.data.enabledExtensions, "mountRequests"),
-    ({ owner, fill }) => planRequestedMounts(remaining, catalog, mountScope(scope), owner, fill),
+    ({ owner, fill }) =>
+      planRequestedMounts(remaining, catalog, layers, mountScope(scope), owner, fill),
   );
   // Only the roots refresh adds or brings back are new here; the kept ones were reported before.
   const handMade = yield* observeRootHandMadeEntries(
@@ -521,6 +524,21 @@ const applyCommand = Effect.fnUntraced(function* (
     removals,
     version: projectRefreshCommandVersion,
   } satisfies ProjectRefreshCommandResult;
+});
+
+/** The enabled profiles a refresh planned mounts for and that do not fully resolve. */
+export const refreshLayerCauses = Effect.fnUntraced(function* (
+  stateOptions: StateOptions,
+  plan: ProjectRefreshCommandPlan,
+) {
+  if (plan.mounts.length === 0) return [];
+  const refreshed = plan.refresh.projects.map((project) => project.expectedProject.name);
+  const layers = yield* (yield* readInvocationSnapshot(stateOptions)).profileLayers;
+  return layerCauses(
+    layers.filter(
+      ({ namespace }) => namespace._tag === "project" && refreshed.includes(namespace.projectName),
+    ),
+  );
 });
 
 /** Plans, and optionally applies, one scoped refresh and its cleanup under one state-writer lock. */

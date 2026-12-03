@@ -9,6 +9,8 @@ import {
 import {
   initialExplorerState,
   pendingChanges,
+  stepExplorer,
+  withAppliedEntries,
   type ExplorerEntry,
   type ExplorerState,
 } from "../src/cli/explorer/model.ts";
@@ -21,7 +23,9 @@ import {
   fixed,
   footer,
   frame,
+  frameLines,
   hint,
+  key,
   inactive,
   locked,
   member,
@@ -201,7 +205,7 @@ const cases: ReadonlyArray<StagingCase> = [
     ["@alpha", "r"],
     {
       pending: [unset("alpha")],
-      shows: ["→reset", "Staged: reset to default (removes the saved pick)", "r again: unstage"],
+      shows: ["→reset", "Staged: reset (removes the saved pick)", "r again: unstage"],
     },
   ],
   ["r again unstages the reset", savedInclude, user, ["@alpha", "r", "r"], { pending: [] }],
@@ -231,7 +235,7 @@ const cases: ReadonlyArray<StagingCase> = [
     savedInclude,
     user,
     ["@alpha"],
-    { footer: "i reset  x exclude", shows: ["r: reset to default"] },
+    { footer: "i reset  x exclude", shows: ["r: reset"] },
   ],
   [
     "a saved exclude leaves r to the details when x already resets",
@@ -339,7 +343,7 @@ const cases: ReadonlyArray<StagingCase> = [
     choiceFolder,
     user,
     [`@${folder}`],
-    { hint: "i: include the rest · x: exclude the rest", shows: ["r: reset all to default"] },
+    { hint: "i: include the rest · x: exclude the rest", shows: ["r: reset all"] },
   ],
   [
     "r stages the resets of a folder",
@@ -348,7 +352,7 @@ const cases: ReadonlyArray<StagingCase> = [
     [`@${folder}`, "r"],
     {
       pending: [unset("alpha"), unset("beta")],
-      notice: "2 descendants: reset to default. 2 skipped.",
+      notice: "2 descendants: reset. 2 skipped.",
     },
   ],
   [
@@ -377,7 +381,7 @@ const cases: ReadonlyArray<StagingCase> = [
     savedInclude,
     user,
     ["@alpha"],
-    { pending: [], hint: "i: reset to default · x: exclude", footer: "i reset  x exclude" },
+    { pending: [], hint: "i: reset · x: exclude", footer: "i reset  x exclude" },
   ],
   [
     "i resets a saved include",
@@ -664,7 +668,7 @@ const cases: ReadonlyArray<StagingCase> = [
     [choice("alpha", "include"), choice("beta", "include")],
     user,
     [`@${folder}`],
-    { hint: "i: reset all to default · x: exclude all", footer: "i reset  x exclude" },
+    { hint: "i: reset all · x: exclude all", footer: "i reset  x exclude" },
   ],
   [
     "i resets every saved choice of the folder",
@@ -673,7 +677,7 @@ const cases: ReadonlyArray<StagingCase> = [
     [`@${folder}`, "i"],
     {
       pending: [unset("alpha"), unset("beta")],
-      notice: "2 descendants: reset to default. 0 skipped.",
+      notice: "2 descendants: reset. 0 skipped.",
       hint: "i: include all · x: exclude all",
     },
   ],
@@ -889,4 +893,95 @@ it("names the fixing profile and read-only in the header", () => {
 it.each([90, 100, 120])("wraps the details panel at spaces at %i columns", (columns) => {
   const text = frame(on(editing([fixed], project), "pinned"), columns);
   for (const word of fixedSelectionReason("kit/ci").split(" ")) expect(text).toContain(word);
+});
+
+const layer = (profileName: string) => ({ sourceRegistrationId, profileName });
+const profiles = [
+  { label: "kit/ci", layer: layer("ci"), reference: "kit:ci", enabled: true },
+  { label: "kit/docs", layer: layer("docs"), reference: "kit:docs", enabled: false },
+  { label: "twin/ops", layer: layer("ops"), enabled: false },
+];
+const withProfiles = (enabled: typeof profiles | [] = profiles, fixedBy?: string) => ({
+  ...editing([choice("alpha")], project),
+  edit: initialEditState(project, fixedBy, enabled),
+});
+const menuLines = (state: ExplorerState) =>
+  frameLines(state)
+    .map((line) => line.trimEnd())
+    .filter((line) => /[●○]/.test(line));
+
+it("stages profiles from a menu, beside the picks, and reviews them together", () => {
+  const opened = press(withProfiles(), "p");
+  expect(frame(opened)).toContain("Profiles of project demo");
+  expect(frame(opened)).toContain("Enter or space turn on or off  c review  Esc back");
+  expect(frame(opened)).not.toContain("d destination");
+  expect(menuLines(opened)).toEqual(["› ● on   kit/ci", "  ○ off  kit/docs", "  ○ off  twin/ops"]);
+  const staged = press(opened, "return", "down", "space");
+  expect(menuLines(staged)).toEqual([
+    "  ● on   kit/ci    → off",
+    "› ○ off  kit/docs  → on",
+    "  ○ off  twin/ops",
+  ]);
+  expect(pendingChanges(staged)).toEqual([
+    { kind: "layer", layer: layer("ci"), label: "kit/ci", reference: "kit:ci", enabled: false },
+    {
+      kind: "layer",
+      layer: layer("docs"),
+      label: "kit/docs",
+      reference: "kit:docs",
+      enabled: true,
+    },
+  ]);
+  expect(frame(staged)).toContain("editing project demo  ·  2 staged");
+  expect(pendingChanges(press(staged, "up", "return"))).toHaveLength(1);
+  expect(pendingChanges(press(staged, "k", "return"))).toHaveLength(1);
+  expect(menuLines(press(staged, "down", "up"))).toEqual(menuLines(staged));
+  // A key the menu does not use changes nothing.
+  expect(menuLines(press(staged, "z"))).toEqual(menuLines(staged));
+
+  const back = press(staged, "escape");
+  expect(back.edit?.profileMenu).toBeUndefined();
+  expect(pendingChanges(press(on(back, "alpha"), "i"))).toHaveLength(3);
+  const review = stepExplorer(staged, key("c"));
+  expect(review).toMatchObject({ _tag: "review" });
+  if (review._tag === "review") expect(review.state.edit?.profileMenu).toBeUndefined();
+});
+
+it("keeps staged what an apply did not save, unless its profile is gone", () => {
+  const staged = press(withProfiles(), "p", "return", "down", "space", "escape");
+  const unsaved = pendingChanges(staged);
+  const applied = withAppliedEntries(
+    staged,
+    { entries: staged.entries, profiles: profiles.slice(0, 1), fixedBy: "kit/ci", unsaved },
+    { phase: "result", title: "Applied", lines: [] },
+  );
+  expect(pendingChanges(applied)).toMatchObject([{ layer: layer("ci") }]);
+  expect(applied.edit?.fixedBy).toBe("kit/ci");
+});
+
+it("turns a profile without a declared reference off by its registration, and never on", () => {
+  const refused = press(withProfiles(), "p", "j", "j", "return");
+  expect(refused.edit?.notice).toBe(
+    "No unique source name names twin/ops. Give clashing sources distinct names first.",
+  );
+  expect(press(refused, "k").edit?.notice).toBeUndefined();
+  const orphan = withProfiles([{ label: "kit/gone", layer: layer("gone"), enabled: true }]);
+  expect(pendingChanges(press(orphan, "p", "return"))).toMatchObject([
+    { reference: `${sourceRegistrationId}:gone`, enabled: false },
+  ]);
+});
+
+it("says why no profile can be turned on", () => {
+  expect(press(withProfiles([]), "p").edit?.notice).toBe(
+    "No declared profile can be turned on here.",
+  );
+  expect(press(withProfiles(profiles, "kit/ci"), "p").edit?.notice).toBe(
+    fixedSelectionReason("kit/ci"),
+  );
+  // Outside a user or project selection the key does nothing, and its footer does not offer it.
+  const authoring = editing([choice("alpha")], profile);
+  expect(press(authoring, "p")).toEqual(authoring);
+  expect(frame(withProfiles())).toContain("d destination  p profiles");
+  expect(frame(withProfiles([]))).not.toContain("p profiles");
+  expect(frame(withProfiles(profiles, "kit/ci"))).not.toContain("p profiles");
 });

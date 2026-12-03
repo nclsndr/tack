@@ -30,7 +30,7 @@ export const docsMountRequests = (input: {
 }): MountRequests => {
   const { scope } = input;
   const wanted = input.projects.flatMap((project) => {
-    const settings = docsSettingsOf(project.name, project.slice, project.fixed);
+    const settings = docsSettingsOf(project.name, project.slice, project.fixed, project.layered);
     if (settings === undefined) return [];
     if (scope.projectName !== undefined && project.name !== scope.projectName) return [];
     return settings.attachments

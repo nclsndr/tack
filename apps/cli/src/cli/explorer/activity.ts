@@ -1,4 +1,6 @@
 import { isBuiltinSkill } from "../../domain/choices/builtin.ts";
+import type { ProfileLayer } from "../../domain/choices/profile-layer-schema.ts";
+import { layersIn, type ResolvedProfileLayer } from "../../domain/choices/profile-layer.ts";
 import { choiceNamespaceIdentity, type Namespace } from "../../domain/choices/choice-schema.ts";
 import type { InitialSelectionDecision } from "../../domain/choices/selection.ts";
 import { attachedTo, attachmentOwner, type ExplorerSlots, isAttachedIn } from "./attachments.ts";
@@ -9,6 +11,7 @@ import {
   type Catalog,
   type ResourceAddress,
 } from "../../domain/sources/catalog-schema.ts";
+import { allProfileLayers } from "../../domain/state/state-intent.ts";
 import type { State } from "../../domain/state/state-schema.ts";
 import { sourceQualifier } from "../../features/sources/resource-reference.ts";
 
@@ -16,6 +19,7 @@ import { sourceQualifier } from "../../features/sources/resource-reference.ts";
 const activityReasons = [
   "default",
   "included",
+  "profile",
   "dependency",
   "blocked",
   "excluded",
@@ -39,6 +43,8 @@ export type ExplorerActivity = {
    * the user's resources, and sync does not link one the project selects too.
    */
   readonly viaUser?: true;
+  /** The enabled profiles, as `source/name`, that bring the resource, or would without a pick. */
+  readonly profiles?: ReadonlyArray<string>;
 };
 
 /** A declared profile and the inventory its file resolves to. */
@@ -46,6 +52,8 @@ export type DeclaredProfile = {
   readonly sourcePath: string;
   readonly sourceRegistrationId: string;
   readonly name: string;
+  /** The `SOURCE:PROFILE` that names it; absent when no unique label names its source. */
+  readonly reference?: string;
   readonly direct: ReadonlyArray<ResourceAddress>;
   readonly required: ReadonlyArray<ResourceAddress>;
 };
@@ -65,6 +73,8 @@ export type DestinationActivity = {
   readonly fixedBy?: string;
   /** For a profile: the user or projects it is applied to. */
   readonly appliedTo?: ReadonlyArray<string>;
+  /** For a profile: the user or projects it is on for, as a layer. */
+  readonly onFor?: ReadonlyArray<string>;
   readonly activities: ReadonlyMap<string, ExplorerActivity>;
 };
 
@@ -73,6 +83,15 @@ export const scopeKey = (scope: ActivityScope): string =>
   scope._tag === "profile"
     ? `profile:${scope.sourcePath}\u0000${scope.profileName}`
     : choiceNamespaceIdentity(scope);
+
+const selectedFor = {
+  default: "default",
+  include: "included",
+  profile: "profile",
+} as const satisfies Record<
+  Extract<InitialSelectionDecision, { _tag: "selected" }>["reason"],
+  ExplorerActivity["reason"]
+>;
 
 const notSelected = {
   exclude: "excluded",
@@ -88,9 +107,22 @@ const notSelected = {
 const activityGlyph = (activity: ExplorerActivity): string =>
   activity.reason === "blocked" ? "✗" : activity.active ? "●" : "○";
 
-/** The glyph and reason, as the details panel prints them. */
-export const activityText = (activity: ExplorerActivity): string =>
-  `${activityGlyph(activity)} ${activity.reason}`;
+/** `team/dev`, or `team/dev +1` when more enabled profiles name the resource. */
+const profilesText = ([first = "", ...more]: ReadonlyArray<string>): string =>
+  more.length === 0 ? first : `${first} +${more.length}`;
+
+/**
+ * The glyph and reason, as the details panel prints them. A resource an enabled profile brings
+ * names that profile as its reason, and one a pick keeps out of it names it after the reason.
+ */
+export const activityText = (activity: ExplorerActivity): string => {
+  const { profiles = [], reason } = activity;
+  const words =
+    reason === "profile"
+      ? profilesText(profiles)
+      : [reason, ...(profiles.length === 0 ? [] : [profilesText(profiles)])].join(" · ");
+  return `${activityGlyph(activity)} ${words}`;
+};
 
 /** The glyph and reason as a row prints them, noting a resource the user scope brings in. */
 export const rowActivityText = (activity: ExplorerActivity): string =>
@@ -100,6 +132,33 @@ export const rowActivityText = (activity: ExplorerActivity): string =>
 export const profileLabel = (catalog: Catalog, sourceRegistrationId: string, name: string) =>
   `${sourceQualifier(catalog, sourceRegistrationId)}/${name}`;
 
+/** The enabled profiles that name a decided resource, as `source/name`. */
+const profileNames = (
+  decision: InitialSelectionDecision | undefined,
+  catalog: Catalog,
+): ReadonlyArray<string> =>
+  (decision !== undefined && "profiles" in decision ? (decision.profiles ?? []) : []).map(
+    ({ profileName, sourceRegistrationId }) =>
+      profileLabel(catalog, sourceRegistrationId, profileName),
+  );
+
+/** The user or projects that use a profile, as a state line names them. */
+export const profileNamespaces = (
+  uses: ReadonlyArray<{
+    readonly namespace: Namespace;
+    readonly profileName: string;
+    readonly sourceRegistrationId: string;
+  }>,
+  profile: ProfileLayer,
+): ReadonlyArray<string> =>
+  uses
+    .filter(
+      (use) =>
+        use.sourceRegistrationId === profile.sourceRegistrationId &&
+        use.profileName === profile.profileName,
+    )
+    .map(({ namespace }) => (namespace._tag === "user" ? "user" : namespace.projectName));
+
 /**
  * Resolves what one user or project selection delivers with the selection `sync` and `status`
  * share, then names the reason for each resource. A fixed profile names membership instead of
@@ -108,12 +167,14 @@ export const profileLabel = (catalog: Catalog, sourceRegistrationId: string, nam
 const selectionActivity = (
   state: State,
   catalog: Catalog,
+  layers: ReadonlyArray<ResolvedProfileLayer>,
   namespace: Namespace,
   slots: ExplorerSlots,
 ): DestinationActivity => {
   const { selection, resolution, application } = resolveContextSelection(
     state,
     catalog,
+    layers,
     namespace,
     false,
   );
@@ -146,16 +207,20 @@ const selectionActivity = (
           : decision === undefined
             ? "dependency"
             : decision._tag === "selected"
-              ? decision.reason === "include"
-                ? "included"
-                : "default"
+              ? selectedFor[decision.reason]
               : active
                 ? "dependency"
                 : notSelected[decision.reason];
-    return [identity, { active, reason }];
+    const brought =
+      reason === "profile" || reason === "excluded" || reason === "superseded"
+        ? profileNames(decision, catalog)
+        : [];
+    return [identity, { active, reason, ...(brought.length === 0 ? {} : { profiles: brought }) }];
   });
+  // What the layers of a daily project attach, beside its own attachments.
+  const layered = fixed ? [] : layersIn(layers, namespace);
   const attachments =
-    namespace._tag === "project" ? attachedTo(slots, state, namespace.projectName) : undefined;
+    namespace._tag === "project" ? attachedTo(slots, state, [], namespace.projectName) : undefined;
   const attachable =
     attachments === undefined
       ? []
@@ -163,10 +228,18 @@ const selectionActivity = (
           const owner = attachmentOwner(entry.address.kind);
           if (owner === undefined) return [];
           const attached = isAttachedIn(attachments, owner, entry.address);
+          const identity = resourceAddressIdentity(entry.address);
+          const profiles = layered.flatMap((layer) =>
+            layer.members.some((member) => resourceAddressIdentity(member) === identity)
+              ? [profileLabel(catalog, layer.sourceRegistrationId, layer.profileName)]
+              : [],
+          );
           return [
             [
-              resourceAddressIdentity(entry.address),
-              { active: attached, reason: attached ? "attached" : "detached" },
+              identity,
+              attached || profiles.length === 0
+                ? { active: attached, reason: attached ? "attached" : "detached" }
+                : { active: true, reason: "profile", profiles },
             ],
           ];
         });
@@ -192,18 +265,15 @@ const profileActivity = (
     new Set(addresses.map((address) => resourceAddressIdentity(address)));
   const direct = identities(profile.direct);
   const required = identities(profile.required);
+  const layer = {
+    sourceRegistrationId: profile.sourceRegistrationId,
+    profileName: profile.name,
+  };
   return {
     scope: { _tag: "profile", sourcePath: profile.sourcePath, profileName: profile.name },
     label: profileLabel(catalog, profile.sourceRegistrationId, profile.name),
-    appliedTo: (state.data.profileApplications ?? [])
-      .filter(
-        (application) =>
-          application.sourceRegistrationId === profile.sourceRegistrationId &&
-          application.profileName === profile.name,
-      )
-      .map((application) =>
-        application.namespace._tag === "user" ? "user" : application.namespace.projectName,
-      ),
+    appliedTo: profileNamespaces(state.data.profileApplications ?? [], layer),
+    onFor: profileNamespaces(allProfileLayers(state), layer),
     activities: new Map(
       catalogSelectableEntries(catalog).map((entry): [string, ExplorerActivity] => {
         const identity = resourceAddressIdentity(entry.address);
@@ -246,15 +316,22 @@ const withUserReach = (
 export const explorerActivity = (
   state: State,
   catalog: Catalog,
+  layers: ReadonlyArray<ResolvedProfileLayer>,
   profiles: ReadonlyArray<DeclaredProfile>,
   slots: ExplorerSlots,
 ): ReadonlyArray<DestinationActivity> => {
-  const user = selectionActivity(state, catalog, { _tag: "user" }, slots);
+  const user = selectionActivity(state, catalog, layers, { _tag: "user" }, slots);
   return [
     user,
     ...state.data.projects.map((project) =>
       withUserReach(
-        selectionActivity(state, catalog, { _tag: "project", projectName: project.name }, slots),
+        selectionActivity(
+          state,
+          catalog,
+          layers,
+          { _tag: "project", projectName: project.name },
+          slots,
+        ),
         user,
       ),
     ),

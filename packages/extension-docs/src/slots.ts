@@ -21,7 +21,7 @@ export const docsSlots: ExtensionSlots<
   id: "docs",
   mountRequests: docsMountRequests,
   sourceMounts: (project) => {
-    const settings = docsSettingsOf(project.name, project.slice, project.fixed);
+    const settings = docsSettingsOf(project.name, project.slice, project.fixed, project.layered);
     return settings === undefined
       ? []
       : settings.attachments.map((attachment) => ({
@@ -30,10 +30,10 @@ export const docsSlots: ExtensionSlots<
           path: `${docsMountDirectory(settings)}/${attachment.sourceRegistrationId}/${attachment.name}`,
         }));
   },
-  statusProject: ({ slice }) =>
-    slice === undefined || slice.attachments.length === 0
+  statusProject: ({ slice, layered }) =>
+    (slice?.attachments ?? []).length + layered.length === 0
       ? {}
-      : { docsDestination: docsMountDirectory(slice) },
+      : { docsDestination: docsMountDirectory(slice ?? {}) },
   checkRules: [figureDetector],
   explorer: docsExplorer,
   doctorChecks: (stateOptions, status, next) =>

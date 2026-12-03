@@ -3,6 +3,13 @@ import { Effect } from "effect";
 import type { AgentAdapterId, AgentCapability } from "../../domain/agents/agent-adapter-schema.ts";
 import { resolveEffectiveAdapters } from "./agent.ts";
 import { choiceNamespaceIdentity } from "../../domain/choices/choice-schema.ts";
+import { layersIn } from "../../domain/choices/profile-layer.ts";
+import {
+  collisionLayers,
+  layerOverrides,
+  type InitialSelection,
+  type LayerOverride,
+} from "../../domain/choices/selection.ts";
 import { managedLinkTargetNamespace } from "../../domain/links/managed-link-schema.ts";
 import { sortAndDedupeBy } from "../../domain/identity/ordering.ts";
 import {
@@ -15,6 +22,7 @@ import { type Selector } from "../../domain/projects/project-schema.ts";
 import {
   catalogCauses,
   concernsSource,
+  layerCauses,
   noAdaptersCause,
   reconciliationPlanCauses,
   selectionRootCauses,
@@ -61,6 +69,8 @@ export type ReconcileCommandOptions = {
 
 export type PreparedReconciliation = {
   readonly causes: ReadonlyArray<PartialCause>;
+  /** The layer members of the planned namespaces that your excludes keep out. */
+  readonly overrides: ReadonlyArray<LayerOverride>;
   readonly plan: ReconciliationPlan;
   readonly projectNames: ReadonlyArray<string>;
   readonly selection: SelectionEcho;
@@ -69,6 +79,29 @@ export type PreparedReconciliation = {
   /** The sources skill of each planned namespace that links a source, which the plan links. */
   readonly sourcesSkills: PlannedSourcesSkills;
 };
+
+/** Names the enabled profile layers behind the candidates of each collision a plan reports. */
+const withCollisionLayers = (
+  plan: ReconciliationPlan,
+  selections: ReadonlyArray<{ readonly selection: InitialSelection }>,
+): ReconciliationPlan => ({
+  ...plan,
+  units: plan.units.map((unit) => {
+    const namespace = choiceNamespaceIdentity(managedLinkTargetNamespace(unit.target));
+    const decided = selections.filter(
+      ({ selection }) => choiceNamespaceIdentity(selection.namespace) === namespace,
+    );
+    return {
+      ...unit,
+      collisions: unit.collisions.map((collision) => {
+        const layers = decided.flatMap(({ selection }) =>
+          collisionLayers(selection, collision.addresses),
+        );
+        return layers.length === 0 ? collision : { ...collision, layers };
+      }),
+    };
+  }),
+});
 
 export const prepareReconciliation = Effect.fnUntraced(function* (
   stateOptions: StateOptions,
@@ -81,6 +114,7 @@ export const prepareReconciliation = Effect.fnUntraced(function* (
     selector: options.selector,
   });
   const catalog = yield* snapshot.catalog;
+  const layers = yield* snapshot.profileLayers;
   const sourceRegistrationId =
     options.source === undefined
       ? undefined
@@ -96,6 +130,7 @@ export const prepareReconciliation = Effect.fnUntraced(function* (
     ...resolveContextSelection(
       state,
       catalog,
+      layers,
       namespace,
       options.includeOptional,
       namespace._tag === "project"
@@ -143,13 +178,14 @@ export const prepareReconciliation = Effect.fnUntraced(function* (
         ]
       : [];
   });
-  const userLinks = userLinksOf(state, catalog, options.includeOptional);
+  const userLinks = userLinksOf(state, catalog, layers, options.includeOptional);
   const plannedResolutions = namespaceResolutions.filter(
     (entry) => blocked.has(choiceNamespaceIdentity(entry.namespace)) === false,
   );
   const everySourcesSkill = yield* sourcesSkillsFor({
     adapters: enabledAdapters,
     state,
+    layers,
     userLinks,
     sources: yield* snapshot.sourceInspections,
     selections: plannedResolutions,
@@ -173,7 +209,7 @@ export const prepareReconciliation = Effect.fnUntraced(function* (
               ),
           ),
         };
-  const plan = yield* planReconciliation({
+  const planned = yield* planReconciliation({
     ...plannerInputCore({
       adapters: enabledAdapters,
       catalog,
@@ -187,6 +223,7 @@ export const prepareReconciliation = Effect.fnUntraced(function* (
       : { requiredCapability: options.requiredCapability }),
     ...(sourceRegistrationId === undefined ? {} : { sourceRegistrationId }),
   });
+  const plan = withCollisionLayers(planned, selectedNamespaces);
   // Without an explicit `--adapter` or `--no-adapters`, an empty enabled list delivers nothing
   // that the selection asks for, or that it asks for of the one source a sync names.
   const deliversNothing =
@@ -212,6 +249,7 @@ export const prepareReconciliation = Effect.fnUntraced(function* (
   const causes: ReadonlyArray<PartialCause> = [
     ...fixedIssues,
     ...deliveryCauses,
+    ...layerCauses(selectedNamespaces.flatMap(({ namespace }) => layersIn(layers, namespace))),
     ...catalogCauses(catalog.quarantined.map(quarantineIssue)),
     ...sourceCauses(catalog.unhealthySources),
     ...selectionRootCauses(selection),
@@ -231,6 +269,13 @@ export const prepareReconciliation = Effect.fnUntraced(function* (
       sourceRegistrationId === undefined
         ? causes
         : causes.filter((cause) => concernsSource(cause, sourceRegistrationId)),
+    overrides: selectedNamespaces
+      .flatMap(({ selection: decided }) => layerOverrides(decided))
+      .filter(
+        ({ address }) =>
+          sourceRegistrationId === undefined ||
+          address.sourceRegistrationId === sourceRegistrationId,
+      ),
     plan,
     projectNames,
     selection: selectionEcho(selection),

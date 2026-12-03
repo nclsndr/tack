@@ -11,7 +11,8 @@ import { projectAdd, projectList, projectRefresh, projectRemove } from "./projec
 import { sourceAdd, sourceList, sourceRelocate, sourceRemove } from "./sources.ts";
 import { stateClean, stateInit, stateReset } from "./state.ts";
 import {
-  profileAdopt,
+  profileDisable,
+  profileEnable,
   profileApply,
   profileApplyBundle,
   profileExport,
@@ -49,8 +50,9 @@ export const commandSpecs = [
   extensionList,
   pickList,
   importList,
+  profileEnable,
+  profileDisable,
   profileSave,
-  profileAdopt,
   profileExport,
   profileApply,
   profileApplyBundle,

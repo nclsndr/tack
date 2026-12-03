@@ -150,6 +150,6 @@ describe("explorer state updates", () => {
   it("opens no review and reloads nothing outside edit mode", () => {
     const review = { phase: "result", title: "Applied", lines } as const;
     expect(withReview(browsing, review)).toBe(browsing);
-    expect(withAppliedEntries(browsing, [], review)).toBe(browsing);
+    expect(withAppliedEntries(browsing, { entries: [] }, review)).toBe(browsing);
   });
 });

@@ -3,6 +3,7 @@ import { Effect } from "effect";
 import {
   catalogAddressCandidates,
   listChoices,
+  listProfileLayers,
   removeChoice,
 } from "../../features/choices/choice.ts";
 import { pickChoice } from "../../features/choices/pick.ts";
@@ -135,6 +136,7 @@ const setPick = (
         writer,
         catalog,
         snapshot.state,
+        yield* snapshot.profileLayers,
         { address, decision: request.decision, namespace: request.namespace },
         userExcludeCommand,
       );
@@ -154,7 +156,11 @@ export const pickCommands = [
       Effect.gen(function* () {
         const { state } = yield* readInvocationSnapshot(stateOptions);
         const choices = yield* listChoices(state, invocation.namespace);
-        return outcome.result({ choices });
+        const profileLayers = listProfileLayers(state, invocation.namespace);
+        return outcome.result({
+          choices,
+          ...(profileLayers.length === 0 ? {} : { profileLayers }),
+        });
       }),
   }),
   implement(pickInclude, {

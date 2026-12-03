@@ -148,7 +148,7 @@ export const mutationViewOf =
   };
 
 /** {@link mutationViewOf} for one invocation, its payload typed by the invocation's declaration. */
-const mutationView = <Tag extends Invocation["_tag"]>(
+export const mutationView = <Tag extends Invocation["_tag"]>(
   build: (
     applied: DeclaredPayload<Tag, "applied">,
     style: Style,

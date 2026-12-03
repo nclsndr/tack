@@ -21,6 +21,7 @@ const isDocsRunError = (error: unknown): error is DocsRunError =>
  * the filesystem at run time are domain failures. Codes added later default to configuration.
  */
 const docsClassifications: { readonly [code: string]: ExtensionFailure["classification"] } = {
+  "docs-attached-by-profile": "invalid-configuration",
   "docs-default-not-attached": "invalid-configuration",
   "docs-default-unset": "invalid-configuration",
   "docs-destination-escape": "invalid-configuration",

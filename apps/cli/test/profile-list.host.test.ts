@@ -49,6 +49,7 @@ it.layer(LiveTestLayer)("profile list", (test) => {
               path: "ci.yaml",
               source: { label: "tools", path: f.source, registrationId: f.sourceId },
               appliedTo: [{ _tag: "project", projectName: "ci" }],
+              enabledFor: [],
             },
             {
               reference: "tools:lint",
@@ -56,6 +57,7 @@ it.layer(LiveTestLayer)("profile list", (test) => {
               path: "lint.yaml",
               source: { label: "tools", path: f.source, registrationId: f.sourceId },
               appliedTo: [],
+              enabledFor: [],
             },
           ],
           findings: [],

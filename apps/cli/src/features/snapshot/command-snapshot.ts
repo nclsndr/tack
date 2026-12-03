@@ -2,10 +2,26 @@ import { Context, Effect, type FileSystem, Option, type Path } from "effect";
 import { readState, type StateOptions } from "../../services/state-store.ts";
 import { type State } from "../../domain/state/state-schema.ts";
 import { resolveCatalog, type Catalog } from "../sources/catalog.ts";
+import type { ResolvedProfileLayer } from "../../domain/choices/profile-layer.ts";
+import { allProfileLayers } from "../../domain/state/state-intent.ts";
+import { resolveProfileLayers } from "../sources/profile-layers.ts";
 import { inspectSources } from "../sources/source.ts";
 import { inspectProjects } from "../projects/project.ts";
 
 type SourceInspections = ReturnType<typeof inspectSources>;
+
+/** The layers of a state, read once from the inspections and the catalog of its snapshot. */
+const cachedLayers = (
+  state: State,
+  { sourceInspections, catalog }: Pick<CommandSnapshot, "sourceInspections" | "catalog">,
+) =>
+  Effect.cached(
+    Effect.gen(function* () {
+      // A state without layers reads nothing for them, not even the catalog.
+      if (allProfileLayers(state).length === 0) return [];
+      return yield* resolveProfileLayers(state, yield* sourceInspections, yield* catalog);
+    }),
+  );
 
 /**
  * One state document as a command decoded it, with what is derived from it. Each derived value is
@@ -23,6 +39,12 @@ export type CommandSnapshot = {
   /** The resolved catalog, built once from `sourceInspections`. */
   readonly catalog: Effect.Effect<
     Catalog,
+    Effect.Error<SourceInspections>,
+    Effect.Services<SourceInspections> | FileSystem.FileSystem | Path.Path
+  >;
+  /** The enabled profile layers as their sources declare them now, read once. */
+  readonly profileLayers: Effect.Effect<
+    ReadonlyArray<ResolvedProfileLayer>,
     Effect.Error<SourceInspections>,
     Effect.Services<SourceInspections> | FileSystem.FileSystem | Path.Path
   >;
@@ -49,11 +71,18 @@ export const makeCommandSnapshot = Effect.fnUntraced(function* (
       state,
       sourceInspections: previous.sourceInspections,
       catalog: previous.catalog,
+      profileLayers: yield* cachedLayers(state, previous),
       projectInspections,
     } satisfies CommandSnapshot;
   const sourceInspections = yield* Effect.cached(inspectSources(state));
   const catalog = yield* Effect.cached(sourceInspections.pipe(Effect.flatMap(resolveCatalog)));
-  return { state, sourceInspections, catalog, projectInspections } satisfies CommandSnapshot;
+  return {
+    state,
+    sourceInspections,
+    catalog,
+    profileLayers: yield* cachedLayers(state, { sourceInspections, catalog }),
+    projectInspections,
+  } satisfies CommandSnapshot;
 });
 
 /**
@@ -64,10 +93,13 @@ export const stagedCommandSnapshot = Effect.fnUntraced(function* (
   state: State,
   inspections: Effect.Success<SourceInspections>,
 ) {
+  const sourceInspections = Effect.succeed(inspections);
+  const catalog = yield* Effect.cached(resolveCatalog(inspections));
   return {
     state,
-    sourceInspections: Effect.succeed(inspections),
-    catalog: yield* Effect.cached(resolveCatalog(inspections)),
+    sourceInspections,
+    catalog,
+    profileLayers: yield* cachedLayers(state, { sourceInspections, catalog }),
     projectInspections: yield* Effect.cached(inspectProjects(state)),
   } satisfies CommandSnapshot;
 });
@@ -140,6 +172,15 @@ export const writerInvocationSnapshot = Effect.fnUntraced(function* (state: Stat
   );
   if (Option.isSome(cell)) cell.value.hold(snapshot);
   return snapshot;
+});
+
+/**
+ * Drops what the invocation holds, for a session that outlives one command: another command can
+ * change the state, and an edited file can change what its sources declare, with no write here.
+ */
+export const forgetInvocationSnapshot = Effect.gen(function* () {
+  const cell = yield* Effect.serviceOption(InvocationSnapshot);
+  if (Option.isSome(cell)) cell.value.invalidate();
 });
 
 /** The catalog of the invocation's snapshot, resolved at most once per document. */

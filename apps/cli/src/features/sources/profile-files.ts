@@ -11,6 +11,19 @@ import { profileOverlap } from "./resource-declarations.ts";
 import { declaredPathSyntaxIssue, resolveDeclaredPath } from "./declared-path.ts";
 import { checkDeclarationVersion, declarationFileName } from "./declaration-file.ts";
 
+/** Why a declared profile file cannot be read. */
+export type ProfileFileFailure =
+  | "declaration-path-overlap"
+  | "profile-declaration-mismatch"
+  | "profile-declaration-path-missing"
+  | "profile-declaration-path-outside-source"
+  | "profile-declaration-reaches-source"
+  | "profile-path-invalid"
+  | "profile-path-wrong-type"
+  | "profile-resource-unreadable"
+  | "profile-schema-invalid"
+  | "profile-version-unsupported";
+
 /**
  * Reads a declared file without importing any source content. A file that a skills, commands,
  * context, scripts or docs entry also owns is refused, like any two overlapping entries.
@@ -23,9 +36,10 @@ export const readProfileFile = Effect.fnUntraced(function* (
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const file = path.join(sourcePath, profileDeclaration.path);
-  const fail = (code: string, message: string, remedy: string) => ({
+  const fail = (code: ProfileFileFailure, message: string, remedy: string) => ({
     profile: undefined,
     file,
+    code,
     findings: [profileStructureFinding(file, code, message, remedy)],
   });
   const syntax = declaredPathSyntaxIssue(profileDeclaration.path);

@@ -1,6 +1,6 @@
 import { Option } from "effect";
 import type { HumanView } from "./human-view.ts";
-import { addressText, diagnosticLines, headerLines, sections } from "./view.ts";
+import { addressText, headerLines, sections } from "./view.ts";
 
 /** Shows the independent copy's input origins and exact authoring diff before save. */
 export const renderProfileSave: HumanView<"profile-save"> = (envelope, payloads, style) => {
@@ -38,25 +38,5 @@ export const renderProfileSave: HumanView<"profile-save"> = (envelope, payloads,
     [
       "Save changes only the source profile/declaration. Daily choices and links remain independent.",
     ],
-  );
-};
-
-/** Describes ordinary intent copied once, including remaining delivery blockers and kind roles. */
-export const renderProfileAdopt: HumanView<"profile-adopt"> = (envelope, payloads, style) => {
-  if (Option.isNone(payloads.plan)) return undefined;
-  const plan = payloads.plan.value;
-  return sections(
-    headerLines(envelope, undefined, style),
-    [
-      `Copy profile ${plan.reference} → daily selection · ${envelope.applied === null ? "preview" : "adopted"}`,
-    ],
-    [
-      ...plan.includes.map((address) => `include ${addressText(address, style)}`),
-      ...plan.attachments.map((address) => `attach ${addressText(address, style)}`),
-    ],
-    plan.notes,
-    plan.blockers.map((code) => `Remaining ordinary blocker: ${code}`),
-    diagnosticLines(envelope.diagnostics, style),
-    plan.findings.map((finding) => `${finding.code}: ${finding.message}`),
   );
 };

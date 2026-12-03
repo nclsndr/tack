@@ -49,11 +49,15 @@ it("keeps folder staging through review and toggles it off with the same key", (
   expect(pendingChanges(cancelled)).toEqual(pendingChanges(staged));
   expect(pendingChanges(press(cancelled, "x"))).toEqual([]);
   expect(stepExplorer(press(staged, "q"), key("q"))._tag).toBe("quit");
-  const applied = withAppliedEntries(staged, nestedFolders, {
-    phase: "result",
-    title: "Applied",
-    lines: [],
-  });
+  const applied = withAppliedEntries(
+    staged,
+    { entries: nestedFolders },
+    {
+      phase: "result",
+      title: "Applied",
+      lines: [],
+    },
+  );
   expect(pendingChanges(press(applied, "return"))).toEqual([]);
 });
 
@@ -73,11 +77,15 @@ it("keeps folder details inside narrow terminal columns", () => {
 
 it("keeps staging after a failed reload and names every descendant of a filtered folder", () => {
   const excluded = press(initial(), "x");
-  const failed = withAppliedEntries(excluded, undefined, {
-    phase: "result",
-    title: "Failed",
-    lines: [],
-  });
+  const failed = withAppliedEntries(
+    excluded,
+    { entries: undefined },
+    {
+      phase: "result",
+      title: "Failed",
+      lines: [],
+    },
+  );
   expect(pendingChanges(press(failed, "return"))).toEqual(pendingChanges(excluded));
   const filtered = on({ ...initial(), query: "alpha" }, "00_effect");
   expect(frame(filtered, 140)).toContain("all 5 descendants");

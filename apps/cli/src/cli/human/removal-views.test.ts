@@ -868,6 +868,7 @@ describe("source remove", () => {
       removal: removalPlan(sourceScope, actions),
       picks: [{ ...projectPick, namespace: { _tag: "user" } }, projectPick],
       docsAttachments: [guideAttachment],
+      profileLayers: [],
       profileApplications: [
         {
           namespace: { _tag: "project", projectName: "demo" },
@@ -929,6 +930,7 @@ describe("source remove", () => {
       source: { id: sourceRegistrationId, canonicalPath: "/home/me/sources/gone" },
       picks: [],
       docsAttachments: [],
+      profileLayers: [],
       profileApplications: [],
       dependants: [],
     });
@@ -1005,6 +1007,7 @@ describe("project remove", () => {
       }),
       picks: [projectPick],
       docsAttachments: [notesAttachment],
+      profileLayers: [],
       profileApplication: {
         namespace: { _tag: "project", projectName: "demo" },
         profileName: "ci",
@@ -1036,7 +1039,7 @@ describe("project remove", () => {
   );
 
   it("says when the project holds nothing but its registration", () => {
-    const plan = projectPlan([], { picks: [], docsAttachments: [] });
+    const plan = projectPlan([], { picks: [], docsAttachments: [], profileLayers: [] });
     const { profileApplication: _dropped, ...withoutApplication } = plan;
     const output = render(registrationEnvelope("project remove", withoutApplication));
     expect(statementOf(output)).toBe(

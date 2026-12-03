@@ -143,6 +143,66 @@ it.effect.each([
   }),
 );
 
+const layer = (profileName: string, sourceRegistrationId = source) => ({
+  sourceRegistrationId,
+  profileName,
+});
+
+it.effect("keeps the profile layers of the user and of a project in format 1", () =>
+  Effect.gen(function* () {
+    const base = runtimeFixture({
+      data: { projects: [{ name: "app", gitCommonDirectory: "/app/.git", roots: ["/app"] }] },
+    });
+    const state: State = {
+      ...base,
+      data: {
+        ...base.data,
+        userProfileLayers: [layer("toolbox")],
+        projects: base.data.projects.map((project) => ({
+          ...project,
+          profileLayers: [layer("ci"), layer("dev"), layer("base", other)],
+        })),
+      },
+    };
+    const document = yield* encodeState(state);
+    expect(document.format).toBe(1);
+    expect(document.data.userProfileLayers).toEqual([layer("toolbox")]);
+    expect(yield* decodeState(JSON.parse(JSON.stringify(document)))).toEqual(state);
+  }),
+);
+
+it.effect("writes no profile-layer key for a namespace without layers", () =>
+  Effect.gen(function* () {
+    const base = runtimeFixture({
+      data: { projects: [{ name: "app", gitCommonDirectory: "/app/.git", roots: ["/app"] }] },
+    });
+    const empty: State = {
+      ...base,
+      data: {
+        ...base.data,
+        userProfileLayers: [],
+        projects: base.data.projects.map((project) => ({ ...project, profileLayers: [] })),
+      },
+    };
+    expect(JSON.stringify(yield* encodeState(empty))).toBe(
+      JSON.stringify(yield* encodeState(base)),
+    );
+  }),
+);
+
+const invalidLayers: ReadonlyArray<readonly [string, Record<string, unknown>]> = [
+  ["unordered layers", { userProfileLayers: [layer("dev"), layer("ci")] }],
+  ["repeated layers", { userProfileLayers: [layer("dev"), layer("dev")] }],
+  ["a layer named by a label", { userProfileLayers: [layer("dev", "tools")] }],
+];
+
+it.effect.each(invalidLayers)("refuses %s", ([, extra]) =>
+  Effect.gen(function* () {
+    const document = JSON.parse(JSON.stringify(emptyState()));
+    expect(yield* failsDecoding({ ...document, data: { ...document.data, ...extra } })).toBe(true);
+  }),
+);
+
 const invalidExtensionData: ReadonlyArray<readonly [string, Record<string, unknown>]> = [
   ["an unordered switch", { enabledExtensions: ["scripts", "docs"] }],
   ["a repeated switch", { enabledExtensions: ["docs", "docs"] }],

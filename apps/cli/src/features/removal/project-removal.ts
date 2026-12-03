@@ -3,6 +3,7 @@ import { NamespaceSchema } from "../../domain/choices/choice-schema.ts";
 import {
   DroppedDocsAttachmentSchema,
   DroppedPickSchema,
+  DroppedProfileLayerSchema,
   projectDocsAttachments,
   projectPicks,
 } from "../../domain/reconciliation/dropped-intent-schema.ts";
@@ -36,6 +37,7 @@ export const ProjectRemovalPlanSchema = Schema.Struct({
   picks: Schema.Array(DroppedPickSchema),
   docsAttachments: Schema.Array(DroppedDocsAttachmentSchema),
   profileApplication: Schema.optionalKey(DroppedProfileApplicationSchema),
+  profileLayers: Schema.Array(DroppedProfileLayerSchema),
 });
 
 /** The outcome of applying one project removal plan. */
@@ -64,6 +66,10 @@ const planFromState = Effect.fnUntraced(function* (state: State, projectName: st
     removal,
     picks: projectPicks(project),
     docsAttachments: projectDocsAttachments(project),
+    profileLayers: (project.profileLayers ?? []).map((layer) => ({
+      namespace: { _tag: "project" as const, projectName },
+      ...layer,
+    })),
     ...(application === undefined
       ? {}
       : {
@@ -91,7 +97,7 @@ const applyPlan = Effect.fnUntraced(function* (
 
 /**
  * Plans or applies the removal of one whole registered project: every link and docs mount Tack
- * made in its roots, then the project with its picks, docs settings and fixed profile application.
+ * made in its roots, then the project with its picks, docs settings, profile layers and fixed profile application.
  * A link that cannot be removed safely keeps the project in removal until a later apply or
  * `state clean --pending` settles it. The worktrees are never touched.
  */

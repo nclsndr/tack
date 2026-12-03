@@ -5,7 +5,6 @@ import { attentionOf, renderPlan, unitSections, workOf } from "./plan.ts";
 import { docsSyncPart, type DocsSyncPart } from "./removal-views.ts";
 import type { Style } from "./style.ts";
 import { syncFlagWords } from "./sync-flags.ts";
-import { headerLines, sections } from "./view.ts";
 import { wrapText } from "./text.ts";
 import type {
   SyncApplicationSchema,
@@ -125,6 +124,28 @@ export const deliverySections = (
   return [lead(applied === undefined ? words.planned : words.made), ...body];
 };
 
+/** The codes of the conflicts and issues that the docs rows of a sync show. */
+const docsRowCodes = (
+  plan: typeof SyncPlanSchema.Type,
+  applied: typeof SyncApplicationSchema.Type | undefined,
+): ReadonlySet<string> =>
+  new Set(
+    [
+      ...plan.mounts.flatMap(({ actions, issues }) => [
+        ...issues,
+        ...actions.flatMap((action) => (action.action === "conflict" ? [action] : [])),
+      ]),
+      ...(applied?.mounts ?? []).flatMap(({ actions, issues }) => [
+        ...issues,
+        ...actions.flatMap((outcome) =>
+          outcome._tag === "applied"
+            ? []
+            : [{ code: outcome._tag === "skipped" ? outcome.reason : outcome.code }],
+        ),
+      ]),
+    ].map(({ code }) => code),
+  );
+
 /** Shows both parts of a sync in one frame, with every docs mount action named. */
 export const renderSync: HumanView<"sync"> = (envelope, payloads, style) => {
   const plan = Option.getOrUndefined(payloads.plan);
@@ -150,14 +171,17 @@ export const renderSync: HumanView<"sync"> = (envelope, payloads, style) => {
       },
     );
   if (parts.length === 0)
-    return sections(headerLines(envelope, "docs only", style), [
-      style.dim("No docs mounts are attached."),
-    ]);
+    return frameView(envelope, style, {
+      scope: "docs only",
+      body: [[style.dim("No docs mounts are attached.")]],
+    });
   const projects = [
     ...new Set(parts.flatMap((part) => (part.project === undefined ? [] : [part.project]))),
   ];
-  // The docs rows already show each conflict and issue the diagnostics repeat.
-  return frameView({ ...envelope, diagnostics: [] }, style, {
+  // The docs rows already show each conflict and issue, so only what no row shows is left to say.
+  const shown = docsRowCodes(plan, applied);
+  const diagnostics = envelope.diagnostics.filter(({ code }) => shown.has(code) === false);
+  return frameView({ ...envelope, diagnostics }, style, {
     scope: projects.length === 1 ? `project ${projects[0]}` : "",
     body: docsSections(parts, false, style),
     hints,
