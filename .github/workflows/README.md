@@ -91,4 +91,8 @@ publish.yml ── build release ─────────────┬─�
 
 **Run again.** A release that fails can run again as it is. A published version is skipped when npm has the bytes built here, and fails when they differ. `verify` failing leaves `latest` where it was, and that version stays unused: release the next patch.
 
-Actions here are pinned to commit hashes and restore no cache, so a cache that another run wrote cannot reach a release.
+The release workflows restore no cache, so a cache that another run wrote cannot reach a release.
+
+## Actions
+
+Every action in this folder, CI's included, comes from its publisher (`actions`, `oven-sh`) and is pinned to the commit of its latest release, with the release in a comment. To update one, take the commit its new release tag names in the action's own repository, and read that major's breaking changes.
