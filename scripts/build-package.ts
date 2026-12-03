@@ -19,7 +19,10 @@ import {
   type Lockfile,
   lockedVersion,
   shippedWorkspaces,
+  testSwitchFaults,
 } from "./build-recipe.ts";
+import { fixtureRemotesVariable } from "../apps/cli/src/platform/git/import-remote.ts";
+import { crashAtVariable } from "../apps/cli/src/services/installation.ts";
 import { nodeFloor, packageManifest, packageVersion } from "./package-manifest.ts";
 import { extensionIds } from "../packages/definitions/src/extension/ids.ts";
 import { publishedPackageName as packageName } from "../packages/definitions/src/shared/published-name.ts";
@@ -235,6 +238,14 @@ const cliMetafiles = cliBuilds.map(({ metafile }) => metafile);
 const cliFaults = [
   ...cliMetafiles.flatMap(externalsOf).map((name) => `The CLI leaves ${name} external.`),
   ...effectFaults(cliMetafiles),
+  ...testSwitchFaults(
+    Object.fromEntries(
+      cliMetafiles
+        .flatMap(({ outputs }) => Object.keys(outputs))
+        .map((file) => [file, readFileSync(join(checkout, file), "utf8")]),
+    ),
+    [fixtureRemotesVariable, crashAtVariable],
+  ),
 ];
 if (cliFaults.length > 0) throw new Error(cliFaults.join("\n"));
 const lockedResolutions = new Set(

@@ -1,7 +1,7 @@
 import { Context, Effect } from "effect";
 import type { InstallKind, PayloadPackage, UnsupportedManager } from "../domain/self/packages.ts";
 
-/** The variable that selects an import step to crash at; source runs in tests only. */
+/** The variable that selects an import step to crash at, for tests; a published package ignores it. */
 export const crashAtVariable = "TACK_IMPORT_CRASH_AT";
 
 /** What a built-ins prune needs: the operator home and the agent link folders. */
