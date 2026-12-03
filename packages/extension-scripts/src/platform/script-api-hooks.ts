@@ -15,7 +15,7 @@ declare const __TACK_SCRIPT_API__: string | undefined;
 declare const __TACK_SCRIPT_LOADER__: string | undefined;
 
 /** The script API module scripts get: the package's own file, else the workspace source. */
-// Coverage skip: only a package or release build defines the API file.
+// Coverage skip: only a built bundle defines the API file.
 /* v8 ignore start -- @preserve */
 export const scriptApiUrl =
   typeof __TACK_SCRIPT_API__ === "string"

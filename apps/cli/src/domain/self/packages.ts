@@ -20,8 +20,8 @@ export const globalInstall = (
     : ["bun", "add", "--global", ...packages];
 
 /**
- * What a run finds of a payload package: part of a checkout or a compiled release, installed beside
- * a package install at some version, or missing from it.
+ * What a run finds of a payload package: part of a checkout, installed beside a package install at
+ * some version, or missing from it.
  */
 export type PayloadPackage =
   | { readonly _tag: "included" }

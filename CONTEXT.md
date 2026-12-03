@@ -364,7 +364,7 @@ The fact that a registered, healthy source declares resources of a kind that an 
 _Avoid_: requirement, dependency
 
 **Payload package**:
-The npm package an extension needs at run time and Tack does not carry, such as `@tackup/docs`. It installs beside Tack, at Tack's version, with the package manager that installed Tack; a checkout and a compiled release include it.
+The npm package an extension needs at run time and Tack does not carry, such as `@tackup/docs`. It installs beside Tack, at Tack's version, with the package manager that installed Tack; a checkout includes it.
 _Avoid_: optional dependency, sidecar
 
 **Payload contract**:
@@ -515,7 +515,7 @@ count, for example `0.1.0+gfec4c8e.ahead.2`.
 _Avoid_: build number, tag
 
 **Release gate**:
-The checks a built package, and the compiled build the evals container runs, must pass in CI.
+The checks a built package must pass in CI.
 _Avoid_: CI, smoke test
 
 **Source run**:

@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { appendFileSync, statSync } from "node:fs";
 
-// The image launcher supplies the real binary separately, preserving Tack's public argv.
+// The image launcher supplies the real executable separately, preserving Tack's public argv.
 const [executable, ...args] = process.argv.slice(2);
 const trace = process.env.TACK_EVAL_TRACE;
 const child = spawn(executable, args, { stdio: ["inherit", "pipe", "pipe"] });

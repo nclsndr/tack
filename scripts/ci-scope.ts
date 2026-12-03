@@ -6,7 +6,7 @@
  *   runs the format check and the repository tests (`test:repo`), which are all that read those
  *   documents.
  * - A pull request that changes only `evals/`, `apps/website/` and guidance documents skips the
- *   release, runtime and package gates: none of them is part of the CLI or its package.
+ *   runtime and package gates: none of them is part of the CLI or its package.
  * - Anything else runs every job, including a change to `packages/harness`, which the website and
  *   the evals use, `LICENSE`, which the package ships, and anything under `.github/workflows/`.
  */
@@ -32,7 +32,7 @@ const guidanceFiles = [
 /** The folders that hold only guidance: the repository's own skills. */
 const guidanceFolders = [".ai/"] as const;
 
-/** The folders whose changes cannot affect the CLI, its release build or its package. */
+/** The folders whose changes cannot affect the CLI or its package. */
 const gateFreeFolders = ["evals/", "apps/website/"] as const;
 
 const isGuidance = (path: string): boolean =>

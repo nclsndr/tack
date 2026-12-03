@@ -166,8 +166,8 @@ describe("human version view", () => {
     expect(text).toContain("source run");
     expect(text).toMatch(/^\s*State format\s+1$/m);
     expect(text).not.toContain("Readable");
-    // A stamped build is any release, an npm or Bun package as much as a compiled one; `upgrade`
-    // tells those apart, so the kind of run names no install.
+    // A stamped build is a package that npm or Bun installed; `upgrade` tells those apart, so the
+    // kind of run names no install.
     expect(
       view({
         kind: "version",

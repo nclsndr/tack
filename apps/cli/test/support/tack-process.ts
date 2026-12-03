@@ -25,8 +25,6 @@ export type TackRunOptions = TackIsolation & {
   readonly env?: Readonly<Record<string, string | undefined>>;
   /** The program Bun runs; the source entrypoint when left out. */
   readonly entrypoint?: string;
-  /** A compiled Tack executable to run directly, in place of Bun and an entrypoint. */
-  readonly binary?: string;
   /** Text written to stdin; stdin is closed and empty when left out. */
   readonly stdin?: string;
   /** Kill the process after this long, in milliseconds. */
@@ -82,10 +80,11 @@ export const tackEnvironment = (
 ): Record<string, string> =>
   defined(Object.entries({ ...process.env, ...isolationChanges(isolation, env) }));
 
-const command = (args: ReadonlyArray<string>, options: TackRunOptions) =>
-  options.binary === undefined
-    ? [process.execPath, options.entrypoint ?? sourceEntrypoint, ...args]
-    : [options.binary, ...args];
+const command = (args: ReadonlyArray<string>, options: TackRunOptions) => [
+  process.execPath,
+  options.entrypoint ?? sourceEntrypoint,
+  ...args,
+];
 
 /** Runs one isolated Tack process to completion and collects its output. */
 export const runTack = async (

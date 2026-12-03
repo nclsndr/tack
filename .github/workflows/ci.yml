@@ -104,7 +104,7 @@ jobs:
           retention-days: 1
           include-hidden-files: true
 
-  # The release test, the runtime gates and the package gates, one after another on one runner.
+  # The runtime gates and the package gates, one after another on one runner.
   # Each lane takes 10-45s, so a job per lane billed about 7 minutes where this job bills about 3.
   # It waits for `changes` only to read its scope. It is skipped when `changes` found the change
   # cannot reach the CLI.
@@ -122,8 +122,6 @@ jobs:
         with:
           node-version: "24"
       - run: bun install --frozen-lockfile
-      - name: test (release)
-        run: bun run test:release
       # Runs the CLI from source with no Bun on PATH under Node, and under Bun. Each lane gets its own
       # tools directory, so the Node lane still has no Bun on PATH.
       - name: runtime gate (node)

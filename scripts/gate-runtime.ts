@@ -24,7 +24,8 @@ import { fileURLToPath } from "node:url";
  * `GATE_PATH` replaces `PATH` for the command, so a Node lane can prove it needs no Bun.
  * `GATE_ROOT` names the directory for the scratch tree; it defaults to the system temporary directory.
  * `GATE_RUNTIME` (`node` or `bun`) fails the script check when the worker ran under another runtime.
- * `GATE_PACKAGE=1` checks that an installed package links its built-ins from `~/.tack/builtins`.
+ * `GATE_PACKAGE=1` checks that an installed package links its built-ins from `~/.tack/builtins` and
+ * reads the state files of earlier builds.
  * `GATE_READER=absent` checks that, without `@tackup/docs`, turning docs on names its install
  * command, instead of searching and serving the docs.
  * With `GATE_RUNTIME=node` it also checks that no process of that package loads two Effects.
@@ -53,6 +54,7 @@ const environment: NodeJS.ProcessEnv = {
   TACK_API_TOKEN: "gate-s3cret",
 };
 const plain = join(scratch, "fixture/plain");
+const stateFixtures = join(import.meta.dirname, "../apps/cli/src/domain/state/fixtures/format-1");
 
 type Envelope = Readonly<Record<string, unknown>>;
 /** A JSON object's fields, or none for any other value. */
@@ -269,6 +271,21 @@ await writeFixture();
 await check("version", () => {
   return { stamp: record(succeed(["--version"])["result"])["stamp"] };
 });
+if (process.env["GATE_PACKAGE"] === "1")
+  // A new build must read the state files that earlier builds wrote, and leave them as they were.
+  await check("state-compatibility", () => {
+    for (const name of ["empty.state", "full.state"]) {
+      const directory = join(scratch, "state-compatibility", name);
+      const bytes = readFileSync(join(stateFixtures, name));
+      mkdirSync(directory, { recursive: true });
+      writeFileSync(join(directory, "state.json"), bytes);
+      const envelope = tack(["--state-dir", directory, "status", "--all"]);
+      if (envelope["result"] === null || envelope["result"] === undefined)
+        throw new Error(`Cannot read ${name}: ${JSON.stringify(envelope["diagnostics"])}`);
+      if (readFileSync(join(directory, "state.json")).equals(bytes) === false)
+        throw new Error(`Reading ${name} changed it.`);
+    }
+  });
 await check("init", () => {
   succeed(["state", "init"]);
 });

@@ -1,6 +1,7 @@
 **
 !package.json
 !bun.lock
+!LICENSE
 !apps/
 !apps/cli/
 !apps/cli/package.json
@@ -17,7 +18,7 @@
 !packages/reader/src/**
 !scripts/
 !scripts/package.json
-!scripts/build-release.ts
+!scripts/build-package.ts
 !scripts/build-recipe.ts
 !evals/
 !evals/container/

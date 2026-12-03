@@ -19,7 +19,7 @@ import { currentVersionReport } from "./version.ts";
 
 /**
  * The install kind of a run; a package in Bun's global folder was installed with `bun add -g`. Any
- * other run is built from a checkout, including the compiled build the evals container runs.
+ * other run is from a checkout.
  */
 export const installKindOf = (run: {
   readonly packageRun: boolean;
@@ -45,9 +45,9 @@ export const unsupportedManagerOf = (run: {
 };
 
 /**
- * What a run finds of a payload package: a checkout or a compiled release includes every payload;
- * a package run finds it installed beside it at some version, or missing. `installedVersion` reads
- * an installed package's version, or `undefined` when it is not installed.
+ * What a run finds of a payload package: a checkout includes every payload; a package run finds it
+ * installed beside it at some version, or missing. `installedVersion` reads an installed package's
+ * version, or `undefined` when it is not installed.
  */
 export const payloadPackageOf = (
   packageRun: boolean,
@@ -59,20 +59,8 @@ export const payloadPackageOf = (
   return version === undefined ? { _tag: "missing" } : { _tag: "installed", version };
 };
 
-/** Finds a file in the release, independent of the caller's directory or executable link. */
-export const resolveSidecar = (moduleUrl: string, executablePath: string, name: string): string =>
-  moduleUrl.includes("$bunfs")
-    ? join(dirname(dirname(executablePath)), name)
-    : fileURLToPath(new URL(name, moduleUrl));
-
-/** The built-ins of a compiled release, beside its executable, or of a checkout, beside this file. */
-export const resolveBuiltIns = (moduleUrl: string, executablePath: string): string =>
-  moduleUrl.includes("$bunfs")
-    ? join(dirname(dirname(executablePath)), "builtins")
-    : fileURLToPath(new URL("./builtins", moduleUrl));
-
 /**
- * The built-ins of one extension: beside the core's in a release or a package, or the extension's own
+ * The built-ins of one extension: beside the core's in a built bundle, or the extension's own
  * package in a checkout.
  */
 export const resolveExtensionBuiltIns = (
@@ -201,7 +189,7 @@ export const pruneBuiltIns = (
   return removed;
 };
 
-// An npm package build injects its published name; a source run and a compiled release have none.
+// An npm package build injects its published name; a source run has none.
 // oxlint-disable-next-line eslint/no-underscore-dangle -- The package build injects this constant by its reserved name.
 declare const __TACK_PACKAGE__: string | undefined;
 // A split package build names its entry point relative to the chunk that holds this module.
@@ -211,7 +199,7 @@ declare const __TACK_ENTRY_POINT__: string | undefined;
 /* v8 ignore next -- @preserve */
 const bundleEntry = typeof __TACK_ENTRY_POINT__ === "string" ? __TACK_ENTRY_POINT__ : undefined;
 
-/** Whether this process runs from an installed npm package rather than a checkout or a release. */
+/** Whether this process runs from an installed npm package rather than a checkout. */
 export const packageRun = typeof __TACK_PACKAGE__ === "string";
 
 /**
@@ -241,10 +229,6 @@ const siblingVersion = (packageName: string): string | undefined => {
 export const payloadPackage = (packageName: string): PayloadPackage =>
   payloadPackageOf(packageRun, packageName, siblingVersion);
 
-/** Whether this process is running from a compiled release. */
-export const compiledRelease = import.meta.url.includes("$bunfs");
-const executablePath = compiledRelease ? realpathSync(process.execPath) : process.execPath;
-
 /** How the running Tack was installed. */
 export const installKind = (): InstallKind =>
   installKindOf({ packageRun, entryPoint: entryPointOf(import.meta.url, bundleEntry) });
@@ -253,19 +237,15 @@ export const installKind = (): InstallKind =>
 export const unsupportedManager = (): UnsupportedManager | undefined =>
   unsupportedManagerOf({ packageRun, entryPoint: entryPointOf(import.meta.url, bundleEntry) });
 
-/** Where the built-in source lives: a package's versioned copy, else beside a release or checkout. */
+/** Where the built-in source lives: a package's versioned copy, else beside this file. */
 const builtInsPath = (): string => {
+  const shipped = fileURLToPath(new URL("./builtins", import.meta.url));
   const root = packageRun ? builtInsRoot(process.env, process.env["HOME"]) : undefined;
   // Coverage skip: only the packaged bundle, which the package gate runs, copies its built-ins.
   /* v8 ignore start -- @preserve */
-  if (root !== undefined)
-    return materializeBuiltIns(
-      fileURLToPath(new URL("./builtins", import.meta.url)),
-      root,
-      currentVersionReport().stamp,
-    );
+  if (root !== undefined) return materializeBuiltIns(shipped, root, currentVersionReport().stamp);
   /* v8 ignore stop -- @preserve */
-  return resolveBuiltIns(import.meta.url, executablePath);
+  return shipped;
 };
 
 const builtInsDirectory = builtInsPath();
@@ -286,7 +266,3 @@ export const extensionBuiltInSources = Object.values(extensionManifests).map(
 
 /** The entry point a worker re-runs. */
 export const cliEntryPoint = entryPointOf(import.meta.url, bundleEntry);
-
-/** Locates a compiled release sidecar, or its source checkout counterpart. */
-export const releaseSidecar = (name: string) =>
-  resolveSidecar(import.meta.url, executablePath, name);
