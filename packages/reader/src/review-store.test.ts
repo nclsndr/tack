@@ -16,6 +16,7 @@ import { Schema } from "effect";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { saveReviewBatch } from "./review-store.ts";
 import { analyzeDocument } from "./source.ts";
+import { pageVersion } from "./source-version.ts";
 import type { ReaderDocument } from "./types.ts";
 
 const path = "/Users/ada/plans/docs/plan.mdx";
@@ -48,7 +49,7 @@ const corpusOf = (...documents: readonly ReaderDocument[]) => ({
 const blockOf = (document: ReaderDocument, words: string) => {
   const found = document.blocks.find((block) => block.readable.includes(words));
   if (found === undefined) throw new Error(`No block holds "${words}".`);
-  return { id: found.id, version: found.version };
+  return found.id;
 };
 
 let directory: string;
@@ -202,36 +203,46 @@ describe("saveReviewBatch", () => {
     expect("note" in batch).toBe(false);
   });
 
+  it("gives a comment the lines of its block, and the quoted words", async () => {
+    const document = page(original);
+    const quote = { exact: "may start waiting", prefix: "The agent ", suffix: " before" };
+    const batch = await saveReviewBatch(
+      directory,
+      project,
+      corpusOf(document),
+      request({
+        comments: [
+          {
+            id: "c1",
+            target: "text",
+            body: " Say how long a batch is kept. ",
+            page: pageVersion(document),
+            block: blockOf(document, "The agent may start"),
+            quote,
+          },
+        ],
+      }),
+      now,
+    );
+    expect(batch.comments).toEqual([
+      {
+        id: "c1",
+        target: "text",
+        body: "Say how long a batch is kept.",
+        source: { path, startLine: 3, endLine: 3 },
+        quote,
+      },
+    ]);
+  });
+
   it.each([
-    {
-      status: "current",
-      edited: original,
-      words: "The agent may start",
-      lines: [3, 3],
-    },
-    {
-      status: "moved",
-      edited: original.replace("# Plan\n", "# Plan\n\nA new paragraph above.\n"),
-      words: "The agent may start",
-      lines: [5, 5],
-    },
-    {
-      status: "edited",
-      edited: original.replace("after the person sends", "after a person sends"),
-      words: "The agent may start",
-      lines: [3, 3],
-    },
-    {
-      status: "stale",
-      edited: original.replace("The agent may start waiting before or", "Either side may start"),
-      words: "The agent may start",
-      lines: undefined,
-    },
-  ])(
-    "anchors a comment as $status against the page as it is now",
-    async ({ status, edited, lines }) => {
-      const drafted = blockOf(page(original), "The agent may start");
-      const batch = await saveReviewBatch(
+    ["elsewhere on the page", original.replace("Nothing leaves", "Nothing ever leaves")],
+    ["at its place", original.replace("may start", "can start")],
+    ["above it", original.replace("# Plan", "# Plan\n\nNew.")],
+  ])("refuses a comment made before the page changed %s", async (_, edited) => {
+    const document = page(original);
+    await expect(
+      saveReviewBatch(
         directory,
         project,
         corpusOf(page(edited)),
@@ -239,88 +250,34 @@ describe("saveReviewBatch", () => {
           comments: [
             {
               id: "c1",
-              target: "text",
-              body: "Say how long a batch is kept.",
-              block: drafted,
-              quote: { exact: "may start waiting", prefix: "The agent ", suffix: " before" },
+              target: "block",
+              body: "Split this.",
+              page: pageVersion(document),
+              block: blockOf(document, "The agent may start"),
             },
           ],
         }),
         now,
-      );
-      const [comment] = batch.comments;
-      expect(comment?.anchor.status).toBe(status);
-      expect(comment?.anchor.quote?.exact).toBe("may start waiting");
-      expect(
-        comment?.anchor.source === undefined
-          ? undefined
-          : [comment.anchor.source.startLine, comment.anchor.source.endLine],
-      ).toEqual(lines);
-      expect(comment?.anchor.block).toEqual(drafted);
-      expect(comment?.anchor.found?.id).toBe(
-        lines === undefined ? undefined : `${path}:${lines[0]}:${lines[1]}`,
-      );
-    },
-  );
+      ),
+    ).rejects.toThrow("The page changed after some comments were made.");
+    expect(await readdir(directory)).toEqual([]);
+  });
 
-  it.each([
-    ["first", ["Ship it on Monday, said the agent.", "Ship it on Monday, said the lead."], 3],
-    ["last", ["Ship it on Monday, said the lead.", "Ship it on Monday, said the agent."], 5],
-  ])(
-    "finds an edited quote in the block whose context matches best, %s on the page",
-    async (_, sentences, line) => {
-      const text = ["# Plan", "", sentences[0], "", sentences[1]].join("\n");
-      const drafted = blockOf(page(text), "said the agent");
-      const batch = await saveReviewBatch(
+  it("refuses a comment on a block the page does not have", async () => {
+    const document = page(original);
+    await expect(
+      saveReviewBatch(
         directory,
         project,
-        corpusOf(page(text.replace("said the agent", "said the agent today"))),
+        corpusOf(document),
         request({
           comments: [
-            {
-              id: "c1",
-              target: "text",
-              body: "Which Monday?",
-              block: drafted,
-              quote: { exact: "Ship it on Monday", prefix: "", suffix: ", said the agent." },
-            },
+            { id: "c1", target: "block", body: "?", page: pageVersion(document), block: "gone" },
           ],
         }),
         now,
-      );
-      expect(batch.comments[0]?.anchor).toMatchObject({
-        status: "edited",
-        source: { startLine: line, endLine: line },
-      });
-    },
-  );
-
-  it("keeps a stale comment without a quote on the block the reader saw, without source", async () => {
-    const drafted = { id: `${path}:3:3`, version: "gone" };
-    const batch = await saveReviewBatch(
-      directory,
-      project,
-      corpusOf(page(original)),
-      request({
-        comments: [
-          {
-            id: "f1",
-            target: "figure",
-            body: "This figure is gone.",
-            block: drafted,
-            figure: { id: "flow", nodes: [], state: {} },
-          },
-        ],
-      }),
-      now,
-    );
-    expect(batch.comments[0]).toEqual({
-      id: "f1",
-      target: "figure",
-      body: "This figure is gone.",
-      anchor: { status: "stale", block: drafted },
-      figure: { id: "flow", nodes: [], state: {} },
-    });
+      ),
+    ).rejects.toThrow("The page changed after some comments were made.");
   });
 
   it("gives a figure comment the figure's id, caption, state and authored source", async () => {
@@ -340,6 +297,7 @@ describe("saveReviewBatch", () => {
             id: "f1",
             target: "figure",
             body: "Record who received a batch.",
+            page: pageVersion(document),
             block: blockOf(document, "A batch reaches the agent"),
             figure: {
               id: "flow",
@@ -357,15 +315,7 @@ describe("saveReviewBatch", () => {
         id: "f1",
         target: "figure",
         body: "Record who received a batch.",
-        anchor: {
-          status: "current",
-          block: blockOf(document, "A batch reaches the agent"),
-          found: {
-            ...blockOf(document, "A batch reaches the agent"),
-            kind: "mdxJsxFlowElement",
-          },
-          source: { path, startLine: 3, endLine: 3 },
-        },
+        source: { path, startLine: 3, endLine: 3 },
         figure: {
           id: "flow",
           title: "A batch reaches the agent through a file",
@@ -387,14 +337,14 @@ describe("saveReviewBatch", () => {
     {
       refusal: "a comment without words",
       body: request({
-        comments: [{ id: "c1", target: "block", body: "   ", block: { id: "a", version: "b" } }],
+        comments: [{ id: "c1", target: "block", body: "   ", page: "v", block: "a" }],
       }),
       message: "a comment needs words",
     },
     {
       refusal: "a comment on text without its quote",
       body: request({
-        comments: [{ id: "c1", target: "text", body: "Hm", block: { id: "a", version: "b" } }],
+        comments: [{ id: "c1", target: "text", body: "Hm", page: "v", block: "a" }],
       }),
       message: "a comment on text needs its quote",
     },
@@ -406,7 +356,8 @@ describe("saveReviewBatch", () => {
             id: "c1",
             target: "text",
             body: "Hm",
-            block: { id: "a", version: "b" },
+            page: "v",
+            block: "a",
             quote: { exact: " ", prefix: "", suffix: "" },
           },
         ],
@@ -416,7 +367,7 @@ describe("saveReviewBatch", () => {
     {
       refusal: "a comment on a figure without it",
       body: request({
-        comments: [{ id: "c1", target: "figure", body: "Hm", block: { id: "a", version: "b" } }],
+        comments: [{ id: "c1", target: "figure", body: "Hm", page: "v", block: "a" }],
       }),
       message: "a comment on a figure needs its figure",
     },

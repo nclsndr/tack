@@ -7,7 +7,8 @@ const comment = (id: string): ReviewDrafts["comments"][number] => ({
   id,
   target: "block",
   body: id,
-  block: { id: "b", version: "v" },
+  page: "v",
+  block: "b",
 });
 const drafts = (parts: Partial<ReviewDrafts>): ReviewDrafts => ({ ...emptyDrafts, ...parts });
 const answer = (question: string, selected: readonly string[], words = "") => ({

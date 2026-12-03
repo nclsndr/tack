@@ -23,8 +23,10 @@ const Words = Schema.String.check(Schema.isMaxLength(10_000));
 /** What a comment is on: selected text, a block or a figure. */
 export const DraftTargetSchema = Schema.Struct({
   target: Schema.Literals(["text", "block", "figure"]),
-  /** The block as the reader saw it: its id and content hash. */
-  block: Schema.Struct({ id: Schema.String, version: Schema.String }),
+  /** The version of the page it was made on. */
+  page: Schema.String,
+  /** The id of the block it is on. */
+  block: Schema.String,
   quote: Schema.optionalKey(QuoteSchema),
   figure: Schema.optionalKey(
     Schema.Struct({
@@ -36,7 +38,7 @@ export const DraftTargetSchema = Schema.Struct({
   ),
 });
 
-/** One comment the reader wrote and has not sent; it has what its target needs to be found again. */
+/** One comment the reader wrote and has not sent; it has what its target needs. */
 const DraftCommentSchema = Schema.Struct({
   id: Schema.String.check(Schema.isPattern(/^[A-Za-z0-9-]{1,64}$/)),
   ...DraftTargetSchema.fields,

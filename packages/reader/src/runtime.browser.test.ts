@@ -7,6 +7,7 @@ import { press, pressKey, settle, tabOut } from "./popover.test-support.ts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ReaderLayout, SourceBlock } from "./runtime.tsx";
 import type { ReaderBoot, ReaderCustomization } from "./runtime.tsx";
+import { pageVersion } from "./source-version.ts";
 import type { ReaderDocument } from "./types.ts";
 import { testRoot } from "./react.test-support.ts";
 
@@ -285,6 +286,27 @@ describe("review mode", () => {
       expect.objectContaining({ body: JSON.stringify({ page: "/repo/page.mdx" }) }),
     );
     expect(element('[data-source-id="prose"] .tack-comment-block')).toBeInstanceOf(HTMLElement);
+  });
+
+  it("tells a comment on the page that is shown from one on an older version", async () => {
+    const comment = { target: "block", body: "Split.", block: "prose" };
+    copyResponse = {
+      drafts: {
+        comments: [
+          { ...comment, id: "now", page: pageVersion(page) },
+          { ...comment, id: "before", page: "older" },
+        ],
+        answers: [],
+        note: "",
+      },
+    };
+    await mount({}, { ...boot, reviews: true });
+    await settle();
+    expect(
+      Array.from(ui.container.querySelectorAll(".tack-review-list li"), (item) =>
+        item.getAttribute("data-outdated"),
+      ),
+    ).toEqual(["false", "true"]);
   });
 });
 

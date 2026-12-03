@@ -30,15 +30,13 @@ export const reviewViews = (kit: ViewKit) => {
             ),
       );
 
-  /** Where a comment is: its lines as they are now, or that its place is gone. */
-  const placeOf = ({ anchor }: Comment, style: ViewStyle) => {
-    const { source } = anchor;
-    if (source === undefined) return "a place the page no longer has";
+  /** Where a comment is: the lines of its block. */
+  const placeOf = ({ source }: Comment, style: ViewStyle) => {
     const lines =
       source.startLine === source.endLine
         ? `${source.startLine}`
         : `${source.startLine}-${source.endLine}`;
-    return `${style.path(source.path)}:${lines}${anchor.status === "current" ? "" : ` (${anchor.status})`}`;
+    return `${style.path(source.path)}:${lines}`;
   };
 
   /** What a comment on a figure adds: which figure, how it was left, and its source. */
@@ -77,9 +75,9 @@ export const reviewViews = (kit: ViewKit) => {
       width: style.width,
       indent: 2,
     }),
-    ...(comment.anchor.quote === undefined
+    ...(comment.quote === undefined
       ? []
-      : paragraph(`on "${oneLine(comment.anchor.quote.exact)}"`, {
+      : paragraph(`on "${oneLine(comment.quote.exact)}"`, {
           width: style.width,
           indent: 5,
         })),

@@ -1,6 +1,6 @@
 import { Schema } from "effect";
 
-/** Lines of a saved, authored file. Lines are one-based and inclusive. */
+/** Lines of a saved, authored file, as they were when the review was sent. They are one-based and inclusive. */
 const ReviewSourceSchema = Schema.Struct({
   path: Schema.String,
   startLine: Schema.Int,
@@ -14,35 +14,19 @@ export const ReviewQuoteSchema = Schema.Struct({
   suffix: Schema.String,
 });
 
-/**
- * Where a comment's anchor stands in the source as it was when the review was sent: `current` when
- * its block is on the same lines with the same text, `moved` when the same text sits on other lines,
- * `edited` when the block changed but its figure's id or its quote is found, `stale` when neither is.
- * A stale comment keeps its quote, which the agent can look for in the file.
- */
-const ReviewAnchorStatusSchema = Schema.Literals(["current", "moved", "edited", "stale"]);
-
 /** One comment of a batch: what the reader wrote, and where on the page. */
 const ReviewCommentSchema = Schema.Struct({
   id: Schema.String,
   /** A selected passage, a whole block, or a figure. */
   target: Schema.Literals(["text", "block", "figure"]),
   body: Schema.String,
-  anchor: Schema.Struct({
-    status: ReviewAnchorStatusSchema,
-    /** The block the reader saw: its id, which names its lines, and its content hash. */
-    block: Schema.Struct({ id: Schema.String, version: Schema.String }),
-    /** The block found for it when the review was sent; absent when the anchor is stale. */
-    found: Schema.optionalKey(
-      Schema.Struct({ id: Schema.String, version: Schema.String, kind: Schema.String }),
-    ),
-    /** The found block's lines in the file; absent when the anchor is stale. */
-    source: Schema.optionalKey(ReviewSourceSchema),
-    quote: Schema.optionalKey(ReviewQuoteSchema),
-  }),
+  /** The lines of the block it is on. */
+  source: ReviewSourceSchema,
+  /** The selected words, on a comment on text. */
+  quote: Schema.optionalKey(ReviewQuoteSchema),
   /**
    * The figure a comment is on: its `id`, its caption, the ids of its nodes, the state the reader
-   * left it in (a pinned node, a case), and the authored source of its block as it is now.
+   * left it in (a pinned node, a case), and the authored source of its block.
    */
   figure: Schema.optionalKey(
     Schema.Struct({
@@ -97,7 +81,7 @@ const ReviewLostAnswerSchema = Schema.Struct({
 });
 
 /**
- * One review a reader sent from a page to the agent that wrote it: comments anchored to the
+ * One review a reader sent from a page to the agent that wrote it: comments on the lines of its
  * authored source, answers to the page's questions, and a note. The reader writes it as one JSON
  * file in Tack's state directory; `tack docs review wait` hands it to the agent.
  */

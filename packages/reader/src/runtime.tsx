@@ -36,6 +36,7 @@ import type { DocumentIconIssue } from "./icons/collect.ts";
 import type { ComponentFinding } from "./authoring/check.ts";
 import { authoringComponents, PageQuestions } from "./authoring/components.tsx";
 import { CommentBlockButton, ReviewProvider } from "./review.tsx";
+import { pageVersion } from "./source-version.ts";
 import { documentAt } from "./document-route.ts";
 import { DocsIconSet, Icon } from "./icons/docs-icon.tsx";
 import {
@@ -1176,6 +1177,7 @@ export function ReaderLayout({
                               <ReviewProvider
                                 key={current.path}
                                 page={current.path}
+                                version={pageVersion(current)}
                                 questions={current.questions ?? []}
                                 token={boot.token}
                                 sheet={sheet}

@@ -19,25 +19,20 @@ const received = (batch: ReviewBatch) =>
 const view = (envelope: ReturnType<typeof received>) =>
   renderDedicated(envelope, style, views) ?? "";
 
-const block = { id: `${path}:3:3`, version: "v1" };
 const full = reviewBatch({
   comments: [
     {
       id: "c1",
       target: "text",
       body: "Say how long\n\na batch is kept.",
-      anchor: {
-        status: "moved",
-        block,
-        source: { path, startLine: 5, endLine: 5 },
-        quote: { exact: "nothing leaves\nthe machine", prefix: "", suffix: "" },
-      },
+      source: { path, startLine: 5, endLine: 5 },
+      quote: { exact: "nothing leaves\nthe machine", prefix: "", suffix: "" },
     },
     {
       id: "c2",
       target: "figure",
       body: "Record who received it.",
-      anchor: { status: "current", block, source: { path, startLine: 7, endLine: 9 } },
+      source: { path, startLine: 7, endLine: 9 },
       figure: {
         id: "flow",
         title: "A batch reaches the agent",
@@ -46,12 +41,12 @@ const full = reviewBatch({
         source: '<System\n\n  id="flow" />',
       },
     },
-    { id: "c3", target: "block", body: "Gone?", anchor: { status: "stale", block } },
+    { id: "c3", target: "block", body: "Split?", source: { path, startLine: 11, endLine: 11 } },
     {
       id: "c4",
       target: "figure",
       body: "Which?",
-      anchor: { status: "stale", block },
+      source: { path, startLine: 13, endLine: 20 },
       figure: { nodes: [], state: {} },
     },
   ],
@@ -111,7 +106,7 @@ describe("the docs review wait view", () => {
       "  Page    ~/plans/docs/plan.mdx",
       "",
       "Comments (4)",
-      "  1. text at ~/plans/docs/plan.mdx:5 (moved)",
+      "  1. text at ~/plans/docs/plan.mdx:5",
       '     on "nothing leaves the machine"',
       "     > Say how long",
       "     > a batch is kept.",
@@ -123,9 +118,9 @@ describe("the docs review wait view", () => {
       "",
       '         id="flow" />',
       "     > Record who received it.",
-      "  3. block at a place the page no longer has",
-      "     > Gone?",
-      "  4. figure at a place the page no longer has",
+      "  3. block at ~/plans/docs/plan.mdx:11",
+      "     > Split?",
+      "  4. figure at ~/plans/docs/plan.mdx:13-20",
       "     figure",
       "     > Which?",
       "",

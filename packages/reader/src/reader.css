@@ -453,7 +453,7 @@
     background: var(--tack-paper);
     overflow-wrap: anywhere;
   }
-  .tack-review-list li[data-lost="true"] {
+  .tack-review-list li[data-outdated="true"] {
     border-left-color: var(--tack-red);
   }
   .tack-reader .tack-review-list button {

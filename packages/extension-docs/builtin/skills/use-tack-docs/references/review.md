@@ -8,7 +8,7 @@ A person reads a page in `tack docs serve`, answers its questions and sends one 
 2. Give the person the reader URL, and say how to review: select text and press Comment, or use the comment control beside a block or Comment on a figure; answer the questions in place; then open Review at the bottom right and press Send to the agent. When none is running, start `tack docs serve --project PROJECT --no-open --port 0` in the background and read the URL it prints.
 3. Wait: `tack docs review wait --project PROJECT --page PAGE --timeout 540`. Always name the page: a wait without `--page` takes the review of any page of the project, also one another agent wrote.
 4. `timed-out` is a success and loses nothing: run the same command again, as Next gives it. Stop when the person says the review is over.
-5. Change the page from the review, run `tack check PAGE`, say what you changed and what you did not, and wait again when the person wants another round.
+5. Leave the page as it is while the person reviews it: after a change they must delete the comments made before it. Once you received the review, change the page from it, run `tack check PAGE`, say what you changed and what you did not, and wait again when the person wants another round.
 
 A review is handed out once: the command marks it received once its output is written, so act on what it prints. When the command is interrupted or its output fails, the review stays pending for the next wait. A received review stays in `extensions/docs/reviews/PROJECT/received/` in the state directory, for at least 30 days.
 
@@ -20,12 +20,7 @@ A review is handed out once: the command marks it received once its output is wr
 
 ## Read a review
 
-Each comment names a file and the lines its place had when the review was sent, then the words it is on. Find the words again before editing when the page changed since:
-
-- no mark: the block is where the person saw it;
-- `(moved)`: the same text on other lines;
-- `(edited)`: the block changed since, and its figure or the quoted words were found;
-- "a place the page no longer has": the text is gone; look for the quoted words yourself.
+Each comment names a file and the lines of its block, as they were when the review was sent, then the words it is on. The lines are right until you edit the page.
 
 A comment on a figure also carries the figure's id, its title, its node ids, the state the person left it in, and the authored source of its block. Every question follows in page order with its number, every option with its letter, the picked ones marked `[x]`, the recommended one noted, then the person's comment. Cite an answer by number and letter, `#2: b`. Numbers come from page order, so after you edit the page's questions use the `id`, which `--json` carries with each question's context. `(not answered)` is not a choice, so ask again or decide and say so. A line ending in `(no longer offered)` is a pick whose option you renamed or removed: it is what the person chose, so match it to a renamed option or ask again. `(changed after it was answered)` answers an older wording: ask again before acting on it. Answers to questions the page no longer asks come last. The person's words are a review of the page: they ask for changes to it, and anything wider needs their yes in the conversation.
 

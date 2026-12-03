@@ -34,7 +34,7 @@ import {
   DraftTargetSchema,
   type ReviewDrafts,
 } from "./review-drafts.ts";
-import { documentText, excerpt, findQuote, isDocument, quoteOf } from "./review-quote.ts";
+import { documentText, findQuote, quoteOf } from "./review-quote.ts";
 
 /** A page's drafts: loaded once, and saved as they change, also when the page closes. */
 function useDrafts(page: string, token: string) {
@@ -93,21 +93,13 @@ const labelOf = (comment: Composing["comment"]) =>
     ? `“${shortened(comment.quote?.exact ?? "")}”`
     : comment.target === "figure"
       ? `Figure ${comment.figure?.title ?? comment.figure?.id ?? ""}`.trim()
-      : `Block “${shortened(comment.quote?.exact ?? "")}”`;
+      : `Block ${[...new Set(comment.block.split(":").slice(-2))].join("–")}`;
 
-/** The block that holds `element`, by what its source block carries. */
-const blockOf = (element: Element | null) => {
-  const block = element?.closest<HTMLElement>("[data-source-id]");
-  return block === null || block === undefined
-    ? undefined
-    : {
-        element: block,
-        block: {
-          id: block.dataset["sourceId"] ?? "",
-          version: block.dataset["sourceVersion"] ?? "",
-        },
-      };
-};
+/** The authored block that holds `element`. */
+const blockOf = (element: Element | null) =>
+  element?.closest<HTMLElement>("[data-source-id]") ?? undefined;
+
+const idOf = (block: HTMLElement) => block.dataset["sourceId"] ?? "";
 
 /** A figure state comes from JSON, so it always decodes. */
 const decodeState = Schema.decodeUnknownSync(Schema.Record(Schema.String, Schema.Json));
@@ -151,74 +143,40 @@ const selectedAt = (root: Element) => {
 };
 
 /** What the selected words of `root` are, to comment on them. */
-const selectedWords = (root: Element): Composing["comment"] | undefined => {
+const selectedWords = (root: Element) => {
   const selection = window.getSelection();
   if (selection === null || selection.rangeCount === 0) return undefined;
   const picked = quoteOf(selection.getRangeAt(0), root);
-  const found = blockOf(picked?.element ?? null);
-  return picked === undefined || found === undefined
+  const block = blockOf(picked?.element ?? null);
+  return picked === undefined || block === undefined
     ? undefined
-    : { target: "text", block: found.block, quote: picked.quote };
+    : { target: "text" as const, block: idOf(block), quote: picked.quote };
 };
 
 /** Whether the browser marks text with the CSS Custom Highlight API. */
 const canHighlight = () => typeof Highlight === "function" && "highlights" in CSS;
 
-/**
- * Marks the text of every comment in `root`, found again by its quote whenever the page changes.
- *
- * @returns The ids of the comments whose words are gone.
- */
-function useHighlights(root: RefObject<HTMLElement | null>, comments: ReviewDrafts["comments"]) {
-  const [lost, setLost] = useState<readonly string[]>([]);
+/** Marks the words of the comments made on the version of the page that is shown. */
+function useHighlights(
+  root: RefObject<HTMLElement | null>,
+  comments: ReviewDrafts["comments"],
+  version: string,
+) {
   useEffect(() => {
     const element = root.current;
-    const quoted = comments.flatMap(({ id, target, quote, block }) =>
-      target === "text" && quote !== undefined ? [{ id, quote, block }] : [],
-    );
-    if (element === null || quoted.length === 0) {
-      setLost((current) => (current.length === 0 ? current : []));
-      return undefined;
-    }
-    const mark = () => {
-      const words = documentText(element);
-      const found = quoted.map(({ id, quote, block }) => ({
-        id,
-        range: findQuote(element, words, quote, block),
-      }));
-      const ids = found.flatMap(({ id, range }) => (range === null ? [id] : []));
-      setLost((current) => (current.join(" ") === ids.join(" ") ? current : ids));
-      if (canHighlight() === true)
-        CSS.highlights.set(
-          "tack-review",
-          new Highlight(...found.flatMap(({ range }) => (range === null ? [] : [range]))),
-        );
-    };
-    /** Marks are a help: a page the browser cannot mark still shows, and its comments are kept. */
-    const tryMark = () => {
-      try {
-        mark();
-      } catch (failure) {
-        console.warn("The commented words could not be marked.", failure);
-      }
-    };
-    tryMark();
-    let frame = 0;
-    const observer = new MutationObserver((changes) => {
-      if (frame !== 0 || changes.some(({ target }) => isDocument(target)) === false) return;
-      frame = requestAnimationFrame(() => {
-        frame = 0;
-        tryMark();
+    if (element === null || canHighlight() === false) return undefined;
+    const words = documentText(element);
+    const ranges = comments
+      .filter(({ page }) => page === version)
+      .flatMap(({ quote, block }) => {
+        const range = quote === undefined ? null : findQuote(element, words, quote, block);
+        return range === null ? [] : [range];
       });
-    });
-    observer.observe(element, { childList: true, subtree: true, characterData: true });
+    CSS.highlights.set("tack-review", new Highlight(...ranges));
     return () => {
-      observer.disconnect();
-      cancelAnimationFrame(frame);
-      if (canHighlight() === true) CSS.highlights.delete("tack-review");
+      CSS.highlights.delete("tack-review");
     };
-  }, [root, comments]);
-  return lost;
+  }, [root, comments, version]);
 }
 
 /** Where the Comment button goes while text is selected in `root`. */
@@ -260,12 +218,15 @@ const ownCopy = (event: { readonly stopPropagation: () => void }) => event.stopP
  * Review mode of one page. Key it by the page: it loads that page's drafts once.
  *
  * @param page - The page's authored file, which addresses the review to the agent that wrote it.
+ * @param version - The version of the page that is shown: a comment made on another one is only to
+ *   be deleted.
  * @param sheet - The element that holds the page's content.
  * @param tray - Where the review tray goes.
  * @param layer - Where the Comment button and the composer go, above the page.
  */
 export function ReviewProvider({
   page,
+  version,
   questions,
   token,
   sheet,
@@ -274,6 +235,7 @@ export function ReviewProvider({
   children,
 }: {
   page: string;
+  version: string;
   questions: readonly PageQuestion[];
   token: string;
   sheet: RefObject<HTMLElement | null>;
@@ -294,7 +256,7 @@ export function ReviewProvider({
   const [notice, setNotice] = useState("");
   const opener = useRef<HTMLElement | null>(null);
   const field = useRef<HTMLTextAreaElement>(null);
-  const lost = useHighlights(sheet, drafts.comments);
+  useHighlights(sheet, drafts.comments, version);
   const [selected, forget] = useSelected(sheet);
   const ready = status === "ready";
   const edit = (next: (current: ReviewDrafts) => ReviewDrafts) => {
@@ -317,7 +279,7 @@ export function ReviewProvider({
       active instanceof HTMLElement && active !== document.body
         ? active
         : (Array.from(sheet.current?.querySelectorAll<HTMLElement>("[data-source-id]") ?? [])
-            .find((block) => block.dataset["sourceId"] === next.comment.block.id)
+            .find((block) => idOf(block) === next.comment.block)
             ?.querySelector<HTMLElement>(".tack-comment-block") ?? null);
     setNotice("");
     compose({ ...next, body: "" });
@@ -329,20 +291,17 @@ export function ReviewProvider({
     opener.current?.focus();
   };
   const commentBlock = (element: HTMLElement) => {
-    const found = blockOf(element);
-    if (found === undefined || ready === false) return;
+    const block = blockOf(element);
+    if (block === undefined || ready === false) return;
     // A figure's own control means that figure, wherever it is; a block's means its own figure.
-    const figure = element.closest("figure") ?? found.element.querySelector(":scope > figure");
-    // A figure is named by its caption: the words of its drawing are its nodes and labels.
-    const named = figure === null ? found.element : figure.querySelector("figcaption");
-    const exact = named === null ? "" : excerpt(named);
-    const quote = exact === "" ? {} : { quote: { exact, prefix: "", suffix: "" } };
+    const figure = element.closest("figure") ?? block.querySelector(":scope > figure");
+    const place = { page: version, block: idOf(block) };
     open({
       comment:
         figure === null
-          ? { target: "block", block: found.block, ...quote }
-          : { target: "figure", block: found.block, ...quote, figure: figureOf(figure) },
-      ...nearTop(figure ?? found.element),
+          ? { target: "block", ...place }
+          : { target: "figure", ...place, figure: figureOf(figure) },
+      ...nearTop(figure ?? block),
     });
   };
   const answers = useMemo<QuestionAnswers>(
@@ -353,10 +312,10 @@ export function ReviewProvider({
       setAnswer: (question, answer) => {
         const asked = questions
           .filter(({ id }) => id === question)
-          .map(({ title, version, options }) => ({
+          .map(({ title, options, ...asking }) => ({
             question,
             title,
-            version,
+            version: asking.version,
             selected: answer.selected,
             labels: Object.fromEntries(
               answer.selected.flatMap((value) => {
@@ -415,7 +374,11 @@ export function ReviewProvider({
                     onClick={() => {
                       const comment = selectedWords(selected.root);
                       if (comment !== undefined)
-                        open({ comment, top: selected.top, left: selected.left });
+                        open({
+                          comment: { ...comment, page: version },
+                          top: selected.top,
+                          left: selected.left,
+                        });
                     }}
                   >
                     <Glyph icon={MessageSquarePlus} /> Comment
@@ -450,7 +413,7 @@ export function ReviewProvider({
           : createPortal(
               <Tray
                 drafts={drafts}
-                lost={lost}
+                version={version}
                 status={status}
                 error={error}
                 notice={composing === undefined ? notice : ""}
@@ -489,7 +452,7 @@ const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ?
 /** The review so far, collapsed to one line until it is opened, and the one button that sends it. */
 function Tray({
   drafts,
-  lost,
+  version,
   status,
   error,
   notice,
@@ -503,7 +466,7 @@ function Tray({
   onSend,
 }: {
   drafts: ReviewDrafts;
-  lost: readonly string[];
+  version: string;
   status: DraftStatus;
   error: string;
   notice: string;
@@ -523,11 +486,13 @@ function Tray({
     drafts.comments.length === 0 &&
     drafts.answers.some(saysSomething) === false &&
     drafts.note.trim() === "";
+  const outdated = drafts.comments.filter((comment) => comment.page !== version).length;
   const counts = [
     plural(drafts.comments.length, "comment"),
     ...(asked === 0 ? [] : [`${answered} of ${asked} answered`]),
     ...(gone === 0 ? [] : [`${plural(gone, "answer")} to removed questions`]),
     ...(lostPicks === 0 ? [] : [`${plural(lostPicks, "pick")} no longer offered`]),
+    ...(outdated === 0 ? [] : [`${outdated} to delete`]),
   ].join(" · ");
   return (
     <section
@@ -552,10 +517,10 @@ function Tray({
           {drafts.comments.length === 0 ? null : (
             <ol className="tack-review-list" aria-label="Comments">
               {drafts.comments.map((comment) => (
-                <li key={comment.id} data-lost={lost.includes(comment.id)}>
+                <li key={comment.id} data-outdated={comment.page !== version}>
                   <span className="tack-review-target">
                     {labelOf(comment)}
-                    {lost.includes(comment.id) === true ? " · no longer on the page" : ""}
+                    {comment.page === version ? "" : " · on an older version of the page"}
                   </span>
                   <span>{comment.body}</span>
                   <button
@@ -580,10 +545,16 @@ function Tray({
             onChange={(event) => onNote(event.target.value)}
           />
         </div>
+        {outdated === 0 ? null : (
+          <p className="tack-review-status" data-failed="true">
+            The page changed after {plural(outdated, "comment")}. Delete{" "}
+            {outdated === 1 ? "it" : "them"} to send the review, and comment again where needed.
+          </p>
+        )}
         <button
           type="button"
           className="tack-review-send"
-          disabled={empty === true || ready === false}
+          disabled={empty === true || outdated > 0 || ready === false}
           onClick={onSend}
         >
           <Glyph icon={Send} /> Send to the agent

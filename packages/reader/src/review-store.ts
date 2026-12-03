@@ -1,6 +1,6 @@
 /**
- * The reader's half of review: it checks a review the browser sends, anchors each comment to the
- * authored source as it is now, names each answer by the question the page declares, and writes
+ * The reader's half of review: it checks a review the browser sends, gives each comment the lines
+ * of its block, names each answer by the question the page declares, and writes
  * the batch as one JSON file that the page's agent receives with `tack docs review wait`.
  */
 import { randomBytes } from "node:crypto";
@@ -9,8 +9,8 @@ import { join } from "node:path";
 import type { ReviewBatch } from "@tackup/definitions";
 import { Result, Schema } from "effect";
 import type { PageQuestion } from "./authoring/questions.ts";
-import { anchorOf } from "./review-anchor.ts";
 import { type DraftComment, type ReviewDrafts, ReviewDraftsSchema } from "./review-drafts.ts";
+import { pageVersion } from "./source-version.ts";
 import type { ReaderDocument, ReaderProjectCorpus } from "./types.ts";
 import { writeWhole } from "./write-whole.ts";
 
@@ -31,40 +31,24 @@ const receivedDays = 30;
 const batchId = (now: Date) =>
   `${now.toISOString().replace(/[-:.]/g, "")}-${randomBytes(3).toString("hex")}`;
 
-/** One comment of the batch, anchored to the page as it is now. */
+/** One comment of the batch, with the lines of its block; refused when the page changed since. */
 function commentOf(
   document: ReaderDocument,
-  drafted: DraftComment,
+  { id, target, body, page, block: blockId, quote, figure }: DraftComment,
 ): ReviewBatch["comments"][number] {
-  const found = anchorOf(document.blocks, drafted);
-  const block = found.block;
+  const block = document.blocks.find((candidate) => candidate.id === blockId);
+  if (block === undefined || page !== pageVersion(document))
+    throw new Error(
+      "The page changed after some comments were made. Delete them from the review, then send again.",
+    );
+  const { path, startLine, endLine } = block.source;
   return {
-    id: drafted.id,
-    target: drafted.target,
-    body: drafted.body.trim(),
-    anchor: {
-      status: found.status,
-      block: drafted.block,
-      ...(block === undefined
-        ? {}
-        : {
-            found: { id: block.id, version: block.version, kind: block.kind },
-            source: {
-              path: block.source.path,
-              startLine: block.source.startLine,
-              endLine: block.source.endLine,
-            },
-          }),
-      ...(drafted.quote === undefined ? {} : { quote: drafted.quote }),
-    },
-    ...(drafted.figure === undefined
-      ? {}
-      : {
-          figure: {
-            ...drafted.figure,
-            ...(block === undefined ? {} : { source: block.raw }),
-          },
-        }),
+    id,
+    target,
+    body: body.trim(),
+    source: { path, startLine, endLine },
+    ...(quote === undefined ? {} : { quote }),
+    ...(figure === undefined ? {} : { figure: { ...figure, source: block.raw } }),
   };
 }
 

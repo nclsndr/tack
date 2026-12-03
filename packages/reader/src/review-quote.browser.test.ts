@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Quote } from "./review-drafts.ts";
-import { documentText, excerpt, findQuote, isDocument, quoteOf } from "./review-quote.ts";
+import { documentText, findQuote, quoteOf } from "./review-quote.ts";
 
 let root: HTMLElement;
 beforeEach(() => {
@@ -23,11 +23,9 @@ const range = (from: readonly [Node, number], to: readonly [Node, number]) => {
   made.setEnd(...to);
   return made;
 };
-const gone = { id: "gone", version: "gone" };
-const find = (quote: Quote, place = gone) => findQuote(root, documentText(root), quote, place);
-const found = (quote: Quote, place = gone) => find(quote, place)?.toString();
-const block = (id: string, version: string, html: string) =>
-  `<div data-source-id="${id}" data-source-version="${version}">${html}</div>`;
+const find = (quote: Quote, blockId = "") => findQuote(root, documentText(root), quote, blockId);
+const found = (quote: Quote) => find(quote)?.toString();
+const block = (id: string, html: string) => `<div data-source-id="${id}">${html}</div>`;
 
 describe("quoteOf", () => {
   it("quotes words across inline marks, with context and without the reader's controls", () => {
@@ -76,37 +74,6 @@ describe("quoteOf", () => {
   });
 });
 
-describe("isDocument", () => {
-  it.each([
-    ["a paragraph", "p", true],
-    ["its text", "p:text", true],
-    ["the reader's controls", "[data-reader-controls]", false],
-    ["a form field's text", "textarea:text", false],
-  ])("tells %s apart", (_, selector, expected) => {
-    show('<p>Words</p><div data-reader-controls="true">1</div><textarea>Mine</textarea>');
-    const [name = "", part] = selector.split(":");
-    const element = root.querySelector(name);
-    if (element === null) throw new Error(`No ${name}`);
-    expect(isDocument(part === "text" ? text(name) : element)).toBe(expected);
-  });
-
-  it("takes a node that left the page for none of it", () => {
-    expect(isDocument(document.createTextNode("loose"))).toBe(false);
-  });
-});
-
-describe("excerpt", () => {
-  it("names an element by its words, shortened", () => {
-    show(`<p>  Two
-      words </p>`);
-    expect(excerpt(root)).toBe("Two words");
-    show("<li>One</li><li>and <b>two</b>.</li>");
-    expect(excerpt(root)).toBe("One and two.");
-    show(`<p>${"a".repeat(300)}</p>`);
-    expect(excerpt(root)).toHaveLength(200);
-  });
-});
-
 describe("findQuote", () => {
   it.each([
     ["whole text nodes", "<p>Alpha <b>bold</b> omega.</p>", "bold", "Alpha ", " omega."],
@@ -116,62 +83,23 @@ describe("findQuote", () => {
     expect(found({ exact, prefix, suffix })).toBe(exact);
   });
 
-  it.each([
-    [", said Ada.", "Ship it, said Ada.", "Start. "],
-    [", said Bo.", "Ship it, said Bo.", "said Ada."],
-  ])("tells copies apart by what surrounds them: %s", (suffix, paragraph, prefix) => {
-    show("<p>Start. </p><p>Ship it, said Ada.</p><p>Ship it, said Bo.</p>");
-    expect(find({ exact: "Ship it", prefix, suffix })?.startContainer.textContent).toBe(paragraph);
-  });
-
-  it("tells copies apart past an emoji", () => {
+  it("tells copies apart by what surrounds them", () => {
     show("<p>Alpha 🎉 ready 🎉 done. Beta 🎉 ready 🎉 over.</p>");
     expect(find({ exact: "ready", prefix: "Beta 🎉 ", suffix: " 🎉 over." })?.startOffset).toBe(32);
   });
 
-  it("finds the words again after an edit around them, and none once they are gone", () => {
-    show("<p>New. Nothing leaves it at all.</p>");
-    const quote = { exact: "leaves it", prefix: "Nothing ", suffix: "." };
-    expect(found(quote)).toBe("leaves it");
-    show("<p>Everything stays.</p>");
-    expect(find(quote)).toBeNull();
+  it("tells equal copies apart by their block, also where the context starts before it", () => {
+    show(block("a", "<p id='first'>Ship it.</p>") + block("b", "<p id='second'>Ship it.</p>"));
+    const at = (id: string, quote: Quote) => find(quote, id)?.startContainer.parentElement?.id;
+    const quote = { exact: "Ship it", prefix: "", suffix: "." };
+    expect(at("a", quote)).toBe("first");
+    expect(at("b", quote)).toBe("second");
+    expect(at("b", { ...quote, prefix: "it." })).toBe("second");
   });
 
-  it("looks in the block the reader saw first, then in one with the same content", () => {
-    const quote = { exact: "ready", prefix: "", suffix: "" };
-    const place = { id: "b", version: "v" };
-    const at = () => find(quote, place)?.startContainer.parentElement?.id;
-    const other = block("c", "v", '<p id="moved">ready</p>');
-    const first = block("a", "x", '<p id="first">ready</p>');
-    show(first + other + block("b", "v", '<p id="own">ready</p>'));
-    expect(at()).toBe("own");
-    show(first + other);
-    expect(at()).toBe("moved");
-  });
-
-  it("takes words elsewhere only with their surroundings, or when they are long", () => {
-    const quote = { exact: "ready", prefix: "they were ", suffix: " to go" };
-    const place = { id: "b", version: "v" };
-    show(block("a", "x", "<p>She is ready now.</p>"));
-    expect(find(quote, place)).toBeNull();
-    show(block("a", "x", "<p>Then they were ready to leave.</p>"));
-    expect(found(quote, place)).toBe("ready");
-    show(block("b", "x", "<p>She is ready now.</p>"));
-    expect(found(quote, place)).toBe("ready");
-    const long = { exact: "a sentence long enough to be itself", prefix: "x", suffix: "y" };
-    show(block("a", "x", `<p>Now ${long.exact}, moved.</p>`));
-    expect(found(long, place)).toBe(long.exact);
-  });
-
-  it("looks past a block of the same content that holds no document words", () => {
-    show(block("b", "v", "<button>ready</button>") + "<p>they were ready to go</p>");
-    const quote = { exact: "ready", prefix: "they were ", suffix: " to go" };
-    expect(found(quote, { id: "b", version: "v" })).toBe("ready");
-  });
-
-  it("finds one character of a long page without running out of stack", () => {
-    show(`<p>${"e".repeat(20_000)}</p>`);
-    expect(found({ exact: "e", prefix: "", suffix: "" })).toBe("e");
+  it("finds nothing where the words are not shown", () => {
+    show(block("a", "<p>Nothing leaves it.</p>"));
+    expect(find({ exact: "leaves", prefix: "Nothing ", suffix: " at all" }, "a")).toBeNull();
   });
 
   it("reads a page of many text nodes in one pass", () => {

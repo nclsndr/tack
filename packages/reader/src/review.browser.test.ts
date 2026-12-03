@@ -37,7 +37,8 @@ const textComment = (exact: string): ReviewDrafts["comments"][number] => ({
   id: `c-${exact.replaceAll(" ", "-")}`,
   target: "text",
   body: `About ${exact}`,
-  block: { id: "prose", version: "prose-v1" },
+  page: "v1",
+  block: "prose",
   quote: { exact, prefix: "", suffix: "" },
 });
 
@@ -81,7 +82,7 @@ const withHighlights = () => {
 const block = (id: string, children: ReactNode) =>
   createElement(
     "div",
-    { "data-source-id": id, "data-source-version": `${id}-v1` },
+    { "data-source-id": id },
     createElement("div", { "data-reader-controls": "true" }, createElement(CommentBlockButton)),
     children,
   );
@@ -129,7 +130,7 @@ const mount = async (asked = questions, children: ReactNode = content) => {
         { ref: sheet },
         createElement(
           ReviewProvider,
-          { page, questions: asked, token: "session", sheet, tray, layer },
+          { page, version: "v1", questions: asked, token: "session", sheet, tray, layer },
           createElement(PageQuestions, { value: asked }, children),
         ),
       ),
@@ -191,8 +192,6 @@ const add = async (words: string) => {
   await click(button("Add comment"));
 };
 const saved = () => waitForReact(() => expect(engine.saves).toBeGreaterThan(0));
-const aFrame = () =>
-  new Promise<void>((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
 const status = () => find(".tack-review-status").textContent;
 
 describe("commenting", () => {
@@ -218,7 +217,8 @@ describe("commenting", () => {
         id: expect.any(String),
         target: "text",
         body: "How long?",
-        block: { id: "prose", version: "prose-v1" },
+        page: "v1",
+        block: "prose",
         quote: {
           exact: "leaves",
           prefix: "Nothing ",
@@ -248,9 +248,7 @@ describe("commenting", () => {
     const opener = find('[data-source-id="prose"] .tack-comment-block');
     opener.focus();
     await commentOn("prose");
-    expect(find('[role="dialog"]').getAttribute("aria-label")).toBe(
-      "Comment on Block “Nothing leaves the machine.”",
-    );
+    expect(find('[role="dialog"]').getAttribute("aria-label")).toBe("Comment on Block prose");
     await key(field('[aria-label="Comment"]'), { key: "Enter" });
     await key(field('[aria-label="Comment"]'), { key: "Enter", ctrlKey: true });
     expect(ui.container.querySelector('[role="dialog"]')).not.toBeNull();
@@ -262,8 +260,8 @@ describe("commenting", () => {
       {
         target: "block",
         body: "Split this.",
-        block: { id: "prose", version: "prose-v1" },
-        quote: { exact: "Nothing leaves the machine.", prefix: "", suffix: "" },
+        page: "v1",
+        block: "prose",
       },
     ]);
   });
@@ -301,12 +299,9 @@ describe("commenting", () => {
     await commentOn("picture");
     await add("Redraw.");
     await waitForReact(() => expect(engine.drafts.comments).toHaveLength(2));
-    expect(
-      engine.drafts.comments.map(({ target, quote, figure }) => ({ target, quote, figure })),
-    ).toEqual([
+    expect(engine.drafts.comments.map(({ target, figure }) => ({ target, figure }))).toEqual([
       {
         target: "figure",
-        quote: { exact: "A batch reaches the agent", prefix: "", suffix: "" },
         figure: {
           id: "flow",
           title: "A batch reaches the agent",
@@ -327,9 +322,7 @@ describe("commenting", () => {
       ),
     );
     await commentOn("callout");
-    expect(find('[role="dialog"]').getAttribute("aria-label")).toBe(
-      "Comment on Block “See this. F”",
-    );
+    expect(find('[role="dialog"]').getAttribute("aria-label")).toBe("Comment on Block callout");
   });
 
   it("comments on each figure of a container from the figure, and on the container from its margin", async () => {
@@ -368,12 +361,10 @@ describe("commenting", () => {
     await commentOn("whole");
     await add("About three");
     await waitForReact(() => expect(engine.drafts.comments).toHaveLength(4));
-    const onCallout = { id: "callout", version: "callout-v1" };
     expect(engine.drafts.comments).toMatchObject([
       {
         target: "figure",
-        block: onCallout,
-        quote: { exact: "Figure one" },
+        block: "callout",
         figure: {
           id: "one",
           title: "Figure one",
@@ -381,21 +372,10 @@ describe("commenting", () => {
           state: { one: { step: 2 } },
         },
       },
-      { target: "figure", block: onCallout, figure: { id: "two", nodes: [] } },
-      { target: "block", block: onCallout },
-      { target: "figure", block: { id: "whole" }, figure: { id: "three" } },
+      { target: "figure", block: "callout", figure: { id: "two", nodes: [] } },
+      { target: "block", block: "callout" },
+      { target: "figure", block: "whole", figure: { id: "three" } },
     ]);
-  });
-
-  it("comments on a block without words", async () => {
-    await mountReady(questions, block("rule", createElement("hr")));
-    await commentOn("rule");
-    await add("Remove it.");
-    await saved();
-    expect(engine.drafts.comments).toEqual([
-      expect.objectContaining({ target: "block", body: "Remove it." }),
-    ]);
-    expect(engine.drafts.comments[0]).not.toHaveProperty("quote");
   });
 
   it("keeps the comment being written when another one is asked for", async () => {
@@ -403,7 +383,7 @@ describe("commenting", () => {
     await commentOn("prose");
     await type(field('[aria-label="Comment"]'), "Half a thought");
     await commentOn("figure");
-    expect(find('[role="dialog"]').getAttribute("aria-label")).toContain("Nothing leaves");
+    expect(find('[role="dialog"]').getAttribute("aria-label")).toContain("prose");
     expect(field('[aria-label="Comment"]').value).toBe("Half a thought");
     expect(find('[role="dialog"] [role="status"]').textContent).toBe(
       "Add or cancel the comment you are writing first.",
@@ -453,7 +433,7 @@ describe("commenting", () => {
     await saved();
     expect(engine.drafts.comments).toMatchObject([
       {
-        block: { id: "second" },
+        block: "second",
         quote: { exact: "Ship it", prefix: expect.stringMatching(/Before\.$/) },
       },
     ]);
@@ -525,7 +505,11 @@ describe("the review tray", () => {
     engine.drafts = {
       comments: [
         textComment("leaves"),
-        { ...textComment("gone"), quote: { exact: "x".repeat(80), prefix: "", suffix: "" } },
+        {
+          ...textComment("gone"),
+          page: "v0",
+          quote: { exact: "x".repeat(80), prefix: "", suffix: "" },
+        },
       ],
       answers: [{ question: "name", selected: [], comment: " " }],
       note: "",
@@ -538,8 +522,10 @@ describe("the review tray", () => {
     await click(toggle);
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
     const items = Array.from(ui.container.querySelectorAll(".tack-review-list li"));
-    expect(items.map((item) => item.getAttribute("data-lost"))).toEqual(["false", "true"]);
-    expect(items[1]?.textContent).toContain(`“${"x".repeat(60)}…” · no longer on the page`);
+    expect(items.map((item) => item.getAttribute("data-outdated"))).toEqual(["false", "true"]);
+    expect(items[1]?.textContent).toContain(
+      `“${"x".repeat(60)}…” · on an older version of the page`,
+    );
     await click(find('[aria-label="Remove comment on “leaves”"]'));
     expect(toggle.textContent).toContain("1 comment ·");
     await saved();
@@ -637,6 +623,39 @@ describe("the review tray", () => {
     expect(button("Send to the agent").disabled).toBe(false);
   });
 
+  it("sends nothing until the comments made before the page changed are deleted", async () => {
+    withHighlights();
+    engine.drafts = {
+      ...emptyDrafts,
+      comments: [
+        textComment("leaves"),
+        { ...textComment("machine"), page: "v0" },
+        { ...textComment("Nothing"), page: "v0" },
+      ],
+      answers: [{ question: "name", selected: [], comment: "Keep me" }],
+    };
+    await mountReady();
+    expect(find(".tack-review-toggle").textContent).toContain(
+      "3 comments · 1 of 2 answered · 2 to delete",
+    );
+    expect(find(".tack-review-panel").textContent).toContain(
+      "The page changed after 2 comments. Delete them to send the review, and comment again where needed.",
+    );
+    expect(marked).toEqual(["leaves"]);
+    expect(button("Send to the agent").disabled).toBe(true);
+    await click(find('[aria-label="Remove comment on “machine”"]'));
+    expect(find(".tack-review-panel").textContent).toContain("after 1 comment. Delete it to send");
+    expect(button("Send to the agent").disabled).toBe(true);
+    await click(find('[aria-label="Remove comment on “Nothing”"]'));
+    expect(find(".tack-review-panel").textContent).not.toContain("The page changed");
+    await click(button("Send to the agent"));
+    await waitForReact(() => expect(engine.reviews).toHaveLength(1));
+    // Answers stay when the page changes: they are about a question, not a place.
+    expect(engine.reviews).toMatchObject([
+      { comments: [{ page: "v1" }], answers: [{ comment: "Keep me" }] },
+    ]);
+  });
+
   it("holds only so many comments", async () => {
     engine.drafts = {
       ...emptyDrafts,
@@ -693,7 +712,7 @@ describe("the review tray", () => {
           { ref: sheet },
           createElement(
             ReviewProvider,
-            { page, questions, token: "session", sheet, tray, layer },
+            { page, version: "v1", questions, token: "session", sheet, tray, layer },
             content,
           ),
         ),
@@ -904,63 +923,18 @@ describe("the open composer", () => {
 });
 
 describe("highlights", () => {
-  it("marks commented text, follows edits of the page, and clears on leaving", async () => {
+  it("marks the commented words that are shown, and clears on leaving", async () => {
     withHighlights();
-    engine.drafts = { ...emptyDrafts, comments: [textComment("leaves the")] };
+    engine.drafts = {
+      ...emptyDrafts,
+      comments: [textComment("leaves the"), textComment("hidden in a closed tab")],
+    };
     await mountReady();
     expect(marked).toEqual(["leaves the"]);
-    const paragraph = find('[data-source-id="prose"] p');
-    await act(async () => {
-      paragraph.textContent = "First. Nothing ever leaves the machine.";
-      await aFrame();
-    });
-    expect(marked).toEqual(["leaves the"]);
-    await act(async () => {
-      paragraph.textContent = "Gone.";
-      paragraph.textContent = "Gone!";
-      await aFrame();
-    });
-    expect(marked).toEqual([]);
-    expect(find(".tack-review-list").textContent).toContain("no longer on the page");
-    await act(async () => {
-      paragraph.textContent = "It leaves the page.";
-      await Promise.resolve();
-    });
-    await ui.unmount();
-    expect(marked).toEqual([]);
-  });
-
-  it("looks again only when the document changes", async () => {
-    withHighlights();
-    engine.drafts = { ...emptyDrafts, comments: [textComment("leaves the")] };
-    await mountReady();
-    marked = ["untouched"];
-    await type(field('[aria-label="Comment on: Where?"]'), "leaves the");
-    await act(aFrame);
-    expect(marked).toEqual(["untouched"]);
-  });
-
-  it("marks nothing for comments on a block, and forgets the last mark", async () => {
-    withHighlights();
-    engine.drafts = { ...emptyDrafts, comments: [textComment("gone")] };
-    await mountReady();
-    expect(find(".tack-review-list").textContent).toContain("no longer on the page");
-    await click(find('[aria-label="Remove comment on “gone”"]'));
     await commentOn("prose");
     await add("Split it.");
+    expect(marked).toEqual(["leaves the"]);
+    await ui.unmount();
     expect(marked).toEqual([]);
-    expect(find(".tack-review-list").textContent).not.toContain("no longer on the page");
-  });
-
-  it("shows the page and its review when the browser cannot mark", async () => {
-    withHighlights();
-    vi.stubGlobal("Highlight", function Broken() {
-      throw new Error("No marks");
-    });
-    const warned = vi.spyOn(console, "warn").mockReturnValue(undefined);
-    engine.drafts = { ...emptyDrafts, comments: [textComment("leaves the")] };
-    await mountReady();
-    expect(find(".tack-review-toggle").textContent).toContain("1 comment");
-    expect(warned).toHaveBeenCalled();
   });
 });
