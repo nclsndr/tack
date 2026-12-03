@@ -107,7 +107,7 @@ Two packages go to npm, `@tackup/cli` and `@tackup/docs`, always at the same ver
 2. It opens a pull request `chore(release): vX.Y.Z`. Press **Approve workflows to run** on it, wait
    for `coverage` and squash-merge it.
 3. The merged commit gets the tag, and **Publish** starts at that tag. It publishes both packages
-   under `next`, installs them from the registry on Node 22, Node 24 and Bun, then moves `latest` and
+   under `next`, installs them from the registry on Node 24 and Bun, then moves `latest` and
    writes the GitHub Release. A failed publish can run again from the Actions tab, at the tag.
 
 The first release has no version to raise: run **Release** with `current`.

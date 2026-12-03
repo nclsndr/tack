@@ -72,7 +72,7 @@ release.yml ── check ── gates ──┬── prepare          opens the
 
 release-tag.yml ── tag          tags the merged commit, then starts publish.yml at the tag
 
-publish.yml ── build release ─────────────┬── publish ── verify (9 runners) ── promote ── GitHub Release
+publish.yml ── build release ─────────────┬── publish ── verify (8 runners) ── promote ── GitHub Release
             └── check Experimental build ─┘            └── verify Experimental build ── report
 ```
 
