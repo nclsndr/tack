@@ -31,8 +31,8 @@
       "project": ["src/**/*.ts", "test/**/*.ts"]
     },
     "scripts": {
-      "entry": ["*.ts"],
-      "project": ["*.ts"]
+      "entry": ["**/*.command.ts", "**/*.test.ts"],
+      "project": ["**/*.ts"]
     },
     "packages/reader": {
       "entry": [

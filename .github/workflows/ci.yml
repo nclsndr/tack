@@ -50,7 +50,7 @@ jobs:
       # The script uses only Node built-ins, so it needs no install.
       - name: Decide which jobs the change needs
         id: scope
-        run: bun scripts/ci-scope.ts
+        run: bun scripts/ci/scope.command.ts
 
   # Without the suite, it runs only what reads guidance documents: the format check and the
   # repository tests. README.md in this folder explains the jobs.
@@ -133,7 +133,7 @@ jobs:
           ln -s "$(command -v git)" "$tools/git"
           ln -s "$(command -v node)" "$tools/node"
           export GATE_PATH="$tools:/usr/bin:/bin"
-          bun scripts/gate-runtime.ts node -- "$tools/node" "$PWD/apps/cli/src/main.ts"
+          bun scripts/gate/runtime.command.ts node -- "$tools/node" "$PWD/apps/cli/src/main.ts"
       - name: runtime gate (bun)
         env:
           GATE_RUNTIME: bun
@@ -144,7 +144,7 @@ jobs:
           ln -s "$(command -v bun)" "$tools/bun"
           export GATE_PATH="$tools:/usr/bin:/bin"
           : > "$RUNNER_TEMP/empty-bunfig.toml"
-          bun scripts/gate-runtime.ts bun -- "$tools/bun" --no-env-file --config="$RUNNER_TEMP/empty-bunfig.toml" "$PWD/apps/cli/src/main.ts"
+          bun scripts/gate/runtime.command.ts bun -- "$tools/bun" --no-env-file --config="$RUNNER_TEMP/empty-bunfig.toml" "$PWD/apps/cli/src/main.ts"
       # Builds and packs the npm packages, installs the tarballs into a throwaway prefix, and gates
       # them: the CLI with the docs reader, and once on Node 24 the CLI alone, which must name the
       # reader's install command when docs is turned on. `GATE_ROOT` is set per step: the `runner`
@@ -152,15 +152,15 @@ jobs:
       - name: package gate (node-24)
         env:
           GATE_ROOT: ${{ runner.temp }}
-        run: bun scripts/gate-package.ts node "$(command -v node)"
+        run: bun scripts/gate/package.command.ts node "$(command -v node)"
       - name: package gate (node-24, core only)
         env:
           GATE_ROOT: ${{ runner.temp }}
-        run: bun scripts/gate-package.ts node "$(command -v node)" core
+        run: bun scripts/gate/package.command.ts node "$(command -v node)" core
       - name: package gate (bun)
         env:
           GATE_ROOT: ${{ runner.temp }}
-        run: bun scripts/gate-package.ts bun "$(command -v bun)"
+        run: bun scripts/gate/package.command.ts bun "$(command -v bun)"
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -168,7 +168,7 @@ jobs:
       - name: package gate (newest node-22)
         env:
           GATE_ROOT: ${{ runner.temp }}
-        run: bun scripts/gate-package.ts node "$(command -v node)"
+        run: bun scripts/gate/package.command.ts node "$(command -v node)"
 
   # Merges the shards' coverage and fails when uncovered counts exceed the budget in `vitest.config.mts`.
   # It is also the one check that sums up the run: it waits for every other job, and fails when one

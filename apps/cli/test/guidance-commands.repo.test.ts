@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { expect, it } from "vitest";
-import { describeDrift, scanCodes, scanCommands } from "../../../scripts/guidance-drift.ts";
+import { describeDrift, scanCodes, scanCommands } from "../../../scripts/guidance/drift.ts";
 import { agentAdapterDescriptors } from "../src/domain/agents/agent-adapter.ts";
 import { CatalogQuarantineReasonSchema } from "../src/domain/sources/catalog-schema.ts";
 import { DeclarationSchema, decodeSourceDeclaration } from "../src/domain/sources/source-schema.ts";

@@ -36,14 +36,14 @@ jobs:
           package-manager-cache: false
       - run: bun install --frozen-lockfile
       - name: Set the version
-        run: echo "TACK_PACKAGE_VERSION=$(bun scripts/experimental-version.ts)" >> "$GITHUB_ENV"
+        run: echo "TACK_PACKAGE_VERSION=$(bun scripts/release/experimental-version.command.ts)" >> "$GITHUB_ENV"
       - name: package gate (node-24)
         env:
           GATE_ROOT: ${{ runner.temp }}
-        run: bun scripts/gate-package.ts node "$(command -v node)"
+        run: bun scripts/gate/package.command.ts node "$(command -v node)"
       - name: Build and pack
         run: |
-          bun scripts/build-package.ts "$RUNNER_TEMP/packages"
+          bun scripts/package/build.command.ts "$RUNNER_TEMP/packages"
           mkdir "$RUNNER_TEMP/tarballs"
           for name in cli docs; do
             npm pack "$RUNNER_TEMP/packages/$name" --pack-destination "$RUNNER_TEMP"

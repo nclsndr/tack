@@ -72,7 +72,7 @@ jobs:
           echo "main=$main" >> "$GITHUB_OUTPUT"
       - name: Build and pack
         run: |
-          bun scripts/build-package.ts "$RUNNER_TEMP/packages"
+          bun scripts/package/build.command.ts "$RUNNER_TEMP/packages"
           mkdir "$RUNNER_TEMP/tarballs"
           for name in cli docs; do
             npm pack "$RUNNER_TEMP/packages/$name" --pack-destination "$RUNNER_TEMP"
@@ -120,7 +120,7 @@ jobs:
           RUN_ID: ${{ github.event.workflow_run.id }}
           TARBALLS: ${{ runner.temp }}/tarballs
           GH_TOKEN: ${{ github.token }}
-        run: bun scripts/experimental-check.ts
+        run: bun scripts/release/experimental-check.command.ts
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-tarballs
@@ -167,7 +167,7 @@ jobs:
           for name in docs cli; do
             package="@tackup/$name"
             tarball="$RUNNER_TEMP/tarballs/$name.tgz"
-            integrity="sha512-$(openssl dgst -sha512 -binary "$tarball" | base64 -w0)"
+            integrity="sha512-$(openssl dgst -sha512 -binary "$tarball" | openssl base64 -A)"
             published="$(view "$package@$VERSION" dist.integrity)"
             latest="$(view "$package" dist-tags.latest)"
             next="$(view "$package" dist-tags.next)"
@@ -232,7 +232,7 @@ jobs:
           RUNTIME: ${{ matrix.runtime || 'node' }}
         run: |
           export GATE_STAMP="$GATE_REGISTRY+g${GITHUB_SHA:0:12}"
-          bun scripts/gate-package.ts "$RUNTIME" "$(command -v "$RUNTIME")" "$LANE"
+          bun scripts/gate/package.command.ts "$RUNTIME" "$(command -v "$RUNTIME")" "$LANE"
 
   verify-alpine:
     name: verify (alpine x64 node-24)
@@ -256,7 +256,7 @@ jobs:
           GATE_REGISTRY: ${{ needs.release.outputs.version }}
         run: |
           export GATE_ROOT="$RUNNER_TEMP" GATE_STAMP="$GATE_REGISTRY+g${GITHUB_SHA:0:12}"
-          bun scripts/gate-package.ts node "$(command -v node)"
+          bun scripts/gate/package.command.ts node "$(command -v node)"
 
   promote:
     name: promote to latest
@@ -316,7 +316,7 @@ jobs:
             echo "The release $TAG exists."
             exit 0
           fi
-          bun scripts/release-notes.ts "$TAG" > "$RUNNER_TEMP/notes.md"
+          bun scripts/release/notes.command.ts "$TAG" > "$RUNNER_TEMP/notes.md"
           gh release create "$TAG" --verify-tag --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md" --latest="$LATEST"
 
   verify-experimental:

@@ -18,8 +18,12 @@
 !packages/reader/src/**
 !scripts/
 !scripts/package.json
-!scripts/build-package.ts
-!scripts/build-recipe.ts
+!scripts/package/
+!scripts/package/**
+!scripts/shared/
+!scripts/shared/**
+!scripts/version/
+!scripts/version/**
 !evals/
 !evals/container/
 !evals/container/**

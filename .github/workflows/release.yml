@@ -45,7 +45,7 @@ jobs:
         env:
           BUMP: ${{ inputs.bump }}
           GH_TOKEN: ${{ github.token }}
-        run: bun scripts/release-check.ts
+        run: bun scripts/release/check.command.ts
 
   # `main` runs no CI after a merge, so the packages are gated here before anything is proposed.
   gates:
@@ -70,15 +70,15 @@ jobs:
       - name: package gate (node-24)
         env:
           GATE_ROOT: ${{ runner.temp }}
-        run: bun scripts/gate-package.ts node "$(command -v node)"
+        run: bun scripts/gate/package.command.ts node "$(command -v node)"
       - name: package gate (node-24, core only)
         env:
           GATE_ROOT: ${{ runner.temp }}
-        run: bun scripts/gate-package.ts node "$(command -v node)" core
+        run: bun scripts/gate/package.command.ts node "$(command -v node)" core
       - name: package gate (bun)
         env:
           GATE_ROOT: ${{ runner.temp }}
-        run: bun scripts/gate-package.ts bun "$(command -v bun)"
+        run: bun scripts/gate/package.command.ts bun "$(command -v bun)"
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22"
@@ -87,7 +87,7 @@ jobs:
       - name: package gate (newest node-22)
         env:
           GATE_ROOT: ${{ runner.temp }}
-        run: bun scripts/gate-package.ts node "$(command -v node)"
+        run: bun scripts/gate/package.command.ts node "$(command -v node)"
 
   # Opens the version pull request. Nothing is tagged or published before it is merged.
   prepare:

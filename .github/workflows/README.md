@@ -13,7 +13,7 @@ changes ──┬── static ─────────┐
 
 | Job        | What it runs                                                                                                        | When it runs                                                       |
 | ---------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| `changes`  | The branch-name check, then `scripts/ci-scope.ts`, which sets the `suite` and `gates` outputs                       | Always                                                             |
+| `changes`  | The branch-name check, then `scripts/ci/scope.ts`, which sets the `suite` and `gates` outputs                       | Always                                                             |
 | `static`   | `format:check`, then `lint`, `typecheck`, `deadcode`, `website:build` and `test:eval`, or only `test:repo`           | Always. Only `format:check` and `test:repo` when `suite` is false  |
 | `test`     | `test:unit` with coverage, split into 4 shards. Each shard uploads a coverage blob                                  | When `suite` is not false                                          |
 | `gates`    | The runtime gates (Node, Bun), then the package gates (Node 24, Bun, newest Node 22) on one runner                   | When `gates` is not false                                          |
@@ -24,7 +24,7 @@ can skip before starting a runner.
 
 ## Scope
 
-`scripts/ci-scope.ts` diffs the pull request's merge commit against its first parent, the base
+`scripts/ci/scope.ts` diffs the pull request's merge commit against its first parent, the base
 branch, and classifies the changed files:
 
 | Changed files                                                      | `suite` | `gates` | What runs                                                            |
@@ -56,8 +56,8 @@ Do not add `paths` or `paths-ignore` to the trigger. A workflow that does not st
    `package.json` scripts, `knip.json`, the website config and the package build. A path that a
    test, build, package or workflow reads stays out of the set, unless the guidance-only path runs
    that reader too, as it runs `test:repo`.
-2. Add a case to `scripts/ci-scope.test.ts` first and watch it fail, then add the path to
-   `guidanceFiles` or `guidanceFolders` in `scripts/ci-scope.ts`.
+2. Add a case to `scripts/ci/scope.test.ts` first and watch it fail, then add the path to
+   `guidanceFiles` or `guidanceFolders` in `scripts/ci/scope.ts`.
 3. Keep anything you are unsure about out of the set: running more is safe, skipping a reader is
    not.
 4. A pull request that changes `ci.yml` or `ci-scope.ts` runs everything, so it does not exercise
@@ -78,7 +78,7 @@ publish.yml ── build release ─────────────┬─�
 
 | Workflow | Starts | What it does |
 | --- | --- | --- |
-| `release.yml` | By hand, with the branch and a bump | Refuses what must not be released (`scripts/release-check.ts`), gates the packages, opens the version pull request |
+| `release.yml` | By hand, with the branch and a bump | Refuses what must not be released (`scripts/release/check.command.ts`), gates the packages, opens the version pull request |
 | `release-tag.yml` | A push that changes `package.json` on `main` or `release/*` | Tags a commit that merged a version pull request, and starts `publish.yml` at the tag. Any other push ends with `No tag` |
 | `publish.yml` | At a `v*` tag, or when `experimental-build.yml` finishes | The only workflow npm trusts. Publishes docs, then cli |
 | `experimental-build.yml` | The label `publish-experimental` on a pull request of this repository | Builds and packs the pull request, with no secret and no `id-token` |

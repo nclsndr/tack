@@ -39,7 +39,7 @@ beforeAll(() => {
     join(skill, "SKILL.md"),
     skillText("pty-fixture-skill", { description: "A fixed PTY fixture.", body: "# Fixture\n" }),
   );
-  const built = spawnSync(process.execPath, ["scripts/build-package.ts", packages], {
+  const built = spawnSync(process.execPath, ["scripts/package/build.command.ts", packages], {
     cwd: repositoryRoot,
     env: environment,
     encoding: "utf8",
