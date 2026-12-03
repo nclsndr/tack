@@ -14,7 +14,7 @@ export const definingSentence =
   "Tack is an open-source CLI that combines the agent skills, commands, docs and scripts in the folders and Git repositories you and your team own into one setup, links it into every coding agent, project and Git worktree, and shows every change before it writes.";
 
 /**
- * Hero copy: the tagline, the lead line under it, the free line under the buttons, the agents Tack
+ * Hero copy: the tagline, the lead line under it, the free line under the buttons, some agents Tack
  * has an adapter for, the visual and the three messages. The messages go in audience order: a team,
  * then CI and remote agents, then one developer. Tack does not pull from Git, so the first one says
  * who does. `lights` names the parts of the visual each message lights. Text in `backticks` shows
@@ -25,7 +25,7 @@ export const hero = {
   subhead:
     "Combine your team's skills and docs with your own. Tack links them into every coding agent you use.",
   free: ["Free and open source, MIT", "No account", "No telemetry"],
-  agents: "Claude Code, Codex, Cursor, Copilot CLI, Gemini CLI, Cline, OpenCode and Pi today.",
+  agents: "Claude Code, Codex, Cursor, OpenCode, Pi, Copilot and more.",
   visual: {
     label:
       "Diagram: a team repository in Git and your own skills go through Tack into Claude Code, Codex and Cursor, in the project app, its worktree and the project api. One bundle file goes to a CI runner or a remote agent.",

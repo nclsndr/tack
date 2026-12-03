@@ -619,7 +619,7 @@ html:has(.landing) {
   color: var(--tack-accent-strong);
 }
 
-/* The agents Tack has an adapter for, under the free line. */
+/* Some of the agents Tack has an adapter for, under the free line. */
 .landing .landing-agents {
   margin-top: 8px !important;
   color: var(--tack-faint);

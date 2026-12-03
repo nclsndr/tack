@@ -32,8 +32,13 @@ const folded = (text: string) => text.replaceAll(/\s+/gu, " ");
 const adapterAgents = agentsFigure.links.map((link) => link.agent);
 
 describe("the hero", () => {
-  it("names the agent of every CLI adapter under the lead line", () => {
-    for (const agent of adapterAgents) expect(hero.agents).toContain(agent);
+  it("names agents of CLI adapters under the lead line, then says there are more", () => {
+    const [named = "", rest] = hero.agents.split(" and ");
+    expect(rest).toBe("more.");
+    for (const name of named.split(", ")) {
+      expect(adapterAgents.filter((agent) => agent.startsWith(name))).toHaveLength(1);
+    }
+    expect(named.split(", ").length).toBeLessThan(adapterAgents.length);
   });
 
   it("draws only agents of CLI adapters in its visual", () => {
@@ -70,6 +75,7 @@ describe("the tagline, lead line and defining sentence", () => {
   it("lead the README as they lead the landing page", () => {
     expect(readme).toContain(`<strong>${hero.headline}</strong>`);
     expect(readme).toContain(hero.subhead);
+    expect(readme).toContain(hero.agents);
   });
 
   it.each(["package.json", "apps/cli/package.json"])("describe the package in %s", (path) => {

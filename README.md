@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  Claude Code, Codex, Cursor, GitHub Copilot CLI, Gemini CLI, Cline, OpenCode and Pi today.
+  Claude Code, Codex, Cursor, OpenCode, Pi, Copilot and more.
 </p>
 
 <p align="center">
