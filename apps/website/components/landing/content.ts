@@ -11,22 +11,48 @@ import { repositoryUrl } from "../site.ts";
  * the docs overview and the package descriptions (`content.test.ts` checks each one).
  */
 export const definingSentence =
-  "Tack is an open-source CLI that combines the agent skills, commands, docs and scripts in the folders and Git repositories you and your team own into one setup, links it into every coding agent, project and Git worktree, and shows every change before it writes.";
+  "Tack is an open-source CLI that combines the agent skills, commands, docs and scripts in the folders and Git repositories you and your team own into one setup, links it into every coding agent, project and Git worktree, and shows what it will link before it does.";
 
 /**
- * Hero copy: the tagline, the lead line beside it, the agents Tack has an adapter for, and a strip
- * of facts a reader can check.
+ * Hero copy: the tagline, the lead line under it, the free line under the buttons, some agents Tack
+ * has an adapter for, the visual and the three messages. The messages go in audience order: a team,
+ * then CI and remote agents, then one developer. Tack does not pull from Git, so the first one says
+ * who does. `lights` names the parts of the visual each message lights. Text in `backticks` shows
+ * as inline code.
  */
 export const hero = {
   headline: "One setup. Every agent, project and worktree.",
   subhead:
-    "Combine your own skills and docs with your team's, from as many repositories as you keep. Tack links them into every project and worktree, for each agent you use, and shows the plan before it writes.",
-  agents: "Claude Code, Codex, Cursor, Copilot CLI, Gemini CLI, Cline, OpenCode and Pi today.",
-  facts: [
-    "Preview before every write",
-    "Your repositories, no registry",
-    "No account, no telemetry",
-    "Open source, MIT",
+    "Combine your team's skills and docs with your own. Tack links them into every coding agent you use.",
+  free: ["Free and open source, MIT", "No account", "No telemetry"],
+  agents: "Claude Code, Codex, Cursor, OpenCode, Pi, Copilot and more.",
+  visual: {
+    label:
+      "Diagram: a team repository in Git and your own skills go through Tack into Claude Code, Codex and Cursor, in the project app, its worktree and the project api. One bundle file goes to a CI runner or a remote agent.",
+    team: { name: "acme/skills", note: "Git, your team" },
+    yours: { name: "~/my-skills", note: "yours" },
+    agents: ["Claude Code", "Codex", "Cursor"],
+    places: ["app", "app, worktree", "api"],
+    bundle: { name: "CI, remote agents", note: "one bundle file" },
+    pause: "Pause",
+    play: "Play",
+  },
+  messages: [
+    {
+      title: "Your team's skills come from Git",
+      text: "A teammate pushes, you run `git pull`, and every agent reads the new version. Tack links what is new after you confirm.",
+      lights: ["team", "agents"],
+    },
+    {
+      title: "The same set in CI and remote agents",
+      text: "A profile your team reviewed travels to a runner in one bundle file, with no source to fetch.",
+      lights: ["bundle"],
+    },
+    {
+      title: "Yours beside the team's",
+      text: "Alone or in a team, keep your skills once and link them into each project and worktree. Tack shows the links before it makes them.",
+      lights: ["team", "yours", "agents"],
+    },
   ],
 } as const;
 
@@ -37,7 +63,7 @@ export const docsHref = "/docs/";
 export const pageTitle = "Tack: one setup for every agent, project and worktree";
 
 /**
- * The story plate, right after the demo: the metaphor of what it showed. The agent is the horse and
+ * The story plate, right after the hero: the metaphor of what Tack does. The agent is the horse and
  * Tack the gear fitted to it, and each beat lights the part of the plate it stands for: the
  * studies (your sources), the saddle (the links), the track (the syncs that keep it running).
  * `region` and `caption` are percentages of the plate, which is 1916 by 821. A `proof` is one
@@ -90,11 +116,12 @@ export const entryView = {
 } as const;
 
 /**
- * The demo window under the hero: a terminal and a file explorer over a machine with two sources
+ * The demo, between the features and Get started: a terminal and a file explorer over a machine with two sources
  * (skills and team docs) and two Git projects. The page says nothing about how it runs.
  */
 export const demo = {
   heading: "See it run",
+  lead: "It opens with the prompt that Get started lets you copy.",
   yourTurn: "Your turn. Tab completes commands, flags and names; reset restores the machine.",
   screenLabel: "Demo terminal output",
   inputLabel: "Type a command",
@@ -111,7 +138,7 @@ export const demo = {
     header: "Coding agent session, replayed. Every tack command runs for real.",
     screenLabel: "Coding agent session",
     tab: "agent — ~/code/app",
-    footerMode: "◆ previews before each write",
+    footerMode: "◆ previews before it links",
     footerHint: " · esc to interrupt",
   },
   terminal: {
@@ -172,9 +199,28 @@ export const features = {
 /** The `tack.yaml` of the getting-started source, as the JSON `tack source add --config` takes. */
 const agentSetupConfig = '{"version": 1, "name": "agent-setup", "skills": [{"path": "skills"}]}';
 
-/** Getting started: the install command, the first commands and the Node requirement. */
+/**
+ * Getting started: the facts that reassure a first visitor, the way to the source, the install
+ * command, the first commands and the Node requirement.
+ */
 export const getStarted = {
-  heading: "Start with one prompt.",
+  heading: "Free and open source. Start with one prompt.",
+  source: "Read the source on GitHub",
+  facts: [
+    { title: "Free and open source", text: "MIT license, no account." },
+    {
+      title: "No telemetry",
+      text: "It calls no model. Only `tack import add` reaches the network.",
+    },
+    {
+      title: "Preview before it links",
+      text: "Commands that change links to your files show their plan and write only with `--apply`.",
+    },
+    {
+      title: "Leaves cleanly",
+      text: "`tack state reset --apply` removes every link it made. Your files stay.",
+    },
+  ],
   manualIntro:
     "tack init sets up Tack at once. Every command after it here prints a preview first.",
   commands: [
@@ -195,7 +241,7 @@ export const questions = [
   {
     question: "I can symlink my skills myself.",
     answer:
-      "You can, and for one agent, one repository and one machine a script is enough. Tack adds what a script does not have: a set for each project, every worktree of each project, a preview before each write, a record of every link so that it removes only its own, and your own skills combined with your team's. tack status tells you when a link is broken.",
+      "You can, and for one agent, one repository and one machine a script is enough. Tack adds what a script does not have: a set for each project, every worktree of each project, a preview of what it will link before it does, a record of every link so that it removes only its own, and your own skills combined with your team's. tack status tells you when a link is broken.",
   },
   {
     question: "Most agents read .agents/skills now. Do I still need Tack?",
@@ -205,7 +251,7 @@ export const questions = [
   {
     question: "How is Tack different from the skills CLI?",
     answer:
-      "The skills CLI installs skills from a repository into a project or your home, and tracks their updates in a lockfile. Tack links your skills and your team's, from as many repositories as you keep, into every project and worktree for each agent, shows its plan before it writes, and carries docs and scripts with the skills. Compare, in the docs, has the table and says when another tool fits better.",
+      "The skills CLI installs skills from a repository into a project or your home, and tracks their updates in a lockfile. Tack links your skills and your team's, from as many repositories as you keep, into every project and worktree for each agent, shows what it will link before it does, and carries docs and scripts with the skills. Compare, in the docs, has the table and says when another tool fits better.",
   },
   {
     question: "Does it work in CI, or for a remote agent?",

@@ -39,7 +39,7 @@
   position: relative;
 }
 
-/* Drafting marks: the hero window's corner marks, on any frame. */
+/* Drafting marks: the demo window's corner marks, on any frame. */
 .drafting-mark {
   position: absolute;
   width: 18px;

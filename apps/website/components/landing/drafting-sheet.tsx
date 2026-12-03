@@ -8,12 +8,10 @@ export const ease = [0.16, 1, 0.3, 1] as const;
 const wrap = (value: number, size: number) => ((value % size) + size) % size;
 
 /**
- * The blueprint sheet the hero sits on, carried on under the sections after it: the same drafting
- * grid, a major line every five minor ones, with its columns laid from the page's content edge, so
- * the hero's window, the story's plate and the feature sheets share one set of lines. It fades in
- * at its top, where the hero's sheet fades out, and out at its bottom.
+ * The drafting grid: a major line every five minor ones, with its columns laid from the page's
+ * content edge, so every sheet of the page shares one set of lines. `className` places and fades it.
  */
-export function DraftingSheet({ children }: { readonly children: ReactNode }) {
+export function SheetGrid({ className }: { readonly className: string }) {
   const sheet = useRef<HTMLDivElement>(null);
   const anchor = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -31,9 +29,21 @@ export function DraftingSheet({ children }: { readonly children: ReactNode }) {
     return () => observer.disconnect();
   }, []);
   return (
-    <div className="sheet-run">
-      <div ref={sheet} className="sheet-grid" aria-hidden="true" />
+    <>
+      <div ref={sheet} className={className} aria-hidden="true" />
       <div ref={anchor} className="landing-shell sheet-anchor" aria-hidden="true" />
+    </>
+  );
+}
+
+/**
+ * The blueprint sheet the hero sits on, carried on under the sections after it. It fades in at its
+ * top, where the hero's sheet fades out, and out at its bottom.
+ */
+export function DraftingSheet({ children }: { readonly children: ReactNode }) {
+  return (
+    <div className="sheet-run">
+      <SheetGrid className="sheet-grid" />
       {children}
     </div>
   );

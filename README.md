@@ -7,13 +7,11 @@
 <p align="center"><strong>One setup. Every agent, project and worktree.</strong></p>
 
 <p align="center">
-  Combine your own skills and docs with your team's, from as many repositories as you keep. Tack
-  links them into every project and worktree, for each agent you use, and shows the plan before it
-  writes.
+  Combine your team's skills and docs with your own. Tack links them into every coding agent you use.
 </p>
 
 <p align="center">
-  Claude Code, Codex, Cursor, GitHub Copilot CLI, Gemini CLI, Cline, OpenCode and Pi today.
+  Claude Code, Codex, Cursor, OpenCode, Pi, Copilot and more.
 </p>
 
 <p align="center">

@@ -12,13 +12,13 @@ their own docs, linked from each row, as they read on 2026-11-27.
 
 ## The short answer
 
-| Your situation                                                                                                                                                                                                 | Use                                    |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
-| One agent, one machine                                                                                                                                                                                         | The agent's own skills folder, no tool |
-| One repository, and agents that all read `.agents/skills`                                                                                                                                                      | A committed folder, no tool            |
-| Public skills installed fast, with updates tracked in a lockfile                                                                                                                                               | The `skills` CLI                       |
-| A manifest and a lockfile in each project, installed with one command                                                                                                                                          | APM or dotagents                       |
-| Your skills and your team's, from several repositories, linked into every project and worktree for each agent, with a preview before every write, docs and scripts beside them, and one bundle for a CI runner | Tack                                   |
+| Your situation                                                                                                                                                                                                                    | Use                                    |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| One agent, one machine                                                                                                                                                                                                            | The agent's own skills folder, no tool |
+| One repository, and agents that all read `.agents/skills`                                                                                                                                                                         | A committed folder, no tool            |
+| Public skills installed fast, with updates tracked in a lockfile                                                                                                                                                                  | The `skills` CLI                       |
+| A manifest and a lockfile in each project, installed with one command                                                                                                                                                             | APM or dotagents                       |
+| Your skills and your team's, from several repositories, linked into every project and worktree for each agent, with a preview of what Tack will link before it does, docs and scripts beside them, and one bundle for a CI runner | Tack                                   |
 
 ## Why not a link script?
 
@@ -28,7 +28,8 @@ adds what the script does not keep:
 - A set for each project: `tack pick include review --project app`.
 - Every worktree of the project, with the same links: `tack project refresh --project app --apply`,
   then a sync.
-- A preview before every write: `tack sync --all` writes nothing until you add `--apply`.
+- A preview of what it will link before it does: `tack sync --all` writes nothing until you add
+  `--apply`.
 - A record of each link, so Tack removes only its own: `tack state reset --apply`.
 - Broken links found for you: `tack status --project app`.
 - Your own skills beside your team's, from as many repositories as you keep:

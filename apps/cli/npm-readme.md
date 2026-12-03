@@ -1,6 +1,6 @@
 # @tackup/cli
 
-Tack is an open-source CLI that combines the agent skills, commands, docs and scripts in the folders and Git repositories you and your team own into one setup, links it into every coding agent, project and Git worktree, and shows every change before it writes.
+Tack is an open-source CLI that combines the agent skills, commands, docs and scripts in the folders and Git repositories you and your team own into one setup, links it into every coding agent, project and Git worktree, and shows what it will link before it does.
 
 ```sh
 npm install --global @tackup/cli

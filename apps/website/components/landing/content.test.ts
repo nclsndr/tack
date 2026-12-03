@@ -10,7 +10,15 @@ import {
   sourceFigure,
 } from "../features-page/content.ts";
 import { repositoryUrl, siteUrl } from "../site.ts";
-import { definingSentence, features, footer, hero, questions } from "./content.ts";
+import {
+  definingSentence,
+  demo,
+  features,
+  footer,
+  getStarted,
+  hero,
+  questions,
+} from "./content.ts";
 import { landingMarkdown } from "./markdown.ts";
 
 /** A file of the repository, read from its root. */
@@ -24,8 +32,22 @@ const folded = (text: string) => text.replaceAll(/\s+/gu, " ");
 const adapterAgents = agentsFigure.links.map((link) => link.agent);
 
 describe("the hero", () => {
-  it("names the agent of every CLI adapter under the lead line", () => {
-    for (const agent of adapterAgents) expect(hero.agents).toContain(agent);
+  it("names agents of CLI adapters under the lead line, then says there are more", () => {
+    const [named = "", rest] = hero.agents.split(" and ");
+    expect(rest).toBe("more.");
+    for (const name of named.split(", ")) {
+      expect(adapterAgents.filter((agent) => agent.startsWith(name))).toHaveLength(1);
+    }
+    expect(named.split(", ").length).toBeLessThan(adapterAgents.length);
+  });
+
+  it("draws only agents of CLI adapters in its visual", () => {
+    for (const agent of hero.visual.agents) expect(adapterAgents).toContain(agent);
+  });
+
+  it("lights every part of its visual with at least one message", () => {
+    const lit = new Set(hero.messages.flatMap((message) => [...message.lights]));
+    expect([...lit].toSorted()).toEqual(["agents", "bundle", "team", "yours"]);
   });
 });
 
@@ -53,6 +75,7 @@ describe("the tagline, lead line and defining sentence", () => {
   it("lead the README as they lead the landing page", () => {
     expect(readme).toContain(`<strong>${hero.headline}</strong>`);
     expect(readme).toContain(hero.subhead);
+    expect(readme).toContain(hero.agents);
   });
 
   it.each(["package.json", "apps/cli/package.json"])("describe the package in %s", (path) => {
@@ -135,6 +158,32 @@ describe("context, which no agent receives", () => {
   it("is not in the source the features page draws first, nor in its first line", () => {
     expect(sourceFigure.entries.map((entry) => entry.kind).join(" ")).not.toMatch(/context/iu);
     expect(sources?.lines[0]).not.toMatch(/context/iu);
+  });
+});
+
+describe("the landing page's twin", () => {
+  const twin = landingMarkdown();
+
+  it("carries the hero's messages and its free line", () => {
+    for (const message of hero.messages) {
+      expect(twin).toContain(`**${message.title}** ${message.text}`);
+    }
+    expect(twin).toContain(hero.free.join(" · "));
+  });
+
+  it("carries the facts of Get started and the way to the source", () => {
+    for (const fact of getStarted.facts) expect(twin).toContain(`**${fact.title}** ${fact.text}`);
+    expect(twin).toContain(`[${getStarted.source}](${repositoryUrl})`);
+  });
+
+  it("shows the demo after the features, right before Get started, as the page does", () => {
+    const headings = [...twin.matchAll(/^## (.+)$/gmu)].map(([, heading]) => heading);
+    const at = headings.indexOf(features.heading);
+    expect(headings.slice(at, at + 3)).toEqual([
+      features.heading,
+      demo.heading,
+      getStarted.heading,
+    ]);
   });
 });
 

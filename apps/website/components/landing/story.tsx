@@ -72,7 +72,7 @@ const maskTo = (region: Region) => {
 const light = (on: boolean) => ({ duration: on ? 0.6 : 0.4, ease });
 
 /**
- * The marks on one beat's part of the plate, the hero window's marks: out and faint, then closing
+ * The marks on one beat's part of the plate, the demo window's marks: out and faint, then closing
  * in when it lights.
  */
 function RegionMarks({ region, on }: { readonly region: Region; readonly on: boolean }) {
@@ -144,13 +144,13 @@ function HorsePlate({ beat }: { readonly beat: number }) {
 }
 
 /**
- * The metaphor of what the demo showed, on the blueprint plate straight under the demo window,
- * pinned while the page scrolls: the agent is the horse, Tack the gear. The heading and its intro
- * hold at the top; each beat brings one part of the plate back in colour, drafting marks close in
- * on it and its caption rises in, with a command or fact as its proof. On narrow screens and under
- * reduced motion the beats stack under the plate. The demo's links run down from the window into
- * the plate like reins and land on the saddle (`story-transition.tsx`): decoration that follows
- * the demo but never waits for it.
+ * The metaphor of what Tack does, on the blueprint plate straight under the hero, pinned while the
+ * page scrolls: the agent is the horse, Tack the gear. The heading and its intro hold at the top;
+ * each beat brings one part of the plate back in colour, drafting marks close in on it and its
+ * caption rises in, with a command or fact as its proof. On narrow screens and under reduced motion
+ * the beats stack under the plate. On wide screens reins run down from Tack's mark in the hero's
+ * visual into the plate and land on the saddle (`story-transition.tsx`): decoration that follows the
+ * hero's messages but never waits for them.
  */
 export function Story() {
   const stage = useRef<HTMLElement>(null);
