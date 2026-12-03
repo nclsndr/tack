@@ -121,9 +121,26 @@ const commandOf = (spec: AnyCommandSpec) => {
 };
 
 /**
+ * The help paragraph of a word that only holds deeper commands, such as `review` of
+ * `tack docs review wait`, as their group words it.
+ */
+const wordHelp = (specs: ReadonlyArray<AnyCommandSpec>, path: ReadonlyArray<string>) =>
+  specs
+    .filter((spec) => isUnder(path, spec))
+    .flatMap((spec) => spec.group?.words?.[path.slice(1).join(" ")] ?? [])[0] ?? "";
+
+/** A word that only holds deeper commands: alone, it runs nothing and asks for its help. */
+const holderOf = (specs: ReadonlyArray<AnyCommandSpec>, path: ReadonlyArray<string>): Child =>
+  Command.make(path.slice(-1).join("")).pipe(
+    Command.withSubcommands(childrenOf(specs, path)),
+    Command.withDescription(wordHelp(specs, path)),
+  );
+
+/**
  * The commands one word below `path`, in the order of `specs`: a spec whose path ends there is a
  * leaf, or the bare command of the group its longer paths form; a group with no bare command, such
- * as `script`, is the one its commands name.
+ * as `script`, is the one its commands name, and a word without a spec inside a group holds the
+ * deeper ones.
  */
 const childrenOf = (
   specs: ReadonlyArray<AnyCommandSpec>,
@@ -139,7 +156,10 @@ const childrenOf = (
     const below = [...path, word];
     const deeper = specs.filter((spec) => isUnder(below, spec));
     const bare = specs.find((spec) => pathOf(spec).join(" ") === below.join(" "));
-    if (bare === undefined) return groupsOf(deeper).map((group) => parentOf(specs, group));
+    if (bare === undefined)
+      return path.length === 0
+        ? groupsOf(deeper).map((group) => parentOf(specs, group))
+        : [holderOf(specs, below)];
     return [deeper.length > 0 ? groupOf(specs, bare) : commandOf(bare)];
   });
 

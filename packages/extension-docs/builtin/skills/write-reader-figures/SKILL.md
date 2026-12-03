@@ -1,6 +1,6 @@
 ---
 name: write-reader-figures
-description: Write figures in Tack docs - architecture maps, running systems, schemas and domain models, file trees, walkthroughs, charts and authored figures that the docs reader renders with one frame. Use when a document needs a picture of how code is organised, which parts run and what they send each other, which tables or entities exist and who may touch them, what is on disk, an ordered procedure, quantities or a one-off mechanism, before writing any figure or a `tree` block, and instead of ASCII art. Also for icons, callouts, tabs and defined terms in MDX docs. Run `tack check` on the page when done.
+description: Write figures in Tack docs - architecture maps, running systems, schemas and domain models, file trees, walkthroughs, charts and authored figures that the docs reader renders with one frame. Use when a document needs a picture of how code is organised, which parts run and what they send each other, which tables or entities exist and who may touch them, what is on disk, an ordered procedure, quantities or a one-off mechanism, before writing any figure or a `tree` block, and instead of ASCII art. Also for icons, callouts, tabs, defined terms and questions to the reader in MDX docs. Run `tack check` on the page when done.
 metadata:
   tack: |
     version: 1
@@ -13,7 +13,7 @@ metadata:
 The Tack docs reader renders figure components in `.mdx` documents, and `tree` blocks in `.md` and `.mdx`. You write meaning: tiers, boxes, links, entries, steps, values. The reader owns every position, size, colour and interaction, so no component prop takes a coordinate. Every figure gets the same frame: a numbered caption with your claim, an optional summary, the drawing, a panel, a legend and, when something is wrong, its issues. The components are available in every document without an import.
 
 - [references/figure-components.md](references/figure-components.md): the props, the budget the check enforces and a worked example of every component and kit element, and the token classes. It is generated from the reader's contracts: read it before writing a component.
-- [references/page-components.md](references/page-components.md): authored figures, for the rare figure no component fits, and icons, callouts, tabs and terms. Read it before using any of them.
+- [references/page-components.md](references/page-components.md): authored figures, for the rare figure no component fits, and icons, callouts, tabs, terms and questions. Read it before using any of them.
 
 ## 1. Plan first
 

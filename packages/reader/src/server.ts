@@ -3,8 +3,8 @@ import { realpathSync } from "node:fs";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { ReaderEngineRpcs, ReaderEngineStartError } from "@tackup/definitions";
-import { Deferred, Effect, Stream } from "effect";
+import { ReaderEngineRpcs, ReaderEngineStartError, type ReviewSaved } from "@tackup/definitions";
+import { Deferred, Effect, Queue, Stream } from "effect";
 import { RpcClient } from "effect/rpc";
 import { engineClientProtocol } from "./engine-channel.ts";
 import { readerProcesses } from "./host.ts";
@@ -38,6 +38,8 @@ export type ReaderOptions = {
    * temporary theme, from a cold cache.
    */
   readonly cacheDirectory?: string;
+  /** The project's review folder, where the reader saves the reviews it is sent; absent, none. */
+  readonly reviewDirectory?: string;
   /** The port to serve on; 0 lets the engine choose one. Defaults to 4173. */
   readonly port?: number;
   /** Whether to open the URL in the operator's browser once the reader is ready. */
@@ -53,6 +55,8 @@ export type ReaderOptions = {
 export type ReaderSession = {
   readonly url: string;
   readonly closed: Effect.Effect<never, ReaderEngineStartError>;
+  /** Each review batch the reader saved, from the session's start on. */
+  readonly reviews: Stream.Stream<ReviewSaved>;
 };
 
 /** Where one session builds: its theme, removed once the engine has ended, and Rspack's build cache. */
@@ -194,12 +198,20 @@ export const startReader = Effect.fn("reader.startReader")(function* (options: R
     Effect.ignore,
     Effect.forkScoped,
   );
+  // Reviews are taken from the start, so none saved before the caller reads them is lost.
+  const reviews = yield* Queue.unbounded<ReviewSaved>();
+  yield* client.Reviews().pipe(
+    Stream.runForEach((saved) => Queue.offer(reviews, saved)),
+    Effect.ignore,
+    Effect.forkScoped,
+  );
   const { url } = yield* client
     .Start({
       input: options.input,
       port: options.port ?? 4173,
       ...directories,
       ...(options.version === undefined ? {} : { version: options.version }),
+      ...(options.reviewDirectory === undefined ? {} : { reviews: options.reviewDirectory }),
     })
     .pipe(
       Effect.catchTag("RpcClientError", (error) => Effect.fail(engineFailure(error.message))),
@@ -219,5 +231,6 @@ export const startReader = Effect.fn("reader.startReader")(function* (options: R
     closed: Deferred.await(stopped).pipe(
       Effect.flatMap((code) => Effect.fail(engineFailure(`Reader engine stopped (exit ${code}).`))),
     ),
+    reviews: Stream.fromQueue(reviews),
   } satisfies ReaderSession;
 });

@@ -7,6 +7,7 @@ import { press, pressKey, settle, tabOut } from "./popover.test-support.ts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ReaderLayout, SourceBlock } from "./runtime.tsx";
 import type { ReaderBoot, ReaderCustomization } from "./runtime.tsx";
+import { pageVersion } from "./source-version.ts";
 import type { ReaderDocument } from "./types.ts";
 import { testRoot } from "./react.test-support.ts";
 
@@ -31,9 +32,13 @@ function FixtureContent(): ReactNode {
   const RepositoryComponent = components["RepositoryComponent"];
   const DocsIcon = components["Icon"];
   const DocsCallout = components["Callout"];
+  const DocsQuestion = components["Question"];
   return createElement(
     Fragment,
     null,
+    DocsQuestion === undefined || asksQuestion === false
+      ? null
+      : authored("ask", createElement(DocsQuestion, { id: "storage", title: "Where?" })),
     authored("heading", createElement("h1", null, "Reader example")),
     authored("prose", createElement("p", null, "Alpha authored prose.")),
     authored(
@@ -135,10 +140,12 @@ let clipboard: ReturnType<typeof vi.fn>;
 let fetchMock: ReturnType<typeof vi.fn>;
 let copyResponse: unknown;
 let copyStatus: number;
+let asksQuestion: boolean;
 let liveResponse: unknown;
 
 beforeEach(() => {
   window.localStorage.clear();
+  asksQuestion = false;
   route.pathname = "/page";
   route.navigate.mockClear();
   window.history.replaceState({ router: "keep" }, "", "/page#part");
@@ -232,6 +239,76 @@ function select(start: Element, end: Element): void {
   selection?.removeAllRanges();
   selection?.addRange(range);
 }
+
+describe("questions", () => {
+  it("shows the numbers the served page declares, and those of the page it goes to", async () => {
+    asksQuestion = true;
+    const asked = (number: string) => [
+      {
+        id: "storage",
+        number,
+        title: "Where?",
+        multiple: false,
+        options: [],
+        line: 3,
+        version: "v",
+      },
+    ];
+    const served = {
+      ...boot,
+      documents: [
+        { ...page, questions: asked("1") },
+        { ...secondPage, questions: asked("2.1") },
+      ],
+    };
+    await mount({}, served);
+    expect(element(".tack-question-title").textContent).toBe("#1Where?");
+    route.pathname = secondPage.route;
+    await mount({}, served);
+    expect(element(".tack-question-title").textContent).toBe("#2.1Where?");
+  });
+});
+
+describe("review mode", () => {
+  it("keys the page's review by its document, and needs a session that takes reviews", async () => {
+    await mount();
+    expect(ui.container.querySelector('[aria-label="Review"]')).toBeNull();
+    expect(ui.container.querySelector(".tack-comment-block")).toBeNull();
+    await ui.unmount();
+    copyResponse = { drafts: { comments: [], answers: [], note: "Saved" } };
+    await mount({}, { ...boot, reviews: true });
+    await settle();
+    expect(element<HTMLTextAreaElement>('[aria-label="Note on the whole page"]').value).toBe(
+      "Saved",
+    );
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/__tack/review/drafts",
+      expect.objectContaining({ body: JSON.stringify({ page: "/repo/page.mdx" }) }),
+    );
+    expect(element('[data-source-id="prose"] .tack-comment-block')).toBeInstanceOf(HTMLElement);
+  });
+
+  it("tells a comment on the page that is shown from one on an older version", async () => {
+    const comment = { target: "block", body: "Split.", block: "prose" };
+    copyResponse = {
+      drafts: {
+        comments: [
+          { ...comment, id: "now", page: pageVersion(page) },
+          { ...comment, id: "before", page: "older" },
+        ],
+        answers: [],
+        note: "",
+      },
+    };
+    await mount({}, { ...boot, reviews: true });
+    await settle();
+    expect(
+      Array.from(ui.container.querySelectorAll(".tack-review-list li"), (item) =>
+        item.getAttribute("data-outdated"),
+      ),
+    ).toEqual(["false", "true"]);
+  });
+});
 
 describe("reader browser copy", () => {
   it("opens the current document in the remembered editor after route changes", async () => {

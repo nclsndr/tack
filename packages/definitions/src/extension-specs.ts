@@ -4,6 +4,7 @@ import {
   docsDetach,
   docsIcons,
   docsList,
+  docsReviewWait,
   docsSearch,
   docsServe,
   docsTarget,
@@ -30,6 +31,7 @@ export const extensionSpecs = {
     docsIcons,
     docsTarget,
     docsServe,
+    docsReviewWait,
   ],
   scripts: [scriptRun, scriptShow, types, scriptHistoryList, scriptHistoryShow, scriptHistoryClear],
 } as const satisfies { readonly [Id in ExtensionId]: ReadonlyArray<AnyCommandSpec> };

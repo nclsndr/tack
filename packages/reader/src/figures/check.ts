@@ -63,7 +63,7 @@ export type FigureCheckDocument = {
   /** The document's `<Icon>` uses: how many, and those whose name the reader cannot draw. */
   readonly icons: number;
   readonly iconIssues: readonly IconIssue[];
-  /** The document's author components (`Callout`, `Tabs`, `Tab`, `Term`), and those misused. */
+  /** The document's author components (`Callout`, `Tabs`, `Term`, `Question`...), and those misused. */
   readonly components: number;
   readonly componentIssues: readonly Omit<ComponentFinding, "path">[];
 };

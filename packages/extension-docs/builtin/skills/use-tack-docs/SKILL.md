@@ -1,6 +1,6 @@
 ---
 name: use-tack-docs
-description: Attach, search, read and write the docs of a project with Tack's docs extension. Use for any `tack docs` command - list, attach, detach, configure, search, target, icons, serve - and for `tack check` on Markdown pages. The `write-reader-figures` skill teaches figures; the `use-tack` skill covers every other `tack` command.
+description: Attach, search, read and write the docs of a project with Tack's docs extension. Use for any `tack docs` command - list, attach, detach, configure, search, target, icons, serve, review wait - and for `tack check` on Markdown pages. The `write-reader-figures` skill teaches figures; the `use-tack` skill covers every other `tack` command.
 metadata:
   tack: |
     version: 1
@@ -12,7 +12,7 @@ metadata:
 
 Docs are folders of Markdown a source declares. Attach them to a project and every worktree of the project gets a link to them under `.tack/docs`, so agents read and search the same files people edit. This skill ships with the docs extension and is linked while it is on.
 
-Replace uppercase arguments with values obtained from inspection. Examples use the installed `tack`; a source run swaps in the form the `use-tack` skill gives. Read the text view; add `--json` only when a program parses a stable payload.
+Replace uppercase arguments with values obtained from inspection. Examples use the installed `tack`; a source run swaps in the form the `use-tack` skill gives. Read the text view; add `--json` only when a program parses a stable payload; of the docs commands only `docs review wait` has one.
 
 Read-only commands: `tack docs --project PROJECT`, `tack docs search "QUERY" --project PROJECT --limit 5` and `tack docs target --project PROJECT`.
 
@@ -36,6 +36,7 @@ Read the reference for the topic of the task:
 
 - [declare docs](references/declare-docs.md): the `docs` key of `tack.yaml`, its `reader` settings, the `.` entry, overlap and its catalog issue.
 - [docs maintenance](references/docs-maintenance.md): docs mounts in sync, removal, cleanup, status and explore, and what stays while docs is off.
+- [review a page](references/review.md): receive the comments and answers a person sends from the reader, with `tack docs review wait`. Read it before waiting for a review.
 - [docs in profiles](references/docs-in-profiles.md): docs in profiles, fixed contexts and bundles.
 
 Docs is an extension, off until `tack extension enable docs` turns it on for the machine. While it is off, every `docs` command and `sync --no-docs` fail with `extension-disabled`, and `next` names that command.

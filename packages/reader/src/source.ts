@@ -7,6 +7,8 @@ import { parse as parseYaml } from "yaml";
 import { Result, Schema } from "effect";
 import { ReaderConfigurationError } from "./config.ts";
 import { globMatcher } from "./host.ts";
+import { pageQuestions } from "./authoring/questions.ts";
+import { sourceVersion } from "./source-version.ts";
 import { authoredTree } from "./parsed-source.ts";
 import { readerFile } from "./reader-files.ts";
 import { docsWalkSkips, marksSourceEdge } from "@tackup/definitions/source-edges";
@@ -69,15 +71,6 @@ function sourceReference(path: string, node: RootContent): SourceReference {
 
 function blockId(reference: SourceReference) {
   return `${reference.path}:${reference.startLine}:${reference.endLine}`;
-}
-
-/** Identifies a block's exact authored contents so live edits cannot produce stale citations. */
-export function sourceVersion(text: string): string {
-  // A loop, not split and reduce: this hashes every block of every document on each corpus load.
-  let hash = 2166136261;
-  for (let index = 0; index < text.length; index += 1)
-    hash = Math.imul(hash ^ text.charCodeAt(index), 16777619) >>> 0;
-  return hash.toString(36);
 }
 
 function contributingVersion(raw: string, contents: string[]) {
@@ -278,6 +271,7 @@ export function analyzeDocument(
     metadata: normalized,
     blocks: parsed.blocks,
     imports: parsed.imports,
+    questions: pageQuestions(text, absolute),
     searchText: [
       normalized.title,
       normalized.type ?? "",

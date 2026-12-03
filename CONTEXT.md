@@ -556,6 +556,19 @@ directory. One `docs serve` session holds it at a time and keeps its compiled pa
 launch; a second session on the same root starts from a private, cold cache instead.
 _Avoid_: theme (the files one session generates there and removes when it stops), project cache
 
+**Review batch**:
+What a reader sends from one page to the agent that wrote it, in one go: comments on the lines of
+the page as the reader saw it, every question of the page with its answer, and a note. The reader
+saves it as one JSON file in `extensions/docs/reviews/<project>/pending/` in the state directory; it
+moves to `received/` once an agent receives it. Saving a review removes the batches received over 30
+days ago.
+_Avoid_: feedback file, annotation, comment thread
+
+**Review drafts**:
+What a reader wrote on one page and has not sent, saved per page in
+`extensions/docs/reviews/<project>/drafts/` in the state directory. Sending the review empties them.
+_Avoid_: local storage, unsent batch
+
 ### Script execution
 
 **Tack script**:

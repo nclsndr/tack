@@ -3,7 +3,7 @@ import { chmod, mkdtemp, mkdir, readdir, rm, stat, writeFile } from "node:fs/pro
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { Effect, Exit, Fiber, Scope } from "effect";
+import { Effect, Exit, Fiber, Scope, Stream } from "effect";
 import { readerProcesses, type ReaderProcess } from "./host.ts";
 import { readerEngine, startReader } from "./server.ts";
 import { runReader } from "./server.test-support.ts";
@@ -83,6 +83,34 @@ describe("reader engine boundary", () => {
       );
     } finally {
       await server.close();
+    }
+  });
+
+  it("hands the engine the review folder, and streams the reviews it saves", async () => {
+    scripted();
+    const root = await folder("tack-reader-boundary-");
+    const reviews = join(root, "reviews");
+    const scope = Effect.runSync(Scope.make());
+    try {
+      const session = await Effect.runPromise(
+        startReader({
+          input: input(root),
+          port: 0,
+          open: false,
+          reviewDirectory: reviews,
+          diagnostic: () => undefined,
+        }).pipe(Scope.provide(scope)),
+      );
+      expect(new URL(session.url).searchParams.get("reviews")).toBe(reviews);
+      const [saved] = await Effect.runPromise(Stream.runCollect(Stream.take(session.reviews, 1)));
+      expect(saved).toEqual({
+        batch: "20261202T002655Z-abcdef",
+        page: "/Users/ada/plan.mdx",
+        comments: 2,
+        answers: 1,
+      });
+    } finally {
+      await Effect.runPromise(Scope.close(scope, Exit.void));
     }
   });
 

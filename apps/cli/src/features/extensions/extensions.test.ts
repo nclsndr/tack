@@ -52,6 +52,7 @@ it.layer(LiveTestLayer)("extensions", (extensionIt) => {
                   "docs icons",
                   "docs target",
                   "docs serve",
+                  "docs review wait",
                 ],
                 skills: ["use-tack-docs", "write-reader-figures"],
               },

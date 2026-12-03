@@ -40,9 +40,21 @@ modules name, one Lucide module each, which is why names must be plain strings.
 
 ## Author components
 
-`Callout`, `Tabs`, `Tab` and `Term` are built on Base UI. `checkDocumentComponents(source, path)` in
+`Callout`, `Tabs`, `Tab` and `Term` are built on Base UI; `Question` and `Option` ask the reader
+questions, which `pageQuestions` in [`src/authoring/questions.ts`](src/authoring/questions.ts) reads
+onto each document. `checkDocumentComponents(source, path)` in
 [`src/authoring/check.ts`](src/authoring/check.ts) finds each misuse by line; `tack check` and the
 issue popover report it.
+
+## Review
+
+`ReviewProvider` in [`src/review.tsx`](src/review.tsx) is review mode: comments, answers, the tray.
+[`src/review-draft-sync.ts`](src/review-draft-sync.ts) keeps its drafts
+([`src/review-drafts.ts`](src/review-drafts.ts)) in step with the engine, which saves them in
+[`src/review-draft-store.ts`](src/review-draft-store.ts) and a sent review in
+[`src/review-store.ts`](src/review-store.ts), both behind `/__tack/review`. The browser compiles
+these modules from the published package, which ships no workspace package: they import none but for
+types.
 
 ## Source modules and failures
 

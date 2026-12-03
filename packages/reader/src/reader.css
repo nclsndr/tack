@@ -362,8 +362,9 @@
   .tack-tabs-panel > :first-child {
     margin-top: 0;
   }
-  /* Blocks nested in a tab, a callout or a fold keep the gap the article puts between blocks. */
-  :is(.tack-tabs-panel, .tack-callout-body, details) > * + * {
+  /* Blocks nested in a tab, a callout, a question or a fold keep the gap the article puts between
+     blocks; `.tack-article` makes the rule outrank the one that gives `pre` no margin. */
+  .tack-article :is(.tack-tabs-panel, .tack-callout-body, .tack-question-context, details) > * + * {
     margin-top: 16px;
   }
   .tack-term {
@@ -371,6 +372,243 @@
     text-decoration: underline dotted var(--tack-muted);
     text-underline-offset: 0.2em;
     cursor: help;
+  }
+  /* Review mode: marked text, the Comment button, the composer and the tray. */
+  ::highlight(tack-review) {
+    background-color: color-mix(in srgb, var(--tack-pen) 22%, transparent);
+    text-decoration: underline 2px var(--tack-pen);
+  }
+  .tack-reader .tack-comment-block {
+    opacity: 0;
+  }
+  .tack-reader .tack-source:is(:hover, :focus-within) > .tack-block-tools > .tack-comment-block {
+    opacity: 1;
+  }
+  .tack-reader .tack-review-float {
+    position: fixed;
+    z-index: 90;
+    border-color: var(--tack-pen);
+    background: var(--tack-pen);
+    color: var(--tack-paper);
+    font: 600 var(--text-sm) / 1 var(--tack-font-ui);
+    transform: translateX(-50%);
+  }
+  .tack-review-composer {
+    position: fixed;
+    z-index: 95;
+    width: 21rem;
+    padding: 0.8rem;
+    border: 1px solid var(--tack-rule-strong);
+    border-radius: var(--radius-md);
+    background: var(--tack-sheet);
+    box-shadow: 0 12px 32px #0003;
+    font: var(--text-sm) / 1.45 var(--tack-font-ui);
+  }
+  .tack-review-tray {
+    width: 20rem;
+    max-width: 100%;
+    padding: 0.2rem 0.8rem;
+    border: 1px solid var(--tack-rule-strong);
+    border-radius: var(--radius-md);
+    background: var(--tack-sheet);
+    box-shadow: 0 10px 28px #0002;
+    font: var(--text-sm) / 1.45 var(--tack-font-ui);
+  }
+  .tack-reader .tack-review-toggle {
+    display: flex;
+    width: 100%;
+    justify-content: flex-start;
+    gap: 0.6em;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--tack-ink);
+  }
+  .tack-review-toggle span {
+    margin-right: auto;
+    text-align: left;
+    color: var(--tack-muted);
+  }
+  /* The list and the note scroll; Send and the status stay in view. */
+  .tack-review-body {
+    max-height: calc(60vh - 6rem);
+    overflow: auto;
+  }
+  .tack-review-target {
+    color: var(--tack-muted);
+    overflow-wrap: anywhere;
+  }
+  .tack-review-list {
+    display: grid;
+    gap: 0.4rem;
+    margin: 0.2rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .tack-review-list li {
+    position: relative;
+    display: grid;
+    padding: 0.35rem 2rem 0.35rem 0.6rem;
+    border-left: 3px solid var(--tack-pen);
+    background: var(--tack-paper);
+    overflow-wrap: anywhere;
+  }
+  .tack-review-list li[data-outdated="true"] {
+    border-left-color: var(--tack-red);
+  }
+  .tack-reader .tack-review-list button {
+    position: absolute;
+    top: 0.2rem;
+    right: 0.2rem;
+    min-height: 0;
+    padding: 0.2rem;
+    border: 0;
+    background: transparent;
+  }
+  :is(.tack-review-composer, .tack-review-tray) textarea {
+    display: block;
+    width: 100%;
+    margin: 0.5rem 0;
+    padding: 0.4em 0.6em;
+    border: 1px solid var(--tack-rule-strong);
+    border-radius: var(--radius-sm);
+    background: var(--tack-paper);
+    color: var(--tack-ink);
+    font: inherit;
+  }
+  .tack-review-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+  }
+  .tack-reader :is(.tack-review-add, .tack-review-send):not(:disabled) {
+    border-color: var(--tack-pen);
+    background: var(--tack-pen);
+    color: var(--tack-paper);
+  }
+  .tack-reader .tack-review-send {
+    margin: 0.5rem 0;
+  }
+  .tack-review-status:empty {
+    display: none;
+  }
+  .tack-review-status {
+    margin: 0 0 0.4rem;
+    color: var(--tack-pen-strong);
+    overflow-wrap: anywhere;
+  }
+  .tack-review-status[data-failed="true"] {
+    color: var(--tack-red);
+  }
+  /* A question to the reader: its title, its context as article text, the choices, a comment. */
+  .tack-question {
+    min-width: 0;
+    margin: 1.25em 0;
+    padding: 1.1rem 1.25rem 1.25rem;
+    border: 1px solid var(--tack-rule-strong);
+    border-radius: var(--radius-sm);
+    background: var(--tack-sheet);
+  }
+  .tack-reader .tack-question-lost button {
+    min-height: 0;
+    margin-left: 0.6em;
+    padding: 0 0.5em;
+  }
+  .tack-question-lost {
+    margin: 0.75rem 0 0;
+    color: var(--tack-red);
+    font: var(--text-sm) / 1.45 var(--tack-font-ui);
+  }
+  .tack-question-outside {
+    margin: 0.4rem 0 0;
+    color: var(--tack-muted);
+    font: var(--text-sm) / 1.45 var(--tack-font-ui);
+  }
+  /* A question inside another one that is outside the review says nothing the outer does not. */
+  .tack-question[data-outside="true"] .tack-question-outside ~ * .tack-question-outside {
+    display: none;
+  }
+  .tack-question-title {
+    color: var(--tack-ink);
+    font: 600 1.0625rem / 1.4 var(--tack-font-ui);
+    overflow-wrap: anywhere;
+    text-wrap: pretty;
+  }
+  .tack-question :is(.tack-question-number, .tack-question-letter) {
+    color: var(--tack-muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .tack-question-number {
+    margin-right: 0.5em;
+    font-weight: 500;
+  }
+  /* A question inside another: its own answer, set off by a rule instead of a box in a box. */
+  .tack-question > .tack-question {
+    margin: 1.25rem 0 0;
+    padding: 0 0 0 1.1rem;
+    border: 0;
+    border-left: 2px solid var(--tack-rule-strong);
+    border-radius: 0;
+  }
+  .tack-question-context {
+    margin-top: 0.6rem;
+  }
+  .tack-question-context > :is(p, ul, ol, blockquote) {
+    max-width: 68ch;
+  }
+  .tack-question-context > :first-child {
+    margin-top: 0;
+  }
+  .tack-question-context > :last-child {
+    margin-bottom: 0;
+  }
+  .tack-question-options {
+    display: grid;
+    gap: 0.5rem;
+    margin-top: 0.9rem;
+    font: var(--text-sm) / 1.5 var(--tack-font-ui);
+  }
+  .tack-question > .tack-question-context + * {
+    margin-top: 1.25rem;
+  }
+  .tack-question-options label {
+    display: flex;
+    align-items: baseline;
+    gap: 0.6em;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+  }
+  .tack-question-options label > :last-child {
+    flex: 1;
+    min-width: 0;
+  }
+  /* MDX wraps a label on its own line in a paragraph; the mark stays right after its words. */
+  .tack-question-label p {
+    display: inline;
+  }
+  .tack-question-label p + p::before {
+    content: "\A";
+    white-space: pre;
+  }
+  .tack-question-recommended {
+    margin-left: 0.5em;
+    padding: 0 0.4em;
+    border: 1px solid var(--tack-rule);
+    border-radius: var(--radius-xs);
+    color: var(--tack-muted);
+    font-size: 0.85em;
+    white-space: nowrap;
+  }
+  .tack-question textarea {
+    display: block;
+    width: 100%;
+    margin-top: 0.9rem;
+    padding: 0.4em 0.6em;
+    border: 1px solid var(--tack-rule-strong);
+    border-radius: var(--radius-sm);
+    background: var(--tack-paper);
+    color: var(--tack-ink);
+    font: var(--text-sm) / 1.45 var(--tack-font-ui);
   }
 
   .tack-article {
@@ -412,8 +650,10 @@
   .tack-sheet .tack-source:first-child {
     margin-top: 0;
   }
-  .tack-sheet .tack-source:has(> :is(pre, figure, table, aside, blockquote)),
-  .tack-sheet .tack-source:has(> :is(pre, figure, table, aside, blockquote)) + .tack-source {
+  .tack-sheet .tack-source:has(> :is(pre, figure, table, aside, blockquote, fieldset)),
+  .tack-sheet
+    .tack-source:has(> :is(pre, figure, table, aside, blockquote, fieldset))
+    + .tack-source {
     margin-top: 26px;
   }
   .tack-sheet .tack-source:has(> :is(h1, h2, h3, h4, h5, h6)) + .tack-source {
@@ -704,8 +944,11 @@
     .tack-sheet::before {
       left: calc(var(--tack-gutter) - 10px);
     }
+    /* The gutter holds one control across: the comment control goes under the line number. */
     .tack-block-tools {
       right: calc(100% + 13px);
+      flex-direction: column;
+      align-items: flex-end;
     }
     .tack-block-tools button {
       min-width: 26px;

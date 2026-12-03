@@ -9,6 +9,13 @@ export const calloutLabels = {
 export type CalloutKind = keyof typeof calloutLabels;
 
 /** The author components the component check knows. */
-export const authorComponentNames = ["Callout", "Tabs", "Tab", "Term"] as const;
+export const authorComponentNames = [
+  "Callout",
+  "Tabs",
+  "Tab",
+  "Term",
+  "Question",
+  "Option",
+] as const;
 
 export type AuthorComponentName = (typeof authorComponentNames)[number];

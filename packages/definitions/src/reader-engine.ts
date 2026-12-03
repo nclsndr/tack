@@ -1,5 +1,6 @@
 import { Schema } from "effect";
 import { Rpc, RpcGroup } from "effect/rpc";
+import { ReviewSavedSchema } from "./review.ts";
 
 /** One docs resource, named by the source that declares it and its name there. */
 const DocsResourceReferenceSchema = Schema.Struct({
@@ -64,12 +65,15 @@ export const ReaderEngineStartSchema = Schema.Struct({
   buildCache: Schema.String,
   /** The Tack release stamp the reader shows. */
   version: Schema.optionalKey(Schema.String),
+  /** The project's review folder, where the reader saves the reviews it is sent; absent, none. */
+  reviews: Schema.optionalKey(Schema.String),
 });
 
 /**
  * The contract between the docs extension and the reader engine, which runs in a process of its
  * own: `Start` builds and serves the project and answers its URL; `Diagnostics` streams the
- * engine's own log lines, such as a rebuild that failed, until the engine ends.
+ * engine's own log lines, such as a rebuild that failed, until the engine ends; `Reviews` streams
+ * each review batch the reader saved.
  */
 export class ReaderEngineRpcs extends RpcGroup.make(
   Rpc.make("Start", {
@@ -78,4 +82,5 @@ export class ReaderEngineRpcs extends RpcGroup.make(
     error: ReaderEngineStartError,
   }),
   Rpc.make("Diagnostics", { success: Schema.String, stream: true }),
+  Rpc.make("Reviews", { success: ReviewSavedSchema, stream: true }),
 ) {}

@@ -19,6 +19,7 @@ import {
   optionalStringFlag,
   projectFlag,
 } from "./grammar.ts";
+import { ReviewDeliverySchema } from "./review.ts";
 
 /**
  * The `docs` group: its commands share the project selector, `--project`, or the registered
@@ -28,6 +29,7 @@ const docsGroup = defineGroup({
   name: "docs",
   owner: "docs",
   shared: { projectName: projectFlag, cwd: cwdFlag },
+  words: { review: "Receive the reviews people send from the docs reader" },
 });
 
 /** Keeps only the selectors the operator passed; omitted, the project comes from the cwd. */
@@ -323,6 +325,45 @@ export const docsConfigure = defineCommand({
       { command: "tack docs configure --default handbook" },
       { command: `tack docs configure --project demo --default ${sourceId}:handbook` },
       { command: "tack docs configure --project demo --clear-default" },
+    ],
+  },
+});
+
+/** `tack docs review wait`: receive the next review a person sends from the reader. */
+export const docsReviewWait = defineCommand({
+  tag: "docs-review-wait",
+  owner: "docs",
+  group: docsGroup,
+  grammar: {
+    page: optionalStringFlag(
+      "page",
+      "Wait for the reviews of this page only: its file, or the end of its path when that names one page",
+    ),
+    timeout: optionalIntegerFlag(
+      "timeout",
+      { minimum: 1, maximum: 86_400 },
+      "Stop waiting after this many seconds; without it, wait until a review arrives",
+    ),
+  },
+  decode: ({ page, timeout, ...selection }) =>
+    Effect.succeed({
+      ...docsSelection(selection),
+      ...(page === undefined ? {} : { page }),
+      ...(timeout === undefined ? {} : { timeoutSeconds: timeout }),
+    }),
+  writes: "receipt",
+  stable: true,
+  payloads: { applied: ReviewDeliverySchema },
+  help: {
+    row: {
+      group: "docs",
+      usage: "docs review wait",
+      summary: "receive the next review a person sends",
+    },
+    description: `Wait until a person sends a review of a page from the docs reader, then print it and mark it received once it is printed, so the next run returns the next one. A review sent while nothing waited is returned at once. When --timeout passes first, the command succeeds with the status timed-out; run it again, a review sent meanwhile is kept. ${projectRule}`,
+    examples: [
+      { command: "tack docs review wait --project demo --page docs/plan.mdx" },
+      { command: "tack docs review wait --project demo --timeout 540" },
     ],
   },
 });

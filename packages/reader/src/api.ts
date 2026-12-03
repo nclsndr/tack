@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { Schema } from "effect";
-import { formatCopy, sourceVersion } from "./source.ts";
+import { formatCopy } from "./source.ts";
+import { sourceVersion } from "./source-version.ts";
 import type { ReaderDocument, ReaderDocumentResource, ReaderResourceIssue } from "./types.ts";
 
 const resource = Schema.Struct({

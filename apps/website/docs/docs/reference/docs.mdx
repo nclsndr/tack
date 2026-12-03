@@ -103,13 +103,110 @@ picks the port, and `0` asks for a free one. A successful start prints one envel
 terminal stops the reader without another envelope and exits with code `130`. An unexpected stop
 reports on standard error and exits with code `1`.
 
+The reader saves each review it is sent as one review batch, a JSON file under
+`extensions/docs/reviews/<project>/pending/` in the state directory, private to this machine, and the command
+writes one line on standard error that names the batch, the page and the command that receives it.
+[Receive a review](#receive-a-review) says how an agent gets it. Nothing is written into the docs
+source.
+
 Saved edits in every source folder reload the open page, including resources that are broken.
 Inline settings, linked YAML files and their edits reload without a restart. Changing the project,
 its attachments or the catalog needs a new `tack docs serve`.
 
+The reader listens on this machine only, and its live routes answer only to this machine's names:
+`127.0.0.1`, `localhost` and `[::1]`, on any port. Under any other name, such as a tunnel's,
+`name.ts.net`, a LAN address or `app.localhost`, they answer `403` with `The reader answers only to
+this machine.` A website whose name was made to lead to this machine could otherwise use the
+reader's session token to act as you, such as to read your drafts or send a review.
+
+So behind a tunnel or a proxy that passes another name on, a page still loads, reads and can be
+searched, and it loses live reload, copy, Open in an editor and review: the sidebar stays on
+Reconnecting and the questions are disabled. Open the URL the command prints, on this machine. A
+proxy that sends one of these names as the `Host` header takes this protection away for every site
+that reaches it.
+
 The reader lists skipped documents and unavailable resources in one place, the issue popover at the
 bottom right, while healthy documents stay open. Every document, search hit and copy names its
 source.
+
+## Review a page
+
+Every page of `tack docs serve` can be reviewed, on the URL the command prints: [another host
+name](#read-in-the-browser) takes no review. The review goes to the agent that wrote the page.
+
+- Select text and press **Comment**, or use the comment control beside a block's line numbers. A
+  figure inside a `Question`, `Callout`, `Tabs` or another container has its own **Comment**
+  control, and the one beside the line numbers means the container. A comment on a figure carries
+  its id, title, node ids and state, such as a pinned node, with the source of its block. Reviews
+  are text only.
+- Answer the page's `Question`s in place. Only those the page itself asks take an answer: one from an
+  imported file is shown disabled.
+- The **Review** tray at the bottom right counts comments and answers, lists the comments, takes a
+  note on the whole page and sends everything as one review.
+
+What you write is saved as you write it, in `extensions/docs/reviews/<project>/drafts/` in the state
+directory, so it outlives the tab, the reader and its port. While a save fails, the tray says so,
+the save is tried again, and the tab keeps your words through a reload. Two tabs of one page add to
+the same review: neither drops what the other wrote, and a tab whose review changed elsewhere shows
+it before it sends. A comment half written is kept through a reload of its tab.
+
+A comment is about the page as you saw it. When the page or a file it imports changes after you
+commented, the tray marks the comment as on an older version of the page, and the review cannot be
+sent until you delete it. To move a comment, select the text again and comment again. Answers to
+questions stay: the agent is told of a question that changed after you answered it.
+
+A pick that is no longer offered says so, and is sent with its label until you press **Forget it**.
+A review holds up to 200 comments.
+
+## Receive a review
+
+```sh
+tack docs review wait --project demo --page docs/plan.mdx
+tack docs review wait --project demo --page docs/plan.mdx --timeout 540
+```
+
+The command waits until a person sends a review from the reader, prints it and marks it received. A
+review sent while nothing waited is returned at once, oldest first. When two commands wait, one of
+them receives it. A review is marked received only once its output is written: one whose command is
+interrupted, or whose output fails, stays pending, and one whose command is killed is pending again
+for the next wait.
+
+- `--page` waits for one page of the project's docs: its file, also through a mount and relative to
+  `--cwd`, or the end of its path. A name for no page, such as a folder or a file outside the docs,
+  or for several pages, is refused with `docs-review-page`. Without it, a review of any page of the
+  project counts.
+- `--timeout` stops after that many seconds, 1 to 86400. The command then succeeds with the status
+  `timed-out`; a review sent later is kept, so run it again. Without it, the command waits until a
+  review arrives.
+
+The text view lists each comment as a file and lines, the words it is on and what the person wrote,
+then every question with its number, its options by letter, the picked ones marked `[x]` and the
+recommended one noted, and the note. `--json` is [stable](./automation#stable-payloads): `applied`
+is a `docs-review-delivery` with `status` `received` and the `batch`, or `timed-out` without one.
+`project` and, when given, `cwd`, `page` and `timeout` repeat what the wait was for. A batch holds:
+
+| Key           | What it holds                                                               |
+| ------------- | --------------------------------------------------------------------------- |
+| `page`        | The page's path, title, route and docs resource.                            |
+| `comments`    | Each comment's `target` (`text`, `block` or `figure`), `body` and `source`. |
+| `questions`   | Every question in page order, answered or not.                              |
+| `lostAnswers` | The answers to questions the page no longer asks, when there are any.       |
+| `note`        | A note on the whole page, when there is one.                                |
+
+A question has its `number`, such as `2.1`, its `id`, `title` and `context`, whether it is
+`multiple` and `answered`, its `options`, each with its `letter`, `value`, `label`, `recommended`
+and `selected`, and the `comment`. `changed` marks one that changed after it was answered, and
+`lostPicks` holds what was picked and is no longer offered, with its label. The page may change
+after the review was sent, and numbers with it; the `id` stays.
+
+A comment's `source` gives the lines of the block it is on, as they were when the review was sent,
+and `quote` the words a comment on text is on, with what surrounds them. A comment on a figure adds
+its `id`, `title`, `state` and the authored `source` of its block.
+
+A received batch moves to `extensions/docs/reviews/<project>/received/` in the state directory; one
+received over 30 days ago is removed when the next review of the project is saved. A
+`docs-review-unreadable` warning names a pending file this Tack cannot read, such as one a newer
+Tack wrote, and the wait goes past it. `docs-review-folder` means the folder cannot be used.
 
 ## Search
 
@@ -239,7 +336,42 @@ Every `.mdx` document can use:
 | `Callout`        | `kind` note, tip, warning or decision, with an optional `title` and `icon`.             |
 | `Tabs` and `Tab` | Alternatives, each `Tab` with a `label`. Copy carries every tab.                        |
 | `Term`           | A defined word, with its definition in `title`; the definition also stays in the text.  |
+| `Question`       | A question to the reader: a slug `id`, a `title`, its context, `Option`s or none.       |
 | Figures          | `ArchitectureMap`, `System`, `Schema`, `FileTree`, `Walkthrough`, `Chart` and `Figure`. |
+
+A `Question` holds its context and its options. The context is any Markdown or MDX that helps the
+reader decide: paragraphs, lists, code, figures. The reader shows it between the title and the
+options, and copy and search carry it. Give no `Option`, for a free answer, or at least two, each
+with a unique `value` and its label as children, directly in the `Question`, with a blank line
+between options and context. Start the context at the beginning of the line, with blank lines around
+it: a formatter moves Markdown indented inside a component. One `Option` may carry `recommended`, a
+small mark after its label; with `multiple` the reader picks any number and several may. Every
+question also takes a free comment. Write questions and options in the page itself: `tack check`
+refuses them in an expression, and those of an imported `.mdx` file get no number, are shown
+disabled with the note "This question is not part of the review", and take no answer.
+
+The reader numbers questions in page order, `#1`, `#2`, and letters each question's options, `a`,
+`b`, so an answer can be cited as `#2: b`. A `Question` directly inside another is a follow-up of
+it: it comes after the outer options and takes its number, `#2.1`. The page never writes numbers or
+letters; adding or moving a question changes them, and its `id` stays.
+
+```mdx
+<Question id="storage" title="Where should review batches live?">
+
+A batch holds the reader's words and local paths.
+
+- The **state directory** is private to this machine.
+- The **docs source** is versioned, and may be shared.
+
+<Option value="state" recommended>
+  In Tack's state directory
+</Option>
+<Option value="page">Beside the page, in the docs source</Option>
+
+</Question>
+
+<Question id="name" title="What should the command be called?" />
+```
 
 A fenced block with the language `tree` draws a `FileTree` in `.md` and `.mdx` documents. Figures
 take meaning, never positions, except `Figure`, which places boxes, links, bands, badges, notes and
@@ -284,9 +416,14 @@ without running any page or component:
 - Every `<Icon name="...">` is checked against the icon set. An unknown name is an `icon-unknown`
   finding by line, with the closest names in the set, or Lucide's current name for an old one, and
   exits `1`.
-- `Callout`, `Tabs`, `Tab` and `Term` misuse is a `component-issue` finding by line, and exits `1`:
-  an unknown `kind`, a `Tab` without a label, outside `Tabs` or labelled twice, `Tabs` with fewer
-  than two tabs, a `Term` without `title`.
+- `Callout`, `Tabs`, `Tab`, `Term`, `Question` and `Option` misuse is a `component-issue` finding by
+  line, and exits `1`: an unknown `kind`, a `Tab` without a label, outside `Tabs` or labelled twice,
+  `Tabs` with fewer than two tabs, a `Term` without `title`; a `Question` without a slug `id`, with
+  an `id` used twice on the page, without `title` or with one option, an `Option` without a `value`
+  or a label, a `value` used twice in one question, two recommended options in a single-choice
+  question, an `Option` outside a `Question` or not directly in it, a `Question` inside another but
+  not directly in it; and a `Question` or `Option` inside a sentence, in an expression, with spread
+  attributes, or with a flag that is not `{true}` or `{false}`.
 
 Like the reader, it skips dot, underscore and `node_modules` entries and the folders of another
 source. These rules come with the docs extension: while docs is off, `tack check` lists the pages it

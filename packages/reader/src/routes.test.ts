@@ -1,4 +1,5 @@
-import { writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { generatedCorpus } from "./generated-corpus.test-support.ts";
@@ -227,6 +228,123 @@ describe("reader action routes", () => {
       [404, { error: "Unknown reader action." }],
       [409, { error: "Editor target must be a declared document." }],
       [409, { error: "Copy request is too large." }],
+    ]);
+  });
+});
+
+describe("the host a reader is reached by", () => {
+  it.each([
+    ["127.0.0.1:4173", 200],
+    ["localhost:8080", 200],
+    ["[::1]", 200],
+    ["evil.example:4173", 403],
+    ["127.0.0.1.evil.example", 403],
+  ])("answers %s with %i, so another site's name cannot read the token", async (host, status) => {
+    const { routes } = session();
+    const response = await routes.handle(
+      new Request("http://127.0.0.1:4173/__tack/corpus", { headers: { host } }),
+    );
+    expect(response.status).toBe(status);
+  });
+});
+
+describe("reader review route", () => {
+  const project = { name: "demo", root: "/Users/ada/app" };
+  const note = (document: ReaderProjectCorpus["documents"][number], revision = "") =>
+    JSON.stringify({
+      page: document.path,
+      revision,
+      url: "http://127.0.0.1:4173/",
+      comments: [],
+      answers: [],
+      note: "Looks good.",
+    });
+
+  it("saves a review in the session's review folder and reports it", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "tack-review-route-"));
+    const saved = vi.fn();
+    const routes = readerRoutes({
+      token: "session",
+      load: async () => corpus,
+      reviews: { directory, project, saved },
+    });
+    const response = await routes.handle(action("/__tack/review", note(corpus.documents[0]!)));
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body).toEqual({ batch: expect.any(String), comments: 0, answers: 0 });
+    expect(saved).toHaveBeenCalledWith(
+      expect.objectContaining({ id: body.batch, note: "Looks good." }),
+    );
+    expect(await readdir(join(directory, "pending"))).toEqual([`${body.batch}.json`]);
+    await rm(directory, { recursive: true, force: true });
+  });
+
+  it("keeps a page's drafts until its review is sent", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "tack-review-route-"));
+    const routes = readerRoutes({
+      token: "session",
+      load: async () => corpus,
+      reviews: { directory, project },
+    });
+    const page = corpus.documents[0]!.path;
+    const empty = { comments: [], answers: [], note: "" };
+    const ask = async (body: object) =>
+      (await routes.handle(action("/__tack/review/drafts", JSON.stringify(body)))).json();
+    const send = async (revision: string) =>
+      (await routes.handle(action("/__tack/review", note(corpus.documents[0]!, revision)))).json();
+    const drafts = { ...empty, note: "Half" };
+    const saved = await ask({ page, save: { revision: "", drafts } });
+    expect(await ask({ page })).toEqual({ drafts, revision: saved.revision, saved: false });
+    // Drafts another tab changed since are shown first, and nothing is sent.
+    expect(await send("")).toEqual({ drafts, revision: saved.revision, saved: false });
+    expect(await send(saved.revision)).toMatchObject({ batch: expect.any(String) });
+    expect(await ask({ page })).toEqual({ drafts: empty, revision: "", saved: false });
+    expect(await readdir(join(directory, "pending"))).toHaveLength(1);
+    await rm(directory, { recursive: true, force: true });
+  });
+
+  it("saves one review when two readers of the project are sent it at once", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "tack-review-route-"));
+    const reader = () =>
+      readerRoutes({ token: "session", load: async () => corpus, reviews: { directory, project } });
+    const drafts = { comments: [], answers: [], note: "Looks good." };
+    const page = corpus.documents[0]!.path;
+    const saved = await reader().handle(
+      action("/__tack/review/drafts", JSON.stringify({ page, save: { revision: "", drafts } })),
+    );
+    const { revision } = await saved.json();
+    const answers = await Promise.all(
+      [reader(), reader(), reader()].map(async (routes) =>
+        (
+          await routes.handle(action("/__tack/review", note(corpus.documents[0]!, revision)))
+        ).json(),
+      ),
+    );
+    expect(answers.filter(({ batch }) => batch !== undefined)).toHaveLength(1);
+    expect(await readdir(join(directory, "pending"))).toHaveLength(1);
+    await rm(directory, { recursive: true, force: true });
+  });
+
+  it("refuses a review in a session that takes none, and one too large to read", async () => {
+    const { routes } = session();
+    const withReviews = readerRoutes({
+      token: "session",
+      load: async () => corpus,
+      reviews: { directory: "/Users/ada/never-written", project },
+    });
+    const refused = await routes.handle(action("/__tack/review", note(corpus.documents[0]!)));
+    const drafts = await routes.handle(action("/__tack/review/drafts", "{}"));
+    expect(drafts.status).toBe(404);
+    const oversized = await withReviews.handle(action("/__tack/review", "x".repeat(4_000_001)));
+
+    expect([refused.status, await refused.json()]).toEqual([
+      404,
+      { error: "This reader session takes no reviews." },
+    ]);
+    expect([oversized.status, await oversized.json()]).toEqual([
+      409,
+      { error: "Review is too large." },
     ]);
   });
 });

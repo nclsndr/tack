@@ -1,0 +1,34 @@
+import { mkdir, mkdtemp, readdir, readFile, rm, stat } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, expect, it } from "vitest";
+import { writeWhole } from "./write-whole.ts";
+
+let directory: string;
+
+beforeEach(async () => {
+  directory = await mkdtemp(join(tmpdir(), "tack-write-whole-"));
+});
+
+afterEach(async () => {
+  await rm(directory, { recursive: true, force: true });
+});
+
+it("replaces a file instead of writing into it, private to this user", async () => {
+  const path = join(directory, "drafts", "page.json");
+  await writeWhole(path, { note: "first" });
+  const before = await stat(path);
+  await writeWhole(path, { note: "second" });
+  const after = await stat(path);
+  expect(after.ino).not.toBe(before.ino);
+  expect(after.mode & 0o777).toBe(0o600);
+  expect((await stat(join(directory, "drafts"))).mode & 0o777).toBe(0o700);
+  expect(JSON.parse(await readFile(path, "utf8"))).toEqual({ note: "second" });
+  expect(await readdir(join(directory, "drafts"))).toEqual(["page.json"]);
+});
+
+it("leaves nothing beside a path it cannot write", async () => {
+  await mkdir(join(directory, "page.json", "full"), { recursive: true });
+  await expect(writeWhole(join(directory, "page.json"), {})).rejects.toThrow("page.json");
+  expect(await readdir(directory)).toEqual(["page.json"]);
+});

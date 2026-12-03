@@ -239,6 +239,10 @@ it.effect("scopes help and schema to known command paths", () =>
     expect(group.subcommands.map(({ name }) => name)).toEqual(["include", "exclude", "remove"]);
 
     const leaf = decodeHelp(yield* help(["pick", "include"]));
+    // A word that only holds deeper commands is worded by its group.
+    expect(decodeHelp(yield* help(["docs", "review"])).description).toBe(
+      "Receive the reviews people send from the docs reader",
+    );
     expect(leaf).toMatchObject({
       kind: "help",
       commandPath: ["pick", "include"],
@@ -277,9 +281,10 @@ it.effect("scopes help and schema to known command paths", () =>
 it.effect("types only the stable commands' payloads and leaves every other command untyped", () =>
   Effect.gen(function* () {
     const payload = decodeContracts(yield* contracts());
-    // `status`, `sync`, `init`, `doctor` and `upgrade` carry the stable contract; `version` is not a
-    // tree command.
+    // `status`, `sync`, `init`, `doctor`, `upgrade` and `docs review wait` carry the stable contract;
+    // `version` is not a tree command.
     expect(Object.keys(payload.payloads).toSorted()).toEqual([
+      "docs-review-delivery",
       "doctor-report",
       "init-application",
       "init-plan",
@@ -307,6 +312,9 @@ it.effect("types only the stable commands' payloads and leaves every other comma
     expect(slotsOf("init")).toEqual([
       { mode: "default", slots: { plan: "init-plan", applied: "init-application" } },
     ]);
+    expect(slotsOf("docs review wait")).toEqual([
+      { mode: "default", slots: { applied: "docs-review-delivery" } },
+    ]);
     expect(slotsOf("status")).toEqual([{ mode: "default", slots: { result: "skill-status" } }]);
     // Every other command still prints JSON, but no schema or stability promise comes with it.
     for (const command of ["catalog", "explore"])
@@ -321,9 +329,15 @@ it.effect("types only the stable commands' payloads and leaves every other comma
       { mode: "apply", slots: { applied: "json", plan: "json" } },
     ]);
     for (const contract of payload.commands) {
-      const stable = ["status", "sync", "init", "doctor", "upgrade", "upgrade status"].includes(
-        contract.command,
-      );
+      const stable = [
+        "status",
+        "sync",
+        "init",
+        "doctor",
+        "upgrade",
+        "upgrade status",
+        "docs review wait",
+      ].includes(contract.command);
       const kinds = contract.responses.flatMap(({ slots }) => Object.values(slots));
       expect(
         kinds.every((kind) => kind !== "json"),
@@ -358,11 +372,11 @@ it.effect("scopes payloads to command paths and keeps published schemas within s
     expect(JSON.stringify(plan.payloads["sync-plan"])).toContain('"selection"');
     expect(JSON.stringify(full.payloads["skill-status"])).toContain('"$defs"');
     // The init payloads embed the sync payloads, which are most of their size. Every mount names its
-    // owner and its kind, in each payload that lists links, init lists the extensions needed, and a
-    // switch lists the links it made. Profile layers add one change payload, the layers behind a
+    // owner and its kind, in each payload that lists links, init lists the extensions needed, a switch
+    // lists the links it made, and a review carries its batch. Profile layers add one change payload, the layers behind a
     // collision in each sync payload, and the layers of a namespace in status, its removals and its
     // picks.
-    expect(Buffer.byteLength(JSON.stringify(full))).toBeLessThan(189_000);
+    expect(Buffer.byteLength(JSON.stringify(full))).toBeLessThan(193_000);
     expect(Buffer.byteLength(JSON.stringify(status))).toBeLessThan(41_000);
   }),
 );

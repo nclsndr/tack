@@ -9,8 +9,8 @@ import {
   loadCorpus,
   remarkSourceBlocks,
   sourceBlocksDigest,
-  sourceVersion,
 } from "./source.ts";
+import { sourceVersion } from "./source-version.ts";
 import { loadReaderConfig } from "./config.ts";
 import { unified } from "unified";
 import type { Root, RootContent } from "mdast";

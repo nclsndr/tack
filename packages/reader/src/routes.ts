@@ -1,10 +1,21 @@
 import { createHash } from "node:crypto";
 import { Schema } from "effect";
+import type { ReviewBatch } from "@tackup/definitions";
 import { copyFromCorpus, corpusRevision, editorUrl } from "./api.ts";
+import { draftsRequest, sendDrafts } from "./review-draft-store.ts";
+import { answeredCount, saveReviewBatch } from "./review-store.ts";
 import type { ReaderCheckout, ReaderProjectCorpus } from "./types.ts";
 
 /** The largest reader action body the server reads before refusing the request. */
-const requestLimit = 1_000_000;
+const requestLimit = { bytes: 1_000_000, refusal: "Copy request is too large." };
+/**
+ * The names a browser reaches the reader by. A page on another name that resolves to this machine
+ * could otherwise use the session token to act as the reader.
+ */
+const thisMachine = /^(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/;
+
+/** The largest review the server reads: far above what people write, below what the limits of one add up to. */
+const reviewLimit = { bytes: 4_000_000, refusal: "Review is too large." };
 const decodeEditorTarget = Schema.decodeUnknownSync(
   Schema.Struct({ path: Schema.String, line: Schema.optional(Schema.Finite) }),
   { errors: "all" },
@@ -51,18 +62,23 @@ function json(body: unknown, status = 200): Response {
   });
 }
 
-/** Reads a request body while refusing anything larger than the reader action limit. */
-async function readBody(request: Request): Promise<unknown> {
+/** Reads a request body while refusing anything larger than `limit`. */
+async function readBody(request: Request, limit = requestLimit): Promise<unknown> {
   const chunks: Uint8Array[] = [];
   let size = 0;
   // Leaving the loop early cancels the stream, so an oversized body is never read to its end.
   for await (const chunk of request.body ?? []) {
     size += chunk.byteLength;
-    if (size > requestLimit) throw new Error("Copy request is too large.");
+    if (size > limit.bytes) throw new Error(limit.refusal);
     chunks.push(chunk);
   }
   return JSON.parse(Buffer.concat(chunks).toString("utf8"));
 }
+
+/** What sending needs of a review before it is checked whole: its page, and its saved drafts. */
+const decodeSent = Schema.decodeUnknownSync(
+  Schema.Struct({ page: Schema.String, revision: Schema.String }),
+);
 
 /**
  * Serves the reader API for one session.
@@ -70,11 +86,18 @@ async function readBody(request: Request): Promise<unknown> {
  * @param options.load - Rebuilds the project corpus from saved files.
  * @param options.checkout - Reads what the project root has checked out. Every status check calls
  * it, so a branch switch reaches the reader without a rebuild; it defaults to no checkout.
+ * @param options.reviews - The project's review folder, the project a batch names, and what to do
+ * once one is saved; without it the session takes no reviews.
  */
 export function readerRoutes(options: {
   token: string;
   load: () => Promise<ReaderProjectCorpus>;
   checkout?: () => Promise<ReaderCheckout | null>;
+  reviews?: {
+    directory: string;
+    project: ReviewBatch["project"];
+    saved?: (batch: ReviewBatch) => void;
+  };
 }): ReaderRoutes {
   const checkout = options.checkout ?? (async () => null);
   let generation = "";
@@ -82,6 +105,9 @@ export function readerRoutes(options: {
   let current: { revision: string; error: string } | undefined;
   const revisionOf = (corpus: ReaderProjectCorpus) => readerRevision(corpus, generation);
   const route = async (request: Request): Promise<Response> => {
+    const host = request.headers.get("host");
+    if (host !== null && thisMachine.test(host) === false)
+      return json({ error: "The reader answers only to this machine." }, 403);
     const { pathname } = new URL(request.url);
     if (pathname === "/__tack/status") {
       if (current === undefined) return json({ error: "The reader is still compiling." }, 503);
@@ -108,6 +134,32 @@ export function readerRoutes(options: {
     }
     if (request.method !== "POST" || request.headers.get("x-tack-token") !== options.token)
       return json({ error: "A reader session token is required." }, 403);
+    if (pathname === "/__tack/review/drafts") {
+      const reviews = options.reviews;
+      if (reviews === undefined)
+        return json({ error: "This reader session takes no reviews." }, 404);
+      return json(await draftsRequest(reviews.directory, await readBody(request, reviewLimit)));
+    }
+    if (pathname === "/__tack/review") {
+      const reviews = options.reviews;
+      if (reviews === undefined)
+        return json({ error: "This reader session takes no reviews." }, 404);
+      const input = await readBody(request, reviewLimit);
+      const { page, revision } = decodeSent(input);
+      const corpus = await options.load();
+      const outcome = await sendDrafts(reviews.directory, page, revision, () =>
+        saveReviewBatch(reviews.directory, reviews.project, corpus, input),
+      );
+      // Another tab changed or sent these drafts: the browser shows them before anything is sent.
+      if ("sent" in outcome === false) return json(outcome);
+      const batch = outcome.sent;
+      reviews.saved?.(batch);
+      return json({
+        batch: batch.id,
+        comments: batch.comments.length,
+        answers: answeredCount(batch),
+      });
+    }
     const input = await readBody(request);
     const corpus = await options.load();
     if (pathname === "/__tack/copy")
