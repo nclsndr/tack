@@ -34,7 +34,6 @@ describe("releaseProblems", () => {
     ["a publish run is in progress", { publishing: true }, "publish run"],
     ["the branch's version was never tagged", { tags: [] }, "v0.1.0 has no tag"],
     ["a patch would hide a breaking change", { titles: ["feat(cli)!: drop a flag"] }, "breaking"],
-    ["current is asked again", { bump: "current", target: "0.1.0" }, "only for the first release"],
   ])("refuses when %s", (_, change, message) => {
     expect(releaseProblems({ ...facts, ...change }).join("\n")).toContain(message);
   });
@@ -55,18 +54,6 @@ describe("releaseProblems", () => {
       }),
     ).toEqual([]);
   });
-
-  it("accepts the first release of the version the manifests state", () => {
-    expect(
-      releaseProblems({
-        ...facts,
-        bump: "current",
-        target: "0.1.0",
-        tags: [],
-        published: ["0.0.0"],
-      }),
-    ).toEqual([]);
-  });
 });
 
 describe("breakingProblem", () => {
@@ -82,12 +69,12 @@ describe("breakingProblem", () => {
 describe("readBump", () => {
   it("reads the first word of a workflow input", () => {
     expect(readBump("patch (non-breaking)")).toBe("patch");
-    expect(readBump("current (first release)")).toBe("current");
+    expect(readBump("minor (breaking)")).toBe("minor");
   });
 
   it("refuses a bump no release takes", () => {
-    for (const input of ["major", "", "Patch"])
-      expect(() => readBump(input), input).toThrow("not current");
+    for (const input of ["major", "", "Patch", "current"])
+      expect(() => readBump(input), input).toThrow("not patch or minor");
   });
 });
 

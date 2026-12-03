@@ -202,14 +202,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: ubuntu x64 node-24, runner: ubuntu-latest, node: "24", lane: docs }
-          - { name: ubuntu x64 node-22, runner: ubuntu-latest, node: "22", lane: docs }
-          - { name: ubuntu x64 node-24 core, runner: ubuntu-latest, node: "24", lane: core }
-          - { name: ubuntu arm64 node-24, runner: ubuntu-24.04-arm, node: "24", lane: docs }
-          - { name: macos arm64 node-24, runner: macos-latest, node: "24", lane: docs }
-          - { name: ubuntu x64 bun, runner: ubuntu-latest, node: "24", lane: docs, runtime: bun }
-          - { name: ubuntu arm64 bun, runner: ubuntu-24.04-arm, node: "24", lane: docs, runtime: bun }
-          - { name: macos arm64 bun, runner: macos-latest, node: "24", lane: docs, runtime: bun }
+          - { name: ubuntu x64 node-24, runner: ubuntu-latest, lane: docs }
+          - { name: ubuntu x64 node-24 core, runner: ubuntu-latest, lane: core }
+          - { name: ubuntu arm64 node-24, runner: ubuntu-24.04-arm, lane: docs }
+          - { name: macos arm64 node-24, runner: macos-latest, lane: docs }
+          - { name: ubuntu x64 bun, runner: ubuntu-latest, lane: docs, runtime: bun }
+          - { name: ubuntu arm64 bun, runner: ubuntu-24.04-arm, lane: docs, runtime: bun }
+          - { name: macos arm64 bun, runner: macos-latest, lane: docs, runtime: bun }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -220,7 +219,7 @@ jobs:
           no-cache: true
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: ${{ matrix.node }}
+          node-version: "24"
           check-latest: true
           package-manager-cache: false
       - run: bun install --frozen-lockfile
@@ -339,9 +338,9 @@ jobs:
       - name: Install both packages with npm, then with Bun
         run: |
           set -euo pipefail
-          for attempt in $(seq 1 30); do
+          for attempt in $(seq 1 120); do
             if npm view "@tackup/docs@$VERSION" version > /dev/null 2>&1 && npm view "@tackup/cli@$VERSION" version > /dev/null 2>&1; then break; fi
-            [ "$attempt" != 30 ] || { echo "::error::npm does not serve $VERSION yet."; exit 1; }
+            [ "$attempt" != 120 ] || { echo "::error::npm does not serve $VERSION yet."; exit 1; }
             sleep 10
           done
           npm install --global "@tackup/cli@$VERSION" "@tackup/docs@$VERSION"
