@@ -11,6 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { runtimeDependencies } from "./build-recipe.ts";
+import { waitForVersion } from "./registry.ts";
 
 /**
  * The package gate. It builds the npm packages, packs them, installs the tarballs into a throwaway
@@ -21,10 +22,15 @@ import { runtimeDependencies } from "./build-recipe.ts";
  * and cache stays inside one new directory under `GATE_ROOT` (default: the system temporary
  * directory), which it leaves in place.
  *
+ * With `GATE_REGISTRY=<version>` it builds nothing: it waits for that version on npm and installs it
+ * from there, as a user does, and with Node it also verifies the registry signatures. `GATE_STAMP`
+ * is then the stamp `tack --version` must report.
+ *
  * Usage: bun scripts/gate-package.ts node <path to a node binary> [core]
  *        bun scripts/gate-package.ts bun <path to a bun binary> [core]
  */
 const [runtime, binary, lane = "docs"] = process.argv.slice(2);
+const registryVersion = process.env["GATE_REGISTRY"];
 if (
   (runtime !== "node" && runtime !== "bun") ||
   binary === undefined ||
@@ -66,42 +72,59 @@ const run = (command: string, args: ReadonlyArray<string>, cwd = root) => {
   return result.stdout;
 };
 
-const output = join(root, "packages");
-// The build reads the checkout with the caller's tools; only the install and the gate are isolated.
-const built = spawnSync(process.execPath, [join(checkout, "scripts/build-package.ts"), output], {
-  cwd: checkout,
-  encoding: "utf8",
-});
-if (built.status !== 0)
-  throw new Error(`The package build failed:\n${built.stdout}${built.stderr}`);
-const packages = (lane === "core" ? ["cli"] : ["cli", "docs"]).map((name) => join(output, name));
+const packageIds = lane === "core" ? (["cli"] as const) : (["cli", "docs"] as const);
 
-/** Packs each package into its own folder and returns the tarballs. */
-const pack = (packOne: (directory: string, destination: string) => void) =>
-  packages.map((directory, index) => {
-    const destination = join(root, "tarballs", String(index));
+/** What the package manager installs: a tarball per package, or the published version. */
+const specs = async (
+  packOne: (directory: string, destination: string) => void,
+): Promise<ReadonlyArray<string>> => {
+  if (registryVersion !== undefined) {
+    await waitForVersion(
+      packageIds.map((id) => `@tackup/${id}`),
+      registryVersion,
+    );
+    return packageIds.map((id) => `@tackup/${id}@${registryVersion}`);
+  }
+  const output = join(root, "packages");
+  // The build reads the checkout with the caller's tools; only the install and the gate are isolated.
+  const built = spawnSync(process.execPath, [join(checkout, "scripts/build-package.ts"), output], {
+    cwd: checkout,
+    encoding: "utf8",
+  });
+  if (built.status !== 0)
+    throw new Error(`The package build failed:\n${built.stdout}${built.stderr}`);
+  return packageIds.map((id) => {
+    const destination = join(root, "tarballs", id);
     mkdirSync(destination, { recursive: true });
-    packOne(directory, destination);
+    packOne(join(output, id), destination);
     const [tarball] = readdirSync(destination);
-    if (tarball === undefined) throw new Error(`Packing ${directory} produced no tarball.`);
+    if (tarball === undefined) throw new Error(`Packing @tackup/${id} produced no tarball.`);
     return join(destination, tarball);
   });
+};
 
 let command: ReadonlyArray<string>;
 let modules: string;
 if (runtime === "node") {
   const npm = join(dirname(realpathSync(binary)), "npm");
-  const tarballs = pack((directory, destination) => {
+  const installed = await specs((directory, destination) => {
     run(npm, ["pack", directory, "--pack-destination", destination]);
   });
-  run(npm, ["install", "--global", "--no-audit", "--no-fund", ...tarballs]);
+  run(npm, ["install", "--global", "--no-audit", "--no-fund", ...installed]);
+  if (registryVersion !== undefined) {
+    const project = join(root, "signatures");
+    mkdirSync(project);
+    writeFileSync(join(project, "package.json"), "{}\n");
+    run(npm, ["install", "--no-audit", "--no-fund", ...installed], project);
+    run(npm, ["audit", "signatures"], project);
+  }
   command = [join(root, "prefix/bin/tack")];
   modules = join(root, "prefix/lib/node_modules");
 } else {
-  const tarballs = pack((directory, destination) => {
+  const installed = await specs((directory, destination) => {
     run(binary, ["pm", "pack", "--destination", destination], directory);
   });
-  run(binary, ["add", "--global", ...tarballs]);
+  run(binary, ["add", "--global", ...installed]);
   modules = join(root, "bun/install/global/node_modules");
   command = [
     join(tools, "bun"),

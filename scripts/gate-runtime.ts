@@ -26,6 +26,7 @@ import { fileURLToPath } from "node:url";
  * `GATE_RUNTIME` (`node` or `bun`) fails the script check when the worker ran under another runtime.
  * `GATE_PACKAGE=1` checks that an installed package links its built-ins from `~/.tack/builtins` and
  * reads the state files of earlier builds.
+ * `GATE_STAMP` is the stamp that `tack --version` must report.
  * `GATE_READER=absent` checks that, without `@tackup/docs`, turning docs on names its install
  * command, instead of searching and serving the docs.
  * With `GATE_RUNTIME=node` it also checks that no process of that package loads two Effects.
@@ -269,7 +270,11 @@ const readerServesPage = () =>
 
 await writeFixture();
 await check("version", () => {
-  return { stamp: record(succeed(["--version"])["result"])["stamp"] };
+  const stamp = record(succeed(["--version"])["result"])["stamp"];
+  const expected = process.env["GATE_STAMP"];
+  if (expected !== undefined && stamp !== expected)
+    throw new Error(`tack --version reports ${String(stamp)}, not ${expected}.`);
+  return { stamp };
 });
 if (process.env["GATE_PACKAGE"] === "1")
   // A new build must read the state files that earlier builds wrote, and leave them as they were.
