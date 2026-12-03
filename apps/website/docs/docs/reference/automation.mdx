@@ -152,6 +152,7 @@ reads from the state.
 directory. With `--json` it returns `{ "kind": "version", "version", "commit", "stamp",
 "sourceRun", "stateFormat" }`. Every package in the repository shares one SemVer `0.y.z` version. A
 run from a checkout reports `0.y.z+dev` with a `null` commit. A built release stamps its commit as
-`0.y.z+gCOMMIT` and, when it was ahead of `origin/main`, `0.y.z+gCOMMIT.ahead.N`. Build metadata does
+`0.y.z+gCOMMIT` and, when it was ahead of `origin/main`, `0.y.z+gCOMMIT.ahead.N`. An Experimental build
+of a pull request reports a version such as `0.1.1-exp.pr140.g2cc0baa`. Build metadata does
 not affect version order. This version is separate from the envelope `version`, the state format and
 the script contract version, which keep their own numbers.

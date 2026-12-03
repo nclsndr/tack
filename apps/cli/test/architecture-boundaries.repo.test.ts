@@ -386,7 +386,6 @@ describe("CLI architecture boundaries", () => {
       "platform/script-api-adapter.ts": 3,
       // A Node module resolve hook rethrows what next() raises for a specifier it does not handle.
       "platform/script-api-hooks.ts": 1,
-      "platform/script-api-loader.ts": 1,
     });
   });
 

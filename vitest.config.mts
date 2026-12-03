@@ -14,7 +14,7 @@ export default defineConfig({
       "packages/**/*.test.ts",
       "evals/src/**/*.test.ts",
       "evals/tasks/**/*.test.ts",
-      "scripts/*.test.ts",
+      "scripts/**/*.test.ts",
     ],
     globalSetup: ["./apps/cli/test/support/setup/build-cli.ts"],
     // Drops inherited GIT_* variables in every worker, so no test runs Git against this clone.

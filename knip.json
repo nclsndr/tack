@@ -23,7 +23,7 @@
       "project": ["src/**/*.ts"]
     },
     "packages/extension-scripts": {
-      "entry": ["src/platform/script-api-loader.ts", "src/**/*.test.ts"],
+      "entry": ["src/**/*.test.ts"],
       "project": ["src/**/*.ts"]
     },
     "packages/core": {
@@ -31,8 +31,8 @@
       "project": ["src/**/*.ts", "test/**/*.ts"]
     },
     "scripts": {
-      "entry": ["*.ts"],
-      "project": ["*.ts"]
+      "entry": ["**/*.command.ts", "**/*.test.ts"],
+      "project": ["**/*.ts"]
     },
     "packages/reader": {
       "entry": [

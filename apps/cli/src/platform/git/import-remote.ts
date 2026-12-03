@@ -567,9 +567,12 @@ export const makeImportRemote = (
   return { limits, probe, listRefs, open };
 };
 
+// oxlint-disable-next-line eslint/no-underscore-dangle -- The package build injects this constant by its reserved name.
+declare const __TACK_PACKAGE__: string | undefined;
+
 /**
  * Environment variable that points the fetch boundary at a directory of local bare repositories,
- * laid out as `<root>/<owner>/<repo>.git`. Only tests set it.
+ * laid out as `<root>/<owner>/<repo>.git`. Only tests set it, and a published package ignores it.
  */
 export const fixtureRemotesVariable = "TACK_IMPORT_FIXTURE_REMOTES";
 
@@ -580,7 +583,9 @@ export const ImportRemoteLive = Layer.effect(
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
     const fileSystem = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    const fixtureRoot = process.env[fixtureRemotesVariable];
+    // A package build injects its name, so the bundler drops this switch from it.
+    const fixtureRoot =
+      typeof __TACK_PACKAGE__ === "string" ? undefined : process.env[fixtureRemotesVariable];
     return ImportRemote.of(
       makeImportRemote(spawner, fileSystem, path, {
         ...(fixtureRoot === undefined || fixtureRoot.length === 0 ? {} : { fixtureRoot }),

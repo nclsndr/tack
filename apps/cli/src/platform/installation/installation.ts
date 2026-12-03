@@ -11,6 +11,11 @@ import {
 import { crashAtVariable, Installation } from "../../services/installation.ts";
 import { currentVersionReport } from "../../version.ts";
 
+// A package build injects its name. Each check is written out in place, so the bundler drops what
+// only a checkout runs.
+// oxlint-disable-next-line eslint/no-underscore-dangle -- The package build injects this constant by its reserved name.
+declare const __TACK_PACKAGE__: string | undefined;
+
 const manager = unsupportedManager();
 
 /** The facts of the process's own install, read from `release.ts`. */
@@ -36,7 +41,8 @@ export const InstallationLive = Layer.succeed(Installation, {
   /* v8 ignore stop -- @preserve */
   crashPoint: (step) =>
     Effect.sync(() => {
-      // Only tests set the crash hook.
-      if (process.env[crashAtVariable] === step) process.kill(process.pid, "SIGKILL");
+      // Only tests set the crash hook; a package build drops it.
+      if (typeof __TACK_PACKAGE__ !== "string" && process.env[crashAtVariable] === step)
+        process.kill(process.pid, "SIGKILL");
     }),
 });

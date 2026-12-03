@@ -41,16 +41,16 @@ jobs:
           fi
           echo "Branch name '$HEAD_REF' matches $pattern"
       # Depth 2 fetches the merge commit's parents, so the scope step can diff it against the base.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 2
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: package.json
       # The script uses only Node built-ins, so it needs no install.
       - name: Decide which jobs the change needs
         id: scope
-        run: bun scripts/ci-scope.ts
+        run: bun scripts/ci/scope.command.ts
 
   # Without the suite, it runs only what reads guidance documents: the format check and the
   # repository tests. README.md in this folder explains the jobs.
@@ -61,8 +61,8 @@ jobs:
     env:
       SUITE: ${{ needs.changes.outputs.suite }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
@@ -91,13 +91,13 @@ jobs:
       matrix:
         shard: [1, 2, 3, 4]
     steps:
-      - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
       - run: bun run test:unit --shard=${{ matrix.shard }}/4 --coverage --reporter=default --reporter=blob --outputFile.blob=.vitest-reports/blob-${{ matrix.shard }}.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-blob-${{ matrix.shard }}
           path: .vitest-reports/
@@ -114,11 +114,11 @@ jobs:
     if: needs.changes.outputs.gates != 'false'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: package.json
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
       - run: bun install --frozen-lockfile
@@ -133,7 +133,7 @@ jobs:
           ln -s "$(command -v git)" "$tools/git"
           ln -s "$(command -v node)" "$tools/node"
           export GATE_PATH="$tools:/usr/bin:/bin"
-          bun scripts/gate-runtime.ts node -- "$tools/node" "$PWD/apps/cli/src/main.ts"
+          bun scripts/gate/runtime.command.ts node -- "$tools/node" "$PWD/apps/cli/src/main.ts"
       - name: runtime gate (bun)
         env:
           GATE_RUNTIME: bun
@@ -144,7 +144,7 @@ jobs:
           ln -s "$(command -v bun)" "$tools/bun"
           export GATE_PATH="$tools:/usr/bin:/bin"
           : > "$RUNNER_TEMP/empty-bunfig.toml"
-          bun scripts/gate-runtime.ts bun -- "$tools/bun" --no-env-file --config="$RUNNER_TEMP/empty-bunfig.toml" "$PWD/apps/cli/src/main.ts"
+          bun scripts/gate/runtime.command.ts bun -- "$tools/bun" --no-env-file --config="$RUNNER_TEMP/empty-bunfig.toml" "$PWD/apps/cli/src/main.ts"
       # Builds and packs the npm packages, installs the tarballs into a throwaway prefix, and gates
       # them: the CLI with the docs reader, and once on Node 24 the CLI alone, which must name the
       # reader's install command when docs is turned on. `GATE_ROOT` is set per step: the `runner`
@@ -152,22 +152,23 @@ jobs:
       - name: package gate (node-24)
         env:
           GATE_ROOT: ${{ runner.temp }}
-        run: bun scripts/gate-package.ts node "$(command -v node)"
+        run: bun scripts/gate/package.command.ts node "$(command -v node)"
       - name: package gate (node-24, core only)
         env:
           GATE_ROOT: ${{ runner.temp }}
-        run: bun scripts/gate-package.ts node "$(command -v node)" core
+        run: bun scripts/gate/package.command.ts node "$(command -v node)" core
       - name: package gate (bun)
         env:
           GATE_ROOT: ${{ runner.temp }}
-        run: bun scripts/gate-package.ts bun "$(command -v bun)"
-      - uses: actions/setup-node@v4
+        run: bun scripts/gate/package.command.ts bun "$(command -v bun)"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "22.13.0"
-      - name: package gate (node-22.13)
+          node-version: "22"
+          check-latest: true
+      - name: package gate (newest node-22)
         env:
           GATE_ROOT: ${{ runner.temp }}
-        run: bun scripts/gate-package.ts node "$(command -v node)"
+        run: bun scripts/gate/package.command.ts node "$(command -v node)"
 
   # Merges the shards' coverage and fails when uncovered counts exceed the budget in `vitest.config.mts`.
   # It is also the one check that sums up the run: it waits for every other job, and fails when one
@@ -189,15 +190,15 @@ jobs:
         run: |
           echo "::error::A job this run needs did not pass: $RESULTS"
           exit 1
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: env.SUITE != 'false'
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         if: env.SUITE != 'false'
         with:
           bun-version-file: package.json
       - if: env.SUITE != 'false'
         run: bun install --frozen-lockfile
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         if: env.SUITE != 'false'
         with:
           pattern: coverage-blob-*

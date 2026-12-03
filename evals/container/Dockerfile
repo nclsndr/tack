@@ -19,10 +19,13 @@ COPY packages/extension-docs/src packages/extension-docs/src
 COPY packages/extension-scripts/builtin packages/extension-scripts/builtin
 COPY packages/extension-scripts/src packages/extension-scripts/src
 COPY packages/reader/src packages/reader/src
-COPY scripts/build-package.ts scripts/build-package.ts
-COPY scripts/build-recipe.ts scripts/build-recipe.ts
+COPY apps/cli/npm-readme.md apps/cli/npm-readme.md
+COPY packages/reader/npm-readme.md packages/reader/npm-readme.md
+COPY scripts/package scripts/package
+COPY scripts/shared scripts/shared
+COPY scripts/version scripts/version
 ARG TACK_COMMIT
-RUN TACK_BUILD_COMMIT=$TACK_COMMIT bun scripts/build-package.ts /packages && \
+RUN TACK_BUILD_COMMIT=$TACK_COMMIT bun scripts/package/build.command.ts /packages && \
     for name in cli docs; do (cd /packages/$name && bun pm pack --destination /tarballs); done
 
 FROM node:24-bookworm-slim AS runtime

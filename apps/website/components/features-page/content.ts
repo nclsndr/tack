@@ -55,7 +55,7 @@ export const intro = {
 export const install = {
   id: "install",
   heading: "Install Tack.",
-  text: "Tack runs on Node 22.12 or later, or on Bun. Then `tack init` sets up your machine.",
+  text: "Tack runs on Node 22.23 or later, or on Bun. Then `tack init` sets up your machine.",
   commands: ["npm install --global @tackup/cli"],
   guide: "Get started",
   guideHref: "/docs/getting-started",

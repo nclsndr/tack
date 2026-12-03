@@ -5,7 +5,10 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "install:local": "bun install-local.ts",
+    "install:local": "bun install/local.command.ts",
     "typecheck": "tsc --project tsconfig.json"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12"
   }
 }

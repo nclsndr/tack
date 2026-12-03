@@ -1,0 +1,16 @@
+# @tackup/cli
+
+Tack is an open-source CLI that combines the agent skills, commands, docs and scripts in the folders and Git repositories you and your team own into one setup, links it into every coding agent, project and Git worktree, and shows every change before it writes.
+
+```sh
+npm install --global @tackup/cli
+tack init
+```
+
+It runs on macOS and Linux, on Node 22.23 or later. With Bun, install it with `bun add --global @tackup/cli` and run it with `bun --bun`.
+
+- [Get started](https://tackup.dev/docs/getting-started)
+- [Reference](https://tackup.dev/docs/reference/setup)
+- [Source code](https://github.com/nclsndr/tack)
+
+Scripts import the script API from this package: `import { defineScript } from "@tackup/cli"`. Tack provides it when it runs a script, so a source installs nothing.

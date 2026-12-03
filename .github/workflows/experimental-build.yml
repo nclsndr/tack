@@ -1,0 +1,57 @@
+# Builds an Experimental build of a pull request when someone adds the label `publish-experimental`.
+# It runs the pull request's code, so it has no secret, no `id-token` and no write permission.
+# publish.yml checks what it built and publishes it. A fork's pull request never gets here.
+name: Experimental build
+
+on:
+  pull_request:
+    types: [labeled]
+
+permissions: {}
+
+jobs:
+  build:
+    name: build
+    if: >-
+      github.event.label.name == 'publish-experimental' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+          no-cache: true
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - run: bun install --frozen-lockfile
+      - name: Set the version
+        run: echo "TACK_PACKAGE_VERSION=$(bun scripts/release/experimental-version.command.ts)" >> "$GITHUB_ENV"
+      - name: package gate (node-24)
+        env:
+          GATE_ROOT: ${{ runner.temp }}
+        run: bun scripts/gate/package.command.ts node "$(command -v node)"
+      - name: Build and pack
+        run: |
+          bun scripts/package/build.command.ts "$RUNNER_TEMP/packages"
+          mkdir "$RUNNER_TEMP/tarballs"
+          for name in cli docs; do
+            npm pack "$RUNNER_TEMP/packages/$name" --pack-destination "$RUNNER_TEMP"
+            mv "$RUNNER_TEMP"/tackup-"$name"-*.tgz "$RUNNER_TEMP/tarballs/$name.tgz"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tarballs
+          path: ${{ runner.temp }}/tarballs
+          if-no-files-found: error
+          retention-days: 1
