@@ -13,7 +13,9 @@ import { runBundleApply } from "../src/features/profiles/bundle-apply.ts";
 import { runBundleExport } from "../src/features/profiles/bundle-export.ts";
 import { readState } from "../src/services/state-store.ts";
 import { runSyncCommand } from "../src/features/reconciliation/sync-command.ts";
-import { collectProfileInput, runProfileAdopt } from "../src/features/profiles/profile-copy.ts";
+import { enableProfileLayer } from "../src/features/profiles/profile-layer.ts";
+import { withCommandWriter } from "../src/features/writer/recovered-writer.ts";
+import { collectProfileInput } from "../src/features/profiles/profile-copy.ts";
 import { readInvocationSnapshot } from "../src/features/snapshot/command-snapshot.ts";
 
 it.layer(LiveTestLayer)("bundle application parity and retention", (test) => {
@@ -262,7 +264,7 @@ it.layer(LiveTestLayer)("bundle application parity and retention", (test) => {
       }),
   );
   test.effect(
-    "keeps projected defaults out of unrelated daily contexts while explicit adoption remains organic",
+    "keeps projected defaults out of unrelated daily contexts until a daily context enables the bundle profile",
     () =>
       Effect.gen(function* () {
         const { root, options, request, run, file } = yield* bundleFixture;
@@ -288,16 +290,14 @@ it.layer(LiveTestLayer)("bundle application parity and retention", (test) => {
         expect(
           before.members.some((member) => ids.includes(member.address.sourceRegistrationId)),
         ).toBe(false);
-        expect(
-          (yield* run(
-            runProfileAdopt(options, {
+        yield* run(
+          withCommandWriter(options, (writer, snapshot) =>
+            enableProfileLayer(writer, snapshot, {
               reference: applied.plan.reference,
               namespace: daily,
-              apply: true,
-              cwd: root,
             }),
-          )).adopted,
-        ).toBe(true);
+          ),
+        );
         const after = yield* collectProfileInput(yield* readInvocationSnapshot(options), {
           user: false,
           projectName: "daily",

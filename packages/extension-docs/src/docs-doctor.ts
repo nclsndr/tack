@@ -25,7 +25,7 @@ export const docsCheck = Effect.fnUntraced(function* (
 ) {
   const reader = yield* (yield* DocsHost).read(state);
   const attached = reader.projects.flatMap((project) => {
-    const settings = docsSettingsOf(project.name, project.slice, project.fixed);
+    const settings = docsSettingsOf(project.name, project.slice, project.fixed, project.layered);
     return settings !== undefined &&
       settings.attachments.length > 0 &&
       status.projects.some((reported) => reported.name === project.name)

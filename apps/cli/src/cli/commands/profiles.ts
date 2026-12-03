@@ -12,20 +12,16 @@ import {
   ProfileApplyPlanSchema,
   ProfileDeliveryApplicationSchema,
 } from "../../features/profiles/profile-apply.ts";
+import { ProfileLayerChangeSchema } from "../../features/profiles/profile-layer.ts";
 import { ProfileListPayloadSchema } from "../../features/profiles/profile-list.ts";
-import {
-  ProfileAdoptedSchema,
-  ProfileAdoptPlanSchema,
-  ProfileSavedSchema,
-  ProfileSavePlanSchema,
-} from "../../features/profiles/profile-copy.ts";
+import { ProfileSavedSchema, ProfileSavePlanSchema } from "../../features/profiles/profile-copy.ts";
 import { booleanFlag, optionalFlag, optionalStringFlag } from "./flag-utils.ts";
 import { namespaceFrom, projectFlag, userFlag } from "./target-selector.ts";
 
-/** The `profile` group: authoring, copying, inspecting and applying fixed profiles. */
+/** The `profile` group: turning profiles on and off, authoring, copying and applying them. */
 const profileGroup = defineGroup({ name: "profile", owner: "core", shared: {} });
 
-/** `tack profile`: the declared profiles, by the SOURCE:PROFILE reference apply takes. */
+/** `tack profile`: the declared profiles, by the SOURCE:PROFILE reference that enable and apply take. */
 export const profileList = defineCommand({
   tag: "profile-list",
   owner: "core",
@@ -36,11 +32,84 @@ export const profileList = defineCommand({
     row: {
       group: "inspect",
       usage: "profile",
-      summary: "bare, list the declared profiles by the SOURCE:PROFILE that apply takes",
+      summary: "bare, list the declared profiles by the SOURCE:PROFILE that enable and apply take",
     },
     description:
-      "Author, copy, inspect and apply fixed profiles; bare `profile` lists the profiles registered sources declare, with the SOURCE:PROFILE reference apply takes. Use tack check for validation",
+      "Turn declared profiles on and off, and author, copy, inspect and apply them; bare `profile` lists the profiles registered sources declare, with the SOURCE:PROFILE reference that enable and apply take, and where each is on. Use tack check for validation",
     examples: [{ command: "tack profile" }],
+  },
+});
+
+/** The grammar of a command that changes one profile layer: a reference in one namespace. */
+const layerGrammar = {
+  reference: Argument.String("profile").pipe(
+    Argument.withDescription("SOURCE:PROFILE, as tack profile lists it"),
+  ),
+  projectName: projectFlag,
+  user: userFlag,
+};
+
+const layerRequest = ({
+  reference,
+  projectName,
+  user,
+}: {
+  readonly reference: string;
+  readonly projectName: string | undefined;
+  readonly user: boolean;
+}) =>
+  namespaceFrom({ projectName, user }, true).pipe(
+    Effect.map((namespace) => ({ reference, namespace })),
+  );
+
+/** The row `profile enable` and `profile disable` share. */
+const layerRow: HelpRow = {
+  group: "select-and-deliver",
+  usage: "profile enable|disable <source:profile>",
+  summary: "turn a declared profile on or off for one target; your picks stay as they are",
+};
+
+/** `tack profile enable`: turn a declared profile on as a layer of one namespace. */
+export const profileEnable = defineCommand({
+  tag: "profile-enable",
+  owner: "core",
+  group: profileGroup,
+  grammar: layerGrammar,
+  decode: layerRequest,
+  operands: { profile: "free" },
+  writes: "intent",
+  inverse: "profile-disable",
+  payloads: { applied: ProfileLayerChangeSchema },
+  help: {
+    row: layerRow,
+    description:
+      "Turn a declared SOURCE:PROFILE on for one project or the user: every sync selects its members as the file lists them then. Your excludes and includes win, and no pick changes. Sync previews the links.",
+    examples: [
+      { command: "tack profile enable tools:ci --project demo" },
+      { command: "tack profile enable tools:toolbox --user" },
+    ],
+  },
+});
+
+/** `tack profile disable`: turn a profile layer off, back to the namespace's own selection. */
+export const profileDisable = defineCommand({
+  tag: "profile-disable",
+  owner: "core",
+  group: profileGroup,
+  grammar: layerGrammar,
+  decode: layerRequest,
+  operands: { profile: "free" },
+  writes: "intent",
+  inverse: "profile-enable",
+  payloads: { applied: ProfileLayerChangeSchema },
+  help: {
+    row: layerRow,
+    description:
+      "Turn an enabled profile off for one project or the user. The next sync returns to your picks, the defaults and the profiles still on. No pick changes.",
+    examples: [
+      { command: "tack profile disable tools:ci --project demo" },
+      { command: "tack profile disable tools:toolbox --user" },
+    ],
   },
 });
 
@@ -66,12 +135,11 @@ const explicitTargetFlags = {
 
 const profileArgument = Argument.String("profile");
 
-/** The row `profile save`, `profile adopt` and `profile export` share. */
+/** The row `profile save` and `profile export` share. */
 const copyRow: HelpRow = {
   group: "select-and-deliver",
-  usage: "profile save|adopt|export",
-  summary:
-    "copy daily membership to a profile or profile members to ordinary intent; --apply confirms",
+  usage: "profile save|export",
+  summary: "copy daily membership to a profile, or a profile to a bundle; --apply confirms",
 };
 
 /** The row `profile apply` and `profile apply-bundle` share. */
@@ -145,37 +213,6 @@ export const profileSave = defineCommand({
     examples: [
       { command: "tack profile save /path/to/source ci --project demo" },
       { command: "tack profile save /path/to/source toolbox --input user --apply" },
-    ],
-  },
-});
-
-/** `tack profile adopt`: preview copying a profile into ordinary picks and docs attachments. */
-export const profileAdopt = defineCommand({
-  tag: "profile-adopt",
-  owner: "core",
-  group: profileGroup,
-  grammar: {
-    reference: profileArgument,
-    projectName: projectFlag,
-    user: userFlag,
-    ...previewApply,
-  },
-  decode: ({ projectName, user, ...request }) =>
-    namespaceFrom({ projectName, user }, true).pipe(
-      Effect.map((namespace) => ({ ...request, namespace })),
-    ),
-  // It writes only intent, yet keeps its preview: the copy is reviewed before any pick is written.
-  operands: { profile: "free" },
-  writes: "files",
-  userTarget: "selected",
-  payloads: { plan: ProfileAdoptPlanSchema, applied: ProfileAdoptedSchema },
-  help: {
-    row: copyRow,
-    description:
-      "Copy a registered profile into ordinary positive picks and project attachments. Preview only by default; --apply writes choices without sync. Unrelated picks and organic defaults remain. Fixed contexts refuse.",
-    examples: [
-      { command: "tack profile adopt tools:ci --project demo" },
-      { command: "tack profile adopt tools:toolbox --user --apply" },
     ],
   },
 });

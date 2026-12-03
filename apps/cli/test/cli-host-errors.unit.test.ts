@@ -1,5 +1,6 @@
 import { ExtensionError } from "../src/features/extensions/extensions.ts";
 import { BundleError } from "../src/domain/bundles/bundle-error.ts";
+import { ProfileLayerError } from "../src/features/profiles/profile-layer.ts";
 import { FixedProfileError } from "../src/domain/profiles/profile-application.ts";
 import { describe, expect, it } from "@effect/vitest";
 import { hostFailureOf } from "#test/support/extension-failures.ts";
@@ -107,6 +108,19 @@ const cases: ReadonlyArray<Case> = [
     classification: "domain",
     code: "profile-fixed-context",
     message: "Use a separate daily context.",
+  },
+  {
+    error: new ProfileLayerError({
+      code: "profile-undeclared",
+      message: "tools:gone is not declared.",
+      findings: [{ code: "profile-undeclared", message: "tools:gone is not declared." }],
+    }),
+    classification: "domain",
+    code: "profile-undeclared",
+    message: "tools:gone is not declared.",
+    details: {
+      findings: [{ code: "profile-undeclared", message: "tools:gone is not declared." }],
+    },
   },
   {
     error: new ResourceReferenceError({

@@ -22,6 +22,10 @@ Write it inside a declared skills folder, run `tack check PATH` (no path checks 
 
 `tack pick include SOURCE:NAME --user` (writes at once), then `tack sync --user` and `--apply`. A project that also selects the skill keeps no link of its own: its sync preview shows the skill as `skip … linked for the user`, and removes a link the project already had.
 
+## Turn a profile on or off
+
+`tack profile` lists what can be turned on. `tack profile enable SOURCE:PROFILE --project PROJECT` (or `--user`) and `tack profile disable` write at once and change no pick, so name the command and get the yes before you run it. Then `tack sync --project PROJECT` previews the links; after the yes, `--apply`. Report the members that join or leave, the ones the person's excludes keep out, and the way back: the other command and a sync, which returns to exactly their own picks and defaults. Never copy members into picks to emulate it, and never use `tack profile apply` for it: apply is one-way and erases the project's own selection.
+
 ## Turn an agent on or off
 
 An adapter is machine-wide: `tack adapter enable ID` and `tack adapter disable ID` change the user target and every project. No setting turns an agent on or off for one project.

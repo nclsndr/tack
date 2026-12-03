@@ -45,7 +45,7 @@ export const docsMutationViews = (kit: ViewKit) => {
     scope: settings.projectName,
     confirmation: `Docs detach saved for project ${settings.projectName}; ${
       settings.attachments.length === 0
-        ? "no attached resources remain"
+        ? "the project itself attaches no resources"
         : `${plural(settings.attachments.length, "attached resource")} remain${settings.attachments.length === 1 ? "s" : ""}`
     }.`,
     facts: docsFacts(settings, style),

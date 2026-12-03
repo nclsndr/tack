@@ -3,6 +3,7 @@ import { deliversKind } from "../../domain/agents/agent-layout.ts";
 import type { Choice, UserLinkedExclude } from "../../domain/choices/choice-schema.ts";
 import { selectedDependencyAddresses } from "../../domain/choices/dependency-resolution.ts";
 import type { AgentAdapterId } from "../../domain/agents/agent-adapter-schema.ts";
+import type { ResolvedProfileLayer } from "../../domain/choices/profile-layer.ts";
 import { resolveContextSelection } from "../../domain/profiles/profile-application.ts";
 import {
   isLinkableAddress,
@@ -27,10 +28,11 @@ export type UserLink = {
 export const userLinksOf = (
   state: State,
   catalog: Catalog,
+  layers: ReadonlyArray<ResolvedProfileLayer>,
   includeOptional: boolean,
 ): ReadonlyArray<UserLink> => {
   const addresses = selectedDependencyAddresses(
-    resolveContextSelection(state, catalog, { _tag: "user" }, includeOptional).resolution,
+    resolveContextSelection(state, catalog, layers, { _tag: "user" }, includeOptional).resolution,
   ).filter(isLinkableAddress);
   return state.data.enabledAdapters.flatMap((adapter) =>
     addresses

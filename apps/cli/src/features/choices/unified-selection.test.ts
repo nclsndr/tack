@@ -174,6 +174,7 @@ it("composes initial selection and dependency closure once per namespace", () =>
         catalog: { entries, quarantined: [] },
         choices,
         includeOptional,
+        layers: [],
         namespace,
       }),
     ).toEqual({

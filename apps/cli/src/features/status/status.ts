@@ -1,5 +1,10 @@
 import { profileDelivery } from "../../domain/profiles/profile-delivery.ts";
 import { resolveContextSelection } from "../../domain/profiles/profile-application.ts";
+import {
+  layersIn,
+  reportedLayer,
+  type ResolvedProfileLayer,
+} from "../../domain/choices/profile-layer.ts";
 import { pendingRemovalsOf } from "../../domain/links/link-record-schema.ts";
 import { allChoices } from "../../domain/state/state-intent.ts";
 import { Effect, FileSystem, Path, PlatformError, Schema } from "effect";
@@ -10,6 +15,7 @@ import { selectedDependencyAddresses } from "../../domain/choices/dependency-res
 import { Destination, observeDestination } from "../../services/destination.ts";
 import {
   catalogCauses,
+  layerCauses,
   noAdaptersCause,
   resolutionCauses,
   sourceCauses,
@@ -27,8 +33,10 @@ import type {
   ReconciliationAction,
   ReconciliationConflict,
 } from "../../domain/reconciliation/reconciliation-schema.ts";
+import { collisionLayers } from "../../domain/choices/selection.ts";
 import {
   managedLinkEvidenceEqual,
+  managedLinkTargetNamespace,
   type ManagedLinkTarget,
 } from "../../domain/links/managed-link-schema.ts";
 import { compareCodeUnits } from "../../domain/identity/ordering.ts";
@@ -215,6 +223,7 @@ const sourceStatuses = (
 const statusNamespace = (
   state: State,
   catalog: Catalog,
+  layers: ReadonlyArray<ResolvedProfileLayer>,
   namespace: Namespace,
   project: ProjectRecord | undefined,
   includeOptional: boolean,
@@ -234,12 +243,14 @@ const statusNamespace = (
   const selected = resolveContextSelection(
     state,
     catalog,
+    layers,
     namespace,
     includeOptional,
     actualTargets,
   );
   const { application, resolution, selection } = selected;
   const retained = application === undefined ? undefined : selected;
+  const enabledLayers = layersIn(layers, namespace).map(reportedLayer);
   const enabledAdapters = state.data.enabledAdapters;
   const lifecycle =
     project !== undefined && projectLifecycle(project) === "removing"
@@ -266,6 +277,7 @@ const statusNamespace = (
   );
   return {
     choices,
+    ...(enabledLayers.length === 0 ? {} : { layers: enabledLayers }),
     ...(application === undefined || retained === undefined
       ? {}
       : {
@@ -510,6 +522,7 @@ const projectCauses = (project: StatusProject): ReadonlyArray<PartialCause> => [
  */
 const destinationCauses = (
   destinations: ReadonlyArray<StatusDestination>,
+  namespaces: ReadonlyArray<StatusNamespace>,
 ): ReadonlyArray<PartialCause> => {
   const byState = destinations.reduce((states, destination) => {
     if (destination._tag === "matching" || destination._tag === "selection-conflict") return states;
@@ -529,12 +542,17 @@ const destinationCauses = (
         destination.desired.map(({ address }) => address),
         resourceAddressIdentity,
       );
+      const target = choiceNamespaceIdentity(managedLinkTargetNamespace(destination.target));
+      const layers = namespaces
+        .filter(({ namespace }) => choiceNamespaceIdentity(namespace) === target)
+        .flatMap(({ selection }) => collisionLayers(selection, addresses));
       return [
         {
           code: "selection-collision",
           subject: {
             adapter: destination.adapter,
             addresses,
+            ...(layers.length === 0 ? {} : { layers }),
             name: addresses[0]?.name ?? "",
             target: destination.target,
           },
@@ -569,6 +587,9 @@ export const statusPartialCauses = (report: StatusReport): ReadonlyArray<Partial
         ]
       : [],
   ),
+  ...report.namespaces.flatMap(({ namespace, layers = [] }) =>
+    layerCauses(layers.map((layer) => ({ ...layer, namespace }))),
+  ),
   ...catalogCauses(report.catalog.issues),
   ...sourceCauses(
     report.sources.flatMap((source) => (source.status === "unhealthy" ? [source] : [])),
@@ -593,7 +614,7 @@ export const statusPartialCauses = (report: StatusReport): ReadonlyArray<Partial
     code: "pending-removal",
     subject: { cause: pending.cause, destinationPath: pending.destinationPath },
   })),
-  ...destinationCauses(report.destinations),
+  ...destinationCauses(report.destinations, report.namespaces),
   ...(report.sourcesSkills ?? []).flatMap((skill): ReadonlyArray<PartialCause> =>
     skill.state === "current"
       ? []
@@ -637,6 +658,7 @@ export const statusFromSnapshot = Effect.fn("status.statusFromSnapshot")(functio
   const scope = selected.resolved;
   const sourceInspections = yield* snapshot.sourceInspections;
   const catalog = yield* snapshot.catalog;
+  const layers = yield* snapshot.profileLayers;
   const importsDisplay = yield* observeImportsDisplay(sourceInspections, catalog);
   const projectInspections = yield* snapshot.projectInspections;
   const scopedInspections = projectInspections
@@ -651,7 +673,7 @@ export const statusFromSnapshot = Effect.fn("status.statusFromSnapshot")(functio
       (projectName: string) =>
         state.data.projects
           .filter((project) => project.name === projectName)
-          .map((project) => fill(slotProjectOf(state, owner, project)))
+          .map((project) => fill(slotProjectOf(state, layers, owner, project)))
           .reduce((fields, more) => ({ ...fields, ...more }), {}),
   );
   const projects = yield* Effect.forEach(scopedInspections, (inspection) =>
@@ -688,12 +710,13 @@ export const statusFromSnapshot = Effect.fn("status.statusFromSnapshot")(functio
             { namespace: { _tag: "user" as const } },
           ];
   const userTarget = selected.targets.find((target) => target._tag === "user")?.canonicalPath;
-  const userLinks = userLinksOf(state, catalog, options.includeOptional ?? false);
+  const userLinks = userLinksOf(state, catalog, layers, options.includeOptional ?? false);
   const namespaces = namespaceInputs
     .map(({ namespace, project }) =>
       statusNamespace(
         state,
         catalog,
+        layers,
         namespace,
         project,
         options.includeOptional ?? false,
@@ -715,6 +738,7 @@ export const statusFromSnapshot = Effect.fn("status.statusFromSnapshot")(functio
   const sourcesSkills = yield* sourcesSkillsFor({
     adapters: state.data.enabledAdapters,
     state,
+    layers,
     userLinks,
     sources: sourceInspections,
     selections: namespaces.filter((namespace) => namespace.lifecycle === "active"),

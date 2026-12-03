@@ -50,7 +50,7 @@ A non-null payload is an object whose `kind` names its family, such as `initiali
 `adapter-enablement-plan`, `adapters`, `docs-settings`, `docs-list`, `docs-target`, `run-history`,
 `script-run`, `reader-session`, `reader-search` or `version`. `tack script history show` returns the
 kept record without a `kind`. For example, `tack pick` returns
-`{ "kind": "choices", "choices": [...] }`, `tack adapter` returns
+`{ "kind": "choices", "choices": [...] }`, with `profileLayers` when a profile is enabled, `tack adapter` returns
 `{ "kind": "adapters", "enabledAdapters": [...] }`, and `tack docs search` uses the envelope command
 `docs search`. Dispatch on `kind`, not on the payload's shape. A `kind` is stable only
 for the commands above.

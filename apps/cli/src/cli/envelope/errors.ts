@@ -12,6 +12,7 @@ import type {
   ChoiceUserLinkedError,
 } from "../../features/choices/choice.ts";
 import type { ExtensionError } from "../../features/extensions/extensions.ts";
+import type { ProfileLayerError } from "../../features/profiles/profile-layer.ts";
 import type { ResourceReferenceError } from "../../features/sources/resource-reference.ts";
 import type { AdapterDisablementValidationError } from "../../features/removal/adapter-disablement.ts";
 import type {
@@ -97,6 +98,7 @@ export type HostFailure =
   | ImportError
   | ImportFetchError
   | InvocationError
+  | ProfileLayerError
   | ProjectNotFoundError
   | ProjectRefreshEvidenceError
   | ProjectRegistrationConflictError
@@ -278,6 +280,11 @@ export const errorRegistry: ErrorRegistry = {
     classification: "invalid-invocation",
     // The envelope already names the command.
     details: (error) => safeFields(error, ["command", "next"]),
+    next: (error) => error.next ?? [],
+  },
+  ProfileLayerError: {
+    classification: "domain",
+    details: ({ findings }) => ({ findings }),
     next: (error) => error.next ?? [],
   },
   ProjectNotFoundError: projectNotFound,

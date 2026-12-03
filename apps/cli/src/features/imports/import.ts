@@ -5,6 +5,7 @@ import { type State } from "../../domain/state/state-schema.ts";
 import { readInvocationSnapshot } from "../snapshot/command-snapshot.ts";
 import { compareCodeUnits } from "../../domain/identity/ordering.ts";
 import { resolveCatalog } from "../sources/catalog.ts";
+import { resolveProfileLayers } from "../sources/profile-layers.ts";
 import { inspectSources } from "../sources/source.ts";
 import { analyzeCandidates, loadSkillFiles } from "./import-candidates.ts";
 import {
@@ -22,7 +23,7 @@ import { recordFilesOf } from "./import-files.ts";
 import { canonicalLocationText, parseImportLocation } from "./import-location.ts";
 import { canonicalLocation } from "../../domain/imports/providers/provider.ts";
 import { type ImportRecord } from "../../domain/imports/import-record.ts";
-import { computeReach } from "./import-reach.ts";
+import { computeReach, hypotheticalEntry } from "./import-reach.ts";
 import { resolveRef, type ResolvedRef } from "./import-resolve.ts";
 import type {
   ImportApplication,
@@ -290,7 +291,14 @@ const run = Effect.fnUntraced(function* (
   const reach: ReadonlyArray<ImportReach> =
     destination === undefined || catalog === undefined
       ? []
-      : selected.map((candidate) => computeReach({ state, catalog, destination, candidate }));
+      : yield* Effect.forEach(selected, (candidate) => {
+          const entry = hypotheticalEntry(destination, candidate);
+          const copied = { ...catalog, entries: [...catalog.entries, entry] };
+          // An enabled profile can name the skill before its source holds it.
+          return Effect.map(resolveProfileLayers(state, inspections, copied), (layers) =>
+            computeReach({ state, catalog: copied, layers, destination, candidate, entry }),
+          );
+        });
   const visible = candidates.filter((candidate) => candidate.hidden === false);
   const importable = visible.filter((candidate) => candidate.verdict.importable);
   const outcome: ImportPlan["outcome"] =

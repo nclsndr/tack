@@ -4,6 +4,7 @@ import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { unwatchedTerminalSize } from "#test/support/explorer.ts";
 import { ReaderCorpusLive } from "@tackup/extension-docs/platform";
 import { makeStyle } from "../human/style.ts";
+import type { ExplorerEditor } from "./editor.ts";
 import { initialExplorerState, type ExplorerEntry, type ExplorerState } from "./model.ts";
 import type { ExplorerDestinations } from "./profile-editor.ts";
 import { runExplorer } from "./session.ts";
@@ -56,11 +57,12 @@ const session = (
   initial: ExplorerState,
   keys: ReadonlyArray<Terminal.UserInput>,
   destinations?: ExplorerDestinations,
+  editor?: ExplorerEditor,
 ) =>
   Effect.gen(function* () {
     const { terminal, frames } = yield* scriptedTerminal(keys);
     const result = yield* Effect.scoped(
-      runExplorer(initial, plain, undefined, undefined, destinations).pipe(
+      runExplorer(initial, plain, undefined, editor, destinations).pipe(
         Effect.provideService(Terminal.Terminal, terminal),
       ),
     );
@@ -177,6 +179,7 @@ it.layer(LiveTestLayer)("explorer session", (test) => {
             destination: { _tag: "project", projectName: "demo" },
           },
         ],
+        reload: Effect.succeed([]),
         open: (state, destination) => {
           opened.push(destination._tag);
           return Effect.succeed({
@@ -199,6 +202,30 @@ it.layer(LiveTestLayer)("explorer session", (test) => {
       );
       expect(opened).toEqual(["project"]);
       expect(frames).toContain("Cannot change destination");
+    }),
+  );
+
+  test.effect("offers the destinations as they are after an apply", () =>
+    Effect.gen(function* () {
+      const destinations: ExplorerDestinations = {
+        options: [{ label: "Before", destination: { _tag: "user" } }],
+        reload: Effect.succeed([{ label: "After", destination: { _tag: "user" } }]),
+        open: (state) => Effect.succeed({ state, editor: undefined }),
+      };
+      const initial = {
+        ...initialExplorerState("Tack", [skill("a")], { _tag: "user" }),
+        destinations: destinations.options,
+      };
+      const { frames } = yield* session(
+        initial,
+        ["i", "c", "y", "q", "d", "q", "q"].map((key) => typed(key)),
+        destinations,
+        {
+          preview: () => Effect.succeed(["the plan"]),
+          apply: () => Effect.succeed({ lines: ["saved"], entries: [skill("a")] }),
+        },
+      );
+      expect(frames).toContain("After");
     }),
   );
 

@@ -1,14 +1,16 @@
 ---
 title: Profiles and bundles
-description: The profile file format, how a fixed profile is applied, saved and adopted, what a bundle holds and needs, and the limits and checks a bundle goes through.
+description: The profile file format, how a profile is turned on as a layer, applied as a fixed set and saved, what a bundle holds and needs, and the limits and checks a bundle goes through.
 ---
 
 # Profiles and bundles
 
-A profile is a file in a source that lists the exact resources a project gets. Applied to a project,
-it fixes that project's set: picks cannot change it. A bundle packs a profile's files into one
-archive for a machine without the sources. [Share a fixed set with a profile](../guides/profiles)
-is the step-by-step version, and the built-in `author-tack-profiles` skill holds worked examples.
+A profile is a file in a source that lists resources. Enabled for a project or the user, it is a
+layer: its members join the selection, your picks still win, and disabling it returns to your own
+selection. Applied to a project, it fixes that project's set: picks cannot change it. A bundle packs
+a profile's files into one archive for a machine without the sources.
+[Turn a profile on and off](../guides/profiles#turn-a-profile-on-and-off) and
+[Share a fixed set with a profile](../guides/profiles) are the step-by-step versions, and the built-in `author-tack-profiles` skill holds worked examples.
 
 ## The profile file
 
@@ -26,24 +28,94 @@ saved, discarded or cancelled before you change destinations.
 
 Built-in skills are always delivered and locked. Saved selections leave them out and say so in the
 preview. A hand-written profile may still name them: `tack check` warns with
-`profile-builtin-omitted`, and adopt and apply skip those members with a note. A resource with the
+`profile-builtin-omitted`, and apply skips those members with a note. A resource with the
 same name in another source stays an ordinary member.
 
 ## List the declared profiles
 
 `tack profile`, or `tack profile list`, lists the profiles that registered sources declare, with the
-`SOURCE:PROFILE` reference that apply, adopt and export take, the profile file, and the user or
-projects it is applied to. It reads only the `profiles` key of each `tack.yaml` and writes nothing. A
+`SOURCE:PROFILE` reference that enable, apply and export take, the profile file, and the user
+or projects it is enabled for or applied to. It reads only the `profiles` key of each `tack.yaml` and writes nothing. A
 broken declaration is reported as a warning and the run is partial; `tack check` validates the
 profile files. A source whose name another source shares has no reference until the names differ.
+
+## Enable and disable a profile
+
+`tack profile enable SOURCE:PROFILE --project PROJECT`, or `--user`, turns a declared profile on as a
+layer of that namespace, and `tack profile disable` turns it off. Both write at once and change one
+record, the layer: no pick, docs attachment or link changes. `tack sync` previews the links, and its
+`--apply` makes them. Enabling a layer that is on, or disabling a declared profile that is off,
+changes nothing.
+
+```sh
+tack profile enable tools:dev --project app
+tack sync --project app               # preview the members it links
+tack sync --project app --apply
+tack profile disable tools:dev --project app
+```
+
+A layer is live. Every sync, status and save reads the profile file as it is then, so after a
+`git pull` that edits it, the next sync preview shows a new member to link and a removed one to
+unlink. The selection decides a resource in this order:
+
+| Order | Case                                                                        | Result                                |
+| ----- | --------------------------------------------------------------------------- | ------------------------------------- |
+| 1     | You exclude it                                                              | Not selected                          |
+| 2     | You include it                                                              | Selected                              |
+| 3     | An enabled profile names it, and you include no other resource of that name | Selected, whatever its activation     |
+| 4     | Its metadata selects it by default                                          | Selected, unless 2 or 3 took the name |
+
+Required dependencies of a member follow the ordinary rules: an exclude of one blocks the member, and
+one that shares its name with a default-selected resource collides with it, until you exclude that
+resource or include the dependency.
+Two profiles that name the same resource select it once. Two that bring different resources of one
+name collide: `selection-collision` names both profiles, neither resource is linked, and an include
+or an exclude of one settles it. Layers have no order.
+
+Docs members of a project's layer are attached while it is on, beside your own attachments. Your
+writing default stays yours, and a member can be the default only once you attach it too. A user layer skips docs, which need a
+project, and members of an extension that is off wait unused. Scripts run by reference
+as before. Built-in skills are never members: enable marks one a profile names, and a member that
+shares the name of a built-in skill is left out.
+
+Enable refuses, and writes nothing, when the reference names no declared profile
+(`profile-source-linkage`, `profile-undeclared`), when a member does not resolve, such as
+`profile-member-missing`; its Next is the `tack check` of the source. Enable and disable refuse in a
+fixed project and for a fixed user (`profile-fixed-context`). Enable lists your includes
+that equal a member: they are redundant while the profile is on, and each keeps its member after you
+turn it off. Both mark a member that the next sync cannot link because another selected resource has
+its name, and name the resources that collide, a member's dependency included. Disable takes the
+registration ID in place of the label when the source is gone or does not read, or the folder name
+that `tack status` shows for it. It reports `profile-layer-not-found` for a reference nothing declares or enables, and
+`profile-layer-ambiguous` for one that names several enabled profiles.
+
+A layer that stops resolving makes sync and status report `profile-layer-unresolved`, as does a
+`tack project refresh` that plans docs mounts. It is a partial outcome that names the profile, what does not resolve and the
+`tack check` to run. `tack doctor` fails its `profiles` check, with that `tack check` as its next.
+Members that still resolve stay selected, and a broken sibling in `profiles:` changes nothing. When
+the source is unhealthy or the profile cannot be read, the layer brings nothing and sync removes the
+links only it brought; the message says why, such as a profile that is missing from its path, and
+names the `tack check` and the `tack profile disable` to run. A docs mount whose source or folder
+cannot be read is kept. `profile-layer-overridden` is a note, not a problem: your exclude keeps out
+a resource an enabled profile names.
+
+`tack status` gives each namespace one line per enabled profile and, where one is on, the origin of
+each selected resource: `yours`, `default`, `dependency` or the profile. In JSON, a namespace carries
+`layers`, a decision of reason `profile` lists its `profiles`, and so does an `exclude` or
+`superseded` decision that keeps a member out. `tack pick` lists the enabled profiles after your
+picks. `tack source remove` and `tack project remove` list the layers that go with them, and
+`tack source remove` the layers of other sources that stay incomplete.
+
+In `tack explore`, `p` lists the profiles of the open selection and stages them beside the picks.
 
 ## Apply a profile
 
 `tack profile apply SOURCE:PROFILE --project PROJECT --target-root ROOT` applies a profile; repeat
 `--target-root` for every root of the project. The preview writes nothing; `--apply` records the
-exact intent, then links. A project that already has intent needs `--force`: picks, docs
-settings, mounts, a removal still owed or an earlier application, also an empty or incomplete one.
-The links its computed defaults made do not count. `--force` never allows partial roots, unsafe parent
+exact intent, then links. A project that already has intent needs `--force`: picks, enabled
+profiles, docs settings, mounts, a removal still owed or an earlier application, also an empty or
+incomplete one. The links its computed defaults made do not count. `--force` replaces that intent
+and does not keep it. It never allows partial roots, unsafe parent
 links or replacing content Tack did not make. For a user target, give the matching home with
 `--target-home` and an explicit state directory inside that home.
 
@@ -55,20 +127,25 @@ stay successful, and doctor notes the skip. With no enabled adapter, delivery st
 sync and status, and fails doctor. Context and scripts keep their roles: catalogued, and run by
 reference.
 
-## Save and adopt
+Applying is one-way: no command returns a project to the selection it had. A fixed application ends
+with `tack project remove`, with `tack source remove` of the source that declares the profile, or
+with `tack state reset`. Register the project again to select resources by default and by pick. To
+keep your own selection and turn a set on and off, [enable the
+profile](#enable-and-disable-a-profile) instead.
+
+## Save
 
 `tack profile save SOURCE_PATH NAME --project PROJECT` copies daily choices into a profile: by
-default the user's and one project's, or only one with `--input user` or `--input project`. The
+default the user's and one project's, enabled profiles included, or only one with `--input user` or `--input project`. The
 preview shows where each member comes from and the changes to the profile file and its declaration;
 `--apply` saves only the profile. An existing profile needs `--edit`. In `tack explore`, choose a
 save input in the destination chooser, adjust the members, choose the source and name, then review
 the change.
 
-`tack profile adopt SOURCE:PROFILE --project PROJECT`, or `--user`, previews a one-time copy into
-ordinary include picks and project docs attachments. `--apply` writes the intent without syncing,
-keeps unrelated picks and the writing default, and reports what still blocks. Docs for the user and
-fixed projects are refused. Scripts stay run by reference. Saving and adopting create no
-subscription: later changes on either side leave the other side unchanged.
+Saving creates no subscription: later picks leave the profile unchanged. An earlier Tack could also
+copy a profile's members, their required dependencies and its docs into picks and attachments. Those
+stay yours; after you enable the profile, remove each one that it should own with `tack pick remove`
+or `tack docs detach`.
 
 ## Bundles
 

@@ -9,16 +9,29 @@ import type { ReconcileCommandOptions } from "../../features/reconciliation/reco
 import { planSync, runSyncCommand } from "../../features/reconciliation/sync-command.ts";
 import type { ReconciliationAction } from "../../domain/reconciliation/reconciliation-schema.ts";
 import {
+  forgetInvocationSnapshot,
   makeCommandSnapshot,
   readInvocationSnapshot,
+  type CommandSnapshot,
 } from "../../features/snapshot/command-snapshot.ts";
 import { kindIsOn } from "../../domain/extensions/extension-need.ts";
 import { catalogReport } from "../../domain/sources/catalog-report.ts";
+import { profileLayersOf } from "../../domain/state/state-intent.ts";
 import { withStateCheckpointWriter, type StateOptions } from "../../services/state-store.ts";
 import { referencesOf } from "../human/catalog.ts";
 import { withReferences, type Style } from "../human/style.ts";
 import type { Catalog } from "../../domain/sources/catalog-schema.ts";
-import { explorerActivity, scopeKey } from "./activity.ts";
+import type { State } from "../../domain/state/state-schema.ts";
+import { profileLayerIdentity } from "../../domain/choices/profile-layer-schema.ts";
+import {
+  disableProfileLayer,
+  enableProfileLayer,
+  requireEnableableLayer,
+  requireLayerNamespace,
+} from "../../features/profiles/profile-layer.ts";
+import { withCommandWriter } from "../../features/writer/recovered-writer.ts";
+import { explorerActivity, profileLabel, scopeKey, type DeclaredProfile } from "./activity.ts";
+import type { ExplorerProfile } from "./profile-menu.ts";
 import { declaredProfiles } from "./declared-profiles.ts";
 import { explorerEntries, labelledAddress } from "./entries.ts";
 import { pendingText, stagedState, type PendingChange } from "./edit.ts";
@@ -27,7 +40,6 @@ import { namespaceText } from "../human/view.ts";
 import type { ExplorerState, ExplorerEntry } from "./model.ts";
 import type { RouteServices } from "../envelope/route-services.ts";
 import { userExcludeCommand } from "../envelope/command-line.ts";
-import type { State } from "../../domain/state/state-schema.ts";
 
 /** The effects the session runs for edit mode, with every service already provided. */
 export type ExplorerEditor = {
@@ -39,6 +51,12 @@ export type ExplorerEditor = {
     readonly lines: ReadonlyArray<string>;
     /** The reloaded entries; absent when reloading failed, so the list keeps what it had. */
     readonly entries: ReadonlyArray<ExplorerEntry> | undefined;
+    /** The reloaded profiles of a user or project selection. */
+    readonly profiles?: ReadonlyArray<ExplorerProfile>;
+    /** The profile that fixes the reloaded selection, if one does. */
+    readonly fixedBy?: string;
+    /** The changes that were not saved, which stay staged; none when all were. */
+    readonly unsaved?: ReadonlyArray<PendingChange>;
   }>;
 };
 
@@ -72,14 +90,13 @@ export const loadExplorer = Effect.fnUntraced(function* (
   };
   const choices = yield* listChoices(state);
   const slots = yield* explorerSlots(state);
-  const destinations = explorerActivity(
-    state,
-    catalog,
-    yield* declaredProfiles(snapshot, catalog),
-    slots,
-  );
+  const layers = yield* snapshot.profileLayers;
+  const declared = yield* declaredProfiles(snapshot, catalog);
+  const destinations = explorerActivity(state, catalog, layers, declared, slots);
   if (destination === undefined || destination._tag === "profile")
     return {
+      fixedBy: undefined,
+      profiles: undefined,
       report,
       entries: explorerEntries(
         report,
@@ -93,7 +110,7 @@ export const loadExplorer = Effect.fnUntraced(function* (
   // Listing the namespace first reports an unregistered project before the session opens.
   yield* listChoices(state, destination);
   const attachments =
-    destination._tag === "project" ? attachedTo(slots, state, destination.projectName) : [];
+    destination._tag === "project" ? attachedTo(slots, state, [], destination.projectName) : [];
   const fixedBy = destinations.find(
     (item) => scopeKey(item.scope) === scopeKey(destination),
   )?.fixedBy;
@@ -106,9 +123,39 @@ export const loadExplorer = Effect.fnUntraced(function* (
       { namespace: destination, attachments },
       destinations,
     ),
-    ...(fixedBy === undefined ? {} : { fixedBy }),
+    profiles: layerOptions(state, catalog, destination, declared),
+    fixedBy,
   };
 });
+
+/**
+ * The profiles a user or project selection can turn on or off: each declared one, and each layer it
+ * holds whose profile is no longer declared, which can only be turned off.
+ */
+const layerOptions = (
+  state: State,
+  catalog: Catalog,
+  namespace: Namespace,
+  declared: ReadonlyArray<DeclaredProfile>,
+): ReadonlyArray<ExplorerProfile> => {
+  const enabled = profileLayersOf(state, namespace);
+  const enabledKeys = new Set(enabled.map(profileLayerIdentity));
+  const offered = declared.map(({ name, reference, sourceRegistrationId }) => ({
+    layer: { sourceRegistrationId, profileName: name },
+    ...(reference === undefined ? {} : { reference }),
+  }));
+  const offeredKeys = new Set(offered.map(({ layer }) => profileLayerIdentity(layer)));
+  return [
+    ...offered,
+    ...enabled
+      .filter((layer) => offeredKeys.has(profileLayerIdentity(layer)) === false)
+      .map((layer) => ({ layer })),
+  ].map((profile) => ({
+    ...profile,
+    label: profileLabel(catalog, profile.layer.sourceRegistrationId, profile.layer.profileName),
+    enabled: enabledKeys.has(profileLayerIdentity(profile.layer)),
+  }));
+};
 
 const describe = (error: unknown): string => {
   if (typeof error === "object" && error !== null) {
@@ -144,7 +191,12 @@ const actionLine = (
 
 const changeLines = (pending: ReadonlyArray<PendingChange>, namespace: Namespace, style: Style) => [
   `Staged changes in ${namespaceText(namespace, "prose")}`,
-  ...pending.map((change) => `  ${pendingText(change)}  ${labelled(change.address, style)}`),
+  ...pending.map(
+    (change) =>
+      `  ${pendingText(change)}  ${
+        change.kind === "layer" ? `profile ${change.label}` : labelled(change.address, style)
+      }`,
+  ),
 ];
 
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
@@ -177,18 +229,31 @@ export const makeExplorerEditor = (options: {
         : { _tag: "project", projectName: namespace.projectName },
   };
   const projectName = namespace._tag === "project" ? namespace.projectName : undefined;
+  // The reviewed layer, not only the name it had then: another source can take that name meanwhile.
+  const layerRequest = (change: Extract<PendingChange, { kind: "layer" }>) => ({
+    reference: change.reference,
+    namespace,
+    expected: change.layer,
+  });
   // The checks `tack pick` makes, run on the whole batch against the state read before it, so a
   // refused change leaves no half-saved batch. A reset only needs the resource to be mutable.
   const requireBatch = Effect.fnUntraced(function* (
     catalog: Catalog,
-    state: State,
+    snapshot: CommandSnapshot,
     pending: ReadonlyArray<PendingChange>,
   ) {
+    const { state, profileLayers } = snapshot;
+    for (const change of pending)
+      if (change.kind === "layer")
+        yield* change.enabled
+          ? requireEnableableLayer(snapshot, layerRequest(change))
+          : requireLayerNamespace(state, namespace);
     const changes = pending.flatMap((change) => (change.kind === "choice" ? [change] : []));
     for (const { address } of changes) yield* requireMutableChoice(catalog, address);
     yield* requireVisibleExcludes(
       catalog,
       state,
+      yield* profileLayers,
       changes.flatMap(({ address, decision }) =>
         decision === "unset" ? [] : [{ address, decision, namespace }],
       ),
@@ -199,11 +264,13 @@ export const makeExplorerEditor = (options: {
   const preview: ExplorerEditor["preview"] = (pending) =>
     run(
       Effect.gen(function* () {
+        // The session outlives its first read: another command or an editor can have changed it.
+        yield* forgetInvocationSnapshot;
         const current = yield* readInvocationSnapshot(stateOptions);
         const catalog = yield* current.catalog;
         const style = named(catalog);
-        yield* requireBatch(catalog, current.state, pending);
-        // Staging changes picks and attachments, never sources, so the staged snapshot shares the catalog.
+        yield* requireBatch(catalog, current, pending);
+        // Staging changes picks, attachments and layers, never sources, so the staged snapshot shares the catalog.
         const staged = yield* makeCommandSnapshot(
           stagedState(current.state, namespace, pending, yield* explorerSlots(current.state)),
           current,
@@ -264,14 +331,16 @@ export const makeExplorerEditor = (options: {
 
   const apply: ExplorerEditor["apply"] = Effect.fnUntraced(function* (pending) {
     const lines: Array<string> = [];
+    const unsaved = new Set(pending);
     const failure = yield* run(
       Effect.gen(function* () {
+        yield* forgetInvocationSnapshot;
         const snapshot = yield* readInvocationSnapshot(stateOptions);
         const catalog = yield* snapshot.catalog;
         const style = named(catalog);
         const slots = yield* explorerSlots(snapshot.state);
         // Validate the whole batch before its first write, including forged or stale staging.
-        yield* requireBatch(catalog, snapshot.state, pending);
+        yield* requireBatch(catalog, snapshot, pending);
         for (const change of pending) {
           if (change.kind === "choice") {
             if (change.decision === "unset")
@@ -285,6 +354,14 @@ export const makeExplorerEditor = (options: {
               );
             }
             lines.push(`saved   ${pendingText(change)} ${labelled(change.address, style)}`);
+          } else if (change.kind === "layer") {
+            const request = layerRequest(change);
+            yield* withCommandWriter(stateOptions, (writer, current) =>
+              change.enabled
+                ? enableProfileLayer(writer, current, request)
+                : disableProfileLayer(writer, current, request),
+            );
+            lines.push(`saved   ${pendingText(change)} profile ${change.label}`);
           } else if (change.kind === "attachment" && projectName !== undefined) {
             const { address, attached } = change;
             const reference = `${address.sourceRegistrationId}:${address.name}`;
@@ -296,6 +373,7 @@ export const makeExplorerEditor = (options: {
                 : fill.detach(stateOptions, projectName, reference);
             lines.push(`saved   ${pendingText(change)} ${address.kind} ${address.name}`);
           }
+          unsaved.delete(change);
         }
         const result = yield* runSyncCommand(stateOptions, { ...syncOptions, apply: true });
         const outcomes = (result.applied?.resources?.units ?? []).flatMap((unit) => unit.actions);
@@ -342,12 +420,21 @@ export const makeExplorerEditor = (options: {
         `stopped ${failure}`,
         ...(saved ? ["Changes saved before this point remain; rerun to finish."] : []),
       );
-    const entries = yield* run(
-      loadExplorer(stateOptions, options.style, namespace).pipe(
-        Effect.map((loaded) => loaded.entries),
+    const reloaded = yield* run(
+      Effect.andThen(
+        forgetInvocationSnapshot,
+        loadExplorer(stateOptions, options.style, namespace),
       ),
     ).pipe(Effect.catch(() => Effect.succeed(undefined)));
-    return { lines, entries };
+    return {
+      lines,
+      entries: reloaded?.entries,
+      ...(reloaded === undefined || reloaded.profiles === undefined
+        ? {}
+        : { profiles: reloaded.profiles }),
+      ...(reloaded?.fixedBy === undefined ? {} : { fixedBy: reloaded.fixedBy }),
+      ...(unsaved.size === 0 ? {} : { unsaved: [...unsaved] }),
+    };
   });
 
   return { preview, apply };

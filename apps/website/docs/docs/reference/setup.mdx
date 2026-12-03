@@ -103,7 +103,7 @@ Tack includes a built-in source, labelled `tack`, with four skills:
 | ----------------------- | --------------------------------------------------------------------- |
 | `use-tack`              | Operating Tack.                                                       |
 | `manage-tack-sources`   | Creating and maintaining a source.                                    |
-| `author-tack-profiles`  | Writing and checking fixed profiles.                                  |
+| `author-tack-profiles`  | Writing, checking, enabling and applying profiles.                    |
 | `prepare-tack-checkout` | Linking a repository's skills at the start of work in a new checkout. |
 
 Each extension brings a built-in source of its own, which joins the catalog while the extension is
@@ -188,7 +188,7 @@ another version, and names the same command.
 
 When a registered, healthy source declares what an off extension handles, such as `docs:` entries
 while docs is off, Tack says so with the diagnostic `extension-needed`, which names the sources and
-`tack extension enable ID`. `tack sync`, `tack status`, `tack profile apply`, `tack profile adopt` and
+`tack extension enable ID`. `tack sync`, `tack status`, `tack profile enable`, `tack profile apply` and
 `tack profile apply-bundle` give it as a warning that leaves the exit status as it was;
 `tack source add` and `tack catalog` give it as an info line; `tack doctor`'s `extensions` check is a
 warning. `tack init` lists each such extension under `extensionsNeeded` in its plan and its

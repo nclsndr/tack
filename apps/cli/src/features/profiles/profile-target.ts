@@ -8,6 +8,7 @@ import { profileApplicationFor } from "../../domain/profiles/profile-application
 import type { ProfileApplication } from "../../domain/state/profile-application-schema.ts";
 import type { ProfilePlanFinding } from "../../domain/profiles/profile-schema.ts";
 import type { State } from "../../domain/state/state-schema.ts";
+import { profileLayersOf, withProfileLayers } from "../../domain/state/state-intent.ts";
 import type { StateOptions } from "../../services/state-store.ts";
 
 export type ProfileTargetRequest = {
@@ -100,11 +101,12 @@ const observeProfileTarget = Effect.fnUntraced(function* (
           (choice) => builtinIds.has(choice.address.sourceRegistrationId) === false,
         );
   const settings = extensionIds.flatMap((id) => settingsHeldIn(project, id));
+  const hasLayers = profileLayersOf(state, namespace).length > 0;
   const hasApplication = profileApplicationFor(state, namespace) !== undefined;
   // Without any of these, an agent link with no removal owed is one the computed defaults made, as
   // `project add --apply` does, and defaults are not a selection.
   const isExplicit =
-    relevantJournal.length > 0 || hasChoices || settings.length > 0 || hasApplication;
+    relevantJournal.length > 0 || hasChoices || settings.length > 0 || hasLayers || hasApplication;
   const hasLinks = relevantLinks.some(
     (link) => isExplicit || link.removal !== undefined || link.delivery._tag === "mount",
   );
@@ -112,6 +114,7 @@ const observeProfileTarget = Effect.fnUntraced(function* (
     ...(relevantJournal.length > 0 ? ["target recovery journal"] : []),
     ...(hasChoices ? ["saved picks or exclusions"] : []),
     ...settings,
+    ...(hasLayers ? ["enabled profile layers"] : []),
     ...(hasLinks ? ["owned delivery or pending removal records"] : []),
     ...(hasApplication ? ["retained fixed application (including empty/incomplete intent)"] : []),
   ];
@@ -190,27 +193,31 @@ const clearedSlices = (extensions: Project["extensions"]): NonNullable<Project["
   }, extensions ?? {});
 
 /** Replaces only the explicitly authorized namespace's daily intent with retained fixed intent. */
-export const withProfileApplication = (state: State, application: ProfileApplication): State => ({
-  ...state,
-  data: {
-    ...state.data,
-    userChoices: application.namespace._tag === "user" ? [] : state.data.userChoices,
-    projects: state.data.projects.map((project) =>
-      application.namespace._tag === "project" && project.name === application.namespace.projectName
-        ? {
-            ...project,
-            choices: [],
-            extensions: clearedSlices(project.extensions),
-          }
-        : project,
-    ),
-    profileApplications: [
-      ...(state.data.profileApplications ?? []).filter(
-        (entry) =>
-          choiceNamespaceIdentity(entry.namespace) !==
-          choiceNamespaceIdentity(application.namespace),
+export const withProfileApplication = (current: State, application: ProfileApplication): State => {
+  const state = withProfileLayers(current, application.namespace, []);
+  return {
+    ...state,
+    data: {
+      ...state.data,
+      userChoices: application.namespace._tag === "user" ? [] : state.data.userChoices,
+      projects: state.data.projects.map((project) =>
+        application.namespace._tag === "project" &&
+        project.name === application.namespace.projectName
+          ? {
+              ...project,
+              choices: [],
+              extensions: clearedSlices(project.extensions),
+            }
+          : project,
       ),
-      application,
-    ],
-  },
-});
+      profileApplications: [
+        ...(state.data.profileApplications ?? []).filter(
+          (entry) =>
+            choiceNamespaceIdentity(entry.namespace) !==
+            choiceNamespaceIdentity(application.namespace),
+        ),
+        application,
+      ],
+    },
+  };
+};

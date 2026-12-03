@@ -2,6 +2,7 @@ import { ExtensionIdSchema, MachineSlicesSchema, ProjectSlicesSchema } from "@ta
 import { Result, Schema } from "effect";
 import { ProfileApplicationSchema } from "./profile-application-schema.ts";
 import { ChoiceDecisionSchema, choiceNamespaceIdentity } from "../choices/choice-schema.ts";
+import { ProfileLayersSchema } from "../choices/profile-layer-schema.ts";
 import { ProjectPathSchema, ProjectRecordSchema } from "../projects/project-schema.ts";
 import { SelectableAddressSchema } from "../sources/catalog-schema.ts";
 import { SourceRegistrationSchema } from "../sources/source-schema.ts";
@@ -35,6 +36,8 @@ const ProjectSchema = Schema.Struct({
   ...ProjectRecordSchema.fields,
   removingRoots: Schema.Array(ProjectPathSchema),
   choices: Schema.optionalKey(ChoicesSchema),
+  /** The declared profiles the operator enabled for this project. */
+  profileLayers: Schema.optionalKey(ProfileLayersSchema),
   /** The parts of the extensions' state slices that belong to this project, such as docs settings. */
   extensions: Schema.optionalKey(ProjectSlicesSchema),
 }).check(
@@ -126,6 +129,8 @@ const StateDataSchema = Schema.Struct({
   /** The machine-wide parts of the extensions' state slices, kept whatever the switches. */
   extensions: Schema.optionalKey(MachineSlicesSchema),
   userChoices: ChoicesSchema,
+  /** The declared profiles the operator enabled for the user. */
+  userProfileLayers: Schema.optionalKey(ProfileLayersSchema),
   links: LinkRecordsSchema,
   journal: Schema.optionalKey(JournalSchema),
   projects: ProjectRegistrationsSchema,

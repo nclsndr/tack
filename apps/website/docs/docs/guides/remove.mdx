@@ -116,8 +116,8 @@ project `app`.
 ## Remove a source
 
 `tack source remove` names the source by its label. The preview lists every link Tack made for its
-skills and commands, in every project and in your user folders, its docs mounts, and the picks and
-docs attachments that name it:
+skills and commands, in every project and in your user folders, its docs mounts, the picks and docs
+attachments that name it, and the enabled profiles it declares:
 
 <Terminal commands={["tack source remove acme"]} output={sourcePreviewOutput} />
 
@@ -126,7 +126,7 @@ it yourself if you no longer want it.
 
 A source whose folder is gone has no label: use its ID from `tack source`. The preview also names
 any registered source that still lists the removed one under `depends-on`, because the skills that
-need it stop working.
+need it stop working, and the enabled profiles of other sources that lose members.
 
 A project that runs a fixed profile with members from the source keeps the profile: the preview
 marks it `! keep` and lists the members that no longer resolve, and `tack doctor` then fails its
@@ -139,7 +139,7 @@ To keep a source but stop one project from using it, exclude its skills there in
 ## Remove a project
 
 `tack project remove` previews removing the links in every worktree of the project, its docs mounts,
-its picks and its docs attachments:
+its picks, its enabled profiles and its docs attachments:
 
 <Terminal commands={["tack project remove app"]} output={projectPreviewOutput} />
 

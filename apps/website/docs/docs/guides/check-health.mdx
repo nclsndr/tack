@@ -19,7 +19,7 @@ export const doctorOutput = [
   "  ✓ state",
   "    State format 1 at /Users/ada/.tack is readable.",
   "  ✓ profiles",
-  "    Retained profile inventories are resolved.",
+  "    Enabled profiles and retained profile inventories are resolved.",
   "  ✓ profile-definitions",
   "    Declared profile definitions are valid and linked.",
   "  ✓ adapters",
@@ -89,9 +89,9 @@ Claude Code enabled, the `profiles` check passes and names the skipped member in
 
 One failure has no single command to run:
 
-- **`profiles`, a member is unavailable.** A source the profile uses was removed. Registering it
-  again is not enough, because the profile was applied with the old registration: register it, then
-  apply the profile again with `--force`. Or apply a profile without those members.
+- **`profiles`, a member is unavailable.** A source the profile uses was removed. For an enabled
+  profile, register the source again. An applied profile keeps the old registration: register the
+  source, then apply the profile again with `--force`, or apply a profile without those members.
 
 ## One project
 

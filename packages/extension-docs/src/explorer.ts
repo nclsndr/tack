@@ -13,9 +13,14 @@ import { ReaderCorpus } from "./services/reader-corpus.ts";
 /** Docs rows of the explorer: a project's attached docs, and the Markdown files a row opens. */
 export const docsExplorer: ExplorerSlot<"docs", DocsHost | ReaderCorpus> = {
   attached: (project) =>
-    docsSettingsOf(project.name, project.slice, project.fixed)?.attachments ?? [],
+    docsSettingsOf(project.name, project.slice, project.fixed, project.layered)?.attachments ?? [],
   staged: (project, changes) => {
-    const settings: DocsProject = docsSettingsOf(project.name, project.slice, project.fixed) ?? {
+    const settings: DocsProject = docsSettingsOf(
+      project.name,
+      project.slice,
+      project.fixed,
+      [],
+    ) ?? {
       projectName: project.name,
       attachments: [],
     };

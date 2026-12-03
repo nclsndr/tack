@@ -1,6 +1,6 @@
 ---
 name: author-tack-profiles
-description: Author, declare, inspect and repair fixed Tack profiles. Use for profile files, source linkage, independent membership copies, explicit application and portable content bundles. Use manage-tack-sources for resource declarations and use-tack for daily selection.
+description: Author, declare, inspect and repair Tack profiles. Use for profile files, source linkage, turning a profile on or off, membership copies, explicit fixed application and portable content bundles. Use manage-tack-sources for resource declarations and use-tack for daily selection.
 metadata:
   tack: |
     version: 1
@@ -49,15 +49,15 @@ Before application, verify an isolated context and every resolved destination, o
 
 ## Apply from registered sources
 
-`tack profile` lists the declared profiles by their SOURCE:PROFILE. Preview `tack profile apply SOURCE:PROFILE --project PROJECT --target-root /absolute/project`, with one `--target-root` for every registered root of the project, or `--user --target-home /isolated/home` with a matching HOME and an explicit state directory inside that home. Review the destinations, members and additions and removals, then repeat with `--apply`. Existing picks, exclusions, mounts or an earlier application need `--force`; the links of computed defaults do not. A fixed context then refuses ordinary `pick` and `explore` edits with `profile-fixed-context`.
+`tack profile` lists the declared profiles by their SOURCE:PROFILE. Preview `tack profile apply SOURCE:PROFILE --project PROJECT --target-root /absolute/project`, with one `--target-root` for every registered root of the project, or `--user --target-home /isolated/home` with a matching HOME and an explicit state directory inside that home. Review the destinations, members and additions and removals, then repeat with `--apply`. Existing picks, exclusions, enabled profiles, mounts or an earlier application need `--force`, which replaces them for good: apply is one-way. The links of computed defaults do not need it. A fixed context then refuses ordinary `pick` and `explore` edits with `profile-fixed-context`.
 
-## Copy between daily selection and profiles
+## Daily selection and profiles
 
-Built-in release-owned skills are always delivered and locked. Selection copies omit them and say so in preview. A hand-written profile may still name them: check warns with `profile-builtin-omitted`, while adopt/apply skip those members with a note. They do not become picks or fixed inventory. Ordinary resources with the same name in another source remain normal members.
+Built-in release-owned skills are always delivered and locked. Selection copies omit them and say so in preview. A hand-written profile may still name them: check warns with `profile-builtin-omitted`, while apply and enable skip those members with a note. They do not become fixed inventory. Ordinary resources with the same name in another source remain normal members.
 
 Use `tack profile save /path/to/source NAME --project PROJECT` to preview effective user + one project membership, its origins and file/declaration changes. `--apply` saves only the source profile. `--input user` and `--input project --project PROJECT` narrow the input; `--edit` explicitly updates an existing profile. Saving delivers nothing.
 
-Use `tack profile adopt SOURCE:PROFILE --project PROJECT` (or `--user`) to preview a one-time copy into ordinary includes. `--apply` writes intent without sync, preserving unrelated picks. Normal defaults and later daily edits still apply; later profile edits have no effect. Fixed contexts refuse. Context keeps its ordinary selection role. The preview names remaining ordinary delivery blockers.
+`tack profile enable SOURCE:PROFILE --project PROJECT` (or `--user`) turns a profile on at once as a live layer and `tack profile disable` turns it off: picks never change and win over members, and sync previews the links. The `use-tack` skill owns its rules.
 
 Follow [copy workflows](references/copy-workflows.md) for CI, VPS and team-sharing walkthroughs, input narrowing, explicit existing-profile edits and cancellation without writes.
 

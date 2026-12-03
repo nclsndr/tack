@@ -29,13 +29,16 @@ export const profileDeclarations = (
   declaration: SourceDeclaration,
 ): {
   readonly declarations: ReadonlyArray<ProfileDeclaration>;
+  /** The declarations left out because another one has their name or their file. */
+  readonly duplicates: ReadonlyArray<ProfileDeclaration>;
   readonly findings: ReadonlyArray<ProfileFinding>;
 } => {
-  if (declaration.profiles === undefined) return { declarations: [], findings: [] };
+  if (declaration.profiles === undefined) return { declarations: [], duplicates: [], findings: [] };
   const file = `${sourcePath}/tack.yaml`;
   if (Array.isArray(declaration.profiles) === false)
     return {
       declarations: [],
+      duplicates: [],
       findings: [
         profileStructureFinding(
           file,
@@ -73,6 +76,7 @@ export const profileDeclarations = (
   );
   return {
     declarations: declarations.filter((entry) => duplicates.includes(entry) === false),
+    duplicates,
     findings: [
       ...decoded.flatMap((entry) => (entry.finding === undefined ? [] : [entry.finding])),
       ...duplicates.map((entry) =>

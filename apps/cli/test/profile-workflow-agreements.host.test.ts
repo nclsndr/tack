@@ -159,8 +159,8 @@ it.layer(LiveTestLayer)("profile workflow agreements", (test) => {
             outcome: "ok",
             message:
               skipped === true
-                ? `Retained profile inventories are resolved. Skipped where an agent cannot take them: ${skip}.`
-                : "Retained profile inventories are resolved.",
+                ? `Enabled profiles and retained profile inventories are resolved. Skipped where an agent cannot take them: ${skip}.`
+                : "Enabled profiles and retained profile inventories are resolved.",
           });
           expect(
             doctorOutcome(doctor).classification,

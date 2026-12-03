@@ -163,10 +163,25 @@ it.layer(LiveTestLayer)("explorer destinations", (test) => {
       expect(byTitle("review")?.tags).toEqual([]);
       expect(byTitle("review")?.facts).toContainEqual(["profiles", "› tools/ci  ● member"]);
       expect(byTitle("helper")?.facts).toContainEqual(["profiles", "› tools/ci  ● required"]);
-      // Once ci is applied to other, the chooser says so on both sides.
       const registration = (yield* readState(options)).data.sources.find(
         (item) => item.canonicalPath === source,
       );
+      // Once ci is on for the user and demo, the reloaded chooser says so.
+      const layers = [{ sourceRegistrationId: registration?.id ?? "", profileName: "ci" }];
+      yield* mutateStateFixture(options, (state) => ({
+        ...state,
+        data: {
+          ...state.data,
+          userProfileLayers: layers,
+          projects: state.data.projects.map((project) =>
+            project.name === "demo" ? { ...project, profileLayers: layers } : project,
+          ),
+        },
+      }));
+      expect((yield* loaded.reload).find((option) => option.label === "tools/ci")?.note).toBe(
+        "on for user, demo",
+      );
+      // Once ci is applied to other, the chooser says so on both sides.
       yield* mutateStateFixture(options, (state) => ({
         ...state,
         data: {
@@ -187,7 +202,9 @@ it.layer(LiveTestLayer)("explorer destinations", (test) => {
       expect(fixed.find((option) => option.label === "Project other")?.note).toBe(
         "fixed by tools/ci (read-only)",
       );
-      expect(fixed.find((option) => option.label === "tools/ci")?.note).toBe("applied to other");
+      expect(fixed.find((option) => option.label === "tools/ci")?.note).toBe(
+        "on for user, demo · applied to other",
+      );
     }).pipe(Effect.provideService(Git, fakeGit("/tmp", []))),
   );
 

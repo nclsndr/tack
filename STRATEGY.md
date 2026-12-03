@@ -42,7 +42,7 @@ The explorer is for people, and every change it makes is also a plain command.
 
 A resource exists only when a source's `tack.yaml` declares it.
 Tack does not infer resources from folder names, agent conventions or unregistered folders.
-Selection comes from activation and explicit picks, never from detection or guessing.
+Selection comes from activation, explicit picks and the profiles an operator turns on, never from detection or guessing.
 When Tack skips or ignores something, it says so with a diagnostic, and a silent skip is a bug.
 
 ### Every command names its mode
@@ -60,7 +60,7 @@ Each adapter writes only to its own agent's folders and states plainly which kin
 When an agent cannot read a kind in the form the source holds, Tack reports the gap and does not translate the content.
 Delivery makes instructions available; whether and when an agent loads them is the agent's decision.
 A team can fix a project to one reviewed set with a profile, and Tack shows each teammate what that profile refuses.
-A profile governs its project only and never changes the operator's user-level setup.
+A fixed profile governs its project only and never changes the operator's user-level setup; an operator can turn a profile on for a project or for their own user level, and off again.
 
 ### Scope
 

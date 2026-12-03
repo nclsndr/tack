@@ -6,7 +6,7 @@ How scripts take part in the profiles and portable bundles the `author-tack-prof
 
 A profile file on a script's path overlaps that entry, and both are refused with `declaration-path-overlap` until the file moves. `tack check` on a source or a profile runs no script.
 
-Scripts remain explicit-run resources. `profile adopt --apply` writes no pick, attachment, execution or invented execution allowlist for them, and `profile apply`, for a project or for the user, leaves them run only by `tack script run`.
+Scripts remain explicit-run resources. `profile enable` and `profile apply`, for a project or for the user, write no pick, execution or execution allowlist for them and leave them run only by `tack script run`.
 
 ## Bundles
 

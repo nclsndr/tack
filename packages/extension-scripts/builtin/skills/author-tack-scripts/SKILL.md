@@ -32,7 +32,7 @@ Read the reference for the task:
 - [script API](references/script-api.md): `defineScript`, arguments, secrets, the run context, outcome codes, editor types and dependencies. Read it before writing or changing a script.
 - [run scripts](references/run-scripts.md): targets, arguments after `--`, JSON input, timeouts, outcomes and the run history.
 - [scripts in sources](references/scripts-in-sources.md): the `scripts` entry of `tack.yaml`, its paths, overlap and catalog issues.
-- [scripts in profiles](references/scripts-in-profiles.md): scripts in profiles, adoption, application and bundles.
+- [scripts in profiles](references/scripts-in-profiles.md): scripts in profiles, application and bundles.
 
 ## Run a script
 

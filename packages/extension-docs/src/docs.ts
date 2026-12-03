@@ -16,11 +16,13 @@ import {
 import { Effect, Path, Schema } from "effect";
 import { DocsError, sameDocsResource } from "./docs-error.ts";
 import {
+  docsFromProfiles,
   projectDocsInput,
   resolveProjectDocsContextFrom,
   selectDocsProject,
   selectDocsProjectName,
   settingsFor,
+  storedSettingsFor,
   type DocsSelector,
 } from "./docs-selection.ts";
 import {
@@ -74,7 +76,7 @@ const changeSettings = <E, R>(
       Effect.gen(function* () {
         const projectName = yield* selectDocsProjectName(reader, selector);
         yield* reader.refuseFixed(projectName);
-        const next = yield* change(settingsFor(reader, projectName), reader);
+        const next = yield* change(storedSettingsFor(reader, projectName), reader);
         return { projectName, slice: docsSliceOf(next), value: next };
       }),
     );
@@ -113,6 +115,14 @@ export const detachDocs = Effect.fn("docs.detachDocs")(function* (
   return yield* changeSettings(state, selector, (settings, reader) =>
     Effect.gen(function* () {
       const decoded = yield* resolveRequest(yield* reader.catalog, request);
+      const { projectName } = settings;
+      if (docsFromProfiles(reader, projectName).some((entry) => sameDocsResource(entry, decoded)))
+        return yield* new DocsError({
+          code: "docs-attached-by-profile",
+          message: `An enabled profile attaches ${decoded.name} to project ${projectName}, so there is nothing to detach. Turn the profile off with tack profile disable.`,
+          details: { resource: decoded },
+          next: [["tack", "status", "--project", projectName]],
+        });
       const next: DocsProject = {
         ...settings,
         attachments: settings.attachments.filter((entry) => !sameDocsResource(entry, decoded)),
@@ -159,11 +169,26 @@ export const configureDocs = Effect.fn("docs.configureDocs")(function* (
           code: "docs-default-not-attached",
           message: "Attach the writing resource before selecting it as the default.",
           details: { resource },
+          next: docsFromProfiles(reader, settings.projectName).some((entry) =>
+            sameDocsResource(entry, resource),
+          )
+            ? [attachCommand(settings.projectName, (yield* reader.catalog).reference(resource))]
+            : [],
         });
       return { ...next, defaultWritingResource: resource };
     }),
   );
 });
+
+/** The command that stores an attachment, which a writing default needs. */
+const attachCommand = (projectName: string, reference: string) => [
+  "tack",
+  "docs",
+  "attach",
+  reference,
+  "--project",
+  projectName,
+];
 
 const mountState = {
   conflict: "conflict",
@@ -188,6 +213,7 @@ export const inspectDocs = Effect.fn("docs.inspectDocs")(function* (
   const { destination, defaultWritingResource } = settingsFor(reader, input.project.name);
   const corpus = yield* (yield* ReaderCorpus).loadProject(input);
   const mounts = yield* reader.mountStatus(input.project.name, docsMountRequests);
+  const fromProfiles = docsFromProfiles(reader, input.project.name);
   const docs: DocsList = {
     project: input.project,
     resources: input.resources,
@@ -204,6 +230,9 @@ export const inspectDocs = Effect.fn("docs.inspectDocs")(function* (
       ...(destination === undefined ? {} : { destination }),
       ...(defaultWritingResource === undefined ? {} : { defaultWritingResource }),
     },
+    ...(fromProfiles.length === 0
+      ? {}
+      : { fromProfiles: fromProfiles.map((resource) => ({ kind: "docs" as const, ...resource })) }),
     ...(setup === undefined ? {} : { setup }),
     complete: corpus.complete && setup === undefined,
   };
@@ -225,11 +254,27 @@ const mostConfigureHints = 3;
 
 /**
  * Explains an unresolved writing target with the exact command that fixes it: attaching a
- * resource, or choosing one of the attached resources as the default.
+ * resource, or choosing one of the resources the project attaches as the default. A resource only
+ * an enabled profile attaches cannot be the default until the project attaches it too.
  */
-const defaultUnset = (settings: DocsProject, catalog: DocsCatalogView) => {
+const defaultUnset = (
+  settings: DocsProject,
+  stored: ReadonlyArray<SourceResource>,
+  catalog: DocsCatalogView,
+) => {
   const project = settings.projectName;
-  const configure = settings.attachments.map((resource) => [
+  if (stored.length === 0 && settings.attachments.length > 0) {
+    const attach = settings.attachments.map((resource) =>
+      attachCommand(project, catalog.reference(resource)),
+    );
+    return new DocsError({
+      code: "docs-default-unset",
+      message: `Enabled profiles attach ${settings.attachments.length} docs resources to project ${project}, and no default writing resource is set. Pass --name to docs target, or attach one with ${attach.map((command) => command.join(" ")).join(" or ")} and set it as the default.`,
+      details: { projectName: project, candidates: settings.attachments },
+      next: attach.slice(0, mostConfigureHints),
+    });
+  }
+  const configure = stored.map((resource) => [
     "tack",
     "docs",
     "configure",
@@ -243,7 +288,7 @@ const defaultUnset = (settings: DocsProject, catalog: DocsCatalogView) => {
     message:
       configure.length === 0
         ? `Project ${project} has no attached docs resources. Attach one with tack docs attach <name> --project ${project}, then run ${mountDocs(project).join(" ")}.`
-        : `Project ${project} has ${configure.length} attached docs resources and no default writing resource. Choose one with ${configure.map((command) => command.join(" ")).join(" or ")}, or pass --name to docs target.`,
+        : `Project ${project} has ${settings.attachments.length} attached docs resources and no default writing resource. Choose one with ${configure.map((command) => command.join(" ")).join(" or ")}, or pass --name to docs target.`,
     details: { projectName: project, candidates: settings.attachments },
     next: configure.length === 0 ? [mountDocs(project)] : configure.slice(0, mostConfigureHints),
   });
@@ -268,7 +313,12 @@ export const resolveDocsTarget = Effect.fn("docs.resolveDocsTarget")(function* (
       ? (settings.defaultWritingResource ??
         (otherAttachments.length === 0 ? onlyAttachment : undefined))
       : yield* resolveRequest(catalog, selector.resource);
-  if (resource === undefined) return yield* defaultUnset(settings, catalog);
+  if (resource === undefined)
+    return yield* defaultUnset(
+      settings,
+      storedSettingsFor(reader, project.name).attachments,
+      catalog,
+    );
   if (isAttached(settings, resource) === false)
     return yield* new DocsError({
       code: "docs-resource-not-attached",

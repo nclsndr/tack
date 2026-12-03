@@ -4,7 +4,7 @@ import type {
   PartialCauseCode,
 } from "../../features/reconciliation/partial-cause.ts";
 import { collisionExcludeCommands } from "./collision-hints.ts";
-import { commandLine } from "./command-line.ts";
+import { commandLine, selectorFlags } from "./command-line.ts";
 import type { PublicDiagnosticSchema } from "./public-outcome.ts";
 
 /**
@@ -14,6 +14,8 @@ import type { PublicDiagnosticSchema } from "./public-outcome.ts";
 export const partialCauseRegistry: { readonly [K in PartialCauseCode]: string } = {
   "profile-inventory-unresolved":
     "The retained fixed inventory or complete target boundary is unresolved. Restore its sources or explicitly reapply; sync does not add new dependencies or defaults.",
+  "profile-layer-unresolved":
+    "An enabled profile cannot be fully resolved, so the members it lost are not selected.",
   "profile-delivery-incomplete":
     "The fixed inventory cannot be fully delivered by the enabled adapters. Supported members still reconcile; enable suitable adapters or explicitly reapply a compatible inventory.",
   "capability-blocked": "An adapter cannot deliver the required capability.",
@@ -70,15 +72,53 @@ const toJson = Schema.decodeUnknownSync(Schema.Json);
 
 /**
  * The public message of one cause. A selection collision also names the fix: one exclude command per
- * candidate, by registration ID because the diagnostic is a stable identifier, not a view.
+ * candidate, by registration ID because the diagnostic is a stable identifier, not a view. A profile
+ * layer names what does not resolve and the check of its source.
  */
-const messageOf = (cause: PartialCause): string =>
-  cause.code === "selection-collision"
-    ? `${partialCauseRegistry[cause.code]} Exclude all but one: ${collisionExcludeCommands(
-        cause.subject,
-        (address) => `${address.sourceRegistrationId}:${address.name}`,
-      ).join(" or ")}.`
-    : partialCauseRegistry[cause.code];
+const messageOf = (cause: PartialCause): string => {
+  if (cause.code === "selection-collision") {
+    const { layers = [] } = cause.subject;
+    const profiles = [
+      ...new Set(
+        layers.flatMap((layer) =>
+          layer.profiles.map(
+            ({ sourceRegistrationId, profileName }) => `${sourceRegistrationId}:${profileName}`,
+          ),
+        ),
+      ),
+    ];
+    return `${partialCauseRegistry[cause.code]} Exclude all but one: ${collisionExcludeCommands(
+      cause.subject,
+      (address) => `${address.sourceRegistrationId}:${address.name}`,
+    ).join(" or ")}.${
+      profiles.length === 0
+        ? ""
+        : layers.length === cause.subject.addresses.length
+          ? ` Enabled profiles bring them: ${profiles.join(", ")}. An include of the one you want settles it too.`
+          : ` Enabled profiles bring ${layers.length} of them: ${profiles.join(", ")}.`
+    }`;
+  }
+  if (cause.code === "profile-layer-unresolved") {
+    const { issues, namespace, profileName, reference, resolution, sourcePath } = cause.subject;
+    const why = issues.map(({ message }) => message).join(" ");
+    const off = commandLine(
+      "profile-disable",
+      reference ?? `${cause.subject.sourceRegistrationId}:${profileName}`,
+      ...selectorFlags(namespace),
+    );
+    const next =
+      sourcePath === undefined
+        ? `Turn the profile off with \`${off}\`.`
+        : `Check it with \`${commandLine("check", sourcePath)}\`, or turn the profile off with \`${off}\`.`;
+    if (resolution === "incomplete")
+      return `${partialCauseRegistry[cause.code]} Profile ${reference ?? profileName}: ${why} ${next}`;
+    const kept = issues.some(({ code }) => code === "profile-source-unhealthy")
+      ? ", except docs mounts of that source"
+      : "";
+    return `${why} ${next} It brings nothing meanwhile, and sync removes the links only it brought${kept}.`;
+  }
+  return partialCauseRegistry[cause.code];
+};
 
 /** One warning diagnostic for one partial cause, with its subject as details. */
 export const partialCauseDiagnostic = (

@@ -2,6 +2,7 @@ import { Effect } from "effect";
 import type { Choice } from "../../domain/choices/choice-schema.ts";
 import { argvLine } from "../../domain/hints/next-commands.ts";
 import type { LinkableKind } from "../../domain/resources/kinds.ts";
+import type { ResolvedProfileLayer } from "../../domain/choices/profile-layer.ts";
 import type { Catalog } from "../../domain/sources/catalog-schema.ts";
 import type { State } from "../../domain/state/state-schema.ts";
 import type { StateCheckpointWriter } from "../../services/state-store.ts";
@@ -23,10 +24,11 @@ export type UserExcludeCommand = (reference: string, kind: LinkableKind) => Read
 export const requireVisibleExcludes = Effect.fnUntraced(function* (
   catalog: Catalog,
   state: State,
+  layers: ReadonlyArray<ResolvedProfileLayer>,
   choices: ReadonlyArray<Choice>,
   userExclude: UserExcludeCommand,
 ) {
-  const [refused] = userLinkedExcludes(userLinksOf(state, catalog, false), choices);
+  const [refused] = userLinkedExcludes(userLinksOf(state, catalog, layers, false), choices);
   if (refused === undefined) return undefined;
   const { address, projectName } = refused;
   const command = userExclude(
@@ -50,10 +52,11 @@ export const pickChoice = Effect.fnUntraced(function* (
   writer: StateCheckpointWriter,
   catalog: Catalog,
   state: State,
+  layers: ReadonlyArray<ResolvedProfileLayer>,
   choice: Choice,
   userExclude: UserExcludeCommand,
 ) {
   yield* requireMutableChoice(catalog, choice.address);
-  yield* requireVisibleExcludes(catalog, state, [choice], userExclude);
+  yield* requireVisibleExcludes(catalog, state, layers, [choice], userExclude);
   return yield* setChoice(writer, choice);
 });

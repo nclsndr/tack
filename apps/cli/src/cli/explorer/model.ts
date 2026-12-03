@@ -3,8 +3,10 @@ import type { Namespace } from "../../domain/choices/choice-schema.ts";
 import type { ResourceAddress } from "../../domain/sources/catalog-schema.ts";
 import type { ExplorerActivity } from "./activity.ts";
 import type { DestinationMenu, DestinationOption, OpenableDestination } from "./destination.ts";
+import { profileLayerIdentity } from "../../domain/choices/profile-layer-schema.ts";
 import { stepDestination } from "./destination.ts";
 import { stageFolder, undoFolder } from "./folder.ts";
+import { openProfileMenu, stepProfileMenu, type ExplorerProfile } from "./profile-menu.ts";
 import {
   initialEditState,
   stageChange,
@@ -107,12 +109,16 @@ export type ExplorerStep =
   | { readonly _tag: "quit" }
   | { readonly _tag: "interrupt" };
 
-/** Creates a session with the first catalog entry selected; `fixedBy` makes the selection read-only. */
+/**
+ * Creates a session with the first catalog entry selected; `fixedBy` makes the selection read-only,
+ * and `profiles` are the ones it can turn on or off.
+ */
 export const initialExplorerState = (
   heading: string,
   entries: ReadonlyArray<ExplorerEntry>,
   namespace?: Namespace,
   fixedBy?: string,
+  profiles?: ReadonlyArray<ExplorerProfile>,
 ): ExplorerState => ({
   heading,
   entries,
@@ -121,7 +127,7 @@ export const initialExplorerState = (
   cursor: 0,
   preview: undefined,
   collapsed: new Set(),
-  ...(namespace === undefined ? {} : { edit: initialEditState(namespace, fixedBy) }),
+  ...(namespace === undefined ? {} : { edit: initialEditState(namespace, fixedBy, profiles) }),
 });
 
 /** The staged changes in a stable order, ready to preview or apply. */
@@ -289,6 +295,13 @@ const stepKey = (state: ExplorerState, key: ExplorerKey): ExplorerStep => {
   const destination = stepDestination(state, key);
   if (destination !== undefined) return destination;
   const edit = state.edit;
+  if (edit?.profileMenu !== undefined) {
+    const { profileMenu, ...closed } = edit;
+    // Review closes the menu first, so the plan shows in its place.
+    return key.input === "c"
+      ? stepKey({ ...state, edit: closed }, key)
+      : next({ ...state, edit: stepProfileMenu(edit, profileMenu, key) });
+  }
   if (edit?.review !== undefined) {
     const review = edit.review;
     const close = { ...state, edit: { ...edit, review: undefined, notice: undefined } };
@@ -412,6 +425,8 @@ const stepKey = (state: ExplorerState, key: ExplorerKey): ExplorerStep => {
         : entry === undefined
           ? next({ ...state, edit: { ...edit, notice: "Select a resource first." } })
           : next({ ...state, edit: undoChange(edit, entry.id, entry.editable, undo) });
+    if (key.input === "p" && edit.profiles !== undefined)
+      return next({ ...state, edit: openProfileMenu(edit) });
     if (key.input === "c") {
       const authoringDraft =
         edit.namespace._tag === "copy" ||
@@ -435,16 +450,29 @@ export const withReview = (
     ? state
     : { ...state, edit: { ...state.edit, review: { ...review, offset: 0 } } };
 
+/** What an apply leaves to show: the reloaded list, and the changes it did not save. */
+export type AppliedEntries = {
+  readonly entries: ReadonlyArray<ExplorerEntry> | undefined;
+  readonly profiles?: ReadonlyArray<ExplorerProfile>;
+  readonly fixedBy?: string;
+  readonly unsaved?: ReadonlyArray<PendingChange>;
+};
+
 /**
- * Replaces the entries after an apply with their persisted state and clears what was staged, so
- * the list shows the new choices.
+ * Replaces the entries after an apply with their persisted state and clears what was saved, so
+ * the list shows the new choices. A change that was not saved stays staged, unless it turns on a
+ * profile that is no longer declared.
  */
 export const withAppliedEntries = (
   state: ExplorerState,
-  entries: ReadonlyArray<ExplorerEntry> | undefined,
+  { entries, profiles, fixedBy, unsaved = [] }: AppliedEntries,
   review: Omit<ExplorerReview, "offset">,
 ): ExplorerState => {
   if (state.edit === undefined) return state;
+  const offered = new Set(profiles?.map(({ layer }) => profileLayerIdentity(layer)));
+  const stays = (change: PendingChange) =>
+    unsaved.includes(change) &&
+    (change.kind !== "layer" || offered.has(profileLayerIdentity(change.layer)));
   const reloaded = { ...state, entries: entries ?? state.entries };
   return {
     ...reloaded,
@@ -461,7 +489,12 @@ export const withAppliedEntries = (
             }
           : state.edit.namespace,
       // A failed reload keeps the list, so keep what is staged rather than hide it.
-      pending: entries === undefined ? state.edit.pending : new Map(),
+      pending:
+        entries === undefined
+          ? state.edit.pending
+          : new Map([...state.edit.pending].filter(([, change]) => stays(change))),
+      ...(fixedBy === undefined ? {} : { fixedBy }),
+      ...(profiles === undefined ? {} : { profiles }),
       review: { ...review, offset: 0 },
     },
   };

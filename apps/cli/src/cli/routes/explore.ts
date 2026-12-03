@@ -48,7 +48,7 @@ export const exploreSelection = Effect.fn("explore.exploreSelection")(function* 
     width: terminal.columns,
   });
   const edit = options.destination ?? (yield* containingProject(stateOptions, options.cwd));
-  const { report, entries, fixedBy } = yield* loadExplorer(stateOptions, plain, edit);
+  const { report, entries, fixedBy, profiles } = yield* loadExplorer(stateOptions, plain, edit);
   // Every screen names a resource by its shortest reference in the catalog it browses.
   const style = withReferences(plain, referencesOf(report));
   const heading = `Tack explorer  ${report.resources.length} resources · ${report.issues.length} issues`;
@@ -65,7 +65,7 @@ export const exploreSelection = Effect.fn("explore.exploreSelection")(function* 
       : makeExplorerEditor({ stateOptions, namespace: edit, style, cwd: options.cwd, context });
   const session = yield* runExplorer(
     {
-      ...initialExplorerState(heading, entries, edit, fixedBy),
+      ...initialExplorerState(heading, entries, edit, fixedBy, profiles),
       destinations: destinations.options,
       // Without a destination the window opens on the chooser; Esc keeps it read-only.
       ...(edit === undefined ? { destinationMenu: { phase: "choose", cursor: 0 } } : {}),

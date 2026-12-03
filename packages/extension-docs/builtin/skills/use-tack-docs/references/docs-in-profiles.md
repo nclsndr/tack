@@ -6,7 +6,7 @@ How docs take part in the profiles and portable bundles the `author-tack-profile
 
 Profile docs are the same attachments that `tack docs`, `docs search`, `docs serve` and `docs target` read. Docs attach to a project only:
 
-- `profile adopt --apply` writes project docs attachments beside the ordinary includes, and keeps the existing writing default. Adopting for the user alone refuses a profile that holds docs: choose a project.
+- While a project's profile is enabled, its docs members are attached beside the project's own attachments, which stay stored apart with the writing default. `docs detach` refuses a resource only a profile attaches with `docs-attached-by-profile`: disable the profile. It cannot be the writing default either: `docs attach` it first, or pass `--name` to `docs target`. `docs` lists such resources as attached by an enabled profile. A profile enabled for the user skips its docs.
 - `profile apply` for the user with docs in the profile leaves delivery incomplete: sync and status report `profile-delivery-incomplete` and doctor's profiles check fails.
 - A bundle's docs need a project target.
 

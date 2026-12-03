@@ -1,4 +1,5 @@
 import { type Namespace } from "../../domain/choices/choice-schema.ts";
+import { layersIn, type ResolvedProfileLayer } from "../../domain/choices/profile-layer.ts";
 import { profileApplicationFor } from "../../domain/profiles/profile-application.ts";
 import {
   resolveInitialSelection,
@@ -23,6 +24,7 @@ const namespaceText = (namespace: Namespace) =>
 const reasonText = (
   namespace: Namespace,
   reason: Extract<InitialSelectionDecision, { readonly _tag: "not-selected" }>["reason"],
+  namesTwin: boolean,
 ) =>
   reason === "exclude"
     ? "pick exclude"
@@ -33,14 +35,16 @@ const reasonText = (
       : reason === "project-incompatible"
         ? "metadata.tack.projects does not name this project"
         : reason === "superseded"
-          ? "another source's skill of this name is included"
+          ? namesTwin
+            ? "an enabled profile brings another source's skill of this name"
+            : "another source's skill of this name is included"
           : "an older pick without a source matches several skills";
 
 /**
  * The skill as the destination's catalog will hold it after the copy: activation, user activation
  * and project list from the upstream Tack metadata, the defaults of a skill without any.
  */
-const hypotheticalEntry = (
+export const hypotheticalEntry = (
   destination: ImportDestination,
   candidate: ImportCandidate,
 ): SkillCatalogEntry => {
@@ -73,12 +77,14 @@ const hypotheticalEntry = (
 export const computeReach = (input: {
   readonly state: State;
   readonly catalog: Pick<Catalog, "entries" | "quarantined"> & Partial<Pick<Catalog, "sources">>;
+  readonly layers: ReadonlyArray<ResolvedProfileLayer>;
   readonly destination: ImportDestination;
   readonly candidate: ImportCandidate;
+  /** The candidate's entry, which `catalog` and `layers` already count. */
+  readonly entry: SkillCatalogEntry;
 }): ImportReach => {
-  const { state, catalog, destination, candidate } = input;
-  const entry = hypotheticalEntry(destination, candidate);
-  const entries = catalogSelectableEntries({ entries: [...catalog.entries, entry] });
+  const { state, catalog, layers, destination, candidate, entry } = input;
+  const entries = catalogSelectableEntries(catalog);
   const choices = allChoices(state);
   const noAdapters = state.data.enabledAdapters.length === 0;
   const namespaces: ReadonlyArray<Namespace> = [
@@ -88,7 +94,12 @@ export const computeReach = (input: {
     { _tag: "user" },
   ];
   const decided = namespaces.map((namespace) => {
-    const selection = resolveInitialSelection({ choices, entries, namespace });
+    const selection = resolveInitialSelection({
+      choices,
+      entries,
+      layers: layersIn(layers, namespace),
+      namespace,
+    });
     const own = selection.decisions.find(
       (decision) =>
         decision.address.kind === "skill" &&
@@ -125,7 +136,14 @@ export const computeReach = (input: {
         : { receives: true, reason: undefined };
     if (own === undefined) return { receives: false, reason: "not selected" };
     if (own._tag === "not-selected")
-      return { receives: false, reason: reasonText(item.namespace, own.reason) };
+      return {
+        receives: false,
+        reason: reasonText(
+          item.namespace,
+          own.reason,
+          item.others.some((other) => other._tag === "selected" && other.reason === "profile"),
+        ),
+      };
     return noAdapters
       ? { receives: false, reason: "no agent adapter is enabled" }
       : { receives: true, reason: undefined };

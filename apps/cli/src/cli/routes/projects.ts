@@ -1,6 +1,10 @@
 import { Effect, Schema } from "effect";
 import { readInvocationSnapshot } from "../../features/snapshot/command-snapshot.ts";
-import { runProjectRefreshCommand } from "../../features/refresh/project-refresh.ts";
+import { partialCauseDiagnostic } from "../envelope/partial-causes.ts";
+import {
+  refreshLayerCauses,
+  runProjectRefreshCommand,
+} from "../../features/refresh/project-refresh.ts";
 import { removeProject } from "../../features/removal/project-removal.ts";
 import { addProject, type ProjectAddition } from "../../features/registration/project-add.ts";
 import { ProjectRegistrationPlanSchema } from "../../features/projects/project.ts";
@@ -112,19 +116,26 @@ export const projectCommands = [
         ...(invocation.cwd === undefined ? {} : { cwd: invocation.cwd }),
         selector: invocation.selector,
       }).pipe(
-        Effect.map((execution) =>
-          removalOutcome(
-            execution,
-            { planned: execution.plan.removals, applied: execution.applied?.removals },
-            (execution.applied ?? execution.plan).mounts.some((mounts) => mounts.complete === false)
-              ? [
-                  {
-                    code: "project-refresh-docs-partial",
-                    message:
-                      "Docs sync retains conflicts or unavailable resources. Run sync --no-adapters to inspect and repair.",
-                  },
-                ]
-              : [],
+        Effect.flatMap((execution) =>
+          Effect.map(refreshLayerCauses(stateOptions, execution.plan), (layerCauses) =>
+            removalOutcome(
+              execution,
+              { planned: execution.plan.removals, applied: execution.applied?.removals },
+              [
+                ...layerCauses.map(partialCauseDiagnostic),
+                ...((execution.applied ?? execution.plan).mounts.some(
+                  (mounts) => mounts.complete === false,
+                )
+                  ? [
+                      {
+                        code: "project-refresh-docs-partial",
+                        message:
+                          "Docs sync retains conflicts or unavailable resources. Run sync --no-adapters to inspect and repair.",
+                      },
+                    ]
+                  : []),
+              ],
+            ),
           ),
         ),
       ),

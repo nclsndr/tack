@@ -13,7 +13,11 @@ export type HostError = { readonly _tag: string; readonly message: string };
 export type StateHandle = object;
 
 /** One project as docs reads it: its slot view, and whether it is active or being removed. */
-export type DocsProjectView = SlotProject<"docs"> & { readonly active: boolean };
+export type DocsProjectView = SlotProject<"docs"> & {
+  readonly active: boolean;
+  /** The enabled profiles of the project that do not fully resolve, with the command that says why. */
+  readonly unresolvedProfiles: ReadonlyArray<{ readonly name: string; readonly check: string }>;
+};
 
 /** A docs mount the core recorded: its project, root, resource, destination and source folder. */
 export type RecordedMount = {

@@ -1,5 +1,6 @@
 import { Schema } from "effect";
-import { ChoiceSchema } from "../choices/choice-schema.ts";
+import { ChoiceSchema, NamespaceSchema } from "../choices/choice-schema.ts";
+import { ProfileLayerSchema } from "../choices/profile-layer-schema.ts";
 import { ProjectNameSchema } from "../projects/project-schema.ts";
 import { DocsResourceReferenceSchema } from "../docs/docs-schema.ts";
 import type { StateProject } from "../state/state-schema.ts";
@@ -18,6 +19,15 @@ export const DroppedDocsAttachmentSchema = Schema.Struct({
   ...DocsResourceReferenceSchema.fields,
   writingDefault: Schema.optionalKey(Schema.Literal(true)),
 });
+
+/** A profile layer that the removal deletes, with the namespace that held it. */
+export const DroppedProfileLayerSchema = Schema.Struct({
+  namespace: NamespaceSchema,
+  ...ProfileLayerSchema.fields,
+});
+
+/** A profile layer that a removal deletes. */
+export type DroppedProfileLayer = typeof DroppedProfileLayerSchema.Type;
 
 /** A pick that a removal deletes. */
 export type DroppedPick = typeof DroppedPickSchema.Type;
