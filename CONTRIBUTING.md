@@ -48,7 +48,7 @@ prefix. The script is for maintainers and is not part of the package.
 
 `bun run check` runs the format check, lint, type check and every test suite. CI runs these gates
 on each pull request, together with dead-code detection, the website build, the coverage budget and
-runtime and package gates. It skips the release, runtime and package gates when a pull request
+runtime and package gates. It skips the runtime and package gates when a pull request
 changes only `evals/` or `apps/website/`. It does not run on `main` after a merge; run it there from
 the Actions tab when needed. CI is the source of truth. Narrower commands:
 
@@ -58,9 +58,8 @@ the Actions tab when needed. CI is the source of truth. Narrower commands:
 | `bun run lint`                 | Runs `oxlint` with type-aware rules. `bun run lint:fix` applies the safe fixes.           |
 | `bun run typecheck`            | Type-checks every workspace and the evals.                                                |
 | `bun run deadcode`             | Runs `knip`: unused files, exports, types and dependencies. CI runs it; `check` does not. |
-| `bun run test:unit`            | Runs the Vitest suites, except the release system tests.                                  |
+| `bun run test:unit`            | Runs the Vitest suites.                                                                   |
 | `bun --bun vitest run FILE...` | Runs the named test files.                                                                |
-| `bun run test:release`         | Runs the release system tests.                                                            |
 | `bun run test:eval`            | Runs the eval container script tests with `bun test`.                                     |
 | `bun run test:coverage`        | Runs the unit suites with coverage and enforces the coverage budget.                      |
 | `bun run website:build`        | Builds the website. CI runs it; `bun run website:dev` serves it locally.                  |

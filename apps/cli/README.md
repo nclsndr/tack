@@ -14,7 +14,7 @@ tests Tack itself a throwaway home and state directory, as [CONTRIBUTING.md](../
 shows, so it never touches your real `~/.tack` or agent folders.
 
 ```sh
-bun run --cwd apps/cli build       # dist/main.js, dist/worker.js and dist/builtins
+bun run --cwd apps/cli build       # dist/main.js and dist/builtins
 bun run --cwd apps/cli typecheck
 bun --bun vitest run apps/cli      # this package's tests
 ```

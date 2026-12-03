@@ -17,24 +17,18 @@ const runtimeFlags = {
 } as const satisfies Record<WorkerRuntime, ReadonlyArray<string>>;
 
 /**
- * How the supervisor starts a worker with `process.execPath`. A compiled release starts its worker
- * sidecar as Bun. Any other Tack re-runs its own entry point behind the hidden worker argument, so
- * nothing ships beside it. A caller may name a worker file instead, which tests use for fakes.
+ * The arguments the supervisor starts a worker with, behind `process.execPath`: Tack's own entry
+ * point and the hidden worker argument, so nothing ships beside it. A caller may name a worker file
+ * instead, which tests use for fakes.
  */
 export const workerInvocation = (
   options: Omit<RunHost, "interruptSignals"> & {
     readonly runtime: WorkerRuntime;
     readonly workerPath?: string;
   },
-): { readonly args: ReadonlyArray<string>; readonly environment: Record<string, string> } =>
-  options.compiled === true
-    ? { args: ["--no-env-file", options.sidecar], environment: { BUN_BE_BUN: "1" } }
-    : {
-        args: [
-          ...runtimeFlags[options.runtime],
-          ...(options.workerPath === undefined
-            ? [options.entryPoint, options.workerArgument]
-            : [options.workerPath]),
-        ],
-        environment: {},
-      };
+): ReadonlyArray<string> => [
+  ...runtimeFlags[options.runtime],
+  ...(options.workerPath === undefined
+    ? [options.entryPoint, options.workerArgument]
+    : [options.workerPath]),
+];

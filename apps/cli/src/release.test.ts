@@ -1,39 +1,22 @@
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
 import {
+  builtInSource,
   cliEntryPoint,
   entryPointOf,
   installKind,
   installKindOf,
   payloadPackage,
   payloadPackageOf,
-  releaseSidecar,
-  resolveBuiltIns,
   resolveExtensionBuiltIns,
-  resolveSidecar,
   unsupportedManager,
   unsupportedManagerOf,
 } from "./release.ts";
 
-it("resolves sidecars beside the real executable, including through a link", () => {
-  expect(
-    resolveSidecar("/$bunfs/root/main.js", "/tmp/share/tack/releases/one/bin/tack", "worker.js"),
-  ).toBe("/tmp/share/tack/releases/one/worker.js");
-});
-
-it("uses a compiled release's own built-ins and a checkout's beside its modules", () => {
-  expect(resolveBuiltIns("/$bunfs/root/main.js", "/tmp/release/bin/tack")).toBe(
-    "/tmp/release/builtins",
-  );
-  expect(resolveBuiltIns("file:///checkout/apps/cli/src/release.ts", "/bun")).toBe(
-    "/checkout/apps/cli/src/builtins",
-  );
-});
-
 it("finds an extension's built-ins beside the core's, or in its own package of a checkout", () => {
-  expect(resolveExtensionBuiltIns("/$bunfs/root/main.js", "/tmp/release/builtins", "docs")).toBe(
-    "/tmp/release/builtins/extensions/docs",
-  );
+  expect(
+    resolveExtensionBuiltIns("file:///package/dist/chunk-A1B2.js", "/copies/0.1.0", "docs"),
+  ).toBe("/copies/0.1.0/extensions/docs");
   expect(
     resolveExtensionBuiltIns(
       "file:///checkout/apps/cli/src/release.ts",
@@ -85,7 +68,7 @@ it("tells a pnpm or Volta global install, where Tack cannot add a package beside
   expect(unsupportedManager()).toBeUndefined();
 });
 
-it("finds a payload package beside a package run, and in every checkout or release", () => {
+it("finds a payload package beside a package run, and in every checkout", () => {
   const versions: Record<string, string> = { "@tackup/docs": "0.4.0" };
   const installed = (name: string) => versions[name];
   expect(payloadPackageOf(true, "@tackup/docs", installed)).toEqual({
@@ -97,8 +80,8 @@ it("finds a payload package beside a package run, and in every checkout or relea
   expect(payloadPackage("@tackup/docs")).toEqual({ _tag: "included" });
 });
 
-it("a source run finds sidecars beside its modules", () => {
-  expect(releaseSidecar("worker.js")).toBe(fileURLToPath(new URL("worker.js", import.meta.url)));
+it("a checkout's built-ins are beside this module", () => {
+  expect(builtInSource.canonicalPath).toBe(fileURLToPath(new URL("builtins", import.meta.url)));
 });
 
 it("a worker re-runs main.ts beside this module in a source run, and the bundle's entry otherwise", () => {

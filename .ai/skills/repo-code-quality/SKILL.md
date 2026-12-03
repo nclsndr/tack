@@ -260,7 +260,7 @@ Scope:
 
 ## Testing
 
-Place tests beside or near the source they cover, with names that state the observable behavior. Run them with `bun run test:unit`; measure coverage with `bun run test:coverage` when the change adds meaningful branching or a new package boundary. It runs the same tests as CI's shards, in one process, and enforces the same gate. Add `--coverage.reporter=html` to see which lines are uncovered. Do not pass `--coverage` to `bun run test`: the flag only reaches its last command, the release system tests.
+Place tests beside or near the source they cover, with names that state the observable behavior. Run them with `bun run test:unit`; measure coverage with `bun run test:coverage` when the change adds meaningful branching or a new package boundary. It runs the same tests as CI's shards, in one process, and enforces the same gate. Add `--coverage.reporter=html` to see which lines are uncovered. Do not pass `--coverage` to `bun run test`: the flag only reaches its last command, the eval container tests.
 
 **Coverage must stay very close to 100%.** New code ships with tests in the same change. A drop in coverage is treated like a failing test.
 
@@ -286,7 +286,7 @@ Shared test code lives in two places, and nowhere else:
 
 - `apps/cli/test/support/` holds the CLI's shared support modules. Extend the module that owns a helper instead of copying it into a test file. Tests in `src` and `test` import the kit through the `#test/*` alias of `apps/cli/package.json` (`#test/support/live-test-layer.ts`), never a relative `../../test/` path, and production code never imports it. Each module owns one job:
   - Suite setup in `setup/`, which Vitest runs before any test: `build-cli.ts` builds `apps/cli/dist` once, and `git-isolation.ts` drops inherited `GIT_*` variables and decides where fixture Git may push, add a remote or clone.
-  - Paths: `paths.ts` (`repositoryRoot`, `sourceEntrypoint`, `builtEntrypoint`, `unpinnedBunReason`).
+  - Paths: `paths.ts` (`repositoryRoot`, `sourceEntrypoint`, `builtEntrypoint`).
   - Running the CLI: `tack-process.ts` spawns an isolated Tack process (`runTack`, `runTackSync`, `tackProcess`, `tackEnvironment`); `host-runner.ts` runs it in process (`runHost`, `runTackInProcess`).
   - Any other process: `process.ts` (`runProcess`, `expectProcessSuccess`).
   - The public envelope: `envelope.ts` (`decodeEnvelope`, and `expectSuccess` and `expectPartial`, which assert the exit status, an empty stderr and the classification of any run, spawned or in process, and return its envelope).

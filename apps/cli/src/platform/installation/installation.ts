@@ -1,7 +1,6 @@
 import { Effect, Layer } from "effect";
 import {
   builtInsRoot,
-  compiledRelease,
   installKind,
   linkedBuiltIns,
   packageRun,
@@ -37,8 +36,7 @@ export const InstallationLive = Layer.succeed(Installation, {
   /* v8 ignore stop -- @preserve */
   crashPoint: (step) =>
     Effect.sync(() => {
-      // A compiled release ignores the crash hook; only source runs under test set it.
-      if (compiledRelease === false && process.env[crashAtVariable] === step)
-        process.kill(process.pid, "SIGKILL");
+      // Only tests set the crash hook.
+      if (process.env[crashAtVariable] === step) process.kill(process.pid, "SIGKILL");
     }),
 });

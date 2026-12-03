@@ -22,9 +22,6 @@ import { installScriptApi, scriptApiUrl } from "./script-api-hooks.ts";
 // A script imports the Tack that runs it under the published name; nothing is installed.
 installScriptApi(publishedPackageName, scriptApiUrl);
 
-// The executable needs this switch to start the sidecar as Bun. Scripts and their shells do not.
-delete process.env["BUN_BE_BUN"];
-
 const input = createReadStream("", { fd: 3, autoClose: true });
 const output = createWriteStream("", { fd: 4, autoClose: true });
 const decoder = new FrameDecoder();

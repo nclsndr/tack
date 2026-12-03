@@ -2,7 +2,6 @@ import { Clock, Effect, FileSystem, Layer, Path, Stream } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { lstatSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { compiledRelease } from "../../release.ts";
 import {
   ImportFetchError,
   ImportRemote,
@@ -174,7 +173,7 @@ export const makeImportRemote = (
     readonly environment?: Readonly<Record<string, string | undefined>>;
     /**
      * A directory of local bare repositories, `<root>/<fixturePath>.git`, that replaces every
-     * target's URL. Source runs of tests only: a compiled release never passes it.
+     * target's URL. Only tests pass it.
      */
     readonly fixtureRoot?: string;
     /** The protocols git may ever use. Tests widen it; the default is production's. */
@@ -570,8 +569,7 @@ export const makeImportRemote = (
 
 /**
  * Environment variable that points the fetch boundary at a directory of local bare repositories,
- * laid out as `<root>/<owner>/<repo>.git`. It exists only for source runs in tests and is ignored
- * by a compiled release, so the product transport allowlist is never widened.
+ * laid out as `<root>/<owner>/<repo>.git`. Only tests set it.
  */
 export const fixtureRemotesVariable = "TACK_IMPORT_FIXTURE_REMOTES";
 
@@ -582,7 +580,7 @@ export const ImportRemoteLive = Layer.effect(
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
     const fileSystem = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    const fixtureRoot = compiledRelease ? undefined : process.env[fixtureRemotesVariable];
+    const fixtureRoot = process.env[fixtureRemotesVariable];
     return ImportRemote.of(
       makeImportRemote(spawner, fileSystem, path, {
         ...(fixtureRoot === undefined || fixtureRoot.length === 0 ? {} : { fixtureRoot }),

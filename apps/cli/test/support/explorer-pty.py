@@ -1,4 +1,4 @@
-"""Drive the compiled explorer through a real Unix PTY and report terminal facts."""
+"""Drive the explorer through a real Unix PTY and report terminal facts."""
 
 import errno
 import fcntl
@@ -12,7 +12,7 @@ import termios
 import time
 
 
-binary, cwd, mode = sys.argv[1:]
+cwd, mode, *command = sys.argv[1:]
 master, slave = os.openpty()
 fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 24, 100, 0, 0))
 original = termios.tcgetattr(slave)
@@ -25,7 +25,7 @@ for name in (
     environment.pop(name, None)
 environment.update(TERM="xterm", NO_COLOR="1")
 child = subprocess.Popen(
-    [binary, "explore", "--user"],
+    [*command, "explore", "--user"],
     cwd=cwd,
     env=environment,
     stdin=slave,

@@ -16,7 +16,7 @@ changes ──┬── static ─────────┐
 | `changes`  | The branch-name check, then `scripts/ci-scope.ts`, which sets the `suite` and `gates` outputs                       | Always                                                             |
 | `static`   | `format:check`, then `lint`, `typecheck`, `deadcode`, `website:build` and `test:eval`, or only `test:repo`           | Always. Only `format:check` and `test:repo` when `suite` is false  |
 | `test`     | `test:unit` with coverage, split into 4 shards. Each shard uploads a coverage blob                                  | When `suite` is not false                                          |
-| `gates`    | The release test, then the runtime gates (Node, Bun) and the package gates (Node 24, Bun, Node 22.13) on one runner | When `gates` is not false                                          |
+| `gates`    | The runtime gates (Node, Bun), then the package gates (Node 24, Bun, Node 22.13) on one runner                      | When `gates` is not false                                          |
 | `coverage` | Fails if another job failed or was cancelled, then merges the shard blobs and checks the uncovered budget           | Always, unless the run was cancelled. Skips the merge without `suite` |
 
 `changes` takes about 6 seconds and needs no `bun install`. The other jobs wait for it so that they

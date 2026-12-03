@@ -1,8 +1,7 @@
 import { spawn, type ChildProcess } from "node:child_process";
-import { realpathSync } from "node:fs";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { ReaderEngineRpcs, ReaderEngineStartError, type ReviewSaved } from "@tackup/definitions";
 import { Deferred, Effect, Queue, Stream } from "effect";
 import { RpcClient } from "effect/rpc";
@@ -11,17 +10,13 @@ import { readerProcesses } from "./host.ts";
 import { readerEntry } from "./reader-files.ts";
 import type { ReaderProjectInput } from "./types.ts";
 
-const compiledRelease = import.meta.url.includes("$bunfs");
-
 /**
  * The engine the reader starts, as a script the running JavaScript runtime executes, and how long
  * it may take to build and serve the project, in milliseconds. Tests replace both, to start a
  * scripted engine that serves the same contract.
  */
 export const readerEngine = {
-  entry: compiledRelease
-    ? join(dirname(dirname(realpathSync(process.execPath))), "packages/reader/src/engine.ts")
-    : readerEntry("engine"),
+  entry: readerEntry("engine"),
   deadline: 60_000,
 };
 
@@ -121,7 +116,6 @@ const engineProcess = (
       try: () => {
         const child = spawn(process.execPath, [readerEngine.entry], {
           cwd: options.input.project.root,
-          env: compiledRelease ? { ...process.env, BUN_BE_BUN: "1" } : process.env,
           stdio: ["ignore", "pipe", "pipe", "ipc"],
           serialization: "json",
         });

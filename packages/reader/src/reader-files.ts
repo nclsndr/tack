@@ -10,10 +10,7 @@ declare const __TACK_READER_ENTRY_EXTENSION__: string | undefined;
 // oxlint-disable-next-line eslint/no-underscore-dangle -- The package build injects this constant by its reserved name.
 declare const __TACK_READER_PACKAGE__: string | undefined;
 
-/**
- * The reader's directory: beside the package's bundle, or beside its sources in any other run. It is
- * resolved on first use, because a compiled release cannot resolve the reader package at all.
- */
+/** The reader's directory: beside the package's bundle, or beside its sources in any other run. */
 const base = () =>
   typeof __TACK_READER_DIR__ === "string"
     ? new URL(__TACK_READER_DIR__, import.meta.url)

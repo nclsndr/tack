@@ -1,8 +1,8 @@
 import { spawnSync } from "node:child_process";
 
 /*
- * What the release build and the package build agree on: the commit they stamp, the files they
- * leave behind and the workspaces whose dependencies they ship.
+ * The rules of the package build: the commit it stamps, the files it leaves behind and the
+ * workspaces whose dependencies it ships.
  */
 
 /** The workspaces whose code ships. The package pins their npm dependencies in this order. */

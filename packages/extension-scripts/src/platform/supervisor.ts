@@ -1,5 +1,4 @@
 import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
 import { StringDecoder } from "node:string_decoder";
 import { Duplex } from "node:stream";
 import { Schema } from "effect";
@@ -174,22 +173,11 @@ export const superviseWorker = async (options: {
         termination: { reason: "user-interruption", forced: false },
       },
     };
-  const worker = workerInvocation({
+  const workerArguments = workerInvocation({
     ...options.host,
     runtime: currentRuntime(),
     ...(options.workerPath === undefined ? {} : { workerPath: options.workerPath }),
   });
-  // Coverage skip: only a compiled release, which tests run as a subprocess, has a worker sidecar.
-  /* v8 ignore next -- @preserve */
-  if (options.host.compiled && !existsSync(options.host.sidecar))
-    return {
-      result: {
-        runId: options.runId,
-        outcome: runFailure("worker", "worker_spawn_failed", "The worker could not start."),
-        ...logs.snapshot(),
-        finalization: "not-started",
-      },
-    };
   return new Promise((resolve) => {
     let lastStage = "worker";
     let state: WorkerState = "starting";
@@ -330,10 +318,10 @@ export const superviseWorker = async (options: {
     };
     /* v8 ignore stop -- @preserve */
     try {
-      child = spawn(process.execPath, [...worker.args], {
+      child = spawn(process.execPath, [...workerArguments], {
         cwd: options.cwd,
         detached: true,
-        env: { ...minimalWorkerEnvironment(environment), ...worker.environment },
+        env: minimalWorkerEnvironment(environment),
         stdio: ["ignore", "pipe", "pipe", "pipe", "pipe"],
       });
     } catch {

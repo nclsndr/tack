@@ -4,15 +4,15 @@ import { mkdtempSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSy
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { repositoryRoot as repository, unpinnedBunReason } from "#test/support/paths.ts";
+import { repositoryRoot } from "#test/support/paths.ts";
 import { runTackSync, tackEnvironment } from "#test/support/tack-process.ts";
 
 // Python's standard pty/termios modules work on macOS and Linux CI. A real slave TTY lets us
-// inspect ICANON/ECHO while the compiled binary is running and after it exits, without a native
+// inspect ICANON/ECHO while the npm package's CLI is running and after it exits, without a native
 // Node addon or a package that ships platform-specific binaries.
 const root = realpathSync(mkdtempSync(join(tmpdir(), "tack-explorer-pty-")));
-const release = join(root, "release");
-const binary = join(release, "bin", "tack");
+const packages = join(root, "packages");
+const entrypoint = join(packages, "cli", "dist", "main.js");
 const home = join(root, "home");
 const state = join(root, "state");
 const source = join(root, "source");
@@ -21,7 +21,7 @@ const environment = tackEnvironment({ home, state }, { TERM: "xterm" });
 
 const command = (...args: string[]) => {
   const ran = runTackSync(["--json", ...args], {
-    binary,
+    entrypoint,
     cwd: root,
     home,
     state,
@@ -32,7 +32,6 @@ const command = (...args: string[]) => {
 };
 
 beforeAll(() => {
-  if (unpinnedBunReason !== undefined) return;
   mkdirSync(home);
   mkdirSync(skill, { recursive: true });
   writeFileSync(join(source, "tack.yaml"), "version: 1\nname: source\nskills:\n  - path: skills\n");
@@ -40,10 +39,9 @@ beforeAll(() => {
     join(skill, "SKILL.md"),
     skillText("pty-fixture-skill", { description: "A fixed PTY fixture.", body: "# Fixture\n" }),
   );
-  const built = spawnSync(process.execPath, ["scripts/build-release.ts", release], {
-    cwd: repository,
-    // The release gate runs `check` in an exported copy with no .git, so the build cannot ask git.
-    env: { ...environment, TACK_BUILD_COMMIT: "abcdef0" },
+  const built = spawnSync(process.execPath, ["scripts/build-package.ts", packages], {
+    cwd: repositoryRoot,
+    env: environment,
     encoding: "utf8",
     timeout: 90_000,
   });
@@ -63,7 +61,13 @@ afterAll(() => rmSync(root, { recursive: true, force: true }));
 const drive = (mode: "normal" | "interrupt") => {
   const result = spawnSync(
     "python3",
-    [join(import.meta.dirname, "support", "explorer-pty.py"), binary, root, mode],
+    [
+      join(import.meta.dirname, "support", "explorer-pty.py"),
+      root,
+      mode,
+      process.execPath,
+      entrypoint,
+    ],
     { cwd: root, env: environment, encoding: "utf8", timeout: 45_000 },
   );
   expect(result.status, result.stdout + result.stderr).toBe(0);
@@ -89,8 +93,7 @@ const drive = (mode: "normal" | "interrupt") => {
   };
 };
 
-it("uses raw mode and the alternate screen, then restores both on normal exit", (context) => {
-  if (unpinnedBunReason !== undefined) context.skip(unpinnedBunReason);
+it("uses raw mode and the alternate screen, then restores both on normal exit", () => {
   const facts = drive("normal");
   expect(facts.exitCode).toBe(0);
   expect(facts.raw).toBe(true);
@@ -104,8 +107,7 @@ it("uses raw mode and the alternate screen, then restores both on normal exit", 
   );
 }, 50_000);
 
-it("restores the terminal and leaves state untouched on Ctrl-C mid-review", (context) => {
-  if (unpinnedBunReason !== undefined) context.skip(unpinnedBunReason);
+it("restores the terminal and leaves state untouched on Ctrl-C mid-review", () => {
   const before = readFileSync(join(state, "state.json"));
   const facts = drive("interrupt");
   expect([0, 130]).toContain(facts.exitCode);

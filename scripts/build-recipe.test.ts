@@ -37,7 +37,7 @@ describe("buildCommit", () => {
       expect(() => buildCommit(checkout, 7, { TACK_BUILD_COMMIT: stamp })).toThrow(refusal);
   });
 
-  // The release gate runs this suite in an export with no `.git`, so the history is built here.
+  // An exported checkout has no `.git`, so the history is built here.
   it("abbreviates HEAD to the requested length without an override", () => {
     const repository = temporaryRoot();
     const git = (...args: ReadonlyArray<string>) =>

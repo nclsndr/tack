@@ -280,7 +280,7 @@ it.layer(LiveTestLayer)("import remote over real git", (remoteIt) => {
         environments.push(command.options.env?.["GIT_ALLOW_PROTOCOL"]);
         return spawner.spawn(command);
       });
-      // No fixture root and no widened ceiling: what a compiled release runs with.
+      // No fixture root and no widened ceiling: what an installed Tack runs with.
       const release = makeImportRemote(recording, fileSystem, path, {});
       const greedy = {
         ...target,
