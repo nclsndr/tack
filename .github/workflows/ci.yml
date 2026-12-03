@@ -163,8 +163,9 @@ jobs:
         run: bun scripts/gate-package.ts bun "$(command -v bun)"
       - uses: actions/setup-node@v4
         with:
-          node-version: "22.13.0"
-      - name: package gate (node-22.13)
+          node-version: "22"
+          check-latest: true
+      - name: package gate (newest node-22)
         env:
           GATE_ROOT: ${{ runner.temp }}
         run: bun scripts/gate-package.ts node "$(command -v node)"

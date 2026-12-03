@@ -20,6 +20,7 @@ import {
   lockedVersion,
   shippedWorkspaces,
 } from "./build-recipe.ts";
+import { nodeFloor, packageManifest, packageVersion } from "./package-manifest.ts";
 import { extensionIds } from "../packages/definitions/src/extension/ids.ts";
 import { publishedPackageName as packageName } from "../packages/definitions/src/shared/published-name.ts";
 import { scriptApiDeclarations } from "../apps/cli/src/domain/execution/script-api-declarations.ts";
@@ -79,7 +80,12 @@ const readManifest = (path: string): Manifest => {
 const git = (args: ReadonlyArray<string>) =>
   spawnSync("git", args, { cwd: checkout, encoding: "utf8" }).stdout.trim();
 
-const version = readManifest(join(checkout, "package.json")).version ?? "0.0.0";
+const rootManifest = join(checkout, "package.json");
+/** The version both packages carry, which an Experimental build takes from its environment. */
+const version = packageVersion(
+  readManifest(rootManifest).version ?? "0.0.0",
+  process.env["TACK_PACKAGE_VERSION"],
+);
 const commit = buildCommit(checkout);
 const ahead = Number.parseInt(git(["rev-list", "--count", "origin/main..HEAD"]) || "0", 10);
 
@@ -155,11 +161,23 @@ const externalPackages = (inlined: ReadonlyArray<string>): Plugin => ({
   },
 });
 
+/** Gives the CLI's bundle this build's version: it reads its own from the root manifest. */
+const stampVersion: Plugin = {
+  name: "tack-stamp-version",
+  setup: (pluginBuild) => {
+    pluginBuild.onLoad({ filter: /[\\/]package\.json$/ }, ({ path }) =>
+      path === rootManifest
+        ? { contents: JSON.stringify({ ...readManifest(path), version }), loader: "json" }
+        : undefined,
+    );
+  },
+};
+
 const shared = {
   bundle: true,
   platform: "node",
   format: "esm",
-  target: "node22.12",
+  target: `node${nodeFloor}`,
   logLevel: "warning",
   metafile: true,
   absWorkingDir: checkout,
@@ -184,6 +202,7 @@ const cliBuilds = [
     ...shared,
     // Code splitting keeps each extension's modules in chunks beside `main.js` that load on first use.
     entryPoints: { main: join(checkout, "apps/cli/src/main.ts") },
+    plugins: [stampVersion],
     outdir: cliDist,
     splitting: true,
     // An inlined CommonJS package requires Node's built-in modules, which an ES module has no way to.
@@ -297,34 +316,28 @@ const docsDependencies = pinned(
   ).filter((name) => name.startsWith("@tackup/") === false && docsInlined.includes(name) === false),
 );
 
-/** Writes one package's manifest and license. */
-const writePackage = (directory: string, manifest: Readonly<Record<string, unknown>>) => {
+/** Writes one package's manifest, its README on npm and its license. */
+const writePackage = (
+  directory: string,
+  readme: string,
+  manifest: Readonly<Record<string, unknown>>,
+) => {
   mkdirSync(directory, { recursive: true });
   cpSync(join(checkout, "LICENSE"), join(directory, "LICENSE"));
+  cpSync(join(checkout, readme), join(directory, "README.md"));
   writeFileSync(
     join(directory, "package.json"),
-    `${JSON.stringify(
-      {
-        ...manifest,
-        version,
-        license: "MIT",
-        type: "module",
-        files: ["dist"],
-        engines: { node: ">=22.12" },
-      },
-      null,
-      2,
-    )}\n`,
+    `${JSON.stringify(packageManifest(manifest, version), null, 2)}\n`,
   );
 };
-writePackage(cli, {
+writePackage(cli, "apps/cli/npm-readme.md", {
   name: packageName,
   // The CLI workspace's description: the one sentence that says what Tack is, everywhere.
   description: readManifest(join(checkout, "apps/cli/package.json")).description,
   bin: { tack: "dist/main.js" },
   exports: { ".": { types: "./dist/script.d.ts", default: "./dist/script.js" } },
 });
-writePackage(docs, {
+writePackage(docs, "packages/reader/npm-readme.md", {
   name: docsPackageName,
   description: `The docs reader that tack docs serve starts. Install it beside ${packageName}, at the same version.`,
   exports: {

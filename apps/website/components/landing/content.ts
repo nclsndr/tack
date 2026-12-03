@@ -185,7 +185,7 @@ export const getStarted = {
     "tack project add app",
     "tack project add app --apply",
   ],
-  note: "Requires Node 22.12 or later, or Bun. Your files are not moved or copied.",
+  note: "Requires Node 22.23 or later, or Bun. Your files are not moved or copied.",
   teammate:
     "Joining a repository that already uses Tack? Its `AGENTS.md` tells your agent what to run.",
 } as const;

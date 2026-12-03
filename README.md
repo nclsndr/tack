@@ -64,7 +64,7 @@ the `skills` CLI, APM and dotagents, and says when another one fits better.
 npm install --global @tackup/cli
 ```
 
-Tack runs on macOS and Linux, with Node 22.12 or later or with Bun. The docs reader installs apart,
+Tack runs on macOS and Linux, with Node 22.23 or later or with Bun. The docs reader installs apart,
 as `@tackup/docs`; `tack extension enable docs` names its install command. Then follow
 [Get started](https://tackup.dev/docs/getting-started) to register your setup and link it into a
 project, step by step or with one prompt to your coding agent.
