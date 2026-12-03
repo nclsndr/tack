@@ -80,7 +80,7 @@ const git = (args: ReadonlyArray<string>) =>
   spawnSync("git", args, { cwd: checkout, encoding: "utf8" }).stdout.trim();
 
 const version = readManifest(join(checkout, "package.json")).version ?? "0.0.0";
-const commit = buildCommit(checkout, 12);
+const commit = buildCommit(checkout);
 const ahead = Number.parseInt(git(["rev-list", "--count", "origin/main..HEAD"]) || "0", 10);
 
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- `bun.lock` is Bun's own JSONC format; `lockedVersion` checks each entry it reads.

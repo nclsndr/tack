@@ -322,7 +322,7 @@ describe("CLI architecture boundaries", () => {
     expect(importers.map(modulePath)).toEqual([]);
   });
 
-  it("keeps the browser core out of the binary: no production module imports it", () => {
+  it("keeps the browser core out of the executable: no production module imports it", () => {
     const importers = productionSourceFiles().filter((path) =>
       localImportsOf(path).includes("bootstrap/core.ts"),
     );

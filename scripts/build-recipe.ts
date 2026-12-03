@@ -112,22 +112,21 @@ export const effectFaults = (builds: ReadonlyArray<BundledOutputs>): ReadonlyArr
 
 /**
  * The commit a build stamps: `TACK_BUILD_COMMIT` when set, otherwise the checkout's `HEAD`
- * abbreviated to `length` characters. Anything but a 7 to 40 character hexadecimal hash fails the
+ * abbreviated to 12 characters. Anything but a 7 to 40 character hexadecimal hash fails the
  * build, so a checkout without Git history or a mistyped override never ships an empty stamp.
  */
 export const buildCommit = (
   checkout: string,
-  length: number,
   environment: Readonly<Record<string, string | undefined>> = process.env,
 ): string => {
-  const commit = environment["TACK_BUILD_COMMIT"] ?? headCommit(checkout, length);
+  const commit = environment["TACK_BUILD_COMMIT"] ?? headCommit(checkout);
   if (commit === undefined || /^[0-9a-f]{7,40}$/.test(commit) === false)
     throw new Error("Set TACK_BUILD_COMMIT to the exported commit's 7–40 character hash.");
   return commit;
 };
 
-const headCommit = (checkout: string, length: number) => {
-  const git = spawnSync("git", ["-C", checkout, "rev-parse", `--short=${length}`, "HEAD"], {
+const headCommit = (checkout: string) => {
+  const git = spawnSync("git", ["-C", checkout, "rev-parse", "--short=12", "HEAD"], {
     encoding: "utf8",
     stdio: ["ignore", "pipe", "ignore"],
   });
