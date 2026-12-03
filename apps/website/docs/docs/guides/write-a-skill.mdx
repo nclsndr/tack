@@ -8,20 +8,14 @@ import { Terminal } from "../../../components/terminal.tsx";
 export const checkErrorOutput = [
   "tack check · ✗ domain",
   "",
-  "Checks 2 · errors 1 · warnings 0",
+  "Checks 1 · errors 1 · warnings 0",
   "",
   "source ~/agent-setup",
   "  skill: 2",
   "  command: 1",
   "  context: 0",
   "  script: 0",
-  "  docs: 1",
-  "",
-  "docs ~/agent-setup/handbook/release-process.md",
-  "  Figures (0)",
-  "  Icons (0)",
-  "  Author components (0)",
-  "",
+  "  docs: 0",
   "",
   "~/agent-setup/skills/triage-issue/SKILL.md:1: error skill-name-mismatch: The SKILL.md name must match its directory basename.",
   "",
@@ -31,20 +25,14 @@ export const checkErrorOutput = [
 export const checkOutput = [
   "tack check · ✓ success",
   "",
-  "Checks 2 · errors 0 · warnings 0",
+  "Checks 1 · errors 0 · warnings 0",
   "",
   "source ~/agent-setup",
   "  skill: 3",
   "  command: 1",
   "  context: 0",
   "  script: 0",
-  "  docs: 1",
-  "",
-  "docs ~/agent-setup/handbook/release-process.md",
-  "  Figures (0)",
-  "  Icons (0)",
-  "  Author components (0)",
-  "",
+  "  docs: 0",
 ].join("\n");
 
 export const syncNothingOutput = [
@@ -59,8 +47,6 @@ export const syncNothingOutput = [
   "cursor → app · up to date",
   "",
   "Commands reach cursor only: Tack does not link commands for claude, codex.",
-  "",
-  "Preview only: nothing was written. There are no docs links to reconcile.",
 ].join("\n");
 
 export const pickOutput = [
@@ -87,8 +73,6 @@ export const syncOutput = [
   "  create  .cursor/skills/triage-issue  skill agent-setup:triage-issue",
   "",
   "Commands reach cursor only: Tack does not link commands for claude, codex.",
-  "",
-  "Preview only: nothing was written. There are no docs links to reconcile.",
   "",
   "Next",
   "  tack sync --project app --apply",

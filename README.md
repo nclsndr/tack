@@ -35,16 +35,18 @@ project and worktree you register, and onto a CI runner or a remote agent from o
 
 ## What Tack manages
 
-| You write | What your agents get                                                                                                |
-| --------- | ------------------------------------------------------------------------------------------------------------------- |
-| Skills    | A link in each agent's skills folder, for you across every project or for one project.                              |
-| Commands  | A link in the commands folder of Cursor and OpenCode, in Cline's workflows and in Pi's prompts folder.              |
-| Docs      | A mount at `.tack/docs` in every worktree, a local browser reader and `tack docs search`.                           |
-| Scripts   | `tack script run NAME` in any registered project, with only the secrets the script declares and a run history.      |
-| Profiles  | An exact, reviewed set of resources for a project or a remote agent, carried to another machine in one bundle file. |
+| You write | What your agents get                                                                                                            |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Skills    | A link in each agent's skills folder, for you across every project or for one project.                                          |
+| Commands  | A link in the commands folder of Cursor and OpenCode, in Cline's workflows and in Pi's prompts folder.                          |
+| Docs      | A mount at `.tack/docs` in every worktree, a local browser reader and `tack docs search`.                                       |
+| Scripts   | `tack script run NAME` in any registered project, with only the secrets the script declares and a run history.                  |
+| Profiles  | A reviewed set to turn on beside your own picks, or to fix a project to exactly, carried to another machine in one bundle file. |
 
-Apart from `tack init`, which sets Tack up, every command that changes links shows its plan first
-and writes nothing until you add `--apply`. [Features](https://tackup.dev/docs/features) lists
+Docs and scripts are extensions: `tack extension enable docs` and `tack extension enable scripts` turn
+them on for your machine. Apart from these switches, which link Tack's own skills, and `tack init`,
+which sets Tack up, every command that changes links shows its plan first and writes nothing until you
+add `--apply`. [Features](https://tackup.dev/docs/features) lists
 everything Tack does, and what it does not do yet.
 
 ## How Tack compares
@@ -81,7 +83,7 @@ The documentation lives on [tackup.dev](https://tackup.dev/docs/):
   [onboarding a team](https://tackup.dev/docs/guides/team-onboarding),
   [linking docs](https://tackup.dev/docs/guides/link-docs),
   [running a script](https://tackup.dev/docs/guides/run-a-script) and
-  [sharing a fixed set with a profile](https://tackup.dev/docs/guides/profiles).
+  [turning a profile on or sharing a fixed set](https://tackup.dev/docs/guides/profiles).
 - The reference: [setup, state and upgrades](https://tackup.dev/docs/reference/setup),
   [the source format](https://tackup.dev/docs/reference/tack-yaml),
   [projects and selection](https://tackup.dev/docs/reference/selection),

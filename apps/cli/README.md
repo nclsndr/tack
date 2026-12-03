@@ -23,15 +23,15 @@ bun --bun vitest run apps/cli      # this package's tests
 
 ## Layout
 
-| Path           | Content                                                                                        |
-| -------------- | ---------------------------------------------------------------------------------------------- |
-| `src/main.ts`  | The entrypoint.                                                                                |
-| `src/cli`      | Commands, routes and the text views.                                                           |
-| `src/features` | One folder per feature, such as sources, choices, reconciliation, docs, profiles and doctor.   |
-| `src/domain`   | The domain model and the JSON payload schemas.                                                 |
-| `src/platform` | State, the file system, Git, bundles and the script worker.                                    |
-| `src/builtins` | The built-in source and its skills, copied into `dist/builtins` and shipped with each release. |
-| `test`         | System, host and repository tests, and the shared support in `test/support`.                   |
+| Path           | Content                                                                                            |
+| -------------- | -------------------------------------------------------------------------------------------------- |
+| `src/main.ts`  | The entrypoint.                                                                                    |
+| `src/cli`      | Commands, routes and the text views.                                                               |
+| `src/features` | One folder per feature, such as sources, choices, reconciliation, extensions, profiles and doctor. |
+| `src/domain`   | The domain model and the JSON payload schemas.                                                     |
+| `src/platform` | State, the file system, Git, bundles and processes.                                                |
+| `src/builtins` | The built-in source and its skills, copied into `dist/builtins` and shipped with each release.     |
+| `test`         | System, host and repository tests, and the shared support in `test/support`.                       |
 
 The `tack-cli-architecture` skill in [.ai/skills](../../.ai/skills/tack-cli-architecture) explains
 where code goes. A change to a command, a flag, an output or the source format also updates the

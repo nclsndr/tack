@@ -50,18 +50,17 @@ const stepOf = (command: string, occurrence = 0) => {
  * which ships with the real package only, and `tack check` on docs, which needs a real machine.
  */
 const recorded = {
-  npm: "changed 268 packages in 4s\n\n148 packages are looking for funding\n  run `npm fund` for details\n",
+  npm: "added 1 package in 2s\n",
   guide: [
     "tack guide · onboarding · ✓ success",
     "",
-    "Read all 199 lines of this guide before you act. If your tool shortened this",
+    "Read all 54 lines of this guide before you act. If your tool shortened this",
     "output, print the lines you missed:",
     "  tack guide onboarding | sed -n 'FIRST,LASTp'",
     "",
     "# Onboard a machine to Tack",
     "",
-    "Follow this when Tack was just installed or someone asks you to set it up. Do the steps in order.",
-    "Skip a step whose outcome already holds: `tack init` and `tack status` show what holds.",
+    "Follow this when Tack was just installed or someone asks you to set it up. Do the steps in order. Skip a step whose outcome already holds: `tack init` and `tack status` show what holds. The guide has three parts, and each ends with the command for the next: steps 1 and 2 here.",
     "",
   ].join("\n"),
   docsCheck: [
@@ -75,6 +74,15 @@ const recorded = {
     "  context: 0",
     "  script: 0",
     "  docs: 1",
+    "",
+    "docs ~/team-docs/handbook/index.md",
+    "",
+    "docs ~/team-docs/handbook/releases.md",
+    "",
+    "Notes",
+    "  i tack check found 2 docs pages, which the docs extension checks, and it is",
+    "    off on this machine. Run tack extension enable docs to check their figures,",
+    "    icons and components.",
     "",
   ].join("\n"),
 };

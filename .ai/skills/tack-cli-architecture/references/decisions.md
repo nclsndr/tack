@@ -6,7 +6,7 @@ The current shape comes from one restructuring, recorded with its design questio
 
 - **One definition per command, in two halves.** Every command is built with the command builder: it has a spec (`defineCommand` from `@tackup/definitions`: tag, grammar, write reach, payload schemas, help row) in `cli/commands`, and an implementation (`implement`: run and view) in `cli/routes`, beside the views it references. The declaration, the grammar, the route, the view registry and the help row derive from the pair. The view stays out of the spec, because the spec lives in `commands` (or in `@tackup/definitions` for an extension) and `commands` may not import `human`. An extension's implementation lives in its package and runs on the extension host, which hands it state through the extension's own host service; the core loads the package only while the extension is on.
 - **A failed payload decode falls back to the generic view.** It is not a defect: a defect would turn a successful `--json` run into an internal error. Drift is caught by the decode tests instead.
-- **The mode is derived from the write reach.** A spec declares what one run writes (`nothing`, `intent`, `files`, `builtin-links`, `script`, `interactive`), and the mode follows; the spec type refuses a `files` command without `--apply` and plan and applied slots. Each half of an add and remove pair does its whole job, so both preview, and a test asserts that paired specs share a mode. Linking only Tack's built-in skills at user level, as `init` does, is the one at-once write of links. Declared commands keep the mode read from the slots until they move to the builder.
+- **The mode is derived from the write reach.** A spec declares what one run writes (`nothing`, `intent`, `files`, `receipt`, `builtin-links`, `script`, `interactive`), and the mode follows; the spec type refuses a `files` command without `--apply` and plan and applied slots. Each half of an add and remove pair does its whole job, so both preview, and a test asserts that paired specs share a mode. Linking only Tack's built-in skills at user level, as `init`, `extension enable` and `extension disable` do, is the one at-once write of links.
 - **A tag spells its command path.** The operator's word names the tag, the family files and the route table. A path is declared only for `state clean --pending` and the hyphenated profile words.
 - **One refusal for a bare selector outside every project.** `bareSelectionRefusal` names the flags each command accepts. Target selection returns the selector it resolved beside the one requested; only the requested one reaches `--json`.
 - **One target shape is reused, not unified.** `ManagedTarget` reuses `ManagedLinkTarget`. A new `Target` type beside the stored schemas would add a shape; `RunTarget` is its own persisted contract and `AgentLayoutTarget` stays narrow because `domain/links` imports `domain/agents`.
@@ -31,6 +31,6 @@ These stay out unless a concrete problem asks for them:
 
 - splitting long files for length alone;
 - re-cutting the CLI by capability instead of by layer;
-- porting the docs reader to Effect;
+- porting the docs reader's browser code to Effect (its engine and corpus run in Effect);
 - a service in front of `FileSystem`;
 - fewer tests, or a looser coverage budget, to make a change fit.

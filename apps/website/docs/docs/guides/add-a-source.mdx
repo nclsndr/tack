@@ -54,6 +54,12 @@ export const applyOutput = [
   "Delivery",
   "Nothing was linked.",
   "",
+  "Notes",
+  "  i Source agent-setup declares docs, which the docs extension handles, and it",
+  "    is off on this machine. Run tack extension enable docs to use them.",
+  "    info extension-needed · extension docs · sources agent-setup · kinds docs ·",
+  "    next tack extension enable docs",
+  "",
   "2 skills · 1 command · 0 context · 0 scripts · 1 docs",
   "",
   "Next",
@@ -89,10 +95,14 @@ export const checkOutput = [
   "  docs: 1",
   "",
   "docs ~/agent-setup/handbook/release-process.md",
-  "  Figures (0)",
-  "  Icons (0)",
-  "  Author components (0)",
   "",
+  "Notes",
+  "  i tack check found a docs page, which the docs extension checks, and it is off",
+  "    on this machine. Run tack extension enable docs to check their figures,",
+  "    icons and components.",
+  "    info extension-needed · extension docs · kinds docs · paths",
+  "    /Users/ada/agent-setup/handbook/release-process.md",
+  "    · next tack extension enable docs",
 ].join("\n");
 
 # Add a source
@@ -149,6 +159,9 @@ Tack reads the JSON again, writes the `tack.yaml`, registers the source and link
 
 <Terminal commands={[`${sourceAddCommand} --apply`]} output={applyOutput} />
 
+The note `extension-needed` says that the source declares docs while the docs extension is off on this
+machine. The source is registered all the same: [Link docs into a project](./link-docs) turns docs on.
+
 A long declaration reads better over several lines. Write `--config -` and pass the JSON on
 standard input, with a heredoc for instance, then pipe the same JSON again with `--apply`:
 
@@ -165,7 +178,8 @@ EOF
 ```
 
 The JSON takes every key a `tack.yaml` takes: scripts, `include` and `exclude` patterns,
-`depends-on`, `maintainers` and the rest, except `imports`. `tack guide tack-yaml` lists them.
+`depends-on`, `maintainers` and the rest, except `imports`. `tack guide tack-yaml` lists them, with
+the `docs` and `scripts` keys while their extension is on.
 `--config` takes the JSON itself: YAML or a file path fails with `config-not-json`. Tack writes the
 `tack.yaml` from what it read, so the file holds plain YAML whatever the layout of your JSON.
 
@@ -222,8 +236,10 @@ it after every edit to a `tack.yaml`:
 
 <Terminal commands={["tack check ~/agent-setup"]} output={checkOutput} />
 
+The check lists the docs page. Its figures, icons and components are checked once docs is on.
+
 Once the source is registered, edit its `tack.yaml` directly. Your agent's built-in
-`manage-tack-sources` skill knows the format, and `tack guide tack-yaml` lists every key.
+`manage-tack-sources` skill knows the format, and `tack guide tack-yaml` lists the keys.
 
 ## Deliver it
 

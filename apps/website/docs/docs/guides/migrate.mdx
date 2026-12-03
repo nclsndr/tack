@@ -25,12 +25,13 @@ export const initOutput = [
   "  applied  create  .claude/skills/prepare-tack-checkout  skill",
   "                                                         tack:prepare-tack-",
   "                                                         checkout",
+  "  applied  create  .claude/skills/tack-user-sources      skill",
+  "                                                         generated:tack-user-",
+  "                                                         sources",
   "  applied  create  .claude/skills/use-tack               skill tack:use-tack",
-  "  applied  create  .claude/skills/write-reader-figures   skill",
-  "                                                         tack:write-reader-",
-  "                                                         figures",
   "",
   "cursor → user · 5 to link",
+  "  applied  create  .cursor/skills/                       directory",
   "  applied  create  .cursor/skills/author-tack-profiles   skill",
   "                                                         tack:author-tack-",
   "                                                         profiles",
@@ -40,10 +41,10 @@ export const initOutput = [
   "  applied  create  .cursor/skills/prepare-tack-checkout  skill",
   "                                                         tack:prepare-tack-",
   "                                                         checkout",
+  "  applied  create  .cursor/skills/tack-user-sources      skill",
+  "                                                         generated:tack-user-",
+  "                                                         sources",
   "  applied  create  .cursor/skills/use-tack               skill tack:use-tack",
-  "  applied  create  .cursor/skills/write-reader-figures   skill",
-  "                                                         tack:write-reader-",
-  "                                                         figures",
   "",
   "Hand-made, left untouched",
   "  ~/.claude/skills/pr-review  folder · claude skill",
@@ -106,6 +107,9 @@ export const userSyncOutput = [
   "  create  .cursor/skills/standup    skill agent-setup:standup",
   "",
   "Commands reach cursor only: Tack does not link commands for claude.",
+  "",
+  "Sources skills",
+  "  write  tack-user-sources · user · stale",
   "",
   "Next",
   "  tack sync --user --apply",
@@ -256,7 +260,7 @@ links:
 
 <Terminal commands={["ls -l ~/.claude/skills"]} output={userLinksOutput} />
 
-`ls` also lists the built-in skills Tack linked there.
+`ls` also lists the built-in skills and the `tack-user-sources` skill Tack linked there.
 
 To have a skill reach your user folders without a pick, set `user-activation: default` in its
 metadata, as [Write a skill](./write-a-skill#3-choose-who-gets-it) shows.

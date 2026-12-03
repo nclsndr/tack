@@ -56,7 +56,7 @@ tack upgrade
 tack upgrade status
 ```
 
-Tack never upgrades itself. `upgrade` and `upgrade status` are the same read-only report: the running version, how Tack was installed (`npm`, `bun` or `source`) and the command that upgrades it, such as `npm install --global @tackup/cli@latest`; a source checkout upgrades by pulling. Running the command is the operator's decision. Afterwards, `tack init` relinks the built-in skills to the new version.
+Tack never upgrades itself. `upgrade` and `upgrade status` are the same read-only report: the running version, how Tack was installed (`npm`, `bun` or `source`) and the command that upgrades it, such as `npm install --global @tackup/cli@latest`, with the payload package of each extension that is on; a source checkout upgrades by pulling. Running the command is the operator's decision. Afterwards, `tack init` relinks the built-in skills to the new version.
 
 Run it only when the operator asks, or when a command the task needs is missing and the operator agrees.
 

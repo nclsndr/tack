@@ -130,7 +130,8 @@ project. Each run gets a fresh worker, only the secrets the script declares, and
 history. Scripts are never linked into agent folders, so they need no sync.
 
 This guide adds the script `todo-report` to `~/agent-setup` and runs it in the project `app`.
-Scripts is an extension, so turn it on once for the machine first; it writes at once:
+Scripts is an extension, so turn it on once for the machine first; it writes at once and links its
+`author-tack-scripts` skill:
 
 ```sh
 tack extension enable scripts
@@ -254,6 +255,6 @@ deleting the records, and `--apply` deletes them.
 
 ## Next
 
-- The built-in `manage-tack-sources` skill holds the full script reference: every argument type,
-  `exec`, `fs` and outcome.
+- The `author-tack-scripts` skill, linked while scripts is on, holds the full script reference: every
+  argument type, `exec`, `fs` and outcome.
 - [Share a fixed set with a profile](./profiles), which can carry scripts to another machine.

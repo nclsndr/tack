@@ -117,9 +117,10 @@ _Avoid_: mandatory source, user namespace
 **Built-in skill**:
 A skill contributed by a built-in source, with the same selection rules as other skills. The
 built-in source carries `use-tack`, for operating Tack, `manage-tack-sources`, for creating and
-maintaining a source, `author-tack-profiles`, for authoring and checking profiles,
-`write-reader-figures`, for authoring doc figures, and `prepare-tack-checkout`, for linking a
-repository's skills at the start of work in a new clone or worktree. Built-in provenance does not require an agent to
+maintaining a source, `author-tack-profiles`, for authoring, enabling and applying profiles, and
+`prepare-tack-checkout`, for linking a repository's skills at the start of work in a new clone or
+worktree. Each extension's built-in source carries its own while the extension is on:
+`use-tack-docs` and `write-reader-figures` for docs, and `author-tack-scripts` for scripts. Built-in provenance does not require an agent to
 load its instructions. A release-owned skill is a built-in skill everywhere, in code, codes and
 text, and never a global skill, even though `sync --user` links it at user level like one.
 _Avoid_: mandatory skill, always-loaded skill, global skill
@@ -419,7 +420,8 @@ nothing.
 _Avoid_: database lock, mutex, lockfile (the imports section)
 
 **Operator intent**:
-The selected adapters, sources, projects, roots, choices and docs settings requested by the operator.
+The selected adapters, extensions, sources, projects, roots, choices, profile layers and docs settings
+requested by the operator.
 _Avoid_: config, desired state
 
 **Ownership evidence**:

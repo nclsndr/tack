@@ -6,7 +6,7 @@ description: Find what needs attention with tack doctor, see one project's links
 import { Terminal } from "../../../components/terminal.tsx";
 
 export const doctorOutput = [
-  "tack doctor · 0.1.0+dev · 1 failed · 9 ok · 1 skipped · ✗ domain",
+  "tack doctor · 0.1.0+dev · 1 failed · 10 ok · ✗ domain",
   "",
   "Problems 1 check",
   "  ✗ links",
@@ -27,13 +27,11 @@ export const doctorOutput = [
   "  ✓ sources",
   "    1 registered source, all healthy.",
   "  ✓ imports",
-  "    No skill is imported. git 2.55 can fetch for `tack import add`.",
+  "    No skill is imported. git 2.54 can fetch for `tack import add`.",
   "  ✓ unregistered-dependency-source",
   "    All declared dependency sources are registered.",
   "  ✓ projects",
   "    1 registered project, all healthy.",
-  "  – docs",
-  "    No docs resource is attached to a project.",
   "  ✓ extensions",
   "    No extension is enabled.",
   "",
@@ -44,7 +42,7 @@ export const doctorOutput = [
 export const statusOutput = [
   "tack status · project app · ! partial",
   "",
-  "Destinations 4 linked, 2 need attention",
+  "Destinations 6 linked, 2 need attention",
   "  missing  codex   app:.agents/skills/write-changelog  skill",
   "                                                       agent-setup:write-",
   "                                                       changelog",
@@ -54,7 +52,7 @@ export const statusOutput = [
   "",
   "  Adapters  claude, codex",
   "  Sources   2 sources, all healthy",
-  "  Catalog   9 resources",
+  "  Catalog   7 resources",
   "  Projects  app (1 root)",
   "  State     ~/.tack",
   "",
@@ -67,11 +65,11 @@ export const statusOutput = [
 
 Three commands tell you what state your setup is in. None of them changes anything.
 
-| Command                     | Reads                                                            | Use it when                                  |
-| --------------------------- | ---------------------------------------------------------------- | -------------------------------------------- |
-| `tack doctor`               | The whole machine: state, agents, sources, projects, links, docs | You are not sure what is wrong               |
-| `tack status --project app` | One project's links, or yours with `--user`                      | A skill is missing in one project            |
-| `tack check ~/agent-setup`  | Files, without any state                                         | You edited a source, a profile or a document |
+| Command                     | Reads                                                                            | Use it when                                  |
+| --------------------------- | -------------------------------------------------------------------------------- | -------------------------------------------- |
+| `tack doctor`               | The whole machine: state, agents, sources, profiles, projects, links, extensions | You are not sure what is wrong               |
+| `tack status --project app` | One project's links, or yours with `--user`                                      | A skill is missing in one project            |
+| `tack check ~/agent-setup`  | Files, without any state                                                         | You edited a source, a profile or a document |
 
 ## The whole machine
 

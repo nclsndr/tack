@@ -206,8 +206,8 @@ tack adapter disable cursor --apply
 `tack adapter` lists the enabled adapters, not every known one. An adapter is machine-wide, so both
 previews cover every project and the user target. The enable preview counts the links per adapter
 and target, as `tack sync --all` does; a hand-made entry in the way stays a `foreign-destination`
-conflict, the rest links, and the setting is recorded. The disable preview Like every cleanup view (`tack state
-clean`, `tack state reset`, `tack source remove`, `tack project remove`, `tack project refresh`), it
+conflict, the rest links, and the setting is recorded. Like every cleanup view (`tack state clean`, `tack state
+reset`, `tack source remove`, `tack project remove`, `tack project refresh`), the disable preview
 counts the actions per adapter and target, such as `cursor → user · 5 to remove` and
 `cursor → app (3 roots) · 36 to remove`, then lists the first 10 actions; `--details` lists them
 all. After a settled `--apply`, its `Next` is `tack status --all`.

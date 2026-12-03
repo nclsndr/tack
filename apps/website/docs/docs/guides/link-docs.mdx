@@ -130,7 +130,8 @@ tags: [release]
 
 Docs is an extension, off until you turn it on for this machine. On an npm or Bun install, its
 reader is the package `@tackup/docs`, at Tack's version: when it is missing, the command below names
-the one that installs it. Turn docs on once:
+the one that installs it. Turn docs on once, which also links its skills, `use-tack-docs` and
+`write-reader-figures`, for your agents:
 
 ```sh
 tack extension enable docs
@@ -192,4 +193,5 @@ Tack keeps in its state directory.
 ## Next
 
 - [Add a document](./write-a-document) through the mount.
-- The built-in `write-reader-figures` skill teaches your agent to draw figures in docs.
+- [Review a page](../reference/docs#review-a-page) in the reader and hand the review to its agent.
+- The `write-reader-figures` skill, linked while docs is on, teaches your agent to draw figures in docs.
