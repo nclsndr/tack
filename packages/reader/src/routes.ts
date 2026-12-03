@@ -10,7 +10,7 @@ import type { ReaderCheckout, ReaderProjectCorpus } from "./types.ts";
 const requestLimit = { bytes: 1_000_000, refusal: "Copy request is too large." };
 /**
  * The names a browser reaches the reader by. A page on another name that resolves to this machine
- * could otherwise read the session token and act as the reader.
+ * could otherwise use the session token to act as the reader.
  */
 const thisMachine = /^(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/;
 

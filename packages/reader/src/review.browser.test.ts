@@ -614,8 +614,10 @@ describe("the review tray", () => {
       questions,
       createElement(Question, { id: "imported", title: "From a fragment?" }),
     );
-    await type(field('[aria-label="Comment on: From a fragment?"]'), "Mine");
-    expect(field('[aria-label="Comment on: From a fragment?"]').value).toBe("Mine");
+    expect(find('[data-question="imported"]').hasAttribute("disabled")).toBe(true);
+    expect(find(".tack-question-outside").textContent).toBe(
+      "This question is not part of the review",
+    );
     expect(find(".tack-review-toggle").textContent).toContain("0 of 2 answered");
     expect(button("Send to the agent").disabled).toBe(true);
   });

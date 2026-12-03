@@ -519,6 +519,15 @@
     color: var(--tack-red);
     font: var(--text-sm) / 1.45 var(--tack-font-ui);
   }
+  .tack-question-outside {
+    margin: 0.4rem 0 0;
+    color: var(--tack-muted);
+    font: var(--text-sm) / 1.45 var(--tack-font-ui);
+  }
+  /* A question inside another one that is outside the review says nothing the outer does not. */
+  .tack-question[data-outside="true"] .tack-question-outside ~ * .tack-question-outside {
+    display: none;
+  }
   .tack-question-title {
     color: var(--tack-ink);
     font: 600 1.0625rem / 1.4 var(--tack-font-ui);

@@ -259,13 +259,17 @@ const DeclaredQuestions = createContext<readonly PageQuestion[]>([]);
 /** Gives the questions inside it their numbers and letters, as the page declares them. */
 export const PageQuestions = DeclaredQuestions.Provider;
 
+/** Whether two titles read the same, however their lines break. */
+const sameWords = (left: string, right: string) =>
+  left.replace(/\s+/g, " ").trim() === right.replace(/\s+/g, " ").trim();
+
 /**
  * A question the page asks its reader: its number on the page and its title, the context its author
  * gives for the decision, the lettered options to pick, one or with `multiple` any number, and a
  * free comment; with no `Option` it is a free answer. A `Question` inside it comes last, with its
  * own answer. Everything else inside is context, shown before the options. Copy carries the number,
  * the title, the context and every option, the recommended one marked. In review mode the answer is
- * part of the page's review.
+ * part of the page's review. A question the page does not declare itself takes no answer.
  *
  * @param id - The question's slug, unique on the page, that names its answer.
  */
@@ -273,7 +277,11 @@ export function Question({ id, title, multiple = false, children }: QuestionProp
   const parts = partsIn(children);
   const options = parts.filter(isOption);
   const context = contextIn(children);
-  const declared = useContext(DeclaredQuestions).find((question) => question.id === id);
+  const declared = useContext(DeclaredQuestions).find(
+    (question) =>
+      // A title the page gives in an expression is not read; the check reports it.
+      question.id === id && (question.title === "" || sameWords(question.title, title)),
+  );
   const number = declared?.number;
   const letterOf = (option: OptionElement) =>
     declared?.options.find(({ value }) => value === option.props.value)?.letter;
@@ -287,9 +295,10 @@ export function Question({ id, title, multiple = false, children }: QuestionProp
   });
   const marked = JSON.stringify(marks);
   const titleId = useId();
-  const answers = useContext(ReviewAnswers);
-  // A question the page does not declare, such as one of an imported file, is in no review.
-  const review = declared === undefined ? undefined : answers;
+  const review = useContext(ReviewAnswers);
+  // A question the page does not declare, such as one of an imported file, is in no review: the
+  // reader shows it and takes no answer.
+  const outside = declared === undefined;
   const [own, setOwn] = useState(noAnswer);
   const answer = review === undefined ? own : review.answer(id);
   const setAnswer = (next: QuestionAnswer) =>
@@ -328,9 +337,10 @@ export function Question({ id, title, multiple = false, children }: QuestionProp
     <fieldset
       ref={root}
       className="tack-question"
+      data-outside={outside}
       aria-labelledby={titleId}
       data-question={id}
-      disabled={review?.disabled === true}
+      disabled={outside === true || review?.disabled === true}
       data-reader-readable={readable}
     >
       {/* A heading by role: a long question would crowd the page's Contents. */}
@@ -343,6 +353,11 @@ export function Question({ id, title, multiple = false, children }: QuestionProp
         {number === undefined ? null : <span className="tack-question-number">#{number}</span>}
         {title}
       </div>
+      {outside === true ? (
+        <p className="tack-question-outside" data-reader-controls="true">
+          This question is not part of the review
+        </p>
+      ) : null}
       {showsSomething(context) === true ? (
         <div className="tack-question-context">{context}</div>
       ) : null}

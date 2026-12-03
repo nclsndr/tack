@@ -75,7 +75,7 @@ A batch holds the reader's words and local paths.
 - The reader numbers questions in page order, `#1`, `#2`, and letters options, `a`, `b`, so people cite an answer as `#2: b`. Never write numbers or letters yourself. Put a follow-up `Question` directly inside the one it depends on: it shows after that one's options, as `#2.1`.
 - Give two or more `Option`s, each with a unique `value` and its label as children, directly in the `Question` with a blank line between options and context, or none for a free answer. Every question also takes a free comment.
 - Mark your pick with `recommended`, which shows as a small mark after the label; say why in the context: at most one, unless the question is `multiple`.
-- Write questions and options in the page itself, never in an expression or an imported file: those get no number, letter or answer.
+- Write questions and options in the page itself, never in an expression or an imported file: those get no number or letter, and the reader shows them disabled with the note "This question is not part of the review".
 - The reader answers in `tack docs serve` and sends the answers as one review; the `use-tack-docs` skill says how to receive it.
 - Ask only what you cannot decide from the code or the request, with options that differ in substance.
 

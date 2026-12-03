@@ -140,13 +140,22 @@ describe("Question", () => {
       createElement(Option, { value: "page" }, "Beside the page"),
     );
   const inputs = () => Array.from(ui.container.querySelectorAll<HTMLInputElement>("input"));
+  /** `question` on a page that declares it, so it takes an answer. */
+  const onItsPage = (id: string, title: string, question: ReturnType<typeof createElement>) =>
+    createElement(
+      PageQuestions,
+      {
+        value: [{ id, title, number: "1", multiple: false, options: [], line: 1, version: "v" }],
+      },
+      question,
+    );
 
   it("asks a single choice with radios, under a title inside the box, and takes a comment", async () => {
-    await render(storage());
+    await render(onItsPage("storage", "Where do\n batches live?", storage()));
     const box = ui.container.querySelector("fieldset");
     const title = box?.querySelector('[role="heading"]');
     expect(box?.querySelector("legend")).toBeNull();
-    expect(title?.textContent).toBe("Where do batches live?");
+    expect(title?.textContent).toBe("#1Where do batches live?");
     // The box and its choices are named by the title a reader sees.
     expect(box?.getAttribute("aria-labelledby")).toBe(title?.id);
     expect(ui.container.querySelector('[role="radiogroup"]')?.getAttribute("aria-labelledby")).toBe(
@@ -186,11 +195,12 @@ describe("Question", () => {
     const parts = Array.from(ui.container.querySelector("fieldset")?.children ?? []);
     expect(parts.map((part) => part.className)).toEqual([
       "tack-question-title",
+      "tack-question-outside",
       "tack-question-context",
       "tack-question-options",
       "",
     ]);
-    expect(parts[1]?.textContent).toBe("Both are private.One can move.");
+    expect(parts[2]?.textContent).toBe("Both are private.One can move.");
     expect(inputs().map((input) => input.value)).toEqual(["state", "page"]);
     expect(interactionContext(ui.container).readable).toBe(
       "Question: Where?\n\nBoth are private.\n\n- One can move.\n\n- State\n- Page",
@@ -308,15 +318,19 @@ describe("Question", () => {
 
   it("asks a multiple choice with checkboxes that pick and unpick", async () => {
     await render(
-      createElement(
-        Question,
-        { id: "agents", title: "Which agents?", multiple: true },
+      onItsPage(
+        "agents",
+        "Which agents?",
         createElement(
-          "p",
-          null,
-          createElement(Option, { value: "claude" }, "Claude Code"),
-          " or ",
-          createElement(Option, { value: "codex" }, "Codex"),
+          Question,
+          { id: "agents", title: "Which agents?", multiple: true },
+          createElement(
+            "p",
+            null,
+            createElement(Option, { value: "claude" }, "Claude Code"),
+            " or ",
+            createElement(Option, { value: "codex" }, "Codex"),
+          ),
         ),
       ),
     );
@@ -330,7 +344,13 @@ describe("Question", () => {
   });
 
   it("asks a free answer with only a text field", async () => {
-    await render(createElement(Question, { id: "name", title: "What should it be called?" }));
+    await render(
+      onItsPage(
+        "name",
+        "What should it be called?",
+        createElement(Question, { id: "name", title: "What should it be called?" }),
+      ),
+    );
     expect(inputs()).toEqual([]);
     const field = ui.container.querySelector("textarea");
     expect(field?.getAttribute("placeholder")).toBe("Your answer");
@@ -342,6 +362,32 @@ describe("Question", () => {
       field?.dispatchEvent(new Event("input", { bubbles: true }));
     });
     expect(field?.value).toBe("tack docs review wait");
+  });
+
+  it.each([
+    ["another id", "elsewhere", "Where do batches live?"],
+    ["its id with another title", "storage", "Where do drafts live?"],
+  ])("takes no answer on a page that declares %s, and says so", async (_, id, title) => {
+    await render(createElement("div", null, onItsPage(id, title, storage())));
+    const box = ui.container.querySelector("fieldset");
+    expect(box?.hasAttribute("disabled")).toBe(true);
+    expect(box?.querySelector(".tack-question-outside")?.textContent).toBe(
+      "This question is not part of the review",
+    );
+    expect(box?.querySelector(".tack-question-number")).toBeNull();
+    await act(async () => inputs()[0]?.click());
+    expect(inputs().map((input) => input.checked)).toEqual([false, false]);
+  });
+
+  it("takes an answer to the page's own question whose title it cannot read, which the check reports", async () => {
+    await render(onItsPage("storage", "", storage()));
+    expect(ui.container.querySelector("fieldset")?.hasAttribute("disabled")).toBe(false);
+  });
+
+  it("says nothing about the review on the page that declares it", async () => {
+    await render(onItsPage("storage", "Where do batches live?", storage()));
+    expect(ui.container.querySelector("fieldset")?.hasAttribute("disabled")).toBe(false);
+    expect(ui.container.querySelector(".tack-question-outside")).toBeNull();
   });
 
   it("copies its title and every option, with the recommended one marked", async () => {
