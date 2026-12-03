@@ -1,5 +1,5 @@
 import { readFileSync, readdirSync } from "node:fs";
-import { dirname, join, relative, resolve } from "node:path";
+import { dirname, join, relative, resolve, sep } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const sourceRoot = resolve(import.meta.dirname, "../src");
@@ -210,7 +210,10 @@ describe("CLI architecture boundaries", () => {
           (specifier) =>
             specifier !== "effect" &&
             !specifier.startsWith("effect/") &&
-            !specifier.startsWith("./"),
+            !(
+              specifier.startsWith(".") &&
+              resolve(dirname(path), specifier).startsWith(`${definitionsRoot}${sep}`)
+            ),
         )
         .map((specifier) => `${relative(definitionsRoot, path)} -> ${specifier}`),
     );

@@ -22,17 +22,17 @@ It holds:
 
 ## Layout
 
-| File                    | Holds                                                              |
-| ----------------------- | ------------------------------------------------------------------ |
-| `src/command.ts`        | Specs, write reach and modes, help groups and rows, `previewApply` |
-| `src/implementation.ts` | The implementation contract and `implementFor`                     |
-| `src/extensions.ts`     | The extension list, its manifests and state slices                 |
-| `src/docs-slice.ts`     | The docs slice of a project record: attachments and destination    |
-| `src/identity.ts`       | Portable names and source registration IDs, shared with the core   |
-| `src/extension-host.ts` | The host extension commands run on, and foreground sessions        |
-| `src/docs-host.ts`      | What the core lets the docs extension read and change              |
-| `src/slots.ts`          | The slots an extension fills: mounts, status, check and doctor     |
-| `src/view-kit.ts`       | The text view helpers the core lends an extension's views          |
+| Folder          | Holds                                                                                                     |
+| --------------- | --------------------------------------------------------------------------------------------------------- |
+| `src/command`   | The command builder: specs, grammar parts, write reach, help rows, the implementation contract            |
+| `src/extension` | The extension list, manifests and state slices, the slots, the extension host, the view kit, every spec   |
+| `src/docs`      | The docs extension's commands, payloads, settings and slice, the docs host, reviews, the reader engine    |
+| `src/scripts`   | The scripts extension's commands, the scripts host, script declarations, runs, run history, type files    |
+| `src/profiles`  | Each extension's part of a profile                                                                        |
+| `src/sources`   | A source's root and the folders a docs walk skips (`@tackup/definitions/source-edges`), a source resource |
+| `src/shared`    | Names and registration IDs, code-unit order, SHA-256 and the published package name                       |
+
+`src/index.ts` is the package's entry point.
 
 ## Test
 

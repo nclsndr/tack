@@ -1,4 +1,4 @@
-import { extensionIds } from "../packages/definitions/src/extensions.ts";
+import { extensionIds } from "../packages/definitions/src/extension/ids.ts";
 import { cp, mkdir, readdir } from "node:fs/promises";
 import { dirname, isAbsolute, join, resolve, sep } from "node:path";
 import { stateFormat } from "../apps/cli/src/domain/state/state-format.ts";

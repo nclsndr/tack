@@ -20,11 +20,11 @@ import {
   lockedVersion,
   shippedWorkspaces,
 } from "./build-recipe.ts";
-import { extensionIds } from "../packages/definitions/src/extensions.ts";
-import { publishedPackageName as packageName } from "../packages/definitions/src/published-name.ts";
+import { extensionIds } from "../packages/definitions/src/extension/ids.ts";
+import { publishedPackageName as packageName } from "../packages/definitions/src/shared/published-name.ts";
 import { scriptApiDeclarations } from "../apps/cli/src/domain/execution/script-api-declarations.ts";
 import { typesStub } from "../packages/extension-scripts/src/script-types.ts";
-import { extensionManifests } from "../packages/definitions/src/extensions.ts";
+import { extensionManifests } from "../packages/definitions/src/extension/manifests.ts";
 
 /** The docs extension's payload package, as its manifest names it. */
 const docsPackageName = extensionManifests.docs.payloadPackage;
