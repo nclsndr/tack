@@ -23,12 +23,14 @@
   z-index: 1;
 }
 
-/* The seam's part reaches up from the story's top to the mark; it sizes itself to that distance. */
+/* The seam's part reaches up from the story's top to the mark; it sizes itself to that distance. It
+   shows only where the messages end, so no line hangs under the mark before the story is in view. */
 .transition-seam {
   position: absolute;
   left: 0;
   width: 100%;
   pointer-events: none;
+  mask-image: linear-gradient(transparent calc(100% - 120px), #000);
 }
 
 .transition-frame {

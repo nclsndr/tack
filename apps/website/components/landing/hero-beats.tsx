@@ -17,14 +17,12 @@ const beatLength = 3600;
 /** The last message, which the visual holds under reduced motion. */
 const restBeat = hero.messages.length - 1;
 
-/** Which message the hero's visual shows now, and the visitor's hold on it. */
+/** Which message the hero's visual shows now. */
 type HeroBeats = {
   /** The message's index. */
   readonly beat: number;
   /** How many messages the visual has shown, so each one replays its light. */
   readonly ticks: number;
-  readonly playing: boolean;
-  readonly toggle: () => void;
   /** The visual: the beats run only while it is in view. */
   readonly visual: RefObject<HTMLDivElement | null>;
 };
@@ -32,8 +30,6 @@ type HeroBeats = {
 const BeatsContext = createContext<HeroBeats>({
   beat: 0,
   ticks: 0,
-  playing: false,
-  toggle: () => undefined,
   visual: { current: null },
 });
 
@@ -49,7 +45,6 @@ export function HeroBeatsProvider({ children }: { readonly children: ReactNode }
   useEffect(() => setStill(reduced), [reduced]);
   const visual = useRef<HTMLDivElement>(null);
   const [ticks, setTicks] = useState(0);
-  const [playing, setPlaying] = useState(true);
   const [inView, setInView] = useState(false);
   useEffect(() => {
     const element = visual.current;
@@ -60,7 +55,7 @@ export function HeroBeatsProvider({ children }: { readonly children: ReactNode }
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
-  const running = playing && inView && reduced === false;
+  const running = inView && reduced === false;
   useEffect(() => {
     if (running === false) return undefined;
     const timer = setInterval(() => setTicks((count) => count + 1), beatLength);
@@ -70,11 +65,9 @@ export function HeroBeatsProvider({ children }: { readonly children: ReactNode }
     () => ({
       beat: still === true ? restBeat : ticks % hero.messages.length,
       ticks,
-      playing,
-      toggle: () => setPlaying((before) => before === false),
       visual,
     }),
-    [still, ticks, playing],
+    [still, ticks],
   );
   return <BeatsContext.Provider value={value}>{children}</BeatsContext.Provider>;
 }

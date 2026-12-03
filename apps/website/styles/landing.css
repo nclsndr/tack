@@ -519,6 +519,8 @@
    first screen and starts behind the sticky header. The intro that brings each part in lives in
    `components/landing/hero-intro.tsx`. */
 .landing-hero {
+  /* How long a part of the visual and its message take to go out, and a message to come in. */
+  --hero-fade: 700ms;
   position: relative;
   display: grid;
   align-content: center;
@@ -627,8 +629,8 @@ html:has(.landing) {
   text-wrap: pretty;
 }
 
-/* The blueprint sheet: a drafting grid, a major line every five minor ones, brightest behind the
-   visual and fading out toward the edges. */
+/* The blueprint sheet: a drafting grid, a major line every five minor ones. It fades out toward the
+   edges and behind the visual, whose own lines draw there. */
 .hero-sheet {
   position: absolute;
   inset: 0;
@@ -643,7 +645,10 @@ html:has(.landing) {
     120px 120px,
     24px 24px,
     24px 24px;
-  mask-image: radial-gradient(ellipse 75% 70% at 55% 50%, black 20%, transparent 80%);
+  mask-image:
+    radial-gradient(ellipse 75% 70% at 55% 50%, black 20%, transparent 80%),
+    radial-gradient(ellipse 34% 42% at 71% 42%, rgb(0 0 0 / 0.2) 55%, black 100%);
+  mask-composite: intersect;
 }
 
 /* The visual: wide beside the copy, tall and stacked on a phone. */
@@ -662,7 +667,7 @@ html:has(.landing) {
   width: 100%;
   height: auto;
   overflow: visible;
-  font-family: var(--tack-font-mono);
+  font-family: var(--tack-font-sans);
 }
 
 .fan-out[data-layout="tall"] {
@@ -690,159 +695,131 @@ html:has(.landing) {
   }
 }
 
+.fan-path {
+  fill: var(--tack-heading);
+  font-family: var(--tack-font-mono);
+  font-size: 13.5px;
+  letter-spacing: -0.01em;
+}
+
 .fan-name {
   fill: var(--tack-heading);
   font-size: 14px;
+  font-weight: 500;
 }
 
+.fan-agent,
 .fan-note {
   fill: var(--tack-muted);
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
-.fan-wire {
+.fan-agent,
+.fan-path,
+.fan-name {
+  transition: fill var(--hero-fade) ease;
+}
+
+/* The team's strands are brass and yours are blue, from the source to each agent. */
+.fan-strand {
   fill: none;
-  stroke: var(--tack-border-strong);
-  stroke-width: 1.5;
+  stroke: rgb(226 193 160 / 0.36);
+  stroke-width: 1;
 }
 
-.fan-wire[data-dashed="true"] {
-  stroke-dasharray: 4 5;
+.fan-strand[data-of="yours"] {
+  stroke: rgb(144 194 218 / 0.36);
 }
 
-/* The light on a wire runs along it when its part lights, and fades where it is when it goes out. */
+/* The light on a strand runs along it when its part lights, at one speed from its source to an
+   agent, and fades whole when it goes out. Its run resets only once the fade ends, so a beat that
+   follows another never cuts a strand. A part that both beats light stays lit. */
 .fan-light {
+  --light-delay: 0ms;
+  --light-run: 900ms;
+  --light-ease: cubic-bezier(0.37, 0, 0.63, 1);
   fill: none;
-  stroke: var(--tack-accent);
-  stroke-width: 2;
+  stroke: var(--tack-accent-strong);
+  stroke-width: 1.4;
   stroke-dasharray: 1;
   stroke-dashoffset: 1;
   opacity: 0;
   transition:
-    opacity var(--tack-duration-base) ease-out,
-    stroke-dashoffset 0s var(--tack-duration-base);
+    opacity var(--hero-fade) ease,
+    stroke-dashoffset 0s var(--hero-fade);
 }
 
-.fan-light[data-part="yours"] {
+.fan-light[data-of="yours"] {
   stroke: var(--tack-agent);
 }
 
-.fan-out[data-lit~="team"] .fan-light[data-part="team"],
-.fan-out[data-lit~="yours"] .fan-light[data-part="yours"],
-.fan-out[data-lit~="agents"] .fan-light[data-part="agents"],
-.fan-out[data-lit~="bundle"] .fan-light[data-part="bundle"] {
+.fan-light[data-stage="0"] {
+  --light-run: 540ms;
+  --light-ease: cubic-bezier(0.12, 0, 0.39, 0);
+}
+
+.fan-light[data-stage="1"] {
+  --light-delay: 540ms;
+  --light-run: 260ms;
+  --light-ease: linear;
+}
+
+.fan-light[data-stage="2"] {
+  --light-delay: 800ms;
+  --light-run: 340ms;
+  --light-ease: cubic-bezier(0.61, 1, 0.88, 1);
+}
+
+.fan-light[data-of="bundle"] {
+  --light-delay: 0ms;
+  --light-run: 1100ms;
+  --light-ease: cubic-bezier(0.37, 0, 0.63, 1);
+}
+
+.fan-out[data-lit~="team"] .fan-light[data-of="team"],
+.fan-out[data-lit~="yours"] .fan-light[data-of="yours"],
+.fan-out[data-lit~="bundle"] .fan-light[data-of="bundle"] {
   stroke-dashoffset: 0;
   opacity: 1;
   transition:
-    opacity 0s,
-    stroke-dashoffset 600ms var(--tack-ease);
+    opacity 150ms ease,
+    stroke-dashoffset var(--light-run) var(--light-ease) var(--light-delay);
 }
 
-/* The wires out of the mark light after the wires into it. */
-.fan-out[data-lit~="agents"] .fan-light[data-part="agents"] {
-  transition-delay: 350ms;
+.fan-out[data-lit~="team"] .fan-source[data-part="team"] .fan-path,
+.fan-out[data-lit~="bundle"] .fan-bundle .fan-name {
+  fill: var(--tack-accent-strong);
 }
 
-.fan-node rect,
-.fan-cell rect,
-.fan-bundle rect {
-  fill: var(--tack-surface);
-  stroke: var(--tack-border-strong);
-  transition:
-    fill var(--tack-duration-base) var(--tack-ease),
-    stroke var(--tack-duration-base) var(--tack-ease);
-}
-
-.fan-cell rect {
-  fill: var(--tack-bg-deep);
-  stroke: var(--tack-border);
-}
-
-.fan-out[data-lit~="team"] .fan-node[data-part="team"] rect,
-.fan-out[data-lit~="bundle"] .fan-bundle rect {
-  fill: var(--tack-human-wash);
-  stroke: var(--tack-accent);
-}
-
-.fan-out[data-lit~="yours"] .fan-node[data-part="yours"] rect {
-  fill: var(--tack-agent-wash);
-  stroke: var(--tack-agent);
-}
-
-.fan-out[data-lit~="agents"] .fan-cell rect {
-  stroke: var(--tack-accent);
-  transition-delay: 600ms;
-}
-
-.fan-out[data-lit~="yours"] .fan-cell rect {
-  stroke: var(--tack-agent);
-}
-
-/* A source's dot, and its copy in each cell its skills reach. */
-.fan-dot {
-  fill: var(--tack-accent);
-  transition: opacity var(--tack-duration-base) var(--tack-ease);
-}
-
-.fan-dot[data-of="yours"] {
+.fan-out[data-lit~="yours"] .fan-source[data-part="yours"] .fan-path {
   fill: var(--tack-agent);
 }
 
-.fan-cell .fan-dot,
-.fan-bundle .fan-dot {
-  opacity: 0.22;
+.fan-out[data-lit~="agents"] .fan-agent {
+  fill: var(--tack-heading);
+  transition-delay: 800ms;
 }
 
-.fan-out[data-lit~="team"] .fan-dot[data-of="team"],
-.fan-out[data-lit~="yours"] .fan-dot[data-of="yours"],
-.fan-out[data-lit~="bundle"] .fan-dot[data-of="bundle"] {
-  opacity: 1;
+/* A keeper holds the strands of one place, as the leather loop on a rein. */
+.fan-keeper {
+  fill: var(--tack-bg);
+  stroke: rgb(226 193 160 / 0.55);
+  transition: stroke var(--hero-fade) ease;
 }
 
-.fan-out[data-lit~="agents"] .fan-cell .fan-dot {
-  transition-delay: 600ms;
+.fan-out[data-lit~="agents"] .fan-keeper[data-of="place"],
+.fan-out[data-lit~="bundle"] .fan-keeper[data-of="bundle"] {
+  stroke: var(--tack-accent-strong);
+  transition-delay: 650ms;
 }
 
 .fan-mark {
-  fill: var(--tack-surface);
-  stroke: var(--tack-accent);
+  fill: var(--tack-bg);
+  stroke: rgb(226 193 160 / 0.7);
 }
 
 .fan-glyph {
   color: var(--tack-accent);
-}
-
-/* The visitor's hold on the loop. */
-.hero-visual-toggle {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  min-height: 28px;
-  padding: 0 12px;
-  border: 1px solid var(--tack-border-strong);
-  border-radius: var(--tack-radius-pill);
-  background: transparent;
-  color: var(--tack-muted);
-  font: inherit;
-  font-size: 12px;
-  cursor: pointer;
-}
-
-.hero-visual-toggle:hover {
-  border-color: var(--tack-accent);
-  color: var(--tack-heading);
-}
-
-.hero-visual-toggle:focus-visible {
-  outline: 2px solid var(--tack-accent);
-  outline-offset: 2px;
-}
-
-@media (max-width: 759px) {
-  .hero-visual-toggle {
-    position: static;
-    margin-top: 12px;
-  }
 }
 
 /* The messages the visual's beats light. */
@@ -864,7 +841,7 @@ html:has(.landing) {
   min-width: 0;
   padding-top: 16px;
   border-top: 2px solid var(--tack-border);
-  transition: border-color var(--tack-duration-base) var(--tack-ease);
+  transition: border-color var(--hero-fade) ease;
 }
 
 .hero-message[data-lit="true"] {
@@ -975,12 +952,12 @@ html:has(.landing) {
     display: none !important;
   }
 
-  /* The visual holds its last message, so there is nothing to pause. */
-  .hero-visual-toggle {
-    display: none;
+  /* The visual holds its last message. */
+  .landing-hero {
+    --hero-fade: 0ms;
   }
 
-  .fan-light {
+  .fan-out * {
     transition: none !important;
   }
 }

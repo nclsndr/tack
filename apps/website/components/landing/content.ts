@@ -34,8 +34,6 @@ export const hero = {
     agents: ["Claude Code", "Codex", "Cursor"],
     places: ["app", "app, worktree", "api"],
     bundle: { name: "CI, remote agents", note: "one bundle file" },
-    pause: "Pause",
-    play: "Play",
   },
   messages: [
     {
