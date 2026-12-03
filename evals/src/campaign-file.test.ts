@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { createHash } from "node:crypto";
 import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -70,4 +71,33 @@ it("refuses an override that names both a file and its text", async () => {
   }));
 
   await expect(loadCampaign(path)).rejects.toThrow("names one file path, or gives its text");
+});
+
+it("binds an arm's profile bundle to the SHA-256 of its bytes, at its absolute path", async () => {
+  const { directory, path } = await withCampaign(() => ({
+    arms: [{ id: "profile", profileBundle: { file: "overrides/arm.tar.gz" } }],
+  }));
+  const bytes = Buffer.from([0x1f, 0x8b, 0xff, 0x00]);
+  await writeFile(join(directory, "overrides/arm.tar.gz"), bytes);
+
+  expect(await loadCampaign(path)).toEqual({
+    arms: [
+      {
+        id: "profile",
+        profileBundle: {
+          path: join(directory, "overrides/arm.tar.gz"),
+          sha256: createHash("sha256").update(bytes).digest("hex"),
+        },
+      },
+    ],
+  });
+});
+
+it.each([
+  ["no file", { path: "arm.tar.gz" }],
+  ["more than its file", { file: "overrides/prompt.md", sha256: "x" }],
+])("refuses a profile bundle that names %s", async (_case, profileBundle) => {
+  const { path } = await withCampaign(() => ({ arms: [{ id: "a", profileBundle }] }));
+
+  await expect(loadCampaign(path)).rejects.toThrow("A profile bundle names one file path");
 });

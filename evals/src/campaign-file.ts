@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { record } from "./plan.ts";
@@ -5,7 +6,7 @@ import { record } from "./plan.ts";
 /**
  * Read a campaign file and inline each arm's `{ "file": path }` prompt or skill override as
  * `{ text, source }`, so the plan, its confirmation and the trial records carry the exact bytes.
- * A relative path resolves against the campaign file's folder. Everything else is left for
+ * A profile bundle is an archive, so it becomes `{ path, sha256 }` instead. A relative path resolves against the campaign file's folder. Everything else is left for
  * `planCampaign` to validate.
  */
 export async function loadCampaign(path: string): Promise<unknown> {
@@ -18,6 +19,18 @@ export async function loadCampaign(path: string): Promise<unknown> {
       throw new Error("An override names one file path, or gives its text instead");
     const location = resolve(folder, file);
     return { ...rest, text: await readFile(location, "utf8"), source: `file:${location}` };
+  };
+  const bind = async (value: unknown): Promise<unknown> => {
+    const { file, ...rest } = record(value);
+    if (typeof file !== "string" || Object.keys(rest).length > 0)
+      throw new Error("A profile bundle names one file path");
+    const location = resolve(folder, file);
+    return {
+      path: location,
+      sha256: createHash("sha256")
+        .update(await readFile(location))
+        .digest("hex"),
+    };
   };
   if (typeof campaign !== "object" || campaign === null || Array.isArray(campaign)) return campaign;
   const input = record(campaign);
@@ -32,6 +45,9 @@ export async function loadCampaign(path: string): Promise<unknown> {
         return {
           ...fields,
           ...(fields["prompt"] === undefined ? {} : { prompt: await inline(fields["prompt"]) }),
+          ...(fields["profileBundle"] === undefined
+            ? {}
+            : { profileBundle: await bind(fields["profileBundle"]) }),
           ...(typeof skills !== "object" || skills === null
             ? {}
             : {

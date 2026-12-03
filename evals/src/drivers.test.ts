@@ -201,6 +201,7 @@ it("frames the single Codex prompt with the environment and forwards only the br
     followUps: false,
     maxTurns: false,
     budgetUsd: false,
+    profileBundle: false,
   });
 });
 it("keeps native Codex sandboxing by default and disables it only for an explicit container invocation", () => {

@@ -40,6 +40,7 @@ const suite: TaskSuite = {
 const claude = { driver: "claude", model: "sonnet", effort: "low" } as const;
 const codex = { driver: "codex", model: "gpt-6-luna", effort: "low" } as const;
 const campaign = { seed: 1, profiles: [claude] };
+const bundle = { path: "/tmp/arm.tar.gz", sha256: digest("bundle") };
 
 describe("campaign planning", () => {
   it("runs every task once on each profile from its harness prompt and family limits by default", () => {
@@ -195,6 +196,22 @@ describe("campaign planning", () => {
     expect(changed.confirmation).not.toBe(plan.confirmation);
   });
 
+  it("records an arm's profile bundle and binds its SHA-256 to the confirmation", () => {
+    const planned = (sha256: string) =>
+      planCampaign(
+        {
+          ...campaign,
+          arms: [{ id: "baseline" }, { id: "profile", profileBundle: { ...bundle, sha256 } }],
+        },
+        suite,
+        { taskIds: ["task-a"] },
+      );
+    const plan = planned(bundle.sha256);
+
+    expect(plan.trials.map((trial) => trial.profileBundle)).toEqual([undefined, bundle]);
+    expect(planned(digest("other")).confirmation).not.toBe(plan.confirmation);
+  });
+
   it("lets a campaign change one family's limits for its run", () => {
     const plan = planCampaign(
       { ...campaign, families: { quick: { wallSeconds: 300, budgetUsd: 0.5 } } },
@@ -247,6 +264,12 @@ describe("campaign planning", () => {
       { families: { quick: { budgetUsd: 1 } } },
       "codex cannot enforce budgetUsd",
     ],
+    [
+      "profile bundle",
+      { taskIds: ["task-a"] },
+      { arms: [{ id: "a", profileBundle: bundle }] },
+      "codex cannot take a profile bundle",
+    ],
   ])("refuses a trial whose driver cannot honour its %s", (_case, filters, change, message) => {
     expect(() =>
       planCampaign({ ...campaign, profiles: [codex], ...change }, suite, filters),
@@ -294,6 +317,23 @@ describe("campaign planning", () => {
       "a skill file without text",
       { arms: [{ id: "a", skills: { "use-tack/SKILL.md": { file: "x.md" } } }] },
       "Unknown text field file",
+    ],
+    [
+      "a profile bundle its file was not read for",
+      { arms: [{ id: "a", profileBundle: { file: "arm.tar.gz" } }] },
+      "Unknown profile bundle field file",
+    ],
+    [
+      "a profile bundle without its SHA-256",
+      { arms: [{ id: "a", profileBundle: { path: "/tmp/arm.tar.gz" } }] },
+      "Invalid profile bundle",
+    ],
+    [
+      "an arm with a profile bundle and skill files",
+      {
+        arms: [{ id: "a", profileBundle: bundle, skills: { "use-tack/SKILL.md": { text: "x" } } }],
+      },
+      "Arm a takes a profile bundle or skill files, not both",
     ],
     ["an unknown family", { families: { missing: {} } }, "Unknown family missing"],
     ["an unknown limit", { families: { quick: { tokens: 1 } } }, "Unknown limit field tokens"],
@@ -385,17 +425,23 @@ it("fills every request and cwd placeholder once, without reading placeholders i
 });
 
 describe("saved trial identity", () => {
-  const [saved] = planCampaign(
+  const [saved, bundled] = planCampaign(
     {
       ...campaign,
-      arms: [{ id: "skills", skills: { "use-tack/SKILL.md": { text: "replaced" } } }],
+      arms: [
+        { id: "skills", skills: { "use-tack/SKILL.md": { text: "replaced" } } },
+        { id: "profile", profileBundle: bundle },
+      ],
     },
     suite,
     { taskIds: ["task-b"] },
   ).trials;
 
-  it("decodes a planned trial exactly as the plan wrote it", () => {
-    expect(plannedTrial(JSON.parse(JSON.stringify(saved)))).toEqual(saved);
+  it.each([
+    ["skill files", saved],
+    ["a profile bundle", bundled],
+  ])("decodes a planned trial with %s exactly as the plan wrote it", (_case, trial) => {
+    expect(plannedTrial(JSON.parse(JSON.stringify(trial)))).toEqual(trial);
   });
 
   it.each([
