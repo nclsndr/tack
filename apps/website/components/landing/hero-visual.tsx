@@ -1,40 +1,76 @@
 import { hero } from "./content.ts";
-import { fanOutLayouts, type Box, type FanOutLayout } from "./fan-out.ts";
+import { fanOutLayouts, type FanOutLayout } from "./fan-out.ts";
 import { useHeroBeats } from "./hero-beats.tsx";
 import { MarkGlyph } from "./mark.tsx";
 
-/** The box's frame. */
-const frame = (box: Box) => ({ x: box.x, y: box.y, width: box.width, height: box.height, rx: 5 });
+type Part = "team" | "yours" | "agents" | "bundle";
 
-/** A wire at rest, and the light that runs along it when its part is lit. */
+/** A line at rest, and the light that runs along it when its part is lit. */
 function Wire({
   d,
   part,
-  dashed = false,
+  className = "fan-wire",
+  next = false,
 }: {
   readonly d: string;
-  readonly part: "team" | "yours" | "agents" | "bundle";
-  readonly dashed?: boolean;
+  readonly part: Part;
+  readonly className?: string;
+  /** Whether the line carries on from another, so its light starts after that one's. */
+  readonly next?: boolean;
 }) {
   return (
     <>
-      <path className="fan-wire" data-dashed={dashed} d={d} />
-      <path className="fan-light" data-part={part} d={d} pathLength={1} />
+      <path className={className} d={d} />
+      <path className="fan-light" data-part={part} data-next={next} d={d} pathLength={1} />
     </>
   );
 }
 
-/** A source: a dot in its colour, which each cell repeats, its name and whose it is. */
-function Source({ box, part }: { readonly box: Box; readonly part: "team" | "yours" }) {
+/** A source: its path over the line it starts, and whose it is under it. */
+function Source({
+  source,
+  part,
+}: {
+  readonly source: FanOutLayout["sources"][number];
+  readonly part: "team" | "yours";
+}) {
   const { name, note } = hero.visual[part];
   return (
-    <g className="fan-node" data-part={part}>
-      <rect {...frame(box)} />
-      <circle className="fan-dot" data-of={part} cx={box.x + 18} cy={box.y + 23} r={4.5} />
-      <text className="fan-name" x={box.x + 32} y={box.y + 28}>
+    <g className="fan-source" data-part={part}>
+      <circle cx={source.start.x} cy={source.start.y} r={3} />
+      <text className="fan-path" {...source.name} textAnchor={source.align}>
         {name}
       </text>
-      <text className="fan-note" x={box.x + 32} y={box.y + 48}>
+      <text className="fan-note" {...source.note} textAnchor={source.align}>
+        {note}
+      </text>
+    </g>
+  );
+}
+
+/** How far each arm of a corner mark reaches. */
+const arm = 10;
+
+/** The bundle, framed by the drafting marks of the page's other frames. */
+function Bundle({ box }: { readonly box: FanOutLayout["bundle"] }) {
+  const right = box.x + box.width;
+  const bottom = box.y + box.height;
+  const { name, note } = hero.visual.bundle;
+  return (
+    <g className="fan-bundle">
+      <path
+        className="fan-corners"
+        d={[
+          `M ${box.x} ${box.y + arm} V ${box.y} H ${box.x + arm}`,
+          `M ${right - arm} ${box.y} H ${right} V ${box.y + arm}`,
+          `M ${right} ${bottom - arm} V ${bottom} H ${right - arm}`,
+          `M ${box.x + arm} ${bottom} H ${box.x} V ${bottom - arm}`,
+        ].join(" ")}
+      />
+      <text className="fan-name" x={box.x + 20} y={box.y + 33}>
+        {name}
+      </text>
+      <text className="fan-note" x={right - 20} y={box.y + 33} textAnchor="end">
         {note}
       </text>
     </g>
@@ -51,7 +87,7 @@ function Drawing({
   readonly name: keyof typeof fanOutLayouts;
   readonly lit: string;
 }) {
-  const { mark, bundle } = layout;
+  const { mark, wires } = layout;
   const [team, yours] = layout.sources;
   return (
     <svg
@@ -62,65 +98,42 @@ function Drawing({
       aria-hidden="true"
       focusable="false"
     >
-      <Wire d={layout.wires.sources[0]} part="team" />
-      <Wire d={layout.wires.sources[1]} part="yours" />
-      {layout.wires.agents.map((d) => (
+      {wires.guides.map((d) => (
+        <path key={d} className="fan-guide" d={d} />
+      ))}
+      <Wire d={wires.sources[0]} part="team" />
+      <Wire d={wires.sources[1]} part="yours" />
+      {wires.agents.map((d) => (
         <Wire key={d} d={d} part="agents" />
       ))}
-      <Wire d={layout.wires.bundle} part="bundle" dashed />
-      <Source box={team} part="team" />
-      <Source box={yours} part="yours" />
+      {wires.runs.map((d) => (
+        <Wire key={d} d={d} part="agents" next />
+      ))}
+      <Wire d={wires.bundle} part="bundle" className="fan-wire fan-wire-dashed" />
+      <Source source={team} part="team" />
+      <Source source={yours} part="yours" />
+      <circle className="fan-compass" cx={mark.x} cy={mark.y} r={mark.radius + 9} />
       <circle className="fan-mark" cx={mark.x} cy={mark.y} r={mark.radius} />
       <svg x={mark.x - 16} y={mark.y - 16} width={32} height={32} viewBox="0 0 32 32">
         <MarkGlyph className="fan-glyph" />
       </svg>
-      {layout.columns.map((column, index) => (
-        <text key={column.x} className="fan-note" x={column.x} y={column.y} textAnchor="middle">
+      {layout.agents.map((agent, index) => (
+        <text key={agent.x} className="fan-name" {...agent} textAnchor="middle">
           {hero.visual.agents[index]}
         </text>
       ))}
-      {layout.rows.map((row, index) => (
-        <g key={row.label.y}>
-          <text className="fan-note" x={row.label.x} y={row.label.y}>
-            {hero.visual.places[index]}
-          </text>
-          {row.cells.map((cell) => (
-            <g key={cell.x} className="fan-cell">
-              <rect {...frame(cell)} />
-              <circle
-                className="fan-dot"
-                data-of="team"
-                cx={cell.x + cell.width / 2 - 8}
-                cy={cell.y + cell.height / 2}
-                r={4.5}
-              />
-              <circle
-                className="fan-dot"
-                data-of="yours"
-                cx={cell.x + cell.width / 2 + 8}
-                cy={cell.y + cell.height / 2}
-                r={4.5}
-              />
-            </g>
-          ))}
+      {layout.places.map((place, index) => (
+        <text key={place.y} className="fan-note" {...place}>
+          {hero.visual.places[index]}
+        </text>
+      ))}
+      {layout.crossings.map((crossing) => (
+        <g key={`${crossing.x} ${crossing.y}`} className="fan-buckle">
+          <circle data-of="team" cx={crossing.x} cy={crossing.y} r={5.5} />
+          <circle data-of="yours" cx={crossing.x} cy={crossing.y} r={2.25} />
         </g>
       ))}
-      <g className="fan-bundle">
-        <rect {...frame(bundle)} />
-        <circle
-          className="fan-dot"
-          data-of="bundle"
-          cx={bundle.x + 18}
-          cy={bundle.y + 20}
-          r={4.5}
-        />
-        <text className="fan-name" x={bundle.x + 32} y={bundle.y + 25}>
-          {hero.visual.bundle.name}
-        </text>
-        <text className="fan-note" x={bundle.x + 32} y={bundle.y + 44}>
-          {hero.visual.bundle.note}
-        </text>
-      </g>
+      <Bundle box={layout.bundle} />
     </svg>
   );
 }

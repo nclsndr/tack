@@ -1,134 +1,131 @@
-/** A box of the hero's visual, in its view's units. */
-export type Box = {
-  readonly x: number;
-  readonly y: number;
-  readonly width: number;
-  readonly height: number;
-};
+/** A point of the hero's visual, in its view's units. */
+export type Point = { readonly x: number; readonly y: number };
 
-/** One place of the visual, a project or a worktree: where its label sits, and a cell per agent. */
-type Row = {
-  readonly label: { readonly x: number; readonly y: number };
-  readonly cells: ReadonlyArray<Box>;
+/** A source, written over the line it starts: its name above, whose it is below. */
+type Source = {
+  readonly start: Point;
+  readonly name: Point;
+  readonly note: Point;
+  readonly align: "start" | "end";
 };
 
 /**
- * The hero's visual as one drawing: the team's source then yours, Tack's mark, a column per agent,
- * a row per place, and the bundle that goes to CI. The wires run from the sources into the mark and
- * from the mark out, under its disc, so they meet it at its edge.
+ * The hero's visual as one drafted drawing. The team's line and yours run into Tack's mark. From
+ * it, lines fan out into a grid: one axis is the agents, the other the places, and a buckle sits
+ * where each place meets each agent. The bundle's dashed line leaves for CI. The lines into and out
+ * of the mark end at its edge or under its disc.
  */
 export type FanOutLayout = {
   readonly width: number;
   readonly height: number;
-  readonly sources: readonly [Box, Box];
-  readonly mark: { readonly x: number; readonly y: number; readonly radius: number };
-  /** The middle of each agent's column, and the line its name sits on. */
-  readonly columns: ReadonlyArray<{ readonly x: number; readonly y: number }>;
-  readonly rows: readonly [Row, Row, Row];
-  readonly bundle: Box;
+  readonly sources: readonly [Source, Source];
+  readonly mark: Point & { readonly radius: number };
+  /** The middle of each agent's name. */
+  readonly agents: ReadonlyArray<Point>;
+  /** Where each place's name starts. */
+  readonly places: ReadonlyArray<Point>;
+  /** Where each place meets each agent, place by place. */
+  readonly crossings: ReadonlyArray<Point>;
+  readonly bundle: Point & { readonly width: number; readonly height: number };
   readonly wires: {
     readonly sources: readonly [string, string];
+    /** From the mark to the grid. */
     readonly agents: ReadonlyArray<string>;
+    /** The grid's lines that carry on from those, along which the light travels. */
+    readonly runs: ReadonlyArray<string>;
+    /** The grid's other lines. */
+    readonly guides: ReadonlyArray<string>;
     readonly bundle: string;
   };
 };
 
-/** A cell's size and the gap to the next one in its row. */
-type Cell = { readonly width: number; readonly height: number; readonly gap: number };
+const line = (from: Point, to: Point) => `M ${from.x} ${from.y} L ${to.x} ${to.y}`;
 
-const agentCount = 3;
-
-const cellX = (left: number, cell: Cell, column: number) => left + column * (cell.width + cell.gap);
-
-/** A row of cells, one per agent, with its label above the first one. */
-const rowAt = (left: number, top: number, cell: Cell): Row => ({
-  label: { x: left, y: top - 8 },
-  cells: Array.from({ length: agentCount }, (_, column) => ({
-    x: cellX(left, cell, column),
-    y: top,
-    width: cell.width,
-    height: cell.height,
-  })),
-});
-
-const columnsAt = (left: number, y: number, cell: Cell) =>
-  Array.from({ length: agentCount }, (_, column) => ({
-    x: cellX(left, cell, column) + cell.width / 2,
-    y,
-  }));
-
-/** A curve that leaves and arrives level: the wide drawing's wires run left to right. */
-const level = (from: readonly [number, number], to: readonly [number, number]) => {
-  const middle = (from[0] + to[0]) / 2;
-  return `M ${from[0]} ${from[1]} C ${middle} ${from[1]}, ${middle} ${to[1]}, ${to[0]} ${to[1]}`;
+/** A curve that leaves and arrives level. */
+const level = (from: Point, to: Point) => {
+  const middle = (from.x + to.x) / 2;
+  return `M ${from.x} ${from.y} C ${middle} ${from.y}, ${middle} ${to.y}, ${to.x} ${to.y}`;
 };
 
-/** A curve that leaves and arrives upright: the tall drawing's wires run top to bottom. */
-const upright = (from: readonly [number, number], to: readonly [number, number]) => {
-  const middle = (from[1] + to[1]) / 2;
-  return `M ${from[0]} ${from[1]} C ${from[0]} ${middle}, ${to[0]} ${middle}, ${to[0]} ${to[1]}`;
+/** A curve that leaves and arrives upright. */
+const upright = (from: Point, to: Point) => {
+  const middle = (from.y + to.y) / 2;
+  return `M ${from.x} ${from.y} C ${from.x} ${middle}, ${to.x} ${middle}, ${to.x} ${to.y}`;
 };
 
-/** Left to right, beside the copy: the sources, the mark, then the places in rows. */
+/** The points where each place of `ys` meets each agent of `xs`, place by place. */
+const crossingsOf = (xs: ReadonlyArray<number>, ys: ReadonlyArray<number>) =>
+  ys.flatMap((y) => xs.map((x) => ({ x, y })));
+
+/** Left to right, beside the copy: the sources, the mark, then a line per place. */
 const wide = (): FanOutLayout => {
   // The mark stands over the gap between the last two messages, where its reins pass.
   const mark = { x: 218, y: 160, radius: 27 };
-  const cell = { width: 90, height: 38, gap: 10 };
-  const left = 330;
-  const tops = [68, 141, 214] as const;
-  const source = { x: 0, width: 144, height: 64 };
-  const sources = [
-    { ...source, y: 66 },
-    { ...source, y: 190 },
-  ] as const;
-  const bundle = { x: left, y: 300, width: 290, height: 56 };
+  const width = 621;
+  const left = 326;
+  const columns = [434, 514, 594];
+  const rows = [82, 160, 238];
+  const sourceAt = (y: number) => ({
+    start: { x: 3, y },
+    name: { x: 0, y: y - 12 },
+    note: { x: 0, y: y + 21 },
+    align: "start" as const,
+  });
+  const sources = [sourceAt(98), sourceAt(222)] as const;
+  const into = (source: Source, y: number) =>
+    `M ${source.start.x} ${source.start.y} H 124 C 172 ${source.start.y}, 160 ${y}, ${mark.x - 25} ${y}`;
   return {
-    width: 621,
-    height: 357,
+    width,
+    height: 352,
     sources,
     mark,
-    columns: columnsAt(left, 24, cell),
-    rows: [rowAt(left, tops[0], cell), rowAt(left, tops[1], cell), rowAt(left, tops[2], cell)],
-    bundle,
+    agents: columns.map((x) => ({ x, y: 30 })),
+    places: rows.map((y) => ({ x: left, y: y - 11 })),
+    crossings: crossingsOf(columns, rows),
+    bundle: { x: left, y: 292, width: width - left, height: 56 },
     wires: {
-      sources: [
-        level([144, 98], [mark.x - 24, mark.y - 6]),
-        level([144, 222], [mark.x - 24, mark.y + 6]),
-      ],
-      agents: tops.map((top) => level([mark.x + 20, mark.y], [left, top + cell.height / 2])),
-      // Off the mark's middle, which the reins to the story leave from.
-      bundle: `M ${mark.x + 18} ${mark.y + 12} V 316 Q ${mark.x + 18} 328 ${mark.x + 30} 328 L ${left} 328`,
+      sources: [into(sources[0], mark.y - 8), into(sources[1], mark.y + 8)],
+      agents: rows.map((y) => level({ x: mark.x + 20, y: mark.y }, { x: left, y })),
+      runs: rows.map((y) => line({ x: left, y }, { x: width, y })),
+      guides: columns.map((x) => line({ x, y: 42 }, { x, y: 260 })),
+      bundle: `M ${mark.x} ${mark.y + 20} V 304 Q ${mark.x} 320 ${mark.x + 16} 320 L ${left} 320`,
     },
   };
 };
 
-/** Top to bottom, for a phone: the sources side by side, the mark, then the places. */
+/** Top to bottom, for a phone: the sources side by side, the mark, then a line per agent. */
 const tall = (): FanOutLayout => {
-  const mark = { x: 160.5, y: 120, radius: 26 };
-  const cell = { width: 101, height: 36, gap: 9 };
-  const tops = [236, 304, 372] as const;
-  const source = { y: 1, width: 156, height: 60 };
+  const mark = { x: 173, y: 122, radius: 26 };
+  const width = 346;
+  const right = 330;
+  const columns = [134, 218, 302];
+  const rows = [256, 320, 384];
   const sources = [
-    { ...source, x: 0 },
-    { ...source, x: 166 },
+    { start: { x: 3, y: 38 }, name: { x: 0, y: 26 }, note: { x: 0, y: 59 }, align: "start" },
+    {
+      start: { x: width - 3, y: 38 },
+      name: { x: width, y: 26 },
+      note: { x: width, y: 59 },
+      align: "end",
+    },
   ] as const;
-  const bundle = { x: 0, y: 432, width: 321, height: 56 };
-  const columns = columnsAt(0, 196, cell);
+  const into = (source: Source, bend: number, x: number) =>
+    `M ${source.start.x} ${source.start.y} H ${bend} C ${x} ${source.start.y}, ${x} 64, ${x} ${mark.y - 22}`;
   return {
-    width: 346,
-    height: 490,
+    width,
+    height: 500,
     sources,
     mark,
-    columns,
-    rows: [rowAt(0, tops[0], cell), rowAt(0, tops[1], cell), rowAt(0, tops[2], cell)],
-    bundle,
+    agents: columns.map((x) => ({ x, y: 210 })),
+    places: rows.map((y) => ({ x: 0, y: y - 11 })),
+    crossings: crossingsOf(columns, rows),
+    bundle: { x: 0, y: 436, width: right, height: 56 },
     wires: {
-      sources: [
-        upright([78, 61], [mark.x - 6, mark.y - 22]),
-        upright([244, 61], [mark.x + 6, mark.y - 22]),
-      ],
-      agents: columns.map((column) => upright([mark.x, mark.y + 20], [column.x, 180])),
-      bundle: `M ${mark.x + 20} ${mark.y} H 328 Q 340 ${mark.y} 340 ${mark.y + 12} V 448 Q 340 460 328 460 L 321 460`,
+      sources: [into(sources[0], 118, mark.x - 8), into(sources[1], width - 118, mark.x + 8)],
+      agents: columns.map((x) => upright({ x: mark.x, y: mark.y + 20 }, { x, y: 192 })),
+      runs: columns.map((x) => line({ x, y: 222 }, { x, y: 408 })),
+      guides: rows.map((y) => line({ x: 0, y }, { x: right - 8, y })),
+      bundle: `M ${mark.x + 20} ${mark.y} H 329 Q 345 ${mark.y} 345 ${mark.y + 16} V 448 Q 345 464 ${right} 464`,
     },
   };
 };

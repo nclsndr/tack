@@ -627,8 +627,8 @@ html:has(.landing) {
   text-wrap: pretty;
 }
 
-/* The blueprint sheet: a drafting grid, a major line every five minor ones, brightest behind the
-   visual and fading out toward the edges. */
+/* The blueprint sheet: a drafting grid, a major line every five minor ones. It fades out toward the
+   edges and behind the visual, whose own lines draw there. */
 .hero-sheet {
   position: absolute;
   inset: 0;
@@ -643,7 +643,10 @@ html:has(.landing) {
     120px 120px,
     24px 24px,
     24px 24px;
-  mask-image: radial-gradient(ellipse 75% 70% at 55% 50%, black 20%, transparent 80%);
+  mask-image:
+    radial-gradient(ellipse 75% 70% at 55% 50%, black 20%, transparent 80%),
+    radial-gradient(ellipse 34% 42% at 71% 42%, rgb(0 0 0 / 0.2) 55%, black 100%);
+  mask-composite: intersect;
 }
 
 /* The visual: wide beside the copy, tall and stacked on a phone. */
@@ -662,7 +665,7 @@ html:has(.landing) {
   width: 100%;
   height: auto;
   overflow: visible;
-  font-family: var(--tack-font-mono);
+  font-family: var(--tack-font-sans);
 }
 
 .fan-out[data-layout="tall"] {
@@ -690,31 +693,48 @@ html:has(.landing) {
   }
 }
 
-.fan-name {
+.fan-path {
   fill: var(--tack-heading);
+  font-family: var(--tack-font-mono);
+  font-size: 13.5px;
+  letter-spacing: -0.01em;
+}
+
+.fan-name {
+  fill: var(--tack-text);
   font-size: 14px;
+  font-weight: 500;
 }
 
 .fan-note {
   fill: var(--tack-muted);
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
-.fan-wire {
+.fan-wire,
+.fan-guide,
+.fan-compass,
+.fan-corners {
   fill: none;
-  stroke: var(--tack-border-strong);
-  stroke-width: 1.5;
+  stroke: rgb(150 196 220 / 0.42);
+  stroke-width: 1;
 }
 
-.fan-wire[data-dashed="true"] {
-  stroke-dasharray: 4 5;
+.fan-guide,
+.fan-compass {
+  stroke: rgb(150 196 220 / 0.3);
+  stroke-dasharray: 2 4;
+}
+
+.fan-wire-dashed {
+  stroke-dasharray: 5 4;
 }
 
 /* The light on a wire runs along it when its part lights, and fades where it is when it goes out. */
 .fan-light {
   fill: none;
   stroke: var(--tack-accent);
-  stroke-width: 2;
+  stroke-width: 1.5;
   stroke-dasharray: 1;
   stroke-dashoffset: 1;
   opacity: 0;
@@ -738,74 +758,75 @@ html:has(.landing) {
     stroke-dashoffset 600ms var(--tack-ease);
 }
 
-/* The wires out of the mark light after the wires into it. */
+/* The lines out of the mark light after the lines into it, then the grid's after those. */
 .fan-out[data-lit~="agents"] .fan-light[data-part="agents"] {
   transition-delay: 350ms;
 }
 
-.fan-node rect,
-.fan-cell rect,
-.fan-bundle rect {
-  fill: var(--tack-surface);
-  stroke: var(--tack-border-strong);
+.fan-out[data-lit~="agents"] .fan-light[data-next="true"] {
+  transition-delay: 600ms;
+}
+
+/* A source's line starts at a dot in its colour. */
+.fan-source circle {
+  fill: var(--tack-accent);
+}
+
+.fan-source[data-part="yours"] circle {
+  fill: var(--tack-agent);
+}
+
+.fan-source text,
+.fan-bundle text,
+.fan-corners {
   transition:
     fill var(--tack-duration-base) var(--tack-ease),
     stroke var(--tack-duration-base) var(--tack-ease);
 }
 
-.fan-cell rect {
-  fill: var(--tack-bg-deep);
-  stroke: var(--tack-border);
+.fan-out[data-lit~="team"] .fan-source[data-part="team"] .fan-path,
+.fan-out[data-lit~="bundle"] .fan-bundle .fan-name {
+  fill: var(--tack-accent-strong);
 }
 
-.fan-out[data-lit~="team"] .fan-node[data-part="team"] rect,
-.fan-out[data-lit~="bundle"] .fan-bundle rect {
-  fill: var(--tack-human-wash);
-  stroke: var(--tack-accent);
-}
-
-.fan-out[data-lit~="yours"] .fan-node[data-part="yours"] rect {
-  fill: var(--tack-agent-wash);
-  stroke: var(--tack-agent);
-}
-
-.fan-out[data-lit~="agents"] .fan-cell rect {
-  stroke: var(--tack-accent);
-  transition-delay: 600ms;
-}
-
-.fan-out[data-lit~="yours"] .fan-cell rect {
-  stroke: var(--tack-agent);
-}
-
-/* A source's dot, and its copy in each cell its skills reach. */
-.fan-dot {
-  fill: var(--tack-accent);
-  transition: opacity var(--tack-duration-base) var(--tack-ease);
-}
-
-.fan-dot[data-of="yours"] {
+.fan-out[data-lit~="yours"] .fan-source[data-part="yours"] .fan-path {
   fill: var(--tack-agent);
 }
 
-.fan-cell .fan-dot,
-.fan-bundle .fan-dot {
-  opacity: 0.22;
+.fan-out[data-lit~="bundle"] .fan-corners {
+  stroke: var(--tack-accent);
+  transition-delay: 350ms;
 }
 
-.fan-out[data-lit~="team"] .fan-dot[data-of="team"],
-.fan-out[data-lit~="yours"] .fan-dot[data-of="yours"],
-.fan-out[data-lit~="bundle"] .fan-dot[data-of="bundle"] {
+/* A buckle where a place meets an agent, as the one on the story's saddle: the team's skills close
+   its ring, and yours fill its middle. */
+.fan-buckle circle {
+  fill: var(--tack-bg);
+  stroke: rgb(150 196 220 / 0.55);
+  transition:
+    stroke var(--tack-duration-base) var(--tack-ease),
+    opacity var(--tack-duration-base) var(--tack-ease);
+}
+
+.fan-buckle [data-of="yours"] {
+  fill: var(--tack-agent);
+  stroke: none;
+  opacity: 0;
+}
+
+.fan-out[data-lit~="agents"] .fan-buckle [data-of="team"] {
+  stroke: var(--tack-accent-strong);
+  transition-delay: 800ms;
+}
+
+.fan-out[data-lit~="yours"] .fan-buckle [data-of="yours"] {
   opacity: 1;
-}
-
-.fan-out[data-lit~="agents"] .fan-cell .fan-dot {
-  transition-delay: 600ms;
+  transition-delay: 1000ms;
 }
 
 .fan-mark {
-  fill: var(--tack-surface);
-  stroke: var(--tack-accent);
+  fill: var(--tack-bg);
+  stroke: rgb(226 193 160 / 0.7);
 }
 
 .fan-glyph {
@@ -818,19 +839,21 @@ html:has(.landing) {
   bottom: 0;
   left: 0;
   min-height: 28px;
-  padding: 0 12px;
-  border: 1px solid var(--tack-border-strong);
-  border-radius: var(--tack-radius-pill);
+  padding: 0;
+  border: 0;
   background: transparent;
-  color: var(--tack-muted);
+  color: var(--tack-faint);
   font: inherit;
-  font-size: 12px;
+  font-size: 13px;
+  text-decoration: underline;
+  text-decoration-color: var(--tack-border-strong);
+  text-underline-offset: 4px;
   cursor: pointer;
 }
 
 .hero-visual-toggle:hover {
-  border-color: var(--tack-accent);
   color: var(--tack-heading);
+  text-decoration-color: var(--tack-accent);
 }
 
 .hero-visual-toggle:focus-visible {
@@ -980,7 +1003,7 @@ html:has(.landing) {
     display: none;
   }
 
-  .fan-light {
+  .fan-out * {
     transition: none !important;
   }
 }

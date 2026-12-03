@@ -1,70 +1,81 @@
 import { describe, expect, it } from "vitest";
-import { fanOutLayouts, type Box } from "./fan-out.ts";
-
-const overlaps = (one: Box, other: Box) =>
-  one.x < other.x + other.width &&
-  other.x < one.x + one.width &&
-  one.y < other.y + other.height &&
-  other.y < one.y + one.height;
+import { hero } from "./content.ts";
+import { fanOutLayouts, type Point } from "./fan-out.ts";
 
 /** The first and last point of a path made of absolute commands. */
-const ends = (d: string) => {
+const ends = (d: string): { readonly from: Point; readonly to: Point } => {
   const numbers = (d.match(/-?\d+(?:\.\d+)?/gu) ?? []).map(Number);
-  return { from: numbers.slice(0, 2), to: numbers.slice(-2) };
+  const [x = NaN, y = NaN] = numbers;
+  const [toX = NaN, toY = NaN] = numbers.slice(-2);
+  return { from: { x, y }, to: { x: toX, y: toY } };
 };
 
-const onEdge = (box: Box, [x = NaN, y = NaN]: ReadonlyArray<number>) =>
-  (x === box.x || x === box.x + box.width || y === box.y || y === box.y + box.height) &&
-  x >= box.x &&
-  x <= box.x + box.width &&
-  y >= box.y &&
-  y <= box.y + box.height;
+const between = (value: number, one: number, other: number) =>
+  value >= Math.min(one, other) && value <= Math.max(one, other);
+
+/** Whether a straight, upright or level line passes through the point. */
+const passes = (d: string, { x, y }: Point) => {
+  const { from, to } = ends(d);
+  return between(x, from.x, to.x) && between(y, from.y, to.y);
+};
 
 describe.each(Object.entries(fanOutLayouts))("the %s fan-out", (_name, layout) => {
-  const boxes = [
-    ...layout.sources,
-    ...layout.rows.flatMap((row) => row.cells),
-    layout.bundle,
-    {
-      x: layout.mark.x - layout.mark.radius,
-      y: layout.mark.y - layout.mark.radius,
-      width: layout.mark.radius * 2,
-      height: layout.mark.radius * 2,
-    },
-  ];
+  const { mark, bundle, wires } = layout;
+  const fromMark = ({ x, y }: Point) => Math.hypot(x - mark.x, y - mark.y);
 
-  it("keeps every box inside its view, clear of the others", () => {
-    boxes.forEach((box, index) => {
-      expect(box.x).toBeGreaterThanOrEqual(0);
-      expect(box.y).toBeGreaterThanOrEqual(0);
-      expect(box.x + box.width).toBeLessThanOrEqual(layout.width);
-      expect(box.y + box.height).toBeLessThanOrEqual(layout.height);
-      boxes.slice(index + 1).forEach((other) => expect(overlaps(box, other)).toBe(false));
-    });
+  it("keeps every anchor inside its view", () => {
+    const points = [
+      ...layout.sources.flatMap((source) => [source.name, source.note, source.start]),
+      ...layout.agents,
+      ...layout.places,
+      ...layout.crossings,
+      { x: bundle.x, y: bundle.y },
+      { x: bundle.x + bundle.width, y: bundle.y + bundle.height },
+    ];
+    for (const point of points) {
+      expect(between(point.x, 0, layout.width)).toBe(true);
+      expect(between(point.y, 0, layout.height)).toBe(true);
+    }
   });
 
   it("runs a wire from each source into the mark", () => {
     layout.sources.forEach((source, index) => {
-      const wire = ends(layout.wires.sources[index] ?? "");
-      expect(onEdge(source, wire.from)).toBe(true);
-      const [x = NaN, y = NaN] = wire.to;
-      expect(Math.hypot(x - layout.mark.x, y - layout.mark.y)).toBeLessThanOrEqual(
-        layout.mark.radius,
-      );
+      const wire = ends(wires.sources[index] ?? "");
+      expect(wire.from).toEqual(source.start);
+      expect(fromMark(wire.to)).toBeLessThanOrEqual(mark.radius);
     });
   });
 
-  it("runs the bundle's wire from the mark to the edge of the bundle's box", () => {
-    const wire = ends(layout.wires.bundle);
-    const [x = NaN, y = NaN] = wire.from;
-    expect(Math.hypot(x - layout.mark.x, y - layout.mark.y)).toBeLessThanOrEqual(
-      layout.mark.radius,
-    );
-    expect(onEdge(layout.bundle, wire.to)).toBe(true);
+  it("carries each wire out of the mark on into a line of the grid", () => {
+    expect(wires.agents).toHaveLength(wires.runs.length);
+    wires.agents.forEach((d, index) => {
+      expect(fromMark(ends(d).from)).toBeLessThanOrEqual(mark.radius);
+      const run = ends(wires.runs[index] ?? "").from;
+      const { to } = ends(d);
+      expect(to.x).toBe(run.x);
+      // A phone's line breaks for the agent's name between the two.
+      expect(run.y - to.y).toBeLessThanOrEqual(40);
+    });
   });
 
-  it("gives every place a cell per agent", () => {
-    expect(layout.rows).toHaveLength(3);
-    for (const row of layout.rows) expect(row.cells).toHaveLength(layout.columns.length);
+  it("buckles each place to each agent where their lines cross", () => {
+    expect(layout.crossings).toHaveLength(hero.visual.places.length * hero.visual.agents.length);
+    for (const crossing of layout.crossings) {
+      expect(wires.runs.filter((run) => passes(run, crossing))).toHaveLength(1);
+      expect(wires.guides.filter((guide) => passes(guide, crossing))).toHaveLength(1);
+    }
+  });
+
+  it("names every agent and every place once", () => {
+    expect(layout.agents).toHaveLength(hero.visual.agents.length);
+    expect(layout.places).toHaveLength(hero.visual.places.length);
+  });
+
+  it("runs the bundle's wire from the mark to the edge of the bundle, clear of the grid", () => {
+    const wire = ends(wires.bundle);
+    expect(fromMark(wire.from)).toBeLessThanOrEqual(mark.radius);
+    expect([bundle.x, bundle.x + bundle.width]).toContain(wire.to.x);
+    expect(between(wire.to.y, bundle.y, bundle.y + bundle.height)).toBe(true);
+    for (const crossing of layout.crossings) expect(crossing.y).toBeLessThan(bundle.y);
   });
 });
