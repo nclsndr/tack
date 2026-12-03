@@ -2,6 +2,7 @@ import { mkdtemp, writeFile, chmod } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { taskMachine } from "./machine.ts";
 import {
   runProcess,
   profileContainerArgs,
@@ -47,7 +48,7 @@ describe("bounded execution", () => {
     );
   });
   it("mounts only the world into the networkless task, and auth only into the agent", () => {
-    const task = taskContainerArgs("trial", "image@sha256:x", "/tmp/world");
+    const task = taskContainerArgs("trial", "image@sha256:x", "/tmp/world", taskMachine({}));
     expect(task).toContain("none");
     expect(task).toContain("--read-only");
     expect(task).toContain("--cap-drop=ALL");
@@ -100,7 +101,7 @@ it("keeps Docker security defaults while supporting credential-free probes", () 
   expect(args).toContain("--cap-drop=ALL");
   expect(args).toContain("--security-opt=no-new-privileges");
   expect(args.join(" ")).not.toContain("type=volume");
-  expect(taskContainerArgs("task", "image", "/tmp/world")).not.toContain(
+  expect(taskContainerArgs("task", "image", "/tmp/world", taskMachine({}))).not.toContain(
     "--security-opt=seccomp=unconfined",
   );
 });
@@ -227,7 +228,7 @@ describe("conversational input", () => {
 });
 
 it("mounts the skills the agent reads and the built-ins tack links read-only, each from its own copy", () => {
-  const args = taskContainerArgs("task", "image", "/tmp/world", {
+  const args = taskContainerArgs("task", "image", "/tmp/world", taskMachine({}), {
     instructions: "/tmp/instructions",
     builtins: "/tmp/builtins",
   }).join(" ");

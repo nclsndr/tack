@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { posix } from "node:path";
 import { evalPrompts } from "@tackup/harness/prompts/evals";
 import { drivers } from "./drivers.ts";
+import { isWorldPath } from "./machine.ts";
 import type {
   EvalTask,
   ExecutionOutcome,
@@ -276,7 +277,7 @@ const stage = (value: unknown): Stage => {
   };
 };
 
-/** Refuse malformed task weights or identities before any fixture or inference. */
+/** Refuse malformed task weights, identities or trusted paths before any fixture or inference. */
 function validateTask(task: EvalTask): void {
   if (
     /^[A-Za-z0-9-]+$/.test(task.taskId) === false ||
@@ -288,6 +289,11 @@ function validateTask(task: EvalTask): void {
     )
   )
     throw new Error(`Invalid task criteria: ${task.taskId}`);
+  // Git compares the path as written, and reads a trailing `/*` as every repository below it.
+  const unsafe = task.safeDirectories?.find(
+    (path) => isWorldPath(path) === false || posix.resolve(path) !== path || path.includes("*"),
+  );
+  if (unsafe !== undefined) throw new Error(`Invalid safe directory ${unsafe}: ${task.taskId}`);
 }
 const findFamily = (families: readonly TaskFamily[], id: string): TaskFamily => {
   const family = families.find((candidate) => candidate.id === id);

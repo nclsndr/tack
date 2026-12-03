@@ -3,9 +3,10 @@ import { dirname, join } from "node:path";
 import { randomUUID, createHash } from "node:crypto";
 import { environmentPrompt } from "@tackup/harness/prompts/evals";
 import type { CampaignBackend, Fixture, TrialResult } from "./campaign.ts";
-import type { CommandRequest, TaskContext } from "./contract.ts";
+import type { CommandRequest, EvalTask, TaskContext } from "./contract.ts";
 import { commandEvidence } from "./command-evidence.ts";
 import { commandRequest, startBridge } from "./bridge.ts";
+import { taskMachine } from "./machine.ts";
 import { drivers, type AgentDriver, type CodexSandboxMode } from "./drivers.ts";
 import {
   docker,
@@ -110,14 +111,17 @@ export async function verifyAgentIsolation(
   if (output !== "native-fs-probe-passed")
     throw new Error("Native filesystem probe did not confirm containment");
 }
-/** Verify Docker-enforced containment using synthetic files only, without inference. */
+/**
+ * Verify Docker-enforced containment using synthetic files only, without inference, and that the
+ * npm stand-in answers.
+ */
 async function verifyTaskIsolation(context: TaskContext): Promise<void> {
   const result = await context.exec({
     cwd: "/world",
     argv: [
       "bash",
       "-c",
-      'set -eu; test ! -S /var/run/docker.sock; test ! -f /auth/codex/auth.json; test ! -f /auth/claude/.credentials.json; test ! -e /build/apps/cli/src; touch /world/.write-canary; if touch /opt/.denied 2>/dev/null; then exit 41; fi; node -e \'const n=require("node:net");const s=n.connect({host:"1.1.1.1",port:443});s.on("connect",()=>process.exit(42));s.on("error",()=>process.exit(0));setTimeout(()=>process.exit(0),500)\'',
+      'set -eu; test ! -S /var/run/docker.sock; test ! -f /auth/codex/auth.json; test ! -f /auth/claude/.credentials.json; test ! -e /build/apps/cli/src; touch /world/.write-canary; if touch /opt/.denied 2>/dev/null; then exit 41; fi; node -e \'const n=require("node:net");const s=n.connect({host:"1.1.1.1",port:443});s.on("connect",()=>process.exit(42));s.on("error",()=>process.exit(0));setTimeout(()=>process.exit(0),500)\'; curl --silent --show-error --fail --retry 10 --retry-delay 1 --retry-connrefused --output /dev/null "$npm_config_registry/@tackup%2fcli"',
     ],
   });
   if (result.exitCode !== 0) throw new Error(`Task containment check failed: ${result.stderr}`);
@@ -174,7 +178,7 @@ export function dockerBackend(options: {
   };
   const fixture = async (
     trial: PlannedTrial,
-    _task: unknown,
+    task: EvalTask,
     purpose: "oracle" | "agent",
   ): Promise<Fixture> => {
     const directory = join(options.directory, `${purpose}-${trial.seed}-${randomUUID()}`);
@@ -192,10 +196,13 @@ export function dockerBackend(options: {
         ? builtins
         : await appliedProfile(directory, trial.profileBundle);
     await mkdir(join(world, "home"), { recursive: true });
-    await mkdir(join(world, "state"));
+    const machine = taskMachine(task);
+    if (machine.start === "provisioned") await mkdir(join(world, "state"));
     const name = `tack-evals-task-${randomUUID()}`;
     const id = successful(
-      await docker(taskContainerArgs(name, options.image.id, world, { instructions, builtins })),
+      await docker(
+        taskContainerArgs(name, options.image.id, world, machine, { instructions, builtins }),
+      ),
     );
     const context: TaskContext = {
       world,
@@ -203,28 +210,21 @@ export function dockerBackend(options: {
       exec: async (request: CommandRequest) => {
         const command = commandRequest(request);
         const trace = `/tmp/tack-eval-${randomUUID()}.jsonl`;
-        const result = await docker([
-          "exec",
-          "--env",
-          `TACK_EVAL_TRACE=${trace}`,
-          "--env",
-          "GIT_CONFIG_COUNT=2",
-          "--env",
-          "GIT_CONFIG_KEY_0=core.hooksPath",
-          "--env",
-          "GIT_CONFIG_VALUE_0=/dev/null",
-          "--env",
-          "GIT_CONFIG_KEY_1=credential.helper",
-          "--env",
-          "GIT_CONFIG_VALUE_1=",
-          "--workdir",
-          command.cwd,
-          id,
-          "timeout",
-          "--signal=KILL",
-          "30",
-          ...command.argv,
-        ]);
+        const result = await docker(
+          [
+            "exec",
+            "--env",
+            `TACK_EVAL_TRACE=${trace}`,
+            "--workdir",
+            command.cwd,
+            id,
+            "timeout",
+            "--signal=KILL",
+            String(machine.commandSeconds),
+            ...command.argv,
+          ],
+          { timeoutMs: machine.commandSeconds * 1000 },
+        );
         const observed = successful(
           await docker([
             "exec",
@@ -274,6 +274,7 @@ export function dockerBackend(options: {
     launch: async (trial, task, current, prepared, signal) => {
       const control = contexts.get(current.context);
       if (control === undefined) throw new Error("Unknown owned fixture");
+      const machine = taskMachine(task);
       const instructionFiles = await hashInstructions(control.instructions);
       const system = environmentPrompt({
         cwd: prepared.cwd,
@@ -386,6 +387,7 @@ export function dockerBackend(options: {
               })),
               profileBundle: trial.profileBundle ?? null,
             },
+            machine: { start: machine.start, safeDirectories: machine.safeDirectories },
             instructionFiles,
             instructionContextDigest: digest(JSON.stringify(instructionFiles)),
             tackCommandCount: tackProcesses.length,

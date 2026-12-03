@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import type { TaskMachine } from "./machine.ts";
 import type { DriverId } from "./plan.ts";
 
 export type ProcessResult = {
@@ -122,6 +123,7 @@ export function taskContainerArgs(
   name: string,
   image: string,
   world: string,
+  machine: TaskMachine,
   delivery?: { instructions: string; builtins: string },
 ): string[] {
   return [
@@ -144,8 +146,11 @@ export function taskContainerArgs(
           "--mount",
           `type=bind,source=${delivery.builtins},target=/opt/tack/builtins,readonly`,
         ]),
-    "--env",
-    "HOME=/world/home",
+    ...machine.hidden.flatMap((target) => ["--mount", `type=tmpfs,target=${target},readonly`]),
+    ...Object.entries({ HOME: "/world/home", ...machine.environment }).flatMap(([key, value]) => [
+      "--env",
+      `${key}=${value}`,
+    ]),
     "--workdir",
     "/world",
     image,

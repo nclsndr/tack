@@ -18,6 +18,7 @@ import {
 } from "./plan.ts";
 import { loadCampaign } from "./campaign-file.ts";
 import { docker, successful, agentContainerArgs, taskContainerArgs } from "./process.ts";
+import { taskMachine } from "./machine.ts";
 import { drivers, type CodexSandboxMode } from "./drivers.ts";
 import { checkAuth, dockerBackend, inspectImage, verifyAgentIsolation } from "./docker-backend.ts";
 import { executeCampaign } from "./campaign.ts";
@@ -133,9 +134,15 @@ export async function runCli(cliArgs: string[]): Promise<void> {
         const world = await realpath(join(fixtureDirectory, "world"));
         if (world.startsWith(`${fixtureDirectory}${sep}`) === false)
           throw new Error("Saved world escapes the fixture");
+        const machine = taskMachine(task);
         const id = successful(
           await docker(
-            taskContainerArgs(`tack-evals-regrade-${crypto.randomUUID()}`, image.id, world),
+            taskContainerArgs(
+              `tack-evals-regrade-${crypto.randomUUID()}`,
+              image.id,
+              world,
+              machine,
+            ),
           ),
         );
         try {
@@ -165,15 +172,18 @@ export async function runCli(cliArgs: string[]): Promise<void> {
             outcome: result.outcome,
             exec: async (request) => {
               const contained = commandRequest(request);
-              const observed = await docker([
-                "exec",
-                "--workdir",
-                contained.cwd,
-                id,
-                "timeout",
-                "30",
-                ...contained.argv,
-              ]);
+              const observed = await docker(
+                [
+                  "exec",
+                  "--workdir",
+                  contained.cwd,
+                  id,
+                  "timeout",
+                  String(machine.commandSeconds),
+                  ...contained.argv,
+                ],
+                { timeoutMs: machine.commandSeconds * 1000 },
+              );
               return {
                 exitCode: observed.exitCode,
                 stdout: observed.stdout,
@@ -205,6 +215,7 @@ export async function runCli(cliArgs: string[]): Promise<void> {
               family: task.family,
               tags: task.tags,
               prompt: task.prompt ?? "task",
+              machine: taskMachine(task).start,
               followUps: task.followUps?.length ?? 0,
             })),
           },

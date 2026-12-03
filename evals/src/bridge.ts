@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { createServer } from "node:http";
 import { posix } from "node:path";
+import { isWorldPath } from "./machine.ts";
 import type { CommandEvidence, CommandRequest, CommandResult } from "./contract.ts";
 import { record } from "./plan.ts";
 
@@ -17,7 +18,7 @@ export function commandRequest(value: unknown): CommandRequest {
     argv.some((arg) => typeof arg !== "string" || arg.includes("\0")) ||
     typeof cwd !== "string" ||
     cwd.includes("\0") ||
-    (posix.normalize(cwd) !== "/world" && posix.normalize(cwd).startsWith("/world/") === false)
+    isWorldPath(cwd) === false
   )
     throw new Error("Expected argv and contained /world cwd");
   return {
