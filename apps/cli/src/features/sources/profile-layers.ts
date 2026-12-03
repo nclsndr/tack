@@ -3,24 +3,86 @@ import type { ProfileLayer } from "../../domain/choices/profile-layer-schema.ts"
 import type { ResolvedProfileLayer } from "../../domain/choices/profile-layer.ts";
 import { profileHasErrors } from "../../domain/profiles/profile-policy.ts";
 import { resolveProfileMembers } from "../../domain/profiles/profile-resolution.ts";
+import type { ProfileFinding } from "../../domain/profiles/profile-schema.ts";
 import type { Catalog } from "../../domain/sources/catalog-schema.ts";
 import type { DeclaredSourceInspection } from "../../domain/sources/source-inspection.ts";
 import { allProfileLayers } from "../../domain/state/state-intent.ts";
 import type { State } from "../../domain/state/state-schema.ts";
+import type { ProfileFileFailure } from "./profile-files.ts";
 import { profileReference, readDeclaredProfile } from "./declared-profile.ts";
 
+/**
+ * Why a profile cannot be read, and what repairs it. The cause completes "The profile NAME", and
+ * the file is the profile file, or the tack.yaml when the declaration is the cause. The details, such
+ * as the line of a syntax error, are what `tack check` adds.
+ */
+const unreadable: {
+  readonly [
+    Code in ProfileFileFailure | "profile-undeclared" | "profile-declaration-duplicate"
+  ]: readonly [cause: (file: string) => string, repair: string];
+} = {
+  "profile-declaration-path-missing": [(file) => `is missing from ${file}`, "Restore the file."],
+  "profile-undeclared": [
+    (file) => `is missing from the profiles list of ${file}`,
+    "Declare it again.",
+  ],
+  "profile-declaration-duplicate": [
+    (file) => `cannot be read: ${file} declares its name or its file more than once`,
+    "Keep one declaration.",
+  ],
+  "profile-path-invalid": [
+    (file) => `cannot be read: ${file} is not a path its source can declare`,
+    "Declare a source-relative path to a profile file.",
+  ],
+  "profile-resource-unreadable": [
+    (file) => `cannot be read: ${file} is not readable`,
+    "Make the file readable.",
+  ],
+  "profile-schema-invalid": [
+    (file) => `cannot be read: ${file} is not a valid profile file`,
+    "Repair the file.",
+  ],
+  "profile-version-unsupported": [
+    (file) => `cannot be read: ${file} has a version this release does not support`,
+    "Use profile version 1.",
+  ],
+  "profile-declaration-mismatch": [
+    (file) => `cannot be read: ${file} names another profile`,
+    "Make the name field of the file and its declared name agree.",
+  ],
+  "profile-path-wrong-type": [
+    (file) => `cannot be read: ${file} is not a regular file`,
+    "Declare a YAML file.",
+  ],
+  "profile-declaration-path-outside-source": [
+    (file) => `cannot be read: ${file} is outside its source`,
+    "Move the file into the source.",
+  ],
+  "profile-declaration-reaches-source": [
+    (file) => `cannot be read: ${file} belongs to another source`,
+    "Move the file out of that source.",
+  ],
+  "declaration-path-overlap": [
+    (file) => `cannot be read: ${file} also belongs to another entry of tack.yaml`,
+    "Exclude the file from that entry, or move it out.",
+  ],
+};
+
+/** The one issue of a profile that cannot be read. */
+const unreadableIssue = (
+  name: string,
+  { code, file }: { readonly code: keyof typeof unreadable; readonly file: string },
+) => {
+  const [cause, repair] = unreadable[code];
+  return { code, message: `The profile ${name} ${cause(file)}. ${repair}` };
+};
+
 /** Each thing that does not resolve once, with what repairs it. */
-const issuesOf = (
-  findings: ReadonlyArray<{
-    readonly code: string;
-    readonly message: string;
-    readonly remedy?: string;
-  }>,
-) => [
+const issuesOf = (findings: ReadonlyArray<ProfileFinding>) => [
   ...new Map(
     findings.map(({ code, message, remedy }) => [
       `${code}\u0000${message}`,
-      { code, message: remedy === undefined ? message : `${message} ${remedy}` },
+      { code, message: `${message} ${remedy}` },
     ]),
   ).values(),
 ];
@@ -53,10 +115,15 @@ export const readProfileLayer = Effect.fnUntraced(function* (
         resolution: "unavailable" as const,
         members: [],
         issues: [
-          {
-            code: "profile-source-unregistered",
-            message: `The source that declares profile ${layer.profileName} is not registered and healthy.`,
-          },
+          owner === undefined
+            ? {
+                code: "profile-source-unregistered",
+                message: `The profile ${layer.profileName} cannot be read: its source is no longer registered.`,
+              }
+            : {
+                code: "profile-source-unhealthy",
+                message: `The profile ${layer.profileName} cannot be read: its source at ${owner.registration.canonicalPath} is not healthy. Restore or repair the source.`,
+              },
         ],
       },
     };
@@ -72,7 +139,7 @@ export const readProfileLayer = Effect.fnUntraced(function* (
         ...named,
         resolution: "unavailable" as const,
         members: [],
-        issues: issuesOf(loaded.findings),
+        issues: [unreadableIssue(reference ?? layer.profileName, loaded.failure)],
       },
     };
   const { direct, builtins, findings } = resolveProfileMembers(

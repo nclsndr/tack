@@ -123,8 +123,13 @@ export const runDoctor = Effect.fn("doctor.runDoctor")(function* (
           ...(entry.profile === undefined
             ? []
             : [...entry.profile.issues, ...entry.profile.delivery.issues]),
-          ...(entry.layers ?? []).flatMap(({ issues, profileName, reference }) =>
-            issues.map(({ message }) => `Enabled profile ${reference ?? profileName}: ${message}`),
+          ...(entry.layers ?? []).flatMap(({ issues, profileName, reference, resolution }) =>
+            issues.map(({ message }) =>
+              // The issue of a profile that cannot be read names it already.
+              resolution === "unavailable"
+                ? message
+                : `Enabled profile ${reference ?? profileName}: ${message}`,
+            ),
           ),
         ]);
         const brokenLayerSources = [

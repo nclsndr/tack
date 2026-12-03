@@ -710,9 +710,11 @@ it.layer(LiveTestLayer)("explorer editor", (test) => {
 
       // Another process removed the declaration: the pick before it in the batch is not saved.
       yield* declared("");
-      expect((yield* editor.preview([exclude, enable])).join("\n")).toContain("is not declared");
+      expect((yield* editor.preview([exclude, enable])).join("\n")).toContain(
+        "is missing from the profiles list",
+      );
       const undeclared = yield* editor.apply([exclude, enable]);
-      expect(undeclared.lines.join("\n")).toMatch(/^stopped .*is not declared/);
+      expect(undeclared.lines.join("\n")).toMatch(/^stopped .*is missing from the profiles list/);
       expect(undeclared.unsaved).toEqual([exclude, enable]);
       expect(yield* readState(options)).toEqual(before);
 

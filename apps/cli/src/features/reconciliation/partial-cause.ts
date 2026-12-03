@@ -59,7 +59,13 @@ export type PartialCause =
       readonly code: "profile-layer-unresolved";
       readonly subject: Pick<
         ResolvedProfileLayer,
-        "namespace" | "sourceRegistrationId" | "profileName" | "reference" | "sourcePath" | "issues"
+        | "namespace"
+        | "sourceRegistrationId"
+        | "profileName"
+        | "reference"
+        | "resolution"
+        | "sourcePath"
+        | "issues"
       >;
     }
   | {
@@ -205,8 +211,8 @@ export const catalogCauses = (issues: ReadonlyArray<CatalogIssue>): ReadonlyArra
 export const layerCauses = (
   layers: ReadonlyArray<ResolvedProfileLayer>,
 ): ReadonlyArray<PartialCause> =>
-  layers.flatMap(({ resolution, members: _members, ...subject }): ReadonlyArray<PartialCause> =>
-    resolution === "complete" ? [] : [{ code: "profile-layer-unresolved", subject }],
+  layers.flatMap(({ members: _members, ...subject }): ReadonlyArray<PartialCause> =>
+    subject.resolution === "complete" ? [] : [{ code: "profile-layer-unresolved", subject }],
   );
 
 /** One cause per unhealthy source registration. */

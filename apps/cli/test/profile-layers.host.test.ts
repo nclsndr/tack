@@ -30,6 +30,15 @@ const fixture = Effect.gen(function* () {
   return { ...f, tack, json, stateBytes: Effect.suspend(() => f.fs.readFileString(stateFile)) };
 });
 
+type LayerFixture = Effect.Success<typeof fixture>;
+
+/** Declares `profiles` in the fixture's source, in place of its own. */
+const declareProfiles = (f: LayerFixture, ...profiles: ReadonlyArray<string>) =>
+  f.write(
+    "source/tack.yaml",
+    `version: 1\nname: tools\nskills: [{path: skills}]\nprofiles: [${profiles.join(", ")}]\n`,
+  );
+
 const decodeChange = Schema.decodeUnknownSync(ProfileLayerChangeSchema);
 
 /** The skill links a sync of the project plans to create and to remove. */
@@ -136,6 +145,9 @@ it.layer(LiveTestLayer)("profile layers", (test) => {
           message: expect.stringContaining(`tack check ${f.source}`),
         }),
       );
+      expect(JSON.stringify((yield* f.json("doctor")).result)).toContain(
+        "Enabled profile tools:ci: Member gone is missing",
+      );
 
       yield* f.write("source/ci.yaml", "version: 1\nname: ci\n");
       const unavailable = yield* f.json("status", "--project", "ci");
@@ -169,7 +181,7 @@ it.layer(LiveTestLayer)("profile layers", (test) => {
       yield* f.fs.remove(f.source, { recursive: true });
       const gone = yield* f.json("status", "--project", "ci");
       expect(gone.result).toMatchObject({
-        namespaces: [{ layers: [{ issues: [{ code: "profile-source-unregistered" }] }] }],
+        namespaces: [{ layers: [{ issues: [{ code: "profile-source-unhealthy" }] }] }],
       });
       const disabled = yield* f.json("profile", "disable", `${f.sourceId}:ci`, "--project", "ci");
       expect(decodeChange(disabled.applied)).toMatchObject({ changed: true, members: [] });
@@ -422,7 +434,9 @@ it.layer(LiveTestLayer)("profile layers", (test) => {
         const layer = unresolved.diagnostics.find(
           ({ code }) => code === "profile-layer-unresolved",
         );
-        expect(layer?.message).toContain("Profile ci:");
+        expect(layer?.message).toBe(
+          `The profile ci cannot be read: its source is no longer registered. Turn the profile off with \`tack profile disable ${f.sourceId}:ci --project ci\`. It brings nothing meanwhile, and sync removes the links only it brought.`,
+        );
         expect(layer?.message).not.toContain("tack check");
         // No folder is left to check, so status is what names the profile.
         expect((yield* f.json("docs", "--project", "ci")).result).toMatchObject({
@@ -430,7 +444,7 @@ it.layer(LiveTestLayer)("profile layers", (test) => {
         });
         const doctor = yield* f.json("doctor");
         expect(doctor.diagnostics.map(({ message }) => message).join(" ")).toContain(
-          "Enabled profile ci:",
+          "The profile ci cannot be read",
         );
         expect(yield* f.tack("status", "--project", "ci")).toContain("(unavailable)");
         const orphan = yield* f.json("profile", "disable", "nobody:ci", "--project", "ci");
@@ -606,7 +620,7 @@ it.layer(LiveTestLayer)("profile layers", (test) => {
       // The text says why the links go, and no docs row of it repeats as a diagnostic.
       const said = (yield* docsText).replace(/\s+/g, " ");
       expect(said).toContain("profile-layer-unresolved");
-      expect(said).toContain("Profile tools:ci:");
+      expect(said).toContain("The profile tools:ci cannot be read:");
       expect(said).toContain("tack check");
       yield* f.write("source/ci.yaml", profile);
       expect(codes(yield* docsOnly)).toEqual([]);
@@ -670,13 +684,151 @@ it.layer(LiveTestLayer)("profile layers", (test) => {
       const twin = "{name: twin, path: twin.yaml}";
       yield* declare(ci, "{name: oops}", twin, twin);
       expect(yield* layer).toBeUndefined();
-      // The declaration of the layer itself is repeated: each finding shows once, with its repair.
-      yield* declare(ci, ci);
-      expect((yield* layer)?.message.match(/duplicate name or path/g)).toHaveLength(1);
       yield* declare(twin);
-      expect((yield* layer)?.message).toContain("is not declared");
+      expect(yield* layer).toBeDefined();
       const doctor = yield* f.json("doctor");
       expect(JSON.stringify(doctor)).toContain(`"tack","check","${f.source}"`);
+    }),
+  );
+
+  test.effect.each([
+    [
+      "is gone",
+      (f: LayerFixture) => f.fs.remove(`${f.source}/ci.yaml`),
+      (source: string) => `is missing from ${source}/ci.yaml. Restore the file.`,
+    ],
+    [
+      "cannot be opened",
+      (f: LayerFixture) => f.fs.chmod(`${f.source}/ci.yaml`, 0o000),
+      (source: string) =>
+        `cannot be read: ${source}/ci.yaml is not readable. Make the file readable.`,
+    ],
+    [
+      "is not YAML",
+      (f: LayerFixture) => f.write("source/ci.yaml", "{{"),
+      (source: string) =>
+        `cannot be read: ${source}/ci.yaml is not a valid profile file. Repair the file.`,
+    ],
+    [
+      "has an unknown field",
+      (f: LayerFixture) =>
+        f.write("source/ci.yaml", "version: 1\nname: ci\nmembers: []\nother: 1\n"),
+      (source: string) =>
+        `cannot be read: ${source}/ci.yaml is not a valid profile file. Repair the file.`,
+    ],
+    [
+      "has a newer version",
+      (f: LayerFixture) => f.write("source/ci.yaml", "version: 2\nname: ci\nmembers: []\n"),
+      (source: string) =>
+        `cannot be read: ${source}/ci.yaml has a version this release does not support. Use profile version 1.`,
+    ],
+    [
+      "has another name",
+      (f: LayerFixture) => f.write("source/ci.yaml", "version: 1\nname: dev\nmembers: []\n"),
+      (source: string) =>
+        `cannot be read: ${source}/ci.yaml names another profile. Make the name field of the file and its declared name agree.`,
+    ],
+    [
+      "is a folder",
+      (f: LayerFixture) =>
+        Effect.andThen(
+          f.fs.remove(`${f.source}/ci.yaml`),
+          f.fs.makeDirectory(`${f.source}/ci.yaml`),
+        ),
+      (source: string) =>
+        `cannot be read: ${source}/ci.yaml is not a regular file. Declare a YAML file.`,
+    ],
+    [
+      "links outside its source",
+      (f: LayerFixture) =>
+        Effect.andThen(
+          f.fs.rename(`${f.source}/ci.yaml`, `${f.root}/ci.yaml`),
+          f.fs.symlink(`${f.root}/ci.yaml`, `${f.source}/ci.yaml`),
+        ),
+      (source: string) =>
+        `cannot be read: ${source}/ci.yaml is outside its source. Move the file into the source.`,
+    ],
+    [
+      "lies in another source",
+      (f: LayerFixture) =>
+        Effect.andThen(
+          f.write("source/nested/tack.yaml", "version: 1\nname: nested\n"),
+          Effect.andThen(
+            f.write("source/nested/ci.yaml", "version: 1\nname: ci\nmembers: []\n"),
+            declareProfiles(f, "{name: ci, path: nested/ci.yaml}"),
+          ),
+        ),
+      (source: string) =>
+        `cannot be read: ${source}/nested/ci.yaml belongs to another source. Move the file out of that source.`,
+    ],
+    [
+      "belongs to another entry too",
+      (f: LayerFixture) =>
+        Effect.andThen(
+          f.write("source/guide/ci.yaml", "version: 1\nname: ci\nmembers: []\n"),
+          f.write(
+            "source/tack.yaml",
+            "version: 1\nname: tools\ncontext: [{path: guide}]\nprofiles: [{name: ci, path: guide/ci.yaml}]\n",
+          ),
+        ),
+      (source: string) =>
+        `cannot be read: ${source}/guide/ci.yaml also belongs to another entry of tack.yaml. Exclude the file from that entry, or move it out.`,
+    ],
+    [
+      "has a path its source cannot declare",
+      (f: LayerFixture) => declareProfiles(f, "{name: ci, path: tack.yaml}"),
+      (source: string) =>
+        `cannot be read: ${source}/tack.yaml is not a path its source can declare. Declare a source-relative path to a profile file.`,
+    ],
+    [
+      "is not declared",
+      (f: LayerFixture) => declareProfiles(f),
+      (source: string) =>
+        `is missing from the profiles list of ${source}/tack.yaml. Declare it again.`,
+    ],
+    [
+      "is declared twice",
+      (f: LayerFixture) =>
+        declareProfiles(f, "{name: ci, path: ci.yaml}", "{name: ci, path: other.yaml}"),
+      (source: string) =>
+        `cannot be read: ${source}/tack.yaml declares its name or its file more than once. Keep one declaration.`,
+    ],
+  ] as const)("says why a profile that %s brings nothing, and what to do", ([, broken, cause]) =>
+    Effect.gen(function* () {
+      const f = yield* fixture;
+      yield* f.json("profile", "enable", "tools:ci", "--project", "ci");
+      yield* broken(f);
+      const said = `The profile tools:ci ${cause(f.source)}`;
+      const sync = yield* f.json("sync", "--project", "ci");
+      expect(sync.classification).toBe("partial");
+      expect(
+        sync.diagnostics.find(({ code }) => code === "profile-layer-unresolved")?.message,
+      ).toBe(
+        `${said} Check it with \`tack check ${f.source}\`, or turn the profile off with \`tack profile disable tools:ci --project ci\`. It brings nothing meanwhile, and sync removes the links only it brought.`,
+      );
+      const text = (yield* f.tack("sync", "--project", "ci")).replace(/\s+/g, " ");
+      expect(text).toContain("turn the profile off with");
+      const doctor = yield* f.json("doctor");
+      expect(doctor.result).toMatchObject({
+        checks: expect.arrayContaining([
+          expect.objectContaining({ id: "profiles", outcome: "failed", message: said }),
+        ]),
+      });
+      yield* f.fs.chmod(`${f.source}/ci.yaml`, 0o755).pipe(Effect.ignore);
+    }),
+  );
+
+  test.effect("says that the source of an enabled profile does not read", () =>
+    Effect.gen(function* () {
+      const f = yield* fixture;
+      yield* f.json("profile", "enable", "tools:ci", "--user");
+      yield* f.write("source/tack.yaml", "version: 1\nname: [\n");
+      const status = yield* f.json("status", "--user");
+      expect(
+        status.diagnostics.find(({ code }) => code === "profile-layer-unresolved")?.message,
+      ).toBe(
+        `The profile ci cannot be read: its source at ${f.source} is not healthy. Restore or repair the source. Check it with \`tack check ${f.source}\`, or turn the profile off with \`tack profile disable ${f.sourceId}:ci --user\`. It brings nothing meanwhile, and sync removes the links only it brought, except docs mounts of that source.`,
+      );
     }),
   );
 

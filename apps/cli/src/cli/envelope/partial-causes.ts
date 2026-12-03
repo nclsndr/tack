@@ -4,7 +4,7 @@ import type {
   PartialCauseCode,
 } from "../../features/reconciliation/partial-cause.ts";
 import { collisionExcludeCommands } from "./collision-hints.ts";
-import { commandLine } from "./command-line.ts";
+import { commandLine, selectorFlags } from "./command-line.ts";
 import type { PublicDiagnosticSchema } from "./public-outcome.ts";
 
 /**
@@ -99,12 +99,23 @@ const messageOf = (cause: PartialCause): string => {
     }`;
   }
   if (cause.code === "profile-layer-unresolved") {
-    const { issues, profileName, reference, sourcePath } = cause.subject;
-    return `${partialCauseRegistry[cause.code]} Profile ${reference ?? profileName}: ${issues
-      .map(({ message }) => message)
-      .join(" ")}${
-      sourcePath === undefined ? "" : ` Run \`${commandLine("check", sourcePath)}\`.`
-    }`;
+    const { issues, namespace, profileName, reference, resolution, sourcePath } = cause.subject;
+    const why = issues.map(({ message }) => message).join(" ");
+    const off = commandLine(
+      "profile-disable",
+      reference ?? `${cause.subject.sourceRegistrationId}:${profileName}`,
+      ...selectorFlags(namespace),
+    );
+    const next =
+      sourcePath === undefined
+        ? `Turn the profile off with \`${off}\`.`
+        : `Check it with \`${commandLine("check", sourcePath)}\`, or turn the profile off with \`${off}\`.`;
+    if (resolution === "incomplete")
+      return `${partialCauseRegistry[cause.code]} Profile ${reference ?? profileName}: ${why} ${next}`;
+    const kept = issues.some(({ code }) => code === "profile-source-unhealthy")
+      ? ", except docs mounts of that source"
+      : "";
+    return `${why} ${next} It brings nothing meanwhile, and sync removes the links only it brought${kept}.`;
   }
   return partialCauseRegistry[cause.code];
 };

@@ -1,5 +1,6 @@
 import { Effect } from "effect";
 import type { DeclaredSourceInspection } from "../../domain/sources/source-inspection.ts";
+import { declarationFileName } from "./declaration-file.ts";
 import { profileDeclarations } from "./profile-declarations.ts";
 import { readProfileFile } from "./profile-files.ts";
 
@@ -41,6 +42,13 @@ export const readDeclaredProfile = Effect.fnUntraced(function* (
   if (profileDeclaration === undefined)
     return {
       profile: undefined,
+      // What stopped the read, and the file it concerns, apart from a broken sibling declaration.
+      failure: {
+        code: declared.duplicates.some((entry) => entry.name === profileName)
+          ? ("profile-declaration-duplicate" as const)
+          : ("profile-undeclared" as const),
+        file: `${owner.registration.canonicalPath}/${declarationFileName}`,
+      },
       findings: [
         ...declared.findings,
         {
@@ -55,6 +63,10 @@ export const readDeclaredProfile = Effect.fnUntraced(function* (
     profileDeclaration,
   );
   return loaded.profile === undefined
-    ? { profile: undefined, findings: [...declared.findings, ...loaded.findings] }
+    ? {
+        profile: undefined,
+        failure: { code: loaded.code, file: loaded.file },
+        findings: [...declared.findings, ...loaded.findings],
+      }
     : { profile: loaded.profile, file: loaded.file, findings: declared.findings };
 });

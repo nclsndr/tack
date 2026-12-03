@@ -93,8 +93,10 @@ A layer that stops resolving makes sync and status report `profile-layer-unresol
 `tack project refresh` that plans docs mounts. It is a partial outcome that names the profile, what does not resolve and the
 `tack check` to run. `tack doctor` fails its `profiles` check, with that `tack check` as its next.
 Members that still resolve stay selected, and a broken sibling in `profiles:` changes nothing. When
-the source is unhealthy or the profile file does not parse, the layer brings nothing. A docs mount
-whose source or folder cannot be read is kept. `profile-layer-overridden` is a note, not a problem: your exclude keeps out
+the source is unhealthy or the profile cannot be read, the layer brings nothing and sync removes the
+links only it brought; the message says why, such as a profile that is missing from its path, and
+names the `tack check` and the `tack profile disable` to run. A docs mount whose source or folder
+cannot be read is kept. `profile-layer-overridden` is a note, not a problem: your exclude keeps out
 a resource an enabled profile names.
 
 `tack status` gives each namespace one line per enabled profile and, where one is on, the origin of
