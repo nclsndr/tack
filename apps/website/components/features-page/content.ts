@@ -293,23 +293,26 @@ export const profileFigure = {
 
 /**
  * A real sync preview, from the CLI in a throwaway home where Claude Code and Codex were found:
- * one source with the skill `review`, and the project `app`.
+ * the registered project `app`, and one source that just gained its skill `review`.
  */
 export const previewFigure = {
   command: "tack sync --project app",
   output: `tack sync · project app · ✓ success
 
-Nothing was written. 4 changes planned.
+Nothing was written. 6 changes planned.
 
-claude → app · 1 to link
-  create  .claude/skills/        directory
-  create  .claude/skills/review  skill review
+claude → app · 2 to link
+  create  .claude/skills/              directory
+  create  .claude/skills/review        skill agent-setup:review
+  create  .claude/skills/tack-sources  skill generated:tack-sources
 
-codex → app · 1 to link
-  create  .agents/skills/        directory
-  create  .agents/skills/review  skill review
+codex → app · 2 to link
+  create  .agents/skills/              directory
+  create  .agents/skills/review        skill agent-setup:review
+  create  .agents/skills/tack-sources  skill generated:tack-sources
 
-Preview only: nothing was written. There are no docs links to reconcile.
+Sources skills
+  write  tack-sources · project app · missing
 
 Next
   tack sync --project app --apply`,
@@ -385,7 +388,7 @@ export const lenses = [
     details: [
       {
         title: "A project is a Git repository.",
-        text: "Registering records the repository and every worktree it has, so `--project app` works from any directory.",
+        text: "Previews the registration and its links; `--apply` records the repository with every worktree it has, so `--project app` works from any directory, and links it.",
         command: "tack project add app",
       },
       {
@@ -395,7 +398,7 @@ export const lenses = [
       },
       {
         title: "Browse and pick in the terminal.",
-        text: "`tack explore` lists every resource with its state in the project. Stage picks and docs, review the sync, then apply.",
+        text: "`tack explore` lists every resource with its state in the project. Stage picks, profiles and docs, review the sync, then apply.",
         command: "tack explore --project app",
       },
       {
@@ -458,17 +461,22 @@ export const lenses = [
   {
     id: "profiles",
     name: "Profiles",
-    when: "A CI runner or a remote agent needs exactly the set you reviewed.",
+    when: "You want a set the team reviewed, beside your own picks or exactly as it is on a CI runner.",
     claim: "The exact same set, for a teammate, a CI runner or a remote agent.",
     lines: [
-      "A profile is a file in your source that lists the exact resources a project gets. You review it like any other change.",
-      "Each teammate or runner applies it themselves: `tack profile apply` previews the fixed set at one explicit target, then `--apply` writes it. A bundle carries it to a machine without the source.",
+      "A profile is a file in your source that lists resources. You review it like any other change. Turn it on for a project or for you, and its members join what is already selected: your picks win, and turning it off gives your own selection back.",
+      "For a machine that must match exactly, `tack profile apply` previews the fixed set at one explicit target, then `--apply` writes it. A bundle carries it to a machine without the source.",
     ],
     proof: "tack profile export agent-setup:reviewer reviewer.tar.gz",
     details: [
       {
+        title: "Turn a set on and off.",
+        text: "`tack profile enable` adds a declared profile to a project's selection, or to yours with `--user`; `tack profile disable` removes it. Both save at once and change no pick, and the next sync previews the links. `tack profile` lists them.",
+        command: "tack profile enable agent-setup:reviewer --project app",
+      },
+      {
         title: "Save what you use now.",
-        text: "`tack profile save` copies the set you use now, defaults and picks, into a profile file, after a preview.",
+        text: "`tack profile save` copies the set you use now, defaults, picks and enabled profiles, into a profile file, after a preview.",
         command: "tack profile save ~/agent-setup reviewer --project app",
       },
       {
@@ -492,7 +500,7 @@ export const lenses = [
       },
       {
         title: "Visible everywhere.",
-        text: "`tack status` and `tack doctor` show the profile a project runs, with its links.",
+        text: "`tack status` and `tack doctor` show the profiles a project has on, or the one applied to it, with its links.",
       },
     ],
   },
@@ -504,6 +512,7 @@ export const lenses = [
     lines: [
       "Attach a source's docs to a project, then sync: every worktree gets them under `.tack/docs`, as links to the one copy you maintain.",
       "Agents read them there, or search them with `tack docs search`. You read them in a local reader that reloads when you save.",
+      "Docs is an extension: `tack extension enable docs` turns it on for the machine and links its skills.",
     ],
     proof: "tack docs attach handbook --project app",
     details: [
@@ -523,12 +532,17 @@ export const lenses = [
         command: "tack docs target --project app",
       },
       {
+        title: "Review a page, hand it to its agent.",
+        text: "Comment on text, blocks and figures in the reader, answer the page's questions, and send it all at once. The agent waits for the review from the terminal.",
+        command: "tack docs review wait --project app",
+      },
+      {
         title: "Copy that cites its source.",
         text: "Copy a passage as rendered text with its source lines, as raw Markdown, or as references only, ready to hand to an agent.",
       },
       {
         title: "Figures that stay true.",
-        text: "Docs can draw architecture maps, systems, schemas, file trees, walkthroughs and charts. The built-in `write-reader-figures` skill teaches agents to write them.",
+        text: "Docs can draw architecture maps, systems, schemas, file trees, walkthroughs and charts. The `write-reader-figures` skill, linked while docs is on, teaches agents to write them.",
       },
       {
         title: "Checked like code.",
@@ -545,6 +559,7 @@ export const lenses = [
     lines: [
       "Declare a TypeScript script in your source. Run it by name in any registered project.",
       "Each run gets a fresh worker and only the secrets the script declares, and leaves a history.",
+      "Scripts is an extension: `tack extension enable scripts` turns it on for the machine and links its skill.",
     ],
     proof: "tack script run report --project app",
     details: [
@@ -594,7 +609,7 @@ export const groundRules = {
   rules: [
     {
       title: "Preview first.",
-      text: "Commands that change links, or write into your source, print their plan first; `--apply`, or your yes in `tack explore`, writes it. Picks, registrations and settings save at once and link nothing. Only `tack init` links at once, to set Tack up.",
+      text: "Commands that change links, or write into your source, print their plan first; `--apply`, or your yes in `tack explore`, writes it. Picks, profiles turned on or off, source moves and docs settings save at once and link nothing. Only two things change links at once: `tack init`, to set Tack up, and turning an extension on or off, for that extension's own skills.",
       command: "tack sync --all",
     },
     {
@@ -617,7 +632,7 @@ export const groundRules = {
     },
     {
       title: "Built for agents too.",
-      text: "Views end with the next command to run, and `--json` gives programs a stable contract for status, sync, doctor and upgrade.",
+      text: "Views end with the next command to run, and `--json` gives programs a stable contract for status, sync, init, doctor, upgrade and a review of a page.",
     },
   ],
   notYetHeading: "What Tack does not do yet",

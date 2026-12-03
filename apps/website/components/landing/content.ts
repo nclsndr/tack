@@ -152,17 +152,17 @@ export const features = {
     {
       id: "profiles",
       name: "Profiles",
-      line: "One reviewed file sets up a CI runner or a container, without the source and without fetching anything.",
+      line: "One reviewed file: turn it on beside your own picks and off again, or apply exactly that set to a CI runner, without the source and without fetching anything.",
     },
     {
       id: "docs",
       name: "Docs",
-      line: "Your docs in every worktree under `.tack/docs`, searched by agents, read by you in a local reader.",
+      line: "Your docs in every worktree under `.tack/docs`, searched by agents, read and reviewed by you in a local reader. An extension you turn on.",
     },
     {
       id: "scripts",
       name: "Scripts",
-      line: "Scripts declared beside your skills. Each run gets only the secrets it declares.",
+      line: "Scripts declared beside your skills. Each run gets only the secrets it declares. An extension you turn on.",
     },
   ],
   /** The way on to the features page, which details every feature by part. */
@@ -176,15 +176,14 @@ const agentSetupConfig = '{"version": 1, "name": "agent-setup", "skills": [{"pat
 export const getStarted = {
   heading: "Start with one prompt.",
   manualIntro:
-    "tack init sets up Tack at once. Every later command that changes links prints a preview first.",
+    "tack init sets up Tack at once. Every command after it here prints a preview first, and --apply writes.",
   commands: [
     "npm install --global @tackup/cli",
     "tack init",
     `tack source add ~/agent-setup --config '${agentSetupConfig}'`,
     `tack source add ~/agent-setup --config '${agentSetupConfig}' --apply`,
     "tack project add app",
-    "tack sync --project app",
-    "tack sync --project app --apply",
+    "tack project add app --apply",
   ],
   note: "Requires Node 22.12 or later, or Bun. Your files are not moved or copied.",
   teammate:
@@ -216,7 +215,7 @@ export const questions = [
   {
     question: "Will it touch my files?",
     answer:
-      "Commands that change links to your files preview first and write only with --apply; tack init writes at once to set up Tack and link its own skills. Tack writes symlinks, never copies, and never overwrites a file it did not create.",
+      "Commands that change links to your files preview first and write only with --apply; tack init writes at once to set up Tack and link its own skills, and turning an extension on or off links or unlinks that extension's skills at once. Tack writes symlinks, never copies, and never overwrites a file it did not create.",
   },
   {
     question: "What if I stop using Tack?",

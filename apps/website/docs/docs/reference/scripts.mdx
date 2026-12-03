@@ -9,9 +9,9 @@ Tack runs trusted local scripts declared by a registered source. Each declared `
 default-exports a `defineScript` definition imported from `@tackup/cli`, which the running Tack
 provides: a source never installs it. A source needs a root `package.json` only for the packages its
 scripts import; Tack checks they are installed and never installs them. Listing scripts never
-imports them. [Run a script](../guides/run-a-script) is the step-by-step version, and the built-in
-`manage-tack-sources` skill holds the script API for authors. Scripts is an
-[extension](./setup#extensions): run `tack extension enable scripts` once per machine. While it is
+imports them. [Run a script](../guides/run-a-script) is the step-by-step version, and the
+`author-tack-scripts` skill, linked while scripts is on, holds the script API for authors. Scripts is
+an [extension](./setup#extensions): run `tack extension enable scripts` once per machine. While it is
 off, `tack script` and `tack types` are left out of help and fail with `extension-disabled`.
 
 ```sh

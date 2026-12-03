@@ -6,7 +6,7 @@ with two entrypoints:
 - **`@tackup/core/script-api`** (`src/script-api.ts`) is what script authors write against. It
   imports nothing. Tack ships it as `@tackup/cli`, and the script worker provides that import at
   run time, so a source never installs it. The author guide is the built-in
-  [scripts reference](../../apps/cli/src/builtins/skills/manage-tack-sources/references/scripts.md).
+  [script API reference](../extension-scripts/builtin/skills/author-tack-scripts/references/script-api.md).
 - **`@tackup/core`** (`src/index.ts`) is the Effect runner the CLI runs every script on. Its
   `defineScript({ contract: 1, ... })` is internal: a source script that default-exports one fails
   with `invalid_definition`, and the CLI adapts each script-API definition onto this runner.

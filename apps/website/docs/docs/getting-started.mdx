@@ -87,7 +87,8 @@ folder itself with the path `.`: `{"version": 1, "name": "skills", "skills": [{"
 That `tack.yaml` declares skills only, so a folder of commands or docs beside them is a source of
 its own, with its own `.` entry under `commands` or `docs`. When you run `tack source add` on a
 folder without `--config`, Tack reads the top of the folder and suggests a JSON declaration that
-fits what it finds there. `tack guide tack-yaml` lists every key the JSON takes, scripts included.
+fits what it finds there. `tack guide tack-yaml` lists every key the JSON takes,
+with the `docs` and `scripts` keys while their extension is on.
 
 A folder that already has a `tack.yaml`, such as a team repository you cloned, previews too:
 `tack source add ~/code/acme-agent-skills`, then the same command with `--apply`, which registers
@@ -133,5 +134,9 @@ its own line.
 ```sh
 tack doctor
 ```
+
+Docs and scripts are [extensions](./reference/setup#extensions), off until you turn them on. When a
+source you registered declares either, `tack sync` and `tack doctor` say so and name the command, such
+as `tack extension enable docs`.
 
 After every Tack upgrade, run `tack init` to relink Tack's own skills.

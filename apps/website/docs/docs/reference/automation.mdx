@@ -140,9 +140,11 @@ source skill named `tack-sources` or `tack-user-sources` is a quarantined candid
 `--help` after a command path, such as `tack docs search`, returns the grammar of that command:
 usage, arguments, flags, whether it writes, examples and direct subcommands. There is no `help`
 word. Bare `tack --help` is the operation map: every operation once, grouped by task, with its mode
-(`read`, `now`, `plan`, `run` or `conditional`), its target rule and its output rule. The help of
-`tack status` also says what each link state means and what to run. Help works before `tack init`
-and reads no state.
+(`read`, `now`, `plan`, `conditional`, or `run` while scripts is on), its target rule and its output
+rule. The help of
+`tack status` also says what each link state means and what to run. Help works before `tack init`.
+It leaves out the commands and flags of an [extension](./setup#extensions) that is off, which Tack
+reads from the state.
 
 ## Version
 

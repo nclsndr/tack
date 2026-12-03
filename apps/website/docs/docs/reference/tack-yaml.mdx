@@ -10,7 +10,8 @@ in the catalog: it lists where each kind of resource lives, anywhere inside the 
 nothing by convention, so a folder named `skills/` means nothing until a declaration names it. A
 source is the only grouping of resources: a resource is identified by its source, its kind and its
 name. [Add a source](../guides/add-a-source) is the step-by-step version; `tack guide tack-yaml`
-prints every key, and `tack guide tack-yaml-schema` the JSON Schema of the whole declaration. Agents create and change sources
+prints the keys, and `tack guide tack-yaml-schema` the JSON Schema of the declaration, both with
+`docs` and `scripts` while their [extension](./setup#extensions) is on. Agents create and change sources
 with the built-in `manage-tack-sources` skill.
 
 ## tack.yaml
@@ -230,7 +231,7 @@ broken, with the warning `source-loads-nothing`, a partial outcome and a `tack c
 tack source add /path/to/my-source   # preview registering a source that has tack.yaml
 tack source add /path/to/my-source --apply   # register it and link its resources
 tack source add /path/to/skills --config '{"version": 1, "name": "skills", "skills": [{"path": "."}]}'   # preview the tack.yaml it writes
-tack guide tack-yaml   # every key a tack.yaml takes
+tack guide tack-yaml   # the keys a tack.yaml takes
 tack source
 tack source relocate REGISTRATION_ID /path/to/moved-source
 tack catalog

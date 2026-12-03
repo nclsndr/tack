@@ -154,18 +154,19 @@ for you. Guides: [Add or turn off an agent](./guides/agents),
 ## Profiles
 
 **The exact same set, for a teammate, a CI runner or a remote agent.** A profile is a file in your
-source that lists the exact resources a project gets. You review it like any other change. Each
-teammate or runner applies it themselves, and a bundle carries it to a machine without the source.
+source that lists resources. You review it like any other change. Turn it on beside your own picks,
+and off again, or apply it to fix a target to exactly that set; a bundle carries it to a machine
+without the source.
 
 | Feature            | What it does                                                                                                        | Command                                                                         |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
 | A set to turn on   | Adds the profile's members to your selection; your picks win, and turning it off gives your own selection back.     | `tack profile enable agent-setup:reviewer --project app`                        |
-| Save what you use  | Copies the set you use now, defaults and picks, into a profile file, after a preview.                               | `tack profile save ~/agent-setup reviewer --project app`                        |
+| Save what you use  | Copies the set you use now, defaults, picks and enabled profiles, into a profile file, after a preview.             | `tack profile save ~/agent-setup reviewer --project app`                        |
 | A fixed set        | Previews the profile's exact list at one explicit target; `--apply` writes it, and ordinary picks cannot change it. | `tack profile apply agent-setup:reviewer --project ci --target-root ~/ci/app`   |
 | One file to carry  | Previews, then packs the profile's files into one `.tar.gz` with checksums. No code, hook or installer runs.        | `tack profile export agent-setup:reviewer reviewer.tar.gz`                      |
 | Look inside        | Reads a bundle's inventory before you apply it; `tack check` validates it.                                          | `tack profile inspect-bundle reviewer.tar.gz`                                   |
 | A fresh machine    | Links the same set on a CI runner or in a container, without the original source and without fetching anything.     | `tack profile apply-bundle reviewer.tar.gz --project ci --target-root ~/ci/app` |
-| Visible everywhere | `tack status` and `tack doctor` show the profile a project runs, with its links.                                    |                                                                                 |
+| Visible everywhere | `tack status` and `tack doctor` show the profiles a project has on, or the one applied to it, with its links.       |                                                                                 |
 
 Guide: [Share a fixed set with a profile](./guides/profiles).
 
@@ -174,17 +175,18 @@ Guide: [Share a fixed set with a profile](./guides/profiles).
 **Docs your agents can search and you can read.** Attach a source's docs to a project, then sync:
 every worktree gets them under `.tack/docs`, as links to the one copy you maintain. Agents search
 them from the terminal. You read them in a local reader that reloads when you save. Docs is an
-extension: `tack extension enable docs` turns it on for the machine.
+extension: `tack extension enable docs` turns it on for the machine and links its skills.
 
-| Feature           | What it does                                                                                                                                                    | Command                                            |
-| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
-| Attach docs       | Attaches a source's docs to a project; the next `sync` mounts them in every worktree.                                                                           | `tack docs attach handbook --project app`          |
-| Search            | Each hit names its file and the lines it came from, without starting a server.                                                                                  | `tack docs search "release process" --project app` |
-| A local reader    | One view of every attached source, with search, metadata filters and an Open in editor menu for Zed, Cursor and VSCode.                                         | `tack docs serve --project app`                    |
-| Where to write    | Gives an agent the verified folder to write new documents into.                                                                                                 | `tack docs target --project app`                   |
-| Copy with sources | The reader copies a passage as rendered text with its source lines, as raw Markdown, or as references only.                                                     |                                                    |
-| Figures           | Docs can draw architecture maps, systems, schemas, file trees, walkthroughs and charts; the built-in `write-reader-figures` skill teaches agents to write them. |                                                    |
-| Checked like code | Reads a document's figures and components without a browser and reports each issue by line.                                                                     | `tack check docs/architecture.mdx`                 |
+| Feature           | What it does                                                                                                                                                                     | Command                                            |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| Attach docs       | Attaches a source's docs to a project; the next `sync` mounts them in every worktree.                                                                                            | `tack docs attach handbook --project app`          |
+| Search            | Each hit names its file and the lines it came from, without starting a server.                                                                                                   | `tack docs search "release process" --project app` |
+| A local reader    | One view of every attached source, with search, metadata filters and an Open in editor menu for Zed, Cursor and VSCode.                                                          | `tack docs serve --project app`                    |
+| Where to write    | Gives an agent the verified folder to write new documents into.                                                                                                                  | `tack docs target --project app`                   |
+| Review a page     | Comment in the reader and answer the page's questions, then send it all at once; the agent receives the review in the terminal.                                                  | `tack docs review wait --project app`              |
+| Copy with sources | The reader copies a passage as rendered text with its source lines, as raw Markdown, or as references only.                                                                      |                                                    |
+| Figures           | Docs can draw architecture maps, systems, schemas, file trees, walkthroughs and charts; the `write-reader-figures` skill, linked while docs is on, teaches agents to write them. |                                                    |
+| Checked like code | Reads a document's figures and components without a browser and reports each issue by line.                                                                                      | `tack check docs/architecture.mdx`                 |
 
 Guides: [Link docs into a project](./guides/link-docs), [Add a document](./guides/write-a-document).
 
@@ -193,7 +195,7 @@ Guides: [Link docs into a project](./guides/link-docs), [Add a document](./guide
 **Scripts, run by name, with only the secrets they declare.** Declare a TypeScript script in your
 source and run it by name in any registered project. Each run gets a fresh worker and only the
 secrets the script declares, and leaves a history. Scripts is an extension:
-`tack extension enable scripts` turns it on for the machine.
+`tack extension enable scripts` turns it on for the machine and links its skill.
 
 | Feature              | What it does                                                                                             | Command                                                  |
 | -------------------- | -------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
@@ -208,14 +210,14 @@ Guide: [Run a script](./guides/run-a-script).
 
 ## Under everything
 
-| Rule                       | What it means                                                                                                                                                                                                                                                                                                                                         | Command            |
-| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
-| Preview first              | Commands that change links, or write into your source, print their plan first; `--apply`, or your yes in `tack explore`, writes it. `tack source add`, `tack project add` and turning an agent on or off preview too, and their `--apply` links. Picks, source moves and docs settings save at once and link nothing. Only `tack init` links at once. | `tack sync --all`  |
-| Each problem names its fix | Checks the whole machine; every problem ends with the command that fixes it.                                                                                                                                                                                                                                                                          | `tack doctor`      |
-| Leave without a trace      | `tack state reset --apply` removes every link Tack made and its state. Your files stay.                                                                                                                                                                                                                                                               | `tack state reset` |
-| Links, never copies        | Tack records every link it makes and removes only those. Files it did not make stay where they are.                                                                                                                                                                                                                                                   |                    |
-| Local and quiet            | Tack calls no model and has no telemetry. It reaches the network only for `tack import add`.                                                                                                                                                                                                                                                          |                    |
-| Built for agents too       | Views end with the next command to run, and `--json` gives programs a stable contract for status, sync, doctor and upgrade.                                                                                                                                                                                                                           |                    |
+| Rule                       | What it means                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Command            |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| Preview first              | Commands that change links, or write into your source, print their plan first; `--apply`, or your yes in `tack explore`, writes it. `tack source add`, `tack project add` and turning an agent on or off preview too, and their `--apply` links. Picks, profiles turned on or off, source moves and docs settings save at once and link nothing. Only `tack init` and turning an extension on or off change links at once, the second for that extension's own skills. | `tack sync --all`  |
+| Each problem names its fix | Checks the whole machine; every problem ends with the command that fixes it.                                                                                                                                                                                                                                                                                                                                                                                           | `tack doctor`      |
+| Leave without a trace      | `tack state reset --apply` removes every link Tack made and its state. Your files stay.                                                                                                                                                                                                                                                                                                                                                                                | `tack state reset` |
+| Links, never copies        | Tack records every link it makes and removes only those. Files it did not make stay where they are.                                                                                                                                                                                                                                                                                                                                                                    |                    |
+| Local and quiet            | Tack calls no model and has no telemetry. It reaches the network only for `tack import add`.                                                                                                                                                                                                                                                                                                                                                                           |                    |
+| Built for agents too       | Views end with the next command to run, and `--json` gives programs a stable contract for status, sync, init, doctor, upgrade and a review of a page.                                                                                                                                                                                                                                                                                                                  |                    |
 
 Guides: [Check health](./guides/check-health), [Remove a source, a project or Tack](./guides/remove).
 

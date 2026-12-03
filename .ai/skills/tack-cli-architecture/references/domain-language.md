@@ -35,6 +35,6 @@ Left out on purpose:
 - Aggregates, repositories and domain events as named patterns. The state document is read through the command snapshot and changed only through the state store's mutations under its lock, which already gives one consistency boundary.
 - Entity classes. Data is an Effect `Schema` and behaviour is a function over it.
 - A service per entity or a generic file service. A service exists only to replace an external action in tests, choose an implementation, or share a lifecycle.
-- Bounded contexts as packages. The layers and folders inside `apps/cli` are enough at this size.
+- Bounded contexts as packages, beyond the extensions, which are packages so that a run loads only those that are on. The layers and folders inside `apps/cli` are enough for the core.
 
 When a change seems to need one of these, write down the problem it solves in the pull request and check it against [decisions.md](decisions.md) first.
