@@ -130,15 +130,15 @@ function Drawing({
 /**
  * The hero's visual: the team's source and yours go through Tack into each agent of each project
  * and worktree, and one bundle goes to CI. It loops through one beat per message, lighting the
- * parts that message is about; the visitor can pause it. A wide drawing sits beside the copy, and
+ * parts that message is about. A wide drawing sits beside the copy, and
  * a tall one stacks on a phone. The reins into the story leave from the wide one's mark.
  */
 export function HeroVisual() {
-  const { beat, playing, toggle, visual } = useHeroBeats();
+  const { beat, visual } = useHeroBeats();
   const lit = hero.messages[beat]?.lights.join(" ") ?? "";
   const { mark, width, height } = fanOutLayouts.wide;
   return (
-    <div ref={visual} className="hero-visual" data-playing={playing}>
+    <div ref={visual} className="hero-visual">
       <div role="img" aria-label={hero.visual.label} className="hero-visual-drawing">
         <Drawing layout={fanOutLayouts.wide} name="wide" lit={lit} />
         <Drawing layout={fanOutLayouts.tall} name="tall" lit={lit} />
@@ -151,9 +151,6 @@ export function HeroVisual() {
           }}
         />
       </div>
-      <button type="button" className="hero-visual-toggle" onClick={toggle}>
-        {playing === true ? hero.visual.pause : hero.visual.play}
-      </button>
     </div>
   );
 }
