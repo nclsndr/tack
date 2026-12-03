@@ -1,10 +1,20 @@
 import { spawnSync } from "node:child_process";
-import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, isAbsolute, join } from "node:path";
 import { builtinModules } from "node:module";
 import { build, type BuildOptions, type Metafile, type Plugin } from "esbuild";
 import {
   buildCommit,
+  effectFaults,
+  inlinedPackages,
   isShippedFile,
   type Lockfile,
   lockedVersion,
@@ -26,9 +36,11 @@ const docsPackageName = extensionManifests.docs.payloadPackage;
  * `cli/`, the package `@tackup/cli`:
  * - `dist/main.js` and the chunks it loads late, the CLI with `@tackup/core`, `@tackup/definitions`,
  *   each extension, the reader's in-process code (corpus, search, figure check, icons, the engine
- *   client) and the script worker inlined; an extension's chunk loads only while it is on; every npm
- *   package its bundles import stays a dependency, pinned to the version `bun.lock` resolves, and the
- *   build refuses an install that differs from it;
+ *   client), the script worker and every npm package they import inlined, so the package has no
+ *   runtime dependency; an extension's chunk loads only while it is on, and takes Effect from the
+ *   chunk the core loads: the build refuses a second copy of it, and an installed package that
+ *   differs from the one `bun.lock` resolves;
+ * - `dist/third-party-licenses.txt`, the license of each npm package it inlines;
  * - `dist/reader/visuals.tsx`, the reader's component module, which docs search reads when a page
  *   imports `@tackup/reader`;
  * - `dist/builtins/`, the built-in source and each extension's under `extensions/`, which the CLI copies to `TACK_BUILTINS_DIR` per version;
@@ -57,6 +69,7 @@ type Manifest = {
   readonly name?: string;
   readonly version?: string;
   readonly description?: string;
+  readonly license?: string;
   readonly dependencies?: Readonly<Record<string, string>>;
 };
 const readManifest = (path: string): Manifest => {
@@ -131,7 +144,7 @@ const externalsOf = (metafile: Metafile) =>
   );
 
 /** Inlines Tack's own workspace packages and the packages `inlined` names; keeps the rest external. */
-const externalPackages = (inlined: ReadonlyArray<string> = []): Plugin => ({
+const externalPackages = (inlined: ReadonlyArray<string>): Plugin => ({
   name: "tack-external-packages",
   setup: (pluginBuild) => {
     pluginBuild.onResolve({ filter: /^[^./]/ }, (args) =>
@@ -149,27 +162,34 @@ const shared = {
   target: "node22.12",
   logLevel: "warning",
   metafile: true,
+  absWorkingDir: checkout,
 } satisfies BuildOptions;
 
-/** The workspaces whose code the CLI package is, besides the reader code it inlines. */
-const cliWorkspaces = [
-  "apps/cli",
-  "packages/core",
-  "packages/definitions",
-  "packages/extension-docs",
-  "packages/extension-scripts",
-];
+// What the CLI inlines comes from the install, so each shipped workspace's install must match bun.lock.
+shippedWorkspaces.forEach((workspace) => {
+  const { name = workspace, dependencies = {} } = readManifest(
+    join(checkout, workspace, "package.json"),
+  );
+  Object.keys(dependencies)
+    .filter((dependency) => dependency.startsWith("@tackup/") === false)
+    .forEach((dependency) =>
+      lockedVersion(lockfile, name, dependency, installedVersion(workspace, dependency)),
+    );
+});
 
 const cli = join(output, "cli");
 const cliDist = join(cli, "dist");
 const cliBuilds = [
   await build({
     ...shared,
-    plugins: [externalPackages()],
     // Code splitting keeps each extension's modules in chunks beside `main.js` that load on first use.
     entryPoints: { main: join(checkout, "apps/cli/src/main.ts") },
     outdir: cliDist,
     splitting: true,
+    // An inlined CommonJS package requires Node's built-in modules, which an ES module has no way to.
+    banner: {
+      js: 'import { createRequire as tackCreateRequire } from "node:module"; const require = tackCreateRequire(import.meta.url);',
+    },
     define: {
       __TACK_PACKAGE__: JSON.stringify(packageName),
       __TACK_ENTRY_POINT__: JSON.stringify("./main.js"),
@@ -182,18 +202,47 @@ const cliBuilds = [
   }),
   await build({
     ...shared,
-    plugins: [externalPackages()],
     entryPoints: [join(checkout, "packages/core/src/script-api.ts")],
     outfile: join(cliDist, "script.js"),
   }),
   // Node 22.12–22.14 load the worker's module hooks on their own thread, from their own file.
   await build({
     ...shared,
-    plugins: [externalPackages()],
     entryPoints: [join(checkout, "packages/extension-scripts/src/platform/script-api-loader.ts")],
     outfile: join(cliDist, "script-loader.js"),
   }),
 ];
+const cliMetafiles = cliBuilds.map(({ metafile }) => metafile);
+const cliFaults = [
+  ...cliMetafiles.flatMap(externalsOf).map((name) => `The CLI leaves ${name} external.`),
+  ...effectFaults(cliMetafiles),
+];
+if (cliFaults.length > 0) throw new Error(cliFaults.join("\n"));
+const lockedResolutions = new Set(
+  Object.values(lockfile.packages).map(([resolution]) => resolution),
+);
+/** The license files of one package, as a package manager finds them: by name, whatever the case. */
+const licenseTexts = (directory: string) =>
+  readdirSync(directory)
+    .filter((name) => /^(?:licen[cs]e|copying|notice)/i.test(name))
+    .map((name) => readFileSync(join(directory, name), "utf8").trim());
+writeFileSync(
+  join(cliDist, "third-party-licenses.txt"),
+  inlinedPackages(cliMetafiles)
+    .map((directory) => {
+      const manifest = readManifest(join(checkout, directory, "package.json"));
+      const resolution = `${manifest.name}@${manifest.version}`;
+      if (lockedResolutions.has(resolution) === false)
+        throw new Error(
+          `${resolution} is installed, but bun.lock does not resolve it. Run bun install --frozen-lockfile.`,
+        );
+      return [
+        `${resolution} (${manifest.license ?? "no declared license"})`,
+        ...licenseTexts(join(checkout, directory)),
+      ].join("\n\n");
+    })
+    .join(`\n\n${"-".repeat(80)}\n\n`),
+);
 // The entry point keeps the source's Bun hashbang; the package's bin runs on Node by default.
 const main = readFileSync(join(cliDist, "main.js"), "utf8");
 writeFileSync(join(cliDist, "main.js"), `#!/usr/bin/env node\n${main.replace(/^#!.*\n/, "")}`);
@@ -274,16 +323,6 @@ writePackage(cli, {
   description: readManifest(join(checkout, "apps/cli/package.json")).description,
   bin: { tack: "dist/main.js" },
   exports: { ".": { types: "./dist/script.d.ts", default: "./dist/script.js" } },
-  // What the CLI's workspaces declare, which covers a package loaded at run time by name, and what
-  // its bundles import from the reader code they inline.
-  dependencies: pinned(
-    [
-      ...cliWorkspaces.flatMap((workspace) =>
-        Object.keys(readManifest(join(checkout, workspace, "package.json")).dependencies ?? {}),
-      ),
-      ...cliBuilds.flatMap(({ metafile }) => externalsOf(metafile)),
-    ].filter((name) => name.startsWith("@tackup/") === false),
-  ),
 });
 writePackage(docs, {
   name: docsPackageName,
