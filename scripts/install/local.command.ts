@@ -24,7 +24,8 @@
 import { existsSync, mkdtempSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { packageIds, buildPackages } from "../package/packages.ts";
+import { packageIds } from "../package/manifest.ts";
+import { buildPackages } from "../package/packages.ts";
 import { packInto } from "../package/pack.ts";
 import { run } from "../shared/process.ts";
 import { describeInstall, installTarget } from "./target.ts";

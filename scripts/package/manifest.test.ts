@@ -2,14 +2,25 @@ import { describe, expect, it } from "vitest";
 import { packageManifest, packageVersion, runtimeDependencies } from "./manifest.ts";
 
 describe("packageManifest", () => {
-  const manifest = packageManifest({ name: "@tackup/cli" }, "0.1.0");
+  const manifest = packageManifest("cli", { name: "@tackup/cli" }, "0.1.0");
 
-  it("names the repository exactly as npm trusted publishing compares it", () => {
-    expect(manifest["repository"]).toEqual({
-      type: "git",
-      url: "git+https://github.com/nclsndr/tack.git",
-    });
-  });
+  it.each([
+    ["cli", "apps/cli", "https://tackup.dev"],
+    ["docs", "packages/reader", "https://tackup.dev/docs/reference/docs"],
+  ] as const)(
+    "links %s to its folder, its site, its issues and its author",
+    (id, directory, homepage) => {
+      expect(packageManifest(id, {}, "0.1.0")).toMatchObject({
+        // npm trusted publishing compares the URL with the repository, byte for byte.
+        repository: { type: "git", url: "git+https://github.com/nclsndr/tack.git", directory },
+        homepage,
+        bugs: { url: "https://github.com/nclsndr/tack/issues" },
+        author: { name: "nclsndr", url: "https://github.com/nclsndr" },
+        license: "MIT",
+        keywords: expect.arrayContaining(["tack", "coding-agents"]),
+      });
+    },
+  );
 
   it("publishes publicly, with no dist-tag of its own", () => {
     expect(manifest["publishConfig"]).toEqual({ access: "public" });
