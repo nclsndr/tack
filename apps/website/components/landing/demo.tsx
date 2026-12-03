@@ -49,8 +49,8 @@ import { atBottom, followAfter, following } from "../../demo/scroll-follow.ts";
 import { parseAnsi } from "./ansi.ts";
 import { demo } from "./content.ts";
 import { AgentScreen } from "./demo-agent.tsx";
+import { WindowEntrance } from "./demo-entrance.tsx";
 import { DemoWorkspace } from "./demo-workspace.tsx";
-import { WindowEntrance } from "./hero-intro.tsx";
 
 /** One line on the terminal: a typed command with its prompt, a line of output, or a note. */
 type ScreenLine =
@@ -80,6 +80,9 @@ const sleep = (milliseconds: number) =>
   new Promise<void>((resolve) => {
     setTimeout(resolve, milliseconds);
   });
+
+/** How near the view the window must be before Tack loads: one screen below or above it. */
+const nearView = "100% 0px";
 
 /** The visit's storage, or `undefined` where the browser blocks it. */
 const visitStorage = () => {
@@ -144,8 +147,8 @@ function useColumns(screen: RefObject<HTMLDivElement | null>, present: boolean) 
 }
 
 /**
- * The landing page's live demo. It loads the browser build of Tack and, once its window has
- * landed, plays a coding agent setting Tack up from the landing page's prompt. Every `tack` command
+ * The landing page's live demo. It loads the browser build of Tack when the page nears it and, once
+ * its window has landed, plays a coding agent setting Tack up from the landing page's prompt. Every `tack` command
  * the agent runs goes through the real CLI on one machine, which the explorer shows. At any point
  * the visitor can open a terminal on that machine: the agent stops after its running command, and
  * the terminal offers the CLI walkthrough's next step from where the agent left off.
@@ -183,6 +186,7 @@ export function CliDemo() {
   const shownEntries = useRef(0);
   const screen = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement>(null);
+  const root = useRef<HTMLDivElement>(null);
   const agentColumns = useColumns(agentLog, mode !== "loading");
   const terminalColumns = useColumns(screen, terminalOpen);
   const agentColumnsRef = useRef(agentColumns);
@@ -294,16 +298,28 @@ export function CliDemo() {
     setMode("finished");
   }, [holdWhilePaused, playBeat]);
 
-  // Loads the browser build of Tack once the component is on screen in a browser.
+  // Loads the browser build of Tack once the window is within a screen of the view, so a visit that
+  // stays above it never requests the build.
   useEffect(() => {
+    const element = root.current;
+    if (element === null) return undefined;
     let cancelled = false;
-    void import("../../demo/demo-shell.ts").then((loaded) => {
-      if (cancelled === true) return;
-      session.current = loaded.makeDemoSession();
-      setMode("ready");
-    });
+    const observer = new IntersectionObserver(
+      (sightings) => {
+        if (sightings.some((entry) => entry.isIntersecting) === false) return;
+        observer.disconnect();
+        void import("../../demo/demo-shell.ts").then((loaded) => {
+          if (cancelled === true) return;
+          session.current = loaded.makeDemoSession();
+          setMode("ready");
+        });
+      },
+      { rootMargin: nearView },
+    );
+    observer.observe(element);
     return () => {
       cancelled = true;
+      observer.disconnect();
       run.current += 1;
     };
   }, []);
@@ -603,7 +619,7 @@ export function CliDemo() {
   );
 
   return (
-    <div id="demo" className="demo">
+    <div ref={root} className="demo">
       <WindowEntrance onLanded={landed}>
         <DemoWorkspace
           volume={machine?.volume}

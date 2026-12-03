@@ -2,7 +2,6 @@ import { useEffect, useReducer, type ReactNode } from "react";
 import { describeEntry } from "../../demo/machine-view.ts";
 import { focusAfter, initialFocus } from "../../demo/workspace-focus.ts";
 import { DemoEntry } from "./demo-entry.tsx";
-import { usePublishLinks } from "./demo-links.tsx";
 import {
   DemoExplorer,
   Icon,
@@ -64,7 +63,6 @@ export function DemoWorkspace({
   const sections = readSections(volume);
   const edges = sectionEdges(sections);
   const fresh = useFreshLinks(edges, revision);
-  usePublishLinks(edges, fresh, home, revision, volume !== undefined);
 
   // A command reads the machine again; the tab in front stays the active row.
   useEffect(() => dispatch({ kind: "reading" }), [revision]);

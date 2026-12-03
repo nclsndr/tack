@@ -1,6 +1,6 @@
 import { agentPrompt } from "@tackup/harness/prompts/landing";
 import { demoWalkthrough } from "../../demo/demo-walkthrough.ts";
-import { siteUrl } from "../site.ts";
+import { repositoryUrl, siteUrl } from "../site.ts";
 import {
   closing,
   demo,
@@ -15,6 +15,10 @@ import {
 /** The Markdown twin of the landing page: the same copy, without layout or illustrations. */
 export const landingMarkdown = () => {
   const walkthrough = demoWalkthrough.map((step) => `$ ${step.command}`).join("\n");
+  const messages = hero.messages
+    .map((message) => `- **${message.title}** ${message.text}`)
+    .join("\n");
+  const facts = getStarted.facts.map((fact) => `- **${fact.title}** ${fact.text}`).join("\n");
   const metaphor = story.beats
     .map((beat) => `- **${beat.title}** ${beat.text} \`${beat.proof}\``)
     .join("\n");
@@ -28,19 +32,11 @@ export const landingMarkdown = () => {
 
 ${hero.subhead}
 
+${hero.free.join(" · ")}
+
 ${hero.agents}
 
-${hero.facts.join(" · ")}
-
-## ${demo.heading}
-
-${demo.agent.intro}
-
-${demo.markdown}
-
-\`\`\`sh
-${walkthrough}
-\`\`\`
+${messages}
 
 ## ${story.heading}
 
@@ -58,6 +54,16 @@ ${parts}
 
 [${features.more.label}](${siteUrl(features.more.href)})
 
+## ${demo.heading}
+
+${demo.agent.intro} ${demo.lead}
+
+${demo.markdown}
+
+\`\`\`sh
+${walkthrough}
+\`\`\`
+
 ## ${getStarted.heading}
 
 Paste this prompt into your coding agent:
@@ -71,6 +77,10 @@ ${getStarted.commands.join("\n")}
 \`\`\`
 
 ${getStarted.note} ${getStarted.teammate}
+
+${facts}
+
+[${getStarted.source}](${repositoryUrl})
 
 ## Questions
 

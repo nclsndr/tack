@@ -1,20 +1,14 @@
 import { agentPrompt } from "@tackup/harness/prompts/landing";
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Terminal } from "../terminal.tsx";
-import { closing, docsHref, footer, getStarted, hero, questions } from "./content.ts";
+import { repositoryUrl } from "../site.ts";
+import { closing, demo, docsHref, footer, getStarted, hero, questions } from "./content.ts";
 import { CliDemo } from "./demo.tsx";
-import { DemoLinksProvider } from "./demo-links.tsx";
 import { DraftingSheet } from "./drafting-sheet.tsx";
 import { Features } from "./features.tsx";
-import { HeroField } from "./hero-field.tsx";
-import {
-  HeroCopy,
-  HeroFollow,
-  HeroHeadline,
-  HeroPin,
-  HeroSheet,
-  IntroFallback,
-} from "./hero-intro.tsx";
+import { HeroBeatsProvider, useHeroBeats } from "./hero-beats.tsx";
+import { HeroFollow, HeroHeadline, HeroSheet, IntroFallback } from "./hero-intro.tsx";
+import { HeroVisual } from "./hero-visual.tsx";
 import { InlineCode } from "./inline-code.tsx";
 import { landingMarkdown } from "./markdown.ts";
 import { Mark } from "./mark.tsx";
@@ -24,7 +18,15 @@ import { Story } from "./story.tsx";
 const featuresHref = "/features";
 
 /** Copies text to the clipboard and reports the result in a live region. */
-function CopyButton({ text, label }: { readonly text: string; readonly label: string }) {
+function CopyButton({
+  text,
+  label,
+  primary = false,
+}: {
+  readonly text: string;
+  readonly label: string;
+  readonly primary?: boolean;
+}) {
   const [status, setStatus] = useState("");
   const copy = async () => {
     try {
@@ -36,7 +38,11 @@ function CopyButton({ text, label }: { readonly text: string; readonly label: st
   };
   return (
     <span className="landing-copy">
-      <button type="button" className="landing-button landing-button-quiet" onClick={copy}>
+      <button
+        type="button"
+        className={`landing-button landing-button-${primary === true ? "primary" : "quiet"}`}
+        onClick={copy}
+      >
         {label}
       </button>
       <span role="status" aria-live="polite" className="landing-copy-status">
@@ -170,6 +176,7 @@ export function Header({
               Features
             </a>
             <a href={docsHref}>Docs</a>
+            <a href={repositoryUrl}>GitHub</a>
           </nav>
           <a href={startHref} className="landing-button landing-button-primary">
             Get started
@@ -180,62 +187,91 @@ export function Header({
   );
 }
 
+/** The hero's three messages, in audience order. The one the visual shows now is lit. */
+function HeroMessages() {
+  const { beat } = useHeroBeats();
+  return (
+    <ul className="hero-messages">
+      {hero.messages.map((message, index) => (
+        <li key={message.title} className="hero-message" data-lit={index === beat}>
+          <h2>{message.title}</h2>
+          <p>
+            <InlineCode text={message.text} />
+          </p>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /**
- * The opening, on a blueprint sheet: the headline beside one line and the two buttons, centred in
- * the first screen over a strip of the demo window. As the page scrolls, the hero holds the screen
- * while the copy rises toward the top and the window rises to meet it and comes upright under a
- * drafting lamp; then the page scrolls on. The links the demo makes are drawn on the sheet around
- * the window. The intro and the scroll are timed in `hero-intro-timeline.ts`.
+ * The opening, on a blueprint sheet: the headline, one line, the two buttons and the free line
+ * beside the visual, then the three messages the visual's beats light. The intro is timed in
+ * `hero-intro-timeline.ts`.
  */
 function Hero() {
   return (
     <section className="landing-hero" aria-labelledby="hero-title">
       <IntroFallback />
-      <HeroPin>
-        <HeroSheet />
-        <HeroField />
-        <HeroCopy>
-          <div className="landing-shell landing-hero-grid">
-            <HeroHeadline id="hero-title" text={hero.headline} />
-            <div className="landing-hero-aside">
-              <HeroFollow part="lead">
-                <p className="landing-lead">{hero.subhead}</p>
-                <p className="landing-agents">{hero.agents}</p>
-              </HeroFollow>
-              <HeroFollow part="actions">
-                <div className="landing-actions">
-                  <a href="#get-started" className="landing-button landing-button-primary">
-                    Get started
-                  </a>
-                  <CopyButton text={agentPrompt} label="Copy the agent prompt" />
-                </div>
-                <ul className="landing-facts" aria-label="Facts">
-                  {hero.facts.map((fact) => (
-                    <li key={fact}>{fact}</li>
-                  ))}
-                </ul>
-              </HeroFollow>
+      <HeroSheet />
+      <div className="landing-shell landing-hero-grid">
+        <div className="landing-hero-copy">
+          <HeroHeadline id="hero-title" text={hero.headline} />
+          <HeroFollow part="lead">
+            <p className="landing-lead">{hero.subhead}</p>
+          </HeroFollow>
+          <HeroFollow part="actions">
+            <div className="landing-actions">
+              <a href="#get-started" className="landing-button landing-button-primary">
+                Get started
+              </a>
+              <CopyButton text={agentPrompt} label="Copy the agent prompt" />
             </div>
-          </div>
-        </HeroCopy>
-        <div className="landing-shell">
-          <CliDemo />
+            <ul className="landing-free" aria-label="Facts">
+              {hero.free.map((fact) => (
+                <li key={fact}>{fact}</li>
+              ))}
+            </ul>
+            <p className="landing-agents">{hero.agents}</p>
+          </HeroFollow>
         </div>
-      </HeroPin>
+        <HeroFollow part="visual">
+          <HeroVisual />
+        </HeroFollow>
+        <HeroFollow part="messages" className="landing-hero-messages">
+          <HeroMessages />
+        </HeroFollow>
+      </div>
+    </section>
+  );
+}
+
+/** The live demo, right before Get started: it opens with the prompt that section offers. */
+function Demo() {
+  return (
+    <section id="demo" className="landing-section demo-section" aria-labelledby="demo-title">
+      <div className="landing-shell">
+        <h2 id="demo-title">{demo.heading}</h2>
+        <p className="demo-lead">
+          {demo.agent.intro} {demo.lead}
+        </p>
+        <CliDemo />
+      </div>
     </section>
   );
 }
 
 /**
- * The two sections after the hero, on one blueprint sheet that carries on from the hero's: the
- * pinned story plate straight under the demo window, the metaphor of what the demo showed, then
- * the features, one line per part, each leading to its section of the features page.
+ * The sections after the hero, on one blueprint sheet that carries on from the hero's: the pinned
+ * story plate, the metaphor of what Tack does, then the features, one line per part, each leading
+ * to its section of the features page, then the demo.
  */
 function AfterHero() {
   return (
     <DraftingSheet>
       <Story />
       <Features />
+      <Demo />
     </DraftingSheet>
   );
 }
@@ -251,6 +287,11 @@ function GetStarted() {
           <p className="landing-note">
             <InlineCode text={getStarted.teammate} />
           </p>
+          <p className="landing-note">
+            <a href={repositoryUrl} className="landing-button landing-button-quiet">
+              {getStarted.source}
+            </a>
+          </p>
         </div>
         <Tabs
           label="Ways to start"
@@ -264,7 +305,7 @@ function GetStarted() {
                   <blockquote className="landing-prompt">
                     <InlineCode text={agentPrompt} />
                   </blockquote>
-                  <CopyButton text={agentPrompt} label="Copy the prompt" />
+                  <CopyButton text={agentPrompt} label="Copy the prompt" primary />
                 </>
               ),
             },
@@ -281,6 +322,16 @@ function GetStarted() {
             },
           ]}
         />
+        <ul className="landing-reassurance" aria-label="Facts">
+          {getStarted.facts.map((fact) => (
+            <li key={fact.title}>
+              <strong>{fact.title}</strong>
+              <span>
+                <InlineCode text={fact.text} />
+              </span>
+            </li>
+          ))}
+        </ul>
       </div>
     </section>
   );
@@ -350,10 +401,10 @@ export function Landing() {
       </a>
       <Header />
       <main id="main">
-        <DemoLinksProvider>
+        <HeroBeatsProvider>
           <Hero />
           <AfterHero />
-        </DemoLinksProvider>
+        </HeroBeatsProvider>
         <GetStarted />
         <Questions />
         <Closing />
