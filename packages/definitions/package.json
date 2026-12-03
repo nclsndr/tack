@@ -7,7 +7,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./source-edges": "./src/source-edges.ts"
+    "./source-edges": "./src/sources/edges.ts"
   },
   "scripts": {
     "typecheck": "tsc --project tsconfig.json"
