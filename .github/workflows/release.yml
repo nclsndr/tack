@@ -1,0 +1,152 @@
+# Starts a release by hand. It opens the pull request that raises the version; merging that pull
+# request tags the merged commit and publishes it (release-tag.yml, then publish.yml).
+# README.md in this folder explains the whole path.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Below 1.0, patch is non-breaking and minor is breaking. Choose the branch above.
+        type: choice
+        required: true
+        options:
+          - patch (non-breaking)
+          - minor (breaking)
+          - current (first release)
+
+permissions: {}
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: read
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+          no-cache: true
+      - name: Refuse what must not be released
+        id: check
+        env:
+          BUMP: ${{ inputs.bump }}
+          GH_TOKEN: ${{ github.token }}
+        run: bun scripts/release-check.ts
+
+  # `main` runs no CI after a merge, so the packages are gated here before anything is proposed.
+  gates:
+    name: gates
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+          no-cache: true
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - run: bun install --frozen-lockfile
+      - name: package gate (node-24)
+        env:
+          GATE_ROOT: ${{ runner.temp }}
+        run: bun scripts/gate-package.ts node "$(command -v node)"
+      - name: package gate (node-24, core only)
+        env:
+          GATE_ROOT: ${{ runner.temp }}
+        run: bun scripts/gate-package.ts node "$(command -v node)" core
+      - name: package gate (bun)
+        env:
+          GATE_ROOT: ${{ runner.temp }}
+        run: bun scripts/gate-package.ts bun "$(command -v bun)"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+          check-latest: true
+          package-manager-cache: false
+      - name: package gate (newest node-22)
+        env:
+          GATE_ROOT: ${{ runner.temp }}
+        run: bun scripts/gate-package.ts node "$(command -v node)"
+
+  # Opens the version pull request. Nothing is tagged or published before it is merged.
+  prepare:
+    name: prepare
+    needs: [check, gates]
+    if: ${{ !startsWith(inputs.bump, 'current') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+          no-cache: true
+      - name: Open the version pull request
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+          BASE: ${{ github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          branch="chore/release-v$VERSION"
+          git switch --create "$branch"
+          bun run version:set "$VERSION"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit --all --message "chore(release): v$VERSION"
+          git push --force origin "$branch"
+          if [ "$(gh pr list --head "$branch" --state open --json number --jq length)" = 0 ]; then
+            {
+              echo "## Why"
+              echo
+              echo "Releases Tack $VERSION."
+              echo
+              echo "## What"
+              echo
+              echo "- Sets the version in the manifests and bun.lock."
+              echo "- Merging this tags the merged commit v$VERSION and publishes both packages."
+              echo
+              echo "## Related to"
+              echo
+              echo "none"
+            } > "$RUNNER_TEMP/body.md"
+            gh pr create --head "$branch" --base "$BASE" --title "chore(release): v$VERSION" --body-file "$RUNNER_TEMP/body.md"
+          fi
+
+  # The first release has no version to raise: it tags the branch's head.
+  first:
+    name: first release
+    needs: [check, gates]
+    if: ${{ startsWith(inputs.bump, 'current') }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Start the tag run
+        env:
+          REF: ${{ github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh workflow run release-tag.yml --ref "$REF" -f "sha=$GITHUB_SHA"

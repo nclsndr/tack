@@ -91,10 +91,34 @@ skills in the same pull request. The `maintain-tack` skill in
 
 ## Versions
 
-Every package shares one plain SemVer `0.y.z` version, set by hand: run
-`bun run version:set <0.y.z | patch | minor>` to write it into the four manifests and `bun.lock`,
-then commit the diff. `y` marks a breaking contract change or a notable feature and `z` anything
-else; a new commit needs no bump. `bun run check` fails when a manifest or the lock disagrees.
+Every package shares one plain SemVer `0.y.z` version. Below 1.0, `z` is a non-breaking release and
+`y` a breaking one. The release workflow sets the version; `bun run version:set <0.y.z | patch |
+minor>` sets it by hand, in the manifests and `bun.lock`. A new commit needs no bump. `bun run check`
+fails when a manifest or the lock disagrees.
+
+## Releases
+
+Two packages go to npm, `@tackup/cli` and `@tackup/docs`, always at the same version.
+[The workflow README](.github/workflows/README.md#releases) explains the jobs.
+
+1. In the Actions tab, run **Release** on the branch to release, with the bump: `patch`
+   (non-breaking) or `minor` (breaking). It refuses a patch when a commit since the last tag is
+   breaking, and any release while another one is open.
+2. It opens a pull request `chore(release): vX.Y.Z`. Press **Approve workflows to run** on it, wait
+   for `coverage` and squash-merge it.
+3. The merged commit gets the tag, and **Publish** starts at that tag. It publishes both packages
+   under `next`, installs them from the registry on Node 22, Node 24 and Bun, then moves `latest` and
+   writes the GitHub Release. A failed publish can run again from the Actions tab, at the tag.
+
+The first release has no version to raise: run **Release** with `current`.
+
+## Experimental builds
+
+To try a pull request from this repository, add the label `publish-experimental`. It publishes both
+packages at a version such as `0.1.1-exp.pr140.g2cc0baa` under the dist-tag `exp`, comments the
+install command and removes the label. Adding it again publishes a newer commit. It never moves
+`latest` or `next`, and a pull request from a fork never publishes. Experimental versions stay on
+npm: deprecate them by hand once a release supersedes them.
 
 ## Branches, commits and pull requests
 

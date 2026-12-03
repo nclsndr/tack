@@ -1,0 +1,397 @@
+# The one workflow npm trusts to publish Tack. It runs two ways:
+#
+# - a release: release-tag.yml dispatches it at a `v*` tag. It publishes both packages under `next`,
+#   installs them from the registry, then moves `latest`.
+# - an Experimental build: it runs when experimental-build.yml finishes. It runs this file from the
+#   default branch, so a pull request cannot change what publishes, and it never runs the pull
+#   request's code. It publishes under `exp` only.
+#
+# The job with `id-token` installs nothing from the repository and runs none of its code. Every job
+# is safe to run again: a published version is skipped when its bytes are the ones built here.
+name: Publish
+
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: [Experimental build]
+    types: [completed]
+
+permissions: {}
+
+concurrency:
+  group: publish-${{ github.event_name == 'workflow_dispatch' && 'release' || github.event.workflow_run.head_branch }}
+  cancel-in-progress: false
+
+jobs:
+  # Builds the packages of the tagged commit, with no secret and no `id-token`.
+  release:
+    name: build release
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      main: ${{ steps.version.outputs.main }}
+    steps:
+      - name: Refuse a ref that is not a release tag
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if [ "$REF_TYPE" != tag ] || ! printf '%s' "$REF_NAME" | grep -Eq '^v0\.[0-9]+\.[0-9]+$'; then
+            echo "::error::Run this workflow at a v0.y.z tag, not at $REF_TYPE $REF_NAME."
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+          no-cache: true
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - run: bun install --frozen-lockfile
+      - name: Check the version and whether main has the commit
+        id: version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="$(node -p 'require("./package.json").version')"
+          if [ "v$version" != "$TAG" ]; then
+            echo "::error::The tag is $TAG, but the manifests state $version."
+            exit 1
+          fi
+          main=false
+          if git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then main=true; fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "main=$main" >> "$GITHUB_OUTPUT"
+      - name: Build and pack
+        run: |
+          bun scripts/build-package.ts "$RUNNER_TEMP/packages"
+          mkdir "$RUNNER_TEMP/tarballs"
+          for name in cli docs; do
+            npm pack "$RUNNER_TEMP/packages/$name" --pack-destination "$RUNNER_TEMP"
+            mv "$RUNNER_TEMP"/tackup-"$name"-*.tgz "$RUNNER_TEMP/tarballs/$name.tgz"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-tarballs
+          path: ${{ runner.temp }}/tarballs
+          if-no-files-found: error
+          retention-days: 7
+
+  # Checks what a pull request built, with code from the default branch.
+  experimental:
+    name: check Experimental build
+    if: >-
+      github.event_name == 'workflow_run' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+      pr: ${{ steps.check.outputs.pr }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+          no-cache: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: tarballs
+          path: ${{ runner.temp }}/tarballs
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+      - name: Refuse what must not be published
+        id: check
+        env:
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          TARBALLS: ${{ runner.temp }}/tarballs
+          GH_TOKEN: ${{ github.token }}
+        run: bun scripts/experimental-check.ts
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-tarballs
+          path: ${{ runner.temp }}/tarballs
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    name: publish
+    needs: [release, experimental]
+    if: ${{ !cancelled() && (needs.release.result == 'success' || needs.experimental.result == 'success') }}
+    runs-on: ubuntu-latest
+    # `npm` accepts runs at a `v*` tag only, `npm-experimental` runs on `main` only.
+    environment: ${{ github.event_name == 'workflow_dispatch' && 'npm' || 'npm-experimental' }}
+    permissions:
+      id-token: write
+    env:
+      VERSION: ${{ needs.release.outputs.version || needs.experimental.outputs.version }}
+      DIST_TAG: ${{ github.event_name == 'workflow_dispatch' && 'next' || 'exp' }}
+      # npm provenance names the commit of this run: the tag for a release, but the default branch
+      # for an Experimental build, whose commit is in its version instead.
+      NPM_CONFIG_PROVENANCE: ${{ github.event_name == 'workflow_dispatch' }}
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - name: Install the npm that manages dist-tags over OIDC
+        run: npm install --global npm@12.2.3
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-tarballs
+          path: ${{ runner.temp }}/tarballs
+      - name: Publish docs, then cli
+        run: |
+          set -euo pipefail
+          view() {
+            local out
+            if out="$(npm view "$1" "$2" 2> "$RUNNER_TEMP/view.err")"; then printf '%s' "$out"; return; fi
+            grep -q E404 "$RUNNER_TEMP/view.err" && return
+            cat "$RUNNER_TEMP/view.err" >&2
+            return 1
+          }
+          for name in docs cli; do
+            package="@tackup/$name"
+            tarball="$RUNNER_TEMP/tarballs/$name.tgz"
+            integrity="sha512-$(openssl dgst -sha512 -binary "$tarball" | base64 -w0)"
+            published="$(view "$package@$VERSION" dist.integrity)"
+            latest="$(view "$package" dist-tags.latest)"
+            next="$(view "$package" dist-tags.next)"
+            if [ "$published" = "$integrity" ]; then
+              echo "$package@$VERSION is already published with these bytes."
+              continue
+            fi
+            if [ -n "$published" ]; then
+              echo "::error::$package@$VERSION is on npm with other bytes. Release a new patch."
+              exit 1
+            fi
+            npm publish "$tarball" --tag "$DIST_TAG" --access public --ignore-scripts
+            # Neither kind of publish may move `latest`; only a release moves `next`.
+            if [ "$(view "$package" dist-tags.latest)" != "$latest" ]; then
+              echo "::error::Publishing moved the dist-tag latest of $package."
+              exit 1
+            fi
+            if [ "$DIST_TAG" = exp ] && [ "$(view "$package" dist-tags.next)" != "$next" ]; then
+              echo "::error::Publishing moved the dist-tag next of $package."
+              exit 1
+            fi
+          done
+
+  verify:
+    name: verify (${{ matrix.name }})
+    needs: [release, publish]
+    if: ${{ !cancelled() && needs.release.result == 'success' && needs.publish.result == 'success' }}
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: ubuntu x64 node-24, runner: ubuntu-latest, node: "24", lane: docs }
+          - { name: ubuntu x64 node-22, runner: ubuntu-latest, node: "22", lane: docs }
+          - { name: ubuntu x64 node-24 core, runner: ubuntu-latest, node: "24", lane: core }
+          - { name: ubuntu arm64 node-24, runner: ubuntu-24.04-arm, node: "24", lane: docs }
+          - { name: macos arm64 node-24, runner: macos-latest, node: "24", lane: docs }
+          - { name: ubuntu x64 bun, runner: ubuntu-latest, node: "24", lane: docs, runtime: bun }
+          - { name: ubuntu arm64 bun, runner: ubuntu-24.04-arm, node: "24", lane: docs, runtime: bun }
+          - { name: macos arm64 bun, runner: macos-latest, node: "24", lane: docs, runtime: bun }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+          no-cache: true
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+          check-latest: true
+          package-manager-cache: false
+      - run: bun install --frozen-lockfile
+      - name: Install from npm and gate it
+        env:
+          GATE_ROOT: ${{ runner.temp }}
+          GATE_REGISTRY: ${{ needs.release.outputs.version }}
+          LANE: ${{ matrix.lane }}
+          RUNTIME: ${{ matrix.runtime || 'node' }}
+        run: |
+          export GATE_STAMP="$GATE_REGISTRY+g${GITHUB_SHA:0:12}"
+          bun scripts/gate-package.ts "$RUNTIME" "$(command -v "$RUNTIME")" "$LANE"
+
+  verify-alpine:
+    name: verify (alpine x64 node-24)
+    needs: [release, publish]
+    if: ${{ !cancelled() && needs.release.result == 'success' && needs.publish.result == 'success' }}
+    runs-on: ubuntu-latest
+    container: node:24-alpine
+    permissions:
+      contents: read
+    steps:
+      - run: apk add --no-cache bash git
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Bun, which runs the gate
+        run: npm install --global "$(node -p 'require("./package.json").packageManager')"
+      - run: bun install --frozen-lockfile
+      - name: Install from npm and gate it
+        shell: bash
+        env:
+          GATE_REGISTRY: ${{ needs.release.outputs.version }}
+        run: |
+          export GATE_ROOT="$RUNNER_TEMP" GATE_STAMP="$GATE_REGISTRY+g${GITHUB_SHA:0:12}"
+          bun scripts/gate-package.ts node "$(command -v node)"
+
+  promote:
+    name: promote to latest
+    needs: [release, publish, verify, verify-alpine]
+    if: ${{ !cancelled() && needs.verify.result == 'success' && needs.verify-alpine.result == 'success' && needs.release.outputs.main == 'true' }}
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      id-token: write
+    env:
+      VERSION: ${{ needs.release.outputs.version }}
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - name: Install the npm that manages dist-tags over OIDC
+        run: npm install --global npm@12.2.3
+      - name: Move latest, docs before cli
+        run: |
+          set -euo pipefail
+          for name in docs cli; do
+            package="@tackup/$name"
+            current="$(npm view "$package" dist-tags.latest)"
+            newest="$(printf '%s\n%s\n' "$current" "$VERSION" | sort -V | tail -n 1)"
+            if [ "$newest" != "$VERSION" ]; then
+              echo "::notice::$package latest is $current, newer than $VERSION, and stays."
+              continue
+            fi
+            npm dist-tag add "$package@$VERSION" latest
+          done
+
+  notes:
+    name: GitHub Release
+    needs: [release, verify, verify-alpine, promote]
+    # A release branch is verified but not promoted.
+    if: ${{ !cancelled() && needs.verify.result == 'success' && needs.verify-alpine.result == 'success' && (needs.promote.result == 'success' || needs.release.outputs.main == 'false') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      LATEST: ${{ needs.release.outputs.main }}
+      TAG: ${{ github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+          no-cache: true
+      - name: Write the notes
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "The release $TAG exists."
+            exit 0
+          fi
+          bun scripts/release-notes.ts "$TAG" > "$RUNNER_TEMP/notes.md"
+          gh release create "$TAG" --verify-tag --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md" --latest="$LATEST"
+
+  verify-experimental:
+    name: verify Experimental build
+    needs: [experimental, publish]
+    if: ${{ !cancelled() && needs.experimental.result == 'success' && needs.publish.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions: {}
+    env:
+      VERSION: ${{ needs.experimental.outputs.version }}
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: latest
+          no-cache: true
+      - name: Install both packages with npm, then with Bun
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 30); do
+            if npm view "@tackup/docs@$VERSION" version > /dev/null 2>&1 && npm view "@tackup/cli@$VERSION" version > /dev/null 2>&1; then break; fi
+            [ "$attempt" != 30 ] || { echo "::error::npm does not serve $VERSION yet."; exit 1; }
+            sleep 10
+          done
+          npm install --global "@tackup/cli@$VERSION" "@tackup/docs@$VERSION"
+          tack --version | grep --fixed-strings "$VERSION"
+          npm uninstall --global @tackup/cli @tackup/docs
+          bun add --global "@tackup/cli@$VERSION" "@tackup/docs@$VERSION"
+          bun --bun "$HOME/.bun/install/global/node_modules/@tackup/cli/dist/main.js" --version | grep --fixed-strings "$VERSION"
+
+  report:
+    name: report on the pull request
+    needs: [experimental, publish, verify-experimental]
+    if: >-
+      ${{ always() && github.event_name == 'workflow_run' &&
+      github.event.workflow_run.conclusion != 'skipped' &&
+      github.event.workflow_run.head_repository.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+    env:
+      HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+      OK: ${{ needs.verify-experimental.result == 'success' }}
+      VERSION: ${{ needs.experimental.outputs.version }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Update the comment and remove the label
+        run: |
+          set -euo pipefail
+          number="$(gh api "repos/$GH_REPO/commits/$HEAD_SHA/pulls" --jq '[.[] | select(.state == "open")][0].number // empty')"
+          [ -n "$number" ] || exit 0
+          marker="<!-- tack-experimental-build -->"
+          {
+            echo "$marker"
+            if [ "$OK" = true ]; then
+              echo "Experimental build of ${HEAD_SHA:0:7}, published under the dist-tag \`exp\`:"
+              echo
+              echo '```sh'
+              echo "npm install --global @tackup/cli@$VERSION @tackup/docs@$VERSION"
+              echo '```'
+              echo
+              echo "It is for trying this pull request, not a release. Add the label \`publish-experimental\` again to publish a newer commit."
+            else
+              echo "The Experimental build of ${HEAD_SHA:0:7} did not complete. [See the run]($RUN_URL). Add the label \`publish-experimental\` again to retry."
+            fi
+          } > "$RUNNER_TEMP/comment.md"
+          comment="$(gh api --paginate "repos/$GH_REPO/issues/$number/comments" --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\"))) | .id" | head -n 1)"
+          if [ -n "$comment" ]; then
+            gh api --method PATCH "repos/$GH_REPO/issues/comments/$comment" -F "body=@$RUNNER_TEMP/comment.md" > /dev/null
+          else
+            gh api --method POST "repos/$GH_REPO/issues/$number/comments" -F "body=@$RUNNER_TEMP/comment.md" > /dev/null
+          fi
+          gh api --method DELETE "repos/$GH_REPO/issues/$number/labels/publish-experimental" > /dev/null || true

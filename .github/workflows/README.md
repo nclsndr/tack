@@ -16,7 +16,7 @@ changes ──┬── static ─────────┐
 | `changes`  | The branch-name check, then `scripts/ci-scope.ts`, which sets the `suite` and `gates` outputs                       | Always                                                             |
 | `static`   | `format:check`, then `lint`, `typecheck`, `deadcode`, `website:build` and `test:eval`, or only `test:repo`           | Always. Only `format:check` and `test:repo` when `suite` is false  |
 | `test`     | `test:unit` with coverage, split into 4 shards. Each shard uploads a coverage blob                                  | When `suite` is not false                                          |
-| `gates`    | The runtime gates (Node, Bun), then the package gates (Node 24, Bun, Node 22.13) on one runner                      | When `gates` is not false                                          |
+| `gates`    | The runtime gates (Node, Bun), then the package gates (Node 24, Bun, newest Node 22) on one runner                   | When `gates` is not false                                          |
 | `coverage` | Fails if another job failed or was cancelled, then merges the shard blobs and checks the uncovered budget           | Always, unless the run was cancelled. Skips the merge without `suite` |
 
 `changes` takes about 6 seconds and needs no `bun install`. The other jobs wait for it so that they
@@ -63,3 +63,32 @@ Do not add `paths` or `paths-ignore` to the trigger. A workflow that does not st
 4. A pull request that changes `ci.yml` or `ci-scope.ts` runs everything, so it does not exercise
    the skip. To see the skip, push a throwaway base branch that has the change and lists itself in
    `pull_request.branches`, then open a guidance-only pull request against it.
+
+## Releases
+
+```text
+release.yml ── check ── gates ──┬── prepare          opens the version pull request
+                                └── first release    starts release-tag.yml (first release only)
+
+release-tag.yml ── tag          tags the merged commit, then starts publish.yml at the tag
+
+publish.yml ── build release ─────────────┬── publish ── verify (9 runners) ── promote ── GitHub Release
+            └── check Experimental build ─┘            └── verify Experimental build ── report
+```
+
+| Workflow | Starts | What it does |
+| --- | --- | --- |
+| `release.yml` | By hand, with the branch and a bump | Refuses what must not be released (`scripts/release-check.ts`), gates the packages, opens the version pull request |
+| `release-tag.yml` | A push that changes `package.json` on `main` or `release/*` | Tags a commit that merged a version pull request, and starts `publish.yml` at the tag. Any other push ends with `No tag` |
+| `publish.yml` | At a `v*` tag, or when `experimental-build.yml` finishes | The only workflow npm trusts. Publishes docs, then cli |
+| `experimental-build.yml` | The label `publish-experimental` on a pull request of this repository | Builds and packs the pull request, with no secret and no `id-token` |
+
+**Trusted publishing.** npm has no token. Each package names `publish.yml` and an environment: `npm` (runs at a `v*` tag, `npm publish` and `npm dist-tag`) for a release, `npm-experimental` (runs on `main`, `npm publish` only) for an Experimental build. Renaming the workflow file or an environment breaks publishing until npm is told.
+
+**The job with `id-token`** downloads the tarballs and calls npm. It installs nothing from the repository and runs none of its code.
+
+**Experimental builds.** `publish.yml` runs from the default branch, not from the pull request, and checks what the pull request built before it publishes: the run is of `experimental-build.yml`, the commit is the head of an open pull request of this repository that has the label, and both packages carry that commit's version, no lifecycle script and only public access.
+
+**Run again.** A release that fails can run again as it is. A published version is skipped when npm has the bytes built here, and fails when they differ. `verify` failing leaves `latest` where it was, and that version stays unused: release the next patch.
+
+Actions here are pinned to commit hashes and restore no cache, so a cache that another run wrote cannot reach a release.

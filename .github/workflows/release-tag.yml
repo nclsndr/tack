@@ -1,0 +1,65 @@
+# Tags the commit that merged a version pull request, then starts the publish at that tag, so the
+# tag, the npm provenance and the branch name the same commit. Other pushes end with "No tag".
+# release.yml starts it by hand for the first release. Running it again is safe.
+name: Release tag
+
+on:
+  push:
+    branches: [main, "release/**"]
+    # A version bump always changes the root manifest.
+    paths: [package.json]
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: The commit release.yml checked. The run refuses another one.
+        required: true
+
+permissions: {}
+
+concurrency:
+  group: release-tag-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    name: tag
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: read
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+          no-cache: true
+      - name: Refuse a commit that moved since the check
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          EXPECTED: ${{ inputs.sha }}
+        run: |
+          if [ "$EXPECTED" != "$GITHUB_SHA" ]; then
+            echo "::error::The branch moved from $EXPECTED to $GITHUB_SHA. Run the release again."
+            exit 1
+          fi
+      - name: Decide the tag
+        id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bun scripts/release-tag.ts
+      - name: Tag the commit
+        if: steps.decide.outputs.create == 'true'
+        env:
+          TAG: ${{ steps.decide.outputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/$TAG" -f "sha=$GITHUB_SHA"
+      - name: Start the publish at the tag
+        if: steps.decide.outputs.tag != ''
+        env:
+          TAG: ${{ steps.decide.outputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run publish.yml --repo "$GITHUB_REPOSITORY" --ref "$TAG"

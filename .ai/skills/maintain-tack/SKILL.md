@@ -82,6 +82,7 @@ Run these against your change and read the code, not the skill, to decide what i
 | Extensions, their switch and payload packages                 | `packages/definitions/src/extension`, `domain/extensions`, `domain/self/packages.ts`, `features/extensions`, the Extensions section of `reference/setup.mdx` and `use-tack` setup.                                                    |
 | Script API or declaration                                     | `packages/core/src/script-api.ts`, `packages/extension-scripts/src/platform/script-api-adapter.ts`, `packages/definitions/src/scripts`, and the `author-tack-scripts` skill and its references. After an API change, run `bun run script-api:types`. |
 | Page reviews: questions, the batch, `tack docs review wait` | `packages/definitions/src/docs/review.ts`, `packages/extension-docs/src`, the `use-tack-docs` review reference, `write-reader-figures/references/page-components.md` and `reference/docs.mdx`. |
+| The package build, its manifests or a release workflow | `scripts/package-manifest.ts`, `.github/workflows/README.md#releases`, the Releases part of `CONTRIBUTING.md` and `apps/*/npm-readme.md`, `packages/reader/npm-readme.md`. |
 | A figure component, its props, its budget or the figure check | `packages/reader/src/figures/reference.ts` (the contracts the skill's reference is generated from) and the `write-reader-figures` decision table.                                                                                         |
 
 ## Procedure
