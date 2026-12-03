@@ -111,4 +111,6 @@ export type TaskSuite = {
   contractVersion: 1;
   families: readonly TaskFamily[];
   tasks: readonly EvalTask[];
+  /** Host paths of files that preparation reads but no task imports; the suite digest covers them. */
+  files?: readonly string[];
 };

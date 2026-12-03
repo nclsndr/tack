@@ -1,5 +1,6 @@
 import type { TaskSuite } from "../src/contract.ts";
 import { reportVersion } from "./example/report-version.ts";
+import { onboardingWorld } from "./onboarding/world.ts";
 
 /**
  * The checkout's own suite, which the runner loads when no `--suite` is named. It holds one
@@ -20,4 +21,5 @@ export const suite: TaskSuite = {
     },
   ],
   tasks: [reportVersion],
+  files: [onboardingWorld.file],
 };

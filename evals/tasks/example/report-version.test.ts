@@ -1,40 +1,39 @@
 import { describe, expect, it } from "vitest";
-import type { CommandRequest, TaskContext } from "../../src/contract.ts";
+import type { TaskContext } from "../../src/contract.ts";
 import { scoreGrade } from "../../src/plan.ts";
+import { localContext } from "../task-context.test-support.ts";
 import { reportVersion } from "./report-version.ts";
 
 const versionJson = JSON.stringify({ result: { kind: "version", version: "0.1.0" } });
-/** A task context whose `tack` answers like the image's build, recording each command. */
-const fakeContext = (stdout = versionJson, exitCode = 0) => {
-  const seen: CommandRequest[] = [];
-  const context: TaskContext = {
-    seed: 1,
-    world: "/tmp/world",
-    exec: async (request) => {
-      seen.push(request);
-      return { exitCode, stdout, stderr: exitCode === 0 ? "" : "broken" };
-    },
-  };
-  return { context, seen };
-};
+/** A task context whose `tack` answers like the image's build; it has no world to build in. */
+const fakeContext = (stdout = versionJson, exitCode = 0): TaskContext => ({
+  seed: 1,
+  world: "/tmp/world",
+  exec: async () => ({ exitCode, stdout, stderr: exitCode === 0 ? "" : "broken" }),
+});
 
 describe("report-version", () => {
-  it("passes its own oracle", async () => {
-    const { context } = fakeContext();
-    const prepared = await reportVersion.prepare(context);
-    const oracle = await reportVersion.oracle(context, prepared);
-    const grade = await reportVersion.grade({
-      ...context,
-      prepared,
-      ...oracle,
-      outcome: "completed",
-    });
+  it("prepares the onboarding world and passes its own oracle", async () => {
+    const { context, close } = await localContext();
+    try {
+      const prepared = await reportVersion.prepare(context);
+      const oracle = await reportVersion.oracle(context, prepared);
+      const grade = await reportVersion.grade({
+        ...context,
+        prepared,
+        ...oracle,
+        outcome: "completed",
+      });
 
-    expect(scoreGrade(reportVersion, grade, "completed")).toEqual({
-      score: 1,
-      pass: true,
-      excluded: false,
-    });
+      expect(prepared.cwd).toBe("/world/home/code/app");
+      expect(scoreGrade(reportVersion, grade, "completed")).toEqual({
+        score: 1,
+        pass: true,
+        excluded: false,
+      });
+    } finally {
+      await close();
+    }
   });
 
   it.each([
@@ -56,8 +55,8 @@ describe("report-version", () => {
       true,
     ],
   ])("scores %s", async (_case, finalAnswer, commands, score, pass) => {
-    const { context } = fakeContext();
-    const prepared = await reportVersion.prepare(context);
+    const context = fakeContext();
+    const prepared = { cwd: "/world", request: "", publicFacts: {} };
     const grade = await reportVersion.grade({
       ...context,
       prepared,
@@ -72,8 +71,9 @@ describe("report-version", () => {
   it.each([
     ["a failing tack", versionJson, 1],
     ["output that is not JSON", "Tack 0.1.0", 0],
-  ])("refuses to prepare against %s", async (_case, stdout, exitCode) => {
-    await expect(reportVersion.prepare(fakeContext(stdout, exitCode).context)).rejects.toThrow(
+  ])("refuses to answer from %s", async (_case, stdout, exitCode) => {
+    const prepared = { cwd: "/world", request: "", publicFacts: {} };
+    await expect(reportVersion.oracle(fakeContext(stdout, exitCode), prepared)).rejects.toThrow(
       "Cannot read the installed Tack version",
     );
   });

@@ -69,6 +69,9 @@
       "dependencies": {
         "@tackup/harness": "workspace:*",
       },
+      "devDependencies": {
+        "@tackup/cli": "workspace:*",
+      },
     },
     "packages/core": {
       "name": "@tackup/core",

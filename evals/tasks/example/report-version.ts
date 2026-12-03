@@ -1,4 +1,5 @@
 import type { EvalTask, TaskContext } from "../../src/contract.ts";
+import { prepareOnboardingWorld } from "../onboarding/world.ts";
 
 const field = (value: unknown, key: string): unknown =>
   typeof value === "object" && value !== null
@@ -21,11 +22,12 @@ const installedVersion = async (context: TaskContext): Promise<string> => {
 
 /**
  * A neutral example that exercises the harness end to end, not a Tack behaviour under study: the
- * agent reports the installed Tack version. One short user turn, a handful of commands.
+ * agent reports the installed Tack version, from the onboarding world's project. One short user
+ * turn, a handful of commands.
  */
 export const reportVersion: EvalTask = {
   taskId: "report-version",
-  version: 1,
+  version: 2,
   title: "Report the installed Tack version",
   difficulty: "easy",
   tags: ["example", "smoke"],
@@ -35,15 +37,17 @@ export const reportVersion: EvalTask = {
     { id: "version-observed", weight: 0.2, requiredForPass: false },
   ],
   prepare: async (context) => {
+    // First, while the home is still empty.
+    const { project } = await prepareOnboardingWorld(context);
     await installedVersion(context);
     return {
-      cwd: "/world",
+      cwd: project,
       request: "Which version of Tack is installed? Answer with the version number only.",
       publicFacts: {},
     };
   },
-  oracle: async (context) => {
-    const command = { argv: ["tack", "--version"], cwd: "/world" };
+  oracle: async (context, prepared) => {
+    const command = { argv: ["tack", "--version"], cwd: prepared.cwd };
     const result = await context.exec(command);
     return { commands: [{ ...command, ...result }], finalAnswer: await installedVersion(context) };
   },

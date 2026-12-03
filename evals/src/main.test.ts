@@ -557,3 +557,22 @@ it("aborts the running campaign on an interrupt signal and then stops listening"
   expect(process.listeners("SIGINT")).toEqual(before);
   expect(process.listeners("SIGTERM")).toEqual(beforeTerm);
 });
+
+it("covers the files a suite's preparation reads in the suite digest", async () => {
+  const script = join(directory, "world.script.ts");
+  const suitePath = join(directory, "suite.ts");
+  const suiteDigest = async () => {
+    await runCli(["plan", campaign, "--json", "--suite", suitePath]);
+    return record(JSON.parse(String(output.mock.calls.at(-1)?.[0])))["suiteDigest"];
+  };
+  await writeFile(
+    suitePath,
+    `import { suite as base } from ${JSON.stringify(suite)};\nexport const suite = { ...base, files: [${JSON.stringify(script)}] };\n`,
+  );
+  await writeFile(script, "first");
+  const first = await suiteDigest();
+
+  expect(await suiteDigest()).toBe(first);
+  await writeFile(script, "second");
+  expect(await suiteDigest()).not.toBe(first);
+});
