@@ -2,7 +2,7 @@
  * Decides whether the branch may be released, and as which version. `release.yml` runs it; it writes
  * nothing and sets the `version` output.
  *
- * Usage: BUMP=<current|patch|minor> bun scripts/release/check.command.ts
+ * Usage: BUMP=<patch|minor> bun scripts/release/check.command.ts
  */
 import { refuse, required, setOutputs } from "../shared/actions.ts";
 import { checkout } from "../shared/checkout.ts";
@@ -16,7 +16,7 @@ import { publishedPackages, publishedVersions } from "./registry.ts";
 const bump = readBump(required("BUMP"));
 const repository = required("GITHUB_REPOSITORY");
 const current = statedVersion(checkout);
-const target = bump === "current" ? current : nextVersion(current, bump);
+const target = nextVersion(current, bump);
 const published = await Promise.all(publishedPackages.map((name) => publishedVersions(name)));
 refuse([
   ...lockstepProblems(checkout),

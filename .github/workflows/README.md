@@ -67,8 +67,7 @@ Do not add `paths` or `paths-ignore` to the trigger. A workflow that does not st
 ## Releases
 
 ```text
-release.yml ── check ── gates ──┬── prepare          opens the version pull request
-                                └── first release    starts release-tag.yml (first release only)
+release.yml ── check ── gates ── prepare    opens the version pull request
 
 release-tag.yml ── tag          tags the merged commit, then starts publish.yml at the tag
 

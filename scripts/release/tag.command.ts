@@ -14,20 +14,18 @@ import { breakingProblem, releaseBranch } from "./problems.ts";
 import { bumpOf, tagDecision } from "./tag.ts";
 
 const repository = required("GITHUB_REPOSITORY");
-const event = required("GITHUB_EVENT_NAME");
 const head = headCommit();
 const version = statedVersion(checkout);
 const tags = releaseTags();
 
-/** The merged branches, asked again for a push while GitHub does not know its merge yet. */
+/** The merged branches, asked again while GitHub does not know its merge yet. */
 const settledBranches = async (attempts: number): Promise<ReadonlyArray<string>> => {
   const branches = mergedBranches(repository, head);
-  if (event !== "push" || branches.length > 0 || attempts === 0) return branches;
+  if (branches.length > 0 || attempts === 0) return branches;
   await Bun.sleep(5000);
   return settledBranches(attempts - 1);
 };
 const decision = tagDecision({
-  event,
   version,
   head,
   tags,
@@ -39,7 +37,7 @@ if (decision.kind === "none") {
 } else {
   if (decision.create === true) {
     // Commits may have landed between the version pull request and its merge.
-    const breaking = breakingProblem(bumpOf(version, tags.size === 0), titlesSinceLastTag(head));
+    const breaking = breakingProblem(bumpOf(version), titlesSinceLastTag(head));
     refuse(breaking === undefined ? [] : [breaking]);
   }
   setOutputs({ tag: decision.tag, create: decision.create ? "true" : "" });

@@ -1,16 +1,13 @@
 import { parseTitle } from "./conventional.ts";
 
-/**
- * The bumps a release takes. `patch` is non-breaking and `minor` is breaking, as below 1.0;
- * `current` releases the version the manifests already state, for the first release only.
- */
-const bumps = ["current", "patch", "minor"] as const;
+/** The bumps a release takes. `patch` is non-breaking and `minor` is breaking, as below 1.0. */
+const bumps = ["patch", "minor"] as const;
 export type Bump = (typeof bumps)[number];
 
 /** Reads the bump a workflow input names, such as `patch (non-breaking)`. */
 export const readBump = (input: string): Bump => {
   const bump = bumps.find((known) => known === input.split(" ")[0]);
-  if (bump === undefined) throw new Error(`"${input}" is not current, patch or minor.`);
+  if (bump === undefined) throw new Error(`"${input}" is not patch or minor.`);
   return bump;
 };
 
@@ -54,12 +51,7 @@ export const releaseProblems = (facts: ReleaseFacts): ReadonlyArray<string> => {
   const others = facts.openReleaseBranches.filter((branch) => branch !== releaseBranch(target));
   const breaking = breakingProblem(bump, facts.titles);
   return [
-    ...(bump === "current" && tags.length > 0
-      ? ["`current` is only for the first release. Choose patch or minor."]
-      : []),
-    ...(bump !== "current" && tags.includes(`v${current}`) === false
-      ? [`v${current} has no tag: merge and release it, or choose current for the first release.`]
-      : []),
+    ...(tags.includes(`v${current}`) ? [] : [`v${current} has no tag: merge and release it.`]),
     ...(tags.includes(`v${target}`) ? [`The tag v${target} already exists.`] : []),
     ...(facts.published.includes(target) ? [`Version ${target} is already on npm.`] : []),
     ...(others.length > 0

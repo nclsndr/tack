@@ -13,7 +13,6 @@ on:
         options:
           - patch (non-breaking)
           - minor (breaking)
-          - current (first release)
 
 permissions: {}
 
@@ -93,7 +92,6 @@ jobs:
   prepare:
     name: prepare
     needs: [check, gates]
-    if: ${{ !startsWith(inputs.bump, 'current') }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -134,19 +132,3 @@ jobs:
             } > "$RUNNER_TEMP/body.md"
             gh pr create --head "$branch" --base "$BASE" --title "chore(release): v$VERSION" --body-file "$RUNNER_TEMP/body.md"
           fi
-
-  # The first release has no version to raise: it tags the branch's head.
-  first:
-    name: first release
-    needs: [check, gates]
-    if: ${{ startsWith(inputs.bump, 'current') }}
-    runs-on: ubuntu-latest
-    permissions:
-      actions: write
-    steps:
-      - name: Start the tag run
-        env:
-          REF: ${{ github.ref_name }}
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: gh workflow run release-tag.yml --ref "$REF" -f "sha=$GITHUB_SHA"

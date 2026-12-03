@@ -110,8 +110,6 @@ Two packages go to npm, `@tackup/cli` and `@tackup/docs`, always at the same ver
    under `next`, installs them from the registry on Node 24 and Bun, then moves `latest` and
    writes the GitHub Release. A failed publish can run again from the Actions tab, at the tag.
 
-The first release has no version to raise: run **Release** with `current`.
-
 ## Experimental builds
 
 To try a pull request from this repository, add the label `publish-experimental`. It publishes both

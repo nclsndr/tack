@@ -1,6 +1,6 @@
 # Tags the commit that merged a version pull request, then starts the publish at that tag, so the
 # tag, the npm provenance and the branch name the same commit. Other pushes end with "No tag".
-# release.yml starts it by hand for the first release. Running it again is safe.
+# Running it again is safe.
 name: Release tag
 
 on:
@@ -8,11 +8,6 @@ on:
     branches: [main, "release/**"]
     # A version bump always changes the root manifest.
     paths: [package.json]
-  workflow_dispatch:
-    inputs:
-      sha:
-        description: The commit release.yml checked. The run refuses another one.
-        required: true
 
 permissions: {}
 
@@ -37,15 +32,6 @@ jobs:
         with:
           bun-version-file: package.json
           no-cache: true
-      - name: Refuse a commit that moved since the check
-        if: github.event_name == 'workflow_dispatch'
-        env:
-          EXPECTED: ${{ inputs.sha }}
-        run: |
-          if [ "$EXPECTED" != "$GITHUB_SHA" ]; then
-            echo "::error::The branch moved from $EXPECTED to $GITHUB_SHA. Run the release again."
-            exit 1
-          fi
       - name: Decide the tag
         id: decide
         env:
