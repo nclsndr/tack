@@ -1,6 +1,6 @@
 import type { ReaderEngineStartError, ReviewSaved } from "@tackup/definitions";
 import { Context, type Effect, type Scope, type Stream } from "effect";
-import type { ReaderProjectInput } from "@tackup/reader/search-core";
+import type { ReaderProjectInput } from "@tackup/docs/search-core";
 
 /** One resolved worktree reader startup request. */
 type ReaderOptions = {

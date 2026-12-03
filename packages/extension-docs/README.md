@@ -2,7 +2,7 @@
 
 `@tackup/extension-docs` is the docs extension of Tack: it attaches the docs registered sources
 declare to a project, mounts them, and searches and serves them with the reader. It depends on
-`effect`, `@tackup/definitions` and `@tackup/reader` only. It reads and changes Tack state through
+`effect`, `@tackup/definitions` and `@tackup/docs` only. It reads and changes Tack state through
 the docs host the core implements, and runs its commands on the extension host, so it imports
 nothing from the CLI. The user docs are on [tackup.dev](https://tackup.dev/docs/).
 

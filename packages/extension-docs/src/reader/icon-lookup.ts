@@ -1,5 +1,5 @@
 import { type DocsIconHit, type DocsIconLookup } from "@tackup/definitions";
-import { lucideVersion, searchDocsIcons, docsIconCategories } from "@tackup/reader/icons";
+import { lucideVersion, searchDocsIcons, docsIconCategories } from "@tackup/docs/icons";
 
 /**
  * The docs icons matching `word` in their name, category or old Lucide name, grouped by category;

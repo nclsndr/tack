@@ -58,10 +58,7 @@ it("preloads a safe route before catching the source module evaluation failure i
       packages: "external",
     });
     expect(build.success).toBe(true);
-    const bundle = join(
-      process.cwd(),
-      `packages/reader/.tack-proxy-test-${crypto.randomUUID()}.mjs`,
-    );
+    const bundle = join(process.cwd(), `packages/docs/.tack-proxy-test-${crypto.randomUUID()}.mjs`);
     const eagerBundle = `${bundle}.eager.mjs`;
     try {
       await writeFile(eagerBundle, await readFile(physical, "utf8"));

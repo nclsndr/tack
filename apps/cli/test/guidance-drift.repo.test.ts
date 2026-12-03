@@ -26,7 +26,7 @@ const guidance = [
   "AGENTS.md",
   "CONTEXT.md",
   "apps/cli/README.md",
-  "packages/reader/README.md",
+  "packages/docs/README.md",
   "packages/core/README.md",
   ...markdownUnder(join(repository, "apps/website/docs/docs/reference"), ".mdx").map((path) =>
     relative(repository, path),

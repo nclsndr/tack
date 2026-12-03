@@ -1,5 +1,5 @@
 {
-  "name": "@tackup/reader",
+  "name": "@tackup/docs",
   "version": "0.1.0",
   "private": true,
   "description": "Reader and search for docs managed as cross-agent resources by Tack.",

@@ -166,7 +166,7 @@ describe("authored source provenance", () => {
       ["#same-page", "#same-page"],
       ["?view=raw#part", "?view=raw#part"],
       ["./missing.mdx", "./missing.mdx"],
-      ["../../../packages/reader/README.md", "../../../packages/reader/README.md"],
+      ["../../../packages/docs/README.md", "../../../packages/docs/README.md"],
       ["./invalid%ZZ.mdx", "./invalid%ZZ.mdx"],
       ["", ""],
     ];
@@ -274,7 +274,7 @@ describe("authored source provenance", () => {
     });
     const corpus = await loadCorpus(config);
     const block = corpus[0]?.blocks[0];
-    expect(block?.implementations?.[0]?.path).toMatch(/packages\/reader\/src\/visuals.tsx$/);
+    expect(block?.implementations?.[0]?.path).toMatch(/packages\/docs\/src\/visuals.tsx$/);
     expect(formatCopy({ blocks: block === undefined ? [] : [block] })).not.toContain("visuals.tsx");
     expect(
       formatCopy({ blocks: block === undefined ? [] : [block], includeImplementations: true }),

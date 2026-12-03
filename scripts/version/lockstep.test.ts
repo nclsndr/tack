@@ -20,9 +20,9 @@ const names: Readonly<Record<string, string>> = {
   "apps/cli/package.json": "@tackup/cli",
   "packages/core/package.json": "@tackup/core",
   "packages/definitions/package.json": "@tackup/definitions",
+  "packages/docs/package.json": "@tackup/docs",
   "packages/extension-docs/package.json": "@tackup/extension-docs",
   "packages/extension-scripts/package.json": "@tackup/extension-scripts",
-  "packages/reader/package.json": "@tackup/reader",
 };
 
 type Versions = Readonly<Record<string, string | undefined>>;
@@ -99,10 +99,10 @@ describe("version lockstep check", () => {
 
   it("fails when bun.lock lacks a workspace's version", () => {
     const problems = lockstepProblems(
-      fixture(uniform("0.2.0"), { ...uniform("0.2.0"), "packages/reader/package.json": undefined }),
+      fixture(uniform("0.2.0"), { ...uniform("0.2.0"), "packages/docs/package.json": undefined }),
     );
     expect(problems).toHaveLength(1);
-    expect(problems[0]).toContain("packages/reader");
+    expect(problems[0]).toContain("packages/docs");
   });
 
   it("fails on anything that is not a plain 0.y.z version", () => {

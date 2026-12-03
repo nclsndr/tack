@@ -30,7 +30,7 @@ export const packageLinks = {
     ],
   },
   docs: {
-    directory: "packages/reader",
+    directory: "packages/docs",
     homepage: "https://tackup.dev/docs/reference/docs",
     keywords: ["tack", "coding-agents", "docs-reader", "documentation", "mdx"],
   },

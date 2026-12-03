@@ -10,7 +10,7 @@ Read the Vision in [STRATEGY.md](STRATEGY.md) before any product or design decis
 - `packages/core` contains the reusable workbench script contract and author-facing helpers.
 - `packages/extension-docs` contains the docs extension: its commands, use cases, views and slots.
 - `packages/extension-scripts` contains the scripts extension, laid out the same way.
-- `packages/reader` contains the docs reader and search that `tack docs serve` runs.
+- `packages/docs` contains the docs reader and search that `tack docs serve` runs.
 - `evals` contains internal Docker-only agent evals; it is a private workspace that releases never include.
 
 ## Install Tack and deliver this repository's skills

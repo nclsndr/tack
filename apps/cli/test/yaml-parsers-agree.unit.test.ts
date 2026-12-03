@@ -2,7 +2,7 @@ import { afterAll, expect, it } from "vitest";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { readReaderYaml } from "../../../packages/reader/src/config.ts";
+import { readReaderYaml } from "../../../packages/docs/src/config.ts";
 import { Result } from "effect";
 import { Yaml } from "../src/domain/runtime-neutral.ts";
 

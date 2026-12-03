@@ -5,9 +5,9 @@
   "useTabs": false,
   "singleQuote": false,
   "ignorePatterns": [
-    "packages/reader/fixtures/figures/*.mdx",
+    "packages/docs/fixtures/figures/*.mdx",
     "packages/extension-docs/builtin/skills/write-reader-figures/references/figure-components.md",
     "packages/extension-docs/builtin/skills/write-reader-figures/references/figures/*.md",
-    "packages/reader/src/icons/catalog.generated.ts"
+    "packages/docs/src/icons/catalog.generated.ts"
   ]
 }

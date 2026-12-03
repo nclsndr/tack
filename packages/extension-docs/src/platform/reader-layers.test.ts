@@ -3,7 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "@effect/vitest";
-import { readerEngine } from "@tackup/reader/server";
+import { readerEngine } from "@tackup/docs/server";
 import { Effect } from "effect";
 import { Reader } from "../services/reader.ts";
 import { readerLayer } from "./reader-layers.ts";
@@ -18,7 +18,7 @@ it.effect("starts the reader through its engine contract, and ends it with the s
     yield* Effect.acquireRelease(
       Effect.sync(() => {
         readerEngine.entry = fileURLToPath(
-          new URL("../../../reader/fixtures/engine/scripted-engine.ts", import.meta.url),
+          new URL("../../../docs/fixtures/engine/scripted-engine.ts", import.meta.url),
         );
       }),
       () => Effect.sync(() => (readerEngine.entry = entry)),

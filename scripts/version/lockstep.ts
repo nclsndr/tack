@@ -8,9 +8,9 @@ export const manifestPaths = [
   "apps/cli/package.json",
   "packages/core/package.json",
   "packages/definitions/package.json",
+  "packages/docs/package.json",
   "packages/extension-docs/package.json",
   "packages/extension-scripts/package.json",
-  "packages/reader/package.json",
 ] as const;
 
 /** The lockfile that repeats each workspace's version. */

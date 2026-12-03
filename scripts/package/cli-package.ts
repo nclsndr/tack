@@ -101,7 +101,7 @@ export const buildCliPackage = async (
   const main = readFileSync(join(dist, "main.js"), "utf8");
   writeFileSync(join(dist, "main.js"), `#!/usr/bin/env node\n${main.replace(/^#!.*\n/, "")}`);
   chmodSync(join(dist, "main.js"), 0o755);
-  cpSync(join(checkout, "packages/reader/src/visuals.tsx"), join(dist, "reader/visuals.tsx"));
+  cpSync(join(checkout, "packages/docs/src/visuals.tsx"), join(dist, "reader/visuals.tsx"));
   cpSync(join(checkout, "apps/cli/src/builtins"), join(dist, "builtins"), { recursive: true });
   extensionIds.forEach((id) =>
     cpSync(

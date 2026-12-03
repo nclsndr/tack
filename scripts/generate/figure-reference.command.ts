@@ -4,7 +4,7 @@
 // match; run `bun run figures:reference`.
 import { rmSync } from "node:fs";
 import { join } from "node:path";
-import { figureReference } from "../../packages/reader/src/figures/reference.ts";
+import { figureReference } from "../../packages/docs/src/figures/reference.ts";
 
 const references = join(
   import.meta.dirname,

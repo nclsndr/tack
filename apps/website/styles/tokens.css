@@ -3,7 +3,7 @@
  *
  * Navy blueprint and brass, Manrope and JetBrains Mono, drafting corners with a pill only on the
  * primary button, and the warm paper as the light theme. The names reuse the reader's semantic
- * layer (`packages/reader/src/reader.css`), so a later palette, type or corner change only replaces
+ * layer (`packages/docs/src/reader.css`), so a later palette, type or corner change only replaces
  * the values in this file.
  *
  * `:root` holds the light paper set. `html.rp-dark` is the Rspress dark mode, the site default,

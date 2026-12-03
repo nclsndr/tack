@@ -17,7 +17,7 @@ import {
   Schema,
   Stream,
 } from "effect";
-import type { ReaderProjectInput } from "@tackup/reader/search-core";
+import type { ReaderProjectInput } from "@tackup/docs/search-core";
 import { DocsError } from "../docs-error.ts";
 import { type DocsSelector, resolveProjectDocs } from "../docs-selection.ts";
 import { ReaderCorpus } from "../services/reader-corpus.ts";

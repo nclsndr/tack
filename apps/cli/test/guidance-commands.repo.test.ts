@@ -91,7 +91,7 @@ const codeCorpus = [
   "packages/definitions/src",
   "packages/extension-docs/src",
   "packages/extension-scripts/src",
-  "packages/reader/src",
+  "packages/docs/src",
 ]
   .flatMap((directory) => filesUnder(join(repository, directory), ".ts"))
   .filter((path) => path.endsWith(".test.ts") === false)

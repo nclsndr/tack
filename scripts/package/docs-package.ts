@@ -1,7 +1,6 @@
 import { cpSync } from "node:fs";
 import { join } from "node:path";
 import { build } from "esbuild";
-import { extensionManifests } from "../../packages/definitions/src/extension/manifests.ts";
 import { publishedPackageName } from "../../packages/definitions/src/shared/published-name.ts";
 import { checkout } from "../shared/checkout.ts";
 import { bundleOptions, externalPackages } from "./bundling.ts";
@@ -28,11 +27,12 @@ export const buildDocsPackage = async (
   lockfile: Lockfile,
 ): Promise<Readonly<Record<string, unknown>>> => {
   const dist = join(folder, "dist");
+  const { name, dependencies = {} } = readManifest("packages/docs");
   await build({
     ...bundleOptions,
     plugins: [externalPackages(inlined)],
     entryPoints: ["engine", "watcher"].map((stem) =>
-      join(checkout, `packages/reader/src/${stem}.ts`),
+      join(checkout, `packages/docs/src/${stem}.ts`),
     ),
     outdir: dist,
     define: {
@@ -42,18 +42,18 @@ export const buildDocsPackage = async (
     },
   });
   // Rspack compiles the reader's runtime, components and styles from these sources at serve time.
-  cpSync(join(checkout, "packages/reader/src"), dist, { recursive: true, filter: isShippedFile });
+  cpSync(join(checkout, "packages/docs/src"), dist, { recursive: true, filter: isShippedFile });
   // The pages import `effect`; they take this browser build of it, which the engine aliases.
   await build({
     ...bundleOptions,
     platform: "browser",
     target: "es2022",
     minify: true,
-    stdin: { contents: 'export * from "effect";', resolveDir: join(checkout, "packages/reader") },
+    stdin: { contents: 'export * from "effect";', resolveDir: join(checkout, "packages/docs") },
     outfile: join(dist, "vendor/effect.js"),
   });
   return {
-    name: extensionManifests.docs.payloadPackage,
+    name,
     description: `The docs reader that tack docs serve starts. Install it beside ${publishedPackageName}, at the same version.`,
     exports: {
       "./package.json": "./package.json",
@@ -63,8 +63,9 @@ export const buildDocsPackage = async (
     // The reader's npm dependencies but those the payload inlines: what its files import.
     dependencies: pinnedDependencies(
       lockfile,
-      Object.keys(readManifest("packages/reader").dependencies ?? {}).filter(
-        (name) => name.startsWith("@tackup/") === false && inlined.includes(name) === false,
+      Object.keys(dependencies).filter(
+        (dependency) =>
+          dependency.startsWith("@tackup/") === false && inlined.includes(dependency) === false,
       ),
     ),
   };
