@@ -11,7 +11,7 @@ import { repositoryUrl } from "../site.ts";
  * the docs overview and the package descriptions (`content.test.ts` checks each one).
  */
 export const definingSentence =
-  "Tack is an open-source CLI that combines the agent skills, commands, docs and scripts in the folders and Git repositories you and your team own into one setup, links it into every coding agent, project and Git worktree, and shows every change before it writes.";
+  "Tack is an open-source CLI that combines the agent skills, commands, docs and scripts in the folders and Git repositories you and your team own into one setup, links it into every coding agent, project and Git worktree, and shows what it will link before it does.";
 
 /**
  * Hero copy: the tagline, the lead line under it, the free line under the buttons, some agents Tack
@@ -40,7 +40,7 @@ export const hero = {
   messages: [
     {
       title: "Your team's skills come from Git",
-      text: "A teammate pushes, you run `git pull`, and every agent reads the new version. A new skill is linked by the next `tack sync`.",
+      text: "A teammate pushes, you run `git pull`, and every agent reads the new version. Tack links what is new after you confirm.",
       lights: ["team", "agents"],
     },
     {
@@ -138,7 +138,7 @@ export const demo = {
     header: "Coding agent session, replayed. Every tack command runs for real.",
     screenLabel: "Coding agent session",
     tab: "agent — ~/code/app",
-    footerMode: "◆ previews before each write",
+    footerMode: "◆ previews before it links",
     footerHint: " · esc to interrupt",
   },
   terminal: {
@@ -241,7 +241,7 @@ export const questions = [
   {
     question: "I can symlink my skills myself.",
     answer:
-      "You can, and for one agent, one repository and one machine a script is enough. Tack adds what a script does not have: a set for each project, every worktree of each project, a preview before each write, a record of every link so that it removes only its own, and your own skills combined with your team's. tack status tells you when a link is broken.",
+      "You can, and for one agent, one repository and one machine a script is enough. Tack adds what a script does not have: a set for each project, every worktree of each project, a preview of what it will link before it does, a record of every link so that it removes only its own, and your own skills combined with your team's. tack status tells you when a link is broken.",
   },
   {
     question: "Most agents read .agents/skills now. Do I still need Tack?",
@@ -251,7 +251,7 @@ export const questions = [
   {
     question: "How is Tack different from the skills CLI?",
     answer:
-      "The skills CLI installs skills from a repository into a project or your home, and tracks their updates in a lockfile. Tack links your skills and your team's, from as many repositories as you keep, into every project and worktree for each agent, shows its plan before it writes, and carries docs and scripts with the skills. Compare, in the docs, has the table and says when another tool fits better.",
+      "The skills CLI installs skills from a repository into a project or your home, and tracks their updates in a lockfile. Tack links your skills and your team's, from as many repositories as you keep, into every project and worktree for each agent, shows what it will link before it does, and carries docs and scripts with the skills. Compare, in the docs, has the table and says when another tool fits better.",
   },
   {
     question: "Does it work in CI, or for a remote agent?",
