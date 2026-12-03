@@ -1,3 +1,4 @@
+import { rmSync } from "node:fs";
 import {
   chmod,
   mkdir,
@@ -456,6 +457,36 @@ describe("tack docs review wait", () => {
         }),
       );
       expect(envelope).toMatchObject({ applied: { batch: { id: batch.id } } });
+    }).pipe(Effect.scoped, Effect.provide(LiveTestLayer)),
+  );
+
+  it.live("goes on to the next review when another agent claims one first", () =>
+    Effect.gen(function* () {
+      const { reviews, wait } = yield* reviewWorld;
+      const taken = reviewBatch();
+      const next = reviewBatch({ id: "20261203T000000000Z-bbbbbb" });
+      yield* Effect.promise(async () => {
+        await savePending(reviews, taken);
+        await savePending(reviews, next);
+      });
+      const pending = join(reviews, "pending", `${taken.id}.json`);
+      const fileSystem = yield* faultyFileSystem({
+        rename: (from) => {
+          if (from !== pending) return undefined;
+          // The other agent's rename, just before this one.
+          rmSync(pending);
+          return PlatformError.systemError({
+            _tag: "NotFound",
+            module: "FileSystem",
+            method: "rename",
+            pathOrDescriptor: from,
+          });
+        },
+      });
+      const { envelope } = yield* wait("--timeout", "5").pipe(
+        Effect.provideService(FileSystem.FileSystem, fileSystem),
+      );
+      expect(envelope).toMatchObject({ applied: { status: "received", batch: { id: next.id } } });
     }).pipe(Effect.scoped, Effect.provide(LiveTestLayer)),
   );
 
