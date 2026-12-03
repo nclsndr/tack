@@ -3,19 +3,69 @@ import { experimentalVersionPattern } from "../version/experimental.ts";
 /** The lowest Node minor the packages run on: the newest of Node 22, which CI gates. */
 export const nodeFloor = "22.23";
 
+/** The published packages by the folder a build writes them to. */
+export const packageIds = ["cli", "docs"] as const;
+export type PackageId = (typeof packageIds)[number];
+
+/** Where each published package lives in the repository and on the website, and how npm finds it. */
+export const packageLinks = {
+  cli: {
+    directory: "apps/cli",
+    homepage: "https://tackup.dev",
+    keywords: [
+      "tack",
+      "agent-skills",
+      "ai-agents",
+      "claude-code",
+      "cli",
+      "cline",
+      "codex",
+      "coding-agents",
+      "cursor",
+      "developer-tools",
+      "dotfiles",
+      "gemini-cli",
+      "github-copilot",
+      "opencode",
+    ],
+  },
+  docs: {
+    directory: "packages/reader",
+    homepage: "https://tackup.dev/docs/reference/docs",
+    keywords: ["tack", "coding-agents", "docs-reader", "documentation", "mdx"],
+  },
+} as const satisfies Readonly<
+  Record<
+    PackageId,
+    {
+      readonly directory: string;
+      readonly homepage: string;
+      readonly keywords: ReadonlyArray<string>;
+    }
+  >
+>;
+
 /**
- * The manifest of one published package: its own fields, and what both packages share. npm trusted
- * publishing compares `repository.url` with the repository exactly, case included.
+ * The manifest of one published package: its own fields, its links, and what both packages share.
+ * npm trusted publishing compares `repository.url` with the repository exactly, case included;
+ * `repository.directory` names the package's folder in it.
  */
 export const packageManifest = (
+  id: PackageId,
   own: Readonly<Record<string, unknown>>,
   version: string,
 ): Readonly<Record<string, unknown>> => ({
   ...own,
   version,
   license: "MIT",
-  homepage: "https://tackup.dev",
-  repository: { type: "git", url: "git+https://github.com/nclsndr/tack.git" },
+  author: { name: "nclsndr", url: "https://github.com/nclsndr" },
+  keywords: packageLinks[id].keywords,
+  homepage: packageLinks[id].homepage,
+  repository: {
+    type: "git",
+    url: "git+https://github.com/nclsndr/tack.git",
+    directory: packageLinks[id].directory,
+  },
   bugs: { url: "https://github.com/nclsndr/tack/issues" },
   type: "module",
   files: ["dist"],

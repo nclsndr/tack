@@ -6,11 +6,7 @@ import { buildCommit, commitsAhead } from "./commit.ts";
 import { buildDocsPackage } from "./docs-package.ts";
 import { readManifest, requireLockedInstall } from "./installed.ts";
 import { readLockfile } from "./lockfile.ts";
-import { packageManifest, packageVersion } from "./manifest.ts";
-
-/** The published packages by the folder a build writes them to. */
-export const packageIds = ["cli", "docs"] as const;
-export type PackageId = (typeof packageIds)[number];
+import { packageLinks, packageManifest, packageVersion, type PackageId } from "./manifest.ts";
 
 /** The published packages a build wrote, and what it stamped. */
 export type BuiltPackages = BuildStamp & {
@@ -21,16 +17,16 @@ export type BuiltPackages = BuildStamp & {
 /** Writes a package's manifest, its README on npm and its license beside what the build made. */
 const writePackage = (
   folder: string,
-  readme: string,
+  id: PackageId,
   own: Readonly<Record<string, unknown>>,
   version: string,
 ) => {
   mkdirSync(folder, { recursive: true });
   cpSync(join(checkout, "LICENSE"), join(folder, "LICENSE"));
-  cpSync(join(checkout, readme), join(folder, "README.md"));
+  cpSync(join(checkout, packageLinks[id].directory, "npm-readme.md"), join(folder, "README.md"));
   writeFileSync(
     join(folder, "package.json"),
-    `${JSON.stringify(packageManifest(own, version), null, 2)}\n`,
+    `${JSON.stringify(packageManifest(id, own, version), null, 2)}\n`,
   );
 };
 
@@ -61,7 +57,7 @@ export const buildPackages = async (
   const folders = { cli: join(output, "cli"), docs: join(output, "docs") };
   const cli = await buildCliPackage(folders.cli, stamp, lockfile);
   const docs = await buildDocsPackage(folders.docs, lockfile);
-  writePackage(folders.cli, "apps/cli/npm-readme.md", cli, stamp.version);
-  writePackage(folders.docs, "packages/reader/npm-readme.md", docs, stamp.version);
+  writePackage(folders.cli, "cli", cli, stamp.version);
+  writePackage(folders.docs, "docs", docs, stamp.version);
   return { ...stamp, output, folders };
 };

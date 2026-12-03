@@ -1,5 +1,4 @@
-import { packageIds, type PackageId } from "../package/packages.ts";
-import { runtimeDependencies } from "../package/manifest.ts";
+import { packageIds, runtimeDependencies, type PackageId } from "../package/manifest.ts";
 
 /*
  * What one lane of the package gate installs and proves: `docs` installs both packages, `core` the
