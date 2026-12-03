@@ -4,12 +4,10 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import {
+  compiledModule,
   compileTypeScript,
   extensionlessTarget,
-  initialize,
-  load,
   loadPlan,
-  resolve,
 } from "./script-api-loader.ts";
 
 const roots: string[] = [];
@@ -27,7 +25,6 @@ const scratch = async (files: Readonly<Record<string, string>>) => {
   );
   return root;
 };
-const notFound = () => Object.assign(new Error("missing"), { code: "ERR_MODULE_NOT_FOUND" });
 
 describe("TypeScript compilation", () => {
   it("compiles the constructs Node's type stripping refuses", () => {
@@ -66,29 +63,6 @@ describe("resolution", () => {
     expect(extensionlessTarget("package", parent)).toBeUndefined();
     expect(extensionlessTarget("./lib/util", undefined)).toBeUndefined();
   });
-
-  it("maps the API name, retries a missing relative module, and passes everything else on", async () => {
-    const root = await scratch({ "util.ts": "" });
-    const parentURL = pathToFileURL(join(root, "main.ts")).href;
-    initialize({ specifier: "@tackup/cli", apiUrl: "file:///tack/script.js" });
-    const missing = async () => Promise.reject(notFound());
-
-    expect(await resolve("@tackup/cli", { parentURL }, missing)).toEqual({
-      url: "file:///tack/script.js",
-      shortCircuit: true,
-    });
-    expect(await resolve("./util", { parentURL }, missing)).toEqual({
-      url: pathToFileURL(join(root, "util.ts")).href,
-      shortCircuit: true,
-    });
-    await expect(resolve("./absent", { parentURL }, missing)).rejects.toThrow("missing");
-    await expect(
-      resolve("./util", { parentURL }, async () => Promise.reject(new Error("other"))),
-    ).rejects.toThrow("other");
-    expect(await resolve("node:fs", {}, async (specifier) => ({ url: specifier }))).toEqual({
-      url: "node:fs",
-    });
-  });
 });
 
 describe("loading", () => {
@@ -103,24 +77,13 @@ describe("loading", () => {
     expect(loadPlan("node:fs", {})).toBe("default");
   });
 
-  it("returns compiled modules and asks the next loader for the others", async () => {
+  it("reads and compiles a script's own module", async () => {
     const root = await scratch({ "run.ts": "export const value: number = 1;\n" });
-    const seen: unknown[] = [];
-    const next = async (url: string, context: object) => {
-      seen.push({ url, context });
-      return { format: "json", source: "{}" };
-    };
 
-    expect(await load(pathToFileURL(join(root, "run.ts")).href, {}, next)).toEqual({
+    expect(compiledModule(pathToFileURL(join(root, "run.ts")).href)).toEqual({
       format: "module",
       source: expect.stringContaining("export const value = 1"),
       shortCircuit: true,
     });
-    await load("file:///data.json", {}, next);
-    await load("node:fs", {}, next);
-    expect(seen).toEqual([
-      { url: "file:///data.json", context: { importAttributes: { type: "json" } } },
-      { url: "node:fs", context: {} },
-    ]);
   });
 });

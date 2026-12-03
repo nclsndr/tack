@@ -219,19 +219,12 @@ const cliBuilds = [
       __TACK_READER_DIR__: JSON.stringify("./reader/"),
       __TACK_READER_PACKAGE__: JSON.stringify(docsPackageName),
       __TACK_SCRIPT_API__: JSON.stringify("./script.js"),
-      __TACK_SCRIPT_LOADER__: JSON.stringify("./script-loader.js"),
     },
   }),
   await build({
     ...shared,
     entryPoints: [join(checkout, "packages/core/src/script-api.ts")],
     outfile: join(cliDist, "script.js"),
-  }),
-  // Node 22.12–22.14 load the worker's module hooks on their own thread, from their own file.
-  await build({
-    ...shared,
-    entryPoints: [join(checkout, "packages/extension-scripts/src/platform/script-api-loader.ts")],
-    outfile: join(cliDist, "script-loader.js"),
   }),
 ];
 const cliMetafiles = cliBuilds.map(({ metafile }) => metafile);
