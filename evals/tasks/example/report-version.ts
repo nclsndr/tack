@@ -32,6 +32,7 @@ export const reportVersion: EvalTask = {
   difficulty: "easy",
   tags: ["example", "smoke"],
   family: "example",
+  budget: { toolCalls: 1, tackCommands: 1 },
   criteria: [
     { id: "version-answered", weight: 0.8, requiredForPass: true },
     { id: "version-observed", weight: 0.2, requiredForPass: false },

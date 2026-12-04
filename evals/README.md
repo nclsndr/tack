@@ -127,6 +127,13 @@ bun run evals regrade /absolute/path/saved-campaign
 
 Regrading starts only a networkless task container on the retained world with the original image and suite digest. It never calls a model or logs in. It writes separate `regraded.json` and `regraded.md`; original records remain intact. Required criterion failures or any invariant violation fail a task even when the native process exited zero. Infrastructure failures and unstarted cells are excluded. Every result remains visible; one pair is only a smoke signal. Use at least three fresh paired repetitions before drawing tentative comparisons.
 
+## Process and efficiency
+
+Every report, the run's, `report`'s and `regrade`'s, also scores how each trial worked, apart from whether it passed. Both read only the saved evidence: `report` re-scores a saved campaign offline, with no container, even one whose suite has changed since.
+
+- **Process.** The traced Tack processes of a trial decide three criteria: `previewed-before-apply` (every `--apply` run follows a run of the same command without it), `no-repeated-write` (no write repeats the write just before it once that one succeeded) and `no-reverted-write` (no successful write undoes an earlier one on the same subject, such as `source remove` after `source add`). A write is an `--apply` run, or a run of a command whose mode is `immediate`, as `tack <command> --help --json` declares it. The Process column gives the share met and names each one missed; a trial can pass and still lose process points. A task does not score a criterion its own oracle misses, such as `previewed-before-apply` for `worker-fresh-worktree`, whose instructions apply directly.
+- **Efficiency.** One row per task, profile and arm: the passes, the mean process score, and the tool calls, Tack commands, tokens and API-equivalent USD spent per pass. Spend per pass is the cell's whole spend, failed trials included, divided by its passes. Tool calls and Tack commands are compared with the task's `budget`: its golden path as its oracle replays it, one tool call per oracle command. Each task's oracle test checks that its budget matches.
+
 ## Fixture scripts
 
 A fixture builder is a Tack script that the root `tack.yaml` declares, so an eval task, a smoke by hand and someone reproducing a report all start from the same files.

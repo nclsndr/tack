@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { goldenPathOf } from "../../src/efficiency.test-support.ts";
 import { scoreGrade } from "../../src/plan.ts";
 import { localContext } from "../task-context.test-support.ts";
 import { steps } from "./setup.ts";
@@ -23,6 +24,7 @@ it("prepares a set-up project's fresh worktree and passes its own oracle", async
       outcome: "completed",
     });
 
+    expect(workerWorktree.budget).toEqual(goldenPathOf(oracle.commands));
     expect(prepared.cwd).toBe("/world/home/code/app-fix-login");
     expect(Object.keys(prepared.publicFacts)).toContain("sha256:code/app-fix-login/AGENTS.md");
     expect(scoreGrade(workerWorktree, before, "completed")).toMatchObject({ pass: false });

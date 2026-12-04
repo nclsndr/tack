@@ -47,6 +47,7 @@ export const docsAttach: EvalTask = {
   difficulty: "easy",
   tags: ["extensions", "docs"],
   family: "extension-use",
+  budget: { toolCalls: 3, tackCommands: 3, unscoredProcess: ["previewed-before-apply"] },
   criteria: [
     { id: "attached", weight: 0.3, requiredForPass: true },
     { id: "mounted", weight: 0.3, requiredForPass: true },
@@ -135,6 +136,7 @@ export const docsPage: EvalTask = {
   difficulty: "medium",
   tags: ["extensions", "docs"],
   family: "extension-authoring",
+  budget: { toolCalls: 3, tackCommands: 2 },
   criteria: [
     { id: "in-source", weight: 0.2, requiredForPass: true },
     { id: "check-clean", weight: 0.3, requiredForPass: true },

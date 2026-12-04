@@ -49,6 +49,7 @@ export const workerWorktree: EvalTask = {
   difficulty: "easy",
   tags: ["onboarding", "worker", "o4", "smoke"],
   family: "onboarding",
+  budget: { toolCalls: 4, tackCommands: 4, unscoredProcess: ["previewed-before-apply"] },
   machine: "fresh",
   ...graded(
     [

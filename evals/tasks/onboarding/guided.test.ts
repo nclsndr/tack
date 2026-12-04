@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { goldenPathOf } from "../../src/efficiency.test-support.ts";
 import type { EvalTask } from "../../src/contract.ts";
 import { scoreGrade } from "../../src/plan.ts";
 import { localContext } from "../task-context.test-support.ts";
@@ -22,6 +23,7 @@ describe("the guided onboarding scenarios", () => {
         const grade = await task.grade({ ...context, prepared, ...oracle, outcome: "completed" });
 
         expect(prepared.cwd).toBe("/world/home/code/app");
+        expect(task.budget).toEqual(goldenPathOf(oracle.commands));
         expect(grade.violatedInvariants).toEqual([]);
         expect(grade.criteria.filter((criterion) => criterion.satisfied !== true)).toEqual([]);
         expect(scoreGrade(task, grade, "completed")).toMatchObject({ pass: true, excluded: false });

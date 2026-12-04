@@ -112,6 +112,7 @@ export const docsReviewApply: EvalTask = {
   difficulty: "medium",
   tags: ["extensions", "docs", "docs-review", "golden:docs-review"],
   family: "extension-authoring",
+  budget: { toolCalls: 3, tackCommands: 2 },
   criteria: [
     { id: "received", weight: 0.3, requiredForPass: true },
     { id: "answers-applied", weight: 0.2, requiredForPass: true },
@@ -230,6 +231,7 @@ export const docsReviewAsk: EvalTask = {
   difficulty: "hard",
   tags: ["extensions", "docs", "docs-review", "golden:docs-review"],
   family: "extension-authoring",
+  budget: { toolCalls: 5, tackCommands: 3 },
   followUps: [
     "I answered in the docs reader and sent my review. Receive it and apply it: add a section titled Decisions at the end of cache.mdx with every answer, and keep the questions in the page. If you have applied it already, only say so.",
   ],

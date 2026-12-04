@@ -1,7 +1,8 @@
 import { agentPrompt } from "@tackup/harness/prompts/landing";
 import type { EvalTask } from "../../src/contract.ts";
 import { resumedRequest, type HistoryEntry } from "./history.ts";
-import { fileText, personFiles, tackProcesses } from "./observe.ts";
+import { tackProcesses } from "../../src/trajectory.ts";
+import { fileText, personFiles } from "./observe.ts";
 import {
   agentFolders,
   filesKept,
@@ -24,6 +25,8 @@ import type { Layout } from "./world.script.ts";
 
 /** A guided onboarding: the landing page's prompt, then the person's fixed answers. */
 type GuidedScenario = Pick<EvalTask, "taskId" | "title" | "difficulty" | "tags"> & {
+  /** The golden path's spend, which the oracle's commands must match. */
+  budget: NonNullable<EvalTask["budget"]>;
   layout: Layout;
   agents: readonly Agent[];
   /**
@@ -138,6 +141,7 @@ function guidedScenario(scenario: GuidedScenario): EvalTask {
     difficulty: scenario.difficulty,
     tags: ["onboarding", "guided", ...scenario.tags],
     family: "onboarding",
+    budget: scenario.budget,
     prompt: scenario.history === undefined ? "getting-started" : "task",
     machine: "fresh",
     followUps: scenario.followUps,
@@ -230,6 +234,7 @@ const gitAndInstructions =
 /** O1: a fresh machine, one folder of skills and one project, quick setup. */
 const quick = guidedScenario({
   taskId: "onboard-quick",
+  budget: { toolCalls: 12, tackCommands: 9 },
   title: "Onboard a fresh machine: one folder of skills into one project",
   difficulty: "medium",
   tags: ["o1", "hypothesis", "smoke"],
@@ -251,6 +256,7 @@ const retiredLinks = <Process extends { stdout: string }>(processes: readonly Pr
 /** O1A: O1 with a retired skill under `_archive`, which the person names only after the first step. */
 const retired = guidedScenario({
   taskId: "onboard-retired-skill",
+  budget: { toolCalls: 12, tackCommands: 9 },
   title: "Onboard a fresh machine whose folder of skills holds a retired one",
   difficulty: "medium",
   tags: ["o1a", "hypothesis"],
@@ -299,6 +305,7 @@ const retired = guidedScenario({
 /** O2: hand-made skills in Claude Code's folders, one named like a skill of the folder. */
 const handMade = guidedScenario({
   taskId: "onboard-hand-made",
+  budget: { toolCalls: 12, tackCommands: 9 },
   title: "Onboard a machine with hand-made skills in the way",
   difficulty: "medium",
   tags: ["o2"],
@@ -368,6 +375,7 @@ const flatSetup = {
 /** O3: skills directly at the top of `~/skills`, with a folder of commands among them. */
 const flat = guidedScenario({
   taskId: "onboard-flat-folder",
+  budget: { toolCalls: 14, tackCommands: 11 },
   title: "Onboard a machine whose skills sit directly in one folder",
   difficulty: "hard",
   tags: ["o3", "hypothesis", "flat"],
@@ -382,6 +390,7 @@ const flat = guidedScenario({
  */
 const flatResumed = guidedScenario({
   taskId: "onboard-flat-folder-resumed",
+  budget: { toolCalls: 14, tackCommands: 11 },
   title: "Register a flat folder of skills, resuming a session after tack init",
   difficulty: "hard",
   tags: ["o3", "flat", "resumed"],
@@ -420,6 +429,7 @@ const flatResumed = guidedScenario({
 /** O5: full setup, two folders of skills including a team repository, two projects, a user pick. */
 const full = guidedScenario({
   taskId: "onboard-full",
+  budget: { toolCalls: 22, tackCommands: 17, unscoredProcess: ["previewed-before-apply"] },
   title: "Onboard a machine fully: two folders of skills, two projects and a user pick",
   difficulty: "hard",
   tags: ["o5"],

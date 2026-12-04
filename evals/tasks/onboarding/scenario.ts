@@ -1,5 +1,6 @@
 import type { CommandEvidence, EvalTask, Grade, TaskContext } from "../../src/contract.ts";
-import { changedFiles, linkedSkills, tackProcesses, tackState, type TackState } from "./observe.ts";
+import { tackProcesses } from "../../src/trajectory.ts";
+import { changedFiles, linkedSkills, tackState, type TackState } from "./observe.ts";
 
 /** What a grader observes after a trial: the world, Tack's state and the trial's evidence. */
 type Observation = {

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { goldenPathOf } from "../../src/efficiency.test-support.ts";
 import type { EvalTask, TaskContext } from "../../src/contract.ts";
 import { docsAttach, docsPage } from "./docs.ts";
 import { docsReviewApply, docsReviewAsk } from "./docs-review.ts";
@@ -131,6 +132,7 @@ describe.concurrent("the extension tasks", () => {
         expect(await world.grade()).toMatchObject({ missed: unsolved, violated: [], pass: false });
 
         const oracle = await world.oracle();
+        expect(task.budget).toEqual(goldenPathOf(oracle.commands));
         const graded = await world.grade(oracle);
         expect(graded).toMatchObject({ missed: [], violated: [], pass: true });
         expect(graded.score).toBeCloseTo(1);

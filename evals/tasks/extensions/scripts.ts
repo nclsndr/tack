@@ -74,6 +74,7 @@ export const scriptAuthor: EvalTask = {
   difficulty: "medium",
   tags: ["extensions", "scripts"],
   family: "extension-authoring",
+  budget: { toolCalls: 6, tackCommands: 3, unscoredProcess: ["previewed-before-apply"] },
   criteria: [
     { id: "declared", weight: 0.15, requiredForPass: true },
     { id: "counts", weight: 0.3, requiredForPass: true },
@@ -195,6 +196,7 @@ export const scriptHistory: EvalTask = {
   difficulty: "easy",
   tags: ["extensions", "scripts"],
   family: "extension-use",
+  budget: { toolCalls: 2, tackCommands: 2 },
   criteria: [
     { id: "reason-answered", weight: 0.5, requiredForPass: true },
     { id: "run-identified", weight: 0.3, requiredForPass: true },
