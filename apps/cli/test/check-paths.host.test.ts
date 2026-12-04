@@ -33,7 +33,7 @@ const fixture = Effect.gen(function* () {
   };
 });
 
-/** `tack check` while docs is on: the paths, with the page rules docs contributes. */
+/** A check while docs is on: the paths, with the page rules docs contributes. */
 const checkWithDocs = (paths: ReadonlyArray<string>) =>
   checkPaths(paths, {
     documentationDetectors: allExtensions.flatMap(({ slots }) => slots.checkRules ?? []),

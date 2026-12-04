@@ -40,7 +40,7 @@ const everyKind = {
 
 it.layer(LiveTestLayer)("source declaration creation", (test) => {
   test.effect(
-    "plans a config as the normalized tack.yaml it writes, which tack check reads the same way",
+    "plans a config as the normalized tack.yaml it writes, which tack source check reads the same way",
     () =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
@@ -91,7 +91,7 @@ it.layer(LiveTestLayer)("source declaration creation", (test) => {
           { kind: "script", at: "tools/report.ts", resources: ["report"] },
           { kind: "docs", at: "alpha/documents", resources: ["alpha"] },
         ]);
-        // Once written, tack check counts what the plan's entries found.
+        // Once written, tack source check counts what the plan's entries found.
         yield* fs.writeFileString(path.join(root, "tack.yaml"), plan?.content ?? "");
         const report = yield* checkSource(root);
         expect(report.findings).toEqual([]);
@@ -126,55 +126,57 @@ it.layer(LiveTestLayer)("source declaration creation", (test) => {
       expect(plan?.findings).toEqual([]);
     }),
   );
-  test.effect("reports the problems of each entry as tack check, at their line in the config", () =>
-    Effect.gen(function* () {
-      const path = yield* Path.Path;
-      const root = yield* sourceOf({
-        "skills/review/SKILL.md": skillText("other"),
-        "skills/fine/SKILL.md": skillText("fine"),
-        "guide.md": "Not a folder of skills",
-      });
-      const plan = yield* planSourceScaffold(
-        root,
-        configOf({
-          version: 1,
-          name: "source",
-          skills: [{ path: "skills" }, { path: "guide.md" }],
-        }),
-      );
-      expect(plan?.entries).toEqual([
-        {
-          kind: "skill",
-          path: "skills",
-          resources: ["fine"],
-          findings: [
-            expect.objectContaining({
-              code: "skill-name-mismatch",
-              severity: "error",
-              field: "skills[0]",
-              file: path.join(root, "skills/review/SKILL.md"),
-            }),
-          ],
-        },
-        {
-          kind: "skill",
-          path: "guide.md",
-          resources: [],
-          findings: [
-            {
-              code: "declaration-path-wrong-type",
-              severity: "error",
-              message: expect.any(String),
-              field: "skills[1]",
-              file: path.join(root, "tack.yaml"),
-              candidatePath: path.join(root, "guide.md"),
-              line: 8,
-            },
-          ],
-        },
-      ]);
-      expect(plan === undefined ? undefined : scaffoldLoadsNothing(plan)).toBeUndefined();
-    }),
+  test.effect(
+    "reports the problems of each entry as tack source check, at their line in the config",
+    () =>
+      Effect.gen(function* () {
+        const path = yield* Path.Path;
+        const root = yield* sourceOf({
+          "skills/review/SKILL.md": skillText("other"),
+          "skills/fine/SKILL.md": skillText("fine"),
+          "guide.md": "Not a folder of skills",
+        });
+        const plan = yield* planSourceScaffold(
+          root,
+          configOf({
+            version: 1,
+            name: "source",
+            skills: [{ path: "skills" }, { path: "guide.md" }],
+          }),
+        );
+        expect(plan?.entries).toEqual([
+          {
+            kind: "skill",
+            path: "skills",
+            resources: ["fine"],
+            findings: [
+              expect.objectContaining({
+                code: "skill-name-mismatch",
+                severity: "error",
+                field: "skills[0]",
+                file: path.join(root, "skills/review/SKILL.md"),
+              }),
+            ],
+          },
+          {
+            kind: "skill",
+            path: "guide.md",
+            resources: [],
+            findings: [
+              {
+                code: "declaration-path-wrong-type",
+                severity: "error",
+                message: expect.any(String),
+                field: "skills[1]",
+                file: path.join(root, "tack.yaml"),
+                candidatePath: path.join(root, "guide.md"),
+                line: 8,
+              },
+            ],
+          },
+        ]);
+        expect(plan === undefined ? undefined : scaffoldLoadsNothing(plan)).toBeUndefined();
+      }),
   );
   test.effect(
     "refuses to write a config every entry of which has a problem and finds nothing",
@@ -270,7 +272,7 @@ it.layer(LiveTestLayer)("source declaration creation", (test) => {
       code: "declaration-version-unsupported",
     },
     { case: "a list", declaration: [{ version: 1 }], code: "declaration-root-not-mapping" },
-  ])("refuses a config with $case as tack check refuses it", (row) =>
+  ])("refuses a config with $case as tack source check refuses it", (row) =>
     Effect.gen(function* () {
       const root = yield* sourceOf({
         "SKILL.md": skillText("source"),

@@ -23,7 +23,7 @@ import { displayWidth, truncate } from "./text.ts";
 const sourceId = "00000000-0000-4000-8000-000000000001";
 
 describe("dedicated result views", () => {
-  it.each(["check", "doctor", "upgrade", "upgrade status"])(
+  it.each(["source check", "profile check", "bundle check", "doctor", "upgrade", "upgrade status"])(
     "%s declines a result it cannot decode",
     (command) => {
       expect(renderDedicated(envelopeOf({ command, result: { kind: "other" } }), plainStyle)).toBe(

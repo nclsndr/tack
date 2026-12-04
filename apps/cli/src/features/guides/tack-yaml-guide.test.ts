@@ -20,7 +20,7 @@ const tableUnder = (heading: string) => {
   }));
 };
 
-/** The fields a declaration decoder reports issues on, through the decoder `tack check` uses. */
+/** The fields a declaration decoder reports issues on, through the decoder `tack source check` uses. */
 const declarationFieldIssues = (parsed: unknown) =>
   Effect.runSync(
     decodeSourceDeclaration(parsed).pipe(
