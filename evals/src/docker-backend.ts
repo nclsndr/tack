@@ -488,4 +488,3 @@ const folderNames = async (folder: string) =>
     .sort((a, b) => a.localeCompare(b));
 const skillFolders = async (instructions: string, parent: string) =>
   (await folderNames(join(instructions, parent))).map((folder) => ({ parent, folder }));
-

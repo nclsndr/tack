@@ -415,7 +415,7 @@ it("lists the skills of the extensions the prepared world turned on, and of no o
         ["docs", "use-tack-docs"],
         ["scripts", "author-tack-scripts"],
       ] as const) {
-        const folder = join(args[2], "extensions", extension, "skills", name);
+        const folder = join(args[2], version, "extensions", extension, "skills", name);
         await mkdir(folder, { recursive: true });
         await writeFile(join(folder, "SKILL.md"), skillText(name));
       }
