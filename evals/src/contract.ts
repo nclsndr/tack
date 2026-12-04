@@ -55,6 +55,16 @@ export type TrialLimits = {
   /** API-equivalent USD the native CLI may spend before it stops. */
   budgetUsd?: number;
 };
+/**
+ * What the task's golden path spends, as its oracle replays it: one bridged tool call per oracle
+ * command, and the Tack processes those commands run. Reports compare each trial's spend with it.
+ */
+export type TaskBudget = {
+  toolCalls: number;
+  tackCommands: number;
+  /** The process criteria the golden path itself misses, which the task's trials are not scored on. */
+  unscoredProcess?: readonly string[];
+};
 /** Tasks that share limits; a campaign can tighten or widen a family's limits for one run. */
 export type TaskFamily = { id: string; limits: TrialLimits };
 type Criterion = {
@@ -101,6 +111,8 @@ export type EvalTask = {
   machine?: "provisioned" | "fresh";
   /** Absolute container paths under /world of Git repositories Git trusts whoever owns them. */
   safeDirectories?: readonly string[];
+  /** The golden path's spend, which the oracle's own commands must match. */
+  budget?: TaskBudget;
   criteria: readonly Criterion[];
   /** Prepare fresh state and prove its initial conditions; never start an agent. */
   prepare: (context: TaskContext) => Promise<PreparedTask>;

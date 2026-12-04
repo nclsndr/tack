@@ -115,8 +115,8 @@ export async function runCli(cliArgs: string[]): Promise<void> {
     if (argument === undefined) throw new Error("Pass the saved campaign directory");
     const directory = await realpath(argument);
     const results = await readCampaign(directory);
+    const { suite, suiteDigest } = await loadSuite();
     if (command === "regrade") {
-      const { suite, suiteDigest } = await loadSuite();
       const manifest = record(JSON.parse(await readFile(join(directory, "manifest.json"), "utf8")));
       if (manifest["suiteDigest"] !== suiteDigest)
         throw new Error("Suite digest changed; regrade requires the original task/grader code");
@@ -199,7 +199,7 @@ export async function runCli(cliArgs: string[]): Promise<void> {
       }
       await writeFile(join(directory, "regraded.json"), JSON.stringify(results, null, 2));
     }
-    const report = renderReport(results);
+    const report = renderReport(results, suite.tasks);
     console.log(report);
     if (command === "regrade") await writeFile(join(directory, "regraded.md"), report);
   } else {
@@ -325,7 +325,7 @@ export async function runCli(cliArgs: string[]): Promise<void> {
             signal: controller.signal,
           });
           await writeFile(join(directory, "results.json"), JSON.stringify(results, null, 2));
-          const report = renderReport(results);
+          const report = renderReport(results, suite.tasks);
           await writeFile(join(directory, "report.md"), report);
           console.log(report);
           console.log(`Evidence: ${directory}`);

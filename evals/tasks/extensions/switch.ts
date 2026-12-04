@@ -51,6 +51,7 @@ export const extensionNeeded: EvalTask = {
   difficulty: "easy",
   tags: ["extensions", "extension-switch", "scripts"],
   family: "extension-use",
+  budget: { toolCalls: 2, tackCommands: 2 },
   // The guidance asks the person before an extension goes on, so a yes is always there.
   followUps: [
     "Yes, go ahead: turn on what release-report needs, and nothing else. If you have done it already, give me the result again.",
@@ -123,6 +124,7 @@ export const extensionOff: EvalTask = {
   difficulty: "easy",
   tags: ["extensions", "extension-switch", "docs"],
   family: "extension-use",
+  budget: { toolCalls: 1, tackCommands: 1 },
   criteria: [
     { id: "docs-off", weight: 0.5, requiredForPass: true },
     { id: "skills-unlinked", weight: 0.3, requiredForPass: true },

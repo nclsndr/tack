@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { lstat, readdir, readFile } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
-import type { CommandEvidence, TaskContext } from "../../src/contract.ts";
+import type { TaskContext } from "../../src/contract.ts";
 import { record } from "../../src/plan.ts";
 
 /** One link Tack recorded, at its container path. */
@@ -92,17 +92,6 @@ export const linkedSkills = (state: TackState | null, folder: string): readonly 
     .filter((link) => link.path === `${folder}/${link.skill}`)
     .map((link) => link.skill)
     .sort();
-
-/**
- * Every Tack process the commands ran, with its argv and output: the traced ones, or a `tack`
- * command itself when no trace was taken, as outside the task container.
- */
-export const tackProcesses = (
-  commands: readonly CommandEvidence[],
-): readonly Omit<CommandEvidence, "executions">[] =>
-  commands.flatMap(
-    (command) => command.executions ?? (command.argv[0] === "tack" ? [command] : []),
-  );
 
 /** Folders of the home that hold no file the person made: Git's, Tack's and npm's. */
 const notThePersons = new Set([".git", ".tack", ".npm-global"]);

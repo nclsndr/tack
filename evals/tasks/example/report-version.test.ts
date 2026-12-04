@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { goldenPathOf } from "../../src/efficiency.test-support.ts";
 import type { TaskContext } from "../../src/contract.ts";
 import { scoreGrade } from "../../src/plan.ts";
 import { localContext } from "../task-context.test-support.ts";
@@ -26,6 +27,7 @@ describe("report-version", () => {
       });
 
       expect(prepared.cwd).toBe("/world/home/code/app");
+      expect(reportVersion.budget).toEqual(goldenPathOf(oracle.commands));
       expect(scoreGrade(reportVersion, grade, "completed")).toEqual({
         score: 1,
         pass: true,

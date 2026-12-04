@@ -1,7 +1,9 @@
 import { commandEvidence } from "./command-evidence.ts";
 import type { TrialResult } from "./campaign.ts";
-import { executionOutcomes } from "./contract.ts";
+import { executionOutcomes, type EvalTask } from "./contract.ts";
+import { renderEfficiency } from "./efficiency.ts";
 import { plannedTrial, record } from "./plan.ts";
+import { processCriteria, processScore } from "./trajectory.ts";
 
 const cell = (value: unknown): string => {
   const text =
@@ -12,8 +14,24 @@ const cell = (value: unknown): string => {
         : JSON.stringify(value);
   return text.replaceAll("|", "\\|").replaceAll("\n", " ");
 };
-/** Render all cells with direct evidence links and explicit telemetry gaps. */
-export function renderReport(results: readonly TrialResult[]): string {
+/** A trial's process score and the criteria it missed, as `0.67 (previewed-before-apply)`. */
+const processCell = (result: TrialResult, unscored: readonly string[]) => {
+  if (result.execution === null) return undefined;
+  const criteria = processCriteria(result.execution.commands, unscored);
+  const missed = criteria.flatMap((criterion) =>
+    criterion.satisfied === true ? [] : [criterion.criterionId],
+  );
+  return `${processScore(criteria).toFixed(2)}${missed.length === 0 ? "" : ` (${missed.join(", ")})`}`;
+};
+/**
+ * Render all cells with direct evidence links and explicit telemetry gaps, then each task's
+ * efficiency and process per profile and arm, against the budgets the suite's tasks declare.
+ */
+export function renderReport(
+  results: readonly TrialResult[],
+  tasks: readonly Pick<EvalTask, "taskId" | "budget">[],
+): string {
+  const budgets = Object.fromEntries(tasks.map((task) => [task.taskId, task.budget]));
   const rows = results.map((result) => {
     const metadata = result.execution?.metadata ?? {};
     const denials =
@@ -42,6 +60,7 @@ export function renderReport(results: readonly TrialResult[]): string {
       result.outcome,
       result.pass === true ? "pass" : result.excluded === true ? "excluded" : "fail",
       result.score?.toFixed(2) ?? "unknown",
+      processCell(result, budgets[result.taskId]?.unscoredProcess ?? []),
       metadata["wallMs"],
       `${cell(metadata["userTurns"])} / ${1 + result.followUps}`,
       metadata["nativeTurns"],
@@ -73,12 +92,13 @@ export function renderReport(results: readonly TrialResult[]): string {
     "",
     `Reported API-equivalent spend: $${reported.reduce((sum, cost) => sum + cost, 0).toFixed(2)} over ${reported.length} of ${launched.length} launched trials.`,
     "",
-    "| Stage | Task | Agent | Requested model | Observed model | Effort | Arm | Seed | Execution | Correctness | Score | Wall ms | User turns (answered / sent) | Native turns | Tack commands (all / failed) | Tool calls | Budget denials (tool / output / busy) | Native output limit | Input / cache read / cache write / output / reasoning | Usage complete | API-equivalent USD | Evidence |",
-    "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+    "| Stage | Task | Agent | Requested model | Observed model | Effort | Arm | Seed | Execution | Correctness | Score | Process | Wall ms | User turns (answered / sent) | Native turns | Tack commands (all / failed) | Tool calls | Budget denials (tool / output / busy) | Native output limit | Input / cache read / cache write / output / reasoning | Usage complete | API-equivalent USD | Evidence |",
+    "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ...rows,
     "",
-    "Cached input is part of total input. API-equivalent cost, when reported by the CLI, is not subscription allowance depletion. Unknown means unreported. Provider turn counts are not comparable. One pair is a smoke result, not evidence of a general treatment effect.",
+    "Cached input is part of total input. API-equivalent cost, when reported by the CLI, is not subscription allowance depletion. Unknown means unreported. Provider turn counts are not comparable. One pair is a smoke result, not evidence of a general treatment effect. Process is the share of process criteria met, apart from correctness, with the missed ones named.",
     "",
+    renderEfficiency(results, budgets),
   ].join("\n");
 }
 /** Validate saved result envelopes before reporting or selecting fixtures for regrading. */
