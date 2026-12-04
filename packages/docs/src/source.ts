@@ -336,13 +336,19 @@ export function remarkSourceBlocks(
     const analyzed = await contributorsFor(path, contents, root, new Set([path]));
     resolveDocumentLinks(tree, path, routes);
     treeFences(tree);
+    const occurrences = new Map<string, number>();
     tree.children = tree.children.map((node) => {
       if (isWrappedBlock(node) === false) return node;
       const reference = sourceReference(path, node);
       const version =
         analyzed.blocks.find((block) => block.id === blockId(reference))?.version ??
         sourceVersion(physicalSlice(contents, reference));
+      const occurrence = occurrences.get(version) ?? 0;
+      occurrences.set(version, occurrence + 1);
       const attributes = {
+        // A key from the block's contents, not its lines: when lines are inserted above a block,
+        // a new version of the page keeps the block's DOM node, so the reader does not jump.
+        key: `${version}:${occurrence}`,
         id: blockId(reference),
         file: path,
         version,

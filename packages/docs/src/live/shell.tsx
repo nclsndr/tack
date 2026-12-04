@@ -4,12 +4,26 @@
  * page module; a server-sent event says the corpus changed, and the shell fetches it again. Nothing
  * reloads the window, so the reading position, the open folders and the sidebar's scroll stay.
  */
-import { createContext, useContext, useEffect, useState, useSyncExternalStore } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useReducer,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { createRoot } from "react-dom/client";
 import { documentAt } from "../document-route.ts";
 import { ReaderLayout, type ReaderBoot, type ReaderCustomization } from "../runtime.tsx";
+import { applyDelta, type BootDelta } from "./delta.ts";
 import { currentRegistry, subscribe, type PageModule } from "./registry.ts";
-import { PageContent, routes, useLocation } from "./router.tsx";
+import { PageContent, routes, savedPosition, useLocation, useNavigationType } from "./router.tsx";
+
+// Coverage skip: this module runs only in the browser, in the live reader the live engine serves;
+// the live-update, navigation and parity harnesses of the proof of concept exercise it there.
+/* v8 ignore start -- @preserve */
 
 /** `dev` serves the API and live updates; `static` reads a corpus file written by the build. */
 declare const TACK_READER_MODE: "dev" | "static";
@@ -37,6 +51,33 @@ async function fetchBoot(): Promise<ReaderBoot> {
   return body;
 }
 
+/** Whether a decoded event is a boot delta, as `delta.ts` builds it. */
+function isDelta(value: unknown): value is BootDelta {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "since" in value &&
+    typeof value.since === "string" &&
+    "revision" in value &&
+    typeof value.revision === "string" &&
+    "order" in value &&
+    Array.isArray(value.order) &&
+    "documents" in value &&
+    Array.isArray(value.documents) &&
+    "boot" in value &&
+    typeof value.boot === "object"
+  );
+}
+
+/** The blocks at least partly below the sticky header and in the viewport, with their offsets. */
+function visibleBlocks(): { element: Element; top: number }[] {
+  return [...document.querySelectorAll(".tack-sheet [data-source-id]")]
+    .map((element) => ({ element, rect: element.getBoundingClientRect() }))
+    .filter(({ rect }) => rect.bottom > 64 && rect.top < window.innerHeight)
+    .slice(0, 12)
+    .map(({ element, rect }) => ({ element, top: rect.top }));
+}
+
 /** The content function of the open page, called in place so a new version reconciles. */
 const PageFunction = createContext<PageModule["default"] | null>(null);
 
@@ -58,26 +99,35 @@ function useCustomization(): ReaderCustomization {
     pendingResources: Object.keys(registry.customizations),
     resourceErrors: {},
   });
+  // Every hot update runs the loaders again, since one may have changed a customization module.
+  // A resource shown once is never pending again, and an unchanged result keeps its identity, so
+  // the open page is neither replaced by a loading notice nor rendered again for nothing.
   useEffect(() => {
     let mounted = true;
-    setCustomization({
-      customizations: {},
-      pendingResources: Object.keys(registry.customizations),
-      resourceErrors: {},
-    });
     void Promise.all(
       Object.entries(registry.customizations).map(async ([resource, load]) => {
         try {
           const value = await load();
           if (mounted === false) return;
-          setCustomization((previous) => ({
-            ...previous,
-            customizations: {
-              ...previous.customizations,
-              [resource]: value,
-            },
-            pendingResources: (previous.pendingResources ?? []).filter((key) => key !== resource),
-          }));
+          setCustomization((previous) => {
+            const shown = previous.customizations?.[resource];
+            const same =
+              shown !== undefined &&
+              shown.Navigation === value.Navigation &&
+              shown.layouts === value.layouts &&
+              shown.components === value.components;
+            return {
+              ...previous,
+              customizations:
+                same === true && previous.customizations !== undefined
+                  ? previous.customizations
+                  : { ...previous.customizations, [resource]: value },
+              pendingResources: (previous.pendingResources ?? []).filter((key) => key !== resource),
+              resourceErrors: Object.fromEntries(
+                Object.entries(previous.resourceErrors ?? {}).filter(([key]) => key !== resource),
+              ),
+            };
+          });
         } catch (error) {
           if (mounted === false) return;
           setCustomization((previous) => ({
@@ -94,48 +144,141 @@ function useCustomization(): ReaderCustomization {
     return () => {
       mounted = false;
     };
-  }, [registry.customizations]);
+  }, [registry]);
   return customization;
+}
+
+/** A loaded page: its content function, and a number that changes with each new version. */
+type LoadedPage = { readonly render: PageModule["default"]; readonly version: number };
+/** The pages loaded so far, by document path. */
+const loadedPages = new Map<string, LoadedPage>();
+let pageVersions = 0;
+
+/**
+ * Loads a page from the current registry. A page that fails to load renders as that failure, so
+ * the presentation boundary shows it instead of an empty article.
+ * @returns The page, the same object when its module did not change, or `undefined` for a path the
+ * registry does not hold.
+ */
+async function loadPage(path: string): Promise<LoadedPage | undefined> {
+  const loader = currentRegistry().pages[path];
+  if (loader === undefined) return undefined;
+  let render: PageModule["default"];
+  try {
+    render = (await loader()).default;
+  } catch (error) {
+    render = () => {
+      throw error;
+    };
+  }
+  const known = loadedPages.get(path);
+  if (known?.render === render) return known;
+  const page = { render, version: ++pageVersions };
+  loadedPages.set(path, page);
+  return page;
 }
 
 /** The shell around `ReaderLayout`: corpus, page module and live updates. */
 function LiveReader({ initial }: { initial: ReaderBoot }) {
   const [boot, setBoot] = useState(initial);
+  // The boot the next delta applies to; a state update would reach the event handlers too late.
+  const latest = useRef(boot);
   const registry = useSyncExternalStore(subscribe, currentRegistry);
   const customization = useCustomization();
-  const { pathname } = useLocation();
+  const location = useLocation();
+  const { pathname } = location;
+  const navigationType = useNavigationType();
   const current = documentAt(boot.documents, pathname);
-  const [page, setPage] = useState<{ path: string; render: PageModule["default"] } | null>(null);
-  routes.has = (path) => documentAt(boot.documents, path) !== undefined;
+  const [, rendered] = useReducer((count: number) => count + 1, 0);
+  const page = current === undefined ? undefined : loadedPages.get(current.path);
+  routes.has = (path) => documentAt(latest.current.documents, path) !== undefined;
+  // The router changes the location once the next page is loaded, so it renders at once.
+  routes.prepare = async (path) => {
+    const target = documentAt(latest.current.documents, path);
+    if (target !== undefined && loadedPages.has(target.path) === false) await loadPage(target.path);
+  };
 
+  // The blocks in view before an update, put back at the same offset once it is rendered.
+  const pinned = useRef<ReturnType<typeof visibleBlocks> | null>(null);
+  const pin = () => {
+    pinned.current ??= visibleBlocks();
+  };
+  useLayoutEffect(() => {
+    const saved = pinned.current;
+    pinned.current = null;
+    if (saved === null) return;
+    performance.mark("tack:commit");
+    const kept = saved.find(({ element }) => element.isConnected);
+    if (kept === undefined) return;
+    const shift = kept.element.getBoundingClientRect().top - kept.top;
+    if (Math.abs(shift) >= 1) window.scrollBy(0, shift);
+  });
+
+  const show = (next: ReaderBoot) => {
+    latest.current = next;
+    pin();
+    setBoot(next);
+  };
   const refresh = () => {
-    void fetchBoot().then((next) =>
-      setBoot((previous) => (previous.revision === next.revision ? previous : next)),
-    );
+    void fetchBoot().then((next) => {
+      if (next.revision !== latest.current.revision) show(next);
+    });
   };
 
   useEffect(() => {
     if (TACK_READER_MODE === "static") return undefined;
+    // One stream for the session. It reconnects on its own; each connection starts with the
+    // server's revision, and a reader that missed changes meanwhile fetches the whole corpus.
     const events = new EventSource("/__tack/events");
-    events.addEventListener("revision", (event) => {
-      if (event instanceof MessageEvent && event.data !== boot.revision) refresh();
+    events.addEventListener("hello", (event) => {
+      if (event instanceof MessageEvent && event.data !== latest.current.revision) refresh();
+    });
+    events.addEventListener("delta", (event) => {
+      if (event instanceof MessageEvent === false || typeof event.data !== "string") return;
+      performance.mark("tack:delta");
+      const delta: unknown = JSON.parse(event.data);
+      const next = isDelta(delta) ? applyDelta(latest.current, delta) : undefined;
+      if (next === undefined) refresh();
+      else show(next);
     });
     return () => events.close();
-  }, [boot.revision]);
+  }, []);
 
-  const load = current === undefined ? undefined : registry.pages[current.path];
+  // The open page is loaded when missing, and again after each hot update, which may have replaced
+  // it; the other pages loaded may be stale then, and load again when opened.
+  const seenRegistry = useRef(registry);
   useEffect(() => {
-    if (current === undefined || load === undefined) return undefined;
+    if (seenRegistry.current !== registry) {
+      seenRegistry.current = registry;
+      [...loadedPages.keys()]
+        .filter((path) => path !== current?.path)
+        .forEach((path) => loadedPages.delete(path));
+    }
+    if (current === undefined) return undefined;
     let live = true;
-    void load().then((module) => {
-      if (live === true) setPage({ path: current.path, render: module.default });
+    const before = loadedPages.get(current.path);
+    void loadPage(current.path).then((loaded) => {
+      if (live === false || loaded === undefined || loaded === before) return;
+      // A new version of the open page keeps the reader where it was.
+      if (before !== undefined) pin();
+      rendered();
     });
     return () => {
       live = false;
     };
-  }, [current?.path, load]);
+  }, [current?.path, registry]);
 
-  const render = page !== null && page.path === current?.path ? page.render : null;
+  // Back, Forward and a reload put the entry's scroll position back once its page is rendered,
+  // once per navigation: the location object is new for each one.
+  const restored = useRef<object | null>(null);
+  useLayoutEffect(() => {
+    if (navigationType !== "POP" || page === undefined || restored.current === location) return;
+    restored.current = location;
+    const position = savedPosition();
+    if (position !== undefined) window.scrollTo(0, position);
+  }, [location, navigationType, page]);
+
+  const render = page?.render ?? null;
   return (
     <PageContent.Provider value={render === null ? null : <StablePage key={current?.path} />}>
       <PageFunction.Provider value={render}>
@@ -143,10 +286,18 @@ function LiveReader({ initial }: { initial: ReaderBoot }) {
           boot={boot}
           customization={customization}
           icons={registry.icons}
-          pageRevision={current?.path ?? ""}
+          pageRevision={`${current?.path ?? ""}:${page?.version ?? 0}`}
           {...(TACK_READER_MODE === "static"
             ? { statusPolling: false }
-            : { onRevision: () => refresh() })}
+            : {
+                // The event stream normally brings the revision first; the status check only
+                // catches a reader that is still behind a second later.
+                onRevision: (revision: string) => {
+                  setTimeout(() => {
+                    if (latest.current.revision !== revision) refresh();
+                  }, 1000);
+                },
+              })}
         />
       </PageFunction.Provider>
     </PageContent.Provider>
@@ -164,3 +315,4 @@ export async function startLiveReader(): Promise<void> {
     root.render(<p role="alert">{error instanceof Error ? error.message : String(error)}</p>);
   }
 }
+/* v8 ignore stop -- @preserve */

@@ -8,11 +8,14 @@ import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import type { ReaderCustomization } from "../runtime.tsx";
 
+// Coverage skip: this module runs only in the browser, in the live reader the live engine serves.
+/* v8 ignore start -- @preserve */
+
 /** A compiled page module: MDX's content function, a function component, as its default export. */
 export type PageModule = { default: (props: Record<string, never>) => ReactNode };
 
 /** The customization a source's reader configuration loads: navigation, layouts and components. */
-export type CustomizationModule = ReaderCustomization;
+type CustomizationModule = ReaderCustomization;
 
 /** The compiled pages, icons and customizations of one generation of `live.ts`. */
 export type LiveRegistry = {
@@ -27,8 +30,13 @@ export type LiveRegistry = {
 let registry: LiveRegistry = { version: 0, pages: {}, icons: {}, customizations: {} };
 const listeners = new Set<() => void>();
 
-/** Makes a new generation of `live.ts` the one the shell reads. */
+/**
+ * Makes a new generation of `live.ts` the one the shell reads. The engine generates the only
+ * caller, `live.ts`.
+ * @public
+ */
 export function publish(next: Omit<LiveRegistry, "version">): void {
+  performance.mark("tack:registry");
   registry = { ...next, version: registry.version + 1 };
   listeners.forEach((listener) => listener());
 }
@@ -41,3 +49,4 @@ export function subscribe(listener: () => void): () => void {
 
 /** The registry published last. */
 export const currentRegistry = (): LiveRegistry => registry;
+/* v8 ignore stop -- @preserve */

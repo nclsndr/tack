@@ -8,9 +8,9 @@
  * revision over server-sent events, and the shell fetches it again.
  */
 import { randomUUID } from "node:crypto";
-import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import type { ServerResponse } from "node:http";
-import { dirname, isAbsolute, join, relative, sep } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRsbuild, type RsbuildConfig, type RsbuildPluginAPI } from "@rsbuild/core";
 import { pluginReact } from "@rsbuild/plugin-react";
@@ -33,6 +33,11 @@ import { readerRoutes } from "../routes.ts";
 import type { ReaderBoot } from "../runtime.tsx";
 import { remarkSourceBlocks, sourceBlocksDigest } from "../source.ts";
 import type { ReaderDocument, ReaderProjectCorpus, ReaderProjectInput } from "../types.ts";
+import { bootDelta } from "./delta.ts";
+
+// The docs package build names its prebuilt browser copy of Effect, relative to the reader's files.
+// oxlint-disable-next-line eslint/no-underscore-dangle -- The package build injects this constant by its reserved name.
+declare const __TACK_READER_EFFECT__: string | undefined;
 
 // Coverage skip: this module only runs as the live reader engine process.
 /* v8 ignore start -- @preserve */
@@ -47,6 +52,8 @@ const rspressPreflight = resolved("@rspress/core/dist/theme/styles/preflight.css
 const packageDirectory = (name: string) => dirname(resolved(`${name}/package.json`));
 /** The names a browser reaches the reader by, as `routes.ts` accepts them. */
 const thisMachine = /^(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/;
+/** Open reader tabs a session serves live updates to; more are refused. */
+const maxListeners = 32;
 
 /**
  * The generated module that publishes the pages, icons and customizations to the shell. Each
@@ -85,9 +92,11 @@ if (import.meta.webpackHot) import.meta.webpackHot.accept();
 const indexModule = () => `import "./base.css";
 import ${JSON.stringify(rspressStyles)};
 import ${JSON.stringify(stylesheet)};
+import { followAppearance } from ${JSON.stringify(readerFile("live/appearance.ts"))};
 import "./live.ts";
 import { startLiveReader } from ${JSON.stringify(readerFile("live/shell.tsx"))};
 
+followAppearance();
 void startLiveReader();
 `;
 
@@ -129,14 +138,33 @@ async function readerConfig(
     pages: state.pages,
   };
   return {
-    root: options.theme,
+    // The project is the root, as for Rspress: its tsconfig and PostCSS configuration apply to the
+    // modules its sources import. Everything Rsbuild writes goes to the theme and the build cache.
+    root: options.input.project.root,
     mode: mode === "dev" ? "development" : "production",
-    plugins: [pluginReact({ fastRefresh: false })],
+    plugins: [pluginReact({ fastRefresh: false, swcReactOptions: { development: false } })],
     source: {
       entry: { index: join(options.theme, "index.tsx") },
-      define: { TACK_READER_MODE: JSON.stringify(mode) },
+      define: {
+        TACK_READER_MODE: JSON.stringify(mode),
+        // React's production build also in the dev server: hot updates are Rspack's and do not
+        // need React's development build, which renders a large page several times slower.
+        "process.env.NODE_ENV": JSON.stringify("production"),
+      },
     },
-    html: { title: "Tack reader", mountId: "root" },
+    html: {
+      title: "Tack reader",
+      mountId: "root",
+      // Before the first paint, as Rspress's own theme script: no light flash on a dark system.
+      tags: [
+        {
+          tag: "script",
+          append: false,
+          children:
+            "{const s=localStorage.getItem('rspress-theme-appearance');const d=s==='dark'||(s!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',d);document.documentElement.classList.toggle('rp-dark',d);document.documentElement.style.colorScheme=d?'dark':'light'}",
+        },
+      ],
+    },
     output: { distPath: { root: distPath }, cleanDistPath: true },
     resolve: {
       alias: {
@@ -147,6 +175,10 @@ async function readerConfig(
         react: packageDirectory("react"),
         "react-dom": packageDirectory("react-dom"),
         "@mdx-js/react": packageDirectory("@mdx-js/react"),
+        // The docs package installs no `effect`: its pages take the prebuilt copy it ships.
+        ...(typeof __TACK_READER_EFFECT__ === "string"
+          ? { effect$: readerFile(__TACK_READER_EFFECT__) }
+          : {}),
       },
     },
     performance: {
@@ -157,10 +189,19 @@ async function readerConfig(
       },
     },
     tools: {
+      // The `process.env.NODE_ENV` above is the one definition; Rspack would add a second.
+      rspack: (rspackConfig) => {
+        rspackConfig.optimization = { ...rspackConfig.optimization, nodeEnv: false };
+      },
+      // As Rspress compiles pages: type-only imports in authored modules are not kept.
+      swc: { jsc: { transform: { verbatimModuleSyntax: false } } },
+      // Tailwind compiles reader.css alone; every other stylesheet keeps the worktree's PostCSS.
       postcss: (loaderOptions) => {
-        loaderOptions.postcssOptions = isolateReaderStylesheet(undefined, stylesheet, [
-          readerTailwind,
-        ]);
+        loaderOptions.postcssOptions = isolateReaderStylesheet(
+          loaderOptions.postcssOptions,
+          stylesheet,
+          [readerTailwind],
+        );
       },
       bundlerChain: (chain, { CHAIN_ID }) => {
         const scripts = chain.module.rule(CHAIN_ID.RULE.JS).oneOfs.get(CHAIN_ID.ONE_OF.JS_MAIN);
@@ -168,6 +209,12 @@ async function readerConfig(
         chain.module
           .rule("mdx")
           .test(/\.mdx?$/)
+          // As Rspress's own rule: a page resolves its imports as a script does.
+          .resolve.merge({
+            conditionNames: scripts.resolve.conditionNames.values(),
+            mainFields: scripts.resolve.mainFields.values(),
+          })
+          .end()
           .oneOf("mdx")
           .type("javascript/auto")
           .use("builtin:swc-loader")
@@ -237,8 +284,38 @@ function startSite(
     pages: [] as { path: string; route: string }[],
   };
   let boot: ReaderBoot | undefined;
+  let served: ReaderProjectCorpus | undefined;
   let close: (() => Promise<void>) | undefined;
   const listeners = new Set<ServerResponse>();
+  // A comment line now and then keeps idle connections open through proxies and sleep.
+  const heartbeat = setInterval(
+    () => listeners.forEach((response) => response.write(": \n\n")),
+    25_000,
+  );
+  const compileErrors: { timer?: ReturnType<typeof setTimeout>; shown: boolean } = {
+    shown: false,
+  };
+
+  /**
+   * Reports a compile after the first one to the reader's status: an error shows as the source
+   * error, and the next good compile clears it. A deleted page fails one compile until `live.ts`
+   * drops it, a few tens of milliseconds, so an error shows only when no good compile follows it.
+   */
+  function compiledAgain(error: string | undefined) {
+    clearTimeout(compileErrors.timer);
+    if (error !== undefined) {
+      compileErrors.timer = setTimeout(() => {
+        compileErrors.shown = true;
+        routes.fail(error);
+        log(error);
+      }, 300);
+      return;
+    }
+    if (compileErrors.shown === true && served !== undefined) {
+      compileErrors.shown = false;
+      routes.publish(served, generation);
+    }
+  }
 
   /** Makes a loaded corpus the one served, and tells every open reader its revision. */
   async function serve(corpus: ReaderProjectCorpus) {
@@ -251,6 +328,7 @@ function startSite(
     const icons = iconModuleSource(await corpusIconNames(corpus), lucideIconsDirectory());
     await writeChanged(join(options.theme, "icons.tsx"), icons);
     await writeChanged(join(options.theme, "live.ts"), liveModule(corpus));
+    const previous = boot;
     boot = readerBoot({
       input: options.input,
       corpus,
@@ -260,8 +338,12 @@ function startSite(
       version: options.version,
       reviews: options.reviews !== undefined,
     });
-    const revision = routes.publish(corpus, generation);
-    listeners.forEach((response) => response.write(`event: revision\ndata: ${revision}\n\n`));
+    served = corpus;
+    routes.publish(corpus, generation);
+    if (previous === undefined || previous.revision === boot.revision) return;
+    // Each open reader gets the documents that changed; one that missed a delta fetches the boot.
+    const message = `event: delta\ndata: ${JSON.stringify(bootDelta(previous, boot))}\n\n`;
+    listeners.forEach((response) => response.write(message));
   }
 
   async function start() {
@@ -275,7 +357,7 @@ function startSite(
     );
     await writeChanged(join(options.theme, "index.tsx"), indexModule());
     await serve(corpus);
-    const served = performance.now();
+    const booted = performance.now();
     const compiled = Promise.withResolvers<void>();
     const rsbuild = await createRsbuild({
       cwd: options.theme,
@@ -289,6 +371,8 @@ function startSite(
           strictPort: true,
           printUrls: false,
           historyApiFallback: true,
+          // The hot-update socket and the assets answer only to this machine's names, as the API.
+          allowedHosts: ["127.0.0.1", "localhost"],
           setup: ({ server: instance }) => {
             instance.middlewares.use((req, res, next) => {
               if (req.url?.startsWith("/__tack/") !== true) {
@@ -301,6 +385,11 @@ function startSite(
                 return;
               }
               if (req.url === "/__tack/events") {
+                if (listeners.size >= maxListeners) {
+                  res.statusCode = 503;
+                  res.end();
+                  return;
+                }
                 res.writeHead(200, {
                   "Content-Type": "text/event-stream",
                   "Cache-Control": "no-store",
@@ -339,7 +428,14 @@ function startSite(
           api.onAfterDevCompile(({ stats, isFirstCompile }) => {
             if (process.env["TACK_READER_TRACE"] === "1")
               log(`trace ${Date.now()} compile done ${stats.hasErrors() ? "errors" : "ok"}`);
-            if (isFirstCompile === false) return;
+            if (isFirstCompile === false) {
+              compiledAgain(
+                stats.hasErrors() === true
+                  ? stats.toString({ all: false, errors: true }).trim()
+                  : undefined,
+              );
+              return;
+            }
             if (stats.hasErrors() === true)
               compiled.reject(new Error(stats.toString({ all: false, errors: true })));
             else compiled.resolve();
@@ -351,11 +447,17 @@ function startSite(
     close = () => server.server.close();
     await compiled.promise;
     log(
-      `live reader ready: process ${Math.round(started)} ms, corpus ${Math.round(loaded - started)} ms, boot ${Math.round(served - loaded)} ms, compile ${Math.round(performance.now() - served)} ms, ${corpus.documents.length} documents`,
+      `live reader ready: process ${Math.round(started)} ms, corpus ${Math.round(loaded - started)} ms, boot ${Math.round(booted - loaded)} ms, compile ${Math.round(performance.now() - booted)} ms, ${corpus.documents.length} documents`,
     );
+    // The static build runs beside the session, after it is ready: a failure is logged and leaves
+    // the dev server serving.
     const staticOut = process.env["TACK_READER_STATIC_OUT"];
     if (staticOut !== undefined && staticOut !== "")
-      await buildStatic(options, state, staticOut, log);
+      void buildStatic(options, state, resolve(staticOut), log).catch((error: unknown) =>
+        log(
+          `live reader static build failed: ${error instanceof Error ? error.message : String(error)}`,
+        ),
+      );
   }
 
   /** Reloads the corpus after a save; the dev server and the open pages stay. */
@@ -404,6 +506,8 @@ function startSite(
     refresh,
     relevant,
     close: async () => {
+      clearInterval(heartbeat);
+      clearTimeout(compileErrors.timer);
       listeners.forEach((response) => response.end());
       await close?.();
     },
@@ -421,12 +525,17 @@ async function buildStatic(
   log: (line: string) => void,
 ) {
   const started = performance.now();
+  // The build empties its folder first: only an empty folder or an earlier reader build.
+  const entries = await readdir(out).catch((): string[] => []);
+  if (entries.length > 0 && entries.includes("__tack") === false)
+    throw new Error(`${out} holds other files; give an empty folder or an earlier reader build.`);
   const corpus = await loadProjectCorpus(options.input);
   const rsbuild = await createRsbuild({
     cwd: options.theme,
     config: await readerConfig(options, state, "static", undefined, out),
   });
-  await rsbuild.build();
+  const build = await rsbuild.build();
+  await build.close();
   const boot = readerBoot({
     input: options.input,
     corpus,
