@@ -400,7 +400,10 @@ it("lists the checkout's own suite, its families and the harness prompts when no
 
   expect(JSON.parse(String(output.mock.calls.at(-1)?.[0]))).toMatchObject({
     prompts: ["task", "getting-started"],
-    families: expect.arrayContaining([expect.objectContaining({ id: "example" })]),
+    families: expect.arrayContaining([
+      expect.objectContaining({ id: "example" }),
+      expect.objectContaining({ id: "onboarding" }),
+    ]),
     tasks: expect.arrayContaining([
       expect.objectContaining({
         taskId: "report-version",
@@ -410,6 +413,13 @@ it("lists the checkout's own suite, its families and the harness prompts when no
         followUps: 0,
       }),
       expect.objectContaining({ taskId: "extension-needed", followUps: 1 }),
+      expect.objectContaining({
+        taskId: "onboard-quick",
+        family: "onboarding",
+        prompt: "getting-started",
+        machine: "fresh",
+        followUps: 4,
+      }),
     ]),
   });
 });

@@ -32,4 +32,16 @@ describe("environmentPrompt", () => {
   it("says no skills are installed when the trial delivers none", () => {
     expect(environmentPrompt({ cwd: "/world", skills: [] })).toContain("No skills are installed.");
   });
+
+  it("ends with the project's instructions file, as the agent loads it at start", () => {
+    const prompt = environmentPrompt({
+      cwd: "/world/app",
+      skills: [],
+      instructions: { path: "/world/app/AGENTS.md", text: "## Tack\n\nLoad the skill.\n" },
+    });
+
+    expect(prompt).toMatch(
+      /\n\nInstructions from \/world\/app\/AGENTS\.md, loaded at start:\n\n## Tack\n\nLoad the skill\.\n$/,
+    );
+  });
 });

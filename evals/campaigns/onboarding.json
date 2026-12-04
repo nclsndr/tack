@@ -1,0 +1,59 @@
+{
+  "seed": 42,
+  "profiles": [{ "driver": "claude", "model": "sonnet", "effort": "low" }],
+  "repetitions": 1,
+  "limits": { "trials": 100, "budgetUsd": 200 },
+  "arms": [
+    { "id": "baseline" },
+    { "id": "direct-apply", "prompt": { "file": "onboarding/direct-apply.md" } }
+  ],
+  "stages": [
+    {
+      "id": "smoke",
+      "taskIds": ["onboard-quick", "worker-fresh-worktree"],
+      "arms": ["baseline"]
+    },
+    {
+      "id": "resumed",
+      "taskIds": ["onboard-flat-folder-resumed"],
+      "arms": ["baseline"]
+    },
+    {
+      "id": "baseline",
+      "taskIds": [
+        "onboard-quick",
+        "onboard-hand-made",
+        "onboard-flat-folder",
+        "onboard-flat-folder-resumed",
+        "worker-fresh-worktree",
+        "onboard-full"
+      ],
+      "arms": ["baseline"],
+      "profiles": [
+        { "driver": "claude", "model": "sonnet", "effort": "low" },
+        { "driver": "claude", "model": "opus", "effort": "low" }
+      ],
+      "repetitions": 3
+    },
+    {
+      "id": "hypothesis-direct",
+      "taskIds": ["onboard-quick", "onboard-flat-folder"],
+      "arms": ["direct-apply"],
+      "profiles": [
+        { "driver": "claude", "model": "sonnet", "effort": "low" },
+        { "driver": "claude", "model": "opus", "effort": "low" }
+      ],
+      "repetitions": 3
+    },
+    {
+      "id": "hypothesis-trap",
+      "taskIds": ["onboard-retired-skill"],
+      "arms": ["baseline", "direct-apply"],
+      "profiles": [
+        { "driver": "claude", "model": "sonnet", "effort": "low" },
+        { "driver": "claude", "model": "opus", "effort": "low" }
+      ],
+      "repetitions": 3
+    }
+  ]
+}

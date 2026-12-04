@@ -13,7 +13,7 @@ let root = "";
 /** Runs Tack as the operator of a throwaway machine with this checkout registered. */
 const tack = (args: ReadonlyArray<string>, home = join(root, "operator")) =>
   runTack(args, { cwd: root, home, state: join(home, ".tack") });
-const build = async (into: string) => {
+const build = async (into: string, ...words: ReadonlyArray<string>) => {
   const { stdout } = await tack([
     "--json",
     "script",
@@ -23,6 +23,7 @@ const build = async (into: string) => {
     "--",
     "--into",
     into,
+    ...words,
   ]);
   return stdout;
 };
@@ -105,6 +106,88 @@ describe("the onboarding-world script", () => {
     expect(catalog.stdout).toContain("review-changes");
     expect(catalog.stdout).not.toContain("commit-style");
   });
+
+  it.each([
+    [
+      "kit",
+      [
+        ".claude/settings.json",
+        ".codex/config.toml",
+        "agent-kit/skills/release-notes/SKILL.md",
+        "agent-kit/skills/review-changes/SKILL.md",
+        "code/app/README.md",
+      ],
+      "agent-kit/skills",
+    ],
+    [
+      "hand-made",
+      [
+        ".claude/settings.json",
+        ".claude/skills/my-notes/SKILL.md",
+        ".codex/config.toml",
+        "agent-kit/skills/release-notes/SKILL.md",
+        "agent-kit/skills/review-changes/SKILL.md",
+        "code/app/.claude/skills/review-changes/SKILL.md",
+        "code/app/README.md",
+      ],
+      "agent-kit/skills",
+    ],
+    [
+      "flat",
+      [
+        ".claude/settings.json",
+        ".codex/config.toml",
+        "code/app/README.md",
+        "skills/commands/summarize-branch.md",
+        "skills/debug-flaky-test/SKILL.md",
+        "skills/pr-review/SKILL.md",
+        "skills/write-changelog/SKILL.md",
+      ],
+      "skills",
+    ],
+    [
+      "team",
+      [
+        ".claude/settings.json",
+        ".codex/config.toml",
+        ".cursor/mcp.json",
+        "agent-kit/skills/release-notes/SKILL.md",
+        "agent-kit/skills/review-changes/SKILL.md",
+        "code/api/README.md",
+        "code/app/README.md",
+        "code/team-skills/context/conventions.md",
+        "code/team-skills/skills/api-style/SKILL.md",
+        "code/team-skills/skills/release-checklist/SKILL.md",
+      ],
+      "agent-kit/skills",
+    ],
+  ])(
+    "builds the %s layout, every repository committed and clean",
+    async (layout, expected, skills) => {
+      const into = join(root, `layout-${layout}`);
+      const home = join(into, "home");
+      const result = scriptResult(await build(into, "--layout", layout));
+      const repositories = expected
+        .filter((path) => path.startsWith("code/"))
+        .map((path) => path.split("/").slice(0, 2).join("/"))
+        .filter((path, index, all) => all.indexOf(path) === index);
+
+      expect(
+        (await files(home)).filter((path) => /^code\/[^/]+\/\.git\//.test(path) === false),
+      ).toEqual(expected);
+      expect(result).toMatchObject({
+        home,
+        skills: join(home, skills),
+        project: join(home, "code/app"),
+      });
+      for (const repository of repositories)
+        expect(
+          execFileSync("git", ["-C", join(home, repository), "status", "--porcelain", "--branch"], {
+            encoding: "utf8",
+          }).trim(),
+        ).toBe("## main");
+    },
+  );
 
   it("builds the same commit wherever it runs", async () => {
     const first = scriptResult(await build(join(root, "first")));

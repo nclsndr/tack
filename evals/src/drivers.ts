@@ -245,9 +245,8 @@ export function normalize(driver: DriverId, raw: string, userTurns = 1): NativeR
   return drivers[driver].normalize(raw, userTurns);
 }
 /**
- * Claude reports one `result` per user turn. Usage and cost are summed over them: if a later
- * Claude version reports them cumulatively, the sum overstates spend, which keeps a campaign budget
- * conservative.
+ * Claude reports one `result` per user turn. Its tokens and turns are that turn's own and are summed;
+ * its `total_cost_usd` is the session's cost so far, so the last one is the conversation's cost.
  */
 function parseNative(driver: DriverId, raw: string, userTurns: number): NativeResult {
   let result: NativeResult = {
@@ -341,7 +340,8 @@ function parseNative(driver: DriverId, raw: string, userTurns: number): NativeRe
       cacheWriteInput,
       output,
       reasoningOutput: null,
-      costUsd: sum(answers.map((answer) => number(answer["total_cost_usd"]))),
+      // The session's cost so far, unlike tokens and turns, which are the turn's own.
+      costUsd: number(last?.["total_cost_usd"]),
       complete: input !== null && output !== null,
     },
   };

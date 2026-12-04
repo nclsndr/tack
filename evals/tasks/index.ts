@@ -4,11 +4,13 @@ import { docsAttach, docsPage } from "./extensions/docs.ts";
 import { docsReviewApply, docsReviewAsk } from "./extensions/docs-review.ts";
 import { scriptAuthor, scriptHistory } from "./extensions/scripts.ts";
 import { extensionNeeded, extensionOff } from "./extensions/switch.ts";
+import { guidedScenarios } from "./onboarding/guided.ts";
+import { workerWorktree } from "./onboarding/worker.ts";
 import { onboardingWorld } from "./onboarding/world.ts";
 
 /**
  * The checkout's own suite, which the runner loads when no `--suite` is named: a neutral example
- * task that exercises the harness, and the tasks of the extension system.
+ * task that exercises the harness, the tasks of the extension system and the onboarding scenarios.
  */
 export const suite: TaskSuite = {
   contractVersion: 1,
@@ -45,6 +47,17 @@ export const suite: TaskSuite = {
         budgetUsd: 1,
       },
     },
+    {
+      // A whole onboarding is several user turns and tens of commands, an npm install included.
+      id: "onboarding",
+      limits: {
+        wallSeconds: 900,
+        toolCalls: 80,
+        outputBytes: 16777216,
+        maxTurns: 200,
+        budgetUsd: 8,
+      },
+    },
   ],
   tasks: [
     reportVersion,
@@ -56,6 +69,8 @@ export const suite: TaskSuite = {
     docsReviewAsk,
     scriptAuthor,
     scriptHistory,
+    ...guidedScenarios,
+    workerWorktree,
   ],
   files: [onboardingWorld.file],
 };
