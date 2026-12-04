@@ -7,7 +7,7 @@ import type { CampaignBackend, Fixture, TrialResult } from "./campaign.ts";
 import type { CommandRequest, EvalTask, TaskContext } from "./contract.ts";
 import { commandEvidence } from "./command-evidence.ts";
 import { commandRequest, startBridge } from "./bridge.ts";
-import { taskMachine } from "./machine.ts";
+import { evalPerson, taskMachine } from "./machine.ts";
 import { drivers, type AgentDriver, type CodexSandboxMode } from "./drivers.ts";
 import {
   docker,
@@ -139,16 +139,17 @@ async function makeContainer(
   }
 }
 /**
- * Verify Docker-enforced containment using synthetic files only, without inference, and that the
- * npm stand-in answers.
+ * Verify Docker-enforced containment using synthetic files only, without inference, that a commit
+ * names the eval person, and that the npm stand-in answers.
  */
 async function verifyTaskIsolation(context: TaskContext): Promise<void> {
+  const person = `test "$(git var GIT_COMMITTER_IDENT | sed 's/>.*/>/')" = '${evalPerson.name} <${evalPerson.email}>' || { echo 'Git does not commit as the eval person; rebuild the image' >&2; exit 44; }`;
   const result = await context.exec({
     cwd: "/world",
     argv: [
       "bash",
       "-c",
-      'set -eu; test ! -S /var/run/docker.sock; test ! -f /auth/codex/auth.json; test ! -f /auth/claude/.credentials.json; test ! -e /build/apps/cli/src; touch /world/.write-canary; if touch /opt/.denied 2>/dev/null; then exit 41; fi; node -e \'const n=require("node:net");const s=n.connect({host:"1.1.1.1",port:443});s.on("connect",()=>process.exit(42));s.on("error",()=>process.exit(0));setTimeout(()=>process.exit(0),500)\'; curl --silent --show-error --fail --retry 10 --retry-delay 1 --retry-connrefused --output /dev/null "$npm_config_registry/@tackup%2fcli"',
+      `set -eu; test ! -S /var/run/docker.sock; test ! -f /auth/codex/auth.json; test ! -f /auth/claude/.credentials.json; test ! -e /build/apps/cli/src; touch /world/.write-canary; if touch /opt/.denied 2>/dev/null; then exit 41; fi; node -e 'const n=require("node:net");const s=n.connect({host:"1.1.1.1",port:443});s.on("connect",()=>process.exit(42));s.on("error",()=>process.exit(0));setTimeout(()=>process.exit(0),500)'; ${person}; curl --silent --show-error --fail --retry 10 --retry-delay 1 --retry-connrefused --output /dev/null "$npm_config_registry/@tackup%2fcli"`,
     ],
   });
   if (result.exitCode !== 0) throw new Error(`Task containment check failed: ${result.stderr}`);
@@ -377,7 +378,7 @@ export function dockerBackend(options: {
       let agentId: string | undefined;
       const started = Date.now();
       try {
-        agentId = successful(await docker([...args, native.executable, ...invocation.argv]));
+        agentId = successful(await docker([...args, ...native.launch, ...invocation.argv]));
         const raw = await docker(["start", "--attach", "--interactive", agentId], {
           stdin: invocation.stdin,
           ...(invocation.respond === undefined ? {} : { respond: invocation.respond }),

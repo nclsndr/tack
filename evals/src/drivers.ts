@@ -1,4 +1,5 @@
 import type { TrialLimits } from "./contract.ts";
+import { evalPerson } from "./machine.ts";
 import type { DriverCapabilities, DriverId, ModelProfile } from "./plan.ts";
 
 type Usage = {
@@ -40,6 +41,8 @@ type Invocation = {
 export type AgentDriver = {
   id: DriverId;
   executable: string;
+  /** The command that starts a trial's native CLI, before the invocation's argv. */
+  launch: readonly string[];
   login: readonly string[];
   authStatus: readonly string[];
   capabilities: DriverCapabilities;
@@ -79,6 +82,18 @@ export const drivers = {
     id: "claude",
     isolation: { probe: null, offProbe: null },
     executable: "claude",
+    // Claude Code tells the model the email of the account its configuration names: the eval
+    // person takes the account's place there before each launch.
+    launch: [
+      "sh",
+      "-c",
+      'node /opt/evals/eval-account.mjs "$1" "$2" "$3" && shift 3 && exec "$@"',
+      "eval-account",
+      "/auth/claude/.claude.json",
+      evalPerson.name,
+      evalPerson.email,
+      "claude",
+    ],
     login: ["auth", "login", "--claudeai"],
     authStatus: ["auth", "status", "--json"],
     capabilities: {
@@ -175,6 +190,7 @@ export const drivers = {
       ],
     },
     executable: "codex",
+    launch: ["codex"],
     login: ["login", "--device-auth"],
     authStatus: ["login", "status"],
     // Paused: `codex exec` takes one prompt and enforces neither a turn nor a budget limit.

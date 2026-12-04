@@ -113,8 +113,13 @@ it("runs the exact confirmed plan once and publishes inspectable results", async
   await runCli(["run", campaign, "--suite", suite, "--confirm", token, "--output", destination]);
   expect(mocks.checkAuth).toHaveBeenCalledWith("sha256:fixed", "codex");
   expect(JSON.parse(await readFile(join(destination, "results.json"), "utf8"))[0].pass).toBe(true);
+  expect(await readFile(join(destination, "report.md"), "utf8")).toContain(
+    "\nOperator identity check skipped",
+  );
+  output.mockClear();
   await runCli(["report", destination]);
   expect(output).toHaveBeenCalledWith(expect.stringContaining("1 fresh scored"));
+  expect(output).toHaveBeenCalledWith(expect.stringContaining("Operator identity check skipped"));
 });
 it("uses only the native container sign-in command and refuses unsupported CLI ids", async () => {
   await runCli(["auth", "codex"]);
@@ -323,7 +328,9 @@ it("regrades only trials that executed and records the rest unchanged", async ()
   const regraded = JSON.parse(await readFile(join(directory, "regraded.json"), "utf8"));
   expect(regraded).toMatchObject([{ execution: null, outcome: "unstarted", grade: null }]);
   expect(mocks.docker).not.toHaveBeenCalled();
-  expect(await readFile(join(directory, "regraded.md"), "utf8")).toContain("0 fresh scored");
+  expect(await readFile(join(directory, "regraded.md"), "utf8")).toMatch(
+    /0 fresh scored[^]*\nOperator identity check skipped/,
+  );
 });
 
 it("regrades saved string facts and passes them to the grader", async () => {

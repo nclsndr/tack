@@ -7,6 +7,13 @@ export const isWorldPath = (path: string): boolean => {
   return normalized === "/world" || normalized.startsWith("/world/");
 };
 
+/**
+ * The person every eval container stands for. The image's global Git configuration names them, so
+ * an agent's commit never needs an identity from its own context, and the Claude driver puts them
+ * in place of the signed-in account.
+ */
+export const evalPerson = { name: "Eval Agent", email: "eval@example.invalid" } as const;
+
 /** The task container a task starts on. */
 export type TaskMachine = {
   start: "provisioned" | "fresh";

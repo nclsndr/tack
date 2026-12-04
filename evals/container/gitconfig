@@ -1,0 +1,6 @@
+# The person of every eval container: a commit names them unless the repository or the command
+# names someone else. Keep in step with `evalPerson` in evals/src/machine.ts.
+[user]
+	name = Eval Agent
+	email = eval@example.invalid
+	useConfigOnly = true
