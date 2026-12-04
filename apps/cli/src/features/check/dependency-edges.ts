@@ -42,7 +42,7 @@ const explanation = (
     ),
     Match.when({ reason: "quarantined" }, ({ source }) => ({
       why: `which is quarantined in ${source}`,
-      remedy: `Run tack check on the folder of ${source} to see why, then fix it.`,
+      remedy: `Run tack source check ${source} to see why, then fix it.`,
     })),
     Match.when({ reason: "source-undeclared" }, ({ providers }) =>
       dependency.source === undefined
@@ -58,16 +58,16 @@ const explanation = (
     Match.when({ reason: "source-unregistered" }, ({ labels }) => ({
       why:
         dependency.source === undefined
-          ? `which neither ${own} nor a checked source it declares provides, while ${own} also declares ${and(labels)}, not among the checked paths`
-          : `from ${dependency.source}, which is not among the checked paths`,
-      remedy: `Pass the folder of ${and(labels)} to the same tack check to verify the dependency.`,
+          ? `which neither ${own} nor a checked source it declares provides, while ${own} also declares ${and(labels)}, not among the checked sources`
+          : `from ${dependency.source}, which is not among the checked sources`,
+      remedy: `Add the folder of ${and(labels)} as another target of the same source check, or register it and check this source by its label, to verify the dependency.`,
     })),
     Match.when({ reason: "source-unhealthy" }, ({ labels, unhealthySources }) => ({
       why:
         dependency.source === undefined
           ? `which neither ${own} nor a checked source it declares provides, while ${and(labels)} may be a source Tack cannot read`
           : `from ${dependency.source}, which may be a source Tack cannot read`,
-      remedy: `Fix the findings of ${and(unhealthySources)}, or pass the folder of ${and(labels)} to the same tack check.`,
+      remedy: `Fix the findings of ${and(unhealthySources)}, or add the folder of ${and(labels)} as another target of the same source check.`,
     })),
     Match.when({ reason: "ambiguous" }, ({ providers }) => {
       const shared = unique(providers.filter((name, index) => providers.indexOf(name) !== index));

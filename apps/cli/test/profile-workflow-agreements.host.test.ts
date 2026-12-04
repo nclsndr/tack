@@ -1,7 +1,7 @@
 import { enableAdapters } from "../src/features/reconciliation/agent.test-support.ts";
 import { disableAdapter } from "../src/features/removal/adapter-disablement.ts";
 import { ExecutionPlatformLive } from "../src/bootstrap/execution-platform.ts";
-import { checkPaths } from "../src/features/check/check-paths.ts";
+import { checkPaths } from "#test/support/check-paths.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";

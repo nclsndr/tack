@@ -92,13 +92,13 @@ const cases: ReadonlyArray<Case> = [
       path: "/ci.tgz",
       reason: "NotFound",
       operation: "stat",
-      next: [["tack", "profile", "export", "--help"]],
+      next: [["tack", "bundle", "export", "--help"]],
     }),
     classification: "domain",
     code: "profile-bundle-file-access-failed",
     message: "Bundle file /ci.tgz cannot be read: it does not exist.",
     details: { path: "/ci.tgz", reason: "NotFound", operation: "stat" },
-    next: [["tack", "profile", "export", "--help"]],
+    next: [["tack", "bundle", "export", "--help"]],
   },
   {
     error: new FixedProfileError({

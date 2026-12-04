@@ -24,7 +24,7 @@ export function loadLayoutEngine(): Promise<LayoutEngine> {
     const before = host.onmessage;
     const elk = new Elk();
     // Bun defines `self` without `document`, so the engine's in-process worker takes the process
-    // for a web worker and installs `onmessage`, which would keep `tack check` from exiting.
+    // for a web worker and installs `onmessage`, which would keep `tack source check` from exiting.
     if (host.onmessage !== before) host.onmessage = before ?? null;
     return { layout: (graph) => elk.layout(graph) };
   });

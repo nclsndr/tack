@@ -156,11 +156,11 @@ const planExport = Effect.fnUntraced(function* (options: StateOptions, reference
 });
 
 /**
- * The `profile export` plan payload: the artifact path, the manifest once one could be built, its
+ * The `bundle export` plan payload: the artifact path, the manifest once one could be built, its
  * exact files, and why the export refuses.
  */
 export const BundleExportPlanSchema = Schema.Struct({
-  kind: Schema.Literal("profile-export"),
+  kind: Schema.Literal("bundle-export"),
   reference: Schema.String,
   output: Schema.String,
   manifest: Schema.optionalKey(BundleManifestSchema),
@@ -169,7 +169,7 @@ export const BundleExportPlanSchema = Schema.Struct({
   refused: Schema.Boolean,
 });
 
-/** The `profile export` application payload: the bundle was written to `output`. */
+/** The `bundle export` application payload: the bundle was written to `output`. */
 export const BundleExportedSchema = Schema.Struct({
   exported: Schema.Literal(true),
   output: Schema.String,

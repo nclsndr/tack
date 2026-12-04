@@ -31,7 +31,7 @@ describe("commandPathOf", () => {
   it.each([
     ["adapter-enable", undefined, ["adapter", "enable"]],
     ["adapter-list", undefined, ["adapter"]],
-    ["profile-apply-bundle", ["profile", "apply-bundle"] as const, ["profile", "apply-bundle"]],
+    ["demo-check-all", ["demo", "check-all"] as const, ["demo", "check-all"]],
   ] as const)("spells %s as its command path", (tag, path, expected) => {
     expect(commandPathOf(tag, path)).toEqual(expected);
   });

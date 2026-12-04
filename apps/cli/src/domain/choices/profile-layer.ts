@@ -12,7 +12,7 @@ export const ResolvedProfileLayerSchema = Schema.Struct({
   ...ProfileLayerSchema.fields,
   /** The `SOURCE:PROFILE` that names it; absent when no unique label names its source. */
   reference: Schema.optionalKey(Schema.String),
-  /** The folder of the registered source that declares it, which `tack check` reads. */
+  /** The folder of the registered source that declares it, which `tack profile check` reads. */
   sourcePath: Schema.optionalKey(CanonicalPathSchema),
   resolution: Schema.Literals(["complete", "incomplete", "unavailable"]),
   members: Schema.Array(ResourceAddressSchema),

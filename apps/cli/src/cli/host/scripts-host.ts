@@ -10,12 +10,15 @@ import { scriptApiDeclarations } from "../../domain/execution/script-api-declara
 import { publishedPackageName } from "@tackup/definitions";
 import { sourceFileFailure } from "../../features/sources/source.ts";
 import { tackVersion } from "../../version.ts";
+import { emptyState } from "../../domain/state/state-schema.ts";
+import { resolveSourceFolder } from "../../features/sources/source-reference.ts";
 import {
   linkTargetsOf,
   resolveContainingRoot,
   selectTargets,
 } from "../../features/projects/project.ts";
 import {
+  makeCommandSnapshot,
   readInvocationSnapshot,
   resolveInvocationCatalog,
 } from "../../features/snapshot/command-snapshot.ts";
@@ -57,6 +60,17 @@ export const ScriptsHostLive = Layer.succeed(
       sourceFileFailure: (operation, path, error) => sourceFileFailure(operation, path)(error),
       requireState: (handle) => inRun(Effect.asVoid(readInvocationSnapshot(optionsOf(handle)))),
       stateDirectory: (handle) => inRun(resolveStateDirectory(optionsOf(handle))),
+      sourceFolder: (handle, target) =>
+        inRun(
+          resolveSourceFolder(
+            readInvocationSnapshot(optionsOf(handle)).pipe(
+              // No state yet registers nothing, so a one-word target falls back to its folder.
+              Effect.catchTag("StateNotInitializedError", () => makeCommandSnapshot(emptyState())),
+              Effect.flatMap((snapshot) => snapshot.sourceInspections),
+            ),
+            target,
+          ).pipe(Effect.map(({ folder }) => folder)),
+        ),
       projectRegistered: (handle, projectName) =>
         inRun(
           Effect.map(stateOf(handle), (state) =>

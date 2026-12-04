@@ -215,8 +215,9 @@ describe("source", () => {
     const lines = linesOf(output);
     expect(lines[0]).toBe("tack source · 3 sources · ! partial");
     expect(output).toContain("2 healthy · 1 unhealthy");
-    expect(lines.filter((line) => line.includes("✓ healthy")).length).toBe(2);
-    const broken = lines.find((line) => line.includes("✗ unhealthy"));
+    // Each row leads with its mark and label, then its folder on the same line.
+    expect(lines.filter((line) => line.startsWith("  ✓")).length).toBe(2);
+    const broken = lines.find((line) => line.startsWith("  ✗"));
     expect(broken).toContain(`${captured.root}/broken`);
     expect(output).toContain("declaration-missing");
     expect(output).toMatch(/id +[0-9a-f-]{36}/);
@@ -249,12 +250,53 @@ describe("source", () => {
     const lines = linesOf(output);
     expect(lines[0]).toBe("tack source · 2 sources · ! partial");
     expect(output).toContain("1 healthy · 1 broken");
-    expect(lines.find((line) => line.includes("✓ healthy"))).toContain(healthy.canonicalPath);
-    expect(lines.find((line) => line.includes("✗ broken"))).toContain(broken.canonicalPath);
+    expect(lines.find((line) => line.startsWith("  ✓"))).toContain(healthy.canonicalPath);
+    expect(lines.find((line) => line.startsWith("  ✗"))).toContain(broken.canonicalPath);
+    expect(output).toMatch(/status +broken/);
     expect(envelope.diagnostics).toMatchObject([
       { code: "source-loads-nothing", details: { sourceRegistrationId: broken.id } },
     ]);
-    expect(hintsIn(output)).toEqual([`tack check ${broken.canonicalPath}`, "tack catalog"]);
+    expect(hintsIn(output)).toEqual([`tack source check ${broken.canonicalPath}`, "tack catalog"]);
+    expectViewContract(envelope);
+  });
+
+  it("leads with a usable label, names any other origin below, and aligns labels only when they fit", () => {
+    const at = (canonicalPath: string, index: number) => ({
+      canonicalPath,
+      id: `00000000-0000-4000-8000-00000000000${index}`,
+    });
+    const envelope = createPublicEnvelope(
+      "source",
+      sourcesOutcome(outcomeBuildersOf(sourceList.payloads), [
+        { declarations: [], registration: at("/srv/tools", 1), status: "healthy", label: "tools" },
+        {
+          declarations: [],
+          registration: at("/srv/team-tools", 2),
+          status: "healthy",
+          label: "shared-team-tools",
+          labelOrigin: "derived",
+        },
+        {
+          declarations: [],
+          registration: at("/srv/copy/tools", 3),
+          status: "healthy",
+          label: "tools",
+          labelOrigin: "clashing",
+        },
+      ]),
+    );
+    const output = render(envelope, wide);
+    const lines = linesOf(output);
+    // A label the source does not declare is named below its row, with where it came from.
+    expect(lines).toContain("  ✓ tools              /srv/tools");
+    expect(lines).toContain("  ✓ shared-team-tools  /srv/team-tools");
+    expect(lines).toContain("  ✓                    /srv/copy/tools");
+    expect(output).toMatch(/label +tools \(none\)/);
+    expect(output).toMatch(/label +shared-team-tools \(derived\)/);
+    expect(output).toMatch(/label +tools \(clashing\)/);
+    // Too narrow for a column of labels, each path follows its label directly.
+    expect(linesOf(render(envelope, 40))).toContain("  ✓ shared-team-tools  /srv/team-tools");
+    expect(linesOf(render(envelope, 40))).toContain("  ✓ tools  /srv/tools");
     expectViewContract(envelope);
   });
 

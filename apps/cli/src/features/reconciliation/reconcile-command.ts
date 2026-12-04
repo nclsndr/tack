@@ -61,7 +61,7 @@ export type ReconcileCommandOptions = {
   readonly requiredCapability?: AgentCapability;
   readonly selector: Selector;
   /**
-   * A source label or registration ID: the plan covers only this source's links and the sources
+   * A source, by its label, registration ID or folder: the plan covers only this source's links and the sources
    * skills, and reports only the causes that concern it. Absent, every source is planned.
    */
   readonly source?: string;

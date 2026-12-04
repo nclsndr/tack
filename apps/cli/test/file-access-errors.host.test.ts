@@ -42,43 +42,36 @@ const importDeclaration = declare("personal-brain", "skills: [{ path: skills }]"
 const importFiles = { "skills/a/SKILL.md": skillText("a") };
 
 it.layer(LiveTestLayer)("a filesystem failure in a command", (test) => {
-  test.effect(
-    "profile inspect-bundle names the missing bundle, the reason and the next command",
-    () =>
-      Effect.gen(function* () {
-        const fs = yield* FileSystem.FileSystem;
-        const path = yield* Path.Path;
-        const root = yield* fs.realPath(yield* fs.makeTempDirectoryScoped());
-        const file = path.join(root, "typo.tgz");
+  test.effect("bundle inspect names the missing bundle, the reason and the next command", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* fs.realPath(yield* fs.makeTempDirectoryScoped());
+      const file = path.join(root, "typo.tgz");
 
-        const human = (yield* tack(["profile", "inspect-bundle", file])).stdout.replace(
-          /\s+/g,
-          " ",
-        );
-        expect(human).not.toContain("internal");
-        expect(human).toContain(
-          `Bundle file ${file} cannot be read: it does not exist. Check the path, or run \`tack profile export --help\``,
-        );
+      const human = (yield* tack(["bundle", "inspect", file])).stdout.replace(/\s+/g, " ");
+      expect(human).not.toContain("internal");
+      expect(human).toContain(
+        `Bundle file ${file} cannot be read: it does not exist. Check the path, or run \`tack bundle export --help\``,
+      );
 
-        const envelope = decodeEnvelope(
-          (yield* tack(["--json", "profile", "inspect-bundle", file])).stdout,
-        );
-        expect(envelope).toMatchObject({
-          classification: "domain",
-          diagnostics: [
-            {
-              code: "profile-bundle-file-access-failed",
-              severity: "error",
-              details: { path: file, reason: "NotFound", operation: "stat" },
-            },
-          ],
-          next: ["tack profile export --help"],
-        });
-        expect(exitCodeForEnvelope(envelope)).toBe(1);
-      }),
+      const envelope = decodeEnvelope((yield* tack(["--json", "bundle", "inspect", file])).stdout);
+      expect(envelope).toMatchObject({
+        classification: "domain",
+        diagnostics: [
+          {
+            code: "profile-bundle-file-access-failed",
+            severity: "error",
+            details: { path: file, reason: "NotFound", operation: "stat" },
+          },
+        ],
+        next: ["tack bundle export --help"],
+      });
+      expect(exitCodeForEnvelope(envelope)).toBe(1);
+    }),
   );
 
-  test.effect("profile apply-bundle refuses a missing bundle with its path and reason", () =>
+  test.effect("bundle apply refuses a missing bundle with its path and reason", () =>
     Effect.gen(function* () {
       const { path, root, options, request, run } = yield* profileFixture;
       const file = path.join(root, "typo.tgz");
@@ -97,7 +90,7 @@ it.layer(LiveTestLayer)("a filesystem failure in a command", (test) => {
     }),
   );
 
-  test.effect("profile export names the output it cannot write and the reason", () =>
+  test.effect("bundle export names the output it cannot write and the reason", () =>
     Effect.gen(function* () {
       const { path, root, options } = yield* profileFixture;
       const output = path.join(root, "missing", "ci.tgz");
@@ -120,7 +113,7 @@ it.layer(LiveTestLayer)("a filesystem failure in a command", (test) => {
       const file = path.join(source, "profiles", "copied.yaml");
       const save = runProfileSaveSelection(options, {
         input: { user: false, projectName: "ci" },
-        sourcePath: source,
+        source: source,
         name: "copied",
         edit: false,
         apply: true,

@@ -48,7 +48,7 @@ export type ProfileApplyRequest = ProfileTargetRequest & {
 };
 /**
  * The fields a fixed profile application plans, shared by `profile apply` and
- * `profile apply-bundle`: the target, the existing selection it replaces, the fixed members, why it
+ * `bundle apply`: the target, the existing selection it replaces, the fixed members, why it
  * refuses, and the delivery it would make.
  */
 export const profileApplyPlanFields = {

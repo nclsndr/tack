@@ -5,7 +5,7 @@ import { Effect, FileSystem, Path, PlatformError } from "effect";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { profileFixture } from "#test/support/profile-fixture.ts";
 import { StateStore } from "../src/services/state-store.ts";
-import { checkPaths } from "../src/features/check/check-paths.ts";
+import { checkPaths } from "#test/support/check-paths.ts";
 import { allExtensions } from "#test/support/views.ts";
 import { profileDefinitionsCheck } from "../src/features/doctor/profile-definitions.ts";
 import { readInvocationSnapshot } from "../src/features/snapshot/command-snapshot.ts";
@@ -33,7 +33,7 @@ const fixture = Effect.gen(function* () {
   };
 });
 
-/** `tack check` while docs is on: the paths, with the page rules docs contributes. */
+/** A check while docs is on: the paths, with the page rules docs contributes. */
 const checkWithDocs = (paths: ReadonlyArray<string>) =>
   checkPaths(paths, {
     documentationDetectors: allExtensions.flatMap(({ slots }) => slots.checkRules ?? []),
@@ -189,7 +189,9 @@ it.layer(LiveTestLayer)("unified read-only path checks", (test) => {
         expect(report.findings).toContainEqual(
           expect.objectContaining({ code: "icon-invalid", file, line: 1 }),
         );
-        expect(report.checks[0]?.details).toContain("Icons checked");
+        expect(report.checks.find((item) => item.path === file)?.details).toContain(
+          "Icons checked",
+        );
         expect(report.summary.errors).toBe(1);
       }),
   );
@@ -207,7 +209,7 @@ it.layer(LiveTestLayer)("unified read-only path checks", (test) => {
         ]);
         expect(report.summary.errors).toBe(2);
         expect(report.findings.map((finding) => finding.code)).toEqual(
-          expect.arrayContaining(["profile-bundle-limit", "check-path-unsupported"]),
+          expect.arrayContaining(["profile-bundle-limit", "check-not-a-source"]),
         );
         expect(report.checks.some((item) => item.kind === "source")).toBe(true);
       }),
@@ -246,7 +248,7 @@ it.layer(LiveTestLayer)("unified read-only path checks", (test) => {
       expect(failed.id).toBe("profile-definitions");
       expect(failed.outcome).toBe("failed");
       expect(failed.message).toContain("profile-member-missing");
-      expect(failed.next?.slice(0, 2)).toEqual(["tack", "check"]);
+      expect(failed.next).toEqual(["tack", "profile", "check", "tools"]);
     }),
   );
   test.effect(
@@ -331,7 +333,7 @@ it.layer(LiveTestLayer)("unified read-only path checks", (test) => {
         expect(report.findings.some((finding) => finding.code === "figure-issues")).toBe(false);
       }),
   );
-  test.effect("counts an unreadable docs root and continues checking an independent file", () =>
+  test.effect("counts an unreadable docs root and continues checking the rest of its source", () =>
     Effect.gen(function* () {
       const f = yield* fixture;
       const folder = f.path.join(f.source, "docs");
@@ -347,7 +349,7 @@ it.layer(LiveTestLayer)("unified read-only path checks", (test) => {
       const report = yield* checkWithDocs([folder, f.path.join(folder, "page.md")]).pipe(
         Effect.provideService(FileSystem.FileSystem, fs),
       );
-      expect(report.summary.checked).toBe(2);
+      expect(report.checks.map((item) => item.kind)).toEqual(["source", "profile", "docs"]);
       expect(report.findings).toContainEqual(
         expect.objectContaining({ code: "check-docs-read", file: folder }),
       );
@@ -390,12 +392,12 @@ it.layer(LiveTestLayer)("unified read-only path checks", (test) => {
           "version: 1\nname: ci\nmembers:\n  - missing\n  - review\n  - also-missing\n",
         );
         yield* f.write("duplicate/tack.yaml", "version: 1\nname: tools\n");
-        yield* f.fs.makeDirectory(f.path.join(f.root, "empty-docs"));
-        const report = yield* checkWithDocs([
-          f.source,
-          f.path.join(f.root, "duplicate"),
-          f.path.join(f.root, "empty-docs"),
-        ]);
+        yield* f.write(
+          "tools/tack.yaml",
+          "version: 1\nname: tools\nskills: [{path: skills}]\ndocs: [{name: guide, path: docs}, {name: empty, path: empty-docs}]\nprofiles: [{name: ci, path: ci.yaml}]\n",
+        );
+        yield* f.fs.makeDirectory(f.path.join(f.source, "empty-docs"));
+        const report = yield* checkWithDocs([f.source, f.path.join(f.root, "duplicate")]);
         expect(
           report.findings
             .filter((finding) => finding.code === "profile-member-missing")
@@ -404,10 +406,22 @@ it.layer(LiveTestLayer)("unified read-only path checks", (test) => {
         expect(report.findings.some((finding) => finding.code === "source-label-clash")).toBe(true);
         expect(report.checks).toContainEqual({
           kind: "docs",
-          path: f.path.join(f.root, "empty-docs"),
+          path: f.path.join(f.source, "empty-docs"),
           details: ["No Markdown documents found."],
         });
       }),
+  );
+
+  test.effect("checks a page once when a link in the docs folder leads to it again", () =>
+    Effect.gen(function* () {
+      const f = yield* fixture;
+      const page = f.path.join(f.source, "docs/page.md");
+      yield* f.fs.symlink(page, f.path.join(f.source, "docs/alias.md"));
+      const report = yield* checkWithDocs([f.source]);
+      expect(report.checks.filter((item) => item.kind === "docs").map((item) => item.path)).toEqual(
+        [page],
+      );
+    }),
   );
 
   test.effect(

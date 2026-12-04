@@ -91,6 +91,14 @@ const mapLines = (style: Style, available: ReadonlySet<string>): ReadonlyArray<s
         ],
       ],
       [
+        "Source",
+        [
+          cell(
+            "a source is named by its folder path, its registration ID or its label; label:name names what it holds, such as tools:ci. A word spelled like a path is a path.",
+          ),
+        ],
+      ],
+      [
         "Output",
         [
           cell(

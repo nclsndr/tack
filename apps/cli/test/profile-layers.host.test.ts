@@ -142,7 +142,7 @@ it.layer(LiveTestLayer)("profile layers", (test) => {
         expect.objectContaining({
           code: "profile-layer-unresolved",
           severity: "warning",
-          message: expect.stringContaining(`tack check ${f.source}`),
+          message: expect.stringContaining(`tack profile check tools:ci`),
         }),
       );
       expect(JSON.stringify((yield* f.json("doctor")).result)).toContain(
@@ -621,7 +621,7 @@ it.layer(LiveTestLayer)("profile layers", (test) => {
       const said = (yield* docsText).replace(/\s+/g, " ");
       expect(said).toContain("profile-layer-unresolved");
       expect(said).toContain("The profile tools:ci cannot be read:");
-      expect(said).toContain("tack check");
+      expect(said).toContain("tack profile check tools:ci");
       yield* f.write("source/ci.yaml", profile);
       expect(codes(yield* docsOnly)).toEqual([]);
       expect(yield* docsText).not.toContain("Warnings");
@@ -640,7 +640,7 @@ it.layer(LiveTestLayer)("profile layers", (test) => {
         setup: {
           code: "no-docs-attached",
           message: expect.stringContaining("its enabled profile tools:ci does not fully resolve"),
-          next: `tack check ${f.source}`,
+          next: `tack profile check tools:ci`,
         },
       });
       expect(yield* f.tack("docs", "--project", "ci")).not.toContain("docs attach");
@@ -687,7 +687,7 @@ it.layer(LiveTestLayer)("profile layers", (test) => {
       yield* declare(twin);
       expect(yield* layer).toBeDefined();
       const doctor = yield* f.json("doctor");
-      expect(JSON.stringify(doctor)).toContain(`"tack","check","${f.source}"`);
+      expect(JSON.stringify(doctor)).toContain(`"tack","profile","check","tools:ci"`);
     }),
   );
 
@@ -804,7 +804,7 @@ it.layer(LiveTestLayer)("profile layers", (test) => {
       expect(
         sync.diagnostics.find(({ code }) => code === "profile-layer-unresolved")?.message,
       ).toBe(
-        `${said} Check it with \`tack check ${f.source}\`, or turn the profile off with \`tack profile disable tools:ci --project ci\`. It brings nothing meanwhile, and sync removes the links only it brought.`,
+        `${said} Check it with \`tack profile check tools:ci\`, or turn the profile off with \`tack profile disable tools:ci --project ci\`. It brings nothing meanwhile, and sync removes the links only it brought.`,
       );
       const text = (yield* f.tack("sync", "--project", "ci")).replace(/\s+/g, " ");
       expect(text).toContain("turn the profile off with");
@@ -827,7 +827,7 @@ it.layer(LiveTestLayer)("profile layers", (test) => {
       expect(
         status.diagnostics.find(({ code }) => code === "profile-layer-unresolved")?.message,
       ).toBe(
-        `The profile ci cannot be read: its source at ${f.source} is not healthy. Restore or repair the source. Check it with \`tack check ${f.source}\`, or turn the profile off with \`tack profile disable ${f.sourceId}:ci --user\`. It brings nothing meanwhile, and sync removes the links only it brought, except docs mounts of that source.`,
+        `The profile ci cannot be read: its source at ${f.source} is not healthy. Restore or repair the source. Check it with \`tack source check ${f.source}\`, or turn the profile off with \`tack profile disable ${f.sourceId}:ci --user\`. It brings nothing meanwhile, and sync removes the links only it brought, except docs mounts of that source.`,
       );
     }),
   );
@@ -841,7 +841,7 @@ it.layer(LiveTestLayer)("profile layers", (test) => {
         code: "profile-member-missing",
         message: expect.stringContaining("Repair gone in its owning source"),
       });
-      expect(refused.next).toEqual([`tack check ${f.source}`]);
+      expect(refused.next).toEqual([`tack profile check tools:ci`]);
     }),
   );
 

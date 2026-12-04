@@ -33,7 +33,7 @@ const planningFlags = {
   noAdapters: booleanFlag("no-adapters", "Plan without any adapter; cannot combine with --adapter"),
   source: optionalStringFlag(
     "source",
-    "Plan only the links of this source label or registration ID",
+    "Plan only the links of this source: its label, registration ID or folder",
   ),
   projectName: projectFlag,
   user: userFlag,

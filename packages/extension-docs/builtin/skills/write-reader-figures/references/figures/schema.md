@@ -29,7 +29,7 @@ What the reader draws:
 - An access lens stamps each table with R, W or RW and hatches the tables the role may not touch. A focus lens keeps its tables inked and fades the rest.
 - The ground is dot-grid paper by default.
 
-Budget, checked by `tack check`:
+Budget, checked by `tack source check`:
 
 - At most 12 tables: split a larger schema by group. At most 12 steps in a replay.
 - Every `ref` and link end names a declared table or column; every table has a column; no table is declared twice; SQL tables and entity cards are not mixed.

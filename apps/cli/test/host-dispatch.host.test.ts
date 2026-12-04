@@ -126,7 +126,7 @@ it.layer(LiveTestLayer)("CLI host dispatch", (hostIt) => {
           sources: [{ label: "personal-brain", maintainers: ["platform team", "ada"] }],
           resources: [{ address: { kind: "skill", name: "review" } }],
         });
-        expect(sourceHuman).toContain("personal-brain (declared)");
+        expect(sourceHuman).toMatch(/✓ personal-brain +\//);
         expect(sourceHuman).toContain("platform team, ada");
         expect(catalogHuman).toContain("review  personal-brain");
         expect(catalogHuman.match(/maintainers/g)).toHaveLength(1);

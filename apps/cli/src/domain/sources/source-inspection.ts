@@ -80,3 +80,16 @@ export type DeclaredSourceInspection = {
 
 /** A heads-up about a healthy source. */
 export type SourceWarning = typeof SourceWarningSchema.Type;
+
+/**
+ * The shortest exact target that names a registered source in a command line: its label, or the
+ * path of its folder when it has no usable label, as for a clash or a source Tack cannot read.
+ */
+export const sourceTargetOf = (source: {
+  readonly label?: string;
+  readonly labelOrigin?: "declared" | "derived" | "none" | "clashing";
+  readonly registration: { readonly canonicalPath: string };
+}) =>
+  source.label === undefined || source.labelOrigin === "clashing"
+    ? source.registration.canonicalPath
+    : source.label;

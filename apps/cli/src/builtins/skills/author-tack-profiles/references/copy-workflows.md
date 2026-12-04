@@ -15,8 +15,8 @@ For an existing profile, choose its declared entry at the source/name step. This
 Agents can preview the same copy without an interactive terminal:
 
 ```sh
-tack profile save /path/to/source ci-review --project demo
-tack profile save /path/to/source ci-review --project demo --apply
+tack profile save tools ci-review --project demo
+tack profile save tools ci-review --project demo --apply
 ```
 
 `--input user+project` is the default. `--project` may be omitted inside the intended registered repository. Use `--input project --project demo` to narrow the copy. Use `--edit` for an explicit existing-profile update after reviewing the diff. The command copies the complete chosen input; use `tack explore` to adjust individual members before source/name choice.
@@ -28,7 +28,7 @@ Later daily picks and new source defaults do not rewrite the saved file. An edit
 Choose user-only for a general toolbox:
 
 ```sh
-tack profile save /path/to/source toolbox --input user
+tack profile save tools toolbox --input user
 ```
 
 A repository-bound agent can keep user + one deployment project, then explicitly remove user resources in `tack explore`. Review external source linkage and runtime requirements. Every external member keeps its source qualifier even when globally unique. Missing or clashing portable source names require a distinct `name` in their declarations; UUIDs are never substituted.

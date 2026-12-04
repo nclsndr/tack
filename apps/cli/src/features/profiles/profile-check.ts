@@ -9,19 +9,24 @@ import { emptyState } from "../../domain/state/state-schema.ts";
 import { type StateOptions } from "../../services/state-store.ts";
 import { resolveSourceLabels, Source } from "../sources/source.ts";
 import { resolveCatalog } from "../sources/catalog.ts";
+import { resolveSourceFolder } from "../sources/source-reference.ts";
 import { readProfileFile } from "../sources/profile-files.ts";
 import { profileDeclarations, profileStructureFinding } from "../sources/profile-declarations.ts";
 
-/** Reads recipient registrations, adding the authored source without registering it. */
+/**
+ * Reads recipient registrations, adding the authored source without registering it. The source is
+ * a target: the path of its folder, its registration ID or its label.
+ */
 export const profileContext = Effect.fnUntraced(function* (
   options: StateOptions,
-  sourcePath: string,
+  sourceTarget: string,
 ) {
-  const source = yield* (yield* Source).validate(sourcePath);
   const snapshot = yield* readInvocationSnapshot(options).pipe(
     Effect.catchTag("StateNotInitializedError", () => makeCommandSnapshot(emptyState())),
   );
   const registered = yield* snapshot.sourceInspections;
+  const { folder } = yield* resolveSourceFolder(Effect.succeed(registered), sourceTarget);
+  const source = yield* (yield* Source).validate(folder);
   const owner = registered.find(
     (entry) => entry.registration.canonicalPath === source.canonicalPath,
   );

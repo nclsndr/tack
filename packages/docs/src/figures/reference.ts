@@ -746,7 +746,7 @@ const componentPage = (contract: Contract): ReferencePage => ({
     "",
     ...contract.draws.map((line) => `- ${line}`),
     "",
-    "Budget, checked by `tack check`:",
+    "Budget, checked by `tack source check`:",
     "",
     ...contract.budget.map((line) => `- ${line}`),
     "",

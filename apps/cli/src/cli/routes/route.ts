@@ -49,9 +49,11 @@ export type Route<I extends Invocation> = {
     stateOptions: StateOptions,
   ) => Effect.Effect<PublicOutcome | ForegroundSession, HostFailure, RouteServices>;
 } & (
-  | { readonly stateless: true }
+  | { readonly stateless: true; readonly statelessFor?: never }
   | {
       readonly stateless?: never;
+      /** Whether this invocation never reads state, such as a check whose targets are all paths. */
+      readonly statelessFor?: (invocation: I) => boolean;
       /**
        * Whether the operator home is needed beyond locating default state, because the user
        * target may be selected. The host reads HOME when this holds or when no state directory
@@ -148,10 +150,14 @@ const routeOf = <S extends AnySpec>({
         outcome: outcomeBuildersOf<S["payloads"]>(spec.payloads),
       }),
   };
-  return implementation.stateless === true
+  const { stateless } = implementation;
+  return stateless === true
     ? { ...shared, stateless: true }
     : {
         ...shared,
+        ...(stateless === undefined
+          ? {}
+          : { statelessFor: (invocation: Invocation) => stateless(inputOf<S>(invocation)) }),
         needsHome: (invocation) => "writes" in spec && addressesUser(spec, invocation),
       };
 };

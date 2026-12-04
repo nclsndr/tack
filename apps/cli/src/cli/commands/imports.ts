@@ -38,7 +38,7 @@ export const importAdd = defineCommand({
     location: Argument.String("location").pipe(Argument.withDescription(locationHelpText())),
     into: optionalStringFlag(
       "into",
-      "The registered source that receives the skills, SOURCE or SOURCE:FOLDER; required with --apply",
+      "The registered source that receives the skills, SOURCE or SOURCE:FOLDER, the source by its label, registration ID or folder; required with --apply",
     ),
     // `Flag.optional` keeps the repeatable flag documented as optional.
     skills: Flag.optional(Flag.String("skill").pipe(Flag.atLeast(0))).pipe(

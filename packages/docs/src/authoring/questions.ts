@@ -15,7 +15,7 @@ type QuestionOption = {
 
 /**
  * One question a page asks its reader with `<Question>`: the reader renders it as answer
- * controls, `tack check` checks it, and an answer names it by `id`.
+ * controls, `tack source check` checks it, and an answer names it by `id`.
  */
 export type PageQuestion = {
   readonly id: string;

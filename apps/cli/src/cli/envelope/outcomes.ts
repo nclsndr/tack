@@ -363,7 +363,7 @@ export const syncOutcome = (
   );
 
 /**
- * Presents a fixed profile application of `profile apply` or `profile apply-bundle`. It is a domain
+ * Presents a fixed profile application of `profile apply` or `bundle apply`. It is a domain
  * outcome when it refused before mutation. It is partial when its delivery is incomplete, its sync
  * plan meets a conflict, a blocked member or an incomplete docs mount, or applying left an agent
  * link or docs action unapplied.
@@ -438,7 +438,7 @@ export const sourcesOutcome = (
                 {
                   code: "source-loads-nothing",
                   details: { sourceRegistrationId: source.registration.id },
-                  message: `${source.registration.canonicalPath} loads nothing: every declaration has a problem and finds no resource. tack check on the source shows what to fix.`,
+                  message: `${source.registration.canonicalPath} loads nothing: every declaration has a problem and finds no resource. tack source check on the source shows what to fix.`,
                 },
               ]
             : [],

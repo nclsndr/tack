@@ -65,7 +65,7 @@ it.layer(LiveTestLayer)("extensions", (extensionIt) => {
                 commands: [
                   "script run",
                   "script show",
-                  "types",
+                  "script types",
                   "script history",
                   "script history show",
                   "script history clear",

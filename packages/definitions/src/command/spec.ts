@@ -22,8 +22,8 @@ export type PayloadSchemas = {
 export type ValueSource =
   | "free"
   | "projects"
-  | "sources"
-  | "registrations"
+  /** A source by the target grammar: a folder while the word is spelled as a path, else a source. */
+  | "source-targets"
   /** References to the resources a pick can name. */
   | "selectable"
   /** References to the resources of the kinds the command's owner handles. */
@@ -112,7 +112,7 @@ export type CommandSpec<
   /** Spells the command path: `adapter-enable` is `tack adapter enable`, `adapter-list` is `tack adapter`. */
   readonly tag: Tag;
   readonly owner: Owner;
-  /** Only where the tag's words cannot spell the path, as `profile apply-bundle`. */
+  /** Only where the tag's words cannot spell the path, such as a command word that holds a hyphen. */
   readonly path?: readonly [string, ...Array<string>];
   readonly grammar: G;
   /** The group whose shared flags the command also receives; its path starts with the group's name. */

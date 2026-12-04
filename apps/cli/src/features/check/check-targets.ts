@@ -1,0 +1,125 @@
+import { everyTargetIsPath, parseSourceTarget } from "@tackup/definitions";
+import { Effect, Path } from "effect";
+import type { CheckFinding } from "../../domain/check/check-schema.ts";
+import type { DeclaredSourceInspection } from "../../domain/sources/source-inspection.ts";
+import type { SourceRegistration } from "../../domain/sources/source-schema.ts";
+import { emptyState } from "../../domain/state/state-schema.ts";
+import type { StateOptions } from "../../services/state-store.ts";
+import { makeCommandSnapshot, readInvocationSnapshot } from "../snapshot/command-snapshot.ts";
+import { declarationFileName } from "../sources/declaration-file.ts";
+import { profileDeclarations } from "../sources/profile-declarations.ts";
+import {
+  resolveSourceFolder,
+  resolveSourceReference,
+  type SourceReferenceError,
+} from "../sources/source-reference.ts";
+import { type CheckInput, profileCheckInput, sourceCheckInput } from "./path-discovery.ts";
+
+/** A one-word target that named no registration, checked as the folder of that name instead. */
+export type CheckFallback = { readonly target: string; readonly folder: string };
+
+/** What a check's targets name: its inputs, the registrations read for them, and the fallbacks. */
+type CheckTargets = {
+  readonly inputs: ReadonlyArray<CheckInput>;
+  /** The registered sources, read only when a target is a registration ID or a label. */
+  readonly registrations: ReadonlyArray<SourceRegistration>;
+  readonly fallbacks: ReadonlyArray<CheckFallback>;
+};
+
+/** A target that names nothing the check reads, with the one finding that says why. */
+const refused = Effect.fnUntraced(function* (
+  spelling: string,
+  code: string,
+  message: string,
+): Effect.fn.Return<CheckInput, never, Path.Path> {
+  const file = (yield* Path.Path).resolve(spelling);
+  const finding: CheckFinding = { code, severity: "error", file, line: 1, message };
+  return { kind: "path", path: file, findings: [finding] };
+});
+
+const fromReferenceError = (spelling: string) => (error: SourceReferenceError) =>
+  refused(spelling, error.code, error.message);
+
+/** The profile `label:name` names, among those its registered source declares. */
+const namedProfile = Effect.fnUntraced(function* (
+  inspections: ReadonlyArray<DeclaredSourceInspection>,
+  label: string,
+  name: string,
+) {
+  const path = yield* Path.Path;
+  const owner = yield* resolveSourceReference(inspections, label);
+  const folder = owner.registration.canonicalPath;
+  if (owner.status !== "healthy")
+    return yield* refused(
+      path.join(folder, declarationFileName),
+      "check-profile-source",
+      `Source ${label} is not healthy, so profile ${name} cannot be read: ${owner.issue.message}`,
+    );
+  const declared = profileDeclarations(folder, owner.declaration).declarations.find(
+    (candidate) => candidate.name === name,
+  );
+  if (declared === undefined)
+    return yield* refused(
+      path.join(folder, declarationFileName),
+      "profile-not-found",
+      `Source ${label} declares no profile ${name}. tack profile lists the declared profiles.`,
+    );
+  return {
+    kind: "profile",
+    path: path.join(folder, declared.path),
+    owner: folder,
+    findings: [],
+  } satisfies CheckInput;
+});
+
+/**
+ * Resolves the targets of `source check` or `profile check` by the target grammar. A path reads no
+ * state. A registration ID or a label reads the registrations, read-only; a state that does not
+ * exist yet registers nothing. A one-word target that names no registration falls back to the
+ * folder `./word`, and the result says so.
+ */
+export const resolveCheckTargets = Effect.fnUntraced(function* (
+  verb: "source" | "profile",
+  spellings: ReadonlyArray<string>,
+  stateOptions: StateOptions,
+) {
+  const snapshot =
+    everyTargetIsPath(spellings) === true
+      ? undefined
+      : yield* readInvocationSnapshot(stateOptions).pipe(
+          Effect.catchTag("StateNotInitializedError", () => makeCommandSnapshot(emptyState())),
+        );
+  const inspections = snapshot === undefined ? [] : yield* snapshot.sourceInspections;
+  const fallbacks: CheckFallback[] = [];
+  const read = verb === "source" ? sourceCheckInput : profileCheckInput;
+  const inputs = yield* Effect.forEach(spellings, (spelling) =>
+    Effect.gen(function* () {
+      const target = parseSourceTarget(spelling);
+      if (target._tag === "reference" && target.name !== undefined)
+        return verb === "profile"
+          ? yield* namedProfile(inspections, target.label, target.name).pipe(
+              Effect.catchTag("SourceReferenceError", fromReferenceError(spelling)),
+            )
+          : yield* refused(
+              spelling,
+              "check-target-not-a-source",
+              `${spelling} names what a source holds. source check takes a source: its label, its registration ID or its folder; tack profile check ${spelling} checks a profile.`,
+            );
+      const resolved = yield* resolveSourceFolder(Effect.succeed(inspections), spelling).pipe(
+        Effect.map((found) => ({ found })),
+        Effect.catchTag("SourceReferenceError", (error) =>
+          fromReferenceError(spelling)(error).pipe(Effect.map((input) => ({ input }))),
+        ),
+      );
+      if ("input" in resolved) return resolved.input;
+      if (resolved.found.fellBackTo !== undefined)
+        fallbacks.push({ target: spelling, folder: resolved.found.fellBackTo });
+      return yield* read(resolved.found.folder);
+    }),
+  );
+  return {
+    inputs,
+    registrations: snapshot === undefined ? [] : snapshot.state.data.sources,
+    fallbacks,
+  } satisfies CheckTargets;
+});

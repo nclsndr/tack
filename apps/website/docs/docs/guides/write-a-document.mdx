@@ -27,15 +27,26 @@ export const configureOutput = [
 ].join("\n");
 
 export const checkOutput = [
-  "tack check · ✓ success",
+  "tack source check · ✓ success",
   "",
-  "Checks 1 · errors 0 · warnings 0",
+  "Checks 3 · errors 0 · warnings 0",
+  "",
+  "source ~/agent-setup",
+  "  skill: 2",
+  "  command: 1",
+  "  context: 0",
+  "  script: 0",
+  "  docs: 1",
   "",
   "docs ~/agent-setup/handbook/on-call.md",
   "  Figures (0)",
   "  Icons (0)",
   "  Author components (0)",
   "",
+  "docs ~/agent-setup/handbook/release-process.md",
+  "  Figures (0)",
+  "  Icons (0)",
+  "  Author components (0)",
 ].join("\n");
 
 export const searchOutput = [
@@ -105,10 +116,11 @@ creates no document itself and never touches their Git history.
 
 ## 3. Check it
 
-`tack check` reads a document's figures, icons and components without a browser, and reports each
-problem by line. Pass the file, or the whole source:
+`tack source check` reads each document's figures, icons and components without a browser, and
+reports each problem by line. A document is checked with its source: pass the file and Tack checks
+the whole source that holds it, or name the source by its label, `tack source check agent-setup`:
 
-<Terminal commands={["tack check ~/agent-setup/handbook/on-call.md"]} output={checkOutput} />
+<Terminal commands={["tack source check ~/agent-setup/handbook/on-call.md"]} output={checkOutput} />
 
 ## 4. Find it
 
@@ -124,7 +136,7 @@ source is shared: every project that attaches `handbook` gets it with the next `
 ## Next
 
 - The `write-reader-figures` skill, linked while docs is on, teaches your agent to add architecture maps, file trees,
-  walkthroughs and charts that `tack check` validates.
+  walkthroughs and charts that `tack source check` validates.
 - An `.mdx` page can ask its reader for decisions with `<Question>`, with the context each one needs
   and its `<Option>`s: see [Components](../reference/docs#components). The reader answers and
   comments in `tack docs serve`, and your agent

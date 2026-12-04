@@ -3,7 +3,7 @@ import { writeUnder, seedSource, bareSkillText } from "#test/support/source-tree
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
-import { checkPaths } from "../src/features/check/check-paths.ts";
+import { checkPaths } from "#test/support/check-paths.ts";
 import { checkSource } from "../src/features/sources/source-check.ts";
 import { initializeState, readState } from "../src/services/state-store.ts";
 import { registerSource } from "../src/features/sources/source.ts";

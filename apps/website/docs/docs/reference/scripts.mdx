@@ -1,6 +1,6 @@
 ---
 title: Scripts
-description: How tack script run picks its target, passes arguments and secrets, reports outcomes and keeps a run history, and what tack types and tack script show do.
+description: How tack script run picks its target, passes arguments and secrets, reports outcomes and keeps a run history, and what tack script types and tack script show do.
 ---
 
 # Scripts
@@ -10,9 +10,10 @@ default-exports a `defineScript` definition imported from `@tackup/cli`, which t
 provides: a source never installs it. A source needs a root `package.json` only for the packages its
 scripts import; Tack checks they are installed and never installs them. Listing scripts never
 imports them. [Run a script](../guides/run-a-script) is the step-by-step version, and the
-`author-tack-scripts` skill, linked while scripts is on, holds the script API for authors. Scripts is
-an [extension](./setup#extensions): run `tack extension enable scripts` once per machine. While it is
-off, `tack script` and `tack types` are left out of help and fail with `extension-disabled`.
+`author-tack-scripts` skill, linked while scripts is on, holds the script API for authors. Scripts
+is an [extension](./setup#extensions): run `tack extension enable scripts` once per machine. While
+it is off, the `tack script` commands, `tack script types` included, are left out of help and fail
+with `extension-disabled`.
 
 ```sh
 tack catalog --kind script
@@ -29,7 +30,9 @@ undeclared scripts cannot run.
 
 ## Editor types and inspection
 
-`tack types [PATH] --apply` writes `tack-env.d.ts` into a source folder, the current one by default:
+`tack script types [SOURCE] --apply` writes `tack-env.d.ts` into a source folder, the current one by
+default; name another source by its folder, its registration ID or its label, as
+[Name a source](./tack-yaml#name-a-source) says. The file holds
 the script API's types as an ambient `@tackup/cli` module, from the running Tack. It also writes a
 `tsconfig.json` when the folder has none, and otherwise warns with `types-stub-out-of-scope` when the
 existing one does not include the file. Without `--apply` it previews. A folder without `tack.yaml`

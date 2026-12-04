@@ -2,12 +2,6 @@ import { defineCommand, defineGroup, type HelpRow, previewApply } from "@tackup/
 import { Effect, Option } from "effect";
 import { Argument, Flag } from "effect/cli";
 import { PortableNameSchema } from "../../domain/identity/identity-schema.ts";
-import { BundleApplyPlanSchema } from "../../features/profiles/bundle-apply.ts";
-import {
-  BundleExportedSchema,
-  BundleExportPlanSchema,
-} from "../../features/profiles/bundle-export.ts";
-import { BundleInspectionPayloadSchema } from "../../features/profiles/bundle-read.ts";
 import {
   ProfileApplyPlanSchema,
   ProfileDeliveryApplicationSchema,
@@ -18,8 +12,8 @@ import { ProfileSavedSchema, ProfileSavePlanSchema } from "../../features/profil
 import { booleanFlag, optionalFlag, optionalStringFlag } from "./flag-utils.ts";
 import { namespaceFrom, projectFlag, userFlag } from "./target-selector.ts";
 
-/** The `profile` group: turning profiles on and off, authoring, copying and applying them. */
-const profileGroup = defineGroup({ name: "profile", owner: "core", shared: {} });
+/** The `profile` group: turning profiles on and off, authoring, checking and applying them. */
+export const profileGroup = defineGroup({ name: "profile", owner: "core", shared: {} });
 
 /** `tack profile`: the declared profiles, by the SOURCE:PROFILE reference that enable and apply take. */
 export const profileList = defineCommand({
@@ -35,7 +29,7 @@ export const profileList = defineCommand({
       summary: "bare, list the declared profiles by the SOURCE:PROFILE that enable and apply take",
     },
     description:
-      "Turn declared profiles on and off, and author, copy, inspect and apply them; bare `profile` lists the profiles registered sources declare, with the SOURCE:PROFILE reference that enable and apply take, and where each is on. Use tack check for validation",
+      "Turn declared profiles on and off, and author, check, save and apply them; bare `profile` lists the profiles registered sources declare, with the SOURCE:PROFILE reference that enable, check and apply take, and where each is on. tack bundle exports one to a content bundle",
     examples: [{ command: "tack profile" }],
   },
 });
@@ -114,7 +108,7 @@ export const profileDisable = defineCommand({
 });
 
 /** The flags of a command that applies a fixed inventory at one complete explicit target. */
-const explicitTargetFlags = {
+export const explicitTargetFlags = {
   projectName: projectFlag,
   user: userFlag,
   targetRoots: Flag.String("target-root").pipe(
@@ -135,17 +129,17 @@ const explicitTargetFlags = {
 
 const profileArgument = Argument.String("profile");
 
-/** The row `profile save` and `profile export` share. */
-const copyRow: HelpRow = {
+/** The row `profile save` and `bundle export` share. */
+export const copyRow: HelpRow = {
   group: "select-and-deliver",
-  usage: "profile save|export",
+  usage: "profile save | bundle export",
   summary: "copy daily membership to a profile, or a profile to a bundle; --apply confirms",
 };
 
-/** The row `profile apply` and `profile apply-bundle` share. */
-const applyRow: HelpRow = {
+/** The row `profile apply` and `bundle apply` share. */
+export const applyRow: HelpRow = {
   group: "select-and-deliver",
-  usage: "profile apply|apply-bundle",
+  usage: "profile apply | bundle apply",
   summary: "preview fixed inventory at a complete target; --apply writes, --force replaces intent",
 };
 
@@ -184,7 +178,11 @@ export const profileSave = defineCommand({
   owner: "core",
   group: profileGroup,
   grammar: {
-    sourcePath: Argument.String("source-path"),
+    source: Argument.String("source").pipe(
+      Argument.withDescription(
+        "The source that holds the profile: its folder path, registration ID or label",
+      ),
+    ),
     name: Argument.String("profile-name").pipe(Argument.withSchema(PortableNameSchema)),
     input: optionalFlag(
       Flag.Literals("input", ["user+project", "user", "project"]),
@@ -203,7 +201,7 @@ export const profileSave = defineCommand({
       input: input ?? "user+project",
       ...(projectName === undefined ? {} : { projectName }),
     }),
-  operands: { "source-path": "directories", "profile-name": "free" },
+  operands: { source: "source-targets", "profile-name": "free" },
   writes: "files",
   payloads: { plan: ProfileSavePlanSchema, applied: ProfileSavedSchema },
   help: {
@@ -211,79 +209,8 @@ export const profileSave = defineCommand({
     description:
       "Copy effective daily membership into a source profile. Defaults to user + one named/containing project; preview file/declaration changes. --apply saves only the profile. Use tack explore to adjust membership before source/name choice.",
     examples: [
-      { command: "tack profile save /path/to/source ci --project demo" },
-      { command: "tack profile save /path/to/source toolbox --input user --apply" },
-    ],
-  },
-});
-
-/** `tack profile export`: preview a profile's content bundle, and write it with `--apply`. */
-export const profileExport = defineCommand({
-  tag: "profile-export",
-  owner: "core",
-  group: profileGroup,
-  grammar: { reference: profileArgument, output: Argument.String("output"), ...previewApply },
-  operands: { profile: "free", output: "paths" },
-  writes: "files",
-  payloads: { plan: BundleExportPlanSchema, applied: BundleExportedSchema },
-  help: {
-    row: copyRow,
-    description:
-      "Preview exact direct/required content, support, prerequisites and sensitive-path findings. --apply writes a new tar.gz artifact. No code, hook or installer runs.",
-    examples: [{ command: "tack profile export tools:ci /artifacts/ci.tar.gz" }],
-  },
-});
-
-/** `tack profile inspect-bundle`: read a content bundle offline. */
-export const profileInspectBundle = defineCommand({
-  tag: "profile-inspect-bundle",
-  owner: "core",
-  group: profileGroup,
-  path: ["profile", "inspect-bundle"],
-  grammar: { file: Argument.String("file") },
-  operands: { file: "paths" },
-  writes: "nothing",
-  payloads: { result: BundleInspectionPayloadSchema },
-  help: {
-    row: {
-      group: "inspect",
-      usage: "profile inspect-bundle <file>",
-      summary: "read the content bundle inventory; use tack check to validate",
-    },
-    description:
-      "Read a content bundle's manifest, files, inventory and setup requirements offline. Run tack check FILE for complete validation. No state, original source, fetch or execution.",
-    examples: [{ command: "tack profile inspect-bundle /artifacts/ci.tar.gz" }],
-  },
-});
-
-/** `tack profile apply-bundle`: preview a verified bundle's content at one dedicated target. */
-export const profileApplyBundle = defineCommand({
-  tag: "profile-apply-bundle",
-  owner: "core",
-  group: profileGroup,
-  path: ["profile", "apply-bundle"],
-  grammar: { file: Argument.String("file"), ...explicitTargetFlags },
-  decode: ({ projectName, user, targetHome, ...request }) =>
-    namespaceFrom({ projectName, user }, true).pipe(
-      Effect.map((namespace) => ({
-        ...request,
-        ...(targetHome === undefined ? {} : { targetHome }),
-        namespace,
-      })),
-    ),
-  operands: { file: "paths" },
-  writes: "files",
-  userTarget: "selected",
-  payloads: { plan: BundleApplyPlanSchema, applied: ProfileDeliveryApplicationSchema },
-  help: {
-    row: applyRow,
-    description:
-      "Preview verified content at one complete dedicated target. --apply retains payloads, registers fresh bundle-provided sources and applies fixed inventory; originals remain independent. --force replaces existing intent only.",
-    examples: [
-      {
-        command:
-          "tack profile apply-bundle /artifacts/ci.tar.gz --project ci --target-root /work/repo",
-      },
+      { command: "tack profile save tools ci --project demo" },
+      { command: "tack profile save ./agent-setup toolbox --input user --apply" },
     ],
   },
 });

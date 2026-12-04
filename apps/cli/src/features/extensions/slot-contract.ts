@@ -26,5 +26,5 @@ export type ExtensionSlots<Id extends ExtensionId = ExtensionId> = ExtensionSlot
   SlotServices
 >;
 
-/** A rule `tack check` runs on each Markdown page it finds, as an extension contributes it. */
+/** A rule `tack source check` runs on each Markdown page it finds, as an extension contributes it. */
 export type PageRule = PageRuleWith<SlotServices>;

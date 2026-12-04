@@ -13,7 +13,7 @@
     "executable": false,
     "flags": [
       {
-        "description": "Print the version 1 JSON envelope; only status, sync, doctor, upgrade and version have a stable payload",
+        "description": "Print the version 1 JSON envelope; few commands, such as status, sync and doctor, have a stable payload",
         "name": "json",
         "required": false,
         "type": "boolean"
@@ -44,14 +44,74 @@
         "name": "guide"
       },
       {
-        "description": "Detect and check each path, or the current folder when none is given, without state, registration, network or executing authored code. Sources include resources, dependency edges, profile definitions and docs figures. Pass companion source folders together. One file:line report; errors exit 1, warnings exit 0.",
-        "executable": true,
-        "name": "check"
+        "description": "Initialize and clean Tack state. Bare selects the containing project; --all selects every project and the user target.",
+        "executable": false,
+        "name": "state"
       },
       {
-        "description": "Read-only, machine-wide health report: release, state, built-in skill, adapters, sources, published profile definitions, retained profile inventories, projects, links and docs. Each problem names its exact next command; any failed check exits 1",
+        "description": "Register, check, relocate and remove sources; bare `source` inspects every registered source, its health and what each of its declarations contributes. A source is named by its label, its registration ID or its folder path",
+        "executable": true,
+        "name": "source"
+      },
+      {
+        "description": "Turn declared profiles on and off, and author, check, save and apply them; bare `profile` lists the profiles registered sources declare, with the SOURCE:PROFILE reference that enable, check and apply take, and where each is on. tack bundle exports one to a content bundle",
+        "executable": true,
+        "name": "profile"
+      },
+      {
+        "description": "Register, refresh and remove Git projects; bare `project` inspects every registered project, its roots and its health",
+        "executable": true,
+        "name": "project"
+      },
+      {
+        "description": "Enable and disable the coding-agent adapters that receive links; bare `adapter` lists the enabled ones",
+        "executable": true,
+        "name": "adapter"
+      },
+      {
+        "description": "Switch the docs and scripts extensions on and off for this machine; bare `extension` lists them, the package each needs, the registered sources that need it, and its commands and skills",
+        "executable": true,
+        "name": "extension"
+      },
+      {
+        "description": "Export a profile to a content bundle, then inspect, check and apply that file on any machine",
+        "executable": false,
+        "name": "bundle"
+      },
+      {
+        "description": "Read-only, machine-wide health report: release, state, built-in skill, adapters, sources, declared profile definitions, retained profile inventories, projects, links and what each extension that is on checks. Each problem names its exact next command; any failed check exits 1",
         "executable": true,
         "name": "doctor"
+      },
+      {
+        "description": "Inspect source, project, selection, destination and pending-removal health. Bare selects the containing project; --all selects every project and the user target.",
+        "executable": true,
+        "name": "status"
+      },
+      {
+        "description": "Resolve declared resources and issues; --details adds authored frontmatter and declaration paths; --kind narrows by kind. To browse and edit selections in an interactive terminal, run tack explore.",
+        "executable": true,
+        "name": "catalog"
+      },
+      {
+        "description": "List persisted choices in every namespace, or only in --project or --user; include, exclude and remove change them",
+        "executable": true,
+        "name": "pick"
+      },
+      {
+        "description": "Copy skills from a remote location into a source you own; bare `import` lists the imported skills of every registered source, offline",
+        "executable": true,
+        "name": "import"
+      },
+      {
+        "description": "Browse the catalog and edit one destination in an interactive terminal. Without a flag it opens the project that contains the current directory, or else the destination chooser; --project and --user open that selection. Rows show each resource's state in the destination. i, x and a stage an include, an exclude or an attachment, and the same key again unstages it; u unstages and r resets a saved pick to the source default. c reviews the staged changes: picks and attachments apply with a sync only after y, and a profile save changes only its file and publication. d chooses another destination: user, project, profile, or browse only. Built-in daily selections are locked. Agents and non-interactive callers are refused; use tack catalog, tack pick and tack status.",
+        "executable": true,
+        "name": "explore"
+      },
+      {
+        "description": "Preview the links of the selected and attached resources; --apply replans and writes them. Bare selects the containing project; --all selects every project and the user target.",
+        "executable": true,
+        "name": "sync"
       },
       {
         "description": "Attach source-owned docs, mount them, search and serve them, and resolve writing targets; bare `docs` lists a project's attachments. The project is --project, or the registered project containing --cwd or the current directory.",
@@ -62,71 +122,6 @@
         "description": "Run trusted scripts and inspect their retained history; `catalog --kind script` lists scripts",
         "executable": false,
         "name": "script"
-      },
-      {
-        "description": "Preview writing tack-env.d.ts, the types of the script API this Tack provides, and a tsconfig.json when the source has none; --apply writes them. Commit both, and rerun after upgrading Tack",
-        "executable": true,
-        "name": "types"
-      },
-      {
-        "description": "Register, relocate and remove sources; bare `source` inspects every registered source, its health and what each of its declarations contributes",
-        "executable": true,
-        "name": "source"
-      },
-      {
-        "description": "Resolve declared resources and issues; --details adds authored frontmatter and declaration paths; --kind narrows by kind. To browse and edit selections in an interactive terminal, run tack explore.",
-        "executable": true,
-        "name": "catalog"
-      },
-      {
-        "description": "Browse the catalog and edit one destination in an interactive terminal. Without a flag it opens the project that contains the current directory, or else the destination chooser; --project and --user open that selection. Rows show each resource's state in the destination. i, x and a stage an include, exclude or docs attachment, and the same key again unstages it; u unstages and r resets a saved pick to the source default. c reviews the staged changes: picks and docs apply with a sync only after y, and a profile save changes only its file and publication. d chooses another destination: user, project, profile, or browse only. Built-in daily selections are locked. Agents and non-interactive callers are refused; use tack catalog, tack pick and tack status.",
-        "executable": true,
-        "name": "explore"
-      },
-      {
-        "description": "Author, copy, inspect and apply fixed profiles; use tack check for validation",
-        "executable": false,
-        "name": "profile"
-      },
-      {
-        "description": "Copy skills from a remote location into a source you own; bare `import` lists the imported skills of every registered source, offline",
-        "executable": true,
-        "name": "import"
-      },
-      {
-        "description": "Register, refresh and remove Git projects; bare `project` inspects every registered project, its roots and its health",
-        "executable": true,
-        "name": "project"
-      },
-      {
-        "description": "List persisted choices in every namespace, or only in --project or --user; include, exclude and remove change them",
-        "executable": true,
-        "name": "pick"
-      },
-      {
-        "description": "Enable and disable the coding-agent adapters that receive links; bare `adapter` lists the enabled ones",
-        "executable": true,
-        "name": "adapter"
-      },
-      {
-        "description": "Switch the docs and scripts extensions on and off for this machine; bare `extension` lists them",
-        "executable": true,
-        "name": "extension"
-      },
-      {
-        "description": "Preview selected resource links and attached project docs mounts; --apply replans and writes them. Bare selects the containing project; --all selects every project and the user target.",
-        "executable": true,
-        "name": "sync"
-      },
-      {
-        "description": "Inspect source, project, selection, destination and pending-removal health. Bare selects the containing project; --all selects every project and the user target.",
-        "executable": true,
-        "name": "status"
-      },
-      {
-        "description": "Initialize and clean Tack state. Bare selects the containing project; --all selects every project and the user target.",
-        "executable": false,
-        "name": "state"
       },
       {
         "description": "Tack never upgrades itself: report how this Tack was installed and the command that upgrades it, such as npm install --global @tackup/cli@latest. Uses no network and changes nothing",

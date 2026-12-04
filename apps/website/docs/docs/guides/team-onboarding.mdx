@@ -75,7 +75,7 @@ export const statusOutput = [
 ].join("\n");
 
 export const ciCheckOutput = [
-  "tack check · ✗ domain",
+  "tack source check · ✗ domain",
   "",
   "Checks 1 · errors 1 · warnings 0",
   "",
@@ -86,10 +86,9 @@ export const ciCheckOutput = [
   "  script: 0",
   "  docs: 0",
   "",
-  "",
   "~/app/.ai/skills/app-conventions/SKILL.md:1: error skill-name-mismatch: The SKILL.md name must match its directory basename.",
   "",
-  "Write files, run tack check with the relevant paths, and repeat until clean.",
+  "Fix the files, run tack source check again, and repeat until clean.",
 ].join("\n");
 
 export const ciProjectAddOutput = [
@@ -234,12 +233,12 @@ set, declare a profile: see [Share a fixed set with a profile](./profiles).
 Two checks catch a broken skill before it reaches a teammate, and both use only Tack's own commands.
 Run them on every change to a repository that holds skills.
 
-**Check the files.** `tack check` reads the source as the catalog will, without state, network or
-running any code, and exits with code `1` on an error. On a healthy repository it prints
+**Check the files.** `tack source check` reads the source as the catalog will, without state,
+network or running any code, and exits with code `1` on an error. On a healthy repository it prints
 `✓ success` and exits `0`. Here someone changed a skill's `name` so that it no longer matches its
 folder:
 
-<Terminal commands={["tack check ."]} output={ciCheckOutput} />
+<Terminal commands={["tack source check ."]} output={ciCheckOutput} />
 
 **Link them on a clean machine.** Registering the project on a fresh runner syncs it, which proves
 that every skill the project selects loads and links. Name the agent with `--adapter`, since a runner has no agent folders:
@@ -273,7 +272,7 @@ jobs:
         with:
           node-version: 22
       - run: npm install --global @tackup/cli
-      - run: tack check .
+      - run: tack source check .
       - run: tack init --adapter claude
       - run: tack source add . --apply
       - run: tack project add app --apply

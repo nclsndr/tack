@@ -8,19 +8,21 @@ import { outcomeForError } from "../envelope/errors.ts";
 import { routeOutcome } from "./route.test-support.ts";
 import { routes, views } from "#test/support/views.ts";
 
-const style = makeStyle({ color: false, width: 100, homeDirectory: "/nowhere" });
+const style = makeStyle({ color: false, width: 140, homeDirectory: "/nowhere" });
 const options = { homeDirectory: "/nowhere" };
 
-it.layer(LiveTestLayer)("types route", (test) => {
+it.layer(LiveTestLayer)("script types route", (test) => {
   const scene = Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const root = yield* fs.realPath(yield* fs.makeTempDirectoryScoped({ prefix: "tack-types-" }));
     yield* fs.writeFileString(path.join(root, "tack.yaml"), "version: 1\n");
     const types = (apply: boolean, at = root) =>
-      routeOutcome(routes.types.run({ _tag: "types", path: at, apply }, options));
+      routeOutcome(
+        routes["script-types"].run({ _tag: "script-types", target: at, apply }, options),
+      );
     const render = (outcome: PublicOutcome) =>
-      renderHuman(createPublicEnvelope("types", outcome), style, views);
+      renderHuman(createPublicEnvelope("script types", outcome), style, views);
     return { fs, path, root, types, render };
   });
 
@@ -36,7 +38,7 @@ it.layer(LiveTestLayer)("types route", (test) => {
           `  create  ${root}/tsconfig.json`,
           "",
           "Next",
-          `  tack types ${root} --apply`,
+          `  tack script types ${root} --apply`,
         ].join("\n"),
       );
 

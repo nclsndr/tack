@@ -281,7 +281,7 @@ describe("source add", () => {
       // The route names the next commands: a source with problems is checked, a project registered.
       const output = view({
         ...sourceAdded(false, [{ name: "handbook" }, { name: "notes" }]),
-        next: ["tack check /home/me/code/skills", "tack project add demo"],
+        next: ["tack source check skills", "tack project add demo"],
       });
       expect(lines(output)[0]).toBe("tack source add · ✓ success");
       expect(lines(output)[2]).toBe("Registered source skills (~/code/skills).");
@@ -289,8 +289,8 @@ describe("source add", () => {
       expect(lines(output)).toContain("  docs  handbook");
       expect(lines(output)).toContain("        notes");
       expect(lines(output)).toContain("Nothing was linked.");
-      expect(hintsIn(output)).toEqual(["tack check /home/me/code/skills", "tack project add demo"]);
-      expect(yield* parseHintsIn(output)).toEqual(["check", "project add"]);
+      expect(hintsIn(output)).toEqual(["tack source check skills", "tack project add demo"]);
+      expect(yield* parseHintsIn(output)).toEqual(["source check", "project add"]);
     }),
   );
 

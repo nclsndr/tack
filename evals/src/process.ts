@@ -167,7 +167,7 @@ step git init --quiet /tmp/profile/project
 step tack state init
 step tack adapter enable claude --apply
 step tack project add arm --repository-cwd /tmp/profile/project --apply
-step tack profile apply-bundle "$1" --project arm --target-root /tmp/profile/project --apply
+step tack bundle apply "$1" --project arm --target-root /tmp/profile/project --apply
 rm -f /tmp/profile/project/.claude/skills/tack-sources
 cp -RL /tmp/profile/project/.claude/skills /instructions/skills`;
 /**

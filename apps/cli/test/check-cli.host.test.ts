@@ -3,21 +3,30 @@ import { expect, it } from "@effect/vitest";
 import { Effect, Result } from "effect";
 import { parseInvocation } from "../src/cli/commands/index.ts";
 
-it.effect("parses one variadic read-only checker and removes every older checker spelling", () =>
+it.effect("parses the check of each command group and removes every other checker spelling", () =>
   Effect.gen(function* () {
-    expect(
-      (yield* parseInvocation([
-        "check",
-        "/source",
-        "/profile.yaml",
-        "/bundle.tar.gz",
-        "/docs",
-      ]).pipe(Effect.provide(BunServices.layer))).invocation,
-    ).toEqual({ _tag: "check", paths: ["/source", "/profile.yaml", "/bundle.tar.gz", "/docs"] });
+    const parse = (args: ReadonlyArray<string>) =>
+      parseInvocation(args).pipe(Effect.provide(BunServices.layer));
+    expect((yield* parse(["source", "check", "/source", "tools"])).invocation).toEqual({
+      _tag: "source-check",
+      targets: ["/source", "tools"],
+    });
+    expect((yield* parse(["profile", "check", "tools:ci", "/profile.yaml"])).invocation).toEqual({
+      _tag: "profile-check",
+      targets: ["tools:ci", "/profile.yaml"],
+    });
+    expect((yield* parse(["bundle", "check", "/bundle.tar.gz"])).invocation).toEqual({
+      _tag: "bundle-check",
+      file: "/bundle.tar.gz",
+    });
     for (const args of [
-      ["source", "check", "/source"],
-      ["profile", "check", "/source", "ci"],
+      ["check", "/source"],
+      ["check"],
+      ["types"],
       ["profile", "check-bundle", "/bundle.tar.gz"],
+      ["profile", "export", "tools:ci", "/bundle.tar.gz"],
+      ["profile", "inspect-bundle", "/bundle.tar.gz"],
+      ["profile", "apply-bundle", "/bundle.tar.gz", "--user"],
       ["docs", "check", "/docs"],
     ]) {
       expect(
@@ -45,7 +54,7 @@ const capture = (args: ReadonlyArray<string>) =>
     Effect.map((result) => decodeEnvelope(result.stdout)),
   );
 
-it.layer(LiveTestLayer)("unified checker public results", (test) => {
+it.layer(LiveTestLayer)("checker public results", (test) => {
   test.effect("uses one error status for a combined report without reading state", () =>
     Effect.gen(function* () {
       const f = yield* profileFixture;
@@ -57,10 +66,10 @@ it.layer(LiveTestLayer)("unified checker public results", (test) => {
             read: () => Effect.die("stateless route read operator state"),
           }),
         );
-      const success = yield* run(["check", f.source]);
+      const success = yield* run(["source", "check", f.source]);
       expect(exitCodeForEnvelope(success)).toBe(0);
       expect(success.result).toMatchObject({ kind: "check-report", summary: { errors: 0 } });
-      const invalid = yield* run(["check", f.source, f.path.join(f.root, "missing")]);
+      const invalid = yield* run(["source", "check", f.source, f.path.join(f.root, "missing")]);
       expect(exitCodeForEnvelope(invalid)).toBe(1);
       expect(invalid.result).toMatchObject({
         findings: expect.arrayContaining([
@@ -91,10 +100,10 @@ it.layer(LiveTestLayer)("unified checker public results", (test) => {
           file,
           Result.getOrThrow(packBundle(nodeGzip, changed, archive.entries)),
         );
-        const inspected = yield* f.run(capture(["profile", "inspect-bundle", file]));
+        const inspected = yield* f.run(capture(["bundle", "inspect", file]));
         expect(exitCodeForEnvelope(inspected)).toBe(0);
         expect(inspected.result).toMatchObject({ kind: "profile-bundle-inspection" });
-        const checked = yield* f.run(capture(["check", file]));
+        const checked = yield* f.run(capture(["bundle", "check", file]));
         expect(exitCodeForEnvelope(checked)).toBe(1);
         expect(checked.result).toMatchObject({
           findings: expect.arrayContaining([

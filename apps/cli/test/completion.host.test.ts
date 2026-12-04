@@ -16,8 +16,6 @@ import { skillText, write } from "#test/support/source-tree.ts";
  * docs `handbook`, `me` the skill `notes`. One project, `workspace`. Completion reads the grammar
  * from the command tree and the values from this state, as the host would.
  */
-const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-
 const fixture = Effect.gen(function* () {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -66,7 +64,7 @@ it.layer(LiveTestLayer)("tack completion", (completionIt) => {
       expect(yield* complete([], "t")).toEqual([]);
       yield* tack(["extension", "enable", "scripts"]);
       expect(yield* complete([], "s")).toEqual(["state", "source", "status", "sync", "script"]);
-      expect(yield* complete([], "t")).toEqual(["types"]);
+      expect(yield* complete(["script"], "t")).toEqual(["types"]);
     }),
   );
 
@@ -77,7 +75,7 @@ it.layer(LiveTestLayer)("tack completion", (completionIt) => {
       const described = yield* completeTack(["source"], "re");
 
       expect(yield* complete([], "s")).toEqual(["state", "source", "status", "sync", "script"]);
-      expect(yield* complete(["source"], "")).toEqual(["add", "relocate", "remove"]);
+      expect(yield* complete(["source"], "")).toEqual(["check", "add", "relocate", "remove"]);
       expect(yield* complete(["script", "history"], "")).toEqual(["show", "clear"]);
       expect(described.map((candidate) => candidate.description)).toEqual([
         expect.stringContaining("new directory"),
@@ -153,10 +151,9 @@ it.layer(LiveTestLayer)("tack completion", (completionIt) => {
       ]);
       expect(yield* complete(["docs", "attach"], "")).toEqual(["handbook"]);
       expect(yield* complete(["script", "run"], "")).toEqual([]);
-      expect(yield* complete(["source", "relocate"], "")).toEqual([
-        expect.stringMatching(uuid),
-        expect.stringMatching(uuid),
-      ]);
+      // A source operand takes a label, an ID or a path: a bare word offers the labels, a path folders.
+      expect(yield* complete(["source", "relocate"], "")).toEqual(["me", "team"]);
+      expect(yield* complete(["source", "check"], "~/t")).toEqual(["~/team/"]);
     }),
   );
 
@@ -219,8 +216,9 @@ it.layer(LiveTestLayer)("tack completion", (completionIt) => {
         "~/team/skills/",
       ]);
       expect(yield* complete(["sync", "--cwd"], "~/nowhere/")).toEqual([]);
-      expect(yield* complete(["check"], "no-such-folder-")).toEqual([]);
-      expect(yield* complete(["profile", "inspect-bundle"], "~/team/")).toEqual([
+      expect(yield* complete(["source", "check"], "./no-such-folder-")).toEqual([]);
+      expect(yield* complete(["bundle", "check"], "no-such-file-")).toEqual([]);
+      expect(yield* complete(["bundle", "inspect"], "~/team/")).toEqual([
         "~/team/notes/",
         "~/team/skills/",
         "~/team/tack.yaml",

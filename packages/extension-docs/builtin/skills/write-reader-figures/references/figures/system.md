@@ -27,7 +27,7 @@ What the reader draws:
 - A step or a lens inks the nodes and links it names and fades the rest; broken parts are struck in red and their links end in a stop mark.
 - The ground is quad-ruled paper by default.
 
-Budget, checked by `tack check`:
+Budget, checked by `tack source check`:
 
 - At most 12 nodes, 6 lines in a node and 12 steps in a replay.
 - Every link has a label; every node is in a link.

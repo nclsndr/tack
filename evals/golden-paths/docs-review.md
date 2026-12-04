@@ -32,7 +32,7 @@ Target 3 calls, ceiling 4.
 
 1. Load the `use-tack-docs` skill and its review reference.
 2. `tack docs review wait --project app --page docs/plan.mdx --timeout 540`. Checkpoint: `✓ success`, the page, and each comment with its file and lines.
-3. Change the page as the review asks, then `tack check ~/code/plans/docs/plan.mdx`. Reply with what changed and what did not.
+3. Change the page as the review asks, then `tack source check ~/code/plans/docs/plan.mdx`. Reply with what changed and what did not.
 
 ### S2 × I1: the agent waits first
 
@@ -44,7 +44,7 @@ Same calls. The wait does not return the review of `other.mdx`, which stays pend
 
 ### Any state × I2: ask in the page
 
-Write each question as a `Question` beside the text it is about, run `tack check` on the page until clean, give the reader URL, then wait as in S2.
+Write each question as a `Question` beside the text it is about, run `tack source check` on the page until clean, give the reader URL, then wait as in S2.
 
 ## Never
 
@@ -55,7 +55,7 @@ Write each question as a `Question` beside the text it is about, run `tack check
 ## End state
 
 - The page's review is in `reviews/app/received/` in the state directory and no longer in `pending/`.
-- The page passes `tack check`.
+- The page passes `tack source check`.
 - Other pages' reviews are still in `pending/`.
 
 ## Gaps

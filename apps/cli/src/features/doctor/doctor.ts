@@ -132,12 +132,14 @@ export const runDoctor = Effect.fn("doctor.runDoctor")(function* (
             ),
           ),
         ]);
+        // Each broken layer by the SOURCE:PROFILE that names it, or its source folder without one.
         const brokenLayerSources = [
           ...new Set(
             status.namespaces.flatMap((entry) =>
-              (entry.layers ?? []).flatMap(({ issues, sourcePath }) =>
-                issues.length === 0 || sourcePath === undefined ? [] : [sourcePath],
-              ),
+              (entry.layers ?? []).flatMap(({ issues, reference, sourcePath }) => {
+                const target = reference ?? sourcePath;
+                return issues.length === 0 || target === undefined ? [] : [target];
+              }),
             ),
           ),
         ];
@@ -161,7 +163,7 @@ export const runDoctor = Effect.fn("doctor.runDoctor")(function* (
                   : `Enabled profiles and retained profile inventories are resolved. Skipped where an agent cannot take them: ${skipped.join("; ")}.`,
             ...(brokenLayerSources.length === 0
               ? {}
-              : { next: ["tack", "check", ...brokenLayerSources] }),
+              : { next: ["tack", "profile", "check", ...brokenLayerSources] }),
           },
           yield* profileDefinitionsCheck(snapshot),
           adaptersCheck(status, nextWith),

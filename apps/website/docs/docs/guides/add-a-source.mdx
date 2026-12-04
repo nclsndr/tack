@@ -83,7 +83,7 @@ export const teamOutput = [
 ].join("\n");
 
 export const checkOutput = [
-  "tack check · ✓ success",
+  "tack source check · ✓ success",
   "",
   "Checks 2 · errors 0 · warnings 0",
   "",
@@ -97,7 +97,7 @@ export const checkOutput = [
   "docs ~/agent-setup/handbook/release-process.md",
   "",
   "Notes",
-  "  i tack check found a docs page, which the docs extension checks, and it is off",
+  "  i The check found a docs page, which the docs extension checks, and it is off",
   "    on this machine. Run tack extension enable docs to check their figures,",
   "    icons and components.",
   "    info extension-needed · extension docs · kinds docs · paths",
@@ -145,7 +145,7 @@ source by what it holds, and `version` and `name` are required. Here is the decl
 ```
 
 Pass it as the value of `--config`, in single quotes so the shell keeps it as one argument. Tack
-checks it as `tack check` would, previews the `tack.yaml` it would write and what each folder
+checks it as `tack source check` would, previews the `tack.yaml` it would write and what each folder
 holds, and changes nothing:
 
 <Terminal commands={[sourceAddCommand]} output={previewOutput} />
@@ -231,10 +231,10 @@ same source.
 
 ## Check it
 
-`tack check` reads a source without registering it, and reports each problem by file and line. Run
-it after every edit to a `tack.yaml`:
+`tack source check` reads a source without registering it, and reports each problem by file and
+line. Run it after every edit to a `tack.yaml`:
 
-<Terminal commands={["tack check ~/agent-setup"]} output={checkOutput} />
+<Terminal commands={["tack source check ~/agent-setup"]} output={checkOutput} />
 
 The check lists the docs page. Its figures, icons and components are checked once docs is on.
 

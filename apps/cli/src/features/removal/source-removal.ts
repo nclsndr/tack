@@ -109,7 +109,7 @@ const refuse = (code: SourceRemovalError["code"], message: string) =>
   Effect.fail(new SourceRemovalError({ code, message }));
 
 /**
- * Resolves a source label or registration ID to exactly one removable inspection. A source that is
+ * Resolves a source, by its label, registration ID or folder, to exactly one removable inspection. A source that is
  * gone has no label, so only its registration ID names it.
  */
 const resolveRemovedSource = Effect.fnUntraced(function* (
@@ -299,7 +299,7 @@ const applyPlan = Effect.fnUntraced(function* (
 });
 
 /**
- * Plans or applies the removal of one registered source, named by its label or registration ID:
+ * Plans or applies the removal of one registered source, named by its label, registration ID or folder:
  * every link and docs mount Tack made for its resources, in every project and at user level, and
  * then its registration and the intent that names it. The source directory is never touched.
  */

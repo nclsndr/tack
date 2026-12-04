@@ -24,7 +24,7 @@ What the reader draws:
 - Notes in an aligned column, at most two lines. Sizes right-aligned with bars to scale with the largest.
 - The ground is ruled-lines by default.
 
-Budget, checked by `tack check`:
+Budget, checked by `tack source check`:
 
 - At most 60 entries. Fold the rest into `...`.
 - At most 1,200 px tall at column width: about 50 rows.

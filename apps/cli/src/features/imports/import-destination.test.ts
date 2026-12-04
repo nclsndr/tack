@@ -66,6 +66,30 @@ it.layer(LiveTestLayer)("import destination", (test) => {
     ),
   );
 
+  test.effect("--into names the source by its label, its registration ID or its folder path", () =>
+    withDestination(
+      declare("personal-brain", "skills: [{ path: skills }]"),
+      { "skills/a/SKILL.md": bareSkillText("a") },
+      ({ root, inspections }) =>
+        Effect.gen(function* () {
+          const [registered] = inspections;
+          for (const target of [
+            "personal-brain",
+            registered?.registration.id ?? "",
+            root,
+            `${root}/`,
+          ]) {
+            const source = yield* resolveDestinationSource(inspections, target);
+            expect(source.registration.canonicalPath, target).toBe(root);
+          }
+          const elsewhere = yield* resolveDestinationSource(inspections, "./nowhere").pipe(
+            Effect.flip,
+          );
+          expect(elsewhere).toMatchObject({ code: "import-destination-invalid" });
+        }),
+    ),
+  );
+
   test.effect("a skills entry at . receives skills anywhere below the source folder", () =>
     withDestination(
       declare("personal-brain", "skills: [{ path: . }]"),

@@ -21,6 +21,8 @@ export const tackProcesses = (commands: readonly CommandEvidence[]): readonly Ta
 export const writingCommands = {
   "adapter disable": "preview-apply",
   "adapter enable": "preview-apply",
+  "bundle apply": "preview-apply",
+  "bundle export": "preview-apply",
   "docs attach": "immediate",
   "docs configure": "immediate",
   "docs detach": "immediate",
@@ -34,15 +36,14 @@ export const writingCommands = {
   "pick include": "immediate",
   "pick remove": "immediate",
   "profile apply": "preview-apply",
-  "profile apply-bundle": "preview-apply",
   "profile disable": "immediate",
   "profile enable": "immediate",
-  "profile export": "preview-apply",
   "profile save": "preview-apply",
   "project add": "preview-apply",
   "project refresh": "preview-apply",
   "project remove": "preview-apply",
   "script history clear": "preview-apply",
+  "script types": "preview-apply",
   "source add": "preview-apply",
   "source relocate": "immediate",
   "source remove": "preview-apply",
@@ -50,7 +51,6 @@ export const writingCommands = {
   "state init": "immediate",
   "state reset": "preview-apply",
   sync: "preview-apply",
-  types: "preview-apply",
 } as const satisfies Record<string, "immediate" | "preview-apply">;
 type WritingCommand = keyof typeof writingCommands;
 

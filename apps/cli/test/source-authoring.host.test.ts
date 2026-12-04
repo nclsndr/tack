@@ -99,7 +99,7 @@ it.layer(LiveTestLayer)("local source authoring", (test) => {
         "source/skills/review/SKILL.md",
         "---\nname: review\ndescription: Review changes\n---\n",
       );
-      const result = yield* json(root, state, ["check", path.join(root, "source")]);
+      const result = yield* json(root, state, ["source", "check", path.join(root, "source")]);
       expect(exitCodeForEnvelope(result)).toBe(0);
       expect(result.result).toMatchObject({
         kind: "check-report",
@@ -118,7 +118,9 @@ it.layer(LiveTestLayer)("local source authoring", (test) => {
         findings: [],
       });
       expect(yield* fs.exists(state)).toBe(false);
-      expect(yield* run(root, state, ["check", path.join(root, "source")])).toContain("skill: 1");
+      expect(yield* run(root, state, ["source", "check", path.join(root, "source")])).toContain(
+        "skill: 1",
+      );
     }),
   );
   test.effect("reports every broken declaration and resource with locations", () =>
@@ -129,7 +131,7 @@ it.layer(LiveTestLayer)("local source authoring", (test) => {
         "version: 1\nname: source\nskills:\n  - path: skills\ncommands:\n  - path: missing\ncontext:\n  - path: absent\n",
       );
       yield* write("source/skills/review/SKILL.md", "---\nname: review\n---\n");
-      const result = yield* json(root, state, ["check", path.join(root, "source")]);
+      const result = yield* json(root, state, ["source", "check", path.join(root, "source")]);
       expect(exitCodeForEnvelope(result)).toBe(1);
       expect(result.result).toMatchObject({
         findings: expect.arrayContaining([
@@ -152,7 +154,7 @@ it.layer(LiveTestLayer)("local source authoring", (test) => {
     Effect.gen(function* () {
       const { root, state, path, write } = yield* scratch;
       yield* write("source/tack.yaml", "version: 1\nname: Bad Label\nskills:\n  - path: missing\n");
-      const result = yield* json(root, state, ["check", path.join(root, "source")]);
+      const result = yield* json(root, state, ["source", "check", path.join(root, "source")]);
       expect(exitCodeForEnvelope(result)).toBe(1);
       expect(result.result).toMatchObject({
         checks: [
@@ -188,7 +190,7 @@ it.layer(LiveTestLayer)("local source authoring", (test) => {
       yield* write("outside.md", "Outside");
       yield* fs.makeDirectory(path.join(root, "source/context"));
       yield* fs.symlink(path.join(root, "outside.md"), path.join(root, "source/context/escape.md"));
-      const result = yield* json(root, state, ["check", path.join(root, "source")]);
+      const result = yield* json(root, state, ["source", "check", path.join(root, "source")]);
       expect(exitCodeForEnvelope(result)).toBe(1);
       expect(result.result).toMatchObject({
         checks: [
@@ -209,7 +211,7 @@ it.layer(LiveTestLayer)("local source authoring", (test) => {
       Effect.gen(function* () {
         const { root, state, path, write } = yield* scratch;
         yield* write("source/tack.yaml", "version: 1\nname: source\nskills: wrong\ndocs: wrong\n");
-        const result = yield* json(root, state, ["check", path.join(root, "source")]);
+        const result = yield* json(root, state, ["source", "check", path.join(root, "source")]);
         expect(result.result).toMatchObject({
           findings: expect.arrayContaining([
             expect.objectContaining({ line: 3 }),
@@ -222,7 +224,7 @@ it.layer(LiveTestLayer)("local source authoring", (test) => {
     Effect.gen(function* () {
       const { root, state, path, write } = yield* scratch;
       yield* write("empty/tack.yaml", "version: 1\nname: empty\n");
-      const empty = yield* json(root, state, ["check", path.join(root, "empty")]);
+      const empty = yield* json(root, state, ["source", "check", path.join(root, "empty")]);
       expect(exitCodeForEnvelope(empty)).toBe(0);
       expect(empty.result).toMatchObject({
         findings: [{ severity: "warning", code: "source-declares-no-resources" }],
@@ -235,11 +237,15 @@ it.layer(LiveTestLayer)("local source authoring", (test) => {
       ]) {
         yield* write("broken/tack.yaml", text);
         expect(
-          exitCodeForEnvelope(yield* json(root, state, ["check", path.join(root, "broken")])),
+          exitCodeForEnvelope(
+            yield* json(root, state, ["source", "check", path.join(root, "broken")]),
+          ),
         ).toBe(1);
       }
       expect(
-        exitCodeForEnvelope(yield* json(root, state, ["check", path.join(root, "absent")])),
+        exitCodeForEnvelope(
+          yield* json(root, state, ["source", "check", path.join(root, "absent")]),
+        ),
       ).toBe(1);
     }),
   );
@@ -250,7 +256,7 @@ it.layer(LiveTestLayer)("local source authoring", (test) => {
         "entry/tack.yaml",
         "version: 1\nname: entry\nscripts:\n  - name: Bad Name\n    path: 42\n    description: ''\n",
       );
-      const entry = yield* json(root, state, ["check", path.join(root, "entry")]);
+      const entry = yield* json(root, state, ["source", "check", path.join(root, "entry")]);
       expect(exitCodeForEnvelope(entry)).toBe(1);
       expect(entry.result).toMatchObject({
         findings: [expect.objectContaining({ code: "declaration-entry-invalid", line: 4 })],
@@ -260,7 +266,7 @@ it.layer(LiveTestLayer)("local source authoring", (test) => {
         "layout/tack.yaml",
         "version: 1\nname: layout\ndocs:\n  - name: handbook\n    path: missing-docs\n",
       );
-      const layout = yield* json(root, state, ["check", path.join(root, "layout")]);
+      const layout = yield* json(root, state, ["source", "check", path.join(root, "layout")]);
       expect(exitCodeForEnvelope(layout)).toBe(1);
       expect(layout.result).toMatchObject({
         findings: [expect.objectContaining({ code: "declaration-resources-undeclared" })],
@@ -285,7 +291,7 @@ it.layer(LiveTestLayer)("local source authoring", (test) => {
           findings: [expect.objectContaining({ code: "declaration-path-missing" })],
         },
       });
-      expect(result.next.join(" ")).toContain("tack check");
+      expect(result.next.join(" ")).toContain("tack source check source");
       const text = yield* run(root, state, ["source", "add", path.join(root, "source"), "--apply"]);
       expect(text).toContain("declaration-path-missing");
       expect(text).toContain("0 skills");
@@ -551,7 +557,7 @@ it.layer(LiveTestLayer)("local source authoring", (test) => {
         },
       ]);
       yield* write("flat/tack.yaml", "version: 1\nname: flat\nkind: skills\n");
-      const checked = yield* run(root, state, ["check", flat]);
+      const checked = yield* run(root, state, ["source", "check", flat]);
       expect(checked).toContain(
         [
           `${path.join(flat, "tack.yaml")}:3: error declaration-schema-invalid: A tack.yaml takes no kind key: a "." entry declares the folder that holds it. Write instead:`,
@@ -749,8 +755,9 @@ it.layer(LiveTestLayer)("source declaration output", (test) => {
         { code: "source-loads-nothing", severity: "warning" },
       ]);
       const text = yield* run(root, state, ["source"]);
-      expect(text).toContain("✗ broken");
-      expect(text).toContain("tack check");
+      expect(text).toMatch(/✗ broken +\//);
+      expect(text).toMatch(/status +broken/);
+      expect(text).toContain("tack source check broken");
     }),
   );
 
@@ -793,7 +800,7 @@ it.layer(LiveTestLayer)("source declaration output", (test) => {
       expect(JSON.stringify(sync.plan)).toContain("remove");
 
       const human = yield* run(root, state, ["source"]);
-      expect(human).toContain("✗ unhealthy");
+      expect(human).toMatch(/status +unhealthy/);
       expect(human).toContain("declaration-resources-undeclared: Tack reads resources only");
       // Nothing was applied: the link delivered before the edit is still there.
       const status = yield* json(root, state, ["status", "--user"]);
@@ -810,7 +817,7 @@ it.layer(LiveTestLayer)("source declaration output", (test) => {
         yield* write("flat/review/SKILL.md", "---\nname: review\ndescription: R\n---\n");
         yield* write("flat/git/SKILL.md", "---\nname: git\ndescription: G\n---\n");
         const directory = path.join(root, "flat");
-        const check = yield* run(root, state, ["check", directory]);
+        const check = yield* run(root, state, ["source", "check", directory]);
         expect(check).toContain("skill: 2");
         yield* run(root, state, ["state", "init"]);
         yield* run(root, state, ["source", "add", directory, "--apply"]);

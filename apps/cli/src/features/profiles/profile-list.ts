@@ -44,7 +44,7 @@ const isOf =
 /**
  * Lists the profiles that registered sources declare, by source path, then in declared order, read
  * from the declarations the catalog uses.
- * It reads no profile file and writes nothing; `tack check` validates the files.
+ * It reads no profile file and writes nothing; `tack profile check` validates the files.
  */
 export const listProfiles = Effect.fnUntraced(function* (stateOptions: StateOptions) {
   const snapshot = yield* readInvocationSnapshot(stateOptions);

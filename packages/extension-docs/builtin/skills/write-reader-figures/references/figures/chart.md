@@ -18,7 +18,7 @@ What the reader draws:
 - A scenario switch, a multiplier and a linear or square-root scale, kept in the view state.
 - A few values of different units, or values a reader must look up, stay a Markdown table.
 
-Budget, checked by `tack check`:
+Budget, checked by `tack source check`:
 
 - Every value has a label and a finite number.
 

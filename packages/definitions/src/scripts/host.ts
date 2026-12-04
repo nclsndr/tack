@@ -34,6 +34,12 @@ export class ScriptsHost extends Context.Service<
     requireState(this: void, state: StateHandle): Effect.Effect<void, HostError>;
     /** The state directory, which holds the run history, whether or not the state exists. */
     stateDirectory(this: void, state: StateHandle): Effect.Effect<string, HostError>;
+    /**
+     * The folder of the source a target names, by the target grammar: a path as written, without
+     * reading state; a registration ID or a label, its registered folder, read-only. A one-word
+     * label that no registration carries falls back to the folder `./word`.
+     */
+    sourceFolder(this: void, state: StateHandle, target: string): Effect.Effect<string, HostError>;
     /** Whether a project of that name is registered. */
     projectRegistered(
       this: void,

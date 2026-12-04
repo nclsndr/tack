@@ -28,7 +28,7 @@ What the reader draws:
 - A box with more than 24 links in one direction draws one bundle per tier, with a count; the panel lists every link.
 - The ground is quad-ruled paper by default.
 
-Budget, checked by `tack check`:
+Budget, checked by `tack source check`:
 
 - At most 60 boxes and 8 tier rows.
 - At most 12 steps in a replay.

@@ -1,5 +1,5 @@
 import { skillText } from "#test/support/source-tree.ts";
-import { checkPaths } from "../src/features/check/check-paths.ts";
+import { checkPaths } from "#test/support/check-paths.ts";
 import { readBoundedBundleFile } from "../src/features/sources/bundle-file-read.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, Result } from "effect";

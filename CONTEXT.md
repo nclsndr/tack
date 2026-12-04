@@ -153,6 +153,15 @@ part is a source label or a source registration ID. A reference resolves to exac
 address or fails and lists the candidates.
 _Avoid_: qualified name, path
 
+**Source target**:
+The operand that names one source, read by its spelling before any lookup. A word that holds `/`,
+starts with `.` or `~`, or ends in `.yaml`, `.yml`, `.md`, `.mdx` or `.tar.gz` is a path; a source
+registration ID names that registration; any other word is a source label, and `label:name` names
+what the source holds, such as the profile `tools:ci`. A label or an ID reads the registrations,
+read-only; a path reads no state. A one-word label that no registration carries falls back to the
+folder of that name in the current folder.
+_Avoid_: source selector (a selector chooses the project or the user), source path
+
 **Name clash**:
 Two healthy resources of one kind with the same name in different sources. A collision is the
 separate delivery case where two selected resources need one destination name.
@@ -214,7 +223,7 @@ _Avoid_: drift (used for links), modification, dirty (used for git)
 
 **Namespace**:
 The scope that owns an independent set of resource choices: one registered project or the user.
-_Avoid_: source, root
+_Avoid_: source, root, command group
 
 **Project**:
 A named namespace with one registered Git anchor and one or more registered roots. Its choices
@@ -447,6 +456,19 @@ _Avoid_: log, transaction, write-ahead log
 
 ### Commands and outcomes
 
+**Command group**:
+The first word of a command, which holds the verbs about one kind of object: `source`, `profile`,
+`bundle`, `docs` or `script`. Each group checks its own objects, as `source check`, `profile check`
+and `bundle check` do. Commands that span every group, such as `sync`, `status` and `doctor`, stay
+at the top level.
+_Avoid_: namespace (one registered project or the user), noun, subcommand
+
+**Check**:
+The read-only authoring loop of one command group: it reads files on disk, never writes, never runs
+authored code, and reports file:line findings; errors exit 1. A check whose every target is a path
+reads no state, so it runs in CI before any registration.
+_Avoid_: lint, validate, doctor check (the machine-wide health of `doctor`)
+
 **Plan and apply**:
 The mutation mode of a command that changes links, writes into a source, removes records, or adds
 or removes a delivery scope such as an adapter, such as `sync`, `source add`, `adapter enable`,
@@ -675,4 +697,6 @@ source-key bindings resolve members and dependencies; a matching display name or
 never authorize reuse of an original registration. Its defaults do not enter other contexts
 automatically. A bundle carries no sender state or ownership authority and runs no supplied code or
 package setup.
+Its verbs form the `bundle` command group: `bundle export`, `bundle inspect`, `bundle check` and
+`bundle apply`.
 _Avoid_: export, archive, backup

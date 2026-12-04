@@ -28,11 +28,11 @@ export type BundleApplyRequest = ProfileTargetRequest & {
   readonly cwd: string;
 };
 /**
- * The `profile apply-bundle` plan payload: a fixed profile application of the verified bundle,
+ * The `bundle apply` plan payload: a fixed profile application of the verified bundle,
  * with its manifest once read and the sources it retains for it.
  */
 export const BundleApplyPlanSchema = Schema.Struct({
-  kind: Schema.Literal("profile-apply-bundle"),
+  kind: Schema.Literal("bundle-apply"),
   ...profileApplyPlanFields,
   bundle: Schema.optionalKey(BundleManifestSchema),
   sources: Schema.Array(
@@ -40,7 +40,7 @@ export const BundleApplyPlanSchema = Schema.Struct({
   ),
 });
 
-/** A `profile apply-bundle` plan, with the sync plan its delivery applies like `profile apply`. */
+/** A `bundle apply` plan, with the sync plan its delivery applies like `profile apply`. */
 export type BundleApplyPlan = typeof BundleApplyPlanSchema.Type & { readonly sync?: SyncPlan };
 export type BundleApplyResult = ProfileApplyExecution<BundleApplyPlan>;
 const refusal = (file: string, findings: ProfileApplyPlan["findings"]): BundleApplyPlan => ({

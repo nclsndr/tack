@@ -95,16 +95,9 @@ export const saveOutput = [
 ].join("\n");
 
 export const checkOutput = [
-  "tack check · ✓ success",
+  "tack profile check · ✓ success",
   "",
-  "Checks 5 · errors 0 · warnings 0",
-  "",
-  "source ~/agent-setup",
-  "  skill: 3",
-  "  command: 1",
-  "  context: 0",
-  "  script: 1",
-  "  docs: 1",
+  "Checks 1 · errors 0 · warnings 0",
   "",
   "profile ~/agent-setup/profiles/reviewer.yaml",
   "  Structure: valid · Source linkage: complete",
@@ -117,24 +110,6 @@ export const checkOutput = [
   "  skill agent-setup:triage-issue",
   "  docs agent-setup:handbook",
   "  Required dependencies (0)",
-  "",
-  "docs ~/agent-setup/handbook/on-call.md",
-  "  Figures (0)",
-  "  Icons (0)",
-  "  Author components (0)",
-  "",
-  "docs ~/agent-setup/handbook/release-process.md",
-  "  Figures (0)",
-  "  Icons (0)",
-  "  Author components (0)",
-  "",
-  "source ~/code/acme-agent-skills",
-  "  skill: 3",
-  "  command: 0",
-  "  context: 0",
-  "  script: 0",
-  "  docs: 0",
-  "",
 ].join("\n");
 
 export const applyOutput = [
@@ -213,7 +188,7 @@ export const fixedOutput = [
 ].join("\n");
 
 export const exportOutput = [
-  "tack profile export · ✓ success",
+  "tack bundle export · ✓ success",
   "",
   "Content snapshot agent-setup:reviewer · exported",
   "~/reviewer.tar.gz",
@@ -244,7 +219,7 @@ export const exportOutput = [
 ].join("\n");
 
 export const bundleOutput = [
-  "tack profile apply-bundle · ✓ success",
+  "tack bundle apply · ✓ success",
   "",
   "Fixed profile bundle-4rukma6s3bex3chjr9gni7jbzyfshyj9t4zx81sjn520qwzn7v:reviewer · intent retained",
   "Verified bundle: b5044c91d6bc16cd64118b144cad0706848defdabe3d204db892d7e062a08cb0",
@@ -327,9 +302,17 @@ Apply it with the same command and `--apply`. It writes only the profile and its
 `tack.yaml`; the picks and links of `app` stay as they are. Built-in skills are never members:
 every machine gets them anyway.
 
-Then check the profile, with every source its members come from:
+Then check the profile. Named by its label, `agent-setup:reviewer`, it is read with every registered
+source its members come from:
 
-<Terminal commands={["tack check ~/agent-setup ~/code/acme-agent-skills"]} output={checkOutput} />
+<Terminal commands={["tack profile check agent-setup:reviewer"]} output={checkOutput} />
+
+In CI, where nothing is registered, run it from the source's folder with the profile file and the
+folder of each other source its members come from:
+
+```sh
+tack profile check profiles/reviewer.yaml ~/code/acme-agent-skills
+```
 
 Commit the profile and the `tack.yaml`, and push them, as for any change to the source.
 
@@ -381,12 +364,12 @@ the same profile.
 
 ## 3. Carry it to another machine
 
-A CI runner or a container may have no copy of your sources. `tack profile export` packs the
+A CI runner or a container may have no copy of your sources. `tack bundle export` packs the
 profile's files into one `.tar.gz` with a checksum for each. It previews first; `--apply` writes
 it, and never over an existing file. The list of files is cut short here:
 
 <Terminal
-  commands={["tack profile export agent-setup:reviewer reviewer.tar.gz --apply"]}
+  commands={["tack bundle export agent-setup:reviewer reviewer.tar.gz --apply"]}
   output={exportOutput}
 />
 
@@ -406,8 +389,8 @@ bundle-support:
 On the other machine, read the bundle before you apply it, and validate it:
 
 ```sh
-tack profile inspect-bundle reviewer.tar.gz
-tack check reviewer.tar.gz
+tack bundle inspect reviewer.tar.gz
+tack bundle check reviewer.tar.gz
 ```
 
 Then set Tack up, register the repository and apply the bundle. No source is registered and
@@ -419,14 +402,12 @@ no agent folder for `tack init` to find, so name the agent; a bare `tack init` t
 tack init --adapter claude
 cd ~/app
 tack project add ci --apply
-tack profile apply-bundle ~/reviewer.tar.gz --project ci --target-root ~/app
-tack profile apply-bundle ~/reviewer.tar.gz --project ci --target-root ~/app --apply
+tack bundle apply ~/reviewer.tar.gz --project ci --target-root ~/app
+tack bundle apply ~/reviewer.tar.gz --project ci --target-root ~/app --apply
 ```
 
 <Terminal
-  commands={[
-    "tack profile apply-bundle ~/reviewer.tar.gz --project ci --target-root ~/app --apply",
-  ]}
+  commands={["tack bundle apply ~/reviewer.tar.gz --project ci --target-root ~/app --apply"]}
   output={bundleOutput}
 />
 

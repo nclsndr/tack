@@ -20,7 +20,7 @@ const SyncOptionsSchema = Schema.Struct({
   includeOptional: Schema.optionalKey(Schema.Literal(true)),
   ...syncFlagFields,
   requiredCapability: Schema.optionalKey(AgentCapabilitySchema),
-  /** The source label or registration ID `--source` named, as the request gave it. */
+  /** The source `--source` named, by its label, registration ID or folder, as the request gave it. */
   source: Schema.optionalKey(Schema.String),
 });
 

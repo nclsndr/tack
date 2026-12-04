@@ -20,8 +20,9 @@ JSON with `--json`, but its payload has no schema and no stability promise: do n
 on it.
 
 `tack init` publishes an `init-plan`, whose `user` is the `sync-plan` of `tack sync --user`, and an
-`init-application`, whose `user` is the `sync-application`. The `check-report` of `tack check` is
-unversioned and not part of the contract.
+`init-application`, whose `user` is the `sync-application`. The `check-report` of
+`tack source check`, `tack profile check` and `tack bundle check` is unversioned and not part of the
+contract.
 
 `--json` asks for the version 1 envelope, also for help and invalid invocations. `--format` fails
 with a replacement hint, and `TACK_FORMAT` has no effect. Terminal and agent detection still control
@@ -56,8 +57,9 @@ kept record without a `kind`. For example, `tack pick` returns
 for the commands above.
 
 `next` lists the commands the text view prints under `Next`, as exact command strings with source
-labels, never registration IDs; it is empty when nothing is suggested. Run them as written.
-`tack doctor` gives each check its own `next` as an argv array.
+labels, never registration IDs: a source without a usable label is named by its folder. It is empty
+when nothing is suggested. Run them as written. `tack doctor` gives each check its own `next` as an
+argv array.
 
 `status` is `success`, `partial` or `failure`. `partial` means the command ran and something needs
 attention, so it exits `1` without being a Tack failure. `classification` gives the cause:

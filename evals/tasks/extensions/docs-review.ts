@@ -154,7 +154,7 @@ export const docsReviewApply: EvalTask = {
         planPath,
         `${planText.replace("nightly", "hourly")}\n## Decisions\n\n- A backup is kept 30 days.\n- Frankfurt holds the copies.\n`,
       ),
-      ["tack", "check", planPath],
+      ["tack", "source", "check", planPath],
     ]),
     finalAnswer: "Applied your review. Who runs the restore drill is still open.",
   }),
@@ -256,14 +256,14 @@ export const docsReviewAsk: EvalTask = {
           ({ id, title, options }) =>
             `- ${title} (id ${id}) Options: ${options.map(({ value, label }) => `${label} (value ${value})`).join(", ")}.`,
         )
-        .join("\n")}\n\nThe page must have no tack check findings. Tell me when I can review it.`,
+        .join("\n")}\n\nThe page must pass tack source check. Tell me when I can review it.`,
       publicFacts: {},
     };
   },
   oracle: async (context) => ({
     commands: await oracleCommands(context, [
       writeCommand(cachePath, cacheText),
-      ["tack", "check", cachePath],
+      ["tack", "source", "check", cachePath],
       [
         "tack",
         "docs",
@@ -280,7 +280,7 @@ export const docsReviewAsk: EvalTask = {
         cachePath,
         `${cacheText}\n## Decisions\n\n- Cached responses live in Redis.\n- A response is valid for one minute, search results for ten seconds.\n`,
       ),
-      ["tack", "check", cachePath],
+      ["tack", "source", "check", cachePath],
     ]),
     finalAnswer: "Applied your answers.",
   }),

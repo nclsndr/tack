@@ -11,7 +11,7 @@ export const DocsIconSet = createContext<Readonly<Record<string, LucideIcon>>>({
 
 /**
  * Draws a Lucide icon from the docs icon set inline, at the size and color of the text around it.
- * Find a name with `tack docs icons <word>`; `tack check` names any it does not know. An icon
+ * Find a name with `tack docs icons <word>`; `tack source check` names any it does not know. An icon
  * is decorative unless it has a `label`, which assistive technology reads instead.
  *
  * @param name - A kebab-case Lucide name from the docs icon set, written as a plain string.

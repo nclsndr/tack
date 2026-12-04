@@ -1,6 +1,6 @@
 ---
 name: write-reader-figures
-description: Write figures in Tack docs - architecture maps, running systems, schemas and domain models, file trees, walkthroughs, charts and authored figures that the docs reader renders with one frame. Use when a document needs a picture of how code is organised, which parts run and what they send each other, which tables or entities exist and who may touch them, what is on disk, an ordered procedure, quantities or a one-off mechanism, before writing any figure or a `tree` block, and instead of ASCII art. Also for icons, callouts, tabs, defined terms and questions to the reader in MDX docs. Run `tack check` on the page when done.
+description: Write figures in Tack docs - architecture maps, running systems, schemas and domain models, file trees, walkthroughs, charts and authored figures that the docs reader renders with one frame. Use when a document needs a picture of how code is organised, which parts run and what they send each other, which tables or entities exist and who may touch them, what is on disk, an ordered procedure, quantities or a one-off mechanism, before writing any figure or a `tree` block, and instead of ASCII art. Also for icons, callouts, tabs, defined terms and questions to the reader in MDX docs. Run `tack source check` on the page when done.
 metadata:
   tack: |
     version: 1
@@ -57,10 +57,10 @@ For anything else, such as a pipeline across two places on disk or a process tre
 
 ## 4. Check the page
 
-Run the figure check on the document, or on its folder, and repeat until clean:
+Check the source that holds the page, and repeat until clean. The path of the page, or of its folder, checks that whole source, with every page it holds:
 
 ```sh
-tack check docs/architecture.mdx
+tack source check docs/architecture.mdx
 ```
 
-It needs no registered state or browser, and prints file:line findings with the reader's own figure, icon and author-component rules: `icon-unknown`, `component-issue`. Errors exit 1; warnings exit 0. `figure-not-checked` means a prop is computed at runtime: make it literal or import it from a static data module. Then open the page in the reader (`tack docs serve`), point at a box, pin one, and run each replay once to see that the steps read in order.
+A path needs no registered state; no browser runs, and prints file:line findings with the reader's own figure, icon and author-component rules: `icon-unknown`, `component-issue`. Errors exit 1; warnings exit 0. `figure-not-checked` means a prop is computed at runtime: make it literal or import it from a static data module. Then open the page in the reader (`tack docs serve`), point at a box, pin one, and run each replay once to see that the steps read in order.

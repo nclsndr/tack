@@ -136,7 +136,7 @@ it("ships manage-tack-sources as one short skill that matches the commands", asy
   const scriptsGuide = ["SKILL.md", "references/scripts-in-sources.md", "references/script-api.md"]
     .map((file) => readFileSync(join(scriptsSkill, file), "utf8"))
     .join("\n");
-  for (const word of ["scripts:", "defineScript", "@tackup/cli", "tack types"])
+  for (const word of ["scripts:", "defineScript", "@tackup/cli", "tack script types"])
     expect(scriptsGuide).toContain(word);
   expect(guide).not.toMatch(/\bscripts?\b/i);
   for (const word of ["tack source", "tack catalog", "source add", "source relocate"])

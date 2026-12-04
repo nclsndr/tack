@@ -1,7 +1,8 @@
 import { adapterDisable, adapterEnable, adapterList } from "./adapter.ts";
 import { extensionSpecs, type Owner } from "@tackup/definitions";
 import { catalog } from "./catalog.ts";
-import { check } from "./check.ts";
+import { bundleApply, bundleExport, bundleInspect } from "./bundles.ts";
+import { bundleCheck, profileCheck, sourceCheck } from "./check.ts";
 import { doctor } from "./doctor.ts";
 import { extensionDisable, extensionEnable, extensionList } from "./extension.ts";
 import { guide } from "./guide.ts";
@@ -14,9 +15,6 @@ import {
   profileDisable,
   profileEnable,
   profileApply,
-  profileApplyBundle,
-  profileExport,
-  profileInspectBundle,
   profileList,
   profileSave,
 } from "./profiles.ts";
@@ -34,13 +32,15 @@ export const commandSpecs = [
   init,
   guide,
   stateInit,
-  check,
+  sourceCheck,
+  profileCheck,
   sourceAdd,
   projectAdd,
   adapterEnable,
   extensionEnable,
   profileList,
-  profileInspectBundle,
+  bundleInspect,
+  bundleCheck,
   doctor,
   status,
   catalog,
@@ -53,9 +53,9 @@ export const commandSpecs = [
   profileEnable,
   profileDisable,
   profileSave,
-  profileExport,
+  bundleExport,
   profileApply,
-  profileApplyBundle,
+  bundleApply,
   explore,
   pickInclude,
   pickExclude,

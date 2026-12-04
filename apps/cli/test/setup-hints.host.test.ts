@@ -384,7 +384,7 @@ it.layer(LiveTestLayer)("setup hints", (hintIt) => {
         suggests === undefined
           ? `${folder} holds SKILL.md, so it is one skill, not a folder of skills. Register the folder that holds it, or import it into a source with tack import add.`
           : `Write its tack.yaml as JSON and preview it with tack source add ${folder} --config 'JSON', or --config - to read it from standard input; tack guide tack-yaml lists every key. Its layout suggests ${suggests}.`;
-      const checked = yield* json(["check", folder]);
+      const checked = yield* json(["source", "check", folder]);
       expect(checked).toMatchObject({
         classification: "success",
         next: commands,
@@ -401,7 +401,7 @@ it.layer(LiveTestLayer)("setup hints", (hintIt) => {
           ],
         },
       });
-      expect(hintsIn(yield* text(["check", folder]))).toEqual(commands);
+      expect(hintsIn(yield* text(["source", "check", folder]))).toEqual(commands);
       // check and a bare source add on the same folder give the same advice.
       if (suggests !== undefined) {
         const added = yield* json(["source", "add", folder, "--apply"]);
@@ -416,16 +416,16 @@ it.layer(LiveTestLayer)("setup hints", (hintIt) => {
     }),
   );
 
-  hintIt.effect("keeps checking a folder of Markdown alone as docs", () =>
+  hintIt.effect("refuses a folder of Markdown alone: pages are checked through their source", () =>
     Effect.gen(function* () {
       const { at, json } = yield* machine();
       const fileSystem = yield* FileSystem.FileSystem;
       yield* fileSystem.writeFileString(at("loose/guide.md"), "# Guide\n");
-      const checked = yield* json(["check", at("loose")]);
+      const checked = yield* json(["source", "check", at("loose")]);
       expect(checked.next).toEqual([]);
       expect(checked.result).toMatchObject({
-        checks: [{ kind: "docs", path: at("loose/guide.md") }],
-        findings: [],
+        checks: [{ kind: "path", path: at("loose") }],
+        findings: [{ code: "check-not-a-source", severity: "error" }],
       });
     }),
   );

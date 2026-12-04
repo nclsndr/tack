@@ -33,7 +33,7 @@ export type ReconcilePlanningRequest = SyncFlags & {
   readonly includeOptional: boolean;
   readonly requiredCapability?: AgentCapability;
   readonly selector: Selector;
-  /** A source label or registration ID that limits the plan to that source's links and docs mounts. */
+  /** A source, by its label, registration ID or folder, that limits the plan to that source's links and docs mounts. */
   readonly source?: string;
 };
 

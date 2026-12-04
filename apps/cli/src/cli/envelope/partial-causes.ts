@@ -106,10 +106,16 @@ const messageOf = (cause: PartialCause): string => {
       reference ?? `${cause.subject.sourceRegistrationId}:${profileName}`,
       ...selectorFlags(namespace),
     );
+    const check =
+      reference !== undefined
+        ? commandLine("profile-check", reference)
+        : sourcePath === undefined
+          ? undefined
+          : commandLine("source-check", sourcePath);
     const next =
-      sourcePath === undefined
+      check === undefined
         ? `Turn the profile off with \`${off}\`.`
-        : `Check it with \`${commandLine("check", sourcePath)}\`, or turn the profile off with \`${off}\`.`;
+        : `Check it with \`${check}\`, or turn the profile off with \`${off}\`.`;
     if (resolution === "incomplete")
       return `${partialCauseRegistry[cause.code]} Profile ${reference ?? profileName}: ${why} ${next}`;
     const kept = issues.some(({ code }) => code === "profile-source-unhealthy")

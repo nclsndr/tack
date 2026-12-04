@@ -102,7 +102,7 @@ it.layer(LiveTestLayer)("profile save guards", (test) => {
       if (projection === undefined) throw new Error("The bundle was not applied.");
       const result = yield* runProfileSaveSelection(options, {
         input: { user: true },
-        sourcePath: projection.canonicalPath,
+        source: projection.canonicalPath,
         name: "copy",
         edit: false,
         apply: true,
@@ -120,7 +120,7 @@ it.layer(LiveTestLayer)("profile save guards", (test) => {
   test.effect("an explicit edit of a declared profile replaces its members in place", () =>
     Effect.gen(function* () {
       const { fs, path, source, options } = yield* profileFixture;
-      const request = { input: { user: true }, sourcePath: source, name: "ci", apply: true };
+      const request = { input: { user: true }, source: source, name: "ci", apply: true };
       const refused = yield* runProfileSaveSelection(options, { ...request, edit: false });
       expect(refused.saved).toBe(false);
       expect(refused.plan.findings.map((finding) => finding.code)).toEqual([

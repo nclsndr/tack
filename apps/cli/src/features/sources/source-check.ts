@@ -44,7 +44,7 @@ export const checkSource = Effect.fn("sources.checkSource")(function* (sourcePat
 const noResources = { skill: 0, command: 0, context: 0, script: 0, docs: 0 };
 
 /**
- * What a validated declaration holds, as `tack check` reports it: each entry with what it finds,
+ * What a validated declaration holds, as `tack source check` reports it: each entry with what it finds,
  * and the findings of the declaration as a whole: its profile declarations and its warnings. The
  * declaration need not be on disk yet, as for one submitted to `source add --config`.
  */

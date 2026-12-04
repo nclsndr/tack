@@ -49,8 +49,8 @@ arrive with their own `git pull`.
 | Import from GitHub         | Copies the skills you choose into a source you own and records where they came from. The only command that reaches the network.                                                          | `tack import add github:org/repo --skill pdf --into agent-setup`                                           |
 | Dependencies               | A skill can declare the skills and commands it needs, in its own source or in a source its source depends on. Selecting it brings them along.                                            |                                                                                                            |
 | Context, catalogued        | Rules and notes in a source show in `tack catalog` and can be picked, but no agent receives context yet.                                                                                 |                                                                                                            |
-| Check before use           | Reads sources, profiles, bundles and docs without state, network or running your code, and reports each problem by file and line.                                                        | `tack check ~/agent-setup`                                                                                 |
-| Move the folder            | Points a registered source at its new folder. Every pick stays, and the next sync points the links at the new folder.                                                                    | `tack source relocate ID PATH`                                                                             |
+| Check before use           | Reads a source with its profiles and docs, a profile or a bundle, without state, network or running your code, and reports each problem by file and line.                                | `tack source check ~/agent-setup`                                                                          |
+| Move the folder            | Points a registered source at its new folder. Every pick stays, and the next sync points the links at the new folder.                                                                    | `tack source relocate SOURCE PATH`                                                                         |
 | See what the sources offer | Lists every skill, command, context item, script and docs resource, with its source.                                                                                                     | `tack catalog`                                                                                             |
 
 Guides: [Add a source](./guides/add-a-source), [Get a teammate's new skill](./guides/team-source),
@@ -159,15 +159,15 @@ source that lists resources. You review it like any other change. Turn it on bes
 and off again, or apply it to fix a target to exactly that set; a bundle carries it to a machine
 without the source.
 
-| Feature            | What it does                                                                                                        | Command                                                                         |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| A set to turn on   | Adds the profile's members to your selection; your picks win, and turning it off gives your own selection back.     | `tack profile enable agent-setup:reviewer --project app`                        |
-| Save what you use  | Copies the set you use now, defaults, picks and enabled profiles, into a profile file, after a preview.             | `tack profile save ~/agent-setup reviewer --project app`                        |
-| A fixed set        | Previews the profile's exact list at one explicit target; `--apply` writes it, and ordinary picks cannot change it. | `tack profile apply agent-setup:reviewer --project ci --target-root ~/ci/app`   |
-| One file to carry  | Previews, then packs the profile's files into one `.tar.gz` with checksums. No code, hook or installer runs.        | `tack profile export agent-setup:reviewer reviewer.tar.gz`                      |
-| Look inside        | Reads a bundle's inventory before you apply it; `tack check` validates it.                                          | `tack profile inspect-bundle reviewer.tar.gz`                                   |
-| A fresh machine    | Links the same set on a CI runner or in a container, without the original source and without fetching anything.     | `tack profile apply-bundle reviewer.tar.gz --project ci --target-root ~/ci/app` |
-| Visible everywhere | `tack status` and `tack doctor` show the profiles a project has on, or the one applied to it, with its links.       |                                                                                 |
+| Feature            | What it does                                                                                                        | Command                                                                       |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| A set to turn on   | Adds the profile's members to your selection; your picks win, and turning it off gives your own selection back.     | `tack profile enable agent-setup:reviewer --project app`                      |
+| Save what you use  | Copies the set you use now, defaults, picks and enabled profiles, into a profile file, after a preview.             | `tack profile save ~/agent-setup reviewer --project app`                      |
+| A fixed set        | Previews the profile's exact list at one explicit target; `--apply` writes it, and ordinary picks cannot change it. | `tack profile apply agent-setup:reviewer --project ci --target-root ~/ci/app` |
+| One file to carry  | Previews, then packs the profile's files into one `.tar.gz` with checksums. No code, hook or installer runs.        | `tack bundle export agent-setup:reviewer reviewer.tar.gz`                     |
+| Look inside        | Reads a bundle's inventory before you apply it; `tack bundle check` validates it.                                   | `tack bundle inspect reviewer.tar.gz`                                         |
+| A fresh machine    | Links the same set on a CI runner or in a container, without the original source and without fetching anything.     | `tack bundle apply reviewer.tar.gz --project ci --target-root ~/ci/app`       |
+| Visible everywhere | `tack status` and `tack doctor` show the profiles a project has on, or the one applied to it, with its links.       |                                                                               |
 
 Guide: [Share a fixed set with a profile](./guides/profiles).
 
@@ -187,7 +187,7 @@ extension: `tack extension enable docs` turns it on for the machine and links it
 | Review a page     | Comment in the reader and answer the page's questions, then send it all at once; the agent receives the review in the terminal.                                                  | `tack docs review wait --project app`              |
 | Copy with sources | The reader copies a passage as rendered text with its source lines, as raw Markdown, or as references only.                                                                      |                                                    |
 | Figures           | Docs can draw architecture maps, systems, schemas, file trees, walkthroughs and charts; the `write-reader-figures` skill, linked while docs is on, teaches agents to write them. |                                                    |
-| Checked like code | Reads a document's figures and components without a browser and reports each issue by line.                                                                                      | `tack check docs/architecture.mdx`                 |
+| Checked like code | Reads a document's figures and components with the rest of its source, without a browser, and reports each issue by line.                                                        | `tack source check docs/architecture.mdx`          |
 
 Guides: [Link docs into a project](./guides/link-docs), [Add a document](./guides/write-a-document).
 
@@ -204,7 +204,7 @@ secrets the script declares, and leaves a history. Scripts is an extension:
 | See before you run   | Prints a script's arguments and secrets. It loads the script but never runs it.                          | `tack script show report`                                |
 | Secrets, redacted    | Values come from `TACK_<NAME>` in Tack's `.env` or your environment. Logs and results show `<redacted>`. |                                                          |
 | Every run, on record | History keeps each run's input, logs and outcome until you clear it.                                     | `tack script history`                                    |
-| Typed in your editor | Writes the script API's types into the source, from the Tack you run.                                    | `tack types ~/agent-setup --apply`                       |
+| Typed in your editor | Writes the script API's types into the source, from the Tack you run.                                    | `tack script types ~/agent-setup --apply`                |
 | Stops on time        | `--timeout` interrupts a run and waits for its cleanup.                                                  | `tack script run report --project app --timeout 30000`   |
 
 Guide: [Run a script](./guides/run-a-script).

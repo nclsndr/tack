@@ -1,5 +1,6 @@
 import { projectLifecycle } from "../../domain/projects/project-schema.ts";
 import type { DeclarationFacts } from "../../domain/sources/declaration-facts.ts";
+import { sourceTargetOf } from "../../domain/sources/source-inspection.ts";
 import { resourceKinds } from "../../domain/resources/kinds.ts";
 import {
   sourceLoadsNothing,
@@ -8,7 +9,7 @@ import {
 } from "../../features/imports/import-display.ts";
 import type { ProjectInspection } from "../../features/projects/project.ts";
 import type { Style } from "./style.ts";
-import { cell, paragraph, tableRows } from "./text.ts";
+import { cell, displayWidth, paragraph, sanitize, tableRows } from "./text.ts";
 import { headingLines, needAttention, plural } from "./view.ts";
 import { type Entry, entryLines, facts, indented, resultView } from "./inspection-support.ts";
 import { commandLine } from "../envelope/command-line.ts";
@@ -69,28 +70,32 @@ const importsText = (imports: SourceImportFacts) =>
     ...(imports.stagingLeftOver ? ["interrupted write left over"] : []),
   ].join(" · ");
 
-const sourceEntry = (source: SourceListEntry, style: Style): Entry => {
+/**
+ * One source, led by its label and its folder on one line, so a copied or matched row holds both:
+ * `✓ tools  /sources/team-tools`. A source without a usable label leads with its folder.
+ */
+const sourceEntry = (source: SourceListEntry, style: Style): SourceRow => {
   const { registration } = source;
   const issue = source.status === "unhealthy" ? source.issue : undefined;
+  const status =
+    source.status === "unhealthy" ? "unhealthy" : sourceLoadsNothing(source) ? "broken" : undefined;
+  // A source without a usable label leads with its folder alone; its ID follows below.
+  const name =
+    source.label === undefined || source.labelOrigin === "clashing" ? "" : ` ${source.label}`;
   return {
-    head: [
-      source.status === "unhealthy"
-        ? cell("✗ unhealthy", style.red)
-        : sourceLoadsNothing(source)
-          ? cell("✗ broken", style.red)
-          : cell("✓ healthy", style.green),
-      cell(style.path(registration.canonicalPath)),
-    ],
+    mark:
+      status === undefined
+        ? { text: sanitize(`✓${name}`), paint: style.green }
+        : { text: sanitize(`✗${name}`), paint: style.red },
+    folder: style.path(registration.canonicalPath),
     details: [
       ...facts(
         [
+          ...(status === undefined ? [] : [["status", status] as const]),
           ["id", registration.id],
-          [
-            "label",
-            source.label === undefined
-              ? "none"
-              : `${source.label} (${source.labelOrigin ?? "none"})`,
-          ],
+          ...(source.label === undefined || source.labelOrigin === "declared"
+            ? []
+            : [["label", `${source.label} (${source.labelOrigin ?? "none"})`] as const]),
           ...(source.maintainers === undefined || source.maintainers.length === 0
             ? []
             : [["maintainers", source.maintainers.join(", ")] as const]),
@@ -127,6 +132,27 @@ const sourceEntry = (source: SourceListEntry, style: Style): Entry => {
   };
 };
 
+/** One source as `tack source` shows it: its painted mark and label, its folder, then details. */
+type SourceRow = {
+  readonly mark: { readonly text: string; readonly paint: (text: string) => string };
+  readonly folder: string;
+  readonly details: ReadonlyArray<string>;
+};
+
+/**
+ * Each source's head on one line, then its details. The labels share one column when the widest
+ * leaves half the width to the paths; a path follows on the same line however wide, as a path
+ * never wraps.
+ */
+const sourceRows = (rows: ReadonlyArray<SourceRow>, style: Style) => {
+  const widest = Math.max(...rows.map(({ mark }) => displayWidth(mark.text)));
+  const column = widest + 4 <= style.width / 2 ? widest : 0;
+  return rows.flatMap(({ mark, folder, details }) => [
+    `  ${mark.paint(mark.text)}${" ".repeat(Math.max(0, column - displayWidth(mark.text)))}  ${folder}`,
+    ...details,
+  ]);
+};
+
 /** `tack source`: every registered source and its health. */
 export const sourceInspectView = resultView<"source-list">(({ sources }, _envelope, style) => {
   const unhealthy = sources.filter(({ status }) => status === "unhealthy").length;
@@ -149,7 +175,7 @@ export const sourceInspectView = resultView<"source-list">(({ sources }, _envelo
                   ].join(" · "),
               style,
             ),
-            ...entryLines(
+            ...sourceRows(
               sources.map((source) => sourceEntry(source, style)),
               style,
             ),
@@ -159,7 +185,7 @@ export const sourceInspectView = resultView<"source-list">(({ sources }, _envelo
       sources.length === 0
         ? []
         : [
-            ...broken.map(({ registration }) => `tack check ${registration.canonicalPath}`),
+            ...broken.map((source) => commandLine("source-check", sourceTargetOf(source))),
             commandLine("catalog"),
           ],
   };

@@ -1,6 +1,6 @@
 import { Effect } from "effect";
 import { listSources } from "../../features/imports/import-display.ts";
-import { relocateSource } from "../../features/sources/source.ts";
+import { relocateNamedSource } from "../../features/registration/source-relocate.ts";
 import { removeSource } from "../../features/removal/source-removal.ts";
 import { sourceAddOutcome } from "./source-add.ts";
 import { removalOutcome, sourcesOutcome } from "../envelope/outcomes.ts";
@@ -25,8 +25,8 @@ export const sourceCommands = [
   }),
   implement(sourceRelocate, {
     view: sourceRelocateView,
-    run: (invocation, { stateOptions, outcome }) =>
-      relocateSource(stateOptions, invocation).pipe(
+    run: ({ source, sourcePath }, { stateOptions, outcome }) =>
+      relocateNamedSource(stateOptions, { source, sourcePath }).pipe(
         Effect.map((applied) => outcome.applied(applied)),
       ),
   }),

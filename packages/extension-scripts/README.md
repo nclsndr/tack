@@ -13,7 +13,7 @@ imports nothing from the CLI. The user docs are on [tackup.dev](https://tackup.d
 | ---------------------- | ------------------------------------------------------------------------ |
 | `src/index.ts`         | What the core loads while scripts is on: its commands and slots          |
 | `src/commands.ts`      | The `script` commands, and the outcome each run reports                  |
-| `src/types-command.ts` | `tack types`                                                             |
+| `src/types-command.ts` | `tack script types`                                                      |
 | `src/failure.ts`       | How a script failure reads in the envelope                               |
 | `src/execution.ts`     | The use cases: run, describe, and list, show and clear the history       |
 | `src/script-types.ts`  | The editor types stub and the `tsconfig.json` beside it                  |

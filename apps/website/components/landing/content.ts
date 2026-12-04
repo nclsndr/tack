@@ -254,7 +254,7 @@ export const questions = [
   {
     question: "Does it work in CI, or for a remote agent?",
     answer:
-      "Yes. tack profile export packs a profile your team reviewed into one file with checksums, and tack profile apply-bundle sets it up on a fresh machine without the source and without fetching anything.",
+      "Yes. tack bundle export packs a profile your team reviewed into one file with checksums, and tack bundle apply sets it up on a fresh machine without the source and without fetching anything.",
   },
   {
     question: "Will it touch my files?",

@@ -16,7 +16,7 @@ export type RuntimeGateSettings = {
   readonly readerAbsent: boolean;
   /** The stamp that `tack --version` must report. */
   readonly stamp: string | undefined;
-  /** A `tsc` that must accept a script `tack types` typed. */
+  /** A `tsc` that must accept a script `tack script types` typed. */
   readonly tsc: string | undefined;
 };
 

@@ -16,7 +16,7 @@ Declare it with the `manage-tack-sources` skill. `tack source add PATH` previews
 
 ## A new skill in a registered source
 
-Write it inside a declared skills folder, run `tack check PATH` (no path checks the current folder), then `tack sync --all --source SOURCE`, which plans that source's links only. An edit to an existing skill needs no sync: the links point at the source. A project that ignores its links needs a line for each new link: show the new lines from `tack status --project NAME --details`.
+Write it inside a declared skills folder, run `tack source check SOURCE` (bare, it checks the source of the current folder), then `tack sync --all --source SOURCE`, which plans that source's links only. An edit to an existing skill needs no sync: the links point at the source. A project that ignores its links needs a line for each new link: show the new lines from `tack status --project NAME --details`.
 
 ## A skill everywhere
 

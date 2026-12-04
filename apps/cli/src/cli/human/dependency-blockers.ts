@@ -44,8 +44,8 @@ const sentence = (
     ),
     Match.tag("required-source-unhealthy", ({ unhealthySources }) =>
       unhealthySources.length === 1
-        ? `from a source Tack cannot read. A registered source is unhealthy, so its label is unknown. Run ${commandLine("check", unhealthySources[0])} to see what to fix in it.`
-        : `from a source Tack cannot read. Registered sources are unhealthy, so their labels are unknown. Run ${unhealthySources.map((path) => commandLine("check", path)).join(" and ")} to see what to fix in them.`,
+        ? `from a source Tack cannot read. A registered source is unhealthy, so its label is unknown. Run ${commandLine("source-check", unhealthySources[0])} to see what to fix in it.`
+        : `from a source Tack cannot read. Registered sources are unhealthy, so their labels are unknown. Run ${unhealthySources.map((path) => commandLine("source-check", path)).join(" and ")} to see what to fix in them.`,
     ),
     Match.tag(
       "required-ambiguous",

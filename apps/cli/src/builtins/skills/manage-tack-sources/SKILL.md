@@ -51,7 +51,7 @@ Skills and commands may carry Tack metadata in the `metadata.tack` YAML string o
 
 1. Look inside the folder, then ask the person what each folder holds and which ones Tack should serve. `PATH/SKILL.md` makes PATH one skill: offer its parent as a folder of skills, or `tack import add` for a remote repository.
 2. Without `tack.yaml`: preview its declaration with `tack source add PATH --config '<json>'` (or `--config -` from standard input), such as `{"version": 1, "name": "skills", "skills": [{"path": "."}]}`. `tack guide tack-yaml` lists every key. Show the preview, ask once, rerun with `--apply` ([declaration creation](references/tack-yaml.md#declaration-creation)).
-3. Edit an existing `tack.yaml` by hand, then run `tack check /absolute/path` (with any companion source folders), or a bare `tack check` from inside the source folder, until clean. It reads no state and runs no authored code. Errors exit 1.
+3. Edit an existing `tack.yaml` by hand, then run `tack source check` from inside the source folder, or `tack source check /absolute/path` or its label once registered, until clean. A path reads no state; no authored code runs. Errors exit 1.
 4. With an existing `tack.yaml`, `tack source add /absolute/path` previews the registration: the name the source takes, its counts and issues. `--apply` registers it, links its default resources in every project and for the user, and sets up state when Tack has none. `--config` on such a source fails with `declaration-exists`.
 5. Run `tack catalog --details`, fix every issue and repeat. `doctor` and `status` show health. Deliver with `use-tack`.
 

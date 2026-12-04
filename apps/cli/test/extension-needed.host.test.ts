@@ -126,15 +126,18 @@ it.layer(LiveTestLayer)("an extension a source needs while it is off", (test) =>
     }),
   );
 
-  test.effect("runs no page rule of tack check while docs is off, and says so once", () =>
+  test.effect("runs no page rule of source check while docs is off, and says so once", () =>
     Effect.gen(function* () {
       const path = yield* Path.Path;
       const { team, tack } = yield* fixture;
       const page = path.join(team, "notes", "guide.md");
       yield* tack(["init"]);
-      const off = yield* tack(["check", page]);
+      const off = yield* tack(["source", "check", page]);
       expect(off.status).toBe("success");
-      expect(off.result).toMatchObject({ checks: [{ kind: "docs", path: page, details: [] }] });
+      // A page checks its whole source, with the pages it holds.
+      expect(off.result).toMatchObject({
+        checks: expect.arrayContaining([{ kind: "docs", path: page, details: [] }]),
+      });
       expect(needsOf(off)).toEqual([
         {
           code: "extension-needed",
@@ -145,20 +148,22 @@ it.layer(LiveTestLayer)("an extension a source needs while it is off", (test) =>
             next: ["tack", "extension", "enable", "docs"],
           },
           message:
-            "tack check found a docs page, which the docs extension checks, and it is off on this machine. Run tack extension enable docs to check their figures, icons and components.",
+            "The check found a docs page, which the docs extension checks, and it is off on this machine. Run tack extension enable docs to check their figures, icons and components.",
           severity: "info",
         },
       ]);
       const second = path.join(team, "notes", "second.md");
       yield* write(second, "# Second\n");
-      expect(needsOf(yield* tack(["check", page, second]))).toMatchObject([
-        { message: expect.stringMatching(/^tack check found 2 docs pages, which/) },
+      expect(needsOf(yield* tack(["source", "check", page, second]))).toMatchObject([
+        { message: expect.stringMatching(/^The check found 2 docs pages, which/) },
       ]);
       yield* tack(["extension", "enable", "docs"]);
-      const on = yield* tack(["check", page]);
+      const on = yield* tack(["source", "check", page]);
       expect(needsOf(on)).toEqual([]);
       expect(on.result).toMatchObject({
-        checks: [{ kind: "docs", path: page, details: expect.arrayContaining(["Figures (0)"]) }],
+        checks: expect.arrayContaining([
+          { kind: "docs", path: page, details: expect.arrayContaining(["Figures (0)"]) },
+        ]),
       });
     }),
   );
@@ -194,11 +199,11 @@ it.layer(LiveTestLayer)("an extension a source needs while it is off", (test) =>
       expect(enabled).toContain("unused while the docs extension is off");
 
       const file = path.join(root, "ci.tar.gz");
-      expect((yield* tack(["profile", "export", "team:ci", file, "--apply"])).status).toBe(
+      expect((yield* tack(["bundle", "export", "team:ci", file, "--apply"])).status).toBe(
         "success",
       );
       // A state with no source: only the bundle says what it would need.
-      const bundle = ["profile", "apply-bundle", file, ...target];
+      const bundle = ["bundle", "apply", file, ...target];
       yield* text(["init"], "fresh");
       yield* text(["project", "add", "app", "--repository-cwd", projectRoot, "--apply"], "fresh");
       const preview = decodeEnvelope(yield* text(["--json", ...bundle], "fresh"));

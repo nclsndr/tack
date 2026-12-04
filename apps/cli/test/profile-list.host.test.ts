@@ -67,7 +67,7 @@ it.layer(LiveTestLayer)("profile list", (test) => {
         const text = yield* f.list();
         expect(text).toContain("tools:ci");
         expect(text).toContain("applied to ci");
-        expect(text).toContain("tack check");
+        expect(text).toContain("tack profile check tools:ci");
       }),
   );
 

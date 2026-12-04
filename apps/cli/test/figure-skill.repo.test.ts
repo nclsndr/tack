@@ -35,7 +35,7 @@ it("teaches the catalog that exists, the figure check, and grounds as a default"
     "`tree` block",
     "Walkthrough",
     "Chart",
-    "tack check",
+    "tack source check",
   ])
     expect(text, name).toContain(name);
   // Removed components must not come back through the guidance.

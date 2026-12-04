@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
-// Writes the script API's declarations into the CLI, which `tack types` and the package build turn
-// into a source's editor stub. A test fails until the shipped module matches; run
+// Writes the script API's declarations into the CLI, which `tack script types` and the package
+// build turn into a source's editor stub. A test fails until the shipped module matches; run
 // `bun run script-api:types` after changing `packages/core/src/script-api.ts`.
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
