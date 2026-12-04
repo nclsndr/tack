@@ -9,7 +9,7 @@ tags: [golden:docs-review]
 
 # Receive a person's review of a page
 
-An agent wrote a page that asks for decisions, the person reviews it in the docs reader, and the agent receives the review with `tack docs review wait`. The `use-tack-docs` skill teaches it in its `references/review.md`. It is a draft: no `tack guide` section teaches it and no eval task verifies it yet.
+An agent wrote a page that asks for decisions, the person reviews it in the docs reader, and the agent receives the review with `tack docs review wait`. The `use-tack-docs` skill teaches it in its `references/review.md`. It is a draft: no `tack guide` section teaches it. The eval task `page-review-apply` verifies S1 × I1 with a review of S3 pending too, and `page-review-ask` verifies I2. No task verifies S2 × I1: a review that arrives while the agent waits.
 
 ## Intents
 

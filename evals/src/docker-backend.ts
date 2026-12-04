@@ -1,3 +1,4 @@
+import { existsSync, lstatSync } from "node:fs";
 import { appendFile, cp, mkdir, writeFile, readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { randomUUID, createHash } from "node:crypto";
@@ -294,7 +295,7 @@ export function dockerBackend(options: {
       const instructionFiles = await hashFiles(control.instructions);
       const system = environmentPrompt({
         cwd: prepared.cwd,
-        skills: await installedSkills(join(control.instructions, "skills")),
+        skills: await installedSkills(control.instructions, current.context.world),
       });
       const messages = [
         renderPrompt(trial.prompt.text, { request: prepared.request, cwd: prepared.cwd }),
@@ -443,19 +444,28 @@ export function dockerBackend(options: {
 }
 
 /**
- * The skills a folder delivers, as the agent's skill listing shows them: each folder's
- * `SKILL.md` front matter name and description, at its path in the task container.
+ * The skills an instructions folder delivers, as the agent's skill listing shows them: each
+ * folder's `SKILL.md` front matter name and description, at its path in the task container. An
+ * extension's skills are listed while it is on, when the prepared world links them for Claude
+ * Code. A profile arm's folder holds only the profile's skills, so it lists no extension's.
  */
 async function installedSkills(
-  directory: string,
+  instructions: string,
+  world: string,
 ): Promise<{ name: string; description: string; path: string }[]> {
-  const folders = (await readdir(directory, { withFileTypes: true }))
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => entry.name)
-    .sort((a, b) => a.localeCompare(b));
+  const linked = join(world, "home/.claude/skills");
+  const extensions = join(instructions, "extensions");
+  const extended = await Promise.all(
+    (existsSync(extensions) ? await folderNames(extensions) : []).map(async (id) =>
+      (await skillFolders(instructions, `extensions/${id}/skills`)).filter(({ folder }) =>
+        isLink(join(linked, folder)),
+      ),
+    ),
+  );
+  const listed = [...(await skillFolders(instructions, "skills")), ...extended.flat()];
   return await Promise.all(
-    folders.map(async (folder) => {
-      const text = await readFile(join(directory, folder, "SKILL.md"), "utf8");
+    listed.map(async ({ parent, folder }) => {
+      const text = await readFile(join(instructions, parent, folder, "SKILL.md"), "utf8");
       const frontMatter = /^---\n([\s\S]*?)\n---/.exec(text)?.[1];
       const fields = frontMatter === undefined ? {} : record(Bun.YAML.parse(frontMatter));
       if (typeof fields["name"] !== "string" || typeof fields["description"] !== "string")
@@ -463,8 +473,18 @@ async function installedSkills(
       return {
         name: fields["name"],
         description: fields["description"],
-        path: `/instructions/skills/${folder}/SKILL.md`,
+        path: `/instructions/${parent}/${folder}/SKILL.md`,
       };
     }),
   );
 }
+/** Whether a path is a link, whatever it points to: built-ins resolve only in the container. */
+const isLink = (path: string) =>
+  lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink() === true;
+const folderNames = async (folder: string) =>
+  (await readdir(folder, { withFileTypes: true }))
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name)
+    .sort((a, b) => a.localeCompare(b));
+const skillFolders = async (instructions: string, parent: string) =>
+  (await folderNames(join(instructions, parent))).map((folder) => ({ parent, folder }));

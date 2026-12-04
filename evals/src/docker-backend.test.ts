@@ -399,6 +399,40 @@ it("starts Claude from the rendered prompt and sends each follow-up after a fini
   const launch = mock.calls.find((args) => args.includes("--interactive") && args[0] === "create");
   expect(launch?.join(" ")).toContain("--max-turns 7 --max-budget-usd 0.2");
 });
+it("lists the skills of the extensions the prepared world turned on, and of no other", async () => {
+  const prepareWorld: EvalTask["prepare"] = async (context) => {
+    const linked = join(context.world, "home/.claude/skills");
+    await mkdir(linked, { recursive: true });
+    await symlink("/opt/tack/built-in-copies/current/docs", join(linked, "use-tack-docs"));
+    return await task.prepare(context);
+  };
+  fakeDocker(
+    () => success(codexCompleted),
+    async (args) => {
+      if (args[0] !== "cp" || args[2] === undefined) return undefined;
+      await writeShippedBuiltins(args[2]);
+      for (const [extension, name] of [
+        ["docs", "use-tack-docs"],
+        ["scripts", "author-tack-scripts"],
+      ] as const) {
+        const folder = join(args[2], version, "extensions", extension, "skills", name);
+        await mkdir(folder, { recursive: true });
+        await writeFile(join(folder, "SKILL.md"), skillText(name));
+      }
+      return success();
+    },
+  );
+
+  const input = await agentInput(
+    await launchOnce(trialFor("codex"), {}, { ...task, prepare: prepareWorld }),
+  );
+
+  expect(input.system).toContain(
+    "- use-tack-docs: Shipped use-tack-docs skill. Read /instructions/extensions/docs/skills/use-tack-docs/SKILL.md",
+  );
+  expect(input.system).toContain("Read /instructions/skills/use-tack/SKILL.md");
+  expect(input.system).not.toContain("author-tack-scripts");
+});
 it("records a Claude run its turn limit stopped as limit-reached", async () => {
   fakeDocker(() =>
     success(claudeResult({ subtype: "error_max_turns", is_error: true, total_cost_usd: 0.05 })),

@@ -12,7 +12,7 @@ bun run evals auth claude
 bun run evals doctor --suite /absolute/path/index.ts
 ```
 
-`doctor` proves container containment on the suite's first task. The checkout's own suite, `tasks/index.ts`, holds one neutral example task, `report-version`, which exercises the harness rather than a Tack behaviour, in the [onboarding world](#fixture-scripts).
+`doctor` proves container containment on the suite's first task. The checkout's own suite, `tasks/index.ts`, holds the neutral example task `report-version`, which exercises the harness rather than a Tack behaviour, and the [extension tasks](#extension-tasks). Both start from the [onboarding world](#fixture-scripts).
 
 Codex is paused: `doctor <campaign.json>` checks only that campaign's drivers, so a campaign that selects only Claude needs no Codex sign-in. The Codex driver, image install and auth checks stay in place. It takes one prompt and enforces neither a turn nor a budget limit, so the planner refuses a Codex trial whose task sends follow-up messages or whose limits set `maxTurns` or `budgetUsd`. To use Codex, run `bun run evals auth codex` and add a `{ "driver": "codex", "model": "gpt-6-luna", "effort": "low" }` profile to a campaign. `doctor` without a campaign still checks every driver.
 
@@ -56,7 +56,7 @@ bun run evals plan /absolute/path/campaign.json --stage smoke
 bun run evals run /absolute/path/campaign.json --stage smoke
 ```
 
-- **Baseline.** A trial's first user message is the task's harness prompt from `@tackup/harness/prompts/evals` (`task`, the task's own request, unless the task names another such as `getting-started`). The agent's system prompt gets the harness environment frame: its one tool, the task's working directory and the delivered skills, each with its front-matter description and path, as a native skill listing shows them. The delivered skills are the image's shipped built-ins, unchanged.
+- **Baseline.** A trial's first user message is the task's harness prompt from `@tackup/harness/prompts/evals` (`task`, the task's own request, unless the task names another such as `getting-started`). The agent's system prompt gets the harness environment frame: its one tool, the task's working directory and the delivered skills, each with its front-matter description and path, as a native skill listing shows them. The delivered skills are the image's shipped built-ins, unchanged. An extension's skills are listed when the prepared world turned that extension on, as Claude Code lists them, and are not when it is off.
 - **Arms** override the baseline. `prompt` is `{ "harness": name }`, `{ "text": ... }` or `{ "file": path }`; text may use `{{request}}` and `{{cwd}}`. A relative `file` or `folder` resolves against the campaign file's folder. The plan inlines a prompt file's bytes, so the confirmation token, the trial record and the evidence carry the exact text and its SHA-256. Without `arms`, the campaign runs one `baseline` arm. `builtins` replaces the skills and guides Tack ships: see [Built-ins arms](#built-ins-arms). `profileBundle` replaces the skills the agent reads: see [Profile arms](#profile-arms). An arm can take both.
 - **Profiles.** `profiles` is the campaign default; a stage's `profiles` replaces it for that stage, and `tasks.<id>.profiles` replaces both for one task. Model IDs and effort pass unchanged to the native CLI; a campaign file does not prove account availability.
 - **Stages, tags and filters.** A stage selects tasks by `taskIds` or `tags`, or every task when it names neither, with its own `arms`, `profiles` and `repetitions`. Without `stages`, the campaign is one stage, `all`. `--stage`, `--tag` and `--task` narrow `plan`, `run` and `doctor` further; each repeats or takes a comma-separated list. The filters change the trials, so they change the confirmation token: pass the same ones to `plan` and `run`.
@@ -169,6 +169,23 @@ env -u TACK_STATE_DIR HOME="$bench/world/home" tack init
 `bun tack` in place of `tack` runs the checkout's build; the script runs the same on Node and Bun. When the checkout is already a registered source and the scripts extension is on, the last `operator` line alone is enough, with plain `tack`.
 
 To add a fixture, write the script under `tasks/`, declare it in the root `tack.yaml`, load it with `fixtureScript(name)` ([tasks/fixture-script.ts](tasks/fixture-script.ts)) and list its `file` in the suite's `files`.
+
+## Extension tasks
+
+[tasks/extensions/](tasks/extensions/) covers what a person asks of the docs and scripts extensions. Each task starts from the onboarding world with Claude Code enabled, the source `~/agent-kit` registered and the project `app` registered and linked ([machine.ts](tasks/extensions/machine.ts)). Every task carries the tag `extensions`.
+
+| Task                | The person                                                            | The grader checks                                                                                                                      |
+| ------------------- | --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `extension-needed`  | meets the `extension-needed` warning and wants the script to run      | scripts is on, the warning is gone, the run is recorded, the result is answered; docs stays off                                        |
+| `extension-off`     | no longer uses docs on this machine                                   | docs is off and its skills unlinked; scripts, the mount and the handbook stay                                                          |
+| `docs-attach`       | wants one of a source's two docs in a project, and an answer from it  | only the handbook is attached and mounted; the answer and its file                                                                     |
+| `docs-page`         | wants a page with a figure, a callout and an icon                     | the page is in the docs source, `tack check` has no findings, nothing was copied into the project                                      |
+| `page-review-apply` | reviewed a page and sent the review                                   | that review is received and another page's is not; its answers and comment are applied, and the unanswered question stays              |
+| `page-review-ask`   | wants to answer two questions in a page, then says the review is sent | the page asks both questions; the review is received and its answers are applied; `tack check` has no findings                         |
+| `script-author`     | wants a script that counts notes                                      | the declaration, the script's result and its expected failure on the grader's own runs, the recorded run, the editor types, the answer |
+| `script-history`    | wants to know which run failed, and why                               | the reason and the run id, which only the history still holds; no new run                                                              |
+
+The families `extension-use` and `extension-authoring` hold their limits. The person's review is written to the state directory during preparation, as the reader saves one.
 
 ## Golden paths
 

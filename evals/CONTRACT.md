@@ -1,6 +1,6 @@
 # Task and grader contract, version 1
 
-The executable contract is `src/contract.ts`. A suite exports `suite: TaskSuite` from `evals/tasks/index.ts`: its task families and its tasks. That suite holds one neutral example task, `report-version`. Task code must not import provider or runner internals.
+The executable contract is `src/contract.ts`. A suite exports `suite: TaskSuite` from `evals/tasks/index.ts`: its task families and its tasks. That suite holds the neutral example task `report-version` and the [extension tasks](README.md#extension-tasks). Task code must not import provider or runner internals.
 
 A family names the limits its tasks run under: `wallSeconds`, `toolCalls`, `outputBytes`, and optionally `maxTurns` and `budgetUsd`. A task names its `family`, its selection `tags`, the harness prompt it starts from (`prompt`, default `task`) and its fixed `followUps`, the user's later messages, sent in order after each answer. A campaign can change a family's limits and override the prompt and what is delivered per arm; task code never sees those overrides.
 
