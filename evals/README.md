@@ -185,7 +185,7 @@ To add a fixture, write the script under `tasks/`, declare it in the root `tack.
 | `script-author`     | wants a script that counts notes                                      | the declaration, the script's result and its expected failure on the grader's own runs, the recorded run, the editor types, the answer |
 | `script-history`    | wants to know which run failed, and why                               | the reason and the run id, which only the history still holds; no new run                                                              |
 
-The families `extension-use` and `extension-authoring` hold their limits. The person's review is written to the state directory during preparation, as the reader saves one. An arm's `skills` overrides reach only the core's built-ins, not an extension's skills. To change one of those, use a [profile arm](#profile-arms) whose profile holds a copy of it.
+The families `extension-use` and `extension-authoring` hold their limits. The person's review is written to the state directory during preparation, as the reader saves one.
 
 ## Golden paths
 
