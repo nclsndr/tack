@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   runProcess,
+  profileContainerArgs,
   taskContainerArgs,
   agentContainerArgs,
   successful,
@@ -225,9 +226,26 @@ describe("conversational input", () => {
   });
 });
 
-it("mounts the trial's built-ins read-only for the agent to read and over the image's own", () => {
-  const args = taskContainerArgs("task", "image", "/tmp/world", "/tmp/builtins").join(" ");
+it("mounts the skills the agent reads and the built-ins tack links read-only, each from its own copy", () => {
+  const args = taskContainerArgs("task", "image", "/tmp/world", {
+    instructions: "/tmp/instructions",
+    builtins: "/tmp/builtins",
+  }).join(" ");
 
-  expect(args).toContain("type=bind,source=/tmp/builtins,target=/instructions,readonly");
+  expect(args).toContain("type=bind,source=/tmp/instructions,target=/instructions,readonly");
   expect(args).toContain("type=bind,source=/tmp/builtins,target=/opt/tack/builtins,readonly");
+});
+
+it("applies a profile bundle without network, with the bundle read-only and only the delivery writable", () => {
+  const args = profileContainerArgs("profile", "image", "/tmp/arm.tar.gz", "/tmp/instructions");
+  const joined = args.join(" ");
+
+  expect(joined).toContain("--network none");
+  expect(joined).toContain("--read-only");
+  expect(joined).toContain(
+    "type=bind,source=/tmp/arm.tar.gz,target=/opt/evals/profile.tar.gz,readonly",
+  );
+  expect(
+    args.filter((arg) => arg.startsWith("type=") && arg.endsWith(",readonly") === false),
+  ).toEqual(["type=bind,source=/tmp/instructions,target=/instructions"]);
 });

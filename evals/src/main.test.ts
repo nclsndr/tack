@@ -36,7 +36,7 @@ vi.mock("node:readline/promises", async (original) => ({
   createInterface: () => ({ question: mocks.question, close: mocks.closePrompt }),
 }));
 import { runCli } from "./main.ts";
-import { record } from "./plan.ts";
+import { digest, record } from "./plan.ts";
 
 const suite = fileURLToPath(new URL("../test/fake-suite.ts", import.meta.url));
 const success = { exitCode: 0, stdout: "ok", stderr: "", stopped: null };
@@ -416,6 +416,25 @@ it("prints a readable dry run of every trial, its limits and the estimate", asyn
     "Estimate: 1 user turns, 30k–150k input tokens (uncalibrated: 30k–150k per user turn). Per-trial budgets sum to none; the campaign budget is none.",
   );
   expect(printed).toMatch(/Confirmation token: [a-f0-9]{16}/);
+});
+
+it("shows an arm's profile bundle in the dry run by its file name and SHA-256", async () => {
+  await writeFile(join(directory, "arm.tar.gz"), "bundle");
+  const armed = join(directory, "armed.json");
+  await writeFile(
+    armed,
+    JSON.stringify({
+      seed: 1,
+      profiles: [{ driver: "claude", model: "test", effort: "low" }],
+      arms: [{ id: "profile", profileBundle: { file: "arm.tar.gz" } }],
+    }),
+  );
+
+  await runCli(["plan", armed, "--suite", suite, "--task", "task-a"]);
+
+  expect(String(output.mock.calls.at(-1)?.[0])).toContain(
+    `| profile bundle arm.tar.gz ${digest("bundle").slice(0, 12)} |`,
+  );
 });
 
 it("plans only the stages, tags and tasks an operator names, and binds them to the token", async () => {

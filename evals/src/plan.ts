@@ -18,6 +18,8 @@ export type ModelProfile = { driver: DriverId; model: string; effort: string };
 type AgentText = { source: string; text: string; sha256: string };
 /** A built-in skill file a trial replaces or adds, by its path under the built-ins' `skills/`. */
 type SkillFile = AgentText & { path: string };
+/** The exact bundle of a Tack profile whose skills replace the delivered built-ins. */
+export type ProfileBundle = { path: string; sha256: string };
 export type PlannedTrial = {
   id: string;
   stage: string;
@@ -29,6 +31,8 @@ export type PlannedTrial = {
   /** The first user message's template: the arm's override, else the task's harness prompt. */
   prompt: AgentText;
   skills: readonly SkillFile[];
+  /** The profile bundle the arm delivers instead of the built-in skills. */
+  profileBundle?: ProfileBundle;
   /** How many fixed follow-up messages the task sends after the prompt. */
   followUps: number;
   limits: TrialLimits;
@@ -38,6 +42,7 @@ export type DriverCapabilities = {
   followUps: boolean;
   maxTurns: boolean;
   budgetUsd: boolean;
+  profileBundle: boolean;
 };
 export type CampaignPlan = {
   confirmation: string;
@@ -204,12 +209,38 @@ const skillPath = (path: string): string => {
   return path;
 };
 
-type Arm = { id: string; prompt: AgentText | null; skills: readonly SkillFile[] };
+/** Read the `{ path, sha256 }` that a campaign file's `{ file }` bundle is resolved to. */
+const profileBundle = (value: unknown): ProfileBundle => {
+  const input = record(value);
+  onlyKeys(input, ["path", "sha256"], "profile bundle");
+  const { path, sha256 } = input;
+  if (
+    typeof path !== "string" ||
+    typeof sha256 !== "string" ||
+    /^[a-f0-9]{64}$/.test(sha256) === false
+  )
+    throw new Error("Invalid profile bundle");
+  return { path, sha256 };
+};
+/** The bundle field of an arm or a saved trial, absent when it delivers none. */
+const bundleField = (input: Record<string, unknown>): Pick<PlannedTrial, "profileBundle"> =>
+  input["profileBundle"] === undefined
+    ? {}
+    : { profileBundle: profileBundle(input["profileBundle"]) };
+
+type Arm = { id: string; prompt: AgentText | null } & Pick<
+  PlannedTrial,
+  "skills" | "profileBundle"
+>;
 const arm = (value: unknown): Arm => {
   const input = record(value);
-  onlyKeys(input, ["id", "prompt", "skills"], "arm");
+  onlyKeys(input, ["id", "prompt", "skills", "profileBundle"], "arm");
+  const id = portableId(input["id"]);
+  if (input["skills"] !== undefined && input["profileBundle"] !== undefined)
+    throw new Error(`Arm ${id} takes a profile bundle or skill files, not both`);
   return {
-    id: portableId(input["id"]),
+    id,
+    ...bundleField(input),
     prompt: input["prompt"] === undefined ? null : promptOverride(input["prompt"]),
     skills:
       input["skills"] === undefined
@@ -359,6 +390,10 @@ export function planCampaign(
             (profile) => {
               const can = drivers[profile.driver].capabilities;
               const missing = [
+                ...(stageArms.some((candidate) => candidate.profileBundle !== undefined) &&
+                can.profileBundle === false
+                  ? ["cannot take a profile bundle"]
+                  : []),
                 ...(followUps > 0 && can.followUps === false
                   ? ["cannot send follow-up messages"]
                   : []),
@@ -382,6 +417,9 @@ export function planCampaign(
                     seed: seed + repetition,
                     prompt: selectedArm.prompt ?? baseline,
                     skills: selectedArm.skills,
+                    ...(selectedArm.profileBundle === undefined
+                      ? {}
+                      : { profileBundle: selectedArm.profileBundle }),
                     followUps,
                     limits,
                   }),
@@ -482,6 +520,7 @@ export function plannedTrial(value: unknown): PlannedTrial {
       path: skillPath(String(record(skill)["path"])),
       ...savedText(skill),
     })),
+    ...bundleField(input),
     followUps,
     limits: trialLimits(input["limits"]),
   };

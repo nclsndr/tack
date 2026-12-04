@@ -81,7 +81,12 @@ export const drivers = {
     executable: "claude",
     login: ["auth", "login", "--claudeai"],
     authStatus: ["auth", "status", "--json"],
-    capabilities: { followUps: true, maxTurns: true, budgetUsd: true },
+    capabilities: {
+      followUps: true,
+      maxTurns: true,
+      budgetUsd: true,
+      profileBundle: true,
+    },
     authenticated: (stdout) => {
       try {
         return object(JSON.parse(stdout))["authMethod"] === "claude.ai";
@@ -173,7 +178,12 @@ export const drivers = {
     login: ["login", "--device-auth"],
     authStatus: ["login", "status"],
     // Paused: `codex exec` takes one prompt and enforces neither a turn nor a budget limit.
-    capabilities: { followUps: false, maxTurns: false, budgetUsd: false },
+    capabilities: {
+      followUps: false,
+      maxTurns: false,
+      budgetUsd: false,
+      profileBundle: false,
+    },
     authenticated: (stdout, stderr) => /ChatGPT/i.test(stdout + stderr),
     normalize: (raw) => parseNative("codex", raw, 1),
     invocation: ({ profile, system, messages, sandbox = "native" }) => ({

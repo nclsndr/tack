@@ -7,7 +7,13 @@ import type { CommandRequest, TaskContext } from "./contract.ts";
 import { commandEvidence } from "./command-evidence.ts";
 import { commandRequest, startBridge } from "./bridge.ts";
 import { drivers, type AgentDriver, type CodexSandboxMode } from "./drivers.ts";
-import { docker, successful, taskContainerArgs, agentContainerArgs } from "./process.ts";
+import {
+  docker,
+  successful,
+  taskContainerArgs,
+  agentContainerArgs,
+  profileContainerArgs,
+} from "./process.ts";
 import { saveTrial } from "./store.ts";
 import {
   digest,
@@ -16,6 +22,7 @@ import {
   renderPrompt,
   type DriverId,
   type PlannedTrial,
+  type ProfileBundle,
 } from "./plan.ts";
 
 export type ImageIdentity = {
@@ -122,7 +129,10 @@ export function dockerBackend(options: {
   suiteDigest: string;
   codexSandbox?: CodexSandboxMode;
 }): CampaignBackend {
-  const contexts = new WeakMap<TaskContext, { id: string; directory: string; builtins: string }>();
+  const contexts = new WeakMap<
+    TaskContext,
+    { id: string; directory: string; instructions: string }
+  >();
   let shipped: Promise<string> | undefined;
   // The image's built-ins, copied once per campaign from a container that never starts.
   const shippedBuiltins = () => {
@@ -141,6 +151,27 @@ export function dockerBackend(options: {
     })();
     return shipped;
   };
+  // The skills Tack links from the arm's profile bundle, checked against the plan's digest.
+  const appliedProfile = async (directory: string, bundle: ProfileBundle) => {
+    const bytes = await readFile(bundle.path);
+    if (createHash("sha256").update(bytes).digest("hex") !== bundle.sha256)
+      throw new Error(`Profile bundle ${bundle.path} changed after the plan`);
+    const copy = join(directory, "profile.tar.gz");
+    const instructions = join(directory, "instructions");
+    await mkdir(instructions, { recursive: true });
+    await writeFile(copy, bytes);
+    successful(
+      await docker(
+        profileContainerArgs(
+          `tack-evals-profile-${randomUUID()}`,
+          options.image.id,
+          copy,
+          instructions,
+        ),
+      ),
+    );
+    return instructions;
+  };
   const fixture = async (
     trial: PlannedTrial,
     _task: unknown,
@@ -156,10 +187,16 @@ export function dockerBackend(options: {
       await mkdir(dirname(path), { recursive: true });
       await writeFile(path, skill.text);
     }
+    const instructions =
+      trial.profileBundle === undefined
+        ? builtins
+        : await appliedProfile(directory, trial.profileBundle);
     await mkdir(join(world, "home"), { recursive: true });
     await mkdir(join(world, "state"));
     const name = `tack-evals-task-${randomUUID()}`;
-    const id = successful(await docker(taskContainerArgs(name, options.image.id, world, builtins)));
+    const id = successful(
+      await docker(taskContainerArgs(name, options.image.id, world, { instructions, builtins })),
+    );
     const context: TaskContext = {
       world,
       seed: trial.seed,
@@ -220,7 +257,7 @@ export function dockerBackend(options: {
         return evidence;
       },
     };
-    contexts.set(context, { id, directory, builtins });
+    contexts.set(context, { id, directory, instructions });
     const close = async () => {
       successful(await docker(["rm", "--force", id]));
     };
@@ -237,10 +274,10 @@ export function dockerBackend(options: {
     launch: async (trial, task, current, prepared, signal) => {
       const control = contexts.get(current.context);
       if (control === undefined) throw new Error("Unknown owned fixture");
-      const instructionFiles = await hashInstructions(control.builtins);
+      const instructionFiles = await hashInstructions(control.instructions);
       const system = environmentPrompt({
         cwd: prepared.cwd,
-        skills: await installedSkills(join(control.builtins, "skills")),
+        skills: await installedSkills(join(control.instructions, "skills")),
       });
       const messages = [
         renderPrompt(trial.prompt.text, { request: prepared.request, cwd: prepared.cwd }),
@@ -347,6 +384,7 @@ export function dockerBackend(options: {
                 source,
                 sha256,
               })),
+              profileBundle: trial.profileBundle ?? null,
             },
             instructionFiles,
             instructionContextDigest: digest(JSON.stringify(instructionFiles)),
@@ -391,7 +429,7 @@ export function dockerBackend(options: {
 }
 
 /**
- * The skills a built-ins folder delivers, as the agent's skill listing shows them: each folder's
+ * The skills a folder delivers, as the agent's skill listing shows them: each folder's
  * `SKILL.md` front matter name and description, at its path in the task container.
  */
 async function installedSkills(

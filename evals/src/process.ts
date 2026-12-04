@@ -114,14 +114,15 @@ const hardened = [
 ];
 /**
  * Build the sole task-world mount, without network, credentials, host sockets or source code.
- * `builtins` is the trial's copy of Tack's built-ins: mounted read-only at `/instructions` for the
- * agent to read, and over the image's own built-ins so that `tack` links the same files.
+ * `delivery.instructions` holds the skills the agent reads, at `/instructions`;
+ * `delivery.builtins` is the trial's copy of Tack's built-ins, over the image's own so that `tack`
+ * links and prints those files. They are the same folder unless the arm delivers a profile.
  */
 export function taskContainerArgs(
   name: string,
   image: string,
   world: string,
-  builtins?: string,
+  delivery?: { instructions: string; builtins: string },
 ): string[] {
   return [
     "run",
@@ -135,17 +136,70 @@ export function taskContainerArgs(
     `${process.getuid?.() ?? 1000}:${process.getgid?.() ?? 1000}`,
     "--mount",
     `type=bind,source=${world},target=/world`,
-    ...(builtins === undefined
+    ...(delivery === undefined
       ? []
-      : ["/instructions", "/opt/tack/builtins"].flatMap((target) => [
+      : [
           "--mount",
-          `type=bind,source=${builtins},target=${target},readonly`,
-        ])),
+          `type=bind,source=${delivery.instructions},target=/instructions,readonly`,
+          "--mount",
+          `type=bind,source=${delivery.builtins},target=/opt/tack/builtins,readonly`,
+        ]),
     "--env",
     "HOME=/world/home",
     "--workdir",
     "/world",
     image,
+  ];
+}
+/**
+ * Applies the bundle to a throwaway project for Claude Code, then copies the skills Tack linked.
+ * The skill Tack generates about its sources is left out: it is not a member and names this
+ * container's paths. Only the output of a step that fails reaches stderr.
+ */
+const applyProfileScript = `set -eu
+step() { out=$("$@" 2>&1) || { printf '%s\n' "$out" >&2; exit 1; }; }
+export HOME=/tmp/profile/home TACK_STATE_DIR=/tmp/profile/state XDG_CONFIG_HOME=/tmp/profile/config
+mkdir -p "$HOME" /tmp/profile/project
+step git init --quiet /tmp/profile/project
+step tack state init
+step tack adapter enable claude --apply
+step tack project add arm --repository-cwd /tmp/profile/project --apply
+step tack profile apply-bundle "$1" --project arm --target-root /tmp/profile/project --apply
+rm -f /tmp/profile/project/.claude/skills/tack-sources
+cp -RL /tmp/profile/project/.claude/skills /instructions/skills`;
+/**
+ * Build the one-shot container that applies a profile bundle with `tack` and writes the skills it
+ * linked to `delivered`. It has no network, credentials or task world.
+ */
+export function profileContainerArgs(
+  name: string,
+  image: string,
+  bundle: string,
+  delivered: string,
+): string[] {
+  const target = "/opt/evals/profile.tar.gz";
+  return [
+    "run",
+    "--rm",
+    "--name",
+    name,
+    ...hardened,
+    "--network",
+    "none",
+    "--user",
+    `${process.getuid?.() ?? 1000}:${process.getgid?.() ?? 1000}`,
+    "--mount",
+    `type=bind,source=${bundle},target=${target},readonly`,
+    "--mount",
+    `type=bind,source=${delivered},target=/instructions`,
+    "--workdir",
+    "/tmp",
+    image,
+    "sh",
+    "-c",
+    applyProfileScript,
+    "apply-profile",
+    target,
   ];
 }
 /** Build a separate control container; only its dedicated eval auth volume is persistent. */

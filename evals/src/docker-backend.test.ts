@@ -230,6 +230,75 @@ it("copies the image's built-ins once, applies each trial's skill overrides and 
   expect(mounts).toContain(`source=${builtinsOf(second.context.world).replace("/world/..", "")}`);
   expect(mounts).toContain("target=/opt/tack/builtins,readonly");
 });
+/** The files a fake `tack profile apply-bundle` run delivers into its writable mount. */
+const deliverProfile = async (args: string[]) => {
+  const delivered = args
+    .find((arg) => arg.endsWith(",target=/instructions"))
+    ?.replace("type=bind,source=", "")
+    .replace(",target=/instructions", "");
+  if (delivered === undefined) return undefined;
+  await mkdir(join(delivered, "skills/use-tack"), { recursive: true });
+  await writeFile(join(delivered, "skills/use-tack/SKILL.md"), skillText("use-tack-arm"));
+  return success();
+};
+const bundledTrial = async () => {
+  const path = join(await mkdtemp(join(tmpdir(), "tack-eval-bundle-")), "arm.tar.gz");
+  await writeFile(path, "bundle");
+  return {
+    path,
+    trial: trialFor("claude", {
+      arm: "profile",
+      profileBundle: { path, sha256: digest("bundle") },
+    }),
+  };
+};
+it("delivers the skills tack applied from the arm's profile bundle and leaves the built-ins as shipped", async () => {
+  const { trial } = await bundledTrial();
+  fakeDocker(() => success(claudeResult()), deliverProfile);
+
+  const execution = await launchOnce(trial);
+
+  const fixture = String(execution.metadata["fixtureDirectory"]);
+  expect(await readFile(join(fixture, "profile.tar.gz"), "utf8")).toBe("bundle");
+  expect((await agentInput(execution)).system).toContain(
+    "- use-tack-arm: Shipped use-tack-arm skill. Read /instructions/skills/use-tack/SKILL.md",
+  );
+  expect(execution.metadata["instructionFiles"]).toEqual([
+    { path: "skills/use-tack/SKILL.md", sha256: digest(skillText("use-tack-arm")) },
+  ]);
+  expect(execution.metadata["agentInput"]).toMatchObject({ profileBundle: trial.profileBundle });
+  expect(await readFile(join(fixture, "builtins/skills/use-tack/SKILL.md"), "utf8")).toBe(
+    skillText("use-tack"),
+  );
+  const taskRun = mock.calls.find((args) => args[0] === "run" && args.includes("-d"))?.join(" ");
+  expect(taskRun).toContain(
+    `source=${join(fixture, "instructions")},target=/instructions,readonly`,
+  );
+  expect(taskRun).toContain(
+    `source=${join(fixture, "builtins")},target=/opt/tack/builtins,readonly`,
+  );
+});
+it("refuses a profile bundle that changed after the plan, before any container runs", async () => {
+  const { path, trial } = await bundledTrial();
+  await writeFile(path, "edited");
+  fakeDocker(() => success(), deliverProfile);
+
+  await expect(launchOnce(trial)).rejects.toThrow("changed after the plan");
+  expect(mock.calls.some((args) => args[0] === "run")).toBe(false);
+});
+it("starts no task container when tack refuses the profile bundle", async () => {
+  const { trial } = await bundledTrial();
+  fakeDocker(
+    () => success(),
+    (args) =>
+      args.includes("--rm")
+        ? { ...success(), exitCode: 1, stderr: "profile-bundle-integrity" }
+        : undefined,
+  );
+
+  await expect(launchOnce(trial)).rejects.toThrow("profile-bundle-integrity");
+  expect(mock.calls.some((args) => args[0] === "run" && args.includes("-d"))).toBe(false);
+});
 it("starts Claude from the rendered prompt and sends each follow-up after a finished turn", async () => {
   const conversation = { ...task, followUps: ["Yes, go ahead."] };
   const writes: (string | null | undefined)[] = [];
