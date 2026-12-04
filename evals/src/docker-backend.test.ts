@@ -153,7 +153,7 @@ it("saves native evidence, reaps background jobs before grading and removes only
   const backend = dockerBackend({ image, directory, suiteDigest: "suite" });
   const fixture = await backend.fixture(trialFor("codex"), task, "agent");
   expect(
-    mock.calls.find((args) => args[0] === "exec")?.filter((arg) => arg.startsWith("GIT_CONFIG")),
+    mock.calls.find((args) => args[0] === "run")?.filter((arg) => arg.startsWith("GIT_CONFIG")),
   ).toEqual([
     "GIT_CONFIG_COUNT=2",
     "GIT_CONFIG_KEY_0=core.hooksPath",
@@ -298,6 +298,33 @@ it("starts no task container when tack refuses the profile bundle", async () => 
 
   await expect(launchOnce(trial)).rejects.toThrow("profile-bundle-integrity");
   expect(mock.calls.some((args) => args[0] === "run" && args.includes("-d"))).toBe(false);
+});
+it("gives each fixture its task's machine", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "tack-eval-backend-machine-"));
+  fakeDocker(() => success(codexCompleted));
+  const backend = dockerBackend({ image, directory, suiteDigest: "suite" });
+  const fresh = { ...task, machine: "fresh", safeDirectories: ["/world/app"] } as const;
+
+  const provisioned = await backend.fixture(trialFor("claude"), task, "oracle");
+  const started = await backend.fixture(trialFor("claude"), fresh, "oracle");
+  await started.context.exec({ argv: ["npm", "install"], cwd: "/world" });
+
+  expect((await stat(join(provisioned.context.world, "state"))).isDirectory()).toBe(true);
+  await expect(stat(join(started.context.world, "state"))).rejects.toThrow();
+  const [provisionedRun, freshRun] = mock.calls
+    .filter((args) => args[0] === "run")
+    .map((args) => args.join(" "));
+  expect(provisionedRun).toContain("TACK_STATE_DIR=/world/state");
+  expect(freshRun).not.toContain("TACK_STATE_DIR");
+  expect(freshRun).toContain("GIT_CONFIG_VALUE_2=/world/app");
+  expect(mock.run.mock.calls.find(([args]) => args.includes("npm"))).toEqual([
+    expect.arrayContaining(["--signal=KILL", "120"]),
+    { timeoutMs: 120000 },
+  ]);
+  expect((await launchOnce(trialFor("claude"), {}, fresh)).metadata["machine"]).toEqual({
+    start: "fresh",
+    safeDirectories: ["/world/app"],
+  });
 });
 it("starts Claude from the rendered prompt and sends each follow-up after a finished turn", async () => {
   const conversation = { ...task, followUps: ["Yes, go ahead."] };

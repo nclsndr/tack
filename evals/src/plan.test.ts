@@ -377,6 +377,16 @@ describe("campaign planning", () => {
   ])("refuses a suite task with %s", (_case, broken, message) => {
     expect(() => planCampaign(campaign, broken, { taskIds: ["task-a"] })).toThrow(message);
   });
+  it.each(["/etc", "/world/../etc", "/world/app/", "/world/*"])(
+    "refuses a task that trusts the Git repository at %s",
+    (path) => {
+      const broken = { ...suite, tasks: [{ ...task, safeDirectories: [path] }] };
+
+      expect(() => planCampaign(campaign, broken, { taskIds: ["task-a"] })).toThrow(
+        `Invalid safe directory ${path}: task-a`,
+      );
+    },
+  );
 });
 
 describe("scoring", () => {

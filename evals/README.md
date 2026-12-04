@@ -4,7 +4,7 @@ Internal Docker-only experiments through existing Claude Code and Codex subscrip
 
 ## Build and sign in
 
-Run from the Tack checkout. Docker Desktop must be running. The image pins Bun 1.4.2, Claude Code 2.1.322 and Codex 0.167.1. The image builds and packs the npm packages `@tackup/cli` and `@tackup/docs` and installs the tarballs with npm, as users do; its final stage has no CLI implementation checkout, task definitions, graders, host state or credentials.
+Run from the Tack checkout. Docker Desktop must be running. The image pins Bun 1.4.2, Claude Code 2.1.322 and Codex 0.167.1. The image builds and packs the npm packages `@tackup/cli` and `@tackup/docs` and installs the tarballs with npm, as users do. It serves them, with every package they depend on, from an npm stand-in that each task container runs on its loopback, so `npm install --global @tackup/cli` and `@tackup/docs` work in a trial without network; the image's own Tack installs from it, without network, so a package it lacks fails the image build. Its final stage has no CLI implementation checkout, task definitions, graders, host state or credentials.
 
 ```sh
 bun run evals image
@@ -87,6 +87,16 @@ tack check /absolute/path/to/short-skills.tar.gz
 The plan binds the archive's SHA-256, so an archive that changes after the plan is refused, and exporting unchanged content again gives the same archive. Each fixture keeps its copy of the archive as `profile.tar.gz`. Before the task container starts, a networkless one-shot container of the same image runs `tack profile apply-bundle` on a throwaway project with the Claude adapter. The skills Tack linked there, except the generated `tack-sources`, become the trial's `/instructions/skills`, at the paths the baseline uses. The task's world and Tack state are untouched.
 
 A profile changes what the agent reads, not what `tack` ships: `tack guide` and the built-in skills that `tack sync` links stay the image's own. Use `skills` for an edit that the agent meets through those.
+
+## Task machines
+
+A task chooses the machine it starts on:
+
+- `machine: "provisioned"`, the default: Tack is installed, with `TACK_STATE_DIR=/world/state`. Each command may run 30 seconds.
+- `machine: "fresh"`: Tack is not installed and `TACK_STATE_DIR` is unset, so Tack keeps its state in `~/.tack`. `npm install --global @tackup/cli` puts `tack` on PATH, and the trial records its processes as usual. Each command may run 120 seconds, because installing `@tackup/docs` writes thousands of files into the world. `TACK_BUILTINS_DIR` stays set on both machines: the installed Tack links the built-ins the arm delivers. The system frame still lists the delivered skills.
+- `safeDirectories`: the Git repositories under `/world` that Git trusts whoever owns them, as `safe.directory` entries. Git trusts no other repository that another user owns. The Git that fetches for `tack import` ignores the list.
+
+The oracle, every trial and a regrade run on the same machine, and the trial record names it.
 
 ## Isolation and evidence
 

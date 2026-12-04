@@ -93,6 +93,14 @@ export type EvalTask = {
    * are fixed: no responder reads the agent's reply.
    */
   followUps?: readonly string[];
+  /**
+   * How the task's machine starts. `provisioned`, the default, has Tack installed and
+   * `TACK_STATE_DIR=/world/state`. `fresh` has neither: Tack keeps its default state folder, and
+   * `npm install --global @tackup/cli` installs it from the image's npm stand-in.
+   */
+  machine?: "provisioned" | "fresh";
+  /** Absolute container paths under /world of Git repositories Git trusts whoever owns them. */
+  safeDirectories?: readonly string[];
   criteria: readonly Criterion[];
   /** Prepare fresh state and prove its initial conditions; never start an agent. */
   prepare: (context: TaskContext) => Promise<PreparedTask>;

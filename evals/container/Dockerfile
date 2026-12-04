@@ -28,28 +28,51 @@ ARG TACK_COMMIT
 RUN TACK_BUILD_COMMIT=$TACK_COMMIT bun scripts/package/build.command.ts /packages && \
     for name in cli docs; do (cd /packages/$name && bun pm pack --destination /tarballs); done
 
+FROM node:24-bookworm-slim AS registry
+COPY --from=build /tarballs /tarballs
+COPY evals/container/npm-registry-build.mjs /npm-registry-build.mjs
+# The lockfile names every package both Tack packages install, with its dependencies.
+WORKDIR /lock
+RUN printf '{"private":true}' > package.json && \
+    npm install --package-lock-only --no-audit --no-fund /tarballs/*.tgz && \
+    node /npm-registry-build.mjs /lock/package-lock.json /registry
+
 FROM node:24-bookworm-slim AS runtime
 RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates ripgrep curl && apt-get clean
 COPY --from=build /usr/local/bin/bun /usr/local/bin/bun
-COPY --from=build /tarballs /tmp/tarballs
-RUN npm install --global --prefix /opt/tack --no-audit --no-fund /tmp/tarballs/*.tgz && rm -rf /tmp/tarballs
+RUN npm install --global @openai/codex@0.167.1 @anthropic-ai/claude-code@2.1.322
+COPY --from=registry /registry /opt/evals/npm-registry
+COPY evals/container/npm-registry.mjs /opt/evals/npm-registry.mjs
+# From here on, npm installs from the stand-in, and global packages go to the task's home.
+ENV npm_config_registry=http://127.0.0.1:4873 npm_config_prefix=/world/home/.npm-global npm_config_cache=/tmp/npm-cache
+# The image's own Tack comes from the stand-in too, without network: a package it lacks fails the build.
+RUN --network=none node /opt/evals/npm-registry.mjs /opt/evals/npm-registry & \
+    npm install --global --prefix /opt/tack --no-audit --no-fund @tackup/cli @tackup/docs && rm -rf /tmp/npm-cache
 # The package's versioned copy of its built-ins, at a fixed path that each trial's copy mounts over.
 RUN TACK_BUILTINS_DIR=/opt/tack/built-in-copies HOME=/tmp/home /opt/tack/bin/tack --version && \
     copy=$(ls /opt/tack/built-in-copies) && \
     mv "/opt/tack/built-in-copies/$copy" /opt/tack/builtins && \
     ln -s ../builtins "/opt/tack/built-in-copies/$copy" && rm -rf /tmp/home
-RUN npm install --global @openai/codex@0.167.1 @anthropic-ai/claude-code@2.1.322
 COPY evals/container/mcp-client.mjs /opt/evals/mcp-client.mjs
 COPY evals/container/tack-trace.mjs /opt/evals/tack-trace.mjs
+# `tack` on PATH records each process. A fresh machine hides /opt/tack/bin and finds the launcher in
+# /opt/evals/installed, a link that passes through the installed package's folder: it resolves, so a
+# shell finds `tack`, only while `npm install --global @tackup/cli` has put the package there.
 RUN mv /opt/tack/bin/tack /opt/tack/bin/tack-real && \
     printf '#!/bin/sh\nexec node /opt/evals/tack-trace.mjs /opt/tack/bin/tack-real "$@"\n' > /opt/tack/bin/tack && \
-    chmod 755 /opt/tack/bin/tack && \
-    printf 'export PATH="/opt/tack/bin:$PATH"\n' > /etc/profile.d/tack.sh
+    mkdir /opt/evals/installed && \
+    printf '#!/bin/sh\nexec node /opt/evals/tack-trace.mjs %s/bin/tack "$@"\n' "$npm_config_prefix" > /opt/evals/installed-tack && \
+    ln -s "$npm_config_prefix/lib/node_modules/@tackup/cli/../../../../../../../opt/evals/installed-tack" /opt/evals/installed/tack && \
+    chmod 755 /opt/tack/bin/tack /opt/evals/installed-tack
+ENV PATH="/opt/tack/bin:/opt/evals/installed:${PATH}"
+# Login shells reset PATH; keep the image's.
+RUN printf 'export PATH="%s"\n' "$PATH" > /etc/profile.d/tack.sh
 RUN mkdir -p /auth/codex /auth/claude /session /world /instructions && chown -R node:node /auth /session /world && chmod 700 /auth
-ENV PATH="/opt/tack/bin:${PATH}" HOME=/session CODEX_HOME=/auth/codex CLAUDE_CONFIG_DIR=/auth/claude \
-    TACK_STATE_DIR=/world/state TACK_BUILTINS_DIR=/opt/tack/built-in-copies XDG_CONFIG_HOME=/world/home/.config XDG_CACHE_HOME=/tmp/cache \
+ENV HOME=/session CODEX_HOME=/auth/codex CLAUDE_CONFIG_DIR=/auth/claude \
+    TACK_BUILTINS_DIR=/opt/tack/built-in-copies XDG_CONFIG_HOME=/world/home/.config XDG_CACHE_HOME=/tmp/cache \
     GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0 \
     CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 DISABLE_AUTOUPDATER=1
 WORKDIR /session
 USER node
-CMD ["sleep", "infinity"]
+# The task container runs the npm stand-in on its loopback, the only network it has.
+CMD ["sh", "-c", "node /opt/evals/npm-registry.mjs /opt/evals/npm-registry & exec sleep infinity"]

@@ -177,6 +177,11 @@ it("regrades retained state with the original image and never authenticates or c
   );
   await runCli(["regrade", directory, "--suite", suite]);
   expect(JSON.parse(await readFile(join(directory, "regraded.json"), "utf8"))[0].pass).toBe(true);
+  const regrading = mocks.docker.mock.calls.map(([args]) => args.join(" "));
+  expect(regrading.find((args) => args.startsWith("run "))).toContain(
+    "TACK_STATE_DIR=/world/state",
+  );
+  expect(regrading.find((args) => args.startsWith("exec "))).toContain("timeout 30 test -d /world");
   expect(JSON.parse(await readFile(join(directory, "results.json"), "utf8"))[0].pass).toBe(false);
   expect(mocks.checkAuth).not.toHaveBeenCalled();
   expect(mocks.backend).not.toHaveBeenCalled();

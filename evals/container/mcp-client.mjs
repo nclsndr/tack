@@ -43,7 +43,8 @@ for await (const line of input) {
         method: "POST",
         headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
         body: JSON.stringify(request.params.arguments),
-        signal: AbortSignal.timeout(35000),
+        // Longer than the longest command a task machine allows.
+        signal: AbortSignal.timeout(125000),
       });
       response = {
         content: [{ type: "text", text: await result.text() }],
