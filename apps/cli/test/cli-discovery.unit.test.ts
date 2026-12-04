@@ -375,8 +375,9 @@ it.effect("scopes payloads to command paths and keeps published schemas within s
     // owner and its kind, in each payload that lists links, init lists the extensions needed, a switch
     // lists the links it made, and a review carries its batch. Profile layers add one change payload, the layers behind a
     // collision in each sync payload, and the layers of a namespace in status, its removals and its
-    // picks.
-    expect(Buffer.byteLength(JSON.stringify(full))).toBeLessThan(193_000);
+    // picks. A pick reports one change per reference it takes (+565 bytes), and init lists the
+    // agents it found and left off (+466 bytes): 193,449 bytes, under a budget with ~0.3% headroom.
+    expect(Buffer.byteLength(JSON.stringify(full))).toBeLessThan(194_000);
     expect(Buffer.byteLength(JSON.stringify(status))).toBeLessThan(41_000);
   }),
 );
