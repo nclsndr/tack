@@ -15,6 +15,7 @@ import {
   taskContainerArgs,
   agentContainerArgs,
   profileContainerArgs,
+  type ProcessOptions,
 } from "./process.ts";
 import { filesDigest, hashFiles } from "./files.ts";
 import { saveTrial } from "./store.ts";
@@ -114,6 +115,30 @@ export async function verifyAgentIsolation(
     throw new Error("Native filesystem probe did not confirm containment");
 }
 /**
+ * How long a task container may take to start. Docker can be slow to make one under load, and a
+ * start the runner gives up on still leaves a container to remove.
+ */
+const taskStartMs = 120000;
+/**
+ * Run the Docker command that makes the container `name`, and remove that container by its name
+ * when the command fails or times out: Docker may have made it before the runner gave up, and the
+ * runner has no id to remove it by. The command's own failure is the one reported.
+ */
+async function makeContainer(
+  name: string,
+  args: readonly string[],
+  options?: Partial<ProcessOptions>,
+): Promise<string> {
+  const result = await docker(args, options);
+  try {
+    return successful(result);
+  } catch (error) {
+    // Docker refuses to remove a container it never made; that refusal changes nothing.
+    await docker(["rm", "--force", name]);
+    throw error;
+  }
+}
+/**
  * Verify Docker-enforced containment using synthetic files only, without inference, and that the
  * npm stand-in answers.
  */
@@ -146,9 +171,8 @@ export function dockerBackend(options: {
     shipped ??= (async () => {
       const target = join(options.directory, "shipped-builtins");
       await mkdir(target, { recursive: true });
-      const id = successful(
-        await docker(["create", "--name", `tack-evals-builtins-${randomUUID()}`, options.image.id]),
-      );
+      const name = `tack-evals-builtins-${randomUUID()}`;
+      const id = await makeContainer(name, ["create", "--name", name, options.image.id]);
       try {
         successful(await docker(["cp", `${id}:/opt/tack/builtins/.`, target]));
       } finally {
@@ -213,13 +237,13 @@ export function dockerBackend(options: {
     const machine = taskMachine(task);
     if (machine.start === "provisioned") await mkdir(join(world, "state"));
     const name = `tack-evals-task-${randomUUID()}`;
-    const id = successful(
-      await docker(
-        taskContainerArgs(name, options.image.id, world, machine, {
-          instructions,
-          builtins: builtins.root,
-        }),
-      ),
+    const id = await makeContainer(
+      name,
+      taskContainerArgs(name, options.image.id, world, machine, {
+        instructions,
+        builtins: builtins.root,
+      }),
+      { timeoutMs: taskStartMs },
     );
     const context: TaskContext = {
       world,
