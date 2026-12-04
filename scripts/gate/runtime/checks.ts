@@ -208,7 +208,7 @@ const scriptChecks = async ({ settings, world, tack: { succeed }, check }: GateC
   if (tsc !== undefined)
     await check("script-api-types", () => {
       // The command under test writes the stub and a tsconfig.json, which tsc then has to honor.
-      succeed(["types", plain, "--apply"]);
+      succeed(["script", "types", plain, "--apply"]);
       writeFileSync(
         join(plain, "scripts/misuse.ts"),
         `import { defineScript } from "@tackup/cli";
