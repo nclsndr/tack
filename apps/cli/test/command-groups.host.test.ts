@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { cp, mkdir, mkdtemp, readdir, realpath, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readdir, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { Effect, Schema } from "effect";
@@ -237,6 +237,20 @@ describe("what each check reads", () => {
     expect(await codes(["profile", "check", "loose/notes.md"])).toEqual(["check-path-unsupported"]);
     expect(await codes(["profile", "check", "./loose"])).toEqual(["check-not-a-source"]);
     expect(await codes(["bundle", "check", "./loose"])).toEqual(["check-path-unsupported"]);
+  });
+
+  it("offers a source declaration for a folder of skills, past a link that leaves it", async () => {
+    await mkdir(join(work, "loose-skills/plan"), { recursive: true });
+    await writeFile(
+      join(work, "loose-skills/plan/SKILL.md"),
+      "---\nname: plan\ndescription: Use when planning.\n---\n\n# Plan\n",
+    );
+    await symlink(work, join(work, "loose-skills/outside"));
+    const { exitCode, envelope } = await json(["source", "check", "./loose-skills"]);
+    expect(exitCode).toBe(0);
+    expect(envelope.result).toMatchObject({
+      findings: [expect.objectContaining({ code: "check-not-a-source", severity: "warning" })],
+    });
   });
 
   it("refuses the profiles of a registered source that is not healthy", async () => {

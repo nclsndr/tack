@@ -217,6 +217,7 @@ it.layer(LiveTestLayer)("tack completion", (completionIt) => {
       ]);
       expect(yield* complete(["sync", "--cwd"], "~/nowhere/")).toEqual([]);
       expect(yield* complete(["source", "check"], "./no-such-folder-")).toEqual([]);
+      expect(yield* complete(["bundle", "check"], "no-such-file-")).toEqual([]);
       expect(yield* complete(["bundle", "inspect"], "~/team/")).toEqual([
         "~/team/notes/",
         "~/team/skills/",

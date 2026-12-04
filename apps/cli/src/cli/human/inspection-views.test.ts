@@ -260,6 +260,46 @@ describe("source", () => {
     expectViewContract(envelope);
   });
 
+  it("leads with a usable label, names any other origin below, and aligns labels only when they fit", () => {
+    const at = (canonicalPath: string, index: number) => ({
+      canonicalPath,
+      id: `00000000-0000-4000-8000-00000000000${index}`,
+    });
+    const envelope = createPublicEnvelope(
+      "source",
+      sourcesOutcome(outcomeBuildersOf(sourceList.payloads), [
+        { declarations: [], registration: at("/srv/tools", 1), status: "healthy", label: "tools" },
+        {
+          declarations: [],
+          registration: at("/srv/team-tools", 2),
+          status: "healthy",
+          label: "shared-team-tools",
+          labelOrigin: "derived",
+        },
+        {
+          declarations: [],
+          registration: at("/srv/copy/tools", 3),
+          status: "healthy",
+          label: "tools",
+          labelOrigin: "clashing",
+        },
+      ]),
+    );
+    const output = render(envelope, wide);
+    const lines = linesOf(output);
+    // A label the source does not declare is named below its row, with where it came from.
+    expect(lines).toContain("  ✓ tools              /srv/tools");
+    expect(lines).toContain("  ✓ shared-team-tools  /srv/team-tools");
+    expect(lines).toContain("  ✓                    /srv/copy/tools");
+    expect(output).toMatch(/label +tools \(none\)/);
+    expect(output).toMatch(/label +shared-team-tools \(derived\)/);
+    expect(output).toMatch(/label +tools \(clashing\)/);
+    // Too narrow for a column of labels, each path follows its label directly.
+    expect(linesOf(render(envelope, 40))).toContain("  ✓ shared-team-tools  /srv/team-tools");
+    expect(linesOf(render(envelope, 40))).toContain("  ✓ tools  /srv/tools");
+    expectViewContract(envelope);
+  });
+
   it("abbreviates paths under the home directory", () => {
     const output = renderView(envelopeOf("sourceInspect"), {
       width: 120,

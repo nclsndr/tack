@@ -22,10 +22,8 @@ export type PayloadSchemas = {
 export type ValueSource =
   | "free"
   | "projects"
-  | "sources"
   /** A source by the target grammar: a folder while the word is spelled as a path, else a source. */
   | "source-targets"
-  | "registrations"
   /** References to the resources a pick can name. */
   | "selectable"
   /** References to the resources of the kinds the command's owner handles. */

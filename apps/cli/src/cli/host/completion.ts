@@ -168,7 +168,7 @@ const stateDirectoryOf = (words: ReadonlyArray<string>) => {
 
 /** The values one source offers in the state the line names. */
 const stateValues = Effect.fnUntraced(function* (
-  source: "projects" | "sources" | "source-targets" | "registrations" | "selectable" | "owned",
+  source: "projects" | "source-targets" | "selectable" | "owned",
   owner: Owner | undefined,
   words: ReadonlyArray<string>,
 ) {
@@ -176,9 +176,8 @@ const stateValues = Effect.fnUntraced(function* (
     yield* hostStateOptions(stateDirectoryOf(words), false),
   );
   if (source === "projects") return snapshot.state.data.projects.map((project) => project.name);
-  if (source === "registrations") return snapshot.state.data.sources.map((entry) => entry.id);
   const catalog = yield* snapshot.catalog;
-  if (source === "sources" || source === "source-targets")
+  if (source === "source-targets")
     return (catalog.sources ?? []).map((inspection) =>
       sourceQualifier(catalog, inspection.registration.id),
     );

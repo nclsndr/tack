@@ -163,10 +163,9 @@ export const runChecks = Effect.fn("check.runChecks")(function* (
   const documents = Effect.fnUntraced(function* (input: string) {
     yield* Effect.gen(function* () {
       const files = yield* documentationFiles(input);
-      if (files.length === 0 && firstVisit("docs", input) === true)
+      if (files.length === 0)
         checks.push({ kind: "docs", path: input, details: ["No Markdown documents found."] });
       for (const file of files) {
-        if (firstVisit("docs", file) === false) continue;
         const observations = yield* Effect.forEach(detectors, (detector) => detector.inspect(file));
         checks.push({
           kind: "docs",
@@ -178,8 +177,7 @@ export const runChecks = Effect.fn("check.runChecks")(function* (
     }).pipe(
       Effect.catch((error) =>
         Effect.sync(() => {
-          if (firstVisit("docs", input) === true)
-            checks.push({ kind: "docs", path: input, details: [] });
+          checks.push({ kind: "docs", path: input, details: [] });
           readFailure(input, "check-docs-read", error.message);
         }),
       ),

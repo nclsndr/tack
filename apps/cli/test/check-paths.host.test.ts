@@ -412,6 +412,18 @@ it.layer(LiveTestLayer)("unified read-only path checks", (test) => {
       }),
   );
 
+  test.effect("checks a page once when a link in the docs folder leads to it again", () =>
+    Effect.gen(function* () {
+      const f = yield* fixture;
+      const page = f.path.join(f.source, "docs/page.md");
+      yield* f.fs.symlink(page, f.path.join(f.source, "docs/alias.md"));
+      const report = yield* checkWithDocs([f.source]);
+      expect(report.checks.filter((item) => item.kind === "docs").map((item) => item.path)).toEqual(
+        [page],
+      );
+    }),
+  );
+
   test.effect(
     "returns warning-only success for computed figure props and partially checked authored shapes",
     () =>
