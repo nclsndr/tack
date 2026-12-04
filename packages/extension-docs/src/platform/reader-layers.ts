@@ -3,8 +3,8 @@ import { Reader } from "../services/reader.ts";
 import { ReaderCorpus } from "../services/reader-corpus.ts";
 
 // The reader loads only for the commands that use it: each module is imported on first use.
-const server = Effect.promise(() => import("@tackup/reader/server"));
-const corpus = Effect.promise(() => import("@tackup/reader/corpus"));
+const server = Effect.promise(() => import("@tackup/docs/server"));
+const corpus = Effect.promise(() => import("@tackup/docs/corpus"));
 
 /**
  * Starts the docs reader with its logs on stderr.

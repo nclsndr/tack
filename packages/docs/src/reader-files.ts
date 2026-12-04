@@ -14,7 +14,7 @@ declare const __TACK_READER_PACKAGE__: string | undefined;
 const base = () =>
   typeof __TACK_READER_DIR__ === "string"
     ? new URL(__TACK_READER_DIR__, import.meta.url)
-    : import.meta.resolve("@tackup/reader");
+    : import.meta.resolve("@tackup/docs");
 
 /** One file the reader ships for Rspack to compile at serve time: a module, stylesheet or source. */
 export const readerFile = (name: string): string => fileURLToPath(new URL(name, base()));

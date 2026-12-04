@@ -32,7 +32,7 @@ export default defineConfig({
       exclude: [
         "**/*.test.{ts,tsx}",
         "**/*.test-support.ts",
-        "packages/reader/src/figures/*-fixtures.ts",
+        "packages/docs/src/figures/*-fixtures.ts",
       ],
       reporter: ["text-summary"],
       thresholds: sharded

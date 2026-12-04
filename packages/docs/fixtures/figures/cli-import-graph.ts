@@ -1,6 +1,6 @@
 /**
  * Writes `cli-imports.ts`: the folder-level import graph of `apps/cli/src`, as the links of the
- * Tack CLI architecture map. Run it from anywhere with `bun packages/reader/fixtures/figures/cli-import-graph.ts`.
+ * Tack CLI architecture map. Run it from anywhere with `bun packages/docs/fixtures/figures/cli-import-graph.ts`.
  *
  * Each id is the folder path with "/" replaced by "-"; a file directly under `services/` is its own
  * box. The two bootstrap files share the id "bootstrap". Left out: imports from or to a root file

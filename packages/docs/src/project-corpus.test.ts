@@ -403,6 +403,21 @@ describe("project reader corpus", () => {
     expect(corpus.documents.map((document) => document.title)).toEqual(["Portal page"]);
   });
 
+  it("provides its own components to a page as @tackup/docs", async () => {
+    const source = await resource("components");
+    await writeFile(
+      join(source.directoryPath, "page.mdx"),
+      'import { Icon } from "@tackup/docs"\n\n# Components page\n\n<Icon name="house" />\n',
+    );
+    const corpus = await loadProjectCorpus({
+      project: { name: "Tack", root: "/project" },
+      resources: [{ sourceRegistrationId: "components", name: "docs", ...source }],
+      issues: [],
+    });
+    expect(corpus.issues).toEqual([]);
+    expect(corpus.documents.map((document) => document.title)).toEqual(["Components page"]);
+  });
+
   it("rejects an absolute MDX import without losing a healthy resource", async () => {
     const healthy = await resource("absolute-import-healthy");
     const broken = await resource("absolute-import-broken");

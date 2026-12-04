@@ -8,7 +8,7 @@ COPY packages/core/package.json packages/core/package.json
 COPY packages/definitions/package.json packages/definitions/package.json
 COPY packages/extension-docs/package.json packages/extension-docs/package.json
 COPY packages/extension-scripts/package.json packages/extension-scripts/package.json
-COPY packages/reader/package.json packages/reader/package.json
+COPY packages/docs/package.json packages/docs/package.json
 COPY scripts/package.json scripts/package.json
 RUN bun install --frozen-lockfile
 COPY apps/cli/src apps/cli/src
@@ -18,9 +18,9 @@ COPY packages/extension-docs/builtin packages/extension-docs/builtin
 COPY packages/extension-docs/src packages/extension-docs/src
 COPY packages/extension-scripts/builtin packages/extension-scripts/builtin
 COPY packages/extension-scripts/src packages/extension-scripts/src
-COPY packages/reader/src packages/reader/src
+COPY packages/docs/src packages/docs/src
 COPY apps/cli/npm-readme.md apps/cli/npm-readme.md
-COPY packages/reader/npm-readme.md packages/reader/npm-readme.md
+COPY packages/docs/npm-readme.md packages/docs/npm-readme.md
 COPY scripts/package scripts/package
 COPY scripts/shared scripts/shared
 COPY scripts/version scripts/version

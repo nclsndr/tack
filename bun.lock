@@ -27,9 +27,9 @@
         "@babel/parser": "7.29.9",
         "@effect/platform-node-shared": "catalog:",
         "@tackup/definitions": "workspace:*",
+        "@tackup/docs": "workspace:*",
         "@tackup/extension-docs": "workspace:*",
         "@tackup/extension-scripts": "workspace:*",
-        "@tackup/reader": "workspace:*",
         "effect": "catalog:",
         "parse5": "7.3.0",
         "picomatch": "4.0.7",
@@ -84,34 +84,8 @@
         "effect": "catalog:",
       },
     },
-    "packages/extension-docs": {
-      "name": "@tackup/extension-docs",
-      "version": "0.1.0",
-      "dependencies": {
-        "@tackup/definitions": "workspace:*",
-        "@tackup/reader": "workspace:*",
-        "effect": "catalog:",
-      },
-    },
-    "packages/extension-scripts": {
-      "name": "@tackup/extension-scripts",
-      "version": "0.1.0",
-      "dependencies": {
-        "@tackup/core": "workspace:*",
-        "@tackup/definitions": "workspace:*",
-        "effect": "catalog:",
-        "picomatch": "4.0.7",
-        "sucrase": "3.35.1",
-      },
-      "devDependencies": {
-        "@types/picomatch": "4.0.2",
-      },
-    },
-    "packages/harness": {
-      "name": "@tackup/harness",
-    },
-    "packages/reader": {
-      "name": "@tackup/reader",
+    "packages/docs": {
+      "name": "@tackup/docs",
       "version": "0.1.0",
       "dependencies": {
         "@base-ui/react": "1.9.0",
@@ -147,6 +121,32 @@
         "jsdom": "^27.0.1",
         "react-render-to-markdown": "19.1.0",
       },
+    },
+    "packages/extension-docs": {
+      "name": "@tackup/extension-docs",
+      "version": "0.1.0",
+      "dependencies": {
+        "@tackup/definitions": "workspace:*",
+        "@tackup/docs": "workspace:*",
+        "effect": "catalog:",
+      },
+    },
+    "packages/extension-scripts": {
+      "name": "@tackup/extension-scripts",
+      "version": "0.1.0",
+      "dependencies": {
+        "@tackup/core": "workspace:*",
+        "@tackup/definitions": "workspace:*",
+        "effect": "catalog:",
+        "picomatch": "4.0.7",
+        "sucrase": "3.35.1",
+      },
+      "devDependencies": {
+        "@types/picomatch": "4.0.2",
+      },
+    },
+    "packages/harness": {
+      "name": "@tackup/harness",
     },
     "scripts": {
       "name": "@tackup/scripts",
@@ -564,6 +564,8 @@
 
     "@tackup/definitions": ["@tackup/definitions@workspace:packages/definitions"],
 
+    "@tackup/docs": ["@tackup/docs@workspace:packages/docs"],
+
     "@tackup/evals": ["@tackup/evals@workspace:evals"],
 
     "@tackup/extension-docs": ["@tackup/extension-docs@workspace:packages/extension-docs"],
@@ -571,8 +573,6 @@
     "@tackup/extension-scripts": ["@tackup/extension-scripts@workspace:packages/extension-scripts"],
 
     "@tackup/harness": ["@tackup/harness@workspace:packages/harness"],
-
-    "@tackup/reader": ["@tackup/reader@workspace:packages/reader"],
 
     "@tackup/scripts": ["@tackup/scripts@workspace:scripts"],
 
@@ -1314,7 +1314,7 @@
 
     "@shikijs/transformers/@shikijs/types": ["@shikijs/types@4.6.0", "", { "dependencies": { "@shikijs/vscode-textmate": "^10.1.0", "@types/hast": "^3.0.5" } }, "sha512-+ENG1adsKt/X7cRYw1Nl7BEpBmPOjmQ7bR/eGmHuMlT8gtOFf3KEi5l31DJYyAWhW6Y6bjP1plU7FmaxWGENFw=="],
 
-    "@tackup/reader/yaml": ["yaml@2.9.1", "", { "bin": { "yaml": "bin.mjs" } }, "sha512-3NxN8+78OdzbT7C/WjGsyfPAtJaN3FNDsWxv7Y7mcDsT/oOmgW8BpyQQFFBnvZE3j9Y2Sdz1ULFLezL7Eb2yFw=="],
+    "@tackup/docs/yaml": ["yaml@2.9.1", "", { "bin": { "yaml": "bin.mjs" } }, "sha512-3NxN8+78OdzbT7C/WjGsyfPAtJaN3FNDsWxv7Y7mcDsT/oOmgW8BpyQQFFBnvZE3j9Y2Sdz1ULFLezL7Eb2yFw=="],
 
     "@tailwindcss/node/lightningcss": ["lightningcss@1.32.0", "", { "dependencies": { "detect-libc": "^2.0.3" }, "optionalDependencies": { "lightningcss-android-arm64": "1.32.0", "lightningcss-darwin-arm64": "1.32.0", "lightningcss-darwin-x64": "1.32.0", "lightningcss-freebsd-x64": "1.32.0", "lightningcss-linux-arm-gnueabihf": "1.32.0", "lightningcss-linux-arm64-gnu": "1.32.0", "lightningcss-linux-arm64-musl": "1.32.0", "lightningcss-linux-x64-gnu": "1.32.0", "lightningcss-linux-x64-musl": "1.32.0", "lightningcss-win32-arm64-msvc": "1.32.0", "lightningcss-win32-x64-msvc": "1.32.0" } }, "sha512-NXYBzinNrblfraPGyrbPoD19C1h9lfI/1mzgWYvXUTe414Gz/X1FD2XBZSZM7rRTrMA8JL3OtAaGifrIKhQ5yQ=="],
 

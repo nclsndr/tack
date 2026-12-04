@@ -12,10 +12,10 @@
 !packages/core/package.json
 !packages/core/src/
 !packages/core/src/**
-!packages/reader/
-!packages/reader/package.json
-!packages/reader/src/
-!packages/reader/src/**
+!packages/docs/
+!packages/docs/package.json
+!packages/docs/src/
+!packages/docs/src/**
 !scripts/
 !scripts/package.json
 !scripts/package/

@@ -6,7 +6,7 @@ describe("packageManifest", () => {
 
   it.each([
     ["cli", "apps/cli", "https://tackup.dev"],
-    ["docs", "packages/reader", "https://tackup.dev/docs/reference/docs"],
+    ["docs", "packages/docs", "https://tackup.dev/docs/reference/docs"],
   ] as const)(
     "links %s to its folder, its site, its issues and its author",
     (id, directory, homepage) => {

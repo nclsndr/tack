@@ -1,6 +1,6 @@
 import { type ReaderSearch, type StateHandle } from "@tackup/definitions";
 import { Effect } from "effect";
-import { searchDocuments, type ReaderSearchQuery } from "@tackup/reader/search-core";
+import { searchDocuments, type ReaderSearchQuery } from "@tackup/docs/search-core";
 import { ReaderCorpus } from "../services/reader-corpus.ts";
 import { resolveProjectDocsContext, type DocsSelector } from "../docs-selection.ts";
 

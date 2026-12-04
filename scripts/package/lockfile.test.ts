@@ -5,20 +5,20 @@ describe("lockedVersion", () => {
   const lockfile = {
     packages: {
       yaml: ["yaml@2.8.3", "", {}, "sha512-a"],
-      "@tackup/reader/yaml": ["yaml@2.9.1", "", {}, "sha512-b"],
+      "@tackup/docs/yaml": ["yaml@2.9.1", "", {}, "sha512-b"],
       "@babel/parser": ["@babel/parser@7.29.9", "", {}, "sha512-c"],
     },
   } satisfies Lockfile;
 
   it("pins the workspace's own entry before the hoisted one", () => {
-    expect(lockedVersion(lockfile, "@tackup/reader", "yaml", "2.9.1")).toBe("2.9.1");
+    expect(lockedVersion(lockfile, "@tackup/docs", "yaml", "2.9.1")).toBe("2.9.1");
     expect(lockedVersion(lockfile, "@tackup/cli", "yaml", "2.8.3")).toBe("2.8.3");
     expect(lockedVersion(lockfile, "@tackup/cli", "@babel/parser", "7.29.9")).toBe("7.29.9");
   });
 
   it("refuses an install that differs from the lockfile, naming both versions", () => {
-    expect(() => lockedVersion(lockfile, "@tackup/reader", "yaml", "2.8.3")).toThrow(
-      "yaml 2.8.3 is installed for @tackup/reader, but bun.lock pins 2.9.1. Run bun install --frozen-lockfile.",
+    expect(() => lockedVersion(lockfile, "@tackup/docs", "yaml", "2.8.3")).toThrow(
+      "yaml 2.8.3 is installed for @tackup/docs, but bun.lock pins 2.9.1. Run bun install --frozen-lockfile.",
     );
   });
 

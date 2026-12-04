@@ -308,7 +308,7 @@ export function Layout() {
           },
           resolve: {
             alias: {
-              "@tackup/reader": readerFile("visuals.tsx"),
+              "@tackup/docs": readerFile("visuals.tsx"),
               // The docs package installs no `effect`: its pages take the prebuilt copy it ships.
               ...(typeof __TACK_READER_EFFECT__ === "string"
                 ? { effect$: readerFile(__TACK_READER_EFFECT__) }

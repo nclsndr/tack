@@ -17,7 +17,7 @@ import {
   Schema,
   Stream,
 } from "effect";
-import type { ReaderProjectInput } from "@tackup/reader/search-core";
+import type { ReaderProjectInput } from "@tackup/docs/search-core";
 import { DocsError } from "../docs-error.ts";
 import { type DocsSelector, resolveProjectDocs } from "../docs-selection.ts";
 import { ReaderCorpus } from "../services/reader-corpus.ts";
@@ -230,7 +230,12 @@ export const waitForReview = Effect.fn("docs.waitForReview")(
         Stream.runHead,
         Effect.map(Option.flatten),
       );
-    });
+    }).pipe(
+      // Another process may remove the folders during a look: the next look makes them again.
+      Effect.catchTag("PlatformError", (error) =>
+        isMissing(error) === true ? Effect.succeed(Option.none<ReviewBatch>()) : Effect.fail(error),
+      ),
+    );
 
     const arrival = Effect.gen(function* () {
       const ready = yield* Queue.sliding<void>(1);

@@ -225,7 +225,7 @@ describe("CLI architecture boundaries", () => {
   // reader, and the scripts extension the script API, Node, the glob matcher its editor types read a
   // tsconfig.json with, and Sucrase. It names `@tackup/cli` only in the text of an error.
   it.each([
-    ["extension-docs", ["@tackup/reader/"]],
+    ["extension-docs", ["@tackup/docs/"]],
     ["extension-scripts", ["@tackup/core", "node:", "picomatch", "sucrase", "@tackup/cli"]],
   ])("keeps @tackup/%s free of the core", (workspace, allowed: ReadonlyArray<string>) => {
     const root = resolve(import.meta.dirname, `../../../packages/${workspace}/src`);

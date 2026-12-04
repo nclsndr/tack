@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { expect, it } from "vitest";
-import { figureReference } from "@tackup/reader/figure-reference";
+import { figureReference } from "@tackup/docs/figure-reference";
 
 const skill = resolve(
   import.meta.dirname,
@@ -9,7 +9,7 @@ const skill = resolve(
 );
 
 it("ships the component reference generated from the reader's contracts", () => {
-  // Run `bun run figures:reference` after changing a contract in packages/reader.
+  // Run `bun run figures:reference` after changing a contract in packages/docs.
   const pages = figureReference();
   for (const page of pages)
     expect(readFileSync(join(skill, "references", page.path), "utf8"), page.path).toBe(page.text);

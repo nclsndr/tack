@@ -34,7 +34,7 @@
       "entry": ["**/*.command.ts", "**/*.test.ts"],
       "project": ["**/*.ts"]
     },
-    "packages/reader": {
+    "packages/docs": {
       "entry": [
         "src/engine.ts",
         "src/**/*.test.{ts,tsx}",

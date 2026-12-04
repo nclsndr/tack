@@ -14,7 +14,7 @@ import type {
   ReaderProjectInput,
   ReaderResource,
   ReaderResourceIssue,
-} from "@tackup/reader/search-core";
+} from "@tackup/docs/search-core";
 import { DocsError, sameDocsResource } from "./docs-error.ts";
 import { findDocsEntry } from "./docs-resource.ts";
 

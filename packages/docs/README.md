@@ -1,10 +1,11 @@
-# @tackup/reader
+# @tackup/docs
 
-`@tackup/reader` renders and searches the docs resources attached to one Tack project. It is a
-private workspace package that `tack docs serve` and `tack docs search` run. How to declare, attach,
-write and configure docs is on the website:
+`@tackup/docs` renders and searches the docs resources attached to one Tack project. It is the
+workspace package that `tack docs serve` and `tack docs search` run, published under the same name.
+How to declare, attach, write and configure docs is on the website:
 [Docs and the reader](https://tackup.dev/docs/reference/docs). The figure components are taught by
-the built-in `write-reader-figures` skill.
+the built-in `write-reader-figures` skill. A page or component module imports the reader's components
+from `@tackup/docs`, which the reader resolves to `src/visuals.tsx`.
 
 The CLI resolves the selected project, its registered sources and missing attachments. It passes the
 same `ReaderProjectInput` to the browser server and the search loader, so navigation, search,
@@ -120,7 +121,7 @@ chevron opens a menu of the three formats, each with a one-line description and 
 current one, plus the component implementation toggle. The choice applies to every copy.
 The corpus revision includes document provenance and resource issues.
 
-`@tackup/reader/search` exposes the server-side corpus loader. `@tackup/reader/search-core` exposes
+`@tackup/docs/search` exposes the server-side corpus loader. `@tackup/docs/search-core` exposes
 browser-safe matching and `resourceIdentity`. Search text includes source registration ID,
 resource name, physical source path, paths, metadata, and authored readable text. Results rank
 by weighted title, heading, and body matches. Ties are ordered by resource-relative path, then resource identity. See [search implementation](src/search.ts) and the
@@ -132,7 +133,7 @@ engine in a process of its own, asks it to serve the project through `ReaderEngi
 
 ```ts
 import { Effect } from "effect";
-import { startReader } from "@tackup/reader/server";
+import { startReader } from "@tackup/docs/server";
 
 Effect.scoped(
   Effect.gen(function* () {
@@ -145,8 +146,8 @@ Effect.scoped(
 
 `input` is a required `ReaderProjectInput`; command-line fallback belongs to the backend that
 resolves registered project state. A refused start fails with `ReaderEngineStartError`, whose `kind`
-is `configuration`, `port-in-use` or `engine`. `@tackup/reader/corpus` loads a project's saved docs
-for search and checks figures as Effects; `@tackup/reader/errors` holds their typed errors.
+is `configuration`, `port-in-use` or `engine`. `@tackup/docs/corpus` loads a project's saved docs
+for search and checks figures as Effects; `@tackup/docs/errors` holds their typed errors.
 
 ## Develop with the example docs
 

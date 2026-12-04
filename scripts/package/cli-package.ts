@@ -62,7 +62,7 @@ const bundle = async (dist: string, { version, commit, ahead }: BuildStamp) => [
  *   differs from the one `bun.lock` resolves;
  * - `dist/third-party-licenses.txt`, the license of each npm package it inlines;
  * - `dist/reader/visuals.tsx`, the reader's component module, which docs search reads when a page
- *   imports `@tackup/reader`;
+ *   imports `@tackup/docs`;
  * - `dist/builtins/`, the built-in source and each extension's under `extensions/`, which the CLI
  *   copies to `TACK_BUILTINS_DIR` per version;
  * - `dist/script.js` and `dist/script.d.ts`, the Effect-free script API, which the worker provides to
@@ -101,7 +101,7 @@ export const buildCliPackage = async (
   const main = readFileSync(join(dist, "main.js"), "utf8");
   writeFileSync(join(dist, "main.js"), `#!/usr/bin/env node\n${main.replace(/^#!.*\n/, "")}`);
   chmodSync(join(dist, "main.js"), 0o755);
-  cpSync(join(checkout, "packages/reader/src/visuals.tsx"), join(dist, "reader/visuals.tsx"));
+  cpSync(join(checkout, "packages/docs/src/visuals.tsx"), join(dist, "reader/visuals.tsx"));
   cpSync(join(checkout, "apps/cli/src/builtins"), join(dist, "builtins"), { recursive: true });
   extensionIds.forEach((id) =>
     cpSync(

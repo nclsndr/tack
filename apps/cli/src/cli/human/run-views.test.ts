@@ -3,7 +3,7 @@ import { docsSearchOutcome } from "@tackup/extension-docs/commands";
 import { docsSearch, scriptHistoryList, scriptRun } from "@tackup/definitions";
 import { outcomeBuildersOf } from "../envelope/outcomes.ts";
 import { resultAs } from "../envelope/outcomes.test-support.ts";
-import { searchDocuments, type ReaderDocument } from "@tackup/reader/search-core";
+import { searchDocuments, type ReaderDocument } from "@tackup/docs/search-core";
 import { expect, it } from "@effect/vitest";
 import { Effect, Record, type Schema } from "effect";
 import { expectViewContract, flat, lines, renderView, styleOf } from "./human.test-support.ts";

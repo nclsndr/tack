@@ -1,13 +1,13 @@
 import { Context, type Effect } from "effect";
-import type { ReaderProjectInput } from "@tackup/reader/search-core";
-import type { FigureCheckReport } from "@tackup/reader/figure-check";
-import type { FigureCheckError, ReaderSearchError } from "@tackup/reader/errors";
+import type { ReaderProjectInput } from "@tackup/docs/search-core";
+import type { FigureCheckReport } from "@tackup/docs/figure-check";
+import type { FigureCheckError, ReaderSearchError } from "@tackup/docs/errors";
 
-export { FigureCheckError, ReaderSearchError } from "@tackup/reader/errors";
+export { FigureCheckError, ReaderSearchError } from "@tackup/docs/errors";
 
 /** A shared registered-project corpus result, derived from the package loader. */
 type ReaderProjectCorpus = Awaited<
-  ReturnType<typeof import("@tackup/reader/search").loadProjectCorpus>
+  ReturnType<typeof import("@tackup/docs/search").loadProjectCorpus>
 >;
 
 export type ReaderCorpusService = {

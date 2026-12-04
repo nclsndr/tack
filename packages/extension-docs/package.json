@@ -24,7 +24,7 @@
   },
   "dependencies": {
     "@tackup/definitions": "workspace:*",
-    "@tackup/reader": "workspace:*",
+    "@tackup/docs": "workspace:*",
     "effect": "catalog:"
   }
 }

@@ -325,7 +325,7 @@ tack docs icons
 `tack docs icons` needs no project. It lists the set by category with the Lucide version it comes
 from; a word keeps the icons whose name or old Lucide name contains it, or whose category has it as a
 word. A word that matches nothing is a `docs-icons-none` warning. A component checks names with the
-`DocsIconName` type: `import { Icon, type DocsIconName } from "@tackup/reader"`.
+`DocsIconName` type: `import { Icon, type DocsIconName } from "@tackup/docs"`.
 
 ### Components
 
@@ -381,7 +381,7 @@ how to write each of them.
 ### Source modules
 
 A resource can supply `Navigation`, named `layouts` and MDX `components` from modules in its source.
-The reader provides React, React DOM, `@tackup/reader` and Rspress to those modules, and picks the
+The reader provides React, React DOM, `@tackup/docs` and Rspress to those modules, and picks the
 exports of the current document's resource, so one source cannot affect another that uses the same
 docs name.
 

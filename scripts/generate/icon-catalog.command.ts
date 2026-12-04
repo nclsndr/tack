@@ -5,9 +5,9 @@ import { join } from "node:path";
 import {
   iconCatalogSource,
   readLucidePackage,
-} from "../../packages/reader/src/icons/catalog-builder.ts";
-import { curatedIcons } from "../../packages/reader/src/icons/curated.ts";
+} from "../../packages/docs/src/icons/catalog-builder.ts";
+import { curatedIcons } from "../../packages/docs/src/icons/curated.ts";
 
-const target = join(import.meta.dirname, "../../packages/reader/src/icons/catalog.generated.ts");
+const target = join(import.meta.dirname, "../../packages/docs/src/icons/catalog.generated.ts");
 await Bun.write(target, iconCatalogSource(curatedIcons, await readLucidePackage()));
 console.log(`Wrote ${target}`);

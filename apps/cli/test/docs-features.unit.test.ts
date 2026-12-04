@@ -4,7 +4,7 @@ import { DocsError } from "@tackup/extension-docs/docs-error";
 import { expect, it } from "@effect/vitest";
 import { chmodSync } from "node:fs";
 import { Effect, FileSystem, Path, Schema } from "effect";
-import { loadProjectCorpus } from "@tackup/reader/search";
+import { loadProjectCorpus } from "@tackup/docs/search";
 import { LiveTestLayer, provideTestFileSystem } from "#test/support/live-test-layer.ts";
 import { readState } from "../src/services/state-store.ts";
 import { StateSchema } from "../src/domain/state/state-schema.ts";

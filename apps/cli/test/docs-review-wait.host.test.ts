@@ -327,6 +327,46 @@ describe("tack docs review wait", () => {
   );
 
   it.live.each([
+    ["the listing of the pending reviews", "readDirectory", ""],
+    ["the claim of a review", "rename", "claimed"],
+  ] as const)("looks again when its folders are removed at %s", ([, method, removed]) =>
+    Effect.gen(function* () {
+      const { reviews, wait } = yield* reviewWorld;
+      const batch = reviewBatch();
+      const live = yield* FileSystem.FileSystem;
+      let removals = 0;
+      // Another process removes the folder just before the first call that needs it, so the real call
+      // fails; the reader then saves the review again.
+      const removedBefore = <A>(call: Effect.Effect<A, PlatformError.PlatformError>) =>
+        Effect.suspend(() => {
+          if (removals > 0) return call;
+          removals += 1;
+          rmSync(join(reviews, removed), { recursive: true });
+          return call.pipe(
+            Effect.tapError(() => Effect.promise(() => savePending(reviews, batch))),
+          );
+        });
+      const fileSystem: FileSystem.FileSystem = {
+        ...live,
+        ...(method === "rename"
+          ? { rename: (from, to) => removedBefore(live.rename(from, to)) }
+          : {
+              readDirectory: (path, options) =>
+                path === join(reviews, "pending")
+                  ? removedBefore(live.readDirectory(path, options))
+                  : live.readDirectory(path, options),
+            }),
+      };
+      if (method === "rename") yield* Effect.promise(() => savePending(reviews, batch));
+      const { envelope } = yield* wait("--timeout", "15").pipe(
+        Effect.provideService(FileSystem.FileSystem, fileSystem),
+      );
+      expect(removals).toBe(1);
+      expect(envelope).toMatchObject({ applied: { status: "received", batch: { id: batch.id } } });
+    }).pipe(Effect.scoped, Effect.provide(LiveTestLayer)),
+  );
+
+  it.live.each([
     ["no page", "gone.mdx", 'No page of this project is named "gone.mdx"'],
     ["no page by an absolute path", "/Users/ada/gone.mdx", "No page of this project is named"],
     ["nothing", "", "No page of this project is named"],

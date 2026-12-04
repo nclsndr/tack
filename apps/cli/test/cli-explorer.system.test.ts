@@ -17,16 +17,7 @@ beforeAll(() => {
   symlinkSync(join(repository, "apps/cli/node_modules"), join(root, "node_modules"));
   const built = spawnSync(
     process.execPath,
-    [
-      "build",
-      entrypoint,
-      "--outfile",
-      artifact,
-      "--target",
-      "bun",
-      "--external",
-      "@tackup/reader/*",
-    ],
+    ["build", entrypoint, "--outfile", artifact, "--target", "bun", "--external", "@tackup/docs/*"],
     { encoding: "utf8", timeout: 20000 },
   );
   expect(built.status, built.stderr).toBe(0);

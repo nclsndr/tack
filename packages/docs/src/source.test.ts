@@ -166,7 +166,7 @@ describe("authored source provenance", () => {
       ["#same-page", "#same-page"],
       ["?view=raw#part", "?view=raw#part"],
       ["./missing.mdx", "./missing.mdx"],
-      ["../../../packages/reader/README.md", "../../../packages/reader/README.md"],
+      ["../../../packages/docs/README.md", "../../../packages/docs/README.md"],
       ["./invalid%ZZ.mdx", "./invalid%ZZ.mdx"],
       ["", ""],
     ];
@@ -270,11 +270,11 @@ describe("authored source provenance", () => {
   it("offers shared-kit implementation context only when requested", async () => {
     const { config } = await corpusFixture({
       "page.mdx":
-        '---\ntitle: Standard component\n---\n\nimport { Walkthrough } from "@tackup/reader"\n\n<Walkthrough id="example" steps={[]} />\n',
+        '---\ntitle: Standard component\n---\n\nimport { Walkthrough } from "@tackup/docs"\n\n<Walkthrough id="example" steps={[]} />\n',
     });
     const corpus = await loadCorpus(config);
     const block = corpus[0]?.blocks[0];
-    expect(block?.implementations?.[0]?.path).toMatch(/packages\/reader\/src\/visuals.tsx$/);
+    expect(block?.implementations?.[0]?.path).toMatch(/packages\/docs\/src\/visuals.tsx$/);
     expect(formatCopy({ blocks: block === undefined ? [] : [block] })).not.toContain("visuals.tsx");
     expect(
       formatCopy({ blocks: block === undefined ? [] : [block], includeImplementations: true }),
@@ -338,7 +338,7 @@ describe("authored source provenance", () => {
         '---\ntitle: Cyclic source modules\n---\n\nimport { steps } from "./data.ts"\n\n<Walkthrough steps={steps} />\n',
       "data.ts": 'export const first = "Unused first";\nexport { steps } from "./steps.ts";\n',
       "steps.ts":
-        'import { first } from "./data.ts";\nimport type { ReactNode } from "react";\nimport type { WalkthroughProps } from "@tackup/reader";\nexport const steps = [{ title: "Cyclic authored step" }];\n',
+        'import { first } from "./data.ts";\nimport type { ReactNode } from "react";\nimport type { WalkthroughProps } from "@tackup/docs";\nexport const steps = [{ title: "Cyclic authored step" }];\n',
     });
     const page = (await loadCorpus(config))[0];
     expect(page?.searchText).toContain("Cyclic authored step");

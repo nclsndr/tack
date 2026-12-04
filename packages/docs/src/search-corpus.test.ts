@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { loadCorpus, loadReaderConfig, searchDocuments } from "@tackup/reader/search";
+import { loadCorpus, loadReaderConfig, searchDocuments } from "@tackup/docs/search";
 
 const temporary: string[] = [];
 

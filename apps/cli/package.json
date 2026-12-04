@@ -16,7 +16,7 @@
     "./test/file-system-contract": "./test/support/file-system-contract.ts"
   },
   "scripts": {
-    "build": "bun build ./src/main.ts --outdir ./dist --target bun --external '@tackup/reader/*' --define '__TACK_SCRIPT_API__=\"../../../packages/core/src/script-api.ts\"' && rm -rf ./dist/builtins && cp -R ./src/builtins ./dist/builtins && mkdir -p ./dist/builtins/extensions && cp -R ../../packages/extension-docs/builtin ./dist/builtins/extensions/docs && cp -R ../../packages/extension-scripts/builtin ./dist/builtins/extensions/scripts && chmod +x ./dist/main.js",
+    "build": "bun build ./src/main.ts --outdir ./dist --target bun --external '@tackup/docs/*' --define '__TACK_SCRIPT_API__=\"../../../packages/core/src/script-api.ts\"' && rm -rf ./dist/builtins && cp -R ./src/builtins ./dist/builtins && mkdir -p ./dist/builtins/extensions && cp -R ../../packages/extension-docs/builtin ./dist/builtins/extensions/docs && cp -R ../../packages/extension-scripts/builtin ./dist/builtins/extensions/scripts && chmod +x ./dist/main.js",
     "start": "bun run ./src/main.ts",
     "typecheck": "tsc --project tsconfig.json"
   },
@@ -24,9 +24,9 @@
     "@babel/parser": "7.29.9",
     "@effect/platform-node-shared": "catalog:",
     "@tackup/definitions": "workspace:*",
+    "@tackup/docs": "workspace:*",
     "@tackup/extension-docs": "workspace:*",
     "@tackup/extension-scripts": "workspace:*",
-    "@tackup/reader": "workspace:*",
     "effect": "catalog:",
     "parse5": "7.3.0",
     "picomatch": "4.0.7",
