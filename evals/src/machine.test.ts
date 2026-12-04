@@ -3,7 +3,9 @@ import { isWorldPath, taskMachine } from "./machine.ts";
 import { taskContainerArgs } from "./process.ts";
 
 const argsOf = (task: Parameters<typeof taskMachine>[0]) =>
-  taskContainerArgs("task", "image", "/tmp/world", taskMachine(task)).join(" ");
+  taskContainerArgs("task", "image", "/tmp/world", taskMachine(task), {
+    builtins: "/tmp/builtins",
+  }).join(" ");
 
 describe("task machine", () => {
   it("starts with Tack's state directory unless the task asks for a fresh one", () => {

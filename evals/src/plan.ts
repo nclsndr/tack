@@ -17,10 +17,8 @@ export type DriverId = (typeof driverIds)[number];
 export type ModelProfile = { driver: DriverId; model: string; effort: string };
 /** Text the agent receives, where it came from and its SHA-256. */
 type AgentText = { source: string; text: string; sha256: string };
-/** A built-in skill file a trial replaces or adds, by its path under the built-ins' `skills/`. */
-type SkillFile = AgentText & { path: string };
-/** The exact bundle of a Tack profile whose skills replace the delivered built-ins. */
-export type ProfileBundle = { path: string; sha256: string };
+/** The exact bytes an arm delivers: a file or folder of the host, and the SHA-256 the plan binds. */
+export type BoundPath = { path: string; sha256: string };
 export type PlannedTrial = {
   id: string;
   stage: string;
@@ -31,9 +29,10 @@ export type PlannedTrial = {
   seed: number;
   /** The first user message's template: the arm's override, else the task's harness prompt. */
   prompt: AgentText;
-  skills: readonly SkillFile[];
-  /** The profile bundle the arm delivers instead of the built-in skills. */
-  profileBundle?: ProfileBundle;
+  /** The bundle of a Tack profile whose skills the agent reads instead of the built-in ones. */
+  profileBundle?: BoundPath;
+  /** The folder that replaces the built-ins Tack ships: the skills it links and its guides. */
+  builtins?: BoundPath;
   /** How many fixed follow-up messages the task sends after the prompt. */
   followUps: number;
   limits: TrialLimits;
@@ -198,58 +197,38 @@ const harnessPrompt = (name: unknown): AgentText => {
   if (entry === undefined) throw new Error(`Unknown harness prompt ${String(name)}`);
   return textOf(entry[1], `harness:${entry[0]}`);
 };
-/** Accept only plain relative paths inside one built-in skill's folder. */
-const skillPath = (path: string): string => {
-  const segments = path.split("/");
-  if (
-    segments.length < 2 ||
-    segments.some((segment) => /^[A-Za-z0-9_-][A-Za-z0-9._-]*$/.test(segment) === false) ||
-    posix.normalize(path) !== path
-  )
-    throw new Error(`Invalid skill path ${path}`);
-  return path;
-};
-
-/** Read the `{ path, sha256 }` that a campaign file's `{ file }` bundle is resolved to. */
-const profileBundle = (value: unknown): ProfileBundle => {
+/** Read the `{ path, sha256 }` that a campaign file's `{ file }` or `{ folder }` is resolved to. */
+const boundPath = (value: unknown, what: string): BoundPath => {
   const input = record(value);
-  onlyKeys(input, ["path", "sha256"], "profile bundle");
+  onlyKeys(input, ["path", "sha256"], what);
   const { path, sha256 } = input;
   if (
     typeof path !== "string" ||
     typeof sha256 !== "string" ||
     /^[a-f0-9]{64}$/.test(sha256) === false
   )
-    throw new Error("Invalid profile bundle");
+    throw new Error(`Invalid ${what}`);
   return { path, sha256 };
 };
-/** The bundle field of an arm or a saved trial, absent when it delivers none. */
-const bundleField = (input: Record<string, unknown>): Pick<PlannedTrial, "profileBundle"> =>
-  input["profileBundle"] === undefined
+/** What an arm or a saved trial delivers, with each field absent when it delivers none. */
+type Delivery = Pick<PlannedTrial, "profileBundle" | "builtins">;
+const deliveryOf = (input: Record<string, unknown>): Delivery => ({
+  ...(input["profileBundle"] === undefined
     ? {}
-    : { profileBundle: profileBundle(input["profileBundle"]) };
+    : { profileBundle: boundPath(input["profileBundle"], "profile bundle") }),
+  ...(input["builtins"] === undefined
+    ? {}
+    : { builtins: boundPath(input["builtins"], "built-ins folder") }),
+});
 
-type Arm = { id: string; prompt: AgentText | null } & Pick<
-  PlannedTrial,
-  "skills" | "profileBundle"
->;
+type Arm = { id: string; prompt: AgentText | null; delivery: Delivery };
 const arm = (value: unknown): Arm => {
   const input = record(value);
-  onlyKeys(input, ["id", "prompt", "skills", "profileBundle"], "arm");
-  const id = portableId(input["id"]);
-  if (input["skills"] !== undefined && input["profileBundle"] !== undefined)
-    throw new Error(`Arm ${id} takes a profile bundle or skill files, not both`);
+  onlyKeys(input, ["id", "prompt", "profileBundle", "builtins"], "arm");
   return {
-    id,
-    ...bundleField(input),
+    id: portableId(input["id"]),
     prompt: input["prompt"] === undefined ? null : promptOverride(input["prompt"]),
-    skills:
-      input["skills"] === undefined
-        ? []
-        : Object.entries(record(input["skills"])).map(([path, text]) => ({
-            path: skillPath(path),
-            ...suppliedText(text),
-          })),
+    delivery: deliveryOf(input),
   };
 };
 type Stage = {
@@ -396,7 +375,7 @@ export function planCampaign(
             (profile) => {
               const can = drivers[profile.driver].capabilities;
               const missing = [
-                ...(stageArms.some((candidate) => candidate.profileBundle !== undefined) &&
+                ...(stageArms.some((candidate) => candidate.delivery.profileBundle !== undefined) &&
                 can.profileBundle === false
                   ? ["cannot take a profile bundle"]
                   : []),
@@ -422,10 +401,7 @@ export function planCampaign(
                     arm: selectedArm.id,
                     seed: seed + repetition,
                     prompt: selectedArm.prompt ?? baseline,
-                    skills: selectedArm.skills,
-                    ...(selectedArm.profileBundle === undefined
-                      ? {}
-                      : { profileBundle: selectedArm.profileBundle }),
+                    ...selectedArm.delivery,
                     followUps,
                     limits,
                   }),
@@ -508,11 +484,7 @@ export function plannedTrial(value: unknown): PlannedTrial {
   if (/^[A-Za-z0-9-]+$/.test(id) === false) throw new Error("Invalid saved trial id");
   const seed = input["seed"];
   const followUps = input["followUps"];
-  if (
-    typeof seed !== "number" ||
-    typeof followUps !== "number" ||
-    Array.isArray(input["skills"]) === false
-  )
+  if (typeof seed !== "number" || typeof followUps !== "number")
     throw new Error("Invalid saved trial");
   return {
     id,
@@ -522,11 +494,7 @@ export function plannedTrial(value: unknown): PlannedTrial {
     arm: text("arm"),
     seed,
     prompt: savedText(input["prompt"]),
-    skills: input["skills"].map((skill) => ({
-      path: skillPath(String(record(skill)["path"])),
-      ...savedText(skill),
-    })),
-    ...bundleField(input),
+    ...deliveryOf(input),
     followUps,
     limits: trialLimits(input["limits"]),
   };

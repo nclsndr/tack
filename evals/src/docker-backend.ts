@@ -1,5 +1,5 @@
 import { appendFile, cp, mkdir, writeFile, readdir, readFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { randomUUID, createHash } from "node:crypto";
 import { environmentPrompt } from "@tackup/harness/prompts/evals";
 import type { CampaignBackend, Fixture, TrialResult } from "./campaign.ts";
@@ -15,6 +15,7 @@ import {
   agentContainerArgs,
   profileContainerArgs,
 } from "./process.ts";
+import { filesDigest, hashFiles } from "./files.ts";
 import { saveTrial } from "./store.ts";
 import {
   digest,
@@ -23,7 +24,7 @@ import {
   renderPrompt,
   type DriverId,
   type PlannedTrial,
-  type ProfileBundle,
+  type BoundPath,
 } from "./plan.ts";
 
 export type ImageIdentity = {
@@ -137,8 +138,9 @@ export function dockerBackend(options: {
     TaskContext,
     { id: string; directory: string; instructions: string }
   >();
-  let shipped: Promise<string> | undefined;
-  // The image's built-ins, copied once per campaign from a container that never starts.
+  let shipped: Promise<{ folder: string; version: string }> | undefined;
+  // The image's built-ins folder and the one version it holds, copied once per campaign from a
+  // container that never starts.
   const shippedBuiltins = () => {
     shipped ??= (async () => {
       const target = join(options.directory, "shipped-builtins");
@@ -151,12 +153,15 @@ export function dockerBackend(options: {
       } finally {
         successful(await docker(["rm", "--force", id]));
       }
-      return target;
+      const [version, ...others] = await readdir(target);
+      if (version === undefined || others.length > 0)
+        throw new Error("The image must hold the built-ins of one Tack version");
+      return { folder: target, version };
     })();
     return shipped;
   };
   // The skills Tack links from the arm's profile bundle, checked against the plan's digest.
-  const appliedProfile = async (directory: string, bundle: ProfileBundle) => {
+  const appliedProfile = async (directory: string, bundle: BoundPath) => {
     const bytes = await readFile(bundle.path);
     if (createHash("sha256").update(bytes).digest("hex") !== bundle.sha256)
       throw new Error(`Profile bundle ${bundle.path} changed after the plan`);
@@ -176,6 +181,21 @@ export function dockerBackend(options: {
     );
     return instructions;
   };
+  // The built-ins folder `TACK_BUILTINS_DIR` names: the image's, or the arm's files for its version.
+  const deliveredBuiltins = async (directory: string, arm: BoundPath | undefined) => {
+    const image = await shippedBuiltins();
+    const root = join(directory, "builtins");
+    const copy = join(root, image.version);
+    if (arm === undefined) await cp(image.folder, root, { recursive: true });
+    else {
+      await cp(arm.path, copy, { recursive: true });
+      if (filesDigest(await hashFiles(copy)) !== arm.sha256)
+        throw new Error(`Built-ins ${arm.path} changed after the plan`);
+      // Tack reads a complete copy as it is; without its marker it would replace it.
+      await writeFile(join(copy, ".tack-complete"), "");
+    }
+    return { root, copy };
+  };
   const fixture = async (
     trial: PlannedTrial,
     task: EvalTask,
@@ -183,17 +203,10 @@ export function dockerBackend(options: {
   ): Promise<Fixture> => {
     const directory = join(options.directory, `${purpose}-${trial.seed}-${randomUUID()}`);
     const world = join(directory, "world");
-    const builtins = join(directory, "builtins");
-    await cp(await shippedBuiltins(), builtins, { recursive: true });
-    // The arm's overrides replace or add files under the built-ins' skills folder.
-    for (const skill of trial.skills) {
-      const path = join(builtins, "skills", skill.path);
-      await mkdir(dirname(path), { recursive: true });
-      await writeFile(path, skill.text);
-    }
+    const builtins = await deliveredBuiltins(directory, trial.builtins);
     const instructions =
       trial.profileBundle === undefined
-        ? builtins
+        ? builtins.copy
         : await appliedProfile(directory, trial.profileBundle);
     await mkdir(join(world, "home"), { recursive: true });
     const machine = taskMachine(task);
@@ -201,7 +214,10 @@ export function dockerBackend(options: {
     const name = `tack-evals-task-${randomUUID()}`;
     const id = successful(
       await docker(
-        taskContainerArgs(name, options.image.id, world, machine, { instructions, builtins }),
+        taskContainerArgs(name, options.image.id, world, machine, {
+          instructions,
+          builtins: builtins.root,
+        }),
       ),
     );
     const context: TaskContext = {
@@ -275,7 +291,7 @@ export function dockerBackend(options: {
       const control = contexts.get(current.context);
       if (control === undefined) throw new Error("Unknown owned fixture");
       const machine = taskMachine(task);
-      const instructionFiles = await hashInstructions(control.instructions);
+      const instructionFiles = await hashFiles(control.instructions);
       const system = environmentPrompt({
         cwd: prepared.cwd,
         skills: await installedSkills(join(control.instructions, "skills")),
@@ -380,16 +396,12 @@ export function dockerBackend(options: {
               },
               followUps: messages.slice(1).map((message) => digest(message)),
               systemSha256: digest(system),
-              skillOverrides: trial.skills.map(({ path, source, sha256 }) => ({
-                path,
-                source,
-                sha256,
-              })),
               profileBundle: trial.profileBundle ?? null,
+              builtins: trial.builtins ?? null,
             },
             machine: { start: machine.start, safeDirectories: machine.safeDirectories },
             instructionFiles,
-            instructionContextDigest: digest(JSON.stringify(instructionFiles)),
+            instructionContextDigest: filesDigest(instructionFiles),
             tackCommandCount: tackProcesses.length,
             failedTackCommands: tackProcesses.filter((process) => process.exitCode !== 0).length,
             enforcement: {
@@ -455,32 +467,4 @@ async function installedSkills(
       };
     }),
   );
-}
-
-async function hashInstructions(
-  directory: string,
-  prefix = "",
-): Promise<{ path: string; sha256: string }[]> {
-  const entries = (await readdir(directory, { withFileTypes: true })).sort((a, b) =>
-    a.name.localeCompare(b.name),
-  );
-  return (
-    await Promise.all(
-      entries.map(async (entry) => {
-        const path = prefix.length === 0 ? entry.name : `${prefix}/${entry.name}`;
-        const location = join(directory, entry.name);
-        if (entry.isDirectory()) return await hashInstructions(location, path);
-        if (entry.isFile() === false)
-          throw new Error("Instruction context must contain regular files only");
-        return [
-          {
-            path,
-            sha256: createHash("sha256")
-              .update(await readFile(location))
-              .digest("hex"),
-          },
-        ];
-      }),
-    )
-  ).flat();
 }

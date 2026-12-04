@@ -11,9 +11,14 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { extensionManifests, type ExtensionManifest } from "@tackup/definitions";
+import {
+  type ExtensionId,
+  extensionIds,
+  extensionManifests,
+  type ExtensionManifest,
+} from "@tackup/definitions";
 import type { InstallKind, PayloadPackage, UnsupportedManager } from "./domain/self/packages.ts";
 import { currentVersionReport } from "./version.ts";
 
@@ -59,18 +64,32 @@ export const payloadPackageOf = (
   return version === undefined ? { _tag: "missing" } : { _tag: "installed", version };
 };
 
+/** Where a run reads its built-ins: the core's folder, and each extension's. */
+export type BuiltInFolders = {
+  readonly core: string;
+  readonly extension: (id: ExtensionId) => string;
+};
+
+/** A folder that holds the core's built-ins, with each extension's under `extensions/`. */
+const builtInFoldersAt = (core: string): BuiltInFolders => ({
+  core,
+  extension: (id) => join(core, "extensions", id),
+});
+
 /**
- * The built-ins of one extension: beside the core's in a built bundle, or the extension's own
- * package in a checkout.
+ * The built-ins a run ships: the core's beside this module, and each extension's in one folder with
+ * them in a built bundle, or in the extension's own package in a checkout.
  */
-export const resolveExtensionBuiltIns = (
-  moduleUrl: string,
-  builtIns: string,
-  id: string,
-): string =>
-  moduleUrl.endsWith("/release.ts")
-    ? fileURLToPath(new URL(`../../../packages/extension-${id}/builtin`, moduleUrl))
-    : join(builtIns, "extensions", id);
+export const shippedBuiltIns = (moduleUrl: string): BuiltInFolders => {
+  const shipped = builtInFoldersAt(fileURLToPath(new URL("./builtins", moduleUrl)));
+  return moduleUrl.endsWith("/release.ts")
+    ? {
+        ...shipped,
+        extension: (id) =>
+          fileURLToPath(new URL(`../../../packages/extension-${id}/builtin`, moduleUrl)),
+      }
+    : shipped;
+};
 
 /** The hidden first argument that turns the CLI entry point into the script worker. */
 export const workerCommand = "__tack-worker";
@@ -90,30 +109,41 @@ export const entryPointOf = (moduleUrl: string, bundleEntry: string | undefined)
   );
 
 /**
- * Where an npm package keeps one copy of its built-ins per version: `TACK_BUILTINS_DIR`, else
- * `~/.tack/builtins`. `--state-dir` and `TACK_STATE_DIR` never move it, so states share the copies.
+ * Where a run keeps one copy of its built-ins per version: the folder `TACK_BUILTINS_DIR` names,
+ * else `~/.tack/builtins` for an npm package. A source run without the setting keeps none and reads
+ * its checkout. `--state-dir` and `TACK_STATE_DIR` never move it, so states share the copies.
  */
 export const builtInsRoot = (
   environment: Readonly<Record<string, string | undefined>>,
-  home: string | undefined,
-): string | undefined =>
-  environment["TACK_BUILTINS_DIR"] ??
-  (home === undefined ? undefined : join(home, ".tack/builtins"));
+  inPackage: boolean,
+): string | undefined => {
+  const configured = environment["TACK_BUILTINS_DIR"];
+  if (configured !== undefined && configured !== "") return resolve(configured);
+  const home = environment["HOME"];
+  return inPackage && home !== undefined ? join(home, ".tack/builtins") : undefined;
+};
 
 const completeMarker = ".tack-complete";
 
 /**
- * Copies a package's built-ins into `<root>/<version>` once, so agent links never point into a
+ * Copies the shipped built-ins into `<root>/<version>` once, so agent links never point into a
  * package manager's cache that may be cleared. The copy is staged, marked complete, then renamed into
- * place; a copy without the marker is an interrupted one and is replaced.
+ * place; a copy without the marker is an interrupted one and is replaced. A complete copy is read as
+ * it is, so an edit of it stays.
  */
-export const materializeBuiltIns = (source: string, root: string, version: string): string => {
+export const materializeBuiltIns = (
+  shipped: BuiltInFolders,
+  root: string,
+  version: string,
+): string => {
   const target = join(root, version);
   if (existsSync(join(target, completeMarker)) === true) return target;
   const staging = `${target}.staging-${process.pid}`;
   mkdirSync(root, { recursive: true });
   rmSync(staging, { recursive: true, force: true });
-  cpSync(source, staging, { recursive: true });
+  cpSync(shipped.core, staging, { recursive: true });
+  for (const id of extensionIds)
+    cpSync(shipped.extension(id), builtInFoldersAt(staging).extension(id), { recursive: true });
   writeFileSync(join(staging, completeMarker), "");
   // Another first run may have completed the copy meanwhile; only an interrupted copy is replaced.
   if (existsSync(join(target, completeMarker)) === false)
@@ -138,33 +168,40 @@ const entriesOf = (folder: string): ReadonlyArray<string> => {
   }
 };
 
-/** The real path of a symbolic link's target, or `undefined` for anything that is not a link. */
-const linkTarget = (path: string): string | undefined => {
+/** The real path of `path`, whose last parts need not exist. */
+const realPathOf = (path: string): string =>
+  existsSync(path) ? realpathSync(path) : join(realPathOf(dirname(path)), basename(path));
+
+/** Where a symbolic link leads: the path it names, and its real path; none for any other entry. */
+const linkTargets = (path: string): ReadonlyArray<string> => {
   try {
-    return resolve(realpathSync(dirname(path)), readlinkSync(path));
+    const named = resolve(realpathSync(dirname(path)), readlinkSync(path));
+    return [named, realPathOf(named)];
   } catch {
-    return undefined;
+    return [];
   }
 };
 
 /**
  * The built-ins versions under `root` that a symbolic link in one of `folders` points into, such as
- * the agents' skill folders of the user home and every registered project root.
+ * the agents' skill folders of the user home and every registered project root. A link counts
+ * whether it names the root by its real path or through another link.
  */
 export const linkedBuiltIns = (
   root: string,
   folders: ReadonlyArray<string>,
 ): ReadonlySet<string> => {
-  const real = existsSync(root) ? realpathSync(root) : root;
+  const roots = [root, realPathOf(root)];
   return new Set(
     folders.flatMap((folder) =>
-      entriesOf(folder).flatMap((name) => {
-        const target = linkTarget(join(folder, name));
-        const inside = target === undefined ? ".." : relative(real, target);
-        return inside === "" || inside.startsWith("..") || isAbsolute(inside)
-          ? []
-          : inside.split(sep).slice(0, 1);
-      }),
+      entriesOf(folder)
+        .flatMap((name) => linkTargets(join(folder, name)))
+        .flatMap((target) => roots.map((from) => relative(from, target)))
+        .flatMap((inside) =>
+          inside === "" || inside.startsWith("..") || isAbsolute(inside)
+            ? []
+            : inside.split(sep).slice(0, 1),
+        ),
     ),
   );
 };
@@ -200,7 +237,7 @@ declare const __TACK_ENTRY_POINT__: string | undefined;
 const bundleEntry = typeof __TACK_ENTRY_POINT__ === "string" ? __TACK_ENTRY_POINT__ : undefined;
 
 /** Whether this process runs from an installed npm package rather than a checkout. */
-export const packageRun = typeof __TACK_PACKAGE__ === "string";
+const packageRun = typeof __TACK_PACKAGE__ === "string";
 
 /**
  * The version of a package Node resolution finds from this module, as a global package manager
@@ -237,32 +274,36 @@ export const installKind = (): InstallKind =>
 export const unsupportedManager = (): UnsupportedManager | undefined =>
   unsupportedManagerOf({ packageRun, entryPoint: entryPointOf(import.meta.url, bundleEntry) });
 
-/** Where the built-in source lives: a package's versioned copy, else beside this file. */
-const builtInsPath = (): string => {
-  const shipped = fileURLToPath(new URL("./builtins", import.meta.url));
-  const root = packageRun ? builtInsRoot(process.env, process.env["HOME"]) : undefined;
-  // Coverage skip: only the packaged bundle, which the package gate runs, copies its built-ins.
-  /* v8 ignore start -- @preserve */
-  if (root !== undefined) return materializeBuiltIns(shipped, root, currentVersionReport().stamp);
-  /* v8 ignore stop -- @preserve */
-  return shipped;
+/** Where this run keeps its built-in copies; `undefined` when it reads the files it ships. */
+export const builtInCopies = builtInsRoot(process.env, packageRun);
+
+/** Where a run reads its built-ins: the version's copy under `root`, else the files it ships. */
+export const locateBuiltIns = (
+  shipped: BuiltInFolders,
+  root: string | undefined,
+  version: string,
+): BuiltInFolders =>
+  root === undefined ? shipped : builtInFoldersAt(materializeBuiltIns(shipped, root, version));
+
+/**
+ * The stable identity and location of each built-in source: the core's first, then each extension's
+ * by its manifest. The first call of a version copies them when the run keeps copies, so a script
+ * worker, which never asks, copies nothing.
+ */
+export const builtInSources = () => {
+  const folders = locateBuiltIns(
+    shippedBuiltIns(import.meta.url),
+    builtInCopies,
+    currentVersionReport().stamp,
+  );
+  return [
+    { id: "98a032d9-b6da-4f82-89ed-782fcd821af6", canonicalPath: folders.core },
+    ...Object.values(extensionManifests).map((manifest: ExtensionManifest) => ({
+      id: manifest.builtinSourceId,
+      canonicalPath: folders.extension(manifest.id),
+    })),
+  ] as const;
 };
-
-const builtInsDirectory = builtInsPath();
-
-/** The stable identity and installation-relative location of Tack's bundled source. */
-export const builtInSource = {
-  id: "98a032d9-b6da-4f82-89ed-782fcd821af6",
-  canonicalPath: builtInsDirectory,
-};
-
-/** The built-in source of each extension, beside the core's, by its manifest's ID. */
-export const extensionBuiltInSources = Object.values(extensionManifests).map(
-  (manifest: ExtensionManifest) => ({
-    id: manifest.builtinSourceId,
-    canonicalPath: resolveExtensionBuiltIns(import.meta.url, builtInsDirectory, manifest.id),
-  }),
-);
 
 /** The entry point a worker re-runs. */
 export const cliEntryPoint = entryPointOf(import.meta.url, bundleEntry);

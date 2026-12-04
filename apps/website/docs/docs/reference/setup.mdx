@@ -139,13 +139,28 @@ The source belongs to the running Tack. An npm package copies it once per versio
 `TACK_BUILTINS_DIR` moves that folder; `--state-dir` and `TACK_STATE_DIR` never do, so several
 states share the copies. Agent folders hold symbolic links to those files.
 
+A source run reads the files of its checkout, unless `TACK_BUILTINS_DIR` names a folder: it then
+uses one copy there, `VERSION+dev`, like a package. Tack reads a complete copy as it is, so you can
+edit one to try other built-in skills or other `tack guide` text, and compare it with the originals
+by changing the setting:
+
+```sh
+TACK_BUILTINS_DIR=/tmp/short tack guide          # make the copy, /tmp/short/VERSION
+TACK_BUILTINS_DIR=/tmp/short tack guide day-two  # print the copy's guide, with your edits
+TACK_BUILTINS_DIR=/tmp/short tack sync --user    # preview linking the copy's skills
+```
+
+A copy is made once: delete its folder to take the files the running Tack ships again, such as after
+you change a checkout.
+
 Built-in skills are always delivered at user scope: `tack sync --user --apply` links each one into
 the user skill folder of every enabled adapter, such as `~/.claude/skills`. Tack needs them to
 work, so no pick or setting removes them. After an upgrade, the next sync, or `tack init`, relinks
-them to the new version's copy. When an installed package applies a sync, it then removes the copies
-under `~/.tack/builtins` that are neither the running version, nor the newest older one, nor the
-target of a link in the user home or a registered project root of that state. The newest older copy
-stays for another state that still links it, until that state syncs.
+them to the new version's copy. When a run that keeps copies applies a sync, it then removes the
+copies in its folder, `TACK_BUILTINS_DIR` or else `~/.tack/builtins`, that are neither the running
+version, nor the newest other one, nor the target of a link in the user home or a registered project
+root of that state. The newest other copy stays for another state that still links it, until that
+state syncs. The removal includes copies you edited, so keep an edit you need in a folder of its own.
 
 Each agent decides when to load the instructions. A project sync does not install another copy.
 Built-in skills are locked in `tack explore`, at both user and project scope, and `tack pick

@@ -28,7 +28,7 @@ export type TrialResult = PlannedTrial & {
   error: string | null;
 };
 export type CampaignBackend = {
-  /** A fresh world for the trial's task and seed, carrying the skills its arm delivers. */
+  /** A fresh world for the trial's task and seed, carrying what its arm delivers. */
   fixture: (trial: PlannedTrial, task: EvalTask, purpose: "oracle" | "agent") => Promise<Fixture>;
   launch: (
     trial: PlannedTrial,
@@ -49,9 +49,9 @@ const emptyResult = (trial: PlannedTrial): TrialResult => ({
   execution: null,
   error: null,
 });
-/** A fixture depends on the task, the seed and the skills the trial's arm delivers. */
+/** A fixture depends on the task, the seed and what the trial's arm delivers. */
 const fixtureKey = (trial: PlannedTrial) =>
-  `${trial.taskId}:${trial.seed}:${digest(JSON.stringify([trial.skills, trial.profileBundle]))}`;
+  `${trial.taskId}:${trial.seed}:${digest(JSON.stringify([trial.profileBundle, trial.builtins]))}`;
 /**
  * Prove all fixtures before paid launches; run once per cell and retain unstarted cells. Stops
  * launching once the reported spend reaches the campaign budget; a trial that reports no cost is

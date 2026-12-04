@@ -48,7 +48,9 @@ describe("bounded execution", () => {
     );
   });
   it("mounts only the world into the networkless task, and auth only into the agent", () => {
-    const task = taskContainerArgs("trial", "image@sha256:x", "/tmp/world", taskMachine({}));
+    const task = taskContainerArgs("trial", "image@sha256:x", "/tmp/world", taskMachine({}), {
+      builtins: "/tmp/builtins",
+    });
     expect(task).toContain("none");
     expect(task).toContain("--read-only");
     expect(task).toContain("--cap-drop=ALL");
@@ -101,9 +103,11 @@ it("keeps Docker security defaults while supporting credential-free probes", () 
   expect(args).toContain("--cap-drop=ALL");
   expect(args).toContain("--security-opt=no-new-privileges");
   expect(args.join(" ")).not.toContain("type=volume");
-  expect(taskContainerArgs("task", "image", "/tmp/world", taskMachine({}))).not.toContain(
-    "--security-opt=seccomp=unconfined",
-  );
+  expect(
+    taskContainerArgs("task", "image", "/tmp/world", taskMachine({}), {
+      builtins: "/tmp/builtins",
+    }),
+  ).not.toContain("--security-opt=seccomp=unconfined");
 });
 
 describe("process group termination", () => {
@@ -227,15 +231,24 @@ describe("conversational input", () => {
   });
 });
 
-it("mounts the skills the agent reads and the built-ins tack links read-only, each from its own copy", () => {
-  const args = taskContainerArgs("task", "image", "/tmp/world", taskMachine({}), {
-    instructions: "/tmp/instructions",
-    builtins: "/tmp/builtins",
-  }).join(" ");
+it.each(["provisioned", "fresh"] as const)(
+  "mounts the skills the agent reads and the built-ins folder tack is told to use on a %s machine, both read-only",
+  (start) => {
+    const builtins = "/tmp/builtins";
+    const machine = taskMachine({ machine: start });
+    const args = taskContainerArgs("task", "image", "/tmp/world", machine, {
+      instructions: "/tmp/instructions",
+      builtins,
+    });
 
-  expect(args).toContain("type=bind,source=/tmp/instructions,target=/instructions,readonly");
-  expect(args).toContain("type=bind,source=/tmp/builtins,target=/opt/tack/builtins,readonly");
-});
+    expect(args).toContain("type=bind,source=/tmp/instructions,target=/instructions,readonly");
+    expect(args).toContain("type=bind,source=/tmp/builtins,target=/builtins,readonly");
+    expect(args).toContain("TACK_BUILTINS_DIR=/builtins");
+    expect(
+      taskContainerArgs("task", "image", "/tmp/world", machine, { builtins }).join(" "),
+    ).not.toContain("/instructions");
+  },
+);
 
 it("applies a profile bundle without network, with the bundle read-only and only the delivery writable", () => {
   const args = profileContainerArgs("profile", "image", "/tmp/arm.tar.gz", "/tmp/instructions");

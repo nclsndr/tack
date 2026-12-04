@@ -2,7 +2,7 @@ import { syncFlagEntries, type SyncFlags } from "@tackup/definitions";
 import { Effect } from "effect";
 import { agentLinkFolders } from "../../domain/agents/agent-layout.ts";
 import { readInvocationSnapshot } from "../../features/snapshot/command-snapshot.ts";
-import { Installation, type BuiltInsPruneRequest } from "../../services/installation.ts";
+import { Installation } from "../../services/installation.ts";
 import type { SyncOptions } from "../../domain/reconciliation/sync-schema.ts";
 import type { ReconcilePlanningRequest } from "../commands/model.ts";
 import { runSyncCommand } from "../../features/reconciliation/sync-command.ts";
@@ -34,31 +34,36 @@ const syncOptionsOf = (request: ReconcilePlanningRequest) => {
   return Object.keys(options).length === 0 ? undefined : options;
 };
 
-// Coverage skip: only the packaged bundle, which the package gate runs, keeps built-ins copies.
+// Coverage skip: only a run that keeps built-ins copies, as the package gate's does, prunes them.
 /* v8 ignore start -- @preserve */
 /**
- * After a package run applies a sync, removes the built-ins copies that neither this version nor a
- * link of this state needs. It is best effort and never changes the sync's outcome.
+ * After a run that keeps built-ins copies applies a sync, removes the copies that neither this
+ * version nor a link of this state needs. It is best effort and never changes the sync's outcome.
  */
 const pruneUnlinkedBuiltIns = (
   stateOptions: StateOptions,
-  prune: (request: BuiltInsPruneRequest) => Effect.Effect<void>,
+  prune: (folders: ReadonlyArray<string>) => Effect.Effect<void>,
 ) =>
   readInvocationSnapshot(stateOptions).pipe(
     Effect.flatMap(({ state }) => {
       const home = stateOptions.homeDirectory;
-      if (home === undefined) return Effect.void;
-      const folders = agentLinkFolders([
-        { _tag: "user", canonicalPath: home },
-        ...state.data.projects.flatMap((project) =>
-          project.roots.map((path) => ({ _tag: "project-root" as const, canonicalPath: path })),
-        ),
-      ]);
-      return prune({ home, folders });
+      return home === undefined
+        ? Effect.void
+        : prune(
+            agentLinkFolders([
+              { _tag: "user", canonicalPath: home },
+              ...state.data.projects.flatMap((project) =>
+                project.roots.map((path) => ({
+                  _tag: "project-root" as const,
+                  canonicalPath: path,
+                })),
+              ),
+            ]),
+          );
     }),
     Effect.ignore,
   );
-/** After an applied sync in a package run, prunes the built-ins copies nothing needs. */
+/** After an applied sync in a run that keeps built-ins copies, prunes the ones nothing needs. */
 export const afterSync = (stateOptions: StateOptions, applied: boolean) =>
   Installation.use((installation) =>
     applied === true && installation.pruneBuiltIns !== undefined

@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import type { TrialResult } from "./campaign.ts";
 import type { EvalTask } from "./contract.ts";
 import type { ProcessOptions } from "./process.ts";
+import { filesDigest, hashFiles } from "./files.ts";
 import { digest, type PlannedTrial } from "./plan.ts";
 import { plannedTrialFixture } from "./plan.test-support.ts";
 
@@ -41,13 +42,25 @@ const task: EvalTask = {
 const image = { id: "image", tackVersion: {}, agentVersions: { claude: "v1", codex: "v1" } };
 const skillText = (name: string) =>
   `---\nname: ${name}\ndescription: Shipped ${name} skill.\n---\n\n# ${name}\n`;
-/** Writes the image's built-ins, as `docker cp` copies them out of the never-started container. */
-const writeShippedBuiltins = async (target: string) => {
-  await writeFile(join(target, "tack.yaml"), "version: 1\nname: tack\n");
+/** The version whose built-ins the image holds. */
+const version = "0.1.0+gabcdef0";
+/** Writes one version's built-ins folder. */
+const writeBuiltins = async (copy: string) => {
   for (const name of ["use-tack", "manage-tack-sources"]) {
-    await mkdir(join(target, "skills", name), { recursive: true });
-    await writeFile(join(target, "skills", name, "SKILL.md"), skillText(name));
+    await mkdir(join(copy, "skills", name), { recursive: true });
+    await writeFile(join(copy, "skills", name, "SKILL.md"), skillText(name));
   }
+  await writeFile(join(copy, "tack.yaml"), "version: 1\nname: tack\n");
+};
+/** Writes the image's built-ins, as `docker cp` copies them out of the never-started container. */
+const writeShippedBuiltins = async (target: string) => await writeBuiltins(join(target, version));
+/** A trial whose arm replaces the built-ins with a folder that `edit` changed. */
+const builtinsTrial = async (edit: (folder: string) => Promise<void>) => {
+  const path = await mkdtemp(join(tmpdir(), "tack-eval-arm-"));
+  await writeBuiltins(path);
+  await edit(path);
+  const sha256 = filesDigest(await hashFiles(path));
+  return { path, trial: trialFor("claude", { arm: "edited", builtins: { path, sha256 } }) };
 };
 const trialFor = (driver: "claude" | "codex", change: Partial<PlannedTrial> = {}) =>
   plannedTrialFixture({
@@ -192,43 +205,60 @@ it("saves native evidence, reaps background jobs before grading and removes only
   await fixture.close();
   expect(mock.calls.at(-1)).toEqual(["rm", "--force", "task-id"]);
 });
-it("copies the image's built-ins once, applies each trial's skill overrides and mounts them", async () => {
+it("copies the image's built-ins once and delivers each trial's under the version tack looks for", async () => {
   const directory = await mkdtemp(join(tmpdir(), "tack-eval-backend-builtins-"));
   fakeDocker(() => success(codexCompleted));
   const backend = dockerBackend({ image, directory, suiteDigest: "suite" });
-  const overridden = trialFor("claude", {
-    skills: [
-      { path: "use-tack/SKILL.md", source: "inline", text: skillText("use-tack-v2"), sha256: "" },
-      { path: "use-tack/references/new.md", source: "inline", text: "added", sha256: "" },
-    ],
+  const { path, trial } = await builtinsTrial(async (folder) => {
+    await writeFile(join(folder, "skills/use-tack/SKILL.md"), skillText("use-tack-v2"));
+    await writeFile(join(folder, "skills/use-tack/new.md"), "added");
   });
+  const delivered = async (fixture: { context: { world: string } }) => {
+    const root = join(fixture.context.world, "..", "builtins");
+    const mounts = mock.calls.filter((args) => args[0] === "run").at(-1);
+    expect(mounts).toContain(`type=bind,source=${root},target=/builtins,readonly`);
+    expect(mounts).toContain(
+      `type=bind,source=${join(root, version)},target=/instructions,readonly`,
+    );
+    return await hashFiles(root);
+  };
+  const under = (files: Awaited<ReturnType<typeof hashFiles>>) =>
+    files.map((file) => ({ ...file, path: `${version}/${file.path}` }));
 
-  const first = await backend.fixture(trialFor("claude"), task, "oracle");
-  const second = await backend.fixture(overridden, task, "agent");
+  const first = await delivered(await backend.fixture(trialFor("claude"), task, "oracle"));
+  const second = await delivered(await backend.fixture(trial, task, "agent"));
 
   expect(mock.calls.filter((args) => args[0] === "cp")).toEqual([
     ["cp", "builtins-id:/opt/tack/builtins/.", join(directory, "shipped-builtins")],
   ]);
   expect(mock.calls).toContainEqual(["rm", "--force", "builtins-id"]);
-  const builtinsOf = (world: string) => join(world, "..", "builtins");
-  expect(
-    await readFile(join(builtinsOf(first.context.world), "skills/use-tack/SKILL.md"), "utf8"),
-  ).toBe(skillText("use-tack"));
-  expect(
-    await readFile(join(builtinsOf(second.context.world), "skills/use-tack/SKILL.md"), "utf8"),
-  ).toBe(skillText("use-tack-v2"));
-  expect(
-    await readFile(
-      join(builtinsOf(second.context.world), "skills/use-tack/references/new.md"),
-      "utf8",
-    ),
-  ).toBe("added");
-  const mounts = mock.calls
-    .filter((args) => args[0] === "run")
-    .at(-1)
-    ?.join(" ");
-  expect(mounts).toContain(`source=${builtinsOf(second.context.world).replace("/world/..", "")}`);
-  expect(mounts).toContain("target=/opt/tack/builtins,readonly");
+  expect(first).toEqual(await hashFiles(join(directory, "shipped-builtins")));
+  expect(second).toEqual([
+    { path: `${version}/.tack-complete`, sha256: digest("") },
+    ...under(await hashFiles(path)),
+  ]);
+});
+it("refuses a built-ins folder that changed after the plan, before any container runs", async () => {
+  const { path, trial } = await builtinsTrial(async () => {});
+  await writeFile(join(path, "tack.yaml"), "edited");
+  fakeDocker(() => success());
+
+  await expect(launchOnce(trial)).rejects.toThrow("changed after the plan");
+  expect(mock.calls.some((args) => args[0] === "run")).toBe(false);
+});
+it("refuses an image that holds the built-ins of two versions", async () => {
+  fakeDocker(
+    () => success(),
+    async (args) => {
+      if (args[0] !== "cp" || args[2] === undefined) return undefined;
+      await writeShippedBuiltins(args[2]);
+      await writeBuiltins(join(args[2], "0.2.0"));
+      return success();
+    },
+  );
+
+  await expect(launchOnce(trialFor("claude"))).rejects.toThrow("one Tack version");
+  expect(mock.calls.some((args) => args[0] === "run")).toBe(false);
 });
 /** The files a fake `tack profile apply-bundle` run delivers into its writable mount. */
 const deliverProfile = async (args: string[]) => {
@@ -267,16 +297,14 @@ it("delivers the skills tack applied from the arm's profile bundle and leaves th
     { path: "skills/use-tack/SKILL.md", sha256: digest(skillText("use-tack-arm")) },
   ]);
   expect(execution.metadata["agentInput"]).toMatchObject({ profileBundle: trial.profileBundle });
-  expect(await readFile(join(fixture, "builtins/skills/use-tack/SKILL.md"), "utf8")).toBe(
-    skillText("use-tack"),
-  );
+  expect(
+    await readFile(join(fixture, "builtins", version, "skills/use-tack/SKILL.md"), "utf8"),
+  ).toBe(skillText("use-tack"));
   const taskRun = mock.calls.find((args) => args[0] === "run" && args.includes("-d"))?.join(" ");
   expect(taskRun).toContain(
     `source=${join(fixture, "instructions")},target=/instructions,readonly`,
   );
-  expect(taskRun).toContain(
-    `source=${join(fixture, "builtins")},target=/opt/tack/builtins,readonly`,
-  );
+  expect(taskRun).toContain(`source=${join(fixture, "builtins")},target=/builtins,readonly`);
 });
 it("refuses a profile bundle that changed after the plan, before any container runs", async () => {
   const { path, trial } = await bundledTrial();
@@ -380,7 +408,7 @@ it("records a Claude run its turn limit stopped as limit-reached", async () => {
 
   expect(execution).toMatchObject({ outcome: "limit-reached", costUsd: 0.05 });
 });
-it("records each skill override's path, source and digest and the Tack processes the agent ran", async () => {
+it("records the arm's built-ins folder and the Tack processes the agent ran", async () => {
   fakeDocker(
     async () => {
       const create =
@@ -405,27 +433,23 @@ it("records each skill override's path, source and digest and the Tack processes
       );
     },
   );
-  const skill = { path: "use-tack/extra.md", source: "file:/x.md", text: "extra", sha256: "abc" };
+  const { trial } = await builtinsTrial(async () => {});
 
-  const execution = await launchOnce(trialFor("claude", { skills: [skill] }));
+  const execution = await launchOnce(trial);
 
   expect(execution.metadata).toMatchObject({
     tackCommandCount: 2,
     failedTackCommands: 1,
-    agentInput: {
-      skillOverrides: [{ path: "use-tack/extra.md", source: "file:/x.md", sha256: "abc" }],
-    },
+    agentInput: { builtins: trial.builtins },
   });
 });
 it("refuses a delivered skill without a name and description", async () => {
   fakeDocker(() => success(claudeResult()));
-  const broken = trialFor("claude", {
-    skills: [
-      { path: "use-tack/SKILL.md", source: "inline", text: "# No front matter", sha256: "" },
-    ],
+  const { trial } = await builtinsTrial(async (folder) => {
+    await writeFile(join(folder, "skills/use-tack/SKILL.md"), "# No front matter");
   });
 
-  await expect(launchOnce(broken)).rejects.toThrow("Skill use-tack has no name and description");
+  await expect(launchOnce(trial)).rejects.toThrow("Skill use-tack has no name and description");
 });
 it("rejects floating image identities, missing auth and failed containment before launch", async () => {
   mock.run.mockResolvedValue(success("floating"));
@@ -622,13 +646,13 @@ it("refuses instruction context that is not made of regular files", async () => 
     async (args) => {
       if (args[0] !== "cp" || args[2] === undefined) return undefined;
       await writeShippedBuiltins(args[2]);
-      await symlink("/etc/hosts", join(args[2], "skills", "use-tack", "linked.md"));
+      await symlink("/etc/hosts", join(args[2], version, "skills", "use-tack", "linked.md"));
       return success();
     },
   );
 
   await expect(launchOnce(trialFor("codex"))).rejects.toThrow(
-    "Instruction context must contain regular files only",
+    "Delivered files must be regular files",
   );
 });
 

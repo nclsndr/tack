@@ -1,32 +1,28 @@
 import { expect, it } from "vitest";
 import { createHash } from "node:crypto";
-import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { loadCampaign } from "./campaign-file.ts";
+import { digest } from "./plan.ts";
 
 const withCampaign = async (campaign: (directory: string) => unknown) => {
   const directory = await mkdtemp(join(tmpdir(), "tack-eval-campaign-file-"));
   await mkdir(join(directory, "overrides"));
   await writeFile(join(directory, "overrides/prompt.md"), "Set up {{cwd}}.");
-  await writeFile(join(directory, "overrides/skill.md"), "Replaced skill.");
   const path = join(directory, "campaign.json");
   await writeFile(path, JSON.stringify(campaign(directory)));
   return { directory, path };
 };
 
-it("inlines each arm's prompt and skill files, resolved against the campaign's folder", async () => {
-  const { directory, path } = await withCampaign((folder) => ({
+it("inlines each arm's prompt file, resolved against the campaign's folder", async () => {
+  const { directory, path } = await withCampaign(() => ({
     seed: 1,
     arms: [
       { id: "baseline" },
       {
         id: "short",
         prompt: { file: "overrides/prompt.md" },
-        skills: {
-          "use-tack/SKILL.md": { file: join(folder, "overrides/skill.md") },
-          "use-tack/extra.md": { text: "inline" },
-        },
       },
       { id: "harness", prompt: { harness: "getting-started" } },
     ],
@@ -41,13 +37,6 @@ it("inlines each arm's prompt and skill files, resolved against the campaign's f
         prompt: {
           text: "Set up {{cwd}}.",
           source: `file:${join(directory, "overrides/prompt.md")}`,
-        },
-        skills: {
-          "use-tack/SKILL.md": {
-            text: "Replaced skill.",
-            source: `file:${join(directory, "overrides/skill.md")}`,
-          },
-          "use-tack/extra.md": { text: "inline" },
         },
       },
       { id: "harness", prompt: { harness: "getting-started" } },
@@ -100,4 +89,54 @@ it.each([
   const { path } = await withCampaign(() => ({ arms: [{ id: "a", profileBundle }] }));
 
   await expect(loadCampaign(path)).rejects.toThrow("A profile bundle names one file path");
+});
+
+const withBuiltins = async (builtins: unknown) => {
+  const campaign = await withCampaign(() => ({ arms: [{ id: "edited", builtins }] }));
+  const copy = join(campaign.directory, "arm/0.1.0+dev");
+  await mkdir(join(copy, "skills/use-tack"), { recursive: true });
+  await writeFile(join(copy, "tack.yaml"), "version: 1\n");
+  await writeFile(join(copy, "skills/use-tack/SKILL.md"), "Edited.");
+  return { ...campaign, copy };
+};
+
+it("binds an arm's built-ins folder to the SHA-256 of every file's path and bytes", async () => {
+  const { path, copy } = await withBuiltins({ folder: "arm/0.1.0+dev" });
+  const bound = (skill: string) => ({
+    arms: [
+      {
+        id: "edited",
+        builtins: {
+          path: copy,
+          sha256: digest(
+            JSON.stringify([
+              { path: "skills/use-tack/SKILL.md", sha256: digest(skill) },
+              { path: "tack.yaml", sha256: digest("version: 1\n") },
+            ]),
+          ),
+        },
+      },
+    ],
+  });
+
+  expect(await loadCampaign(path)).toEqual(bound("Edited."));
+  await writeFile(join(copy, "skills/use-tack/SKILL.md"), "Edited again.");
+  expect(await loadCampaign(path)).toEqual(bound("Edited again."));
+});
+
+it.each([
+  ["no folder", { path: "arm" }, "Built-ins name one folder path"],
+  ["more than its folder", { folder: "arm/0.1.0+dev", sha256: "x" }, "name one folder path"],
+  ["a folder of several versions' copies", { folder: "arm" }, "holds no tack.yaml"],
+])("refuses built-ins that name %s", async (_case, builtins, message) => {
+  const { path } = await withBuiltins(builtins);
+
+  await expect(loadCampaign(path)).rejects.toThrow(message);
+});
+
+it("refuses built-ins that hold a link", async () => {
+  const { path, copy } = await withBuiltins({ folder: "arm/0.1.0+dev" });
+  await symlink("/etc/hosts", join(copy, "skills/linked.md"));
+
+  await expect(loadCampaign(path)).rejects.toThrow("regular files: skills/linked.md");
 });

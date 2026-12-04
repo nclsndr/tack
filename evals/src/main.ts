@@ -142,6 +142,7 @@ export async function runCli(cliArgs: string[]): Promise<void> {
               image.id,
               world,
               machine,
+              { builtins: join(fixtureDirectory, "builtins") },
             ),
           ),
         );
@@ -376,7 +377,7 @@ function renderPlan(
   return [
     `Campaign plan: ${plan.trials.length} trials (${stages.join(", ")}). Nothing has run.`,
     "",
-    "| Trial | Task | Agent | Model | Effort | Arm | Seed | Prompt | Skills | User turns | Wall s | Tool calls | Max turns | Budget |",
+    "| Trial | Task | Agent | Model | Effort | Arm | Seed | Prompt | Delivered | User turns | Wall s | Tool calls | Max turns | Budget |",
     "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ...plan.trials.map(
       (trial) =>
@@ -389,11 +390,13 @@ function renderPlan(
           trial.arm,
           trial.seed,
           `${trial.prompt.source} ${trial.prompt.sha256.slice(0, 12)}`,
-          trial.profileBundle === undefined
-            ? trial.skills
-                .map((skill) => `${skill.path} ${skill.sha256.slice(0, 12)}`)
-                .join(", ") || "none"
-            : `profile bundle ${basename(trial.profileBundle.path)} ${trial.profileBundle.sha256.slice(0, 12)}`,
+          [["profile bundle", trial.profileBundle] as const, ["built-ins", trial.builtins] as const]
+            .flatMap(([what, bound]) =>
+              bound === undefined
+                ? []
+                : [`${what} ${basename(bound.path)} ${bound.sha256.slice(0, 12)}`],
+            )
+            .join(", ") || "none",
           1 + trial.followUps,
           trial.limits.wallSeconds,
           trial.limits.toolCalls,

@@ -14,13 +14,15 @@ import {
 import { Source } from "../src/features/sources/source.ts";
 import { readGuide } from "../src/features/guides/guides.ts";
 import { tackYamlGuide, tackYamlSchemaGuide } from "../src/features/guides/tack-yaml-guide.ts";
-import { builtInSource, extensionBuiltInSources } from "../src/release.ts";
+import { builtInSources } from "../src/release.ts";
 import { StateStore } from "../src/services/state-store.ts";
 import { currentVersionReport } from "../src/version.ts";
 import { outsideRepositoryGit } from "#test/support/fake-git.ts";
 import { runHost } from "#test/support/host-runner.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { decodeEnvelope } from "#test/support/envelope.ts";
+
+const [builtInSource] = builtInSources();
 
 const pipe: TerminalContextShape = {
   columns: 120,
@@ -109,7 +111,7 @@ it.layer(LiveTestLayer)("tack guide", (guideIt) => {
         readGuide(topic, enabled).pipe(
           Effect.provideService(Source, {
             ...source,
-            builtInSources: [builtInSource, ...extensionBuiltInSources],
+            builtInSources: builtInSources(),
           }),
         );
       for (const topic of guideTopics) {

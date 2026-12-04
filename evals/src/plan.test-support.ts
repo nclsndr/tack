@@ -10,7 +10,6 @@ export const plannedTrialFixture = (change: Partial<PlannedTrial> = {}): Planned
   arm: "baseline",
   seed: 1,
   prompt: { source: "harness:task", text: evalPrompts.task, sha256: digest(evalPrompts.task) },
-  skills: [],
   followUps: 0,
   limits: { wallSeconds: 120, toolCalls: 12, outputBytes: 4194304 },
   ...change,
