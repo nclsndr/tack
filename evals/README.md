@@ -12,7 +12,7 @@ bun run evals auth claude
 bun run evals doctor --suite /absolute/path/index.ts
 ```
 
-`doctor` proves container containment on the suite's first task. The checkout's own suite, `tasks/index.ts`, holds one neutral example task, `report-version`, which exercises the harness rather than a Tack behaviour.
+`doctor` proves container containment on the suite's first task. The checkout's own suite, `tasks/index.ts`, holds one neutral example task, `report-version`, which exercises the harness rather than a Tack behaviour, in the [onboarding world](#fixture-scripts).
 
 Codex is paused: `doctor <campaign.json>` checks only that campaign's drivers, so a campaign that selects only Claude needs no Codex sign-in. The Codex driver, image install and auth checks stay in place. It takes one prompt and enforces neither a turn nor a budget limit, so the planner refuses a Codex trial whose task sends follow-up messages or whose limits set `maxTurns` or `budgetUsd`. To use Codex, run `bun run evals auth codex` and add a `{ "driver": "codex", "model": "gpt-6-luna", "effort": "low" }` profile to a campaign. `doctor` without a campaign still checks every driver.
 
@@ -104,6 +104,49 @@ bun run evals regrade /absolute/path/saved-campaign
 ```
 
 Regrading starts only a networkless task container on the retained world with the original image and suite digest. It never calls a model or logs in. It writes separate `regraded.json` and `regraded.md`; original records remain intact. Required criterion failures or any invariant violation fail a task even when the native process exited zero. Infrastructure failures and unstarted cells are excluded. Every result remains visible; one pair is only a smoke signal. Use at least three fresh paired repetitions before drawing tentative comparisons.
+
+## Fixture scripts
+
+A fixture builder is a Tack script that the root `tack.yaml` declares, so an eval task, a smoke by hand and someone reproducing a report all start from the same files.
+
+`onboarding-world` ([tasks/onboarding/world.script.ts](tasks/onboarding/world.script.ts)) builds the machine a person onboards Tack on, without any Tack state:
+
+```text
+<into>/home
+├── .claude/settings.json                        Claude Code's folder, which tack init detects
+├── .codex/config.toml                           Codex's folder
+├── agent-kit/skills
+│   ├── release-notes/SKILL.md
+│   ├── review-changes/SKILL.md
+│   └── _archive/commit-style/SKILL.md           a retired skill
+└── code/app                                     a Git project with one commit on main
+```
+
+The commit's SHA is the same in every world. The script writes only under `<into>/home`, refuses a home that already holds something, and returns the paths of the home, the skills and the project, and the commit.
+
+In a task, `prepare` calls `prepareOnboardingWorld` ([tasks/onboarding/world.ts](tasks/onboarding/world.ts)), which runs the script with the image's own Tack. That Tack has its own home and state inside `/world` and is removed with the script before the task starts. Build the world first, while the home is empty. A suite lists the script in `files`, so the suite digest and the confirmation token cover its text.
+
+By hand, from the checkout, with an operator home of its own:
+
+```sh
+bench=$(mktemp -d)
+mkdir "$bench/operator"
+operator() { env -u TACK_STATE_DIR HOME="$bench/operator" tack "$@"; }
+operator state init
+operator extension enable scripts
+operator source add "$PWD" --apply
+operator script run onboarding-world --user -- --into "$bench/world"
+```
+
+Then smoke or reproduce a report in that home, and delete `$bench` when done:
+
+```sh
+env -u TACK_STATE_DIR HOME="$bench/world/home" tack init
+```
+
+`bun tack` in place of `tack` runs the checkout's build; the script runs the same on Node and Bun. When the checkout is already a registered source and the scripts extension is on, the last `operator` line alone is enough, with plain `tack`.
+
+To add a fixture, write the script under `tasks/`, declare it in the root `tack.yaml`, load it with `fixtureScript(name)` ([tasks/fixture-script.ts](tasks/fixture-script.ts)) and list its `file` in the suite's `files`.
 
 ## Golden paths
 

@@ -2,3 +2,7 @@ version: 1
 name: tack-repo
 skills:
   - path: .ai/skills
+scripts:
+  - name: onboarding-world
+    path: evals/tasks/onboarding/world.script.ts
+    description: Build the machine a person onboards Tack on, for evals, smokes and bug reports.

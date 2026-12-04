@@ -9,5 +9,8 @@
   },
   "dependencies": {
     "@tackup/harness": "workspace:*"
+  },
+  "devDependencies": {
+    "@tackup/cli": "workspace:*"
   }
 }

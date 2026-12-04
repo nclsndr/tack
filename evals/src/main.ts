@@ -334,7 +334,14 @@ export async function runCli(cliArgs: string[]): Promise<void> {
     const build = await Bun.build({ entrypoints: [path], target: "bun" });
     if (build.success === false || build.outputs[0] === undefined)
       throw new Error("Cannot hash the complete trusted suite");
-    return { suite: module.suite, suiteDigest: digest(await build.outputs[0].text()) };
+    const code = digest(await build.outputs[0].text());
+    const files = await Promise.all(
+      (module.suite.files ?? []).map(async (file) => digest(await readFile(file, "utf8"))),
+    );
+    return {
+      suite: module.suite,
+      suiteDigest: files.length === 0 ? code : digest([code, ...files].join("\n")),
+    };
   }
   async function dockerGit(args: string[]) {
     const { runProcess } = await import("./process.ts");

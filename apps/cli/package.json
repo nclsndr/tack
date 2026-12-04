@@ -13,7 +13,8 @@
   },
   "exports": {
     "./core": "./src/bootstrap/core.ts",
-    "./test/file-system-contract": "./test/support/file-system-contract.ts"
+    "./test/file-system-contract": "./test/support/file-system-contract.ts",
+    "./test/tack-process": "./test/support/tack-process.ts"
   },
   "scripts": {
     "build": "bun build ./src/main.ts --outdir ./dist --target bun --external '@tackup/docs/*' --define '__TACK_SCRIPT_API__=\"../../../packages/core/src/script-api.ts\"' && rm -rf ./dist/builtins && cp -R ./src/builtins ./dist/builtins && mkdir -p ./dist/builtins/extensions && cp -R ../../packages/extension-docs/builtin ./dist/builtins/extensions/docs && cp -R ../../packages/extension-scripts/builtin ./dist/builtins/extensions/scripts && chmod +x ./dist/main.js",
