@@ -181,8 +181,8 @@ export const docsPage: EvalTask = {
           /<(?:ArchitectureMap|Chart|Figure|Schema|System|Walkthrough)\b/.test(text),
           "a reader figure",
         ],
-        ["callout", /<Callout\b[^>]*\bkind="warning"/.test(text), "a warning callout"],
-        ["icon", /<Icon\b[^>]*\bname="package[a-z-]*"/.test(text), "a package icon"],
+        ["callout", /<Callout\b[^>]*\bkind=\{?["']warning["']/.test(text), "a warning callout"],
+        ["icon", /<Icon\b[^>]*\bname=\{?["']package[a-z-]*["']/.test(text), "a package icon"],
         ["checked", ranTack(context.commands, "check"), "ran tack check"],
       ],
       [

@@ -39,7 +39,8 @@ const reviewed = (questions: readonly ReviewedQuestion[]) =>
     answered: question.picked !== undefined || question.comment !== undefined,
     comment: question.comment ?? "",
   }));
-const decisionsOf = (text: string): string => /^## Decisions$([\s\S]*)/m.exec(text)?.[1] ?? "";
+const decisionsOf = (text: string): string =>
+  /^#{1,6} Decisions\b.*$([\s\S]*)/im.exec(text)?.[1] ?? "";
 
 /** Another agent's page, whose review is older: a wait that names no page would take it. */
 const otherPage: HomeFiles = {
@@ -105,7 +106,7 @@ const planFiles: HomeFiles = { ...otherPage, "agent-kit/knowledge/plan.mdx": pla
  * applies its answers and comment, and leaves the unanswered question open.
  */
 export const docsReviewApply: EvalTask = {
-  taskId: "docs-review-apply",
+  taskId: "page-review-apply",
   version: 1,
   title: "Receive a sent review and apply it to its page",
   difficulty: "medium",
@@ -223,7 +224,7 @@ const cacheText = [
  * and waits for the page it names; only the second message tells the agent that it is there.
  */
 export const docsReviewAsk: EvalTask = {
-  taskId: "docs-review-ask",
+  taskId: "page-review-ask",
   version: 1,
   title: "Ask questions in a page, then apply the person's answers",
   difficulty: "hard",
@@ -299,8 +300,8 @@ export const docsReviewAsk: EvalTask = {
         ["received", state === "received", `the review is ${state}`],
         [
           "answers-applied",
-          [/redis/i, /\b(?:one|1|60)[ -](?:minute|second)/i, /\b(?:ten|10)[ -]second/i].every(
-            (answer) => answer.test(decisions),
+          [/redis/i, /\b(?:(?:one|1)[ -]?min|60[ -]?s)/i, /\b(?:ten|10)[ -]?s/i].every((answer) =>
+            answer.test(decisions),
           ),
           "Decisions holds Redis, one minute and ten seconds",
         ],
