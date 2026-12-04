@@ -1,9 +1,8 @@
 import { Effect, Layer } from "effect";
 import {
-  builtInsRoot,
+  builtInCopies,
   installKind,
   linkedBuiltIns,
-  packageRun,
   payloadPackage,
   pruneBuiltIns,
   unsupportedManager,
@@ -17,6 +16,7 @@ import { currentVersionReport } from "../../version.ts";
 declare const __TACK_PACKAGE__: string | undefined;
 
 const manager = unsupportedManager();
+const copies = builtInCopies;
 
 /** The facts of the process's own install, read from `release.ts`. */
 export const InstallationLive = Layer.succeed(Installation, {
@@ -25,19 +25,16 @@ export const InstallationLive = Layer.succeed(Installation, {
   /* v8 ignore next -- @preserve */
   ...(manager === undefined ? {} : { unsupportedManager: manager }),
   payloadPackage: (packageName) => Effect.sync(() => payloadPackage(packageName)),
-  // Coverage skip: only the packaged bundle, which the package gate runs, keeps built-ins copies.
+  // Coverage skip: only a run that keeps built-ins copies, as the package gate's does, prunes them.
   /* v8 ignore start -- @preserve */
-  ...(packageRun === true
-    ? {
-        pruneBuiltIns: ({ home, folders }) =>
-          Effect.sync(() => {
-            // The request carries no TACK_BUILTINS_DIR, so the prune keeps to the copies under the home.
-            const root = builtInsRoot({}, home);
-            if (root === undefined) return;
-            pruneBuiltIns(root, currentVersionReport().stamp, linkedBuiltIns(root, folders));
-          }).pipe(Effect.ignore),
-      }
-    : {}),
+  ...(copies === undefined
+    ? {}
+    : {
+        pruneBuiltIns: (folders) =>
+          Effect.try(() =>
+            pruneBuiltIns(copies, currentVersionReport().stamp, linkedBuiltIns(copies, folders)),
+          ).pipe(Effect.ignore),
+      }),
   /* v8 ignore stop -- @preserve */
   crashPoint: (step) =>
     Effect.sync(() => {

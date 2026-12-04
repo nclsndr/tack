@@ -285,7 +285,7 @@ const fixedFixture =
     };
   };
 
-it("proves the oracle again for an arm that changes the delivered skills", async () => {
+it("proves the oracle again for an arm that changes what is delivered", async () => {
   const log: string[] = [];
   const armed = planCampaign(
     {
@@ -294,7 +294,7 @@ it("proves the oracle again for an arm that changes the delivered skills", async
       arms: [
         { id: "baseline" },
         { id: "prompt", prompt: { text: "{{request}}!" } },
-        { id: "skills", skills: { "use-tack/SKILL.md": { text: "changed" } } },
+        { id: "builtins", builtins: { path: "/tmp/arm", sha256: "a".repeat(64) } },
         { id: "profile", profileBundle: { path: "/tmp/arm.tar.gz", sha256: "a".repeat(64) } },
       ],
     },
@@ -310,7 +310,7 @@ it("proves the oracle again for an arm that changes the delivered skills", async
 
   expect(log.filter((entry) => entry.startsWith("oracle"))).toEqual([
     "oracle:baseline",
-    "oracle:skills",
+    "oracle:builtins",
     "oracle:profile",
   ]);
 });

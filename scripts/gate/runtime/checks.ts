@@ -114,6 +114,36 @@ const userChecks = async ({ settings, world, tack: { succeed }, check }: GateCon
         throw new Error(`Unexpected built-ins copies after sync: ${left.join(", ")}`);
       return left;
     });
+  await check("builtins-dir", () => {
+    // An edited copy under TACK_BUILTINS_DIR is what Tack prints, links and prunes around.
+    const root = join(world.scratch, "configured-builtins");
+    const env = { TACK_BUILTINS_DIR: root };
+    const stamp = String(record(succeed(["--version"], { env })["result"])["stamp"]);
+    succeed(["guide"], { env });
+    const guide = join(root, stamp, "skills/use-tack/references/day-two.md");
+    writeFileSync(guide, `${readFileSync(guide, "utf8")}\nEdited for the gate.\n`);
+    for (const [version, seconds] of [
+      ["0.0.1+gold", 1000],
+      ["0.0.2+gprevious", 2000],
+    ] as const) {
+      mkdirSync(join(root, version));
+      writeFileSync(join(root, version, ".tack-complete"), "");
+      utimesSync(join(root, version, ".tack-complete"), seconds, seconds);
+    }
+    const printed = JSON.stringify(succeed(["guide", "day-two"], { env })["result"]);
+    if (printed.includes("Edited for the gate.") === false)
+      throw new Error("tack guide does not print the copy under TACK_BUILTINS_DIR.");
+    succeed(["sync", "--user", "--apply"], { env });
+    const target = realpathSync(join(home, ".claude/skills/use-tack"));
+    if (target !== join(root, stamp, "skills/use-tack"))
+      throw new Error(`The built-in skills link into ${target}, not TACK_BUILTINS_DIR.`);
+    const left = readdirSync(root).toSorted();
+    if (left.join() !== ["0.0.2+gprevious", stamp].toSorted().join())
+      throw new Error(`Unexpected configured copies after sync: ${left.join(", ")}`);
+    // The next checks run without the setting, from the links it had.
+    succeed(["sync", "--user", "--apply"]);
+    return left;
+  });
 };
 
 /** Scripts run, with the script API and its editor types. */

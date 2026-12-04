@@ -114,17 +114,17 @@ const hardened = [
   "/session:rw,nosuid,nodev,uid=1000,gid=1000,size=64m",
 ];
 /**
- * Build the sole task-world mount, without network, credentials, host sockets or source code.
- * `delivery.instructions` holds the skills the agent reads, at `/instructions`;
- * `delivery.builtins` is the trial's copy of Tack's built-ins, over the image's own so that `tack`
- * links and prints those files. They are the same folder unless the arm delivers a profile.
+ * Build the task container: its world is the sole writable mount, without network, credentials, host
+ * sockets or source code. `delivery.builtins` is the trial's built-ins folder, one copy per version
+ * as Tack keeps them, which `TACK_BUILTINS_DIR` names; `delivery.instructions` holds the skills the
+ * agent reads, at `/instructions`, and only a container that an agent reaches has them.
  */
 export function taskContainerArgs(
   name: string,
   image: string,
   world: string,
   machine: TaskMachine,
-  delivery?: { instructions: string; builtins: string },
+  delivery: { builtins: string; instructions?: string },
 ): string[] {
   return [
     "run",
@@ -138,19 +138,17 @@ export function taskContainerArgs(
     `${process.getuid?.() ?? 1000}:${process.getgid?.() ?? 1000}`,
     "--mount",
     `type=bind,source=${world},target=/world`,
-    ...(delivery === undefined
+    "--mount",
+    `type=bind,source=${delivery.builtins},target=/builtins,readonly`,
+    ...(delivery.instructions === undefined
       ? []
-      : [
-          "--mount",
-          `type=bind,source=${delivery.instructions},target=/instructions,readonly`,
-          "--mount",
-          `type=bind,source=${delivery.builtins},target=/opt/tack/builtins,readonly`,
-        ]),
+      : ["--mount", `type=bind,source=${delivery.instructions},target=/instructions,readonly`]),
     ...machine.hidden.flatMap((target) => ["--mount", `type=tmpfs,target=${target},readonly`]),
-    ...Object.entries({ HOME: "/world/home", ...machine.environment }).flatMap(([key, value]) => [
-      "--env",
-      `${key}=${value}`,
-    ]),
+    ...Object.entries({
+      HOME: "/world/home",
+      TACK_BUILTINS_DIR: "/builtins",
+      ...machine.environment,
+    }).flatMap(([key, value]) => ["--env", `${key}=${value}`]),
     "--workdir",
     "/world",
     image,

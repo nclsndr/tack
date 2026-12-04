@@ -8,7 +8,7 @@ import type { TerminalContextShape } from "../src/cli/human/terminal-context.ts"
 import { InitApplicationSchema, InitPlanSchema } from "../src/domain/setup/machine-init-schema.ts";
 import type { PublicEnvelope } from "../src/cli/envelope/public-outcome.ts";
 import { Source } from "../src/features/sources/source.ts";
-import { builtInSource } from "../src/release.ts";
+import { builtInSources } from "../src/release.ts";
 
 const pipe: TerminalContextShape = {
   columns: 120,
@@ -57,7 +57,9 @@ const machine = Effect.fnUntraced(function* (folders: ReadonlyArray<string>) {
       git: outsideRepositoryGit,
       env: { HOME: home },
       ...(terminal === undefined ? {} : { terminal }),
-    }).pipe(Effect.provideService(Source, { ...source, builtInSources: [builtInSource] }));
+    }).pipe(
+      Effect.provideService(Source, { ...source, builtInSources: builtInSources().slice(0, 1) }),
+    );
   return {
     at,
     fileSystem,

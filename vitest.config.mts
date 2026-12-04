@@ -19,6 +19,8 @@ export default defineConfig({
     globalSetup: ["./apps/cli/test/support/setup/build-cli.ts"],
     // Drops inherited GIT_* variables in every worker, so no test runs Git against this clone.
     setupFiles: ["./apps/cli/test/support/setup/git-isolation.ts"],
+    // No test reads or fills the built-ins folder the caller's shell configures.
+    env: { TACK_BUILTINS_DIR: "" },
     testTimeout: 20_000,
     coverage: {
       // Production source, counted even when no test imports it.

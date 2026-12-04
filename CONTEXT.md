@@ -506,7 +506,8 @@ _Avoid_: channel, distribution
 **Built-in copy**:
 One version's built-in source, copied out of the package into `~/.tack/builtins/<version>/`
 (`TACK_BUILTINS_DIR`). Managed links to built-in skills resolve there, so clearing the package
-manager's folder never breaks them. A sync removes copies that nothing needs.
+manager's folder never breaks them. A source run makes one only when `TACK_BUILTINS_DIR` is set. A
+sync removes copies that nothing needs.
 _Avoid_: built-in location, release directory
 
 **Release stamp**:

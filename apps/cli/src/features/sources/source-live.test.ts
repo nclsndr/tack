@@ -1,7 +1,7 @@
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, PlatformError } from "effect";
 import { Source } from "./source.ts";
-import { builtInSource, extensionBuiltInSources } from "../../release.ts";
+import { builtInSources } from "../../release.ts";
 import { SourceLive } from "./source-live.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 
@@ -19,7 +19,7 @@ it.layer(LiveTestLayer)("built-in source adapter", (sourceIt) => {
         realPath: () => Effect.succeed("/verified/builtins"),
       });
       expect(sources).toEqual(
-        [builtInSource, ...extensionBuiltInSources].map((source) => ({
+        builtInSources().map((source) => ({
           ...source,
           canonicalPath: "/verified/builtins",
         })),
@@ -37,7 +37,7 @@ it.layer(LiveTestLayer)("built-in source adapter", (sourceIt) => {
             PlatformError.badArgument({ module: "builtin-source-test", method: "realPath" }),
           ),
       });
-      expect(sources).toEqual([builtInSource, ...extensionBuiltInSources]);
+      expect(sources).toEqual(builtInSources());
     }),
   );
 });

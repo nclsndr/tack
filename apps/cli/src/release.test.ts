@@ -1,29 +1,25 @@
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
 import {
-  builtInSource,
+  builtInSources,
   cliEntryPoint,
   entryPointOf,
   installKind,
   installKindOf,
   payloadPackage,
   payloadPackageOf,
-  resolveExtensionBuiltIns,
+  shippedBuiltIns,
   unsupportedManager,
   unsupportedManagerOf,
 } from "./release.ts";
 
-it("finds an extension's built-ins beside the core's, or in its own package of a checkout", () => {
-  expect(
-    resolveExtensionBuiltIns("file:///package/dist/chunk-A1B2.js", "/copies/0.1.0", "docs"),
-  ).toBe("/copies/0.1.0/extensions/docs");
-  expect(
-    resolveExtensionBuiltIns(
-      "file:///checkout/apps/cli/src/release.ts",
-      "/checkout/apps/cli/src/builtins",
-      "docs",
-    ),
-  ).toBe("/checkout/packages/extension-docs/builtin");
+it("finds the shipped built-ins in one folder, or in each package of a checkout", () => {
+  const bundle = shippedBuiltIns("file:///package/dist/chunk-A1B2.js");
+  expect(bundle.core).toBe("/package/dist/builtins");
+  expect(bundle.extension("docs")).toBe("/package/dist/builtins/extensions/docs");
+  const checkout = shippedBuiltIns("file:///checkout/apps/cli/src/release.ts");
+  expect(checkout.core).toBe("/checkout/apps/cli/src/builtins");
+  expect(checkout.extension("docs")).toBe("/checkout/packages/extension-docs/builtin");
 });
 
 it("tells how a run was installed, from Bun's global folder for a package", () => {
@@ -81,7 +77,13 @@ it("finds a payload package beside a package run, and in every checkout", () => 
 });
 
 it("a checkout's built-ins are beside this module", () => {
-  expect(builtInSource.canonicalPath).toBe(fileURLToPath(new URL("builtins", import.meta.url)));
+  expect(builtInSources().map(({ canonicalPath }) => canonicalPath)).toEqual(
+    [
+      "builtins",
+      "../../../packages/extension-docs/builtin",
+      "../../../packages/extension-scripts/builtin",
+    ].map((folder) => fileURLToPath(new URL(folder, import.meta.url))),
+  );
 });
 
 it("a worker re-runs main.ts beside this module in a source run, and the bundle's entry otherwise", () => {

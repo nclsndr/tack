@@ -59,7 +59,6 @@ describe("campaign planning", () => {
           text: evalPrompts.task,
           sha256: digest(evalPrompts.task),
         },
-        skills: [],
         followUps: 0,
         limits: { wallSeconds: 120, toolCalls: 12, outputBytes: 4194304 },
       },
@@ -144,7 +143,7 @@ describe("campaign planning", () => {
     ]);
   });
 
-  it("records an arm's prompt and skill overrides with their SHA-256", () => {
+  it("records an arm's prompt override with its SHA-256", () => {
     const plan = planCampaign(
       {
         ...campaign,
@@ -153,10 +152,6 @@ describe("campaign planning", () => {
           {
             id: "short",
             prompt: { text: "Set up Tack in {{cwd}}.", source: "file:/tmp/short.md" },
-            skills: {
-              "use-tack/SKILL.md": { text: "replaced" },
-              "use-tack/references/extra.md": { text: "added", source: "file:/tmp/extra.md" },
-            },
           },
         ],
       },
@@ -170,47 +165,27 @@ describe("campaign planning", () => {
         text: "Set up Tack in {{cwd}}.",
         sha256: digest("Set up Tack in {{cwd}}."),
       },
-      skills: [
-        {
-          path: "use-tack/SKILL.md",
-          source: "inline",
-          text: "replaced",
-          sha256: digest("replaced"),
-        },
-        {
-          path: "use-tack/references/extra.md",
-          source: "file:/tmp/extra.md",
-          text: "added",
-          sha256: digest("added"),
-        },
-      ],
     });
-    const changed = planCampaign(
-      {
-        ...campaign,
-        stages: [{ id: "one", taskIds: ["task-a"] }],
-        arms: [{ id: "short", skills: { "use-tack/SKILL.md": { text: "other" } } }],
-      },
-      suite,
-    );
-    expect(changed.confirmation).not.toBe(plan.confirmation);
   });
 
-  it("records an arm's profile bundle and binds its SHA-256 to the confirmation", () => {
-    const planned = (sha256: string) =>
-      planCampaign(
-        {
-          ...campaign,
-          arms: [{ id: "baseline" }, { id: "profile", profileBundle: { ...bundle, sha256 } }],
-        },
-        suite,
-        { taskIds: ["task-a"] },
-      );
-    const plan = planned(bundle.sha256);
+  it.each(["profileBundle", "builtins"] as const)(
+    "records an arm's %s and binds its SHA-256 to the confirmation",
+    (field) => {
+      const planned = (sha256: string) =>
+        planCampaign(
+          {
+            ...campaign,
+            arms: [{ id: "baseline" }, { id: "changed", [field]: { ...bundle, sha256 } }],
+          },
+          suite,
+          { taskIds: ["task-a"] },
+        );
+      const plan = planned(bundle.sha256);
 
-    expect(plan.trials.map((trial) => trial.profileBundle)).toEqual([undefined, bundle]);
-    expect(planned(digest("other")).confirmation).not.toBe(plan.confirmation);
-  });
+      expect(plan.trials.map((trial) => trial[field])).toEqual([undefined, bundle]);
+      expect(planned(digest("other")).confirmation).not.toBe(plan.confirmation);
+    },
+  );
 
   it("lets a campaign change one family's limits for its run", () => {
     const plan = planCampaign(
@@ -308,16 +283,7 @@ describe("campaign planning", () => {
       { arms: [{ id: "a", prompt: { text: "Use {{path}}" } }] },
       "Unknown prompt placeholder {{path}}",
     ],
-    [
-      "a skill path that escapes the built-ins",
-      { arms: [{ id: "a", skills: { "../tack.yaml": { text: "x" } } }] },
-      "Invalid skill path ../tack.yaml",
-    ],
-    [
-      "a skill file without text",
-      { arms: [{ id: "a", skills: { "use-tack/SKILL.md": { file: "x.md" } } }] },
-      "Unknown text field file",
-    ],
+    ["skill file overrides", { arms: [{ id: "a", skills: {} }] }, "Unknown arm field skills"],
     [
       "a profile bundle its file was not read for",
       { arms: [{ id: "a", profileBundle: { file: "arm.tar.gz" } }] },
@@ -329,11 +295,9 @@ describe("campaign planning", () => {
       "Invalid profile bundle",
     ],
     [
-      "an arm with a profile bundle and skill files",
-      {
-        arms: [{ id: "a", profileBundle: bundle, skills: { "use-tack/SKILL.md": { text: "x" } } }],
-      },
-      "Arm a takes a profile bundle or skill files, not both",
+      "a built-ins folder without its SHA-256",
+      { arms: [{ id: "a", builtins: { path: "/tmp/arm" } }] },
+      "Invalid built-ins folder",
     ],
     ["an unknown family", { families: { missing: {} } }, "Unknown family missing"],
     ["an unknown limit", { families: { quick: { tokens: 1 } } }, "Unknown limit field tokens"],
@@ -435,21 +399,18 @@ it("fills every request and cwd placeholder once, without reading placeholders i
 });
 
 describe("saved trial identity", () => {
-  const [saved, bundled] = planCampaign(
+  const [saved, changed] = planCampaign(
     {
       ...campaign,
-      arms: [
-        { id: "skills", skills: { "use-tack/SKILL.md": { text: "replaced" } } },
-        { id: "profile", profileBundle: bundle },
-      ],
+      arms: [{ id: "baseline" }, { id: "changed", profileBundle: bundle, builtins: bundle }],
     },
     suite,
     { taskIds: ["task-b"] },
   ).trials;
 
   it.each([
-    ["skill files", saved],
-    ["a profile bundle", bundled],
+    ["the baseline", saved],
+    ["a profile bundle and a built-ins folder", changed],
   ])("decodes a planned trial with %s exactly as the plan wrote it", (_case, trial) => {
     expect(plannedTrial(JSON.parse(JSON.stringify(trial)))).toEqual(trial);
   });
@@ -457,7 +418,6 @@ describe("saved trial identity", () => {
   it.each([
     ["no stage", { stage: undefined }, "Invalid saved trial stage"],
     ["a seed that is not a number", { seed: "1" }, "Invalid saved trial"],
-    ["skills that are not a list", { skills: {} }, "Invalid saved trial"],
     ["an id that is not portable", { id: "../x" }, "Invalid saved trial id"],
   ])("refuses a saved trial with %s", (_case, change, message) => {
     expect(() => plannedTrial({ ...saved, ...change })).toThrow(message);

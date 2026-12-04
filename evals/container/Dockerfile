@@ -48,11 +48,8 @@ ENV npm_config_registry=http://127.0.0.1:4873 npm_config_prefix=/world/home/.npm
 # The image's own Tack comes from the stand-in too, without network: a package it lacks fails the build.
 RUN --network=none node /opt/evals/npm-registry.mjs /opt/evals/npm-registry & \
     npm install --global --prefix /opt/tack --no-audit --no-fund @tackup/cli @tackup/docs && rm -rf /tmp/npm-cache
-# The package's versioned copy of its built-ins, at a fixed path that each trial's copy mounts over.
-RUN TACK_BUILTINS_DIR=/opt/tack/built-in-copies HOME=/tmp/home /opt/tack/bin/tack --version && \
-    copy=$(ls /opt/tack/built-in-copies) && \
-    mv "/opt/tack/built-in-copies/$copy" /opt/tack/builtins && \
-    ln -s ../builtins "/opt/tack/built-in-copies/$copy" && rm -rf /tmp/home
+# The package's versioned copy of its built-ins, in the folder TACK_BUILTINS_DIR names below.
+RUN TACK_BUILTINS_DIR=/opt/tack/builtins HOME=/tmp/home /opt/tack/bin/tack guide && rm -rf /tmp/home
 COPY evals/container/mcp-client.mjs /opt/evals/mcp-client.mjs
 COPY evals/container/tack-trace.mjs /opt/evals/tack-trace.mjs
 # `tack` on PATH records each process. A fresh machine hides /opt/tack/bin and finds the launcher in
@@ -67,9 +64,9 @@ RUN mv /opt/tack/bin/tack /opt/tack/bin/tack-real && \
 ENV PATH="/opt/tack/bin:/opt/evals/installed:${PATH}"
 # Login shells reset PATH; keep the image's.
 RUN printf 'export PATH="%s"\n' "$PATH" > /etc/profile.d/tack.sh
-RUN mkdir -p /auth/codex /auth/claude /session /world /instructions && chown -R node:node /auth /session /world && chmod 700 /auth
+RUN mkdir -p /auth/codex /auth/claude /session /world /instructions /builtins && chown -R node:node /auth /session /world && chmod 700 /auth
 ENV HOME=/session CODEX_HOME=/auth/codex CLAUDE_CONFIG_DIR=/auth/claude \
-    TACK_BUILTINS_DIR=/opt/tack/built-in-copies XDG_CONFIG_HOME=/world/home/.config XDG_CACHE_HOME=/tmp/cache \
+    TACK_BUILTINS_DIR=/opt/tack/builtins XDG_CONFIG_HOME=/world/home/.config XDG_CACHE_HOME=/tmp/cache \
     GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0 \
     CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 DISABLE_AUTOUPDATER=1
 WORKDIR /session

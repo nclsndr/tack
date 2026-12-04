@@ -176,6 +176,9 @@ it("regrades retained state with the original image and never authenticates or c
     ]),
   );
   await runCli(["regrade", directory, "--suite", suite]);
+  expect(mocks.docker.mock.calls.flat(2)).toContainEqual(
+    expect.stringMatching(/source=.*\/fixture\/builtins,target=\/builtins,readonly$/),
+  );
   expect(JSON.parse(await readFile(join(directory, "regraded.json"), "utf8"))[0].pass).toBe(true);
   const regrading = mocks.docker.mock.calls.map(([args]) => args.join(" "));
   expect(regrading.find((args) => args.startsWith("run "))).toContain(
@@ -423,22 +426,27 @@ it("prints a readable dry run of every trial, its limits and the estimate", asyn
   expect(printed).toMatch(/Confirmation token: [a-f0-9]{16}/);
 });
 
-it("shows an arm's profile bundle in the dry run by its file name and SHA-256", async () => {
+it("shows what an arm delivers in the dry run by its name and SHA-256", async () => {
   await writeFile(join(directory, "arm.tar.gz"), "bundle");
+  await mkdir(join(directory, "edited"));
+  await writeFile(join(directory, "edited/tack.yaml"), "version: 1\n");
+  const files = [{ path: "tack.yaml", sha256: digest("version: 1\n") }];
   const armed = join(directory, "armed.json");
   await writeFile(
     armed,
     JSON.stringify({
       seed: 1,
       profiles: [{ driver: "claude", model: "test", effort: "low" }],
-      arms: [{ id: "profile", profileBundle: { file: "arm.tar.gz" } }],
+      arms: [
+        { id: "profile", profileBundle: { file: "arm.tar.gz" }, builtins: { folder: "edited" } },
+      ],
     }),
   );
 
   await runCli(["plan", armed, "--suite", suite, "--task", "task-a"]);
 
   expect(String(output.mock.calls.at(-1)?.[0])).toContain(
-    `| profile bundle arm.tar.gz ${digest("bundle").slice(0, 12)} |`,
+    `| profile bundle arm.tar.gz ${digest("bundle").slice(0, 12)}, built-ins edited ${digest(JSON.stringify(files)).slice(0, 12)} |`,
   );
 });
 
@@ -450,14 +458,11 @@ it("plans only the stages, tags and tasks an operator names, and binds them to t
       profiles: [{ driver: "claude", model: "test", effort: "low" }],
       limits: { budgetUsd: 2 },
       families: { quick: { budgetUsd: 0.5 } },
-      arms: [
-        { id: "baseline" },
-        { id: "short", skills: { "use-tack/SKILL.md": { file: "skill.md" } } },
-      ],
+      arms: [{ id: "baseline" }, { id: "short", prompt: { file: "prompt.md" } }],
       stages: [{ id: "smoke", tags: ["smoke"], arms: ["baseline"] }, { id: "full" }],
     }),
   );
-  await writeFile(join(directory, "skill.md"), "Replaced");
+  await writeFile(join(directory, "prompt.md"), "Replaced");
   const trials = async (...filters: string[]) => {
     output.mockClear();
     await runCli(["plan", campaign, "--json", "--suite", suite, ...filters]);
