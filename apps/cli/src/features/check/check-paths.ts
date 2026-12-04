@@ -6,43 +6,57 @@ import {
   type CheckItem,
 } from "../../domain/check/check-schema.ts";
 import { emptyState } from "../../domain/state/state-schema.ts";
+import type { SourceRegistration } from "../../domain/sources/source-schema.ts";
 import type { DeclaredSourceInspection } from "../../domain/sources/source-inspection.ts";
 import { makeCommandSnapshot } from "../snapshot/command-snapshot.ts";
 import { checkSource } from "../sources/source-check.ts";
 import { profileDeclarations } from "../sources/profile-declarations.ts";
 import { checkProfileInContext } from "../profiles/profile-check.ts";
 import { inspectBundle } from "../profiles/bundle-check.ts";
-import { discoverCheckInput, documentationFiles } from "./path-discovery.ts";
+import { type CheckInput, documentationFiles } from "./path-discovery.ts";
 import { locateFinding } from "./finding-location.ts";
 import type { PageRule } from "../extensions/slot-contract.ts";
 import { declarationFileName } from "../sources/declaration-file.ts";
 import { unresolvedDependencyEdges } from "../../domain/choices/dependency-resolution.ts";
 import { dependencyEdgeFindings } from "./dependency-edges.ts";
 
-/** Checks explicit files/source folders as one stateless authoring scope; never reads StateStore. */
-export const checkPaths = Effect.fn("check.checkPaths")(function* (
-  paths: ReadonlyArray<string>,
+/**
+ * Checks sources, profiles and bundles as one authoring scope; never reads StateStore. The
+ * registrations it is given, read by the caller for a target named by label or ID, resolve
+ * companion sources; every other folder joins the scope without registration.
+ */
+export const runChecks = Effect.fn("check.runChecks")(function* (
+  inputs: ReadonlyArray<CheckInput>,
   options: {
     /** The rules of the enabled extensions for each Markdown page; none runs without them. */
     readonly documentationDetectors?: ReadonlyArray<PageRule>;
+    /** The registered sources, when a target named one by label or registration ID. */
+    readonly registrations?: ReadonlyArray<SourceRegistration>;
   } = {},
 ) {
   const path = yield* Path.Path;
   const random = yield* SecureRandom.SecureRandom;
-  const inputs = yield* Effect.forEach(paths, discoverCheckInput);
+  const registered = options.registrations ?? [];
   const folders = [
     ...new Set(
       inputs.flatMap((input) =>
-        input.kind === "source" ? [input.path] : input.owner === undefined ? [] : [input.owner],
+        input.kind === "source" || input.kind === "profiles"
+          ? [input.path]
+          : input.owner === undefined
+            ? []
+            : [input.owner],
       ),
     ),
-  ];
+  ].filter((folder) => registered.some(({ canonicalPath }) => canonicalPath === folder) === false);
   const base = emptyState();
-  const registrations = yield* Effect.forEach(folders, (directory) =>
-    random.uuidV4().pipe(Effect.map((id) => ({ id, canonicalPath: directory }))),
-  );
+  const registrations = [
+    ...registered,
+    ...(yield* Effect.forEach(folders, (directory) =>
+      random.uuidV4().pipe(Effect.map((id) => ({ id, canonicalPath: directory }))),
+    )),
+  ];
   const snapshot =
-    folders.length === 0
+    registrations.length === 0
       ? undefined
       : yield* makeCommandSnapshot({ ...base, data: { ...base.data, sources: registrations } });
   const sources: ReadonlyArray<DeclaredSourceInspection> =
@@ -78,7 +92,7 @@ export const checkPaths = Effect.fn("check.checkPaths")(function* (
       readFailure(
         file,
         "check-profile-source",
-        "A profile needs a healthy owning tack.yaml source. Include its source folder and any companion sources in this check.",
+        "A profile needs a healthy owning tack.yaml source. Check it by SOURCE:PROFILE, or add its source folder and its companion sources as targets.",
       );
       return;
     }
@@ -123,15 +137,15 @@ export const checkPaths = Effect.fn("check.checkPaths")(function* (
     });
     yield* addFindings(
       report.findings.map((finding) =>
-        finding.code === "profile-source-unregistered"
+        finding.code === "profile-source-unregistered" && registered.length === 0
           ? {
               ...finding,
               message: finding.message.replace(
                 "not registered and healthy.",
-                "not present and healthy in these check paths.",
+                "not present and healthy among these check targets.",
               ),
               remedy:
-                "Include the missing companion source folder among tack check paths. This stateless check never fetches or reads registrations; source-based application still needs registration.",
+                "Add the companion source folder as another target, or name the profile by SOURCE:PROFILE to resolve its registered companions. A check of paths reads no registration; applying the profile still needs them registered.",
             }
           : finding,
       ),
@@ -225,16 +239,40 @@ export const checkPaths = Effect.fn("check.checkPaths")(function* (
       ),
     );
   });
+  /** Every profile a source declares, without the rest of the source. */
+  const profilesOf = Effect.fnUntraced(function* (directory: string) {
+    const inspected = sources.find(
+      (candidate) => candidate.registration.canonicalPath === directory,
+    );
+    if (inspected?.status !== "healthy") {
+      checks.push({ kind: "source", path: directory, details: [] });
+      readFailure(
+        path.join(directory, declarationFileName),
+        "check-profile-source",
+        `The source is not healthy, so its profiles cannot be read: ${inspected?.issue.message ?? "it cannot be read."} Run tack source check on it.`,
+      );
+      return;
+    }
+    const declared = profileDeclarations(directory, inspected.declaration);
+    if (declared.declarations.length === 0)
+      checks.push({ kind: "source", path: directory, details: ["Profiles (0)"] });
+    for (const profileDeclaration of declared.declarations)
+      yield* profile(path.join(directory, profileDeclaration.path), directory);
+  });
   for (const input of inputs) {
     if (input.findings.length > 0) {
-      checks.push({ kind: input.kind, path: input.path, details: [] });
+      checks.push({
+        kind: input.kind === "profiles" ? "source" : input.kind,
+        path: input.path,
+        details: [],
+      });
       findings.push(...input.findings);
       continue;
     }
     if (input.kind === "source") yield* observeSource(input.path);
+    else if (input.kind === "profiles") yield* profilesOf(input.path);
     else if (input.kind === "profile") yield* profile(input.path, input.owner);
     else if (input.kind === "bundle") yield* bundle(input.path);
-    else yield* documents(input.path);
   }
   return makeCheckReport(checks, findings);
 });

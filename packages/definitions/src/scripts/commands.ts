@@ -135,33 +135,37 @@ export const scriptShow = defineCommand({
   },
 });
 
-/** `tack types`: editor types for a source's scripts, generated from the running Tack. */
-export const types = defineCommand({
-  tag: "types",
+/** `tack script types`: editor types for a source's scripts, generated from the running Tack. */
+export const scriptTypes = defineCommand({
+  tag: "script-types",
   owner: "scripts",
+  group: scriptGroup,
   grammar: {
-    path: Argument.String("path").pipe(
+    target: Argument.String("target").pipe(
       Argument.withDescription(
-        "Source folder that holds tack.yaml; defaults to the current folder",
+        "The source: the path of the folder that holds its tack.yaml, its registration ID or its label; defaults to the current folder",
       ),
       Argument.optional,
     ),
     ...previewApply,
   },
-  decode: ({ path, apply }) =>
-    Effect.succeed({ ...(Option.isSome(path) ? { path: path.value } : {}), apply }),
-  operands: { path: "directories" },
+  decode: ({ target, apply }) =>
+    Effect.succeed({ ...(Option.isSome(target) ? { target: target.value } : {}), apply }),
+  operands: { target: "source-targets" },
   writes: "files",
   payloads: { plan: TypesPlanSchema, applied: TypesPlanSchema },
   help: {
     row: {
       group: "scripts",
-      usage: "types [path]",
+      usage: "script types [target]",
       summary: "editor types for a source's scripts",
     },
     description:
       "Preview writing tack-env.d.ts, the types of the script API this Tack provides, and a tsconfig.json when the source has none; --apply writes them. Commit both, and rerun after upgrading Tack",
-    examples: [{ command: "tack types /sources/tools" }, { command: "tack types --apply" }],
+    examples: [
+      { command: "tack script types tools" },
+      { command: "tack script types --apply", description: "Write them in the current folder" },
+    ],
   },
 });
 

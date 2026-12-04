@@ -142,6 +142,10 @@ export const profileListView = resultView<"profile-list">(({ profiles }, _envelo
     hints:
       first === undefined
         ? [commandLine("catalog")]
-        : [commandLine("check", `${first.source.path}/${first.path}`)],
+        : [
+            first.reference === undefined
+              ? commandLine("profile-check", `${first.source.path}/${first.path}`)
+              : commandLine("profile-check", first.reference),
+          ],
   };
 });

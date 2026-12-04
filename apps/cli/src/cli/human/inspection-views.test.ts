@@ -215,8 +215,9 @@ describe("source", () => {
     const lines = linesOf(output);
     expect(lines[0]).toBe("tack source · 3 sources · ! partial");
     expect(output).toContain("2 healthy · 1 unhealthy");
-    expect(lines.filter((line) => line.includes("✓ healthy")).length).toBe(2);
-    const broken = lines.find((line) => line.includes("✗ unhealthy"));
+    // Each row leads with its mark and label, then its folder on the same line.
+    expect(lines.filter((line) => line.startsWith("  ✓")).length).toBe(2);
+    const broken = lines.find((line) => line.startsWith("  ✗"));
     expect(broken).toContain(`${captured.root}/broken`);
     expect(output).toContain("declaration-missing");
     expect(output).toMatch(/id +[0-9a-f-]{36}/);
@@ -249,12 +250,13 @@ describe("source", () => {
     const lines = linesOf(output);
     expect(lines[0]).toBe("tack source · 2 sources · ! partial");
     expect(output).toContain("1 healthy · 1 broken");
-    expect(lines.find((line) => line.includes("✓ healthy"))).toContain(healthy.canonicalPath);
-    expect(lines.find((line) => line.includes("✗ broken"))).toContain(broken.canonicalPath);
+    expect(lines.find((line) => line.startsWith("  ✓"))).toContain(healthy.canonicalPath);
+    expect(lines.find((line) => line.startsWith("  ✗"))).toContain(broken.canonicalPath);
+    expect(output).toMatch(/status +broken/);
     expect(envelope.diagnostics).toMatchObject([
       { code: "source-loads-nothing", details: { sourceRegistrationId: broken.id } },
     ]);
-    expect(hintsIn(output)).toEqual([`tack check ${broken.canonicalPath}`, "tack catalog"]);
+    expect(hintsIn(output)).toEqual([`tack source check ${broken.canonicalPath}`, "tack catalog"]);
     expectViewContract(envelope);
   });
 

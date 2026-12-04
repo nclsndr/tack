@@ -680,7 +680,7 @@ const sourceRows: Rows = [
   ],
   [
     ["source", "relocate", "source-id", "/source"],
-    { _tag: "source-relocate", registrationId: "source-id", sourcePath: "/source" },
+    { _tag: "source-relocate", source: "source-id", sourcePath: "/source" },
   ],
   [
     ["source", "remove", "brain"],
@@ -928,17 +928,17 @@ const profileRows: Rows = [
   [["profile", "list"], { _tag: "profile-list" }],
   [["profile", "ls"], { _tag: "profile-list" }],
   [
-    ["profile", "export", "tools:ci", "/artifacts/ci.tar.gz"],
-    { _tag: "profile-export", reference: "tools:ci", output: "/artifacts/ci.tar.gz", apply: false },
+    ["bundle", "export", "tools:ci", "/artifacts/ci.tar.gz"],
+    { _tag: "bundle-export", reference: "tools:ci", output: "/artifacts/ci.tar.gz", apply: false },
   ],
   [
-    ["profile", "inspect-bundle", "/artifacts/ci.tar.gz"],
-    { _tag: "profile-inspect-bundle", file: "/artifacts/ci.tar.gz" },
+    ["bundle", "inspect", "/artifacts/ci.tar.gz"],
+    { _tag: "bundle-inspect", file: "/artifacts/ci.tar.gz" },
   ],
   [
     [
-      "profile",
-      "apply-bundle",
+      "bundle",
+      "apply",
       "/artifacts/ci.tar.gz",
       "--project",
       "ci",
@@ -950,7 +950,7 @@ const profileRows: Rows = [
       "--apply",
     ],
     {
-      _tag: "profile-apply-bundle",
+      _tag: "bundle-apply",
       file: "/artifacts/ci.tar.gz",
       targetRoots: ["/repo", "/other"],
       force: true,
@@ -958,7 +958,16 @@ const profileRows: Rows = [
       namespace: { _tag: "project", projectName: "ci" },
     },
   ],
-  [["check", "/artifacts/ci.tar.gz"], { _tag: "check", paths: ["/artifacts/ci.tar.gz"] }],
+  [
+    ["bundle", "check", "/artifacts/ci.tar.gz"],
+    { _tag: "bundle-check", file: "/artifacts/ci.tar.gz" },
+  ],
+  [["source", "check"], { _tag: "source-check", targets: ["."] }],
+  [
+    ["source", "check", "tools", "./helpers"],
+    { _tag: "source-check", targets: ["tools", "./helpers"] },
+  ],
+  [["profile", "check", "tools:ci"], { _tag: "profile-check", targets: ["tools:ci"] }],
 ];
 
 const machineRows: Rows = [
@@ -1336,14 +1345,16 @@ it.effect("keeps every public command path in agreement with the declared comman
     const operands = {
       "state-init": [],
       "source-add": ["/source"],
-      check: ["/source"],
+      "source-check": ["/source"],
+      "profile-check": ["tools:ci"],
+      "bundle-check": ["/artifact.tar.gz"],
       "profile-save": ["/source", "ci", "--project", "demo"],
       "profile-enable": ["tools:ci", "--project", "demo"],
       "profile-disable": ["tools:ci", "--user"],
-      "profile-export": ["tools:ci", "/artifact.tar.gz"],
-      "profile-inspect-bundle": ["/artifact.tar.gz"],
+      "bundle-export": ["tools:ci", "/artifact.tar.gz"],
+      "bundle-inspect": ["/artifact.tar.gz"],
       "profile-list": [],
-      "profile-apply-bundle": ["/artifact.tar.gz", "--project", "ci", "--target-root", "/repo"],
+      "bundle-apply": ["/artifact.tar.gz", "--project", "ci", "--target-root", "/repo"],
       "profile-apply": ["tools:ci", "--project", "ci", "--target-root", "/project"],
       "source-relocate": ["source-id", "/source"],
       "source-remove": ["brain"],
@@ -1383,7 +1394,7 @@ it.effect("keeps every public command path in agreement with the declared comman
       explore: [],
       "script-run": ["report"],
       "script-show": ["report"],
-      types: [],
+      "script-types": [],
       "script-history-list": [],
       "script-history-show": [source],
       "script-history-clear": [],
@@ -1437,7 +1448,7 @@ describe("a command of an extension that is off", () => {
       [["script", "run", "report", "--project", "demo"], "script"],
       [["script", "history", "clear", "--apply"], "script"],
       [["script", "--help"], "script"],
-      [["types", "--apply"], "types"],
+      [["script", "types", "--apply"], "script"],
     ]),
   )("refuses `%s` and names the command that turns scripts on", ([, [argv, word]]) =>
     Effect.gen(function* () {

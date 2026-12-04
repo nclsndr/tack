@@ -1,7 +1,7 @@
 import { adapterCommands } from "./adapter.ts";
 import { extensionCommands } from "./extension.ts";
 import { catalogCommand } from "./catalog.ts";
-import { checkCommand } from "./check.ts";
+import { checkCommands } from "./check.ts";
 import type { Invocation } from "../commands/index.ts";
 import { flagRequestCommands } from "./discovery.ts";
 import { doctorCommand } from "./doctor.ts";
@@ -33,7 +33,7 @@ const coreCommands = [
   ...adapterCommands,
   ...extensionCommands,
   guideCommand,
-  checkCommand,
+  ...checkCommands,
   doctorCommand,
   catalogCommand,
   ...upgradeCommands,

@@ -3,7 +3,7 @@ import { BundleError } from "../../domain/bundles/bundle-error.ts";
 import { fileAccessFailure } from "../file-access.ts";
 
 /** How to make a bundle, for a bundle file that cannot be read. */
-const exportHelp = ["tack", "profile", "export", "--help"];
+const exportHelp = ["tack", "bundle", "export", "--help"];
 
 /** A bundle file the operator named cannot be read: the path, the reason and how to write one. */
 export const bundleInputFailure = (file: string) => (error: PlatformError.PlatformError) => {

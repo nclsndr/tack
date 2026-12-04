@@ -324,11 +324,7 @@ export const requireEnableableLayer = Effect.fnUntraced(function* (
     });
   const [first, ...rest] = layer.issues;
   if (first !== undefined)
-    return yield* refuseWith(
-      [["tack", "check", named.owner.registration.canonicalPath]],
-      first,
-      ...rest,
-    );
+    return yield* refuseWith([["tack", "profile", "check", reference]], first, ...rest);
   return { builtins, layer: { ...layer, namespace } };
 });
 

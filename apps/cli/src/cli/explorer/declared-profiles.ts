@@ -10,7 +10,7 @@ import type { DeclaredProfile } from "./activity.ts";
 /**
  * Every profile a healthy registered source declares, resolved against the catalog. The same
  * sources offer their profiles in the destination chooser. A file that does not read as a profile
- * is left out: `tack check` reports it.
+ * is left out: `tack profile check` reports it.
  */
 export const declaredProfiles = Effect.fnUntraced(function* (
   snapshot: Pick<CommandSnapshot, "sourceInspections">,

@@ -14,7 +14,7 @@ import { profileReference, readDeclaredProfile } from "./declared-profile.ts";
 /**
  * Why a profile cannot be read, and what repairs it. The cause completes "The profile NAME", and
  * the file is the profile file, or the tack.yaml when the declaration is the cause. The details, such
- * as the line of a syntax error, are what `tack check` adds.
+ * as the line of a syntax error, are what `tack profile check` adds.
  */
 const unreadable: {
   readonly [

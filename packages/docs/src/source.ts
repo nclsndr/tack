@@ -392,7 +392,7 @@ export async function sourceBlocksDigest(documents: readonly ReaderDocument[]): 
 /**
  * Lists regular files below a directory; a directory that does not exist yet holds none. The walk
  * passes over the entries a docs walk skips and never enters a folder below `root` that is another
- * source, as `tack check` does.
+ * source, as `tack source check` does.
  */
 async function filesUnder(directory: string, root = directory): Promise<string[]> {
   const entries = await readdir(directory, { withFileTypes: true }).catch((error: unknown) => {

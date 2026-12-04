@@ -232,7 +232,7 @@ export const sourceAddOutcome = Effect.fnUntraced(
             next: [
               ...(source.inspection.findings.length === 0
                 ? []
-                : [["tack", "check", source.registration.canonicalPath]]),
+                : [["tack", "source", "check", source.name ?? source.registration.canonicalPath]]),
               ...(problems.length === warnings.length
                 ? []
                 : [["tack", "adapter", "enable", ...agentAdapterIds.slice(0, 1)]]),

@@ -29,7 +29,7 @@ export const readBundleArchive = Effect.fn("profiles.readBundleArchive")(functio
   return yield* Effect.fromResult(unpackBundle(codec, bytes));
 });
 
-/** The `profile inspect-bundle` payload: the artifact path and its manifest, read without checks. */
+/** The `bundle inspect` payload: the artifact path and its manifest, read without checks. */
 export const BundleInspectionPayloadSchema = Schema.Struct({
   kind: Schema.Literal("profile-bundle-inspection"),
   file: Schema.String,

@@ -104,9 +104,11 @@ export const DocsHostLive = Layer.succeed(
           .map(({ reference, profileName, sourcePath }) => ({
             name: reference ?? profileName,
             check:
-              sourcePath === undefined
-                ? commandLine("status", "--project", project.name)
-                : commandLine("check", sourcePath),
+              reference !== undefined
+                ? commandLine("profile-check", reference)
+                : sourcePath === undefined
+                  ? commandLine("status", "--project", project.name)
+                  : commandLine("source-check", sourcePath),
           })),
       })),
       sources: state.data.sources.map((source) => ({

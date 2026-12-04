@@ -35,7 +35,7 @@ const PlannedEntrySchema = Schema.Struct({
   name: Schema.optionalKey(Schema.String),
   /** The names of the resources the entry puts in the catalog, in code-unit order. */
   resources: Schema.Array(Schema.String),
-  /** The entry's problems, as `tack check` reports them, at their line in the submitted config. */
+  /** The entry's problems, as `tack source check` reports them, at their line in the submitted config. */
   findings: Schema.Array(SourceFindingSchema),
 });
 
@@ -85,7 +85,7 @@ export class SourceAddRequestError extends Schema.TaggedError<SourceAddRequestEr
 ) {}
 
 /**
- * A submitted config that does not validate: each issue `tack check` would report for the same
+ * A submitted config that does not validate: each issue `tack source check` would report for the same
  * declaration, at its field and its line in the submitted text when it has them.
  */
 export class SourceConfigInvalidError extends Schema.TaggedError<SourceConfigInvalidError>()(
@@ -225,7 +225,7 @@ const layoutDeclarations = Effect.fnUntraced(function* (root: string) {
 /**
  * How to declare a folder without tack.yaml: write its declaration as JSON for
  * `source add --config`, starting from what its layout suggests, and the guide that lists every
- * key. `source add` and `tack check` both give it.
+ * key. `source add` and `tack source check` both give it.
  */
 export const declarationAdvice = Effect.fnUntraced(function* (root: string) {
   const suggested = yield* layoutDeclarations(root);
@@ -262,7 +262,7 @@ export const scaffoldLoadsNothing = (plan: typeof SourceScaffoldPlanSchema.Type)
  * Plans the declaration `source add --config` writes. It returns undefined when the source has its
  * tack.yaml and no config was given, so the source registers as it is. It refuses a config for a
  * source that has tack.yaml, and a source without one that no config describes. A config is JSON,
- * names no `imports`, and validates as `tack check` validates the tack.yaml it would write.
+ * names no `imports`, and validates as `tack source check` validates the tack.yaml it would write.
  */
 export const planSourceScaffold = Effect.fn("sources.planSourceScaffold")(
   function* (sourcePath: string, config: SourceConfig | undefined) {
@@ -276,7 +276,7 @@ export const planSourceScaffold = Effect.fn("sources.planSourceScaffold")(
     )
       return yield* new SourceAddRequestError({
         code: "declaration-exists",
-        message: `${path.resolve(sourcePath)} already has tack.yaml, and source add never writes over it. Edit tack.yaml by hand and run tack check, or register the source as it is.`,
+        message: `${path.resolve(sourcePath)} already has tack.yaml, and source add never writes over it. Edit tack.yaml by hand and run tack source check, or register the source as it is.`,
         next: [["tack", "source", "add", path.resolve(sourcePath)]],
       });
     const root = yield* sourceService.validate(sourcePath).pipe(

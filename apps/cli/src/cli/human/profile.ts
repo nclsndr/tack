@@ -169,7 +169,7 @@ const skippedSections = (
   ]);
 
 /** Renders fixed intent, physical destinations and the ownership-safe delivery diff. */
-export const renderProfileApply: HumanView<"profile-apply" | "profile-apply-bundle"> = (
+export const renderProfileApply: HumanView<"profile-apply" | "bundle-apply"> = (
   envelope,
   payloads,
   base,

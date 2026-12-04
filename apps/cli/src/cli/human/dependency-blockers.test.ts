@@ -90,14 +90,14 @@ it.each([
 it.each([
   [
     ["/sources/base"],
-    "lint needs skill base:notes, from a source Tack cannot read. A registered source is unhealthy, so its label is unknown. Run tack check /sources/base to see what to fix in it.",
+    "lint needs skill base:notes, from a source Tack cannot read. A registered source is unhealthy, so its label is unknown. Run tack source check /sources/base to see what to fix in it.",
   ],
   [
     ["/sources/base", "/sources/other"],
-    "lint needs skill base:notes, from a source Tack cannot read. Registered sources are unhealthy, so their labels are unknown. Run tack check /sources/base and tack check /sources/other to see what to fix in them.",
+    "lint needs skill base:notes, from a source Tack cannot read. Registered sources are unhealthy, so their labels are unknown. Run tack source check /sources/base and tack source check /sources/other to see what to fix in them.",
   ],
 ] as const)(
-  "points a dependency on an unreadable source at tack check of %j",
+  "points a dependency on an unreadable source at tack source check of %j",
   (unhealthySources, expected) => {
     expect(
       dependencyBlockerSentences(

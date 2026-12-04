@@ -211,7 +211,8 @@ export const runProfileSaveSelection = Effect.fn("profiles.runProfileSaveSelecti
     options: StateOptions,
     request: {
       readonly input: ProfileCopyInput;
-      readonly sourcePath: string;
+      /** The source: the path of its folder, its registration ID or its label. */
+      readonly source: string;
       readonly name: string;
       readonly edit: boolean;
       readonly apply: boolean;
@@ -221,7 +222,7 @@ export const runProfileSaveSelection = Effect.fn("profiles.runProfileSaveSelecti
     const path = yield* Path.Path;
     const snapshot = yield* readInvocationSnapshot(options);
     const input = yield* collectProfileInput(snapshot, request.input);
-    const context = yield* profileContext(options, request.sourcePath);
+    const context = yield* profileContext(options, request.source);
     const portable = portableProfile(
       request.name,
       context.registration.id,
@@ -306,7 +307,7 @@ export const runProfileSaveSelection = Effect.fn("profiles.runProfileSaveSelecti
   (effect, _options, request) =>
     effect.pipe(
       Effect.catchTag("PlatformError", (error) =>
-        Effect.fail(sourceFileFailure("save profile", request.sourcePath)(error)),
+        Effect.fail(sourceFileFailure("save profile", request.source)(error)),
       ),
     ),
 );

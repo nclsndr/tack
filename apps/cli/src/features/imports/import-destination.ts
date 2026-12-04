@@ -12,6 +12,7 @@ import {
 import type { DeclaredSourceInspection } from "../../domain/sources/source-inspection.ts";
 import { sourceFolderPath } from "../../domain/sources/source-schema.ts";
 import { ImportError, importFailure } from "./import-error.ts";
+import { resolveSourceReference } from "../sources/source-reference.ts";
 
 /** A registered, healthy, non-built-in source that an import can write into. */
 export type HealthyInspection = Extract<DeclaredSourceInspection, { readonly status: "healthy" }>;
@@ -95,53 +96,53 @@ export const registeredSourcesText = (inspections: ReadonlyArray<DeclaredSourceI
     : `Registered sources: ${names.join(", ")}.`;
 };
 
-/** Resolves the source named by `--into` to a healthy, writable inspection. */
-export const resolveDestinationSource = (
+/**
+ * Resolves the source named by `--into` to a healthy, writable inspection, by the target grammar:
+ * its label, its registration ID or its folder path.
+ */
+export const resolveDestinationSource = Effect.fnUntraced(function* (
   inspections: ReadonlyArray<DeclaredSourceInspection>,
   sourceText: string,
-): Effect.Effect<HealthyInspection, ImportError> => {
-  const matches = inspections.filter(
+): Effect.fn.Return<HealthyInspection, ImportError, FileSystem.FileSystem | Path.Path> {
+  const named = inspections.filter(
     (inspection) =>
       inspection.registration.id === sourceText ||
       (inspection.label === sourceText && inspection.origin !== "builtin"),
   );
+  // A path, or a one-word label that no source carries and that names a registered folder.
+  const matches =
+    named.length > 0
+      ? named
+      : Option.toArray(yield* resolveSourceReference(inspections, sourceText).pipe(Effect.option));
   if (
     builtinSourceNames.includes(sourceText) ||
     matches.some((match) => match.origin === "builtin")
   )
-    return Effect.fail(
-      importFailure(
-        "import-destination-invalid",
-        "The built-in source is not a destination. Import into a source you own.",
-      ),
+    return yield* importFailure(
+      "import-destination-invalid",
+      "The built-in source is not a destination. Import into a source you own.",
     );
   if (matches.length > 1)
-    return Effect.fail(
-      importFailure(
-        "import-destination-invalid",
-        `The source label ${sourceText} belongs to several registrations. Use one registration ID: ${matches.map((match) => match.registration.id).join(", ")}.`,
-        { candidates: matches.map((match) => match.registration.id) },
-      ),
+    return yield* importFailure(
+      "import-destination-invalid",
+      `The source label ${sourceText} belongs to several registrations. Use one registration ID: ${matches.map((match) => match.registration.id).join(", ")}.`,
+      { candidates: matches.map((match) => match.registration.id) },
     );
   const [only] = matches;
   if (only === undefined)
-    return Effect.fail(
-      importFailure(
-        "import-destination-invalid",
-        `No registered source is named ${JSON.stringify(sourceText.slice(0, 80))}. ${registeredSourcesText(inspections)}`,
-      ),
+    return yield* importFailure(
+      "import-destination-invalid",
+      `No registered source is named ${JSON.stringify(sourceText.slice(0, 80))}. ${registeredSourcesText(inspections)}`,
     );
   if (only.status === "unhealthy")
-    return Effect.fail(
-      importFailure(
-        "import-destination-invalid",
-        `The source ${sourceDisplayName(only)} is not healthy: ${only.issue.message} Fix it, then repeat the command. \`${listSources.join(" ")}\` shows its health.`,
-        undefined,
-        [listSources],
-      ),
+    return yield* importFailure(
+      "import-destination-invalid",
+      `The source ${sourceDisplayName(only)} is not healthy: ${only.issue.message} Fix it, then repeat the command. \`${listSources.join(" ")}\` shows its health.`,
+      undefined,
+      [listSources],
     );
-  return Effect.succeed(only);
-};
+  return only;
+});
 
 const skillsEntryHint = (folder: string) => `skills: [{ path: ${folder} }]`;
 

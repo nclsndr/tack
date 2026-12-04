@@ -1,7 +1,7 @@
 import type { SourceWarning } from "./source-inspection.ts";
 import type { SourceDeclaration } from "./source-schema.ts";
 
-/** The characters a source description holds before `tack check` warns: about one sentence. */
+/** The characters a source description holds before `tack source check` warns: about one sentence. */
 export const sourceDescriptionLimit = 200;
 
 /** The UTF-8 bytes of guidance bodies, all entries of one source together, that a sources skill inlines. */

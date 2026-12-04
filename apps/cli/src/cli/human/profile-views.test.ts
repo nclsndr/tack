@@ -249,9 +249,9 @@ describe("profile apply view", () => {
   it("names the verified bundle, its retained sources and the existing selection once applied", () => {
     const text = renderDedicated(
       envelopeOf({
-        command: "profile apply-bundle",
+        command: "bundle apply",
         plan: applyPlan({
-          kind: "profile-apply-bundle",
+          kind: "bundle-apply",
           bundle: {
             ...manifest,
             identity: digest("b"),
@@ -283,10 +283,10 @@ describe("profile apply view", () => {
   it("says a refused apply stopped before mutation, even without listed sources", () => {
     const text = renderDedicated(
       envelopeOf({
-        command: "profile apply-bundle",
+        command: "bundle apply",
         classification: "domain",
         plan: applyPlan({
-          kind: "profile-apply-bundle",
+          kind: "bundle-apply",
           refused: true,
           bundle: { ...manifest, identity: digest("c") },
           sources: [],
@@ -452,9 +452,9 @@ describe("profile apply view", () => {
     ({ style, source, member }) => {
       const text = renderDedicated(
         envelopeOf({
-          command: "profile apply-bundle",
+          command: "bundle apply",
           plan: applyPlan({
-            kind: "profile-apply-bundle",
+            kind: "bundle-apply",
             reference: `${label}:daily`,
             bundle: {
               ...manifest,
@@ -699,13 +699,13 @@ const payload = [
   `  file 644 12 B skills/review/SKILL.md · sha256 ${digest("1")}`,
 ].join("\n");
 
-describe("profile export view", () => {
+describe("bundle export view", () => {
   it("previews the inventory and exact payload of the snapshot", () => {
     const text = renderDedicated(
       envelopeOf({
-        command: "profile export",
+        command: "bundle export",
         plan: {
-          kind: "profile-export",
+          kind: "bundle-export",
           reference: "personal-brain:daily",
           output: "/home/me/daily.tackbundle",
           manifest,
@@ -723,10 +723,10 @@ describe("profile export view", () => {
   it("shows refusals without an inventory when no manifest could be built", () => {
     const text = renderDedicated(
       envelopeOf({
-        command: "profile export",
+        command: "bundle export",
         classification: "domain",
         plan: {
-          kind: "profile-export",
+          kind: "bundle-export",
           reference: "personal-brain:daily",
           output: "/tmp/daily.tackbundle",
           files: [],
@@ -747,11 +747,11 @@ describe("profile export view", () => {
   });
 });
 
-describe("profile inspect-bundle view", () => {
+describe("bundle inspect view", () => {
   it("reads out the inventory and payload without validating them", () => {
     const text = renderDedicated(
       envelopeOf({
-        command: "profile inspect-bundle",
+        command: "bundle inspect",
         result: { kind: "profile-bundle-inspection", file: "/home/me/daily.tackbundle", manifest },
       }),
       plainStyle,
@@ -767,15 +767,15 @@ describe("profile views", () => {
   it("decline a payload their producer's schema does not decode", () => {
     const commandPaths = [
       "profile apply",
-      "profile apply-bundle",
+      "bundle apply",
       "profile save",
-      "profile export",
-      "profile inspect-bundle",
+      "bundle export",
+      "bundle inspect",
     ];
     for (const commandPath of commandPaths) {
       // An inspection with no payload at all is a failure, which its own view shows.
       const candidates =
-        commandPath === "profile inspect-bundle"
+        commandPath === "bundle inspect"
           ? [{ unexpected: true }, { kind: "other" }, []]
           : [{ unexpected: true }, { kind: "other" }, [], null];
       for (const candidate of candidates) {
@@ -787,7 +787,7 @@ describe("profile views", () => {
 
   it("ends a bundle that cannot be inspected with the command its failure names", () => {
     const failure = envelopeOf({
-      command: "profile inspect-bundle",
+      command: "bundle inspect",
       classification: "domain",
       diagnostics: [
         {
@@ -797,7 +797,7 @@ describe("profile views", () => {
         },
       ],
     });
-    const text = renderDedicated({ ...failure, next: ["tack profile export --help"] }, plainStyle);
-    expect(text?.trimEnd().split("\n").slice(-2)).toEqual(["Next", "  tack profile export --help"]);
+    const text = renderDedicated({ ...failure, next: ["tack bundle export --help"] }, plainStyle);
+    expect(text?.trimEnd().split("\n").slice(-2)).toEqual(["Next", "  tack bundle export --help"]);
   });
 });

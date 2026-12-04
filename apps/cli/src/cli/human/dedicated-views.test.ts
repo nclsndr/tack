@@ -47,7 +47,7 @@ describe("check view", () => {
   ])("asks to repeat until clean only while findings remain: $loop", ({ findings, loop }) => {
     const text = renderDedicated(
       envelopeOf({
-        command: "check",
+        command: "source check",
         result: {
           kind: "check-report",
           checks: [{ kind: "source", path: "/home/me/source", details: [] }],
@@ -57,18 +57,18 @@ describe("check view", () => {
       }),
       plainStyle,
     );
-    expect(text?.includes("repeat until clean")).toBe(loop);
+    expect(text?.includes("run tack source check again, and repeat until clean")).toBe(loop);
   });
 
   it("lists the envelope's notes after the checks, one blank line between each part", () => {
     const note = {
       code: "extension-needed",
-      message: "tack check found a docs page, which the docs extension checks.",
+      message: "The check found a docs page, which the docs extension checks.",
       severity: "info",
     } as const;
     const text = renderDedicated(
       envelopeOf({
-        command: "check",
+        command: "source check",
         diagnostics: [note],
         result: {
           kind: "check-report",
@@ -83,7 +83,7 @@ describe("check view", () => {
       plainStyle,
     );
     expect(text).toContain(
-      "docs ~/docs/a.md\n\ndocs ~/docs/b.md\n\nNotes\n  i tack check found a docs page",
+      "docs ~/docs/a.md\n\ndocs ~/docs/b.md\n\nNotes\n  i The check found a docs page",
     );
   });
 });

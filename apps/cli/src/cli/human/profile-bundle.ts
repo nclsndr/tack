@@ -26,7 +26,7 @@ const fileLines = (files: BundleManifest["files"]) => [
   ),
 ];
 /** Shows exact exported bytes and known sensitive/completeness refusals before writing an artifact. */
-export const renderBundleExport: HumanView<"profile-export"> = (envelope, payloads, style) => {
+export const renderBundleExport: HumanView<"bundle-export"> = (envelope, payloads, style) => {
   if (Option.isNone(payloads.plan)) return undefined;
   const plan = payloads.plan.value;
   return sections(
@@ -45,7 +45,7 @@ export const renderBundleExport: HumanView<"profile-export"> = (envelope, payloa
   );
 };
 /** Inspects the independently versioned manifest without state, original sources, fetches or execution. */
-export const renderBundleInspection: HumanView<"profile-inspect-bundle"> = (
+export const renderBundleInspection: HumanView<"bundle-inspect"> = (
   envelope,
   { result },
   style,
@@ -58,7 +58,7 @@ export const renderBundleInspection: HumanView<"profile-inspect-bundle"> = (
     inventoryLines(result.value.manifest),
     fileLines(result.value.manifest.files),
     [
-      "Inventory read-out only. Run tack check with this artifact path for complete validation.",
+      "Inventory read-out only. Run tack bundle check with this artifact path for complete validation.",
       "Checksums establish integrity, not publisher authenticity. Supplied code and installers never run.",
     ],
   );

@@ -1,0 +1,100 @@
+import { defineCommand, defineGroup, type HelpRow, previewApply } from "@tackup/definitions";
+import { Effect } from "effect";
+import { Argument } from "effect/cli";
+import { BundleApplyPlanSchema } from "../../features/profiles/bundle-apply.ts";
+import {
+  BundleExportedSchema,
+  BundleExportPlanSchema,
+} from "../../features/profiles/bundle-export.ts";
+import { BundleInspectionPayloadSchema } from "../../features/profiles/bundle-read.ts";
+import { ProfileDeliveryApplicationSchema } from "../../features/profiles/profile-apply.ts";
+import { applyRow, copyRow, explicitTargetFlags } from "./profiles.ts";
+import { namespaceFrom } from "./target-selector.ts";
+
+/** The `bundle` group: content bundles, the portable files a profile exports. */
+export const bundleGroup = defineGroup({
+  name: "bundle",
+  owner: "core",
+  shared: {},
+  description:
+    "Export a profile to a content bundle, then inspect, check and apply that file on any machine",
+});
+
+/** The row `bundle inspect` and `bundle check` share. */
+export const bundleReadRow: HelpRow = {
+  group: "inspect",
+  usage: "bundle inspect|check <file>",
+  summary: "read a content bundle's inventory, or check all of it",
+};
+
+const fileArgument = Argument.String("file").pipe(
+  Argument.withDescription("A content bundle, the .tar.gz file bundle export writes"),
+);
+
+/** `tack bundle export`: preview a profile's content bundle, and write it with `--apply`. */
+export const bundleExport = defineCommand({
+  tag: "bundle-export",
+  owner: "core",
+  group: bundleGroup,
+  grammar: {
+    reference: Argument.String("profile").pipe(
+      Argument.withDescription("SOURCE:PROFILE, as tack profile lists it"),
+    ),
+    output: Argument.String("output"),
+    ...previewApply,
+  },
+  operands: { profile: "free", output: "paths" },
+  writes: "files",
+  payloads: { plan: BundleExportPlanSchema, applied: BundleExportedSchema },
+  help: {
+    row: copyRow,
+    description:
+      "Preview exact direct/required content, support, prerequisites and sensitive-path findings. --apply writes a new tar.gz artifact. No code, hook or installer runs.",
+    examples: [{ command: "tack bundle export tools:ci /artifacts/ci.tar.gz" }],
+  },
+});
+
+/** `tack bundle inspect`: read a content bundle offline. */
+export const bundleInspect = defineCommand({
+  tag: "bundle-inspect",
+  owner: "core",
+  group: bundleGroup,
+  grammar: { file: fileArgument },
+  operands: { file: "paths" },
+  writes: "nothing",
+  payloads: { result: BundleInspectionPayloadSchema },
+  help: {
+    row: bundleReadRow,
+    description:
+      "Read a content bundle's manifest, files, inventory and setup requirements offline. Run tack bundle check FILE for complete validation. No state, original source, fetch or execution.",
+    examples: [{ command: "tack bundle inspect /artifacts/ci.tar.gz" }],
+  },
+});
+
+/** `tack bundle apply`: preview a verified bundle's content at one dedicated target. */
+export const bundleApply = defineCommand({
+  tag: "bundle-apply",
+  owner: "core",
+  group: bundleGroup,
+  grammar: { file: fileArgument, ...explicitTargetFlags },
+  decode: ({ projectName, user, targetHome, ...request }) =>
+    namespaceFrom({ projectName, user }, true).pipe(
+      Effect.map((namespace) => ({
+        ...request,
+        ...(targetHome === undefined ? {} : { targetHome }),
+        namespace,
+      })),
+    ),
+  operands: { file: "paths" },
+  writes: "files",
+  userTarget: "selected",
+  payloads: { plan: BundleApplyPlanSchema, applied: ProfileDeliveryApplicationSchema },
+  help: {
+    row: applyRow,
+    description:
+      "Preview verified content at one complete dedicated target. --apply retains payloads, registers fresh bundle-provided sources and applies fixed inventory; originals remain independent. --force replaces existing intent only.",
+    examples: [
+      { command: "tack bundle apply /artifacts/ci.tar.gz --project ci --target-root /work/repo" },
+    ],
+  },
+});

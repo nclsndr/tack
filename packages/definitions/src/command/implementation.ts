@@ -127,8 +127,11 @@ export type CommandImplementation<S extends AnySpec, H extends Host> = {
   readonly view?: Bivariant<CommandView<S, H>>;
   /** Set when the run owns interruption until its own output settles, as `script run` does. */
   readonly ownsInterruption?: true;
-  /** Set when the run never reads Tack state, as `check` does. */
-  readonly stateless?: true;
+  /**
+   * Set when the run never reads Tack state, as `bundle check` does, or to the test of the requests
+   * that never read it, such as a check whose every target is a path.
+   */
+  readonly stateless?: true | Bivariant<(input: InputOf<S>) => boolean>;
 };
 
 /** One command: its spec and its implementation. */

@@ -1,5 +1,10 @@
 import { Option } from "effect";
-import { type ExtensionView, type types, TypesPlanSchema, type ViewKit } from "@tackup/definitions";
+import {
+  type ExtensionView,
+  type scriptTypes,
+  TypesPlanSchema,
+  type ViewKit,
+} from "@tackup/definitions";
 
 /** The `types` view, over the core's view kit. */
 export const typesViews = (kit: ViewKit) => {
@@ -20,8 +25,8 @@ export const typesViews = (kit: ViewKit) => {
     keep: "kept as is",
   };
 
-  /** The editor types `tack types` would write, or wrote, into one source folder. */
-  const typesView: ExtensionView<typeof types> = (envelope, payloads, style) => {
+  /** The editor types `tack script types` would write, or wrote, into one source folder. */
+  const typesView: ExtensionView<typeof scriptTypes> = (envelope, payloads, style) => {
     const applied = envelope.applied !== null;
     const plan = Option.getOrUndefined(applied ? payloads.applied : payloads.plan);
     if (plan === undefined) return withoutPayload(envelope, style);
@@ -40,7 +45,8 @@ export const typesViews = (kit: ViewKit) => {
           ),
         ],
       ],
-      hints: applied || writes === false ? [] : [commandLine("types", plan.directory, "--apply")],
+      hints:
+        applied || writes === false ? [] : [commandLine("script-types", plan.directory, "--apply")],
     });
   };
   return { typesView };

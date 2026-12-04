@@ -95,11 +95,22 @@ export const styleOf = (options: ViewOptions = {}): Style =>
 const contractWidths = [40, 80, 120] as const;
 
 /**
+ * Whether a line runs past the width only by one path at its end, which starts inside the width: a
+ * path never wraps, so a row such as `✓ tools  /sources/team-tools` keeps its label beside it.
+ */
+const endsInPath = (line: string, width: number) => {
+  const trimmed = line.trimEnd();
+  const space = trimmed.lastIndexOf(" ");
+  const tail = trimmed.slice(space + 1);
+  return tail.includes("/") && displayWidth(trimmed.slice(0, space + 1)) < width;
+};
+
+/**
  * Checks what every view keeps for any envelope: at each of {@link contractWidths} the lines above
- * `Next` fit, unless a line is one word that cannot break, so a hinted command stays whole; the
- * colourless text carries no ANSI escape; and the coloured text is painted and differs from it
- * only by escapes. A painted empty cell can leave trailing spaces on a coloured line, so those are
- * not compared.
+ * `Next` fit, unless a line is one word that cannot break, so a hinted command stays whole, or it
+ * ends in one path; the colourless text carries no ANSI escape; and the coloured text is painted
+ * and differs from it only by escapes. A painted empty cell can leave trailing spaces on a coloured
+ * line, so those are not compared.
  */
 export const expectViewContract = (envelope: PublicEnvelope, options: ViewOptions = {}) => {
   const views = options.views ?? allViews;
@@ -116,7 +127,10 @@ export const expectViewContract = (envelope: PublicEnvelope, options: ViewOption
       label,
     ).toEqual(lines(plain));
     const overflowing = lines(plain.split("\nNext\n")[0] ?? "").filter(
-      (line) => displayWidth(line) > width && line.trim().includes(" "),
+      (line) =>
+        displayWidth(line) > width &&
+        line.trim().includes(" ") &&
+        endsInPath(line, width) === false,
     );
     expect(overflowing, `${label}\n${plain}`).toEqual([]);
   }

@@ -26,7 +26,7 @@ const terminal = { homeDirectory: "/Users/ada", views } as const;
 const runViews = {
   "script-run": views["script-run"],
   "script-show": views["script-show"],
-  types: views.types,
+  "script-types": views["script-types"],
   "script-history-list": views["script-history-list"],
   "script-history-show": views["script-history-show"],
 };

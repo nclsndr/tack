@@ -2,8 +2,15 @@ import { Option } from "effect";
 import { diagnosticLines, headerLines, hintLines, sections } from "./view.ts";
 import type { HumanView } from "./human-view.ts";
 
-/** Shows one combined file:line authoring report, using the same findings that determine exit status. */
-export const renderCheck: HumanView<"check"> = (envelope, { result }, style) => {
+/**
+ * Shows one combined file:line authoring report, using the same findings that determine exit
+ * status, for `source check`, `profile check` and `bundle check` alike.
+ */
+export const renderCheck: HumanView<"source-check" | "profile-check" | "bundle-check"> = (
+  envelope,
+  { result },
+  style,
+) => {
   if (Option.isNone(result) === true) return undefined;
   const report = result.value;
   return sections(
@@ -23,8 +30,8 @@ export const renderCheck: HumanView<"check"> = (envelope, { result }, style) => 
     // A clean report has nothing left to repeat for.
     report.findings.length === 0
       ? []
-      : ["Write files, run tack check with the relevant paths, and repeat until clean."],
-    // Such as the pages an off extension would check.
+      : [`Fix the files, run tack ${envelope.command} again, and repeat until clean.`],
+    // Such as the pages an off extension would check, or a word checked as a folder.
     diagnosticLines(envelope.diagnostics, style),
     hintLines(envelope.next, style),
   );

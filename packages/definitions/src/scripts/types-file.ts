@@ -1,6 +1,6 @@
 import { Schema } from "effect";
 
-/** What `tack types` does, or did, to one file. */
+/** What `tack script types` does, or did, to one file. */
 const TypesFileActionSchema = Schema.Literals(["create", "update", "unchanged", "keep"]);
 export type TypesFileAction = typeof TypesFileActionSchema.Type;
 

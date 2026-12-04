@@ -1,6 +1,6 @@
 /**
  * Components authors use in MDX beside the figures: a callout, tabs, a defined term and a question
- * to the reader. Each keeps its whole text in readable copy and search, and `tack check` checks
+ * to the reader. Each keeps its whole text in readable copy and search, and `tack source check` checks
  * its props.
  */
 import { Tabs as BaseTabs } from "@base-ui/react/tabs";

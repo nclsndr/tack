@@ -129,6 +129,12 @@ export * from "./scripts/run.ts";
 export * from "./scripts/types-file.ts";
 
 export type { SourceResource } from "./sources/resource.ts";
+export {
+  everyTargetIsPath,
+  isPathSpelling,
+  parseSourceTarget,
+  type SourceTarget,
+} from "./sources/target.ts";
 
 export {
   IdentifierSchema,

@@ -2,6 +2,7 @@ import {
   type AnyCommandSpec,
   commandPathOf,
   extensionIds,
+  isPathSpelling,
   type Owner,
   type ValueSource,
 } from "@tackup/definitions";
@@ -30,7 +31,7 @@ export type CompletionCandidate = {
 const flagSources: Readonly<Record<string, ValueSource>> = {
   "--state-dir": "directories",
   "--project": "projects",
-  "--source": "sources",
+  "--source": "source-targets",
   "--cwd": "directories",
   "--repository-cwd": "directories",
   "--root": "directories",
@@ -167,7 +168,7 @@ const stateDirectoryOf = (words: ReadonlyArray<string>) => {
 
 /** The values one source offers in the state the line names. */
 const stateValues = Effect.fnUntraced(function* (
-  source: "projects" | "sources" | "registrations" | "selectable" | "owned",
+  source: "projects" | "sources" | "source-targets" | "registrations" | "selectable" | "owned",
   owner: Owner | undefined,
   words: ReadonlyArray<string>,
 ) {
@@ -177,7 +178,7 @@ const stateValues = Effect.fnUntraced(function* (
   if (source === "projects") return snapshot.state.data.projects.map((project) => project.name);
   if (source === "registrations") return snapshot.state.data.sources.map((entry) => entry.id);
   const catalog = yield* snapshot.catalog;
-  if (source === "sources")
+  if (source === "sources" || source === "source-targets")
     return (catalog.sources ?? []).map((inspection) =>
       sourceQualifier(catalog, inspection.registration.id),
     );
@@ -269,7 +270,9 @@ export const completeTack = Effect.fnUntraced(function* (
           ? extensionIds
           : source === "guides"
             ? guideTopics
-            : source === "directories" || source === "paths"
+            : source === "directories" ||
+                source === "paths" ||
+                (source === "source-targets" && isPathSpelling(partial))
               ? yield* completePath(partial, source === "paths").pipe(
                   Effect.orElseSucceed(() => []),
                 )

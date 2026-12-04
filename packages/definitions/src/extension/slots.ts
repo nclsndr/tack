@@ -68,7 +68,7 @@ export type MountRequests = {
 /** One folder a project mounts from a source, as its path from the project root. */
 export type SourceMount = SourceResource & { readonly path: string };
 
-/** One finding a page rule of `tack check` reports, at a line of the page. */
+/** One finding a page rule of `tack source check` reports, at a line of the page. */
 export type SlotFinding = {
   readonly code: string;
   readonly severity: "error" | "warning";
@@ -81,7 +81,7 @@ export type SlotFinding = {
 };
 
 /**
- * A rule `tack check` runs on each Markdown page it finds, as an extension contributes it. It
+ * A rule `tack source check` runs on each Markdown page it finds, as an extension contributes it. It
  * returns observations without executing authored content.
  */
 export type PageRule<R = never> = {
@@ -171,7 +171,7 @@ export type ExtensionSlots<Id extends ExtensionId = ExtensionId, R = never> = {
   sourceMounts?(this: void, project: SlotProject<Id>): ReadonlyArray<SourceMount>;
   /** Status: the fields the extension adds to one project of the report. */
   statusProject?(this: void, project: SlotProject<Id>): { readonly docsDestination?: string };
-  /** `tack check`: the rules the extension runs on each Markdown page the check finds. */
+  /** `tack source check`: the rules the extension runs on each Markdown page the check finds. */
   readonly checkRules?: ReadonlyArray<PageRule<R>>;
   /** Explorer: the rows of the extension's kinds. */
   readonly explorer?: ExplorerSlot<Id, R>;

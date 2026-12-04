@@ -1,15 +1,20 @@
+import { everyTargetIsPath } from "@tackup/definitions";
 import { Effect } from "effect";
+import type { CheckReport } from "../../domain/check/check-schema.ts";
 import { resourceKinds } from "../../domain/resources/kinds.ts";
-import { checkPaths } from "../../features/check/check-paths.ts";
+import { runChecks } from "../../features/check/check-paths.ts";
+import { type CheckFallback, resolveCheckTargets } from "../../features/check/check-targets.ts";
+import { bundleCheckInput } from "../../features/check/path-discovery.ts";
 import { filledSlots } from "../../features/slots/extension-slots.ts";
+import type { StateOptions } from "../../services/state-store.ts";
+import { bundleCheck, profileCheck, sourceCheck } from "../commands/check.ts";
 import { EnabledExtensions } from "../commands/enabled-extensions.ts";
 import { toJson } from "../envelope/outcomes.ts";
-import { check } from "../commands/check.ts";
 import { renderCheck } from "../human/check.ts";
 import { implement } from "./route.ts";
 
 /**
- * Says that the extension owning Markdown pages is off, so `tack check` found pages and ran none of
+ * Says that the extension owning Markdown pages is off, so the check found pages and ran none of
  * its rules on them, and how to turn it on.
  */
 const pageRulesOff = (extension: string, pages: ReadonlyArray<string>) => ({
@@ -20,30 +25,77 @@ const pageRulesOff = (extension: string, pages: ReadonlyArray<string>) => ({
     paths: [...pages],
     next: ["tack", "extension", "enable", extension],
   },
-  message: `tack check found ${pages.length === 1 ? "a docs page" : `${pages.length} docs pages`}, which the ${extension} extension checks, and it is off on this machine. Run tack extension enable ${extension} to check their figures, icons and components.`,
+  message: `The check found ${pages.length === 1 ? "a docs page" : `${pages.length} docs pages`}, which the ${extension} extension checks, and it is off on this machine. Run tack extension enable ${extension} to check their figures, icons and components.`,
   severity: "info" as const,
 });
 
-/** `tack check`: no HOME or state is resolved for file validation; enabled extensions add rules. */
-export const checkCommand = implement(check, {
-  stateless: true,
-  view: renderCheck,
-  run: (invocation) =>
-    Effect.gen(function* () {
-      const enabled = [...(yield* EnabledExtensions)];
-      const rules = yield* filledSlots(enabled, "checkRules");
-      const report = yield* checkPaths(invocation.paths, {
-        documentationDetectors: rules.flatMap(({ fill }) => fill),
-      });
-      const pageOwner = resourceKinds.docs.owner;
-      const pages = report.checks.filter((item) => item.kind === "docs").map((item) => item.path);
-      return {
-        classification: report.summary.errors > 0 ? ("domain" as const) : ("success" as const),
-        diagnostics:
-          enabled.includes(pageOwner) || pages.length === 0 ? [] : [pageRulesOff(pageOwner, pages)],
-        // The commands each finding's remedy names, such as source add for a folder of skills.
-        next: report.findings.flatMap((finding) => finding.next ?? []),
-        result: toJson(report),
-      };
-    }),
+/** Says that a one-word target named no registration, so the check read the folder of that name. */
+const checkedFolder = ({ target, folder }: CheckFallback) => ({
+  code: "check-target-folder",
+  details: { target, folder },
+  message: `No registered source has the label ${target}, so the check read the folder ${folder}.`,
+  severity: "info" as const,
 });
+
+/** The outcome of one check report: errors exit 1, and each finding's remedy names its next. */
+const reportOutcome = (
+  report: CheckReport,
+  diagnostics: ReadonlyArray<ReturnType<typeof pageRulesOff | typeof checkedFolder>>,
+) => ({
+  classification: report.summary.errors > 0 ? ("domain" as const) : ("success" as const),
+  diagnostics: [...diagnostics],
+  // The commands each finding's remedy names, such as source add for a folder of skills.
+  next: report.findings.flatMap((finding) => finding.next ?? []),
+  result: toJson(report),
+});
+
+/** Checks the targets of `source check` or `profile check`, with the rules of the extensions on. */
+const checkTargets = (
+  verb: "source" | "profile",
+  targets: ReadonlyArray<string>,
+  stateOptions: StateOptions,
+) =>
+  Effect.gen(function* () {
+    const enabled = [...(yield* EnabledExtensions)];
+    const rules = yield* filledSlots(enabled, "checkRules");
+    const resolved = yield* resolveCheckTargets(verb, targets, stateOptions);
+    const report = yield* runChecks(resolved.inputs, {
+      documentationDetectors: rules.flatMap(({ fill }) => fill),
+      registrations: resolved.registrations,
+    });
+    const pageOwner = resourceKinds.docs.owner;
+    const pages = report.checks.filter((item) => item.kind === "docs").map((item) => item.path);
+    return reportOutcome(report, [
+      ...resolved.fallbacks.map(checkedFolder),
+      ...(enabled.includes(pageOwner) || pages.length === 0
+        ? []
+        : [pageRulesOff(pageOwner, pages)]),
+    ]);
+  });
+
+/** A check whose every target is a path reads no state; one by label or ID reads it, read-only. */
+const pathsOnly = ({ targets }: { readonly targets: ReadonlyArray<string> }) =>
+  everyTargetIsPath(targets);
+
+/** The check verbs of the source, profile and bundle groups. */
+export const checkCommands = [
+  implement(sourceCheck, {
+    stateless: pathsOnly,
+    view: renderCheck,
+    run: ({ targets }, { stateOptions }) => checkTargets("source", targets, stateOptions),
+  }),
+  implement(profileCheck, {
+    stateless: pathsOnly,
+    view: renderCheck,
+    run: ({ targets }, { stateOptions }) => checkTargets("profile", targets, stateOptions),
+  }),
+  implement(bundleCheck, {
+    stateless: true,
+    view: renderCheck,
+    run: ({ file }) =>
+      bundleCheckInput(file).pipe(
+        Effect.flatMap((input) => runChecks([input])),
+        Effect.map((report) => reportOutcome(report, [])),
+      ),
+  }),
+] as const;

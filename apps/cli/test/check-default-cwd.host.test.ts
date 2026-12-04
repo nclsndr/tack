@@ -11,7 +11,7 @@ afterAll(async () => {
   if (scratch !== undefined) await rm(scratch, { recursive: true, force: true });
 });
 
-it("checks the current folder when tack check names no path, exactly as tack check .", async () => {
+it("checks the source of the current folder when source check names no target, exactly as source check .", async () => {
   const root = await realpath(await mkdtemp(join(tmpdir(), "tack-check-default-cwd-")));
   scratch = root;
   const home = join(root, "home");
@@ -32,13 +32,10 @@ it("checks the current folder when tack check names no path, exactly as tack che
   const run = (cwd: string, args: ReadonlyArray<string>) =>
     Effect.runPromise(runTackInProcess(args, { cwd, home }));
 
-  // A folder without a tack.yaml is checked as a docs folder, as `tack check .` checks it.
-  for (const [cwd, kind] of [
-    [source, "source"],
-    [plain, "docs"],
-  ] as const) {
-    const bareJson = await run(cwd, ["--json", "check"]);
-    const dotJson = await run(cwd, ["--json", "check", "."]);
+  // A folder inside a source checks that source, as its tack.yaml lies above it.
+  for (const cwd of [source, join(source, "skills")]) {
+    const bareJson = await run(cwd, ["--json", "source", "check"]);
+    const dotJson = await run(cwd, ["--json", "source", "check", "."]);
     expect(JSON.stringify(decodeEnvelope(bareJson.stdout).diagnostics)).not.toContain(
       "missing-argument",
     );
@@ -46,13 +43,20 @@ it("checks the current folder when tack check names no path, exactly as tack che
     expect(bareJson.exitCode).toBe(0);
     expect(decodeEnvelope(bareJson.stdout).result).toMatchObject({
       kind: "check-report",
-      checks: [{ kind, path: cwd }],
+      checks: [{ kind: "source", path: source }],
       summary: { errors: 0 },
     });
-    const bare = await run(cwd, ["check"]);
-    const dot = await run(cwd, ["check", "."]);
+    const bare = await run(cwd, ["source", "check"]);
+    const dot = await run(cwd, ["source", "check", "."]);
     expect(bare).toEqual(dot);
     expect(bare.exitCode).toBe(0);
-    expect(bare.stdout).toContain(`${kind} ${cwd}`);
+    expect(bare.stdout).toContain(`source ${source}`);
   }
+
+  // A folder in no source is no source to check.
+  const outside = await run(plain, ["--json", "source", "check"]);
+  expect(outside.exitCode).toBe(1);
+  expect(decodeEnvelope(outside.stdout).result).toMatchObject({
+    findings: [{ code: "check-not-a-source", severity: "error", file: plain }],
+  });
 });

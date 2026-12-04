@@ -20,14 +20,12 @@ import { listProfiles } from "../../features/profiles/profile-list.ts";
 import { profileListView } from "../human/inspection-lists.ts";
 import {
   profileApply,
-  profileApplyBundle,
   profileDisable,
   profileEnable,
-  profileExport,
-  profileInspectBundle,
   profileList,
   profileSave,
 } from "../commands/profiles.ts";
+import { bundleApply, bundleExport, bundleInspect } from "../commands/bundles.ts";
 import { renderBundleExport, renderBundleInspection } from "../human/profile-bundle.ts";
 import { renderProfileSave } from "../human/profile-copy.ts";
 import { profileLayerView } from "../human/profile-layer.ts";
@@ -143,7 +141,7 @@ export const profileCommands = [
         };
       }),
   }),
-  implement(profileExport, {
+  implement(bundleExport, {
     view: renderBundleExport,
     run: (invocation, { stateOptions: options }) =>
       runBundleExport(options, invocation).pipe(
@@ -157,7 +155,7 @@ export const profileCommands = [
         })),
       ),
   }),
-  implement(profileInspectBundle, {
+  implement(bundleInspect, {
     view: renderBundleInspection,
     stateless: true,
     run: (invocation, { outcome }) =>
@@ -165,7 +163,7 @@ export const profileCommands = [
         Effect.map(({ manifest }) => outcome.result({ file: invocation.file, manifest })),
       ),
   }),
-  implement(profileApplyBundle, {
+  implement(bundleApply, {
     view: renderProfileApply,
     run: (invocation, { stateOptions: options }) =>
       Effect.gen(function* () {

@@ -18,7 +18,7 @@ import { Source } from "../src/features/sources/source.ts";
 import { readState } from "../src/services/state-store.ts";
 import { mutateStateFixture } from "#test/support/state-fixture.ts";
 import { runProfileSaveSelection } from "../src/features/profiles/profile-copy.ts";
-import { checkPaths } from "../src/features/check/check-paths.ts";
+import { checkPaths } from "#test/support/check-paths.ts";
 import { runProfileApply } from "../src/features/profiles/profile-apply.ts";
 import { runSyncCommand } from "../src/features/reconciliation/sync-command.ts";
 import { runBundleExport, inspectBundle } from "../src/features/profiles/bundle-export.ts";
@@ -71,7 +71,7 @@ it.layer(LiveTestLayer)("release-owned profile members", (test) => {
         const result = yield* f.withBuiltins(
           runProfileSaveSelection(f.options, {
             input: { user: true, projectName: "ci" },
-            sourcePath: f.source,
+            source: f.source,
             name: "copied",
             edit: false,
             apply: true,
@@ -119,6 +119,7 @@ it.layer(LiveTestLayer)("release-owned profile members", (test) => {
                 "--state-dir",
                 f.options.stateDirectory,
                 "--json",
+                "profile",
                 "check",
                 f.path.join(f.source, "ci.yaml"),
               ],
@@ -245,7 +246,7 @@ it.layer(LiveTestLayer)("release-owned profile members", (test) => {
         const saved = yield* f.withBuiltins(
           runProfileSaveSelection(f.options, {
             input: { user: true, projectName: "ci" },
-            sourcePath: f.source,
+            source: f.source,
             name: "ambient",
             edit: false,
             apply: true,

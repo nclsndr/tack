@@ -2,7 +2,7 @@ import { skillText, tackMetadata, writeUnder } from "#test/support/source-tree.t
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
-import { checkPaths } from "./check-paths.ts";
+import { checkPaths } from "#test/support/check-paths.ts";
 import { dependencyLine, locateFinding } from "./finding-location.ts";
 import { documentationFiles } from "./path-discovery.ts";
 
@@ -208,7 +208,7 @@ it.layer(LiveTestLayer)("check findings", (test) => {
       code: "dependency-quarantined",
       severity: "error",
       message: "skill release needs skill git, which is quarantined in kit.",
-      remedy: "Run tack check on the folder of kit to see why, then fix it.",
+      remedy: "Run tack source check kit to see why, then fix it.",
     },
     {
       reason: "a resource only an undeclared source provides",
@@ -267,8 +267,9 @@ it.layer(LiveTestLayer)("check findings", (test) => {
       code: "dependency-source-unchecked",
       severity: "warning",
       message:
-        "skill release needs skill base:git, from base, which is not among the checked paths.",
-      remedy: "Pass the folder of base to the same tack check to verify the dependency.",
+        "skill release needs skill base:git, from base, which is not among the checked sources.",
+      remedy:
+        "Add the folder of base as another target of the same source check, or register it and check this source by its label, to verify the dependency.",
     },
     {
       reason: "a resource no checked source provides, while declared sources are not checked",
@@ -280,8 +281,9 @@ it.layer(LiveTestLayer)("check findings", (test) => {
       code: "dependency-source-unchecked",
       severity: "warning",
       message:
-        "skill release needs skill git, which neither kit nor a checked source it declares provides, while kit also declares base and extra, not among the checked paths.",
-      remedy: "Pass the folder of base and extra to the same tack check to verify the dependency.",
+        "skill release needs skill git, which neither kit nor a checked source it declares provides, while kit also declares base and extra, not among the checked sources.",
+      remedy:
+        "Add the folder of base and extra as another target of the same source check, or register it and check this source by its label, to verify the dependency.",
     },
     {
       reason:
@@ -296,8 +298,9 @@ it.layer(LiveTestLayer)("check findings", (test) => {
       code: "dependency-source-unchecked",
       severity: "warning",
       message:
-        "skill release needs skill git, which neither kit nor a checked source it declares provides, while kit also declares base, not among the checked paths.",
-      remedy: "Pass the folder of base to the same tack check to verify the dependency.",
+        "skill release needs skill git, which neither kit nor a checked source it declares provides, while kit also declares base, not among the checked sources.",
+      remedy:
+        "Add the folder of base as another target of the same source check, or register it and check this source by its label, to verify the dependency.",
     },
     {
       reason: "a declared source Tack cannot read",
@@ -311,7 +314,8 @@ it.layer(LiveTestLayer)("check findings", (test) => {
       severity: "warning",
       message:
         "skill release needs skill base:git, from base, which may be a source Tack cannot read.",
-      remedy: "Fix the findings of BASE, or pass the folder of base to the same tack check.",
+      remedy:
+        "Fix the findings of BASE, or add the folder of base as another target of the same source check.",
     },
     {
       reason: "a resource no checked source provides, while a declared source may be unreadable",
@@ -325,7 +329,8 @@ it.layer(LiveTestLayer)("check findings", (test) => {
       severity: "warning",
       message:
         "skill release needs skill git, which neither kit nor a checked source it declares provides, while base may be a source Tack cannot read.",
-      remedy: "Fix the findings of BASE, or pass the folder of base to the same tack check.",
+      remedy:
+        "Fix the findings of BASE, or add the folder of base as another target of the same source check.",
     },
     {
       reason: "a missing resource, from a source whose reserved name gives it no label",

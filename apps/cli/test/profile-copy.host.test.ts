@@ -1,7 +1,7 @@
 import { skillText } from "#test/support/source-tree.ts";
 import { fakeGit } from "#test/support/fake-git.ts";
 import { stageChange } from "../src/cli/explorer/edit.ts";
-import { checkPaths } from "../src/features/check/check-paths.ts";
+import { checkPaths } from "#test/support/check-paths.ts";
 import { Git } from "../src/services/git.ts";
 import { registerSource } from "../src/features/sources/source.ts";
 import { makeExplorerDestinations } from "../src/cli/explorer/profile-editor.ts";
@@ -59,7 +59,7 @@ it.layer(LiveTestLayer)("independent profile copies", (test) => {
         }));
         const request = {
           input: { user: true },
-          sourcePath: source,
+          source: source,
           name: "portable",
           edit: false,
           apply: true,
@@ -386,7 +386,7 @@ it.layer(LiveTestLayer)("independent profile copies", (test) => {
         const savedState = yield* readState(options);
         const saved = yield* runProfileSaveSelection(options, {
           input: { user: true, projectName: "ci" },
-          sourcePath: project + "/../source",
+          source: project + "/../source",
           name: "copied",
           edit: false,
           apply: true,
@@ -402,7 +402,7 @@ it.layer(LiveTestLayer)("independent profile copies", (test) => {
         const { options, source, write, fs, path } = yield* profileFixture;
         const request = {
           input: { user: false, projectName: "ci" },
-          sourcePath: source,
+          source: source,
           name: "copied",
           edit: false,
           apply: false,
@@ -576,7 +576,7 @@ it.layer(LiveTestLayer)("independent profile copies", (test) => {
           },
         }));
         const request = {
-          sourcePath: f.source,
+          source: f.source,
           input: { user: true },
           name: "baseline",
           edit: false,

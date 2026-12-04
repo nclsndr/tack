@@ -231,12 +231,15 @@ export const runCli = Effect.fnUntraced(function* () {
                     : assembled([yield* loadExtension(owner)]);
                 output = { ...output, views };
                 const route: Route<Invocation> = routeFor(routes, tag);
+                // A check whose every target is a path is stateless, while one by label reads state.
+                const readsState =
+                  route.stateless !== true && route.statelessFor?.(invocation) !== true;
                 const stateOptions: Effect.Effect<
                   StateOptions,
                   HostConfigurationError,
                   FileSystem.FileSystem | Path.Path
                 > =
-                  route.stateless === true
+                  route.stateless === true || readsState === false
                     ? Effect.succeed({})
                     : resolveStateOptions(
                         route.needsHome(invocation),
@@ -245,7 +248,7 @@ export const runCli = Effect.fnUntraced(function* () {
                       );
                 const operation = stateOptions.pipe(
                   Effect.tap((options) => {
-                    if (route.stateless !== true) output = { ...output, stateOptions: options };
+                    if (readsState === true) output = { ...output, stateOptions: options };
                     return Effect.void;
                   }),
                   Effect.flatMap((options) =>

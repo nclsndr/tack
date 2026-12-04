@@ -6,7 +6,7 @@ import { exitCodeForEnvelope } from "../src/cli/envelope/public-outcome.ts";
 import { runHost } from "#test/support/host-runner.ts";
 import { decodeEnvelope } from "#test/support/envelope.ts";
 
-it.layer(LiveTestLayer)("profile files through check CLI", (test) => {
+it.layer(LiveTestLayer)("profile files through profile check", (test) => {
   test.effect(
     "prints file locations, error exit status and the same in-process inventory without any state write",
     () =>
@@ -31,7 +31,7 @@ it.layer(LiveTestLayer)("profile files through check CLI", (test) => {
             args: ["--state-dir", state, ...args],
             git: fakeGit(root, []),
           }).pipe(Effect.map((result) => result.stdout));
-        const command = ["check", path.join(root, "ci.yaml")];
+        const command = ["profile", "check", path.join(root, "ci.yaml")];
         const text = yield* run(command);
         expect(text).toContain("Structure: valid · Source linkage: complete");
         expect(text).toContain("Direct members (1)");

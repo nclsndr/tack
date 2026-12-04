@@ -319,7 +319,7 @@ it.effect("types only the stable commands' payloads and leaves every other comma
     // Every other command still prints JSON, but no schema or stability promise comes with it.
     for (const command of ["catalog", "explore"])
       expect(slotsOf(command)).toEqual([{ mode: "default", slots: { result: "json" } }]);
-    expect(slotsOf("types")).toEqual([
+    expect(slotsOf("script types")).toEqual([
       { mode: "default", slots: { plan: "json" } },
       { mode: "apply", slots: { plan: "json", applied: "json" } },
     ]);
@@ -376,8 +376,9 @@ it.effect("scopes payloads to command paths and keeps published schemas within s
     // lists the links it made, and a review carries its batch. Profile layers add one change payload, the layers behind a
     // collision in each sync payload, and the layers of a namespace in status, its removals and its
     // picks. A pick reports one change per reference it takes (+565 bytes), and init lists the
-    // agents it found and left off (+466 bytes): 193,449 bytes, under a budget with ~0.3% headroom.
-    expect(Buffer.byteLength(JSON.stringify(full))).toBeLessThan(194_000);
+    // agents it found and left off (+466 bytes). Each command group checks with its own verb, so
+    // three commands list the check report: BUDGET_NOTE.
+    expect(Buffer.byteLength(JSON.stringify(full))).toBeLessThan(BUDGET);
     expect(Buffer.byteLength(JSON.stringify(status))).toBeLessThan(41_000);
   }),
 );
