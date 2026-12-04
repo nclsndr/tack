@@ -24,13 +24,6 @@ async function click(element: Element): Promise<void> {
   });
 }
 
-async function change(element: HTMLSelectElement, value: string): Promise<void> {
-  await act(async () => {
-    element.value = value;
-    element.dispatchEvent(new Event("change", { bubbles: true }));
-  });
-}
-
 async function restore(url: string): Promise<void> {
   await act(async () => {
     window.history.replaceState(window.history.state, "", url);
@@ -71,7 +64,7 @@ describe("reproducible visual interactions", () => {
     );
   });
 
-  it("copies chart scenario and parameter effects from the displayed values", async () => {
+  it("copies the authored values and keeps only the selection in the view state", async () => {
     await ui.render(
       createElement(Chart, {
         id: "cost",
@@ -80,25 +73,11 @@ describe("reproducible visual interactions", () => {
           { label: "Shared setup", value: 40 },
         ],
         unit: "lines",
-        scenarios: [
-          { id: "base", label: "Baseline", multiplier: 1 },
-          { id: "double", label: "Double", multiplier: 2 },
-        ],
       }),
     );
-    const scenario = ui.container.querySelector<HTMLSelectElement>("select");
-    const scale = ui.container.querySelectorAll<HTMLSelectElement>("select")[1];
     const bar = ui.container.querySelector('[aria-label="Page: 10 lines"]');
-    if (scenario === null || scale === undefined || bar === null)
-      throw new Error("Expected chart controls");
-    await change(scenario, "double");
-    expect(window.location.search).toContain("reader.cost.scenario=double");
-    expect(ui.container.querySelector("figure")?.getAttribute("data-reader-readable")).toContain(
-      "Page: 20 lines",
-    );
-    await change(scale, "sqrt");
-    expect(window.location.search).toContain("reader.cost.scale=sqrt");
-    expect(bar.querySelectorAll("rect")[1]?.getAttribute("width")).toBe("180");
+    if (bar === null) throw new Error("Expected a chart bar");
+    expect(bar.querySelectorAll("rect")[1]?.getAttribute("width")).toBe("90");
     await click(bar);
     expect(window.location.search).toContain("reader.cost.selected=Page");
     await click(bar);
@@ -129,18 +108,12 @@ describe("reproducible visual interactions", () => {
     await restore(
       "/guide?reader.cost.multiplier=1.5&reader.cost.scenario=double&reader.cost.scale=sqrt&reader.cost.selected=Page",
     );
-    expect(ui.container.querySelector("figure")?.getAttribute("data-reader-readable")).toContain(
-      "Page: 30 lines",
+    expect(ui.container.querySelector("figure")?.getAttribute("data-reader-readable")).toBe(
+      "Chart\nPage: 10 lines\nShared setup: 40 lines\nSelected: Page",
     );
     expect(ui.container.querySelector("figure")?.getAttribute("data-reader-state")).toBe(
-      '{"scenario":"double","multiplier":1.5,"scale":"sqrt","selected":"Page"}',
+      '{"selected":"Page"}',
     );
-    const input = ui.container.querySelector<HTMLInputElement>('input[type="range"]');
-    if (input === null) throw new Error("Expected multiplier control");
-    await act(async () => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, "2");
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-    });
-    expect(window.location.search).toContain("reader.cost.multiplier=2");
+    expect(bar.querySelectorAll("rect")[1]?.getAttribute("width")).toBe("90");
   });
 });

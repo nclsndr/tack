@@ -52,11 +52,6 @@ export function readerBoot(options: {
     complete: corpus.complete,
     revision: readerRevision(corpus, options.generation),
     token: options.token,
-    presets: {
-      navigation: "folders",
-      layouts: "reader",
-      components: "standard",
-    },
     archive: corpus.resources.flatMap(({ resource, config }) =>
       (config?.navigation.archive ?? []).map(
         (folder) => `${resourceIdentity(resource)}:${relative(resource.directoryPath, folder)}`,

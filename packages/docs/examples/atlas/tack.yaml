@@ -6,7 +6,6 @@ docs:
     path: docs
     reader:
       navigation:
-        preset: folders
         archive: [docs/archive]
       components:
         module: docs/reader-components.tsx

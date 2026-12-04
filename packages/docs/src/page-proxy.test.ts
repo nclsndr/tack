@@ -81,7 +81,6 @@ it("preloads a safe route before catching the source module evaluation failure i
         revision: "one",
         token: "test",
         metadata: { types: [], statuses: [], tags: [] },
-        presets: { navigation: "folders" },
         archive: [],
       };
       await ui.render(createElement(ReaderLayout, { boot, customization: {} }));

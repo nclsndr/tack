@@ -87,7 +87,6 @@ function readerSession(delay = 0, failures = new Set<number>()) {
     revision,
     token: "session",
     metadata: { types: [], statuses: [], tags: [] },
-    presets: { navigation: "folders", layouts: "reader", components: "standard" },
     archive: [],
   };
   return { boot, load, checks, signals, inFlight };

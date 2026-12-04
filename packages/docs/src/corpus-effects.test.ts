@@ -16,7 +16,7 @@ const folder = async () => {
   return path;
 };
 
-const input = (root: string, readerConfig?: string): ReaderProjectInput => ({
+const input = (root: string): ReaderProjectInput => ({
   project: { name: "docs", root },
   resources: [
     {
@@ -24,7 +24,6 @@ const input = (root: string, readerConfig?: string): ReaderProjectInput => ({
       name: "docs",
       sourcePath: root,
       directoryPath: root,
-      ...(readerConfig === undefined ? {} : { readerConfig: { kind: "file", path: readerConfig } }),
     },
   ],
   issues: [],

@@ -135,7 +135,7 @@ const review = (sourceRegistrationId: string) => ({
 const deliverBrain = Effect.fnUntraced(function* (tack: Tack) {
   for (const args of [
     ["pick", "include", "brain:review", "--project", "demo"],
-    ["docs", "--project", "demo", "attach", "brain:guide"],
+    ["docs", "attach", "brain:guide", "--project", "demo"],
     ["sync", "--project", "demo", "--apply"],
     ["pick", "include", "brain:review", "--user"],
     ["sync", "--user", "--apply"],

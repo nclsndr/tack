@@ -421,12 +421,7 @@ const chartProps = {
     meaning: "`{ label, value }` per bar, in order. `value` is a finite number; never invent one.",
   },
   unit: { required: false, meaning: "Shown after every value, such as `s` or `MB`." },
-  scenarios: {
-    required: false,
-    meaning:
-      "`{ id, label, multiplier }`: alternatives that scale every value, such as a slower network. The first shows first.",
-  },
-} as const satisfies Readonly<Record<"id" | "title" | "data" | "unit" | "scenarios", PropDoc>>;
+} as const satisfies Readonly<Record<"id" | "title" | "data" | "unit", PropDoc>>;
 
 const chartExample = `<Chart
   id="sync-time"
@@ -436,10 +431,6 @@ const chartExample = `<Chart
     { label: "10 skills", value: 0.4 },
     { label: "100 skills", value: 1.2 },
     { label: "1,000 skills", value: 9.8 },
-  ]}
-  scenarios={[
-    { id: "laptop", label: "Laptop SSD", multiplier: 1 },
-    { id: "network", label: "Network home folder", multiplier: 4 },
   ]}
 />`;
 
@@ -696,7 +687,7 @@ export const figureContracts: readonly Contract[] = [
     entries: [],
     draws: [
       "One horizontal bar per value, in order, with its label and value; pointing at a bar selects it.",
-      "A scenario switch, a multiplier and a linear or square-root scale, kept in the view state.",
+      "The authored values only: no control rescales them, so a reader never sees a number nobody measured.",
       "A few values of different units, or values a reader must look up, stay a Markdown table.",
     ],
     budget: ["Every value has a label and a finite number."],

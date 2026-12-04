@@ -688,7 +688,7 @@ describe("docs", () => {
         {
           ...resource,
           directoryPath: "/src/notes",
-          readerConfig: { kind: "file" as const, path: "/src/reader.yaml" },
+          readerConfig: { kind: "source" as const, path: "/src/tack.yaml" },
           sourcePath: "/src",
         },
       ],
@@ -700,7 +700,7 @@ describe("docs", () => {
     );
     const output = render(envelope);
     expect(output).toMatch(/destination\s+docs\/mounts/);
-    expect(flat(output)).toContain("reader config (file) /src/reader.yaml");
+    expect(flat(output)).toContain("reader config (source) /src/tack.yaml");
   });
 
   it("fits wide characters", () => {

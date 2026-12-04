@@ -76,7 +76,6 @@ const boot: ReaderBoot = {
   revision: "revision-one",
   token: "session",
   metadata: { types: [], statuses: [], tags: [] },
-  presets: { navigation: "folders", layouts: "reader", components: "standard" },
   archive: [],
 };
 

@@ -13,7 +13,6 @@ const names = Schema.Array(Schema.String);
 /** Settings that complete the defaults; every object is strict, and every problem is reported. */
 const decodePartialConfig = Schema.decodeUnknownResult(
   Schema.Struct({
-    version: Schema.optional(Schema.Literal(1)),
     content: Schema.optional(
       Schema.Array(
         Schema.Struct({
@@ -24,30 +23,15 @@ const decodePartialConfig = Schema.decodeUnknownResult(
       ),
     ),
     navigation: Schema.optional(
-      Schema.Struct({
-        preset: Schema.optional(Schema.Literal("folders")),
-        module: Schema.optional(Schema.String),
-        archive: Schema.optional(names),
-      }),
+      Schema.Struct({ module: Schema.optional(Schema.String), archive: Schema.optional(names) }),
     ),
-    layouts: Schema.optional(
-      Schema.Struct({
-        preset: Schema.optional(Schema.Literal("reader")),
-        module: Schema.optional(Schema.String),
-      }),
-    ),
-    components: Schema.optional(
-      Schema.Struct({
-        preset: Schema.optional(Schema.Literal("standard")),
-        module: Schema.optional(Schema.String),
-      }),
-    ),
+    layouts: Schema.optional(Schema.Struct({ module: Schema.optional(Schema.String) })),
+    components: Schema.optional(Schema.Struct({ module: Schema.optional(Schema.String) })),
     metadata: Schema.optional(
       Schema.Struct({
         preset: Schema.optional(Schema.Literal("working-docs")),
         types: Schema.optional(names),
         statuses: Schema.optional(names),
-        tags: Schema.optional(names),
       }),
     ),
   }),
@@ -112,9 +96,9 @@ async function readSettings(resource: ReaderResource, source: string) {
     );
   }
   const path = await sourcePath(source, reference.path);
-  const value = await readReaderYaml(path);
-  if (reference.kind === "file") return { value, path };
-  const entry = docsEntries(value, path).find((item) => item.name === resource.name);
+  const entry = docsEntries(await readReaderYaml(path), path).find(
+    (item) => item.name === resource.name,
+  );
   if (entry === undefined) {
     throw new ReaderConfigurationError(
       `${path}: docs resource ${resource.name} is no longer declared.`,
@@ -144,28 +128,22 @@ export async function loadResourceConfig(
     throw new ReaderConfigurationError(`${settings.path}: ${parsed.failure.message}`);
   }
   const custom = parsed.success;
-  const customize = <Preset extends string>(
-    entry: { preset?: Preset | undefined; module?: string | undefined } | undefined,
-    preset: Preset,
-  ) => (entry?.module === undefined ? { ...entry, preset: entry?.preset ?? preset } : entry);
   const config = await resolveReaderConfig(
     source,
     {
-      version: 1,
       content:
         custom.content?.map((entry) => ({
           ...entry,
           include: entry.include ?? defaults.content.flatMap((item) => item.include),
           exclude: entry.exclude ?? [],
         })) ?? defaults.content,
-      navigation: customize(custom.navigation, "folders"),
-      layouts: customize(custom.layouts, "reader"),
-      components: customize(custom.components, "standard"),
+      navigation: custom.navigation ?? {},
+      layouts: custom.layouts ?? {},
+      components: custom.components ?? {},
       metadata: {
         ...custom.metadata,
         types: custom.metadata?.types ?? defaults.metadata.types,
         statuses: custom.metadata?.statuses ?? defaults.metadata.statuses,
-        tags: custom.metadata?.tags ?? defaults.metadata.tags,
       },
     },
     settings.path,

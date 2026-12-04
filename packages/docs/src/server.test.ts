@@ -1,4 +1,4 @@
-import { parse, stringify } from "yaml";
+import { stringify } from "yaml";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { mkdtemp, mkdir, writeFile, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -8,14 +8,14 @@ import { Effect, Fiber } from "effect";
 import { startReader as startScopedReader } from "./server.ts";
 import { runReader as startProjectReader } from "./server.test-support.ts";
 import type { ReaderProjectInput } from "./types.ts";
-const configuration = {
-  version: 1,
-  content: [{ root: "pages", include: ["*.mdx"], exclude: [] }],
-  navigation: { preset: "folders" },
-  layouts: { preset: "reader" },
-  components: { preset: "standard" },
-  metadata: { preset: "working-docs" },
-};
+const configuration = { content: [{ root: "pages", include: ["*.mdx"], exclude: [] }] };
+/** Declares the fixture's docs entry in its source `tack.yaml`, with these reader settings. */
+function declare(root: string, reader: unknown) {
+  return writeFile(
+    join(root, "tack.yaml"),
+    stringify({ version: 1, docs: [{ name: "docs", path: ".", reader }] }),
+  );
+}
 const fixtures: string[] = [];
 afterEach(async () => {
   await Promise.all(fixtures.splice(0).map((path) => rm(path, { recursive: true, force: true })));
@@ -28,7 +28,7 @@ async function fixture() {
     join(root, "pages", "index.mdx"),
     "---\ntitle: Local reader\n---\n# Local reader\n\nSaved content.\n",
   );
-  await writeFile(join(root, "tack.reader.yaml"), stringify(configuration));
+  await declare(root, configuration);
   return root;
 }
 function readerInput(root: string): ReaderProjectInput {
@@ -41,7 +41,7 @@ function readerInput(root: string): ReaderProjectInput {
         name: "docs",
         sourcePath: root,
         directoryPath: root,
-        readerConfig: { kind: "file", path: "tack.reader.yaml" },
+        readerConfig: { kind: "source", path: "tack.yaml" },
       },
     ],
     issues: [],
@@ -273,11 +273,8 @@ describe("foreground reader server", () => {
 
   it("serves plain Markdown as Markdown while retaining authored literal text", async () => {
     const root = await fixture();
-    const configPath = join(root, "tack.reader.yaml");
-    const config = parse(await readFile(configPath, "utf8"));
-    config.content[0].include = ["*.md", "*.mdx"];
     await Promise.all([
-      writeFile(configPath, stringify(config)),
+      declare(root, { content: [{ root: "pages", include: ["*.md", "*.mdx"], exclude: [] }] }),
       writeFile(
         join(root, "pages", "literal.md"),
         '---\ndescription: Ordinary Markdown metadata\n---\n# Literal Markdown\n\nLiteral {name}, <placeholder>, and a < b.\n\n`{code}` and `<tag>` stay code.\n\n<div data-note="plain-html">Ordinary HTML</div>\n',
@@ -339,7 +336,7 @@ describe("foreground reader server", () => {
             name: "docs",
             sourcePath: alpha,
             directoryPath: alpha,
-            readerConfig: { kind: "file", path: "tack.reader.yaml" },
+            readerConfig: { kind: "source", path: "tack.yaml" },
           },
           {
             sourceRegistrationId: "beta-source",
@@ -347,7 +344,7 @@ describe("foreground reader server", () => {
             name: "docs",
             sourcePath: beta,
             directoryPath: beta,
-            readerConfig: { kind: "file", path: "tack.reader.yaml" },
+            readerConfig: { kind: "source", path: "tack.yaml" },
           },
         ],
         issues: [],
@@ -421,7 +418,7 @@ describe("foreground reader server", () => {
             name: "docs",
             sourcePath: root,
             directoryPath: root,
-            readerConfig: { kind: "file", path: "tack.reader.yaml" },
+            readerConfig: { kind: "source", path: "tack.yaml" },
           },
           {
             sourceRegistrationId: "missing-source",
@@ -494,13 +491,7 @@ describe("foreground reader server", () => {
       join(root, "custom.tsx"),
       'import Missing from "tack-reader-fixture-missing-library";\nexport const components = { Missing };\n',
     );
-    await writeFile(
-      join(root, "tack.reader.yaml"),
-      stringify({
-        ...configuration,
-        components: { preset: "standard", module: "custom.tsx" },
-      }),
-    );
+    await declare(root, { ...configuration, components: { module: "custom.tsx" } });
     const server = await startReader({
       worktree: root,
       port: 0,
@@ -522,13 +513,7 @@ describe("foreground reader server", () => {
         join(root, "custom.tsx"),
         'throw new Error("Source module initialization failed");\n',
       ),
-      writeFile(
-        join(root, "tack.reader.yaml"),
-        stringify({
-          ...configuration,
-          components: { preset: "standard", module: "custom.tsx" },
-        }),
-      ),
+      declare(root, { ...configuration, components: { module: "custom.tsx" } }),
     ]);
     const server = await startReader({
       worktree: root,
@@ -702,7 +687,7 @@ describe("foreground reader server", () => {
     const server = await startReader({ worktree: root, port: 0, open: false });
     try {
       expect((await (await fetch(server.url + "/__tack/corpus")).json()).error).toContain(
-        "tack.reader.yaml",
+        "tack.yaml",
       );
     } finally {
       await server.close();
@@ -779,10 +764,7 @@ describe("reader render changes", () => {
       module,
       'export const layouts={default:({children})=><div data-example="before">{children}</div>};',
     );
-    const configPath = join(root, "tack.reader.yaml");
-    const config = parse(await readFile(configPath, "utf8"));
-    config.layouts.module = "custom.tsx";
-    await writeFile(configPath, stringify(config));
+    await declare(root, { ...configuration, layouts: { module: "custom.tsx" } });
     const server = await startReader({
       worktree: root,
       port: 0,

@@ -135,7 +135,11 @@ describe("source-owned YAML reader configuration", () => {
     3,
     [],
     { typo: true },
-    { version: 99 },
+    { version: 1 },
+    { navigation: { preset: "folders" } },
+    { layouts: { preset: "reader" } },
+    { components: { preset: "standard" } },
+    { metadata: { tags: ["legacy"] } },
     { components: { module: "" } },
     { content: [{ root: "../outside" }] },
     { navigation: { archive: ["../outside"] } },
@@ -230,8 +234,8 @@ describe("source-owned YAML reader configuration", () => {
     expect((await loadProjectCorpus(input)).complete).toBe(false);
   });
 
-  it("keeps observed types and statuses valid when only tags are configured", async () => {
-    const { input, directoryPath } = await fixture({ metadata: { tags: ["legacy"] } });
+  it("keeps observed types and statuses valid when the settings declare no vocabulary", async () => {
+    const { input, directoryPath } = await fixture(selection);
     await writeFile(
       join(directoryPath, "guide.md"),
       "---\ntype: research\nstatus: exploring\ntags: [new-tag]\n---\n# Guide\n",
@@ -245,13 +249,10 @@ describe("source-owned YAML reader configuration", () => {
     });
   });
 
-  it("resolves inline modules and loads new tags despite an existing configured list", async () => {
-    const { input, sourcePath } = await fixture({
-      components: { module: "components.tsx" },
-      metadata: { tags: ["allowed"] },
-    });
+  it("resolves inline modules and loads every document tag", async () => {
+    const { input, sourcePath } = await fixture({ components: { module: "components.tsx" } });
     await writeFile(join(sourcePath, "components.tsx"), "export const components = {};\n");
-    await writeFile(join(sourcePath, "docs", "guide.md"), "---\ntags: [allowed]\n---\n# Guide\n");
+    await writeFile(join(sourcePath, "docs", "guide.md"), "---\ntags: [first]\n---\n# Guide\n");
     const corpus = await loadProjectCorpus(input);
     expect(corpus.complete).toBe(true);
     expect(corpus.resources[0]?.config?.components.module).toBe(join(sourcePath, "components.tsx"));

@@ -3,48 +3,52 @@ import { afterEach, describe, expect, it } from "vitest";
 import { mkdtemp, mkdir, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { loadReaderConfig, ReaderConfigurationError } from "./config.ts";
+import { readReaderYaml, ReaderConfigurationError, resolveReaderConfig } from "./config.ts";
 
 const temporary: string[] = [];
 const valid = {
-  version: 1,
   content: [{ root: "working", include: ["**/*.mdx"], exclude: ["fragments/**"] }],
-  navigation: { preset: "folders" },
-  layouts: { preset: "reader" },
-  components: { preset: "standard" },
-  metadata: { preset: "working-docs", tags: ["dogfood"] },
+  navigation: {},
+  layouts: {},
+  components: {},
+  metadata: { preset: "working-docs" },
 };
 
 async function fixture(value: unknown = valid) {
   const directory = await realpath(await mkdtemp(join(tmpdir(), "tack-reader-config-")));
   temporary.push(directory);
   await mkdir(join(directory, "working"));
-  await writeFile(join(directory, "tack.reader.yaml"), stringify(value));
+  await writeFile(join(directory, "reader.yaml"), stringify(value));
   return directory;
+}
+
+/** Reads a linked settings file and resolves it, as a docs entry's `reader` link does. */
+async function load(directory: string) {
+  const path = join(directory, "reader.yaml");
+  return resolveReaderConfig(directory, await readReaderYaml(path), path);
 }
 
 afterEach(async () => {
   await Promise.all(temporary.splice(0).map((path) => rm(path, { recursive: true, force: true })));
 });
 
-describe("explicit reader configuration", () => {
-  it("rejects a JSON file reference", async () => {
+describe("reader configuration", () => {
+  it("rejects a JSON file", async () => {
     const directory = await fixture();
     await writeFile(join(directory, "reader.json"), JSON.stringify(valid));
-    await expect(loadReaderConfig(directory, "reader.json")).rejects.toThrow(/\.yaml or \.yml/);
+    await expect(readReaderYaml(join(directory, "reader.json"))).rejects.toThrow(/\.yaml or \.yml/);
   });
-  it("requires the explicitly selected standalone YAML file", async () => {
+  it("requires the linked YAML file", async () => {
     const directory = await fixture();
-    await rm(join(directory, "tack.reader.yaml"));
-    await expect(loadReaderConfig(directory)).rejects.toThrow(/tack.reader.yaml.*required/);
+    await rm(join(directory, "reader.yaml"));
+    await expect(load(directory)).rejects.toThrow(/reader.yaml.*required/);
   });
 
-  it("resolves declared locations and explicitly selected preset vocabularies", async () => {
+  it("resolves declared locations and the selected metadata vocabulary", async () => {
     const directory = await fixture();
-    const config = await loadReaderConfig(directory);
+    const config = await load(directory);
     expect(config.content[0]?.root).toBe(join(directory, "working"));
     expect(config.metadata.types).toContain("walkthrough");
-    expect(config.metadata.tags).toContain("dogfood");
     expect(config.worktree).toBe(directory);
   });
 
@@ -52,34 +56,30 @@ describe("explicit reader configuration", () => {
     { ...valid, content: [] },
     { ...valid, content: [{ root: "working", include: [], exclude: [] }] },
     { ...valid, content: [{ root: "../outside", include: ["**/*.mdx"], exclude: [] }] },
-    { ...valid, navigation: {} },
     { ...valid, metadata: {} },
+    { ...valid, metadata: { preset: "working-docs", tags: ["dogfood"] } },
+    { ...valid, version: 1 },
     { ...valid, title: "unknown field" },
-    { ...valid, components: { preset: "invented" } },
-    { ...valid, navigation: { preset: "folders", archive: [] } },
-    { ...valid, navigation: { preset: "folders", archive: ["../outside"] } },
-    { ...valid, navigation: { module: "tack.reader.yaml", archive: ["working"] } },
+    { ...valid, navigation: { preset: "folders" } },
+    { ...valid, components: { preset: "standard" } },
+    { ...valid, navigation: { archive: [] } },
+    { ...valid, navigation: { archive: ["../outside"] } },
   ])("rejects incomplete, escaping or unknown configuration: %j", async (value) => {
-    await expect(loadReaderConfig(await fixture(value))).rejects.toBeInstanceOf(
-      ReaderConfigurationError,
-    );
+    await expect(load(await fixture(value))).rejects.toBeInstanceOf(ReaderConfigurationError);
   });
 
   it("resolves declared archive folders for folder navigation", async () => {
     const directory = await fixture({
       ...valid,
-      navigation: { preset: "folders", archive: ["working/archive"] },
+      navigation: { archive: ["working/archive"] },
     });
     await mkdir(join(directory, "working", "archive"));
-    const config = await loadReaderConfig(directory);
-    expect(config.navigation).toEqual({
-      preset: "folders",
-      archive: [join(directory, "working", "archive")],
-    });
-    expect((await loadReaderConfig(await fixture())).navigation).toEqual({ preset: "folders" });
+    const config = await load(directory);
+    expect(config.navigation).toEqual({ archive: [join(directory, "working", "archive")] });
+    expect((await load(await fixture())).navigation).toEqual({});
   });
 
-  it("allows explicit custom modules and vocabularies without presets", async () => {
+  it("allows custom modules and an explicit vocabulary", async () => {
     const directory = await fixture({
       ...valid,
       navigation: { module: "./nav.tsx" },
@@ -92,27 +92,27 @@ describe("explicit reader configuration", () => {
         writeFile(join(directory, name), "export default {}"),
       ),
     );
-    const config = await loadReaderConfig(directory);
+    const config = await load(directory);
     expect(config.navigation.module).toBe(join(directory, "nav.tsx"));
-    expect(config.metadata).toEqual({ types: ["decision"], statuses: ["proposed"], tags: [] });
+    expect(config.metadata).toEqual({ types: ["decision"], statuses: ["proposed"] });
   });
 
   it("reports malformed YAML and missing modules actionably", async () => {
     const directory = await fixture();
-    await writeFile(join(directory, "tack.reader.yaml"), "{");
-    await expect(loadReaderConfig(directory)).rejects.toThrow(/valid YAML/);
+    await writeFile(join(directory, "reader.yaml"), "{");
+    await expect(load(directory)).rejects.toThrow(/valid YAML/);
     await writeFile(
-      join(directory, "tack.reader.yaml"),
+      join(directory, "reader.yaml"),
       stringify({ ...valid, components: { module: "absent.tsx" } }),
     );
-    await expect(loadReaderConfig(directory)).rejects.toThrow(/absent.tsx/);
+    await expect(load(directory)).rejects.toThrow(/absent.tsx/);
   });
 
   it("refuses a repeated key, naming the key and both of its lines", async () => {
     const directory = await fixture();
-    await writeFile(join(directory, "tack.reader.yaml"), `${stringify(valid)}version: 1\n`);
-    await expect(loadReaderConfig(directory)).rejects.toThrow(
-      `${join(directory, "tack.reader.yaml")}: The key "version" appears twice, at lines 1 and 18. Keep one of them.`,
+    await writeFile(join(directory, "reader.yaml"), `${stringify(valid)}layouts: {}\n`);
+    await expect(load(directory)).rejects.toThrow(
+      `${join(directory, "reader.yaml")}: The key "layouts" appears twice, at lines 8 and 12. Keep one of them.`,
     );
   });
 
@@ -120,10 +120,10 @@ describe("explicit reader configuration", () => {
     const directory = await fixture();
     const depth = 20_000;
     await writeFile(
-      join(directory, "tack.reader.yaml"),
-      `version: ${"[".repeat(depth)}${"]".repeat(depth)}\n`,
+      join(directory, "reader.yaml"),
+      `content: ${"[".repeat(depth)}${"]".repeat(depth)}\n`,
     );
-    const failure = loadReaderConfig(directory);
+    const failure = load(directory);
     await expect(failure).rejects.toThrow(ReaderConfigurationError);
     await expect(failure).rejects.toThrow(/valid YAML/);
   });
@@ -135,9 +135,9 @@ describe("explicit reader configuration", () => {
         { root: "working", include: ["**/*.mdx"], exclude: [] },
         { root: "later/notes", include: ["**/*.mdx"], exclude: [] },
       ],
-      navigation: { preset: "folders", archive: ["working/archive", "later/archive"] },
+      navigation: { archive: ["working/archive", "later/archive"] },
     });
-    const config = await loadReaderConfig(directory);
+    const config = await load(directory);
     expect(config.content.map((entry) => entry.root)).toEqual([
       join(directory, "working"),
       join(directory, "later", "notes"),
@@ -151,46 +151,46 @@ describe("explicit reader configuration", () => {
   it("keeps real errors for optional directories that are files, dangling links, escapes or under files", async () => {
     const directory = await fixture({
       ...valid,
-      navigation: { preset: "folders", archive: ["working/archive"] },
+      navigation: { archive: ["working/archive"] },
     });
     const outside = await fixture();
     const archive = join(directory, "working", "archive");
     await writeFile(archive, "not a directory");
-    await expect(loadReaderConfig(directory)).rejects.toThrow(/archive.*must be a directory/);
+    await expect(load(directory)).rejects.toThrow(/archive.*must be a directory/);
     await rm(archive);
     await symlink(join(directory, "nowhere"), archive);
-    await expect(loadReaderConfig(directory)).rejects.toThrow(/archive.*cannot be read/);
+    await expect(load(directory)).rejects.toThrow(/archive.*cannot be read/);
     await rm(archive);
     await symlink(outside, join(directory, "working", "archive"));
-    await expect(loadReaderConfig(directory)).rejects.toThrow(/resolves outside/);
+    await expect(load(directory)).rejects.toThrow(/resolves outside/);
     await rm(archive);
     await symlink(outside, join(directory, "escape"));
     await writeFile(
-      join(directory, "tack.reader.yaml"),
+      join(directory, "reader.yaml"),
       stringify({
         ...valid,
-        navigation: { preset: "folders", archive: ["escape/later"] },
+        navigation: { archive: ["escape/later"] },
       }),
     );
-    await expect(loadReaderConfig(directory)).rejects.toThrow(/resolves outside/);
+    await expect(load(directory)).rejects.toThrow(/resolves outside/);
     await writeFile(join(directory, "plain"), "file");
     await writeFile(
-      join(directory, "tack.reader.yaml"),
+      join(directory, "reader.yaml"),
       stringify({
         ...valid,
-        navigation: { preset: "folders", archive: ["plain/archive"] },
+        navigation: { archive: ["plain/archive"] },
       }),
     );
-    await expect(loadReaderConfig(directory)).rejects.toThrow(/plain\/archive/);
+    await expect(load(directory)).rejects.toThrow(/plain\/archive/);
   });
 
   it("reports an optional directory below a dangling link instead of treating it as absent", async () => {
     const directory = await fixture({
       ...valid,
-      navigation: { preset: "folders", archive: ["dangling/later/archive"] },
+      navigation: { archive: ["dangling/later/archive"] },
     });
     await symlink(join(directory, "nowhere"), join(directory, "dangling"));
-    await expect(loadReaderConfig(directory)).rejects.toThrow(
+    await expect(load(directory)).rejects.toThrow(
       "Reader path dangling/later/archive does not exist or cannot be read. Declare an existing content directory.",
     );
   });
@@ -200,39 +200,39 @@ describe("explicit reader configuration", () => {
     const outside = await fixture();
     await writeFile(join(directory, "file.mdx"), "title");
     await writeFile(
-      join(directory, "tack.reader.yaml"),
+      join(directory, "reader.yaml"),
       stringify({
         ...valid,
         content: [{ root: "file.mdx", include: ["**/*.mdx"], exclude: [] }],
       }),
     );
-    await expect(loadReaderConfig(directory)).rejects.toThrow(/must be a directory/);
+    await expect(load(directory)).rejects.toThrow(/must be a directory/);
     await writeFile(
-      join(directory, "tack.reader.yaml"),
+      join(directory, "reader.yaml"),
       stringify({ ...valid, components: { module: "working" } }),
     );
-    await expect(loadReaderConfig(directory)).rejects.toThrow(/must be a file/);
+    await expect(load(directory)).rejects.toThrow(/must be a file/);
     await symlink(outside, join(directory, "outside"));
     await writeFile(
-      join(directory, "tack.reader.yaml"),
+      join(directory, "reader.yaml"),
       stringify({
         ...valid,
         content: [{ root: "outside", include: ["**/*.mdx"], exclude: [] }],
       }),
     );
-    await expect(loadReaderConfig(directory)).rejects.toThrow(/resolves outside/);
+    await expect(load(directory)).rejects.toThrow(/resolves outside/);
   });
 
   it("resolves explicitly declared in-worktree symlinks to the physical source location", async () => {
     const directory = await fixture();
     await symlink(join(directory, "working"), join(directory, "linked"));
     await writeFile(
-      join(directory, "tack.reader.yaml"),
+      join(directory, "reader.yaml"),
       stringify({
         ...valid,
         content: [{ root: "linked", include: ["**/*.mdx"], exclude: [] }],
       }),
     );
-    expect((await loadReaderConfig(directory)).content[0]?.root).toBe(join(directory, "working"));
+    expect((await load(directory)).content[0]?.root).toBe(join(directory, "working"));
   });
 });

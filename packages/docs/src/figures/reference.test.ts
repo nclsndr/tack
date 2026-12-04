@@ -23,7 +23,7 @@ describe("the figure reference", () => {
     expect(text).toContain("# `Walkthrough`");
     expect(text).toContain("| `steps` | Yes |");
     expect(text).toContain("# `Chart`");
-    expect(text).toContain("| `scenarios` | No |");
+    expect(text).toContain("| `unit` | No |");
     // Schema has two worked examples: a SQL schema and a domain model.
     expect(text).toContain("## Worked example: a domain model");
     expect(text).toContain("| `tables` | Yes |");
