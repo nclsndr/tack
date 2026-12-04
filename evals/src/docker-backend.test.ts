@@ -446,7 +446,7 @@ it("starts Claude from the rendered prompt and sends each follow-up after a fini
   expect(writes[0]).toContain('"content":"Please: find in /world/demo"');
   expect(writes[1]).toContain('"content":"Yes, go ahead."');
   expect(writes[2]).toBe(null);
-  expect(execution).toMatchObject({ outcome: "completed", finalAnswer: "done", costUsd: 0.02 });
+  expect(execution).toMatchObject({ outcome: "completed", finalAnswer: "done", costUsd: 0.01 });
   expect(execution.metadata).toMatchObject({
     userTurns: 2,
     nativeTurns: 4,

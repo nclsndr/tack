@@ -63,7 +63,8 @@ describe("native driver evidence", () => {
       false,
     );
   });
-  it("sums usage across the results of a multi-turn Claude conversation and keeps the last answer", () => {
+  it("sums tokens and turns across a multi-turn Claude conversation, and takes its running cost from the last answer", () => {
+    // Claude reports each turn's tokens and turns, but the session's cost so far.
     const events = [claudeResult(), claudeResult({ result: "done", total_cost_usd: 0.03 })];
 
     expect(normalize("claude", events.join("\n"), 2)).toMatchObject({
@@ -71,9 +72,14 @@ describe("native driver evidence", () => {
       finalAnswer: "done",
       userTurns: 2,
       nativeTurns: 6,
-      usage: { input: 220, cachedInput: 160, cacheWriteInput: 20, output: 10, costUsd: 0.05 },
+      usage: { input: 220, cachedInput: 160, cacheWriteInput: 20, output: 10, costUsd: 0.03 },
     });
     expect(normalize("claude", events[0] ?? "", 2).completed).toBe(false);
+  });
+  it("leaves a conversation's cost unknown when its last answer reports none", () => {
+    const events = [claudeResult(), claudeResult({ total_cost_usd: undefined })];
+
+    expect(normalize("claude", events.join("\n"), 2).usage.costUsd).toBe(null);
   });
   it("marks a Claude conversation its turn or budget limit stopped", () => {
     const stopped = normalize(
