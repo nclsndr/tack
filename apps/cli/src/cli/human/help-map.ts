@@ -37,15 +37,27 @@ export const mapModeWords = {
 } as const satisfies Record<MutationMode, { readonly word: string; readonly meaning: string }>;
 
 /**
+ * How help prints a mode wherever it names one: the map word in parentheses, `(plan)`, so that
+ * neither a reader nor an agent takes it for one more word of the command beside it.
+ */
+export const modeMarker = (mode: MutationMode): string => `(${mapModeWords[mode].word})`;
+
+/**
  * The legend of a map, one entry per mode in the order the modes are declared, for each mode one
  * of its rows has: `run` shows only while a command that runs a script does.
  */
 export const mapModesOf = (map: ReadonlyArray<MapGroup>) =>
   MutationModeSchema.literals
     .filter((mode) => map.some(({ rows }) => rows.some((row) => row.mode === mode)))
-    .map((mode) => mapModeWords[mode]);
+    .map((mode) => ({ mode, ...mapModeWords[mode] }));
 
 const pathOf = (spec: AnyCommandSpec) => commandPathOf(spec.tag, spec.path);
+
+/** The mode of the command at `path`, without `tack`; none for a pure group or an unknown path. */
+export const modeAtPath = (path: ReadonlyArray<string>): MutationMode | undefined => {
+  const spec = commandSpecs.find((candidate) => pathOf(candidate).join(" ") === path.join(" "));
+  return spec === undefined ? undefined : modeOf(spec.writes);
+};
 
 /** One row of the map, from the specs that share it; every one has the row's mode. */
 const mapRow = (row: HelpRow, specs: ReadonlyArray<AnyCommandSpec>): MapRow => ({
