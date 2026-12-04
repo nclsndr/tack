@@ -1,4 +1,4 @@
-import { Icon } from "@tackup/reader";
+import { Icon } from "@tackup/docs";
 
 const labels = { healthy: "Healthy", degraded: "Degraded", down: "Down" } as const;
 

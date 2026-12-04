@@ -427,7 +427,7 @@ function wholeFile(
 }
 
 async function localImport(path: string, specifier: string, worktree: string) {
-  if (specifier === "@tackup/reader") {
+  if (specifier === "@tackup/docs") {
     const implementation = readerFile("visuals.tsx");
     return {
       path: implementation,

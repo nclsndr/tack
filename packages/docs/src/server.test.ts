@@ -378,6 +378,36 @@ describe("foreground reader server", () => {
     }
   }, 30000);
 
+  it("bundles a source component that imports the reader's components from @tackup/docs", async () => {
+    const root = await fixture();
+    await Promise.all([
+      writeFile(
+        join(root, "pages", "state.tsx"),
+        'import { Icon } from "@tackup/docs";\nexport default () => <span data-source-state><Icon name="house" /></span>;\n',
+      ),
+      writeFile(
+        join(root, "pages", "index.mdx"),
+        '---\ntitle: Icon document\n---\nimport State from "./state.tsx"\n\n<State />\n',
+      ),
+    ]);
+    const server = await startReader({ worktree: root, port: 0, open: false });
+    try {
+      const entry = await (await fetch(server.url + "/static/js/index.js")).text();
+      const chunks = [...new Set(entry.match(/(?:route-[a-f0-9]+|tack-document-\d+)/g) ?? [])];
+      const compiled = (
+        await Promise.all(
+          chunks.map(async (chunk) =>
+            (await fetch(`${server.url}/static/js/async/${chunk}.js`)).text(),
+          ),
+        )
+      ).join("\n");
+      expect(compiled).toContain("data-source-state");
+      expect(compiled).not.toContain("Cannot find module");
+    } finally {
+      await server.close();
+    }
+  }, 30000);
+
   it("keeps a healthy resource available when another declared source root is missing", async () => {
     const root = await fixture();
     const missing = join(root, "missing-source");

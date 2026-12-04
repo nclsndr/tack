@@ -112,7 +112,7 @@ async function moduleTree(path: string, sourceRoot: string, seen: Set<string>): 
  * Packages the reader provides to source modules, so a source never brings a second copy. React DOM
  * is among them so a source component can use a portal.
  */
-const providedPackages = ["react", "react-dom", "@tackup/reader", "@rspress/core"] as const;
+const providedPackages = ["react", "react-dom", "@tackup/docs", "@rspress/core"] as const;
 const providedExternals = providedPackages.flatMap((name) => [name, `${name}/*`]);
 
 async function preflightCustomModules(

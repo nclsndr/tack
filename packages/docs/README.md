@@ -5,7 +5,7 @@ workspace package that `tack docs serve` and `tack docs search` run, published u
 How to declare, attach, write and configure docs is on the website:
 [Docs and the reader](https://tackup.dev/docs/reference/docs). The figure components are taught by
 the built-in `write-reader-figures` skill. A page or component module imports the reader's components
-from `@tackup/reader`, a name the reader resolves to `src/visuals.tsx`; no package has it.
+from `@tackup/docs`, which the reader resolves to `src/visuals.tsx`.
 
 The CLI resolves the selected project, its registered sources and missing attachments. It passes the
 same `ReaderProjectInput` to the browser server and the search loader, so navigation, search,
