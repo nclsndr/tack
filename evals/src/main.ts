@@ -23,6 +23,7 @@ import { drivers, type CodexSandboxMode } from "./drivers.ts";
 import { checkAuth, dockerBackend, inspectImage, verifyAgentIsolation } from "./docker-backend.ts";
 import { executeCampaign } from "./campaign.ts";
 import { renderReport } from "./report.ts";
+import { identityCheck } from "./private-identity.ts";
 import { readCampaign } from "./store.ts";
 import { commandRequest } from "./bridge.ts";
 
@@ -199,7 +200,7 @@ export async function runCli(cliArgs: string[]): Promise<void> {
       }
       await writeFile(join(directory, "regraded.json"), JSON.stringify(results, null, 2));
     }
-    const report = renderReport(results, suite.tasks);
+    const report = `${renderReport(results, suite.tasks)}\n${await identityCheck(directory, results)}`;
     console.log(report);
     if (command === "regrade") await writeFile(join(directory, "regraded.md"), report);
   } else {
@@ -325,7 +326,7 @@ export async function runCli(cliArgs: string[]): Promise<void> {
             signal: controller.signal,
           });
           await writeFile(join(directory, "results.json"), JSON.stringify(results, null, 2));
-          const report = renderReport(results, suite.tasks);
+          const report = `${renderReport(results, suite.tasks)}\n${await identityCheck(directory, results)}`;
           await writeFile(join(directory, "report.md"), report);
           console.log(report);
           console.log(`Evidence: ${directory}`);

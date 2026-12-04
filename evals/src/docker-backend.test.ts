@@ -7,6 +7,7 @@ import type { TrialResult } from "./campaign.ts";
 import type { EvalTask } from "./contract.ts";
 import type { ProcessOptions } from "./process.ts";
 import { filesDigest, hashFiles } from "./files.ts";
+import { evalPerson } from "./machine.ts";
 import { digest, type PlannedTrial } from "./plan.ts";
 import { plannedTrialFixture } from "./plan.test-support.ts";
 
@@ -584,6 +585,47 @@ it("rejects floating image identities, missing auth and failed containment befor
   const backend = dockerBackend({ image, directory, suiteDigest: "suite" });
   await expect(backend.fixture(trialFor("claude"), task, "agent")).rejects.toThrow("containment");
   expect(mock.calls.at(-1)).toEqual(["rm", "--force", "owned-id"]);
+});
+it.each([
+  [
+    "claude",
+    claudeResult(),
+    [
+      "sh",
+      "-c",
+      'node /opt/evals/eval-account.mjs "$1" "$2" "$3" && shift 3 && exec "$@"',
+      "eval-account",
+      "/auth/claude/.claude.json",
+      evalPerson.name,
+      evalPerson.email,
+      "claude",
+      "-p",
+    ],
+  ],
+  ["codex", codexCompleted, ["codex", "exec"]],
+] as const)(
+  "starts %s with the eval person in place of the signed-in account where it names one",
+  async (driver, answer, command) => {
+    fakeDocker(() => success(answer));
+    await launchOnce(trialFor(driver));
+
+    const create = mock.calls.find(
+      (args) => args[0] === "create" && args.includes("--interactive"),
+    );
+    const started = create?.slice(create.indexOf(image.id) + 1);
+    expect(started?.slice(0, command.length)).toEqual(command);
+  },
+);
+it("proves before setup that the task container commits as the eval person", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "tack-eval-person-"));
+  fakeDocker(() => success());
+  const backend = dockerBackend({ image, directory, suiteDigest: "suite" });
+  await (await backend.fixture(trialFor("claude"), task, "agent")).close();
+
+  const containment = mock.calls.find((args) => args.join(" ").includes("write-canary"));
+  expect(containment?.at(-1)).toContain(
+    `test "$(git var GIT_COMMITTER_IDENT | sed 's/>.*/>/')" = '${evalPerson.name} <${evalPerson.email}>'`,
+  );
 });
 it("preflights the native filesystem sandbox with synthetic files and no auth volume", async () => {
   mock.run.mockResolvedValue(success("native-fs-probe-passed"));

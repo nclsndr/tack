@@ -52,6 +52,8 @@ RUN --network=none node /opt/evals/npm-registry.mjs /opt/evals/npm-registry & \
 RUN TACK_BUILTINS_DIR=/opt/tack/builtins HOME=/tmp/home /opt/tack/bin/tack guide && rm -rf /tmp/home
 COPY evals/container/mcp-client.mjs /opt/evals/mcp-client.mjs
 COPY evals/container/tack-trace.mjs /opt/evals/tack-trace.mjs
+COPY evals/container/gitconfig /opt/evals/gitconfig
+COPY evals/container/eval-account.mjs /opt/evals/eval-account.mjs
 # `tack` on PATH records each process. A fresh machine hides /opt/tack/bin and finds the launcher in
 # /opt/evals/installed, a link that passes through the installed package's folder: it resolves, so a
 # shell finds `tack`, only while `npm install --global @tackup/cli` has put the package there.
@@ -67,7 +69,7 @@ RUN printf 'export PATH="%s"\n' "$PATH" > /etc/profile.d/tack.sh
 RUN mkdir -p /auth/codex /auth/claude /session /world /instructions /builtins && chown -R node:node /auth /session /world && chmod 700 /auth
 ENV HOME=/session CODEX_HOME=/auth/codex CLAUDE_CONFIG_DIR=/auth/claude \
     TACK_BUILTINS_DIR=/opt/tack/builtins XDG_CONFIG_HOME=/world/home/.config XDG_CACHE_HOME=/tmp/cache \
-    GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0 \
+    GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/opt/evals/gitconfig GIT_TERMINAL_PROMPT=0 \
     CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 DISABLE_AUTOUPDATER=1
 WORKDIR /session
 USER node
