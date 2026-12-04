@@ -5,11 +5,10 @@ import type { LinkableKind } from "../../domain/resources/kinds.ts";
 import type { ResolvedProfileLayer } from "../../domain/choices/profile-layer.ts";
 import type { Catalog } from "../../domain/sources/catalog-schema.ts";
 import type { State } from "../../domain/state/state-schema.ts";
-import type { StateCheckpointWriter } from "../../services/state-store.ts";
 import { userLinkedExcludes, userLinksOf } from "../reconciliation/linked-for-user.ts";
 import { sourceQualifier } from "../sources/resource-reference.ts";
 import { requireMutableChoice } from "./builtin-choice.ts";
-import { ChoiceUserLinkedError, setChoice } from "./choice.ts";
+import { ChoiceUserLinkedError } from "./choice.ts";
 
 /**
  * The `tack` argv that excludes a resource for the user, from its source-qualified reference and
@@ -45,11 +44,10 @@ export const requireVisibleExcludes = Effect.fnUntraced(function* (
 });
 
 /**
- * Records one pick in the writer's document, after the checks the catalog and state impose: the
- * resource is not built in, and a project exclude still hides something.
+ * Checks one pick against what the catalog and state impose, and returns it when it may be
+ * recorded: the resource is not built in, and a project exclude still hides something.
  */
-export const pickChoice = Effect.fnUntraced(function* (
-  writer: StateCheckpointWriter,
+export const checkPick = Effect.fnUntraced(function* (
   catalog: Catalog,
   state: State,
   layers: ReadonlyArray<ResolvedProfileLayer>,
@@ -58,5 +56,5 @@ export const pickChoice = Effect.fnUntraced(function* (
 ) {
   yield* requireMutableChoice(catalog, choice.address);
   yield* requireVisibleExcludes(catalog, state, layers, [choice], userExclude);
-  return yield* setChoice(writer, choice);
+  return choice;
 });

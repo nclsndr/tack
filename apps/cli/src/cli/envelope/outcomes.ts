@@ -134,32 +134,40 @@ export const outcomeBuildersOf = <P extends PayloadSchemas>(
   ]) as OutcomeBuilders<P, PublicOutcome>;
 
 /**
- * Presents a persisted choice. A choice whose address the catalog lacks is still kept, since a
- * source can provide it later, but it is not accepted silently: a warning names the address and
- * the catalog addresses the operator probably meant.
+ * Presents persisted choices, one change per resource. A choice whose address the catalog lacks
+ * is still kept, since a source can provide it later, but it is not accepted silently: a warning
+ * names the address and the catalog addresses the operator probably meant.
+ *
+ * @param candidatesOf - The catalog addresses closest to an address, or `undefined` when the
+ *   catalog has it.
  */
 export const choiceSetOutcome = (
   outcome: Pick<OutcomeBuilders<typeof pickInclude.payloads, PublicOutcome>, "applied">,
-  applied: SetChoiceResult,
-  candidates: ReadonlyArray<SelectableAddress> | undefined,
+  changes: ReadonlyArray<SetChoiceResult>,
+  candidatesOf: (address: SelectableAddress) => ReadonlyArray<SelectableAddress> | undefined,
 ): PublicOutcome =>
-  outcome.applied(applied, {
-    // The choice is kept, so the run succeeds with the warning.
-    partial: false,
-    warnings:
-      candidates === undefined
-        ? []
-        : [
-            {
-              code: "choice-address-not-in-catalog",
-              details: toJson({
-                candidates,
-                subject: { address: applied.choice.address },
-              } satisfies ChoiceAddressCandidates),
-              message: "The chosen address is not in the current catalog; check it for a typo.",
-            },
-          ],
-  });
+  outcome.applied(
+    { changes },
+    {
+      // Each choice is kept, so the run succeeds with the warnings.
+      partial: false,
+      warnings: changes.flatMap(({ choice }) => {
+        const candidates = candidatesOf(choice.address);
+        return candidates === undefined
+          ? []
+          : [
+              {
+                code: "choice-address-not-in-catalog",
+                details: toJson({
+                  candidates,
+                  subject: { address: choice.address },
+                } satisfies ChoiceAddressCandidates),
+                message: "The chosen address is not in the current catalog; check it for a typo.",
+              },
+            ];
+      }),
+    },
+  );
 
 /** Reports `partial` with the given warnings when any are present, and success otherwise. */
 const partialWhen = (

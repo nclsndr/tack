@@ -458,3 +458,60 @@ export const outcomeForError = (error: HostFailure): PublicOutcome => {
     ...(next.length === 0 ? {} : { next }),
   };
 };
+
+/** One operand of a command that names several, and the failure it ended with. */
+export type ReferenceFailure = {
+  readonly reference: string;
+  readonly error: HostFailure;
+};
+
+const isDetails = (value: Schema.Json | undefined): value is Details =>
+  Predicate.isObject(value) && !Array.isArray(value);
+
+/** A copy of `record` with `key` set to `value`. */
+const withEntry = (record: Details, key: string, value: Schema.Json): Details =>
+  Object.fromEntries([...Object.entries(record), [key, value]]);
+
+/** Adds the reference a diagnostic concerns to its `details.subject`. */
+const withReference = (details: Schema.Json | undefined, reference: string): Details => {
+  const own = isDetails(details) ? details : {};
+  const subject = own["subject"];
+  return withEntry(
+    own,
+    "subject",
+    withEntry(isDetails(subject) ? subject : {}, "reference", reference),
+  );
+};
+
+/**
+ * The outcome of a command that changes nothing because some of the operands it names failed: one
+ * diagnostic per failure, in the order given, each naming its operand in `details.subject.reference`.
+ * The classification is the first failure's; `next` holds every fix once.
+ */
+export const outcomeForReferenceErrors = (
+  failures: readonly [ReferenceFailure, ...ReadonlyArray<ReferenceFailure>],
+): PublicOutcome => {
+  const outcomeOf = ({ reference, error }: ReferenceFailure) => ({
+    reference,
+    outcome: outcomeForError(error),
+  });
+  const first = outcomeOf(failures[0]);
+  const outcomes = [first, ...failures.slice(1).map(outcomeOf)];
+  const next = [
+    ...new Map(
+      outcomes
+        .flatMap(({ outcome }) => outcome.next ?? [])
+        .map((command) => [argvLine(command), command] as const),
+    ).values(),
+  ];
+  return {
+    classification: first.outcome.classification,
+    diagnostics: outcomes.flatMap(({ reference, outcome }) =>
+      outcome.diagnostics.map((diagnostic) => ({
+        ...diagnostic,
+        details: withReference(diagnostic.details, reference),
+      })),
+    ),
+    ...(next.length === 0 ? {} : { next }),
+  };
+};

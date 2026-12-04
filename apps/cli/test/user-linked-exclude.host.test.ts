@@ -85,6 +85,7 @@ it.layer(LiveTestLayer)("a project exclude of a user-linked resource", (excludeI
             subject: {
               address: expect.objectContaining({ kind: "skill", name: "user-wide" }),
               projectName: "workspace",
+              reference: "user-wide",
             },
           },
           message: `Project workspace cannot hide skill user-wide: the user namespace links it, so every agent in the project would still see it. Nothing was recorded. Run \`${userExclude}\` to turn it off everywhere.`,
@@ -93,6 +94,32 @@ it.layer(LiveTestLayer)("a project exclude of a user-linked resource", (excludeI
       ]);
       expect(envelope.next).toEqual([userExclude]);
       expect(nextSection(yield* human(command))).toEqual([userExclude]);
+      expect((yield* tack(projectPicks)).result).toEqual({ kind: "choices", choices: [] });
+    }),
+  );
+
+  excludeIt.effect("refused among several references, names it and records none of them", () =>
+    Effect.gen(function* () {
+      const { tack } = yield* fixture;
+      const envelope = yield* tack([
+        "pick",
+        "exclude",
+        "plain",
+        "user-wide",
+        "missing",
+        "--project",
+        "workspace",
+      ]);
+
+      expect(envelope.classification).toBe("invalid-invocation");
+      expect(envelope.diagnostics).toMatchObject([
+        { code: "project-exclude-refused", details: { subject: { reference: "user-wide" } } },
+        { code: "resource-not-found", details: { subject: { reference: "missing" } } },
+      ]);
+      expect(envelope.next).toEqual([
+        "tack pick exclude source:user-wide --kind skill --user",
+        "tack catalog",
+      ]);
       expect((yield* tack(projectPicks)).result).toEqual({ kind: "choices", choices: [] });
     }),
   );

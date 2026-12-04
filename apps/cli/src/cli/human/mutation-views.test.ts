@@ -20,7 +20,8 @@ import {
 } from "../../features/sources/source.ts";
 import { StateNotInitializedError } from "../../services/state-store.ts";
 import { SourceAddRequestError } from "../../features/sources/source-scaffold.ts";
-import { outcomeForError } from "../envelope/errors.ts";
+import { outcomeForError, outcomeForReferenceErrors } from "../envelope/errors.ts";
+import { ResourceReferenceError } from "../../features/sources/resource-reference.ts";
 import { appliedOutcome, choiceSetOutcome, outcomeBuildersOf } from "../envelope/outcomes.ts";
 import { pickExclude, pickInclude } from "../commands/pick.ts";
 import { appliedAs } from "../envelope/outcomes.test-support.ts";
@@ -197,20 +198,20 @@ const review = { kind: "skill", name: "review", sourceRegistrationId: registrati
 const typo = { kind: "skill", name: "reveiw", sourceRegistrationId: registrationId } as const;
 const projectDemo = { _tag: "project", projectName: "demo" } as const;
 
-const choiceSet = (
-  changed: boolean,
-  address: SetChoiceResult["choice"]["address"],
+const reviw = { kind: "skill", name: "reviw", sourceRegistrationId: registrationId } as const;
+
+/** A `pick include` or `exclude` envelope with one change per address, each `changed`. */
+const choiceSets = (
+  changes: ReadonlyArray<
+    readonly [changed: boolean, address: SetChoiceResult["choice"]["address"]]
+  >,
   namespace: SetChoiceResult["choice"]["namespace"] = projectDemo,
   decision: "include" | "exclude" = "include",
 ) => {
-  const result = {
-    changed,
-    choice: { address, decision, namespace },
-  } satisfies SetChoiceResult;
   const catalog: Parameters<typeof catalogAddressCandidates>[0] = {
     entries: [
       { address: review },
-      { address: { kind: "skill", name: "reviw", sourceRegistrationId: registrationId } },
+      { address: reviw },
       { address: { kind: "script", name: "reveiw", sourceRegistrationId: registrationId } },
     ],
   };
@@ -219,11 +220,21 @@ const choiceSet = (
     commandNameOf(tag),
     choiceSetOutcome(
       outcomeBuildersOf((decision === "exclude" ? pickExclude : pickInclude).payloads),
-      result,
-      catalogAddressCandidates(catalog, address),
+      changes.map(
+        ([changed, address]) =>
+          ({ changed, choice: { address, decision, namespace } }) satisfies SetChoiceResult,
+      ),
+      (address) => catalogAddressCandidates(catalog, address),
     ),
   );
 };
+
+const choiceSet = (
+  changed: boolean,
+  address: SetChoiceResult["choice"]["address"],
+  namespace: SetChoiceResult["choice"]["namespace"] = projectDemo,
+  decision: "include" | "exclude" = "include",
+) => choiceSets([[changed, address]], namespace, decision);
 
 const docsSettings = (settings: DocsProject) => settings;
 const handbook = {
@@ -686,11 +697,117 @@ describe("pick include", () => {
       expect(yield* parseHintsIn(output)).toEqual(["sync"]);
     }),
   );
+
+  it("prints one line per resource of several, in order, and one sync hint", () => {
+    const all = lines(
+      view(
+        choiceSets(
+          [
+            [true, review],
+            [false, reviw],
+          ],
+          { _tag: "user" },
+        ),
+      ),
+    );
+    const first = all.indexOf("Set skill review to include for the user namespace.");
+    expect(first).toBeGreaterThan(0);
+    expect(all[first + 1]).toBe(
+      "skill reviw is already set to include for the user namespace; nothing changed.",
+    );
+    expect(
+      hintsIn(
+        view(
+          choiceSets([
+            [true, review],
+            [true, reviw],
+          ]),
+        ),
+      ),
+    ).toEqual(["tack sync --project demo"]);
+  });
+
+  it("heads the closest addresses of each unknown address with it when several are unknown", () => {
+    const far = { kind: "skill", name: "zzzzzz", sourceRegistrationId: registrationId } as const;
+    const all = lines(
+      view(
+        choiceSets([
+          [true, typo],
+          [true, far],
+        ]),
+      ),
+    );
+    expect(all).toContain("Closest catalog addresses to skill skills:reveiw");
+    expect(all).toContain("Closest catalog addresses to skill skills:zzzzzz");
+    expect(all).not.toContain("Closest catalog addresses");
+  });
+
+  it("renders a payload that names no resource without a scope", () => {
+    const output = view(choiceSets([]));
+    expect(lines(output)[0]).toBe("tack pick include · ✓ success");
+    expect(hintsIn(output)).toEqual(["tack sync"]);
+  });
+
+  it("warns for the unknown address among several, and hints at its closest address", () => {
+    const output = view(
+      choiceSets([
+        [true, review],
+        [true, typo],
+      ]),
+    );
+    const all = lines(output);
+    expect(all).toContain("Set skill review to include for project demo.");
+    expect(all).toContain("Set skill skills:reveiw to include for project demo.");
+    expect(all.filter((line) => line.includes("choice-address-not-in-catalog"))).toEqual([
+      "    warning choice-address-not-in-catalog · skill skills:reveiw",
+    ]);
+    expect(hintsIn(output)).toEqual([
+      "tack pick include reviw --kind skill --project demo",
+      "tack pick remove skills:reveiw --kind skill --project demo",
+      "tack sync --project demo",
+    ]);
+  });
 });
 
 describe("pick remove", () => {
+  const removals = (
+    removed: ReadonlyArray<readonly [removed: boolean, address: typeof review | typeof reviw]>,
+    namespace: SetChoiceResult["choice"]["namespace"],
+  ) =>
+    applied("pick-remove", {
+      removals: removed.map(([wasRemoved, address]) => ({
+        address,
+        namespace,
+        removed: wasRemoved,
+      })),
+    });
   const removal = (removed: boolean, namespace: SetChoiceResult["choice"]["namespace"]) =>
-    applied("pick-remove", { address: review, namespace, removed });
+    removals([[removed, review]], namespace);
+
+  it("prints one line per resource of several, in order", () => {
+    const output = view(
+      removals(
+        [
+          [true, review],
+          [false, reviw],
+        ],
+        projectDemo,
+      ),
+    );
+    const all = lines(output);
+    const first = all.indexOf("Removed the choice for skill review from project demo.");
+    expect(first).toBeGreaterThan(0);
+    expect(all[first + 1]).toBe(
+      "No choice for skill reviw exists in project demo; nothing changed.",
+    );
+    expect(hintsIn(output)).toEqual(["tack sync --project demo"]);
+  });
+
+  it("renders a payload that names no resource without a scope or hint", () => {
+    const output = view(removals([], projectDemo));
+    expect(lines(output)[0]).toBe("tack pick remove · ✓ success");
+    expect(hintsIn(output)).toEqual([]);
+  });
 
   it.effect("confirms the removal and hints at plan", () =>
     Effect.gen(function* () {
@@ -871,6 +988,40 @@ describe("failures", () => {
       );
       expect(output).toContain('Project "nope" is not registered.');
       expect(yield* parseHintsIn(output)).toEqual(["project"]);
+    }),
+  );
+
+  it.effect("several failing references are named one by one, with each fix", () =>
+    Effect.gen(function* () {
+      const output = view(
+        createPublicEnvelope(
+          "pick include",
+          outcomeForReferenceErrors([
+            {
+              reference: "missing",
+              error: new ResourceReferenceError({
+                code: "resource-not-found",
+                message: "No healthy resource matches missing. Run tack catalog to inspect.",
+                candidates: [],
+                next: [["tack", "catalog"]],
+              }),
+            },
+            {
+              reference: "review",
+              error: new ResourceReferenceError({
+                code: "resource-ambiguous",
+                message: "review matches several resources.",
+                candidates: ["tack pick include tools:review --user"],
+              }),
+            },
+          ]),
+        ),
+      );
+      const all = lines(output);
+      expect(all[0]).toBe("tack pick include · ✗ invalid-configuration");
+      expect(all).toContain("    error resource-not-found · missing");
+      expect(all).toContain("    error resource-ambiguous · review");
+      expect(yield* parseHintsIn(output)).toEqual(["catalog"]);
     }),
   );
 

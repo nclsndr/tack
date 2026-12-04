@@ -4,6 +4,7 @@ import {
   renderSourceScaffold,
   sourceCheckLines,
 } from "./source-authoring.ts";
+import type { Namespace } from "../../domain/choices/choice-schema.ts";
 import type { SelectableAddress } from "../../domain/sources/catalog-schema.ts";
 import { ChoiceAddressCandidatesSchema } from "../../features/choices/choice.ts";
 import { ProjectRegistrationConflictDetailsSchema } from "../../features/projects/project.ts";
@@ -33,8 +34,8 @@ const decodeProjectConflict = Schema.decodeUnknownOption(ProjectRegistrationConf
 /** What a mutation view contributes around the shared header. */
 type Parts = {
   readonly scope?: string;
-  /** The single confirmation sentence, wrapped to the width. */
-  readonly confirmation: string;
+  /** The confirmation sentence, or one per resource, each wrapped to the width on its own lines. */
+  readonly confirmation: string | ReadonlyArray<string>;
   /** Supporting facts, one block of labelled rows. */
   readonly facts?: ReadonlyArray<Fact>;
   /** Blocks that follow the facts, before the diagnostics, such as what a command linked. */
@@ -74,7 +75,9 @@ const factLines = (allFacts: ReadonlyArray<Fact>, style: Style): ReadonlyArray<s
 const compose = (envelope: PublicEnvelope, style: Style, parts: Parts): string =>
   sections(
     headerLines(envelope, parts.scope, style),
-    wrapText(parts.confirmation, style.width, { keepWords: true }),
+    (typeof parts.confirmation === "string" ? [parts.confirmation] : parts.confirmation).flatMap(
+      (sentence) => wrapText(sentence, style.width, { keepWords: true }),
+    ),
     factLines(parts.facts ?? [], style),
     ...(parts.body ?? []),
     diagnosticLines(
@@ -249,66 +252,75 @@ export const projectAddView: HumanView<"project-add"> = (envelope, payloads, sty
   });
 };
 
-/** The `choice-address-not-in-catalog` warning's candidate addresses, when it carries them. */
+/** Each `choice-address-not-in-catalog` warning's address and candidate addresses, in order. */
 const warnedCandidates = (envelope: PublicEnvelope) =>
-  Option.flatMap(
-    Option.fromNullishOr(
-      envelope.diagnostics.find((diagnostic) => diagnostic.code === "choice-address-not-in-catalog")
-        ?.details,
-    ),
-    decodeCandidates,
-  );
+  envelope.diagnostics
+    .filter((diagnostic) => diagnostic.code === "choice-address-not-in-catalog")
+    .flatMap((diagnostic) => Option.toArray(decodeCandidates(diagnostic.details)));
 
-/** `tack pick include` and `exclude`: the choice saved and what it changes. */
+/**
+ * The view's scope and selector flags, from the namespace every resource of one run shares; none
+ * when the payload names no resource.
+ */
+const namespaceParts = (namespace: Namespace | undefined) =>
+  namespace === undefined
+    ? { flags: [] }
+    : { scope: namespaceText(namespace, "label"), flags: selectorFlags(namespace) };
+
+/** `tack pick include` and `exclude`: the choices saved, one line per resource. */
 export const choiceSetView = mutationView<"pick-include" | "pick-exclude">(
-  ({ changed, choice }, style, envelope) => {
-    const subject = addressText(choice.address, style);
-    const where = namespaceText(choice.namespace, "prose");
-    const flags = selectorFlags(choice.namespace);
+  ({ changes }, style, envelope) => {
+    const { flags, ...scope } = namespaceParts(changes[0]?.choice.namespace);
+    // Every change of one run has the decision of its command.
+    const again = changes[0]?.choice.decision === "exclude" ? "pick-exclude" : "pick-include";
     const warned = warnedCandidates(envelope);
-    const closest = Option.flatMap(warned, ({ candidates }) => Option.fromNullishOr(candidates[0]));
     return {
-      scope: namespaceText(choice.namespace, "label"),
-      confirmation: changed
-        ? `Set ${subject} to ${choice.decision} for ${where}.`
-        : `${subject} is already set to ${choice.decision} for ${where}; nothing changed.`,
-      after: Option.match(warned, {
-        onNone: () => [],
-        onSome: ({ candidates }) => [
-          style.bold("Closest catalog addresses"),
-          ...(candidates.length === 0
-            ? ["  none; no catalog address is close to it"]
-            : candidates.map((address) => `  ${addressText(address, style)}`)),
-        ],
+      ...scope,
+      confirmation: changes.map(({ changed, choice }) => {
+        const subject = addressText(choice.address, style);
+        const where = namespaceText(choice.namespace, "prose");
+        return changed
+          ? `Set ${subject} to ${choice.decision} for ${where}.`
+          : `${subject} is already set to ${choice.decision} for ${where}; nothing changed.`;
       }),
-      hints: [
-        ...Option.match(closest, {
-          onNone: () => [],
-          onSome: (address) => [
-            commandLine(
-              choice.decision === "include" ? "pick-include" : "pick-exclude",
-              ...addressOperands(address, style),
-              ...flags,
-            ),
-            commandLine("pick-remove", ...addressOperands(choice.address, style), ...flags),
-          ],
-        }),
+      after: warned.flatMap(({ candidates, subject }) => [
+        style.bold(
+          warned.length === 1
+            ? "Closest catalog addresses"
+            : `Closest catalog addresses to ${addressText(subject.address, style)}`,
+        ),
+        ...(candidates.length === 0
+          ? ["  none; no catalog address is close to it"]
+          : candidates.map((address) => `  ${addressText(address, style)}`)),
+      ]),
+      hints: unique([
+        ...warned.flatMap(({ candidates: [closest], subject: { address } }) =>
+          closest === undefined
+            ? []
+            : [
+                commandLine(again, ...addressOperands(closest, style), ...flags),
+                commandLine("pick-remove", ...addressOperands(address, style), ...flags),
+              ],
+        ),
         commandLine("sync", ...flags),
-      ],
+      ]),
     };
   },
 );
 
-/** `tack pick remove`: the choice forgotten. */
-export const choiceRemoveView = mutationView<"pick-remove">((applied, style) => {
-  const subject = addressText(applied.address, style);
-  const where = namespaceText(applied.namespace, "prose");
+/** `tack pick remove`: the choices forgotten, one line per resource. */
+export const choiceRemoveView = mutationView<"pick-remove">(({ removals }, style) => {
+  const { flags, ...scope } = namespaceParts(removals[0]?.namespace);
   return {
-    scope: namespaceText(applied.namespace, "label"),
-    confirmation: applied.removed
-      ? `Removed the choice for ${subject} from ${where}.`
-      : `No choice for ${subject} exists in ${where}; nothing changed.`,
-    hints: applied.removed ? [commandLine("sync", ...selectorFlags(applied.namespace))] : [],
+    ...scope,
+    confirmation: removals.map(({ address, namespace, removed }) => {
+      const subject = addressText(address, style);
+      const where = namespaceText(namespace, "prose");
+      return removed
+        ? `Removed the choice for ${subject} from ${where}.`
+        : `No choice for ${subject} exists in ${where}; nothing changed.`;
+    }),
+    hints: removals.some(({ removed }) => removed) ? [commandLine("sync", ...flags)] : [],
   };
 });
 
