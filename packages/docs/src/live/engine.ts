@@ -1,0 +1,527 @@
+/**
+ * The live reader engine: a process of its own that serves `ReaderEngineRpcs` on its IPC channel,
+ * as `engine.ts` does, with an Rsbuild app instead of Rspress.
+ *
+ * The browser loads a shell once. The corpus comes over HTTP, each page is a module of an Rspack
+ * context over its source's folder, and saved changes reach the open page through Rspack's hot
+ * updates. The dev server never restarts: the watcher reloads the corpus and announces its new
+ * revision over server-sent events, and the shell fetches it again.
+ */
+import { randomUUID } from "node:crypto";
+import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
+import type { ServerResponse } from "node:http";
+import { dirname, isAbsolute, join, relative, sep } from "node:path";
+import { fileURLToPath } from "node:url";
+import { createRsbuild, type RsbuildConfig, type RsbuildPluginAPI } from "@rsbuild/core";
+import { pluginReact } from "@rsbuild/plugin-react";
+import tailwindcss from "@tailwindcss/postcss";
+import { ReaderEngineRpcs, type ReviewSaved } from "@tackup/definitions";
+import { Cause, Effect, Exit, Layer, PubSub, Queue, Scope, Stream } from "effect";
+import { RpcServer } from "effect/rpc";
+import { readerBoot } from "../boot.ts";
+import { readCheckout } from "../checkout.ts";
+import { engineRunnerPlatform } from "../engine-channel.ts";
+import { apiRequest, portFor, startError, watchRoots } from "../engine-support.ts";
+import { lucideIconsDirectory } from "../icons/catalog-builder.ts";
+import { corpusIconNames, iconModuleSource } from "../icons/collect.ts";
+import { isolateReaderStylesheet } from "../postcss.ts";
+import { loadProjectCorpus } from "../project-corpus.ts";
+import { readerFile } from "../reader-files.ts";
+import { resourceIdentity } from "../resource.ts";
+import { answeredCount } from "../review-store.ts";
+import { readerRoutes } from "../routes.ts";
+import type { ReaderBoot } from "../runtime.tsx";
+import { remarkSourceBlocks, sourceBlocksDigest } from "../source.ts";
+import type { ReaderDocument, ReaderProjectCorpus, ReaderProjectInput } from "../types.ts";
+
+// Coverage skip: this module only runs as the live reader engine process.
+/* v8 ignore start -- @preserve */
+
+const stylesheet = readerFile("reader.css");
+const readerTailwind = tailwindcss();
+const resolved = (specifier: string) => fileURLToPath(import.meta.resolve(specifier));
+/** Rspress's own MDX loader: the reader compiles pages with the website's pipeline, unchanged. */
+const mdxLoader = resolved("@rspress/core/dist/node/mdx/loader.js");
+const rspressStyles = resolved("@rspress/core/dist/theme/styles/index.js");
+const rspressPreflight = resolved("@rspress/core/dist/theme/styles/preflight.css");
+const packageDirectory = (name: string) => dirname(resolved(`${name}/package.json`));
+/** The names a browser reaches the reader by, as `routes.ts` accepts them. */
+const thisMachine = /^(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/;
+
+/**
+ * The generated module that publishes the pages, icons and customizations to the shell. Each
+ * document of the corpus is one lazy import, so the corpus alone decides what is a page; an added
+ * or removed document rewrites this module, and Rspack compiles that one page.
+ */
+function liveModule(corpus: ReaderProjectCorpus): string {
+  const module = (path: string | undefined) =>
+    path === undefined ? "Promise.resolve({})" : `import(${JSON.stringify(path)})`;
+  const customizations = corpus.resources
+    .filter((resource) => resource.config !== undefined)
+    .map(
+      (resource) =>
+        `${JSON.stringify(resourceIdentity(resource.resource))}: async () => { const [navigation, layouts, components] = await Promise.all([${module(resource.config?.navigation.module)}, ${module(resource.config?.layouts.module)}, ${module(resource.config?.components.module)}]); return { Navigation: navigation.Navigation ?? navigation.default, layouts: layouts.layouts ?? layouts.default, components: components.components ?? components.default }; }`,
+    )
+    .join(",\n  ");
+  return `import { publish } from ${JSON.stringify(readerFile("live/registry.ts"))};
+import { icons } from "./icons.tsx";
+
+const pages = {
+  ${corpus.documents.map((document) => `${JSON.stringify(document.path)}: () => import(${JSON.stringify(document.path)})`).join(",\n  ")}
+};
+publish({
+  pages,
+  icons,
+  customizations: {
+  ${customizations}
+  },
+});
+// A page added, removed or changed updates this module: it runs again and publishes anew.
+if (import.meta.webpackHot) import.meta.webpackHot.accept();
+`;
+}
+
+/** The entry: base styles, the reader's stylesheet, the live registry, then the shell. */
+const indexModule = () => `import "./base.css";
+import ${JSON.stringify(rspressStyles)};
+import ${JSON.stringify(stylesheet)};
+import "./live.ts";
+import { startLiveReader } from ${JSON.stringify(readerFile("live/shell.tsx"))};
+
+void startLiveReader();
+`;
+
+/** Writes a generated file only when its text changed, so an unchanged write starts no update. */
+async function writeChanged(path: string, text: string): Promise<boolean> {
+  const previous = await readFile(path, "utf8").catch(() => undefined);
+  if (previous === text) return false;
+  await writeFile(path, text);
+  return true;
+}
+
+type SiteOptions = {
+  readonly input: ReaderProjectInput;
+  readonly theme: string;
+  readonly buildCache: string;
+  readonly version?: string;
+  readonly reviews?: string;
+};
+
+/** The Rsbuild configuration of the reader, for the dev server or a static build. */
+async function readerConfig(
+  options: SiteOptions,
+  state: { documents: ReaderDocument[]; pages: { path: string; route: string }[] },
+  mode: "dev" | "static",
+  server: RsbuildConfig["server"],
+  distPath: string,
+): Promise<RsbuildConfig> {
+  const sourceOptions = {
+    worktree: (path: string) =>
+      state.documents.find((document) => document.path === path)?.resource?.sourcePath ??
+      options.input.resources.find((resource) => {
+        const withinSource = relative(resource.sourcePath, path);
+        return (
+          withinSource !== ".." && !withinSource.startsWith(`..${sep}`) && !isAbsolute(withinSource)
+        );
+      })?.sourcePath ??
+      options.input.project.root,
+    // The same array, updated in place: each page compile reads the routes as they are then.
+    pages: state.pages,
+  };
+  return {
+    root: options.theme,
+    mode: mode === "dev" ? "development" : "production",
+    plugins: [pluginReact({ fastRefresh: false })],
+    source: {
+      entry: { index: join(options.theme, "index.tsx") },
+      define: { TACK_READER_MODE: JSON.stringify(mode) },
+    },
+    html: { title: "Tack reader", mountId: "root" },
+    output: { distPath: { root: distPath }, cleanDistPath: true },
+    resolve: {
+      alias: {
+        "@rspress/core/runtime": readerFile("live/router.tsx"),
+        "@rspress/core/theme": readerFile("live/theme.ts"),
+        "@tackup/docs": readerFile("visuals.tsx"),
+        // Pages live outside the reader's package: they take its React and MDX provider.
+        react: packageDirectory("react"),
+        "react-dom": packageDirectory("react-dom"),
+        "@mdx-js/react": packageDirectory("@mdx-js/react"),
+      },
+    },
+    performance: {
+      buildCache: {
+        cacheDirectory: join(options.buildCache, mode),
+        buildDependencies: [fileURLToPath(import.meta.url), readerFile("source.ts")],
+        cacheDigest: [await sourceBlocksDigest(state.documents)],
+      },
+    },
+    tools: {
+      postcss: (loaderOptions) => {
+        loaderOptions.postcssOptions = isolateReaderStylesheet(undefined, stylesheet, [
+          readerTailwind,
+        ]);
+      },
+      bundlerChain: (chain, { CHAIN_ID }) => {
+        const scripts = chain.module.rule(CHAIN_ID.RULE.JS).oneOfs.get(CHAIN_ID.ONE_OF.JS_MAIN);
+        const swc = scripts.use(CHAIN_ID.USE.SWC).get("options");
+        chain.module
+          .rule("mdx")
+          .test(/\.mdx?$/)
+          .oneOf("mdx")
+          .type("javascript/auto")
+          .use("builtin:swc-loader")
+          .loader("builtin:swc-loader")
+          .options(swc)
+          .end()
+          .use("mdx-loader")
+          .loader(mdxLoader)
+          .options({
+            config: {
+              markdown: {
+                remarkPlugins: [[remarkSourceBlocks, sourceOptions]],
+                link: { checkDeadLinks: false },
+                image: { checkDeadImages: false },
+              },
+            },
+            docDirectory: options.input.project.root,
+          });
+        chain.resolve.extensions.prepend(".md").prepend(".mdx");
+      },
+    },
+    dev: {
+      hmr: true,
+      liveReload: false,
+      lazyCompilation: false,
+      cliShortcuts: false,
+      // A deleted page fails the build until the corpus drops it; the reader shows source errors.
+      client: { overlay: false },
+    },
+    ...(server === undefined ? {} : { server }),
+  };
+}
+
+/** One served project: a dev server that stays up, and the corpus it serves, reloaded on saves. */
+function startSite(
+  options: SiteOptions,
+  url: string,
+  port: number,
+  log: (line: string) => void,
+  reviewed: (saved: ReviewSaved) => void,
+) {
+  const token = randomUUID();
+  const generation = randomUUID();
+  const checkout = () => readCheckout(options.input.project.root);
+  const routes = readerRoutes({
+    token,
+    load: () => loadProjectCorpus(options.input),
+    checkout,
+    ...(options.reviews === undefined
+      ? {}
+      : {
+          reviews: {
+            directory: options.reviews,
+            project: options.input.project,
+            saved: (batch) =>
+              reviewed({
+                batch: batch.id,
+                page: batch.page.path,
+                comments: batch.comments.length,
+                answers: answeredCount(batch),
+              }),
+          },
+        }),
+  });
+  const state = {
+    documents: [] as ReaderDocument[],
+    pages: [] as { path: string; route: string }[],
+  };
+  let boot: ReaderBoot | undefined;
+  let close: (() => Promise<void>) | undefined;
+  const listeners = new Set<ServerResponse>();
+
+  /** Makes a loaded corpus the one served, and tells every open reader its revision. */
+  async function serve(corpus: ReaderProjectCorpus) {
+    state.documents = corpus.documents;
+    state.pages.splice(
+      0,
+      state.pages.length,
+      ...corpus.documents.map(({ path, route }) => ({ path, route })),
+    );
+    const icons = iconModuleSource(await corpusIconNames(corpus), lucideIconsDirectory());
+    await writeChanged(join(options.theme, "icons.tsx"), icons);
+    await writeChanged(join(options.theme, "live.ts"), liveModule(corpus));
+    boot = readerBoot({
+      input: options.input,
+      corpus,
+      generation,
+      token,
+      checkout: await checkout(),
+      version: options.version,
+      reviews: options.reviews !== undefined,
+    });
+    const revision = routes.publish(corpus, generation);
+    listeners.forEach((response) => response.write(`event: revision\ndata: ${revision}\n\n`));
+  }
+
+  async function start() {
+    const started = performance.now();
+    const corpus = await loadProjectCorpus(options.input);
+    const loaded = performance.now();
+    await mkdir(options.theme, { recursive: true });
+    await writeFile(
+      join(options.theme, "base.css"),
+      `@import ${JSON.stringify(rspressPreflight)} layer(rp-base);\n`,
+    );
+    await writeChanged(join(options.theme, "index.tsx"), indexModule());
+    await serve(corpus);
+    const served = performance.now();
+    const compiled = Promise.withResolvers<void>();
+    const rsbuild = await createRsbuild({
+      cwd: options.theme,
+      config: await readerConfig(
+        options,
+        state,
+        "dev",
+        {
+          host: "127.0.0.1",
+          port,
+          strictPort: true,
+          printUrls: false,
+          historyApiFallback: true,
+          setup: ({ server: instance }) => {
+            instance.middlewares.use((req, res, next) => {
+              if (req.url?.startsWith("/__tack/") !== true) {
+                next();
+                return;
+              }
+              if (thisMachine.test(req.headers.host ?? "") === false) {
+                res.statusCode = 403;
+                res.end();
+                return;
+              }
+              if (req.url === "/__tack/events") {
+                res.writeHead(200, {
+                  "Content-Type": "text/event-stream",
+                  "Cache-Control": "no-store",
+                  Connection: "keep-alive",
+                });
+                res.write(`event: hello\ndata: ${boot?.revision ?? ""}\n\n`);
+                listeners.add(res);
+                req.on("close", () => listeners.delete(res));
+                return;
+              }
+              if (req.url === "/__tack/boot") {
+                res.setHeader("Content-Type", "application/json");
+                res.setHeader("Cache-Control", "no-store");
+                res.end(JSON.stringify(boot));
+                return;
+              }
+              void (async () => {
+                const response = await routes.handle(apiRequest(req, url));
+                res.statusCode = response.status;
+                response.headers.forEach((value, name) => res.setHeader(name, value));
+                res.end(Buffer.from(await response.arrayBuffer()));
+              })().catch(next);
+            });
+          },
+        },
+        join(options.theme, "dist"),
+      ),
+    });
+    rsbuild.addPlugins([
+      {
+        name: "tack-readiness",
+        setup(api: RsbuildPluginAPI) {
+          api.onBeforeDevCompile(() => {
+            if (process.env["TACK_READER_TRACE"] === "1") log(`trace ${Date.now()} compile start`);
+          });
+          api.onAfterDevCompile(({ stats, isFirstCompile }) => {
+            if (process.env["TACK_READER_TRACE"] === "1")
+              log(`trace ${Date.now()} compile done ${stats.hasErrors() ? "errors" : "ok"}`);
+            if (isFirstCompile === false) return;
+            if (stats.hasErrors() === true)
+              compiled.reject(new Error(stats.toString({ all: false, errors: true })));
+            else compiled.resolve();
+          });
+        },
+      },
+    ]);
+    const server = await rsbuild.startDevServer({ getPortSilently: false });
+    close = () => server.server.close();
+    await compiled.promise;
+    log(
+      `live reader ready: process ${Math.round(started)} ms, corpus ${Math.round(loaded - started)} ms, boot ${Math.round(served - loaded)} ms, compile ${Math.round(performance.now() - served)} ms, ${corpus.documents.length} documents`,
+    );
+    const staticOut = process.env["TACK_READER_STATIC_OUT"];
+    if (staticOut !== undefined && staticOut !== "")
+      await buildStatic(options, state, staticOut, log);
+  }
+
+  /** Reloads the corpus after a save; the dev server and the open pages stay. */
+  async function refresh() {
+    try {
+      const started = performance.now();
+      const corpus = await loadProjectCorpus(options.input);
+      const loaded = performance.now();
+      await serve(corpus);
+      log(
+        `live reader corpus refreshed: load ${Math.round(loaded - started)} ms, serve ${Math.round(performance.now() - loaded)} ms${process.env["TACK_READER_TRACE"] === "1" ? ` (trace ${Date.now()})` : ""}`,
+      );
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      routes.fail(message);
+      log(message);
+    }
+  }
+
+  /** Whether a saved path is part of what the reader serves: a resource, or a file a block draws on. */
+  function relevant(path: string) {
+    const relativePath = relative(options.input.project.root, path).split(sep).join("/");
+    if (
+      relativePath
+        .split("/")
+        .some((part) => ["node_modules", ".git", ".cache", ".effect-source"].includes(part)) ===
+      true
+    )
+      return false;
+    return (
+      options.input.resources.some((resource) => {
+        const rel = relative(resource.sourcePath, path);
+        return rel.startsWith("..") === false && isAbsolute(rel) === false;
+      }) ||
+      state.documents.some((document) =>
+        document.blocks.some((block) =>
+          [...block.contributors, ...(block.implementations ?? [])].some(
+            (reference) => reference.path === path,
+          ),
+        ),
+      )
+    );
+  }
+  return {
+    start,
+    refresh,
+    relevant,
+    close: async () => {
+      listeners.forEach((response) => response.end());
+      await close?.();
+    },
+  };
+}
+
+/**
+ * Builds the same reader as static files for deploy: the shell and every page, the corpus as
+ * `__tack/boot.json`, and one copy of `index.html` per document route so deep links load.
+ */
+async function buildStatic(
+  options: SiteOptions,
+  state: { documents: ReaderDocument[]; pages: { path: string; route: string }[] },
+  out: string,
+  log: (line: string) => void,
+) {
+  const started = performance.now();
+  const corpus = await loadProjectCorpus(options.input);
+  const rsbuild = await createRsbuild({
+    cwd: options.theme,
+    config: await readerConfig(options, state, "static", undefined, out),
+  });
+  await rsbuild.build();
+  const boot = readerBoot({
+    input: options.input,
+    corpus,
+    generation: "static",
+    token: "",
+    checkout: null,
+    version: options.version,
+    reviews: false,
+  });
+  await mkdir(join(out, "__tack"), { recursive: true });
+  await writeFile(join(out, "__tack", "boot.json"), JSON.stringify(boot));
+  await Promise.all(
+    corpus.documents.map(async (document) => {
+      const directory = join(out, ...document.route.split("/").filter((part) => part !== ""));
+      await mkdir(directory, { recursive: true });
+      await copyFile(join(out, "index.html"), join(directory, "index.html"));
+    }),
+  );
+  log(`live reader static build: ${out} in ${Math.round(performance.now() - started)} ms`);
+}
+
+/** The engine's handlers: one site per engine, started by `Start` and kept until the engine ends. */
+const handlers = ReaderEngineRpcs.toLayer(
+  Effect.gen(function* () {
+    const engineScope = yield* Effect.scope;
+    const diagnostics = yield* PubSub.unbounded<string>({ replay: 64 });
+    const log = (line: string) => {
+      PubSub.publishUnsafe(diagnostics, line);
+    };
+    const reviews = yield* PubSub.unbounded<ReviewSaved>({ replay: 64 });
+    return {
+      Diagnostics: () => Stream.fromPubSub(diagnostics),
+      Reviews: () => Stream.fromPubSub(reviews),
+      Start: (request) =>
+        Effect.gen(function* () {
+          const port = yield* portFor(request.port).pipe(
+            Effect.mapError((error) => startError(error, request.port, log)),
+          );
+          const url = `http://127.0.0.1:${port}`;
+          const site = startSite(request, url, port, log, (saved) => {
+            PubSub.publishUnsafe(reviews, saved);
+          });
+          const scope = yield* Scope.fork(engineScope);
+          const changes = yield* Queue.unbounded<string>();
+          return yield* Effect.gen(function* () {
+            yield* Effect.addFinalizer(() => Effect.promise(() => site.close()));
+            yield* watchRoots(
+              [
+                request.input.project.root,
+                ...request.input.resources.map((resource) => resource.sourcePath),
+              ],
+              join(request.theme, "watching"),
+              changes,
+              log,
+            );
+            yield* Effect.tryPromise({ try: () => site.start(), catch: (error) => error });
+            // Each burst of saves reloads the corpus once, 50 ms after the last.
+            yield* Stream.fromQueue(changes).pipe(
+              Stream.tap((path) =>
+                Effect.sync(() => {
+                  if (process.env["TACK_READER_TRACE"] === "1")
+                    log(`trace ${Date.now()} saved ${path}`);
+                }),
+              ),
+              Stream.filter((path) => site.relevant(path)),
+              Stream.debounce("50 millis"),
+              Stream.runForEach(() => Effect.promise(() => site.refresh())),
+              Effect.forkIn(scope),
+            );
+            return { url };
+          }).pipe(
+            Scope.provide(scope),
+            Effect.onError(() => Scope.close(scope, Exit.void)),
+            Effect.mapError((error) => startError(error, port, log)),
+          );
+        }),
+    };
+  }),
+);
+
+/** Serves `ReaderEngineRpcs` on this process's IPC channel until the parent ends it. */
+const engine = RpcServer.layer(ReaderEngineRpcs).pipe(
+  Layer.provide(handlers),
+  Layer.provide(RpcServer.layerProtocolWorkerRunner),
+  Layer.provide(engineRunnerPlatform),
+);
+
+const main = Effect.runFork(Layer.launch(engine));
+const stop = () => main.interruptUnsafe();
+process.once("SIGTERM", stop);
+process.once("SIGINT", stop);
+process.once("disconnect", stop);
+main.addObserver((exit) => {
+  if (Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause) === false)
+    console.error(Cause.pretty(exit.cause));
+  process.exit(Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause) === false ? 1 : 0);
+});
+/* v8 ignore stop -- @preserve */

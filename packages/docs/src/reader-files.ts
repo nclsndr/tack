@@ -23,7 +23,7 @@ export const readerFile = (name: string): string => fileURLToPath(new URL(name, 
  * A reader process entry point: TypeScript in a source run, prebuilt JavaScript in a package, or the
  * one the payload package exports when a CLI bundle names that package.
  */
-export const readerEntry = (stem: "engine" | "watcher"): string => {
+export const readerEntry = (stem: "engine" | "live/engine" | "watcher"): string => {
   // Coverage skip: only the CLI's package build, which the package gate runs, names the package.
   /* v8 ignore start -- @preserve */
   if (typeof __TACK_READER_PACKAGE__ === "string")

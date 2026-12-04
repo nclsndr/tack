@@ -16,7 +16,8 @@ import type { ReaderProjectInput } from "./types.ts";
  * scripted engine that serves the same contract.
  */
 export const readerEngine = {
-  entry: readerEntry("engine"),
+  // `TACK_READER_ENGINE=live` serves the live Rsbuild reader instead of the Rspress one.
+  entry: readerEntry(process.env["TACK_READER_ENGINE"] === "live" ? "live/engine" : "engine"),
   deadline: 60_000,
 };
 
