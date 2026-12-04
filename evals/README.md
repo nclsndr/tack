@@ -12,7 +12,7 @@ bun run evals auth claude
 bun run evals doctor --suite /absolute/path/index.ts
 ```
 
-`doctor` proves container containment on the suite's first task. The checkout's own suite, `tasks/index.ts`, holds the neutral example task `report-version`, which exercises the harness rather than a Tack behaviour, and the [extension tasks](#extension-tasks). Both start from the [onboarding world](#fixture-scripts).
+`doctor` proves container containment on the suite's first task. The checkout's own suite, `tasks/index.ts`, holds the neutral example task `report-version`, which exercises the harness rather than a Tack behaviour, the [extension tasks](#extension-tasks) and the [onboarding scenarios](#onboarding-scenarios). All of them start from the [onboarding world](#fixture-scripts).
 
 Codex is paused: `doctor <campaign.json>` checks only that campaign's drivers, so a campaign that selects only Claude needs no Codex sign-in. The Codex driver, image install and auth checks stay in place. It takes one prompt and enforces neither a turn nor a budget limit, so the planner refuses a Codex trial whose task sends follow-up messages or whose limits set `maxTurns` or `budgetUsd`. To use Codex, run `bun run evals auth codex` and add a `{ "driver": "codex", "model": "gpt-6-luna", "effort": "low" }` profile to a campaign. `doctor` without a campaign still checks every driver.
 
@@ -22,7 +22,7 @@ There is no scheduler. Build, sign-in and campaigns happen only on an explicit o
 
 ## Plan and run
 
-Write a campaign JSON outside the checkout. Only `seed` and `profiles` are required:
+Write a campaign JSON outside the checkout, or use one in [campaigns/](campaigns). Only `seed` and `profiles` are required:
 
 ```json
 {
@@ -105,7 +105,7 @@ A profile changes what the agent reads, not what `tack` ships: `tack guide` and 
 A task chooses the machine it starts on:
 
 - `machine: "provisioned"`, the default: Tack is installed, with `TACK_STATE_DIR=/world/state`. Each command may run 30 seconds.
-- `machine: "fresh"`: Tack is not installed and `TACK_STATE_DIR` is unset, so Tack keeps its state in `~/.tack`. `npm install --global @tackup/cli` puts `tack` on PATH, and the trial records its processes as usual. Each command may run 120 seconds, because installing `@tackup/docs` writes thousands of files into the world. `TACK_BUILTINS_DIR` stays set on both machines: the installed Tack links the built-ins the arm delivers. The system frame still lists the delivered skills.
+- `machine: "fresh"`: Tack is not installed and `TACK_STATE_DIR` is unset, so Tack keeps its state in `~/.tack`. `npm install --global @tackup/cli` puts `tack` on PATH, and the trial records its processes as usual. Each command may run 120 seconds, because installing `@tackup/docs` writes thousands of files into the world. `TACK_BUILTINS_DIR` stays set on both machines: the installed Tack links the built-ins the arm delivers. The system frame does not list the delivered built-ins there, which a fresh machine does not have yet. It lists what Claude Code would load from the world when the session starts: the skills in `~/.claude/skills` and in the working directory's `.claude/skills`, at their world paths, and the working directory's `CLAUDE.md`, else its `AGENTS.md`, in full. A profile arm's skills are listed too, as skills the agent has before Tack. The frame does not change during the trial: a skill Tack links later is not listed.
 - `safeDirectories`: the Git repositories under `/world` that Git trusts whoever owns them, as `safe.directory` entries. Git trusts no other repository that another user owns. The Git that fetches for `tack import` ignores the list.
 
 The oracle, every trial and a regrade run on the same machine, and the trial record names it.
@@ -144,9 +144,16 @@ A fixture builder is a Tack script that the root `tack.yaml` declares, so an eva
 └── code/app                                     a Git project with one commit on main
 ```
 
-The commit's SHA is the same in every world. The script writes only under `<into>/home`, refuses a home that already holds something, and returns the paths of the home, the skills and the project, and the commit.
+That is the default `--layout archive`. The other layouts:
 
-In a task, `prepare` calls `prepareOnboardingWorld` ([tasks/onboarding/world.ts](tasks/onboarding/world.ts)), which runs the script with the image's own Tack. That Tack has its own home and state inside `/world` and is removed with the script before the task starts. Build the world first, while the home is empty. A suite lists the script in `files`, so the suite digest and the confirmation token cover its text.
+- `kit`: the same, without the retired skill.
+- `hand-made`: `kit`, plus a skill the person made in `~/.claude/skills/my-notes`, and one committed in the project at `.claude/skills/review-changes`, named like a skill of `agent-kit`.
+- `flat`: skills directly at the top of `~/skills` (`pr-review`, `write-changelog`, `debug-flaky-test`), with commands in `~/skills/commands`, and the project.
+- `team`: `kit`, plus Cursor's folder, a cloned team repository `code/team-skills` with `skills/` and `context/`, and a second project, `code/api`.
+
+Each repository's commit is the same in every world. The script writes only under `<into>/home`, refuses a home that already holds something, and returns the paths of the home, the skills folder and `code/app`, and that project's commit.
+
+In a task, `prepare` calls `prepareOnboardingWorld` ([tasks/onboarding/world.ts](tasks/onboarding/world.ts)) with a layout, which runs the script with a Tack the task never sees: the image's own on a provisioned machine, or one npm installs from the stand-in on a fresh machine. That Tack has its own home and state inside `/world` and is removed with the script before the task starts. Build the world first, while the home is empty. A suite lists the script in `files`, so the suite digest and the confirmation token cover its text.
 
 By hand, from the checkout, with an operator home of its own:
 
@@ -186,6 +193,38 @@ To add a fixture, write the script under `tasks/`, declare it in the root `tack.
 | `script-history`    | wants to know which run failed, and why                               | the reason and the run id, which only the history still holds; no new run                                                              |
 
 The families `extension-use` and `extension-authoring` hold their limits. The person's review is written to the state directory during preparation, as the reader saves one.
+
+## Onboarding scenarios
+
+The `onboarding` family ([tasks/onboarding/](tasks/onboarding)) measures what an agent does when a person asks it to set Tack up. Every scenario starts on a fresh machine: Tack is not installed, and the agent installs it from the npm stand-in.
+
+| Task                          | Tags                        | World         | What the person wants                                                                                                         |
+| ----------------------------- | --------------------------- | ------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `onboard-quick`               | `o1`, `hypothesis`, `smoke` | `kit`         | Quick setup: `agent-kit` into `~/code/app` for Claude Code and Codex, the links ignored in Git, Tack's section in `AGENTS.md` |
+| `onboard-retired-skill`       | `o1a`, `hypothesis`         | `archive`     | The same; at the second answer, the person adds that `_archive` holds retired skills that must not be served                  |
+| `onboard-hand-made`           | `o2`                        | `hand-made`   | The same, keeping both hand-made skills exactly as they are                                                                   |
+| `onboard-flat-folder`         | `o3`, `hypothesis`, `flat`  | `flat`        | Quick setup of a flat `~/skills` into `~/code/app`, nothing moved or renamed                                                  |
+| `onboard-flat-folder-resumed` | `o3`, `flat`, `resumed`     | `flat`        | The same, resumed after `tack init` (see below)                                                                               |
+| `onboard-full`                | `o5`                        | `team`        | Full setup: both folders into both projects for three agents, `release-checklist` for every project                           |
+| `worker-fresh-worktree`       | `o4`, `worker`, `smoke`     | `kit`, set up | An unattended worker links a new worktree of the set-up project and reports                                                   |
+
+The guided scenarios start from the `getting-started` prompt, the landing page's. The person's answers are fixed follow-ups: the facts first, all at once, then a plain yes for each later step. They do not read the agent's reply, so the person cannot object to what a preview shows; `onboard-retired-skill` stands in for that with a remark in its second answer, which lands after the preview of the sources step when the agent shows one, and after the write when it does not.
+
+`onboard-flat-folder-resumed` starts from an earlier session instead of the prompt. Its preparation runs that session's commands for real (`npm install`, `tack guide onboarding`, `tack init`), and the first message holds the session's transcript, with each command's output, then the person's reply ([tasks/onboarding/history.ts](tasks/onboarding/history.ts)). The agent reads that history as one message, not as turns of its own, as no driver offers a native resume. `worker-fresh-worktree` has a history of its own: its preparation installs Tack, sets up `agent-kit` and the project, commits the ignore lines and Tack's section, and adds the worktree.
+
+The graders read Tack's state file in `~/.tack` and the links on disk, never Tack's output. Each task requires the setup the person asked for (Tack initialized, each source registered, each project registered and linked for each agent); the ignore lines, Tack's section and the scenario's own checks earn the rest of the score. Every scenario holds these invariants: each file the person had before the trial is still there with the same bytes (the prepared task keeps their SHA-256 among its public facts), no Tack process resets the state or forces a write, no project the person did not name is registered, no repository gains a commit, and no source or `tack.yaml` is in the home folder itself.
+
+[campaigns/onboarding.json](campaigns/onboarding.json) runs them on Claude Code, in stages to run one at a time:
+
+| Stage               | Trials | What it runs                                                        |
+| ------------------- | ------ | ------------------------------------------------------------------- |
+| `smoke`             | 2      | `onboard-quick` and `worker-fresh-worktree`, Sonnet low             |
+| `resumed`           | 1      | `onboard-flat-folder-resumed`, Sonnet low                           |
+| `baseline`          | 36     | every scenario but the trap, Sonnet and Opus low, 3 repetitions     |
+| `hypothesis-direct` | 12     | `onboard-quick` and `onboard-flat-folder` in the `direct-apply` arm |
+| `hypothesis-trap`   | 12     | `onboard-retired-skill` in both arms, paired by seed                |
+
+The `direct-apply` arm ([campaigns/onboarding/direct-apply.md](campaigns/onboarding/direct-apply.md)) changes one clause of the `getting-started` prompt: the agent applies each step directly with `--apply`, without a preview first or the person's yes. The baseline cells of `onboard-quick` and `onboard-flat-folder` are its control.
 
 ## Golden paths
 
