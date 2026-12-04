@@ -247,8 +247,9 @@ Once the source is registered, edit its `tack.yaml` directly. Your agent's built
 goes into every registered project, and a skill picked for you into your home folders, as
 `tack sync --all --source agent-setup` plans them. The preview lists those links under `Delivery`,
 and nothing of your other sources changes. Here no project is registered yet, so nothing is linked:
-at user level a skill is opt-in until you pick it. With no agent enabled, nothing is linked either
-and the result warns `no-adapters-enabled`: run `tack init` to enable the agents it finds.
+at user level a skill is opt-in until you pick it. With no agent enabled, nothing is linked either:
+`--apply` still registers the source and succeeds, warns `no-adapters-enabled`, and its `Next` names
+`tack adapter enable`. `tack init` enables the agents it finds.
 
 A project you register after the source gets its links when you register it. From inside the
 repository, `tack project add app` previews the registration and the links, and writes nothing;

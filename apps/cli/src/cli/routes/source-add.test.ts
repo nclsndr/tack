@@ -237,4 +237,62 @@ it.layer(LiveTestLayer)("source add route", (test) => {
         expect(links((yield* run(false)).plan)).toEqual([]);
       }),
   );
+
+  test.effect("registers a source with no agent enabled, warns and names how to enable one", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* fs.realPath(
+        yield* fs.makeTempDirectoryScoped({ prefix: "tack-source-add-" }),
+      );
+      const home = path.join(root, "home");
+      const folder = path.join(root, "tools");
+      yield* fs.makeDirectory(home);
+      yield* fs.makeDirectory(path.join(folder, "skills", "review"), { recursive: true });
+      yield* fs.writeFileString(
+        path.join(folder, "tack.yaml"),
+        "version: 1\nname: tools\nskills:\n  - path: skills\n",
+      );
+      yield* fs.writeFileString(
+        path.join(folder, "skills", "review", "SKILL.md"),
+        skillText("review", {
+          description: "Review.",
+          tack: ["user-activation: default"],
+          body: "",
+        }),
+      );
+      const options = stateOptionsAt(path.join(root, "state"), home);
+      yield* initializeState(options);
+      const run = outcomeOf(
+        routes["source-add"].run({ _tag: "source-add", sourcePath: folder, apply: true }, options),
+      ).pipe(Effect.provideService(Git, outsideRepositoryGit));
+      expect(yield* run).toMatchObject({
+        classification: "success",
+        diagnostics: [{ code: "no-adapters-enabled", severity: "warning" }],
+        applied: { kind: "source-registration", alreadyRegistered: false },
+        next: [
+          ["tack", "adapter", "enable", "claude"],
+          ["tack", "project", "add", "NAME", "--repository-cwd", "PATH"],
+        ],
+      });
+
+      // Another warning of the same delivery keeps the result partial.
+      const missing = path.join(root, "missing");
+      yield* mutateStateFixture(options, (state) => ({
+        ...state,
+        data: {
+          ...state.data,
+          projects: [
+            { name: "demo", gitCommonDirectory: path.join(root, "git"), roots: [missing] },
+          ],
+        },
+      }));
+      const withProblem = yield* run;
+      expect(withProblem.classification).toBe("partial");
+      expect(withProblem.diagnostics.map(({ code }) => code)).toEqual([
+        "root-missing",
+        "no-adapters-enabled",
+      ]);
+    }),
+  );
 });
