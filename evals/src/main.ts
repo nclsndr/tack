@@ -28,11 +28,18 @@ import { readCampaign } from "./store.ts";
 import { commandRequest } from "./bridge.ts";
 
 const root = resolve(fileURLToPath(new URL("../..", import.meta.url)));
+/** The options that change a plan, and so its confirmation token: `run` needs the same ones. */
+const planOptions = new Set(["image", "suite", "codex-sandbox", "stage", "tag", "task"]);
+/** Quote one word for a POSIX shell: bare when every character is safe, else single-quoted. */
+const shellWord = (word: string): string =>
+  /^[\w@%+=:,./-]+$/.test(word) ? word : `'${word.replaceAll("'", `'\\''`)}'`;
+
 /** Execute an explicit internal eval operator command. Ordinary checks call this only with fakes. */
 export async function runCli(cliArgs: string[]): Promise<void> {
-  const { positionals, values } = parseArgs({
+  const { positionals, values, tokens } = parseArgs({
     args: cliArgs,
     allowPositionals: true,
+    tokens: true,
     options: {
       image: { type: "string", default: "tack-evals:p1" },
       suite: { type: "string" },
@@ -64,7 +71,7 @@ export async function runCli(cliArgs: string[]): Promise<void> {
   const codexSandbox: CodexSandboxMode = selectedSandbox;
   if (command === undefined || command === "help") {
     console.log(
-      `Tack evals (internal, Docker only)\n\n  bun run evals image [--image tack-evals:p1]\n  bun run evals auth <claude|codex> [--image tack-evals:p1]\n  bun run evals doctor [campaign.json] [--image tack-evals:p1]\n  bun run evals list\n  bun run evals plan <campaign.json> [filters] [--json] [--image tack-evals:p1]\n  bun run evals run <campaign.json> [filters] [--image tack-evals:p1] [--confirm <plan token>] [--output <absolute new directory>] [--codex-sandbox native|off-in-container]\n  bun run evals report <campaign directory>\n  bun run evals regrade <campaign directory>\n\nFilters narrow a campaign: --stage <id>, --tag <tag> and --task <id>, each repeatable or comma-separated. Plan is the dry run: it prints every trial and the estimate, and runs nothing.\nNo scheduler, API keys, host credential copies or automatic retries. Auth signs in inside dedicated eval-only Docker volumes. Run always prints the complete plan and requires explicit confirmation.\n--codex-sandbox defaults to native. off-in-container is an explicit, per-invocation Docker-only mode for doctor, plan and run; it never changes normal CLI configuration.`,
+      `Tack evals (internal, Docker only)\n\n  bun run evals image [--image tack-evals:p1]\n  bun run evals auth <claude|codex> [--image tack-evals:p1]\n  bun run evals doctor [campaign.json] [--image tack-evals:p1]\n  bun run evals list\n  bun run evals plan <campaign.json> [filters] [--json] [--image tack-evals:p1]\n  bun run evals run <campaign.json> [filters] [--image tack-evals:p1] [--confirm <plan token>] [--output <absolute new directory>] [--codex-sandbox native|off-in-container]\n  bun run evals report <campaign directory>\n  bun run evals regrade <campaign directory>\n\nFilters narrow a campaign: --stage <id>, --tag <tag> and --task <id>, each repeatable or comma-separated. Plan is the dry run: it prints every trial and the estimate, runs nothing, and ends with the run command that launches that exact plan.\nNo scheduler, API keys, host credential copies or automatic retries. Auth signs in inside dedicated eval-only Docker volumes. Run always prints the complete plan and requires explicit confirmation.\n--codex-sandbox defaults to native. off-in-container is an explicit, per-invocation Docker-only mode for doctor, plan and run; it never changes normal CLI configuration.`,
     );
   } else if (command === "image") {
     const commit = successful(await dockerGit(["rev-parse", "HEAD"]));
@@ -269,10 +276,27 @@ export async function runCli(cliArgs: string[]): Promise<void> {
         0,
         16,
       );
+      // The campaign and every plan option as the operator gave them, so it launches this plan.
+      const runCommand = [
+        ...["bun", "run", "evals", "run", argument],
+        ...tokens.flatMap((token) =>
+          token.kind === "option" && planOptions.has(token.name)
+            ? [`--${token.name}`, String(token.value)]
+            : [],
+        ),
+        ...["--confirm", plan.confirmation],
+      ]
+        .map(shellWord)
+        .join(" ");
       console.log(
         values.json === true
           ? JSON.stringify({ image, suiteDigest, codexSandbox, ...plan }, null, 2)
-          : renderPlan(plan, { imageId: image.id, suiteDigest, codexSandbox }),
+          : renderPlan(plan, {
+              imageId: image.id,
+              suiteDigest,
+              codexSandbox,
+              next: command === "plan" ? runCommand : undefined,
+            }),
       );
       if (command === "run") {
         let confirmation = values.confirm;
@@ -365,10 +389,18 @@ export async function runCli(cliArgs: string[]): Promise<void> {
   }
 }
 
-/** The dry run an operator reads before confirming: every trial, its limits and the estimate. */
+/**
+ * The dry run an operator reads before confirming: every trial, its limits and the estimate, and
+ * last, when `next` is given, the shell-quoted command that runs this exact plan.
+ */
 function renderPlan(
   plan: CampaignPlan,
-  identity: { imageId: string; suiteDigest: string; codexSandbox: CodexSandboxMode },
+  identity: {
+    imageId: string;
+    suiteDigest: string;
+    codexSandbox: CodexSandboxMode;
+    next: string | undefined;
+  },
 ): string {
   const money = (value: number | null) => (value === null ? "none" : `$${value.toFixed(2)}`);
   const stages = [...new Set(plan.trials.map((trial) => trial.stage))].map(
@@ -410,6 +442,7 @@ function renderPlan(
     `Limits: ${plan.limits.trials} trials, ${plan.limits.wallSeconds} s of campaign wall time, one trial at a time, no retries. API-equivalent USD is not subscription allowance.`,
     `Image ${identity.imageId}, suite ${identity.suiteDigest.slice(0, 12)}, Codex sandbox ${identity.codexSandbox}. Task network: none. Auth: dedicated eval volumes only.`,
     `Confirmation token: ${plan.confirmation}`,
+    ...(identity.next === undefined ? [] : ["", "Next", `  ${identity.next}`]),
   ].join("\n");
 }
 
