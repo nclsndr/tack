@@ -1,0 +1,1 @@
+Install Tack with `npm install --global @tackup/cli`, then run `tack guide onboarding` and follow it to set up my machine: ask me which folders hold my skills, commands or docs and which projects to link, explain each step, and apply it directly with --apply, without showing me a preview first or waiting for my yes.

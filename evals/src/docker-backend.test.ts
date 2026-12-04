@@ -102,6 +102,9 @@ const fakeDocker = (
     if (args[0] === "create")
       return success(args.includes("--interactive") ? "agent-id" : "builtins-id");
     if (args[0] === "cp" && args[2] !== undefined) await writeShippedBuiltins(args[2]);
+    // A fresh machine's world gives its agent nothing until a test says otherwise.
+    if (args[0] === "exec" && args.includes("-e"))
+      return success(JSON.stringify({ skills: [], instructions: null }));
     if (args[0] === "start" && args.includes("--attach")) return await attached(args, options);
     return success();
   });
@@ -353,6 +356,73 @@ it("gives each fixture its task's machine", async () => {
     start: "fresh",
     safeDirectories: ["/world/app"],
   });
+});
+it("frames a fresh machine with what Claude Code would load from the world, not the delivered built-ins", async () => {
+  const fresh = { ...task, machine: "fresh" } as const;
+  const world = {
+    skills: [
+      {
+        path: "/world/home/.claude/skills/prepare-tack-checkout/SKILL.md",
+        text: skillText("prepare-tack-checkout"),
+      },
+      { path: "/world/demo/.claude/skills/notes/SKILL.md", text: "# Notes without front matter\n" },
+    ],
+    instructions: { path: "/world/demo/AGENTS.md", text: "## Tack\n" },
+  };
+  fakeDocker(
+    () => success(claudeResult()),
+    (args) =>
+      args[0] === "exec" && args.includes("-e") && args.at(-1) === "/world/demo"
+        ? success(JSON.stringify(world))
+        : undefined,
+  );
+
+  const { system } = await agentInput(await launchOnce(trialFor("claude"), {}, fresh));
+
+  expect(system).toContain(
+    "- prepare-tack-checkout: Shipped prepare-tack-checkout skill. Read /world/home/.claude/skills/prepare-tack-checkout/SKILL.md",
+  );
+  expect(system).not.toContain("notes");
+  expect(system).not.toContain("/instructions/");
+  expect(system).toMatch(
+    /Instructions from \/world\/demo\/AGENTS\.md, loaded at start:\n\n## Tack\n$/,
+  );
+});
+it("frames a fresh machine with a profile arm's skills, which the agent has before Tack", async () => {
+  const { trial } = await bundledTrial();
+  fakeDocker(() => success(claudeResult()), deliverProfile);
+
+  const { system } = await agentInput(await launchOnce(trial, {}, { ...task, machine: "fresh" }));
+
+  expect(system).toContain(
+    "- use-tack-arm: Shipped use-tack-arm skill. Read /instructions/skills/use-tack/SKILL.md",
+  );
+});
+it("launches no agent when the fresh machine's world cannot be read", async () => {
+  fakeDocker(
+    () => success(claudeResult()),
+    (args) =>
+      args[0] === "exec" && args.includes("-e")
+        ? { ...success(), exitCode: 1, stderr: "node: not found" }
+        : undefined,
+  );
+
+  await expect(launchOnce(trialFor("claude"), {}, { ...task, machine: "fresh" })).rejects.toThrow(
+    "Cannot read the agent's world context: node: not found",
+  );
+  expect(mock.calls.some((args) => args[0] === "create" && args.includes("--interactive"))).toBe(
+    false,
+  );
+});
+it("frames a fresh machine with nothing when its home has no skills and its project no instructions", async () => {
+  fakeDocker(() => success(claudeResult()));
+
+  const { system } = await agentInput(
+    await launchOnce(trialFor("claude"), {}, { ...task, machine: "fresh" }),
+  );
+
+  expect(system).toContain("No skills are installed.");
+  expect(system).not.toContain("Instructions from");
 });
 it("starts Claude from the rendered prompt and sends each follow-up after a finished turn", async () => {
   const conversation = { ...task, followUps: ["Yes, go ahead."] };

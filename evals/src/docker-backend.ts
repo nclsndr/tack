@@ -293,9 +293,19 @@ export function dockerBackend(options: {
       if (control === undefined) throw new Error("Unknown owned fixture");
       const machine = taskMachine(task);
       const instructionFiles = await hashFiles(control.instructions);
+      const delivered =
+        machine.start === "fresh" && trial.profileBundle === undefined
+          ? []
+          : await installedSkills(control.instructions, current.context.world);
+      // A fresh machine's agent has only what its world gives it: no built-ins until Tack links them.
+      const world =
+        machine.start === "fresh"
+          ? await agentContext(current.context, prepared.cwd)
+          : { skills: [], instructions: undefined };
       const system = environmentPrompt({
         cwd: prepared.cwd,
-        skills: await installedSkills(control.instructions, current.context.world),
+        skills: [...delivered, ...world.skills],
+        instructions: world.instructions,
       });
       const messages = [
         renderPrompt(trial.prompt.text, { request: prepared.request, cwd: prepared.cwd }),
@@ -443,16 +453,27 @@ export function dockerBackend(options: {
   };
 }
 
+type SkillListing = { name: string; description: string; path: string };
+/** A skill's front matter name and description, as a native skill listing shows them. */
+const listing = (text: string, path: string): SkillListing | null => {
+  const frontMatter = /^---\n([\s\S]*?)\n---/.exec(text)?.[1];
+  let fields: Record<string, unknown> = {};
+  try {
+    fields = frontMatter === undefined ? {} : record(Bun.YAML.parse(frontMatter));
+  } catch {
+    return null;
+  }
+  return typeof fields["name"] === "string" && typeof fields["description"] === "string"
+    ? { name: fields["name"], description: fields["description"], path }
+    : null;
+};
 /**
  * The skills an instructions folder delivers, as the agent's skill listing shows them: each
  * folder's `SKILL.md` front matter name and description, at its path in the task container. An
  * extension's skills are listed while it is on, when the prepared world links them for Claude
  * Code. A profile arm's folder holds only the profile's skills, so it lists no extension's.
  */
-async function installedSkills(
-  instructions: string,
-  world: string,
-): Promise<{ name: string; description: string; path: string }[]> {
+async function installedSkills(instructions: string, world: string): Promise<SkillListing[]> {
   const linked = join(world, "home/.claude/skills");
   const extensions = join(instructions, "extensions");
   const extended = await Promise.all(
@@ -465,16 +486,12 @@ async function installedSkills(
   const listed = [...(await skillFolders(instructions, "skills")), ...extended.flat()];
   return await Promise.all(
     listed.map(async ({ parent, folder }) => {
-      const text = await readFile(join(instructions, parent, folder, "SKILL.md"), "utf8");
-      const frontMatter = /^---\n([\s\S]*?)\n---/.exec(text)?.[1];
-      const fields = frontMatter === undefined ? {} : record(Bun.YAML.parse(frontMatter));
-      if (typeof fields["name"] !== "string" || typeof fields["description"] !== "string")
-        throw new Error(`Skill ${folder} has no name and description`);
-      return {
-        name: fields["name"],
-        description: fields["description"],
-        path: `/instructions/${parent}/${folder}/SKILL.md`,
-      };
+      const skill = listing(
+        await readFile(join(instructions, parent, folder, "SKILL.md"), "utf8"),
+        `/instructions/${parent}/${folder}/SKILL.md`,
+      );
+      if (skill === null) throw new Error(`Skill ${folder} has no name and description`);
+      return skill;
     }),
   );
 }
@@ -488,3 +505,49 @@ const folderNames = async (folder: string) =>
     .sort((a, b) => a.localeCompare(b));
 const skillFolders = async (instructions: string, parent: string) =>
   (await folderNames(join(instructions, parent))).map((folder) => ({ parent, folder }));
+/**
+ * Reads, inside the task container where every link resolves, the `SKILL.md` of each skill folder
+ * of Claude Code's user and project folders, and the project's `CLAUDE.md`, else its `AGENTS.md`.
+ */
+const agentContextScript = `const fs = require("node:fs"), path = require("node:path");
+const cwd = process.argv[1];
+const read = (file) => { try { return fs.readFileSync(file, "utf8"); } catch { return null; } };
+const folders = [...new Set(["/world/home/.claude/skills", path.join(cwd, ".claude/skills")])];
+const skills = folders.flatMap((folder) => {
+  let names = [];
+  try { names = fs.readdirSync(folder).sort(); } catch {}
+  return names.flatMap((name) => {
+    const file = path.join(folder, name, "SKILL.md");
+    const text = read(file);
+    return text === null ? [] : [{ path: file, text }];
+  });
+});
+const instructions = ["CLAUDE.md", "AGENTS.md"]
+  .map((name) => ({ path: path.join(cwd, name), text: read(path.join(cwd, name)) }))
+  .find((file) => file.text !== null) ?? null;
+process.stdout.write(JSON.stringify({ skills, instructions }));`;
+/**
+ * What Claude Code would load from the world at the start of a session in `cwd`: the skills linked
+ * or made in its user and project folders, each with a name and description, and the project's
+ * instructions file. A skill without both is left out, as its listing would show nothing to match.
+ */
+async function agentContext(
+  context: TaskContext,
+  cwd: string,
+): Promise<{ skills: SkillListing[]; instructions: { path: string; text: string } | undefined }> {
+  const read = await context.exec({ argv: ["node", "-e", agentContextScript, cwd], cwd });
+  if (read.exitCode !== 0) throw new Error(`Cannot read the agent's world context: ${read.stderr}`);
+  const found = record(JSON.parse(read.stdout));
+  const skills = Array.isArray(found["skills"]) ? found["skills"].map(record) : [];
+  const instructions = found["instructions"] === null ? undefined : record(found["instructions"]);
+  return {
+    skills: skills.flatMap((skill) => {
+      const parsed = listing(String(skill["text"]), String(skill["path"]));
+      return parsed === null ? [] : [parsed];
+    }),
+    instructions:
+      instructions === undefined
+        ? undefined
+        : { path: String(instructions["path"]), text: String(instructions["text"]) },
+  };
+}

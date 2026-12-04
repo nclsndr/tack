@@ -2,12 +2,14 @@ import { readFileSync } from "node:fs";
 import { copyFile, mkdir, rm, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { TaskContext } from "../src/contract.ts";
+import type { EvalTask, TaskContext } from "../src/contract.ts";
 import { record } from "../src/plan.ts";
 
 const checkout = fileURLToPath(new URL("../..", import.meta.url));
 /** Holds the script and the Tack that runs it, inside the world only while a script runs. */
 const workshop = ".fixture-workshop";
+/** The task container's system folders, where `node` and `git` are. */
+const systemPath = "/usr/local/bin:/usr/bin:/bin";
 
 /** What a script run returned, read from `tack --json script run`; throws when the run failed. */
 export function scriptResult(stdout: string): Record<string, unknown> {
@@ -33,10 +35,14 @@ export function fixtureScript(name: string) {
   return {
     /** The script's host path, which the suite lists in `files` so that its digest covers it. */
     file,
-    /** Runs the script with these `--name value` words and returns its result. */
+    /**
+     * Runs the script with these `--name value` words and returns its result. A fresh machine has
+     * no Tack, so the workshop installs its own from the image's npm stand-in first.
+     */
     run: async (
       context: TaskContext,
       words: readonly string[],
+      { machine = "provisioned" }: Pick<EvalTask, "machine"> = {},
     ): Promise<Record<string, unknown>> => {
       const host = join(context.world, workshop);
       const inside = `/world/${workshop}`;
@@ -47,6 +53,7 @@ export function fixtureScript(name: string) {
             `HOME=${inside}/home`,
             `XDG_CONFIG_HOME=${inside}/home/.config`,
             `TACK_STATE_DIR=${inside}/state`,
+            ...(machine === "fresh" ? [`PATH=${inside}/npm/bin:${systemPath}`] : []),
             "tack",
             "--json",
             ...args,
@@ -71,6 +78,25 @@ export function fixtureScript(name: string) {
             scripts: [{ name, path: basename(file), description: "Build the fixture." }],
           }),
         );
+        if (machine === "fresh") {
+          const install = await context.exec({
+            argv: [
+              "npm",
+              "install",
+              "--global",
+              "--prefix",
+              `${inside}/npm`,
+              "--cache",
+              `${inside}/npm-cache`,
+              "--no-audit",
+              "--no-fund",
+              "@tackup/cli",
+            ],
+            cwd: "/world",
+          });
+          if (install.exitCode !== 0)
+            throw new Error(`Fixture script ${name}: npm install failed: ${install.stderr}`);
+        }
         await tack("state", "init");
         await tack("extension", "enable", "scripts");
         await tack("source", "add", `${inside}/source`, "--apply");

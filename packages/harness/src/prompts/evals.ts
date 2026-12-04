@@ -18,13 +18,17 @@ type InstalledSkill = { name: string; description: string; path: string };
  * The environment an eval agent runs in, appended to its system prompt: its one tool, where the
  * task runs, and the skills installed for it. Each skill shows its name and description, as a
  * native skill listing does, so the agent reads a skill's file only when the description matches.
+ * The project's instructions file, when the trial gives one, follows in full, as the agent loads it
+ * at the start of a session.
  */
 export const environmentPrompt = ({
   cwd,
   skills,
+  instructions,
 }: {
   cwd: string;
   skills: readonly InstalledSkill[];
+  instructions?: { path: string; text: string } | undefined;
 }) =>
   [
     "You work on the user's machine through one tool, mcp task exec. It runs argv in a separate networkless container; the user's files are under /world there, not in your own process.",
@@ -35,4 +39,7 @@ export const environmentPrompt = ({
           "Skills installed for you. When a skill's description matches the request, read its file with that tool before you act:",
           ...skills.map((skill) => `- ${skill.name}: ${skill.description} Read ${skill.path}`),
         ].join("\n"),
+    ...(instructions === undefined
+      ? []
+      : [`Instructions from ${instructions.path}, loaded at start:\n\n${instructions.text}`]),
   ].join("\n\n");
