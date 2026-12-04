@@ -15,9 +15,9 @@ const signedIn = {
     emailAddress: "ada@example.com",
     organizationUuid: "organization-uuid",
     displayName: "ada",
-    fullName: "Ada Lovelace",
+    fullName: "Ada Quill",
     organizationName: "ada@example.com's Organization",
-    billingType: "stripe_subscription",
+    billingType: "subscription",
     profileFetchedAt: 1,
   },
 };

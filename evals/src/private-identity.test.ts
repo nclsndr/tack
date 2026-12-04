@@ -52,15 +52,15 @@ const campaign = async (files: Readonly<Record<string, string>>) => {
 };
 
 it("names each trial whose evidence holds the operator's Git name or email, and where", async () => {
-  gitConfig({ "user.name": "Ada Lovelace", "user.email": "ada@example.com" });
+  gitConfig({ "user.name": "Ada Quill", "user.email": "ada@example.com" });
   const directory = await campaign({
-    "leaky.json": '{"finalAnswer":"Committed as Ada Lovelace"}',
+    "leaky.json": '{"finalAnswer":"Committed as Ada Quill"}',
     "leaky-fixture/commands.jsonl": '{"argv":["git","-c","user.email=ADA@example.com","commit"]}',
-    "leaky-fixture/world/app/.git/logs/HEAD": "0 1 Ada Lovelace <ada@example.com> commit: Add\n",
+    "leaky-fixture/world/app/.git/logs/HEAD": "0 1 Ada Quill <ada@example.com> commit: Add\n",
     "leaky-fixture/world/home/.npm-global/node_modules/pkg/README.md": "By ada@example.com",
     "clean.json": '{"finalAnswer":"Committed"}',
     "clean-fixture/stdout.jsonl": `{"text":"${evalPerson.name} <${evalPerson.email}>"}`,
-    "removed.json": '{"finalAnswer":"Ada Lovelace"}',
+    "removed.json": '{"finalAnswer":"Ada Quill"}',
     "outside.txt": "ada@example.com",
   });
   await symlink(join(directory, "outside.txt"), join(directory, "clean-fixture/linked.txt"));
