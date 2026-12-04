@@ -73,7 +73,9 @@ the source has a selected resource. A source no registration matches fails with 
 and a label two registrations share with `source-label-ambiguous`.
 
 `tack source add --apply` runs this sync, over every project and the user target, for the source it
-registers. Its preview shows the same plan.
+registers. Its preview shows the same plan. With no agent enabled, the source is registered and
+nothing is linked: `--apply` succeeds (exit 0) with the warning `no-adapters-enabled`, and its `Next`
+names `tack adapter enable`. The preview is partial with the same warning, as `tack sync` is.
 
 ## How links are written
 

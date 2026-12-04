@@ -246,15 +246,22 @@ it.layer(LiveTestLayer)("setup hints", (hintIt) => {
       expect(
         yield* json(["project", "add", "app", "--repository-cwd", at("app"), "--apply"]),
       ).toMatchObject(noAgents);
-      // Its delivery already reached every registered project, so no sync is left to name.
-      expect((yield* json(["source", "add", at("source"), "--apply"], "loose")).next).toEqual([]);
+      // Its delivery covers every registered project, so no sync is left to name: only the agent to
+      // turn on.
+      const enableAgent = "tack adapter enable claude";
+      expect((yield* json(["source", "add", at("source"), "--apply"], "loose")).next).toEqual([
+        enableAgent,
+      ]);
       expect((yield* json(["source", "add", at("source"), "--apply"], "other")).next).toEqual([
+        enableAgent,
         "tack project add other",
       ]);
       expect(
         yield* json(["project", "add", "second", "--repository-cwd", at("other"), "--apply"]),
       ).toMatchObject(noAgents);
-      expect((yield* json(["source", "add", at("source"), "--apply"], "other")).next).toEqual([]);
+      expect((yield* json(["source", "add", at("source"), "--apply"], "other")).next).toEqual([
+        enableAgent,
+      ]);
     }),
   );
 

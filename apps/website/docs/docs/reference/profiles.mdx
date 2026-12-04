@@ -75,8 +75,10 @@ or an exclude of one settles it. Layers have no order.
 Docs members of a project's layer are attached while it is on, beside your own attachments. Your
 writing default stays yours, and a member can be the default only once you attach it too. A user layer skips docs, which need a
 project, and members of an extension that is off wait unused. Scripts run by reference
-as before. Built-in skills are never members: enable marks one a profile names, and a member that
-shares the name of a built-in skill is left out.
+as before. Built-in skills are never members, and enable marks one a profile names. Tack delivers its built-in
+skills to the user, so a user layer leaves out a member of another source that shares the name of
+one, and enable marks it. A project layer selects that member: sync links it in the project, beside
+the built-in skill linked for the user. An include of it for the user replaces the built-in skill.
 
 Enable refuses, and writes nothing, when the reference names no declared profile
 (`profile-source-linkage`, `profile-undeclared`), when a member does not resolve, such as
