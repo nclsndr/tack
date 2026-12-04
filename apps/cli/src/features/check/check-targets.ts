@@ -19,7 +19,7 @@ import { type CheckInput, profileCheckInput, sourceCheckInput } from "./path-dis
 export type CheckFallback = { readonly target: string; readonly folder: string };
 
 /** What a check's targets name: its inputs, the registrations read for them, and the fallbacks. */
-export type CheckTargets = {
+type CheckTargets = {
   readonly inputs: ReadonlyArray<CheckInput>;
   /** The registered sources, read only when a target is a registration ID or a label. */
   readonly registrations: ReadonlyArray<SourceRegistration>;
