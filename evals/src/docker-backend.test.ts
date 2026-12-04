@@ -366,6 +366,10 @@ it("frames a fresh machine with what Claude Code would load from the world, not 
         text: skillText("prepare-tack-checkout"),
       },
       { path: "/world/demo/.claude/skills/notes/SKILL.md", text: "# Notes without front matter\n" },
+      {
+        path: "/world/demo/.claude/skills/broken/SKILL.md",
+        text: "---\nname: broken\ndescription: a: b: c\n---\n",
+      },
     ],
     instructions: { path: "/world/demo/AGENTS.md", text: "## Tack\n" },
   };
@@ -383,6 +387,7 @@ it("frames a fresh machine with what Claude Code would load from the world, not 
     "- prepare-tack-checkout: Shipped prepare-tack-checkout skill. Read /world/home/.claude/skills/prepare-tack-checkout/SKILL.md",
   );
   expect(system).not.toContain("notes");
+  expect(system).not.toContain("broken");
   expect(system).not.toContain("/instructions/");
   expect(system).toMatch(
     /Instructions from \/world\/demo\/AGENTS\.md, loaded at start:\n\n## Tack\n$/,
@@ -415,7 +420,13 @@ it("launches no agent when the fresh machine's world cannot be read", async () =
   );
 });
 it("frames a fresh machine with nothing when its home has no skills and its project no instructions", async () => {
-  fakeDocker(() => success(claudeResult()));
+  fakeDocker(
+    () => success(claudeResult()),
+    (args) =>
+      args[0] === "exec" && args.includes("-e")
+        ? success(JSON.stringify({ instructions: null }))
+        : undefined,
+  );
 
   const { system } = await agentInput(
     await launchOnce(trialFor("claude"), {}, { ...task, machine: "fresh" }),
