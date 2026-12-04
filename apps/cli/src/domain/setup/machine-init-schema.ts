@@ -31,12 +31,15 @@ export const InitPlanSchema = Schema.Struct({
     toEnable: Schema.Array(AgentAdapterIdSchema).annotate({
       description: "The adapters init enables in addition to the enabled ones.",
     }),
+    notEnabled: Schema.Array(AgentAdapterIdSchema).annotate({
+      description: "The agents found and left off, since an adapter was already enabled.",
+    }),
     detection: Schema.Array(AgentDetectionSchema).annotate({
-      description: "Every adapter's home folder and whether it exists.",
+      description: "Every adapter's home folder and whether it exists; empty under --adapter.",
     }),
     source: Schema.Literals(["detected", "requested"]).annotate({
       description:
-        "detected: the adapters to enable are the agents whose home was found; requested: --adapter named them.",
+        "detected: init enables the agents found only when none was enabled; requested: --adapter named them and nothing was looked for.",
     }),
   }),
   user: SyncPlanSchema.annotate({

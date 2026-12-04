@@ -111,8 +111,8 @@ export const disableOutput = [
 
 Tack links your skills into each agent it has an adapter for: Claude Code (`claude`), Cline
 (`cline`), Codex (`codex`), GitHub Copilot CLI (`copilot`), Cursor (`cursor`), Gemini CLI
-(`gemini`), OpenCode (`opencode`) and Pi (`pi`). `tack init` enables the ones whose folder it finds
-in your home. Turn one on or off at any time; the [features reference](../features#agents) lists
+(`gemini`), OpenCode (`opencode`) and Pi (`pi`). `tack init --adapter ID` enables the ones you name;
+without `--adapter`, a first `tack init` enables the ones whose folder it finds in your home. Turn one on or off at any time; the [features reference](../features#agents) lists
 each adapter's folders.
 
 This guide uses a machine where Claude Code and Codex are enabled, with the project `app`.
@@ -153,8 +153,8 @@ put in the agent's folder by hand stays. An agent can still see a skill through 
 folder, such as OpenCode reading `.claude/skills`.
 
 The folders Tack created for the agent stay too, empty, such as `~/.config/opencode/skills`. A
-later `tack init` finds `~/.config/opencode` and enables OpenCode again; delete those folders if you
-do not use the agent.
+later `tack init` finds `~/.config/opencode` and leaves OpenCode off: it lists it as not enabled and
+names `tack adapter enable opencode`.
 
 An agent is on or off for the whole machine: Tack has no setting that turns one off for a single
 project. Removing one project's links by hand does not last, because the next sync links them again,

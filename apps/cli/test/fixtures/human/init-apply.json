@@ -242,6 +242,7 @@
         }
       ],
       "enabled": [],
+      "notEnabled": [],
       "source": "detected",
       "toEnable": ["claude", "codex"]
     },

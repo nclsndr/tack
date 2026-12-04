@@ -11,6 +11,8 @@ import {
   type ExtensionNeed,
 } from "../../domain/extensions/extension-need.ts";
 import { readExtensionNeeds } from "../../features/extensions/extensions.ts";
+import { argvLine } from "../../domain/hints/next-commands.ts";
+import { invocation as commandArgv } from "../envelope/command-line.ts";
 import { syncOutcome, toJson, withExtensionNeeds } from "../envelope/outcomes.ts";
 import type { PublicOutcome } from "../envelope/public-outcome.ts";
 import { afterSync } from "./sync.ts";
@@ -30,10 +32,30 @@ const agentHomeNotFound = "agent-home-not-found";
 const adapterChoices = `${agentAdapterIds.slice(0, -1).join(", ")} or ${agentAdapterIds.at(-1)}`;
 
 /**
+ * The note on the agents found on a set-up machine and left off, naming the command that enables
+ * them after it previews their links on every target. It is information: nothing is wrong.
+ */
+const agentFoundNotEnabled = (plan: MachineInitExecution["plan"]) => {
+  const adapters = plan.adapters.notEnabled;
+  if (adapters.length === 0) return [];
+  const next = commandArgv("adapter-enable", ...adapters);
+  const one = adapters.length === 1;
+  return [
+    {
+      code: "agent-found-not-enabled",
+      details: { adapters: [...adapters], next },
+      message: `Found ${new Intl.ListFormat("en").format(adapters)} in this home and left ${one ? "it" : "them"} off: init enables the agents it finds only when none is enabled yet. Run \`${argvLine(next)}\` to preview linking ${one ? "it" : "them"} on every target, then add --apply.`,
+      severity: "info" as const,
+    },
+  ];
+};
+
+/**
  * Presents what `tack init` planned and applied. Its user part is exactly `sync --user`'s payload,
  * with that sync's diagnostics. It is partial when that sync is, or when no agent was found or
  * named, in which case only the state is set up and the sync's own no-adapter warning is replaced
- * by one that names the agent folders looked for.
+ * by one that names the agent folders looked for. Agents found and left off on a set-up machine are
+ * an info note that keeps it a success.
  */
 const machineInitOutcome = (
   { plan, applied }: MachineInitExecution,
@@ -59,7 +81,7 @@ const machineInitOutcome = (
   return withExtensionNeeds(
     {
       classification: diagnostics.length === 0 ? "success" : "partial",
-      diagnostics,
+      diagnostics: [...diagnostics, ...agentFoundNotEnabled(plan)],
       plan: toJson(
         validInitPlan({
           kind: "init-plan",

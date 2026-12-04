@@ -60,11 +60,18 @@ copies them.
 
 ## 1. Install and set up this machine
 
-`tack init` sets up Tack at once and prints what it did: its state in `~/.tack`, the agents it found
-(Claude Code, Codex, Cursor, GitHub Copilot CLI, Gemini CLI, Cline, OpenCode, Pi) and Tack's own skills linked into each. Running it again changes
-nothing.
+`tack init` sets up Tack at once and prints what it did: its state in `~/.tack`, the agents it
+enabled and Tack's own skills linked into each. Name the agents you use with `--adapter`, once per
+agent: `claude`, `codex`, `cursor`, `copilot`, `gemini`, `cline`, `opencode` or `pi`.
 
-<Terminal commands={["npm install --global @tackup/cli", "tack init"]} />
+<Terminal
+  commands={["npm install --global @tackup/cli", "tack init --adapter claude --adapter codex"]}
+/>
+
+Without `--adapter`, the first `tack init` enables every agent whose folder it finds in your home
+(Claude Code, Codex, Cursor, GitHub Copilot CLI, Gemini CLI, Cline, OpenCode, Pi). Once an agent is
+enabled, `tack init` enables no other it finds: it lists it as not enabled and names
+`tack adapter enable`, which shows every link it would make before it makes them.
 
 Skills you made by hand in `~/.claude/skills` and similar folders are listed and left alone.
 
@@ -139,4 +146,5 @@ Docs and scripts are [extensions](./reference/setup#extensions), off until you t
 source you registered declares either, `tack sync` and `tack doctor` say so and name the command, such
 as `tack extension enable docs`.
 
-After every Tack upgrade, run `tack init` to relink Tack's own skills.
+After every Tack upgrade, run `tack init` with the agents you set up, such as
+`tack init --adapter claude --adapter codex`, to relink Tack's own skills. It enables no other agent.

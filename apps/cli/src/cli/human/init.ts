@@ -5,6 +5,8 @@ import type {
   InitApplicationSchema,
   InitPlanSchema,
 } from "../../domain/setup/machine-init-schema.ts";
+import { agentAdapterIds } from "../../domain/agents/agent-adapter.ts";
+import type { AgentAdapterId } from "../../domain/agents/agent-adapter-schema.ts";
 import { argvLine } from "../../domain/hints/next-commands.ts";
 import { commandLine } from "../envelope/command-line.ts";
 import type { HumanView } from "./human-view.ts";
@@ -15,6 +17,7 @@ import { cell, wrapText } from "./text.ts";
 import {
   diagnosticLines,
   factRows,
+  type FactRow,
   headerLines,
   hintLines,
   needAttention,
@@ -29,29 +32,89 @@ type InitApplication = typeof InitApplicationSchema.Type;
 const sum = (units: ReadonlyArray<ReconciliationUnitPlan>, count: typeof workOf) =>
   units.reduce((total, unit) => total + count(unit), 0);
 
-/** Where each agent's home was looked for and whether it was found. */
-const detectionCells = ({ adapters }: InitPlan, style: Style) =>
-  adapters.source === "requested"
-    ? [cell("named with --adapter; not detected", style.dim)]
-    : adapters.detection.map(({ adapter, home, found }, index, all) =>
-        cell(
-          `${adapter} ${found === true ? style.path(home) : `not found (${style.path(home)})`}${index < all.length - 1 ? "," : ""}`,
-          found === true ? undefined : style.dim,
-        ),
-      );
+/** The links a run applied with `tag`, for every adapter or only for `adapter`. */
+const appliedLinks = (
+  applied: ReconciliationApplyResult | null,
+  tag: "link-create" | "link-remove",
+  adapter?: AgentAdapterId,
+) =>
+  (applied?.units ?? [])
+    .filter((unit) => adapter === undefined || unit.adapter === adapter)
+    .flatMap((unit) => unit.actions)
+    .filter((outcome) => outcome._tag === "applied" && outcome.action._tag === tag);
+
+/** A comma after every cell of a list but the last. */
+const listed = (texts: ReadonlyArray<string>, paint?: (text: string) => string) =>
+  texts.map((text, index) => cell(`${text}${index < texts.length - 1 ? "," : ""}`, paint));
+
+/**
+ * The agents, by what init did with them: each enabled one on its own line, with the links this run
+ * made for it when this run enabled it; then the ones found and left off; then the ones not found.
+ * With `--adapter` nothing was looked for, so only the enabled ones are listed, without a home.
+ */
+const agentRows = (
+  { adapters }: InitPlan,
+  applied: InitApplication,
+  style: Style,
+): ReadonlyArray<FactRow> => {
+  const enabled = [...adapters.enabled, ...adapters.toEnable];
+  const home = (adapter: AgentAdapterId) => {
+    const detection = adapters.detection.find((entry) => entry.adapter === adapter);
+    return detection?.found === true ? ` ${style.path(detection.home)}` : "";
+  };
+  const enabledRows = agentAdapterIds
+    .filter((adapter) => enabled.includes(adapter))
+    .map((adapter, index): FactRow => [
+      index === 0 ? "enabled" : "",
+      [
+        cell(`${adapter}${home(adapter)}`),
+        ...(applied.adaptersEnabled.includes(adapter) === true
+          ? [
+              cell(
+                `· enabled now, ${plural(appliedLinks(applied.user.resources, "link-create", adapter).length, "link")}`,
+                style.dim,
+              ),
+            ]
+          : []),
+      ],
+    ]);
+  const notFound = adapters.detection.filter(
+    ({ adapter, found }) => found === false && enabled.includes(adapter) === false,
+  );
+  return [
+    ...enabledRows,
+    ...(adapters.notEnabled.length === 0
+      ? []
+      : [
+          [
+            "not enabled",
+            listed(adapters.notEnabled.map((adapter) => `${adapter}${home(adapter)}`)),
+          ] satisfies FactRow,
+        ]),
+    ...(notFound.length === 0
+      ? []
+      : [
+          [
+            "not found",
+            listed(
+              notFound.map(({ adapter, home: folder }) => `${adapter} ${style.path(folder)}`),
+              style.dim,
+            ),
+          ] satisfies FactRow,
+        ]),
+  ];
+};
 
 /** What the run linked, by kind, what it removed and what failed. */
 const linkedText = (applied: ReconciliationApplyResult | null) => {
   const outcomes = applied?.units.flatMap((unit) => unit.actions) ?? [];
-  const done = (tag: "link-create" | "link-remove") =>
-    outcomes.filter((outcome) => outcome._tag === "applied" && outcome.action._tag === tag);
-  const created = done("link-create");
+  const created = appliedLinks(applied, "link-create");
   const skills = created.filter(
     (outcome) =>
       outcome.action._tag === "link-create" && outcome.action.evidence.address.kind === "skill",
   ).length;
   const commands = created.length - skills;
-  const removed = done("link-remove").length;
+  const removed = appliedLinks(applied, "link-remove").length;
   const failed = outcomes.filter((outcome) => outcome._tag === "failed").length;
   return [
     ...(created.length === 0
@@ -95,6 +158,9 @@ const nextCommands = (plan: InitPlan, applied: InitApplication, attention: numbe
   return [
     ...first,
     ...(attention > 0 ? [commandLine("status", "--user")] : []),
+    ...(plan.adapters.notEnabled.length === 0
+      ? []
+      : [commandLine("adapter-enable", ...plan.adapters.notEnabled)]),
     ...plan.extensionsNeeded.map(({ command }) => argvLine(command)),
     applied.state === "created" ? commandLine("source-add", "PATH") : commandLine("doctor"),
   ];
@@ -118,7 +184,7 @@ export const renderInit: HumanView<"init"> = (envelope, payloads, style) => {
     wrapText(statement(plan, applied, attention, style), style.width).map((line) =>
       style.dim(line),
     ),
-    factRows([["found", detectionCells(plan, style)]], style),
+    factRows(agentRows(plan, applied, style), style),
     ...(resources === null || (work === 0 && attention === 0)
       ? []
       : unitSections(resources, applied.user.resources ?? undefined, style)),

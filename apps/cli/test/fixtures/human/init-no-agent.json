@@ -54,6 +54,7 @@
         }
       ],
       "enabled": [],
+      "notEnabled": [],
       "source": "detected",
       "toEnable": []
     },
