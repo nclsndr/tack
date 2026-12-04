@@ -1,7 +1,9 @@
 # CI
 
-`ci.yml` runs on every pull request into `main`, and on demand from the Actions tab. It does not run on
-pushes to `main`: each pull request already ran CI on its merge with `main`.
+`ci.yml` runs on every pull request into `main`, on every push to `main`, and on demand from the
+Actions tab. A pull request ran CI on its merge with `main` as `main` was then, so two pull requests
+that each pass alone can still fail together once both are merged: the run on `main` catches that.
+A new push to a pull request or to `main` cancels the run still going on it.
 
 ## Jobs
 
@@ -13,7 +15,7 @@ changes ──┬── static ─────────┐
 
 | Job        | What it runs                                                                                                        | When it runs                                                       |
 | ---------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| `changes`  | The branch-name check, then `scripts/ci/scope.ts`, which sets the `suite` and `gates` outputs                       | Always                                                             |
+| `changes`  | The branch-name check on a pull request, then `scripts/ci/scope.ts`, which sets the `suite` and `gates` outputs     | Always                                                             |
 | `static`   | `format:check`, then `lint`, `typecheck`, `deadcode`, `website:build` and `test:eval`, or only `test:repo`           | Always. Only `format:check` and `test:repo` when `suite` is false  |
 | `test`     | `test:unit` with coverage, split into 4 shards. Each shard uploads a coverage blob                                  | When `suite` is not false                                          |
 | `gates`    | The runtime gates (Node, Bun), then the package gates (Node 24, Bun, newest Node 22) on one runner                   | When `gates` is not false                                          |
@@ -31,7 +33,7 @@ branch, and classifies the changed files:
 | ------------------------------------------------------------------ | ------- | ------- | -------------------------------------------------------------------- |
 | Guidance documents only                                            | false   | false   | `changes`, `static` (`format:check` and `test:repo`), `coverage`     |
 | Only `evals/`, `apps/website/` and guidance documents               | true    | false   | Everything except `gates`                                            |
-| Anything else, no changed file, or a manual run                    | true    | true    | Everything                                                           |
+| Anything else, no changed file, a push to `main` or a manual run    | true    | true    | Everything                                                           |
 
 The guidance documents are `AGENTS.md`, `CONTRIBUTING.md`, `CONTEXT.md`, `README.md`, `SECURITY.md`,
 `STRATEGY.md`, `.github/pull_request_template.md`, this file and everything under `.ai/`. A path matches

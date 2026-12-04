@@ -3,13 +3,17 @@ name: CI
 on:
   pull_request:
     branches: [main]
-  # No automatic run on main: each pull request already ran CI on its merge with main.
-  # Run it on main, or on any branch, on demand from the Actions tab.
+  # Each pull request ran CI on its merge with main as main was then. Pull requests that each pass
+  # alone can still break main together, so every push to main runs CI again.
+  push:
+    branches: [main]
+  # Run it on any branch on demand from the Actions tab.
   workflow_dispatch:
 
 permissions:
   contents: read
 
+# One run per ref: a new push to main, or to a pull request, cancels the run still going on it.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -21,7 +25,8 @@ jobs:
     name: changes
     runs-on: ubuntu-latest
     outputs:
-      # `false` only for a pull request that changes nothing but guidance documents.
+      # `false` only for a pull request that changes nothing but guidance documents. A push to main
+      # or a manual run has no pull request merge commit, so both outputs are `true` there.
       suite: ${{ steps.scope.outputs.suite }}
       # `false` only for a pull request that changes nothing but `evals/`, `apps/website/` and
       # guidance documents.
