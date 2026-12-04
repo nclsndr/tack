@@ -100,6 +100,8 @@ type PresentationBoundaryProps = {
   children: ReactNode;
   label: string;
   fallback?: ReactNode;
+  /** A change of this value clears a caught error, so a fixed page renders again in place. */
+  reset?: string;
 };
 
 function PresentationError({ label, message }: { label: string; message: string }) {
@@ -113,10 +115,17 @@ function PresentationError({ label, message }: { label: string; message: string 
 }
 
 /** Keeps source rendering exceptions inside their presentation slot, preserving the reader shell. */
-class PresentationBoundary extends Component<PresentationBoundaryProps, { error?: string }> {
-  override state: { error?: string } = {};
+class PresentationBoundary extends Component<
+  PresentationBoundaryProps,
+  { error?: string | undefined }
+> {
+  override state: { error?: string | undefined } = {};
   static getDerivedStateFromError(error: unknown) {
     return { error: error instanceof Error ? error.message : String(error) };
+  }
+  override componentDidUpdate(previous: PresentationBoundaryProps) {
+    if (previous.reset !== this.props.reset && this.state.error !== undefined)
+      this.setState({ error: undefined });
   }
   override render() {
     return this.state.error === undefined ? (
@@ -354,11 +363,26 @@ export function ReaderLayout({
   boot = tackReaderBoot,
   customization,
   icons = {},
+  onRevision,
+  statusPolling = true,
+  pageRevision,
 }: {
   boot?: ReaderBoot;
   customization: ReaderCustomization;
   /** The docs icons this generation bundled, by name, for the MDX `Icon`. */
   icons?: Readonly<Record<string, LucideIcon>>;
+  /**
+   * Called when the status reports a revision other than the boot's. Without it the reader
+   * reloads the window, as a reader whose corpus is compiled into its bundle must.
+   */
+  onRevision?: (revision: string) => void;
+  /** Whether to check `/__tack/status`; a static build has no server to ask. */
+  statusPolling?: boolean;
+  /**
+   * Keys the page's presentation boundary instead of the corpus revision, so a live corpus update
+   * does not mount the page again. Absent, every revision mounts it again.
+   */
+  pageRevision?: string;
 }) {
   const { pathname } = useLocation();
   const navigationType = useNavigationType();
@@ -506,6 +530,7 @@ export function ReaderLayout({
   useEffect(() => {
     // One check at a time: the next starts a second after the previous settles, so a slow answer
     // never stacks requests, and leaving the reader aborts the one in flight.
+    if (statusPolling === false) return undefined;
     const controller = new AbortController();
     const { signal } = controller;
     let validator: string | null = null;
@@ -523,8 +548,11 @@ export function ReaderLayout({
           if (response.ok === false) throw new Error("Reader refresh failed.");
           const live = decodeLive(await response.json());
           if (live.revision !== boot.revision) {
-            window.location.reload();
-            return;
+            if (onRevision === undefined) {
+              window.location.reload();
+              return;
+            }
+            onRevision(live.revision);
           }
           validator = response.headers.get("etag");
           savedNotice = live.error ?? "";
@@ -542,7 +570,7 @@ export function ReaderLayout({
       controller.abort();
       clearTimeout(timer);
     };
-  }, [boot.revision]);
+  }, [boot.revision, statusPolling]);
   useEffect(() => {
     const update = () =>
       setOutline(
@@ -733,7 +761,8 @@ export function ReaderLayout({
       : customization.customizations?.[resourceIdentity(current.resource)];
   const resourceKey =
     current?.resource === undefined ? "project" : resourceIdentity(current.resource);
-  const presentationKey = `${resourceKey}:${boot.revision}`;
+  const presentationKey =
+    pageRevision === undefined ? `${resourceKey}:${boot.revision}` : resourceKey;
   const presentationLabel =
     currentResourceLabel === "" ? "Project documentation" : currentResourceLabel;
   const pendingPresentation = customization.pendingResources?.includes(resourceKey) ?? false;
@@ -1166,7 +1195,11 @@ export function ReaderLayout({
                             message={presentationError}
                           />
                         ) : (
-                          <PresentationBoundary key={presentationKey} label={presentationLabel}>
+                          <PresentationBoundary
+                            key={presentationKey}
+                            label={presentationLabel}
+                            reset={`${pageRevision ?? ""}:${boot.revision}`}
+                          >
                             {boot.reviews === true ? (
                               <ReviewProvider
                                 key={current.path}
