@@ -9,7 +9,7 @@ import {
 } from "../../features/imports/import-display.ts";
 import type { ProjectInspection } from "../../features/projects/project.ts";
 import type { Style } from "./style.ts";
-import { type Cell, cell, displayWidth, paragraph, tableRows } from "./text.ts";
+import { cell, displayWidth, paragraph, sanitize, tableRows } from "./text.ts";
 import { headingLines, needAttention, plural } from "./view.ts";
 import { type Entry, entryLines, facts, indented, resultView } from "./inspection-support.ts";
 import { commandLine } from "../envelope/command-line.ts";
@@ -74,7 +74,7 @@ const importsText = (imports: SourceImportFacts) =>
  * One source, led by its label and its folder on one line, so a copied or matched row holds both:
  * `✓ tools  /sources/team-tools`. A source without a usable label leads with its folder.
  */
-const sourceEntry = (source: SourceListEntry, style: Style): Entry => {
+const sourceEntry = (source: SourceListEntry, style: Style): SourceRow => {
   const { registration } = source;
   const issue = source.status === "unhealthy" ? source.issue : undefined;
   const status =
@@ -83,10 +83,11 @@ const sourceEntry = (source: SourceListEntry, style: Style): Entry => {
   const name =
     source.label === undefined || source.labelOrigin === "clashing" ? "" : ` ${source.label}`;
   return {
-    head: [
-      status === undefined ? cell(`✓${name}`, style.green) : cell(`✗${name}`, style.red),
-      cell(style.path(registration.canonicalPath)),
-    ],
+    mark:
+      status === undefined
+        ? { text: sanitize(`✓${name}`), paint: style.green }
+        : { text: sanitize(`✗${name}`), paint: style.red },
+    folder: style.path(registration.canonicalPath),
     details: [
       ...facts(
         [
@@ -131,20 +132,23 @@ const sourceEntry = (source: SourceListEntry, style: Style): Entry => {
   };
 };
 
-/** A cell's text, painted. */
-const paintCell = (piece: Cell | undefined) =>
-  piece === undefined ? "" : piece.paint === undefined ? piece.text : piece.paint(piece.text);
+/** One source as `tack source` shows it: its painted mark and label, its folder, then details. */
+type SourceRow = {
+  readonly mark: { readonly text: string; readonly paint: (text: string) => string };
+  readonly folder: string;
+  readonly details: ReadonlyArray<string>;
+};
 
 /**
  * Each source's head on one line, then its details. The labels share one column when the widest
  * leaves half the width to the paths; a path follows on the same line however wide, as a path
  * never wraps.
  */
-const sourceRows = (entries: ReadonlyArray<Entry>, style: Style) => {
-  const widest = Math.max(0, ...entries.map(({ head }) => displayWidth(head[0]?.text ?? "")));
+const sourceRows = (rows: ReadonlyArray<SourceRow>, style: Style) => {
+  const widest = Math.max(...rows.map(({ mark }) => displayWidth(mark.text)));
   const column = widest + 4 <= style.width / 2 ? widest : 0;
-  return entries.flatMap(({ head: [mark, folder], details }) => [
-    `  ${paintCell(mark)}${" ".repeat(Math.max(0, column - displayWidth(mark?.text ?? "")))}  ${paintCell(folder)}`.trimEnd(),
+  return rows.flatMap(({ mark, folder, details }) => [
+    `  ${mark.paint(mark.text)}${" ".repeat(Math.max(0, column - displayWidth(mark.text)))}  ${folder}`,
     ...details,
   ]);
 };

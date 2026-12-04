@@ -198,6 +198,75 @@ describe("profile check", () => {
   });
 });
 
+describe("what each check reads", () => {
+  const codes = async (args: ReadonlyArray<string>) => {
+    const { envelope } = await json(args);
+    const { findings } = Schema.decodeUnknownSync(
+      Schema.Struct({ findings: Schema.Array(Schema.Struct({ code: Schema.String })) }),
+    )(envelope.result);
+    return findings.map(({ code }) => code);
+  };
+
+  it("reads every profile of a source named by its tack.yaml", async () => {
+    const { envelope } = await json([
+      "profile",
+      "check",
+      "sources/long-folder/team-tools/tack.yaml",
+      "sources/helpers",
+    ]);
+    expect(envelope.result).toMatchObject({
+      checks: [{ kind: "profile", path: join(tools, "profiles/ci.yaml") }, { kind: "source" }],
+    });
+  });
+
+  it("reads the profiles of the source above a folder inside it", async () => {
+    const { envelope } = await json([
+      "profile",
+      "check",
+      "sources/long-folder/team-tools/skills",
+      "sources/helpers",
+    ]);
+    expect(envelope.result).toMatchObject({
+      checks: [{ kind: "profile", path: join(tools, "profiles/ci.yaml") }, { kind: "source" }],
+    });
+  });
+
+  it("refuses a file that is no profile, a folder in no source and a bundle that is a folder", async () => {
+    await mkdir(join(work, "loose"), { recursive: true });
+    await writeFile(join(work, "loose/notes.md"), "# Notes\n");
+    expect(await codes(["profile", "check", "loose/notes.md"])).toEqual(["check-path-unsupported"]);
+    expect(await codes(["profile", "check", "./loose"])).toEqual(["check-not-a-source"]);
+    expect(await codes(["bundle", "check", "./loose"])).toEqual(["check-path-unsupported"]);
+  });
+
+  it("refuses the profiles of a registered source that is not healthy", async () => {
+    const broken = join(work, "broken");
+    await cp(join(work, "drafts"), broken, { recursive: true });
+    await writeFile(
+      join(broken, "tack.yaml"),
+      "version: 1\nname: broken\nskills:\n  - path: skills\n",
+    );
+    expect((await json(["source", "add", broken, "--apply"])).exitCode).toBe(0);
+    await writeFile(join(broken, "tack.yaml"), "version: 1\nname: [broken\n");
+    expect(await codes(["profile", "check", "./broken"])).toContain("check-profile-source");
+    expect(await codes(["profile", "check", "broken:ci"])).toContain("check-profile-source");
+  });
+
+  it("reports a registration ID no source carries, and label:name where a source is meant", async () => {
+    const unknown = "00000000-0000-4000-8000-000000000009";
+    expect(await codes(["source", "check", unknown])).toEqual(["source-not-found"]);
+    const remove = await json(["source", "remove", unknown]);
+    expect(remove.exitCode).not.toBe(0);
+    expect(remove.envelope.diagnostics).toEqual([
+      expect.objectContaining({ code: "source-not-found" }),
+    ]);
+    const named = await json(["source", "remove", "tools:ci"]);
+    expect(named.envelope.diagnostics).toEqual([
+      expect.objectContaining({ code: "source-not-found" }),
+    ]);
+  });
+});
+
 describe("bundle group", () => {
   it("exports, inspects and checks a bundle", async () => {
     const file = join(root, "ci.tar.gz");
@@ -236,6 +305,15 @@ describe("script types", () => {
     expect(envelope.command).toBe("script types");
     expect(envelope.plan).toMatchObject({ directory: tools });
   });
+
+  it.each([["tools:ci"], ["00000000-0000-4000-8000-000000000009"]])(
+    "reports %s, which names no source",
+    async (target) => {
+      const { exitCode, envelope } = await json(["script", "types", target]);
+      expect(exitCode).not.toBe(0);
+      expect(envelope.diagnostics).toEqual([expect.objectContaining({ code: "source-not-found" })]);
+    },
+  );
 });
 
 describe("the other source operands take a path, an ID or a label", () => {

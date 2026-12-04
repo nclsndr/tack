@@ -20,6 +20,15 @@ import { declarationFileName } from "../sources/declaration-file.ts";
 import { unresolvedDependencyEdges } from "../../domain/choices/dependency-resolution.ts";
 import { dependencyEdgeFindings } from "./dependency-edges.ts";
 
+/** The report entry each input becomes: the profiles of a source report as that source. */
+const checkKindOf = {
+  source: "source",
+  profiles: "source",
+  profile: "profile",
+  bundle: "bundle",
+  path: "path",
+} as const satisfies Record<CheckInput["kind"], string>;
+
 /**
  * Checks sources, profiles and bundles as one authoring scope; never reads StateStore. The
  * registrations it is given, read by the caller for a target named by label or ID, resolve
@@ -249,7 +258,7 @@ export const runChecks = Effect.fn("check.runChecks")(function* (
       readFailure(
         path.join(directory, declarationFileName),
         "check-profile-source",
-        `The source is not healthy, so its profiles cannot be read: ${inspected?.issue.message ?? "it cannot be read."} Run tack source check on it.`,
+        "The source is not healthy, so its profiles cannot be read. Run tack source check on it to see why.",
       );
       return;
     }
@@ -260,19 +269,16 @@ export const runChecks = Effect.fn("check.runChecks")(function* (
       yield* profile(path.join(directory, profileDeclaration.path), directory);
   });
   for (const input of inputs) {
-    if (input.findings.length > 0) {
-      checks.push({
-        kind: input.kind === "profiles" ? "source" : input.kind,
-        path: input.path,
-        details: [],
-      });
+    // A `path` input names nothing to read and always carries the finding that says why.
+    if (input.kind === "path" || input.findings.length > 0) {
+      checks.push({ kind: checkKindOf[input.kind], path: input.path, details: [] });
       findings.push(...input.findings);
       continue;
     }
     if (input.kind === "source") yield* observeSource(input.path);
     else if (input.kind === "profiles") yield* profilesOf(input.path);
     else if (input.kind === "profile") yield* profile(input.path, input.owner);
-    else if (input.kind === "bundle") yield* bundle(input.path);
+    else yield* bundle(input.path);
   }
   return makeCheckReport(checks, findings);
 });
