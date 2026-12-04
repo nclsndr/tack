@@ -8,11 +8,11 @@ Preview `tack bundle export tools:ci /artifacts/ci.tar.gz`. The report lists dir
 
 `tack bundle inspect /artifacts/ci.tar.gz` reads its manifest, files and setup information. Run `tack bundle check /artifacts/ci.tar.gz` to validate archive safety, integrity and the projected profile's actual direct/dependency inventory. Both work without state, original sources or network. Neither imports supplied modules, runs supplied code, fetches content or installs packages. Checksums establish integrity, not publisher authenticity.
 
-The artifact contains `manifest.json`, the defining profile file, source-separated projections and only required resource/support content. Skills include their whole folders; commands/context keep source-relative files/support. Operator state, UUID authority, journals, ownership records, execution history, dotenv and credentials are excluded. Known sensitive paths refuse even when declared as support, including `.git-credentials`. Ordinary authored text is not certified secret-free.
+The artifact contains `manifest.json`, the defining profile file, source-separated projections and only required resource/support content. Skills include their whole folders; commands keep source-relative files/support. Operator state, UUID authority, journals, ownership records, execution history, dotenv and credentials are excluded. Known sensitive paths refuse even when declared as support, including `.git-credentials`. Ordinary authored text is not certified secret-free.
 
 ## Declare support before claiming completeness
 
-Commands, context and skills can declare required support in a `bundle-support` entry of their source's `tack.yaml`; an extension's skill says when one of its resources needs one. Every entry names one existing resource and uses `complete: true`, `files` and non-secret `prerequisites`. Files/directories are source-relative. No tool discovers closure by executing content.
+Commands and skills can declare required support in a `bundle-support` entry of their source's `tack.yaml`; an extension's skill says when one of its resources needs one. Every entry names one existing resource and uses `complete: true`, `files` and non-secret `prerequisites`. Files/directories are source-relative. No tool discovers closure by executing content.
 
 ```yaml
 version: 1
@@ -32,7 +32,7 @@ bundle-support:
 
 If modules import external packages, include package.json and lock information and name the package in the setup prerequisites. Materialize workspace/file dependencies or declare published external prerequisites. No package hook runs automatically.
 
-Any non-literal import/require argument is computed. Missing helpers, undeclared package facts or computed module paths produce `profile-bundle-incomplete` with a repair. Add the named regular content; do not execute it to infer closure. Source symlinks require explicit materialization. Context stays inspectable.
+Any non-literal import/require argument is computed. Missing helpers, undeclared package facts or computed module paths produce `profile-bundle-incomplete` with a repair. Add the named regular content; do not execute it to infer closure. Source symlinks require explicit materialization.
 
 ## Apply in a fresh dedicated environment
 

@@ -139,12 +139,7 @@ export const StatusNamespaceSchema = Schema.Struct({
     Schema.Struct({
       address: SelectableAddressSchema,
       adapter: Schema.optionalKey(AgentAdapterIdSchema),
-      reason: Schema.Literals([
-        "context-not-delivered",
-        "capability-unsupported",
-        "linked-for-user",
-        "no-enabled-adapter",
-      ]),
+      reason: Schema.Literals(["capability-unsupported", "linked-for-user", "no-enabled-adapter"]),
     }),
   ),
   lifecycle: Schema.Literals(["active", "suspended-removing"]),

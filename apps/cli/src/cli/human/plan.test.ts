@@ -129,7 +129,7 @@ describe("sync plan view", () => {
     expect(hints).toContain("tack sync --project demo --apply");
   });
 
-  it("says which agents a selected command or context reaches, and why", () => {
+  it("says which agents a selected command reaches, and why", () => {
     const { plan } = planOf("reconcile-preview");
     const [unit] = plan.units;
     const [resolution] = plan.namespaceResolutions;
@@ -153,27 +153,24 @@ describe("sync plan view", () => {
     expect(render({ plan: { ...plan, units: [...plan.units, cline] } }).flatText).toContain(
       "Commands reach cline only: Tack does not link commands for claude, codex. cline runs a command as /NAME.md, extension included.",
     );
-    const context = {
-      kind: "context",
+    const skill = {
+      kind: "skill",
       name: "conventions",
-      owner: "shared",
       sourceRegistrationId: "0d5b3402-2162-4620-ae41-ddc81538eb23",
     } as const;
-    const onlyContext = {
+    const onlySkill = {
       ...plan,
       namespaceResolutions: [
         {
           ...resolution,
           resolution: {
             ...resolution.resolution,
-            groups: [{ _tag: "selected", members: [context] }],
+            groups: [{ _tag: "selected", members: [skill] }],
           },
         },
       ],
     };
-    const { flatText } = render({ plan: onlyContext });
-    expect(flatText).toContain("Context reaches no agent: Tack does not link context yet.");
-    expect(flatText).not.toContain("Commands reach");
+    expect(render({ plan: onlySkill }).flatText).not.toContain("Commands reach");
   });
 
   it("names what a project unit leaves to the user's link", () => {

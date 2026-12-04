@@ -1,6 +1,6 @@
 ---
 name: manage-tack-sources
-description: Author Tack sources, folders of skills, commands and context. Use before editing any file inside a source, to check its maintainers first, and to create or register a source, declare resources in tack.yaml, set dependencies, resolve name clashes or fix catalog issues.
+description: Author Tack sources, folders of skills and commands. Use before editing any file inside a source, to check its maintainers first, and to create or register a source, declare resources in tack.yaml, set dependencies, resolve name clashes or fix catalog issues.
 metadata:
   tack: |
     version: 1
@@ -35,13 +35,12 @@ skills:
     exclude: ["**/_*/**"]
 ```
 
-`version: 1` is the only version. Every key but `version` and `name` is optional. `name` is the label others write, as in `quality-tools:review`: up to 64 lowercase letters, digits and single hyphens, never taken from the folder. `description`, `guidance`, `maintainers` and `depends-on` describe the source; `skills`, `commands` and `context` declare resources; extensions add keys of their own: `tack extension` lists them, and each one that is on brings its own skill. Read [references/tack-yaml.md](references/tack-yaml.md) before writing an entry: paths, overlap, patterns, the leaf rule and the `imports` section Tack writes: never edit it. For a complete source with patterns, dependencies and name clashes, follow [the worked example](references/worked-source.md).
+`version: 1` is the only version. Every key but `version` and `name` is optional. `name` is the label others write, as in `quality-tools:review`: up to 64 lowercase letters, digits and single hyphens, never taken from the folder. `description`, `guidance`, `maintainers` and `depends-on` describe the source; `skills` and `commands` declare resources; extensions add keys of their own: `tack extension` lists them, and each one that is on brings its own skill. Read [references/tack-yaml.md](references/tack-yaml.md) before writing an entry: paths, overlap, patterns, the leaf rule and the `imports` section Tack writes: never edit it. For a complete source with patterns, dependencies and name clashes, follow [the worked example](references/worked-source.md).
 
 | Kind    | Name                                                                                         |
 | ------- | -------------------------------------------------------------------------------------------- |
 | skill   | Its folder name, which must match `name` in `SKILL.md`; the file also needs a `description`. |
 | command | File name without `.md`.                                                                     |
-| context | Path inside the declared folder, with its extension, such as `notes.md`. One file: its name. |
 
 Skill and command names use lowercase letters, digits and single hyphens. Two resources of one kind and name in one source are both quarantined.
 

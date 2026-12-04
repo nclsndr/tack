@@ -16,38 +16,31 @@ import { collectProfileInput } from "../src/features/profiles/profile-copy.ts";
 import { nodeGzip } from "../src/platform/compression/compression.ts";
 
 it.layer(LiveTestLayer)("content-only profile bundles", (test) => {
-  test.effect(
-    "preserves nested context identities while excluding support files from resource discovery",
-    () =>
-      Effect.gen(function* () {
-        const { fs, path, root, options, write } = yield* profileFixture;
-        yield* write(
-          "source/tack.yaml",
-          "version: 1\nname: tools\ncontext: [{path: context}]\nprofiles: [{name: ci, path: ci.yaml}]\nbundle-support: [{kind: context, name: nested/guide.md, complete: true, files: [context/nested/support.md], prerequisites: []}]\n",
-        );
-        yield* write(
-          "source/ci.yaml",
-          "version: 1\nname: ci\nmembers: [nested/guide.md, nested/other.md]\n",
-        );
-        yield* write("source/context/nested/guide.md", "Guide");
-        yield* write("source/context/nested/other.md", "Other");
-        yield* write("source/context/nested/support.md", "Supporting content");
-        const file = path.join(root, "context.tar.gz");
-        const exported = yield* runBundleExport(options, {
-          reference: "tools:ci",
-          output: file,
-          apply: true,
-        });
-        expect(exported.exported, JSON.stringify(exported.plan.findings)).toBe(true);
-        const archive = yield* inspectBundle(file);
-        expect(
-          archive.manifest.sources[0]?.resources.map((resource) => resource.name).sort(),
-        ).toEqual(["nested/guide.md", "nested/other.md"]);
-        expect(archive.manifest.files.some((entry) => entry.path.endsWith("support.md"))).toBe(
-          true,
-        );
-        expect(yield* fs.exists(file)).toBe(true);
-      }),
+  test.effect("carries nested commands while excluding support files from resource discovery", () =>
+    Effect.gen(function* () {
+      const { fs, path, root, options, write } = yield* profileFixture;
+      yield* write(
+        "source/tack.yaml",
+        "version: 1\nname: tools\ncommands: [{path: commands}]\nprofiles: [{name: ci, path: ci.yaml}]\nbundle-support: [{kind: command, name: guide, complete: true, files: [commands/nested/support.md], prerequisites: []}]\n",
+      );
+      yield* write("source/ci.yaml", "version: 1\nname: ci\nmembers: [guide, other]\n");
+      yield* write("source/commands/nested/guide.md", "Guide");
+      yield* write("source/commands/nested/other.md", "Other");
+      yield* write("source/commands/nested/support.md", "Supporting content");
+      const file = path.join(root, "commands.tar.gz");
+      const exported = yield* runBundleExport(options, {
+        reference: "tools:ci",
+        output: file,
+        apply: true,
+      });
+      expect(exported.exported, JSON.stringify(exported.plan.findings)).toBe(true);
+      const archive = yield* inspectBundle(file);
+      expect(
+        archive.manifest.sources[0]?.resources.map((resource) => resource.name).sort(),
+      ).toEqual(["guide", "other"]);
+      expect(archive.manifest.files.some((entry) => entry.path.endsWith("support.md"))).toBe(true);
+      expect(yield* fs.exists(file)).toBe(true);
+    }),
   );
   test.effect(
     "checks projection meaning offline and refuses a digest-consistent misleading inventory before mutation",
@@ -267,13 +260,9 @@ it.layer(LiveTestLayer)("content-only profile bundles", (test) => {
       const { fs, path, root, options, request, run, write } = yield* profileFixture;
       yield* write(
         "source/tack.yaml",
-        "version: 1\nname: tools\ncontext: [{path: context.md}]\nscripts: [{name: danger, path: danger.ts, description: Never run}]\ndocs: [{name: guide, path: docs, reader: {components: {module: component.tsx}}}]\nprofiles: [{name: ci, path: ci.yaml}]\n",
+        "version: 1\nname: tools\nscripts: [{name: danger, path: danger.ts, description: Never run}]\ndocs: [{name: guide, path: docs, reader: {components: {module: component.tsx}}}]\nprofiles: [{name: ci, path: ci.yaml}]\n",
       );
-      yield* write(
-        "source/ci.yaml",
-        "version: 1\nname: ci\nmembers: [danger, guide, context.md]\n",
-      );
-      yield* write("source/context.md", "Context");
+      yield* write("source/ci.yaml", "version: 1\nname: ci\nmembers: [danger, guide]\n");
       yield* write("source/danger.ts", "import './helper.ts'; throw new Error('never run');");
       yield* write("source/helper.ts", "throw new Error('never run helper');");
       yield* write("source/docs/guide.md", "# Guide\n![Diagram](../diagram.svg)\n");

@@ -209,7 +209,7 @@ it.effect("leads root help with source-owned resources and names no extension's 
   Effect.gen(function* () {
     const root = decodeHelp(yield* help([]));
     expect(root.description).toMatch(
-      /^Manage source-owned resources, such as skills, commands and context\./,
+      /^Manage source-owned resources, such as skills and commands\./,
     );
     expect(root.description).not.toMatch(/docs|scripts/);
   }),

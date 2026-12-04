@@ -145,29 +145,6 @@ const candidateParsers: {
           ),
     );
   },
-  context: Effect.fnUntraced(function* (candidate, common) {
-    const fs = yield* FileSystem.FileSystem;
-    const { source, filePath, address } = candidate;
-    return yield* fs.access(filePath, { readable: true }).pipe(
-      Effect.map((): CatalogEntry => ({
-        ...common,
-        address: { ...address, kind: "context" },
-        filePath,
-      })),
-      Effect.catch((error) =>
-        Effect.succeed(
-          catalogQuarantine(
-            source,
-            common.directoryPath,
-            "resource-unreadable",
-            error.message,
-            address,
-            filePath,
-          ),
-        ),
-      ),
-    );
-  }),
   script: (candidate, common) =>
     Effect.succeed({
       ...common,

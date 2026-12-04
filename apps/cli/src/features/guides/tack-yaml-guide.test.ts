@@ -144,7 +144,6 @@ it("prints an example that decodes as a declaration whose every entry decodes", 
   for (const [key, kind] of [
     ["skills", "skill"],
     ["commands", "skill"],
-    ["context", "skill"],
     ["scripts", "script"],
   ] as const)
     for (const entry of tackYamlExample[key])

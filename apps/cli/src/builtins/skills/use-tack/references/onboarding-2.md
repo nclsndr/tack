@@ -14,7 +14,7 @@ Quick: use the folders the person named. Full: ask which folders hold their skil
 
 For each folder:
 
-1. Look inside it, such as with `find PATH -maxdepth 3 -name SKILL.md`, and say what its folders seem to hold: skills (a folder per skill with `SKILL.md`), commands, context. Full: ask the person to confirm what each folder is and which ones Tack should serve. Quick: take it from the layout, ask only about a folder it does not explain, and let the preview show the rest. Worker: use only what your instructions name.
+1. Look inside it, such as with `find PATH -maxdepth 3 -name SKILL.md`, and say what its folders seem to hold: skills (a folder per skill with `SKILL.md`) or commands. Full: ask the person to confirm what each folder is and which ones Tack should serve. Quick: take it from the layout, ask only about a folder it does not explain, and let the preview show the rest. Worker: use only what your instructions name.
 2. With `tack.yaml`, `tack source add PATH` previews the registration: the name, counts and problems. Without one, write its declaration as JSON and preview it with `tack source add PATH --config '<json>'`, or pipe it to `--config -`. The preview checks it as `tack source check` would, then shows the `tack.yaml` it would write and what each entry finds: names, counts, problems. A bare `tack source add PATH` suggests one from the layout, and `tack guide tack-yaml` lists every key. Rerun the same command with `--apply` to register either, piping the same JSON again for `-`: it also links the source's default skills for the agents and projects already set up, as its preview shows.
    - `PATH/SKILL.md`: PATH is one skill. Offer its parent folder as a folder of skills, or `tack import add` for a remote repository. Ask.
    - Folders with `SKILL.md` at the top of PATH: PATH itself is the skills folder, `{"version": 1, "name": "skills", "skills": [{"path": "."}]}`. Each other folder there that holds commands is its own source, such as `{"version": 1, "name": "prompts", "commands": [{"path": "."}]}` for `PATH/prompts`.
@@ -28,7 +28,7 @@ Show the folders together ("2 folders: ~/skills with 2 skills, ~/team with 5 ski
 
 Why: decide which skills reach every project, and which stay out of one.
 
-Run `tack catalog`. Explain: each project gets the default skills of every source; user scope gets only Tack's own skills unless you pick more. Commands reach Cline, Cursor, OpenCode and Pi only, and no agent receives context yet. Ask: which skills do you want everywhere, and which should stay out of a project? List the picks: `tack pick include SOURCE:NAME --user` for everywhere, and `tack pick exclude SOURCE:NAME --project PROJECT` to keep one out of a project (register the project in step 5 first). They save at once: run them after the yes.
+Run `tack catalog`. Explain: each project gets the default skills of every source; user scope gets only Tack's own skills unless you pick more. Commands reach Cline, Cursor, OpenCode and Pi only. Ask: which skills do you want everywhere, and which should stay out of a project? List the picks: `tack pick include SOURCE:NAME --user` for everywhere, and `tack pick exclude SOURCE:NAME --project PROJECT` to keep one out of a project (register the project in step 5 first). They save at once: run them after the yes.
 
 ## 5. Projects
 

@@ -269,30 +269,6 @@ it("tags the user activation a resource resolves to, not the one it declares", (
   expect(row("c-userdefault")).toBe("c-userdefault Ship it");
 });
 
-it("shows where a context file lives, since context has no description", () => {
-  const text = renderHuman(
-    mutated("catalog", (envelope) => {
-      const source = envelope.result.resources[0];
-      envelope.result.resources.push({
-        kind: "context",
-        address: {
-          kind: "context",
-          name: "house-rules",
-          sourceRegistrationId: source.sourceRegistrationId,
-        },
-        directoryPath: "/fx/source/context",
-        filePath: "/fx/source/context/house-rules.md",
-        origin: "registered",
-        sourcePath: source.sourcePath,
-        sourceRegistrationId: source.sourceRegistrationId,
-      });
-    }),
-    plainStyle(120),
-  );
-  const section = text.slice(text.indexOf("Context (1)"));
-  expect(section).toMatch(/house-rules\s.*\/fx\/source\/context\/house-rules\.md/);
-});
-
 it("renders script list as scripts only", () => {
   const text = view("script-list");
   expect(text).toContain("tack catalog · 1 script · ✓ success");

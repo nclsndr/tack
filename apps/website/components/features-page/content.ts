@@ -3,8 +3,8 @@
  * claim, the situation it serves, plain lines, one command as its proof, a small figure, and its
  * features: the first three in view, the rest behind "More". Text in `backticks` shows as inline
  * code. Every `command` and `proof` is a real command path whose flags exist (`content.test.ts`
- * runs each one's help). Commands reach Cline, Cursor, OpenCode and Pi only, and context reaches no agent,
- * so no line here says otherwise.
+ * runs each one's help). Commands reach Cline, Cursor, OpenCode and Pi only, so no line here says
+ * otherwise.
  */
 
 /** One feature: a title, a plain line and, when one shows it, a command. */
@@ -361,10 +361,6 @@ export const lenses = [
         text: "A skill can declare the skills and commands it depends on, in its own source or in a source its source depends on. Selecting it brings them along.",
       },
       {
-        title: "Context is catalogued, not delivered.",
-        text: "Rules and notes in a source show in `tack catalog` and can be picked, but no agent receives context yet.",
-      },
-      {
         title: "Checked before anyone uses it.",
         text: "`tack source check` reads a source with its profiles and docs, `tack profile check` a profile and `tack bundle check` a bundle, without state, network or running your code, and each reports every problem by file and line.",
         command: "tack source check ~/agent-setup",
@@ -637,10 +633,6 @@ export const groundRules = {
   ],
   notYetHeading: "What Tack does not do yet",
   notYet: [
-    {
-      title: "Deliver context.",
-      text: "Tack catalogues context, and `sync` and `status` say so: no agent receives it yet.",
-    },
     {
       title: "Commands for every agent.",
       text: "Commands reach Cline, Cursor, OpenCode and Pi. Claude Code, Codex, GitHub Copilot CLI and Gemini CLI get skills only.",

@@ -99,7 +99,7 @@ Run these against your change and read the code, not the skill, to decide what i
 - `guidance-drift.repo.test.ts` fails when guidance teaches a resource tier Tack removed, or the retired folder-based source layout.
 - `guidance-commands.repo.test.ts` decodes fenced `version: 1` declarations from guides and skill references with the real source, resource-entry and docs-entry decoders. It also parses worked skill frontmatter and metadata examples. Keep examples fenced as `yaml` or `markdown` so the tests find them. The worked-source reference must retain its three declarations.
 - `guidance-drift.repo.test.ts` also rejects retired resource groupings and source labels in guidance.
-- Neither catches a wrong sentence. "Requires `--project`", "plans only docs mounts", "context is selected by default" are behavior claims: read the handler and run the command.
+- Neither catches a wrong sentence. "Requires `--project`", "plans only docs mounts", "commands reach every agent" are behavior claims: read the handler and run the command.
 
 ## Writing rules for the skills
 

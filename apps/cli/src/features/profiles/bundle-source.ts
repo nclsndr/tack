@@ -36,7 +36,6 @@ type KindBundling = {
 const kindBundling: Readonly<Record<ResourceKind, KindBundling>> = {
   skill: { needsSupport: false },
   command: { needsSupport: false },
-  context: { needsSupport: false },
   script: {
     needsSupport: true,
     runtime:
@@ -95,10 +94,9 @@ export const collectBundleSource = Effect.fnUntraced(function* (request: {
   const declarations: {
     skills: Array<{ path: string }>;
     commands: Array<{ path: string }>;
-    context: Array<{ path: string; include?: string[] }>;
     scripts: Array<{ name: string; path: string; description: string }>;
     docs: Array<typeof docsEntrySchema.Type>;
-  } = { skills: [], commands: [], context: [], scripts: [], docs: [] };
+  } = { skills: [], commands: [], scripts: [], docs: [] };
   /** Adds one resource, at its path relative to the source, to the projected `tack.yaml`. */
   const declare = byEntryKind<
     [relative: string],
@@ -111,24 +109,6 @@ export const collectBundleSource = Effect.fnUntraced(function* (request: {
     command: (_entry, relative) =>
       Effect.sync(() => {
         declarations.commands.push({ path: relative });
-      }),
-    context: (entry, relative) =>
-      Effect.gen(function* () {
-        const declared = entry.declaredPath;
-        if (
-          declared !== undefined &&
-          (yield* fs.stat(path.join(root, declared))).type === "Directory"
-        ) {
-          const literal = path
-            .relative(path.join(root, declared), entry.filePath)
-            .split(path.sep)
-            .join("/")
-            .replace(/[\\*?[\]{}()!]/g, "\\$&");
-          const existing = declarations.context.find((item) => item.path === declared);
-          if (existing === undefined)
-            declarations.context.push({ path: declared, include: [literal] });
-          else existing.include?.push(literal);
-        } else declarations.context.push({ path: relative });
       }),
     script: (entry, relative) =>
       Effect.sync(() => {

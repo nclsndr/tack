@@ -133,23 +133,13 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
 
   test.effect("folder declarations find each kind through group folders and name them", () =>
     withSource(
-      declare(
-        "source",
-        "skills:",
-        "  - path: skills",
-        "commands:",
-        "  - path: commands",
-        "context:",
-        "  - path: context",
-      ),
+      declare("source", "skills:", "  - path: skills", "commands:", "  - path: commands"),
       {
         "skills/00_group/alpha/SKILL.md": bareSkillText("alpha"),
         "skills/.hidden/beta/SKILL.md": bareSkillText("beta"),
         "commands/group/review.md": "# Review",
         "commands/ship.md": "# Ship",
         "commands/notes.txt": "ignored",
-        "context/team/notes.md": "# Notes",
-        "context/style.txt": "style",
       },
       (fixture) =>
         Effect.gen(function* () {
@@ -157,8 +147,6 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
           expect(resources(catalog)).toEqual([
             "command/review",
             "command/ship",
-            "context/style.txt",
-            "context/team/notes.md",
             "skill/alpha",
             "skill/beta",
           ]);
@@ -234,13 +222,12 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
     ),
   );
 
-  test.effect("single command and context declarations are named by file", () =>
+  test.effect("single command declarations are named by file", () =>
     withSource(
       declare(
         "source",
         "commands:",
         "  - path: prompts/review.md",
-        "context:",
         "  - path: notes/team.md",
         "  - path: notes/folder",
         "    include: ['**/*.md']",
@@ -255,11 +242,7 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
         Effect.gen(function* () {
           const catalog = yield* catalogOf(fixture);
           // notes/team.md lies inside notes/folder's parent only, so there is no overlap.
-          expect(resources(catalog)).toEqual([
-            "command/review",
-            "context/inner.md",
-            "context/team.md",
-          ]);
+          expect(resources(catalog)).toEqual(["command/inner", "command/review", "command/team"]);
           expect(catalog.quarantined).toEqual([]);
         }),
     ),
@@ -356,25 +339,16 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
 
   test.effect("an excluded folder is not entered, so its broken content is not reported", () =>
     withSource(
-      declare(
-        "source",
-        "commands:",
-        "  - path: commands",
-        "    exclude: ['**/_*/**']",
-        "context:",
-        "  - path: context",
-        "    exclude: ['**/_*/**']",
-      ),
+      declare("source", "commands:", "  - path: commands", "    exclude: ['**/_*/**']"),
       {
         "commands/ok.md": "# Ok",
         "commands/_old/---bad.md": "---\nnot: [valid\n---\n",
-        "context/ok.md": "x",
-        "context/group/_old/notes.md": "x",
+        "commands/group/_old/---bad.md": "---\nnot: [valid\n---\n",
       },
       (fixture) =>
         Effect.gen(function* () {
           const catalog = yield* catalogOf(fixture);
-          expect(resources(catalog)).toEqual(["command/ok", "context/ok.md"]);
+          expect(resources(catalog)).toEqual(["command/ok"]);
           expect(catalog.quarantined).toEqual([]);
         }),
     ),
@@ -386,7 +360,6 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
       {
         "skills/one/SKILL.md": bareSkillText("one"),
         "commands/ship.md": "# Ship",
-        "context/a.md": "a",
         "scripts/run.ts": "export {}",
       },
       (fixture) =>
@@ -549,7 +522,6 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
         "  - path: lone",
         "commands:",
         "  - path: skills/vendor",
-        "context:",
         "  - path: ctx",
         "docs:",
         "  - name: kb",
@@ -564,7 +536,7 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
       (fixture) =>
         Effect.gen(function* () {
           const catalog = yield* catalogOf(fixture);
-          expect(resources(catalog)).toEqual(["context/x.md", "skill/lone"]);
+          expect(resources(catalog)).toEqual(["command/x", "skill/lone"]);
           const overlaps = catalog.quarantined.filter(
             ({ code }) => code === "declaration-path-overlap",
           );
@@ -627,7 +599,7 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
     {
       case: "a script file the outer entry excludes",
       lines: [
-        "context:",
+        "commands:",
         "  - path: tools",
         '    exclude: ["run.ts"]',
         "scripts:",
@@ -635,7 +607,7 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
         "    path: tools/run.ts",
         "    description: Run",
       ],
-      loads: ["context/notes.md", "script/run"],
+      loads: ["command/notes", "script/run"],
     },
     {
       case: "a docs folder",
@@ -694,21 +666,21 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
     {
       case: "equal paths, whatever they exclude",
       lines: [
-        "context:",
+        "skills:",
         "  - path: tools",
         '    exclude: ["x/**"]',
         "commands:",
         "  - path: tools",
       ],
       says: [
-        `The commands entry "tools" overlaps the context entry "tools". ${loadsNone} Keep one of them.`,
-        `The context entry "tools" overlaps the commands entry "tools". ${loadsNone} Keep one of them.`,
+        `The commands entry "tools" overlaps the skills entry "tools". ${loadsNone} Keep one of them.`,
+        `The skills entry "tools" overlaps the commands entry "tools". ${loadsNone} Keep one of them.`,
       ],
     },
     {
-      case: "a script inside a context folder",
+      case: "a script inside a commands folder",
       lines: [
-        "context:",
+        "commands:",
         "  - path: tools",
         "scripts:",
         "  - name: run",
@@ -716,16 +688,16 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
         "    description: Run",
       ],
       says: [
-        `The context entry "tools" overlaps the scripts entry "run". ${loadsNone} Add exclude: ["run.ts"] to the context entry "tools", or keep one of them.`,
-        `The scripts entry "run" overlaps the context entry "tools". ${loadsNone} Add exclude: ["run.ts"] to the context entry "tools", or keep one of them.`,
+        `The commands entry "tools" overlaps the scripts entry "run". ${loadsNone} Add exclude: ["run.ts"] to the commands entry "tools", or keep one of them.`,
+        `The scripts entry "run" overlaps the commands entry "tools". ${loadsNone} Add exclude: ["run.ts"] to the commands entry "tools", or keep one of them.`,
       ],
     },
     {
-      case: "a context folder inside one declared skill",
-      lines: ["skills:", "  - path: skills/a", "context:", "  - path: skills/a/references"],
+      case: "a commands folder inside one declared skill",
+      lines: ["skills:", "  - path: skills/a", "commands:", "  - path: skills/a/references"],
       says: [
-        `The context entry "skills/a/references" overlaps the skills entry "skills/a". ${loadsNone} Keep one of them.`,
-        `The skills entry "skills/a" overlaps the context entry "skills/a/references". ${loadsNone} Keep one of them.`,
+        `The commands entry "skills/a/references" overlaps the skills entry "skills/a". ${loadsNone} Keep one of them.`,
+        `The skills entry "skills/a" overlaps the commands entry "skills/a/references". ${loadsNone} Keep one of them.`,
       ],
     },
     {
@@ -918,22 +890,6 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
       ),
   );
 
-  test.effect("context declared twice with one file name quarantines both items", () =>
-    withSource(
-      declare("source", "context:", "  - path: context", "  - path: notes"),
-      { "context/team.md": "a", "notes/team.md": "b", "notes/solo.md": "c" },
-      (fixture) =>
-        Effect.gen(function* () {
-          const catalog = yield* catalogOf(fixture);
-          expect(resources(catalog)).toEqual(["context/solo.md"]);
-          expect(quarantines(catalog)).toEqual([
-            "context:resource-address-duplicate",
-            "context:resource-address-duplicate",
-          ]);
-        }),
-    ),
-  );
-
   test.effect("scripts are cataloged by declared name and scripts/tack.yaml is not read", () =>
     withSource(
       declare(
@@ -1065,9 +1021,6 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
           "commands:",
           "  - path: commands",
           '    exclude: ["**/_*/**"]',
-          "context:",
-          "  - path: context",
-          '    exclude: ["**/_*/**"]',
           "scripts:",
           "  - name: run",
           "    path: scripts/run.ts",
@@ -1082,38 +1035,16 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
           "commands/kept.md": "# Kept",
           "commands/_archive/old.md": "# Old",
           "commands/group/_wip/draft.md": "# Draft",
-          "context/_kept-file.md": "# Files may start with an underscore",
-          "context/kept.md": "x",
-          "context/_wip/notes.md": "x",
-          "context/group/_old/notes.md": "x",
           "scripts/run.ts": "export {}",
         },
         (fixture) =>
           Effect.gen(function* () {
             const catalog = yield* catalogOf(fixture);
-            expect(resources(catalog)).toEqual([
-              "command/kept",
-              "context/_kept-file.md",
-              "context/kept.md",
-              "script/run",
-              "skill/kept",
-            ]);
+            expect(resources(catalog)).toEqual(["command/kept", "script/run", "skill/kept"]);
             expect(catalog.quarantined).toEqual([]);
             expect(catalog.unhealthySources).toEqual([]);
           }),
       ),
-  );
-
-  test.effect("an entry that names the source declaration is not a resource", () =>
-    withSource(declare("source", "skills: []", "context:", "  - path: tack.yaml"), {}, (fixture) =>
-      Effect.gen(function* () {
-        const catalog = yield* catalogOf(fixture);
-        expect(quarantines(catalog)).toEqual(["context:declaration-path-invalid"]);
-        expect(catalog.quarantined[0]?.message).toContain(
-          "names the source declaration, which is not a resource",
-        );
-      }),
-    ),
   );
 
   test.effect("a command entry that names one file takes no include or exclude", () =>
@@ -1265,7 +1196,6 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
     { label: "lies inside", key: "skills", entry: "vendor/skills", kind: "skill" },
     { label: "is", key: "skills", entry: "vendor", kind: "skill" },
     { label: "lies inside", key: "commands", entry: "vendor/commands/ship.md", kind: "command" },
-    { label: "lies inside", key: "context", entry: "vendor/notes", kind: "context" },
   ])("a $key entry that $label another source is refused", ({ key, entry, kind }) =>
     withSource(
       declare("source", `${key}:`, `  - path: ${entry}`),
@@ -1273,7 +1203,6 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
         "vendor/tack.yaml": declare("vendor"),
         "vendor/skills/lint/SKILL.md": bareSkillText("lint"),
         "vendor/commands/ship.md": "# Ship",
-        "vendor/notes/a.md": "a",
         "vendor/lint/SKILL.md": bareSkillText("lint"),
       },
       (fixture) =>
@@ -1336,7 +1265,6 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
   test.effect.each([
     { key: "skills", kind: "skill", own: "skills/review/SKILL.md", nested: "lint/SKILL.md" },
     { key: "commands", kind: "command", own: "commands/review.md", nested: "lint.md" },
-    { key: "context", kind: "context", own: "context/review.md", nested: "lint.md" },
   ])(
     "a $key walk that meets another source skips that folder and reports it",
     ({ key, kind, own, nested }) =>
@@ -1352,9 +1280,7 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
         (fixture) =>
           Effect.gen(function* () {
             const catalog = yield* catalogOf(fixture);
-            expect(resources(catalog)).toEqual([
-              kind === "context" ? "context/review.md" : `${kind}/review`,
-            ]);
+            expect(resources(catalog)).toEqual([`${kind}/review`]);
             expect(quarantines(catalog)).toEqual([`${kind}:declaration-reaches-source`]);
             expect(catalog.quarantined[0]?.message).toBe(
               `The ${key} entry "${key}" reaches ${key}/team/vendor, which holds its own tack.yaml and is another source, so Tack skipped it. Add exclude: ["team/vendor/**"] to the entry, or delete ${key}/team/vendor/tack.yaml to keep what it holds in this source.`,
@@ -1509,22 +1435,6 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
             directoryPath: fixture.root,
           });
         }),
-    ),
-  );
-
-  test.effect("a context entry at . is refused: context would take every file", () =>
-    withSource(declare("source", "context:", "  - path: ."), { "rules.md": "# Rules" }, (fixture) =>
-      Effect.gen(function* () {
-        const catalog = yield* catalogOf(fixture);
-        expect(resources(catalog)).toEqual([]);
-        expect(catalog.quarantined.map(({ code, message }) => ({ code, message }))).toEqual([
-          {
-            code: "declaration-path-invalid",
-            message:
-              'The context entry "." names the source folder itself, where context would take every file, the tack.yaml too. Name the folder or file that holds the context.',
-          },
-        ]);
-      }),
     ),
   );
 

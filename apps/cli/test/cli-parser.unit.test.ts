@@ -1040,6 +1040,9 @@ const refusals: ReadonlyArray<readonly [ReadonlyArray<string>, string, string]> 
   [["docs", "list", "--project", "demo", "--project", "demo"], "invalid-selector", "unknown"],
   [["pick", "include"], "missing-argument", "pick include"],
   [["pick", "include", "alpha"], "invalid-selector", "pick include"],
+  [["pick", "include", "alpha", "--kind", "nope", "--user"], "invalid-flag", "pick include"],
+  [["pick", "include", "alpha", "--kind", "context", "--user"], "invalid-flag", "pick include"],
+  [["catalog", "--kind", "context"], "invalid-flag", "catalog"],
   [
     ["pick", "remove", "alpha", "--project", "workspace", "--user"],
     "invalid-selector",

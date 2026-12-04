@@ -72,10 +72,10 @@ it("refuses another resource key beside a . entry, at each other key", () => {
       message: `${other}: The skills entry "." declares the source folder itself, so this tack.yaml declares skills only. List each skill folder instead of ".", or name the folder that holds the skills, or move ${other} to a tack.yaml of its own folder.`,
     })),
   );
-  expect(issuesOf({ version: 1, name: "brain", context: [{ path: "." }], scripts: [] })).toEqual([
+  expect(issuesOf({ version: 1, name: "brain", commands: [{ path: "." }], scripts: [] })).toEqual([
     {
       field: "scripts",
-      message: `scripts: The context entry "." declares the source folder itself, so this tack.yaml declares context only. List each context file instead of ".", or name the folder that holds the context, or move scripts to a tack.yaml of its own folder.`,
+      message: `scripts: The commands entry "." declares the source folder itself, so this tack.yaml declares commands only. List each command file instead of ".", or name the folder that holds the commands, or move scripts to a tack.yaml of its own folder.`,
     },
   ]);
 });
@@ -166,6 +166,15 @@ it("reports every issue of a declaration at once, each with its field", () => {
     {
       field: "depends-on[0]",
       message: expect.stringMatching(/^depends-on\[0\]: Expected a string matching/),
+    },
+  ]);
+});
+
+it("refuses a context key as an unknown key", () => {
+  expect(issuesOf({ version: 1, name: "brain", context: [{ path: "context" }] })).toEqual([
+    {
+      field: "context",
+      message: `Unknown key "context". A tack.yaml takes: ${Object.keys(DeclarationSchema.fields).join(", ")}.`,
     },
   ]);
 });

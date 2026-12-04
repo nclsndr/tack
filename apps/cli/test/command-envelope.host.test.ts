@@ -1038,10 +1038,9 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
           const path = yield* Path.Path;
           const write = writeUnder(fixture.sourceDirectory);
           yield* write("commands/review.md", "# Review");
-          yield* write("context/notes.md", "Context");
           yield* write(
             "tack.yaml",
-            "version: 1\nname: source\nskills:\n  - path: skills\ncommands:\n  - path: commands\ncontext:\n  - path: context\nscripts:\n  - name: broken\n    path: scripts/broken.ts\n    description: Listed without executable validation\n",
+            "version: 1\nname: source\nskills:\n  - path: skills\ncommands:\n  - path: commands\nscripts:\n  - name: broken\n    path: scripts/broken.ts\n    description: Listed without executable validation\n",
           );
           yield* write("scripts/broken.ts", "this is deliberately invalid TypeScript !!!");
           yield* write(
@@ -1077,7 +1076,6 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
           const facts = decodeReport(catalog.result);
           expect(facts.resources.map((resource) => resource.kind).sort()).toEqual([
             "command",
-            "context",
             "script",
             "skill",
             "skill",
@@ -1170,24 +1168,6 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
               path.join(fixture.homeDirectory, ".cursor", "commands", "review.md"),
             ),
           ).toBe(path.join(fixture.sourceDirectory, "commands", "review.md"));
-          expectSuccess(yield* hostTack(fixture, ["pick", "include", "notes.md", "--user"]));
-          const selectedContext = decodeEnvelope(
-            (yield* hostTack(fixture, ["status", "--user"])).stdout,
-          );
-          expect(selectedContext).toMatchObject({
-            result: {
-              namespaces: [
-                {
-                  undelivered: [
-                    {
-                      address: { kind: "context", name: "notes.md" },
-                      reason: "context-not-delivered",
-                    },
-                  ],
-                },
-              ],
-            },
-          });
           expectSuccess(yield* hostTack(fixture, ["pick", "exclude", "review", "--user"]));
           const excluded = decodeEnvelope(
             (yield* hostTack(fixture, ["sync", "--user", "--apply"])).stdout,

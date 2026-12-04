@@ -38,12 +38,6 @@ const command = {
   frontmatter: { description: "Ship it" },
   projects: [],
 } as const satisfies CatalogEntry;
-const context = {
-  ...source,
-  address: { kind: "context", name: "notes.md", sourceRegistrationId },
-  directoryPath: "/source/context",
-  filePath: "/source/context/notes.md",
-} as const satisfies CatalogEntry;
 const script = {
   ...source,
   address: { kind: "script", name: "sync", sourceRegistrationId },
@@ -61,7 +55,7 @@ const docs = {
 } as const satisfies CatalogEntry;
 
 const catalog = (overrides: Partial<Catalog> = {}): Catalog => ({
-  entries: [skill, command, context, script, docs],
+  entries: [skill, command, script, docs],
   quarantined: [],
   unhealthySources: [],
   ...overrides,
@@ -71,7 +65,7 @@ const decodeResource = Schema.decodeUnknownSync(CatalogResourceSchema, {
   onExcessProperty: "error",
 });
 const decodeReport = Schema.decodeUnknownSync(CatalogReportSchema, { onExcessProperty: "error" });
-const kinds: ReadonlyArray<ResourceKind> = ["skill", "command", "context", "script", "docs"];
+const kinds: ReadonlyArray<ResourceKind> = ["skill", "command", "script", "docs"];
 
 describe("catalog resources", () => {
   it("carries the same kind on every resource and in its address", () => {
@@ -99,21 +93,19 @@ describe("catalog resources", () => {
     const kindFact = (resource: CatalogResource): string => {
       if (resource.kind === "skill" || resource.kind === "command") return resource.activation;
       if (resource.kind === "script") return resource.declaredPath;
-      if (resource.kind === "context") return resource.filePath;
       return resource.readerConfig.path;
     };
 
     expect(catalogReport(catalog()).resources.map(kindFact)).toEqual([
       "default",
       "default",
-      "/source/context/notes.md",
       "sync.ts",
       "/source/tack.yaml",
     ]);
   });
 
   it("states the origin of every resource and uses filePath for skill documents", () => {
-    const [skillResource, , , , docsResource] = catalogReport(catalog()).resources;
+    const [skillResource, , , docsResource] = catalogReport(catalog()).resources;
 
     expect(skillResource).toMatchObject({
       filePath: "/source/skills/review/SKILL.md",

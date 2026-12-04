@@ -347,7 +347,7 @@ describe("source add", () => {
           inspection: {
             kind: "source-check",
             sourcePath,
-            counts: { skill: 1, command: 0, context: 0, script: 0, docs: 0 },
+            counts: { skill: 1, command: 0, script: 0, docs: 0 },
             findings: [],
           },
           registrationId: provisional,

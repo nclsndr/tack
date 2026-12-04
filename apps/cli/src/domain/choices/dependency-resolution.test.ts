@@ -9,12 +9,7 @@ import {
   unresolvedDependencyEdges,
 } from "./dependency-resolution.ts";
 import { resolveInitialSelection } from "./selection.ts";
-import type {
-  SelectableCatalogEntry,
-  SkillCatalogEntry,
-  CatalogQuarantine,
-  Catalog,
-} from "../sources/catalog-schema.ts";
+import type { SkillCatalogEntry, CatalogQuarantine, Catalog } from "../sources/catalog-schema.ts";
 
 /** The address of a skill, as a catalog entry carries it. */
 type SkillAddress = SkillCatalogEntry["address"];
@@ -567,18 +562,10 @@ it("lists every edge, required or optional, that names no single resource, with 
     ],
     "default",
   );
-  const context = {
-    address: { kind: "context", name: "notes.md", sourceRegistrationId: sharedId },
-    directoryPath: "/sources/shared",
-    filePath: "/sources/shared/notes.md",
-    sourcePath: "/sources/shared",
-    sourceRegistrationId: sharedId,
-  } satisfies Extract<SelectableCatalogEntry, { readonly address: { readonly kind: "context" } }>;
 
   const edges = unresolvedDependencyEdges({
     entries: [
       root,
-      context,
       entryIn("target", sharedId),
       entryIn("twin", thirdId),
       entryIn("twin", fourthId),
@@ -953,33 +940,6 @@ it("blocks a dependency naming a source its requester never declared", () => {
   expect(groupFor(result, "root")).toMatchObject({
     _tag: "blocked",
     blockers: [{ _tag: "required-source-undeclared", requester: root.address }],
-  });
-});
-
-it("selects an included context entry, which carries no dependencies, as its own group", () => {
-  const context = {
-    address: { kind: "context", name: "notes.md", sourceRegistrationId: sharedId },
-    directoryPath: "/sources/shared",
-    filePath: "/sources/shared/notes.md",
-    sourcePath: "/sources/shared",
-    sourceRegistrationId: sharedId,
-  } satisfies Extract<SelectableCatalogEntry, { readonly address: { readonly kind: "context" } }>;
-
-  const result = resolveDependencyClosure({
-    entries: [context],
-    includeOptional: true,
-    initialSelection: resolveInitialSelection({
-      choices: [{ address: context.address, decision: "include", namespace: userNamespace }],
-      entries: [context],
-      namespace: userNamespace,
-    }),
-    quarantined: [],
-  });
-
-  expect(result).toEqual({
-    groups: [{ _tag: "selected", members: [context.address] }],
-    optionalSkips: [],
-    requestBlockers: [],
   });
 });
 

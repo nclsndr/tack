@@ -106,13 +106,7 @@ it.layer(LiveTestLayer)("local source authoring", (test) => {
         checks: [
           expect.objectContaining({
             kind: "source",
-            details: expect.arrayContaining([
-              "skill: 1",
-              "command: 0",
-              "context: 0",
-              "script: 0",
-              "docs: 0",
-            ]),
+            details: expect.arrayContaining(["skill: 1", "command: 0", "script: 0", "docs: 0"]),
           }),
         ],
         findings: [],
@@ -128,7 +122,7 @@ it.layer(LiveTestLayer)("local source authoring", (test) => {
       const { root, state, path, write } = yield* scratch;
       yield* write(
         "source/tack.yaml",
-        "version: 1\nname: source\nskills:\n  - path: skills\ncommands:\n  - path: missing\ncontext:\n  - path: absent\n",
+        "version: 1\nname: source\nskills:\n  - path: skills\ncommands:\n  - path: missing\n  - path: absent\n",
       );
       yield* write("source/skills/review/SKILL.md", "---\nname: review\n---\n");
       const result = yield* json(root, state, ["source", "check", path.join(root, "source")]);
@@ -145,7 +139,7 @@ it.layer(LiveTestLayer)("local source authoring", (test) => {
             line: 6,
             file: path.join(root, "source/tack.yaml"),
           }),
-          expect.objectContaining({ code: "declaration-path-missing", line: 8 }),
+          expect.objectContaining({ code: "declaration-path-missing", line: 7 }),
         ]),
       });
     }),
@@ -159,13 +153,7 @@ it.layer(LiveTestLayer)("local source authoring", (test) => {
       expect(result.result).toMatchObject({
         checks: [
           expect.objectContaining({
-            details: expect.arrayContaining([
-              "skill: 0",
-              "command: 0",
-              "context: 0",
-              "script: 0",
-              "docs: 0",
-            ]),
+            details: expect.arrayContaining(["skill: 0", "command: 0", "script: 0", "docs: 0"]),
           }),
         ],
         findings: [
@@ -181,21 +169,20 @@ it.layer(LiveTestLayer)("local source authoring", (test) => {
     Effect.gen(function* () {
       const { root, state, path, write } = yield* scratch;
       const fs = yield* FileSystem.FileSystem;
-      yield* write(
-        "source/tack.yaml",
-        "version: 1\nname: source\ncommands:\n  - path: commands\ncontext:\n  - path: context\n",
-      );
+      yield* write("source/tack.yaml", "version: 1\nname: source\ncommands:\n  - path: commands\n");
       yield* write("source/commands/a/review.md", "Review");
       yield* write("source/commands/b/review.md", "Review");
       yield* write("outside.md", "Outside");
-      yield* fs.makeDirectory(path.join(root, "source/context"));
-      yield* fs.symlink(path.join(root, "outside.md"), path.join(root, "source/context/escape.md"));
+      yield* fs.symlink(
+        path.join(root, "outside.md"),
+        path.join(root, "source/commands/escape.md"),
+      );
       const result = yield* json(root, state, ["source", "check", path.join(root, "source")]);
       expect(exitCodeForEnvelope(result)).toBe(1);
       expect(result.result).toMatchObject({
         checks: [
           expect.objectContaining({
-            details: expect.arrayContaining(["command: 0", "context: 0"]),
+            details: expect.arrayContaining(["command: 0"]),
           }),
         ],
         findings: expect.arrayContaining([
@@ -308,7 +295,6 @@ it.layer(LiveTestLayer)("local source authoring", (test) => {
           "---\nname: review\ndescription: Review changes\n---\n",
         );
         yield* write("source/prompts/review.md", "---\ndescription: Review\n---\n");
-        yield* write("source/notes/guide.md", "Guide");
         yield* write("source/alpha/documents/index.md", "# Guide");
         const directory = path.join(root, "source");
         const declaration = path.join(directory, "tack.yaml");
@@ -317,7 +303,6 @@ it.layer(LiveTestLayer)("local source authoring", (test) => {
           name: "source",
           skills: [{ path: "personal/skills" }],
           commands: [{ path: "prompts" }],
-          context: [{ path: "notes" }],
           docs: [{ name: "documents", path: "alpha/documents" }],
         });
         const bare = yield* json(root, state, ["source", "add", directory, "--apply"]);
@@ -342,7 +327,6 @@ it.layer(LiveTestLayer)("local source authoring", (test) => {
           entries: [
             { kind: "skill", path: "personal/skills", resources: ["review"] },
             { kind: "command", path: "prompts", resources: ["review"] },
-            { kind: "context", path: "notes", resources: ["guide.md"] },
             { kind: "docs", path: "alpha/documents", resources: ["documents"] },
           ],
         });
@@ -380,7 +364,7 @@ it.layer(LiveTestLayer)("local source authoring", (test) => {
         expect(applied.applied).toMatchObject({
           scaffolded: declaration,
           name: "source",
-          inspection: { counts: { skill: 1, command: 1, context: 1, script: 0, docs: 1 } },
+          inspection: { counts: { skill: 1, command: 1, script: 0, docs: 1 } },
         });
         const content = yield* fs.readFileString(declaration);
         expect(preview.plan).toMatchObject({ content });

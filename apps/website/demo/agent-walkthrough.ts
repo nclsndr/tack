@@ -71,7 +71,6 @@ const recorded = {
     "source ~/team-docs",
     "  skill: 0",
     "  command: 1",
-    "  context: 0",
     "  script: 0",
     "  docs: 1",
     "",

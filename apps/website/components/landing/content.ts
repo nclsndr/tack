@@ -149,8 +149,7 @@ export const demo = {
  * The features, as a strip of six parts that each lead to their section of the features page,
  * which has the commands, figures and details. The parts follow the features page's order, and
  * `content.test.ts` keeps their ids and names in step with it. Text in `backticks` shows as inline
- * code. Commands reach Cline, Cursor, OpenCode and Pi only, and context reaches no agent, so no
- * line here says otherwise.
+ * code. Commands reach Cline, Cursor, OpenCode and Pi only, so no line here says otherwise.
  */
 export const features = {
   label: "Features",

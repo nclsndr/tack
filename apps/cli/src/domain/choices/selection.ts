@@ -92,17 +92,15 @@ const compatibilityFor = (
   namespace: Namespace,
   entry: SelectableCatalogEntry,
 ): ObservedCompatibility =>
-  !("projects" in entry)
-    ? "not-applicable"
-    : Match.value(namespace).pipe(
-        Match.tag("user", () => "not-applicable" as const),
-        Match.tag("project", ({ projectName }) =>
-          entry.projects.length === 0 || entry.projects.includes(projectName)
-            ? ("compatible" as const)
-            : ("incompatible" as const),
-        ),
-        Match.exhaustive,
-      );
+  Match.value(namespace).pipe(
+    Match.tag("user", () => "not-applicable" as const),
+    Match.tag("project", ({ projectName }) =>
+      entry.projects.length === 0 || entry.projects.includes(projectName)
+        ? ("compatible" as const)
+        : ("incompatible" as const),
+    ),
+    Match.exhaustive,
+  );
 
 const decisionFor = (
   namespace: Namespace,
@@ -148,7 +146,7 @@ const decisionFor = (
         };
   }
 
-  if (entry.origin === "bundle" || !("activation" in entry)) {
+  if (entry.origin === "bundle") {
     return {
       _tag: "not-selected",
       address: entry.address,
@@ -247,7 +245,6 @@ export const resolveInitialSelection = ({
   const builtinNames = namesOf(
     (entry) =>
       isBuiltinSkill(entry) &&
-      "activation" in entry &&
       activationIn(entry, namespace._tag) === "default" &&
       decisionOf(entry) === undefined,
   );

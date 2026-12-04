@@ -18,7 +18,6 @@ const entries = {
 const resourceLists = {
   skills: Schema.optionalKey(Schema.Array(entries.folder)),
   commands: Schema.optionalKey(Schema.Array(entries.folder)),
-  context: Schema.optionalKey(Schema.Array(entries.folder)),
   scripts: Schema.optionalKey(Schema.Array(entries.script)),
   docs: Schema.optionalKey(Schema.Array(entries.docs)),
 };

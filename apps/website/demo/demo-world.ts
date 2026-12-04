@@ -24,7 +24,7 @@ const builtInFiles: ReadonlyArray<DemoFile> = [
   ["/opt/tack/builtins/tack.yaml", "version: 1\nname: tack\nskills:\n  - path: skills\n"],
   [
     "/opt/tack/builtins/skills/use-tack/SKILL.md",
-    "---\nname: use-tack\ndescription: Operate Tack, which manages cross-agent skills, commands and context.\nmetadata:\n  tack: |\n    version: 1\n    activation: opt-in\n    user-activation: default\n---\n\n# Use Tack\n",
+    "---\nname: use-tack\ndescription: Operate Tack, which manages cross-agent skills and commands.\nmetadata:\n  tack: |\n    version: 1\n    activation: opt-in\n    user-activation: default\n---\n\n# Use Tack\n",
   ],
 ];
 

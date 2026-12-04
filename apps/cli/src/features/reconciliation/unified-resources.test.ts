@@ -47,7 +47,7 @@ const fixture = Effect.fnUntraced(function* () {
   yield* fs.makeDirectory(home);
   yield* write(
     "tack.yaml",
-    "version: 1\nname: source\nskills:\n  - path: skills\ncommands:\n  - path: commands\ncontext:\n  - path: context\n",
+    "version: 1\nname: source\nskills:\n  - path: skills\ncommands:\n  - path: commands\n",
   );
   yield* write(
     "commands/review.md",
@@ -57,7 +57,6 @@ const fixture = Effect.fnUntraced(function* () {
     "skills/review/SKILL.md",
     skillText("review", { description: "Review", tack: ["user-activation: default"], body: "" }),
   );
-  yield* write("context/notes/design.md", "Context\n");
   yield* initializeState(options);
   yield* registerSource(options, { sourcePath: source });
   const sourceRegistrationId = (yield* readState(options)).data.sources[0]?.id ?? "";
@@ -113,11 +112,7 @@ it.layer(LiveTestLayer)("unified resource links", (test) => {
         const f = yield* fixture();
         yield* setChoice(f.options, {
           namespace: { _tag: "user" },
-          address: {
-            kind: "context",
-            name: "notes/design.md",
-            sourceRegistrationId: f.sourceRegistrationId,
-          },
+          address: { kind: "skill", name: "review", sourceRegistrationId: f.sourceRegistrationId },
           decision: "include",
         });
         const before = yield* f.fs.readFileString(f.statePath);
@@ -158,14 +153,6 @@ it.layer(LiveTestLayer)("unified resource links", (test) => {
             address: expect.objectContaining({ kind: "command", name: "review" }),
             adapter: "codex",
             reason: "capability-unsupported",
-          },
-          {
-            address: {
-              kind: "context",
-              name: "notes/design.md",
-              sourceRegistrationId: f.sourceRegistrationId,
-            },
-            reason: "context-not-delivered",
           },
         ]);
         yield* cleanManagedLinks(f.options, {
@@ -258,7 +245,7 @@ it.layer(LiveTestLayer)("unified resource links", (test) => {
         yield* f.fs.symlink(
           f.path.relative(
             f.path.dirname(f.command),
-            f.path.join(f.source, "context", "notes", "design.md"),
+            f.path.join(f.source, "skills", "review", "SKILL.md"),
           ),
           f.command,
         );

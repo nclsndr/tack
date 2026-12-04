@@ -14,11 +14,6 @@ it("pluralizes every catalog kind for zero, one and many", () => {
     "1 command",
     "2 commands",
   ]);
-  expect(counts.map((count) => resourceCountText(count, "context"))).toEqual([
-    "0 contexts",
-    "1 context",
-    "2 contexts",
-  ]);
   expect(counts.map((count) => resourceCountText(count, "script"))).toEqual([
     "0 scripts",
     "1 script",

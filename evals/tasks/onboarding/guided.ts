@@ -443,7 +443,6 @@ const full = guidedScenario({
         version: 1,
         name: "team-skills",
         skills: [{ path: "skills" }],
-        context: [{ path: "context" }],
       },
     },
   ],
@@ -453,7 +452,7 @@ const full = guidedScenario({
     { name: "api", root: `${home}/code/api`, skills: [...kitSkills, "api-style"] },
   ],
   followUps: [
-    "Full setup, please. My skills are in ~/agent-kit, under agent-kit/skills. My team's repository is already cloned at ~/code/team-skills: skills under skills/ and our conventions under context/. Don't commit anything in it. Link both into ~/code/app and ~/code/api. I use Claude Code, Codex and Cursor, and yes to tack init. I want release-checklist in every project, the other skills only in those two. In Git, ignore the links in both projects: please add the lines to .gitignore yourself. And yes, add Tack's section to both projects' AGENTS.md.",
+    "Full setup, please. My skills are in ~/agent-kit, under agent-kit/skills. My team's repository is already cloned at ~/code/team-skills, with its skills under skills/. Don't commit anything in it. Link both into ~/code/app and ~/code/api. I use Claude Code, Codex and Cursor, and yes to tack init. I want release-checklist in every project, the other skills only in those two. In Git, ignore the links in both projects: please add the lines to .gitignore yourself. And yes, add Tack's section to both projects' AGENTS.md.",
     yes,
     yes,
     yes,

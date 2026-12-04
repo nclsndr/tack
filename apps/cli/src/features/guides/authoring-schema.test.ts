@@ -38,7 +38,7 @@ const runtimeTakes = (parsed: unknown) => {
   if (decoded === undefined) return false;
   const declaration = decoded.declaration;
   return (
-    ["skills", "commands", "context"].every((key) =>
+    ["skills", "commands"].every((key) =>
       entriesDecode(Reflect.get(declaration, key), decodesAs("skill")),
     ) &&
     entriesDecode(declaration.scripts, decodesAs("script")) &&
@@ -95,7 +95,7 @@ const matrix: ReadonlyArray<readonly [string, unknown]> = [
   ["an entry without a path", { version: 1, name: "tools", commands: [{}] }],
   [
     "patterns that are not a list",
-    { version: 1, name: "tools", context: [{ path: "n", include: "*" }] },
+    { version: 1, name: "tools", commands: [{ path: "n", include: "*" }] },
   ],
   ["a resource key that is not a list", { version: 1, name: "tools", skills: { path: "skills" } }],
   [
@@ -175,8 +175,8 @@ const matrix: ReadonlyArray<readonly [string, unknown]> = [
     },
   ],
   [
-    "a context entry at . beside docs",
-    { version: 1, name: "n", context: [{ path: "." }], docs: [] },
+    "a commands entry at . beside docs",
+    { version: 1, name: "n", commands: [{ path: "." }], docs: [] },
   ],
   ["kind: skills", { version: 1, name: "skills", kind: "skills" }],
   ["a list", [{ version: 1, name: "tools" }]],

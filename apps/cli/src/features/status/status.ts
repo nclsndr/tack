@@ -293,7 +293,6 @@ const statusNamespace = (
     resolution,
     selection,
     undelivered: desired.flatMap((address): StatusNamespace["undelivered"] => {
-      if (address.kind === "context") return [{ address, reason: "context-not-delivered" }];
       if (enabledAdapters.length === 0) return [{ address, reason: "no-enabled-adapter" }];
       return enabledAdapters.flatMap((adapter): StatusNamespace["undelivered"] => {
         if (

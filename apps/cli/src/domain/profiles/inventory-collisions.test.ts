@@ -3,7 +3,7 @@ import { profileDeliveryCollisions } from "./inventory-collisions.ts";
 
 it("finds competing skill/command deliveries without treating exact duplicates or inspectable kinds as collisions", () => {
   const address = (
-    kind: "skill" | "command" | "context" | "docs" | "script",
+    kind: "skill" | "command" | "docs" | "script",
     sourceRegistrationId: string,
   ) => ({ kind, name: "review", sourceRegistrationId });
   expect(
@@ -23,8 +23,6 @@ it("finds competing skill/command deliveries without treating exact duplicates o
   ).toEqual(["skill:review", "command:review"]);
   expect(
     profileDeliveryCollisions([
-      address("context", "one"),
-      address("context", "two"),
       address("docs", "one"),
       address("docs", "two"),
       address("script", "one"),

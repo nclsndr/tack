@@ -5,7 +5,6 @@ import { ProjectNameSchema } from "../projects/project-schema.ts";
 import { ResourceKindSchema, type ResourceKind } from "../resources/kinds.ts";
 import {
   CommandAddressSchema,
-  ContextAddressSchema,
   DocsAddressSchema,
   ResourceAddressSchema,
   ResourceDependencySchema,
@@ -116,15 +115,6 @@ const CommandResourceSchema = Schema.Struct({
   filePath: CanonicalPathSchema,
 });
 
-/** An uninterpreted context file. */
-const ContextResourceSchema = Schema.Struct({
-  kind: Schema.Literal("context"),
-  address: ContextAddressSchema,
-  ...provenanceFields,
-  ...declaredPathField,
-  filePath: CanonicalPathSchema,
-});
-
 /** A declared script entrypoint; discovery never imports it. */
 const ScriptResourceSchema = Schema.Struct({
   kind: Schema.Literal("script"),
@@ -148,7 +138,6 @@ const DocsResourceSchema = Schema.Struct({
 export const CatalogResourceSchema = Schema.Union([
   SkillResourceSchema,
   CommandResourceSchema,
-  ContextResourceSchema,
   ScriptResourceSchema,
   DocsResourceSchema,
 ]);
@@ -283,13 +272,6 @@ const resourceRows: {
     ...frontmatterDescription(entry.frontmatter),
     filePath: entry.filePath,
     ...(details ? { frontmatter: entry.frontmatter } : {}),
-  }),
-  context: (entry, { provenance, declared }) => ({
-    kind: "context",
-    address: entry.address,
-    ...provenance,
-    ...declared,
-    filePath: entry.filePath,
   }),
   script: (entry, { provenance }) => ({
     kind: "script",

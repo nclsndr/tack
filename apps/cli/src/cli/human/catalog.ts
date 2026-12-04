@@ -44,7 +44,6 @@ const details: {
 } = {
   skill: described,
   command: described,
-  context: (resource, style) => cell(style.path(resource.filePath), style.dim),
   script: described,
   docs: (resource, style) => cell(style.path(resource.directoryPath), style.dim),
 };
@@ -234,7 +233,6 @@ const kindNouns: Record<CatalogResource["kind"], readonly [singular: string, plu
   {
     skill: ["skill", "skills"],
     command: ["command", "commands"],
-    context: ["context", "contexts"],
     script: ["script", "scripts"],
     docs: ["doc", "docs"],
   };

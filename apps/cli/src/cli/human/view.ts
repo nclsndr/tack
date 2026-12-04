@@ -69,16 +69,15 @@ export const capRows = <A>(items: ReadonlyArray<A>, details: boolean) =>
         more: [`  ${items.length - cappedRows} more; use --details`],
       };
 
-/** How each resource kind reads as a plural noun: `2 skills`, `2 context`. */
+/** How each resource kind reads as a plural noun: `2 skills`, `2 docs`. */
 export const kindPlurals: Readonly<Record<ResourceKind, string>> = {
   skill: "skills",
   command: "commands",
-  context: "context",
   script: "scripts",
   docs: "docs",
 };
 
-/** The heading of a section that lists resources of one kind: `Skills`, `Context`. */
+/** The heading of a section that lists resources of one kind: `Skills`, `Docs`. */
 export const kindHeading = (kind: ResourceKind): string =>
   `${kindPlurals[kind].charAt(0).toUpperCase()}${kindPlurals[kind].slice(1)}`;
 
