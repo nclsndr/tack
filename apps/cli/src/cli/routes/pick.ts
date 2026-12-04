@@ -4,9 +4,10 @@ import {
   catalogAddressCandidates,
   listChoices,
   listProfileLayers,
-  removeChoice,
+  removeChoices,
+  setChoices,
 } from "../../features/choices/choice.ts";
-import { pickChoice } from "../../features/choices/pick.ts";
+import { checkPick } from "../../features/choices/pick.ts";
 import { withCommandWriter } from "../../features/writer/recovered-writer.ts";
 import { readInvocationSnapshot } from "../../features/snapshot/command-snapshot.ts";
 import type { StateOptions } from "../../services/state-store.ts";
@@ -15,11 +16,16 @@ import {
   resolveResourceReference,
   sourceQualifier,
 } from "../../features/sources/resource-reference.ts";
-import { isSelectableAddress, type Catalog } from "../../domain/sources/catalog-schema.ts";
+import {
+  isSelectableAddress,
+  resourceAddressIdentity,
+  type Catalog,
+} from "../../domain/sources/catalog-schema.ts";
 import { selectableKinds, type SelectableKind } from "../../domain/resources/kinds.ts";
-import type { Namespace, Choice } from "../../domain/choices/choice-schema.ts";
+import { choiceIdentity, type Namespace, type Choice } from "../../domain/choices/choice-schema.ts";
 import { commandLine, selectorFlags, userExcludeCommand } from "../envelope/command-line.ts";
 import { argvLine, shellWord } from "../../domain/hints/next-commands.ts";
+import { type HostFailure, outcomeForReferenceErrors } from "../envelope/errors.ts";
 import { choiceSetOutcome } from "../envelope/outcomes.ts";
 import { implement } from "./route.ts";
 import { pickExclude, pickInclude, pickList, pickRemove } from "../commands/pick.ts";
@@ -109,8 +115,25 @@ const resolveStoredPick = Effect.fnUntraced(function* (
   });
 });
 
-/** Sets one pick after resolving its reference, from the document the writer holds. */
-const setPick = (
+/** Each item once, in the order first given, by the identity `key` gives it. */
+const distinct = <A>(items: ReadonlyArray<A>, key: (item: A) => string) =>
+  items.filter((item, index) => items.findIndex((other) => key(other) === key(item)) === index);
+
+/**
+ * Resolves each distinct reference, in order, and keeps going past a failure, so that every
+ * failure is known before anything is written.
+ */
+const resolveEach = <A, E extends HostFailure, R>(
+  references: ReadonlyArray<string>,
+  resolve: (reference: string) => Effect.Effect<A, E, R>,
+) =>
+  Effect.partition(
+    distinct(references, (reference) => reference),
+    (reference) => resolve(reference).pipe(Effect.mapError((error) => ({ reference, error }))),
+  );
+
+/** Sets a pick for every reference, or none when one fails, from the document the writer holds. */
+const setPicks = (
   stateOptions: StateOptions,
   outcome: Parameters<typeof choiceSetOutcome>[0],
   request: {
@@ -118,32 +141,39 @@ const setPick = (
     readonly decision: "include" | "exclude";
     readonly kind?: SelectableKind;
     readonly namespace: Namespace;
-    readonly reference: string;
+    readonly references: ReadonlyArray<string>;
   },
 ) =>
   withCommandWriter(stateOptions, (writer, snapshot) =>
     Effect.gen(function* () {
       yield* listChoices(snapshot.state, request.namespace);
       const catalog = yield* snapshot.catalog;
-      const address = yield* resolvePick(
-        catalog,
-        request.reference,
-        commandLine(request.tag),
-        request.namespace,
-        request.kind,
+      const layers = yield* snapshot.profileLayers;
+      const [choices, failures] = yield* resolveEach(request.references, (reference) =>
+        resolvePick(
+          catalog,
+          reference,
+          commandLine(request.tag),
+          request.namespace,
+          request.kind,
+        ).pipe(
+          Effect.flatMap((address) =>
+            checkPick(
+              catalog,
+              snapshot.state,
+              layers,
+              { address, decision: request.decision, namespace: request.namespace },
+              userExcludeCommand,
+            ),
+          ),
+        ),
       );
-      const applied = yield* pickChoice(
-        writer,
-        catalog,
-        snapshot.state,
-        yield* snapshot.profileLayers,
-        { address, decision: request.decision, namespace: request.namespace },
-        userExcludeCommand,
-      );
+      const [failure, ...more] = failures;
+      if (failure !== undefined) return outcomeForReferenceErrors([failure, ...more]);
       return choiceSetOutcome(
         outcome,
-        applied,
-        catalogAddressCandidates(catalog, applied.choice.address),
+        yield* setChoices(writer, distinct(choices, choiceIdentity)),
+        (address) => catalogAddressCandidates(catalog, address),
       );
     }),
   );
@@ -166,22 +196,22 @@ export const pickCommands = [
   implement(pickInclude, {
     view: choiceSetView,
     run: (invocation, { stateOptions, outcome }) =>
-      setPick(stateOptions, outcome, {
+      setPicks(stateOptions, outcome, {
         tag: "pick-include",
         decision: "include",
         namespace: invocation.namespace,
-        reference: invocation.reference,
+        references: invocation.references,
         ...(invocation.kind === undefined ? {} : { kind: invocation.kind }),
       }),
   }),
   implement(pickExclude, {
     view: choiceSetView,
     run: (invocation, { stateOptions, outcome }) =>
-      setPick(stateOptions, outcome, {
+      setPicks(stateOptions, outcome, {
         tag: "pick-exclude",
         decision: "exclude",
         namespace: invocation.namespace,
-        reference: invocation.reference,
+        references: invocation.references,
         ...(invocation.kind === undefined ? {} : { kind: invocation.kind }),
       }),
   }),
@@ -192,16 +222,16 @@ export const pickCommands = [
         Effect.gen(function* () {
           const catalog = yield* snapshot.catalog;
           const choices = yield* listChoices(snapshot.state, invocation.namespace);
-          const address = yield* resolveStoredPick(
-            catalog,
-            choices,
-            invocation.namespace,
-            invocation.reference,
-            invocation.kind,
+          const [addresses, failures] = yield* resolveEach(invocation.references, (reference) =>
+            resolveStoredPick(catalog, choices, invocation.namespace, reference, invocation.kind),
           );
-          return outcome.applied(
-            yield* removeChoice(writer, { address, namespace: invocation.namespace }),
-          );
+          const [failure, ...more] = failures;
+          if (failure !== undefined) return outcomeForReferenceErrors([failure, ...more]);
+          const removals = distinct(addresses, resourceAddressIdentity).map((address) => ({
+            address,
+            namespace: invocation.namespace,
+          }));
+          return outcome.applied({ removals: yield* removeChoices(writer, removals) });
         }),
       ),
   }),

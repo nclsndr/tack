@@ -73,14 +73,25 @@ tack pick include review --kind command --project tack
 tack pick include notes.md --project tack
 tack pick include quality-tools:review --kind skill --project tack
 tack pick exclude audit-tools:review --user
+tack pick include review lint quality-tools:format --project tack
 tack pick --project tack
 tack pick remove review --user
+tack pick remove review lint --user
 ```
 
 A new choice stores the exact resource: namespace, source registration, kind, name and decision. It
 never stores the label, so renaming a source breaks no choice. `tack pick include`,
 `tack pick exclude` and `tack pick remove` accept registered resources only and need exactly one
-namespace: `--project NAME` or `--user`. `tack pick remove` resolves its reference against the
+namespace: `--project NAME` or `--user`.
+
+Each of the three takes one or more references, from any sources, and changes them all or none.
+Tack resolves every reference before it writes: when one fails, it writes nothing and names each
+failing reference in its own diagnostic, with the reference in `details.subject.reference`. `--kind`
+and the namespace apply to every reference. A resource named twice, or by two references, changes
+once. The text view prints one line per resource, and the `choice-change` payload lists each one in
+`changes`, as the `choice-removal` payload does in `removals`, in the order named.
+
+`tack pick remove` resolves its reference against the
 stored choices, so it also works for a resource that has left the catalog; it takes `source:name`,
 or a bare name that matches one stored pick, with `--kind` when kinds clash. `tack pick` without a
 namespace lists the choices of every namespace. The user namespace links into your own agent

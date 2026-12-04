@@ -61,26 +61,33 @@ export class ChoiceUserLinkedError extends Schema.TaggedError<ChoiceUserLinkedEr
   },
 ) {}
 
-/** The `pick include` and `pick exclude` payload: the choice now held and whether it changed. */
-export const ChoiceChangePayloadSchema = Schema.Struct({
-  kind: Schema.Literal("choice-change"),
-  changed: Schema.Boolean,
-  choice: ChoiceSchema,
-});
+/** One choice now held and whether it changed. */
+const SetChoiceResultSchema = Schema.Struct({ changed: Schema.Boolean, choice: ChoiceSchema });
 
 /** The result of persisting or confirming one exact choice. */
-export type SetChoiceResult = Omit<typeof ChoiceChangePayloadSchema.Type, "kind">;
+export type SetChoiceResult = typeof SetChoiceResultSchema.Type;
 
-/** The `pick remove` payload: the choice's identity and whether one was removed. */
-export const ChoiceRemovalPayloadSchema = Schema.Struct({
-  kind: Schema.Literal("choice-removal"),
+/** The `pick include` and `pick exclude` payload: one change per resource, in the order named. */
+export const ChoiceChangePayloadSchema = Schema.Struct({
+  kind: Schema.Literal("choice-change"),
+  changes: Schema.Array(SetChoiceResultSchema),
+});
+
+/** One choice's identity and whether it was removed. */
+const RemoveChoiceResultSchema = Schema.Struct({
   address: SelectableAddressSchema,
   namespace: NamespaceSchema,
   removed: Schema.Boolean,
 });
 
 /** The result of removing or confirming the absence of one exact choice. */
-export type RemoveChoiceResult = Omit<typeof ChoiceRemovalPayloadSchema.Type, "kind">;
+export type RemoveChoiceResult = typeof RemoveChoiceResultSchema.Type;
+
+/** The `pick remove` payload: one removal per resource, in the order named. */
+export const ChoiceRemovalPayloadSchema = Schema.Struct({
+  kind: Schema.Literal("choice-removal"),
+  removals: Schema.Array(RemoveChoiceResultSchema),
+});
 
 /**
  * The details of a `choice-address-not-in-catalog` warning: the chosen address and the catalog
@@ -168,36 +175,71 @@ export const requireChoiceNamespace = (state: State, namespace: Namespace) =>
     Match.exhaustive,
   );
 
+/** The failures a choice change in one namespace can end with. */
+type ChoiceNamespaceError =
+  | ChoiceProjectNotFoundError
+  | ChoiceProjectRemovingError
+  | FixedProfileError;
+
+/** Sets one exact choice in a state document, and says whether it changed. */
+const withSetChoice = (state: State, choice: Choice) =>
+  Effect.gen(function* (): Effect.fn.Return<StateMutation<SetChoiceResult>, ChoiceNamespaceError> {
+    yield* requireChoiceNamespace(state, choice.namespace);
+    yield* requireDefaultSelection(state, choice.namespace);
+    const choices = choicesFrom(state);
+    const identity = choiceIdentity(choice);
+    const existing = choices.find((candidate) => choiceIdentity(candidate) === identity);
+
+    if (existing?.decision === choice.decision) {
+      return { state, value: { changed: false, choice: existing } };
+    }
+
+    const nextChoices = sortChoices([
+      ...choices.filter((candidate) => choiceIdentity(candidate) !== identity),
+      choice,
+    ]);
+    return {
+      state: withChoice(state, choice.namespace, nextChoices),
+      value: { changed: true, choice },
+    };
+  });
+
+/**
+ * Applies one change per item to a state document, in order, each on the document the previous
+ * one left: all of them, or none when one fails.
+ */
+const withEach = <Item, Result>(
+  state: State,
+  items: ReadonlyArray<Item>,
+  change: (state: State, item: Item) => Effect.Effect<StateMutation<Result>, ChoiceNamespaceError>,
+) =>
+  Effect.reduce(
+    items,
+    (): StateMutation<ReadonlyArray<Result>> => ({ state, value: [] }),
+    (applied, item) =>
+      Effect.map(change(applied.state, item), (next) => ({
+        state: next.state,
+        value: [...applied.value, next.value],
+      })),
+  );
+
 /** Persists one exact choice without consulting the live resource catalog. */
 export const setChoice = Effect.fn("choices.setChoice")(function* (
   writer: StateCheckpointWriter,
   choice: Choice,
 ) {
-  return yield* writer.checkpoint((state) =>
-    Effect.gen(function* (): Effect.fn.Return<
-      StateMutation<SetChoiceResult>,
-      ChoiceProjectNotFoundError | ChoiceProjectRemovingError | FixedProfileError
-    > {
-      yield* requireChoiceNamespace(state, choice.namespace);
-      yield* requireDefaultSelection(state, choice.namespace);
-      const choices = choicesFrom(state);
-      const identity = choiceIdentity(choice);
-      const existing = choices.find((candidate) => choiceIdentity(candidate) === identity);
+  return yield* writer.checkpoint((state) => withSetChoice(state, choice));
+});
 
-      if (existing?.decision === choice.decision) {
-        return { state, value: { changed: false, choice: existing } };
-      }
-
-      const nextChoices = sortChoices([
-        ...choices.filter((candidate) => choiceIdentity(candidate) !== identity),
-        choice,
-      ]);
-      return {
-        state: withChoice(state, choice.namespace, nextChoices),
-        value: { changed: true, choice },
-      };
-    }),
-  );
+/**
+ * Persists several exact choices in one checkpoint, without consulting the live resource catalog:
+ * all of them, or none when one fails. Each result is in the order of `choices`.
+ */
+export const setChoices = Effect.fn("choices.setChoices")(function* (
+  writer: StateCheckpointWriter,
+  choices: ReadonlyArray<Choice>,
+) {
+  return yield* writer.checkpoint((state) => withEach(state, choices, withSetChoice));
 });
 
 /** Levenshtein distance between two names, for did-you-mean candidates. */
@@ -259,32 +301,45 @@ export const catalogAddressCandidates = (
     .map(({ candidate }) => candidate);
 };
 
+/** Removes one exact choice from a state document, and says whether one was there. */
+const withoutChoice = (state: State, remove: RemoveChoiceOptions) =>
+  Effect.gen(function* (): Effect.fn.Return<
+    StateMutation<RemoveChoiceResult>,
+    ChoiceNamespaceError
+  > {
+    yield* requireChoiceNamespace(state, remove.namespace);
+    yield* requireDefaultSelection(state, remove.namespace);
+    const identity = choiceIdentity(remove);
+    const choices = choicesFrom(state);
+    const retained = choices.filter((candidate) => choiceIdentity(candidate) !== identity);
+
+    if (retained.length === choices.length) {
+      return { state, value: { ...remove, removed: false } };
+    }
+
+    return {
+      state: withChoice(state, remove.namespace, sortChoices(retained)),
+      value: { ...remove, removed: true },
+    };
+  });
+
 /** Removes one exact choice so declaration-driven behavior applies again. */
 export const removeChoice = Effect.fn("choices.removeChoice")(function* (
   writer: StateCheckpointWriter,
   remove: RemoveChoiceOptions,
 ) {
-  return yield* writer.checkpoint((state) =>
-    Effect.gen(function* (): Effect.fn.Return<
-      StateMutation<RemoveChoiceResult>,
-      ChoiceProjectNotFoundError | ChoiceProjectRemovingError | FixedProfileError
-    > {
-      yield* requireChoiceNamespace(state, remove.namespace);
-      yield* requireDefaultSelection(state, remove.namespace);
-      const identity = choiceIdentity(remove);
-      const choices = choicesFrom(state);
-      const retained = choices.filter((candidate) => choiceIdentity(candidate) !== identity);
+  return yield* writer.checkpoint((state) => withoutChoice(state, remove));
+});
 
-      if (retained.length === choices.length) {
-        return { state, value: { ...remove, removed: false } };
-      }
-
-      return {
-        state: withChoice(state, remove.namespace, sortChoices(retained)),
-        value: { ...remove, removed: true },
-      };
-    }),
-  );
+/**
+ * Removes several exact choices in one checkpoint: all of them, or none when one fails. Each
+ * result is in the order of `removals`.
+ */
+export const removeChoices = Effect.fn("choices.removeChoices")(function* (
+  writer: StateCheckpointWriter,
+  removals: ReadonlyArray<RemoveChoiceOptions>,
+) {
+  return yield* writer.checkpoint((state) => withEach(state, removals, withoutChoice));
 });
 
 /** The `pick` payload: the persisted choices, in the order `listChoices` returns them. */

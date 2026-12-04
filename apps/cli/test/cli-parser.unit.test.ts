@@ -423,17 +423,38 @@ const pickRows: Rows = [
     ["pick", "include", "alpha", "--project", "workspace"],
     {
       _tag: "pick-include",
-      reference: "alpha",
+      references: ["alpha"],
       namespace: { _tag: "project", projectName: "workspace" },
     },
   ],
   [
+    ["pick", "include", "alpha", "tools:beta", "--kind", "skill", "--user"],
+    {
+      _tag: "pick-include",
+      references: ["alpha", "tools:beta"],
+      kind: "skill",
+      namespace: { _tag: "user" },
+    },
+  ],
+  [
     ["pick", "exclude", "beta", "--user"],
-    { _tag: "pick-exclude", reference: "beta", namespace: { _tag: "user" } },
+    { _tag: "pick-exclude", references: ["beta"], namespace: { _tag: "user" } },
+  ],
+  [
+    ["pick", "exclude", "alpha", "beta", "--project", "workspace"],
+    {
+      _tag: "pick-exclude",
+      references: ["alpha", "beta"],
+      namespace: { _tag: "project", projectName: "workspace" },
+    },
   ],
   [
     ["pick", "remove", "alpha", "--user"],
-    { _tag: "pick-remove", reference: "alpha", namespace: { _tag: "user" } },
+    { _tag: "pick-remove", references: ["alpha"], namespace: { _tag: "user" } },
+  ],
+  [
+    ["pick", "remove", "alpha", "beta", "--user"],
+    { _tag: "pick-remove", references: ["alpha", "beta"], namespace: { _tag: "user" } },
   ],
   [["pick"], { _tag: "pick-list" }],
   [["pick", "list"], { _tag: "pick-list" }],
@@ -1010,9 +1031,6 @@ const refusals: ReadonlyArray<readonly [ReadonlyArray<string>, string, string]> 
   [["docs", "list", "--project", "demo", "--project", "demo"], "invalid-selector", "unknown"],
   [["pick", "include"], "missing-argument", "pick include"],
   [["pick", "include", "alpha"], "invalid-selector", "pick include"],
-  [["pick", "include", "maybe", "skill", "alpha", "--user"], "invalid-flag", "pick include"],
-  [["pick", "include", "shared", "tool", "alpha", "--user"], "invalid-flag", "pick include"],
-  [["pick", "include", "ada", "skill", "alpha", "--user"], "invalid-flag", "pick include"],
   [
     ["pick", "remove", "alpha", "--project", "workspace", "--user"],
     "invalid-selector",

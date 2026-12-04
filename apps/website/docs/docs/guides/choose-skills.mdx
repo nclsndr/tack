@@ -174,14 +174,18 @@ Every project starts with the skills and commands its sources turn on by default
 that for one target: one project with `--project`, or your user folders with `--user`. A pick saves
 at once and links nothing; `tack sync` then previews the links it calls for.
 
-| Command                                           | What it does                                            |
-| ------------------------------------------------- | ------------------------------------------------------- |
-| `tack pick include triage-issue --project app`    | Selects a skill for one project, even an opt-in one     |
-| `tack pick exclude incident-report --project app` | Keeps a default skill out of one project                |
-| `tack pick include commit-message --user`         | Links a skill into your user folders, for every project |
-| `tack pick remove incident-report --project app`  | Forgets the pick, so the source's default applies again |
-| `tack pick remove commit-message --user`          | Forgets a user pick                                     |
-| `tack pick`                                       | Lists every pick, for each project and for you          |
+| Command                                                       | What it does                                                |
+| ------------------------------------------------------------- | ----------------------------------------------------------- |
+| `tack pick include triage-issue --project app`                | Selects a skill for one project, even an opt-in one         |
+| `tack pick exclude incident-report --project app`             | Keeps a default skill out of one project                    |
+| `tack pick include commit-message --user`                     | Links a skill into your user folders, for every project     |
+| `tack pick include triage-issue commit-message --project app` | Selects several skills at once, or none when one name fails |
+| `tack pick remove incident-report --project app`              | Forgets the pick, so the source's default applies again     |
+| `tack pick remove commit-message --user`                      | Forgets a user pick                                         |
+| `tack pick`                                                   | Lists every pick, for each project and for you              |
+
+`include`, `exclude` and `remove` each take one or more names. Tack checks every name before it
+saves anything: when one fails, it saves none of them and names each one that failed.
 
 ## Keep a skill out of a project
 

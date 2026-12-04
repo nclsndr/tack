@@ -290,7 +290,10 @@ it.layer(LiveTestLayer)("CLI host dispatch", (hostIt) => {
         result: { kind: "adapters", enabledAdapters: ["codex", "cursor"] },
       });
       expect(envelopeFrom(choiceSet)).toMatchObject({
-        applied: { kind: "choice-change", changed: true, choice: { address: { name: "valid" } } },
+        applied: {
+          kind: "choice-change",
+          changes: [{ changed: true, choice: { address: { name: "valid" } } }],
+        },
         command: "pick include",
         plan: null,
         result: null,
@@ -323,7 +326,7 @@ it.layer(LiveTestLayer)("CLI host dispatch", (hostIt) => {
         result: null,
       });
       expect(envelopeFrom(choiceRemove)).toMatchObject({
-        applied: { kind: "choice-removal", removed: true },
+        applied: { kind: "choice-removal", removals: [{ removed: true }] },
         command: "pick remove",
       });
       expect(

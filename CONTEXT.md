@@ -293,8 +293,8 @@ _Avoid_: activation, source setting, docs attachment
 
 **Pick**:
 The CLI word for a choice. `tack pick` lists the choices of a namespace, `pick include` and
-`pick exclude` store one at once, and `pick remove` deletes one. A pick and a choice are the same
-record.
+`pick exclude` store one for each reference they name at once, and `pick remove` deletes one for
+each. A pick and a choice are the same record.
 _Avoid_: install, pin, selection
 
 **Resource dependency**:
