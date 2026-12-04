@@ -142,6 +142,7 @@ describe.concurrent("the extension tasks", () => {
         await world.close();
       }
     },
-    60_000,
+    // Each world runs some forty Tack processes, and the worlds run side by side.
+    180_000,
   );
 });
