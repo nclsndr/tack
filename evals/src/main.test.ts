@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { execFileSync } from "node:child_process";
 import { mkdtemp, mkdir, readFile, readdir, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -442,6 +443,41 @@ it("prints a readable dry run of every trial, its limits and the estimate", asyn
     "Estimate: 1 user turns, 30k–150k input tokens (uncalibrated: 30k–150k per user turn). Per-trial budgets sum to none; the campaign budget is none.",
   );
   expect(printed).toMatch(/Confirmation token: [a-f0-9]{16}/);
+});
+
+it("ends the dry run with a quoted run command that launches the same plan", async () => {
+  const quoted = join(directory, "it's a campaign.json");
+  await writeFile(quoted, await readFile(campaign, "utf8"));
+  const given = [
+    ...[quoted, "--stage", "smoke", "--tag=smoke", "--task", "task-a"],
+    ...["--image", "tack-evals:test"],
+    ...["--suite", suite, "--codex-sandbox", "off-in-container"],
+  ];
+  const { confirmation } = await planToken(given);
+  output.mockClear();
+  await runCli(["plan", ...given]);
+
+  const printed = String(output.mock.calls.at(-1)?.[0]).split("\n");
+  expect(printed.at(-2)).toBe("Next");
+  const command = String(printed.at(-1));
+  expect(command).toMatch(
+    /^ {2}bun run evals run '[^ ]+\/it'\\''s a campaign\.json' --stage smoke --tag smoke --task task-a /,
+  );
+  expect(command.endsWith(`--codex-sandbox off-in-container --confirm ${confirmation}`)).toBe(true);
+  // A real shell splits the command, so the test proves its quoting, not a copy of the quoter.
+  const words = execFileSync("sh", ["-c", `printf '%s\\0' ${command}`], { encoding: "utf8" })
+    .split("\0")
+    .slice(0, -1);
+  expect(words.slice(0, 4)).toEqual(["bun", "run", "evals", "run"]);
+  const destination = join(directory, "results");
+  output.mockClear();
+  await runCli([...words.slice(3), "--output", destination]);
+  expect(
+    output.mock.calls.some((call: readonly unknown[]) => String(call[0]).includes("Next")),
+  ).toBe(false);
+  expect(
+    JSON.parse(await readFile(join(destination, "manifest.json"), "utf8")).plan.confirmation,
+  ).toBe(confirmation);
 });
 
 it("shows what an arm delivers in the dry run by its name and SHA-256", async () => {
