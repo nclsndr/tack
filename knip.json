@@ -37,6 +37,8 @@
     "packages/docs": {
       "entry": [
         "src/engine.ts",
+        "src/live/engine.ts",
+        "src/live/{shell.tsx,appearance.ts,router.tsx,theme.ts}",
         "src/**/*.test.{ts,tsx}",
         "examples/**/*.{ts,tsx}",
         "fixtures/**/*.ts"

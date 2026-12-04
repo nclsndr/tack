@@ -11,7 +11,7 @@ import { pageVersion } from "./source-version.ts";
 import type { ReaderDocument } from "./types.ts";
 import { testRoot } from "./react.test-support.ts";
 
-const route = vi.hoisted(() => ({ pathname: "/page", navigate: vi.fn() }));
+const route = vi.hoisted(() => ({ pathname: "/page", navigate: vi.fn(), failing: false }));
 vi.mock("@rspress/core/runtime", () => ({
   Content: () => createElement(FixtureContent),
   useLocation: () => ({ pathname: route.pathname }),
@@ -27,6 +27,7 @@ function authored(id: string, children: ReactNode): ReactNode {
 }
 
 function FixtureContent(): ReactNode {
+  if (route.failing === true) throw new Error("Page module failed");
   const [hidden, setHidden] = useState(true);
   const components = useMDXComponents();
   const RepositoryComponent = components["RepositoryComponent"];
@@ -146,6 +147,7 @@ beforeEach(() => {
   window.localStorage.clear();
   asksQuestion = false;
   route.pathname = "/page";
+  route.failing = false;
   route.navigate.mockClear();
   window.history.replaceState({ router: "keep" }, "", "/page#part");
   clipboard = vi.fn(async () => undefined);
@@ -766,6 +768,45 @@ describe("reader views and live saved files", () => {
     } finally {
       vi.stubGlobal("window", original);
     }
+  });
+  it("hands a changed revision to onRevision instead of reloading", async () => {
+    vi.useFakeTimers();
+    const onRevision = vi.fn();
+    await ui.render(createElement(ReaderLayout, { boot, customization: {}, onRevision }));
+    const original = window;
+    const reload = vi.fn();
+    vi.stubGlobal("window", { location: { reload } });
+    try {
+      liveResponse = { revision: "revision-two" };
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1000);
+      });
+      expect(onRevision).toHaveBeenCalledWith("revision-two");
+      expect(reload).not.toHaveBeenCalled();
+    } finally {
+      vi.stubGlobal("window", original);
+    }
+  });
+  it("asks nothing of the status route when status polling is off", async () => {
+    vi.useFakeTimers();
+    await ui.render(createElement(ReaderLayout, { boot, customization: {}, statusPolling: false }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3000);
+    });
+    expect(fetchMock.mock.calls.some(([input]) => input === "/__tack/status")).toBe(false);
+  });
+  it("renders a page again in place once a new page revision replaces one that failed", async () => {
+    route.failing = true;
+    const render = (pageRevision: string) =>
+      ui.render(createElement(ReaderLayout, { boot, customization: {}, pageRevision }));
+    await render("/repo/page.mdx:1");
+    expect(ui.container.textContent).toContain("Page module failed");
+    route.failing = false;
+    await render("/repo/page.mdx:1");
+    expect(ui.container.textContent).toContain("Page module failed");
+    await render("/repo/page.mdx:2");
+    expect(ui.container.textContent).toContain("Alpha authored prose.");
+    expect(ui.container.textContent).not.toContain("Page module failed");
   });
   it("asks for an available document when a live source disappears from the current route", async () => {
     route.pathname = "/removed";
