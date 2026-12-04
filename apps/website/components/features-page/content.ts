@@ -282,11 +282,11 @@ export const scriptFigure = {
 export const profileFigure = {
   steps: [
     { what: "~/agent-setup/profiles/reviewer.yaml", how: "reviewed like any change" },
-    { what: "reviewer.tar.gz", how: "one file, with checksums", command: "tack profile export" },
+    { what: "reviewer.tar.gz", how: "one file, with checksums", command: "tack bundle export" },
     {
       what: "~/ci/app on a CI runner",
       how: "no source, no fetch",
-      command: "tack profile apply-bundle",
+      command: "tack bundle apply",
     },
   ],
 } as const;
@@ -348,7 +348,7 @@ export const lenses = [
       },
       {
         title: "No tack.yaml yet? Tack writes it.",
-        text: "Pass its keys as JSON, inline or on standard input. Tack checks them as `tack check` would and previews the `tack.yaml` it would write; `--apply` writes it and registers the source.",
+        text: "Pass its keys as JSON, inline or on standard input. Tack checks them as `tack source check` would and previews the `tack.yaml` it would write; `--apply` writes it and registers the source.",
         command: `tack source add ~/agent-setup --config '{"version":1,"name":"agent-setup","skills":[{"path":"skills"}]}'`,
       },
       {
@@ -366,12 +366,12 @@ export const lenses = [
       },
       {
         title: "Checked before anyone uses it.",
-        text: "`tack check` reads sources, profiles, bundles and docs without state, network or running your code, and reports each problem by file and line.",
-        command: "tack check ~/agent-setup",
+        text: "`tack source check` reads a source with its profiles and docs, `tack profile check` a profile and `tack bundle check` a bundle, without state, network or running your code, and each reports every problem by file and line.",
+        command: "tack source check ~/agent-setup",
       },
       {
         title: "Move the folder, keep the setup.",
-        text: "`tack source relocate` points a registered source at its new folder. It keeps its registration, so every pick stays, and the next sync points the links at the new folder.",
+        text: "`tack source relocate` points a registered source, named by its label or its old folder, at its new folder. It keeps its registration, so every pick stays, and the next sync points the links at the new folder.",
       },
     ],
   },
@@ -467,7 +467,7 @@ export const lenses = [
       "A profile is a file in your source that lists resources. You review it like any other change. Turn it on for a project or for you, and its members join what is already selected: your picks win, and turning it off gives your own selection back.",
       "For a machine that must match exactly, `tack profile apply` previews the fixed set at one explicit target, then `--apply` writes it. A bundle carries it to a machine without the source.",
     ],
-    proof: "tack profile export agent-setup:reviewer reviewer.tar.gz",
+    proof: "tack bundle export agent-setup:reviewer reviewer.tar.gz",
     details: [
       {
         title: "Turn a set on and off.",
@@ -486,17 +486,17 @@ export const lenses = [
       },
       {
         title: "Set up a fresh machine.",
-        text: "On a CI runner or in a container, `apply-bundle` links the same set without the original source and without fetching anything.",
-        command: "tack profile apply-bundle reviewer.tar.gz --project ci --target-root ~/ci/app",
+        text: "On a CI runner or in a container, `tack bundle apply` links the same set without the original source and without fetching anything.",
+        command: "tack bundle apply reviewer.tar.gz --project ci --target-root ~/ci/app",
       },
       {
         title: "One file to carry.",
-        text: "`tack profile export` previews, then packs the profile's files into one `.tar.gz` with checksums. No code, hook or installer runs.",
+        text: "`tack bundle export` previews, then packs the profile's files into one `.tar.gz` with checksums. No code, hook or installer runs.",
       },
       {
         title: "Look inside a bundle.",
-        text: "Read a bundle's inventory before you apply it; `tack check` validates it.",
-        command: "tack profile inspect-bundle reviewer.tar.gz",
+        text: "Read a bundle's inventory before you apply it; `tack bundle check` validates it.",
+        command: "tack bundle inspect reviewer.tar.gz",
       },
       {
         title: "Visible everywhere.",
@@ -546,8 +546,8 @@ export const lenses = [
       },
       {
         title: "Checked like code.",
-        text: "`tack check` reads a document's figures and components without a browser and reports each issue by line.",
-        command: "tack check docs/architecture.mdx",
+        text: "`tack source check` reads a document's figures and components with the rest of its source, without a browser, and reports each issue by line.",
+        command: "tack source check docs/architecture.mdx",
       },
     ],
   },
@@ -584,8 +584,8 @@ export const lenses = [
       },
       {
         title: "Typed in your editor.",
-        text: "`tack types` writes the script API's types into the source, from the Tack you run.",
-        command: "tack types ~/agent-setup --apply",
+        text: "`tack script types` writes the script API's types into the source, from the Tack you run.",
+        command: "tack script types ~/agent-setup --apply",
       },
       {
         title: "A run that stops on time.",

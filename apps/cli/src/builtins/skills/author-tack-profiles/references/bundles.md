@@ -4,9 +4,9 @@
 
 ## Export and check
 
-Preview `tack profile export tools:ci /artifacts/ci.tar.gz`. The report lists direct/required resources, source keys, exact files, sizes, modes, SHA-256 digests, provenance and setup requirements. Review known sensitive-path findings, then repeat with `--apply` to write a new artifact. Export never overwrites an occupied output. Source names do not pin revisions: the bundle freezes current bytes, including local edits to imported skills, and records their upstream facts as provenance.
+Preview `tack bundle export tools:ci /artifacts/ci.tar.gz`. The report lists direct/required resources, source keys, exact files, sizes, modes, SHA-256 digests, provenance and setup requirements. Review known sensitive-path findings, then repeat with `--apply` to write a new artifact. Export never overwrites an occupied output. Source names do not pin revisions: the bundle freezes current bytes, including local edits to imported skills, and records their upstream facts as provenance.
 
-`tack profile inspect-bundle /artifacts/ci.tar.gz` reads its manifest, files and setup information. Run `tack check /artifacts/ci.tar.gz` to validate archive safety, integrity and the projected profile's actual direct/dependency inventory. Both work without state, original sources or network. Neither imports supplied modules, runs supplied code, fetches content or installs packages. Checksums establish integrity, not publisher authenticity.
+`tack bundle inspect /artifacts/ci.tar.gz` reads its manifest, files and setup information. Run `tack bundle check /artifacts/ci.tar.gz` to validate archive safety, integrity and the projected profile's actual direct/dependency inventory. Both work without state, original sources or network. Neither imports supplied modules, runs supplied code, fetches content or installs packages. Checksums establish integrity, not publisher authenticity.
 
 The artifact contains `manifest.json`, the defining profile file, source-separated projections and only required resource/support content. Skills include their whole folders; commands/context keep source-relative files/support. Operator state, UUID authority, journals, ownership records, execution history, dotenv and credentials are excluded. Known sensitive paths refuse even when declared as support, including `.git-credentials`. Ordinary authored text is not certified secret-free.
 
@@ -42,8 +42,8 @@ Provision the bundle separately, then use this sequence with an explicit state d
 tack --state-dir /var/lib/tack-ci state init
 tack --state-dir /var/lib/tack-ci project add ci --repository-cwd /workspace/repo --apply
 tack --state-dir /var/lib/tack-ci adapter enable cursor --apply
-tack --state-dir /var/lib/tack-ci profile apply-bundle /artifacts/ci.tar.gz --project ci --target-root /workspace/repo
-tack --state-dir /var/lib/tack-ci profile apply-bundle /artifacts/ci.tar.gz --project ci --target-root /workspace/repo --apply
+tack --state-dir /var/lib/tack-ci bundle apply /artifacts/ci.tar.gz --project ci --target-root /workspace/repo
+tack --state-dir /var/lib/tack-ci bundle apply /artifacts/ci.tar.gz --project ci --target-root /workspace/repo --apply
 ```
 
 No original `source add`, prior ordinary sync or force is needed for this fresh defaults-only target. Repeat `--target-root` for every root sharing the named project. User application instead needs `--user --target-home /isolated/home`, matching HOME and an explicit state directory inside that home. Scratch paths that still share ordinary user intent or redirected adapter parents refuse. Force never authorizes partial roots, unsafe parents or another context's recovery.

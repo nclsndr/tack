@@ -79,7 +79,7 @@ it("recognizes unknown commands and flags, list aliases and placeholders", () =>
     "command-unknown",
     "command-unknown",
   ]);
-  expect(scan("Run `tack docs icons database` and `tack check FILE`.")).toEqual([]);
+  expect(scan("Run `tack docs icons database` and `tack source check FILE`.")).toEqual([]);
 });
 
 /**

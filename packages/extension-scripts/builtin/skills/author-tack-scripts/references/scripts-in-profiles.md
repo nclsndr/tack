@@ -4,7 +4,7 @@ How scripts take part in the profiles and portable bundles the `author-tack-prof
 
 ## Profiles
 
-A profile file on a script's path overlaps that entry, and both are refused with `declaration-path-overlap` until the file moves. `tack check` on a source or a profile runs no script.
+A profile file on a script's path overlaps that entry, and both are refused with `declaration-path-overlap` until the file moves. `tack source check` and `tack profile check` run no script.
 
 Scripts remain explicit-run resources. `profile enable` and `profile apply`, for a project or for the user, write no pick, execution or execution allowlist for them and leave them run only by `tack script run`.
 
@@ -32,4 +32,4 @@ bundle-support:
 
 The artifact carries the script's entrypoint and its explicit package/runtime facts. For an entrypoint with no package dependencies, use `package: none` explicitly instead of claiming missing package facts. Otherwise include `package.json` and lock information, or export reports `profile-bundle-incomplete`, and name the package in the setup prerequisites.
 
-`profile inspect-bundle` and `tack check` on a bundle never run scripts, and no package hook runs automatically. Content portability does not promise offline script execution: the recipient installs the declared packages before `tack script run`.
+`bundle inspect` and `bundle check` never run scripts, and no package hook runs automatically. Content portability does not promise offline script execution: the recipient installs the declared packages before `tack script run`.

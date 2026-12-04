@@ -1,6 +1,6 @@
 # Declare docs in a source
 
-The rules of the `docs` key of a source's `tack.yaml`. The `manage-tack-sources` skill owns the rest of the declaration: the label, the other resource keys, paths, patterns, overlap, nested sources and catalog issues. Run `tack check PATH` after each change and repeat until clean.
+The rules of the `docs` key of a source's `tack.yaml`. The `manage-tack-sources` skill owns the rest of the declaration: the label, the other resource keys, paths, patterns, overlap, nested sources and catalog issues. Run `tack source check SOURCE` after each change and repeat until clean.
 
 ## Entries
 
@@ -27,7 +27,7 @@ A `reader` key, an inline mapping or a source-relative `.yaml` file, tunes navig
 
 ## The source folder
 
-A `docs` entry `.` makes the whole source folder one docs resource, named by the entry's `name`. Like any `.` entry it declares that one kind: `tack check` refuses each other resource key with `declaration-schema-invalid`.
+A `docs` entry `.` makes the whole source folder one docs resource, named by the entry's `name`. Like any `.` entry it declares that one kind: `tack source check` refuses each other resource key with `declaration-schema-invalid`.
 
 ```yaml
 version: 1

@@ -47,7 +47,7 @@ const stepOf = (command: string, occurrence = 0) => {
 
 /**
  * What the recorded session printed for the commands the demo machine cannot run: npm, the guide,
- * which ships with the real package only, and `tack check` on docs, which needs a real machine.
+ * which ships with the real package only, and `tack source check` on docs, which needs a real machine.
  */
 const recorded = {
   npm: "added 1 package in 2s\n",
@@ -64,7 +64,7 @@ const recorded = {
     "",
   ].join("\n"),
   docsCheck: [
-    "tack check · ✓ success",
+    "tack source check · ✓ success",
     "",
     "Checks 3 · errors 0 · warnings 0",
     "",
@@ -80,8 +80,8 @@ const recorded = {
     "docs ~/team-docs/handbook/releases.md",
     "",
     "Notes",
-    "  i tack check found 2 docs pages, which the docs extension checks, and it is",
-    "    off on this machine. Run tack extension enable docs to check their figures,",
+    "  i The check found 2 docs pages, which the docs extension checks, and it is off",
+    "    on this machine. Run tack extension enable docs to check their figures,",
     "    icons and components.",
     "",
   ].join("\n"),
@@ -173,11 +173,11 @@ export const agentWalkthrough: ReadonlyArray<AgentBeat> = [
         command: `${sourceDocs} --apply`,
         checkpoint: stepOf(`${sourceDocs} --apply`) + 1,
       },
-      { kind: "tool-call", tool: "shell", command: "tack check ~/skills" },
+      { kind: "tool-call", tool: "shell", command: "tack source check ~/skills" },
       {
         kind: "tool-call",
         tool: "shell",
-        command: "tack check ~/team-docs",
+        command: "tack source check ~/team-docs",
         output: recorded.docsCheck,
       },
       { kind: "tool-call", tool: "shell", command: "cd ~/code/app && tack project add app" },
@@ -279,14 +279,14 @@ export const agentWalkthrough: ReadonlyArray<AgentBeat> = [
         command: "cd ~/skills && git pull --ff-only",
         checkpoint: stepOf("cd ~/skills && git pull") + 1,
       },
-      { kind: "tool-call", tool: "shell", command: "tack check ~/skills" },
+      { kind: "tool-call", tool: "shell", command: "tack source check ~/skills" },
       { kind: "tool-call", tool: "shell", command: "tack sync --project app" },
       { kind: "tool-call", tool: "shell", command: "tack sync --project api" },
       { kind: "thinking" },
       {
         kind: "assistant",
         text: [
-          "The pull brought in one new skill, `ship`, and `tack check` is clean.",
+          "The pull brought in one new skill, `ship`, and `tack source check` is clean.",
           "",
           "**Preview:** 3 new links in each project, one per agent. Nothing else changes. Apply?",
         ].join("\n"),

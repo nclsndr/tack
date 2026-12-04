@@ -1,6 +1,6 @@
 ---
 title: Docs and the reader
-description: How a source declares docs, how projects attach and mount them, what tack docs serve, tack docs search, tack docs review wait and tack check do, and the reader settings, icons, components and modules a docs author can use.
+description: How a source declares docs, how projects attach and mount them, what tack docs serve, tack docs search, tack docs review wait and tack source check do on pages, and the reader settings, icons, components and modules a docs author can use.
 ---
 
 # Docs and the reader
@@ -225,7 +225,7 @@ then body.
 The result has `kind: "reader-search"` with `project`, `complete`, `issues`, `query`, `limit`,
 `total`, `truncated` and `hits`. A project with no attached docs is an incomplete setup: `complete`
 is `false` and a `setup` object names the `no-docs-attached` gap and the command that closes it:
-`tack docs attach`, or `tack check` of the source of an enabled profile that does not fully resolve.
+`tack docs attach`, or the `tack profile check` of an enabled profile that does not fully resolve.
 Each hit names its source registration, source path, docs name, file, path inside the
 resource, title, route and metadata. Matching blocks carry the saved-file version, the source line
 range, contributors and an excerpt. A hit has at most three blocks and each excerpt at most 400
@@ -242,7 +242,7 @@ reader nor search reads folders that are not registered.
 ## Author a docs resource
 
 A docs folder needs no reader file. The reader passes over entries whose name starts with `.` or
-`_`, `node_modules`, and folders that hold a `tack.yaml` (another source); `tack check` walks docs
+`_`, `node_modules`, and folders that hold a `tack.yaml` (another source); `tack source check` walks docs
 the same way. It reads `.md` and `.mdx` files, accepts ordinary frontmatter, and takes a title from
 the first heading or the file name.
 
@@ -346,7 +346,7 @@ with a unique `value` and its label as children, directly in the `Question`, wit
 between options and context. Start the context at the beginning of the line, with blank lines around
 it: a formatter moves Markdown indented inside a component. One `Option` may carry `recommended`, a
 small mark after its label; with `multiple` the reader picks any number and several may. Every
-question also takes a free comment. Write questions and options in the page itself: `tack check`
+question also takes a free comment. Write questions and options in the page itself: `tack source check`
 refuses them in an expression, and those of an imported `.mdx` file get no number, are shown
 disabled with the note "This question is not part of the review", and take no answer.
 
@@ -408,8 +408,11 @@ the grounds and the figure tints. Any other class needs the source's own CSS.
 
 ## Check docs
 
-`tack check PATH` on a document, a docs folder or a source reads its docs without a browser and
-without running any page or component:
+Docs pages are checked through their source: `tack source check SOURCE` reads every page the
+source declares, without a browser and without running any page or component. `SOURCE` is the
+source's label, its registration ID or a path inside it, so `tack source check docs/architecture.mdx`
+checks the whole source that holds that page. A folder of Markdown in no source is refused with
+`check-not-a-source`. The rules:
 
 - Figures follow the reader's static rules, following literal data into local modules: `figure-issues`
   is an error, and props computed at run time give `figure-not-checked` warnings.
@@ -426,7 +429,7 @@ without running any page or component:
   attributes, or with a flag that is not `{true}` or `{false}`.
 
 Like the reader, it skips dot, underscore and `node_modules` entries and the folders of another
-source. These rules come with the docs extension: while docs is off, `tack check` lists the pages it
+source. These rules come with the docs extension: while docs is off, `tack source check` lists the pages it
 finds and runs none of them, and says so once with the info diagnostic `extension-needed`, which
 names the pages and `tack extension enable docs`. [Source format](./tack-yaml#check-a-source) covers
-the rest of `tack check`.
+the rest of `tack source check`.

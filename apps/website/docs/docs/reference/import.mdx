@@ -59,11 +59,12 @@ The preview lists each verdict with its reason.
 
 ## Destination
 
-`--apply` needs `--into SOURCE`, a label or a registration ID, not the built-in source. `SOURCE` uses
-the source's only declared skills folder; several, or none, are refused with the `--into
-SOURCE:FOLDER` choices or the `skills` entry to add. `SOURCE:FOLDER` names a declared folder, or a
-group folder inside one that the import creates. On a source whose skills entry is `.`,
-`--into SOURCE` writes into its top. Import never adds or edits a declaration.
+`--apply` needs `--into SOURCE`: its label, its registration ID or its folder, as [Name a
+source](./tack-yaml#name-a-source) says, and not the built-in source. `SOURCE` uses the source's
+only declared skills folder; several, or none, are refused with the `--into SOURCE:FOLDER` choices
+or the `skills` entry to add. `SOURCE:FOLDER` names a declared folder, or a group folder inside one
+that the import creates. On a source whose skills entry is `.`, `--into SOURCE` writes into its top.
+Import never adds or edits a declaration.
 
 ## What it writes
 

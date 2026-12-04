@@ -53,4 +53,4 @@ For a source without `tack.yaml`, `tack source add PATH --config` takes the same
 | `declaration-path-overlap`    | A folder entry holds the script's file. Add the `exclude` the message names to the folder entry, or move the script.     |
 | `extension-needed`            | The source declares scripts while the extension is off. Ask the operator before `tack extension enable scripts`.         |
 
-Run `tack check PATH` after each fix, and `tack catalog --kind script` to see the scripts a registered source contributes.
+Run `tack source check SOURCE` after each fix, and `tack catalog --kind script` to see the scripts a registered source contributes.

@@ -38,7 +38,7 @@ Runs beside an editor and a coding agent on the same machine, often for long ses
 - The ground depends on the figure kind, as a default the reader picks: quad-ruled paper for architecture and systems, ruled lines for trees, a dot grid for schemas, none for steps and quantities. These choices, the box radius (3 px) and stroke, and the card fill live in `src/figures/look.ts`.
 - Hue appears in figures as six quiet tints (amber, teal, purple, olive, rust, grey), picked by the component in order, and always redundant with position. Only an authored figure, which places its own boxes, picks a tint by number. Blue stays the viewer's own hand (focus, pin, the current replay step); red stays for warnings and broken things. Tints never use either.
 - Dense drawings show no links at rest; focus shows a box's links, and a box with more than 24 links in one direction shows one bundle per tier.
-- Input and layout issues never break a page: the figure renders what it can and lists its issues under itself, in the same lines `tack check` prints.
+- Input and layout issues never break a page: the figure renders what it can and lists its issues under itself, in the same lines `tack source check` prints.
 
 ## Evidence on Hand
 

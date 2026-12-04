@@ -1,6 +1,6 @@
 ---
 title: Check health
-description: Find what needs attention with tack doctor, see one project's links with tack status, and check a source with tack check before anyone uses it.
+description: Find what needs attention with tack doctor, see one project's links with tack status, and check a source with tack source check before anyone uses it.
 ---
 
 import { Terminal } from "../../../components/terminal.tsx";
@@ -65,11 +65,11 @@ export const statusOutput = [
 
 Three commands tell you what state your setup is in. None of them changes anything.
 
-| Command                     | Reads                                                                            | Use it when                                  |
-| --------------------------- | -------------------------------------------------------------------------------- | -------------------------------------------- |
-| `tack doctor`               | The whole machine: state, agents, sources, profiles, projects, links, extensions | You are not sure what is wrong               |
-| `tack status --project app` | One project's links, or yours with `--user`                                      | A skill is missing in one project            |
-| `tack check ~/agent-setup`  | Files, without any state                                                         | You edited a source, a profile or a document |
+| Command                           | Reads                                                                            | Use it when                                  |
+| --------------------------------- | -------------------------------------------------------------------------------- | -------------------------------------------- |
+| `tack doctor`                     | The whole machine: state, agents, sources, profiles, projects, links, extensions | You are not sure what is wrong               |
+| `tack status --project app`       | One project's links, or yours with `--user`                                      | A skill is missing in one project            |
+| `tack source check ~/agent-setup` | A source's files, without any state                                              | You edited a source, a profile or a document |
 
 ## The whole machine
 
@@ -115,18 +115,26 @@ for `.gitignore`.
 
 ## Before anyone uses it
 
-`tack check` reads files only: a source folder, a profile, a bundle or a document. It needs no state
-and runs no code, so it works in CI or before you register a source. It reports each problem by file
-and line, and exits with code `1` on an error:
+Each command group checks its own files. `tack source check` reads a whole source: its `tack.yaml`,
+its resources, the dependencies between them, its profiles and its docs pages. `tack profile check`
+reads one profile, or every profile of a source, and `tack bundle check` reads a bundle file. Each
+reports every problem by file and line, runs no code, and exits with code `1` on an error:
 
 ```sh
-tack check ~/agent-setup
-tack check ~/agent-setup ~/code/acme-agent-skills
-tack check ~/agent-setup/handbook/on-call.md
+tack source check ~/agent-setup
+tack source check ~/agent-setup ~/code/acme-agent-skills
+tack source check ~/agent-setup/handbook/on-call.md
+tack profile check agent-setup:reviewer
+tack bundle check reviewer.tar.gz
 ```
 
-Pass companion sources together when a profile names members from both.
-[Write a skill](./write-a-skill#2-check-it) shows a failing check and its fix.
+A path, such as `~/agent-setup` or a page inside it, needs no state, so the check works in CI or
+before you register the source; a path to a file checks the whole source that holds it. A label,
+such as `agent-setup`, names a registered source, and `agent-setup:reviewer` one of its profiles.
+[Name a source](../reference/tack-yaml#name-a-source) has the rules. Pass companion sources
+together when a profile names members from both, or name the profile by its label so Tack finds them
+among the registered sources. [Write a skill](./write-a-skill#2-check-it) shows a failing check and
+its fix.
 
 ## After an upgrade
 

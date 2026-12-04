@@ -1,6 +1,6 @@
 ---
 name: author-tack-scripts
-description: Write, declare, run and inspect the TypeScript scripts a Tack source declares, with Tack's scripts extension. Use for any `tack script` command - run, show, history - for `tack types`, and before writing or changing a script with `defineScript`. The `manage-tack-sources` skill covers the rest of a source; the `use-tack` skill covers every other `tack` command.
+description: Write, declare, run and inspect the TypeScript scripts a Tack source declares, with Tack's scripts extension. Use for any `tack script` command - run, show, types, history - and before writing or changing a script with `defineScript`. The `manage-tack-sources` skill covers the rest of a source; the `use-tack` skill covers every other `tack` command.
 metadata:
   tack: |
     version: 1
@@ -25,7 +25,7 @@ scripts:
     description: Summarize open pull requests.
 ```
 
-Each entry takes a `name` (lowercase letters, digits and single hyphens), a source-relative `path` to one `.ts` file, and a one-sentence `description`. The module default-exports one `defineScript` definition imported from `@tackup/cli`, which the running Tack provides: never install it in a source. Run `tack check PATH` after declaring.
+Each entry takes a `name` (lowercase letters, digits and single hyphens), a source-relative `path` to one `.ts` file, and a one-sentence `description`. The module default-exports one `defineScript` definition imported from `@tackup/cli`, which the running Tack provides: never install it in a source. Run `tack source check SOURCE` after declaring.
 
 Read the reference for the task:
 
@@ -40,7 +40,7 @@ Read the reference for the task:
 tack extension enable scripts
 tack catalog --kind script
 tack script show report
-tack types /path/to/source --apply
+tack script types SOURCE --apply
 tack script run report --project PROJECT -- --name Ada
 tack script history
 ```

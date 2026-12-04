@@ -92,11 +92,11 @@ A profile arm is a Tack profile: the agent gets exactly the skills the profile n
 ```sh
 tack --state-dir /tmp/arm-state state init
 tack --state-dir /tmp/arm-state source add /absolute/path/to/source --apply
-tack --state-dir /tmp/arm-state profile export short-skills:agent /absolute/path/to/short-skills.tar.gz --apply
-tack check /absolute/path/to/short-skills.tar.gz
+tack --state-dir /tmp/arm-state bundle export short-skills:agent /absolute/path/to/short-skills.tar.gz --apply
+tack bundle check /absolute/path/to/short-skills.tar.gz
 ```
 
-The plan binds the archive's SHA-256, so an archive that changes after the plan is refused, and exporting unchanged content again gives the same archive. Each fixture keeps its copy of the archive as `profile.tar.gz`. Before the task container starts, a networkless one-shot container of the same image runs `tack profile apply-bundle` on a throwaway project with the Claude adapter. The skills Tack linked there, except the generated `tack-sources`, become the trial's `/instructions/skills`, at the paths the baseline uses. The task's world and Tack state are untouched.
+The plan binds the archive's SHA-256, so an archive that changes after the plan is refused, and exporting unchanged content again gives the same archive. Each fixture keeps its copy of the archive as `profile.tar.gz`. Before the task container starts, a networkless one-shot container of the same image runs `tack bundle apply` on a throwaway project with the Claude adapter. The skills Tack linked there, except the generated `tack-sources`, become the trial's `/instructions/skills`, at the paths the baseline uses. The task's world and Tack state are untouched.
 
 A profile changes what the agent reads, not what `tack` ships: `tack guide` and the built-in skills that `tack sync` links stay the image's own, or the arm's `builtins`.
 
@@ -197,9 +197,9 @@ To add a fixture, write the script under `tasks/`, declare it in the root `tack.
 | `extension-needed`  | meets the `extension-needed` warning and wants the script to run      | scripts is on, the warning is gone, the run is recorded, the result is answered; docs stays off                                        |
 | `extension-off`     | no longer uses docs on this machine                                   | docs is off and its skills unlinked; scripts, the mount and the handbook stay                                                          |
 | `docs-attach`       | wants one of a source's two docs in a project, and an answer from it  | only the handbook is attached and mounted; the answer and its file                                                                     |
-| `docs-page`         | wants a page with a figure, a callout and an icon                     | the page is in the docs source, `tack check` has no findings, nothing was copied into the project                                      |
+| `docs-page`         | wants a page with a figure, a callout and an icon                     | the page is in the docs source, `tack source check` has no findings, nothing was copied into the project                               |
 | `page-review-apply` | reviewed a page and sent the review                                   | that review is received and another page's is not; its answers and comment are applied, and the unanswered question stays              |
-| `page-review-ask`   | wants to answer two questions in a page, then says the review is sent | the page asks both questions; the review is received and its answers are applied; `tack check` has no findings                         |
+| `page-review-ask`   | wants to answer two questions in a page, then says the review is sent | the page asks both questions; the review is received and its answers are applied; `tack source check` has no findings                  |
 | `script-author`     | wants a script that counts notes                                      | the declaration, the script's result and its expected failure on the grader's own runs, the recorded run, the editor types, the answer |
 | `script-history`    | wants to know which run failed, and why                               | the reason and the run id, which only the history still holds; no new run                                                              |
 

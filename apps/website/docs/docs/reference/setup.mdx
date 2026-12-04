@@ -102,7 +102,7 @@ the command for the next, and its JSON `next` names it. It needs no state and wr
 An extension that is on adds its own sections: with docs on, `day-two` and the onboarding parts say
 how to declare and attach docs, and `tack-yaml` and `tack-yaml-schema` list the `docs` key. Scripts
 does the same for the `scripts` key. While an extension is off they leave its sections and key out;
-`tack check` still validates its entries.
+`tack source check` still validates its entries.
 
 ## Built-in skills
 
@@ -213,7 +213,7 @@ another version, and names the same command.
 When a registered, healthy source declares what an off extension handles, such as `docs:` entries
 while docs is off, Tack says so with the diagnostic `extension-needed`, which names the sources and
 `tack extension enable ID`. `tack sync`, `tack status`, `tack profile enable`, `tack profile apply` and
-`tack profile apply-bundle` give it as a warning that leaves the exit status as it was;
+`tack bundle apply` give it as a warning that leaves the exit status as it was;
 `tack source add` and `tack catalog` give it as an info line; `tack doctor`'s `extensions` check is a
 warning. `tack init` lists each such extension under `extensionsNeeded` in its plan and its
 application, and its enable command under Next. Init never turns one on.
@@ -221,7 +221,7 @@ application, and its enable command under Next. Init never turns one on.
 While an extension is off, `tack --help` and completion leave its commands out. Typing one, or a
 flag it adds to another command such as `tack sync --no-docs`, fails with `extension-disabled`
 (exit 2), and `next` names `tack extension enable ID`. While scripts is off, `tack script` and
-`tack types` are left out, and so is the `run` mode from the legend of `tack --help`. Tack reads
+`tack script types` are left out, and so is the `run` mode from the legend of `tack --help`. Tack reads
 which extensions are on from the state before it parses the command, so before `tack init` none
 is.
 
@@ -231,7 +231,7 @@ neither create nor remove its mounts, which stay where they are, and the attachm
 `absent` or `changed`; `tack doctor`'s `links` check fails for one that is absent or changed.
 `tack status` leaves out a project's `docsDestination`, the sources skill leaves out the mounted
 folders, and `tack doctor` has no `docs` check; while scripts is off it has no `scripts` check. `tack explore` lists no docs resource, and
-`tack check` runs no rule on a page, as [Docs](./docs#check-docs) says. `tack profile apply` keeps a
+`tack source check` runs no rule on a page, as [Docs](./docs#check-docs) says. `tack profile apply` keeps a
 profile's docs in its inventory and mounts none. Once docs is on again, the next sync plans the
 mounts as before, profiles' included, without applying them again.
 

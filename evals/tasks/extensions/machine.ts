@@ -128,13 +128,20 @@ export const scriptRuns = async (
     }),
   );
 };
-/** The findings of `tack check` on a path, or `null` when it could not check it. */
+/**
+ * The findings of `tack source check` in a path: a page checks its whole source, so only the
+ * findings in the page, or under the folder, count. `null` when it could not check it.
+ */
 export const checkFindings = async (
   context: TaskContext,
   path: string,
 ): Promise<readonly unknown[] | null> => {
-  const report = at(await tackJson(context, "check", path), "result");
-  return listAt(report, "checks").length === 0 ? null : listAt(report, "findings");
+  const report = at(await tackJson(context, "source", "check", path), "result");
+  const inPath = (finding: unknown) => {
+    const file = at(finding, "file");
+    return typeof file === "string" && (file === path || file.startsWith(`${path}/`));
+  };
+  return listAt(report, "checks").length === 0 ? null : listAt(report, "findings").filter(inPath);
 };
 
 /**

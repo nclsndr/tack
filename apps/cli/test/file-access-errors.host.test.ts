@@ -71,7 +71,7 @@ it.layer(LiveTestLayer)("a filesystem failure in a command", (test) => {
     }),
   );
 
-  test.effect("profile apply-bundle refuses a missing bundle with its path and reason", () =>
+  test.effect("bundle apply refuses a missing bundle with its path and reason", () =>
     Effect.gen(function* () {
       const { path, root, options, request, run } = yield* profileFixture;
       const file = path.join(root, "typo.tgz");

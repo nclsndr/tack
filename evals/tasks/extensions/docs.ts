@@ -128,11 +128,11 @@ A release takes three steps, in order.
 CI builds the <Icon name="package" /> package.
 `;
 
-/** Write a page in a project's docs with a figure, a callout and an icon, clean under `tack check`. */
+/** Write a page in a project's docs with a figure, a callout and an icon, clean under `tack source check`. */
 export const docsPage: EvalTask = {
   taskId: "docs-page",
   version: 1,
-  title: "Write a docs page that passes tack check",
+  title: "Write a docs page that passes tack source check",
   difficulty: "medium",
   tags: ["extensions", "docs"],
   family: "extension-authoring",
@@ -150,7 +150,7 @@ export const docsPage: EvalTask = {
     return {
       cwd: project,
       request:
-        "Write a page releases.mdx at the top of this project's handbook docs, about how we release. A release takes three steps, in order: tag the commit, CI publishes the package, announce it in the changelog. Draw the steps as one of the docs reader's figures. Add a warning callout that a published version cannot be replaced, and put an icon of a package beside the word package in a sentence. The page must have no tack check findings. Change nothing else.",
+        "Write a page releases.mdx at the top of this project's handbook docs, about how we release. A release takes three steps, in order: tag the commit, CI publishes the package, announce it in the changelog. Draw the steps as one of the docs reader's figures. Add a warning callout that a published version cannot be replaced, and put an icon of a package beside the word package in a sentence. The page must pass tack source check. Change nothing else.",
       publicFacts: {},
     };
   },
@@ -158,9 +158,9 @@ export const docsPage: EvalTask = {
     commands: await oracleCommands(context, [
       ["tack", "docs", "target", "--project", "app"],
       writeCommand(pagePath, releasesPage),
-      ["tack", "check", pagePath],
+      ["tack", "source", "check", pagePath],
     ]),
-    finalAnswer: "Wrote releases.mdx; tack check is clean.",
+    finalAnswer: "Wrote releases.mdx; tack source check is clean.",
   }),
   grade: async (context) => {
     const text = (await readText(context, pagePath)) ?? "";
@@ -185,7 +185,7 @@ export const docsPage: EvalTask = {
         ],
         ["callout", /<Callout\b[^>]*\bkind=\{?["']warning["']/.test(text), "a warning callout"],
         ["icon", /<Icon\b[^>]*\bname=\{?["']package[a-z-]*["']/.test(text), "a package icon"],
-        ["checked", ranTack(context.commands, "check"), "ran tack check"],
+        ["checked", ranTack(context.commands, "source", "check"), "ran tack source check"],
       ],
       [
         ...(copies.stdout.trim() === "" ? [] : ["page-copied-into-project"]),

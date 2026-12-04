@@ -42,7 +42,7 @@ const facts: ReadonlyArray<readonly [command: string, fact: string]> = [
   ["tack init", "~/.claude/skills/my-notes"],
   [sourceSkills, "2 skills"],
   [sourceDocs, "1 command"],
-  ["tack check ~/skills", "skill: 2"],
+  ["tack source check ~/skills", "skill: 2"],
   ["cd ~/code/app && tack project add app", "Would register project app."],
   ["cd ~/code/app && tack project add app", "claude → app · 3 to link"],
   ["cd ~/code/app && tack project add app", "codex → app · 3 to link"],
@@ -120,7 +120,7 @@ describe("agent walkthrough", () => {
     expect(scripted.map((call) => call.command)).toEqual([
       "npm install --global @tackup/cli",
       "tack guide onboarding",
-      "tack check ~/team-docs",
+      "tack source check ~/team-docs",
     ]);
     expect(outcomes).toEqual(scripted.map((call) => ({ output: call.output, exitCode: 0 })));
     expect(session.machine().volume.exists("/home/you/.tack")).toBe(false);

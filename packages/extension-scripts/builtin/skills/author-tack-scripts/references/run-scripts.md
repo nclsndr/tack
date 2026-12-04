@@ -11,7 +11,7 @@ Replace uppercase arguments with values obtained from inspection. Examples use t
 ```sh
 tack catalog --kind script
 tack script show report
-tack types /path/to/source --apply
+tack script types SOURCE --apply
 tack script run report --project PROJECT -- --name Ada --times 2
 tack script run report --project PROJECT --input-json '{"name":"Ada"}'
 tack script history

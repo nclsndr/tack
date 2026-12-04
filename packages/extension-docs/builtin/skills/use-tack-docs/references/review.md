@@ -4,11 +4,11 @@ A person reads a page in `tack docs serve`, answers its questions and sends one 
 
 ## The loop
 
-1. Write the page in the docs source as `.mdx`. Where it needs a decision, ask with `<Question>` beside the text it is about; the `write-reader-figures` skill shows how. Run `tack check PAGE` until clean.
+1. Write the page in the docs source as `.mdx`. Where it needs a decision, ask with `<Question>` beside the text it is about; the `write-reader-figures` skill shows how. Run `tack source check PAGE`, which checks the source that holds the page, until clean.
 2. Give the person the reader URL, and say how to review: select text and press Comment, or use the comment control beside a block or Comment on a figure; answer the questions in place; then open Review at the bottom right and press Send to the agent. When none is running, start `tack docs serve --project PROJECT --no-open --port 0` in the background and read the URL it prints.
 3. Wait: `tack docs review wait --project PROJECT --page PAGE --timeout 540`. Always name the page: a wait without `--page` takes the review of any page of the project, also one another agent wrote.
 4. `timed-out` is a success and loses nothing: run the same command again, as Next gives it. Stop when the person says the review is over.
-5. Leave the page as it is while the person reviews it: after a change they must delete the comments made before it. Once you received the review, change the page from it, run `tack check PAGE`, say what you changed and what you did not, and wait again when the person wants another round.
+5. Leave the page as it is while the person reviews it: after a change they must delete the comments made before it. Once you received the review, change the page from it, run `tack source check PAGE`, say what you changed and what you did not, and wait again when the person wants another round.
 
 A review is handed out once: the command marks it received once its output is written, so act on what it prints. When the command is interrupted or its output fails, the review stays pending for the next wait. A received review stays in `extensions/docs/reviews/PROJECT/received/` in the state directory, for at least 30 days.
 

@@ -35,7 +35,7 @@ The docs icon set is one generated file,
 [`src/icons/curated.ts`](src/icons/curated.ts) and the installed `lucide-react` by
 `bun run icons:catalog`. A test fails until the file matches both, so a Lucide upgrade that renames
 or drops a curated icon fails until the list is fixed. From that file come the `DocsIconName` type,
-the names `tack check` validates, the same messages in the reader's issue popover, and
+the names `tack source check` validates, the same messages in the reader's issue popover, and
 `tack docs icons`. Each reader generation bundles only the icons its documents and their component
 modules name, one Lucide module each, which is why names must be plain strings.
 
@@ -44,7 +44,7 @@ modules name, one Lucide module each, which is why names must be plain strings.
 `Callout`, `Tabs`, `Tab` and `Term` are built on Base UI; `Question` and `Option` ask the reader
 questions, which `pageQuestions` in [`src/authoring/questions.ts`](src/authoring/questions.ts) reads
 onto each document. `checkDocumentComponents(source, path)` in
-[`src/authoring/check.ts`](src/authoring/check.ts) finds each misuse by line; `tack check` and the
+[`src/authoring/check.ts`](src/authoring/check.ts) finds each misuse by line; `tack source check` and the
 issue popover report it.
 
 ## Review

@@ -6,7 +6,7 @@ description: Write a new skill in a registered source, check it, choose whether 
 import { Terminal } from "../../../components/terminal.tsx";
 
 export const checkErrorOutput = [
-  "tack check · ✗ domain",
+  "tack source check · ✗ domain",
   "",
   "Checks 1 · errors 1 · warnings 0",
   "",
@@ -19,11 +19,11 @@ export const checkErrorOutput = [
   "",
   "~/agent-setup/skills/triage-issue/SKILL.md:1: error skill-name-mismatch: The SKILL.md name must match its directory basename.",
   "",
-  "Write files, run tack check with the relevant paths, and repeat until clean.",
+  "Fix the files, run tack source check again, and repeat until clean.",
 ].join("\n");
 
 export const checkOutput = [
-  "tack check · ✓ success",
+  "tack source check · ✓ success",
   "",
   "Checks 1 · errors 0 · warnings 0",
   "",
@@ -105,14 +105,15 @@ Search for a duplicate first. Then label the issue and ask for what is missing t
 
 ## 2. Check it
 
-`tack check` reads the source as the catalog will, without changing anything:
+`tack source check` reads the source as the catalog will, without changing anything. Name the source
+by its label, `agent-setup`, or by its folder, `~/agent-setup`:
 
-<Terminal commands={["tack check ~/agent-setup"]} output={checkOutput} />
+<Terminal commands={["tack source check agent-setup"]} output={checkOutput} />
 
 It reports each problem by file and line. Had the frontmatter said `name: triage-issues`, one letter
 off the folder's name, the check would fail like this:
 
-<Terminal commands={["tack check ~/agent-setup"]} output={checkErrorOutput} />
+<Terminal commands={["tack source check agent-setup"]} output={checkErrorOutput} />
 
 Fix the file and check again until it is clean.
 

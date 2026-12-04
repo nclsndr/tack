@@ -33,7 +33,7 @@ the installed `tack`, from the root of the checkout:
    `tack sync --project tack`, read the preview, then run `tack sync --project tack --apply`. A
    checkout that step 4 just added needs no sync. Run `tack sync --user --apply` when `tack doctor`
    reports the built-in skills as not linked.
-6. Confirm with `tack status --project tack`. After you edit a skill, run `tack check "$PWD"`. The
+6. Confirm with `tack status --project tack`. After you edit a skill, run `tack source check "$PWD"`. The
    links point into the registered checkout, so an edit there needs no sync. A new or renamed
    skill does.
 

@@ -106,13 +106,12 @@ Within `quality-tools`, adding `vendor/skills/review/SKILL.md` would instead dup
 
 ## Check the authored source
 
-Create the files before registration. Write each `tack.yaml` by hand, or give its declaration as JSON to `tack source add PATH --config '<json>'`, which previews the `tack.yaml` it writes and checks it as `tack check` does. `source add` previews each existing `tack.yaml` as it is, with the links its `--apply` makes; `--apply` registers it and links its default resources in every registered project and for the user. Check each source before registration, repair local findings, then initialize state if absent. Use absolute paths for the three source directories:
+Create the files before registration. Write each `tack.yaml` by hand, or give its declaration as JSON to `tack source add PATH --config '<json>'`, which previews the `tack.yaml` it writes and checks it as `tack source check` does. `source add` previews each existing `tack.yaml` as it is, with the links its `--apply` makes; `--apply` registers it and links its default resources in every registered project and for the user. Check each source before registration, repair local findings, then initialize state if absent. Use absolute paths for the three source directories:
 
 ```sh
-tack check /absolute/path/base-skills
-tack check /absolute/path/audit-tools
-tack check /absolute/path/quality-tools
-# Fix local findings and repeat the checks until clean.
+# One run checks the three together, so the depends-on edges between them resolve.
+tack source check /absolute/path/base-skills /absolute/path/audit-tools /absolute/path/quality-tools
+# Fix local findings and repeat the check until clean.
 tack init # if Tack is not set up; it writes at once
 tack source add /absolute/path/base-skills # preview; read it, then add --apply
 tack source add /absolute/path/base-skills --apply

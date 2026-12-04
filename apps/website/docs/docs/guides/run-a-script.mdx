@@ -6,7 +6,7 @@ description: Declare a TypeScript script in a source, give it editor types, run 
 import { Terminal } from "../../../components/terminal.tsx";
 
 export const typesOutput = [
-  "tack types · ✓ success",
+  "tack script types · ✓ success",
   "",
   "  Source  ~/agent-setup",
   "",
@@ -15,7 +15,7 @@ export const typesOutput = [
   "  create  ~/agent-setup/tsconfig.json",
   "",
   "Next",
-  "  tack types /Users/ada/agent-setup --apply",
+  "  tack script types /Users/ada/agent-setup --apply",
 ].join("\n");
 
 export const showOutput = [
@@ -182,16 +182,17 @@ scripts:
     description: List the TODO comments in the project.
 ```
 
-Run `tack check ~/agent-setup` to confirm it is catalogued.
+Run `tack source check ~/agent-setup` to confirm it is catalogued.
 
 ## 3. Give your editor the types
 
-`tack types` previews the types of the script API this Tack provides, and a `tsconfig.json` when
-the source has none. Run it from the source folder:
+`tack script types` previews the types of the script API this Tack provides, and a `tsconfig.json`
+when the source has none. Run it from the source folder:
 
-<Terminal commands={["tack types"]} output={typesOutput} />
+<Terminal commands={["tack script types"]} output={typesOutput} />
 
-Apply it with `tack types --apply`, commit both files, and run it again after you upgrade Tack.
+Apply it with `tack script types --apply`, commit both files, and run it again after you upgrade
+Tack.
 
 ## 4. Look before you run
 

@@ -16,10 +16,10 @@ Existing docs intent, like existing picks, needs `--force` on `profile apply`, f
 
 ## Authoring
 
-A profile file inside a docs folder overlaps the docs entry, and since a docs entry takes no `exclude`, the profile file must move. `tack check` on a source folder checks its docs figures too, and runs no reader module.
+A profile file inside a docs folder overlaps the docs entry, and since a docs entry takes no `exclude`, the profile file must move. `tack source check` checks its docs figures too, and runs no reader module.
 
 ## Bundles
 
-A docs resource needs an explicit `bundle-support` entry in its source's `tack.yaml`. A bundle includes whole docs directories and their reader settings and support. `profile inspect-bundle` and `tack check` on an archive never start a reader.
+A docs resource needs an explicit `bundle-support` entry in its source's `tack.yaml`. A bundle includes whole docs directories and their reader settings and support. `bundle inspect` and `bundle check` on an archive never start a reader.
 
 Docs support must include required reader modules, assets and support outside the selected directory. Relative Markdown and MDX links, reference-style assets, HTML and JSX asset attributes and static module imports (MDX side-effect imports included) need included content. Prose, inline code and fenced examples do not declare executable imports. Incomplete reader support produces `profile-bundle-incomplete` with a repair: add the named regular content, and do not execute it to infer closure.

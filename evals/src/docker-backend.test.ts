@@ -264,7 +264,7 @@ it("refuses an image that holds the built-ins of two versions", async () => {
   await expect(launchOnce(trialFor("claude"))).rejects.toThrow("one Tack version");
   expect(mock.calls.some((args) => args[0] === "run")).toBe(false);
 });
-/** The files a fake `tack profile apply-bundle` run delivers into its writable mount. */
+/** The files a fake `tack bundle apply` run delivers into its writable mount. */
 const deliverProfile = async (args: string[]) => {
   const delivered = args
     .find((arg) => arg.endsWith(",target=/instructions"))

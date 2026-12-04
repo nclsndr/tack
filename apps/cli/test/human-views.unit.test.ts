@@ -516,6 +516,7 @@ it("renders the root help as the operation map, grouped by task, with no schema 
   expect(linesOf(text)).toEqual(expect.arrayContaining(["Modes", "Flags"]));
   const flat = text.replaceAll(/\s+/g, " ");
   expect(flat).toContain("--project <name> takes a registered project name, not a path");
+  expect(flat).toContain("a source is named by its folder path, its registration ID or its label");
   expect(flat).toContain(
     "its payload is stable only for status, sync, doctor, upgrade and --version",
   );

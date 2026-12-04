@@ -32,7 +32,7 @@ What the reader draws:
 - Bands first, then raw SVG, then links, notes, boxes and labels.
 - The ground follows `kind`: quad-ruled for a system.
 
-Budget, checked by `tack check`:
+Budget, checked by `tack source check`:
 
 - At most 24 boxes and 12 steps in a replay.
 - At most 1,200 px tall.

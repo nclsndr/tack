@@ -17,7 +17,7 @@ Use an authored figure only when no component fits the question: a pipeline acro
 
 ## Icons
 
-An `.mdx` page can mark a kind of thing with a Lucide icon, inline with the word it marks: `<Icon name="database" /> Postgres`. Add `label="..."` only when the icon carries meaning the text does not. Only the curated docs set works, so never write a name from memory: find one with `tack docs icons <word>`. Names say what an icon draws, so search for the object you picture (`flask` for research, `megaphone` for an announcement) or run it without a word to see them all; it also maps an old Lucide name such as `home` to `house`. Write the name as a plain string, also in a component, so the reader can bundle it. `tack check` names every unknown icon by line with the closest names; fix them before finishing.
+An `.mdx` page can mark a kind of thing with a Lucide icon, inline with the word it marks: `<Icon name="database" /> Postgres`. Add `label="..."` only when the icon carries meaning the text does not. Only the curated docs set works, so never write a name from memory: find one with `tack docs icons <word>`. Names say what an icon draws, so search for the object you picture (`flask` for research, `megaphone` for an announcement) or run it without a word to see them all; it also maps an old Lucide name such as `home` to `house`. Write the name as a plain string, also in a component, so the reader can bundle it. `tack source check` names every unknown icon by line with the closest names; fix them before finishing.
 
 ## Callouts, tabs and terms
 
@@ -25,7 +25,7 @@ Three more components work in every `.mdx` page, without an import:
 
 ```mdx
 <Callout kind="warning" title="Breaking">
-  `tack check` replaces `docs check`; there are no aliases.
+  `tack source check` checks every page of a source; there is no `docs check`.
 </Callout>
 
 <Tabs>
@@ -41,7 +41,7 @@ A <Term title="A folder of resources Tack reads through its tack.yaml">source</T
 - `Term` defines a word on hover and focus; screen readers and copy get the definition after it. Define a term once, where it is first used.
 - `<details><summary>…</summary>…</details>` folds long evidence; it needs no component.
 
-`tack check` reports an unknown `kind`, a `Tab` without a label or outside `Tabs`, a label used twice, `Tabs` with fewer than two tabs and a `Term` without `title`, by line, and so does the reader's issue list.
+`tack source check` reports an unknown `kind`, a `Tab` without a label or outside `Tabs`, a label used twice, `Tabs` with fewer than two tabs and a `Term` without `title`, by line, and so does the reader's issue list.
 
 ## Questions
 
@@ -79,4 +79,4 @@ A batch holds the reader's words and local paths.
 - The reader answers in `tack docs serve` and sends the answers as one review; the `use-tack-docs` skill says how to receive it.
 - Ask only what you cannot decide from the code or the request, with options that differ in substance.
 
-`tack check` reports a `Question` without a slug `id`, with an `id` used twice, without `title` or with one option, an `Option` without a `value`, outside a `Question` or not directly in it, a `Question` inside another but not directly in it, either one in an expression, with spread attributes or inside a sentence, a flag that is not `{true}` or `{false}`, an `Option` without a label, a `value` used twice and two recommendations in a single-choice question.
+`tack source check` reports a `Question` without a slug `id`, with an `id` used twice, without `title` or with one option, an `Option` without a `value`, outside a `Question` or not directly in it, a `Question` inside another but not directly in it, either one in an expression, with spread attributes or inside a sentence, a flag that is not `{true}` or `{false}`, an `Option` without a label, a `value` used twice and two recommendations in a single-choice question.

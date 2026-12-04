@@ -16,7 +16,7 @@ What the reader draws:
 - Copy and search get every step, numbered, whichever is shown.
 - A short list a reader scans at once stays a numbered Markdown list.
 
-Budget, checked by `tack check`:
+Budget, checked by `tack source check`:
 
 - Every step has a title.
 
