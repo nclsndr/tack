@@ -70,7 +70,10 @@ export const agentsFoundIn = (home: string) => detectAgents(home).pipe(Effect.ma
 
 /** What one `tack init` asks for. */
 export type MachineInitRequest = {
-  /** The adapters `--adapter` named; they replace detection. Absent, detection decides. */
+  /**
+   * The adapters `--adapter` named: init enables them and runs no detection. Absent, init looks
+   * for agents in the home, and enables the ones it finds only on a first setup.
+   */
   readonly adapters?: ReadonlyArray<AgentAdapterId>;
   readonly cwd: string;
 };
@@ -84,6 +87,9 @@ export type MachineInitPlan = {
   readonly adapters: {
     readonly enabled: ReadonlyArray<AgentAdapterId>;
     readonly toEnable: ReadonlyArray<AgentAdapterId>;
+    /** The agents found in the home that stay off, because the machine is already set up. */
+    readonly notEnabled: ReadonlyArray<AgentAdapterId>;
+    /** Empty when `--adapter` named the adapters: then nothing is looked for. */
     readonly detection: ReadonlyArray<AgentDetection>;
     readonly source: "detected" | "requested";
   };
@@ -108,6 +114,13 @@ export type MachineInitExecution = {
 /**
  * Plans the setup from `snapshot`: the adapters to enable, the user sync of the state once they are
  * enabled, and the hand-made entries in their user folders. It writes nothing.
+ *
+ * The adapters to enable are the ones `--adapter` names, with no detection. Without it, a first
+ * setup, one whose state has no adapter enabled yet, enables the agents found in the home. On a
+ * set-up machine the agents found are only reported: enabling one there links it into every
+ * registered project too, which `tack adapter enable` previews first. So a rerun never undoes an
+ * `adapter disable`. A state that a first mutation creates is a first setup as well, and enables the
+ * agents found when it is created (see `agentsFoundIn`).
  */
 const planMachineInit = Effect.fnUntraced(function* (
   stateOptions: StateOptions,
@@ -124,9 +137,11 @@ const planMachineInit = Effect.fnUntraced(function* (
       message: "The operator home directory is unavailable.",
     });
   const user = { _tag: "user", canonicalPath: path.resolve(home) } as const;
-  const detection = yield* detectAgents(user.canonicalPath);
   const enabled = snapshot.state.data.enabledAdapters;
-  const wanted = request.adapters ?? foundAdapters(detection);
+  const detection = request.adapters === undefined ? yield* detectAgents(user.canonicalPath) : [];
+  const found = foundAdapters(detection);
+  const firstSetup = enabled.length === 0;
+  const wanted = request.adapters ?? (firstSetup === true ? found : []);
   const enabling = yield* enableAdaptersIn(snapshot.state, wanted);
   const adapters = enabling.state.data.enabledAdapters;
   const sync = yield* planSync(
@@ -146,6 +161,7 @@ const planMachineInit = Effect.fnUntraced(function* (
     adapters: {
       enabled,
       toEnable: adapters.filter((adapter) => enabled.includes(adapter) === false),
+      notEnabled: found.filter((adapter) => adapters.includes(adapter) === false),
       detection,
       source: request.adapters === undefined ? "detected" : "requested",
     },
@@ -155,8 +171,8 @@ const planMachineInit = Effect.fnUntraced(function* (
 });
 
 /**
- * Sets up this machine: the state, the agents found in the operator home (or the ones requested),
- * and their user links, which on a new machine are the built-in skills. It creates the state when
+ * Sets up this machine: the state, the agents requested, or on a first setup the ones found in the
+ * operator home, and their user links, which on a new machine are the built-in skills. It creates the state when
  * absent, then, under one writer session, plans from what it finds, enables the adapters and applies
  * the user sync. A rerun on a set-up machine writes nothing. Sources, projects and picks are never
  * touched, and hand-made entries are only reported.

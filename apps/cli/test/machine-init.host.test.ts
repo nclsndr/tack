@@ -176,24 +176,102 @@ it.layer(LiveTestLayer)("tack init", (initIt) => {
     }),
   );
 
-  initIt.effect("enables only the agents --adapter names, and never disables one", () =>
+  initIt.effect("names each agent a first setup enables, with the links it made for it", () =>
     Effect.gen(function* () {
-      const { json, text } = yield* machine([".claude"]);
+      const { at, text } = yield* machine([".claude", ".agents", ".config/opencode"]);
+      const output = (yield* text(["init"])).replaceAll(/\s+/g, " ");
+      const now = `· enabled now, ${linkedPerAdapter} links`;
+      expect(output).toContain(
+        `enabled claude ${at(".claude")} ${now} codex ${at(".agents")} ${now} opencode ${at(".config/opencode")} ${now} not found cline ${at(".cline")},`,
+      );
+      expect(output).not.toContain("not enabled");
+    }),
+  );
+
+  initIt.effect("follows only --adapter: it runs no detection and never disables one", () =>
+    Effect.gen(function* () {
+      const { at, json, text } = yield* machine([".claude"]);
       const named = yield* json(["init", "--adapter", "cursor"]);
-      expect(planOf(named).adapters).toMatchObject({
+      expect(named).toMatchObject({ status: "success", diagnostics: [] });
+      expect(planOf(named).adapters).toEqual({
         enabled: [],
         toEnable: ["cursor"],
+        notEnabled: [],
+        detection: [],
         source: "requested",
       });
       expect(appliedOf(named)).toMatchObject({ adaptersEnabled: ["cursor"] });
-      expect(yield* text(["init", "--adapter", "cursor"])).toContain(
-        "found  named with --adapter; not detected",
+      const output = yield* text(["init", "--adapter", "codex"]);
+      expect(output.replaceAll(/\s+/g, " ")).toContain(
+        `enabled codex · enabled now, ${linkedPerAdapter} links cursor codex → user`,
       );
-      // Detection adds the agent it finds beside the requested one, which stays enabled.
+      expect(output).not.toContain("found");
+      expect(output).not.toContain(at(".claude"));
+      // The agent found beside the requested ones stays off: the machine is set up.
       expect(planOf(yield* json(["init"])).adapters).toMatchObject({
-        enabled: ["cursor"],
-        toEnable: ["claude"],
+        enabled: ["codex", "cursor"],
+        toEnable: [],
+        notEnabled: ["claude"],
       });
+    }),
+  );
+
+  initIt.effect("reports an agent found on a set-up machine and leaves it off", () =>
+    Effect.gen(function* () {
+      const { at, fileSystem, json, text } = yield* machine([".claude"]);
+      yield* json(["init"]);
+      yield* fileSystem.makeDirectory(at(".cursor"), { recursive: true });
+      yield* fileSystem.makeDirectory(at(".pi"), { recursive: true });
+      const rerun = yield* json(["init"]);
+      expect(rerun).toMatchObject({
+        status: "success",
+        classification: "success",
+        diagnostics: [
+          {
+            code: "agent-found-not-enabled",
+            severity: "info",
+            details: {
+              adapters: ["cursor", "pi"],
+              next: ["tack", "adapter", "enable", "cursor", "pi"],
+            },
+          },
+        ],
+        next: ["tack adapter enable cursor pi", "tack doctor"],
+      });
+      expect(rerun.diagnostics[0]?.message).toContain("tack adapter enable cursor pi");
+      expect(planOf(rerun).adapters).toMatchObject({
+        enabled: ["claude"],
+        toEnable: [],
+        notEnabled: ["cursor", "pi"],
+        source: "detected",
+      });
+      expect(appliedOf(rerun)).toMatchObject({ adaptersEnabled: [] });
+      expect(yield* fileSystem.exists(at(".cursor/skills"))).toBe(false);
+      const output = (yield* text(["init"])).replaceAll(/\s+/g, " ");
+      expect(output).toContain("Nothing was written: Tack was already set up on this machine.");
+      expect(output).toContain(
+        `enabled claude ${at(".claude")} not enabled cursor ${at(".cursor")}, pi ${at(".pi")} not found cline ${at(".cline")},`,
+      );
+    }),
+  );
+
+  initIt.effect("leaves off an agent that adapter disable turned off", () =>
+    Effect.gen(function* () {
+      const { at, fileSystem, json } = yield* machine([".claude", ".cursor"]);
+      expect(appliedOf(yield* json(["init"]))).toMatchObject({
+        adaptersEnabled: ["claude", "cursor"],
+      });
+      expect(yield* json(["adapter", "disable", "cursor", "--apply"])).toMatchObject({
+        status: "success",
+      });
+      const rerun = yield* json(["init"]);
+      expect(planOf(rerun).adapters).toMatchObject({
+        enabled: ["claude"],
+        toEnable: [],
+        notEnabled: ["cursor"],
+      });
+      expect(appliedOf(rerun)).toMatchObject({ adaptersEnabled: [] });
+      expect(yield* fileSystem.exists(at(".cursor/skills/use-tack"))).toBe(false);
     }),
   );
 

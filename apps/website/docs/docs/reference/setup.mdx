@@ -11,9 +11,11 @@ run.
 
 ## Set up a machine
 
-`tack init` writes at once and has no `--apply`:
+`tack init` writes at once and has no `--apply`. Name the agents you use; plain `tack init` is the
+fallback that looks for them:
 
 ```sh
+tack init --adapter claude --adapter codex
 tack init
 ```
 
@@ -21,12 +23,17 @@ It plans the whole setup, then applies it:
 
 1. **State.** It creates the state and its `.env` when they are absent and keeps them otherwise. A
    state this release cannot read fails the command before anything is planned.
-2. **Agents.** It enables the agents whose home folder exists: `claude` from `~/.claude`, `cline`
-   from `~/.cline` or `~/Documents/Cline`, `codex` from `~/.codex` or `~/.agents`, `copilot` from
-   `~/.copilot`, `cursor` from `~/.cursor`, `gemini` from `~/.gemini`, `opencode` from
-   `~/.config/opencode`, `pi` from `~/.pi`. The output lists each one as found or not found.
-   `--adapter ID`, repeatable, names the agents instead. It only adds adapters and never disables
-   one.
+2. **Agents.** `--adapter ID`, repeatable, names the agents to enable, and `tack init` then looks
+   for no other. Without it, `tack init` looks for each agent's home folder: `claude` from
+   `~/.claude`, `cline` from `~/.cline` or `~/Documents/Cline`, `codex` from `~/.codex` or
+   `~/.agents`, `copilot` from `~/.copilot`, `cursor` from `~/.cursor`, `gemini` from `~/.gemini`,
+   `opencode` from `~/.config/opencode`, `pi` from `~/.pi`. It enables the ones it finds only on a
+   first setup, while no adapter is enabled. Once one is, it enables none it finds, so a rerun
+   never undoes `tack adapter disable`. It lists them as `not enabled` with the info
+   `agent-found-not-enabled`, and `Next` names `tack adapter enable ID`, which previews their
+   links on every target. The output names each agent it enabled on its own line, with the links it
+   made for it, then the ones not enabled and the ones not found. It only adds adapters and never
+   disables one.
 3. **User links.** It applies the plan `tack sync --user` makes once those agents are enabled. On a
    new machine that links the built-in skills; after an upgrade it points them at the new version.
 4. **Hand-made entries.** It lists the files, folders and links in those agents' user skill and
@@ -55,7 +62,7 @@ files.
 
 On a machine without state, the first command that registers something, such as `tack source add`
 or `tack project add`, initializes the default state itself and enables the agents it finds in the
-home, as `tack init` does. Its `state-initialized` note names them. `tack source add` links only the
+home, as a first `tack init` does. Its `state-initialized` note names them. `tack source add` links only the
 source's own resources and `tack project add` only the project's, so run `tack init` to link the
 built-in skills. A `tack source add` or `tack project add` preview writes nothing and says what its
 `--apply` initializes. `tack adapter enable --apply` enables only the adapters it names. With
