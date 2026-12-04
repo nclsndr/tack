@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { executeCampaign } from "./campaign.ts";
 import { planCampaign } from "./plan.ts";
-import type { CampaignBackend, Fixture } from "./campaign.ts";
+import type { CampaignBackend, Fixture, TrialResult } from "./campaign.ts";
 import type { EvalTask, TaskContext, TaskSuite } from "./contract.ts";
 
 const task: EvalTask = {
@@ -350,4 +350,191 @@ it("stops launching once reported spend reaches the campaign budget, charging un
   ]);
   expect(results[3]?.error).toBe("Campaign budget reached: $1.30 of $1.20");
   expect(records).toHaveLength(4);
+});
+
+const twoCells = planCampaign(
+  { profiles: [{ driver: "claude", model: "test", effort: "low" }], seed: 1, repetitions: 2 },
+  suite,
+);
+/** A backend whose agent fixtures fail at `fails` for the first `failures` attempts. */
+const flakyBackend = (fails: "fixture" | "prepare", failures: number) => {
+  const log = { agentFixtures: 0, closed: 0, launched: 0, records: [] as TrialResult[] };
+  let remaining = failures;
+  const failNow = (step: typeof fails) => {
+    if (step !== fails || remaining === 0) return false;
+    remaining -= 1;
+    return true;
+  };
+  const backend: CampaignBackend = {
+    fixture: async (_trial, _task, purpose) => {
+      if (purpose === "agent") {
+        log.agentFixtures += 1;
+        if (failNow("fixture") === true) throw new Error(`docker run timed out ${remaining}`);
+      }
+      return {
+        context: {
+          world: purpose,
+          seed: 1,
+          exec: async () => ({ exitCode: 0, stdout: "", stderr: "" }),
+        },
+        close: async () => {
+          log.closed += 1;
+        },
+      };
+    },
+    launch: async () => {
+      log.launched += 1;
+      return completed;
+    },
+    record: async (result) => {
+      log.records.push(result);
+    },
+  };
+  const flakyTask: EvalTask = {
+    ...task,
+    prepare: async (context) => {
+      if (context.world === "agent" && failNow("prepare") === true)
+        throw new Error(`preparation failed ${remaining}`);
+      return { cwd: "/world", request: "find", publicFacts: {} };
+    },
+  };
+  return { log, backend, suite: { ...suite, tasks: [flakyTask] } };
+};
+
+it.each(["fixture", "prepare"] as const)(
+  "retries a cell whose %s failed before its agent started, and records the retry",
+  async (fails) => {
+    const flaky = flakyBackend(fails, 1);
+
+    const results = await executeCampaign({
+      plan: twoCells,
+      suite: flaky.suite,
+      confirmation: twoCells.confirmation,
+      backend: flaky.backend,
+    });
+
+    expect(results.map((result) => result.outcome)).toEqual(["completed", "completed"]);
+    expect(results.map((result) => result.setupRetries?.length)).toEqual([1, 0]);
+    expect(results[0]?.setupRetries?.[0]).toMatch(
+      /^Error: (docker run timed out|preparation failed) 0$/,
+    );
+    expect(flaky.log).toMatchObject({ agentFixtures: 3, launched: 2 });
+    expect(flaky.log.records).toEqual(results);
+  },
+);
+
+it("closes the fixture of a failed setup attempt before it retries", async () => {
+  const flaky = flakyBackend("prepare", 1);
+
+  await executeCampaign({
+    plan,
+    suite: flaky.suite,
+    confirmation: plan.confirmation,
+    backend: flaky.backend,
+  });
+
+  // The oracle's fixture, the failed attempt's and the trial's own.
+  expect(flaky.log.closed).toBe(3);
+});
+
+it("stops retrying a cell after two setup retries, and leaves the next cells unstarted", async () => {
+  const flaky = flakyBackend("fixture", 3);
+
+  const results = await executeCampaign({
+    plan: twoCells,
+    suite: flaky.suite,
+    confirmation: twoCells.confirmation,
+    backend: flaky.backend,
+  });
+
+  expect(results.map((result) => result.outcome)).toEqual(["setup-error", "unstarted"]);
+  expect(results[0]).toMatchObject({
+    error: "Error: docker run timed out 0",
+    setupRetries: ["Error: docker run timed out 2", "Error: docker run timed out 1"],
+  });
+  expect(flaky.log).toMatchObject({ agentFixtures: 3, launched: 0 });
+});
+
+it.each([
+  [
+    "its launch",
+    {
+      launch: async () => {
+        throw new Error("client protocol failed");
+      },
+    },
+  ],
+  [
+    "its grading",
+    {
+      grade: async () => {
+        throw new Error("grader crashed");
+      },
+    },
+  ],
+] as const)(
+  "never retries a cell that failed in %s, once its agent was started",
+  async (_case, failing) => {
+    let agentFixtures = 0;
+    let launched = 0;
+    const failingTask: EvalTask = {
+      ...task,
+      grade: async (context) =>
+        context.world === "agent" && "grade" in failing
+          ? await failing.grade()
+          : task.grade(context),
+    };
+    const results = await executeCampaign({
+      plan,
+      suite: { ...suite, tasks: [failingTask] },
+      confirmation: plan.confirmation,
+      backend: {
+        fixture: async (_trial, _task, purpose) => {
+          if (purpose === "agent") agentFixtures += 1;
+          return {
+            context: {
+              world: purpose,
+              seed: 1,
+              exec: async () => ({ exitCode: 0, stdout: "", stderr: "" }),
+            },
+            close: async () => {},
+          };
+        },
+        launch: async () => {
+          launched += 1;
+          return "launch" in failing ? await failing.launch() : completed;
+        },
+        record: async () => {},
+      },
+    });
+
+    expect(results[0]).toMatchObject({ outcome: "setup-error", setupRetries: [] });
+    expect({ agentFixtures, launched }).toEqual({ agentFixtures: 1, launched: 1 });
+  },
+);
+
+it("does not retry a setup that failed because the campaign was cancelled", async () => {
+  const controller = new AbortController();
+  let agentFixtures = 0;
+  const results = await executeCampaign({
+    plan,
+    suite,
+    confirmation: plan.confirmation,
+    signal: controller.signal,
+    backend: {
+      fixture: async (trial, fixtureTask, purpose) => {
+        if (purpose === "agent") {
+          agentFixtures += 1;
+          controller.abort();
+          throw new Error("docker run was cancelled");
+        }
+        return await fixedFixture()(trial, fixtureTask, purpose);
+      },
+      launch: async () => completed,
+      record: async () => {},
+    },
+  });
+
+  expect(results[0]).toMatchObject({ outcome: "setup-error", setupRetries: [] });
+  expect(agentFixtures).toBe(1);
 });

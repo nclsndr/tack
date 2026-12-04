@@ -657,6 +657,50 @@ it("removes the built-ins container when copying the built-ins fails, and starts
   expect(mock.calls.some((args) => args[0] === "run")).toBe(false);
 });
 
+const startsTask = (args: readonly string[]) => args[0] === "run";
+const createsBuiltins = (args: readonly string[]) =>
+  args[0] === "create" && args.includes("--interactive") === false;
+it.each([
+  ["the task container's run times out", startsTask, { stopped: "timed-out" }],
+  ["the task container's run fails", startsTask, { exitCode: 125, stderr: "daemon error" }],
+  ["the built-ins container's creation times out", createsBuiltins, { stopped: "timed-out" }],
+] as const)(
+  "removes the container by the name it chose when %s, and reports that failure",
+  async (_case, started, ending) => {
+    const directory = await mkdtemp(join(tmpdir(), "tack-eval-backend-leak-"));
+    fakeDocker(
+      () => success(),
+      (args) =>
+        started(args) === true
+          ? { ...success(), ...ending }
+          : // Docker refuses to remove a container it never created; the start's failure still wins.
+            args[0] === "rm" && args[2]?.startsWith("tack-evals-") === true
+            ? { ...success(), exitCode: 1, stderr: "No such container" }
+            : undefined,
+    );
+    const backend = dockerBackend({ image, directory, suiteDigest: "suite" });
+
+    await expect(backend.fixture(trialFor("claude"), task, "agent")).rejects.toThrow(
+      `Container operation failed (${"stopped" in ending ? ending.stopped : ending.exitCode})`,
+    );
+    const start = mock.calls.find((args) => started(args) === true) ?? [];
+    const name = start[start.indexOf("--name") + 1];
+    expect(name).toMatch(/^tack-evals-(task|builtins)-/);
+    expect(mock.calls.at(-1)).toEqual(["rm", "--force", name]);
+  },
+);
+it("gives the task container longer to start than other Docker operations", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "tack-eval-backend-start-"));
+  fakeDocker(() => success());
+  const backend = dockerBackend({ image, directory, suiteDigest: "suite" });
+
+  const fixture = await backend.fixture(trialFor("claude"), task, "agent");
+  await fixture.close();
+
+  const start = mock.run.mock.calls.find(([args]) => startsTask(args) === true);
+  expect(start?.[1]).toEqual({ timeoutMs: 120000 });
+});
+
 it("refuses to launch into a fixture another backend created", async () => {
   fakeDocker(() => success(codexCompleted));
   const owner = dockerBackend({
