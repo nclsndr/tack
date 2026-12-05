@@ -1,31 +1,15 @@
 ---
-title: Docs and the reader
-description: How a source declares docs, how projects attach and mount them, what tack docs serve, tack docs search, tack docs review wait and tack source check do on pages, and the reader settings, icons, components and modules a docs author can use.
+title: Docs resources and the reader
+description: How a source declares docs and how their mounts are written, what a docs folder may hold - frontmatter, reader settings, icons, components and source modules - what the browser reader shows, how a page is reviewed, what a review batch holds, and what tack source check checks on pages.
 ---
 
-# Docs and the reader
+# Docs resources and the reader
 
 A source declares folders of Markdown as docs. A project attaches them, every worktree gets a mount
 at `.tack/docs`, and `tack docs serve` and `tack docs search` read them. Docs is an
-[extension](./setup#extensions): run `tack extension enable docs` once per machine, and every
-`tack docs` command answers.
-[Link docs into a project](../guides/link-docs) and [Add a document](../guides/write-a-document)
-are the step-by-step versions.
-
-| Command                      | Mode     | What it does                                                            |
-| ---------------------------- | -------- | ----------------------------------------------------------------------- |
-| `tack docs`                  | `(read)` | Lists a project's attachments, its mounts and its searchable documents. |
-| `tack docs attach REFERENCE` | `(now)`  | Attaches a source's docs resource to a project; sync mounts it.         |
-| `tack docs detach REFERENCE` | `(now)`  | Detaches it and clears it as the writing default; sync unmounts it.     |
-| `tack docs configure`        | `(now)`  | Sets the project's mount folder or default writing resource.            |
-| `tack docs target`           | `(read)` | Resolves the verified folder to write documents into.                   |
-| `tack docs search QUERY`     | `(read)` | Searches the attached documents, with source citations.                 |
-| `tack docs serve`            | `(read)` | Serves the attached documents in the browser reader.                    |
-| `tack docs review wait`      | `(now)`  | Waits for the next review a person sends from the reader.               |
-| `tack docs icons`            | `(read)` | Lists the icons a document may draw, by category.                       |
-
-The commands that read a project take `--project NAME`, or else use the registered project that
-contains `--cwd` or the current directory. `tack docs icons` reads no project.
+[extension](./setup#extensions). [tack docs](./commands/docs) lists the commands, and
+[Link docs into a project](../guides/link-docs) and [Add a document](../guides/write-a-document) are
+the step-by-step versions.
 
 ## Declare docs
 
@@ -42,51 +26,14 @@ docs:
 `path` names any directory inside the source. A docs resource is identified by its source and its
 name, so the same name in two sources stays distinct. [Reader settings](#reader-settings) tune it.
 
-## Attach and mount
+## Mounts
 
-After `tack source add --apply` and `tack project add --apply`, attach the resource by name. Write
-`source:name`, with the source's label or registration ID, only when several registered sources
-declare that name:
-
-```sh
-tack docs attach handbook --project demo
-tack docs attach product-docs:handbook --project demo   # only when another source also has "handbook"
-tack docs configure --project demo --default handbook
-tack sync --no-adapters --project demo
-tack sync --no-adapters --project demo --apply
-tack docs --project demo
-tack docs target --project demo
-```
-
-The docs members of a [profile enabled](./profiles#enable-and-disable-a-profile) for the project are
-attached too while it is on. `tack docs` marks them, and detach refuses them with
-`docs-attached-by-profile`: turn the profile off instead. To make one the writing default, attach it
-first.
-
-Attach, detach and configure take effect at once and write no link. `tack sync --no-adapters`
-previews the mounts; `--apply` writes them. Every active worktree of the project gets its own
-relative symbolic link at `.tack/docs/SOURCE_ID/NAME`, and all of them point at the same registered
-source folder. `tack docs configure --project demo --destination knowledge` changes the relative
-base; sync afterwards to move the links. Existing directories and links Tack has no record of are
-conflicts and are never adopted or overwritten.
-
-`tack docs` reports the attachments, the searchable `documents` count, the `mounts` with their
-health, and whether the corpus is `complete`.
-
-## Write into docs
-
-The default writing resource belongs to the project. `tack docs target` returns its physical source
-folder and its verified mount. Choose another attached resource with `--name REFERENCE`, using
-`source:name` when the name is ambiguous. The command refuses an absent, redirected or unmanaged
-mount. Agents and editors create and edit documents through that mount. Tack does not create
-documents, change their lifecycle or manage their Git history.
-
-## Detach
-
-Detach with `tack docs detach handbook --project demo`, then sync with `--apply`. Detaching the
-writing default clears it, as `tack docs configure --clear-default` does. Cleanup removes only
-mounts Tack recorded and keeps the source content. Removing a project or the whole state includes
-its mounts.
+[tack docs attach](./commands/docs#tack-docs-attach) and the next `tack sync` mount a resource in
+every active worktree of the project: each gets its own relative symbolic link at
+`.tack/docs/SOURCE_ID/NAME`, and all of them point at the same registered source folder.
+`tack docs configure --destination` changes the relative base; sync afterwards to move the links.
+Existing directories and links Tack has no record of are conflicts and are never adopted or
+overwritten.
 
 A mount that cannot be removed safely (the destination was replaced, a parent is no longer an
 ordinary directory, or the unlink failed) stays on disk as a pending removal with its cause and last
@@ -96,187 +43,6 @@ and updates the mounts of changed worktrees; a docs conflict after the roots cha
 result with the applied changes. `tack source relocate` keeps the registration ID; sync docs
 afterwards to update the mounts. A mount whose parent is no longer an ordinary directory blocks only
 its own destination, and sync reports it as skipped until the parent is repaired.
-
-## Read in the browser
-
-```sh
-tack docs serve --project demo
-tack docs serve --cwd /path/to/registered/worktree --no-open --port 0
-tack docs serve --project demo --page knowledge/oncall.md --no-open --port 0
-```
-
-The reader needs initialized state, a registered project and registered sources for its
-attachments. `--cwd` defaults to the current directory; `--project` names a registered project. The
-reader shows every attached resource of the project in one view, with a separate root per source and
-one shared search.
-
-The command stays in the foreground until Ctrl+C. A browser opens by default only at an interactive
-terminal: stdin and stdout are terminals, `TERM` is set and not `dumb`, `CI` is unset, and no coding
-agent is detected. `--no-open` keeps it closed everywhere. `--port`
-picks the port, and `0` asks for a free one. A successful start prints one envelope with
-`result: { kind: "reader-session", url, project: { name, root } }`.
-
-`--page` names one page, as `docs review wait --page` does: its path in its source with the docs
-folder included, such as `knowledge/oncall.md`, or its file. The end of its path also works when
-it names one page, but a full path never names two. The result then adds `page`, that page's own
-URL, which the human output prints as **Page** under the URL, and an opened browser shows that page
-instead of the index. Give that URL to link one page; a URL built by hand that names no page opens
-the index without an error. A `--page` that names no page, or several, fails with
-`docs-review-page` before the reader starts. A page that does not load yet still has its URL; it
-shows once its source is fixed.
-
-Ctrl+C, `SIGTERM` or a closed
-terminal stops the reader without another envelope and exits with code `130`. An unexpected stop
-reports on standard error and exits with code `1`.
-
-The reader saves each review it is sent as one review batch, a JSON file under
-`extensions/docs/reviews/<project>/pending/` in the state directory, private to this machine, and the command
-writes one line on standard error that names the batch, the page and the command that receives it.
-[Receive a review](#receive-a-review) says how an agent gets it. Nothing is written into the docs
-source.
-
-Saved edits in every source folder show in the open page in place, without reloading the window:
-an added, edited or deleted page shows within about half a second, and the text you were reading
-stays where it was. This holds for resources that are broken too. Inline settings, linked YAML
-files and their edits apply without a restart. Changing the project, its attachments or the
-catalog needs a new `tack docs serve`. Each page compiles the first time you open it, so the
-reader starts in about two seconds whatever the size of the docs.
-
-A page you have opened that stops compiling, for example because it shows an image that does not
-exist yet, pauses saved changes to every page until it compiles again. The page then says
-**Updates paused** with the file, the line and the cause, and a notice says when updates resume;
-nothing needs a reload. A page that does not parse, or a component module that does not build,
-does not pause anything: the page, or its source's docs, leave the reader until you fix it, and the
-issue list in the bottom-right corner names the file and the line.
-
-The reader listens on this machine only, and its live routes answer only to this machine's names:
-`127.0.0.1`, `localhost` and `[::1]`, on any port. Under any other name, such as a tunnel's,
-`name.ts.net`, a LAN address or `app.localhost`, they answer `403` with `The reader answers only to
-this machine.` A website whose name was made to lead to this machine could otherwise use the
-reader's session token to act as you, such as to read your drafts or send a review.
-
-So behind a tunnel or a proxy that passes another name on, a page still loads, reads and can be
-searched, and it loses live updates, copy, Open in an editor and review: the sidebar stays on
-Reconnecting and the questions are disabled. Open the URL the command prints, on this machine. A
-proxy that sends one of these names as the `Host` header takes this protection away for every site
-that reaches it.
-
-The reader lists skipped documents and unavailable resources in one place, the issue popover at the
-bottom right, while healthy documents stay open. Every document, search hit and copy names its
-source.
-
-## Review a page
-
-Every page of `tack docs serve` can be reviewed, on the URL the command prints: [another host
-name](#read-in-the-browser) takes no review. The review goes to the agent that wrote the page.
-
-- Select text and press **Comment**, or use the comment control beside a block's line numbers. A
-  figure inside a `Question`, `Callout`, `Tabs` or another container has its own **Comment**
-  control, and the one beside the line numbers means the container. A comment on a figure carries
-  its id, title, node ids and state, such as a pinned node, with the source of its block. Reviews
-  are text only.
-- Answer the page's `Question`s in place. Only those the page itself asks take an answer: one from an
-  imported file is shown disabled.
-- The **Review** tray at the bottom right counts comments and answers, lists the comments, takes a
-  note on the whole page and sends everything as one review.
-
-What you write is saved as you write it, in `extensions/docs/reviews/<project>/drafts/` in the state
-directory, so it outlives the tab, the reader and its port. While a save fails, the tray says so,
-the save is tried again, and the tab keeps your words through a reload. Two tabs of one page add to
-the same review: neither drops what the other wrote, and a tab whose review changed elsewhere shows
-it before it sends. A comment half written is kept through a reload of its tab.
-
-A comment is about the page as you saw it. When the page or a file it imports changes after you
-commented, the tray marks the comment as on an older version of the page, and the review cannot be
-sent until you delete it. To move a comment, select the text again and comment again. Answers to
-questions stay: the agent is told of a question that changed after you answered it.
-
-A pick that is no longer offered says so, and is sent with its label until you press **Forget it**.
-A review holds up to 200 comments.
-
-## Receive a review
-
-```sh
-tack docs review wait --project demo --page docs/plan.mdx
-tack docs review wait --project demo --page docs/plan.mdx --timeout 540
-```
-
-The command waits until a person sends a review from the reader, prints it and marks it received. A
-review sent while nothing waited is returned at once, oldest first. When two commands wait, one of
-them receives it. A review is marked received only once its output is written: one whose command is
-interrupted, or whose output fails, stays pending, and one whose command is killed is pending again
-for the next wait.
-
-- `--page` waits for one page of the project's docs: its file, also through a mount and relative to
-  `--cwd`, or the end of its path. A name for no page, such as a folder or a file outside the docs,
-  or for several pages, is refused with `docs-review-page`. Without it, a review of any page of the
-  project counts.
-- `--timeout` stops after that many seconds, 1 to 86400. The command then succeeds with the status
-  `timed-out`; a review sent later is kept, so run it again. Without it, the command waits until a
-  review arrives.
-
-The text view lists each comment as a file and lines, the words it is on and what the person wrote,
-then every question with its number, its options by letter, the picked ones marked `[x]` and the
-recommended one noted, and the note. `--json` is [stable](./automation#stable-payloads): `applied`
-is a `docs-review-delivery` with `status` `received` and the `batch`, or `timed-out` without one.
-`project` and, when given, `cwd`, `page` and `timeout` repeat what the wait was for. A batch holds:
-
-| Key           | What it holds                                                               |
-| ------------- | --------------------------------------------------------------------------- |
-| `page`        | The page's path, title, route and docs resource.                            |
-| `comments`    | Each comment's `target` (`text`, `block` or `figure`), `body` and `source`. |
-| `questions`   | Every question in page order, answered or not.                              |
-| `lostAnswers` | The answers to questions the page no longer asks, when there are any.       |
-| `note`        | A note on the whole page, when there is one.                                |
-
-A question has its `number`, such as `2.1`, its `id`, `title` and `context`, whether it is
-`multiple` and `answered`, its `options`, each with its `letter`, `value`, `label`, `recommended`
-and `selected`, and the `comment`. `changed` marks one that changed after it was answered, and
-`lostPicks` holds what was picked and is no longer offered, with its label. The page may change
-after the review was sent, and numbers with it; the `id` stays.
-
-A comment's `source` gives the lines of the block it is on, as they were when the review was sent,
-and `quote` the words a comment on text is on, with what surrounds them. A comment on a figure adds
-its `id`, `title`, `state` and the authored `source` of its block.
-
-A received batch moves to `extensions/docs/reviews/<project>/received/` in the state directory; one
-received over 30 days ago is removed when the next review of the project is saved. A
-`docs-review-unreadable` warning names a pending file this Tack cannot read, such as one a newer
-Tack wrote, and the wait goes past it. `docs-review-folder` means the folder cannot be used.
-
-## Search
-
-```sh
-tack docs search "source ownership" --project demo --limit 5
-tack docs search "selection" --cwd /path/to/worktree --type spec --status active --tag skills
-```
-
-Search reads the same resources with the same rules as the browser, without starting a server. It
-takes `--project`, `--cwd`, `--type`, `--status`, `--tag` and `--limit`, and refuses the
-reader-only `--port` and `--no-open`. Query words match case-insensitively, all of them, across saved
-content and paths. Metadata filters are exact. The default limit is 10, from 1 to 50. The query
-needs text and holds at most 512 characters. Results rank by matches in the title, then headings,
-then body.
-
-The result has `kind: "reader-search"` with `project`, `complete`, `issues`, `query`, `limit`,
-`total`, `truncated` and `hits`. A project with no attached docs is an incomplete setup: `complete`
-is `false` and a `setup` object names the `no-docs-attached` gap and the command that closes it:
-`tack docs attach`, or the `tack profile check` of an enabled profile that does not fully resolve.
-Each hit names its source registration, source path, docs name, file, path inside the
-resource, title, route and metadata. Matching blocks carry the saved-file version, the source line
-range, contributors and an excerpt. A hit has at most three blocks and each excerpt at most 400
-characters; full files are not returned, so read the cited files before editing.
-
-Failures stay isolated. A broken document yields its own `document-load` issue with its `path` and
-cause, while every healthy sibling stays searchable. Invalid reader settings yield one
-`resource-load` issue and make only that resource unavailable; when the settings themselves fail
-validation, its `invalidSettings` names the `file` to edit and the `keys` as written there, such as
-`reader.navigation.archive`. `tack docs` then ends on that edit instead of a Next block. Either way
-`complete` is `false`.
-Search reads plain Markdown and never compiles custom modules, so a broken component hides no hit;
-`tack docs serve` still reports it. A complete search with no match succeeds with exit code `0`. An
-invalid invocation or a missing registration exits `2`; a partial result exits `1`. Neither the
-reader nor search reads folders that are not registered.
 
 ## Author a docs resource
 
@@ -353,18 +119,10 @@ source's support files.
 
 An `.mdx` document draws a Lucide icon inline with `<Icon name="database" />`, at the size and
 color of the text around it; `label="..."` names a meaningful one for assistive technology. Names
-come from a curated set of a few hundred Lucide icons by category. Write each name as a plain string,
-in MDX and in components, so the reader bundles it.
-
-```sh
-tack docs icons database
-tack docs icons
-```
-
-`tack docs icons` reads no project and takes no `--project` or `--cwd`. It lists the set by category with the Lucide version it comes
-from; a word keeps the icons whose name or old Lucide name contains it, or whose category has it as a
-word. A word that matches nothing is a `docs-icons-none` warning. A component checks names with the
-`DocsIconName` type: `import { Icon, type DocsIconName } from "@tackup/docs"`.
+come from a curated set of a few hundred Lucide icons by category, which
+[tack docs icons](./commands/docs#tack-docs-icons) lists. Write each name as a plain string, in MDX
+and in components, so the reader bundles it. A component checks names with the `DocsIconName` type:
+`import { Icon, type DocsIconName } from "@tackup/docs"`.
 
 ### Components
 
@@ -445,6 +203,93 @@ of token classes instead: the color utilities `bg-`, `text-`, `border-`, `fill-`
 `paper`, `sheet`, `rule`, `ink`, `muted`, `pen`, `red` and their variants, `font-mono`, `font-sans`,
 the grounds and the figure tints. Any other class needs the source's own CSS.
 
+## The reader
+
+[tack docs serve](./commands/docs#tack-docs-serve) shows every attached resource of the project in
+one view, with a separate root per source and one shared search.
+
+Saved edits in every source folder show in the open page in place, without reloading the window:
+an added, edited or deleted page shows within about half a second, and the text you were reading
+stays where it was. This holds for resources that are broken too. Inline settings, linked YAML
+files and their edits apply without a restart. Changing the project, its attachments or the
+catalog needs a new `tack docs serve`. Each page compiles the first time you open it, so the
+reader starts in about two seconds whatever the size of the docs.
+
+A page you have opened that stops compiling, for example because it shows an image that does not
+exist yet, pauses saved changes to every page until it compiles again. The page then says
+**Updates paused** with the file, the line and the cause, and a notice says when updates resume;
+nothing needs a reload. A page that does not parse, or a component module that does not build,
+does not pause anything: the page, or its source's docs, leave the reader until you fix it, and the
+issue list in the bottom-right corner names the file and the line.
+
+The reader listens on this machine only, and its live routes answer only to this machine's names:
+`127.0.0.1`, `localhost` and `[::1]`, on any port. Under any other name, such as a tunnel's,
+`name.ts.net`, a LAN address or `app.localhost`, they answer `403` with `The reader answers only to
+this machine.` A website whose name was made to lead to this machine could otherwise use the
+reader's session token to act as you, such as to read your drafts or send a review.
+
+So behind a tunnel or a proxy that passes another name on, a page still loads, reads and can be
+searched, and it loses live updates, copy, Open in an editor and review: the sidebar stays on
+Reconnecting and the questions are disabled. Open the URL the command prints, on this machine. A
+proxy that sends one of these names as the `Host` header takes this protection away for every site
+that reaches it.
+
+The reader lists skipped documents and unavailable resources in one place, the issue popover at the
+bottom right, while healthy documents stay open. Every document, search hit and copy names its
+source.
+
+## Review a page
+
+Every page of `tack docs serve` can be reviewed, on the URL the command prints: [another host
+name](#the-reader) takes no review. The review goes to the agent that wrote the page.
+
+- Select text and press **Comment**, or use the comment control beside a block's line numbers. A
+  figure inside a `Question`, `Callout`, `Tabs` or another container has its own **Comment**
+  control, and the one beside the line numbers means the container. A comment on a figure carries
+  its id, title, node ids and state, such as a pinned node, with the source of its block. Reviews
+  are text only.
+- Answer the page's `Question`s in place. Only those the page itself asks take an answer: one from an
+  imported file is shown disabled.
+- The **Review** tray at the bottom right counts comments and answers, lists the comments, takes a
+  note on the whole page and sends everything as one review.
+
+What you write is saved as you write it, in `extensions/docs/reviews/<project>/drafts/` in the state
+directory, so it outlives the tab, the reader and its port. While a save fails, the tray says so,
+the save is tried again, and the tab keeps your words through a reload. Two tabs of one page add to
+the same review: neither drops what the other wrote, and a tab whose review changed elsewhere shows
+it before it sends. A comment half written is kept through a reload of its tab.
+
+A comment is about the page as you saw it. When the page or a file it imports changes after you
+commented, the tray marks the comment as on an older version of the page, and the review cannot be
+sent until you delete it. To move a comment, select the text again and comment again. Answers to
+questions stay: the agent is told of a question that changed after you answered it.
+
+A pick that is no longer offered says so, and is sent with its label until you press **Forget it**.
+A review holds up to 200 comments.
+
+## Review batches
+
+[tack docs review wait](./commands/docs#tack-docs-review-wait) prints a review and, with `--json`,
+returns its batch. A batch holds:
+
+| Key           | What it holds                                                               |
+| ------------- | --------------------------------------------------------------------------- |
+| `page`        | The page's path, title, route and docs resource.                            |
+| `comments`    | Each comment's `target` (`text`, `block` or `figure`), `body` and `source`. |
+| `questions`   | Every question in page order, answered or not.                              |
+| `lostAnswers` | The answers to questions the page no longer asks, when there are any.       |
+| `note`        | A note on the whole page, when there is one.                                |
+
+A question has its `number`, such as `2.1`, its `id`, `title` and `context`, whether it is
+`multiple` and `answered`, its `options`, each with its `letter`, `value`, `label`, `recommended`
+and `selected`, and the `comment`. `changed` marks one that changed after it was answered, and
+`lostPicks` holds what was picked and is no longer offered, with its label. The page may change
+after the review was sent, and numbers with it; the `id` stays.
+
+A comment's `source` gives the lines of the block it is on, as they were when the review was sent,
+and `quote` the words a comment on text is on, with what surrounds them. A comment on a figure adds
+its `id`, `title`, `state` and the authored `source` of its block.
+
 ## Check docs
 
 Docs pages are checked through their source: `tack source check SOURCE` reads every page the
@@ -475,5 +320,10 @@ checks the whole source that holds that page. A folder of Markdown in no source 
 Like the reader, it skips dot, underscore and `node_modules` entries and the folders of another
 source. These rules come with the docs extension: while docs is off, `tack source check` lists the pages it
 finds and runs none of them, and says so once with the info diagnostic `extension-needed`, which
-names the pages and `tack extension enable docs`. [Check a source](./sources#check-a-source) covers
+names the pages and `tack extension enable docs`. [tack source check](./commands/source#tack-source-check) covers
 the rest of `tack source check`.
+
+## Next
+
+- [tack docs](./commands/docs): attach, search, serve and review.
+- [Source format](./tack-yaml): the `docs` key beside the other keys.

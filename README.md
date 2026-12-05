@@ -78,16 +78,16 @@ The documentation lives on [tackup.dev](https://tackup.dev/docs/):
   [linking docs](https://tackup.dev/docs/guides/link-docs),
   [running a script](https://tackup.dev/docs/guides/run-a-script) and
   [turning a profile on or sharing a fixed set](https://tackup.dev/docs/guides/profiles).
-- The reference: [every command and its mode](https://tackup.dev/docs/reference/commands),
-  [setup, state and upgrades](https://tackup.dev/docs/reference/setup),
-  [sources and projects](https://tackup.dev/docs/reference/sources),
-  [the source format](https://tackup.dev/docs/reference/tack-yaml),
-  [catalog and selection](https://tackup.dev/docs/reference/selection),
-  [sync, status and doctor](https://tackup.dev/docs/reference/sync),
-  [docs and the reader](https://tackup.dev/docs/reference/docs),
-  [scripts](https://tackup.dev/docs/reference/scripts),
-  [profiles and bundles](https://tackup.dev/docs/reference/profiles),
-  [skill imports](https://tackup.dev/docs/reference/import) and the
+- [Every command](https://tackup.dev/docs/reference/commands), group by group, such as
+  [tack source](https://tackup.dev/docs/reference/commands/source),
+  [tack sync, status and doctor](https://tackup.dev/docs/reference/commands/sync) and
+  [tack docs](https://tackup.dev/docs/reference/commands/docs), each with its usage, flags, output
+  and examples.
+- The reference: [the source format](https://tackup.dev/docs/reference/tack-yaml),
+  [selection and links](https://tackup.dev/docs/reference/selection),
+  [state, built-ins and extensions](https://tackup.dev/docs/reference/setup),
+  [profile and bundle files](https://tackup.dev/docs/reference/profiles),
+  [docs resources and the reader](https://tackup.dev/docs/reference/docs) and the
   [automation contract](https://tackup.dev/docs/reference/automation).
 
 The [glossary](CONTEXT.md) defines source, resource identity, scope and activation.

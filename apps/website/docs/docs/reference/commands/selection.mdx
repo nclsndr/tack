@@ -1,0 +1,355 @@
+---
+title: tack catalog, pick and explore
+description: The commands that choose what each project and you get - tack catalog lists every resource the sources declare, tack pick includes, excludes and forgets resources in one namespace, and tack explore browses and edits them in a terminal.
+---
+
+# tack catalog, pick and explore
+
+The catalog holds every resource your sources declare. Each registered project, and you at user
+scope, select from it: the sources' defaults, your picks and the profiles you enable decide what
+each one gets, and `tack sync` then links it. A pick saves at once and changes no link: `tack sync`
+previews the links it calls for. [Selection and links](../selection) holds the rules these commands
+follow, and [Choose what each project gets](../../guides/choose-skills) is the step-by-step version.
+
+## tack catalog
+
+{/* Generated from the CLI grammar: run `bun run commands:reference` after changing tack catalog. */}
+
+List every resource the registered sources declare, and their issues. To browse and edit selections in a terminal, run tack explore.
+
+```text
+tack catalog [flags]
+```
+
+**Mode** `(read)` changes nothing.
+
+| Flag              | Description                                                                                            |
+| ----------------- | ------------------------------------------------------------------------------------------------------ |
+| `--details`       | Add each resource's authored frontmatter and declaration path.                                         |
+| `--kind <choice>` | Report only this kind and the issues that can concern it. One of `skill`, `command`, `script`, `docs`. |
+
+**Output** A text view for people. With `--json`, the [envelope](../automation#the-envelope) fills `result`. The payload has no stable schema.
+
+**Exit codes** `0` success, `1` a partial result or a domain failure, `2` an invalid invocation or configuration, `3` a persistence or internal failure, `130` interrupted: see [Exit codes](../commands#exit-codes).
+
+**Examples**
+
+```sh
+tack catalog
+tack catalog --kind script --details
+```
+
+{/* End of the generated part. */}
+
+`tack catalog` reports skills, commands, scripts and declared docs. Choices cover skills and
+commands, which share activation metadata and dependency resolution. Every adapter links skills, and
+Cline, Cursor, OpenCode and Pi also link commands. `tack status` reports a selected resource no
+adapter delivers as undelivered. Scripts are run by reference, not selected: see
+[tack script run](./script#tack-script-run). Docs are attached: see
+[tack docs attach](./docs#tack-docs-attach).
+
+`tack catalog` returns `resources`, `issues` and `complete`. Each resource carries its `kind`, and
+a skill or command carries its description. `--details` adds the complete authored frontmatter and
+each resource's `declaredPath`, the path of the `tack.yaml` entry that put it in the catalog. Each
+issue names its `subject`: a rejected candidate, with its address when one is known, or an
+unavailable source. `complete` is false whenever an issue kept something out, so an empty incomplete
+catalog never proves absence. `tack catalog --kind KIND` scopes the same report to one kind (`skill`,
+`command`, `script` or `docs`), keeping only the issues that can concern it. `tack catalog` only
+reports; `tack explore` edits. A healthy source that declares what an off extension handles gives the
+info `extension-needed`.
+
+## tack pick
+
+{/* Generated from the CLI grammar: run `bun run commands:reference` after changing tack pick. */}
+
+List saved includes and excludes in every namespace, or only in `--project` or `--user`; include, exclude and remove change them.
+
+```text
+tack pick <subcommand> [flags]
+```
+
+**Mode** `(read)` changes nothing.
+
+| Flag               | Description                                                     |
+| ------------------ | --------------------------------------------------------------- |
+| `--project <name>` | Select a registered project by name; inside it, leave this out. |
+| `--user`           | Select the user namespace.                                      |
+
+**Output** A text view for people. With `--json`, the [envelope](../automation#the-envelope) fills `result`. The payload has no stable schema.
+
+**Exit codes** `0` success, `1` a partial result or a domain failure, `2` an invalid invocation or configuration, `3` a persistence or internal failure, `130` interrupted: see [Exit codes](../commands#exit-codes).
+
+**Examples**
+
+```sh
+tack pick
+tack pick --project demo
+```
+
+{/* End of the generated part. */}
+
+`tack pick` without a namespace lists the choices of every namespace, and with `--project NAME` or
+`--user` the choices of one. It lists each pick as a `source:kind:name` reference, then the enabled
+profiles after your picks.
+
+```sh
+tack pick --project tack
+```
+
+## tack pick include
+
+{/* Generated from the CLI grammar: run `bun run commands:reference` after changing tack pick include. */}
+
+Include each reference in exactly one namespace, `--project` or `--user`; when one reference fails to resolve, nothing is written. Built-in skills are locked.
+
+```text
+tack pick include [flags] <reference...>
+```
+
+**Mode** `(now)` saves at once.
+
+| Argument         | Description                                                                                                   |
+| ---------------- | ------------------------------------------------------------------------------------------------------------- |
+| `<reference>...` | Resource as source:kind:name, where kind is skill or command; tack catalog prints each reference; repeatable. |
+
+| Flag               | Description                                                     |
+| ------------------ | --------------------------------------------------------------- |
+| `--project <name>` | Select a registered project by name; inside it, leave this out. |
+| `--user`           | Select the user namespace.                                      |
+
+**Output** A text view for people. With `--json`, the [envelope](../automation#the-envelope) fills `applied`. The payload has no stable schema.
+
+**Exit codes** `0` success, `1` a partial result or a domain failure, `2` an invalid invocation or configuration, `3` a persistence or internal failure, `130` interrupted: see [Exit codes](../commands#exit-codes).
+
+**Examples**
+
+```sh
+tack pick include tools:skill:review tools:skill:lint --project demo
+```
+
+{/* End of the generated part. */}
+
+```sh
+tack pick include quality-tools:skill:review --project tack
+tack pick include quality-tools:command:review --project tack
+tack pick include quality-tools:skill:review quality-tools:skill:lint audit-tools:command:format --project tack
+```
+
+A new choice stores the exact resource: namespace, source registration, kind, name and decision. It
+never stores the label, so renaming a source breaks no choice. `tack pick include`,
+`tack pick exclude` and `tack pick remove` accept registered resources only and need exactly one
+namespace: `--project NAME` or `--user`. Selections are independent for each project and for the
+user; the user namespace links into your own agent folders.
+
+Each of the three takes one or more [references](../selection#references), from any sources, and
+changes them all or none. Tack resolves every reference before it writes: when one fails, it writes
+nothing and names each failing reference in its own diagnostic, with the reference in
+`details.subject.reference`. The namespace applies to every reference; references of different
+kinds share one command. A resource named twice, or by two references, changes once. The text view
+prints one line per resource, and the `choice-change` payload lists each one in `changes`, as the
+`choice-removal` payload does in `removals`, in the order named.
+
+An include wins over a default-activated twin of the same name, and over the member of an enabled
+profile, as [Name clashes](../selection#name-clashes) says. Built-in skills are locked: the three
+commands refuse them with `builtin-skill-locked`. Picks in a project that a fixed profile holds are
+refused.
+
+## tack pick exclude
+
+{/* Generated from the CLI grammar: run `bun run commands:reference` after changing tack pick exclude. */}
+
+Exclude each reference from exactly one namespace, `--project` or `--user`; when one reference fails to resolve, nothing is written. Built-in skills are locked.
+
+```text
+tack pick exclude [flags] <reference...>
+```
+
+**Mode** `(now)` saves at once.
+
+| Argument         | Description                                                                                                   |
+| ---------------- | ------------------------------------------------------------------------------------------------------------- |
+| `<reference>...` | Resource as source:kind:name, where kind is skill or command; tack catalog prints each reference; repeatable. |
+
+| Flag               | Description                                                     |
+| ------------------ | --------------------------------------------------------------- |
+| `--project <name>` | Select a registered project by name; inside it, leave this out. |
+| `--user`           | Select the user namespace.                                      |
+
+**Output** A text view for people. With `--json`, the [envelope](../automation#the-envelope) fills `applied`. The payload has no stable schema.
+
+**Exit codes** `0` success, `1` a partial result or a domain failure, `2` an invalid invocation or configuration, `3` a persistence or internal failure, `130` interrupted: see [Exit codes](../commands#exit-codes).
+
+**Examples**
+
+```sh
+tack pick exclude tools:skill:review --project demo
+```
+
+{/* End of the generated part. */}
+
+```sh
+tack pick exclude audit-tools:skill:review --user
+```
+
+An exclude keeps a resource out of one namespace, also a member of an enabled profile. A project
+exclude of a resource the user namespace links is refused with `project-exclude-refused`: every
+project's agent also loads the user's resources. Its Next names the user exclude, such as
+`tack pick exclude quality-tools:skill:review --user`.
+
+Only an exclude takes the source part `generated`, which names the skills Tack generates:
+`tack pick exclude generated:skill:tack-sources --project NAME` turns the project's sources skill
+off, as [The sources skill](../selection#the-sources-skill) says.
+
+## tack pick remove
+
+{/* Generated from the CLI grammar: run `bun run commands:reference` after changing tack pick remove. */}
+
+Forget the include or exclude of each reference in exactly one namespace, `--project` or `--user`; when one reference fails to resolve, nothing is written. Built-in skills are locked.
+
+```text
+tack pick remove [flags] <reference...>
+```
+
+**Mode** `(now)` saves at once.
+
+| Argument         | Description                                                                                                   |
+| ---------------- | ------------------------------------------------------------------------------------------------------------- |
+| `<reference>...` | Resource as source:kind:name, where kind is skill or command; tack catalog prints each reference; repeatable. |
+
+| Flag               | Description                                                     |
+| ------------------ | --------------------------------------------------------------- |
+| `--project <name>` | Select a registered project by name; inside it, leave this out. |
+| `--user`           | Select the user namespace.                                      |
+
+**Output** A text view for people. With `--json`, the [envelope](../automation#the-envelope) fills `applied`. The payload has no stable schema.
+
+**Exit codes** `0` success, `1` a partial result or a domain failure, `2` an invalid invocation or configuration, `3` a persistence or internal failure, `130` interrupted: see [Exit codes](../commands#exit-codes).
+
+**Examples**
+
+```sh
+tack pick remove tools:skill:review tools:skill:lint --user
+```
+
+{/* End of the generated part. */}
+
+```sh
+tack pick remove quality-tools:skill:review --user
+tack pick remove quality-tools:skill:review quality-tools:command:review --user
+```
+
+`tack pick remove` forgets picks, so the defaults and enabled profiles decide again. It resolves its
+reference against the stored choices, so it also works for a resource that has left the catalog; it
+takes the same `source:kind:name`, whose source can be the registration ID of a source that is gone,
+or the name `tack pick` shows for a source Tack cannot read. It fails with `resource-not-found` and
+names `tack pick` when no stored pick matches.
+
+## tack explore
+
+{/* Generated from the CLI grammar: run `bun run commands:reference` after changing tack explore. */}
+
+Browse the catalog and edit one destination in an interactive terminal: the current project, else a chooser; `--project` or `--user` opens that one. i, x and a stage an include, exclude or attachment, and again unstage it; u unstages, r resets a pick to the source default, c reviews and y applies with a sync; d changes destination. Built-in selections are locked. Agents and non-interactive callers are refused: use tack catalog, tack pick and tack status.
+
+```text
+tack explore [flags]
+```
+
+**Mode** `(conditional)` may save at once; see the command help conditions.
+
+| Flag               | Description                                                     |
+| ------------------ | --------------------------------------------------------------- |
+| `--project <name>` | Select a registered project by name; inside it, leave this out. |
+| `--user`           | Select the user namespace.                                      |
+
+**Output** A text view for people. With `--json`, the [envelope](../automation#the-envelope) fills `result`. The payload has no stable schema.
+
+**Exit codes** `0` success, `1` a partial result or a domain failure, `2` an invalid invocation or configuration, `3` a persistence or internal failure, `130` interrupted: see [Exit codes](../commands#exit-codes).
+
+**Examples**
+
+```sh
+tack explore
+tack explore --project demo
+```
+
+{/* End of the generated part. */}
+
+`tack explore` opens the explorer in an interactive terminal and refuses with `terminal-required`
+elsewhere, including under an agent. Agents use `tack catalog`, `tack pick` and `tack status`.
+Without a flag it opens the selection of the project that contains the current directory, or else
+the destination chooser. `--project NAME` and `--user` open that selection.
+
+Inside the window, `d` opens the destination chooser. It lists `Browse only`, then three groups:
+"Daily selections" (you and each project), "Profiles" (each declared profile and a new profile per
+source) and "Save selection as profile". `Browse only`, and Esc on the opening chooser, leave the
+window read-only.
+
+In a selection, the explorer stages, previews and applies choices, docs attachments and profiles. It
+checks the whole staged batch before its first write, and refuses what `tack pick` refuses, such as a
+project exclude of a resource linked for you, in its preview as well as on apply. Each row shows
+whether that destination gets the resource and why:
+
+| Mark                       | Meaning                                           |
+| -------------------------- | ------------------------------------------------- |
+| `● default`                | Selected by its metadata.                         |
+| `● included`               | Selected by a pick.                               |
+| `● dependency`             | Selected because a selected resource requires it. |
+| `● team/dev`               | Brought by an enabled profile; `+1` adds another. |
+| `○ excluded`               | Kept out by a pick.                               |
+| `○ excluded · team/dev`    | Kept out of an enabled profile by a pick.         |
+| `○ opt-in`                 | Selected only by a pick or an enabled profile.    |
+| `○ other project`          | Its `projects` metadata names other projects.     |
+| `○ superseded`             | Another resource of that name wins.               |
+| `✗ blocked`                | A required dependency is missing.                 |
+| `locked`                   | A built-in skill.                                 |
+| `● attached`, `○ detached` | Docs.                                             |
+
+A project row ends with `· via user` when the user scope delivers the resource: every project's
+agent also loads the user's resources, and sync does not link one the project selects too. A row
+shows what `tack sync` would deliver, not the links on disk. A staged change follows the state, such
+as `● default → include`; an include of an active resource saves an explicit pick and changes no
+link.
+
+`p` opens the profiles of the selection: each declared one whose file reads, and any other one that
+is on. Each reads `● on` or `○ off`, and Enter or space stages the other state. A staged profile
+joins the staged picks: `c` reviews them together, and applying saves what
+[`tack profile enable`](./profile#tack-profile-enable) and
+[`tack profile disable`](./profile#tack-profile-disable) save. A profile that does not fully resolve
+is refused before the first write. An enabled profile whose declaration is gone stays listed, so it
+can be turned off.
+
+A project that a fixed profile owns opens read-only: its header says `fixed by SOURCE/PROFILE`, its
+rows show `● member`, `● required` or `○ not a member`, and the staging keys say to edit the profile
+instead. A profile destination's rows use the same three words. In a profile destination, saving
+writes only the profile and its declaration; pending edits must be saved, discarded or cancelled
+before you change destinations.
+
+The detail pane shows `activation` for both scopes, such as `project default · user opt-in`, then
+the resource's state in three groups: `user`, `projects` and, when a source declares a profile,
+`profiles`. `›` marks the edited destination. After each state it says where the state comes from:
+`pick`, `fixed by SOURCE/PROFILE`, `loads in every project` (user), `loaded through user` (a project
+the user scope covers), `profiles A, B` (several enabled profiles), `on for PROJECT` or `applied to
+PROJECT` (a profile).
+
+| Key | On a resource row                               | On a source or folder row                      |
+| --- | ----------------------------------------------- | ---------------------------------------------- |
+| `i` | Include it.                                     | Include every descendant that is not included. |
+| `x` | Exclude it.                                     | Exclude every descendant that is not excluded. |
+| `a` | Attach or detach docs.                          | Attach or detach every docs descendant.        |
+| `p` | List the profiles to turn on or off.            | The same.                                      |
+| `u` | Unstage the row.                                | Unstage every descendant.                      |
+| `r` | Stage the removal of its saved pick.            | Stage the removal of every descendant's pick.  |
+| `c` | Review each child's change before confirmation. | The same.                                      |
+
+Each key toggles: pressing the key that staged a change again unstages it, and the detail pane and
+footer name what each key does next. On a group already saved one way, `i` or `x` resets its
+choices to declarations and `a` detaches its docs. Folder actions cover folded and filtered-out
+descendants, skip built-in skills and incompatible resources, and show all, some or none counts
+from the staged state. Leaving with `q` and confirming discards the staged changes. In a profile or
+save-selection destination, `i` includes members and `x` excludes them; built-in skills are never
+members.
+
+## Next
+
+- [tack sync, status and doctor](./sync): link what you chose and check it.
+- [Selection and links](../selection): the rules that decide what a namespace gets.

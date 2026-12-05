@@ -4,6 +4,7 @@ description: Register a folder of skills, commands and docs as a Tack source, wi
 ---
 
 import { Terminal } from "../../../components/terminal.tsx";
+import { GuideVideo } from "../../../components/guide-video.tsx";
 
 export const sourceConfig =
   '{"name": "agent-setup", "skills": [{"path": "skills"}], "commands": [{"path": "commands"}], "docs": [{"name": "handbook", "path": "handbook"}]}';
@@ -110,6 +111,8 @@ A source is a folder you own that holds skills, commands, docs or scripts, with 
 `tack.yaml` at its top that says where each kind lives. Tack reads the folder where it is: it
 never moves or copies your files. Register each folder once; every project then picks from it.
 
+<GuideVideo name="add-a-source" title="Add a source" />
+
 Run `tack init` once first, as [Get started](../getting-started) shows. It creates Tack's state,
 enables the agents it finds and links the built-in skills. If you skip it, the first `source add`
 that registers creates the state and enables the agents it finds, and says so in a note.
@@ -177,7 +180,7 @@ EOF
 The JSON takes every key a `tack.yaml` takes, except `imports`: `tack guide tack-yaml` lists them,
 and [Source format](../reference/tack-yaml) describes each one. `--config` takes the JSON itself,
 not YAML or a file path, and Tack writes the `tack.yaml` as plain YAML whatever the layout of your
-JSON. [Register a source](../reference/sources#register-a-source) lists every refusal.
+JSON. [tack source add](../reference/commands/source#tack-source-add) lists every refusal.
 
 Run `tack source add ~/agent-setup` without `--config` and Tack refuses with
 `declaration-config-required`. It reads the top of the folder and suggests a JSON declaration for
@@ -271,4 +274,5 @@ alone: attach them first, as [Link docs into a project](./link-docs) shows.
 - [Get a teammate's new skill](./team-source) when the team repository changes.
 - [Write a skill](./write-a-skill) in your own source.
 - [Link docs into a project](./link-docs) for the `handbook` folder.
-- [Sources and projects](../reference/sources) for every `tack source` and `tack project` command.
+- [tack source](../reference/commands/source) and [tack project](../reference/commands/project) for
+  every `tack source` and `tack project` command.

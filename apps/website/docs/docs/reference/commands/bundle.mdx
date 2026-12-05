@@ -1,0 +1,176 @@
+---
+title: tack bundle
+description: The tack bundle command group - export a profile's files into one .tar.gz content bundle, inspect and check a bundle offline, and apply its profile at one complete target without the original sources.
+---
+
+# tack bundle
+
+A bundle packs a profile's files into one archive for a machine without the sources. The
+`tack bundle` commands export a profile to a content bundle, then inspect, check and apply that file
+on any machine. [Profile and bundle files](../profiles#bundles) describes what a bundle needs and its
+format, and [Carry it to another machine](../../guides/profiles#3-carry-it-to-another-machine) is the
+step-by-step version.
+
+```sh
+tack bundle export tools:ci /artifacts/ci.tar.gz           # preview
+tack bundle export tools:ci /artifacts/ci.tar.gz --apply
+tack bundle inspect /artifacts/ci.tar.gz
+tack bundle check /artifacts/ci.tar.gz
+tack bundle apply /artifacts/ci.tar.gz --project ci --target-root /work/repo --apply
+```
+
+## tack bundle export
+
+{/* Generated from the CLI grammar: run `bun run commands:reference` after changing tack bundle export. */}
+
+Preview a profile's direct and required content, support, prerequisites and sensitive-path findings; `--apply` writes a new .tar.gz. No code runs.
+
+```text
+tack bundle export [flags] <profile> <output>
+```
+
+**Mode** `(plan)` previews; add `--apply` to write.
+
+| Argument    | Description                               |
+| ----------- | ----------------------------------------- |
+| `<profile>` | SOURCE:PROFILE, as tack profile lists it. |
+| `<output>`  | The .tar.gz file to write.                |
+
+| Flag      | Description                |
+| --------- | -------------------------- |
+| `--apply` | Apply the planned changes. |
+
+**Output** A text view for people. With `--json`, the [envelope](../automation#the-envelope) fills `plan`; with `--apply`, `plan` and `applied`. The payload has no stable schema.
+
+**Exit codes** `0` success, `1` a partial result or a domain failure, `2` an invalid invocation or configuration, `3` a persistence or internal failure, `130` interrupted: see [Exit codes](../commands#exit-codes).
+
+**Examples**
+
+```sh
+tack bundle export tools:ci /artifacts/ci.tar.gz
+```
+
+{/* End of the generated part. */}
+
+`tack bundle export SOURCE:PROFILE OUTPUT.tar.gz` previews a snapshot of the direct and required
+members: their exact files, integrity facts, the provenance of imported skills and non-secret setup.
+`--apply` creates the archive and never overwrites an existing path. Scripts and docs need
+[bundle support](../profiles#bundle-support) entries in the source's `tack.yaml`; without them, a
+complete export is refused.
+
+## tack bundle inspect
+
+{/* Generated from the CLI grammar: run `bun run commands:reference` after changing tack bundle inspect. */}
+
+Read a content bundle's manifest, files, inventory and setup requirements offline, with no state, fetch or execution; tack bundle check validates all of it.
+
+```text
+tack bundle inspect [flags] <file>
+```
+
+**Mode** `(read)` changes nothing.
+
+| Argument | Description                                              |
+| -------- | -------------------------------------------------------- |
+| `<file>` | A content bundle, the .tar.gz file bundle export writes. |
+
+**Output** A text view for people. With `--json`, the [envelope](../automation#the-envelope) fills `result`. The payload has no stable schema.
+
+**Exit codes** `0` success, `1` a partial result or a domain failure, `2` an invalid invocation or configuration, `3` a persistence or internal failure, `130` interrupted: see [Exit codes](../commands#exit-codes).
+
+**Examples**
+
+```sh
+tack bundle inspect /artifacts/ci.tar.gz
+```
+
+{/* End of the generated part. */}
+
+`tack bundle inspect FILE` lists what a bundle holds: its manifest, files, inventory and setup,
+offline.
+
+## tack bundle check
+
+{/* Generated from the CLI grammar: run `bun run commands:reference` after changing tack bundle check. */}
+
+Check a content bundle's manifest, inventory and every payload file, with no state, original source or fetch. One file:line report; errors exit 1.
+
+```text
+tack bundle check [flags] <file>
+```
+
+**Mode** `(read)` changes nothing.
+
+| Argument | Description                                              |
+| -------- | -------------------------------------------------------- |
+| `<file>` | A content bundle, the .tar.gz file bundle export writes. |
+
+**Output** A text view for people. With `--json`, the [envelope](../automation#the-envelope) fills `result`. The payload has no stable schema.
+
+**Exit codes** `0` success, `1` a partial result or a domain failure, `2` an invalid invocation or configuration, `3` a persistence or internal failure, `130` interrupted: see [Exit codes](../commands#exit-codes).
+
+**Examples**
+
+```sh
+tack bundle check /artifacts/ci.tar.gz
+```
+
+{/* End of the generated part. */}
+
+`tack bundle check FILE` checks a bundle offline, without state or the original sources: archive
+safety, manifest integrity, every file of its payload and the profile it carries. A profile's docs
+use the same set for mounts, `tack docs`, search, serve and `tack docs target`.
+
+## tack bundle apply
+
+{/* Generated from the CLI grammar: run `bun run commands:reference` after changing tack bundle apply. */}
+
+Preview a verified bundle at one complete dedicated target; `--apply` keeps its payloads, registers the sources it brings, apart from the originals, and applies its fixed inventory. `--force` replaces existing intent only.
+
+```text
+tack bundle apply [flags] <file>
+```
+
+**Mode** `(plan)` previews; add `--apply` to write.
+
+| Argument | Description                                              |
+| -------- | -------------------------------------------------------- |
+| `<file>` | A content bundle, the .tar.gz file bundle export writes. |
+
+| Flag                     | Description                                                         |
+| ------------------------ | ------------------------------------------------------------------- |
+| `--project <name>`       | Select a registered project by name; inside it, leave this out.     |
+| `--user`                 | Select the user namespace.                                          |
+| `--target-root <string>` | A root of the project; repeat for every root.                       |
+| `--target-home <string>` | Bind an isolated user HOME and the state directory inside it.       |
+| `--force`                | Replace existing target intent; isolation and foreign content stay. |
+| `--apply`                | Apply the planned changes.                                          |
+
+**Output** A text view for people. With `--json`, the [envelope](../automation#the-envelope) fills `plan`; with `--apply`, `plan` and `applied`. The payload has no stable schema.
+
+**Exit codes** `0` success, `1` a partial result or a domain failure, `2` an invalid invocation or configuration, `3` a persistence or internal failure, `130` interrupted: see [Exit codes](../commands#exit-codes).
+
+**Examples**
+
+```sh
+tack bundle apply /artifacts/ci.tar.gz --project ci --target-root /work/repo
+```
+
+{/* End of the generated part. */}
+
+`tack bundle apply FILE --project NAME --target-root ROOT` previews the same complete-target
+contract as [tack profile apply](./profile#tack-profile-apply). `--apply` keeps the content under the
+explicit state directory, registers the sources the bundle provides and applies the profile. A fresh
+machine needs no original source, no earlier sync and no `--force`. Existing intent, even an empty or
+incomplete one, still needs `--force`, and files Tack did not make stay protected. The original
+sources, even newer ones with the same names, stay independent: a bundle never falls back to them,
+and its defaults never reach other projects.
+
+Applying the same bundle again reuses only matching, verified registrations and content; `--force`
+is still needed when the project has intent. A changed mapping or file, a duplicate key or a foreign
+payload path is a repairable identity conflict, never an overwrite.
+
+## Next
+
+- [Profile and bundle files](../profiles): bundle support, the format and its limits.
+- [tack profile](./profile): enable, save and apply profiles.

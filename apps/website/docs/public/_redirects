@@ -1,0 +1,9 @@
+# Cloudflare Pages redirects. Pages that moved keep their old addresses, and their Markdown twins.
+/docs/reference/sources /docs/reference/commands/source 301
+/docs/reference/sources.md /docs/reference/commands/source.md 301
+/docs/reference/sync /docs/reference/commands/sync 301
+/docs/reference/sync.md /docs/reference/commands/sync.md 301
+/docs/reference/import /docs/reference/commands/import 301
+/docs/reference/import.md /docs/reference/commands/import.md 301
+/docs/reference/scripts /docs/reference/commands/script 301
+/docs/reference/scripts.md /docs/reference/commands/script.md 301

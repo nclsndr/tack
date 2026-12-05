@@ -9,6 +9,8 @@ import { completePath, completeTack } from "../cli/host/completion.ts";
 import { runCli } from "../cli/host/run.ts";
 
 export type { CompletionCandidate } from "../cli/host/completion.ts";
+export { describeTree } from "../cli/commands/manifest.ts";
+export { mapModeWords } from "../cli/human/help-map.ts";
 export { HostEnvironment } from "../cli/host/host-environment.ts";
 export { agentAdapterDescriptors } from "../domain/agents/agent-adapter.ts";
 export { PortableLive } from "./portable-layer.ts";

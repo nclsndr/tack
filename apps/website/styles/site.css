@@ -112,6 +112,14 @@ body {
   white-space: pre;
 }
 
+.tack-terminal-video video {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  background: var(--tack-terminal-bg);
+}
+
 .tack-terminal-prompt {
   color: var(--tack-terminal-muted);
   user-select: none;

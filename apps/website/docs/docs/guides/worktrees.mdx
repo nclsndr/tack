@@ -4,6 +4,7 @@ description: Give a new Git worktree the same links as the rest of its project, 
 ---
 
 import { Terminal } from "../../../components/terminal.tsx";
+import { GuideVideo } from "../../../components/guide-video.tsx";
 
 export const refreshOutput = [
   "tack project refresh · project app · ✓ success",
@@ -112,6 +113,8 @@ export const syncOutput = [
 A project is a Git repository, and Tack links every worktree of it the same way: the picks belong
 to the project, not to a folder. A worktree you add later needs one refresh and one sync.
 
+<GuideVideo name="worktrees" title="Add a worktree or clone" />
+
 This guide adds the worktree `~/code/app-hotfix` to the project `app`.
 
 ## A new worktree
@@ -187,4 +190,4 @@ The section names no path of your machine, so it is safe to commit. The built-in
 
 - [Check health](./check-health): `tack doctor` finds worktrees and projects that need a refresh.
 - [Remove a source, a project or Tack](./remove) when a project is done.
-- [Projects](../reference/sources#projects) in the reference.
+- [tack project](../reference/commands/project) in the reference.

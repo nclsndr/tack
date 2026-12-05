@@ -10,13 +10,13 @@ in the catalog: it lists where each kind of resource lives, anywhere inside the 
 nothing by convention, so a folder named `skills/` means nothing until a declaration names it. A
 source is the only grouping of resources: a resource is identified by its source, its kind and its
 name. [Add a source](../guides/add-a-source) is the step-by-step version, and
-[Sources and projects](./sources) covers registering, checking and removing a source.
+[tack source](./commands/source) covers registering, checking and removing a source.
 `tack guide tack-yaml` prints the keys, and `tack guide tack-yaml-schema` the JSON Schema of the
 declaration, both with `docs` and `scripts` while their [extension](./setup#extensions) is on.
 Agents create and change sources with the built-in `manage-tack-sources` skill.
 
 Run `tack source check` after every edit: it reports each problem by file and line, as
-[Check a source](./sources#check-a-source) says.
+[tack source check](./commands/source#tack-source-check) says.
 
 ## tack.yaml
 
@@ -57,10 +57,10 @@ docs:
 | `depends-on`     | Labels of the sources whose resources this source's resources may depend on.                                                                                                                                                                                                                                                                     |
 | `skills`         | Entries with a `path` to a folder, or to one skill, and optional `include` and `exclude` patterns. Every folder below a declared folder that holds `SKILL.md` is a skill.                                                                                                                                                                        |
 | `commands`       | Entries with a `path` to a folder or one `.md` file, and optional patterns. Every `.md` file below a declared folder is a command.                                                                                                                                                                                                               |
-| `scripts`        | Entries with a `name`, a `path` to one `.ts` file and a `description`. See [Scripts](./scripts).                                                                                                                                                                                                                                                 |
-| `profiles`       | `{ name, path }` declarations of profiles. See [Profiles and bundles](./profiles).                                                                                                                                                                                                                                                               |
-| `bundle-support` | Support files and folders, a complete closure and non-secret runtime prerequisites per resource. See [Profiles and bundles](./profiles#bundle-support).                                                                                                                                                                                          |
-| `docs`           | Entries with a `name`, a `path` to a folder and optional `reader` settings. Names are unique within the source. See [Docs and the reader](./docs).                                                                                                                                                                                               |
+| `scripts`        | Entries with a `name`, a `path` to one `.ts` file and a `description`. See [tack script](./commands/script).                                                                                                                                                                                                                                     |
+| `profiles`       | `{ name, path }` declarations of profiles. See [Profile and bundle files](./profiles).                                                                                                                                                                                                                                                           |
+| `bundle-support` | Support files and folders, a complete closure and non-secret runtime prerequisites per resource. See [Profile and bundle files](./profiles#bundle-support).                                                                                                                                                                                      |
+| `docs`           | Entries with a `name`, a `path` to a folder and optional `reader` settings. Names are unique within the source. See [Docs resources and the reader](./docs).                                                                                                                                                                                     |
 
 Each resource key is an optional list, and an empty list such as `skills: []` is valid. An unknown
 top-level key makes the source unhealthy; a bad entry is quarantined alone and the rest of the
@@ -82,7 +82,7 @@ run history use the registration ID.
 Two optional keys tell agents what a source holds and how to read, use and edit it. They take effect
 at the next `tack sync`, which writes them into the `tack-sources` skill of every project that links
 the source, and into `tack-user-sources` when the source is linked for the user
-([The sources skill](./sync#the-sources-skill)). [Tell agents how to use a source](../guides/source-guidance)
+([The sources skill](./selection#the-sources-skill)). [Tell agents how to use a source](../guides/source-guidance)
 shows what an agent reads.
 
 ```yaml
@@ -295,7 +295,7 @@ for it.
 
 ## Next
 
-- [Sources and projects](./sources): register, check and remove a source.
+- [tack source](./commands/source): register, check and remove a source.
 - [Write a skill](../guides/write-a-skill): a skill from an empty file to a link.
 - The built-in `manage-tack-sources` skill holds a worked source with several declared folders, two
   docs resources, a script, dependencies and each kind of name clash.

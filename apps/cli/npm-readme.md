@@ -14,7 +14,7 @@ tack init
 It runs on macOS and Linux, on Node 22.23 or later. With Bun, install it with `bun add --global @tackup/cli` and run it with `bun --bun`.
 
 - [Get started](https://tackup.dev/docs/getting-started)
-- [Reference](https://tackup.dev/docs/reference/setup)
+- [Commands](https://tackup.dev/docs/reference/commands)
 - [Source code](https://github.com/nclsndr/tack)
 
 Scripts import the script API from this package: `import { defineScript } from "@tackup/cli"`. Tack provides it when it runs a script, so a source installs nothing.

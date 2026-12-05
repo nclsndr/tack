@@ -1,0 +1,165 @@
+---
+title: tack init, guide and upgrade
+description: The commands that set a machine up and keep it current - tack init step by step, the guides tack guide prints for agents, and the upgrade command tack upgrade names.
+---
+
+# tack init, guide and upgrade
+
+These commands set a machine up and keep it current. [Get started](../../getting-started) walks
+through a first run, and [State, built-ins and extensions](../setup) describes what they create.
+
+## tack init
+
+{/* Generated from the CLI grammar: run `bun run commands:reference` after changing tack init. */}
+
+Set up the state, the agents and their user links (the built-in skills), and report what was written. Without `--adapter`, a first setup enables each agent whose home folder exists, such as ~/.claude; later runs only report new ones and name tack adapter enable. Hand-made entries are left alone. Safe to repeat; the one step after an upgrade.
+
+```text
+tack init [flags]
+```
+
+**Mode** `(now)` saves at once.
+
+| Flag                 | Description                                                                                                                                                              |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `--adapter <choice>` | Enable this agent; repeatable. Init then looks for no other agent and disables none. One of `claude`, `cline`, `codex`, `copilot`, `cursor`, `gemini`, `opencode`, `pi`. |
+
+**Output** A text view for people. With `--json`, the [envelope](../automation#the-envelope) fills `plan` (`init-plan`) and `applied` (`init-application`). The payload is [stable](../automation#stable-payloads): its `kind` is in parentheses.
+
+**Exit codes** `0` success, `1` a partial result or a domain failure, `2` an invalid invocation or configuration, `3` a persistence or internal failure, `130` interrupted: see [Exit codes](../commands#exit-codes).
+
+**Examples**
+
+```sh
+tack init --adapter claude --adapter cursor
+tack init
+```
+
+{/* End of the generated part. */}
+
+`tack init` writes at once and has no `--apply`. Name the agents you use; plain `tack init` is the
+fallback that looks for them. It plans the whole setup, then applies it:
+
+1. **State.** It creates the state and its `.env` when they are absent and keeps them otherwise. A
+   state this release cannot read fails the command before anything is planned.
+2. **Agents.** `--adapter ID`, repeatable, names the agents to enable, and `tack init` then looks
+   for no other. Without it, `tack init` looks for each agent's home folder: `claude` from
+   `~/.claude`, `cline` from `~/.cline` or `~/Documents/Cline`, `codex` from `~/.codex` or
+   `~/.agents`, `copilot` from `~/.copilot`, `cursor` from `~/.cursor`, `gemini` from `~/.gemini`,
+   `opencode` from `~/.config/opencode`, `pi` from `~/.pi`. It enables the ones it finds only on a
+   first setup, while no adapter is enabled. Once one is, it enables none it finds, so a rerun
+   never undoes `tack adapter disable`. It lists them as `not enabled` with the info
+   `agent-found-not-enabled`, and `Next` names `tack adapter enable ID`, which previews their
+   links on every target. The output names each agent it enabled on its own line, with the links it
+   made for it, then the ones not enabled and the ones not found. It only adds adapters and never
+   disables one.
+3. **User links.** It applies the plan `tack sync --user` makes once those agents are enabled. On a
+   new machine that links the built-in skills; after an upgrade it points them at the new version.
+4. **Hand-made entries.** It lists the files, folders and links in those agents' user skill and
+   command folders that Tack has no record of, and leaves them untouched. One at a built-in skill's
+   path is that link's `foreign-destination` conflict; everything else still applies.
+
+It creates the state when absent, then, under one writer lock, enables the agents and applies the
+user sync. It prints what it created, enabled, linked and removed, with every link action. It never
+touches sources, projects or picks. On a machine that is set up it writes nothing and says so, so
+`tack init` is also the one step after an upgrade. With no agent home found and no `--adapter`, it
+sets up the state only and is partial with `agent-home-not-found`. Its `Next` names what to run; on
+a first run, `tack guide onboarding` comes first.
+
+`tack init` lists each extension a registered source needs, while it is off, under
+`extensionsNeeded` in its plan and its application, and its enable command under Next. Init never
+turns one on. [Agent support](../../agent-support) lists the folders each adapter links into.
+
+## tack guide
+
+{/* Generated from the CLI grammar: run `bun run commands:reference` after changing tack guide. */}
+
+Print a guide of the running Tack for an agent to follow, such as onboarding; without a topic, list them. Needs no state.
+
+```text
+tack guide [flags] [<topic>]
+```
+
+**Mode** `(read)` changes nothing.
+
+| Argument    | Description                                                                                                           |
+| ----------- | --------------------------------------------------------------------------------------------------------------------- |
+| `[<topic>]` | The guide to print: onboarding, onboarding-2, onboarding-3, agent-instructions, day-two, tack-yaml, tack-yaml-schema. |
+
+**Output** A text view for people. With `--json`, the [envelope](../automation#the-envelope) fills `result`. The payload has no stable schema.
+
+**Exit codes** `0` success, `1` a partial result or a domain failure, `2` an invalid invocation or configuration, `3` a persistence or internal failure, `130` interrupted: see [Exit codes](../commands#exit-codes).
+
+**Examples**
+
+```sh
+tack guide onboarding
+tack guide
+```
+
+{/* End of the generated part. */}
+
+`tack guide onboarding` prints the first part of the onboarding guide of the running version: how an
+agent sets up Tack on a machine with a person, or unattended, asking before each change. It is the
+same Markdown the built-in `use-tack` skill reads, printed byte for byte after a header that names
+the version, with the sections of the extensions that are on.
+
+`tack guide` lists every guide: `onboarding`, `onboarding-2` and `onboarding-3`,
+`agent-instructions` (the Tack section for a project's `AGENTS.md`), `day-two` (what to run for a
+new project, worktree, source or skill, or to turn an agent or a profile on or off), `tack-yaml` (the
+keys a `tack.yaml` takes) and `tack-yaml-schema` (its JSON Schema). Each guide prints in under 8,000
+characters, the length at which some agent tools start to cut a result, so a longer one comes in
+parts: each part ends with the command for the next, and its JSON `next` names it. It needs no state
+and writes nothing, so it works before `tack init`. An unknown topic fails with
+`guide-topic-unknown` and the list of guides.
+
+An extension that is on adds its own sections: with docs on, `day-two` and the onboarding parts say
+how to declare and attach docs, and `tack-yaml` and `tack-yaml-schema` list the `docs` key. Scripts
+does the same for the `scripts` key. While an extension is off they leave its sections and key out;
+`tack source check` still validates its entries.
+
+## tack upgrade
+
+{/* Generated from the CLI grammar: run `bun run commands:reference` after changing tack upgrade. */}
+
+Tack never upgrades itself: report how this Tack was installed and the command that upgrades it, such as npm install `--global` @tackup/cli@latest. Uses no network and changes nothing.
+
+```text
+tack upgrade [flags]
+```
+
+**Mode** `(read)` changes nothing.
+
+**Output** A text view for people. With `--json`, the [envelope](../automation#the-envelope) fills `result` (`upgrade-guide`). The payload is [stable](../automation#stable-payloads): its `kind` is in parentheses.
+
+**Exit codes** `0` success, `1` a partial result or a domain failure, `2` an invalid invocation or configuration, `3` a persistence or internal failure, `130` interrupted: see [Exit codes](../commands#exit-codes).
+
+**Examples**
+
+```sh
+tack upgrade
+```
+
+{/* End of the generated part. */}
+
+Tack never upgrades itself: the package manager that installed it does. `tack upgrade` reports,
+without network and without changing anything, the running version, how Tack was installed (`npm`,
+`bun` or `source`) and the command that upgrades it.
+
+| Installed with | Upgrade command                           |
+| -------------- | ----------------------------------------- |
+| npm            | `npm install --global @tackup/cli@latest` |
+| Bun            | `bun add --global @tackup/cli@latest`     |
+| A checkout     | none: pull it and run `bun install`       |
+
+While an extension with a payload package is on, the command upgrades that package with Tack, so
+both stay at one version: with docs on, `npm install --global @tackup/cli@latest @tackup/docs@latest`.
+
+After a package upgrade, run `tack init` to point the built-in skills at the new version. For a
+package install, `tack upgrade` names both commands under `Next`.
+
+## Next
+
+- [tack source](./source): register what Tack links.
+- [State, built-ins and extensions](../setup): where the state lives and the skills Tack ships.
+- [Check health](../../guides/check-health): what `tack doctor` reports.

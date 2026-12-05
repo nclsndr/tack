@@ -1,0 +1,463 @@
+---
+title: tack docs
+description: The tack docs command group - list a project's attached docs, attach and detach them, set the mount folder and writing default, find where to write, search with citations, serve the browser reader, wait for a review, and list the icons.
+---
+
+# tack docs
+
+A source declares folders of Markdown as docs. A project attaches them, every worktree gets a mount
+at `.tack/docs`, and `tack docs serve` and `tack docs search` read them. Docs is an
+[extension](../setup#extensions): run `tack extension enable docs` once per machine, and every
+`tack docs` command answers. [Docs resources and the reader](../docs) describes what a docs folder
+holds and what the reader shows, and [Link docs into a project](../../guides/link-docs) and
+[Add a document](../../guides/write-a-document) are the step-by-step versions.
+
+The commands that read a project take `--project NAME`, or else use the registered project that
+contains `--cwd` or the current directory. `tack docs icons` reads no project.
+
+```sh
+tack docs attach handbook --project demo
+tack docs attach product-docs:handbook --project demo   # only when another source also has "handbook"
+tack docs configure --project demo --default handbook
+tack sync --no-adapters --project demo
+tack sync --no-adapters --project demo --apply
+tack docs --project demo
+tack docs target --project demo
+```
+
+## tack docs
+
+{/* Generated from the CLI grammar: run `bun run commands:reference` after changing tack docs. */}
+
+Attach source-owned docs to a project, mount, search and serve them, and resolve writing targets; bare, list a project's attachments. The project is `--project`, or the registered project containing `--cwd` or the current directory.
+
+```text
+tack docs <subcommand> [flags]
+```
+
+**Mode** `(read)` changes nothing.
+
+| Flag               | Description                                                     |
+| ------------------ | --------------------------------------------------------------- |
+| `--project <name>` | Select a registered project by name; inside it, leave this out. |
+| `--cwd <string>`   | Resolve the target from this directory.                         |
+
+**Output** A text view for people. With `--json`, the [envelope](../automation#the-envelope) fills `result`. The payload has no stable schema.
+
+**Exit codes** `0` success, `1` a partial result or a domain failure, `2` an invalid invocation or configuration, `3` a persistence or internal failure, `130` interrupted: see [Exit codes](../commands#exit-codes).
+
+**Examples**
+
+```sh
+tack docs --project demo
+```
+
+{/* End of the generated part. */}
+
+`tack docs` reports the attachments, the searchable `documents` count, the `mounts` with their
+health, and whether the corpus is `complete`. It marks the docs members of an enabled profile. When
+a resource's reader settings fail validation, it ends on the edit to make instead of a Next block,
+as [tack docs search](#tack-docs-search) says.
+
+## tack docs attach
+
+{/* Generated from the CLI grammar: run `bun run commands:reference` after changing tack docs attach. */}
+
+Attach a source-owned docs resource to a project; sync mounts it.
+
+```text
+tack docs attach [flags] <reference>
+```
+
+**Mode** `(now)` saves at once.
+
+| Argument      | Description                           |
+| ------------- | ------------------------------------- |
+| `<reference>` | A docs resource: name or source:name. |
+
+| Flag               | Description                                                     |
+| ------------------ | --------------------------------------------------------------- |
+| `--project <name>` | Select a registered project by name; inside it, leave this out. |
+| `--cwd <string>`   | Resolve the target from this directory.                         |
+
+**Output** A text view for people. With `--json`, the [envelope](../automation#the-envelope) fills `applied`. The payload has no stable schema.
+
+**Exit codes** `0` success, `1` a partial result or a domain failure, `2` an invalid invocation or configuration, `3` a persistence or internal failure, `130` interrupted: see [Exit codes](../commands#exit-codes).
+
+**Examples**
+
+```sh
+tack docs attach handbook --project demo
+```
+
+{/* End of the generated part. */}
+
+After `tack source add --apply` and `tack project add --apply`, attach the resource by name. Write
+`source:name`, with the source's label or registration ID, only when several registered sources
+declare that name.
+
+Attach, detach and configure take effect at once and write no link. `tack sync --no-adapters`
+previews the mounts; `--apply` writes them. Every active worktree of the project gets its own
+relative symbolic link at `.tack/docs/SOURCE_ID/NAME`, and all of them point at the same registered
+source folder, as [Mounts](../docs#mounts) says.
+
+The docs members of a [profile enabled](./profile#tack-profile-enable) for the project are attached
+too while it is on. To make one the writing default, attach it first.
+
+## tack docs detach
+
+{/* Generated from the CLI grammar: run `bun run commands:reference` after changing tack docs detach. */}
+
+Detach a docs resource from a project and clear it as the writing default; sync unmounts it.
+
+```text
+tack docs detach [flags] <reference>
+```
+
+**Mode** `(now)` saves at once.
+
+| Argument      | Description                           |
+| ------------- | ------------------------------------- |
+| `<reference>` | A docs resource: name or source:name. |
+
+| Flag               | Description                                                     |
+| ------------------ | --------------------------------------------------------------- |
+| `--project <name>` | Select a registered project by name; inside it, leave this out. |
+| `--cwd <string>`   | Resolve the target from this directory.                         |
+
+**Output** A text view for people. With `--json`, the [envelope](../automation#the-envelope) fills `applied`. The payload has no stable schema.
+
+**Exit codes** `0` success, `1` a partial result or a domain failure, `2` an invalid invocation or configuration, `3` a persistence or internal failure, `130` interrupted: see [Exit codes](../commands#exit-codes).
+
+**Examples**
+
+```sh
+tack docs detach handbook --project demo
+```
+
+{/* End of the generated part. */}
+
+Detach with `tack docs detach handbook --project demo`, then sync with `--apply`. Detaching the
+writing default clears it, as `tack docs configure --clear-default` does. Cleanup removes only
+mounts Tack recorded and keeps the source content. Removing a project or the whole state includes
+its mounts. A docs member of an enabled profile is refused with `docs-attached-by-profile`: turn the
+profile off instead.
+
+## tack docs configure
+
+{/* Generated from the CLI grammar: run `bun run commands:reference` after changing tack docs configure. */}
+
+Set a project's docs mount directory or default writing resource.
+
+```text
+tack docs configure [flags]
+```
+
+**Mode** `(now)` saves at once.
+
+| Flag                     | Description                                                     |
+| ------------------------ | --------------------------------------------------------------- |
+| `--project <name>`       | Select a registered project by name; inside it, leave this out. |
+| `--cwd <string>`         | Resolve the target from this directory.                         |
+| `--destination <string>` | Set the relative docs mount directory.                          |
+| `--default <string>`     | Set the default writing resource name.                          |
+| `--clear-default`        | Clear the default writing resource.                             |
+
+**Output** A text view for people. With `--json`, the [envelope](../automation#the-envelope) fills `applied`. The payload has no stable schema.
+
+**Exit codes** `0` success, `1` a partial result or a domain failure, `2` an invalid invocation or configuration, `3` a persistence or internal failure, `130` interrupted: see [Exit codes](../commands#exit-codes).
+
+**Examples**
+
+```sh
+tack docs configure --project demo --destination knowledge
+tack docs configure --default handbook
+```
+
+{/* End of the generated part. */}
+
+`tack docs configure --project demo --default handbook` sets the default writing resource, and
+`--clear-default` clears it. `tack docs configure --project demo --destination knowledge` changes the
+relative base of the mounts; sync afterwards to move the links.
+
+## tack docs target
+
+{/* Generated from the CLI grammar: run `bun run commands:reference` after changing tack docs target. */}
+
+Resolve the verified writing target of the default, or a named, attached docs resource.
+
+```text
+tack docs target [flags]
+```
+
+**Mode** `(read)` changes nothing.
+
+| Flag               | Description                                                     |
+| ------------------ | --------------------------------------------------------------- |
+| `--project <name>` | Select a registered project by name; inside it, leave this out. |
+| `--cwd <string>`   | Resolve the target from this directory.                         |
+| `--name <string>`  | Select an attached docs resource by name.                       |
+
+**Output** A text view for people. With `--json`, the [envelope](../automation#the-envelope) fills `result`. The payload has no stable schema.
+
+**Exit codes** `0` success, `1` a partial result or a domain failure, `2` an invalid invocation or configuration, `3` a persistence or internal failure, `130` interrupted: see [Exit codes](../commands#exit-codes).
+
+**Examples**
+
+```sh
+tack docs target --project demo
+tack docs target --name handbook
+```
+
+{/* End of the generated part. */}
+
+The default writing resource belongs to the project. `tack docs target` returns its physical source
+folder and its verified mount. Choose another attached resource with `--name REFERENCE`, using
+`source:name` when the name is ambiguous. The command refuses an absent, redirected or unmanaged
+mount. Agents and editors create and edit documents through that mount. Tack does not create
+documents, change their lifecycle or manage their Git history.
+
+## tack docs search
+
+{/* Generated from the CLI grammar: run `bun run commands:reference` after changing tack docs search. */}
+
+Search the project's attached documents, citing each source file; needs no server or mount.
+
+```text
+tack docs search [flags] <query>
+```
+
+**Mode** `(read)` changes nothing.
+
+| Argument  | Description                                                                |
+| --------- | -------------------------------------------------------------------------- |
+| `<query>` | Search terms, matched case-insensitively together; at most 512 characters. |
+
+| Flag                | Description                                                     |
+| ------------------- | --------------------------------------------------------------- |
+| `--project <name>`  | Select a registered project by name; inside it, leave this out. |
+| `--cwd <string>`    | Resolve the target from this directory.                         |
+| `--type <string>`   | Match documents whose type metadata equals this value.          |
+| `--status <string>` | Match documents whose status metadata equals this value.        |
+| `--tag <string>`    | Match documents whose tag metadata equals this value.           |
+| `--limit <integer>` | Return at most this many hits; defaults to 10, at most 50.      |
+
+**Output** A text view for people. With `--json`, the [envelope](../automation#the-envelope) fills `result`. The payload has no stable schema.
+
+**Exit codes** `0` success, `1` a partial result or a domain failure, `2` an invalid invocation or configuration, `3` a persistence or internal failure, `130` interrupted: see [Exit codes](../commands#exit-codes).
+
+**Examples**
+
+```sh
+tack docs search ownership --project demo --limit 5
+tack docs search selection --type spec --tag skills
+```
+
+{/* End of the generated part. */}
+
+```sh
+tack docs search "source ownership" --project demo --limit 5
+tack docs search "selection" --cwd /path/to/worktree --type spec --status active --tag skills
+```
+
+Search reads the same resources with the same rules as the browser, without starting a server. It
+refuses the reader-only `--port` and `--no-open`. Query words match case-insensitively, all of them,
+across saved content and paths. Metadata filters are exact. The default limit is 10, from 1 to 50.
+The query needs text and holds at most 512 characters. Results rank by matches in the title, then
+headings, then body.
+
+The result has `kind: "reader-search"` with `project`, `complete`, `issues`, `query`, `limit`,
+`total`, `truncated` and `hits`. A project with no attached docs is an incomplete setup: `complete`
+is `false` and a `setup` object names the `no-docs-attached` gap and the command that closes it:
+`tack docs attach`, or the `tack profile check` of an enabled profile that does not fully resolve.
+Each hit names its source registration, source path, docs name, file, path inside the resource,
+title, route and metadata. Matching blocks carry the saved-file version, the source line range,
+contributors and an excerpt. A hit has at most three blocks and each excerpt at most 400 characters;
+full files are not returned, so read the cited files before editing.
+
+Failures stay isolated. A broken document yields its own `document-load` issue with its `path` and
+cause, while every healthy sibling stays searchable. Invalid reader settings yield one
+`resource-load` issue and make only that resource unavailable; when the settings themselves fail
+validation, its `invalidSettings` names the `file` to edit and the `keys` as written there, such as
+`reader.navigation.archive`. `tack docs` then ends on that edit instead of a Next block. Either way
+`complete` is `false`. Search reads plain Markdown and never compiles custom modules, so a broken
+component hides no hit; `tack docs serve` still reports it. A complete search with no match succeeds
+with exit code `0`. An invalid invocation or a missing registration exits `2`; a partial result exits
+`1`. Neither the reader nor search reads folders that are not registered.
+
+## tack docs serve
+
+{/* Generated from the CLI grammar: run `bun run commands:reference` after changing tack docs serve. */}
+
+Serve the project's attached documents in the foreground until interrupted, and report the reader URL; with `--page`, also that page's own URL, the link to give for one page. A `--page` that names no page, or several, fails before the reader starts. A browser opens only in an interactive terminal, unless `--no-open`.
+
+```text
+tack docs serve [flags]
+```
+
+**Mode** `(read)` changes nothing.
+
+| Flag               | Description                                                                                                          |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| `--project <name>` | Select a registered project by name; inside it, leave this out.                                                      |
+| `--cwd <string>`   | Resolve the target from this directory.                                                                              |
+| `--no-open`        | Do not open the local reader in a browser.                                                                           |
+| `--port <integer>` | Serve the reader on this port; 0 selects an available port.                                                          |
+| `--page <string>`  | Report and open this page's own URL; pass its path in its source, docs folder included, such as knowledge/oncall.md. |
+
+**Output** A text view for people. With `--json`, the [envelope](../automation#the-envelope) fills `result`. The payload has no stable schema.
+
+**Exit codes** `0` success, `1` a partial result or a domain failure, `2` an invalid invocation or configuration, `3` a persistence or internal failure, `130` interrupted: see [Exit codes](../commands#exit-codes).
+
+**Examples**
+
+```sh
+tack docs serve --project demo
+tack docs serve --no-open --port 0
+tack docs serve --page knowledge/oncall.md --no-open --port 0
+```
+
+{/* End of the generated part. */}
+
+```sh
+tack docs serve --project demo
+tack docs serve --cwd /path/to/registered/worktree --no-open --port 0
+tack docs serve --project demo --page knowledge/oncall.md --no-open --port 0
+```
+
+The reader needs initialized state, a registered project and registered sources for its
+attachments. `--cwd` defaults to the current directory; `--project` names a registered project. The
+reader shows every attached resource of the project in one view, with a separate root per source and
+one shared search, as [The reader](../docs#the-reader) describes.
+
+The command stays in the foreground until Ctrl+C. A browser opens by default only at an interactive
+terminal: stdin and stdout are terminals, `TERM` is set and not `dumb`, `CI` is unset, and no coding
+agent is detected. `--no-open` keeps it closed everywhere. `--port` picks the port, and `0` asks for
+a free one. A successful start prints one envelope with
+`result: { kind: "reader-session", url, project: { name, root } }`.
+
+`--page` names one page, as `docs review wait --page` does: its path in its source with the docs
+folder included, such as `knowledge/oncall.md`, or its file. The end of its path also works when it
+names one page, but a full path never names two. The result then adds `page`, that page's own URL,
+which the human output prints as **Page** under the URL, and an opened browser shows that page
+instead of the index. Give that URL to link one page; a URL built by hand that names no page opens
+the index without an error. A `--page` that names no page, or several, fails with
+`docs-review-page` before the reader starts. A page that does not load yet still has its URL; it
+shows once its source is fixed.
+
+Ctrl+C, `SIGTERM` or a closed terminal stops the reader without another envelope and exits with code
+`130`. An unexpected stop reports on standard error and exits with code `1`.
+
+The reader saves each review it is sent as one review batch, a JSON file under
+`extensions/docs/reviews/<project>/pending/` in the state directory, private to this machine, and the
+command writes one line on standard error that names the batch, the page and the command that
+receives it. [tack docs review wait](#tack-docs-review-wait) says how an agent gets it. Nothing is
+written into the docs source.
+
+## tack docs review wait
+
+{/* Generated from the CLI grammar: run `bun run commands:reference` after changing tack docs review wait. */}
+
+Wait until a person sends a review of a page from the docs reader, print it and mark it received, so the next run returns the next one; a review sent while nothing waited returns at once. When `--timeout` passes first, it succeeds with the status timed-out and keeps later reviews for the next run.
+
+```text
+tack docs review wait [flags]
+```
+
+**Mode** `(now)` saves at once.
+
+| Flag                  | Description                                                                                    |
+| --------------------- | ---------------------------------------------------------------------------------------------- |
+| `--project <name>`    | Select a registered project by name; inside it, leave this out.                                |
+| `--cwd <string>`      | Resolve the target from this directory.                                                        |
+| `--page <string>`     | Wait only for reviews of this page: its file, or the end of its path when that names one page. |
+| `--timeout <integer>` | Stop waiting after this many seconds; without it, wait until a review arrives.                 |
+
+**Output** A text view for people. With `--json`, the [envelope](../automation#the-envelope) fills `applied` (`docs-review-delivery`). The payload is [stable](../automation#stable-payloads): its `kind` is in parentheses.
+
+**Exit codes** `0` success, `1` a partial result or a domain failure, `2` an invalid invocation or configuration, `3` a persistence or internal failure, `130` interrupted: see [Exit codes](../commands#exit-codes).
+
+**Examples**
+
+```sh
+tack docs review wait --project demo --page docs/plan.mdx
+tack docs review wait --project demo --timeout 540
+```
+
+{/* End of the generated part. */}
+
+```sh
+tack docs review wait --project demo --page docs/plan.mdx
+tack docs review wait --project demo --page docs/plan.mdx --timeout 540
+```
+
+The command waits until a person sends a review from the reader, as
+[Review a page](../docs#review-a-page) describes, prints it and marks it received. A review sent
+while nothing waited is returned at once, oldest first. When two commands wait, one of them receives
+it. A review is marked received only once its output is written: one whose command is interrupted,
+or whose output fails, stays pending, and one whose command is killed is pending again for the next
+wait.
+
+- `--page` waits for one page of the project's docs: its file, also through a mount and relative to
+  `--cwd`, or the end of its path. A name for no page, such as a folder or a file outside the docs,
+  or for several pages, is refused with `docs-review-page`. Without it, a review of any page of the
+  project counts.
+- `--timeout` stops after that many seconds, 1 to 86400. The command then succeeds with the status
+  `timed-out`; a review sent later is kept, so run it again. Without it, the command waits until a
+  review arrives.
+
+The text view lists each comment as a file and lines, the words it is on and what the person wrote,
+then every question with its number, its options by letter, the picked ones marked `[x]` and the
+recommended one noted, and the note. `--json` is [stable](../automation#stable-payloads): `applied`
+is a `docs-review-delivery` with `status` `received` and the `batch`, or `timed-out` without one.
+`project` and, when given, `cwd`, `page` and `timeout` repeat what the wait was for.
+[Review batches](../docs#review-batches) lists what a batch holds.
+
+A received batch moves to `extensions/docs/reviews/<project>/received/` in the state directory; one
+received over 30 days ago is removed when the next review of the project is saved. A
+`docs-review-unreadable` warning names a pending file this Tack cannot read, such as one a newer
+Tack wrote, and the wait goes past it. `docs-review-folder` means the folder cannot be used.
+
+## tack docs icons
+
+{/* Generated from the CLI grammar: run `bun run commands:reference` after changing tack docs icons. */}
+
+List the Lucide icons a document may draw with \<Icon name\>, by category, with their Lucide version; pick a name here rather than recall one.
+
+```text
+tack docs icons [flags] [<word>]
+```
+
+**Mode** `(read)` changes nothing.
+
+| Argument   | Description                                                                                |
+| ---------- | ------------------------------------------------------------------------------------------ |
+| `[<word>]` | A word to find in icon names, categories and old Lucide names; omit it to list every icon. |
+
+**Output** A text view for people. With `--json`, the [envelope](../automation#the-envelope) fills `result`. The payload has no stable schema.
+
+**Exit codes** `0` success, `1` a partial result or a domain failure, `2` an invalid invocation or configuration, `3` a persistence or internal failure, `130` interrupted: see [Exit codes](../commands#exit-codes).
+
+**Examples**
+
+```sh
+tack docs icons database
+tack docs icons
+```
+
+{/* End of the generated part. */}
+
+```sh
+tack docs icons database
+tack docs icons
+```
+
+`tack docs icons` reads no project and takes no `--project` or `--cwd`. It lists the set by category
+with the Lucide version it comes from; a word keeps the icons whose name or old Lucide name contains
+it, or whose category has it as a word. A word that matches nothing is a `docs-icons-none` warning.
+[Icons](../docs#icons) says how a document draws one.
+
+## Next
+
+- [Docs resources and the reader](../docs): declare docs, reader settings, components and checks.
+- [tack sync](./sync#tack-sync): make the mounts.

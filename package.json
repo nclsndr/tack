@@ -24,6 +24,7 @@
     "figures:reference": "bun scripts/generate/figure-reference.command.ts",
     "script-api:types": "bun scripts/generate/script-api.command.ts",
     "icons:catalog": "bun scripts/generate/icon-catalog.command.ts",
+    "commands:reference": "bun scripts/generate/command-reference.command.ts",
     "reader:example": "bun packages/docs/examples/serve.ts",
     "website:dev": "bun run --filter @tackup/website dev",
     "website:build": "bun run --filter @tackup/website build",

@@ -1,97 +1,13 @@
 ---
-title: Setup, state and upgrades
-description: What tack init does step by step, how adapters and extensions are turned on and off, where Tack keeps its state and how to clean it up or reset it, the guides it prints for agents, the built-in skills it always links, and how to upgrade it.
+title: State, built-ins and extensions
+description: Where Tack keeps its state and in which format, the built-in skills it always links and where their copies live, and what the docs and scripts extensions need and change while they are on or off.
 ---
 
-# Setup, state and upgrades
+# State, built-ins and extensions
 
-This page covers the machine itself: setting Tack up, the agents and extensions it turns on, where
-it keeps its state, the skills it ships and how to upgrade it. [Get started](../getting-started)
-walks through the same steps for a first run.
-
-| Command                          | Mode     | What it does                                                        |
-| -------------------------------- | -------- | ------------------------------------------------------------------- |
-| `tack init`                      | `(now)`  | Sets up the state, the agents and the built-in skills.              |
-| `tack adapter`                   | `(read)` | Lists the enabled adapters.                                         |
-| `tack adapter enable ADAPTER...` | `(plan)` | Enables agents in addition to the enabled ones, and links them.     |
-| `tack adapter disable ADAPTER`   | `(plan)` | Removes an agent's links, then disables it.                         |
-| `tack state init`                | `(now)`  | Creates the state, and nothing else.                                |
-| `tack state clean`               | `(plan)` | Removes the managed links of one target, or retries owed removals.  |
-| `tack state reset`               | `(plan)` | Removes every managed link, then all state.                         |
-| `tack guide`                     | `(read)` | Prints a guide for agents; bare, lists them.                        |
-| `tack extension`                 | `(read)` | Lists the extensions, which are on, and what each needs and brings. |
-| `tack extension enable ID...`    | `(now)`  | Switches extensions on for this machine and links their skills.     |
-| `tack extension disable ID...`   | `(now)`  | Unlinks their skills, then switches them off; their data stays.     |
-| `tack upgrade`                   | `(read)` | Names the command that upgrades this Tack.                          |
-
-## Set up a machine
-
-`tack init` writes at once and has no `--apply`. Name the agents you use; plain `tack init` is the
-fallback that looks for them:
-
-```sh
-tack init --adapter claude --adapter codex
-tack init
-```
-
-It plans the whole setup, then applies it:
-
-1. **State.** It creates the state and its `.env` when they are absent and keeps them otherwise. A
-   state this release cannot read fails the command before anything is planned.
-2. **Agents.** `--adapter ID`, repeatable, names the agents to enable, and `tack init` then looks
-   for no other. Without it, `tack init` looks for each agent's home folder: `claude` from
-   `~/.claude`, `cline` from `~/.cline` or `~/Documents/Cline`, `codex` from `~/.codex` or
-   `~/.agents`, `copilot` from `~/.copilot`, `cursor` from `~/.cursor`, `gemini` from `~/.gemini`,
-   `opencode` from `~/.config/opencode`, `pi` from `~/.pi`. It enables the ones it finds only on a
-   first setup, while no adapter is enabled. Once one is, it enables none it finds, so a rerun
-   never undoes `tack adapter disable`. It lists them as `not enabled` with the info
-   `agent-found-not-enabled`, and `Next` names `tack adapter enable ID`, which previews their
-   links on every target. The output names each agent it enabled on its own line, with the links it
-   made for it, then the ones not enabled and the ones not found. It only adds adapters and never
-   disables one.
-3. **User links.** It applies the plan `tack sync --user` makes once those agents are enabled. On a
-   new machine that links the built-in skills; after an upgrade it points them at the new version.
-4. **Hand-made entries.** It lists the files, folders and links in those agents' user skill and
-   command folders that Tack has no record of, and leaves them untouched. One at a built-in skill's
-   path is that link's `foreign-destination` conflict; everything else still applies.
-
-It creates the state when absent, then, under one writer lock, enables the agents and applies the
-user sync. It prints what it created, enabled, linked and removed, with every link action. It never
-touches sources, projects or picks. On a machine that is set up it writes nothing and says so, so
-`tack init` is also the one step after an upgrade. With no agent home found and no `--adapter`, it
-sets up the state only and is partial with `agent-home-not-found`. Its `Next` names what to run; on
-a first run, `tack guide onboarding` comes first.
-
-[Agent support](../agent-support) lists the folders each adapter links into.
-
-## Adapters
-
-An adapter links into one coding agent's folders: `claude`, `cline`, `codex`, `copilot`, `cursor`,
-`gemini`, `opencode` and `pi`. Turn adapters on and off independently. Each half does its whole job,
-so both preview: `tack adapter enable` plans the setting and the links of the named adapters on
-every target, and `tack adapter disable` plans the removal of the adapter's links.
-`tack adapter enable` never removes an adapter:
-
-```sh
-tack adapter enable claude codex cursor           # preview the setting and the links
-tack adapter enable claude codex cursor --apply
-tack adapter
-tack adapter disable cursor                       # preview cleanup and disablement
-tack adapter disable cursor --apply
-```
-
-`tack adapter` lists the enabled adapters, not every known one. An adapter is machine-wide, so both
-previews cover every project and the user target. The enable preview counts the links per adapter
-and target, as `tack sync --all` does; a hand-made entry in the way stays a `foreign-destination`
-conflict, the rest links, and the setting is recorded. Like every cleanup view (`tack state clean`, `tack state
-reset`, `tack source remove`, `tack project remove`, `tack project refresh`), the disable preview
-counts the actions per adapter and target, such as `cursor → user · 5 to remove` and
-`cursor → app (3 roots) · 36 to remove`, then lists the first 10 actions; `--details` lists them
-all. After a settled `--apply`, its `Next` is `tack status --all`.
-
-`tack sync --adapter claude --user --apply` limits one sync to an enabled adapter; sync refuses an
-adapter that is not enabled and names `tack adapter enable`.
-[Add or turn off an agent](../guides/agents) is the step-by-step version.
+This page covers the machine itself: where Tack keeps its state, the skills it ships and the
+extensions it can switch on. [tack init](./commands/init#tack-init) sets all of it up, and
+[Get started](../getting-started) walks through a first run.
 
 ## Where the state lives
 
@@ -100,71 +16,29 @@ before the command, to use another location. The flag takes precedence over `TAC
 state directory must be on a local machine: writer lock recovery uses process IDs and does not
 support a home directory shared across machines.
 
-`tack state init` creates the state directory, a `state.json` file and an operator-owned `.env`
-file, and nothing else; `tack init` runs it first. It never overwrites existing state or `.env`
-files.
+[tack state init](./commands/state#tack-state-init) creates the state directory, a `state.json`
+file and an operator-owned `.env` file, and nothing else; `tack init` runs it first.
 
 On a machine without state, the first command that registers something, such as `tack source add`
 or `tack project add`, initializes the default state itself and enables the agents it finds in the
-home, as a first `tack init` does. Its `state-initialized` note names them. `tack source add` links only the
-source's own resources and `tack project add` only the project's, so run `tack init` to link the
-built-in skills. A `tack source add` or `tack project add` preview writes nothing and says what its
-`--apply` initializes. `tack adapter enable --apply` enables only the adapters it names. With
+home, as a first `tack init` does. Its `state-initialized` note names them. `tack source add` links
+only the source's own resources and `tack project add` only the project's, so run `tack init` to link
+the built-in skills. A `tack source add` or `tack project add` preview writes nothing and says what
+its `--apply` initializes. `tack adapter enable --apply` enables only the adapters it names. With
 `--state-dir` or `TACK_STATE_DIR`, absent state is refused with `state-not-initialized`, so a
 mistyped directory is never created.
 
+## State format
+
 State is written as format 1, under the key `format` as the file's first field. This release reads
 and writes format 1 only. A format above 1 fails with `state-format-unsupported`; anything else
-fails with `state-corrupt`. When the only fault is fields this release does not know, the message says a newer
-Tack most likely wrote the file and asks you to upgrade. Every pick names its source registration: there is no pick without a
-source. `tack source relocate` changes the registration at once, while existing links keep their
-recorded source until the next sync replaces them. If a release rejects valid state because it cannot read its format or
-does not support a recorded adapter, use a compatible release. Do not reset valid state or remove
-ownership evidence to make an older release accept it.
-
-## Clean up and reset
-
-`tack state clean` removes the links Tack manages from a selected target, chosen as
-[Targets](./commands#targets) says. `tack state clean --pending` retries pending removals, agent
-links and docs mounts alike. Both need `--apply` to change files.
-
-```sh
-tack state clean --project tack
-tack state clean --project tack --apply
-tack state clean --pending --user --apply
-```
-
-`tack state reset` plans the removal of every managed link and state record. With `--apply` it runs
-that cleanup and deletes the state only after the cleanup settles, with the files the extensions
-keep in the state directory's `extensions` folder, such as the script run history, whether they are
-on or off.
-[Remove a source, a project or Tack](../guides/remove) walks through each removal.
-
-## Versions
-
-`tack --version` prints the running version. It takes no command and combines only with `--json`
-and `--state-dir`; it works before `tack init` and reads no state. [Automation](./automation#version)
-describes its JSON payload and the version format.
-
-## Guides for agents
-
-`tack guide onboarding` prints the first part of the onboarding guide of the running version: how an agent sets up
-Tack on a machine with a person, or unattended, asking before each change. It is the same Markdown
-the built-in `use-tack` skill reads, printed byte for byte after a header that names the version,
-with the sections of the extensions that are on.
-`tack guide` lists every guide: `onboarding`, `onboarding-2` and `onboarding-3`,
-`agent-instructions` (the Tack section for a project's `AGENTS.md`), `day-two` (what to run for a
-new project, worktree, source or skill, or to turn an agent or a profile on or off), `tack-yaml` (the
-keys a `tack.yaml` takes) and
-`tack-yaml-schema` (its JSON Schema). Each guide prints in under 8,000 characters, the length at
-which some agent tools start to cut a result, so a longer one comes in parts: each part ends with
-the command for the next, and its JSON `next` names it. It needs no state and writes nothing, so it works before
-`tack init`. An unknown topic fails with `guide-topic-unknown` and the list of guides.
-
-An extension that is on adds its own sections: with docs on, `day-two` and the onboarding parts say
-how to declare and attach docs, and `tack-yaml` and `tack-yaml-schema` list the `docs` key. Scripts
-does the same for the `scripts` key. While an extension is off they leave its sections and key out;
-`tack source check` still validates its entries.
+fails with `state-corrupt`. When the only fault is fields this release does not know, the message
+says a newer Tack most likely wrote the file and asks you to upgrade. Every pick names its source
+registration: there is no pick without a source. `tack source relocate` changes the registration at
+once, while existing links keep their recorded source until the next sync replaces them. If a
+release rejects valid state because it cannot read its format or does not support a recorded
+adapter, use a compatible release. Do not reset valid state or remove ownership evidence to make an
+older release accept it.
 
 ## Built-in skills
 
@@ -185,19 +59,6 @@ on: `tack-docs` for docs and `tack-scripts` for scripts.
 | `use-tack-docs`        | docs      | Attaching, searching, reading and writing a project's docs. |
 | `write-reader-figures` | docs      | Writing figures in docs.                                    |
 | `author-tack-scripts`  | scripts   | Writing, declaring, running and inspecting scripts.         |
-
-`tack extension enable ID...` switches each extension on, then links its skills in the user folder of
-every enabled agent and lists the new links under `linked`. `tack extension disable ID...` removes
-their links, then switches the extension off; it lists the removed links under `unlinked` and the
-mounts it keeps under `kept`. Several IDs switch together or not at all. Neither
-applies anything else a sync would change. A link either
-cannot make or remove is listed under `failures` with a warning, and the run is partial (exit 1):
-`extension-skill-not-linked` after enabling, with the extension on, and
-`extension-skill-not-unlinked` before disabling, which leaves it on. Run the command again to retry.
-
-A switch also rewrites the sources skills it would otherwise leave stale, of each project and, when
-switching off, of the user, unless another pending change outdated them already. When a project
-still needs a sync, such as to make its mounts, `projects` names it and `next` the sync.
 
 `tack catalog` and `tack source` report this source without a registration. Its resources have
 `origin: "builtin"`; resources from sources a profile bundle provides have `origin: "bundle"`, and
@@ -243,20 +104,8 @@ registration cannot adopt the built-in source, and relocation cannot move it.
 ## Extensions
 
 An extension adds one tool to Tack on a machine: `docs` attaches, mounts, searches and serves
-documentation, and `scripts` runs the scripts sources declare. Each machine switches them on and
-off; `tack extension` lists both: which are on, the package each needs, the registered sources that
-need it, and the commands and skills it brings.
-
-```sh
-tack extension                  # list the extensions
-tack extension enable docs      # switch docs on for this machine and link its skills
-tack extension disable docs     # unlink its skills, then switch it off; its mounts and data stay
-tack extension enable scripts   # switch scripts on and link its skill
-```
-
-A [fixed profile](./profiles) of the user never holds an extension's skills, so the
-switch links and unlinks them whatever the profile holds. A link the profile made is left, and
-reported with `extension-skill-not-linked`.
+documentation, and `scripts` runs the scripts sources declare. [tack extension](./commands/extension)
+lists them and switches them on and off.
 
 The docs reader is the package `@tackup/docs`, which installs apart from Tack, at Tack's own
 version, with the package manager that installed Tack. Until it is there, `tack extension enable
@@ -283,40 +132,22 @@ application, and its enable command under Next. Init never turns one on.
 While an extension is off, `tack --help` and completion leave its commands out. Typing one, or a
 flag it adds to another command such as `tack sync --no-docs`, fails with `extension-disabled`
 (exit 2), and `next` names `tack extension enable ID`. While scripts is off, `tack script` and
-`tack script types` are left out, and so is the `(run)` mode from the legend of `tack --help`. Tack reads
-which extensions are on from the state before it parses the command, so before `tack init` none
-is.
+`tack script types` are left out, and so is the `(run)` mode from the legend of `tack --help`. Tack
+reads which extensions are on from the state before it parses the command, so before `tack init`
+none is.
 
 An off extension keeps what it made. While docs is off, `tack sync` and `tack project refresh`
 neither create nor remove its mounts, which stay where they are, and the attachments stay in state.
 `tack status` counts those mounts and lists each under `--details` and in `keptMounts`, as `linked`,
 `absent` or `changed`; `tack doctor`'s `links` check fails for one that is absent or changed.
 `tack status` leaves out a project's `docsDestination`, the sources skill leaves out the mounted
-folders, and `tack doctor` has no `docs` check; while scripts is off it has no `scripts` check. `tack explore` lists no docs resource, and
-`tack source check` runs no rule on a page, as [Docs](./docs#check-docs) says. `tack profile apply` keeps a
-profile's docs in its inventory and mounts none. Once docs is on again, the next sync plans the
-mounts as before, profiles' included, without applying them again.
-
-## Upgrade Tack
-
-Tack never upgrades itself: the package manager that installed it does. `tack upgrade` reports,
-without network and without changing anything, the
-running version, how Tack was installed (`npm`, `bun` or `source`) and the command that upgrades it.
-
-| Installed with | Upgrade command                           |
-| -------------- | ----------------------------------------- |
-| npm            | `npm install --global @tackup/cli@latest` |
-| Bun            | `bun add --global @tackup/cli@latest`     |
-| A checkout     | none: pull it and run `bun install`       |
-
-While an extension with a payload package is on, the command upgrades that package with Tack, so
-both stay at one version: with docs on, `npm install --global @tackup/cli@latest @tackup/docs@latest`.
-
-After a package upgrade, run `tack init` to point the built-in skills at the new version. For a
-package install, `tack upgrade` names both commands under `Next`.
+folders, and `tack doctor` has no `docs` check; while scripts is off it has no `scripts` check.
+`tack explore` lists no docs resource, and `tack source check` runs no rule on a page, as
+[Check docs](./docs#check-docs) says. `tack profile apply` keeps a profile's docs in its inventory
+and mounts none. Once docs is on again, the next sync plans the mounts as before, profiles'
+included, without applying them again.
 
 ## Next
 
-- [Sources and projects](./sources): register what Tack links and where.
-- [Commands](./commands): every command, with its mode.
-- [Check health](../guides/check-health): what `tack doctor` reports.
+- [Commands](./commands): every command, by group.
+- [Automation](./automation#version): the version format and its JSON payload.

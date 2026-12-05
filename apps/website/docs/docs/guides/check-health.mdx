@@ -4,6 +4,7 @@ description: Find what needs attention with tack doctor, see one project's links
 ---
 
 import { Terminal } from "../../../components/terminal.tsx";
+import { GuideVideo } from "../../../components/guide-video.tsx";
 
 export const doctorOutput = [
   "tack doctor · 0.1.0+dev · 1 failed · 10 ok · ✗ domain",
@@ -64,6 +65,8 @@ export const statusOutput = [
 # Check health
 
 Three commands tell you what state your setup is in. None of them changes anything.
+
+<GuideVideo name="check-health" title="Check health" />
 
 | Command                           | Reads                                                                            | Use it when                                  |
 | --------------------------------- | -------------------------------------------------------------------------------- | -------------------------------------------- |
@@ -145,5 +148,5 @@ installed.
 ## Next
 
 - [Remove a source, a project or Tack](./remove).
-- [Sync, status and doctor](../reference/sync) for every check and link state.
+- [tack sync, status and doctor](../reference/commands/sync) for every check and link state.
 - The [features reference](../features) for everything Tack does.

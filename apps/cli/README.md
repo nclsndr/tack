@@ -2,8 +2,8 @@
 
 The `tack` executable. It publishes to npm as `@tackup/cli`; its `bin` is `dist/main.js`. The
 documentation for using Tack is on [tackup.dev](https://tackup.dev/docs/): start with
-[Get started](https://tackup.dev/docs/getting-started), then the reference pages, such as
-[setup](https://tackup.dev/docs/reference/setup), the
+[Get started](https://tackup.dev/docs/getting-started), then the
+[commands](https://tackup.dev/docs/reference/commands) and the reference pages, such as the
 [source format](https://tackup.dev/docs/reference/tack-yaml) and the
 [automation contract](https://tackup.dev/docs/reference/automation).
 

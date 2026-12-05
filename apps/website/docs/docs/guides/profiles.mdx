@@ -4,6 +4,7 @@ description: Turn a team's profile on and off beside your own picks, save the se
 ---
 
 import { Terminal } from "../../../components/terminal.tsx";
+import { GuideVideo } from "../../../components/guide-video.tsx";
 
 export const saveOutput = [
   "tack profile save · ✓ success",
@@ -281,6 +282,8 @@ Picks drift: each teammate includes and excludes what suits them. A profile is a
 that lists the exact skills, commands and docs a project gets. You review it like any other change,
 and whoever applies it gets that set and nothing else, until they apply another one.
 
+<GuideVideo name="profiles" title="Share a fixed set with a profile" />
+
 To use a set day to day and still make your own picks,
 [turn the profile on](#turn-a-profile-on-and-off) instead.
 
@@ -455,5 +458,6 @@ profile skips them.
 
 ## Next
 
-- [Profiles and bundles](../reference/profiles) has every rule, and the built-in
+- [tack profile](../reference/commands/profile) and [tack bundle](../reference/commands/bundle)
+  have every rule, and the built-in
   `author-tack-profiles` skill holds the full profile and bundle format.

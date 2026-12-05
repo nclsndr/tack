@@ -1,41 +1,25 @@
 ---
-title: Profiles and bundles
-description: The profile file format, how a profile is turned on as a layer, applied as a fixed set and saved, what a bundle holds and needs, and the limits and checks a bundle goes through.
+title: Profile and bundle files
+description: The profile file format and how a source declares it, and what a content bundle holds and needs - its bundle support entries, its format, limits and integrity checks, and the content Tack keeps after applying it.
 ---
 
-# Profiles and bundles
+# Profile and bundle files
 
-A profile is a file in a source that lists resources. Enabled for a project or the user, it is a
-layer: its members join the selection, your picks still win, and disabling it returns to your own
-selection. Applied to a project, it fixes that project's set: picks cannot change it. A bundle packs
-a profile's files into one archive for a machine without the sources.
-[Turn a profile on and off](../guides/profiles#turn-a-profile-on-and-off) and
-[Share a fixed set with a profile](../guides/profiles) are the step-by-step versions, and the built-in `author-tack-profiles` skill holds worked examples.
-
-| Command                                    | Mode     | What it does                                                            |
-| ------------------------------------------ | -------- | ----------------------------------------------------------------------- |
-| `tack profile`                             | `(read)` | Lists the declared profiles and where each is on or applied.            |
-| `tack profile check TARGET...`             | `(read)` | Checks one profile, or every profile of a source.                       |
-| `tack profile enable SOURCE:PROFILE`       | `(now)`  | Turns a profile on as a layer of one project or of the user.            |
-| `tack profile disable SOURCE:PROFILE`      | `(now)`  | Turns it off again.                                                     |
-| `tack profile save SOURCE NAME`            | `(plan)` | Copies daily membership into a profile file.                            |
-| `tack profile apply SOURCE:PROFILE`        | `(plan)` | Fixes one complete target to exactly the profile's members.             |
-| `tack bundle export SOURCE:PROFILE OUTPUT` | `(plan)` | Writes a profile's files to a `.tar.gz` content bundle.                 |
-| `tack bundle inspect FILE`                 | `(read)` | Reads a bundle's manifest, files, inventory and setup, offline.         |
-| `tack bundle check FILE`                   | `(read)` | Checks a bundle and every file of its payload, offline.                 |
-| `tack bundle apply FILE`                   | `(plan)` | Applies a bundle's profile at one complete target, without its sources. |
-
-`SOURCE:PROFILE` is the reference `tack profile` lists: the source's label and the profile's name,
-such as `tools:ci`. A source is named by its label, its registration ID or its folder, as
-[Name a source](./commands#name-a-source) says.
+A profile is a file in a source that lists resources. A bundle packs a profile's files into one
+archive for a machine without the sources. [tack profile](./commands/profile) enables, saves and
+applies profiles, and [tack bundle](./commands/bundle) exports, checks and applies bundles.
+[Share a fixed set with a profile](../guides/profiles) is the step-by-step version, and the built-in
+`author-tack-profiles` skill holds worked examples.
 
 ## The profile file
 
-A `tack.yaml` declares each profile with a `{ name, path }` entry in `profiles`. Each
-profile file has its own version-1 schema: a `name`, optional `depends-on` source labels and at least
-one entry in `members`. A bare member resolves only in the owning source; a member of another source
-is written `{ name, source, kind? }`. The dependencies of members are added; defaults and picks are
-not.
+A `tack.yaml` declares each profile with a `{ name, path }` entry in `profiles`. Each profile file
+has its own version-1 schema: a `name`, optional `depends-on` source labels and at least one entry in
+`members`. A bare member resolves only in the owning source; a member of another source is written
+`{ name, source, kind? }`. The dependencies of members are added; defaults and picks are not.
+
+`SOURCE:PROFILE` is the reference `tack profile` lists: the source's label and the profile's name,
+such as `tools:ci`.
 
 In `tack explore`, press `d` and choose a profile under Profiles, or a new one. Saving writes only
 the profile and its declaration; pending edits must be saved, discarded or cancelled before you
@@ -43,185 +27,21 @@ change destinations.
 
 Built-in skills are always delivered and locked. Saved selections leave them out and say so in the
 preview. A hand-written profile may still name them: `tack profile check` warns with
-`profile-builtin-omitted`, and apply skips those members with a note. A resource with the
-same name in another source stays an ordinary member.
-
-## Check a profile
-
-```sh
-tack profile check tools:ci
-tack profile check tools
-tack profile check profiles/ci.yaml ../helpers
-```
-
-`tack profile check SOURCE:PROFILE` checks one declared profile, and `tack profile check SOURCE`
-every profile of a source. With no target it checks the profiles of the source in the current
-folder. A label reads the registrations, read-only, so the profile's companion sources resolve as
-they do for apply. A profile's YAML file can also be passed by path; the source above it must
-declare it. That check reads no state, so add the folder of each companion source as another
-target, as in `tack profile check profiles/ci.yaml ../helpers`. The report gives structure,
-linkage, and the direct and required members apart, by file and line; errors exit `1`. No check
-fetches a source or runs authored code. `tack source check` checks the profiles with the rest of
-their source, as [Check a source](./sources#check-a-source) says.
-
-## List the declared profiles
-
-`tack profile`, or `tack profile list`, lists the profiles that registered sources declare, with the
-`SOURCE:PROFILE` reference that enable, apply, check and `tack bundle export` take, the profile
-file, and the user or projects it is enabled for or applied to. It reads only the `profiles` key of
-each `tack.yaml` and writes nothing. A broken declaration is reported as a warning and the run is
-partial; its Next is the `tack profile check` that validates the profile files. A source whose name
-another source shares has no reference until the names differ.
-
-## Enable and disable a profile
-
-`tack profile enable SOURCE:PROFILE --project PROJECT`, or `--user`, turns a declared profile on as a
-layer of that namespace, and `tack profile disable` turns it off. Both write at once and change one
-record, the layer: no pick, docs attachment or link changes. `tack sync` previews the links, and its
-`--apply` makes them. Enabling a layer that is on, or disabling a declared profile that is off,
-changes nothing.
-
-```sh
-tack profile enable tools:dev --project app
-tack sync --project app               # preview the members it links
-tack sync --project app --apply
-tack profile disable tools:dev --project app
-```
-
-A layer is live. Every sync, status and save reads the profile file as it is then, so after a
-`git pull` that edits it, the next sync preview shows a new member to link and a removed one to
-unlink. The selection decides a resource in this order:
-
-| Order | Case                                                                        | Result                                |
-| ----- | --------------------------------------------------------------------------- | ------------------------------------- |
-| 1     | You exclude it                                                              | Not selected                          |
-| 2     | You include it                                                              | Selected                              |
-| 3     | An enabled profile names it, and you include no other resource of that name | Selected, whatever its activation     |
-| 4     | Its metadata selects it by default                                          | Selected, unless 2 or 3 took the name |
-
-Required dependencies of a member follow the ordinary rules: an exclude of one blocks the member, and
-one that shares its name with a default-selected resource collides with it, until you exclude that
-resource or include the dependency.
-Two profiles that name the same resource select it once. Two that bring different resources of one
-name collide: `selection-collision` names both profiles, neither resource is linked, and an include
-or an exclude of one settles it. Layers have no order.
-
-Docs members of a project's layer are attached while it is on, beside your own attachments. Your
-writing default stays yours, and a member can be the default only once you attach it too. A user layer skips docs, which need a
-project, and members of an extension that is off wait unused. Scripts run by reference
-as before. Built-in skills are never members, and enable marks one a profile names. Tack delivers its built-in
-skills to the user, so a user layer leaves out a member of another source that shares the name of
-one, and enable marks it. A project layer selects that member: sync links it in the project, beside
-the built-in skill linked for the user. An include of it for the user replaces the built-in skill.
-
-Enable refuses, and writes nothing, when the reference names no declared profile
-(`profile-source-linkage`, `profile-undeclared`), when a member does not resolve, such as
-`profile-member-missing`; its Next is the `tack profile check` of that profile, such as
-`tack profile check tools:dev`. Enable and disable refuse in a
-fixed project and for a fixed user (`profile-fixed-context`). Enable lists your includes
-that equal a member: they are redundant while the profile is on, and each keeps its member after you
-turn it off. Both mark a member that the next sync cannot link because another selected resource has
-its name, and name the resources that collide, a member's dependency included. Disable takes the
-registration ID in place of the label when the source is gone or does not read, or the folder name
-that `tack status` shows for it. It reports `profile-layer-not-found` for a reference nothing declares or enables, and
-`profile-layer-ambiguous` for one that names several enabled profiles.
-
-A layer that stops resolving makes sync and status report `profile-layer-unresolved`, as does a
-`tack project refresh` that plans docs mounts. It is a partial outcome that names the profile, what does not resolve and the
-`tack profile check` to run, or the `tack source check` of its folder when the source has no
-label. `tack doctor` fails its `profiles` check, with a `tack profile check` as its next.
-Members that still resolve stay selected, and a broken sibling in `profiles:` changes nothing. When
-the source is unhealthy or the profile cannot be read, the layer brings nothing and sync removes the
-links only it brought; the message says why, such as a profile that is missing from its path, and
-names the check and the `tack profile disable` to run. A docs mount whose source or folder
-cannot be read is kept. `profile-layer-overridden` is a note, not a problem: your exclude keeps out
-a resource an enabled profile names.
-
-`tack status` gives each namespace one line per enabled profile and, where one is on, the origin of
-each selected resource: `yours`, `default`, `dependency` or the profile. In JSON, a namespace carries
-`layers`, a decision of reason `profile` lists its `profiles`, and so does an `exclude` or
-`superseded` decision that keeps a member out. `tack pick` lists the enabled profiles after your
-picks. `tack source remove` and `tack project remove` list the layers that go with them, and
-`tack source remove` the layers of other sources that stay incomplete.
-
-In `tack explore`, `p` lists the profiles of the open selection and stages them beside the picks.
-
-## Apply a profile
-
-`tack profile apply SOURCE:PROFILE --project PROJECT --target-root ROOT` applies a profile; repeat
-`--target-root` for every root of the project. The preview writes nothing; `--apply` records the
-exact intent, then links. A project that already has intent needs `--force`: picks, enabled
-profiles, docs settings, mounts, a removal still owed or an earlier application, also an empty or
-incomplete one. The links its computed defaults made do not count. `--force` replaces that intent
-and does not keep it. It never allows partial roots, unsafe parent
-links or replacing content Tack did not make. For a user target, give the matching home with
-`--target-home` and an explicit state directory inside that home.
-
-Sync keeps the applied set, refuses a changed dependency closure, and `tack status` and
-`tack doctor` show the fixed intent. Picks in a fixed project are refused. A member an enabled
-adapter cannot take, such as a command with Claude Code, is skipped for that adapter
-(`delivery.skipped` in the apply plan) and still reaches every adapter that takes it; apply and sync
-stay successful, and doctor notes the skip. With no enabled adapter, delivery stays partial on retry,
-sync and status, and fails doctor. Scripts keep their role: run by reference.
-
-Applying is one-way: no command returns a project to the selection it had. A fixed application ends
-with `tack project remove`, with `tack source remove` of the source that declares the profile, or
-with `tack state reset`. Register the project again to select resources by default and by pick. To
-keep your own selection and turn a set on and off, [enable the
-profile](#enable-and-disable-a-profile) instead.
-
-## Save
-
-`tack profile save SOURCE NAME --project PROJECT` copies daily choices into a profile of `SOURCE`,
-named by its folder, its registration ID or its label: by
-default the user's and one project's, enabled profiles included, or only one with `--input user` or `--input project`. The
-preview shows where each member comes from and the changes to the profile file and its declaration;
-`--apply` saves only the profile. An existing profile needs `--edit`. In `tack explore`, choose a
-save input in the destination chooser, adjust the members, choose the source and name, then review
-the change.
-
-Saving creates no subscription: later picks leave the profile unchanged. An earlier Tack could also
-copy a profile's members, their required dependencies and its docs into picks and attachments. Those
-stay yours; after you enable the profile, remove each one that it should own with `tack pick remove`
-or `tack docs detach`.
+`profile-builtin-omitted`, and apply skips those members with a note. A resource with the same name
+in another source stays an ordinary member.
 
 ## Bundles
 
-The `tack bundle` command group exports a profile to a content bundle, then inspects, checks and
-applies that file on any machine.
-
-```sh
-tack bundle export tools:ci /artifacts/ci.tar.gz           # preview
-tack bundle export tools:ci /artifacts/ci.tar.gz --apply
-tack bundle inspect /artifacts/ci.tar.gz
-tack bundle check /artifacts/ci.tar.gz
-tack bundle apply /artifacts/ci.tar.gz --project ci --target-root /work/repo --apply
-```
-
-`tack bundle export SOURCE:PROFILE OUTPUT.tar.gz` previews a snapshot of the direct and required
-members: their exact files, integrity facts, the provenance of imported skills and non-secret setup.
-`--apply` creates the archive and never overwrites an existing path.
-
-`tack bundle inspect FILE` lists what a bundle holds. `tack bundle check FILE` checks it offline,
-without state or the original sources: archive safety, manifest integrity, every file of its payload
-and the profile it carries. A profile's docs use the same set for mounts, `tack docs`, search, serve
-and `tack docs target`.
-
-`tack bundle apply FILE --project NAME --target-root ROOT` previews the same complete-target
-contract as `tack profile apply`. `--apply` keeps the content under the explicit state directory,
-registers the sources the bundle provides and applies the profile. A fresh machine needs no original
-source, no earlier sync and no `--force`. Existing intent, even an empty or incomplete one, still
-needs `--force`, and files Tack did not make stay protected. The original sources, even newer ones
-with the same names, stay independent: a bundle never falls back to them, and its defaults never
-reach other projects.
+A bundle is a snapshot of a profile's direct and required members: their exact files, integrity
+facts, the provenance of imported skills and non-secret setup.
 
 ### Bundle support
 
-Scripts and docs in a bundle need `bundle-support` entries in the source's `tack.yaml`,
-each with the resource's `kind` and `name`, `complete: true`, `files` and `prerequisites`. A script
-that imports no package declares `package: none`; one that does needs its package and lock files
-included and its setup stated. An unknown helper, reader module or asset, or a computed import,
-refuses a complete export. The built-in `author-tack-profiles` skill has worked examples.
+Scripts and docs in a bundle need `bundle-support` entries in the source's `tack.yaml`, each with the
+resource's `kind` and `name`, `complete: true`, `files` and `prerequisites`. A script that imports no
+package declares `package: none`; one that does needs its package and lock files included and its
+setup stated. An unknown helper, reader module or asset, or a computed import, refuses a complete
+export. The built-in `author-tack-profiles` skill has worked examples.
 
 ### Format and limits
 
@@ -234,9 +54,15 @@ free of secrets. Checksums prove integrity, not who published the bundle. No scr
 component, hook, installer or fetch from the bundle runs while it is checked or applied, and carrying
 the content does not guarantee a script can run offline.
 
-Applying the same bundle again reuses only matching, verified registrations and content; `--force`
-is still needed when the project has intent. A changed mapping or file, a duplicate key or a
-foreign payload path is a repairable identity conflict, never an overwrite. Kept bundle content
-cannot be edited or relocated as a source. Different revisions stay separate, and their content
-stays for ownership and recovery even after an incomplete delivery. `tack status` and `tack doctor`
-report a kept bundle whose integrity fails as `source-bundle-changed`.
+### Kept content
+
+Applying a bundle keeps its content under the explicit state directory and registers the sources it
+provides. Kept bundle content cannot be edited or relocated as a source. Different revisions stay
+separate, and their content stays for ownership and recovery even after an incomplete delivery.
+`tack status` and `tack doctor` report a kept bundle whose integrity fails as
+`source-bundle-changed`.
+
+## Next
+
+- [tack profile](./commands/profile): enable, check, save and apply profiles.
+- [tack bundle](./commands/bundle): export, inspect, check and apply bundles.

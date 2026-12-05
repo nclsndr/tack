@@ -1,0 +1,339 @@
+---
+title: tack profile
+description: The tack profile command group - list and check the declared profiles, turn a profile on or off as a layer of one project or of the user, save daily choices into a profile, and apply a profile as a fixed set.
+---
+
+# tack profile
+
+A profile is a file in a source that lists resources. Enabled for a project or the user, it is a
+layer: its members join the selection, your picks still win, and disabling it returns to your own
+selection. Applied to a project, it fixes that project's set: picks cannot change it.
+[Profile and bundle files](../profiles) describes the file,
+[Turn a profile on and off](../../guides/profiles#turn-a-profile-on-and-off) and
+[Share a fixed set with a profile](../../guides/profiles) are the step-by-step versions, and the
+built-in `author-tack-profiles` skill holds worked examples.
+
+`SOURCE:PROFILE` is the reference `tack profile` lists: the source's label and the profile's name,
+such as `tools:ci`. A source is named by its label, its registration ID or its folder, as
+[Name a source](../commands#name-a-source) says.
+
+## tack profile
+
+{/* Generated from the CLI grammar: run `bun run commands:reference` after changing tack profile. */}
+
+Turn declared profiles on and off, check, save and apply them; bare, list them by SOURCE:PROFILE and where each is on. tack bundle export packs one into a file.
+
+```text
+tack profile <subcommand> [flags]
+```
+
+**Mode** `(read)` changes nothing.
+
+**Output** A text view for people. With `--json`, the [envelope](../automation#the-envelope) fills `result`. The payload has no stable schema.
+
+**Exit codes** `0` success, `1` a partial result or a domain failure, `2` an invalid invocation or configuration, `3` a persistence or internal failure, `130` interrupted: see [Exit codes](../commands#exit-codes).
+
+**Examples**
+
+```sh
+tack profile
+```
+
+{/* End of the generated part. */}
+
+`tack profile`, or `tack profile list`, lists the profiles that registered sources declare, with the
+`SOURCE:PROFILE` reference that enable, apply, check and `tack bundle export` take, the profile
+file, and the user or projects it is enabled for or applied to. It reads only the `profiles` key of
+each `tack.yaml` and writes nothing. A broken declaration is reported as a warning and the run is
+partial; its Next is the `tack profile check` that validates the profile files. A source whose name
+another source shares has no reference until the names differ.
+
+## tack profile check
+
+{/* Generated from the CLI grammar: run `bun run commands:reference` after changing tack profile check. */}
+
+Check a profile's structure, source linkage and direct and required inventory. SOURCE:PROFILE resolves companion sources from the registrations; a profile file path is checked without state, so add each companion source's folder as another target.
+
+```text
+tack profile check [flags] [<target...>]
+```
+
+**Mode** `(read)` changes nothing.
+
+| Argument        | Description                                                                                                  |
+| --------------- | ------------------------------------------------------------------------------------------------------------ |
+| `[<target>...]` | SOURCE:PROFILE or a profile file path; a source checks each of its profiles. Defaults to the current folder. |
+
+**Output** A text view for people. With `--json`, the [envelope](../automation#the-envelope) fills `result`. The payload has no stable schema.
+
+**Exit codes** `0` success, `1` a partial result or a domain failure, `2` an invalid invocation or configuration, `3` a persistence or internal failure, `130` interrupted: see [Exit codes](../commands#exit-codes).
+
+**Examples**
+
+```sh
+tack profile check tools:ci
+tack profile check profiles/ci.yaml ../helpers
+```
+
+{/* End of the generated part. */}
+
+```sh
+tack profile check tools:ci
+tack profile check tools
+tack profile check profiles/ci.yaml ../helpers
+```
+
+`tack profile check SOURCE:PROFILE` checks one declared profile, and `tack profile check SOURCE`
+every profile of a source. With no target it checks the profiles of the source in the current
+folder. A label reads the registrations, read-only, so the profile's companion sources resolve as
+they do for apply. A profile's YAML file can also be passed by path; the source above it must
+declare it. That check reads no state, so add the folder of each companion source as another
+target, as in `tack profile check profiles/ci.yaml ../helpers`. The report gives structure,
+linkage, and the direct and required members apart, by file and line; errors exit `1`. No check
+fetches a source or runs authored code. A hand-written profile that names a built-in skill gives the
+warning `profile-builtin-omitted`. [tack source check](./source#tack-source-check) checks the
+profiles with the rest of their source.
+
+## tack profile enable
+
+{/* Generated from the CLI grammar: run `bun run commands:reference` after changing tack profile enable. */}
+
+Turn a declared profile on for one project or the user: each sync then selects its members as the file lists them. Your includes and excludes win; no pick changes.
+
+```text
+tack profile enable [flags] <profile>
+```
+
+**Mode** `(now)` saves at once.
+
+| Argument    | Description                               |
+| ----------- | ----------------------------------------- |
+| `<profile>` | SOURCE:PROFILE, as tack profile lists it. |
+
+| Flag               | Description                                                     |
+| ------------------ | --------------------------------------------------------------- |
+| `--project <name>` | Select a registered project by name; inside it, leave this out. |
+| `--user`           | Select the user namespace.                                      |
+
+**Output** A text view for people. With `--json`, the [envelope](../automation#the-envelope) fills `applied`. The payload has no stable schema.
+
+**Exit codes** `0` success, `1` a partial result or a domain failure, `2` an invalid invocation or configuration, `3` a persistence or internal failure, `130` interrupted: see [Exit codes](../commands#exit-codes).
+
+**Examples**
+
+```sh
+tack profile enable tools:ci --project demo
+tack profile enable tools:toolbox --user
+```
+
+{/* End of the generated part. */}
+
+`tack profile enable SOURCE:PROFILE --project PROJECT`, or `--user`, turns a declared profile on as a
+layer of that namespace, and `tack profile disable` turns it off. Both write at once and change one
+record, the layer: no pick, docs attachment or link changes. `tack sync` previews the links, and its
+`--apply` makes them. Enabling a layer that is on, or disabling a declared profile that is off,
+changes nothing.
+
+```sh
+tack profile enable tools:dev --project app
+tack sync --project app               # preview the members it links
+tack sync --project app --apply
+tack profile disable tools:dev --project app
+```
+
+A layer is live. Every sync, status and save reads the profile file as it is then, so after a
+`git pull` that edits it, the next sync preview shows a new member to link and a removed one to
+unlink. [Enabled profiles](../selection#enabled-profiles) gives the order in which the selection
+decides a resource.
+
+Docs members of a project's layer are attached while it is on, beside your own attachments. Your
+writing default stays yours, and a member can be the default only once you attach it too. A user
+layer skips docs, which need a project, and members of an extension that is off wait unused. Scripts
+run by reference as before. Built-in skills are never members, and enable marks one a profile names.
+Tack delivers its built-in skills to the user, so a user layer leaves out a member of another source
+that shares the name of one, and enable marks it. A project layer selects that member: sync links it
+in the project, beside the built-in skill linked for the user. An include of it for the user
+replaces the built-in skill.
+
+Enable refuses, and writes nothing, when the reference names no declared profile
+(`profile-source-linkage`, `profile-undeclared`), when a member does not resolve, such as
+`profile-member-missing`; its Next is the `tack profile check` of that profile, such as
+`tack profile check tools:dev`. Enable and disable refuse in a fixed project and for a fixed user
+(`profile-fixed-context`). Enable lists your includes that equal a member: they are redundant while
+the profile is on, and each keeps its member after you turn it off. Both mark a member that the next
+sync cannot link because another selected resource has its name, and name the resources that
+collide, a member's dependency included.
+
+A layer that stops resolving makes sync and status report `profile-layer-unresolved`, as does a
+`tack project refresh` that plans docs mounts. It is a partial outcome that names the profile, what
+does not resolve and the `tack profile check` to run, or the `tack source check` of its folder when
+the source has no label. `tack doctor` fails its `profiles` check, with a `tack profile check` as its
+next. Members that still resolve stay selected, and a broken sibling in `profiles:` changes nothing.
+When the source is unhealthy or the profile cannot be read, the layer brings nothing and sync
+removes the links only it brought; the message says why, such as a profile that is missing from its
+path, and names the check and the `tack profile disable` to run. A docs mount whose source or folder
+cannot be read is kept. `profile-layer-overridden` is a note, not a problem: your exclude keeps out
+a resource an enabled profile names.
+
+`tack pick` lists the enabled profiles after your picks. `tack source remove` and
+`tack project remove` list the layers that go with them, and `tack source remove` the layers of other
+sources that stay incomplete. In `tack explore`, `p` lists the profiles of the open selection and
+stages them beside the picks.
+
+## tack profile disable
+
+{/* Generated from the CLI grammar: run `bun run commands:reference` after changing tack profile disable. */}
+
+Turn a profile off for one project or the user; the next sync returns to your picks, the defaults and the profiles still on. No pick changes.
+
+```text
+tack profile disable [flags] <profile>
+```
+
+**Mode** `(now)` saves at once.
+
+| Argument    | Description                               |
+| ----------- | ----------------------------------------- |
+| `<profile>` | SOURCE:PROFILE, as tack profile lists it. |
+
+| Flag               | Description                                                     |
+| ------------------ | --------------------------------------------------------------- |
+| `--project <name>` | Select a registered project by name; inside it, leave this out. |
+| `--user`           | Select the user namespace.                                      |
+
+**Output** A text view for people. With `--json`, the [envelope](../automation#the-envelope) fills `applied`. The payload has no stable schema.
+
+**Exit codes** `0` success, `1` a partial result or a domain failure, `2` an invalid invocation or configuration, `3` a persistence or internal failure, `130` interrupted: see [Exit codes](../commands#exit-codes).
+
+**Examples**
+
+```sh
+tack profile disable tools:ci --project demo
+tack profile disable tools:toolbox --user
+```
+
+{/* End of the generated part. */}
+
+`tack profile disable SOURCE:PROFILE --project PROJECT`, or `--user`, turns the layer off at once;
+the next `tack sync` removes the links only it brought. Disable takes the registration ID in place of
+the label when the source is gone or does not read, or the folder name that `tack status` shows for
+it. It reports `profile-layer-not-found` for a reference nothing declares or enables, and
+`profile-layer-ambiguous` for one that names several enabled profiles. It refuses in a fixed project
+and for a fixed user (`profile-fixed-context`).
+
+## tack profile save
+
+{/* Generated from the CLI grammar: run `bun run commands:reference` after changing tack profile save. */}
+
+Preview copying the effective daily membership of the user and the named or containing project into a source profile; `--apply` saves only the profile and its declaration. Adjust membership first with tack explore.
+
+```text
+tack profile save [flags] <source> <profile-name>
+```
+
+**Mode** `(plan)` previews; add `--apply` to write.
+
+| Argument         | Description                                                                   |
+| ---------------- | ----------------------------------------------------------------------------- |
+| `<source>`       | The source that holds the profile: its folder path, registration ID or label. |
+| `<profile-name>` | The name of the profile to write.                                             |
+
+| Flag               | Description                                                                                                    |
+| ------------------ | -------------------------------------------------------------------------------------------------------------- |
+| `--input <choice>` | Choose user+project (default), user or project; never every project. One of `user+project`, `user`, `project`. |
+| `--project <name>` | Select a registered project by name; inside it, leave this out.                                                |
+| `--edit`           | Allow changing an existing profile, after reviewing its membership diff.                                       |
+| `--apply`          | Apply the planned changes.                                                                                     |
+
+**Output** A text view for people. With `--json`, the [envelope](../automation#the-envelope) fills `plan`; with `--apply`, `plan` and `applied`. The payload has no stable schema.
+
+**Exit codes** `0` success, `1` a partial result or a domain failure, `2` an invalid invocation or configuration, `3` a persistence or internal failure, `130` interrupted: see [Exit codes](../commands#exit-codes).
+
+**Examples**
+
+```sh
+tack profile save tools ci --project demo
+tack profile save ./agent-setup toolbox --input user --apply
+```
+
+{/* End of the generated part. */}
+
+`tack profile save SOURCE NAME --project PROJECT` copies daily choices into a profile of `SOURCE`,
+named by its folder, its registration ID or its label: by default the user's and one project's,
+enabled profiles included, or only one with `--input user` or `--input project`. The preview shows
+where each member comes from and the changes to the profile file and its declaration; `--apply`
+saves only the profile. An existing profile needs `--edit`. In `tack explore`, choose a save input in
+the destination chooser, adjust the members, choose the source and name, then review the change.
+
+Built-in skills are always delivered and locked, so saved selections leave them out and say so in
+the preview. Saving creates no subscription: later picks leave the profile unchanged. An earlier Tack
+could also copy a profile's members, their required dependencies and its docs into picks and
+attachments. Those stay yours; after you enable the profile, remove each one that it should own with
+`tack pick remove` or `tack docs detach`.
+
+## tack profile apply
+
+{/* Generated from the CLI grammar: run `bun run commands:reference` after changing tack profile apply. */}
+
+Preview a registered profile's exact inventory at one complete target: `--project` with every root as `--target-root`, or `--user` with `--target-home` for an isolated HOME. `--apply` writes; `--force` replaces existing intent only.
+
+```text
+tack profile apply [flags] <profile>
+```
+
+**Mode** `(plan)` previews; add `--apply` to write.
+
+| Argument    | Description                               |
+| ----------- | ----------------------------------------- |
+| `<profile>` | SOURCE:PROFILE, as tack profile lists it. |
+
+| Flag                     | Description                                                         |
+| ------------------------ | ------------------------------------------------------------------- |
+| `--project <name>`       | Select a registered project by name; inside it, leave this out.     |
+| `--user`                 | Select the user namespace.                                          |
+| `--target-root <string>` | A root of the project; repeat for every root.                       |
+| `--target-home <string>` | Bind an isolated user HOME and the state directory inside it.       |
+| `--force`                | Replace existing target intent; isolation and foreign content stay. |
+| `--apply`                | Apply the planned changes.                                          |
+
+**Output** A text view for people. With `--json`, the [envelope](../automation#the-envelope) fills `plan`; with `--apply`, `plan` and `applied`. The payload has no stable schema.
+
+**Exit codes** `0` success, `1` a partial result or a domain failure, `2` an invalid invocation or configuration, `3` a persistence or internal failure, `130` interrupted: see [Exit codes](../commands#exit-codes).
+
+**Examples**
+
+```sh
+tack profile apply tools:ci --project ci --target-root /work/repo
+tack profile apply tools:ci --user --target-home /isolated/home
+```
+
+{/* End of the generated part. */}
+
+`tack profile apply SOURCE:PROFILE --project PROJECT --target-root ROOT` applies a profile; repeat
+`--target-root` for every root of the project. The preview writes nothing; `--apply` records the
+exact intent, then links. A project that already has intent needs `--force`: picks, enabled
+profiles, docs settings, mounts, a removal still owed or an earlier application, also an empty or
+incomplete one. The links its computed defaults made do not count. `--force` replaces that intent
+and does not keep it. It never allows partial roots, unsafe parent links or replacing content Tack
+did not make. For a user target, give the matching home with `--target-home` and an explicit state
+directory inside that home.
+
+Sync keeps the applied set, refuses a changed dependency closure, and `tack status` and
+`tack doctor` show the fixed intent. Picks in a fixed project are refused. A member an enabled
+adapter cannot take, such as a command with Claude Code, is skipped for that adapter
+(`delivery.skipped` in the apply plan) and still reaches every adapter that takes it; apply and sync
+stay successful, and doctor notes the skip. With no enabled adapter, delivery stays partial on retry,
+sync and status, and fails doctor. Scripts keep their role: run by reference. A hand-written profile
+that names a built-in skill has those members skipped, with a note. Apply keeps a profile's docs in
+its inventory and mounts none while the docs extension is off.
+
+Applying is one-way: no command returns a project to the selection it had. A fixed application ends
+with `tack project remove`, with `tack source remove` of the source that declares the profile, or
+with `tack state reset`. Register the project again to select resources by default and by pick. To
+keep your own selection and turn a set on and off, [enable the profile](#tack-profile-enable)
+instead.
+
+## Next
+
+- [tack bundle](./bundle): carry a profile to a machine without its sources.
+- [Profile and bundle files](../profiles): the profile file and the bundle format.

@@ -4,6 +4,7 @@ description: Write a description, guidance and maintainers in a source's tack.ya
 ---
 
 import { Terminal } from "../../../components/terminal.tsx";
+import { GuideVideo } from "../../../components/guide-video.tsx";
 
 export const projectAddOutput = [
   "tack project add · app · ✓ success",
@@ -81,6 +82,8 @@ A skill that Tack links is a link into a source. An agent that edits
 `.claude/skills/deploy/SKILL.md` edits your team's skill, and every teammate who links it gets the
 change.
 
+<GuideVideo name="source-guidance" title="Tell agents how to use a source" />
+
 So each `tack sync` also writes a skill that tells agents whose each link is. You fill it in from
 three optional keys of the source's `tack.yaml`.
 
@@ -149,7 +152,7 @@ Run the check after each edit. Past a limit, it warns with `source-description-l
 <Terminal commands={["tack source check ~/code/team-handbook"]} output={longGuidanceOutput} />
 
 Past 2,048 bytes, the skill keeps every `when` line and tells the agent to read the bodies in the
-`tack.yaml`. [The sources skill](../reference/sync#the-sources-skill) says what it drops when the
+`tack.yaml`. [The sources skill](../reference/selection#the-sources-skill) says what it drops when the
 whole skill passes about 8 KB.
 
 ## One skill per project, one for you

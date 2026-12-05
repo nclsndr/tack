@@ -4,6 +4,7 @@ description: Find the verified folder to write a new document into, write it, ch
 ---
 
 import { Terminal } from "../../../components/terminal.tsx";
+import { GuideVideo } from "../../../components/guide-video.tsx";
 
 export const targetOutput = [
   "tack docs target · project app · ✓ success",
@@ -68,6 +69,8 @@ export const searchOutput = [
 
 A new document needs no sync. The docs mount in a project is a link to the source's folder, so a
 file you write through it lands in the source, and search and the reader see it at once.
+
+<GuideVideo name="write-a-document" title="Add a document" />
 
 This guide adds `on-call.md` to the `handbook` docs of `~/agent-setup`, attached to the project
 `app` as in [Link docs into a project](./link-docs).
@@ -139,5 +142,5 @@ source is shared: every project that attaches `handbook` gets it with the next `
 - An `.mdx` page can ask its reader for decisions with `<Question>`, with the context each one needs
   and its `<Option>`s: see [Components](../reference/docs#components). The reader answers and
   comments in `tack docs serve`, and your agent
-  [receives the review](../reference/docs#receive-a-review).
+  [receives the review](../reference/commands/docs#tack-docs-review-wait).
 - [Share a fixed set with a profile](./profiles), docs included.

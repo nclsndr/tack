@@ -4,6 +4,7 @@ description: Turn the skills and commands you keep in ~/.claude, ~/.cursor or a 
 ---
 
 import { Terminal } from "../../../components/terminal.tsx";
+import { GuideVideo } from "../../../components/guide-video.tsx";
 
 export const initOutput = [
   "tack init · user · ✓ success",
@@ -189,6 +190,8 @@ You may already keep skills in `~/.claude/skills`, commands in `~/.cursor/comman
 repository's own `.claude/skills`. Each one then serves one agent, and a copy for another agent
 drifts. Moving them into a Tack source keeps one copy of each, and Tack links it back into every
 agent's folder.
+
+<GuideVideo name="migrate" title="Move an existing setup into Tack" />
 
 Tack never moves or adopts a file it did not make. You move the folders yourself with `mv`, once;
 Tack then links them back. This guide moves:
