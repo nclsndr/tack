@@ -298,7 +298,7 @@ it.effect("types only the stable commands' payloads and leaves every other comma
     expect(slotsOf("help")).toBeUndefined();
     expect(slotsOf("version")).toBeUndefined();
     expect(slotsOf("doctor")).toEqual([{ mode: "default", slots: { result: "doctor-report" } }]);
-    for (const command of ["upgrade", "upgrade status"])
+    for (const command of ["upgrade"])
       expect(slotsOf(command)).toEqual([{ mode: "default", slots: { result: "upgrade-guide" } }]);
     expect(slotsOf("sync")).toEqual([
       { mode: "default", slots: { plan: "sync-plan" } },
@@ -329,15 +329,9 @@ it.effect("types only the stable commands' payloads and leaves every other comma
       { mode: "apply", slots: { applied: "json", plan: "json" } },
     ]);
     for (const contract of payload.commands) {
-      const stable = [
-        "status",
-        "sync",
-        "init",
-        "doctor",
-        "upgrade",
-        "upgrade status",
-        "docs review wait",
-      ].includes(contract.command);
+      const stable = ["status", "sync", "init", "doctor", "upgrade", "docs review wait"].includes(
+        contract.command,
+      );
       const kinds = contract.responses.flatMap(({ slots }) => Object.values(slots));
       expect(
         kinds.every((kind) => kind !== "json"),
@@ -383,7 +377,7 @@ it.effect("scopes payloads to command paths and keeps published schemas within s
   }),
 );
 
-/** The command path of every parent that declares a `list`/`ls` alias, found by walking the tree. */
+/** The command path of every parent that declares a `list` alias, found by walking the tree. */
 const listAliasParents = (
   command: Command.Command.Any,
   commandPath: ReadonlyArray<string>,
@@ -396,44 +390,50 @@ const listAliasParents = (
     ),
   );
 
-it.effect("accepts list and ls as spellings of the bare parents without publishing them", () =>
-  Effect.gen(function* () {
-    const parents = listAliasParents(tackCommandFor(new Set(extensionIds)), []);
-    expect(parents.map((path) => path.join(" ")).toSorted()).toEqual([
-      "adapter",
-      "docs",
-      "extension",
-      "pick",
-      "profile",
-      "project",
-      "script history",
-      "source",
-    ]);
-    const published = (yield* contracts()).commands.map(({ command }) => command);
-    for (const parent of parents) {
-      const parentName = parent.join(" ");
-      expect(published, parentName).toContain(parentName);
-      const bare = (yield* parseInvocation(parent)).invocation;
-      for (const alias of ["list", "ls"]) {
-        expect(published, `${parentName} ${alias}`).not.toContain(`${parentName} ${alias}`);
-        expect(
-          (yield* parseInvocation([...parent, alias])).invocation,
-          `${parentName} ${alias}`,
-        ).toEqual(bare);
-        expect((yield* parseInvocation([...parent, alias, "--json"])).invocation["_tag"]).toBe(
-          bare["_tag"],
-        );
-        const withoutAlias = yield* contracts([...parent, alias]).pipe(Effect.flip);
-        expect(withoutAlias).toMatchObject({ code: "invalid-command" });
-        const helpOfParent = decodeHelp(yield* help(parent));
-        expect(helpOfParent.subcommands.map(({ name }) => name)).not.toContain(alias);
-        expect(yield* Effect.flip(help([...parent, alias]))).toMatchObject({
+it.effect(
+  "accepts list as a spelling of every bare list parent, without publishing it, and not ls",
+  () =>
+    Effect.gen(function* () {
+      const parents = listAliasParents(tackCommandFor(new Set(extensionIds)), []);
+      expect(parents.map((path) => path.join(" ")).toSorted()).toEqual([
+        "adapter",
+        "docs",
+        "extension",
+        "import",
+        "pick",
+        "profile",
+        "project",
+        "script history",
+        "source",
+      ]);
+      const published = (yield* contracts()).commands.map(({ command }) => command);
+      for (const parent of parents) {
+        const parentName = parent.join(" ");
+        expect(published, parentName).toContain(parentName);
+        const bare = (yield* parseInvocation(parent)).invocation;
+        expect(yield* parseInvocation([...parent, "ls"]).pipe(Effect.flip)).toMatchObject({
           code: "invalid-command",
         });
+        for (const alias of ["list"]) {
+          expect(published, `${parentName} ${alias}`).not.toContain(`${parentName} ${alias}`);
+          expect(
+            (yield* parseInvocation([...parent, alias])).invocation,
+            `${parentName} ${alias}`,
+          ).toEqual(bare);
+          expect((yield* parseInvocation([...parent, alias, "--json"])).invocation["_tag"]).toBe(
+            bare["_tag"],
+          );
+          const withoutAlias = yield* contracts([...parent, alias]).pipe(Effect.flip);
+          expect(withoutAlias).toMatchObject({ code: "invalid-command" });
+          const helpOfParent = decodeHelp(yield* help(parent));
+          expect(helpOfParent.subcommands.map(({ name }) => name)).not.toContain(alias);
+          expect(yield* Effect.flip(help([...parent, alias]))).toMatchObject({
+            code: "invalid-command",
+          });
+        }
       }
-    }
-    expect(Record.keys(commandDeclarations).map(commandNameOf)).not.toContain("source list");
-  }),
+      expect(Record.keys(commandDeclarations).map(commandNameOf)).not.toContain("source list");
+    }),
 );
 
 it.effect("publishes no help or version command word", () =>

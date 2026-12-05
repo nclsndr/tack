@@ -89,17 +89,12 @@ const docsRows: Rows = [
   [["docs", "serve", "--open"], { _tag: "docs-serve", open: true }],
   [["docs"], { _tag: "docs-list" }],
   [["docs", "list"], { _tag: "docs-list" }],
-  [["docs", "ls"], { _tag: "docs-list" }],
   [
     ["docs", "--project", "demo", "--cwd", "/work"],
     { _tag: "docs-list", projectName: "demo", cwd: "/work" },
   ],
   [
     ["docs", "list", "--project", "demo", "--cwd", "/work"],
-    { _tag: "docs-list", projectName: "demo", cwd: "/work" },
-  ],
-  [
-    ["docs", "ls", "--project", "demo", "--cwd", "/work"],
     { _tag: "docs-list", projectName: "demo", cwd: "/work" },
   ],
   [
@@ -458,7 +453,6 @@ const pickRows: Rows = [
   ],
   [["pick"], { _tag: "pick-list" }],
   [["pick", "list"], { _tag: "pick-list" }],
-  [["pick", "ls"], { _tag: "pick-list" }],
   [
     ["pick", "--project", "workspace"],
     { _tag: "pick-list", namespace: { _tag: "project", projectName: "workspace" } },
@@ -467,16 +461,11 @@ const pickRows: Rows = [
     ["pick", "list", "--project", "workspace"],
     { _tag: "pick-list", namespace: { _tag: "project", projectName: "workspace" } },
   ],
-  [
-    ["pick", "ls", "--project", "workspace"],
-    { _tag: "pick-list", namespace: { _tag: "project", projectName: "workspace" } },
-  ],
 ];
 
 const adapterRows: Rows = [
   [["adapter"], { _tag: "adapter-list" }],
   [["adapter", "list"], { _tag: "adapter-list" }],
-  [["adapter", "ls"], { _tag: "adapter-list" }],
   [["adapter", "enable"], { _tag: "adapter-enable", adapters: [], apply: false }],
   [["adapter", "enable", "codex"], { _tag: "adapter-enable", adapters: ["codex"], apply: false }],
   [
@@ -602,7 +591,6 @@ const stateRows: Rows = [
 const projectRows: Rows = [
   [["project"], { _tag: "project-list" }],
   [["project", "list"], { _tag: "project-list" }],
-  [["project", "ls"], { _tag: "project-list" }],
   [["project", "add", "workspace"], { _tag: "project-add", name: "workspace", apply: false }],
   [
     ["project", "add", "workspace", "--apply"],
@@ -656,7 +644,6 @@ const projectRows: Rows = [
 const sourceRows: Rows = [
   [["source"], { _tag: "source-list" }],
   [["source", "list"], { _tag: "source-list" }],
-  [["source", "ls"], { _tag: "source-list" }],
   [["source", "add", "/brain"], { _tag: "source-add", sourcePath: "/brain", apply: false }],
   [
     [
@@ -909,14 +896,9 @@ const scriptRows: Rows = [
     { _tag: "script-history-list", limit: 1, offset: 35 },
   ],
   [["script", "history", "list"], { _tag: "script-history-list", limit: 20, offset: 0 }],
-  [["script", "history", "ls"], { _tag: "script-history-list", limit: 20, offset: 0 }],
   [
     ["script", "history", "list", "--limit", "5", "--offset", "2"],
     { _tag: "script-history-list", limit: 5, offset: 2 },
-  ],
-  [
-    ["script", "history", "ls", "--limit", "1", "--offset", "35"],
-    { _tag: "script-history-list", limit: 1, offset: 35 },
   ],
   [["script", "history", "show", runId], { _tag: "script-history-show", runId: runId }],
   [["script", "history", "clear"], { _tag: "script-history-clear", apply: false }],
@@ -926,7 +908,6 @@ const scriptRows: Rows = [
 const profileRows: Rows = [
   [["profile"], { _tag: "profile-list" }],
   [["profile", "list"], { _tag: "profile-list" }],
-  [["profile", "ls"], { _tag: "profile-list" }],
   [
     ["bundle", "export", "tools:ci", "/artifacts/ci.tar.gz"],
     { _tag: "bundle-export", reference: "tools:ci", output: "/artifacts/ci.tar.gz", apply: false },
@@ -973,7 +954,6 @@ const profileRows: Rows = [
 const machineRows: Rows = [
   [["doctor"], { _tag: "doctor" }],
   [["upgrade"], { _tag: "upgrade" }],
-  [["upgrade", "status"], { _tag: "upgrade-status" }],
 ];
 
 const refusals: ReadonlyArray<readonly [ReadonlyArray<string>, string, string]> = [
@@ -1048,10 +1028,11 @@ const refusals: ReadonlyArray<readonly [ReadonlyArray<string>, string, string]> 
   [["pick", "--project"], "missing-argument", "pick"],
   [["pick", "list", "--project"], "missing-argument", "unknown"],
   [["pick", "--project", "not valid"], "invalid-selector", "pick"],
-  [["pick", "ls", "--project", "not valid"], "invalid-selector", "unknown"],
+  [["pick", "list", "--project", "not valid"], "invalid-selector", "unknown"],
   [["pick", "--project", "w", "--user"], "invalid-selector", "pick"],
   [["pick", "list", "--project", "w", "--user"], "invalid-selector", "pick"],
   [["pick", "pin"], "invalid-command", "pick"],
+  [["upgrade", "status"], "invalid-flag", "upgrade"],
   [["adapter", "enable", "windsurf"], "invalid-flag", "adapter enable"],
   [["adapter", "enable", "claude", "claude"], "invalid-flag", "adapter enable"],
   [["adapter", "enable", "cursor", "cursor"], "invalid-flag", "adapter enable"],
@@ -1318,7 +1299,6 @@ it.effect.each(
     [["status", "--project", "demo", "--user", "--help"], ["status"]],
     [["docs", "--help"], ["docs"]],
     [["docs", "list", "--help"], ["docs"]],
-    [["docs", "ls", "--help"], ["docs"]],
     [["explore", "--user", "--help"], ["explore"]],
     [
       ["docs", "serve", "--help"],
@@ -1328,10 +1308,7 @@ it.effect.each(
       ["docs", "search", "--help"],
       ["docs", "search"],
     ],
-    [
-      ["upgrade", "status", "--help"],
-      ["upgrade", "status"],
-    ],
+    [["upgrade", "--help"], ["upgrade"]],
     [["--help", "sync", "--apply"], ["sync"]],
   ] as const),
 )("asks for help on `%s`", ([, [argv, commandPath]]) =>
@@ -1399,7 +1376,6 @@ it.effect("keeps every public command path in agreement with the declared comman
       "script-history-show": [source],
       "script-history-clear": [],
       upgrade: [],
-      "upgrade-status": [],
       init: [],
       guide: ["onboarding"],
     } as const satisfies Record<

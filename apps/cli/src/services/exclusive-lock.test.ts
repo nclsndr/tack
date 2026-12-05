@@ -12,11 +12,11 @@ import {
 const injected = (method: string) => PlatformError.badArgument({ module: "test", method });
 
 /** A protocol whose records name `pid`, so a test can stand in for any owner. */
-const protocolFor = (pid: number = process.pid, expired = false): LockProtocol => ({
+const protocolFor = (pid: number = process.pid): LockProtocol => ({
   record: () => `${pid}\n`,
   holder: (record) => {
     const value = Number(record.trim());
-    return Number.isSafeInteger(value) && value > 0 ? { pid: value, expired } : undefined;
+    return Number.isSafeInteger(value) && value > 0 ? { pid: value } : undefined;
   },
 });
 
@@ -171,7 +171,7 @@ it.layer(LiveTestLayer)("exclusive lock", (lockIt) => {
     ),
   );
 
-  lockIt.effect("takes over a lock whose owner is gone or whose record expired", () =>
+  lockIt.effect("takes over a lock whose owner is gone", () =>
     withLockDirectory((directory, lock) =>
       Effect.gen(function* () {
         const fileSystem = yield* FileSystem.FileSystem;
@@ -179,13 +179,6 @@ it.layer(LiveTestLayer)("exclusive lock", (lockIt) => {
         const afterDeath = yield* acquireExclusiveLock(lock, protocolFor());
         expect(yield* fileSystem.readFileString(lock)).toBe(`${process.pid}\n`);
         yield* afterDeath.release;
-
-        yield* fileSystem.writeFileString(lock, `${process.pid}\n`);
-        const afterExpiry = yield* acquireExclusiveLock(lock, {
-          ...protocolFor(),
-          holder: protocolFor(process.pid, true).holder,
-        });
-        yield* afterExpiry.release;
         expect(yield* fileSystem.readDirectory(directory)).toEqual([]);
       }),
     ),

@@ -22,7 +22,7 @@ import { explore } from "./explore.ts";
 import { init } from "./init.ts";
 import { status } from "./status.ts";
 import { sync } from "./sync.ts";
-import { upgrade, upgradeStatus } from "./upgrade.ts";
+import { upgrade } from "./upgrade.ts";
 
 /**
  * The specs of every command, each exactly once. Their order is the one a reader meets: the rows of
@@ -74,7 +74,6 @@ export const commandSpecs = [
   stateClean,
   stateReset,
   upgrade,
-  upgradeStatus,
 ] as const;
 
 /** The spec of one command, the core's or an extension's. */

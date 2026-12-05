@@ -15,7 +15,7 @@ takes a line of its own, whole, so a copy works.
 
 The payload inside the JSON envelope is a stable, schema-backed contract only for the commands
 programs parse: `tack status`, `tack sync` and `tack init` (preview and apply), `tack doctor`,
-`tack upgrade` (with `tack upgrade status`), `tack docs review wait` and `tack --version`. Every other command still prints
+`tack upgrade`, `tack docs review wait` and `tack --version`. Every other command still prints
 JSON with `--json`, but its payload has no schema and no stability promise: do not build automation
 on it.
 

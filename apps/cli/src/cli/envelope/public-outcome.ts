@@ -51,7 +51,7 @@ export const PublicEnvelopeSchema = Schema.Struct({
   }),
   classification: PublicOutcomeClassificationSchema,
   command: Schema.String.check(Schema.isMinLength(1)).annotate({
-    description: "The command path that ran, such as `status` or `upgrade status`.",
+    description: "The command path that ran, such as `status` or `source add`.",
   }),
   diagnostics: Schema.Array(PublicDiagnosticSchema).annotate({
     description: "Everything that went wrong or deserves a look, each with a stable `code`.",

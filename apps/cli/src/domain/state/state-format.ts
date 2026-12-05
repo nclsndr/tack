@@ -27,30 +27,3 @@ export const routeStateDocument = (document: unknown): StateFirstField => {
   if (key === "format" && isEnvelopeNumber(value)) return { _tag: "format", format: value };
   return { _tag: "unrecognized" };
 };
-
-/** What a state file's first field says, read without decoding the rest of the file. */
-export type InspectedStateFormat = {
-  readonly exists: boolean;
-  /** The number under the `format` key, when the file starts with one. */
-  readonly format: number | null;
-};
-
-/** How many leading bytes of a state file the format probe reads. */
-export const stateFormatPrefixLength = 256;
-
-/**
- * What the leading bytes of an existing state file say. The scan stops after the first field;
- * Tack writes `format` as the document's first field.
- */
-export const stateFormatOfPrefix = (bytes: Uint8Array): InspectedStateFormat => {
-  const decoder = new TextDecoder();
-  const end = bytes
-    .subarray(0, stateFormatPrefixLength)
-    .findIndex(
-      (byte, index) =>
-        byte === 44 || (byte === 125 && decoder.decode(bytes.subarray(0, index)).includes(":")),
-    );
-  const prefix = decoder.decode(bytes.subarray(0, end === -1 ? stateFormatPrefixLength : end + 1));
-  const match = /^\s*\{\s*"format"\s*:\s*(\d+)(?=\s*[,}])/.exec(prefix);
-  return { exists: true, format: match === null ? null : Number(match[1]) };
-};

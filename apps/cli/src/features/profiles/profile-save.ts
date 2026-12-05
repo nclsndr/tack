@@ -29,7 +29,7 @@ const saveLockProtocol: LockProtocol = {
     const matched = /^([1-9]\d*):[0-9a-f-]+\n$/.exec(record);
     if (matched === null) return undefined;
     const pid = Number(matched[1]);
-    return Number.isSafeInteger(pid) ? { pid, expired: false } : undefined;
+    return Number.isSafeInteger(pid) ? { pid } : undefined;
   },
   fileMode: 0o600,
   directoryMode: 0o700,

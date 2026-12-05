@@ -1,10 +1,8 @@
 import { Context, Effect, FileSystem, Option, PlatformError, Schema } from "effect";
 
 /** A process that owns a lock, as one lock record names it. */
-export type LockHolder = {
+type LockHolder = {
   readonly pid: number;
-  /** Whether the record outlived the lifetime its lock allows; an expired owner counts as gone. */
-  readonly expired: boolean;
 };
 
 /** How one lock names its owner: the record this process publishes and how a record reads back. */
@@ -25,7 +23,7 @@ export const processLockProtocol: LockProtocol = {
     const value = record.trim();
     if (!/^[1-9]\d*$/.test(value)) return undefined;
     const pid = Number(value);
-    return Number.isSafeInteger(pid) ? { pid, expired: false } : undefined;
+    return Number.isSafeInteger(pid) ? { pid } : undefined;
   },
   fileMode: 0o600,
   directoryMode: 0o700,
@@ -167,10 +165,9 @@ export const acquireExclusiveLock = Effect.fnUntraced(function* (
       lockPath: path,
       ...(holder === undefined ? {} : { ownerPid: holder.pid }),
     });
-  const gone = (candidate: LockHolder) =>
-    candidate.expired ? Effect.succeed(true) : processIsGone(candidate.pid);
   // An owner that cannot be read is never reclaimed: it may be mid-publication under another scheme.
-  if (holder === undefined || (yield* gone(holder)) === false) return yield* Effect.fail(busy());
+  if (holder === undefined || (yield* processIsGone(holder.pid)) === false)
+    return yield* Effect.fail(busy());
 
   // A separate atomic directory serializes contenders while the dead lock is removed.
   const claim = `${path}.takeover`;

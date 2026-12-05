@@ -20,7 +20,6 @@ export const importList = defineCommand({
   owner: "core",
   grammar: {},
   writes: "nothing",
-  listSpellings: false,
   payloads: { result: ImportListSchema },
   help: {
     row: inspectListRow,
