@@ -17,7 +17,9 @@ import {
 import { createRoot } from "react-dom/client";
 import { documentAt } from "../document-route.ts";
 import { ReaderLayout, type ReaderBoot, type ReaderCustomization } from "../runtime.tsx";
+import type { ReaderDocument } from "../types.ts";
 import { applyDelta, type BootDelta } from "./delta.ts";
+import { slimDocument, viewBoot } from "./slim.ts";
 import { currentRegistry, mark, subscribe, type PageModule } from "./registry.ts";
 import { PageContent, routes, savedPosition, useLocation, useNavigationType } from "./router.tsx";
 
@@ -49,6 +51,50 @@ async function fetchBoot(): Promise<ReaderBoot> {
   const body: unknown = await response.json();
   if (isBoot(body) === false) throw new Error("The reader corpus is not a reader boot payload.");
   return body;
+}
+
+/** The details loaded so far, by document path: each document whole, as the corpus holds it. */
+const details = new Map<string, ReaderDocument>();
+
+/** Whether a decoded body is a whole document. */
+function isDocument(value: unknown): value is ReaderDocument {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "path" in value &&
+    typeof value.path === "string" &&
+    "blocks" in value &&
+    Array.isArray(value.blocks)
+  );
+}
+
+/** Loads one document whole, unless it is loaded already. */
+async function loadDetails(path: string): Promise<void> {
+  if (details.has(path)) return;
+  const url =
+    TACK_READER_MODE === "static"
+      ? `/__tack/documents${path.split("/").map(encodeURIComponent).join("/")}.json`
+      : `/__tack/document?path=${encodeURIComponent(path)}`;
+  const response = await fetch(url, { cache: "no-store" });
+  if (response.ok === false) return;
+  const body: unknown = await response.json();
+  if (isDocument(body) === true) details.set(path, body);
+}
+
+/** Loads every document's search text, by path. */
+async function loadSearchTexts(): Promise<Record<string, string>> {
+  const response = await fetch(
+    TACK_READER_MODE === "static" ? "/__tack/search-text.json" : "/__tack/search-text",
+    { cache: "no-store" },
+  );
+  const body: unknown = await response.json();
+  return typeof body === "object" && body !== null
+    ? Object.fromEntries(
+        Object.entries(body).filter(
+          (entry): entry is [string, string] => typeof entry[1] === "string",
+        ),
+      )
+    : {};
 }
 
 /** Whether a decoded event is a boot delta, as `delta.ts` builds it. */
@@ -201,15 +247,56 @@ function LiveReader({ initial }: { initial: ReaderBoot }) {
   const location = useLocation();
   const { pathname } = location;
   const navigationType = useNavigationType();
-  const current = documentAt(boot.documents, pathname);
   const [, rendered] = useReducer((count: number) => count + 1, 0);
-  const page = current === undefined ? undefined : loadedPages.get(current.path);
+  const [texts, setTexts] = useState<Record<string, string> | undefined>(undefined);
+  // Built on every render, not memoized: the details map fills outside React, also while the
+  // router prepares a page, and the open document must be whole when its page renders.
+  const view = viewBoot(boot, details, texts);
+  const current = documentAt(boot.documents, pathname);
+  const module = current === undefined ? undefined : loadedPages.get(current.path);
+  // A page renders once its module and its details are both loaded.
+  const page = current !== undefined && details.has(current.path) ? module : undefined;
   routes.has = (path) => documentAt(latest.current.documents, path) !== undefined;
-  // The router changes the location once the next page is loaded, so it renders at once.
+  // The router changes the location once the next page and its details are loaded.
   routes.prepare = async (path) => {
     const target = documentAt(latest.current.documents, path);
-    if (target !== undefined && loadedPages.has(target.path) === false) await loadPage(target.path);
+    if (target === undefined) return;
+    await Promise.all([
+      loadedPages.has(target.path) ? undefined : loadPage(target.path),
+      loadDetails(target.path),
+    ]);
   };
+
+  // The open document's details, when it was not opened through the router.
+  useEffect(() => {
+    if (current === undefined || details.has(current.path)) return undefined;
+    let live = true;
+    void loadDetails(current.path).then(() => {
+      if (live === true) rendered();
+    });
+    return () => {
+      live = false;
+    };
+  }, [current?.path, boot]);
+
+  // The search text comes the first time the search box is used, or at once for an address
+  // that already searches.
+  const searching = useRef(false);
+  useEffect(() => {
+    const search = () => {
+      if (searching.current === true) return;
+      searching.current = true;
+      void loadSearchTexts().then(setTexts, () => {
+        searching.current = false;
+      });
+    };
+    if (new URLSearchParams(window.location.search).has("q") === true) search();
+    const focused = (event: FocusEvent) => {
+      if (event.target instanceof HTMLInputElement && event.target.type === "search") search();
+    };
+    document.addEventListener("focusin", focused);
+    return () => document.removeEventListener("focusin", focused);
+  }, []);
 
   // The blocks in view before an update, put back at the same offset once it is rendered.
   const pinned = useRef<ReturnType<typeof visibleBlocks> | null>(null);
@@ -238,7 +325,11 @@ function LiveReader({ initial }: { initial: ReaderBoot }) {
     const ticket = ++fetches.current;
     fetchBoot()
       .then((next) => {
-        if (ticket === fetches.current && next.revision !== latest.current.revision) show(next);
+        if (ticket !== fetches.current || next.revision === latest.current.revision) return;
+        // A whole new corpus: the details and search text loaded so far may be stale.
+        details.clear();
+        if (searching.current === true) void loadSearchTexts().then(setTexts);
+        show(next);
       })
       // A failed fetch leaves the corpus shown; the status check marks the reader as reconnecting.
       .catch(() => undefined);
@@ -257,8 +348,28 @@ function LiveReader({ initial }: { initial: ReaderBoot }) {
       mark("tack:delta");
       const delta: unknown = JSON.parse(event.data);
       const next = isDelta(delta) ? applyDelta(latest.current, delta) : undefined;
-      if (next === undefined) refresh();
-      else show(next);
+      if (next === undefined || isDelta(delta) === false) {
+        refresh();
+        return;
+      }
+      // A delta sends changed documents whole: they become the details, and the index keeps them
+      // slim, as the rest; the search text follows when it is loaded.
+      const changed = new Set(delta.documents.map((document) => document.path));
+      delta.documents.forEach((document) => details.set(document.path, document));
+      setTexts((previous) =>
+        previous === undefined
+          ? previous
+          : {
+              ...previous,
+              ...Object.fromEntries(delta.documents.map((item) => [item.path, item.searchText])),
+            },
+      );
+      show({
+        ...next,
+        documents: next.documents.map((item) =>
+          changed.has(item.path) ? slimDocument(item) : item,
+        ),
+      });
     });
     return () => events.close();
   }, []);
@@ -294,13 +405,18 @@ function LiveReader({ initial }: { initial: ReaderBoot }) {
     if (navigationType !== "POP" || page === undefined || restored.current === location) return;
     const previous = restored.current;
     restored.current = location;
-    // A jump to an anchor of this page: the browser has already scrolled to it.
-    if (sameDocumentJump(previous, location) === true) return;
+    const fragment = () =>
+      document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView();
+    // A move between anchors of this page goes to the anchor: after a click the browser is
+    // already there; Back and Forward between anchors need it, as scrolling is restored by hand.
+    if (sameDocumentJump(previous, location) === true) {
+      fragment();
+      return;
+    }
     const position = savedPosition();
     if (position !== undefined) window.scrollTo(0, position);
-    else if (location.hash !== "")
-      // A page opened at a fragment: its element exists only now that the page is rendered.
-      document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView();
+    // A page opened at a fragment: its element exists only now that the page is rendered.
+    else if (location.hash !== "") fragment();
   }, [location, navigationType, page]);
 
   const render = page?.render ?? null;
@@ -308,7 +424,7 @@ function LiveReader({ initial }: { initial: ReaderBoot }) {
     <PageContent.Provider value={render === null ? null : <StablePage key={current?.path} />}>
       <PageFunction.Provider value={render}>
         <ReaderLayout
-          boot={boot}
+          boot={view}
           customization={customization}
           icons={registry.icons}
           pageRevision={`${current?.path ?? ""}:${page?.version ?? 0}`}

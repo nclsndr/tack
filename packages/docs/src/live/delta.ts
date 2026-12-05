@@ -3,7 +3,6 @@
  * changed instead of the whole corpus.
  */
 import type { ReaderBoot } from "../runtime.tsx";
-import { pageVersion } from "../source-version.ts";
 import type { ReaderDocument } from "../types.ts";
 
 /**
@@ -18,31 +17,43 @@ export type BootDelta = {
   readonly documents: readonly ReaderDocument[];
 };
 
-/** What the browser shows of a document: a change to any of it sends the document again. */
-function documentKey(document: ReaderDocument): string {
-  return JSON.stringify([
-    document.route,
-    document.title,
-    document.metadata,
-    document.resource,
-    pageVersion(document),
-    // Kit sources a block cites change without the page or its blocks' versions changing.
-    document.blocks.map((block) => block.implementations ?? []),
-  ]);
+/**
+ * Whether the browser shows two versions of a document the same. Fields are compared directly,
+ * cheapest first: a corpus of thousands of documents is compared on every save.
+ */
+function sameDocument(before: ReaderDocument | undefined, after: ReaderDocument): boolean {
+  return (
+    before !== undefined &&
+    before.route === after.route &&
+    before.title === after.title &&
+    before.source === after.source &&
+    before.blocks.length === after.blocks.length &&
+    before.blocks.every((block, index) => {
+      const next = after.blocks[index];
+      return (
+        next !== undefined &&
+        block.version === next.version &&
+        block.id === next.id &&
+        JSON.stringify(block.implementations) === JSON.stringify(next.implementations)
+      );
+    }) &&
+    JSON.stringify(before.metadata) === JSON.stringify(after.metadata) &&
+    JSON.stringify(before.resource) === JSON.stringify(after.resource)
+  );
 }
 
 /** The delta from `previous` to `next`. */
 export function bootDelta(previous: ReaderBoot, next: ReaderBoot): BootDelta {
-  const before = new Map(
-    previous.documents.map((document) => [document.path, documentKey(document)]),
-  );
+  const before = new Map(previous.documents.map((document) => [document.path, document]));
   const { documents, ...boot } = next;
   return {
     since: previous.revision,
     revision: next.revision,
     boot,
     order: documents.map((document) => document.path),
-    documents: documents.filter((document) => before.get(document.path) !== documentKey(document)),
+    documents: documents.filter(
+      (document) => sameDocument(before.get(document.path), document) === false,
+    ),
   };
 }
 
