@@ -25,17 +25,19 @@ export const sourcesSkillName = (namespace: Namespace) =>
 
 /**
  * The description of a namespace's sources skill. It is fixed, whatever the sources, so it stays
- * well under the 1,024 characters that the Agent Skills format allows. It tells an agent to load
- * the skill before it reads, edits or adds a linked resource, the moments the skill matters, and
- * the project's one names the docs mounts that a plain file search misses, while an extension
- * mounts any.
+ * well under the 1,024 characters that the Agent Skills format allows. It opens with when to load
+ * the skill, together with the other namespace's one: before an agent reads, follows, edits or adds
+ * a linked resource, and alongside it, since a source's guidance can change how to apply the
+ * resource even when another skill matches the request better. An agent cannot tell which of the
+ * two lists a resource's source, so it reads both. The project's one names the docs mounts that a plain file search misses,
+ * while an extension mounts any.
  */
 export const sourcesSkillDescription = (namespace: Namespace, withoutMounts = false) =>
   namespace._tag === "project"
     ? withoutMounts
-      ? "The Tack sources behind the skills and commands this project links - what each source holds, where it lives, who maintains it and its guidance. Use before reading, following, editing or adding a skill or command in this project's agent folders (such as .claude/skills or .agents/skills): each is a link into a shared Tack source, with its own maintainers and guidance."
-      : "The Tack sources behind the skills, commands and docs this project links - what each source holds, where it lives, who maintains it and its guidance. Use before reading, following, editing or adding a skill, command or doc in this project's agent folders (such as .claude/skills or .agents/skills) or in .tack/docs: each is a link into a shared Tack source, with its own maintainers and guidance. The docs in .tack/docs are symbolic links that find -type f, grep -r and git ls-files do not enter; this skill names each one."
-    : "The Tack sources behind the skills and commands linked for the user, in every project - what each source holds, where it lives, who maintains it and its guidance. Use before reading, following, editing or adding a skill, command or personal preference in the user's agent folders (such as ~/.claude/skills or ~/.agents/skills): each is a link into a Tack source, with its own maintainers and guidance.";
+      ? "Read this skill and tack-user-sources before you read, follow, edit or add any skill or command, and read both alongside that skill: each in this project's agent folders (such as .claude/skills or .agents/skills) or the user's is a link into a Tack source whose guidance can change how to apply it, such as which source wins when two disagree. Lists the Tack sources this project links - what each holds, where it lives, who maintains it and its guidance."
+      : "Read this skill and tack-user-sources before you read, follow, edit or add any skill, command or doc, and read both alongside that skill: each in this project's agent folders (such as .claude/skills or .agents/skills), the user's or .tack/docs is a link into a Tack source whose guidance can change how to apply it, such as which source wins when two disagree. Lists the Tack sources this project links - what each holds, where it lives, who maintains it and its guidance. The docs in .tack/docs are symbolic links that find -type f, grep -r and git ls-files do not enter; this skill names each one."
+    : "Read this skill and, when the project has one, tack-sources before you read, follow, edit or add any skill, command or personal preference, and read both alongside that skill: each linked for the user (such as in ~/.claude/skills or ~/.agents/skills) or the project is a link into a Tack source whose guidance can change how to apply it, such as which source wins when two disagree. Lists the Tack sources linked for the user in every project - what each holds, where it lives, who maintains it and its guidance.";
 
 /** The UTF-8 bytes the body of a sources skill keeps to, past which it shows less of each source. */
 export const sourcesSkillBodyLimit = 8192;

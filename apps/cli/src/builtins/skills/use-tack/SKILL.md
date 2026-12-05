@@ -16,10 +16,11 @@ Tack links skills and commands from registered sources into supported agents. So
 - A new project, worktree, clone, source or skill after setup, or an agent or a profile turned on or off: `tack guide day-two`.
 - Start of work in a repository that uses Tack: the `prepare-tack-checkout` skill.
 - Creating or changing a source: `manage-tack-sources`. Profiles and bundles: `author-tack-profiles`.
+- Before you read or follow a linked skill: read `tack-sources` and `tack-user-sources`, whichever exist, for source guidance.
 
 Read the reference for the topic of the task:
 
-- [setup](references/setup.md): `init`, built-in skills, sources and projects, upgrade, state.
+- [setup](references/setup.md): `init`, built-in skills, sources and projects, upgrade, state, Tack checkouts.
 - [selection](references/selection.md): defaults, picks, `sync`, adapters and delivery paths.
 - [imports](references/imports.md): copy skills from GitHub into a source.
 - [maintenance](references/maintenance.md): refresh, cleanup, removals, links in the way, checks.
@@ -38,9 +39,9 @@ Do only what was asked: do not pick or sync beyond the request, and preview befo
 
 ## Executable, state and selectors
 
-Find the executable once per session: `tack` if `command -v tack` finds it. If there is none, report exactly: "Tack is not installed: no tack on PATH. Install it with npm install --global @tackup/cli." Installing and upgrading Tack is the operator's decision: `tack upgrade` names the command, and `tack init` then relinks the built-in skills. `tack init` writes at once, with no preview, and is safe to repeat.
+Find `tack` once per session with `command -v tack`. If there is none, report exactly: "Tack is not installed: no tack on PATH. Install it with npm install --global @tackup/cli." Installing and upgrading Tack is the operator's decision: `tack upgrade` names the command, and `tack init` then relinks the built-in skills. `tack init` writes at once, with no preview, and is safe to repeat.
 
-State defaults to `~/.tack`; `TACK_STATE_DIR` or a root `--state-dir PATH` selects another. Keep one state directory throughout a workflow. Run a Tack checkout as `bun run --cwd <checkout> tack ...` with its own `--state-dir`.
+State defaults to `~/.tack`; `TACK_STATE_DIR` or a root `--state-dir PATH` selects another. Keep one state directory throughout a workflow.
 
 Pass an explicit selector: `--project PROJECT` for a registered project (its name, never a path; `tack project` lists them), `--user` for the user target. Never combine selectors, or pair one with `--cwd`. A request to add a skill "for me", "everywhere" or "globally" means `--user`: user-level links reach every project's agent sessions.
 
