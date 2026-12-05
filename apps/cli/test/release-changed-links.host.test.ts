@@ -78,7 +78,9 @@ it.layer(LiveTestLayer)("releasing links changed outside Tack", (releaseIt) => {
             yield* fileSystem.remove(link);
             yield* fileSystem.symlink("../../.ai/skills/valid", link);
           }
-          expectSuccess(yield* hostTack(fixture, ["pick", "exclude", "valid", ...project]));
+          expectSuccess(
+            yield* hostTack(fixture, ["pick", "exclude", "source:skill:valid", ...project]),
+          );
 
           const preview = expectSuccess(yield* hostTack(fixture, ["sync", ...project]));
           const planned = resourcePlan(preview.plan).units.filter(

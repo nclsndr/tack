@@ -237,7 +237,7 @@ const cases: ReadonlyArray<Case> = [
       },
       projectName: "app",
       message: "Project app cannot hide skill review.",
-      next: [["tack", "pick", "exclude", "tools:review", "--kind", "skill", "--user"]],
+      next: [["tack", "pick", "exclude", "tools:skill:review", "--user"]],
     }),
     classification: "invalid-invocation",
     code: "project-exclude-refused",
@@ -252,7 +252,7 @@ const cases: ReadonlyArray<Case> = [
         projectName: "app",
       },
     },
-    next: [["tack", "pick", "exclude", "tools:review", "--kind", "skill", "--user"]],
+    next: [["tack", "pick", "exclude", "tools:skill:review", "--user"]],
   },
   {
     error: new DocsError({ code: "docs-default-unset", message: "Configure a default." }),

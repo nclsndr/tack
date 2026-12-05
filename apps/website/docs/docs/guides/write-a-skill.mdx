@@ -170,7 +170,10 @@ An opt-in skill reaches no project yet, so the sync plans nothing:
 
 Include it in the project. A pick saves at once and links nothing:
 
-<Terminal commands={["tack pick include triage-issue --project app"]} output={pickOutput} />
+<Terminal
+  commands={["tack pick include agent-setup:skill:triage-issue --project app"]}
+  output={pickOutput}
+/>
 
 Then preview the sync and apply it:
 

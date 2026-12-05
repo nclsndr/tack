@@ -57,7 +57,7 @@ it("unlinks only the extension's skills, and applies no other pending change", a
   await run(["source", "add", addSkill("review"), "--apply"]);
   await run(["extension", "enable", "docs"]);
   await run(["sync", "--user", "--apply"]);
-  await run(["pick", "include", "review", "--user"]);
+  await run(["pick", "include", "source:skill:review", "--user"]);
   const disabled = await run(["extension", "disable", "docs"]);
   expect(disabled.applied).toMatchObject({ changed: ["docs"] });
   for (const name of docsSkills) expect(existsSync(link(name)), name).toBe(false);
@@ -83,7 +83,7 @@ it("links only the extension's skills, and leaves doctor and status clean", asyn
   await run(["status", "--user"]);
 
   await run(["source", "add", addSkill("review"), "--apply"]);
-  await run(["pick", "include", "review", "--user"]);
+  await run(["pick", "include", "source:skill:review", "--user"]);
   expect((await run(["extension", "enable", "scripts"])).applied).toMatchObject({
     linked: expect.arrayContaining([link("author-tack-scripts")]),
   });
@@ -167,10 +167,10 @@ it("replaces the link of a skill that is no longer selected", async () => {
   const { run, addSkill, link } = await builtinWorld("in-process");
   const source = addSkill("use-tack-docs");
   await run(["source", "add", source, "--apply"]);
-  await run(["pick", "include", "source:use-tack-docs", "--user"]);
+  await run(["pick", "include", "source:skill:use-tack-docs", "--user"]);
   await run(["sync", "--user", "--apply"]);
   expect(realpathSync(link("use-tack-docs"))).toBe(join(source, "skills", "use-tack-docs"));
-  await run(["pick", "exclude", "source:use-tack-docs", "--user"]);
+  await run(["pick", "exclude", "source:skill:use-tack-docs", "--user"]);
   await run(["extension", "enable", "docs"]);
   expect(realpathSync(link("use-tack-docs"))).not.toContain(source);
 });

@@ -67,9 +67,9 @@ it("names each built-in source by the label it declares while the extensions are
   await run(["extension", "enable", "docs"]);
   await run(["extension", "enable", "scripts"]);
   for (const name of builtinSourceNames) await run(["sync", "--user", "--source", name, "--apply"]);
-  expect((await run(["pick", "exclude", "tack:use-tack", "--user"], 2)).diagnostics).toMatchObject([
-    { code: "builtin-skill-locked" },
-  ]);
+  expect(
+    (await run(["pick", "exclude", "tack:skill:use-tack", "--user"], 2)).diagnostics,
+  ).toMatchObject([{ code: "builtin-skill-locked" }]);
 });
 
 it("lists the scripts extension's skill while scripts is on, and unlinks it when it goes off", async () => {
@@ -102,11 +102,11 @@ it("requires a global choice for ordinary skills and preserves dependency select
   expect(existsSync(link("review"))).toBe(false);
   expect(existsSync(link("git"))).toBe(false);
   expect(existsSync(link("global-default"))).toBe(true);
-  await run(["pick", "include", "review", "--user"]);
+  await run(["pick", "include", "source:skill:review", "--user"]);
   await run(["sync", "--user", "--apply"]);
   expect(existsSync(link("review"))).toBe(true);
   expect(existsSync(link("git"))).toBe(true);
-  await run(["pick", "remove", "review", "--user"]);
+  await run(["pick", "remove", "source:skill:review", "--user"]);
   await run(["sync", "--user", "--apply"]);
   expect(existsSync(link("review"))).toBe(false);
   expect(existsSync(link("git"))).toBe(false);
@@ -140,12 +140,12 @@ it.each(locations)(
       builtinSkills.length,
     );
     // The include names the source's skill; the built-in one, only default-activated, steps aside.
-    await run(["pick", "include", "source:use-tack", "--user"]);
+    await run(["pick", "include", "source:skill:use-tack", "--user"]);
     await run(["sync", "--user", "--apply"]);
     expect(realpathSync(link("use-tack"))).toBe(realpathSync(join(source, "skills/use-tack")));
     // A built-in include is refused, so it cannot create a second saved choice or a collision.
     expect(
-      (await run(["pick", "include", "tack:use-tack", "--user"], 2)).diagnostics,
+      (await run(["pick", "include", "tack:skill:use-tack", "--user"], 2)).diagnostics,
     ).toMatchObject([{ code: "builtin-skill-locked" }]);
     await run(["sync", "--user", "--apply"]);
     expect(realpathSync(link("use-tack"))).toBe(realpathSync(join(source, "skills/use-tack")));

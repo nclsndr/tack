@@ -13,41 +13,32 @@ import { readInvocationSnapshot } from "../../features/snapshot/command-snapshot
 import type { StateOptions } from "../../services/state-store.ts";
 import {
   ResourceReferenceError,
-  resolveResourceReference,
-  sourceQualifier,
+  parsePickReference,
+  resolvePickReference,
+  sourceIdsOf,
 } from "../../features/sources/resource-reference.ts";
 import {
   isSelectableAddress,
   resourceAddressIdentity,
   type Catalog,
 } from "../../domain/sources/catalog-schema.ts";
-import { selectableKinds, type SelectableKind } from "../../domain/resources/kinds.ts";
-import { choiceIdentity, type Namespace, type Choice } from "../../domain/choices/choice-schema.ts";
+import { selectableKinds } from "../../domain/resources/kinds.ts";
+import {
+  choiceIdentity,
+  choiceNamespaceIdentity,
+  type Namespace,
+  type Choice,
+} from "../../domain/choices/choice-schema.ts";
 import { commandLine, userExcludeCommand } from "../envelope/command-line.ts";
-import { argvLine } from "../../domain/hints/next-commands.ts";
 import { type HostFailure, outcomeForReferenceErrors } from "../envelope/errors.ts";
 import { choiceSetOutcome } from "../envelope/outcomes.ts";
 import { implement } from "./route.ts";
 import { pickExclude, pickInclude, pickList, pickRemove } from "../commands/pick.ts";
 import { choiceListView } from "../human/inspection-lists.ts";
 import { choiceRemoveView, choiceSetView } from "../human/mutation-views.ts";
-import { selectorFlags, shellWord } from "@tackup/definitions";
 
-const resolvePick = Effect.fnUntraced(function* (
-  catalog: Catalog,
-  reference: string,
-  command: string,
-  namespace: Namespace,
-  kind?: SelectableKind,
-) {
-  const entry = yield* resolveResourceReference(
-    catalog,
-    reference,
-    selectableKinds,
-    command,
-    kind,
-    selectorFlags(namespace).map(shellWord),
-  );
+const resolvePick = Effect.fnUntraced(function* (catalog: Catalog, reference: string) {
+  const entry = yield* resolvePickReference(catalog, reference, selectableKinds);
   if (isSelectableAddress(entry.address)) return entry.address;
   // Coverage skip: the reference resolves only pick kinds; this narrows the type for the compiler.
   /* v8 ignore next -- @preserve */
@@ -58,61 +49,39 @@ const resolvePick = Effect.fnUntraced(function* (
   });
 });
 
+/**
+ * Finds the stored pick a `source:kind:name` reference names in one namespace. Its source may be a
+ * label or the registration ID, so a pick whose source is no longer registered can still go.
+ */
 const resolveStoredPick = Effect.fnUntraced(function* (
   catalog: Catalog,
   choices: ReadonlyArray<Choice>,
   namespace: Namespace,
   reference: string,
-  kind?: SelectableKind,
 ) {
-  const colon = reference.indexOf(":");
-  const prefix = colon < 0 ? undefined : reference.slice(0, colon);
-  const qualified =
-    prefix !== undefined &&
-    (catalog.sources?.some((source) => source.label === prefix) === true ||
-      choices.some((choice) => choice.address.sourceRegistrationId === prefix));
-  const name = qualified ? reference.slice(colon + 1) : reference;
-  const matches = choices.filter(
+  const { source, kind, name } = yield* parsePickReference(reference, selectableKinds);
+  const sourceIds = yield* sourceIdsOf(catalog, source);
+  const stored = choices.find(
     (choice) =>
-      choice.namespace._tag === namespace._tag &&
-      (choice.namespace._tag !== "project" ||
-        namespace._tag !== "project" ||
-        choice.namespace.projectName === namespace.projectName) &&
+      choiceNamespaceIdentity(choice.namespace) === choiceNamespaceIdentity(namespace) &&
+      choice.address.kind === kind &&
       choice.address.name === name &&
-      (kind === undefined || choice.address.kind === kind) &&
-      (!qualified ||
-        choice.address.sourceRegistrationId === prefix ||
-        sourceQualifier(catalog, choice.address.sourceRegistrationId) === prefix),
+      sourceIds.includes(choice.address.sourceRegistrationId),
   );
-  const [only] = matches;
-  if (only !== undefined && matches.length === 1) {
-    yield* requireMutableChoice(catalog, only.address);
-    return only.address;
+  if (stored !== undefined) {
+    yield* requireMutableChoice(catalog, stored.address);
+    return stored.address;
   }
   // With no saved pick, a built-in reference still reports why it cannot be changed.
-  if (matches.length === 0) {
-    const entry = yield* resolveResourceReference(
-      catalog,
-      reference,
-      selectableKinds,
-      commandLine("pick-remove"),
-      kind,
-    ).pipe(Effect.catchTag("ResourceReferenceError", () => Effect.succeed(undefined)));
-    if (entry !== undefined && isSelectableAddress(entry.address))
-      yield* requireMutableChoice(catalog, entry.address);
-  }
-  // The reference stays unquoted, as `resolveResourceReference` prints its candidates.
-  const candidates = matches.map(
-    (choice) =>
-      `${commandLine("pick-remove")} ${sourceQualifier(catalog, choice.address.sourceRegistrationId)}:${choice.address.name} --kind ${choice.address.kind} ${argvLine(selectorFlags(namespace))}`,
+  const entry = yield* resolvePickReference(catalog, reference, selectableKinds).pipe(
+    Effect.catchTag("ResourceReferenceError", () => Effect.succeed(undefined)),
   );
+  if (entry !== undefined && isSelectableAddress(entry.address))
+    yield* requireMutableChoice(catalog, entry.address);
   return yield* new ResourceReferenceError({
-    code: matches.length === 0 ? "resource-not-found" : "resource-ambiguous",
-    message:
-      matches.length === 0
-        ? `No stored pick matches ${reference}. Run ${commandLine("pick-list")} to list picks.`
-        : `${reference} matches several picks. Use ${candidates.join(" or ")}.`,
-    candidates,
+    code: "resource-not-found",
+    message: `No stored pick matches ${reference}. Run ${commandLine("pick-list")} to list picks.`,
+    candidates: [],
   });
 });
 
@@ -140,7 +109,6 @@ const setPicks = (
   request: {
     readonly tag: "pick-include" | "pick-exclude";
     readonly decision: "include" | "exclude";
-    readonly kind?: SelectableKind;
     readonly namespace: Namespace;
     readonly references: ReadonlyArray<string>;
   },
@@ -151,13 +119,7 @@ const setPicks = (
       const catalog = yield* snapshot.catalog;
       const layers = yield* snapshot.profileLayers;
       const [choices, failures] = yield* resolveEach(request.references, (reference) =>
-        resolvePick(
-          catalog,
-          reference,
-          commandLine(request.tag),
-          request.namespace,
-          request.kind,
-        ).pipe(
+        resolvePick(catalog, reference).pipe(
           Effect.flatMap((address) =>
             checkPick(
               catalog,
@@ -202,7 +164,6 @@ export const pickCommands = [
         decision: "include",
         namespace: invocation.namespace,
         references: invocation.references,
-        ...(invocation.kind === undefined ? {} : { kind: invocation.kind }),
       }),
   }),
   implement(pickExclude, {
@@ -213,7 +174,6 @@ export const pickCommands = [
         decision: "exclude",
         namespace: invocation.namespace,
         references: invocation.references,
-        ...(invocation.kind === undefined ? {} : { kind: invocation.kind }),
       }),
   }),
   implement(pickRemove, {
@@ -224,7 +184,7 @@ export const pickCommands = [
           const catalog = yield* snapshot.catalog;
           const choices = yield* listChoices(snapshot.state, invocation.namespace);
           const [addresses, failures] = yield* resolveEach(invocation.references, (reference) =>
-            resolveStoredPick(catalog, choices, invocation.namespace, reference, invocation.kind),
+            resolveStoredPick(catalog, choices, invocation.namespace, reference),
           );
           const [failure, ...more] = failures;
           if (failure !== undefined) return outcomeForReferenceErrors([failure, ...more]);

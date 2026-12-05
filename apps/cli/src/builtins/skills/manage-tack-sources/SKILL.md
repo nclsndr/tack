@@ -60,11 +60,11 @@ A moved source keeps its registration: `tack source relocate REGISTRATION_ID /ne
 
 ## Resolve name clashes
 
-The same kind and name in different sources gives two healthy resources; a bare reference fails when it cannot choose. Qualify it as `source:name` with the source label:
+The same kind and name in different sources gives two healthy resources. A pick names one as `source:kind:name`, with the source label:
 
 ```sh
-tack pick include base-skills:lint --project PROJECT
-tack pick exclude audit-tools:lint --project PROJECT
+tack pick include base-skills:skill:lint --project PROJECT
+tack pick exclude audit-tools:skill:lint --project PROJECT
 ```
 
 Within one source, rename one skill's folder and frontmatter `name`, or exclude it. Group folder names never qualify a resource. Two default-activated skills with one name are both withheld until the operator includes one or excludes the other. See [the worked example](references/worked-source.md#resolve-name-clashes).

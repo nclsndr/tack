@@ -220,7 +220,13 @@ it.layer(LiveTestLayer)("maintenance commands", (maintenanceIt) => {
           yield* writeSkill(fixture.sourceDirectory, "retired");
           for (const name of ["matching", "retired"]) {
             expectSuccess(
-              yield* hostTack(fixture, ["pick", "include", name, "--project", "workspace"]),
+              yield* hostTack(fixture, [
+                "pick",
+                "include",
+                `source:skill:${name}`,
+                "--project",
+                "workspace",
+              ]),
             );
           }
           yield* enableAdapters(fixture.options, ["cursor", "codex"]);
@@ -270,11 +276,23 @@ it.layer(LiveTestLayer)("maintenance commands", (maintenanceIt) => {
 
           for (const name of ["foreign"]) {
             expectSuccess(
-              yield* hostTack(fixture, ["pick", "include", name, "--project", "workspace"]),
+              yield* hostTack(fixture, [
+                "pick",
+                "include",
+                `source:skill:${name}`,
+                "--project",
+                "workspace",
+              ]),
             );
           }
           expectSuccess(
-            yield* hostTack(fixture, ["pick", "exclude", "retired", "--project", "workspace"]),
+            yield* hostTack(fixture, [
+              "pick",
+              "exclude",
+              "source:skill:retired",
+              "--project",
+              "workspace",
+            ]),
           );
 
           const codexDirectory = path.join(fixture.primaryRoot, ".agents", "skills");

@@ -85,7 +85,6 @@ export const ScriptsHostLive = Layer.succeed(
               reference,
               ["script"],
               command,
-              undefined,
               flags,
             );
             // Coverage skip: the reference resolves only scripts; this narrows the type for the compiler.

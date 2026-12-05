@@ -26,26 +26,26 @@ namespace a command acts on. Turning a profile on is `tack profile enable`, in
 
 ## References
 
-A choice names one resource by a reference: `name`, or `source:name` where the source is a label or
-a registration ID. A bare name works when exactly one healthy resource of the accepted kinds has it.
-Otherwise the command fails, changes nothing and lists every candidate with the exact command that
-names it. `--kind` (`skill` or `command`) is needed only when one name exists in several
-kinds. A failed reference keeps `--project` or `--user` in every command it suggests.
+A choice names one resource by a reference of three parts, all required: `source:kind:name`, such
+as `quality-tools:skill:review`. The source is a label or a registration ID, and the kind is
+`skill` or `command`. Each part is read by its position: the source ends at the first `:`, the kind
+at the second, and the name is the rest. `tack catalog` prints each skill and command in this form.
+Any other form, such as a bare `review`, fails with `resource-reference-invalid` and changes
+nothing; a well-formed reference that names no healthy resource fails with `resource-not-found`.
+Both name `tack catalog` as the next command.
 
 ## Picks
 
 Selections are independent for each project and for the user.
 
 ```sh
-tack pick include review --project tack
-tack pick include review --kind command --project tack
-tack pick include notes.md --project tack
-tack pick include quality-tools:review --kind skill --project tack
-tack pick exclude audit-tools:review --user
-tack pick include review lint quality-tools:format --project tack
+tack pick include quality-tools:skill:review --project tack
+tack pick include quality-tools:command:review --project tack
+tack pick exclude audit-tools:skill:review --user
+tack pick include quality-tools:skill:review quality-tools:skill:lint audit-tools:command:format --project tack
 tack pick --project tack
-tack pick remove review --user
-tack pick remove review lint --user
+tack pick remove quality-tools:skill:review --user
+tack pick remove quality-tools:skill:review quality-tools:command:review --user
 ```
 
 A new choice stores the exact resource: namespace, source registration, kind, name and decision. It
@@ -55,19 +55,21 @@ namespace: `--project NAME` or `--user`.
 
 Each of the three takes one or more references, from any sources, and changes them all or none.
 Tack resolves every reference before it writes: when one fails, it writes nothing and names each
-failing reference in its own diagnostic, with the reference in `details.subject.reference`. `--kind`
-and the namespace apply to every reference. A resource named twice, or by two references, changes
+failing reference in its own diagnostic, with the reference in `details.subject.reference`. The
+namespace applies to every reference; references of different kinds share one command. A resource named twice, or by two references, changes
 once. The text view prints one line per resource, and the `choice-change` payload lists each one in
 `changes`, as the `choice-removal` payload does in `removals`, in the order named.
 
 `tack pick remove` resolves its reference against the
-stored choices, so it also works for a resource that has left the catalog; it takes `source:name`,
-or a bare name that matches one stored pick, with `--kind` when kinds clash. `tack pick` without a
+stored choices, so it also works for a resource that has left the catalog; it takes the same
+`source:kind:name`, whose source can be the registration ID of a source that is gone, and fails with
+`resource-not-found` when no stored pick matches. `tack pick` without a
 namespace lists the choices of every namespace. The user namespace links into your own agent
 folders.
 
 A project exclude of a resource the user namespace links is refused with `project-exclude-refused`:
-every project's agent also loads the user's resources.
+every project's agent also loads the user's resources. Its Next names the user exclude, such as
+`tack pick exclude quality-tools:skill:review --user`.
 
 Which resources a namespace gets without a pick depends on their metadata: see
 [skill metadata](./tack-yaml#skill-metadata).
@@ -80,15 +82,15 @@ picks: an exclude keeps a member out, and an include of another resource of the 
 
 ## Name clashes
 
-The same kind and name in two sources are two healthy resources: a name clash. Every human view
-prints the shortest unambiguous reference, the bare name, or `source:name` when another resource of
-that kind has it. A link row of `tack status --details` or `tack sync` always names its source, as
-`skill acme:release-notes`. A bare reference to a clashing name fails and lists the commands that
-name each candidate.
+The same kind and name in two sources are two healthy resources: a name clash. A pick reference
+names one of them by its source, and `tack catalog` prints `source:kind:name` for each. Other human
+views print the shortest unambiguous display name, the bare name, or `source:name` when another
+resource of that kind has it. A link row of `tack status --details` or `tack sync` always names its
+source, as `skill acme:release-notes`.
 
 If two sources both provide a default-activated skill with one name, neither is delivered until you
-run `tack pick include SOURCE:NAME` for the one you want, which wins over its default-activated
-twin, or `tack pick exclude SOURCE:NAME` for the one you do not. Including both still collides. A
+run `tack pick include SOURCE:KIND:NAME` for the one you want, which wins over its default-activated
+twin, or `tack pick exclude SOURCE:KIND:NAME` for the one you do not. Including both still collides. A
 member of an enabled profile wins over a default-activated twin, and your include wins over the
 member. Two enabled profiles with different resources of one name collide, and the diagnostic and the
 sync preview name both profiles.

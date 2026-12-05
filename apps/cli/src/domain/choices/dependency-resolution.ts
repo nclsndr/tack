@@ -34,6 +34,8 @@ export const RequiredDependencyBlockerSchema = Schema.Union([
   Schema.TaggedStruct("required-excluded", {
     dependency: ResourceDependencySchema,
     requester: SelectableAddressSchema,
+    /** The resource the dependency names, which the namespace excludes. */
+    excluded: SelectableAddressSchema,
   }),
   Schema.TaggedStruct("required-source-undeclared", {
     dependency: ResourceDependencySchema,
@@ -162,7 +164,12 @@ type DependencyFind =
  */
 type DependencyLookupFailure =
   | DependencyFindFailure
-  | { readonly reason: "excluded"; readonly target?: never };
+  | {
+      readonly reason: "excluded";
+      readonly target?: never;
+      /** The resource the dependency names, which the namespace excludes. */
+      readonly excluded: SelectableAddress;
+    };
 
 type DependencyLookup =
   | { readonly target: SelectableAddress; readonly reason?: never }
@@ -323,7 +330,7 @@ const dependencyLookup = (
 ): DependencyLookup => {
   const found = findDependency(requester, dependency, index);
   return found.target !== undefined && excluded.has(resourceAddressIdentity(found.target))
-    ? { reason: "excluded" }
+    ? { reason: "excluded", excluded: found.target }
     : found;
 };
 
@@ -379,7 +386,14 @@ const buildRequiredGraph = (
                 requester: entry.address,
                 unhealthySources: lookup.unhealthySources,
               }
-            : { _tag: `required-${lookup.reason}`, dependency, requester: entry.address },
+            : lookup.reason === "excluded"
+              ? {
+                  _tag: "required-excluded",
+                  dependency,
+                  requester: entry.address,
+                  excluded: lookup.excluded,
+                }
+              : { _tag: `required-${lookup.reason}`, dependency, requester: entry.address },
         );
       }
     }

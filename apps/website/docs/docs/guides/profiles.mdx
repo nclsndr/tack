@@ -252,7 +252,7 @@ export const enableOutput = [
   "keeps its member after you turn it off.",
   "",
   "Next",
-  "  tack pick remove acme:commit-message --kind skill --project api",
+  "  tack pick remove acme:skill:commit-message --project api",
   "  tack sync --project api",
 ].join("\n");
 
@@ -340,7 +340,10 @@ or a profile, enabled or applied, needs `--force` to replace them. From now on t
 a new skill in one of its sources does not reach it, and `tack status` and `tack doctor` name the
 profile.
 
-<Terminal commands={["tack pick include incident-report --project ci"]} output={fixedOutput} />
+<Terminal
+  commands={["tack pick include acme:skill:incident-report --project ci"]}
+  output={fixedOutput}
+/>
 
 Applying is one-way: it replaces the project's own selection and does not keep it. A fixed project
 ends with `tack project remove`, with `tack source remove` of the source that declares the profile,
@@ -439,8 +442,8 @@ tack sync --project api --apply
 
 When the team edits the profile, `git pull` in the source and run `tack sync --project api`: the
 preview shows the members that join and leave. Keep one out with
-`tack pick exclude triage-issue --project api`, or use your own with
-`tack pick include me:pr-review --project api`; both stay yours after you turn the profile off.
+`tack pick exclude agent-setup:skill:triage-issue --project api`, or use your own with
+`tack pick include me:skill:pr-review --project api`; both stay yours after you turn the profile off.
 
 <Terminal
   commands={["tack profile disable agent-setup:reviewer --project api"]}

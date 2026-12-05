@@ -1,20 +1,19 @@
 import { Effect } from "effect";
 import type { Choice } from "../../domain/choices/choice-schema.ts";
 import { argvLine } from "../../domain/hints/next-commands.ts";
-import type { LinkableKind } from "../../domain/resources/kinds.ts";
 import type { ResolvedProfileLayer } from "../../domain/choices/profile-layer.ts";
 import type { Catalog } from "../../domain/sources/catalog-schema.ts";
 import type { State } from "../../domain/state/state-schema.ts";
 import { userLinkedExcludes, userLinksOf } from "../reconciliation/linked-for-user.ts";
-import { sourceQualifier } from "../sources/resource-reference.ts";
+import { pickReferenceFor } from "../sources/resource-reference.ts";
 import { requireMutableChoice } from "./builtin-choice.ts";
 import { ChoiceUserLinkedError } from "./choice.ts";
 
 /**
- * The `tack` argv that excludes a resource for the user, from its source-qualified reference and
- * its kind. The CLI builds it from its command model.
+ * The `tack` argv that excludes a resource for the user, from its `source:kind:name` reference.
+ * The CLI builds it from its command model.
  */
-export type UserExcludeCommand = (reference: string, kind: LinkableKind) => ReadonlyArray<string>;
+export type UserExcludeCommand = (reference: string) => ReadonlyArray<string>;
 
 /**
  * Refuses the first project exclude among `choices` that would hide nothing because the user
@@ -30,10 +29,7 @@ export const requireVisibleExcludes = Effect.fnUntraced(function* (
   const [refused] = userLinkedExcludes(userLinksOf(state, catalog, layers), choices);
   if (refused === undefined) return undefined;
   const { address, projectName } = refused;
-  const command = userExclude(
-    `${sourceQualifier(catalog, address.sourceRegistrationId)}:${address.name}`,
-    address.kind,
-  );
+  const command = userExclude(pickReferenceFor(catalog, address));
   return yield* new ChoiceUserLinkedError({
     code: "project-exclude-refused",
     address,

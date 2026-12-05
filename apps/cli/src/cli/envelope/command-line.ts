@@ -26,5 +26,5 @@ export const commandLine = (command: CommandName, ...words: ReadonlyArray<string
  * The user exclude that turns a resource off everywhere: the fix that a refused project exclude and
  * the `project-exclude-linked-for-user` warning name.
  */
-export const userExcludeCommand: UserExcludeCommand = (reference, kind) =>
-  invocation("pick-exclude", reference, "--kind", kind, "--user");
+export const userExcludeCommand: UserExcludeCommand = (reference) =>
+  invocation("pick-exclude", reference, "--user");

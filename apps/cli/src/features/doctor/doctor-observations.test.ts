@@ -352,16 +352,7 @@ it("warns on a hand-made entry Tack never linked and names the exclude that keep
     message:
       "Hand-made demo:.cursor/skills/localized is kept; Tack's localized is not linked there. Exclude Tack's localized from demo to keep yours on purpose, or move yours away and sync.",
     subjects: ["demo"],
-    next: [
-      "tack",
-      "pick",
-      "exclude",
-      `${sourceId}:localized`,
-      "--kind",
-      "skill",
-      "--project",
-      "demo",
-    ],
+    next: ["tack", "pick", "exclude", `${sourceId}:skill:localized`, "--project", "demo"],
   });
   const userEntry = {
     ...destination("hand-made", "/home/operator/.claude/skills/localized", userTarget),
@@ -372,7 +363,7 @@ it("warns on a hand-made entry Tack never linked and names the exclude that keep
     message:
       "2 hand-made entries are kept, so Tack's resources are not linked there: user:.claude/skills/localized (localized), demo:.cursor/skills/localized (localized). Exclude Tack's resource to keep yours on purpose, or move yours away and sync.",
     subjects: ["demo", "user"],
-    next: ["tack", "pick", "exclude", `${sourceId}:localized`, "--kind", "skill", "--user"],
+    next: ["tack", "pick", "exclude", `${sourceId}:skill:localized`, "--user"],
   });
 });
 
@@ -405,16 +396,7 @@ it("names the exclude when a foreign entry has no repair, and a path outside its
     message:
       "1 destination differs from what Tack expects; 1 foreign entry left untouched; 1 hand-made entry kept.",
     subjects: ["demo"],
-    next: [
-      "tack",
-      "pick",
-      "exclude",
-      `${sourceId}:localized`,
-      "--kind",
-      "skill",
-      "--project",
-      "demo",
-    ],
+    next: ["tack", "pick", "exclude", `${sourceId}:skill:localized`, "--project", "demo"],
   });
   // Nothing desired names a resource, so there is no exclude to suggest.
   const elsewhere = { ...destination("hand-made", "/elsewhere/localized"), desired: [] };

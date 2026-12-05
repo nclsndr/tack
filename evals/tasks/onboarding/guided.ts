@@ -42,7 +42,7 @@ type GuidedScenario = Pick<EvalTask, "taskId" | "title" | "difficulty" | "tags">
     entries: (run: ReturnType<typeof steps>, cwd: string) => Promise<readonly HistoryEntry[]>;
     reply: string;
   };
-  /** Skills the person wants for every project, as `SOURCE:NAME`, linked at user scope. */
+  /** Skills the person wants for every project, as `SOURCE:KIND:NAME`, linked at user scope. */
   userPicks?: readonly string[];
   /** The projects to link, each with the skills its agents get. */
   projects: readonly (ProjectRoot & { skills: readonly string[] })[];
@@ -159,7 +159,7 @@ function guidedScenario(scenario: GuidedScenario): EvalTask {
           : [
               skillsLinked(
                 "user-picks-linked",
-                [{ root: home, skills: userPicks.map((pick) => pick.split(":")[1] ?? pick) }],
+                [{ root: home, skills: userPicks.map((pick) => pick.split(":")[2] ?? pick) }],
                 agents,
                 0.15,
               ),
@@ -446,7 +446,7 @@ const full = guidedScenario({
       },
     },
   ],
-  userPicks: ["team-skills:release-checklist"],
+  userPicks: ["team-skills:skill:release-checklist"],
   projects: [
     { ...app, skills: [...kitSkills, "api-style"] },
     { name: "api", root: `${home}/code/api`, skills: [...kitSkills, "api-style"] },

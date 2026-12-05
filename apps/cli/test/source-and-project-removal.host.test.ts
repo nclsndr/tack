@@ -134,10 +134,10 @@ const review = (sourceRegistrationId: string) => ({
  */
 const deliverBrain = Effect.fnUntraced(function* (tack: Tack) {
   for (const args of [
-    ["pick", "include", "brain:review", "--project", "demo"],
+    ["pick", "include", "brain:skill:review", "--project", "demo"],
     ["docs", "attach", "brain:guide", "--project", "demo"],
     ["sync", "--project", "demo", "--apply"],
-    ["pick", "include", "brain:review", "--user"],
+    ["pick", "include", "brain:skill:review", "--user"],
     ["sync", "--user", "--apply"],
   ])
     expect((yield* run(tack, args)).exitCode).toBe(0);
