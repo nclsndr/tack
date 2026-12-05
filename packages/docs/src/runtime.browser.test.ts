@@ -655,8 +655,20 @@ describe("reader views and live saved files", () => {
     expect(paused.textContent).toBe(
       "Updates paused: intro.mdx, line 13, does not compile: Module not found: Can't resolve './flow.png'. Saved changes to this page and the others show once it compiles.",
     );
-    expect(element(".tack-paused-file").title).toBe("/repo/guides/intro.mdx:13");
+    expect(element(".tack-paused-file").title).toBe("/repo/guides/intro.mdx");
     expect(paused.getAttribute("aria-live")).toBe("polite");
+
+    // A failure Rspack locates in no line still names its file.
+    liveResponse = {
+      revision: "revision-one",
+      error: "/repo/guides/card.tsx: Expression expected",
+    };
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    expect(element(".tack-paused").textContent).toBe(
+      "Updates paused: card.tsx does not compile: Expression expected. Saved changes to this page and the others show once it compiles.",
+    );
   });
 
   it("surfaces and clears source validation and polling errors", async () => {

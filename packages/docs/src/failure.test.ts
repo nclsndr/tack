@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compileFailure, failureText, parseFailure } from "./failure.ts";
+import { compileFailure, failurePlace, failureText, fileName, parseFailure } from "./failure.ts";
 
 const page = [
   "---",
@@ -78,7 +78,49 @@ describe("compileFailure", () => {
   });
 });
 
+describe("compileFailure, at its edges", () => {
+  it("takes the MDX position when the saved text does not name the missing request", () => {
+    expect(
+      compileFailure(
+        [
+          {
+            message: "× Module not found: Can't resolve './elsewhere.png' (4:2-4:9)",
+            moduleIdentifier: "/docs/intro.mdx",
+          },
+        ],
+        source,
+      ).line,
+    ).toBe(4);
+  });
+
+  it("names no line for a script Rspack does not locate", () => {
+    expect(
+      compileFailure([{ message: "× Broken", moduleIdentifier: "C:\\docs\\card.tsx" }], source),
+    ).toEqual({ file: "C:\\docs\\card.tsx", line: undefined, summary: "Broken" });
+  });
+
+  it("keeps Rspack's own heading when nothing else says what failed", () => {
+    expect(compileFailure([{ message: "ERROR in ./x" }], source).summary).toBe("ERROR in ./x");
+  });
+});
+
+describe("failurePlace and fileName", () => {
+  it("names a failure by file and line, by file alone, or not at all", () => {
+    expect(failurePlace({ file: "/docs/intro.mdx", line: 7, summary: "" })).toBe("intro.mdx:7");
+    expect(failurePlace({ file: "C:\\docs\\card.tsx", summary: "" })).toBe("card.tsx");
+    expect(failurePlace({ summary: "Broken" })).toBe("");
+    expect(fileName("intro.mdx")).toBe("intro.mdx");
+  });
+});
+
 describe("failureText and parseFailure", () => {
+  it("writes a failure that names no file as its summary", () => {
+    expect(failureText({ summary: "Broken" })).toBe("Broken");
+    expect(parseFailure("\n  The corpus could not load.\nmore").summary).toBe(
+      "The corpus could not load.",
+    );
+  });
+
   it("reads back the file, the line and the summary the engine wrote", () => {
     const failure = { file: "/docs/intro.mdx", line: 7, summary: "Module not found" };
 

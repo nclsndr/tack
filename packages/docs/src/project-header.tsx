@@ -13,7 +13,7 @@ import {
   type IssueEntry,
 } from "./project-summary.ts";
 import type { ComponentFinding } from "./authoring/check.ts";
-import { parseFailure } from "./failure.ts";
+import { failurePlace, parseFailure } from "./failure.ts";
 import type { DocumentIconIssue } from "./icons/collect.ts";
 import type { ReaderCheckout, ReaderDocument, ReaderResourceIssue } from "./types.ts";
 
@@ -163,12 +163,9 @@ export function ProjectHeader({
 
 /** The entry of a failure that pauses updates: its file and line, or "Last save" without one. */
 function failureEntry(failure: string): IssueEntry {
-  const { file, line, summary } = parseFailure(failure);
-  const name =
-    file === undefined
-      ? "Last save"
-      : `${file.split(/[\\/]/).at(-1) ?? file}${line === undefined ? "" : `:${line}`}`;
-  return { name, summary, message: failure };
+  const parsed = parseFailure(failure);
+  const place = failurePlace(parsed);
+  return { name: place === "" ? "Last save" : place, summary: parsed.summary, message: failure };
 }
 
 /**
