@@ -113,7 +113,7 @@ closed state counts them (`1 doc skipped · 1 resource unavailable`); opened, it
 or resource with the first clause of its cause, and the full message on hover. A failed corpus load or page compile
 joins that list. The header keeps only a small red mark while any issue is open, and healthy
 documents remain open. `/__tack/corpus` carries `documents`, `issues`, `complete`, a revision, and
-the session token; it rebuilds the corpus on each request and is a diagnostic, not the page's
+the session token; it loads the corpus again on each request and is a diagnostic, not the page's
 change check. `complete` is true exactly when the project has no resource issues, including
 backend-provided missing-attachment issues. Saved edits to every source checkout are watched,
 including currently broken resources. Inline settings, YAML links, and linked file edits reload

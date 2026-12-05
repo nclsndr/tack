@@ -24,14 +24,14 @@ const decodeEditorTarget = Schema.decodeUnknownSync(
 /** The reader's `/__tack/` API, kept apart from the dev server so it can be driven in process. */
 export type ReaderRoutes = {
   /**
-   * Makes a compiled reader generation the one `/__tack/status` reports. Call it only once that
-   * generation's output is ready, so a browser never reloads into an older build.
-   * @returns The revision the browser boots with for that generation.
+   * Makes a loaded corpus, under the session's settings generation, the one `/__tack/status`
+   * reports.
+   * @returns The revision the browser boots with for that corpus.
    */
   publish: (corpus: ReaderProjectCorpus, generation: string) => string;
   /**
-   * Reports a failed rebuild on the status of the generation still being served. The issues of a
-   * published generation are not status errors: they reach the browser in its boot payload.
+   * Reports a failed corpus load or page compile on the status of the corpus still served. The
+   * issues of a published corpus are not status errors: they reach the browser in its boot payload.
    */
   fail: (message: string) => void;
   /** Answers one `/__tack/` request. */
@@ -83,9 +83,9 @@ const decodeSent = Schema.decodeUnknownSync(
 /**
  * Serves the reader API for one session.
  * @param options.token - The session token that reader actions must carry.
- * @param options.load - Rebuilds the project corpus from saved files.
+ * @param options.load - Loads the project corpus from saved files.
  * @param options.checkout - Reads what the project root has checked out. Every status check calls
- * it, so a branch switch reaches the reader without a rebuild; it defaults to no checkout.
+ * it, so a branch switch reaches the reader before the corpus reloads; it defaults to no checkout.
  * @param options.reviews - The project's review folder, the project a batch names, and what to do
  * once one is saved; without it the session takes no reviews.
  */
@@ -101,7 +101,7 @@ export function readerRoutes(options: {
 }): ReaderRoutes {
   const checkout = options.checkout ?? (async () => null);
   let generation = "";
-  /** The served generation's state, or `undefined` before the first generation is published. */
+  /** The served corpus's status, or `undefined` before the first corpus is published. */
   let current: { revision: string; error: string } | undefined;
   const revisionOf = (corpus: ReaderProjectCorpus) => readerRevision(corpus, generation);
   const route = async (request: Request): Promise<Response> => {

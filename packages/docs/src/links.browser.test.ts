@@ -4,7 +4,7 @@ import { act, createElement, Fragment } from "react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ReaderLink } from "./link.tsx";
-import { ReaderLayout } from "./runtime.tsx";
+import { readerLayout } from "./runtime.test-support.ts";
 import type { ReaderBoot } from "./runtime.tsx";
 import type { ReaderDocument } from "./types.ts";
 import { testRoot } from "./react.test-support.ts";
@@ -90,7 +90,7 @@ beforeEach(async () => {
   router.navigate.mockReset();
   router.type = "POP";
   window.history.replaceState(null, "", "/page?q=reader");
-  await ui.render(createElement(ReaderLayout, { boot, customization: {} }));
+  await ui.render(readerLayout({ boot, customization: {} }));
 });
 
 function anchor(selector: string): HTMLAnchorElement {
@@ -187,7 +187,7 @@ describe("client-routed page scroll", () => {
     router.pathname = pathname;
     router.type = type;
     window.history.replaceState(null, "", address);
-    await ui.render(createElement(ReaderLayout, { boot, customization: {} }));
+    await ui.render(readerLayout({ boot, customization: {} }));
   }
 
   it("opens a pushed page at its top", async () => {

@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { createElement } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { ReaderLayout, type ReaderBoot, type ReaderCustomization } from "./runtime.tsx";
+import type { ReaderBoot, ReaderCustomization } from "./runtime.tsx";
+import { readerLayout } from "./runtime.test-support.ts";
 import { testRoot } from "./react.test-support.ts";
 const route = vi.hoisted(() => ({ pathname: "/broken", failContent: false }));
 vi.mock("./app/router.tsx", () => ({
@@ -57,7 +58,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 const render = async (customization: ReaderCustomization = {}, revision = "one") => {
-  await ui.render(createElement(ReaderLayout, { boot: { ...boot, revision }, customization }));
+  await ui.render(readerLayout({ boot: { ...boot, revision }, customization }));
 };
 const fail = () => {
   throw new Error("Source presentation failed");

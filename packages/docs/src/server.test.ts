@@ -61,10 +61,10 @@ type Corpus = {
 };
 const titles = (corpus: Corpus) => corpus.documents.map((doc) => doc.title);
 /**
- * Waits for the reader to serve a generation built from the saved files: the status revision it
- * published is the one the corpus, rebuilt from those files on request, reports. A rebuild restarts
- * the dev server, so requests fail while it is down, as the browser's own status checks do.
- * @returns One corpus and status pair read from that generation.
+ * Waits for the reader to serve the corpus loaded from the saved files: the status revision it
+ * published is the one the corpus, loaded from those files on request, reports. A request can fail,
+ * as the browser's own status checks can, and is tried again.
+ * @returns One corpus and status pair read from that served corpus.
  */
 function published(url: string): Promise<{ corpus: Corpus; status: { error: string } }> {
   return vi.waitFor(
@@ -194,8 +194,8 @@ describe("foreground reader server", () => {
       expect(titles(healthy.corpus)).toEqual(["Local reader"]);
       expect(healthy.status.error).toBe("");
       await save({ components: { module: "missing.tsx" } });
-      // The rebuilt generation is published with the unavailable resource in its boot payload, so
-      // the status only moves to its revision and reports no rebuild failure.
+      // The reloaded corpus is published with the unavailable resource in its boot payload, so
+      // the status only moves to its revision and reports no failure.
       const broken = await published(server.url);
       expect(broken.corpus.revision).not.toBe(healthy.corpus.revision);
       expect(broken.corpus.issues).toHaveLength(1);
@@ -219,7 +219,7 @@ describe("foreground reader server", () => {
     }
   }, 45000);
 
-  it("rebuilds for each save made as soon as the previous rebuild is served", async () => {
+  it("reloads for each save made as soon as the previous reload is served", async () => {
     const root = await fixture();
     const server = await startReader({
       worktree: root,
@@ -228,7 +228,7 @@ describe("foreground reader server", () => {
       diagnostic: () => undefined,
     });
     try {
-      // Each rebuild restarts the dev server, whose own watchers open and close around the save.
+      // The dev server compiles the saved page each time, opening and closing its own watchers.
       for (const title of ["First save", "Second save", "Third save", "Fourth save"]) {
         await writeFile(
           join(root, "pages", "index.mdx"),
@@ -603,8 +603,8 @@ describe("foreground reader server", () => {
         join(root, "pages", "index.mdx"),
         "---\ntags: invalid-shape\n---\n# Invalid metadata\n",
       );
-      // One poll observes one response: a separate read after the issue appears can land
-      // while the dev server restarts, when the fetch fails and the corpus is undefined.
+      // One poll observes one response: a separate read after the issue appears could fail,
+      // and the corpus would then be undefined.
       await expect
         .poll(
           async () => {

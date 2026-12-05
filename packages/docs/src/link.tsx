@@ -37,7 +37,7 @@ function routedDestination(
 }
 
 /**
- * Renders an ordinary anchor that opens reader pages through the Rspress client router, so moving
+ * Renders an ordinary anchor that opens reader pages through the reader's client router, so moving
  * between documents keeps the loaded reader instead of starting it again. Every other click keeps
  * its browser behavior.
  */

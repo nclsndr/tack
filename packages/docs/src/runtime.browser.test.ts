@@ -5,7 +5,8 @@ import { act, createElement, Fragment, useState } from "react";
 import type { ReactNode } from "react";
 import { press, pressKey, settle, tabOut } from "./popover.test-support.ts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ReaderLayout, SourceBlock } from "./runtime.tsx";
+import { SourceBlock } from "./runtime.tsx";
+import { readerLayout } from "./runtime.test-support.ts";
 import type { ReaderBoot, ReaderCustomization } from "./runtime.tsx";
 import { pageVersion } from "./source-version.ts";
 import type { ReaderDocument } from "./types.ts";
@@ -175,7 +176,7 @@ async function mount(
   selectedBoot: ReaderBoot = boot,
   icons: Readonly<Record<string, LucideIcon>> = {},
 ): Promise<void> {
-  await ui.render(createElement(ReaderLayout, { boot: selectedBoot, customization, icons }));
+  await ui.render(readerLayout({ boot: selectedBoot, customization, icons }));
 }
 
 // oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- DOM selectors do not encode their concrete control type, so test callers supply it.
@@ -753,44 +754,20 @@ describe("reader views and live saved files", () => {
     });
     expect(element('[role="status"]').textContent).toContain("Refreshing the local reader");
   });
-  it("reloads into a changed partial corpus instead of retaining stale documents", async () => {
-    vi.useFakeTimers();
-    await mount();
-    const original = window;
-    const reload = vi.fn();
-    vi.stubGlobal("window", { location: { reload } });
-    try {
-      liveResponse = { revision: "revision-two", error: "Beta source module cannot be resolved" };
-      await act(async () => {
-        await vi.advanceTimersByTimeAsync(1000);
-      });
-      expect(reload).toHaveBeenCalledOnce();
-    } finally {
-      vi.stubGlobal("window", original);
-    }
-  });
-  it("hands a changed revision to onRevision instead of reloading", async () => {
+  it("hands a changed revision to onRevision", async () => {
     vi.useFakeTimers();
     const onRevision = vi.fn();
-    await ui.render(createElement(ReaderLayout, { boot, customization: {}, onRevision }));
-    const original = window;
-    const reload = vi.fn();
-    vi.stubGlobal("window", { location: { reload } });
-    try {
-      liveResponse = { revision: "revision-two" };
-      await act(async () => {
-        await vi.advanceTimersByTimeAsync(1000);
-      });
-      expect(onRevision).toHaveBeenCalledWith("revision-two");
-      expect(reload).not.toHaveBeenCalled();
-    } finally {
-      vi.stubGlobal("window", original);
-    }
+    await ui.render(readerLayout({ boot, customization: {}, onRevision }));
+    liveResponse = { revision: "revision-two", error: "Beta source module cannot be resolved" };
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    expect(onRevision).toHaveBeenCalledWith("revision-two");
   });
   it("renders a page again in place once a new page revision replaces one that failed", async () => {
     route.failing = true;
     const render = (pageRevision: string) =>
-      ui.render(createElement(ReaderLayout, { boot, customization: {}, pageRevision }));
+      ui.render(readerLayout({ boot, customization: {}, pageRevision }));
     await render("/repo/page.mdx:1");
     expect(ui.container.textContent).toContain("Page module failed");
     route.failing = false;
@@ -816,19 +793,16 @@ describe("reader views and live saved files", () => {
         complete = resolve;
       }),
     );
-    await mount();
+    const onRevision = vi.fn();
+    await ui.render(readerLayout({ boot, customization: {}, onRevision }));
     await act(async () => {
       await vi.advanceTimersByTimeAsync(1000);
     });
     await ui.unmount();
-    const original = window;
-    const reload = vi.fn();
-    vi.stubGlobal("window", { location: { reload } });
     await act(async () => {
       complete(new Response(JSON.stringify({ revision: "revision-two" })));
     });
-    expect(reload).not.toHaveBeenCalled();
-    vi.stubGlobal("window", original);
+    expect(onRevision).not.toHaveBeenCalled();
   });
   it("discards a delayed live rejection after the reader unmounts", async () => {
     vi.useFakeTimers();
