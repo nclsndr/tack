@@ -7,7 +7,7 @@ import { loadProjectCorpus } from "./project-corpus.ts";
 import { slimBoot } from "./app/slim.ts";
 import { readerBoot } from "./boot.ts";
 import { readerEndpoints } from "./reader-endpoints.ts";
-import { fromThisMachine, readerRoutes } from "./routes.ts";
+import { acceptsOrigin, fromThisMachine, readerRoutes } from "./routes.ts";
 import type { ReaderCheckout, ReaderProjectCorpus, ReaderProjectInput } from "./types.ts";
 
 let input: ReaderProjectInput;
@@ -326,6 +326,15 @@ describe("the host a reader is reached by", () => {
     ["", false],
   ])("reads %s as this machine: %s", (host, expected) => {
     expect(fromThisMachine(host)).toBe(expected);
+  });
+
+  it.each([
+    ["no origin, as a same-origin page load sends", undefined, true],
+    ["a reader page's origin", "http://127.0.0.1:4173", true],
+    ["another site's origin", "https://evil.example", false],
+    ["an opaque origin", "null", false],
+  ])("lets %s reach the dev server: %s", (_case, origin, expected) => {
+    expect(acceptsOrigin(origin)).toBe(expected);
   });
 });
 
