@@ -126,7 +126,7 @@ describe("module tools", () => {
     });
     expect(await checkBrowserBuild(join(root, "broken.tsx"), [])).toEqual({
       success: false,
-      messages: ['broken.tsx:1: Could not resolve "./missing.ts"'],
+      messages: [`${join(root, "broken.tsx")}:1: Could not resolve "./missing.ts"`],
     });
   });
 });

@@ -5,7 +5,7 @@
  */
 import { spawn as spawnChild } from "node:child_process";
 import { createRequire } from "node:module";
-import { dirname } from "node:path";
+import { dirname, resolve as resolvePath } from "node:path";
 import { Readable } from "node:stream";
 import { Parser } from "acorn";
 import type * as Esbuild from "esbuild";
@@ -200,7 +200,7 @@ export const checkBrowserBuild = async (
       messages: error.errors.map((message) =>
         message.location === null
           ? message.text
-          : `${message.location.file}:${message.location.line}: ${message.text}`,
+          : `${resolvePath(dirname(entry), message.location.file)}:${message.location.line}: ${message.text}`,
       ),
     };
   }

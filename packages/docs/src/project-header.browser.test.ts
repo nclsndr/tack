@@ -238,14 +238,28 @@ describe("IssueNotice", () => {
     expect(text(".tack-issue-summary")).toEqual([part.message]);
   });
 
-  it("adds a failed rebuild of the served generation as its own entry", async () => {
+  it("adds a failure that names no file as its own entry, and says updates are paused", async () => {
     const failure = "Compilation failed: bad.mdx\nat line 3";
     await render(createElement(IssueNotice, { issues: [], failure }));
     await open();
 
-    expect(trigger().textContent).toBe("Rebuild failed");
+    expect(trigger().textContent).toBe("Updates paused");
     expect(text(".tack-issue-name")).toEqual(["Last save"]);
-    expect(text(".tack-issue-summary")).toEqual(["Compilation failed"]);
+    expect(text(".tack-issue-summary")).toEqual(["Compilation failed: bad.mdx"]);
+    expect(query(".tack-issues li").title).toBe(failure);
+    expect(query(".tack-issue-paused").textContent).toBe(
+      "Saved changes to every page wait until it compiles, then show on their own.",
+    );
+  });
+
+  it("names a failed compile by its file and line", async () => {
+    const failure =
+      "/repo/guides/intro.mdx:13: Module not found: Can't resolve './flow.png'\n\nthe full report";
+    await render(createElement(IssueNotice, { issues: [], failure }));
+    await open();
+
+    expect(text(".tack-issue-name")).toEqual(["intro.mdx:13"]);
+    expect(text(".tack-issue-summary")).toEqual(["Module not found: Can't resolve './flow.png'"]);
     expect(query(".tack-issues li").title).toBe(failure);
   });
 });
