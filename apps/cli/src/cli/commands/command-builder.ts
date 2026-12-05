@@ -180,16 +180,13 @@ const parentOf = (specs: ReadonlyArray<AnyCommandSpec>, group: GroupSpec): Child
 
 /**
  * The command group a bare spec heads, such as `tack adapter` or `tack upgrade`: the bare command
- * runs, each spec one word deeper is a subcommand, and `list` and `ls` are spellings of a bare
+ * runs, each spec one word deeper is a subcommand, and `list` is another spelling of a bare
  * command that lists.
  */
 const groupOf = (specs: ReadonlyArray<AnyCommandSpec>, bare: AnyCommandSpec): Child => {
   const children = childrenOf(specs, pathOf(bare));
-  // Only a bare command that lists takes `list` and `ls` as other spellings, unless it opts out.
-  const aliases =
-    bare.tag.endsWith("-list") && bare.listSpellings !== false
-      ? [listAlias(bare.grammar, handlerOf(bare))]
-      : [];
+  // Only a bare command that lists takes `list` as another spelling.
+  const aliases = bare.tag.endsWith("-list") ? [listAlias(bare.grammar, handlerOf(bare))] : [];
   // A group's own bare command takes only the shared flags, which its parent parses; one inside a
   // group, such as `script history`, parses its own grammar as a leaf does.
   if (bare.group === undefined || pathOf(bare).length > 1)

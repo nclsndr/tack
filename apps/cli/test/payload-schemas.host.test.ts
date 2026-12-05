@@ -44,7 +44,6 @@ it.effect("decodes real JSON stdout against the payload schemas of its slots", (
       const ajv = new Ajv2020({ strict: false, validateFormats: false });
       for (const [command, slots] of [
         [["doctor"], { result: "doctor-report" }],
-        [["upgrade", "status"], { result: "upgrade-guide" }],
         [["upgrade"], { result: "upgrade-guide" }],
         [["status", "--user"], { result: "skill-status" }],
         [["init"], { plan: "init-plan", applied: "init-application" }],

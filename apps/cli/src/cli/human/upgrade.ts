@@ -13,11 +13,7 @@ const installed = {
 } as const;
 
 /** How to upgrade the running Tack: its version, how it was installed, and the command to run. */
-export const renderUpgradeGuide: HumanView<"upgrade" | "upgrade-status"> = (
-  envelope,
-  { result },
-  style,
-) => {
+export const renderUpgradeGuide: HumanView<"upgrade"> = (envelope, { result }, style) => {
   if (envelope.result === null) return withoutPayload(envelope, style);
   if (Option.isNone(result) === true) return undefined;
   const guide = result.value;

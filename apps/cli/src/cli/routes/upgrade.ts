@@ -5,7 +5,7 @@ import { upgradeGuide } from "../../domain/self/upgrade-guide.ts";
 import { Installation } from "../../services/installation.ts";
 import { currentVersionReport } from "../../version.ts";
 import { resultOutcome } from "../envelope/outcomes.ts";
-import { upgrade, upgradeStatus } from "../commands/upgrade.ts";
+import { upgrade } from "../commands/upgrade.ts";
 import { renderUpgradeGuide } from "../human/upgrade.ts";
 import { implement } from "./route.ts";
 
@@ -24,8 +24,7 @@ const guide = () =>
     return resultOutcome(upgradeGuide(installation.kind, version, stamp, payloads));
   });
 
-/** Tack never upgrades itself; `tack upgrade` and `upgrade status` name the command that does. */
+/** Tack never upgrades itself; `tack upgrade` names the command that does. */
 export const upgradeCommands = [
   implement(upgrade, { stateless: true, view: renderUpgradeGuide, run: guide }),
-  implement(upgradeStatus, { stateless: true, view: renderUpgradeGuide, run: guide }),
 ] as const;

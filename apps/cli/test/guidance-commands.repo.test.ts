@@ -68,10 +68,8 @@ it("recognizes unknown commands and flags, list aliases and placeholders", () =>
   expect(scan("```sh\nbun tack --json docs search QUERY --limit 5 --bogus\n```")).toEqual([
     "flag-unknown",
   ]);
-  expect(scan("Use `<executable> --json upgrade status`, `tack --json PATH... --help`.")).toEqual(
-    [],
-  );
-  expect(scan("Inspect `source list` and `tack --json pick ls`.")).toEqual([]);
+  expect(scan("Use `<executable> --json upgrade`, `tack --json PATH... --help`.")).toEqual([]);
+  expect(scan("Inspect `source list` and `tack --json pick list`.")).toEqual([]);
   expect(scan("Read `sync --include-optional` and `explore --user`.")).toEqual([]);
   expect(scan("Read `catalog --no-such-flag`.")).toEqual(["flag-unknown"]);
   expect(scan("Run `tack script run report --user -- --repo x --no-such-flag`.")).toEqual([]);
@@ -121,15 +119,7 @@ it("keeps the stable JSON paragraph in step with the commands that publish paylo
     )
     .map((contract) => contract.commandPath.join(" "))
     .toSorted();
-  expect(stable).toEqual([
-    "docs review wait",
-    "doctor",
-    "init",
-    "status",
-    "sync",
-    "upgrade",
-    "upgrade status",
-  ]);
+  expect(stable).toEqual(["docs review wait", "doctor", "init", "status", "sync", "upgrade"]);
   for (const file of ["apps/cli/src/builtins/skills/use-tack/SKILL.md"]) {
     const text = read(file);
     for (const name of ["status", "sync", "init", "doctor", "upgrade", "--version"])

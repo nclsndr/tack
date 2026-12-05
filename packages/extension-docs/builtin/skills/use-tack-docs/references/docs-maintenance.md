@@ -10,7 +10,7 @@ Docs off keeps what it made. Sync and project refresh leave its mounts as they a
 
 ## Stay in scope
 
-Attach, detach or mount only what the request names. `tack docs attach`, `docs detach` and `docs configure` persist at once, with no preview. `tack catalog --kind docs` lists the docs resources, and `tack docs` also accepts `list` and `ls`.
+Attach, detach or mount only what the request names. `tack docs attach`, `docs detach` and `docs configure` persist at once, with no preview. `tack catalog --kind docs` lists the docs resources, and `tack docs` also accepts `list`.
 
 In a checkout that the `prepare-tack-checkout` skill linked, when the task writes documentation, run `tack docs target` and write only there.
 

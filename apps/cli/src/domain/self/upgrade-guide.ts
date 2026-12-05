@@ -4,7 +4,7 @@ import { publishedPackageName } from "@tackup/definitions";
 import { globalInstall, InstallKindSchema, type InstallKind } from "./packages.ts";
 
 /**
- * The `upgrade` and `upgrade status` result: what is running, how it was installed, and the command
+ * The `upgrade` result: what is running, how it was installed, and the command
  * that upgrades it. Tack never upgrades itself: the package manager that installed it does.
  */
 export const UpgradeGuideSchema = Schema.Struct({

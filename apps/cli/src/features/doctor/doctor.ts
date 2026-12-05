@@ -6,7 +6,6 @@ import { Effect, Path } from "effect";
 import { runStatus } from "../status/status.ts";
 import { currentVersionReport } from "../../version.ts";
 import { stateFormat } from "../../domain/state/state-format.ts";
-import { inspectStateFormat } from "./state-format-probe.ts";
 import { ImportRemote } from "../../services/import-remote.ts";
 import { resolveStateDirectory, type StateOptions } from "../../services/state-store.ts";
 import { readInvocationSnapshot } from "../snapshot/command-snapshot.ts";
@@ -68,32 +67,42 @@ const probe = (stateDirectory: string, readable: boolean, check: DoctorCheck): S
   check,
 });
 
-/** The state check, and whether the state is readable so dependent checks can run. */
+/**
+ * The state check, and whether the state is readable so dependent checks can run. It reads the
+ * state the way every command does: a missing state and one a newer Tack wrote are checks, and a
+ * corrupt or unreadable document fails the run, since the report could not be trusted.
+ */
 const stateCheck = Effect.fnUntraced(function* (stateOptions: StateOptions) {
   const stateDirectory = yield* resolveStateDirectory(stateOptions);
-  const statePath = (yield* Path.Path).join(stateDirectory, "state.json");
-  const found = yield* inspectStateFormat(statePath);
-  if (!found.exists)
-    return probe(stateDirectory, false, {
-      id: "state",
-      outcome: "warning",
-      message: `No Tack state exists at ${stateDirectory}. tack init sets up this machine: the state, your agents and the built-in skills.`,
-      next: withStateDirectory(stateOptions, ["tack", "init"]),
-    });
-  if (found.format !== null && found.format > stateFormat)
-    return probe(stateDirectory, false, {
-      id: "state",
-      outcome: "failed",
-      message: `State format ${found.format} at ${statePath} was written by a newer Tack; this release reads format ${stateFormat}.`,
-      next: ["tack", "upgrade"],
-    });
-  // A corrupt or unreadable document fails here: the report cannot be trusted, so it is not partial.
-  yield* readInvocationSnapshot(stateOptions);
-  return probe(stateDirectory, true, {
-    id: "state",
-    outcome: "ok",
-    message: `State format ${found.format ?? "unknown"} at ${stateDirectory} is readable.`,
-  });
+  return yield* readInvocationSnapshot(stateOptions).pipe(
+    Effect.as(
+      probe(stateDirectory, true, {
+        id: "state",
+        outcome: "ok",
+        message: `State format ${stateFormat} at ${stateDirectory} is readable.`,
+      }),
+    ),
+    Effect.catchTag("StateNotInitializedError", () =>
+      Effect.succeed(
+        probe(stateDirectory, false, {
+          id: "state",
+          outcome: "warning",
+          message: `No Tack state exists at ${stateDirectory}. tack init sets up this machine: the state, your agents and the built-in skills.`,
+          next: withStateDirectory(stateOptions, ["tack", "init"]),
+        }),
+      ),
+    ),
+    Effect.catchTag("StateFormatUnsupportedError", ({ foundFormat, statePath }) =>
+      Effect.succeed(
+        probe(stateDirectory, false, {
+          id: "state",
+          outcome: "failed",
+          message: `State format ${foundFormat} at ${statePath} was written by a newer Tack; this release reads format ${stateFormat}.`,
+          next: ["tack", "upgrade"],
+        }),
+      ),
+    ),
+  );
 });
 
 /**

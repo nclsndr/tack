@@ -139,11 +139,6 @@ export type CommandSpec<
   readonly inverse?: string;
   /** Set when every payload of the command is part of the stable `--json` contract. */
   readonly stable?: true;
-  /**
-   * Set to `false` when a bare list command does not also answer to `list` and `ls`, as
-   * `tack import` does not; absent, it does.
-   */
-  readonly listSpellings?: false;
   readonly payloads: P;
   readonly help: CommandHelp;
 };
