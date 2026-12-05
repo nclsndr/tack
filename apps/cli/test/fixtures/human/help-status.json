@@ -41,12 +41,6 @@
         "type": "string"
       },
       {
-        "description": "Include optional dependencies, as reconcile --include-optional does",
-        "name": "include-optional",
-        "required": false,
-        "type": "boolean"
-      },
-      {
         "description": "Select a registered project",
         "name": "project",
         "required": false,

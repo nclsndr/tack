@@ -1193,7 +1193,6 @@ it.layer(LiveTestLayer)("registered docs", (test) => {
           const sync = yield* runSyncCommand(options, {
             apply: true,
             cwd: root,
-            includeOptional: false,
             noDocs: false,
             selector: { _tag: "all" },
           });

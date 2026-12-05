@@ -302,9 +302,9 @@ _Avoid_: install, pin, selection
 
 **Resource dependency**:
 An edge from a skill or command to another skill or command, naming a kind and a name. It resolves
-inside the requester's source or a source the requester's source declares. Required dependencies
-extend selection; optional dependencies participate only when requested for the invocation.
-_Avoid_: package dependency, name-only dependency, capability requirement
+inside the requester's source or a source the requester's source declares. Every dependency is
+required: it extends selection, and one that cannot resolve blocks its requester.
+_Avoid_: package dependency, name-only dependency, optional dependency, capability requirement
 
 **Selection**:
 The desired resource set for one namespace after activation, compatibility, choices, profile layers
@@ -343,6 +343,7 @@ _Avoid_: activation, delivery
 
 **Agent adapter**:
 Tack's known mapping between resource kinds and one coding agent's preferred destinations.
+What it delivers follows from those destinations: a kind it has no directory for is not delivered.
 Enabling an adapter is an operator decision, independent of installed-product detection.
 _Avoid_: detected agent, agent installation
 
@@ -373,10 +374,6 @@ _Avoid_: optional dependency, sidecar
 **Payload contract**:
 The requests and streams that an extension's code and its payload package's process both implement, each with its schemas and tagged error, declared once in `@tackup/definitions`. Docs has one, `ReaderEngineRpcs`.
 _Avoid_: protocol, IPC, API
-
-**Adapter capability**:
-A delivery operation supported by an agent adapter, such as skill links or command links.
-_Avoid_: script capability, capability requirement
 
 **Managed link**:
 A relative symbolic link with retained evidence that Tack created it for an exact resource and
@@ -608,7 +605,7 @@ _Avoid_: installed script package, Effect contract
 
 **Capability requirement**:
 A secret name that a script declares it needs for execution. A run gets only the secrets its
-script declares. It is separate from the delivery operations supported by an agent adapter.
+script declares. It is separate from the kinds an agent adapter delivers.
 _Avoid_: ambient dependency, hidden service, adapter capability
 
 **Expected failure**:

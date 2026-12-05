@@ -274,9 +274,6 @@ const unitStatus = (
   unit: ReconciliationUnitPlan,
   outcomes: ReadonlyArray<ReconciliationActionOutcome>,
 ): ReconciliationUnitOutcome["status"] => {
-  if (unit.capability?._tag === "blocked") {
-    return "blocked";
-  }
   const hasUnresolvedPlanIssue = unit.conflicts.length > 0 || unit.collisions.length > 0;
   if (outcomes.length === 0) {
     return hasUnresolvedPlanIssue === false ? "success" : "partial";

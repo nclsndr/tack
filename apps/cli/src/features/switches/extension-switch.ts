@@ -43,7 +43,7 @@ const planTarget = (
   cwd: string,
   snapshot: CommandSnapshot,
   selector: Selector,
-) => planSync(stateOptions, { apply: true, cwd, includeOptional: false, selector }, snapshot);
+) => planSync(stateOptions, { apply: true, cwd, selector }, snapshot);
 
 /** The links a target's sync plans. */
 const linksOf = (plan: SyncPlan): ReadonlyArray<PreparedReconciliation> =>
@@ -135,7 +135,7 @@ const planBuiltinSkills = Effect.fnUntraced(function* (
     namespaces: [
       {
         namespace: { _tag: "user" },
-        resolution: { groups: [], optionalSkips: [], requestBlockers: [] },
+        resolution: { groups: [], requestBlockers: [] },
         generated: entries,
         targets: recorded.length === 0 ? selected : recorded,
       },

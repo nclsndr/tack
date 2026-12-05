@@ -76,6 +76,33 @@ it.effect("refuses a dependency with an unknown key", () =>
   }),
 );
 
+it.effect.each(["true", "false", "yes"])(
+  "refuses a dependency edge that still carries optional: %s",
+  (value) =>
+    Effect.gen(function* () {
+      const error = yield* Effect.flip(
+        parseSkillDocument({
+          directoryName: "example",
+          encoded: skillText("example", {
+            description: "Example",
+            tack: [
+              "dependencies:",
+              "  - kind: skill",
+              "    name: review",
+              `    optional: ${value}`,
+            ],
+            body: "",
+          }),
+        }),
+      );
+      expect(error).toMatchObject({
+        code: "skill-metadata-dependency-invalid",
+        field: "dependencies.optional",
+        message: "Dependency edges no longer take `optional`: remove it, or remove the edge.",
+      });
+    }),
+);
+
 it.effect("refuses a key repeated in SKILL.md frontmatter, at both of its lines in the file", () =>
   Effect.gen(function* () {
     const error = yield* Effect.flip(

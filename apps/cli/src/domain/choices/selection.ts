@@ -322,7 +322,6 @@ export const layerOverrides = ({
 export type ResolveNamespaceSelectionInput = {
   readonly catalog: Pick<Catalog, "entries" | "quarantined"> & Partial<Pick<Catalog, "sources">>;
   readonly choices: ReadonlyArray<Choice>;
-  readonly includeOptional: boolean;
   /** The namespace's enabled profile layers. */
   readonly layers: ReadonlyArray<SelectionLayer>;
   readonly namespace: Namespace;
@@ -351,7 +350,6 @@ export const activationIn = (
 export const resolveNamespaceSelection = ({
   catalog,
   choices,
-  includeOptional,
   layers,
   namespace,
 }: ResolveNamespaceSelectionInput): NamespaceSelection => {
@@ -365,7 +363,6 @@ export const resolveNamespaceSelection = ({
   return {
     resolution: resolveDependencyClosure({
       entries,
-      includeOptional,
       initialSelection: selection,
       quarantined: catalog.quarantined,
       sources: catalog.sources ?? [],

@@ -136,7 +136,6 @@ it.layer(LiveTestLayer)("exact profile application", (test) => {
             runSyncCommand(options, {
               apply: true,
               cwd: project,
-              includeOptional: false,
               noDocs: false,
               selector: { _tag: "user" },
             }),
@@ -202,7 +201,6 @@ it.layer(LiveTestLayer)("exact profile application", (test) => {
           runSyncCommand(options, {
             apply: true,
             cwd: project,
-            includeOptional: true,
             noDocs: false,
             selector: request.namespace,
           }),
@@ -246,7 +244,6 @@ it.layer(LiveTestLayer)("exact profile application", (test) => {
         runSyncCommand(options, {
           apply: true,
           cwd: project,
-          includeOptional: false,
           noDocs: false,
           selector: request.namespace,
         }),
@@ -268,7 +265,6 @@ it.layer(LiveTestLayer)("exact profile application", (test) => {
         runSyncCommand(options, {
           apply: true,
           cwd: project,
-          includeOptional: false,
           noDocs: false,
           selector: request.namespace,
         }),
@@ -333,7 +329,6 @@ it.layer(LiveTestLayer)("exact profile application", (test) => {
           {
             apply: true,
             cwd: root,
-            includeOptional: false,
             noDocs: false,
             selector: { _tag: "user" },
           },
@@ -445,7 +440,6 @@ it.layer(LiveTestLayer)("exact profile application", (test) => {
           runSyncCommand(options, {
             apply: true,
             cwd: project,
-            includeOptional: false,
             noDocs: false,
             selector: request.namespace,
           }),
@@ -474,7 +468,6 @@ it.layer(LiveTestLayer)("exact profile application", (test) => {
           runSyncCommand(options, {
             apply: true,
             cwd: project,
-            includeOptional: true,
             noDocs: false,
             selector: { _tag: "project", projectName: "ci" },
           }),

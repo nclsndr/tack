@@ -19,7 +19,6 @@ export const partialCauseRegistry: { readonly [K in PartialCauseCode]: string } 
     "An enabled profile cannot be fully resolved, so the members it lost are not selected.",
   "profile-delivery-incomplete":
     "The fixed inventory cannot be fully delivered by the enabled adapters. Supported members still reconcile; enable suitable adapters or explicitly reapply a compatible inventory.",
-  "capability-blocked": "An adapter cannot deliver the required capability.",
   "catalog-quarantined": "A catalog candidate is quarantined and cannot be selected.",
   "dependency-blocked":
     "Selected resources are blocked by required dependencies that cannot be selected.",

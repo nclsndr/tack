@@ -43,7 +43,6 @@ it.layer(LiveTestLayer)("reconcile targets", (test) => {
       const execution = yield* syncResources(options, {
         apply: false,
         cwd: home,
-        includeOptional: false,
         selector: { _tag: "user" },
       });
       // The owed removal is selected, but reconciliation plans only real targets.

@@ -66,7 +66,6 @@ const fixture = Effect.fnUntraced(function* () {
       apply,
       cwd: home,
       selector: { _tag: "user" },
-      includeOptional: false,
     });
   const command = path.join(home, ".cursor", "commands", "review.md");
   const skill = path.join(home, ".cursor", "skills", "review");
@@ -391,7 +390,6 @@ it.layer(LiveTestLayer)("unified resource links", (test) => {
           apply: true,
           cwd: activeRoot,
           selector: { _tag: "project", projectName: "project" },
-          includeOptional: false,
         }).pipe(Effect.provideService(Git, git));
         const retiredCommand = f.path.join(retiredRoot, ".cursor", "commands", "review.md");
         expect(yield* f.fs.exists(retiredCommand)).toBe(true);
@@ -539,7 +537,6 @@ it.layer(LiveTestLayer)("unified resource links", (test) => {
         apply: true,
         cwd: projectRoot,
         selector: { _tag: "project", projectName: "app" },
-        includeOptional: false,
       }).pipe(Effect.provideService(Git, git));
 
       expect(result.partial).toBe(false);

@@ -62,7 +62,6 @@ const staleWorld = Effect.gen(function* () {
             namespace: { _tag: "user" },
             resolution: {
               groups: selected ? [{ _tag: "selected", members: [entry.address] }] : [],
-              optionalSkips: [],
               requestBlockers: [],
             },
           },

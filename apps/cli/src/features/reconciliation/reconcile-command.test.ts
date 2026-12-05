@@ -70,7 +70,6 @@ it.layer(LiveTestLayer)("reconciliation command lifecycle", (reconcileIt) => {
           adapterOverride: ["cursor"],
           apply: true,
           cwd: root,
-          includeOptional: false,
           selector: { _tag: "user" },
         }),
         guardedFileSystem,
@@ -128,7 +127,6 @@ it.layer(LiveTestLayer)("reconciliation command lifecycle", (reconcileIt) => {
         const commandOptions = {
           adapterOverride: ["cursor"],
           cwd: root,
-          includeOptional: false,
           selector: { _tag: "user" },
         } as const;
         const dryRun = yield* syncResources(options, {
@@ -169,116 +167,6 @@ it.layer(LiveTestLayer)("reconciliation command lifecycle", (reconcileIt) => {
         ]);
       }),
   );
-
-  reconcileIt.effect("blocks a required unsupported capability before destination mutation", () =>
-    Effect.gen(function* () {
-      const fileSystem = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const temporaryRoot = yield* fileSystem.makeTempDirectoryScoped({
-        prefix: "tack-reconcile-command-test-",
-      });
-      const root = yield* fileSystem.realPath(temporaryRoot);
-      const homeDirectory = path.join(root, "home");
-      const sourceDirectory = path.join(root, "source");
-      const skillDirectory = path.join(sourceDirectory, "skills", "valid");
-      const destinationDirectory = path.join(homeDirectory, ".claude", "skills");
-      const options = stateOptionsAt(path.join(root, "state"), homeDirectory);
-      yield* fileSystem.makeDirectory(homeDirectory, { recursive: true });
-      yield* fileSystem.makeDirectory(skillDirectory, { recursive: true });
-      yield* fileSystem.writeFileString(
-        path.join(sourceDirectory, "tack.yaml"),
-        "version: 1\nname: source\nskills:\n  - path: skills\n",
-      );
-      yield* fileSystem.writeFileString(
-        path.join(skillDirectory, "SKILL.md"),
-        skillText("valid", {
-          description: "Valid skill",
-          tack: ["user-activation: default"],
-          body: "",
-        }),
-      );
-      yield* initializeState(options);
-      yield* enableAdapters(options, ["claude"]);
-      yield* registerSource(options, { sourcePath: sourceDirectory });
-
-      const result = yield* syncResources(options, {
-        adapterOverride: ["claude"],
-        apply: true,
-        cwd: root,
-        includeOptional: false,
-        requiredCapability: "command-links",
-        selector: { _tag: "user" },
-      });
-
-      expect(result.partial).toBe(true);
-      expect(result.plan.units).toMatchObject([
-        { actions: [], adapter: "claude", capability: { _tag: "blocked" } },
-      ]);
-      const application = Schema.decodeUnknownSync(ReconciliationApplyResultSchema)(
-        "application" in result ? result.application : undefined,
-      );
-      expect(application.units).toMatchObject([{ actions: [], status: "blocked" }]);
-      expect(yield* fileSystem.exists(destinationDirectory)).toBe(false);
-      expect(managedLinksOf((yield* readState(options)).data.links)).toEqual([]);
-    }),
-  );
-
-  reconcileIt.effect("evaluates the requested command-links capability per adapter", () =>
-    Effect.gen(function* () {
-      const fileSystem = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const temporaryRoot = yield* fileSystem.makeTempDirectoryScoped({
-        prefix: "tack-reconcile-command-test-",
-      });
-      const root = yield* fileSystem.realPath(temporaryRoot);
-      const homeDirectory = path.join(root, "home");
-      const sourceDirectory = path.join(root, "source");
-      const options = stateOptionsAt(path.join(root, "state"), homeDirectory);
-      yield* fileSystem.makeDirectory(homeDirectory, { recursive: true });
-      yield* fileSystem.makeDirectory(path.join(sourceDirectory, "commands"), { recursive: true });
-      yield* fileSystem.writeFileString(
-        path.join(sourceDirectory, "tack.yaml"),
-        "version: 1\nname: source\ncommands:\n  - path: commands\n",
-      );
-      yield* fileSystem.writeFileString(
-        path.join(sourceDirectory, "commands", "review.md"),
-        "---\ndescription: Review\nmetadata:\n  tack: |\n    version: 1\n    user-activation: default\n---\n# Review\n",
-      );
-      yield* initializeState(options);
-      yield* enableAdapters(options, ["claude", "cursor"]);
-      yield* registerSource(options, { sourcePath: sourceDirectory });
-
-      const result = yield* syncResources(options, {
-        adapterOverride: ["claude", "cursor"],
-        apply: false,
-        cwd: root,
-        includeOptional: false,
-        requiredCapability: "command-links",
-        selector: { _tag: "user" },
-      });
-
-      expect(result.partial).toBe(true);
-      expect(result.plan.units).toMatchObject([
-        {
-          actions: [],
-          adapter: "claude",
-          capability: { _tag: "blocked", capability: "command-links" },
-        },
-        {
-          actions: expect.arrayContaining([
-            expect.objectContaining({
-              _tag: "link-create",
-              evidence: expect.objectContaining({
-                address: expect.objectContaining({ kind: "command", name: "review" }),
-              }),
-            }),
-          ]),
-          adapter: "cursor",
-          capability: { _tag: "supported", capability: "command-links" },
-        },
-      ]);
-    }),
-  );
 });
 
 const validSkillDocument = skillText("valid", {
@@ -302,7 +190,6 @@ const userReconciliation = (apply: boolean) =>
     adapterOverride: ["cursor"],
     apply,
     cwd: "/",
-    includeOptional: false,
     selector: { _tag: "user" },
   }) as const;
 

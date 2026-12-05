@@ -49,14 +49,7 @@ it.layer(LiveTestLayer)("Claude Code adapter", (claudeIt) => {
             }
           }
           const beforeDryRun = yield* fileSystem.readFileString(statePath);
-          const reconcile = [
-            "sync",
-            ...selector,
-            "--adapter",
-            "claude",
-            "--require-capability",
-            "skill-links",
-          ];
+          const reconcile = ["sync", ...selector, "--adapter", "claude"];
           const dryRun = expectSuccess(yield* hostTack(fixture, reconcile));
           const plan = reconciliationPlan(dryRun.plan);
           expect(plan.units).toMatchObject([
@@ -65,7 +58,6 @@ it.layer(LiveTestLayer)("Claude Code adapter", (claudeIt) => {
               actions: expect.arrayContaining([
                 { _tag: "directory-create", directoryPath: claudeDirectory },
               ]),
-              capability: { _tag: "supported", capability: "skill-links" },
               delivery: { command: "unsupported", skill: "delivered" },
             },
           ]);

@@ -135,7 +135,6 @@ it.layer(LiveTestLayer)("bundle application parity and retention", (test) => {
           runSyncCommand(other, {
             apply: true,
             cwd: root,
-            includeOptional: true,
             noDocs: false,
             selector: { _tag: "user" },
           }),
@@ -184,7 +183,6 @@ it.layer(LiveTestLayer)("bundle application parity and retention", (test) => {
           runSyncCommand(options, {
             apply: true,
             cwd: project,
-            includeOptional: true,
             noDocs: false,
             selector: request.namespace,
           }),

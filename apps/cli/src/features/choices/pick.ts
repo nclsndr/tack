@@ -27,7 +27,7 @@ export const requireVisibleExcludes = Effect.fnUntraced(function* (
   choices: ReadonlyArray<Choice>,
   userExclude: UserExcludeCommand,
 ) {
-  const [refused] = userLinkedExcludes(userLinksOf(state, catalog, layers, false), choices);
+  const [refused] = userLinkedExcludes(userLinksOf(state, catalog, layers), choices);
   if (refused === undefined) return undefined;
   const { address, projectName } = refused;
   const command = userExclude(

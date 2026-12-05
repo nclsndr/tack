@@ -73,7 +73,6 @@ const targetUser = (canonicalPath: string) =>
 
 const resolution = (addresses: ReadonlyArray<SkillAddress>): DependencyResolution => ({
   groups: addresses.map((member) => ({ _tag: "selected", members: [member] })),
-  optionalSkips: [],
   requestBlockers: [],
 });
 

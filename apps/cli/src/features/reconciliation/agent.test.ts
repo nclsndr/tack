@@ -6,17 +6,12 @@ import { Effect, FileSystem, Path, Schema } from "effect";
 import {
   AgentAdapterIdSchema,
   AgentAdapterDescriptorSchema,
-  AgentCapabilityDecisionSchema,
-  AgentCapabilitySchema,
   EnabledAdaptersSchema,
-  type AgentAdapterDescriptor,
-  type AgentCapabilityDecision,
 } from "../../domain/agents/agent-adapter-schema.ts";
 import {
   agentAdapterDescriptor,
   agentAdapterDescriptors,
   agentAdapterIds,
-  resolveAdapterCapability,
 } from "../../domain/agents/agent-adapter.ts";
 import { compareCodeUnits } from "@tackup/definitions";
 import { disableAdapter } from "../removal/adapter-disablement.ts";
@@ -31,20 +26,9 @@ import { managedLinkDestinationPath } from "../../domain/agents/agent-layout.ts"
 import { readState } from "../../services/state-store.ts";
 import { emptyState, StateSchema } from "../../domain/state/state-schema.ts";
 
-const descriptor = (
-  id: AgentAdapterDescriptor["id"],
-  capabilities: AgentAdapterDescriptor["capabilities"],
-): AgentAdapterDescriptor => ({
-  capabilities,
-  id,
-  projectSkillDirectory: [`.${id}`, "skills"],
-  userSkillDirectory: [`.${id}`, "skills"],
-});
-
-it("advertises strict schema-derived adapter IDs and capabilities", () => {
+it("advertises strict schema-derived adapter IDs", () => {
   expect(Schema.encodeSync(AgentAdapterIdSchema)("claude")).toBe("claude");
   expect(Schema.encodeSync(AgentAdapterIdSchema)("cursor")).toBe("cursor");
-  expect(Schema.encodeSync(AgentCapabilitySchema)("skill-links")).toBe("skill-links");
   expect(
     Schema.encodeSync(Schema.Array(AgentAdapterDescriptorSchema))(agentAdapterDescriptors),
   ).toEqual(agentAdapterDescriptors);
@@ -59,7 +43,6 @@ it("rejects malformed or excess adapter descriptor fields", () => {
 
   expect(() =>
     decode({
-      capabilities: ["skill-links"],
       id: "cursor",
       projectSkillDirectory: [".cursor", "skills"],
       userSkillDirectory: [".cursor", "skills"],
@@ -68,17 +51,8 @@ it("rejects malformed or excess adapter descriptor fields", () => {
   ).toThrow();
   expect(() =>
     decode({
-      capabilities: ["skill-links"],
       id: "cursor",
       projectSkillDirectory: ["/outside"],
-      userSkillDirectory: [".cursor", "skills"],
-    }),
-  ).toThrow();
-  expect(() =>
-    Schema.decodeUnknownSync(AgentAdapterDescriptorSchema)({
-      capabilities: ["skill-links", "skill-links"],
-      id: "cursor",
-      projectSkillDirectory: [".cursor", "skills"],
       userSkillDirectory: [".cursor", "skills"],
     }),
   ).toThrow();
@@ -86,34 +60,11 @@ it("rejects malformed or excess adapter descriptor fields", () => {
   expect(() => Schema.decodeUnknownSync(EnabledAdaptersSchema)(["codex", "codex"])).toThrow();
 });
 
-it("resolves a required capability as supported or blocked", () => {
-  const unsupported = descriptor("cursor", []);
-
-  const decisions: ReadonlyArray<AgentCapabilityDecision> = [
-    resolveAdapterCapability(agentAdapterDescriptor("codex"), "skill-links"),
-    resolveAdapterCapability(agentAdapterDescriptor("claude"), "command-links"),
-    resolveAdapterCapability(unsupported, "skill-links"),
-  ];
-
-  expect(decisions).toEqual([
-    { _tag: "supported", capability: "skill-links" },
-    { _tag: "blocked", capability: "command-links" },
-    { _tag: "blocked", capability: "skill-links" },
-  ]);
-  expect(() =>
-    Schema.decodeUnknownSync(AgentCapabilityDecisionSchema)({
-      _tag: "skipped",
-      capability: "skill-links",
-    }),
-  ).toThrow();
-});
-
 it("returns a total descriptor for every closed adapter ID", () => {
   for (const id of AgentAdapterIdSchema.literals) {
     expect(agentAdapterDescriptor(id).id).toBe(id);
   }
   expect(agentAdapterDescriptor("claude")).toEqual({
-    capabilities: ["skill-links"],
     id: "claude",
     projectSkillDirectory: [".claude", "skills"],
     userSkillDirectory: [".claude", "skills"],

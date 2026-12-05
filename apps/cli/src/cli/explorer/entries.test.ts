@@ -9,7 +9,7 @@ const sourceRegistrationId = "0d5b3402-2162-4620-ae41-ddc81538eb23";
 const project = { _tag: "project", projectName: "demo" } as const;
 const identity = (path: string) => path;
 
-/** The catalog fixture with `review` declaring an optional dependency and living outside its source. */
+/** The catalog fixture with `review` declaring a dependency and living outside its source. */
 const changed = {
   ...report,
   resources: report.resources.map((resource) =>
@@ -17,7 +17,7 @@ const changed = {
       ? {
           ...resource,
           directoryPath: "/elsewhere/review",
-          dependencies: [{ kind: "skill" as const, name: "helper", optional: true as const }],
+          dependencies: [{ kind: "skill" as const, name: "helper" }],
         }
       : resource,
   ),
@@ -42,10 +42,10 @@ describe("explorer entries", () => {
     expect(byTitle("review")?.editable).toMatchObject({ kind: "choice", current: "exclude" });
   });
 
-  it("keeps saved picks out of the row tags and marks an optional dependency", () => {
+  it("keeps saved picks out of the row tags and lists a dependency", () => {
     const review = byTitle("review");
     expect(review?.tags).toEqual([]);
-    expect(review?.facts).toContainEqual(["depends on", "skill helper (optional)"]);
+    expect(review?.facts).toContainEqual(["depends on", "skill helper"]);
   });
 
   it("lists a resource outside its source without folders", () => {

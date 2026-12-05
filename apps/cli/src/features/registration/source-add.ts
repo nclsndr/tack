@@ -94,7 +94,6 @@ type StagedDelivery = { readonly plan: SyncPlan; readonly registrationId: string
 const deliveryOf = (cwd: string, sourceRegistrationId: string) => ({
   apply: false,
   cwd,
-  includeOptional: false,
   selector: { _tag: "all" } as const,
   source: sourceRegistrationId,
 });

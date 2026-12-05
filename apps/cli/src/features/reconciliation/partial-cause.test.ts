@@ -21,7 +21,7 @@ const causesOf = (blocker: "requested-missing" | "requested-quarantined") =>
   resolutionCauses([
     {
       namespace,
-      resolution: { groups: [], optionalSkips: [], requestBlockers: [{ _tag: blocker, address }] },
+      resolution: { groups: [], requestBlockers: [{ _tag: blocker, address }] },
     } satisfies NamespaceDependencyResolution,
   ]);
 

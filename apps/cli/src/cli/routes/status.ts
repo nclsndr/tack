@@ -22,7 +22,6 @@ export const statusCommand = implement(status, {
       const snapshot = yield* readInvocationSnapshot(stateOptions);
       const report = yield* statusFromSnapshot(snapshot, stateOptions, {
         cwd,
-        includeOptional: invocation.includeOptional,
         selector: invocation.selector,
         ...(stateOptions.homeDirectory === undefined
           ? {}

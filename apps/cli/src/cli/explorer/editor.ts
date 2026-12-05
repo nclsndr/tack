@@ -220,7 +220,6 @@ export const makeExplorerEditor = (options: {
   const syncOptions: ReconcileCommandOptions = {
     apply: false,
     cwd: options.cwd,
-    includeOptional: false,
     selector:
       namespace._tag === "user"
         ? { _tag: "user" }

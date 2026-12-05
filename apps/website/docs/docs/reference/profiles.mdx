@@ -34,8 +34,8 @@ such as `tools:ci`. A source is named by its label, its registration ID or its f
 A `tack.yaml` declares each profile with a `{ name, path }` entry in `profiles`. Each
 profile file has its own version-1 schema: a `name`, optional `depends-on` source labels and at least
 one entry in `members`. A bare member resolves only in the owning source; a member of another source
-is written `{ name, source, kind? }`. Required dependencies of members are added; defaults, picks and
-optional dependencies are not.
+is written `{ name, source, kind? }`. The dependencies of members are added; defaults and picks are
+not.
 
 In `tack explore`, press `d` and choose a profile under Profiles, or a new one. Saving writes only
 the profile and its declaration; pending edits must be saved, discarded or cancelled before you
