@@ -1,12 +1,12 @@
 import { stringify } from "yaml";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { mkdtemp, mkdir, writeFile, readFile, rm } from "node:fs/promises";
+import { mkdtemp, mkdir, writeFile, readFile, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createServer } from "node:net";
 import { Effect, Fiber } from "effect";
 import { startReader as startScopedReader } from "./server.ts";
-import { runReader as startProjectReader } from "./server.test-support.ts";
+import { readerEvents, runReader as startProjectReader } from "./server.test-support.ts";
 import type { ReaderProjectInput } from "./types.ts";
 const configuration = { content: [{ root: "pages", include: ["*.mdx"], exclude: [] }] };
 /** Declares the fixture's docs entry in its source `tack.yaml`, with these reader settings. */
@@ -240,6 +240,64 @@ describe("foreground reader server", () => {
       await server.close();
     }
   }, 60000);
+
+  it("sends an open reader its revision, then the documents each save changed", async () => {
+    const root = await fixture();
+    const server = await startReader({
+      worktree: root,
+      port: 0,
+      open: false,
+      diagnostic: () => undefined,
+    });
+    const events = readerEvents(server.url);
+    try {
+      expect(await events.status).toBe(200);
+      const hello = await events.next();
+      expect(hello).toEqual({ event: "hello", data: (await status(server.url)).revision });
+
+      const page = join(await realpath(root), "pages", "index.mdx");
+      await writeFile(page, "---\ntitle: Saved again\n---\n# Saved again\n");
+      const edit = await events.next();
+      expect(edit.event).toBe("delta");
+      const edited: unknown = JSON.parse(edit.data);
+      // An edit keeps every page in its place: the delta leaves the order out.
+      expect(edited).toMatchObject({
+        since: hello.data,
+        documents: [{ path: page, title: "Saved again" }],
+      });
+      expect(edited).not.toHaveProperty("order");
+
+      const added = join(await realpath(root), "pages", "added.mdx");
+      await writeFile(added, "---\ntitle: Added\n---\n# Added\n");
+      const addition: unknown = JSON.parse((await events.next()).data);
+      expect(addition).toMatchObject({ documents: [{ path: added, title: "Added" }] });
+      expect(addition).toHaveProperty("order", expect.arrayContaining([page, added]));
+    } finally {
+      events.close();
+      await server.close();
+    }
+  }, 30000);
+
+  it("serves live updates to 32 open readers and refuses the next one", async () => {
+    const root = await fixture();
+    const server = await startReader({
+      worktree: root,
+      port: 0,
+      open: false,
+      diagnostic: () => undefined,
+    });
+    const open = Array.from({ length: 32 }, () => readerEvents(server.url));
+    try {
+      expect(await Promise.all(open.map((events) => events.status))).toEqual(open.map(() => 200));
+      await Promise.all(open.map((events) => events.next()));
+      const refused = readerEvents(server.url);
+      expect(await refused.status).toBe(503);
+      refused.close();
+    } finally {
+      open.forEach((events) => events.close());
+      await server.close();
+    }
+  }, 30000);
   it("recompiles source annotations after an imported data file changes", async () => {
     const root = await fixture();
     const dataPath = join(root, "pages", "data.ts");

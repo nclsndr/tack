@@ -34,7 +34,8 @@ import { loadProjectCorpus } from "./project-corpus.ts";
 import { readerFile } from "./reader-files.ts";
 import { resourceIdentity } from "./resource.ts";
 import { answeredCount } from "./review-store.ts";
-import { readerRoutes } from "./routes.ts";
+import { readerEndpoints } from "./reader-endpoints.ts";
+import { fromThisMachine, readerRoutes } from "./routes.ts";
 import type { ReaderBoot } from "./runtime.tsx";
 import { readerMarkdown } from "./markdown.ts";
 import { sourceVersion } from "./source-version.ts";
@@ -42,7 +43,6 @@ import { linkTargets } from "./source.ts";
 import type { ReaderDocument, ReaderProjectCorpus, ReaderProjectInput } from "./types.ts";
 import { appearanceKey } from "./app/appearance.ts";
 import { bootDelta, largeDelta, settingsGeneration } from "./app/delta.ts";
-import { searchTexts, slimBoot } from "./app/slim.ts";
 
 // The docs package build names its prebuilt browser copy of Effect, relative to the reader's files.
 // oxlint-disable-next-line eslint/no-underscore-dangle -- The package build injects this constant by its reserved name.
@@ -67,8 +67,6 @@ const packageDirectory = (name: string) => {
   const folder = `${sep}node_modules${sep}${name.split("/").join(sep)}${sep}`;
   return entry.slice(0, entry.lastIndexOf(folder) + folder.length - 1);
 };
-/** The names a browser reaches the reader by, as `routes.ts` accepts them. */
-const thisMachine = /^(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/;
 /** Open reader tabs a session serves live updates to; more are refused. */
 const maxListeners = 32;
 
@@ -401,9 +399,14 @@ function startSite(
       return;
     }
     // A good compile clears a compile error, never a corpus load error the next save may clear.
-    if (compileErrors.shown === true && served !== undefined && corpusFailed === false) {
+    if (
+      compileErrors.shown === true &&
+      boot !== undefined &&
+      served !== undefined &&
+      corpusFailed === false
+    ) {
       compileErrors.shown = false;
-      routes.publish(served, settingsGeneration(generation, served));
+      routes.publish(boot, settingsGeneration(generation, served));
     }
   }
 
@@ -432,7 +435,7 @@ function startSite(
       reviews: options.reviews !== undefined,
     });
     served = corpus;
-    routes.publish(corpus, published);
+    routes.publish(boot, published);
     if (previous === undefined || previous.revision === boot.revision) return;
     // Each open reader gets the documents that changed; one that missed a delta fetches the boot.
     // A change to many documents at once, a branch switch say, only names the new revision: each
@@ -471,7 +474,7 @@ function startSite(
             // such as a POST that starts a lazy compile, reaches it.
             const origin = req.headers.origin;
             const from = origin !== undefined && URL.canParse(origin) ? new URL(origin).host : "";
-            if (origin !== undefined && thisMachine.test(from) === false) {
+            if (origin !== undefined && fromThisMachine(from) === false) {
               res.statusCode = 403;
               res.end();
               return;
@@ -480,12 +483,12 @@ function startSite(
               next();
               return;
             }
-            if (thisMachine.test(req.headers.host ?? "") === false) {
-              res.statusCode = 403;
-              res.end();
-              return;
-            }
-            if (req.url === "/__tack/events") {
+            if (req.url === readerEndpoints.events) {
+              if (fromThisMachine(req.headers.host ?? "") === false) {
+                res.statusCode = 403;
+                res.end();
+                return;
+              }
               if (listeners.size >= maxListeners) {
                 res.statusCode = 503;
                 res.end();
@@ -499,32 +502,6 @@ function startSite(
               res.write(`event: hello\ndata: ${boot?.revision ?? ""}\n\n`);
               listeners.add(res);
               res.on("close", () => listeners.delete(res));
-              return;
-            }
-            // The corpus in three parts: the slim index, one document's details, and every
-            // document's search text, each loaded when the reader needs it.
-            const answer = (body: unknown, status = 200) => {
-              res.statusCode = status;
-              res.setHeader("Content-Type", "application/json");
-              res.setHeader("Cache-Control", "no-store");
-              res.end(JSON.stringify(body));
-            };
-            const requested = new URL(req.url, url);
-            if (requested.pathname === "/__tack/boot" && boot !== undefined) {
-              answer(slimBoot(boot));
-              return;
-            }
-            if (requested.pathname === "/__tack/document" && boot !== undefined) {
-              const path = requested.searchParams.get("path");
-              const document = boot.documents.find((item) => item.path === path);
-              answer(
-                document ?? { error: "No such document." },
-                document === undefined ? 404 : 200,
-              );
-              return;
-            }
-            if (requested.pathname === "/__tack/search-text" && boot !== undefined) {
-              answer(searchTexts(boot));
               return;
             }
             void (async () => {

@@ -16,6 +16,7 @@ import {
 } from "react";
 import { createRoot } from "react-dom/client";
 import { documentAt } from "../document-route.ts";
+import { readerEndpoints } from "../reader-endpoints.ts";
 import { ReaderLayout, type ReaderBoot, type ReaderCustomization } from "../runtime.tsx";
 import type { ReaderDocument } from "../types.ts";
 import { applyDelta, isDelta } from "./delta.ts";
@@ -25,8 +26,6 @@ import { PageContent, routes, savedPosition, useLocation, useNavigationType } fr
 
 // Coverage skip: this module runs only in the browser, in the reader app the engine serves.
 /* v8 ignore start -- @preserve */
-
-const bootUrl = "/__tack/boot";
 
 /** Whether a decoded body has the shape of a boot payload: a revision and documents. */
 function isBoot(value: unknown): value is ReaderBoot {
@@ -41,7 +40,7 @@ function isBoot(value: unknown): value is ReaderBoot {
 }
 
 async function fetchBoot(): Promise<ReaderBoot> {
-  const response = await fetch(bootUrl, { cache: "no-store" });
+  const response = await fetch(readerEndpoints.boot, { cache: "no-store" });
   if (response.ok === false)
     throw new Error(`The reader corpus did not load (${response.status}).`);
   const body: unknown = await response.json();
@@ -79,7 +78,7 @@ let detailsEpoch = 0;
 /** Fetches one document whole, or `undefined` when it does not load. */
 async function fetchDocument(path: string): Promise<ReaderDocument | undefined> {
   try {
-    const response = await fetch(`/__tack/document?path=${encodeURIComponent(path)}`, {
+    const response = await fetch(`${readerEndpoints.document}?path=${encodeURIComponent(path)}`, {
       cache: "no-store",
     });
     if (response.ok === false) return undefined;
@@ -107,7 +106,7 @@ async function loadDetails(path: string): Promise<void> {
 
 /** Loads every document's search text, by path. */
 async function loadSearchTexts(): Promise<Record<string, string>> {
-  const response = await fetch("/__tack/search-text", { cache: "no-store" });
+  const response = await fetch(readerEndpoints.searchText, { cache: "no-store" });
   if (response.ok === false) throw new Error(`The search text did not load (${response.status}).`);
   const body: unknown = await response.json();
   return typeof body === "object" && body !== null
@@ -359,7 +358,7 @@ function Reader({ initial }: { initial: ReaderBoot }) {
     // revision, which each connection starts with.
     let events: EventSource | undefined;
     const connect = () => {
-      events = new EventSource("/__tack/events");
+      events = new EventSource(readerEndpoints.events);
       events.addEventListener("hello", (event) => {
         if (event instanceof MessageEvent && event.data !== latest.current.revision) refresh();
       });
