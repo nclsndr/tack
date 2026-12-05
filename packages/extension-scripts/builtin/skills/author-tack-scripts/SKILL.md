@@ -10,9 +10,9 @@ metadata:
 
 # Author and run Tack scripts
 
-A script is a TypeScript module a source declares under `scripts` in its `tack.yaml`. Tack runs it by name in a registered project, the user's home or a registered root, with only the secrets it declares, and keeps a history of each run. Scripts are never linked into agent folders, so they need no sync. This skill ships with the scripts extension and is linked while it is on.
+A script is a TypeScript module a source declares under `scripts` in its `tack.yaml`. Tack runs it by name in a registered project, the user's home or a registered root, with only the secrets it declares, and keeps a history of each run. Scripts are never linked into agent folders, so they need no sync.
 
-Scripts is an extension, off until `tack extension enable scripts` turns it on for the machine. While it is off, `script` and `types` fail with `extension-disabled`, and `next` names that command. A registered source that declares scripts while it is off makes Tack warn with `extension-needed`.
+Scripts is an extension, off until `tack extension enable scripts` turns it on for the machine. While it is off, every `tack script` command fails with `extension-disabled`, and a registered source that declares scripts warns `extension-needed`.
 
 ## Declare a script
 

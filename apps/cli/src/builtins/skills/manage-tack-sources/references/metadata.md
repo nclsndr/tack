@@ -1,7 +1,5 @@
 # Resource metadata and dependencies in detail
 
-The main skill says where Tack reads metadata and why a dependency may block a resource. This reference holds the metadata keys and the rules that decide where a dependency edge resolves.
-
 Skills and commands may carry Tack metadata in the `metadata.tack` YAML string of their frontmatter:
 
 ```yaml
@@ -21,7 +19,7 @@ metadata:
 
 `activation` sets default selection for projects and `user-activation` for the user. Both accept `default` or `opt-in`; omitted, projects get `default` and the user gets `opt-in`. `projects` limits default selection to the named projects and does not restrict the user. An explicit pick wins in its own namespace, then an enabled profile that names the resource.
 
-Dependencies are declared per resource, in `metadata.tack.dependencies`. `depends-on` in the source's `tack.yaml` is the source-level allow list: a resource may always depend on its own source, and on another source only when its source lists that source's label in `depends-on`. Declare the source relationship explicitly before adding a cross-source edge. See [the worked source](worked-source.md) for matching declarations and skill frontmatter.
+Dependencies are declared per resource, in `metadata.tack.dependencies`; `depends-on` in the source's `tack.yaml` is the source-level allow list. A required dependency is selected with its requester even when opt-in, and excluding it blocks the requester. See [the worked source](worked-source.md) for matching declarations and frontmatter.
 
 An edge names a `kind` (`skill` or `command`) and a `name`, and optionally a `source`. Every edge is required: a selected resource brings every resource its edges name, opt-in ones included, and an edge that cannot resolve blocks it. An edge takes no other key; one that still carries `optional` quarantines its resource with `skill-metadata-dependency-invalid` (`command-metadata-invalid` for a command): remove the key, or remove the edge. These rules decide where an edge resolves:
 

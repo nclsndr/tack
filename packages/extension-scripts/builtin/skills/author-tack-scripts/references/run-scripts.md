@@ -1,10 +1,6 @@
 # Run scripts
 
-Running the scripts a source declares, and their run history.
-
-Scripts is an extension, off until `tack extension enable scripts` turns it on for the machine. While it is off, `script` and `types` fail with `extension-disabled`, and `next` names that command.
-
-Replace uppercase arguments with values obtained from inspection. Examples use the installed `tack`; a source run swaps in the form `use-tack` gives. Read the text view; add `--json` only when a program parses a stable payload.
+Running the scripts a source declares, and their run history. While the scripts extension is off, every `tack script` command fails with `extension-disabled`.
 
 ## Run scripts
 

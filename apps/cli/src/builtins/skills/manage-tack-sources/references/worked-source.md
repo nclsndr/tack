@@ -101,7 +101,7 @@ Within `quality-tools`, adding `vendor/skills/review/SKILL.md` would instead dup
 
 ## Check the authored source
 
-Create the files before registration. Write each `tack.yaml` by hand, or give its declaration as JSON to `tack source add PATH --config '<json>'`, which previews the `tack.yaml` it writes and checks it as `tack source check` does. `source add` previews each existing `tack.yaml` as it is, with the links its `--apply` makes; `--apply` registers it and links its default resources in every registered project and for the user. Check each source before registration, repair local findings, then initialize state if absent. Use absolute paths for the three source directories:
+Create the files before registration, by hand or with `tack source add PATH --config '<json>'`. Check the three sources together, repair findings, then register them with absolute paths:
 
 ```sh
 # One run checks the three together, so the depends-on edges between them resolve.
@@ -117,4 +117,4 @@ tack catalog --details
 tack doctor
 ```
 
-Read every declaration's count and problems. An empty declaration is valid, so an exit code alone does not prove that a pattern found the intended resources. Fix every catalog issue, then check again. The qualified choices above change state immediately; register a test project before trying them. Preview `tack sync --project PROJECT` before applying delivery.
+Read every declaration's count and problems: an empty declaration is valid, so an exit code alone does not prove that a pattern found the intended resources. The qualified picks above change state at once; register a test project before trying them, and preview `tack sync --project PROJECT` before applying delivery.
