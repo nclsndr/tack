@@ -11,6 +11,10 @@ export const ReaderResourceIssueSchema = Schema.Struct({
   code: Schema.String,
   message: Schema.String,
   path: Schema.optional(Schema.String),
+  /** The file and keys to edit, when the resource's reader settings themselves fail validation. */
+  invalidSettings: Schema.optional(
+    Schema.Struct({ file: Schema.String, keys: Schema.Array(Schema.String) }),
+  ),
 });
 
 /** An incomplete reader setup: the project has no attached docs, with a valid way to attach one. */
