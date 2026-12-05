@@ -3,6 +3,7 @@
  * changed instead of the whole corpus.
  */
 import type { ReaderBoot } from "../runtime.tsx";
+import { sourceVersion } from "../source-version.ts";
 import type { ReaderDocument, ReaderProjectCorpus } from "../types.ts";
 
 /** Above this many changed documents, readers fetch the slim corpus instead of a delta. */
@@ -14,16 +15,13 @@ export const largeDelta = 50;
  * A change to those alone then still gives the browser a new revision.
  */
 export function settingsGeneration(session: string, corpus: ReaderProjectCorpus): string {
+  // Each resource's identity and settings only: a load result also holds its documents, whose
+  // text the revision covers already, and which would make this digest the size of the corpus.
   const settings = JSON.stringify([
-    corpus.resources,
+    corpus.resources.map(({ resource, config }) => [resource, config ?? null]),
     corpus.documents.map((document) => document.blocks.map((block) => block.implementations)),
   ]);
-  // FNV-1a: this module also runs in the browser, without `node:crypto`.
-  let hash = 0x811c9dc5;
-  for (let index = 0; index < settings.length; index += 1) {
-    hash = Math.imul(hash ^ settings.charCodeAt(index), 0x01000193);
-  }
-  return `${session}-${(hash >>> 0).toString(16)}`;
+  return `${session}-${sourceVersion(settings)}`;
 }
 
 /**
