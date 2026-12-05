@@ -46,12 +46,16 @@ docs reader serving the Atlas example (`bun run reader:example`).
 ## Hosting on Cloudflare Pages
 
 The site deploys through a Cloudflare Pages project connected with the Git integration. Each push to
-`main` deploys to production. Each pull request from a branch of this repository gets a preview
-deployment; Cloudflare builds no preview for pull requests from forks, as its
-[preview deployments](https://developers.cloudflare.com/pages/configuration/preview-deployments/)
-documentation describes. The project builds with `bun install --frozen-lockfile && bun run build`,
+`main` deploys to production. The project builds with `bun install --frozen-lockfile && bun run build`,
 with `apps/website` as the root directory and `dist` as the output directory, so Pages also picks up
 `functions/`.
+
+The Git integration builds no preview: its preview branch control is set to none. A pull request
+from a branch of this repository gets a preview when it carries the label `preview-website`:
+`.github/workflows/website-preview.yml` builds the site and deploys `dist` and `functions/` with
+`wrangler pages deploy`, which a Git-integrated project accepts once its
+[automatic deployments are off](https://developers.cloudflare.com/pages/configuration/git-integration/#disable-automatic-deployments).
+`.github/workflows/README.md` describes the workflow.
 
 - `docs/public/_headers` serves `.md` files as `text/markdown` and sets `Vary: Accept`.
 - `docs/public/.well-known/agent-skills/index.json` lists the `set-up-tack` skill for skill

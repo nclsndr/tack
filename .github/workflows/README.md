@@ -94,6 +94,29 @@ publish.yml ── build release ─────────────┬─�
 
 The release workflows restore no cache, so a cache that another run wrote cannot reach a release.
 
+## Website previews
+
+```text
+website-preview.yml ── build ── deploy ── report on the pull request
+```
+
+| Job | What it runs | Permissions |
+| --- | --- | --- |
+| `build` | `bun install` and `website:build` on the pull request's head, then uploads `apps/website/dist` and `apps/website/functions` | `contents: read`, no secret |
+| `deploy` | `wrangler pages deploy` of what `build` uploaded to the Pages project `tack-website`, on the pull request's branch | None. The secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`, in that step only |
+| `report on the pull request` | Posts or updates one comment with the preview address, or with the run when the deploy failed | `pull-requests: write` |
+
+**When it runs.** On a pull request into `main` from a branch of this repository that carries the
+label `preview-website`: when the label is added, and on each push or reopen while it is on. A fork's
+pull request never runs it. A newer push cancels the run still going on the same pull request.
+
+**Production.** Cloudflare Pages deploys `main` through its Git integration, not through this
+workflow. Its branch control builds no preview, so a pull request without the label deploys nothing.
+
+**The token stays away from the pull request's code.** `deploy` checks out nothing and installs
+nothing from the repository: it runs Wrangler, pinned to one version through `npx`, on the files
+that `build` uploaded. Wrangler compiles `functions/` as the Git integration does, without running it.
+
 ## Actions
 
 Every action in this folder, CI's included, comes from its publisher (`actions`, `oven-sh`) and is pinned to the commit of its latest release, with the release in a comment. To update one, take the commit its new release tag names in the action's own repository, and read that major's breaking changes.

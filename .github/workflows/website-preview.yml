@@ -1,0 +1,132 @@
+# Deploys a preview of the website for a pull request that carries the label `preview-website`, and
+# comments its address on the pull request. Each push while the label is on deploys again.
+# `build` runs the pull request's code with no secret. `deploy` holds the Cloudflare token, checks
+# out nothing and runs no code of the repository: it uploads what `build` produced with a pinned
+# Wrangler. A fork's pull request never gets here. Production is not here: Cloudflare Pages deploys
+# `main` through its Git integration.
+name: Website preview
+
+on:
+  pull_request:
+    branches: [main]
+    types: [labeled, synchronize, reopened]
+
+permissions: {}
+
+# A newer push to the same pull request cancels the preview still building or deploying, so the
+# last push is the one deployed. Adding another label gets a group of its own and cancels nothing.
+concurrency:
+  group: >-
+    website-preview-${{ github.event.pull_request.number }}-${{
+    (github.event.action == 'labeled' && github.event.label.name != 'preview-website') && github.run_id || 'deploy' }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: build
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      contains(github.event.pull_request.labels.*.name, 'preview-website') &&
+      (github.event.action != 'labeled' || github.event.label.name == 'preview-website')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - run: bun run website:build
+      # The Pages Functions travel with the site: `deploy` compiles them, as the Git integration does.
+      # `dist/.well-known` is hidden, so the upload names hidden files.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: website
+          path: |
+            apps/website/dist
+            apps/website/functions
+            !apps/website/functions/*.test.ts
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+
+  deploy:
+    name: deploy
+    needs: build
+    runs-on: ubuntu-latest
+    permissions: {}
+    outputs:
+      url: ${{ steps.deploy.outputs.url }}
+      alias: ${{ steps.deploy.outputs.alias }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: website
+          path: ${{ runner.temp }}/website
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - name: Deploy to Cloudflare Pages
+        id: deploy
+        working-directory: ${{ runner.temp }}/website
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/wrangler-output.json
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          set -euo pipefail
+          npx --yes wrangler@4.171.0 pages deploy dist --project-name=tack-website \
+            --branch="$HEAD_REF" --commit-hash="$HEAD_SHA" --commit-message="$TITLE"
+          detail="$(jq --compact-output 'select(.type == "pages-deploy-detailed")' "$WRANGLER_OUTPUT_FILE_PATH" | tail -n 1)"
+          echo "url=$(jq --raw-output '.url // empty' <<< "$detail")" >> "$GITHUB_OUTPUT"
+          echo "alias=$(jq --raw-output '.alias // empty' <<< "$detail")" >> "$GITHUB_OUTPUT"
+
+  report:
+    name: report on the pull request
+    needs: [build, deploy]
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+    env:
+      NUMBER: ${{ github.event.pull_request.number }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      OK: ${{ needs.deploy.result == 'success' }}
+      URL: ${{ needs.deploy.outputs.url }}
+      ALIAS: ${{ needs.deploy.outputs.alias }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Post or update the comment
+        run: |
+          set -euo pipefail
+          marker="<!-- tack-website-preview -->"
+          {
+            echo "$marker"
+            if [ "$OK" = true ] && [ -n "$URL" ]; then
+              echo "Website preview of ${HEAD_SHA:0:7}: $URL"
+              if [ -n "$ALIAS" ]; then
+                echo
+                echo "The branch address $ALIAS follows the latest push."
+              fi
+              echo
+              echo "Each push deploys again while the label \`preview-website\` is on."
+            else
+              echo "The website preview of ${HEAD_SHA:0:7} did not deploy. [See the run]($RUN_URL). Push again, or remove and add the label \`preview-website\`, to retry."
+            fi
+          } > "$RUNNER_TEMP/comment.md"
+          comment="$(gh api --paginate "repos/$GH_REPO/issues/$NUMBER/comments" --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\"))) | .id" | head -n 1)"
+          if [ -n "$comment" ]; then
+            gh api --method PATCH "repos/$GH_REPO/issues/comments/$comment" -F "body=@$RUNNER_TEMP/comment.md" > /dev/null
+          else
+            gh api --method POST "repos/$GH_REPO/issues/$NUMBER/comments" -F "body=@$RUNNER_TEMP/comment.md" > /dev/null
+          fi
