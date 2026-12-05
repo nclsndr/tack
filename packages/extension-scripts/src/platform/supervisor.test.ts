@@ -1,15 +1,9 @@
 import { access, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import {
-  defineScript,
-  encodeRunOutcome,
-  inspectScriptDefinition,
-  NoExpectedFailure,
-  runScript,
-} from "@tackup/core";
-import { Effect, Schema } from "effect";
+import { Effect } from "effect";
 import { describe, expect, it, vi } from "vitest";
+import { runProgram, type ScriptProgram } from "./script-run.ts";
 import { superviseInTest as superviseWorker } from "./run-host.test-support.ts";
 
 /** Supervised runs require a caller-owned cancellation signal; these tests never abort it. */
@@ -465,49 +459,28 @@ describe("supervised interruption", () => {
     }));
 });
 
-/** The encoded core a worker reports for one in-process run, without its logs and truncation. */
-const coreOf = async (definition: unknown, input: unknown): Promise<unknown> => {
-  const recognized = inspectScriptDefinition(definition);
-  if (recognized.ok === false) throw new Error(recognized.message);
-  const {
-    logs: _logs,
-    truncation: _truncation,
-    ...core
-  } = encodeRunOutcome(await runScript(recognized.definition, { input, services: {} }));
+/** The script outcome a worker reports for one in-process run, without its log truncation. */
+const coreOf = async (program: ScriptProgram, signal = new AbortController().signal) => {
+  const { truncation: _truncation, ...core } = await runProgram(program, {
+    signal,
+    onLog: () => undefined,
+  });
   return core;
 };
 
 describe("supervised core projection", () => {
   it("names a cleanup failure after success and a run that never started finalization", () =>
     fixture(async (directory) => {
-      const declared = {
-        contract: 1,
-        output: Schema.String,
-        error: NoExpectedFailure,
-        secrets: [],
-        services: [],
-      } as const;
+      const cancelled = new AbortController();
+      cancelled.abort();
       const cores = {
         cleanup: await coreOf(
-          defineScript({
-            ...declared,
-            input: Schema.Struct({}),
-            run: () =>
-              Effect.as(
-                Effect.addFinalizer(() => Effect.die(new Error("cleanup canary"))),
-                "done",
-              ),
-          }),
-          {},
+          Effect.as(
+            Effect.addFinalizer(() => Effect.die(new Error("cleanup canary"))),
+            "done",
+          ),
         ),
-        input: await coreOf(
-          defineScript({
-            ...declared,
-            input: Schema.Struct({ name: Schema.String }),
-            run: () => Effect.succeed("unreachable"),
-          }),
-          {},
-        ),
+        cancelled: await coreOf(Effect.succeed("unreachable"), cancelled.signal),
       };
       const supervised = async (name: keyof typeof cores) =>
         superviseWorker({
@@ -523,8 +496,8 @@ describe("supervised core projection", () => {
         outcome: { code: "cleanup_failed", message: "The script did not complete successfully." },
         core: { primary: { status: "success", encoded: "done" } },
       });
-      expect((await supervised("input")).result).toMatchObject({
-        outcome: { code: "invalid_input" },
+      expect((await supervised("cancelled")).result).toMatchObject({
+        outcome: { code: "interrupted" },
         finalization: "not-started",
       });
     }));

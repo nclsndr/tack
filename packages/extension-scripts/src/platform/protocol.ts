@@ -1,5 +1,4 @@
 import { Schema } from "effect";
-import { definitionFailureCodes } from "@tackup/core";
 import { ScriptDeclarationsSchema } from "@tackup/definitions";
 
 /** Maximum bytes in one private worker frame. */
@@ -52,12 +51,12 @@ const LogPayloadSchema = Schema.Struct({
 const ShellGroupPayloadSchema = Schema.Struct({
   pid: Schema.Number.check(Schema.isInt(), Schema.isGreaterThan(0)),
 });
-/** Codes the worker reports before a core outcome exists, including every core recognition code. */
+/** Codes the worker reports before a script outcome exists. */
 export const workerFailureCodes = [
   "dependency_unavailable",
   "module_load_failed",
   "invalid_args",
-  ...definitionFailureCodes,
+  "invalid_definition",
   "protocol_failure",
   "worker_failure",
 ] as const;

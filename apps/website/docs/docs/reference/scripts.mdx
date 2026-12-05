@@ -109,8 +109,9 @@ Standard output holds one JSON envelope. The script's captured output, logs and 
 mirrored to standard error in the order they came, within bounds. `--quiet` stops the mirroring and
 keeps the logs, and any truncation, in the result and history. Outcomes name their stage and code:
 arguments, expected failures, secrets, cleanup, timeout, worker or history. A script's thrown error
-shows its message with secrets removed; other defects are sanitized. A cleanup failure keeps the
-primary result and makes the run unsuccessful.
+shows its message with secrets removed; other defects are sanitized. A result, or `fail` details,
+over 1 MiB of JSON ends the run with `boundary_too_large`. A cleanup failure keeps the primary
+result and makes the run unsuccessful.
 
 ## History
 

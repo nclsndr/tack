@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { definitionFailureCodes } from "@tackup/core";
+import { defineScript } from "@tackup/core/script-api";
+import { prepareScript } from "./script-api-adapter.ts";
 import { Schema } from "effect";
 import {
   admitFrame,
@@ -137,9 +138,15 @@ describe("worker frame admission", () => {
 });
 
 describe("worker terminal vocabulary", () => {
-  it("accepts every core definition failure code as a preflight failure", () => {
-    expect(workerFailureCodes).toEqual(expect.arrayContaining([...definitionFailureCodes]));
-    for (const code of definitionFailureCodes)
+  it("accepts every code a script is refused with as a preflight failure", () => {
+    const refusals = [
+      prepareScript(42, {}, "/"),
+      prepareScript(defineScript({ args: { name: { type: "string" } }, run: () => null }), {}, "/"),
+    ].flatMap((prepared) => (prepared.ok === false ? [prepared.code] : []));
+
+    expect(refusals).toEqual(["invalid_definition", "invalid_args"]);
+    expect(workerFailureCodes).toEqual(expect.arrayContaining(refusals));
+    for (const code of refusals)
       expect(
         Schema.decodeUnknownSync(TerminalPayloadSchema)(failure("preflight", code)),
       ).toMatchObject({ failure: { code } });

@@ -607,29 +607,19 @@ running Tack provides it, so a script always matches the Tack that runs it.
 _Avoid_: installed script package, Effect contract
 
 **Capability requirement**:
-A secret name or Tack-provided service that a script declares it needs for execution. It is
-separate from the delivery operations supported by an agent adapter.
+A secret name that a script declares it needs for execution. A run gets only the secrets its
+script declares. It is separate from the delivery operations supported by an agent adapter.
 _Avoid_: ambient dependency, hidden service, adapter capability
 
 **Expected failure**:
-A domain failure intentionally exposed by a Tack script through its declared expected-failure
-boundary. Declaring no expected failure does not make required services operationally infallible.
-_Avoid_: capability failure, defect, interruption, cleanup failure
-
-**Capability failure**:
-An operational failure from a Tack-provided service. It is distinct from the script author's domain
-failures and does not pass through the expected-failure boundary.
-_Avoid_: expected failure, non-zero shell exit, defect
-
-**Direct test run**:
-An author's in-process execution of a Tack script with explicit fake capabilities. It uses the
-script's boundary and outcome rules without an operator history record.
-_Avoid_: operator run, live-service invocation
+A domain failure a Tack script reports on purpose with `fail`, as a message and JSON details. A
+thrown error, including a command `exec` could not start, is a defect instead.
+_Avoid_: defect, interruption, cleanup failure
 
 **Operator run**:
 A supervised attempt to execute one addressed Tack script against exactly one run target,
 with local history and a public outcome.
-_Avoid_: direct test run, reconciliation unit, multi-root run
+_Avoid_: reconciliation unit, multi-root run
 
 **Run target**:
 Exactly one registered project root or the user-level target chosen for an operator run. It

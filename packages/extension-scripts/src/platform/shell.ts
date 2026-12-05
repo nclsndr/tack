@@ -1,8 +1,35 @@
 import { StringDecoder } from "node:string_decoder";
 import { spawn } from "node:child_process";
-import { Effect } from "effect";
-import { ShellFailure, type ShellService, type ShellResult, type ShellCommand } from "@tackup/core";
+import { Data, Effect } from "effect";
 import { executionLimits } from "@tackup/definitions";
+
+/** One command a script runs: an executable and its arguments, never a shell command line. */
+export type ShellCommand = {
+  readonly executable: string;
+  readonly args: ReadonlyArray<string>;
+  readonly cwd?: string;
+  readonly env?: Readonly<Record<string, string>>;
+};
+
+/** A command that completed, whatever its exit code, with its output within the value limit. */
+type ShellResult = {
+  readonly stdout: string;
+  readonly stderr: string;
+  readonly exitCode: number;
+  readonly stdoutTruncated?: boolean;
+  readonly stderrTruncated?: boolean;
+};
+
+/** A command that could not run to completion; a non-zero exit is a {@link ShellResult}. */
+class ShellFailure extends Data.TaggedError("ShellFailure")<{
+  readonly operation: "spawn" | "io" | "termination";
+  readonly message: string;
+}> {}
+
+/** Runs the commands of one script, each owned by the Effect that runs it. */
+export type ShellService = {
+  readonly execute: (command: ShellCommand) => Effect.Effect<ShellResult, ShellFailure>;
+};
 
 /** Signals an independently owned command tree, tolerating an already exited group. */
 export const signalCommandTree = (pid: number, signal: NodeJS.Signals): void => {
