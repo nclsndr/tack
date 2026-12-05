@@ -1,9 +1,15 @@
-import { defineCommand, defineGroup, type HelpRow, previewApply } from "@tackup/definitions";
+import {
+  defineCommand,
+  defineGroup,
+  type HelpRow,
+  previewApply,
+  booleanFlag,
+} from "@tackup/definitions";
 import { Effect } from "effect";
 import { RemovalResultSchema } from "../../domain/reconciliation/removal-schema.ts";
 import { SelectedRemovalPlanSchema } from "../../features/removal/selected-removal.ts";
 import { StateInitializationPayloadSchema } from "../../services/state-store.ts";
-import { booleanFlag, cleanupDetailsFlag } from "./flag-utils.ts";
+import { cleanupDetailsFlag } from "./flag-utils.ts";
 import { allFlag, cwdFlag, projectFlag, selectorFrom, userFlag } from "./target-selector.ts";
 
 const targetRule =

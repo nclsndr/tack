@@ -7,7 +7,7 @@ import {
   physicalDestinationIdentity,
   type LinkRecord,
 } from "../links/link-record-schema.ts";
-import { compareCodeUnits } from "../identity/ordering.ts";
+import { compareCodeUnits } from "@tackup/definitions";
 import { StateSchema, type State } from "./state-schema.ts";
 
 const byKey = <A>(values: ReadonlyArray<A>, key: (value: A) => string): A[] =>

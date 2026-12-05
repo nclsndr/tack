@@ -1,14 +1,11 @@
+import { PortableNameSchema, SourceRegistrationIdSchema } from "@tackup/definitions";
 import { BundleDigestSchema, BundleFileSchema } from "./bundle-facts.ts";
 import { Predicate, Schema, SchemaIssue } from "effect";
-import { CanonicalPathSchema, PortableNameSchema } from "../identity/identity-schema.ts";
+import { CanonicalPathSchema } from "../identity/identity-schema.ts";
 import { Yaml } from "../runtime-neutral.ts";
 
 /** The one source declaration version Tack reads and writes. */
 export const sourceDeclarationVersion = 1 as const;
-
-/** The identity Tack gives one registration, shared with the extensions. */
-export { SourceRegistrationIdSchema } from "@tackup/definitions";
-import { SourceRegistrationIdSchema } from "@tackup/definitions";
 
 /** A human-facing label that cannot be confused with a registration ID. */
 export const SourceLabelSchema = PortableNameSchema.check(

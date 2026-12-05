@@ -1,4 +1,9 @@
-import { builtinSourceNames, extensionOfBuiltinSource } from "@tackup/definitions";
+import {
+  builtinSourceNames,
+  extensionOfBuiltinSource,
+  SourceRegistrationIdSchema,
+  compareCodeUnits,
+} from "@tackup/definitions";
 import { declarationWarnings } from "../../domain/sources/source-guidance.ts";
 import { RepeatedYamlKeyError, Yaml } from "../../domain/runtime-neutral.ts";
 import { bundleSourceLabel } from "../../domain/bundles/bundle-registration.ts";
@@ -20,7 +25,6 @@ import {
   SourceHealthErrorCodeSchema,
   SourceStorageErrorCodeSchema,
   SourceValidationErrorCodeSchema,
-  SourceRegistrationIdSchema,
   SourceRegistrationSchema,
   declarationResourceKeys,
   keysAtSourceFolder,
@@ -40,7 +44,6 @@ import { SourceCheckReportSchema } from "../../domain/sources/source-check.ts";
 import { SyncApplicationSchema, SyncPlanSchema } from "../../domain/reconciliation/sync-schema.ts";
 import { mutateState, type StateMutation, type StateOptions } from "../../services/state-store.ts";
 import { type State } from "../../domain/state/state-schema.ts";
-import { compareCodeUnits } from "../../domain/identity/ordering.ts";
 import { discoverSourceDocs } from "./resource-declarations.ts";
 import { kindFoldersAt, undeclaredFoldersMessage } from "./undeclared-folders.ts";
 import { fieldLine } from "../../domain/sources/field-line.ts";

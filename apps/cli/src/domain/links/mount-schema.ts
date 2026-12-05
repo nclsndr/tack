@@ -1,4 +1,8 @@
-import { ExtensionIdSchema } from "@tackup/definitions";
+import {
+  ExtensionIdSchema,
+  SourceRegistrationIdSchema,
+  compareCodeUnits,
+} from "@tackup/definitions";
 import { Schema } from "effect";
 import { posixPath as path } from "../identity/portable.ts";
 import type { LinkEvidence, LinkRecord } from "./link-record-schema.ts";
@@ -6,8 +10,7 @@ import { CanonicalPathSchema } from "../identity/identity-schema.ts";
 import { isStrictlyInside } from "../identity/path-containment.ts";
 import { ProjectNameSchema } from "../projects/project-schema.ts";
 import { SkillNameSchema } from "../sources/catalog-schema.ts";
-import { SourceRegistrationIdSchema } from "../sources/source-schema.ts";
-import { compareCodeUnits, sortedUnique } from "../identity/ordering.ts";
+import { sortedUnique } from "../identity/ordering.ts";
 import { isMounted, mountedKinds, resourceKinds } from "../resources/kinds.ts";
 import {
   PendingRemovalCauseSchema,

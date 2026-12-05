@@ -17,7 +17,7 @@ import {
   type DeclaredSourceInspection,
   type SourceInspection,
 } from "../../domain/sources/source-inspection.ts";
-import { compareCodeUnits } from "../../domain/identity/ordering.ts";
+import { compareCodeUnits } from "@tackup/definitions";
 import {
   projectSourcesSkillName,
   reservedSkillNames,

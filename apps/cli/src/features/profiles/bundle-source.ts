@@ -1,6 +1,6 @@
 import { Yaml } from "../../domain/runtime-neutral.ts";
 import { BundleScanner } from "../../services/bundle-scanner.ts";
-import { compareCodeUnits } from "../../domain/identity/ordering.ts";
+import { compareCodeUnits } from "@tackup/definitions";
 import { Effect, FileSystem, Option, Path, type PlatformError, Result, Schema } from "effect";
 import { resourceKinds, type ResourceKind } from "../../domain/resources/kinds.ts";
 import type { Profile } from "../../domain/profiles/profile-schema.ts";

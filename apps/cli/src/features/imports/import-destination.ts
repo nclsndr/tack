@@ -1,6 +1,5 @@
-import { builtinSourceNames } from "@tackup/definitions";
+import { builtinSourceNames, compareCodeUnits } from "@tackup/definitions";
 import { Effect, FileSystem, Option, Path } from "effect";
-import { compareCodeUnits } from "../../domain/identity/ordering.ts";
 import { declaredPathSyntaxIssue } from "../sources/declared-path.ts";
 import { isInside } from "../../domain/identity/path-containment.ts";
 import {

@@ -1,6 +1,6 @@
 import { Effect, FileSystem, Path } from "effect";
 import { ResourceKindSchema, resourceKinds } from "../../domain/resources/kinds.ts";
-import { compareCodeUnits } from "../../domain/identity/ordering.ts";
+import { compareCodeUnits } from "@tackup/definitions";
 import { isStrictlyInside } from "../../domain/identity/path-containment.ts";
 
 /** The conventional kind folders, `skills` to `docs`, which hold resources rather than being one. */

@@ -9,9 +9,9 @@ import {
 import { managedMountsOf } from "../../domain/links/mount-schema.ts";
 import { Effect, FileSystem, Path, Schema } from "effect";
 import { Git, type GitCommandError, type GitOutputParseError } from "../../services/git.ts";
-import { compareCodeUnits, sortAndDedupeBy } from "../../domain/identity/ordering.ts";
+import { sortAndDedupeBy } from "../../domain/identity/ordering.ts";
 import { filledSlots } from "../slots/extension-slots.ts";
-import type { MountScope } from "@tackup/definitions";
+import { compareCodeUnits, type MountScope } from "@tackup/definitions";
 import { planRequestedMounts } from "../links/mount-requests.ts";
 import { applyMountPlan } from "../links/mount-links.ts";
 import type { MountApplication } from "../../domain/links/mount-schema.ts";

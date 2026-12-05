@@ -14,7 +14,7 @@ import {
 } from "../../domain/sources/catalog-schema.ts";
 import { sourceQualifier } from "../sources/resource-reference.ts";
 import type { State } from "../../domain/state/state-schema.ts";
-import { compareCodeUnits } from "../../domain/identity/ordering.ts";
+import { compareCodeUnits } from "@tackup/definitions";
 import { skillFolderPath, type ImportDestination } from "./import-destination.ts";
 import type { ImportCandidate, ImportReach } from "../../domain/imports/import-schema.ts";
 

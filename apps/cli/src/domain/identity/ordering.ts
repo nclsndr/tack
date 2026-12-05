@@ -2,8 +2,6 @@ import { Schema } from "effect";
 
 import { compareCodeUnits } from "@tackup/definitions";
 
-export { compareCodeUnits } from "@tackup/definitions";
-
 /** Returns one item per key in deterministic code-unit key order. */
 export const sortAndDedupeBy = <A>(
   values: ReadonlyArray<A>,

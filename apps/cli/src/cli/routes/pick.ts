@@ -23,14 +23,15 @@ import {
 } from "../../domain/sources/catalog-schema.ts";
 import { selectableKinds, type SelectableKind } from "../../domain/resources/kinds.ts";
 import { choiceIdentity, type Namespace, type Choice } from "../../domain/choices/choice-schema.ts";
-import { commandLine, selectorFlags, userExcludeCommand } from "../envelope/command-line.ts";
-import { argvLine, shellWord } from "../../domain/hints/next-commands.ts";
+import { commandLine, userExcludeCommand } from "../envelope/command-line.ts";
+import { argvLine } from "../../domain/hints/next-commands.ts";
 import { type HostFailure, outcomeForReferenceErrors } from "../envelope/errors.ts";
 import { choiceSetOutcome } from "../envelope/outcomes.ts";
 import { implement } from "./route.ts";
 import { pickExclude, pickInclude, pickList, pickRemove } from "../commands/pick.ts";
 import { choiceListView } from "../human/inspection-lists.ts";
 import { choiceRemoveView, choiceSetView } from "../human/mutation-views.ts";
+import { selectorFlags, shellWord } from "@tackup/definitions";
 
 const resolvePick = Effect.fnUntraced(function* (
   catalog: Catalog,

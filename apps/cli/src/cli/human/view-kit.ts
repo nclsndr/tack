@@ -1,6 +1,6 @@
 import type { ViewKit } from "@tackup/definitions";
-import { shellWord } from "../../domain/hints/next-commands.ts";
-import { commandLine, selectorFlags } from "../envelope/command-line.ts";
+import { shellWord, selectorFlags } from "@tackup/definitions";
+import { commandLine } from "../envelope/command-line.ts";
 import { oneLine } from "../envelope/one-line.ts";
 import { frameView, isRecord } from "./frame.ts";
 import { entryLines, facts, indented, resultViewOf } from "./inspection-support.ts";

@@ -1,6 +1,6 @@
 import type { Schema } from "effect";
 import type { PublicOutcome } from "./public-outcome.ts";
-import { appliedOutcome, resultOutcome } from "./outcomes.ts";
+import { removalOutcome, resultOutcome, toJson } from "./outcomes.ts";
 import {
   commandDeclarations,
   type DeclaredPayload,
@@ -9,6 +9,19 @@ import {
 
 /** A payload schema whose `kind` literal names the response family and leads the payload. */
 type KindedPayloadSchema = { readonly fields: { readonly kind: Schema.Literal<string> } };
+
+/** A successful immediate mutation. */
+export const appliedOutcome = (applied: unknown): PublicOutcome => ({
+  applied: toJson(applied),
+  classification: "success",
+  diagnostics: [],
+});
+
+/** A successful preview, plus its application when one ran: a removal outcome with no removals. */
+export const previewOutcome = (execution: {
+  readonly plan: unknown;
+  readonly applied?: unknown;
+}): PublicOutcome => removalOutcome(execution, { planned: [], applied: undefined });
 
 type Declarations = typeof commandDeclarations;
 

@@ -18,7 +18,8 @@ import { views as allViews } from "#test/support/views.ts";
 import { nextCommandsOf, renderDedicated } from "./render.ts";
 import { views } from "#test/support/views.ts";
 import { commandNameOf } from "../commands/index.ts";
-import { previewOutcome, removalOutcome, syncOutcome } from "../envelope/outcomes.ts";
+import { removalOutcome, syncOutcome } from "../envelope/outcomes.ts";
+import { previewOutcome } from "../envelope/outcomes.test-support.ts";
 import { createPublicEnvelope, type PublicEnvelope } from "../envelope/public-outcome.ts";
 import {
   MountApplicationSchema,
@@ -67,7 +68,7 @@ import {
   managedLinkDestinationIdentity,
   type ManagedLinkEvidence,
 } from "../../domain/links/managed-link-schema.ts";
-import { compareCodeUnits } from "../../domain/identity/ordering.ts";
+import { compareCodeUnits } from "@tackup/definitions";
 import type { ReportedPendingRemoval as PendingRemoval } from "../../domain/links/pending-removal-schema.ts";
 import { hintsIn, parseHintsIn } from "#test/support/hints.ts";
 

@@ -2,7 +2,7 @@ import { Schema } from "effect";
 import { ChoiceSchema, NamespaceSchema } from "../choices/choice-schema.ts";
 import { ProfileLayerSchema } from "../choices/profile-layer-schema.ts";
 import { ProjectNameSchema } from "../projects/project-schema.ts";
-import { DocsResourceReferenceSchema } from "../docs/docs-schema.ts";
+import { DocsResourceReferenceSchema } from "@tackup/definitions";
 import type { StateProject } from "../state/state-schema.ts";
 
 /**

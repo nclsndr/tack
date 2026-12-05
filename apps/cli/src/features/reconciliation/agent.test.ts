@@ -18,7 +18,7 @@ import {
   agentAdapterIds,
   resolveAdapterCapability,
 } from "../../domain/agents/agent-adapter.ts";
-import { compareCodeUnits } from "../../domain/identity/ordering.ts";
+import { compareCodeUnits } from "@tackup/definitions";
 import { disableAdapter } from "../removal/adapter-disablement.ts";
 import {
   AdapterNotEnabledError,

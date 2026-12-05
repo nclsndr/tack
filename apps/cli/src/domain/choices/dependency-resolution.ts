@@ -1,6 +1,6 @@
 import { Schema } from "effect";
 import { CanonicalPathSchema } from "../identity/identity-schema.ts";
-import { compareCodeUnits, sortAndDedupeBy } from "../identity/ordering.ts";
+import { sortAndDedupeBy } from "../identity/ordering.ts";
 import { kindAndNameKey } from "./choice-schema.ts";
 import type { InitialSelection } from "./selection.ts";
 import {
@@ -13,6 +13,7 @@ import {
   type SelectableAddress,
   type SelectableCatalogEntry,
 } from "../sources/catalog-schema.ts";
+import { compareCodeUnits } from "@tackup/definitions";
 
 /**
  * The paths of the registered sources Tack cannot read when a dependency's source label names no

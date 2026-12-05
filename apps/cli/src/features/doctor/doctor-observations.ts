@@ -1,11 +1,10 @@
 import { sourceQualifier } from "../sources/resource-reference.ts";
 import type { ImportsDisplay } from "../imports/import-display.ts";
-import { compareCodeUnits } from "../../domain/identity/ordering.ts";
+import { compareCodeUnits, plural, skippedCheck, sorted } from "@tackup/definitions";
 import type { StatusDestination, StatusReport } from "../../domain/status/status-schema.ts";
 import { splitOwedRemovals } from "../../domain/links/mount-schema.ts";
 import { destinationPlace } from "../../domain/status/destination-place.ts";
 import type { DoctorCheck } from "../../domain/doctor/doctor-schema.ts";
-import { plural, skippedCheck, sorted } from "../../domain/doctor/doctor-checks.ts";
 import type { CheckoutObservation } from "../projects/checkout.ts";
 
 /** Builds the argv of a suggested command, carrying the operator's state directory. */

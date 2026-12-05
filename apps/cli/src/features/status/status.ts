@@ -39,7 +39,7 @@ import {
   managedLinkTargetNamespace,
   type ManagedLinkTarget,
 } from "../../domain/links/managed-link-schema.ts";
-import { compareCodeUnits } from "../../domain/identity/ordering.ts";
+import { compareCodeUnits } from "@tackup/definitions";
 import {
   managedMountsOf,
   mountLink,

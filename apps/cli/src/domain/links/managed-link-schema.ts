@@ -6,7 +6,7 @@ import { AgentAdapterIdSchema } from "../agents/agent-adapter-schema.ts";
 import { CanonicalPathSchema } from "../identity/identity-schema.ts";
 import { ProjectNameSchema } from "../projects/project-schema.ts";
 import { resourceAddressIdentity, LinkableAddressSchema } from "../sources/catalog-schema.ts";
-import { SourceRegistrationIdSchema } from "../sources/source-schema.ts";
+import { SourceRegistrationIdSchema } from "@tackup/definitions";
 
 /** One concrete root whose adapter directory can contain Tack-managed links. */
 export const ManagedLinkTargetSchema = Schema.Union([

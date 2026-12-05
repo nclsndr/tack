@@ -7,6 +7,9 @@ import {
   previewApply,
   syncFlagEntries,
   type SyncFlags,
+  booleanFlag,
+  optionalFlag,
+  optionalStringFlag,
 } from "@tackup/definitions";
 import { Effect } from "effect";
 import { Flag } from "effect/cli";
@@ -16,7 +19,6 @@ import {
 } from "../../domain/agents/agent-adapter-schema.ts";
 import { decodeAdapters, repeatableAdapterFlag } from "./adapter.ts";
 import type { ReconcilePlanningRequest } from "./model.ts";
-import { booleanFlag, optionalFlag, optionalStringFlag } from "./flag-utils.ts";
 import { SyncApplicationSchema, SyncPlanSchema } from "../../domain/reconciliation/sync-schema.ts";
 import { allFlag, cwdFlag, projectFlag, selectorFrom, userFlag } from "./target-selector.ts";
 

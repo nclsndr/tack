@@ -20,7 +20,7 @@ import {
 } from "../links/pending-removal-schema.ts";
 import { managedLinkDestinationPath } from "../agents/agent-layout.ts";
 import { ProjectNameSchema, ReportedProjectRecordSchema } from "../projects/project-schema.ts";
-import { SourceRegistrationIdSchema } from "../sources/source-schema.ts";
+import { SourceRegistrationIdSchema } from "@tackup/definitions";
 import { DestinationObservationSchema } from "./destination-observation-schema.ts";
 import { isSortedUnique, sortedUnique } from "../identity/ordering.ts";
 

@@ -1,5 +1,5 @@
 import { Schema } from "effect";
-import { PortableNameSchema } from "../../domain/identity/identity-schema.ts";
+import { PortableNameSchema } from "@tackup/definitions";
 import type { ExplorerState, ExplorerStep, ExplorerKey } from "./model.ts";
 import type { ProfileCopyInput, ProfileCopyMember } from "../../features/profiles/profile-copy.ts";
 import type { Namespace } from "../../domain/choices/choice-schema.ts";

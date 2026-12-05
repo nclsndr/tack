@@ -1,4 +1,4 @@
-import { type DocsProject } from "@tackup/definitions";
+import { type DocsProject, compareCodeUnits } from "@tackup/definitions";
 import { expect } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
 import type { State } from "../../src/domain/state/state-schema.ts";
@@ -25,7 +25,6 @@ import type {
 import type { AgentAdapterId } from "../../src/domain/agents/agent-adapter-schema.ts";
 import { managedLinkDestinationPath } from "../../src/domain/agents/agent-layout.ts";
 import type { PendingRemoval } from "../../src/domain/links/pending-removal-schema.ts";
-import { compareCodeUnits } from "../../src/domain/identity/ordering.ts";
 
 /** Orders records the way a state file lists them: by destination. */
 const canonicalLinkOrder = (records: ReadonlyArray<LinkRecord>): LinkRecord[] =>

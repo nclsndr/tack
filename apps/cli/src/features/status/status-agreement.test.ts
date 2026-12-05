@@ -11,13 +11,14 @@ import type { Selector } from "../../domain/projects/project-schema.ts";
 import { enableAdapters } from "../reconciliation/agent.test-support.ts";
 import { syncResources } from "#test/support/reconciliation.ts";
 import { makeSourceService, registerSource, Source } from "../sources/source.ts";
-import { compareCodeUnits, sortAndDedupeBy } from "../../domain/identity/ordering.ts";
+import { sortAndDedupeBy } from "../../domain/identity/ordering.ts";
 import { resourceAddressIdentity } from "../../domain/sources/catalog-schema.ts";
 import { runStatus, statusPartialCauses } from "./status.ts";
 import {
   generatedSkillRegistrationId,
   userSourcesSkillName,
 } from "../../domain/generated/sources-skill.ts";
+import { compareCodeUnits } from "@tackup/definitions";
 
 /**
  * A source with a default skill that optionally depends on an opt-in skill, a default command, a

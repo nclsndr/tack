@@ -1,9 +1,8 @@
-import { defineCommand } from "@tackup/definitions";
+import { defineCommand, booleanFlag, optionalFlag } from "@tackup/definitions";
 import { Effect } from "effect";
 import { Flag } from "effect/cli";
 import { ResourceKindSchema } from "../../domain/resources/kinds.ts";
 import { CatalogReportSchema } from "../../domain/sources/catalog-report.ts";
-import { booleanFlag, optionalFlag } from "./flag-utils.ts";
 
 /** `tack catalog`: every declared resource and issue, resolved from the registered sources. */
 export const catalog = defineCommand({

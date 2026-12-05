@@ -1,4 +1,4 @@
-import { ScriptAddressSchema } from "@tackup/definitions";
+import { ScriptAddressSchema, SourceRegistrationIdSchema } from "@tackup/definitions";
 import { Schema } from "effect";
 import { CanonicalPathSchema } from "../identity/identity-schema.ts";
 import { ProjectNameSchema } from "../projects/project-schema.ts";
@@ -16,11 +16,7 @@ import {
   type CatalogQuarantine,
 } from "./catalog-schema.ts";
 import { sourceLabelFacts, sourceOrigin } from "./source-inspection.ts";
-import {
-  SourceRegistrationIdSchema,
-  SourceIssueSchema,
-  SourceRegistrationSchema,
-} from "./source-schema.ts";
+import { SourceIssueSchema, SourceRegistrationSchema } from "./source-schema.ts";
 
 /** Public source facts repeated once per source, including sources with no resources. */
 const CatalogSourceSchema = Schema.Struct({

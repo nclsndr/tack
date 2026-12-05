@@ -1,5 +1,5 @@
 import { Effect, FileSystem, Path, Result } from "effect";
-import { compareCodeUnits } from "../../domain/identity/ordering.ts";
+import { compareCodeUnits } from "@tackup/definitions";
 import { resolveCatalog } from "../sources/catalog.ts";
 import type { Catalog } from "../../domain/sources/catalog-schema.ts";
 import { inspectSources } from "../sources/source.ts";

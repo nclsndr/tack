@@ -1,8 +1,7 @@
 import { Effect } from "effect";
 import type { Namespace } from "../../domain/choices/choice-schema.ts";
 import type { Selector } from "../../domain/projects/project-schema.ts";
-import { booleanFlag } from "./flag-utils.ts";
-import { InvocationIssue } from "@tackup/definitions";
+import { InvocationIssue, booleanFlag } from "@tackup/definitions";
 
 import { selectorOf, type SelectorOptions } from "./selector-flags.ts";
 

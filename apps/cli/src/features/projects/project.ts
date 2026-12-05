@@ -1,3 +1,4 @@
+import { compareCodeUnits } from "@tackup/definitions";
 import { profileApplicationFor } from "../../domain/profiles/profile-application.ts";
 import { Effect, FileSystem, Match, Path, Schema } from "effect";
 import { Git, GitCommandError, GitOutputParseError } from "../../services/git.ts";
@@ -213,12 +214,10 @@ export const ProjectRegistrationPlanSchema = Schema.Struct({
 const sameRoots = (left: ReadonlyArray<string>, right: ReadonlyArray<string>) =>
   left.length === right.length && left.every((root, index) => root === right[index]);
 
-const compareStrings = (left: string, right: string) => (left < right ? -1 : left > right ? 1 : 0);
-
 const normalizeRoots = Effect.fnUntraced(function* (
   roots: ReadonlyArray<string>,
 ): Effect.fn.Return<readonly [string, ...Array<string>], ProjectValidationError> {
-  const sorted = [...new Set(roots)].sort(compareStrings);
+  const sorted = [...new Set(roots)].sort(compareCodeUnits);
   const first = sorted[0];
 
   if (first === undefined) {
@@ -337,7 +336,7 @@ export const registeringProject = (options: RegisterProjectOptions) => (state: S
     }
 
     const nextProjects = [...projects, { ...observedProject, removingRoots: [] }].sort(
-      (left, right) => compareStrings(left.name, right.name),
+      (left, right) => compareCodeUnits(left.name, right.name),
     );
 
     return {

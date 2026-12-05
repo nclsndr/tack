@@ -484,5 +484,3 @@ export const StateStoreLive = Layer.effect(
     );
   }),
 );
-
-/** Resolves the configured Tack state directory through the state capability. */

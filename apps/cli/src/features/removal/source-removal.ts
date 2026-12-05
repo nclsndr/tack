@@ -14,10 +14,7 @@ import {
 } from "../../domain/reconciliation/removal-schema.ts";
 import { ResourceAddressSchema } from "../../domain/sources/catalog-schema.ts";
 import type { DeclaredSourceInspection } from "../../domain/sources/source-inspection.ts";
-import {
-  SourceRegistrationIdSchema,
-  type SourceRegistration,
-} from "../../domain/sources/source-schema.ts";
+import { type SourceRegistration } from "../../domain/sources/source-schema.ts";
 import { CanonicalPathSchema } from "../../domain/identity/identity-schema.ts";
 import {
   allProfileLayers,
@@ -31,6 +28,7 @@ import { planRemoval } from "./removal-plan.ts";
 import type { CommandSnapshot } from "../snapshot/command-snapshot.ts";
 import { previewOrApply } from "../writer/recovered-writer.ts";
 import { resolveSourceReference } from "../sources/source-reference.ts";
+import { SourceRegistrationIdSchema } from "@tackup/definitions";
 
 /** The registered source a removal names, as the operator knows it. */
 const RemovedSourceSchema = Schema.Struct({

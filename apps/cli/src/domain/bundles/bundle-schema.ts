@@ -1,7 +1,7 @@
 import { Schema } from "effect";
 import { ResourceKindSchema } from "../resources/kinds.ts";
 import { SourceLabelSchema } from "../sources/source-schema.ts";
-import { PortableNameSchema } from "../identity/identity-schema.ts";
+import { PortableNameSchema } from "@tackup/definitions";
 
 /** Bundle versions evolve independently of source, profile and local state versions. */
 const bundleVersion = 1;

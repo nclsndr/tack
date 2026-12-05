@@ -4,8 +4,9 @@ import type {
   PartialCauseCode,
 } from "../../features/reconciliation/partial-cause.ts";
 import { collisionExcludeCommands } from "./collision-hints.ts";
-import { commandLine, selectorFlags } from "./command-line.ts";
+import { commandLine } from "./command-line.ts";
 import type { PublicDiagnosticSchema } from "./public-outcome.ts";
+import { selectorFlags } from "@tackup/definitions";
 
 /**
  * The public message for every partial-cause code. Codes are kebab-case CLI diagnostic codes; the

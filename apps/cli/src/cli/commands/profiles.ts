@@ -1,7 +1,15 @@
-import { defineCommand, defineGroup, type HelpRow, previewApply } from "@tackup/definitions";
+import {
+  defineCommand,
+  defineGroup,
+  type HelpRow,
+  previewApply,
+  PortableNameSchema,
+  booleanFlag,
+  optionalFlag,
+  optionalStringFlag,
+} from "@tackup/definitions";
 import { Effect, Option } from "effect";
 import { Argument, Flag } from "effect/cli";
-import { PortableNameSchema } from "../../domain/identity/identity-schema.ts";
 import {
   ProfileApplyPlanSchema,
   ProfileDeliveryApplicationSchema,
@@ -9,7 +17,6 @@ import {
 import { ProfileLayerChangeSchema } from "../../features/profiles/profile-layer.ts";
 import { ProfileListPayloadSchema } from "../../features/profiles/profile-list.ts";
 import { ProfileSavedSchema, ProfileSavePlanSchema } from "../../features/profiles/profile-copy.ts";
-import { booleanFlag, optionalFlag, optionalStringFlag } from "./flag-utils.ts";
 import { namespaceFrom, projectFlag, userFlag } from "./target-selector.ts";
 
 /** The `profile` group: turning profiles on and off, authoring, checking and applying them. */

@@ -1,4 +1,4 @@
-import { defineCommand, defineGroup, type HelpRow } from "@tackup/definitions";
+import { defineCommand, defineGroup, type HelpRow, optionalFlag } from "@tackup/definitions";
 import { Effect } from "effect";
 import { Argument, Flag } from "effect/cli";
 import { selectableKinds } from "../../domain/resources/kinds.ts";
@@ -7,7 +7,6 @@ import {
   ChoiceListPayloadSchema,
   ChoiceRemovalPayloadSchema,
 } from "../../features/choices/choice.ts";
-import { optionalFlag } from "./flag-utils.ts";
 import { inspectListRow } from "./help-rows.ts";
 import { namespaceFrom, projectFlag, userFlag } from "./target-selector.ts";
 

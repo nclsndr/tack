@@ -1,7 +1,6 @@
 import { Schema } from "effect";
-import { PortableNameSchema } from "../identity/identity-schema.ts";
+import { PortableNameSchema, SourceRegistrationIdSchema } from "@tackup/definitions";
 import { sortedUnique } from "../identity/ordering.ts";
-import { SourceRegistrationIdSchema } from "../sources/source-schema.ts";
 
 /**
  * One profile layer of a namespace: a declared profile the operator enabled there. The registration

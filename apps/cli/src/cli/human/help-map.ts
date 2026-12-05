@@ -8,9 +8,10 @@ import {
   type HelpRow,
   helpGroupTitles,
   modeOf,
+  MutationModeSchema,
+  type MutationMode,
 } from "@tackup/definitions";
 import { commandSpecs } from "../commands/command-specs.ts";
-import { MutationModeSchema, type MutationMode } from "../commands/operation-contract.ts";
 
 /** One map row: the operations it covers, as `tack` command paths, and how it is written. */
 type MapRow = {

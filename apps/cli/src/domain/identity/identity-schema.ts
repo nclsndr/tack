@@ -1,8 +1,5 @@
 import { Schema } from "effect";
 
-/** A portable lowercase name, shared with the extensions through `@tackup/definitions`. */
-export { PortableNameSchema } from "@tackup/definitions";
-
 const absolutePathPattern = /^(?:\/|[A-Za-z]:[\\/]|\\\\)/;
 const windowsVolumeRootPattern = /^[A-Za-z]:[\\/]$/;
 

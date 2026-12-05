@@ -1,5 +1,5 @@
 import { Effect, Schema } from "effect";
-import { compareCodeUnits } from "../../domain/identity/ordering.ts";
+import { compareCodeUnits } from "@tackup/definitions";
 import { NamespaceSchema } from "../../domain/choices/choice-schema.ts";
 import { ProfileFindingSchema } from "../../domain/profiles/profile-schema.ts";
 import type { StateOptions } from "../../services/state-store.ts";

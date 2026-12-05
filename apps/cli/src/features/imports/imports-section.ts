@@ -1,7 +1,7 @@
 import { Yaml } from "../../domain/runtime-neutral.ts";
 import { Result } from "effect";
 import { deepStrictEqual } from "../../domain/identity/portable.ts";
-import { compareCodeUnits } from "../../domain/identity/ordering.ts";
+import { compareCodeUnits } from "@tackup/definitions";
 import { decodeImportRecord, type ImportRecord } from "../../domain/imports/import-record.ts";
 import {
   applyDeclarationTextEdit,

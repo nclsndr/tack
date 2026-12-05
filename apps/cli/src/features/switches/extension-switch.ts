@@ -1,7 +1,6 @@
-import { builtinSourceIdOf, type ExtensionId } from "@tackup/definitions";
+import { builtinSourceIdOf, type ExtensionId, compareCodeUnits } from "@tackup/definitions";
 import { Array as Arr, Effect, FileSystem, Option, Predicate } from "effect";
 import { agentAdapterDescriptor } from "../../domain/agents/agent-adapter.ts";
-import { compareCodeUnits } from "../../domain/identity/ordering.ts";
 import { managedLinksOf } from "../../domain/links/link-record-schema.ts";
 import type { ManagedLinkTarget } from "../../domain/links/managed-link-schema.ts";
 import { managedMountsOf, ownerOf } from "../../domain/links/mount-schema.ts";

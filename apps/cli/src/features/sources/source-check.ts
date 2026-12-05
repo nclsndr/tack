@@ -1,7 +1,7 @@
 import { Effect, Path } from "effect";
 import { resourceKinds } from "../../domain/resources/kinds.ts";
 import type { SourceCheckReport, SourceFinding } from "../../domain/sources/source-check.ts";
-import { compareCodeUnits } from "../../domain/identity/ordering.ts";
+import { compareCodeUnits } from "@tackup/definitions";
 import { resolveCatalog } from "./catalog.ts";
 import type { SourceDeclaration } from "../../domain/sources/source-schema.ts";
 import { Source } from "./source.ts";

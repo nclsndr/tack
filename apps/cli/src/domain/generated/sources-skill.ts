@@ -1,6 +1,5 @@
 import type { Namespace } from "../choices/choice-schema.ts";
-import { sha256 } from "../identity/portable.ts";
-import { compareCodeUnits } from "../identity/ordering.ts";
+import { sha256, compareCodeUnits } from "@tackup/definitions";
 import { byteLength, inlinesGuidance, type Guidance } from "../sources/source-guidance.ts";
 
 /**

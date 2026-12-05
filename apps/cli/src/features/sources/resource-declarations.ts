@@ -18,7 +18,7 @@ import {
   type SourceDeclaration,
   type SourceRegistration,
 } from "../../domain/sources/source-schema.ts";
-import { compareCodeUnits } from "../../domain/identity/ordering.ts";
+import { compareCodeUnits } from "@tackup/definitions";
 import { docsWalkSkips, marksSourceEdge } from "@tackup/definitions/source-edges";
 import { checkDocs, discoverDocs, docsFolders, type DocsFolder } from "./docs-discovery.ts";
 import { profileDeclarations } from "./profile-declarations.ts";

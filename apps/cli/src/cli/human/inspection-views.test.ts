@@ -19,12 +19,8 @@ import { renderDedicated } from "./render.ts";
 import { views } from "#test/support/views.ts";
 import { commandNameOf } from "../commands/index.ts";
 import { createPublicEnvelope, type PublicEnvelope } from "../envelope/public-outcome.ts";
-import {
-  appliedOutcome,
-  projectsOutcome,
-  resultOutcome,
-  sourcesOutcome,
-} from "../envelope/outcomes.ts";
+import { projectsOutcome, resultOutcome, sourcesOutcome } from "../envelope/outcomes.ts";
+import { appliedOutcome } from "../envelope/outcomes.test-support.ts";
 import { runHost } from "#test/support/host-runner.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { hintsIn, parseHintsIn } from "#test/support/hints.ts";

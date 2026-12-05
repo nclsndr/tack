@@ -17,7 +17,7 @@ import {
 } from "./project.ts";
 import type { ManagedLinkTarget } from "../../domain/links/managed-link-schema.ts";
 import { managedLinkDestinationPath } from "../../domain/agents/agent-layout.ts";
-import { compareCodeUnits } from "../../domain/identity/ordering.ts";
+import { compareCodeUnits } from "@tackup/definitions";
 import { readState, type StateOptions } from "../../services/state-store.ts";
 
 /** Persists cleanup obligations at the given destinations, as earlier maintenance would. */

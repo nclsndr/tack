@@ -9,7 +9,7 @@ import { Effect, Schema } from "effect";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import { commandSpecs } from "../src/cli/commands/command-specs.ts";
 import { commandDeclarations, declarationOf } from "../src/cli/commands/declarations.ts";
-import type { BuiltTag, FlagRequestTag } from "../src/cli/commands/model.ts";
+import type { FlagRequestTag } from "../src/cli/commands/model.ts";
 import { outcomeBuildersOf } from "../src/cli/envelope/outcomes.ts";
 import { operationMap } from "../src/cli/human/help-map.test-support.ts";
 import { routes, views } from "#test/support/views.ts";
@@ -20,7 +20,7 @@ const nameOf = (spec: (typeof commandSpecs)[number]) =>
 
 describe("the assembled command list", () => {
   it("defines no tag both as a command and as a flag request", () => {
-    expectTypeOf<Extract<BuiltTag, FlagRequestTag>>().toBeNever();
+    expectTypeOf<Extract<(typeof commandSpecs)[number]["tag"], FlagRequestTag>>().toBeNever();
   });
 
   it.each(commandSpecs.map((spec) => [spec.tag, spec] as const))(

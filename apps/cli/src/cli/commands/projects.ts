@@ -1,4 +1,10 @@
-import { defineCommand, InvocationIssue, previewApply } from "@tackup/definitions";
+import {
+  defineCommand,
+  InvocationIssue,
+  previewApply,
+  booleanFlag,
+  optionalStringFlag,
+} from "@tackup/definitions";
 import { Effect } from "effect";
 import { Argument } from "effect/cli";
 import {
@@ -14,7 +20,7 @@ import {
   ProjectRemovalPlanSchema,
   ProjectRemovalResultSchema,
 } from "../../features/removal/project-removal.ts";
-import { booleanFlag, cleanupDetailsFlag, optionalStringFlag } from "./flag-utils.ts";
+import { cleanupDetailsFlag } from "./flag-utils.ts";
 import { registeredListRow } from "./help-rows.ts";
 import { removeRow } from "./sources.ts";
 import { cwdFlag, projectFlag } from "./target-selector.ts";

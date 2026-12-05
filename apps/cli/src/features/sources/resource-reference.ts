@@ -2,7 +2,7 @@ import type { SourceInspection } from "../../domain/sources/source-inspection.ts
 import { Effect, Schema } from "effect";
 import type { ResourceKind } from "../../domain/resources/kinds.ts";
 import type { Catalog, CatalogEntry } from "../../domain/sources/catalog-schema.ts";
-import { SourceRegistrationIdSchema } from "../../domain/sources/source-schema.ts";
+import { SourceRegistrationIdSchema } from "@tackup/definitions";
 import { NextCommandsSchema } from "../../domain/hints/next-commands.ts";
 import { generatedSkillRegistrationId } from "../../domain/generated/sources-skill.ts";
 

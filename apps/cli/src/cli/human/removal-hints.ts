@@ -1,6 +1,7 @@
 import type { RemovalPlan, RemovalResult } from "../../domain/reconciliation/removal-schema.ts";
 import type { ManagedLinkTarget } from "../../domain/links/managed-link-schema.ts";
-import { commandLine, selectorFlags } from "../envelope/command-line.ts";
+import { commandLine } from "../envelope/command-line.ts";
+import { compareCodeUnits, selectorFlags } from "@tackup/definitions";
 
 /** Hints in first-seen order without repeats. */
 export const uniqueHints = (hints: ReadonlyArray<string>) => [...new Set(hints)];
@@ -11,7 +12,7 @@ const targetKey = (target: ManagedLinkTarget) =>
 /** Distinct targets in a stable order, so hints do not depend on action order. */
 const distinctTargets = (targets: ReadonlyArray<ManagedLinkTarget>) =>
   [...new Map(targets.map((target) => [targetKey(target), target] as const)).entries()]
-    .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
+    .sort(([left], [right]) => compareCodeUnits(left, right))
     .map(([, target]) => target);
 
 /**

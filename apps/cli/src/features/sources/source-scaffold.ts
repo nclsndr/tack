@@ -24,7 +24,7 @@ import { inspectValidatedSource } from "./source-check.ts";
 import { declarationReaching } from "./resource-declarations.ts";
 import type { DeclaredSourceInspection } from "../../domain/sources/source-inspection.ts";
 import { loadsNothing } from "../../domain/sources/declaration-facts.ts";
-import { compareCodeUnits } from "../../domain/identity/ordering.ts";
+import { compareCodeUnits } from "@tackup/definitions";
 
 /** One entry of the declaration `source add` would write, with what catalog discovery finds under it. */
 const PlannedEntrySchema = Schema.Struct({
