@@ -1,6 +1,6 @@
 {
   "name": "@tackup/extension-docs",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "The docs extension of Tack: attach, mount, search and serve the docs registered sources declare.",
   "license": "MIT",
