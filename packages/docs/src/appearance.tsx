@@ -1,9 +1,10 @@
 import { Monitor, Moon, Sun } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Glyph } from "./glyph.tsx";
+import { appearanceKey } from "./app/appearance.ts";
 import { ReaderTooltip } from "./tooltip.tsx";
 
-const storageKey = "rspress-theme-appearance";
+const storageKey = appearanceKey;
 const choices = [
   { value: "auto", label: "System", icon: Monitor },
   { value: "light", label: "Light", icon: Sun },
@@ -15,7 +16,7 @@ function storedPreference() {
   return choices.find((choice) => choice.value === stored)?.value ?? "auto";
 }
 
-/** Keeps the explicit appearance preference in sync with Rspress and other reader tabs. */
+/** Keeps the explicit appearance preference in sync with the page and other reader tabs. */
 export function AppearanceControl() {
   const [preference, setPreference] = useState(storedPreference);
   useEffect(() => {
@@ -41,8 +42,8 @@ export function AppearanceControl() {
             onClick={() => {
               const oldValue = localStorage.getItem(storageKey);
               localStorage.setItem(storageKey, choice.value);
-              // Rspress owns the DOM classes, resolved theme context and system-theme listener.
-              // Notify its storage subscriber in this tab as well as the browser's other tabs.
+              // `followAppearance` sets the page's classes from the preference on a `storage` event:
+              // dispatch one in this tab, as the browser does in its other tabs.
               window.dispatchEvent(
                 new StorageEvent("storage", {
                   key: storageKey,

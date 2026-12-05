@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ReaderLayout, type ReaderBoot, type ReaderCustomization } from "./runtime.tsx";
 import { testRoot } from "./react.test-support.ts";
 const route = vi.hoisted(() => ({ pathname: "/broken", failContent: false }));
-vi.mock("@rspress/core/runtime", () => ({
+vi.mock("./app/router.tsx", () => ({
   Content: () => {
     if (route.failContent === true) throw new Error("MDX render failed");
     return createElement("p", null, "Rendered document");

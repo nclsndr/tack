@@ -15,7 +15,7 @@ const router = vi.hoisted(() => ({
   type: "POP",
   routes: ["/page", "/cost"],
 }));
-vi.mock("@rspress/core/runtime", () => ({
+vi.mock("./app/router.tsx", () => ({
   Content: () => createElement(MarkdownLinks),
   useLocation: () => ({ pathname: router.pathname }),
   useNavigate: () => router.navigate,

@@ -1,7 +1,7 @@
 import { Check, Copy, Menu, PanelLeft, Search, X, type LucideIcon } from "lucide-react";
 import { Drawer } from "@base-ui/react/drawer";
 import { MDXProvider } from "@mdx-js/react";
-import { Content, NavigationType, useLocation, useNavigationType } from "@rspress/core/runtime";
+import { Content, NavigationType, useLocation, useNavigationType } from "./app/router.tsx";
 import {
   Component,
   createContext,
@@ -358,13 +358,12 @@ function readableBlock(element: Element, authored: AuthoredBlock | undefined): s
   return clone.textContent?.trim() ?? "";
 }
 
-/** Renders the configured worktree reader while Rspress owns MDX compilation and routing. */
+/** Renders the configured worktree reader around the page the shell compiled and routed. */
 export function ReaderLayout({
   boot = tackReaderBoot,
   customization,
   icons = {},
   onRevision,
-  statusPolling = true,
   pageRevision,
 }: {
   boot?: ReaderBoot;
@@ -376,8 +375,6 @@ export function ReaderLayout({
    * reloads the window, as a reader whose corpus is compiled into its bundle must.
    */
   onRevision?: (revision: string) => void;
-  /** Whether to check `/__tack/status`; a static build has no server to ask. */
-  statusPolling?: boolean;
   /**
    * Keys the page's presentation boundary instead of the corpus revision, so a live corpus update
    * does not mount the page again. Absent, every revision mounts it again.
@@ -530,7 +527,6 @@ export function ReaderLayout({
   useEffect(() => {
     // One check at a time: the next starts a second after the previous settles, so a slow answer
     // never stacks requests, and leaving the reader aborts the one in flight.
-    if (statusPolling === false) return undefined;
     const controller = new AbortController();
     const { signal } = controller;
     let validator: string | null = null;
@@ -570,7 +566,7 @@ export function ReaderLayout({
       controller.abort();
       clearTimeout(timer);
     };
-  }, [boot.revision, statusPolling]);
+  }, [boot.revision]);
   useEffect(() => {
     const update = () =>
       setOutline(

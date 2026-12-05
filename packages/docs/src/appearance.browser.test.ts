@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, createElement } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { appearanceKey } from "./app/appearance.ts";
 import { AppearanceControl } from "./appearance.tsx";
 import { testRoot } from "./react.test-support.ts";
 
@@ -27,7 +28,7 @@ function button(label: string) {
 }
 
 it("offers system, light and dark and starts with the stored engine preference", async () => {
-  localStorage.setItem("rspress-theme-appearance", "dark");
+  localStorage.setItem(appearanceKey, "dark");
   await mount();
   expect(button("Dark").getAttribute("aria-pressed")).toBe("true");
   expect(button("System").getAttribute("aria-pressed")).toBe("false");
@@ -47,7 +48,7 @@ it("labels each icon-only choice with a tooltip instead of a native title", asyn
 });
 
 it.each([null, "auto", "invalid"])("uses system for preference %s", async (preference) => {
-  if (preference !== null) localStorage.setItem("rspress-theme-appearance", preference);
+  if (preference !== null) localStorage.setItem(appearanceKey, preference);
   await mount();
   expect(button("System").getAttribute("aria-pressed")).toBe("true");
 });
@@ -66,9 +67,9 @@ it("persists each explicit choice and notifies the engine without reloading", as
       if (label === undefined || preference === undefined) throw new Error("Missing fixture");
       await act(async () => button(label).click());
       expect(button(label).getAttribute("aria-pressed")).toBe("true");
-      expect(localStorage.getItem("rspress-theme-appearance")).toBe(preference);
+      expect(localStorage.getItem(appearanceKey)).toBe(preference);
       expect(events.at(-1)).toMatchObject({
-        key: "rspress-theme-appearance",
+        key: appearanceKey,
         newValue: preference,
       });
     }
@@ -80,17 +81,15 @@ it("persists each explicit choice and notifies the engine without reloading", as
 it("reflects preferences changed in another tab and removes its listener on unmount", async () => {
   await mount();
   await act(async () => {
-    localStorage.setItem("rspress-theme-appearance", "light");
+    localStorage.setItem(appearanceKey, "light");
     window.dispatchEvent(new StorageEvent("storage", { key: "unrelated" }));
   });
   expect(button("System").getAttribute("aria-pressed")).toBe("true");
-  await act(async () =>
-    window.dispatchEvent(new StorageEvent("storage", { key: "rspress-theme-appearance" })),
-  );
+  await act(async () => window.dispatchEvent(new StorageEvent("storage", { key: appearanceKey })));
   expect(button("Light").getAttribute("aria-pressed")).toBe("true");
   await act(async () => {
-    localStorage.removeItem("rspress-theme-appearance");
-    window.dispatchEvent(new StorageEvent("storage", { key: "rspress-theme-appearance" }));
+    localStorage.removeItem(appearanceKey);
+    window.dispatchEvent(new StorageEvent("storage", { key: appearanceKey }));
   });
   expect(button("System").getAttribute("aria-pressed")).toBe("true");
   const remove = vi.spyOn(window, "removeEventListener");

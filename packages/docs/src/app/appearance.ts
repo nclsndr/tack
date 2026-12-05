@@ -1,10 +1,14 @@
 /**
- * Applies the reader's appearance without Rspress: the same storage key, `<html>` classes and
- * color scheme Rspress's theme script sets, so `AppearanceControl` and `reader.css` work unchanged.
+ * Applies the reader's appearance: the `<html>` classes `reader.css` and Rspress's styles read
+ * (`dark`, `rp-dark`), and the color scheme, from the preference `AppearanceControl` stores.
  */
-// Coverage skip: this module runs only in the browser, in the live reader the live engine serves.
+
+/** Where the appearance preference is stored: `light`, `dark`, or `auto` and absent for the system's. */
+export const appearanceKey = "tack-reader-appearance";
+
+// Coverage skip: the rest of this module runs only in the browser, in the reader app.
 /* v8 ignore start -- @preserve */
-const storageKey = "rspress-theme-appearance";
+const storageKey = appearanceKey;
 
 /** Sets the classes for the stored preference, or the system's for `auto` and no preference. */
 function apply(): void {

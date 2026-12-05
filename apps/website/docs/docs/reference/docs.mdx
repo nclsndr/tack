@@ -123,9 +123,12 @@ writes one line on standard error that names the batch, the page and the command
 [Receive a review](#receive-a-review) says how an agent gets it. Nothing is written into the docs
 source.
 
-Saved edits in every source folder reload the open page, including resources that are broken.
-Inline settings, linked YAML files and their edits reload without a restart. Changing the project,
-its attachments or the catalog needs a new `tack docs serve`.
+Saved edits in every source folder show in the open page in place, without reloading the window:
+an added, edited or deleted page shows within about half a second, and the text you were reading
+stays where it was. This holds for resources that are broken too. Inline settings, linked YAML
+files and their edits apply without a restart. Changing the project, its attachments or the
+catalog needs a new `tack docs serve`. Each page compiles the first time you open it, so the
+reader starts in about two seconds whatever the size of the docs.
 
 The reader listens on this machine only, and its live routes answer only to this machine's names:
 `127.0.0.1`, `localhost` and `[::1]`, on any port. Under any other name, such as a tunnel's,
@@ -134,7 +137,7 @@ this machine.` A website whose name was made to lead to this machine could other
 reader's session token to act as you, such as to read your drafts or send a review.
 
 So behind a tunnel or a proxy that passes another name on, a page still loads, reads and can be
-searched, and it loses live reload, copy, Open in an editor and review: the sidebar stays on
+searched, and it loses live updates, copy, Open in an editor and review: the sidebar stays on
 Reconnecting and the questions are disabled. Open the URL the command prints, on this machine. A
 proxy that sends one of these names as the `Host` header takes this protection away for every site
 that reaches it.
@@ -395,7 +398,7 @@ how to write each of them.
 ### Source modules
 
 A resource can supply `Navigation`, named `layouts` and MDX `components` from modules in its source.
-The reader provides React, React DOM, `@tackup/docs` and Rspress to those modules, and picks the
+The reader provides React, React DOM and `@tackup/docs` to those modules, and picks the
 exports of the current document's resource, so one source cannot affect another that uses the same
 docs name.
 
@@ -441,6 +444,11 @@ checks the whole source that holds that page. A folder of Markdown in no source 
   question, an `Option` outside a `Question` or not directly in it, a `Question` inside another but
   not directly in it; and a `Question` or `Option` inside a sentence, in an expression, with spread
   attributes, or with a flag that is not `{true}` or `{false}`.
+- An import from `@rspress/core/theme` or `@rspress/core/runtime` is a `component-issue` finding by
+  line, and exits `1`: the reader is not an Rspress site. It provides only `Callout` from
+  `@rspress/core/theme`, which GitHub alerts compile to. The finding names the component of
+  `@tackup/docs` to use instead, such as `Tabs` for Rspress's `Tabs` or `Walkthrough` for its
+  `Steps`.
 
 Like the reader, it skips dot, underscore and `node_modules` entries and the folders of another
 source. These rules come with the docs extension: while docs is off, `tack source check` lists the pages it

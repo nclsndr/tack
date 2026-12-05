@@ -1,4 +1,4 @@
-/** A route without a trailing `/index` or `/`: Rspress serves `a/index` at `a/`. */
+/** A route without a trailing `/index` or `/`: the reader serves `a/index` at `a/`, as Rspress does. */
 const folded = (path: string): string => path.replace(/\/index$/, "").replace(/\/$/, "");
 
 /**
