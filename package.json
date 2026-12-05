@@ -21,8 +21,6 @@
     }
   },
   "scripts": {
-    "ai:init": "bun scripts/skills/init.command.ts",
-    "ai:reset": "bun scripts/skills/reset.command.ts",
     "figures:reference": "bun scripts/generate/figure-reference.command.ts",
     "script-api:types": "bun scripts/generate/script-api.command.ts",
     "icons:catalog": "bun scripts/generate/icon-catalog.command.ts",
