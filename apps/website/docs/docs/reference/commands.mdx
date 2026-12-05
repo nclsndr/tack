@@ -30,11 +30,11 @@ A preview prints what its `--apply` would write, and changes nothing.
 
 ## Flags of every command
 
-| Flag               | What it does                                                                                      |
-| ------------------ | ------------------------------------------------------------------------------------------------- |
+| Flag               | What it does                                                                                     |
+| ------------------ | ------------------------------------------------------------------------------------------------ |
 | `--json`           | Prints the version 1 JSON envelope instead of the text view, as [Automation](./automation) says. |
-| `--state-dir PATH` | Uses another state directory than `~/.tack` or `TACK_STATE_DIR`.                                  |
-| `--help`           | Prints the grammar of the command path before it, and runs nothing.                               |
+| `--state-dir PATH` | Uses another state directory than `~/.tack` or `TACK_STATE_DIR`.                                 |
+| `--help`           | Prints the grammar of the command path before it, and runs nothing.                              |
 
 `tack --version` prints the running version. It takes no command and combines only with `--json`
 and `--state-dir`; it works before `tack init` and reads no state. [Automation](./automation#version)
