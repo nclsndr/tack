@@ -208,7 +208,10 @@ describe("help view", () => {
           ],
           arguments: [{ name: "names", required: false, type: "string", variadic: true }],
           examples: [
-            { command: "tack pick include review --user", description: "Include it for you." },
+            {
+              command: "tack pick include tools:skill:review --user",
+              description: "Include it for you.",
+            },
           ],
         },
       }),
@@ -216,7 +219,7 @@ describe("help view", () => {
     );
     expect(flat(text)).toContain("--mode <fast|slow> (required) How");
     expect(flat(text)).toContain("<names>... (optional)");
-    expect(flat(text)).toContain("tack pick include review --user Include it for you.");
+    expect(flat(text)).toContain("tack pick include tools:skill:review --user Include it for you.");
   });
 
   it("points the adapter group at the help of both enable and disable", () => {

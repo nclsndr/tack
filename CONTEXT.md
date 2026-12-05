@@ -149,9 +149,11 @@ _Avoid_: reference (the text an operator types), qualified name, path
 
 **Resource reference**:
 The text an operator or agent types to name one resource. `tack pick` reads only
-`source:kind:name`, all three parts required and read by position: the source part is a source
+`source:kind:name`, exactly three parts read by position: the source part is a source
 label or a source registration ID, and the kind is `skill` or `command`. Every pick
-command Tack prints, and the reference column of `tack catalog`, use that form. `tack script run`
+command Tack prints, each row of `tack pick` and the reference column of `tack catalog` use that
+form, and an unhealthy source keeps the name the views show for it. A built-in skill's reference is
+printed too, but the skill stays locked. `tack script run`
 and the docs commands, whose kind is fixed, read `name` or `source:name`. A reference resolves to
 exactly one resource address or fails.
 _Avoid_: qualified name, path

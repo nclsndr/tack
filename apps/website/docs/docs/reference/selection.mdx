@@ -28,11 +28,15 @@ namespace a command acts on. Turning a profile on is `tack profile enable`, in
 
 A choice names one resource by a reference of three parts, all required: `source:kind:name`, such
 as `quality-tools:skill:review`. The source is a label or a registration ID, and the kind is
-`skill` or `command`. Each part is read by its position: the source ends at the first `:`, the kind
-at the second, and the name is the rest. `tack catalog` prints each skill and command in this form.
-Any other form, such as a bare `review`, fails with `resource-reference-invalid` and changes
-nothing; a well-formed reference that names no healthy resource fails with `resource-not-found`.
-Both name `tack catalog` as the next command.
+`skill` or `command`. Each part is read by its position, and a reference has exactly three: no label
+or name holds a `:`. `tack catalog` prints each skill and command in this form, and `tack pick`
+lists each pick in it. A built-in skill's reference is printed too, but the skill stays locked.
+Any other form, such as a bare `review` or the older `quality-tools:review`, fails with
+`resource-reference-invalid` and changes nothing; its `details.candidates` lists the references it
+most likely meant, such as `quality-tools:skill:review` and `quality-tools:command:review`. A
+well-formed reference that names no healthy resource fails with `resource-not-found`. Both name
+`tack catalog` as the next command. A source part that is neither a registered label nor a
+registration ID fails with `source-not-found` and names `tack source`.
 
 ## Picks
 
@@ -62,8 +66,9 @@ once. The text view prints one line per resource, and the `choice-change` payloa
 
 `tack pick remove` resolves its reference against the
 stored choices, so it also works for a resource that has left the catalog; it takes the same
-`source:kind:name`, whose source can be the registration ID of a source that is gone, and fails with
-`resource-not-found` when no stored pick matches. `tack pick` without a
+`source:kind:name`, whose source can be the registration ID of a source that is gone, or the name
+`tack pick` shows for a source Tack cannot read. It fails with `resource-not-found` and names
+`tack pick` when no stored pick matches. `tack pick` without a
 namespace lists the choices of every namespace. The user namespace links into your own agent
 folders.
 

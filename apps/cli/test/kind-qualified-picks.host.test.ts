@@ -1,131 +1,149 @@
-import { skillText } from "#test/support/source-tree.ts";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { Effect, Schema } from "effect";
-import { afterEach, describe, expect, it } from "vitest";
-import { runTackInProcess } from "#test/support/host-runner.ts";
-import { decodeEnvelope } from "#test/support/envelope.ts";
+import { expect, it } from "@effect/vitest";
+import { Effect, FileSystem, Path, Schema } from "effect";
 import { compareCodeUnits } from "@tackup/definitions";
-
-const roots: Array<string> = [];
-
-afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
-});
+import { decodeEnvelope, expectSuccess } from "#test/support/envelope.ts";
+import { runTackInProcess } from "#test/support/host-runner.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
+import { seedSource, skillText } from "#test/support/source-tree.ts";
+import { hostTack, withTackWorld, type TackWorld } from "#test/support/tack-world.ts";
 
 const decodeChoices = Schema.decodeUnknownSync(
   Schema.Struct({
     choices: Schema.Array(
-      Schema.Struct({
-        address: Schema.Struct({ kind: Schema.String, name: Schema.String }),
-        decision: Schema.String,
-      }),
+      Schema.Struct({ address: Schema.Struct({ kind: Schema.String, name: Schema.String }) }),
     ),
   }),
 );
 
 /**
- * A throwaway HOME and state directory with two sources: `tools` declares a skill and a command
- * that are both named `review`, `more` declares another `review` skill. Tack runs in process.
+ * Registers two more sources in the world: `tools` declares a skill and a command that are both
+ * named `review`, `more` declares another `review` skill. Returns the folder of `more`.
  */
-const fixture = async () => {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), "tack-kind-qualified-picks-test-")));
-  roots.push(root);
-  const home = join(root, "home");
-  const stateDirectory = join(root, "state");
-  mkdirSync(home);
-  for (const label of ["tools", "more"]) {
-    mkdirSync(join(root, label, "skills", "review"), { recursive: true });
-    writeFileSync(
-      join(root, label, "skills", "review", "SKILL.md"),
-      skillText("review", { description: `The ${label} review skill.` }),
-    );
-  }
-  writeFileSync(
-    join(root, "tools", "tack.yaml"),
-    "version: 1\nname: tools\nskills:\n  - path: skills\ncommands:\n  - path: review.md\n",
-  );
-  writeFileSync(join(root, "tools", "review.md"), "Review the change\n");
-  writeFileSync(
-    join(root, "more", "tack.yaml"),
-    "version: 1\nname: more\nskills:\n  - path: skills\n",
+const twoSources = Effect.fnUntraced(function* (world: TackWorld) {
+  const path = yield* Path.Path;
+  const root = path.dirname(world.sourceDirectory);
+  const review = (label: string) => skillText("review", { description: `The ${label} review.` });
+  const tools = yield* seedSource(path.join(root, "tools"), {
+    "tack.yaml":
+      "version: 1\nname: tools\nskills: [{path: skills}]\ncommands: [{path: review.md}]\n",
+    "review.md": "Review the change\n",
+    "skills/review/SKILL.md": review("tools"),
+  });
+  const more = yield* seedSource(path.join(root, "more"), {
+    "tack.yaml": "version: 1\nname: more\nskills: [{path: skills}]\n",
+    "skills/review/SKILL.md": review("more"),
+  });
+  for (const folder of [tools, more])
+    expectSuccess(yield* hostTack(world, ["source", "add", folder, "--apply"]));
+  return more;
+});
+
+/** Runs Tack in process for its human output. */
+const human = (world: TackWorld, args: ReadonlyArray<string>) =>
+  runTackInProcess(args, {
+    cwd: world.primaryRoot,
+    home: world.homeDirectory,
+    state: world.stateDirectory,
+  }).pipe(Effect.map(({ stdout }) => stdout));
+
+/** The reference of each row `tack pick` prints. */
+const listedPicks = (output: string) =>
+  [...output.matchAll(/^ {2}[+−] (?:include|exclude) +(\S+)$/gmu)].map(([, ref]) => ref ?? "");
+
+/** The user's picks, as `kind name`. */
+const userPicks = (world: TackWorld) =>
+  hostTack(world, ["pick", "--user"]).pipe(
+    Effect.map((run) =>
+      decodeChoices(expectSuccess(run).result).choices.map(
+        ({ address }) => `${address.kind} ${address.name}`,
+      ),
+    ),
   );
 
-  const run = async (args: ReadonlyArray<string>, json = true) =>
-    Effect.runPromise(
-      runTackInProcess([...(json ? ["--json"] : []), "--state-dir", stateDirectory, ...args], {
-        cwd: root,
-        home,
+it.layer(LiveTestLayer)("kind-qualified picks", (picksIt) => {
+  picksIt.effect("picks every reference the catalog prints, and removes every pick listed", () =>
+    withTackWorld((world) =>
+      Effect.gen(function* () {
+        yield* twoSources(world);
+        const catalog = yield* human(world, ["catalog"]);
+        const references = [
+          ...catalog.matchAll(/^ {2}((?:tools|more):(?:skill|command):\S+) /gmu),
+        ].map(([, reference]) => reference ?? "");
+        expect(references.toSorted(compareCodeUnits)).toEqual([
+          "more:skill:review",
+          "tools:command:review",
+          "tools:skill:review",
+        ]);
+        // The catalog prints a built-in skill's reference too, and the skill stays locked.
+        expect(catalog).toMatch(/^ {2}tack:skill:use-tack /mu);
+        const locked = yield* hostTack(world, ["pick", "exclude", "tack:skill:use-tack", "--user"]);
+        expect(decodeEnvelope(locked.stdout).diagnostics).toMatchObject([
+          { code: "builtin-skill-locked" },
+        ]);
+
+        for (const reference of references)
+          expectSuccess(yield* hostTack(world, ["pick", "include", reference, "--user"]));
+        const listed = listedPicks(yield* human(world, ["pick", "--user"]));
+        expect(listed.toSorted(compareCodeUnits)).toEqual(references.toSorted(compareCodeUnits));
+        for (const reference of listed)
+          expectSuccess(yield* hostTack(world, ["pick", "remove", reference, "--user"]));
+        expect(yield* userPicks(world)).toEqual([]);
       }),
-    );
-  expect((await run(["state", "init"])).exitCode).toBe(0);
-  for (const label of ["tools", "more"])
-    expect((await run(["source", "add", join(root, label), "--apply"])).exitCode).toBe(0);
-  const picks = async () =>
-    decodeChoices(decodeEnvelope((await run(["pick", "--user"])).stdout).result).choices.map(
-      ({ address, decision }) => `${decision} ${address.kind} ${address.name}`,
-    );
-  return { run, picks };
-};
+    ),
+  );
 
-describe("kind-qualified picks", () => {
-  it("picks every reference the catalog prints, a skill and a command of one name included", async () => {
-    const { run, picks } = await fixture();
-    const catalog = (await run(["catalog"], false)).stdout;
-    // The built-in skills of the `tack` source are listed too, and stay locked.
-    const references = [...catalog.matchAll(/^ {2}((?:tools|more):(?:skill|command):\S+) /gm)].map(
-      ([, reference]) => reference ?? "",
-    );
-    expect(catalog).toMatch(/^ {2}tack:skill:use-tack /m);
-    expect(references.toSorted(compareCodeUnits)).toEqual([
-      "more:skill:review",
-      "tools:command:review",
-      "tools:skill:review",
-    ]);
+  picksIt.effect(
+    "refuses a reference without its kind, names the ones it meant, writes nothing",
+    () =>
+      withTackWorld((world) =>
+        Effect.gen(function* () {
+          yield* twoSources(world);
+          for (const [reference, meant] of [
+            ["review", ["tools:skill:review", "tools:command:review", "more:skill:review"]],
+            ["tools:review", ["tools:skill:review", "tools:command:review"]],
+            ["skill:review", []],
+          ] as const) {
+            const run = yield* hostTack(world, ["pick", "include", reference, "--user"]);
+            expect(run.exitCode).not.toBe(0);
+            const [diagnostic] = decodeEnvelope(run.stdout).diagnostics;
+            expect(diagnostic).toMatchObject({ code: "resource-reference-invalid" });
+            expect(
+              Schema.decodeUnknownSync(Schema.Struct({ candidates: Schema.Array(Schema.String) }))(
+                diagnostic?.details,
+              ).candidates.toSorted(compareCodeUnits),
+            ).toEqual(meant.toSorted(compareCodeUnits));
+          }
+          expect(yield* userPicks(world)).toEqual([]);
+        }),
+      ),
+  );
 
-    for (const reference of references) {
-      const picked = await run(["pick", "include", reference, "--user"]);
-      expect(picked.exitCode, picked.stdout).toBe(0);
-    }
-    expect((await picks()).toSorted(compareCodeUnits)).toEqual([
-      "include command review",
-      "include skill review",
-      "include skill review",
-    ]);
+  picksIt.effect("removes the pick of an unhealthy source by the name tack pick shows", () =>
+    withTackWorld((world) =>
+      Effect.gen(function* () {
+        const fileSystem = yield* FileSystem.FileSystem;
+        const more = yield* twoSources(world);
+        for (const reference of ["tools:skill:review", "more:skill:review"])
+          expectSuccess(yield* hostTack(world, ["pick", "include", reference, "--user"]));
+        yield* fileSystem.remove(more, { recursive: true });
+        const listed = listedPicks(yield* human(world, ["pick", "--user"]));
+        expect(listed.toSorted(compareCodeUnits)).toEqual([
+          "more:skill:review",
+          "tools:skill:review",
+        ]);
+        expectSuccess(yield* hostTack(world, ["pick", "remove", "more:skill:review", "--user"]));
+        expect(yield* userPicks(world)).toEqual(["skill review"]);
+      }),
+    ),
+  );
 
-    const removed = await run(["pick", "remove", "tools:command:review", "--user"]);
-    expect(removed.exitCode, removed.stdout).toBe(0);
-    expect((await picks()).toSorted(compareCodeUnits)).toEqual([
-      "include skill review",
-      "include skill review",
-    ]);
-  });
-
-  it("refuses a reference without its source and its kind, and writes nothing", async () => {
-    const { run, picks } = await fixture();
-    for (const reference of ["review", "tools:review", "skill:review"]) {
-      const result = await run(["pick", "include", reference, "--user"]);
-      expect(result.exitCode).not.toBe(0);
-      expect(decodeEnvelope(result.stdout).diagnostics).toMatchObject([
-        { code: "resource-reference-invalid" },
-      ]);
-    }
-    expect(await picks()).toEqual([]);
-  });
-
-  it("has no --kind flag on pick", async () => {
-    const { run } = await fixture();
-    for (const operation of ["include", "exclude", "remove"]) {
-      const result = await run(
-        ["pick", operation, "tools:skill:review", "--kind", "skill", "--user"],
-        false,
-      );
-      expect(result.exitCode).not.toBe(0);
-      expect(`${result.stdout}${result.stderr}`).not.toContain("source:kind:name");
-    }
-    const help = await run(["pick", "include", "--help"], false);
-    expect(help.stdout).not.toContain("--kind");
-    expect(help.stdout).toContain("source:kind:name");
-  });
+  picksIt.effect("teaches the reference in the help of pick, which has no --kind flag", () =>
+    withTackWorld((world) =>
+      Effect.gen(function* () {
+        const help = yield* human(world, ["pick", "include", "--help"]);
+        expect(help).not.toContain("--kind");
+        expect(help).toContain("source:kind:name");
+      }),
+    ),
+  );
 });

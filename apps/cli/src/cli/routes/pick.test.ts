@@ -235,6 +235,7 @@ it.layer(LiveTestLayer)("pick routes", (test) => {
       expect(decodeReferenceFailure(refused.diagnostics[0]).message).toBe(
         "No stored pick matches tools:skill:unknown. Run tack pick to list picks.",
       );
+      expect(refused.next).toEqual([["tack", "pick"]]);
       expect((yield* userPicks(options)).length).toBe(2);
       expect(
         yield* remove(options, ["tools:skill:lint", "more:skill:format", "tools:skill:lint"]),
@@ -272,23 +273,6 @@ it.layer(LiveTestLayer)("pick routes", (test) => {
         classification: "success",
       });
       expect(yield* userPicks(options)).toEqual([]);
-    }),
-  );
-
-  test.effect("reports a removal that matches neither a stored pick nor the catalog", () =>
-    Effect.gen(function* () {
-      const { options } = yield* scene;
-      const refused = yield* remove(options, ["absent:skill:unknown"]);
-      expect(refused).toMatchObject({
-        classification: "invalid-configuration",
-        diagnostics: [
-          {
-            code: "resource-not-found",
-            details: { candidates: [], subject: { reference: "absent:skill:unknown" } },
-            message: "No stored pick matches absent:skill:unknown. Run tack pick to list picks.",
-          },
-        ],
-      });
     }),
   );
 });

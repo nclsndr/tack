@@ -103,7 +103,7 @@ it.layer(LiveTestLayer)("shortest references in human output", (referencesIt) =>
       const { tack } = yield* fixture;
       const output = yield* tack(["pick", "include", "review", "--project", "workspace"]);
       expect(output.replace(/\n\s+/g, " ")).toContain(
-        "review is not a resource reference. Write source:kind:name, where kind is skill or command, such as tools:skill:review. Run tack catalog to list each resource's reference.",
+        "review is not a resource reference. Write source:kind:name, where kind is skill or command, such as tools:skill:review. Did you mean me:skill:review or team:skill:review? Run tack catalog to list each resource's reference.",
       );
       expect(output).toMatch(/^Next\n {2}tack catalog$/m);
       expect(output).not.toMatch(uuid);
@@ -111,7 +111,7 @@ it.layer(LiveTestLayer)("shortest references in human output", (referencesIt) =>
       for (const source of ["me", "team"])
         expect(
           yield* tack(["pick", "include", `${source}:skill:review`, "--project", "workspace"]),
-        ).toContain(`Set skill ${source}:review to include for project workspace.`);
+        ).toContain(`Set ${source}:skill:review to include for project workspace.`);
     }),
   );
 
@@ -119,15 +119,15 @@ it.layer(LiveTestLayer)("shortest references in human output", (referencesIt) =>
     Effect.gen(function* () {
       const { tack } = yield* fixture;
       const set = yield* tack(["pick", "exclude", "me:skill:review", "--project", "workspace"]);
-      expect(set).toContain("Set skill me:review to exclude for project workspace.");
+      expect(set).toContain("Set me:skill:review to exclude for project workspace.");
       expect(set).not.toMatch(uuid);
       yield* tack(["pick", "include", "team:skill:lint", "--project", "workspace"]);
       const list = yield* tack(["pick", "--project", "workspace"]);
-      expect(list).toMatch(/− exclude +skill me:review/);
-      expect(list).toMatch(/\+ include +skill lint/);
+      expect(list).toMatch(/− exclude +me:skill:review/);
+      expect(list).toMatch(/\+ include +team:skill:lint/);
       expect(list).not.toMatch(uuid);
       const removed = yield* tack(["pick", "remove", "me:skill:review", "--project", "workspace"]);
-      expect(removed).toContain("Removed the choice for skill me:review from project workspace.");
+      expect(removed).toContain("Removed the choice for me:skill:review from project workspace.");
       expect(removed).not.toMatch(uuid);
     }),
   );
