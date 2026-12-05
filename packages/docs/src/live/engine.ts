@@ -40,7 +40,7 @@ import { readerMarkdown } from "../markdown.ts";
 import { sourceVersion } from "../source-version.ts";
 import { linkTargets } from "../source.ts";
 import type { ReaderDocument, ReaderProjectCorpus, ReaderProjectInput } from "../types.ts";
-import { bootDelta } from "./delta.ts";
+import { bootDelta, largeDelta, settingsGeneration } from "./delta.ts";
 import { searchTexts, slimBoot } from "./slim.ts";
 
 // The docs package build names its prebuilt browser copy of Effect, relative to the reader's files.
@@ -237,7 +237,7 @@ async function readerConfig(
   mode: "dev" | "static",
   server: RsbuildConfig["server"],
   distPath: string,
-  build: { entry: string; publicPath?: (path: string) => string } = {
+  build: { entry: string; publicPath?: (path: string) => string; cache?: string } = {
     entry: join(options.theme, "index.tsx"),
   },
 ): Promise<RsbuildConfig> {
@@ -306,7 +306,7 @@ async function readerConfig(
     // or removed page compiles the pages it changes and the cache keeps every other one.
     performance: {
       buildCache: {
-        cacheDirectory: join(options.buildCache, mode),
+        cacheDirectory: join(options.buildCache, build.cache ?? mode),
         buildDependencies: [
           fileURLToPath(import.meta.url),
           readerFile("source.ts"),
@@ -442,7 +442,7 @@ function startSite(
     // A good compile clears a compile error, never a corpus load error the next save may clear.
     if (compileErrors.shown === true && served !== undefined && corpusFailed === false) {
       compileErrors.shown = false;
-      routes.publish(served, generation);
+      routes.publish(served, settingsGeneration(generation, served));
     }
   }
 
@@ -470,10 +470,11 @@ function startSite(
     await writeChanged(join(options.theme, "live.ts"), liveModule(corpus));
     step("live");
     const previous = boot;
+    const published = settingsGeneration(generation, corpus);
     boot = readerBoot({
       input: options.input,
       corpus,
-      generation,
+      generation: published,
       token,
       checkout: await checkout(),
       version: options.version,
@@ -481,11 +482,17 @@ function startSite(
     });
     step("boot");
     served = corpus;
-    routes.publish(corpus, generation);
+    routes.publish(corpus, published);
     step("publish");
     if (previous === undefined || previous.revision === boot.revision) return;
     // Each open reader gets the documents that changed; one that missed a delta fetches the boot.
-    const message = `event: delta\ndata: ${JSON.stringify(bootDelta(previous, boot))}\n\n`;
+    // A change to many documents at once, a branch switch say, only names the new revision: each
+    // reader then fetches the slim corpus instead of every changed document whole.
+    const delta = bootDelta(previous, boot);
+    const message =
+      delta.documents.length > largeDelta
+        ? `event: hello\ndata: ${boot.revision}\n\n`
+        : `event: delta\ndata: ${JSON.stringify(delta)}\n\n`;
     listeners.forEach((response) => response.write(message));
     step("delta");
     if (process.env["TACK_READER_TRACE"] === "1") log(`trace serve ${steps.join(", ")}`);
@@ -723,6 +730,11 @@ async function buildStatic(
     config: await readerConfig(options, state, "static", undefined, out, {
       entry: join(entry, "index.tsx"),
       publicPath: names.path,
+      // Compiled pages carry public block ids: a source renamed by a clash needs other entries.
+      cache: `static-${createHash("sha256")
+        .update(JSON.stringify(names.roots.map((root) => names.path(join(root, "page.md")))))
+        .digest("hex")
+        .slice(0, 12)}`,
     }),
   });
   const build = await rsbuild.build();
@@ -753,7 +765,10 @@ async function buildStatic(
   );
   await Promise.all(
     corpus.documents.map(async (document) => {
-      const directory = join(out, ...document.route.split("/").filter((part) => part !== ""));
+      const parts = document.route.split("/").filter((part) => part !== "");
+      // The root route already has the page: a copy onto itself could empty it.
+      if (parts.length === 0) return;
+      const directory = join(out, ...parts);
       await mkdir(directory, { recursive: true });
       await copyFile(join(out, "index.html"), join(directory, "index.html"));
     }),

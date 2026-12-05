@@ -3,7 +3,28 @@
  * changed instead of the whole corpus.
  */
 import type { ReaderBoot } from "../runtime.tsx";
-import type { ReaderDocument } from "../types.ts";
+import type { ReaderDocument, ReaderProjectCorpus } from "../types.ts";
+
+/** Above this many changed documents, readers fetch the slim corpus instead of a delta. */
+export const largeDelta = 50;
+
+/**
+ * The generation a corpus is served under: the session's, with a digest of what the revision does
+ * not cover - each source's settings (archive folders, modules) and the kit sources blocks cite.
+ * A change to those alone then still gives the browser a new revision.
+ */
+export function settingsGeneration(session: string, corpus: ReaderProjectCorpus): string {
+  const settings = JSON.stringify([
+    corpus.resources,
+    corpus.documents.map((document) => document.blocks.map((block) => block.implementations)),
+  ]);
+  // FNV-1a: this module also runs in the browser, without `node:crypto`.
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < settings.length; index += 1) {
+    hash = Math.imul(hash ^ settings.charCodeAt(index), 0x01000193);
+  }
+  return `${session}-${(hash >>> 0).toString(16)}`;
+}
 
 /**
  * The change from the boot at revision `since` to the boot at `revision`: every field but the
@@ -34,7 +55,9 @@ function sameDocument(before: ReaderDocument | undefined, after: ReaderDocument)
         next !== undefined &&
         block.version === next.version &&
         block.id === next.id &&
-        JSON.stringify(block.implementations) === JSON.stringify(next.implementations)
+        JSON.stringify(block.implementations) === JSON.stringify(next.implementations) &&
+        // Lines of a cited fragment can move while its content stays: copy cites the lines.
+        JSON.stringify(block.contributors) === JSON.stringify(next.contributors)
       );
     }) &&
     JSON.stringify(before.metadata) === JSON.stringify(after.metadata) &&

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ReaderBoot } from "../runtime.tsx";
-import type { ReaderDocument } from "../types.ts";
-import { applyDelta, bootDelta } from "./delta.ts";
+import type { ReaderDocument, ReaderProjectCorpus, SourceReference } from "../types.ts";
+import { applyDelta, bootDelta, settingsGeneration } from "./delta.ts";
 
 const document = (path: string, source: string, title = path): ReaderDocument => ({
   id: path,
@@ -48,6 +48,57 @@ describe("bootDelta", () => {
     const after = boot("r2", [document("a.md", "A", "Second")]);
 
     expect(bootDelta(before, after).documents.map((item) => item.title)).toEqual(["Second"]);
+  });
+
+  it("sends a document again when a cited fragment's lines moved", () => {
+    const cited = (endLine: number): ReaderDocument => ({
+      ...document("a.md", "A"),
+      blocks: [
+        {
+          id: "a.md:1:1",
+          kind: "code",
+          readable: "x",
+          raw: "x",
+          version: "v1",
+          source: { path: "a.md", startLine: 1, endLine: 1 },
+          contributors: [{ path: "lib/x.ts", startLine: 1, endLine, kind: "fragment" }],
+        },
+      ],
+    });
+
+    expect(bootDelta(boot("r1", [cited(3)]), boot("r2", [cited(4)])).documents).toHaveLength(1);
+  });
+});
+
+describe("settingsGeneration", () => {
+  const corpus = (implementations?: SourceReference[]): ReaderProjectCorpus => ({
+    documents: [
+      {
+        ...document("a.md", "A"),
+        blocks: [
+          {
+            id: "a.md:1:1",
+            kind: "paragraph",
+            readable: "x",
+            raw: "x",
+            version: "v1",
+            source: { path: "a.md", startLine: 1, endLine: 1 },
+            contributors: [],
+            ...(implementations === undefined ? {} : { implementations }),
+          },
+        ],
+      },
+    ],
+    resources: [],
+    issues: [],
+    complete: true,
+  });
+
+  it("stays the same for the same settings and changes with the sources blocks cite", () => {
+    expect(settingsGeneration("s", corpus())).toBe(settingsGeneration("s", corpus()));
+    expect(
+      settingsGeneration("s", corpus([{ path: "kit/a.tsx", startLine: 1, endLine: 9 }])),
+    ).not.toBe(settingsGeneration("s", corpus()));
   });
 });
 
