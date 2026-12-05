@@ -139,11 +139,11 @@ The `docs` and `script` groups belong to extensions: run `tack extension enable 
 
 ### [tack init, guide and upgrade](./commands/init)
 
-| Command                                        | Mode     | What it does                                                                                          |
-| ---------------------------------------------- | -------- | ----------------------------------------------------------------------------------------------------- |
-| [`tack init`](./commands/init#tack-init)       | `(now)`  | Set up the state, the agents and their user links (the built-in skills), and report what was written. |
-| [`tack guide`](./commands/init#tack-guide)     | `(read)` | Print a guide of the running Tack for an agent to follow, such as onboarding.                         |
-| [`tack upgrade`](./commands/init#tack-upgrade) | `(read)` | Tack never upgrades itself.                                                                           |
+| Command                                        | Mode     | What it does                                                                                                                                        |
+| ---------------------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`tack init`](./commands/init#tack-init)       | `(now)`  | Set up the state, the agents and their user links (the built-in skills), and report what was written.                                               |
+| [`tack guide`](./commands/init#tack-guide)     | `(read)` | Print a guide of the running Tack for an agent to follow, such as onboarding.                                                                       |
+| [`tack upgrade`](./commands/init#tack-upgrade) | `(read)` | Tack never upgrades itself: report how this Tack was installed and the command that upgrades it, such as npm install `--global` @tackup/cli@latest. |
 
 ### [tack state](./commands/state)
 
@@ -190,33 +190,33 @@ The `docs` and `script` groups belong to extensions: run `tack extension enable 
 
 ### [tack catalog, pick and explore](./commands/selection)
 
-| Command                                                       | Mode            | What it does                                                                                       |
-| ------------------------------------------------------------- | --------------- | -------------------------------------------------------------------------------------------------- |
-| [`tack catalog`](./commands/selection#tack-catalog)           | `(read)`        | List every resource the registered sources declare, and their issues.                              |
-| [`tack pick`](./commands/selection#tack-pick)                 | `(read)`        | List saved includes and excludes in every namespace, or only in `--project` or `--user`.           |
-| [`tack pick include`](./commands/selection#tack-pick-include) | `(now)`         | Include each reference in exactly one namespace, `--project` or `--user`.                          |
-| [`tack pick exclude`](./commands/selection#tack-pick-exclude) | `(now)`         | Exclude each reference from exactly one namespace, `--project` or `--user`.                        |
-| [`tack pick remove`](./commands/selection#tack-pick-remove)   | `(now)`         | Forget the include or exclude of each reference in exactly one namespace, `--project` or `--user`. |
-| [`tack explore`](./commands/selection#tack-explore)           | `(conditional)` | Browse the catalog and edit one destination in an interactive terminal.                            |
+| Command                                                       | Mode            | What it does                                                                                                 |
+| ------------------------------------------------------------- | --------------- | ------------------------------------------------------------------------------------------------------------ |
+| [`tack catalog`](./commands/selection#tack-catalog)           | `(read)`        | List every resource the registered sources declare, and their issues.                                        |
+| [`tack pick`](./commands/selection#tack-pick)                 | `(read)`        | List saved includes and excludes in every namespace, or only in `--project` or `--user`.                     |
+| [`tack pick include`](./commands/selection#tack-pick-include) | `(now)`         | Include each reference in exactly one namespace, `--project` or `--user`.                                    |
+| [`tack pick exclude`](./commands/selection#tack-pick-exclude) | `(now)`         | Exclude each reference from exactly one namespace, `--project` or `--user`.                                  |
+| [`tack pick remove`](./commands/selection#tack-pick-remove)   | `(now)`         | Forget the include or exclude of each reference in exactly one namespace, `--project` or `--user`.           |
+| [`tack explore`](./commands/selection#tack-explore)           | `(conditional)` | Browse the catalog and edit one destination in an interactive terminal: the current project, else a chooser. |
 
 ### [tack sync, status and doctor](./commands/sync)
 
-| Command                                      | Mode     | What it does                                                         |
-| -------------------------------------------- | -------- | -------------------------------------------------------------------- |
-| [`tack sync`](./commands/sync#tack-sync)     | `(plan)` | Preview the links of the selected and attached resources.            |
-| [`tack status`](./commands/sync#tack-status) | `(read)` | Inspect source, project, selection, link and pending-removal health. |
-| [`tack doctor`](./commands/sync#tack-doctor) | `(read)` | Machine-wide health.                                                 |
+| Command                                      | Mode     | What it does                                                                                                                                    |
+| -------------------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`tack sync`](./commands/sync#tack-sync)     | `(plan)` | Preview the links of the selected and attached resources.                                                                                       |
+| [`tack status`](./commands/sync#tack-status) | `(read)` | Inspect source, project, selection, link and pending-removal health.                                                                            |
+| [`tack doctor`](./commands/sync#tack-doctor) | `(read)` | Machine-wide health: release, state, built-in skills, adapters, sources, profiles, projects, links and the checks of each extension that is on. |
 
 ### [tack profile](./commands/profile)
 
-| Command                                                           | Mode     | What it does                                                                                                          |
-| ----------------------------------------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------- |
-| [`tack profile`](./commands/profile#tack-profile)                 | `(read)` | Turn declared profiles on and off, check, save and apply them.                                                        |
-| [`tack profile check`](./commands/profile#tack-profile-check)     | `(read)` | Check a profile's structure, source linkage and direct and required inventory.                                        |
-| [`tack profile enable`](./commands/profile#tack-profile-enable)   | `(now)`  | Turn a declared profile on for one project or the user.                                                               |
-| [`tack profile disable`](./commands/profile#tack-profile-disable) | `(now)`  | Turn a profile off for one project or the user.                                                                       |
-| [`tack profile save`](./commands/profile#tack-profile-save)       | `(plan)` | Preview copying the effective daily membership of the user and the named or containing project into a source profile. |
-| [`tack profile apply`](./commands/profile#tack-profile-apply)     | `(plan)` | Preview a registered profile's exact inventory at one complete target.                                                |
+| Command                                                           | Mode     | What it does                                                                                                                                                                  |
+| ----------------------------------------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`tack profile`](./commands/profile#tack-profile)                 | `(read)` | Turn declared profiles on and off, check, save and apply them.                                                                                                                |
+| [`tack profile check`](./commands/profile#tack-profile-check)     | `(read)` | Check a profile's structure, source linkage and direct and required inventory.                                                                                                |
+| [`tack profile enable`](./commands/profile#tack-profile-enable)   | `(now)`  | Turn a declared profile on for one project or the user: each sync then selects its members as the file lists them.                                                            |
+| [`tack profile disable`](./commands/profile#tack-profile-disable) | `(now)`  | Turn a profile off for one project or the user.                                                                                                                               |
+| [`tack profile save`](./commands/profile#tack-profile-save)       | `(plan)` | Preview copying the effective daily membership of the user and the named or containing project into a source profile.                                                         |
+| [`tack profile apply`](./commands/profile#tack-profile-apply)     | `(plan)` | Preview a registered profile's exact inventory at one complete target: `--project` with every root as `--target-root`, or `--user` with `--target-home` for an isolated HOME. |
 
 ### [tack bundle](./commands/bundle)
 
@@ -251,14 +251,14 @@ The `docs` and `script` groups belong to extensions: run `tack extension enable 
 
 ### [tack script](./commands/script)
 
-| Command                                                                    | Mode     | What it does                                                                                                    |
-| -------------------------------------------------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------- |
-| [`tack script run`](./commands/script#tack-script-run)                     | `(run)`  | Run one declared script against exactly one target.                                                             |
-| [`tack script show`](./commands/script#tack-script-show)                   | `(read)` | Show a declared script's description, file, arguments and secrets.                                              |
-| [`tack script types`](./commands/script#tack-script-types)                 | `(plan)` | Preview writing tack-env.d.ts, the script API types of this Tack, and a tsconfig.json when the source has none. |
-| [`tack script history`](./commands/script#tack-script-history)             | `(read)` | Inspect and clear retained script run history.                                                                  |
-| [`tack script history show`](./commands/script#tack-script-history-show)   | `(read)` | Show one retained run record, including pending records.                                                        |
-| [`tack script history clear`](./commands/script#tack-script-history-clear) | `(plan)` | Preview how many retained run records would be deleted.                                                         |
+| Command                                                                    | Mode     | What it does                                                                                                                                           |
+| -------------------------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| [`tack script run`](./commands/script#tack-script-run)                     | `(run)`  | Run one declared script against exactly one target: `--user`, `--project`, or the deepest registered root containing `--cwd` or the current directory. |
+| [`tack script show`](./commands/script#tack-script-show)                   | `(read)` | Show a declared script's description, file, arguments and secrets.                                                                                     |
+| [`tack script types`](./commands/script#tack-script-types)                 | `(plan)` | Preview writing tack-env.d.ts, the script API types of this Tack, and a tsconfig.json when the source has none.                                        |
+| [`tack script history`](./commands/script#tack-script-history)             | `(read)` | Inspect and clear retained script run history.                                                                                                         |
+| [`tack script history show`](./commands/script#tack-script-history-show)   | `(read)` | Show one retained run record, including pending records.                                                                                               |
+| [`tack script history clear`](./commands/script#tack-script-history-clear) | `(plan)` | Preview how many retained run records would be deleted.                                                                                                |
 
 {/* End of the generated part. */}
 

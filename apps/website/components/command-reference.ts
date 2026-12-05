@@ -195,11 +195,11 @@ const groupTable = (group: CommandGroup, tree: ReadonlyArray<CommandNode>) =>
     group.commands.map((command) => {
       const node = tree.find((candidate) => pathOf(candidate) === command);
       const mode = node?.grammar.mutation;
-      const summary = (node?.grammar.description ?? "").split(/(?<=[.;:])\s/u)[0] ?? "";
+      const summary = (node?.grammar.description ?? "").split(/(?<=[.;])\s/u)[0] ?? "";
       return [
         `[\`tack ${command}\`](./commands/${group.slug}#${headingSlug(`tack ${command}`)})`,
         mode === undefined ? "" : `\`(${mapModeWords[mode].word})\``,
-        prose(summary.replace(/[.;:]$/u, "")),
+        prose(summary.replace(/[.;]$/u, "")),
       ];
     }),
   );
