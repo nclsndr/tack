@@ -35,7 +35,6 @@ const boot: ReaderBoot = {
   revision: "r1",
   token: "token",
   metadata: { types: [], statuses: [], tags: [] },
-  presets: {},
   archive: [],
 };
 

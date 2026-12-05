@@ -25,7 +25,6 @@ const boot = (revision: string, documents: ReaderDocument[]): ReaderBoot => ({
   revision,
   token: "token",
   metadata: { types: [], statuses: [], tags: [] },
-  presets: {},
   archive: [],
 });
 
