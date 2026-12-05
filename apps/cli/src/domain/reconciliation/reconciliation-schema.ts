@@ -1,9 +1,6 @@
 import { CollisionLayersSchema } from "../choices/selection.ts";
 import { Schema } from "effect";
-import {
-  AgentCapabilityDecisionSchema,
-  AgentAdapterIdSchema,
-} from "../agents/agent-adapter-schema.ts";
+import { AgentAdapterIdSchema } from "../agents/agent-adapter-schema.ts";
 import { NamespaceSchema } from "../choices/choice-schema.ts";
 import {
   DependencyResolutionSchema,
@@ -187,8 +184,6 @@ export type DestinationSharing = typeof DestinationSharingSchema.Type;
 const ReconciliationUnitPlanSchema = Schema.Struct({
   actions: Schema.Array(ReconciliationActionSchema),
   adapter: AgentAdapterIdSchema,
-  /** Present when the invocation requires a capability; a `blocked` unit plans no work. */
-  capability: Schema.optionalKey(AgentCapabilityDecisionSchema),
   collisions: Schema.Array(SkillNameCollisionSchema),
   conflicts: Schema.Array(ReconciliationConflictSchema),
   /** Present only when a resource directory of this unit is an alias or is reached by one. */

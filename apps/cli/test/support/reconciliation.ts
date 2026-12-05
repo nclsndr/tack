@@ -46,7 +46,6 @@ export const syncDocs = (
     adapterOverride: [],
     apply: request.apply,
     cwd: request.cwd ?? ".",
-    includeOptional: false,
     noDocs: false,
     selector:
       request.projectName === undefined

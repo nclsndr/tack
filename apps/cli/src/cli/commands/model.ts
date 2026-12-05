@@ -14,7 +14,7 @@ import type { flagRequestSpecs } from "./flag-requests.ts";
 type FlagRequestSpecs = (typeof flagRequestSpecs)[number];
 import { commandDeclarations, type CommandDeclaration } from "./declarations.ts";
 import type { Selector } from "../../domain/projects/project-schema.ts";
-import type { AgentAdapterId, AgentCapability } from "../../domain/agents/agent-adapter-schema.ts";
+import type { AgentAdapterId } from "../../domain/agents/agent-adapter-schema.ts";
 
 /** Reports transport that cannot name one valid Tack command invocation. */
 export class InvocationError extends Schema.TaggedError<InvocationError>()("InvocationError", {
@@ -30,8 +30,6 @@ export class InvocationError extends Schema.TaggedError<InvocationError>()("Invo
 export type ReconcilePlanningRequest = SyncFlags & {
   readonly adapterOverride?: ReadonlyArray<AgentAdapterId>;
   readonly cwd?: string;
-  readonly includeOptional: boolean;
-  readonly requiredCapability?: AgentCapability;
   readonly selector: Selector;
   /** A source, by its label, registration ID or folder, that limits the plan to that source's links and docs mounts. */
   readonly source?: string;

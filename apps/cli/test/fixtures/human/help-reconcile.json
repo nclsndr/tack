@@ -42,23 +42,10 @@
         "type": "choice"
       },
       {
-        "choices": ["skill-links", "command-links"],
-        "description": "Block the plan when a selected adapter lacks this capability",
-        "name": "require-capability",
-        "required": false,
-        "type": "choice"
-      },
-      {
         "description": "Resolve the target from this directory",
         "name": "cwd",
         "required": false,
         "type": "string"
-      },
-      {
-        "description": "Include optional skill dependencies",
-        "name": "include-optional",
-        "required": false,
-        "type": "boolean"
       },
       {
         "description": "Plan without any adapter; cannot combine with --adapter",

@@ -22,7 +22,6 @@ it.layer(LiveTestLayer)("sync routes", (test) => {
               _tag: "sync",
               apply: true,
               cwd: world.project,
-              includeOptional: false,
               noDocs: false,
               selector: { _tag: "project", projectName: "ci" },
             },

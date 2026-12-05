@@ -1,5 +1,5 @@
 import { Match, Schema } from "effect";
-import type { AgentAdapterId, AgentCapability } from "../../domain/agents/agent-adapter-schema.ts";
+import type { AgentAdapterId } from "../../domain/agents/agent-adapter-schema.ts";
 import type { ManagedLinkTarget } from "../../domain/links/managed-link-schema.ts";
 import {
   NamespaceSchema,
@@ -155,10 +155,6 @@ export type PartialCause =
         readonly addresses?: ReadonlyArray<ResourceAddress>;
         readonly destinationPath?: string;
       };
-    }
-  | {
-      readonly code: "capability-blocked";
-      readonly subject: UnitSubject & { readonly capability: AgentCapability };
     }
   | {
       readonly code: "link-action-failed";
@@ -353,14 +349,6 @@ const conflictSubject = (conflict: ReconciliationConflict) => {
 const unitCauses = (unit: ReconciliationUnitPlan): ReadonlyArray<PartialCause> => {
   const subject = { adapter: unit.adapter, target: unit.target };
   return [
-    ...(unit.capability?._tag === "blocked"
-      ? [
-          {
-            code: "capability-blocked",
-            subject: { ...subject, capability: unit.capability.capability },
-          } as const,
-        ]
-      : []),
     ...unit.collisions.map((collision): PartialCause => ({
       code: "selection-collision",
       subject: { ...subject, ...collision },
@@ -380,7 +368,7 @@ export const reconciliationPlanCauses = (plan: ReconciliationPlan): ReadonlyArra
 
 /**
  * Every action that failed while applying a plan. Other unsuccessful units are already explained
- * by the plan's own causes: a blocked capability, a conflict or a collision.
+ * by the plan's own causes: a conflict or a collision.
  */
 export const reconciliationApplicationCauses = (
   application: ReconciliationApplyResult,

@@ -180,6 +180,16 @@ const validateMetadataDependencies = (metadata: Record<string, unknown>) => {
         );
       }
 
+      if (Predicate.hasProperty(dependency, "optional") === true) {
+        return Effect.fail(
+          candidateError(
+            "skill-metadata-dependency-invalid",
+            "Dependency edges no longer take `optional`: remove it, or remove the edge.",
+            "dependencies.optional",
+          ),
+        );
+      }
+
       if (
         Predicate.hasProperty(dependency, "kind") === true &&
         dependencyTargetKinds.some((kind) => kind === dependency.kind) === false

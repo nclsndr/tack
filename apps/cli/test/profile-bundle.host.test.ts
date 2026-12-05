@@ -170,7 +170,6 @@ it.layer(LiveTestLayer)("content-only profile bundles", (test) => {
         runSyncCommand(options, {
           apply: true,
           cwd: request.cwd,
-          includeOptional: false,
           noDocs: false,
           selector: request.namespace,
         }),
@@ -243,7 +242,6 @@ it.layer(LiveTestLayer)("content-only profile bundles", (test) => {
           runSyncCommand(options, {
             apply: true,
             cwd: request.cwd,
-            includeOptional: false,
             noDocs: false,
             selector: request.namespace,
           }),
@@ -377,7 +375,6 @@ it.layer(LiveTestLayer)("content-only profile bundles", (test) => {
           runSyncCommand(recipient, {
             apply: true,
             cwd: request.cwd,
-            includeOptional: true,
             noDocs: false,
             selector: request.namespace,
           }),

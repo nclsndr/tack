@@ -125,7 +125,6 @@ it.layer(LiveTestLayer)("profile workflow agreements", (test) => {
               apply: true,
               cwd: f.project,
               selector: f.request.namespace,
-              includeOptional: false,
               noDocs: false,
             }),
           );
@@ -147,7 +146,6 @@ it.layer(LiveTestLayer)("profile workflow agreements", (test) => {
               apply: true,
               cwd: f.project,
               selector: { _tag: "user" },
-              includeOptional: false,
               noDocs: false,
             }),
           );
@@ -182,7 +180,6 @@ it.layer(LiveTestLayer)("profile workflow agreements", (test) => {
             apply: false,
             cwd: f.project,
             selector: f.request.namespace,
-            includeOptional: false,
             noDocs: false,
           }),
         );

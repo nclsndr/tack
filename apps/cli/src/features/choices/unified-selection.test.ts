@@ -80,32 +80,22 @@ it("applies independent command activation, compatibility, and choice precedence
   expect(globalDefault.decisions[0]).toMatchObject({ _tag: "selected", reason: "default" });
 });
 
-it("closes mixed skill-command cycles and adds optional command closure only on request", () => {
+it("closes mixed skill-command cycles", () => {
   const skill = resource("skill", "review");
   const command = resource("command", "review");
-  const optional = resource("command", "extra");
   const entries = [
-    { ...skill, dependencies: [command.address, { ...optional.address, optional: true as const }] },
+    { ...skill, dependencies: [command.address] },
     { ...command, activation: "opt-in" as const, dependencies: [skill.address] },
-    { ...optional, activation: "opt-in" as const },
   ];
   const initialSelection = resolveInitialSelection({ entries, namespace, choices: [] });
   const required = resolveDependencyClosure({
     entries,
     initialSelection,
-    includeOptional: false,
     quarantined: [],
   });
   expect(required.groups).toEqual([
     { _tag: "selected", members: [command.address, skill.address] },
   ]);
-  const withOptional = resolveDependencyClosure({
-    entries,
-    initialSelection,
-    includeOptional: true,
-    quarantined: [],
-  });
-  expect(selectedDependencyAddresses(withOptional)).toContainEqual(optional.address);
   const excluded = resolveInitialSelection({
     entries,
     namespace,
@@ -114,7 +104,6 @@ it("closes mixed skill-command cycles and adds optional command closure only on 
   const blocked = resolveDependencyClosure({
     entries,
     initialSelection: excluded,
-    includeOptional: false,
     quarantined: [],
   });
   expect(selectedDependencyAddresses(blocked)).toEqual([]);
@@ -126,30 +115,26 @@ it("closes mixed skill-command cycles and adds optional command closure only on 
 
 it("composes initial selection and dependency closure once per namespace", () => {
   const skill = resource("skill", "review");
-  const optional = resource("command", "extra");
+  const extra = resource("command", "extra");
   const entries = [
-    { ...skill, dependencies: [{ ...optional.address, optional: true as const }] },
-    { ...optional, activation: "opt-in" as const },
+    { ...skill, dependencies: [extra.address] },
+    { ...extra, activation: "opt-in" as const },
   ];
   const choices = [{ namespace, address: skill.address, decision: "include" as const }];
-  for (const includeOptional of [false, true]) {
-    const selection = resolveInitialSelection({ entries, namespace, choices });
-    expect(
-      resolveNamespaceSelection({
-        catalog: { entries, quarantined: [] },
-        choices,
-        includeOptional,
-        layers: [],
-        namespace,
-      }),
-    ).toEqual({
-      resolution: resolveDependencyClosure({
-        entries,
-        includeOptional,
-        initialSelection: selection,
-        quarantined: [],
-      }),
-      selection,
-    });
-  }
+  const selection = resolveInitialSelection({ entries, namespace, choices });
+  expect(
+    resolveNamespaceSelection({
+      catalog: { entries, quarantined: [] },
+      choices,
+      layers: [],
+      namespace,
+    }),
+  ).toEqual({
+    resolution: resolveDependencyClosure({
+      entries,
+      initialSelection: selection,
+      quarantined: [],
+    }),
+    selection,
+  });
 });

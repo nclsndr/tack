@@ -86,13 +86,12 @@ metadata:
         source: base-skills
       - kind: command
         name: release
-        optional: true
 ---
 
 Read references/checklist.md before reviewing the change.
 ```
 
-`git` resolves in the requester's own source, `quality-tools`. `lint` resolves in `base-skills`, which `depends-on` allows. The optional edge to the local `release` command is followed only when optional dependencies are requested. `depends-on` alone selects nothing: the per-resource edges say which resources are needed. Required edges can select opt-in dependencies; an explicit exclusion blocks the requester. See [metadata rules](metadata.md) for activation defaults.
+`git` resolves in the requester's own source, `quality-tools`. `lint` resolves in `base-skills`, which `depends-on` allows. The edge to the local `release` command selects it whenever `review` is selected. `depends-on` alone selects nothing: the per-resource edges say which resources are needed. Required edges can select opt-in dependencies; an explicit exclusion blocks the requester. See [metadata rules](metadata.md) for activation defaults.
 
 ## Resolve name clashes
 

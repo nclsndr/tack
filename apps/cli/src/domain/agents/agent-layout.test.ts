@@ -15,21 +15,18 @@ const targets = [
 
 const kinds = ["skill", "command"] as const;
 
-it("derives delivery from adapter directories in agreement with advertised capabilities", () => {
-  const disagreements = agentAdapterDescriptors.flatMap((descriptor) =>
-    targets.flatMap((target) =>
-      kinds.flatMap((kind) => {
-        const advertised = descriptor.capabilities.some(
-          (capability) => capability === (kind === "skill" ? "skill-links" : "command-links"),
-        );
-        return deliversKind(descriptor, target, kind) === advertised
-          ? []
-          : [`${descriptor.id}/${target._tag}/${kind}`];
-      }),
-    ),
-  );
+it("derives delivery from adapter directories: every adapter links skills, some link commands", () => {
+  const delivering = (kind: (typeof kinds)[number]) =>
+    targets.map((target) =>
+      agentAdapterDescriptors
+        .filter((descriptor) => deliversKind(descriptor, target, kind))
+        .map((descriptor) => descriptor.id),
+    );
 
-  expect(disagreements).toEqual([]);
+  expect(delivering("skill")).toEqual(
+    targets.map(() => agentAdapterDescriptors.map((descriptor) => descriptor.id)),
+  );
+  expect(delivering("command")).toEqual(targets.map(() => ["cline", "cursor", "opencode", "pi"]));
 });
 
 it("derives every directory and destination from one adapter and target layout", () => {

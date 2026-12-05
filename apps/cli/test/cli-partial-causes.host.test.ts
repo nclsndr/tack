@@ -76,20 +76,9 @@ it.layer(LiveTestLayer)("structured partial causes", (causesIt) => {
         );
 
       expect((yield* planOf([])).options).toBeUndefined();
-      expect(
-        (yield* planOf([
-          "--adapter",
-          "claude",
-          "--include-optional",
-          "--no-docs",
-          "--require-capability",
-          "skill-links",
-        ])).options,
-      ).toEqual({
+      expect((yield* planOf(["--adapter", "claude", "--no-docs"])).options).toEqual({
         adapters: ["claude"],
-        includeOptional: true,
         noDocs: true,
-        requiredCapability: "skill-links",
       });
       // `--no-adapters` is the absence of resources, not a second copy of the fact.
       const docsOnly = yield* planOf(["--no-adapters"]);

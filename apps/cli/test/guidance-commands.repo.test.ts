@@ -70,7 +70,7 @@ it("recognizes unknown commands and flags, list aliases and placeholders", () =>
   ]);
   expect(scan("Use `<executable> --json upgrade`, `tack --json PATH... --help`.")).toEqual([]);
   expect(scan("Inspect `source list` and `tack --json pick list`.")).toEqual([]);
-  expect(scan("Read `sync --include-optional` and `explore --user`.")).toEqual([]);
+  expect(scan("Read `sync --no-adapters` and `explore --user`.")).toEqual([]);
   expect(scan("Read `catalog --no-such-flag`.")).toEqual(["flag-unknown"]);
   expect(scan("Run `tack script run report --user -- --repo x --no-such-flag`.")).toEqual([]);
   expect(scan("Run `tack docs check` and `docs frobnicate --project demo`.")).toEqual([

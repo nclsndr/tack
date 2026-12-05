@@ -243,7 +243,6 @@ metadata:
       - kind: skill
         name: security
         source: base-skills
-        optional: true
 ---
 ```
 
@@ -263,7 +262,9 @@ declares `activation: opt-in` and `user-activation: default`.
 ## Dependencies
 
 Dependencies may name skills or commands. An edge names a `kind` and a `name`, and an optional
-`source` label. It resolves by these rules:
+`source` label, and takes no other key. Every edge is required: an edge that carries `optional`
+quarantines its resource with `skill-metadata-dependency-invalid` (`command-metadata-invalid` for a
+command); remove the key, or remove the edge. An edge resolves by these rules:
 
 1. A resource may depend on a resource in its own source.
 2. It may depend on another source's resource only if its own source lists that source's label in
@@ -272,13 +273,13 @@ Dependencies may name skills or commands. An edge names a `kind` and a `name`, a
    match is used. Several matches block the requester as ambiguous; add `source` to the edge.
 4. An edge with `source` must name the requester's own source or a declared source; otherwise the
    requester is blocked as undeclared.
-5. A declared source that is not registered or not healthy blocks a required edge and skips an
-   optional one, and `tack doctor` names `tack source add`.
+5. A declared source that is not registered or not healthy blocks the edge, and `tack doctor` names
+   `tack source add`.
 6. Each dependency's own edges resolve by its own source's rules.
 
-Required edges extend the selection, optional edges apply only with `--include-optional`, and cycles
-form one group. Excluding a required dependency blocks its requester. Command dependencies join the
-same closure; their delivery follows adapter support.
+Edges extend the selection, opt-in resources included, and cycles form one group. Excluding a
+dependency blocks its requester. Command dependencies join the same closure; their delivery follows
+the adapter's directories.
 
 A blocked requester is reported as `dependency-blocked`. The text view names each blocker and the
 step that lifts it, such as adding a source to `depends-on`, registering a source, or including an

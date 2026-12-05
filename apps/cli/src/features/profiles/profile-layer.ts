@@ -153,13 +153,7 @@ const layerMembers = (
 ): Required<Pick<ProfileLayerChange, "members" | "collisions">> => {
   const { namespace } = layer;
   const select = (layers: ReadonlyArray<ResolvedProfileLayer>) => {
-    const { selection, resolution } = resolveContextSelection(
-      state,
-      catalog,
-      layers,
-      namespace,
-      false,
-    );
+    const { selection, resolution } = resolveContextSelection(state, catalog, layers, namespace);
     const selected = selectedDependencyAddresses(resolution);
     const collisions = collisionsOf(selected);
     return {

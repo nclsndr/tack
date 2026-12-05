@@ -76,7 +76,6 @@ const planEnablement = Effect.fnUntraced(function* (
       adapterOverride: adapters,
       apply: true,
       cwd,
-      includeOptional: false,
       ...everyOwnerLeftOut,
       selector: { _tag: "all" },
     },

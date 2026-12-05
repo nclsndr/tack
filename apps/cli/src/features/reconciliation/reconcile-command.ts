@@ -1,6 +1,6 @@
 import { profileDelivery } from "../../domain/profiles/profile-delivery.ts";
 import { Effect } from "effect";
-import type { AgentAdapterId, AgentCapability } from "../../domain/agents/agent-adapter-schema.ts";
+import type { AgentAdapterId } from "../../domain/agents/agent-adapter-schema.ts";
 import { resolveEffectiveAdapters } from "./agent.ts";
 import { choiceNamespaceIdentity } from "../../domain/choices/choice-schema.ts";
 import { layersIn } from "../../domain/choices/profile-layer.ts";
@@ -56,9 +56,6 @@ export type ReconcileCommandOptions = {
   readonly adapterOverride?: ReadonlyArray<AgentAdapterId>;
   readonly apply: boolean;
   readonly cwd: string;
-  readonly includeOptional: boolean;
-  /** A capability every adapter must support; units of adapters that lack it are blocked. */
-  readonly requiredCapability?: AgentCapability;
   readonly selector: Selector;
   /**
    * A source, by its label, registration ID or folder: the plan covers only this source's links and the sources
@@ -132,7 +129,6 @@ export const prepareReconciliation = Effect.fnUntraced(function* (
       catalog,
       layers,
       namespace,
-      options.includeOptional,
       namespace._tag === "project"
         ? (state.data.projects.find((project) => project.name === namespace.projectName)?.roots ??
             [])
@@ -178,7 +174,7 @@ export const prepareReconciliation = Effect.fnUntraced(function* (
         ]
       : [];
   });
-  const userLinks = userLinksOf(state, catalog, layers, options.includeOptional);
+  const userLinks = userLinksOf(state, catalog, layers);
   const plannedResolutions = namespaceResolutions.filter(
     (entry) => blocked.has(choiceNamespaceIdentity(entry.namespace)) === false,
   );
@@ -218,9 +214,6 @@ export const prepareReconciliation = Effect.fnUntraced(function* (
     }),
     managedLinks: plannedManagedLinks(state, catalog),
     userLinks,
-    ...(options.requiredCapability === undefined
-      ? {}
-      : { requiredCapability: options.requiredCapability }),
     ...(sourceRegistrationId === undefined ? {} : { sourceRegistrationId }),
   });
   const plan = withCollisionLayers(planned, selectedNamespaces);

@@ -176,7 +176,6 @@ const selectionActivity = (
     catalog,
     layers,
     namespace,
-    false,
   );
   const decisions = new Map(
     selection.decisions.map((decision) => [resourceAddressIdentity(decision.address), decision]),

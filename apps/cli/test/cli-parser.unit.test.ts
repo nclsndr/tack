@@ -178,7 +178,6 @@ const syncRows: Rows = [
     {
       _tag: "sync",
       apply: false,
-      includeOptional: false,
       noDocs: false,
       selector: { _tag: "bare" },
     },
@@ -189,7 +188,6 @@ const syncRows: Rows = [
       _tag: "sync",
       apply: false,
       cwd: "/elsewhere",
-      includeOptional: false,
       noDocs: false,
       selector: { _tag: "bare" },
     },
@@ -199,117 +197,51 @@ const syncRows: Rows = [
     {
       _tag: "sync",
       apply: false,
-      includeOptional: false,
       noDocs: false,
       selector: { _tag: "user" },
     },
   ],
   [
-    [
-      "sync",
-      "--adapter",
-      "cursor",
-      "--adapter",
-      "codex",
-      "--require-capability",
-      "command-links",
-      "--include-optional",
-      "--cwd",
-      "/elsewhere",
-    ],
+    ["sync", "--adapter", "cursor", "--adapter", "codex", "--cwd", "/elsewhere"],
     {
       _tag: "sync",
       apply: false,
       adapterOverride: ["codex", "cursor"],
       cwd: "/elsewhere",
-      includeOptional: true,
       noDocs: false,
-      requiredCapability: "command-links",
       selector: { _tag: "bare" },
     },
   ],
   [
-    [
-      "sync",
-      "--adapter",
-      "cursor",
-      "--adapter",
-      "codex",
-      "--require-capability",
-      "command-links",
-      "--include-optional",
-      "--cwd",
-      "/elsewhere",
-      "--apply",
-    ],
+    ["sync", "--adapter", "cursor", "--adapter", "codex", "--cwd", "/elsewhere", "--apply"],
     {
       _tag: "sync",
       apply: true,
       adapterOverride: ["codex", "cursor"],
       cwd: "/elsewhere",
-      includeOptional: true,
       noDocs: false,
-      requiredCapability: "command-links",
       selector: { _tag: "bare" },
     },
   ],
   [
-    [
-      "sync",
-      "--apply",
-      "--adapter",
-      "cursor",
-      "--adapter",
-      "codex",
-      "--include-optional",
-      "--require-capability",
-      "skill-links",
-      "--cwd",
-      "/elsewhere",
-    ],
+    ["sync", "--apply", "--adapter", "cursor", "--adapter", "codex", "--cwd", "/elsewhere"],
     {
       _tag: "sync",
       apply: true,
       adapterOverride: ["codex", "cursor"],
       cwd: "/elsewhere",
-      includeOptional: true,
       noDocs: false,
-      requiredCapability: "skill-links",
       selector: { _tag: "bare" },
     },
   ],
   [
-    [
-      "sync",
-      "--require-capability",
-      "skill-links",
-      "--adapter",
-      "codex",
-      "--project",
-      "workspace",
-      "--apply",
-      "--include-optional",
-    ],
+    ["sync", "--adapter", "codex", "--project", "workspace", "--apply"],
     {
       _tag: "sync",
       apply: true,
       adapterOverride: ["codex"],
-      includeOptional: true,
       noDocs: false,
-      requiredCapability: "skill-links",
       selector: { _tag: "project", projectName: "workspace" },
-    },
-  ],
-  [
-    ["sync", "--adapter", "claude", "--require-capability", "command-links"],
-    {
-      _tag: "sync",
-      apply: false,
-      adapterOverride: ["claude"],
-      includeOptional: false,
-      noDocs: false,
-      requiredCapability: "command-links",
-      selector: { _tag: "bare" },
     },
   ],
   [
@@ -318,7 +250,6 @@ const syncRows: Rows = [
       _tag: "sync",
       apply: true,
       adapterOverride: ["claude"],
-      includeOptional: false,
       noDocs: false,
       selector: { _tag: "user" },
     },
@@ -328,7 +259,6 @@ const syncRows: Rows = [
     {
       _tag: "sync",
       apply: false,
-      includeOptional: false,
       noDocs: false,
       selector: { _tag: "project", projectName: "workspace" },
       source: "brain",
@@ -340,7 +270,6 @@ const syncRows: Rows = [
       _tag: "sync",
       apply: false,
       adapterOverride: [],
-      includeOptional: false,
       noDocs: false,
       selector: { _tag: "bare" },
     },
@@ -351,7 +280,6 @@ const syncRows: Rows = [
       _tag: "sync",
       apply: false,
       adapterOverride: [],
-      includeOptional: false,
       noDocs: false,
       selector: { _tag: "project", projectName: "workspace" },
     },
@@ -362,7 +290,6 @@ const syncRows: Rows = [
       _tag: "sync",
       apply: true,
       adapterOverride: [],
-      includeOptional: false,
       noDocs: false,
       selector: { _tag: "project", projectName: "demo" },
     },
@@ -374,7 +301,6 @@ const syncRows: Rows = [
       apply: true,
       adapterOverride: [],
       cwd: "/work",
-      includeOptional: false,
       noDocs: false,
       selector: { _tag: "bare" },
     },
@@ -384,7 +310,6 @@ const syncRows: Rows = [
     {
       _tag: "sync",
       apply: false,
-      includeOptional: false,
       noDocs: false,
       selector: { _tag: "all" },
     },
@@ -392,24 +317,17 @@ const syncRows: Rows = [
 ];
 
 const statusRows: Rows = [
-  [
-    ["status"],
-    { _tag: "status", includeOptional: false, details: false, selector: { _tag: "bare" } },
-  ],
+  [["status"], { _tag: "status", details: false, selector: { _tag: "bare" } }],
   [
     ["status", "--cwd", "/elsewhere"],
     {
       _tag: "status",
       cwd: "/elsewhere",
-      includeOptional: false,
       details: false,
       selector: { _tag: "bare" },
     },
   ],
-  [
-    ["status", "--user", "--include-optional"],
-    { _tag: "status", includeOptional: true, details: false, selector: { _tag: "user" } },
-  ],
+  [["status", "--user"], { _tag: "status", details: false, selector: { _tag: "user" } }],
 ];
 
 const pickRows: Rows = [
@@ -988,6 +906,10 @@ const refusals: ReadonlyArray<readonly [ReadonlyArray<string>, string, string]> 
   [["docs", "serve", "--config", "reader.json"], "invalid-flag", "docs serve"],
   [["docs", "serve", "--no-open", "--no-open"], "invalid-flag", "docs serve"],
   [["docs", "attach"], "missing-argument", "docs attach"],
+  // Dependency edges are all required, and delivery derives from each adapter's directories.
+  [["sync", "--include-optional"], "invalid-flag", "sync"],
+  [["status", "--include-optional"], "invalid-flag", "status"],
+  [["sync", "--require-capability", "command-links"], "invalid-flag", "sync"],
   // The kind flags are gone: --config declares a new source.
   ...(["--skills", "--commands", "--context", "--docs"] as const).map(
     (flag) => [["source", "add", "/brain", flag, "."], "invalid-flag", "source add"] as const,
@@ -1070,14 +992,6 @@ const refusals: ReadonlyArray<readonly [ReadonlyArray<string>, string, string]> 
   [["sync", "--adapter", "windsurf"], "invalid-flag", "sync"],
   [["sync", "--adapter", "claude", "--adapter", "claude"], "invalid-flag", "sync"],
   [["sync", "--apply", "--apply"], "invalid-flag", "sync"],
-  [["sync", "--include-optional", "--include-optional"], "invalid-flag", "sync"],
-  [["sync", "--require-capability"], "missing-argument", "sync"],
-  [["sync", "--require-capability", "other"], "invalid-flag", "sync"],
-  [
-    ["sync", "--require-capability", "skill-links", "--require-capability", "skill-links"],
-    "invalid-flag",
-    "sync",
-  ],
   [["sync", "--no-adapters", "--project", "Not A Name"], "invalid-selector", "sync"],
   [["source", "add"], "missing-argument", "source add"],
   [["source", "add", "/source", "--accept-identity-change"], "invalid-flag", "source add"],
@@ -1229,7 +1143,6 @@ it.effect.each(
         _tag: "sync",
         apply: false,
         cwd: "/elsewhere",
-        includeOptional: false,
         noDocs: false,
         selector: { _tag: "bare" },
       },
@@ -1468,7 +1381,7 @@ describe("a command of an extension that is off", () => {
         next: [["tack", "extension", "enable", "docs"]],
       });
       const { invocation } = yield* parseWithDocsOff(["sync", "--all"]);
-      expect(invocation).toMatchObject({ _tag: "sync", includeOptional: false });
+      expect(invocation).toMatchObject({ _tag: "sync", apply: false });
       expect(invocation).not.toHaveProperty("noDocs");
     }),
   );

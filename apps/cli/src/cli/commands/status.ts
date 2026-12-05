@@ -10,19 +10,14 @@ export const status = defineCommand({
   grammar: {
     cwd: cwdFlag,
     all: allFlag,
-    includeOptional: booleanFlag(
-      "include-optional",
-      "Include optional dependencies, as sync --include-optional does",
-    ),
     details: booleanFlag("details", "Expand all human status rows"),
     projectName: projectFlag,
     user: userFlag,
   },
-  decode: ({ cwd, all, includeOptional, details, projectName, user }) =>
+  decode: ({ cwd, all, details, projectName, user }) =>
     selectorFrom({ projectName, user, all, cwd }).pipe(
       Effect.map((selector) => ({
         ...(cwd === undefined ? {} : { cwd }),
-        includeOptional,
         details,
         selector,
       })),

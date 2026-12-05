@@ -220,7 +220,6 @@ const conflictCells = (
 
 /** Diagnostics whose subject the action, conflict and collision rows already show. */
 export const repeatedByRows: ReadonlySet<string> = new Set([
-  "capability-blocked",
   "destination-directory-conflict",
   "foreign-destination",
   "link-action-failed",
@@ -297,14 +296,6 @@ const unitLines = (
     ],
     { width: style.width, indent: 0, hang: 2 },
   );
-  if (unit.capability?._tag === "blocked")
-    return [
-      ...heading,
-      ...wrapText(
-        `blocked: ${unit.adapter} lacks the ${unit.capability.capability} capability`,
-        style.width - 2,
-      ).map((line) => `  ${style.yellow(line)}`),
-    ];
   const rows: ReadonlyArray<ReadonlyArray<Cell>> = [
     ...(outcomes === undefined
       ? unit.actions.map((action) => [...actionCells(action, unit.target, style)])

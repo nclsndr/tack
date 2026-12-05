@@ -198,7 +198,7 @@ export const subjectText = (diagnostic: Diagnostic, style: Style): string | unde
   const registration = subject["registration"];
   if (Predicate.isObject(registration) && typeof registration["canonicalPath"] === "string")
     parts.push(style.path(registration["canonicalPath"]));
-  for (const key of ["capability", "reason", "cause", "failure", "reference"] as const) {
+  for (const key of ["reason", "cause", "failure", "reference"] as const) {
     const value = subject[key];
     if (typeof value === "string") parts.push(value);
   }

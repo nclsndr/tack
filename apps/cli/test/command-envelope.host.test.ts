@@ -554,22 +554,22 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
   );
 
   cliIt.effect(
-    "reconciles exact choices with invocation-only adapters and optional dependencies",
+    "reconciles exact choices with invocation-only adapters and required dependencies",
     () =>
       withFixture((fixture) =>
         Effect.gen(function* () {
           const fileSystem = yield* FileSystem.FileSystem;
           const path = yield* Path.Path;
           const statePath = path.join(fixture.stateDirectory, "state.json");
-          const optionalDirectory = path.join(fixture.sourceDirectory, "skills", "optional");
+          const helperDirectory = path.join(fixture.sourceDirectory, "skills", "helper");
           yield* fileSystem.writeFileString(
             path.join(fixture.sourceDirectory, "skills", "valid", "SKILL.md"),
-            "---\nname: valid\ndescription: Valid skill\nmetadata:\n  tack: |\n    version: 1\n    dependencies:\n      - source: source\n        kind: skill\n        name: optional\n        optional: true\n---\n",
+            "---\nname: valid\ndescription: Valid skill\nmetadata:\n  tack: |\n    version: 1\n    dependencies:\n      - source: source\n        kind: skill\n        name: helper\n---\n",
           );
-          yield* fileSystem.makeDirectory(optionalDirectory, { recursive: true });
+          yield* fileSystem.makeDirectory(helperDirectory, { recursive: true });
           yield* fileSystem.writeFileString(
-            path.join(optionalDirectory, "SKILL.md"),
-            "---\nname: optional\ndescription: Optional skill\nmetadata:\n  tack: |\n    version: 1\n    activation: opt-in\n---\n",
+            path.join(helperDirectory, "SKILL.md"),
+            "---\nname: helper\ndescription: Helper skill\nmetadata:\n  tack: |\n    version: 1\n    activation: opt-in\n---\n",
           );
 
           for (const args of [
@@ -620,9 +620,6 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
             "workspace",
             "--adapter",
             "cursor",
-            "--include-optional",
-            "--require-capability",
-            "skill-links",
           ] as const;
           const dryRun = yield* hostTack(fixture, reconciliationArguments);
 
@@ -651,15 +648,7 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
           const dryUnits = Schema.decodeUnknownSync(
             Schema.Struct({ units: Schema.Array(Schema.Unknown) }),
           )(resourcePlan(dryRun)).units;
-          expect(dryUnits).toEqual([
-            expect.objectContaining({
-              adapter: "cursor",
-              capability: expect.objectContaining({
-                _tag: "supported",
-                capability: "skill-links",
-              }),
-            }),
-          ]);
+          expect(dryUnits).toEqual([expect.objectContaining({ adapter: "cursor" })]);
           // A sync limited to one source echoes the source as it was named.
           const oneSource = yield* hostTack(fixture, [
             ...reconciliationArguments,
@@ -671,8 +660,6 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
             plan: {
               options: {
                 adapters: ["cursor"],
-                includeOptional: true,
-                requiredCapability: "skill-links",
                 source: "source",
               },
             },
@@ -691,7 +678,7 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
             plan: { kind: "sync-plan", resources: { kind: "skill-reconciliation-plan" } },
           });
           expect(decodeEnvelope(applied.stdout).plan).toEqual(decodeEnvelope(dryRun.stdout).plan);
-          for (const name of ["optional", "valid"]) {
+          for (const name of ["helper", "valid"]) {
             const destination = path.join(cursorSkillDirectory, name);
             expect(path.isAbsolute(yield* fileSystem.readLink(destination))).toBe(false);
             expect(yield* fileSystem.realPath(destination)).toBe(
@@ -701,14 +688,14 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
           expect(yield* fileSystem.exists(codexSkillDirectory)).toBe(false);
 
           const adaptersAfterOverride = yield* hostTack(fixture, ["adapter", "list"]);
-          const choicesAfterOptional = yield* hostTack(fixture, ["pick", "--project", "workspace"]);
+          const choicesAfterOverride = yield* hostTack(fixture, ["pick", "--project", "workspace"]);
           expectSuccess(adaptersAfterOverride);
-          expectSuccess(choicesAfterOptional);
+          expectSuccess(choicesAfterOverride);
           expect(decodeEnvelope(adaptersAfterOverride.stdout).result).toEqual({
             kind: "adapters",
             enabledAdapters: ["codex", "cursor"],
           });
-          expect(decodeEnvelope(choicesAfterOptional.stdout).result).toEqual(
+          expect(decodeEnvelope(choicesAfterOverride.stdout).result).toEqual(
             decodeEnvelope(choicesBefore.stdout).result,
           );
 
@@ -719,13 +706,11 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
             "--apply",
           ]);
           expectSuccess(ordinaryApply);
-          expect(yield* fileSystem.exists(path.join(cursorSkillDirectory, "optional"))).toBe(false);
-          expect(yield* fileSystem.realPath(path.join(cursorSkillDirectory, "valid"))).toBe(
-            yield* fileSystem.realPath(path.join(fixture.sourceDirectory, "skills", "valid")),
-          );
-          expect(yield* fileSystem.realPath(path.join(codexSkillDirectory, "valid"))).toBe(
-            yield* fileSystem.realPath(path.join(fixture.sourceDirectory, "skills", "valid")),
-          );
+          for (const directory of [cursorSkillDirectory, codexSkillDirectory])
+            for (const name of ["helper", "valid"])
+              expect(yield* fileSystem.realPath(path.join(directory, name))).toBe(
+                yield* fileSystem.realPath(path.join(fixture.sourceDirectory, "skills", name)),
+              );
 
           const idempotent = yield* hostTack(fixture, [
             "sync",

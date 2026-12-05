@@ -170,7 +170,6 @@ it.layer(LiveTestLayer)("release-owned profile members", (test) => {
             runSyncCommand(f.options, {
               apply: true,
               cwd: f.project,
-              includeOptional: false,
               noDocs: false,
               selector: f.request.namespace,
             }),

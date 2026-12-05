@@ -51,7 +51,6 @@ it.layer(LiveTestLayer)("combined sync", (test) => {
         apply: false,
         cwd: project,
         selector: { _tag: "project" as const, projectName: "demo" },
-        includeOptional: false,
         noDocs: false,
       };
       const preview = yield* runSyncCommand(options, request);
@@ -177,7 +176,6 @@ it.layer(LiveTestLayer)("combined sync", (test) => {
         apply: false,
         cwd: project,
         selector: { _tag: "project" as const, projectName: "demo" },
-        includeOptional: false,
         noDocs: false,
       };
       const request = { ...everySource, source: "first" };

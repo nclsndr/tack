@@ -62,7 +62,6 @@ const targetProject = (canonicalPath: string, projectName = "project") =>
 
 const resolution = (addresses: ReadonlyArray<SkillAddress>): DependencyResolution => ({
   groups: addresses.map((member) => ({ _tag: "selected", members: [member] })),
-  optionalSkips: [],
   requestBlockers: [],
 });
 
@@ -157,7 +156,6 @@ it.layer(LiveTestLayer)("reconciliation planning", (planningIt) => {
         expect(plan.units.map((unit) => unit.actions[0])).toEqual(
           skillDirectories.map((directoryPath) => ({ _tag: "directory-create", directoryPath })),
         );
-        expect(plan.units.some((unit) => "capability" in unit)).toBe(false);
         expect(
           plan.units.flatMap((unit) =>
             unit.actions.flatMap((action) =>
@@ -785,7 +783,6 @@ it.layer(LiveTestLayer)("reconciliation planning", (planningIt) => {
               namespace: userNamespace,
               resolution: {
                 groups: [{ _tag: "selected", members: [command.address] }],
-                optionalSkips: [],
                 requestBlockers: [],
               },
               targets: [targetUser(home)],
@@ -1049,7 +1046,6 @@ it.layer(LiveTestLayer)("reconciliation planning", (planningIt) => {
                     { _tag: "blocked", blockers: [blocker], members: [requester.address] },
                     { _tag: "selected", members: [healthy.address] },
                   ],
-                  optionalSkips: [],
                   requestBlockers: [],
                 },
               },
@@ -1076,52 +1072,6 @@ it.layer(LiveTestLayer)("reconciliation planning", (planningIt) => {
           retire: 0,
         });
         expect(Schema.decodeUnknownSync(ReconciliationPlanSchema)(plan)).toEqual(plan);
-      }),
-    ),
-  );
-
-  planningIt.effect("blocks only the units whose adapter lacks a required capability", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const fileSystem = yield* FileSystem.FileSystem;
-        const path = yield* Path.Path;
-        const temporaryRoot = yield* fileSystem.makeTempDirectoryScoped({
-          prefix: "tack-plan-test-",
-        });
-        const root = yield* fileSystem.realPath(temporaryRoot);
-        const source = path.join(root, "source", "alpha");
-        yield* fileSystem.makeDirectory(source, { recursive: true });
-        const entry = catalogEntry("alpha", source);
-        const common = {
-          adapters: [agentAdapterDescriptor("claude"), agentAdapterDescriptor("cursor")],
-          catalogEntries: [entry],
-          managedLinks: [],
-          namespaces: reconciliationNamespaces(
-            [namespaceResolution(userNamespace, [entry.address])],
-            [targetUser(path.join(root, "home"))],
-          ),
-        } as const;
-
-        const unrequired = yield* planReconciliation(common);
-        const required = yield* planReconciliation({
-          ...common,
-          requiredCapability: "command-links",
-        });
-
-        expect(unrequired.units.map((unit) => "capability" in unit)).toEqual([false, false]);
-        expect(required.units).toMatchObject([
-          {
-            actions: [],
-            adapter: "claude",
-            capability: { _tag: "blocked", capability: "command-links" },
-            summary: { create: 0 },
-          },
-          {
-            adapter: "cursor",
-            capability: { _tag: "supported", capability: "command-links" },
-            summary: { create: 1 },
-          },
-        ]);
       }),
     ),
   );
@@ -1301,7 +1251,6 @@ it.layer(LiveTestLayer)("reconciliation planning", (planningIt) => {
                       ),
                       { _tag: "blocked", blockers: [blocker], members: [held.address] } as const,
                     ],
-                    optionalSkips: [],
                     requestBlockers: [],
                   },
                 },

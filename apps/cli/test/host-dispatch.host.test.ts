@@ -207,14 +207,7 @@ it.layer(LiveTestLayer)("CLI host dispatch", (hostIt) => {
       const adapterList = yield* invocation(["adapter", "list"]);
       const choiceSet = yield* invocation(["pick", "include", "valid", "--project", "workspace"]);
       const choiceList = yield* invocation(["pick", "--project", "workspace"]);
-      const planning = [
-        "--project",
-        "workspace",
-        "--adapter",
-        "cursor",
-        "--require-capability",
-        "skill-links",
-      ];
+      const planning = ["--project", "workspace", "--adapter", "cursor"];
       const dryReconcile = yield* invocation(["sync", ...planning]);
       const samePlan = yield* invocation(["sync", ...planning]);
       const rejectedPlanApply = yield* invocation([
@@ -355,110 +348,6 @@ it.layer(LiveTestLayer)("CLI host dispatch", (hostIt) => {
         },
       });
       return undefined;
-    }),
-  );
-
-  hostIt.effect("blocks only adapters that cannot deliver the required capability", () =>
-    Effect.gen(function* () {
-      const fileSystem = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const root = yield* fileSystem.makeTempDirectoryScoped({ prefix: "tack-cli-host-test-" });
-      const stateDirectory = path.join(root, "state");
-      const anchor = path.join(root, "anchor");
-      const projectRoot = path.join(root, "project");
-      const source = path.join(root, "source");
-      yield* Effect.forEach([anchor, projectRoot, path.join(source, "commands")], (directory) =>
-        fileSystem.makeDirectory(directory, { recursive: true }),
-      );
-      yield* fileSystem.writeFileString(
-        path.join(source, "tack.yaml"),
-        "version: 1\nname: source\ncommands:\n  - path: commands\n",
-      );
-      yield* fileSystem.writeFileString(path.join(source, "commands", "review.md"), "# Review\n");
-      const git = fakeGit(yield* fileSystem.realPath(anchor), [
-        { path: yield* fileSystem.realPath(projectRoot) },
-      ]);
-      const invoke = (arguments_: ReadonlyArray<string>) =>
-        runJson(["--state-dir", stateDirectory, ...arguments_], git);
-      for (const setup of [
-        ["state", "init"],
-        ["source", "add", source, "--apply"],
-      ])
-        expect(envelopeFrom(yield* invoke(setup))).toMatchObject({ status: "success" });
-      // No agent is enabled yet, so the sync of the project links nothing.
-      expect(
-        envelopeFrom(
-          yield* invoke([
-            "project",
-            "add",
-            "workspace",
-            "--repository-cwd",
-            projectRoot,
-            "--apply",
-          ]),
-        ),
-      ).toMatchObject({ status: "partial", diagnostics: [{ code: "no-adapters-enabled" }] });
-      yield* enableAdapters(stateOptionsAt(stateDirectory, root), ["claude", "cursor"]);
-      const requireCommandLinks = (adapter: string) =>
-        invoke([
-          "sync",
-          "--project",
-          "workspace",
-          "--adapter",
-          adapter,
-          "--require-capability",
-          "command-links",
-        ]);
-
-      expect(envelopeFrom(yield* requireCommandLinks("claude"))).toMatchObject({
-        classification: "partial",
-        command: "sync",
-        plan: {
-          resources: {
-            namespaceResolutions: [
-              {
-                resolution: {
-                  groups: [
-                    {
-                      _tag: "selected",
-                      members: [{ kind: "command", name: "review" }],
-                    },
-                  ],
-                },
-              },
-            ],
-            units: [
-              {
-                actions: [],
-                adapter: "claude",
-                capability: { _tag: "blocked", capability: "command-links" },
-                delivery: { command: "unsupported", skill: "delivered" },
-              },
-            ],
-          },
-        },
-      });
-      expect(envelopeFrom(yield* requireCommandLinks("cursor"))).toMatchObject({
-        classification: "success",
-        plan: {
-          resources: {
-            units: [
-              {
-                actions: expect.arrayContaining([
-                  expect.objectContaining({
-                    _tag: "link-create",
-                    evidence: expect.objectContaining({
-                      address: expect.objectContaining({ kind: "command", name: "review" }),
-                    }),
-                  }),
-                ]),
-                adapter: "cursor",
-                capability: { _tag: "supported", capability: "command-links" },
-              },
-            ],
-          },
-        },
-      });
     }),
   );
 

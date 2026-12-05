@@ -85,14 +85,12 @@ const explanation = (
   );
 
 /**
- * Whether an edge is broken whatever else is registered. A required edge that cannot resolve
- * blocks its requester at sync, so it is an error; an optional one is skipped, so it is a warning.
- * An edge to a source the check cannot read is a warning: the check cannot say it is broken.
+ * Whether an edge is broken whatever else is registered. An edge that cannot resolve blocks its
+ * requester at sync, so it is an error. An edge to a source the check cannot read is a warning:
+ * the check cannot say it is broken.
  */
-const severityOf = ({ dependency, failure }: UnresolvedDependencyEdge): CheckFinding["severity"] =>
-  dependency.optional === true ||
-  failure.reason === "source-unregistered" ||
-  failure.reason === "source-unhealthy"
+const severityOf = ({ failure }: UnresolvedDependencyEdge): CheckFinding["severity"] =>
+  failure.reason === "source-unregistered" || failure.reason === "source-unhealthy"
     ? "warning"
     : "error";
 
@@ -115,7 +113,7 @@ export const dependencyEdgeFindings = Effect.fnUntraced(function* (
         Effect.orElseSucceed(() => ""),
       );
       const { why, remedy } = explanation(edge, own);
-      const target = `${dependency.kind} ${dependency.source === undefined ? "" : `${dependency.source}:`}${dependency.name}${dependency.optional === true ? " (optional)" : ""}`;
+      const target = `${dependency.kind} ${dependency.source === undefined ? "" : `${dependency.source}:`}${dependency.name}`;
       return {
         code: findingCodes[edge.failure.reason],
         severity: severityOf(edge),

@@ -797,15 +797,13 @@ it("keeps every narrowing flag of a sync preview on the apply command it suggest
       renderHuman(
         syncEnvelope({
           adapters: ["claude", "codex"],
-          includeOptional: true,
           noDocs: true,
-          requiredCapability: "skill-links",
           source: "brain",
         }),
         plainStyle(200),
       ),
     ),
   ).toEqual([
-    "tack sync --project demo --adapter claude --adapter codex --require-capability skill-links --include-optional --no-docs --source brain --apply",
+    "tack sync --project demo --adapter claude --adapter codex --no-docs --source brain --apply",
   ]);
 });

@@ -90,7 +90,6 @@ const program = Effect.gen(function* () {
                 _tag: "selected" as const,
                 members: [entry.address],
               })),
-              optionalSkips: [],
               requestBlockers: [],
             },
           },

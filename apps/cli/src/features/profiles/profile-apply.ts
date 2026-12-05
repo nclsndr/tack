@@ -168,7 +168,6 @@ export const planProfileApply = Effect.fnUntraced(function* (
     {
       apply: false,
       cwd: request.cwd,
-      includeOptional: false,
       selector: request.namespace,
     },
     staged,

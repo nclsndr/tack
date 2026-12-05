@@ -19,8 +19,8 @@ what is on disk against that plan. This page is the full set of rules;
 
 `tack sync` previews the selected resource links and the attached docs mounts together. `--no-docs`
 leaves the mounts out; `--no-adapters` plans only the docs mounts of a project. The plan's `options`
-echoes `--adapter`, `--require-capability`, `--include-optional`, `--no-docs` and `--source` when
-given, and the `Next` command repeats them, with `--no-adapters`, so applying it writes exactly what
+echoes `--adapter`, `--no-docs` and `--source` when given, and the `Next` command repeats them,
+with `--no-adapters`, so applying it writes exactly what
 the preview showed. Add `--apply` to plan again and write; the response carries the plan it applied together
 with the outcome of each action.
 
@@ -40,8 +40,7 @@ tack sync --project tack --apply
 tack sync --user --apply
 tack sync --adapter claude --adapter codex --adapter cursor --apply
 
-# Include optional dependencies, or plan without adapters or docs.
-tack sync --include-optional
+# Plan without adapters or docs.
 tack sync --project tack --no-adapters
 tack sync --project tack --no-docs
 
@@ -59,10 +58,10 @@ does.
 adapter that is not enabled and names `tack adapter enable`, which previews enabling it and linking it
 on every target.
 
-`--require-capability command-links` blocks every unit whose adapter cannot link commands; such a
-unit plans no work and reports `capability: { _tag: "blocked" }`. Each plan unit also states which
-kinds its adapter delivers, such as `delivery: { skill: "delivered", command: "unsupported" }`; a
-selected resource of an unsupported kind is not linked for that adapter.
+What an adapter delivers follows from its directories: every adapter links skills, and only one
+with command directories links commands. Each plan unit states which kinds its adapter delivers,
+such as `delivery: { skill: "delivered", command: "unsupported" }`; a selected resource of an
+unsupported kind is not linked for that adapter.
 
 ## One source
 
@@ -207,12 +206,10 @@ tack status --user
 ```
 
 Status classifies each destination by the decision sync would make for the same scope, so after a
-successful `tack sync --apply` every destination reports `matching`. Pass `--include-optional` to
-inspect what `tack sync --include-optional` delivers; without it, optional links report drift
-because a plain sync would remove them. Status covers the same targets and links sync acts on: a
-missing or unhealthy project root is reported on its project (`root-missing`, `root-unhealthy`) and
-lists no destinations, and the built-in skill links of a user target with a fixed profile, which
-sync leaves as they are, are not listed. Status also lists each [sources skill](#the-sources-skill) under
+successful `tack sync --apply` every destination reports `matching`. Status covers the same targets
+and links sync acts on: a missing or unhealthy project root is reported on its project
+(`root-missing`, `root-unhealthy`) and lists no destinations, and the built-in skill links of a user
+target with a fixed profile, which sync leaves as they are, are not listed. Status also lists each [sources skill](#the-sources-skill) under
 `sourcesSkills`, and one that is `stale` or `missing` makes it partial with `sources-skill-stale`:
 run `tack sync` to rewrite it. The help of `tack status` says what each link state means
 and what to run.
