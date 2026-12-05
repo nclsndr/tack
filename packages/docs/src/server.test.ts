@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { mkdtemp, mkdir, writeFile, readFile, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { request } from "node:http";
 import { createServer } from "node:net";
 import { Effect, Fiber } from "effect";
 import { startReader as startScopedReader } from "./server.ts";
@@ -48,6 +49,29 @@ function readerInput(root: string): ReaderProjectInput {
   };
 }
 /** Reads the small status the browser checks for saved changes. */
+/** Asks the reader's hot-update socket for an upgrade from a page of this origin. */
+function socketUpgrade(url: string, origin: string): Promise<number | "closed"> {
+  const { hostname, port } = new URL(url);
+  return new Promise((resolve) => {
+    const sent = request({
+      host: hostname,
+      port,
+      path: "/rsbuild-hmr?token=none",
+      headers: { Connection: "Upgrade", Upgrade: "websocket", Origin: origin },
+    });
+    sent.on("response", (response) => {
+      response.resume();
+      resolve(response.statusCode ?? 0);
+    });
+    sent.on("upgrade", (response, socket) => {
+      socket.destroy();
+      resolve(response.statusCode ?? 0);
+    });
+    sent.on("error", () => resolve("closed"));
+    sent.end();
+  });
+}
+
 async function status(url: string): Promise<{ revision: string; error: string }> {
   const response = await fetch(url + "/__tack/status");
   if (response.ok === false) throw new Error(`Reader status ${response.status}`);
@@ -784,6 +808,10 @@ describe("foreground reader server", () => {
       expect(initial.documents[0].title).toBe("Local reader");
       const html = await fetch(server.url);
       expect(await html.text()).toContain('<div id="root">');
+      // The hot-update socket refuses another site's page, as the routes do; the reader's own
+      // origin reaches Rsbuild, which closes this socket for its missing token.
+      expect(await socketUpgrade(server.url, "https://example.com")).toBe(403);
+      expect(await socketUpgrade(server.url, new URL(server.url).origin)).toBe("closed");
       const block = initial.documents[0].blocks[1];
       const copied = await fetch(server.url + "/__tack/copy", {
         method: "POST",
