@@ -88,10 +88,12 @@ The documentation lives on [tackup.dev](https://tackup.dev/docs/):
   [linking docs](https://tackup.dev/docs/guides/link-docs),
   [running a script](https://tackup.dev/docs/guides/run-a-script) and
   [turning a profile on or sharing a fixed set](https://tackup.dev/docs/guides/profiles).
-- The reference: [setup, state and upgrades](https://tackup.dev/docs/reference/setup),
+- The reference: [every command and its mode](https://tackup.dev/docs/reference/commands),
+  [setup, state and upgrades](https://tackup.dev/docs/reference/setup),
+  [sources and projects](https://tackup.dev/docs/reference/sources),
   [the source format](https://tackup.dev/docs/reference/tack-yaml),
-  [projects and selection](https://tackup.dev/docs/reference/selection),
-  [sync and status](https://tackup.dev/docs/reference/sync),
+  [catalog and selection](https://tackup.dev/docs/reference/selection),
+  [sync, status and doctor](https://tackup.dev/docs/reference/sync),
   [docs and the reader](https://tackup.dev/docs/reference/docs),
   [scripts](https://tackup.dev/docs/reference/scripts),
   [profiles and bundles](https://tackup.dev/docs/reference/profiles),

@@ -22,6 +22,12 @@ tack import remove my-skills:pdf --apply
 tack sync --all
 ```
 
+| Command                        | Mode     | What it does                                                        |
+| ------------------------------ | -------- | ------------------------------------------------------------------- |
+| `tack import`                  | `(read)` | Lists the imported skills of every registered source, offline.      |
+| `tack import add LOCATION`     | `(plan)` | Previews a location and copies chosen skills into a source you own. |
+| `tack import remove REFERENCE` | `(plan)` | Deletes an imported skill's folder and its record, offline.         |
+
 ## Locations
 
 A location names its provider: `github:org/repo`, `github:org/repo/folder` and `github:org/repo#REF`
@@ -60,7 +66,7 @@ The preview lists each verdict with its reason.
 ## Destination
 
 `--apply` needs `--into SOURCE`: its label, its registration ID or its folder, as [Name a
-source](./tack-yaml#name-a-source) says, and not the built-in source. `SOURCE` uses the source's
+source](./commands#name-a-source) says, and not the built-in source. `SOURCE` uses the source's
 only declared skills folder; several, or none, are refused with the `--into SOURCE:FOLDER` choices
 or the `skills` entry to add. `SOURCE:FOLDER` names a declared folder, or a group folder inside one
 that the import creates. On a source whose skills entry is `.`, `--into SOURCE` writes into its top.

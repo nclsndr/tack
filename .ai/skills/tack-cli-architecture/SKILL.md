@@ -5,7 +5,7 @@ description: Where code goes in the CLI app, `apps/cli` - its layers, the path o
 
 # Tack CLI architecture
 
-The public contract (modes, the envelope, payload kinds, the stable set, exit codes, selectors and diagnostic codes) is defined in `apps/website/docs/docs/reference/automation.mdx`, `selection.mdx` and `sync.mdx`; this skill places the code that keeps it.
+The public contract (modes, the envelope, payload kinds, the stable set, exit codes, selectors and diagnostic codes) is defined in `apps/website/docs/docs/reference/automation.mdx`, `commands.mdx` and `sync.mdx`; this skill places the code that keeps it.
 
 `apps/cli/src` is six layers, lowest first. A module imports only its own layer and the layers its row allows; `apps/cli/test/architecture-boundaries.repo.test.ts` enforces every rule here.
 

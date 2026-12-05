@@ -176,11 +176,10 @@ tack source add ~/agent-setup --config - <<'EOF'
 EOF
 ```
 
-The JSON takes every key a `tack.yaml` takes: scripts, `include` and `exclude` patterns,
-`depends-on`, `maintainers` and the rest, except `imports`. `tack guide tack-yaml` lists them, with
-the `docs` and `scripts` keys while their extension is on.
-`--config` takes the JSON itself: YAML or a file path fails with `config-not-json`. Tack writes the
-`tack.yaml` from what it read, so the file holds plain YAML whatever the layout of your JSON.
+The JSON takes every key a `tack.yaml` takes, except `imports`: `tack guide tack-yaml` lists them,
+and [Source format](../reference/tack-yaml) describes each one. `--config` takes the JSON itself,
+not YAML or a file path, and Tack writes the `tack.yaml` as plain YAML whatever the layout of your
+JSON. [Register a source](../reference/sources#register-a-source) lists every refusal.
 
 Run `tack source add ~/agent-setup` without `--config` and Tack refuses with
 `declaration-config-required`. It reads the top of the folder and suggests a JSON declaration for
@@ -270,3 +269,4 @@ alone: attach them first, as [Link docs into a project](./link-docs) shows.
 - [Get a teammate's new skill](./team-source) when the team repository changes.
 - [Write a skill](./write-a-skill) in your own source.
 - [Link docs into a project](./link-docs) for the `handbook` folder.
+- [Sources and projects](../reference/sources) for every `tack source` and `tack project` command.

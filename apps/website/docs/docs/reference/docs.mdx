@@ -12,6 +12,21 @@ at `.tack/docs`, and `tack docs serve` and `tack docs search` read them. Docs is
 [Link docs into a project](../guides/link-docs) and [Add a document](../guides/write-a-document)
 are the step-by-step versions.
 
+| Command                      | Mode     | What it does                                                            |
+| ---------------------------- | -------- | ----------------------------------------------------------------------- |
+| `tack docs`                  | `(read)` | Lists a project's attachments, its mounts and its searchable documents. |
+| `tack docs attach REFERENCE` | `(now)`  | Attaches a source's docs resource to a project; sync mounts it.         |
+| `tack docs detach REFERENCE` | `(now)`  | Detaches it and clears it as the writing default; sync unmounts it.     |
+| `tack docs configure`        | `(now)`  | Sets the project's mount folder or default writing resource.            |
+| `tack docs target`           | `(read)` | Resolves the verified folder to write documents into.                   |
+| `tack docs search QUERY`     | `(read)` | Searches the attached documents, with source citations.                 |
+| `tack docs serve`            | `(read)` | Serves the attached documents in the browser reader.                    |
+| `tack docs review wait`      | `(now)`  | Waits for the next review a person sends from the reader.               |
+| `tack docs icons`            | `(read)` | Lists the icons a document may draw, by category.                       |
+
+The commands that read a project take `--project NAME`, or else use the registered project that
+contains `--cwd` or the current directory. `tack docs icons` reads no project.
+
 ## Declare docs
 
 A declaration can be as small as:
@@ -430,5 +445,5 @@ checks the whole source that holds that page. A folder of Markdown in no source 
 Like the reader, it skips dot, underscore and `node_modules` entries and the folders of another
 source. These rules come with the docs extension: while docs is off, `tack source check` lists the pages it
 finds and runs none of them, and says so once with the info diagnostic `extension-needed`, which
-names the pages and `tack extension enable docs`. [Source format](./tack-yaml#check-a-source) covers
+names the pages and `tack extension enable docs`. [Check a source](./sources#check-a-source) covers
 the rest of `tack source check`.

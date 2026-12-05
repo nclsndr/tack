@@ -1,0 +1,197 @@
+---
+title: Commands
+description: Every tack command by command group, with its mode and the page that documents it, how a command picks its target, and how it names a source.
+---
+
+# Commands
+
+Tack's commands come in groups, one per thing they manage: `source`, `project`, `adapter`,
+`extension`, `profile`, `bundle`, `pick`, `import`, `docs`, `script` and `state`. A few commands
+stand alone, such as `tack init`, `tack sync` and `tack status`. This page lists every command with
+its mode and the reference page that covers it. Add `--help` after any command path, such as
+`tack source add`, to print its arguments, flags and examples; help works before `tack init`.
+
+## Modes
+
+Every command has one mode. `tack --help` shows it beside each command, and the help of a command
+shows it on its `Mode` line:
+
+| Mode            | What the command does                                                                   |
+| --------------- | --------------------------------------------------------------------------------------- |
+| `(read)`        | Changes nothing.                                                                        |
+| `(now)`         | Saves at once. Most of these change no link: the next `tack sync` previews the links.   |
+| `(plan)`        | Previews and writes nothing. Run the same command again with `--apply` to write.        |
+| `(run)`         | Runs a declared script. Only `tack script run`, while the scripts extension is on.      |
+| `(conditional)` | May save at once; the command's help says when. Only `tack explore`, after your review. |
+
+A preview prints what its `--apply` would write, and changes nothing.
+
+## Targets
+
+The commands that read or change links act on a target, which these flags choose:
+
+- `--project NAME` selects a registered project by the name `tack project add` gave it. It takes a
+  name, never a path.
+- `--user` selects your user folders, such as `~/.claude/skills`, which the agents also read in
+  every project.
+- `--all` selects every project and the user target.
+- Without them, the command selects the registered project that contains the current directory, or
+  the directory that `--cwd PATH` names. Outside the root of a registered project, it fails. `--cwd`
+  does not combine with the other three.
+
+`tack sync`, `tack status` and `tack state clean` take all four. `--project` covers the project's
+active worktrees and its pending removals. `tack project refresh` takes `--project`, `--all` and
+`--cwd`, has no user target, and also finds a registered project from the Git folder of a worktree
+it does not know yet. Plans and status repeat the selection they acted on as
+`selection: { selector, containingRoot?, targets }`, where `containingRoot` names the project and
+root a bare command found.
+
+Some commands write into exactly one namespace and need `--project NAME` or `--user`:
+`tack pick include`, `tack pick exclude`, `tack pick remove`, `tack profile enable`,
+`tack profile disable`, `tack profile apply` and `tack bundle apply`. `tack pick` and `tack explore`
+take either one, or neither. The `tack docs` commands that read a project take `--project` or
+`--cwd`. `tack script run` runs in one folder, chosen by `--user`, `--project`, `--root` or `--cwd`,
+as [Scripts](./scripts#target) says.
+
+In a script or CI job, name the target with `--project` or `--user`. When a bare command fails
+outside a registered root, `--all` is not the fix: it acts on every project.
+
+## Name a source
+
+Every operand that names a source takes the same three spellings, and Tack tells them apart by
+spelling alone, before it reads anything:
+
+- **A path** holds a `/`, starts with `.` or `~`, or ends in `.yaml`, `.yml`, `.md`, `.mdx` or
+  `.tar.gz`, such as `.`, `~/agent-setup`, `../helpers` or `profiles/ci.yaml`. It names the source
+  of that folder.
+- **A registration ID**, as `tack source` lists it, names that registration. A source whose folder
+  is gone has no label, so name it by its ID or by the folder it was registered at.
+- **Any other word** is a label, the `name` of a source's `tack.yaml`, such as `tools`. `label:name`
+  names what the source holds, such as its profile `tools:ci`.
+
+A label holds only `a-z`, `0-9` and `-`, so no label reads as a path. A one-word target that no
+registered source carries falls back to the folder of that name in the current folder, when it
+exists: `tack source check kit` then reads `./kit`, and its report says so with the note
+`check-target-folder`. A word that names no source and no folder fails with `source-not-found`, and
+a label that several registrations carry with `source-label-ambiguous`: use one registration ID.
+
+A path needs no state. A label or an ID reads the registrations, read-only. These commands take the
+grammar:
+
+```sh
+tack source check tools
+tack profile check tools:ci
+tack source relocate ~/old/agent-setup ~/code/agent-setup
+tack source remove tools
+tack profile save ~/agent-setup reviewer --project app
+tack import add github:org/repo --skill pdf --into agent-setup
+tack sync --all --source tools
+```
+
+Each `Next` line Tack prints names the shortest exact target, such as `tack profile check tools:ci`.
+
+A resource is named the same way, by a reference: `name`, or `source:name` when another source has
+the same name, as [Selection](./selection#references) says.
+
+## Set up and upgrade
+
+| Command                          | Mode     | What it does                                                                | Reference                                              |
+| -------------------------------- | -------- | --------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `tack init`                      | `(now)`  | Sets up this machine: state, agents and the built-in skills.                | [Set up a machine](./setup#set-up-a-machine)           |
+| `tack guide`                     | `(read)` | Prints a guide for agents, such as `onboarding`; bare, lists them.          | [Guides for agents](./setup#guides-for-agents)         |
+| `tack upgrade`                   | `(read)` | Names the command that upgrades this Tack.                                  | [Upgrade Tack](./setup#upgrade-tack)                   |
+| `tack --version`                 | `(read)` | Prints the running version.                                                 | [Versions](./setup#versions)                           |
+| `tack state init`                | `(now)`  | Creates the state directory.                                                | [Where the state lives](./setup#where-the-state-lives) |
+| `tack state clean`               | `(plan)` | Removes the managed links of one target; `--pending` retries owed removals. | [Clean up and reset](./setup#clean-up-and-reset)       |
+| `tack state reset`               | `(plan)` | Removes every managed link, then all state.                                 | [Clean up and reset](./setup#clean-up-and-reset)       |
+| `tack adapter`                   | `(read)` | Lists the enabled adapters.                                                 | [Adapters](./setup#adapters)                           |
+| `tack adapter enable ADAPTER...` | `(plan)` | Enables agents and links them on every target.                              | [Adapters](./setup#adapters)                           |
+| `tack adapter disable ADAPTER`   | `(plan)` | Removes an agent's links, then disables it.                                 | [Adapters](./setup#adapters)                           |
+| `tack extension`                 | `(read)` | Lists the extensions, which are on, and what each needs and brings.         | [Extensions](./setup#extensions)                       |
+| `tack extension enable ID...`    | `(now)`  | Switches extensions on for this machine and links their skills.             | [Extensions](./setup#extensions)                       |
+| `tack extension disable ID...`   | `(now)`  | Unlinks their skills, then switches them off; their data stays.             | [Extensions](./setup#extensions)                       |
+
+## Sources and projects
+
+| Command                            | Mode     | What it does                                                      | Reference                                          |
+| ---------------------------------- | -------- | ----------------------------------------------------------------- | -------------------------------------------------- |
+| `tack source`                      | `(read)` | Lists the registered sources, their health and declarations.      | [List sources](./sources#list-sources)             |
+| `tack source add PATH`             | `(plan)` | Registers a source, and writes its `tack.yaml` with `--config`.   | [Register a source](./sources#register-a-source)   |
+| `tack source check TARGET...`      | `(read)` | Checks a source: `tack.yaml`, resources, profiles and pages.      | [Check a source](./sources#check-a-source)         |
+| `tack source relocate SOURCE PATH` | `(now)`  | Points a registered source at a new folder.                       | [Relocate a source](./sources#relocate-a-source)   |
+| `tack source remove SOURCE`        | `(plan)` | Unregisters a source with its links and picks.                    | [Remove a source](./sources#remove-a-source)       |
+| `tack project`                     | `(read)` | Lists the registered projects, their roots and health.            | [Projects](./sources#projects)                     |
+| `tack project add NAME`            | `(plan)` | Registers the Git project in the current directory, and links it. | [Register a project](./sources#register-a-project) |
+| `tack project refresh`             | `(plan)` | Updates a project's worktree roots and their links.               | [Refresh a project](./sources#refresh-a-project)   |
+| `tack project remove NAME`         | `(plan)` | Unregisters a project with its links and picks.                   | [Remove a project](./sources#remove-a-project)     |
+
+## Select and deliver
+
+| Command                          | Mode            | What it does                                                     | Reference                                |
+| -------------------------------- | --------------- | ---------------------------------------------------------------- | ---------------------------------------- |
+| `tack catalog`                   | `(read)`        | Lists every resource the sources declare; `--kind`, `--details`. | [The catalog](./selection#the-catalog)   |
+| `tack pick`                      | `(read)`        | Lists the picks of every namespace, or of one.                   | [Picks](./selection#picks)               |
+| `tack pick include REFERENCE...` | `(now)`         | Selects resources for one project or for you.                    | [Picks](./selection#picks)               |
+| `tack pick exclude REFERENCE...` | `(now)`         | Keeps resources out of one project or out of your folders.       | [Picks](./selection#picks)               |
+| `tack pick remove REFERENCE...`  | `(now)`         | Forgets picks, so the defaults apply again.                      | [Picks](./selection#picks)               |
+| `tack explore`                   | `(conditional)` | Browses the catalog and edits picks and profiles in a terminal.  | [The explorer](./selection#the-explorer) |
+| `tack sync`                      | `(plan)`        | Creates and removes links and docs mounts.                       | [Sync](./sync#preview-and-apply)         |
+| `tack status`                    | `(read)`        | Health and links of one target; `--details` lists every link.    | [Status](./sync#status)                  |
+| `tack doctor`                    | `(read)`        | Machine-wide health; each problem names its next command.        | [Doctor](./sync#doctor)                  |
+
+## Profiles and bundles
+
+| Command                                    | Mode     | What it does                                               | Reference                                                           |
+| ------------------------------------------ | -------- | ---------------------------------------------------------- | ------------------------------------------------------------------- |
+| `tack profile`                             | `(read)` | Lists the declared profiles and where each is on.          | [List the declared profiles](./profiles#list-the-declared-profiles) |
+| `tack profile check TARGET...`             | `(read)` | Checks one profile, or every profile of a source.          | [Check a profile](./profiles#check-a-profile)                       |
+| `tack profile enable SOURCE:PROFILE`       | `(now)`  | Turns a profile on for one project or for you; picks stay. | [Enable and disable](./profiles#enable-and-disable-a-profile)       |
+| `tack profile disable SOURCE:PROFILE`      | `(now)`  | Turns it off again.                                        | [Enable and disable](./profiles#enable-and-disable-a-profile)       |
+| `tack profile save SOURCE NAME`            | `(plan)` | Copies what a project and you use into a profile file.     | [Save](./profiles#save)                                             |
+| `tack profile apply SOURCE:PROFILE`        | `(plan)` | Fixes a target's set to exactly the profile's members.     | [Apply a profile](./profiles#apply-a-profile)                       |
+| `tack bundle export SOURCE:PROFILE OUTPUT` | `(plan)` | Packs a profile's files into one `.tar.gz` bundle.         | [Bundles](./profiles#bundles)                                       |
+| `tack bundle inspect FILE`                 | `(read)` | Reads a bundle's inventory, offline.                       | [Bundles](./profiles#bundles)                                       |
+| `tack bundle check FILE`                   | `(read)` | Checks every file of a bundle, offline.                    | [Bundles](./profiles#bundles)                                       |
+| `tack bundle apply FILE`                   | `(plan)` | Applies a bundle's profile at one complete target.         | [Bundles](./profiles#bundles)                                       |
+
+## Imports
+
+| Command                        | Mode     | What it does                                            | Reference                       |
+| ------------------------------ | -------- | ------------------------------------------------------- | ------------------------------- |
+| `tack import`                  | `(read)` | Lists the imported skills and whether you changed them. | [Skill imports](./import)       |
+| `tack import add LOCATION`     | `(plan)` | Copies skills from GitHub into a source you own.        | [Locations](./import#locations) |
+| `tack import remove REFERENCE` | `(plan)` | Deletes an imported skill and its record.               | [Remove](./import#remove)       |
+
+## Docs
+
+These commands belong to the docs extension: run `tack extension enable docs` first.
+
+| Command                      | Mode     | What it does                                              | Reference                                         |
+| ---------------------------- | -------- | --------------------------------------------------------- | ------------------------------------------------- |
+| `tack docs`                  | `(read)` | Lists a project's attached docs and their mounts.         | [Attach and mount](./docs#attach-and-mount)       |
+| `tack docs attach REFERENCE` | `(now)`  | Attaches a source's docs to a project; sync mounts them.  | [Attach and mount](./docs#attach-and-mount)       |
+| `tack docs detach REFERENCE` | `(now)`  | Detaches them; sync removes the mounts.                   | [Detach](./docs#detach)                           |
+| `tack docs configure`        | `(now)`  | Sets the mount folder and the default writing resource.   | [Attach and mount](./docs#attach-and-mount)       |
+| `tack docs target`           | `(read)` | Prints the verified folder to write new documents into.   | [Write into docs](./docs#write-into-docs)         |
+| `tack docs search QUERY`     | `(read)` | Searches the attached docs, with citations.               | [Search](./docs#search)                           |
+| `tack docs serve`            | `(read)` | Serves the attached docs in the browser reader.           | [Read in the browser](./docs#read-in-the-browser) |
+| `tack docs review wait`      | `(now)`  | Waits for the next review a person sends from the reader. | [Receive a review](./docs#receive-a-review)       |
+| `tack docs icons`            | `(read)` | Lists the icons a document may draw.                      | [Icons](./docs#icons)                             |
+
+## Scripts
+
+These commands belong to the scripts extension: run `tack extension enable scripts` first.
+
+| Command                           | Mode     | What it does                                             | Reference                                                            |
+| --------------------------------- | -------- | -------------------------------------------------------- | -------------------------------------------------------------------- |
+| `tack script run REFERENCE`       | `(run)`  | Runs a declared script against one target.               | [Target](./scripts#target)                                           |
+| `tack script show REFERENCE`      | `(read)` | Shows a script's description, arguments and secrets.     | [Editor types and inspection](./scripts#editor-types-and-inspection) |
+| `tack script types`               | `(plan)` | Writes the editor types of the script API into a source. | [Editor types and inspection](./scripts#editor-types-and-inspection) |
+| `tack script history`             | `(read)` | Lists past runs.                                         | [History](./scripts#history)                                         |
+| `tack script history show RUN_ID` | `(read)` | Shows one run in full.                                   | [History](./scripts#history)                                         |
+| `tack script history clear`       | `(plan)` | Deletes past runs.                                       | [History](./scripts#history)                                         |
+
+## Next
+
+- [Automation](./automation): the JSON envelope, stable payloads and exit codes.
+- [Setup, state and upgrades](./setup): what `tack init` does on a new machine.

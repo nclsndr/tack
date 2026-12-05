@@ -12,6 +12,23 @@ a profile's files into one archive for a machine without the sources.
 [Turn a profile on and off](../guides/profiles#turn-a-profile-on-and-off) and
 [Share a fixed set with a profile](../guides/profiles) are the step-by-step versions, and the built-in `author-tack-profiles` skill holds worked examples.
 
+| Command                                    | Mode     | What it does                                                            |
+| ------------------------------------------ | -------- | ----------------------------------------------------------------------- |
+| `tack profile`                             | `(read)` | Lists the declared profiles and where each is on or applied.            |
+| `tack profile check TARGET...`             | `(read)` | Checks one profile, or every profile of a source.                       |
+| `tack profile enable SOURCE:PROFILE`       | `(now)`  | Turns a profile on as a layer of one project or of the user.            |
+| `tack profile disable SOURCE:PROFILE`      | `(now)`  | Turns it off again.                                                     |
+| `tack profile save SOURCE NAME`            | `(plan)` | Copies daily membership into a profile file.                            |
+| `tack profile apply SOURCE:PROFILE`        | `(plan)` | Fixes one complete target to exactly the profile's members.             |
+| `tack bundle export SOURCE:PROFILE OUTPUT` | `(plan)` | Writes a profile's files to a `.tar.gz` content bundle.                 |
+| `tack bundle inspect FILE`                 | `(read)` | Reads a bundle's manifest, files, inventory and setup, offline.         |
+| `tack bundle check FILE`                   | `(read)` | Checks a bundle and every file of its payload, offline.                 |
+| `tack bundle apply FILE`                   | `(plan)` | Applies a bundle's profile at one complete target, without its sources. |
+
+`SOURCE:PROFILE` is the reference `tack profile` lists: the source's label and the profile's name,
+such as `tools:ci`. A source is named by its label, its registration ID or its folder, as
+[Name a source](./commands#name-a-source) says.
+
 ## The profile file
 
 A `tack.yaml` declares each profile with a `{ name, path }` entry in `profiles`. Each
@@ -20,21 +37,32 @@ one entry in `members`. A bare member resolves only in the owning source; a memb
 is written `{ name, source, kind? }`. Required dependencies of members are added; defaults, picks and
 optional dependencies are not.
 
-`tack profile check SOURCE:PROFILE` checks one declared profile, and `tack profile check SOURCE`
-every profile of a source, named by its label, its registration ID or its folder, as
-[Name a source](./tack-yaml#name-a-source) says. A label reads the registrations, read-only, so the
-profile's companion sources resolve as they do for apply. A profile's YAML file can also be passed by
-path: that check reads no state, so add the folder of each companion source as another target, as
-in `tack profile check profiles/ci.yaml ../helpers`. The report gives structure, linkage, and the
-direct and required members apart; `tack source check` checks the profiles with the rest of their
-source. In `tack explore`, press `d` and choose a profile under
-Profiles, or a new one. Saving writes only the profile and its declaration; pending edits must be
-saved, discarded or cancelled before you change destinations.
+In `tack explore`, press `d` and choose a profile under Profiles, or a new one. Saving writes only
+the profile and its declaration; pending edits must be saved, discarded or cancelled before you
+change destinations.
 
 Built-in skills are always delivered and locked. Saved selections leave them out and say so in the
 preview. A hand-written profile may still name them: `tack profile check` warns with
 `profile-builtin-omitted`, and apply skips those members with a note. A resource with the
 same name in another source stays an ordinary member.
+
+## Check a profile
+
+```sh
+tack profile check tools:ci
+tack profile check tools
+tack profile check profiles/ci.yaml ../helpers
+```
+
+`tack profile check SOURCE:PROFILE` checks one declared profile, and `tack profile check SOURCE`
+every profile of a source. With no target it checks the profiles of the source in the current
+folder. A label reads the registrations, read-only, so the profile's companion sources resolve as
+they do for apply. A profile's YAML file can also be passed by path; the source above it must
+declare it. That check reads no state, so add the folder of each companion source as another
+target, as in `tack profile check profiles/ci.yaml ../helpers`. The report gives structure,
+linkage, and the direct and required members apart, by file and line; errors exit `1`. No check
+fetches a source or runs authored code. `tack source check` checks the profiles with the rest of
+their source, as [Check a source](./sources#check-a-source) says.
 
 ## List the declared profiles
 

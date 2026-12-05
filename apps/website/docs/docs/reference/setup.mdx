@@ -1,13 +1,28 @@
 ---
 title: Setup, state and upgrades
-description: What tack init does step by step, where Tack keeps its state, the guides it prints for agents, the built-in skills it always links, and how to upgrade it.
+description: What tack init does step by step, how adapters and extensions are turned on and off, where Tack keeps its state and how to clean it up or reset it, the guides it prints for agents, the built-in skills it always links, and how to upgrade it.
 ---
 
 # Setup, state and upgrades
 
-This page covers the machine itself: setting Tack up, where it keeps its state, the skills it ships
-and how to upgrade it. [Get started](../getting-started) walks through the same steps for a first
-run.
+This page covers the machine itself: setting Tack up, the agents and extensions it turns on, where
+it keeps its state, the skills it ships and how to upgrade it. [Get started](../getting-started)
+walks through the same steps for a first run.
+
+| Command                          | Mode     | What it does                                                        |
+| -------------------------------- | -------- | ------------------------------------------------------------------- |
+| `tack init`                      | `(now)`  | Sets up the state, the agents and the built-in skills.              |
+| `tack adapter`                   | `(read)` | Lists the enabled adapters.                                         |
+| `tack adapter enable ADAPTER...` | `(plan)` | Enables agents in addition to the enabled ones, and links them.     |
+| `tack adapter disable ADAPTER`   | `(plan)` | Removes an agent's links, then disables it.                         |
+| `tack state init`                | `(now)`  | Creates the state, and nothing else.                                |
+| `tack state clean`               | `(plan)` | Removes the managed links of one target, or retries owed removals.  |
+| `tack state reset`               | `(plan)` | Removes every managed link, then all state.                         |
+| `tack guide`                     | `(read)` | Prints a guide for agents; bare, lists them.                        |
+| `tack extension`                 | `(read)` | Lists the extensions, which are on, and what each needs and brings. |
+| `tack extension enable ID...`    | `(now)`  | Switches extensions on for this machine and links their skills.     |
+| `tack extension disable ID...`   | `(now)`  | Unlinks their skills, then switches them off; their data stays.     |
+| `tack upgrade`                   | `(read)` | Names the command that upgrades this Tack.                          |
 
 ## Set up a machine
 
@@ -49,6 +64,35 @@ a first run, `tack guide onboarding` comes first.
 
 [Agent support](../agent-support) lists the folders each adapter links into.
 
+## Adapters
+
+An adapter links into one coding agent's folders: `claude`, `cline`, `codex`, `copilot`, `cursor`,
+`gemini`, `opencode` and `pi`. Turn adapters on and off independently. Each half does its whole job,
+so both preview: `tack adapter enable` plans the setting and the links of the named adapters on
+every target, and `tack adapter disable` plans the removal of the adapter's links.
+`tack adapter enable` never removes an adapter:
+
+```sh
+tack adapter enable claude codex cursor           # preview the setting and the links
+tack adapter enable claude codex cursor --apply
+tack adapter
+tack adapter disable cursor                       # preview cleanup and disablement
+tack adapter disable cursor --apply
+```
+
+`tack adapter` lists the enabled adapters, not every known one. An adapter is machine-wide, so both
+previews cover every project and the user target. The enable preview counts the links per adapter
+and target, as `tack sync --all` does; a hand-made entry in the way stays a `foreign-destination`
+conflict, the rest links, and the setting is recorded. Like every cleanup view (`tack state clean`, `tack state
+reset`, `tack source remove`, `tack project remove`, `tack project refresh`), the disable preview
+counts the actions per adapter and target, such as `cursor → user · 5 to remove` and
+`cursor → app (3 roots) · 36 to remove`, then lists the first 10 actions; `--details` lists them
+all. After a settled `--apply`, its `Next` is `tack status --all`.
+
+`tack sync --adapter claude --user --apply` limits one sync to an enabled adapter; sync refuses an
+adapter that is not enabled and names `tack adapter enable`.
+[Add or turn off an agent](../guides/agents) is the step-by-step version.
+
 ## Where the state lives
 
 Tack stores its state in `~/.tack` by default. Set `TACK_STATE_DIR`, or put `--state-dir PATH`
@@ -77,6 +121,24 @@ source. `tack source relocate` changes the registration at once, while existing 
 recorded source until the next sync replaces them. If a release rejects valid state because it cannot read its format or
 does not support a recorded adapter, use a compatible release. Do not reset valid state or remove
 ownership evidence to make an older release accept it.
+
+## Clean up and reset
+
+`tack state clean` removes the links Tack manages from a selected target, chosen as
+[Targets](./commands#targets) says. `tack state clean --pending` retries pending removals, agent
+links and docs mounts alike. Both need `--apply` to change files.
+
+```sh
+tack state clean --project tack
+tack state clean --project tack --apply
+tack state clean --pending --user --apply
+```
+
+`tack state reset` plans the removal of every managed link and state record. With `--apply` it runs
+that cleanup and deletes the state only after the cleanup settles, with the files the extensions
+keep in the state directory's `extensions` folder, such as the script run history, whether they are
+on or off.
+[Remove a source, a project or Tack](../guides/remove) walks through each removal.
 
 ## Versions
 
@@ -255,5 +317,6 @@ package install, `tack upgrade` names both commands under `Next`.
 
 ## Next
 
-- [Projects and selection](./selection): register projects and choose what each one gets.
+- [Sources and projects](./sources): register what Tack links and where.
+- [Commands](./commands): every command, with its mode.
 - [Check health](../guides/check-health): what `tack doctor` reports.
