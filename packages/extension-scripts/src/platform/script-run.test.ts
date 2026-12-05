@@ -62,15 +62,34 @@ describe("a script program's outcome", () => {
   });
 
   it.each([
-    ["the script error's message", new ScriptError("refused"), "refused"],
-    ["a generic message", new Error("internal detail"), "Program execution defect."],
-  ] as const)("reports a defect with %s", async (_name, defect, message) => {
-    const { outcome } = await run(Effect.die(defect));
+    [
+      "the script error's message",
+      Effect.die(new ScriptError("refused")),
+      "refused",
+      [{ kind: "Die", message: "refused" }],
+    ],
+    [
+      "a generic message for any other error",
+      Effect.die(new Error("internal detail")),
+      "Program execution defect.",
+      [{ kind: "Die", message: "internal detail" }],
+    ],
+    [
+      "a generic message for a thrown text",
+      Effect.die("plain text"),
+      "Program execution defect.",
+      [{ kind: "Die", message: "plain text" }],
+    ],
+    [
+      "a generic message for a failure without a reason",
+      Effect.failCause(Cause.empty),
+      "Program execution defect.",
+      [],
+    ],
+  ] as const)("reports a defect with %s", async (_name, program, message, diagnostics) => {
+    const { outcome } = await run(program);
 
-    expect(outcome).toMatchObject({
-      code: "executed_defect",
-      primary: { message, diagnostics: [{ kind: "Die", message: defect.message }] },
-    });
+    expect(outcome).toMatchObject({ code: "executed_defect", primary: { message, diagnostics } });
   });
 
   it.each([

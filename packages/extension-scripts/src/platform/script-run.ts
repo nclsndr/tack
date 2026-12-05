@@ -73,9 +73,11 @@ const classify = (exit: Exit.Exit<Schema.Json, ExpectedFailure>): Primary => {
     );
   if (cause.reasons.some((reason) => Cause.isInterruptReason(reason)))
     return failure("execution", "interrupted", "Program execution interrupted.", cause);
-  const failures = cause.reasons.flatMap((reason) =>
-    Cause.isFailReason(reason) ? [reason.error] : [],
-  );
+  const failures = cause.reasons.filter(Cause.isFailReason).map((reason) => reason.error);
+  const [first] = failures;
+  // A failure without any reason says nothing the author meant, so it reads as a defect.
+  if (first === undefined)
+    return failure("execution", "executed_defect", "Program execution defect.", cause);
   if (tooLarge(failures))
     return failure(
       "execution",
@@ -85,7 +87,7 @@ const classify = (exit: Exit.Exit<Schema.Json, ExpectedFailure>): Primary => {
     );
   return {
     ...failure("execution", "expected_failure", "Program reported an expected failure.", cause),
-    encoded: failures[0] ?? null,
+    encoded: first,
     encodedFailures: failures,
   };
 };
@@ -100,7 +102,8 @@ const boundedLogger = (onLog: (content: string) => void) => {
   let events = 0;
   let total = 0;
   const logger = Logger.make<unknown, void>(({ message }) => {
-    const content = (Array.isArray(message) ? message : [message])
+    const content = [message]
+      .flat()
       .map((part: unknown) => (typeof part === "string" ? part : describe(part)))
       .join(" ");
     const length = bytes(content);
