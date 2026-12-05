@@ -62,7 +62,7 @@ Do not add `paths` or `paths-ignore` to the trigger. A workflow that does not st
    `guidanceFiles` or `guidanceFolders` in `scripts/ci/scope.ts`.
 3. Keep anything you are unsure about out of the set: running more is safe, skipping a reader is
    not.
-4. A pull request that changes `ci.yml` or `ci-scope.ts` runs everything, so it does not exercise
+4. A pull request that changes `ci.yml` or `scripts/ci/scope.ts` runs everything, so it does not exercise
    the skip. To see the skip, push a throwaway base branch that has the change and lists itself in
    `pull_request.branches`, then open a guidance-only pull request against it.
 

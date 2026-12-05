@@ -1,12 +1,6 @@
 # Catalog issues and their fixes
 
-The fix for each issue `catalog` and `source` report. Run `tack catalog --details` and `tack source` after each fix, and repeat until both are clean.
-
-## Read `source` and `catalog`
-
-Read the text views of `source` and `catalog`; their JSON has no stable schema.
-
-`source` shows a `label` and `maintainers` for every registered source, and for a healthy one its `declarations`: each entry's kind, `path`, `include` and `exclude` patterns, the number of `resources` it contributes and its `problems`, each with a reason code. A declaration that finds nothing shows `0` and is valid. `catalog` lists issues with the exact fix in each message, and with `--details` each resource carries `declaredPath`, the entry that found it. Read both before changing anything. `catalog` exits 1 while any issue remains, and `source` stays healthy when a declaration has problems: read `issues` and every declaration's `problems` before you report success.
+The fix for each issue `catalog` and `source` report; each message also names its fix. Run `tack catalog --details` and `tack source` after each fix, and repeat until both are clean: `source` stays healthy when a declaration has problems, so read every declaration's problems too.
 
 ## Faults in the file
 
@@ -35,4 +29,4 @@ A fault in the file makes the whole source unhealthy: `declaration-missing`, `de
 
 ## Bundle-provided sources
 
-Bundle-provided sources are verified retained projections, identified separately from authored sources and release-owned built-ins. They contribute no ordinary defaults to unrelated contexts; enabling a bundle profile brings its members into a daily selection. A required dependency it brings collides with a default-selected original of the same name: exclude the original. Their bytes/mappings are immutable, and `source-bundle-changed` requires restoring retained integrity or another dedicated context. Do not relocate a projection or edit it as an authored source. Existing `import add` semantics remain separate: bundle export records current imported bytes/provenance without running import or fetching.
+A `bundle apply` registers bundle-provided sources: retained, immutable copies under a `bundle-` label. They add no defaults to other targets; enabling a bundle profile brings its members. A required dependency it brings collides with a default-selected original of the same name: exclude the original. `source-bundle-changed` means the retained bytes changed: restore them or use another dedicated target. Never relocate or edit one as an authored source. The `author-tack-profiles` skill owns bundles.

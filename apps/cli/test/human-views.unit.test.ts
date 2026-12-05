@@ -407,7 +407,7 @@ it("renders a command's help with usage, mode, its own flags and examples, not t
   const text = view("help-status");
   expect(text.split("\n")[0]).toBe("tack help · status · ✓ success");
   expect(text).toMatch(/Usage {2}tack status \[flags\]\n {2}Mode {3}\(read\) changes nothing\n/);
-  expect(text).toContain("--project <string>");
+  expect(text).toContain("--project <name>");
   // The root help lists the root flags once; a command's help does not repeat them.
   expect(text).not.toContain("Root flags");
   expect(text).not.toContain("--json");

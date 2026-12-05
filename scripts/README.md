@@ -4,7 +4,7 @@ The scripts that build, gate, release and maintain this repository. They are not
 
 | Folder     | Holds                                                                                                                                     |
 | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `build`    | The two npm packages: bundles, manifests, licenses and packing                                                                            |
+| `package`  | The two npm packages: bundles, manifests, licenses and packing                                                                            |
 | `gate`     | The package gate, which installs the packages, and the runtime gate, which runs a Tack command through what a user does                   |
 | `release`  | What the release workflows decide: whether to release, which commit to tag, the notes, and whether an Experimental build may be published |
 | `version`  | The one repository version: the bump, the lockstep check and Experimental versions                                                        |

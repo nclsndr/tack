@@ -560,7 +560,7 @@ it.layer(LiveTestLayer)("CLI host dispatch", (hostIt) => {
           arguments: ["status", "--details", "--project"],
           code: "missing-argument",
           command: "status",
-          message: "Missing value for flag --project. Expected: string",
+          message: "Missing value for flag --project. Expected: name",
         },
         {
           arguments: ["source", "add"],

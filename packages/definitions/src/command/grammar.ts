@@ -56,8 +56,8 @@ export const cwdFlag = optionalStringFlag("cwd", "Resolve the target from this d
 
 /** Project selector flag. */
 export const projectFlag = optionalFlag(
-  Flag.String("project").pipe(Flag.withSchema(ProjectNameSchema)),
-  "Select a registered project",
+  Flag.String("project").pipe(Flag.withSchema(ProjectNameSchema), Flag.withMetavar("name")),
+  "Select a registered project by name; inside it, leave this out",
 );
 
 /** User selector flag. */

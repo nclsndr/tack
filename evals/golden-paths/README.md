@@ -17,7 +17,7 @@ captured: 2026-11-20 · Claude Code · 9 tool calls for the task
 tags: [golden:adapter-toggle]
 ```
 
-`status` is `draft` until the guide section ships, `guide-backed` once it does and `eval-backed` once eval tasks verify every path. `guide` is `TOPIC#section` for `tack guide TOPIC`. The eval tasks of the family carry the tags, so `--tag golden:<id>` selects them.
+`status` is `draft` until the guide section ships, `guide-backed` once it does and `eval-backed` once eval tasks verify every path. `guide` is `TOPIC#section` for `tack guide TOPIC`, or `none` while no guide teaches it. The eval tasks of the family carry the tags, so `--tag golden:<id>` selects them.
 
 The body has these sections:
 
