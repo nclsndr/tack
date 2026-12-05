@@ -203,7 +203,7 @@ secrets the script declares, and leaves a history. Scripts is an extension:
 | Secrets, redacted    | Values come from `TACK_<NAME>` in Tack's `.env` or your environment. Logs and results show `<redacted>`. |                                                          |
 | Every run, on record | History keeps each run's input, logs and outcome until you clear it.                                     | `tack script history`                                    |
 | Typed in your editor | Writes the script API's types into the source, from the Tack you run.                                    | `tack script types ~/agent-setup --apply`                |
-| Stops on time        | `--timeout` interrupts a run and waits for its cleanup.                                                  | `tack script run report --project app --timeout 30000`   |
+| Stops on time        | `--timeout` interrupts a run and waits for its cleanup.                                                  | `tack script run report --project app --timeout 30`      |
 
 Guide: [Run a script](./guides/run-a-script).
 

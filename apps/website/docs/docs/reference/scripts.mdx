@@ -19,9 +19,9 @@ with `extension-disabled`.
 tack catalog --kind script
 tack script show report
 tack script run report --project demo -- --name Ada --times 2
-tack script run report --project demo --input-json '{"name":"Ada"}'
-tack script run nested-report --root /path/to/registered/worktree --input-file input.json
-tack script run quality-tools:report --user --input-stdin --timeout 30000 --quiet < input.json
+tack script run report --project demo --input '{"name":"Ada"}'
+tack script run nested-report --cwd /path/to/registered/worktree --input - < input.json
+tack script run quality-tools:report --user --input - --timeout 30 --quiet < input.json
 ```
 
 A script is named by the `name` its source declares in the `scripts` list of its `tack.yaml`,
@@ -59,9 +59,8 @@ A run has exactly one target:
 
 - `--user` runs in your home directory.
 - `--project NAME` needs that project to have exactly one active registered root.
-- `--root PATH` picks an exact registered root, in a project with several.
 
-These flags exclude each other. Without them, the current directory must be inside an active
+The two flags exclude each other. Without them, the current directory must be inside an active
 registered root, and the deepest such root is used, even when it is also the home directory. `--cwd
 PATH` changes the directory looked up. This differs from the project scope of a bare `tack sync` or
 `tack status`. The target is the working directory of the script and of its shell commands.
@@ -69,27 +68,25 @@ PATH` changes the directory looked up. This differs from the project scope of a 
 Run outcome codes use snake_case, unlike the kebab-case codes of other diagnostics. A target that
 cannot be resolved names the input to change, and the outcome `details` carry it:
 
-| Code                         | Cause                                                                | Details                                         |
-| ---------------------------- | -------------------------------------------------------------------- | ----------------------------------------------- |
-| `state_not_initialized`      | The state directory has no state; run `tack state init` first.       | `stateDirectory`                                |
-| `run_project_not_registered` | `--project NAME` names no registered project.                        | `projectName`                                   |
-| `run_cwd_not_registered`     | The current directory or `--cwd` is outside every active root.       | `cwd`                                           |
-| `run_cwd_unavailable`        | The current directory or `--cwd` is not an accessible directory.     | `cwd`                                           |
-| `run_root_not_registered`    | `--root PATH` is not exactly a registered active root.               | `root`, and `containingRoot` when nested in one |
-| `run_root_unavailable`       | `--root PATH` is not an accessible directory.                        | `root`                                          |
-| `run_target_not_unique`      | The project has several active roots; choose one with `--root PATH`. | `projectName`, `roots`                          |
-| `run_target_unavailable`     | The project has no active registered root.                           | `projectName`                                   |
+| Code                         | Cause                                                               | Details                |
+| ---------------------------- | ------------------------------------------------------------------- | ---------------------- |
+| `state_not_initialized`      | The state directory has no state; run `tack state init` first.      | `stateDirectory`       |
+| `run_project_not_registered` | `--project NAME` names no registered project.                       | `projectName`          |
+| `run_cwd_not_registered`     | The current directory or `--cwd` is outside every active root.      | `cwd`                  |
+| `run_cwd_unavailable`        | The current directory or `--cwd` is not an accessible directory.    | `cwd`                  |
+| `run_target_not_unique`      | The project has several active roots; choose one with `--cwd PATH`. | `projectName`, `roots` |
+| `run_target_unavailable`     | The project has no active registered root.                          | `projectName`          |
 
 ## Arguments
 
 Pass the script's arguments after `--`: `--name value`, `--name=value`, a boolean as `--flag` or
 `--no-flag`, a list argument repeated. A camel-case name also answers to its kebab spelling. Words
-before `--` that Tack does not know are refused. Or give one JSON input: `--input-json JSON`,
-`--input-file FILE` or `--input-stdin`, never together with words. With none, Tack passes `{}`.
-Every argument problem is reported at once as `invalid_args`, one per line. History keeps the words
-as `originalWords`, or the JSON as `originalInput`.
+before `--` that Tack does not know are refused. Or give one JSON input: `--input JSON`, or
+`--input -` to read it from standard input (a file is `--input - < FILE`), never together with words.
+With none, Tack passes `{}`. Every argument problem is reported at once as `invalid_args`, one per
+line. History keeps the words as `originalWords`, or the JSON as `originalInput`.
 
-`--timeout` is a positive number of milliseconds. The first signal or timeout aborts the script's
+`--timeout` is a whole number of seconds, 1 to 86400. The first signal or timeout aborts the script's
 `signal` and waits for its cleanup; a second signal, or the end of the grace period, can force the
 worker to stop. The result keeps the reason and whether cleanup completed.
 

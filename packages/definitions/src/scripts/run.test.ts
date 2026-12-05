@@ -37,9 +37,7 @@ const pins: ReadonlyArray<Pin> = [
   ["preflight", "dependency_unavailable", "invalid-configuration"],
   // Invocation, from the feature and the input transport.
   ["invocation", "run_targets_conflict", "invalid-invocation"],
-  ["invocation", "timeout_invalid", "invalid-invocation"],
   ["invocation", "input_sources_conflict", "invalid-invocation"],
-  ["invocation", "input_file_read_failed", "invalid-invocation"],
   ["invocation", "input_too_large", "invalid-invocation"],
   ["invocation", "input_json_invalid", "invalid-invocation"],
   ["invocation", "input_stdin_read_failed", "invalid-invocation"],
@@ -47,7 +45,6 @@ const pins: ReadonlyArray<Pin> = [
   ["resolution", "state_storage_failed", "persistence"],
   ["resolution", "state_busy", "domain"],
   ["resolution", "run_resolution_failed", "invalid-configuration"],
-  ["resolution", "run_root_not_registered", "invalid-configuration"],
   ["resolution", "run_target_not_unique", "invalid-configuration"],
   ["resolution", "run_target_unavailable", "invalid-configuration"],
   ["resolution", "script_address_ambiguous", "invalid-configuration"],

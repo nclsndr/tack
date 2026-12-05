@@ -58,7 +58,7 @@ it.layer(LiveTestLayer)("nested registered roots", (nestedIt) => {
             const status = expectPartial(yield* hostTack(fixture, ["status"], cwd));
             expect(status.diagnostics.map(({ code }) => code)).toEqual(["no-adapters-enabled"]);
             const run = expectSuccess(
-              yield* hostTack(fixture, ["script", "run", "run", "--input-json", "{}"], cwd),
+              yield* hostTack(fixture, ["script", "run", "run", "--input", "{}"], cwd),
             );
             const { runId } = decodeRunId(run.result);
             const history = expectSuccess(

@@ -155,9 +155,7 @@ const scriptChecks = async ({ settings, world, tack: { succeed }, check }: GateC
   });
   await check("script-run", () => {
     succeed(["extension", "enable", "scripts"]);
-    const output = JSON.stringify(
-      succeed(["script", "run", "gate", "--user", "--input-json", "{}"]),
-    );
+    const output = JSON.stringify(succeed(["script", "run", "gate", "--user", "--input", "{}"]));
     const ran = /worker-ran:(node|bun)/.exec(output)?.[1];
     if (ran === undefined) throw new Error(`The script produced no output: ${output}`);
     const expected = settings.runtime;
@@ -166,9 +164,7 @@ const scriptChecks = async ({ settings, world, tack: { succeed }, check }: GateC
     return `worker-ran:${ran}`;
   });
   await check("script-shell", () => {
-    const output = JSON.stringify(
-      succeed(["script", "run", "shell", "--user", "--input-json", "{}"]),
-    );
+    const output = JSON.stringify(succeed(["script", "run", "shell", "--user", "--input", "{}"]));
     if (output.includes("shell-ran") === false) throw new Error(`No Shell output: ${output}`);
   });
   await check("script-api", () => {
@@ -178,7 +174,7 @@ const scriptChecks = async ({ settings, world, tack: { succeed }, check }: GateC
       "run",
       "hello",
       "--user",
-      "--input-json",
+      "--input",
       JSON.stringify({ name: "Ada" }),
     ]);
     const output = JSON.stringify(envelope);
@@ -198,9 +194,7 @@ const scriptChecks = async ({ settings, world, tack: { succeed }, check }: GateC
     return `script-api-ran:${runtime}`;
   });
   await check("script-dialect", () => {
-    const output = JSON.stringify(
-      succeed(["script", "run", "dialect", "--user", "--input-json", "{}"]),
-    );
+    const output = JSON.stringify(succeed(["script", "run", "dialect", "--user", "--input", "{}"]));
     if (output.includes('"tone":"dry"') === false || output.includes('"from":"json"') === false)
       throw new Error(`The dialect script did not run: ${output}`);
   });
@@ -274,7 +268,7 @@ const effectChecks = async ({ settings, world, tack: { succeed }, check }: GateC
       // Node writes one file per process that lists every file the process loaded.
       const coverage = join(scratch, "coverage");
       const commands = [
-        ["script", "run", "gate", "--user", "--input-json", "{}"],
+        ["script", "run", "gate", "--user", "--input", "{}"],
         ...(settings.readerAbsent === true
           ? []
           : [["docs", "search", "ownership", "--project", "gate", "--limit", "1"]]),

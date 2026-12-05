@@ -238,11 +238,11 @@ Tack checks every argument before the script runs, and reports every problem at 
   output={invalidOutput}
 />
 
-`--input-json '{"limit":1}'` passes the same arguments as JSON, and `--timeout 30000` stops a run
-after 30 seconds and waits for its cleanup.
+`--input '{"limit":1}'` passes the same arguments as JSON, and `--timeout 30` stops a run after 30
+seconds and waits for its cleanup.
 
 A run has one folder to work in. Once the project has several worktrees, `--project app` stops with
-`run_target_not_unique`: name the worktree with `--root ~/code/app` instead, or run the script from
+`run_target_not_unique`: name the worktree with `--cwd ~/code/app` instead, or run the script from
 inside the worktree with no target flag.
 
 ## 7. Read the history

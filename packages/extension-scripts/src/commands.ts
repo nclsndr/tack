@@ -50,12 +50,10 @@ const implement = implementFor<ExtensionHost<ScriptServices>>();
 /** The target flags a run was asked for, quoted, so that a suggested command keeps them. */
 const scriptTargetFlags = (request: {
   readonly selector: { readonly _tag: string; readonly projectName?: string };
-  readonly root?: string;
   readonly cwd?: string;
 }): ReadonlyArray<string> =>
   [
     ...selectorFlags(request.selector),
-    ...(request.root === undefined ? [] : ["--root", request.root]),
     ...(request.cwd === undefined ? [] : ["--cwd", request.cwd]),
   ].map(shellWord);
 
