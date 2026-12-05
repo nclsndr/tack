@@ -7,7 +7,7 @@
  * updates. The dev server never restarts: the watcher reloads the corpus and announces its new
  * revision over server-sent events, and the shell fetches it again.
  */
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { copyFile, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import type { ServerResponse } from "node:http";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
@@ -31,7 +31,8 @@ import { resourceIdentity } from "../resource.ts";
 import { answeredCount } from "../review-store.ts";
 import { readerRoutes } from "../routes.ts";
 import type { ReaderBoot } from "../runtime.tsx";
-import { remarkSourceBlocks, sourceBlocksDigest } from "../source.ts";
+import { readerMarkdown } from "../markdown.ts";
+import { linkTargets } from "../source.ts";
 import type { ReaderDocument, ReaderProjectCorpus, ReaderProjectInput } from "../types.ts";
 import { bootDelta } from "./delta.ts";
 
@@ -60,7 +61,10 @@ const maxListeners = 32;
  * document of the corpus is one lazy import, so the corpus alone decides what is a page; an added
  * or removed document rewrites this module, and Rspack compiles that one page.
  */
-function liveModule(corpus: ReaderProjectCorpus): string {
+function liveModule(
+  corpus: ReaderProjectCorpus,
+  keyOf: (path: string) => string = (path) => path,
+): string {
   const module = (path: string | undefined) =>
     path === undefined ? "Promise.resolve({})" : `import(${JSON.stringify(path)})`;
   const customizations = corpus.resources
@@ -74,7 +78,7 @@ function liveModule(corpus: ReaderProjectCorpus): string {
 import { icons } from "./icons.tsx";
 
 const pages = {
-  ${corpus.documents.map((document) => `${JSON.stringify(document.path)}: () => import(${JSON.stringify(document.path)})`).join(",\n  ")}
+  ${corpus.documents.map((document) => `${JSON.stringify(keyOf(document.path))}: () => import(${JSON.stringify(document.path)})`).join(",\n  ")}
 };
 publish({
   pages,
@@ -89,7 +93,7 @@ if (import.meta.webpackHot) import.meta.webpackHot.accept();
 }
 
 /** The entry: base styles, the reader's stylesheet, the live registry, then the shell. */
-const indexModule = () => `import "./base.css";
+const indexModule = (base = "./base.css") => `import ${JSON.stringify(base)};
 import ${JSON.stringify(rspressStyles)};
 import ${JSON.stringify(stylesheet)};
 import { followAppearance } from ${JSON.stringify(readerFile("live/appearance.ts"))};
@@ -99,6 +103,27 @@ import { startLiveReader } from ${JSON.stringify(readerFile("live/shell.tsx"))};
 followAppearance();
 void startLiveReader();
 `;
+
+/**
+ * The stamp of a page: a file each compiled page depends on, holding what its compile draws from
+ * beyond its own text, which Rspack cannot see: what its links resolve to against the corpus
+ * routes, and its block versions, which include the fragments and data files it reads. The engine
+ * rewrites a stamp only when that changes, so Rspack compiles exactly the pages it affects.
+ */
+function stampOf(document: ReaderDocument, routes: ReadonlyMap<string, string>): string {
+  return JSON.stringify({
+    links: linkTargets(document, routes),
+    versions: document.blocks.map((block) => block.version),
+  });
+}
+
+/** Where the stamp of the page at `path` is kept: beside the build cache, across sessions. */
+const stampPath = (buildCache: string, path: string) =>
+  join(
+    buildCache,
+    "stamps",
+    `${createHash("sha256").update(resolve(path)).digest("hex").slice(0, 32)}.json`,
+  );
 
 /** Writes a generated file only when its text changed, so an unchanged write starts no update. */
 async function writeChanged(path: string, text: string): Promise<boolean> {
@@ -116,6 +141,39 @@ type SiteOptions = {
   readonly reviews?: string;
 };
 
+/**
+ * Names a corpus's files for a build that leaves the machine: each source's checkout becomes
+ * `/sources/<name>`, the project `/project`. The same names go into the compiled pages (block ids
+ * and source attributes), the page map and the corpus file, so they still match each other.
+ */
+function publicNames(input: ReaderProjectInput, corpus: ReaderProjectCorpus) {
+  const roots = [
+    ...corpus.resources.flatMap(({ resource }, index) => {
+      const name = `/sources/${resource.name}${index === 0 ? "" : `-${index}`}`;
+      const physical = input.resources.find((item) => item.name === resource.name)?.sourcePath;
+      return [
+        [resource.sourcePath, name],
+        ...(physical === undefined ? [] : [[physical, name]]),
+      ] as const;
+    }),
+    [input.project.root, "/project"] as const,
+  ].sort(([left], [right]) => right.length - left.length);
+  const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return {
+    path: (path: string) => {
+      const match = roots.find(([root]) => path === root || path.startsWith(`${root}/`));
+      return match === undefined ? path : `${match[1]}${path.slice(match[0].length)}`;
+    },
+    text: (text: string) =>
+      roots.reduce(
+        (result, [root, name]) =>
+          result.replace(new RegExp(`${escape(root)}(?=[/"\\\\:]|$)`, "g"), name),
+        text,
+      ),
+    roots: roots.map(([root]) => root),
+  };
+}
+
 /** The Rsbuild configuration of the reader, for the dev server or a static build. */
 async function readerConfig(
   options: SiteOptions,
@@ -123,8 +181,12 @@ async function readerConfig(
   mode: "dev" | "static",
   server: RsbuildConfig["server"],
   distPath: string,
+  build: { entry: string; publicPath?: (path: string) => string } = {
+    entry: join(options.theme, "index.tsx"),
+  },
 ): Promise<RsbuildConfig> {
   const sourceOptions = {
+    ...(build.publicPath === undefined ? {} : { publicPath: build.publicPath }),
     worktree: (path: string) =>
       state.documents.find((document) => document.path === path)?.resource?.sourcePath ??
       options.input.resources.find((resource) => {
@@ -144,7 +206,7 @@ async function readerConfig(
     mode: mode === "dev" ? "development" : "production",
     plugins: [pluginReact({ fastRefresh: false, swcReactOptions: { development: false } })],
     source: {
-      entry: { index: join(options.theme, "index.tsx") },
+      entry: { index: build.entry },
       define: {
         TACK_READER_MODE: JSON.stringify(mode),
         // React's production build also in the dev server: hot updates are Rspack's and do not
@@ -181,11 +243,12 @@ async function readerConfig(
           : {}),
       },
     },
+    // No digest of the page list: each page depends on its own stamp (see `stampOf`), so an added
+    // or removed page compiles the pages it changes and the cache keeps every other one.
     performance: {
       buildCache: {
         cacheDirectory: join(options.buildCache, mode),
         buildDependencies: [fileURLToPath(import.meta.url), readerFile("source.ts")],
-        cacheDigest: [await sourceBlocksDigest(state.documents)],
       },
     },
     tools: {
@@ -224,13 +287,7 @@ async function readerConfig(
           .use("mdx-loader")
           .loader(mdxLoader)
           .options({
-            config: {
-              markdown: {
-                remarkPlugins: [[remarkSourceBlocks, sourceOptions]],
-                link: { checkDeadLinks: false },
-                image: { checkDeadImages: false },
-              },
-            },
+            config: { markdown: readerMarkdown(sourceOptions) },
             docDirectory: options.input.project.root,
           });
         chain.resolve.extensions.prepend(".md").prepend(".mdx");
@@ -239,7 +296,9 @@ async function readerConfig(
     dev: {
       hmr: true,
       liveReload: false,
-      lazyCompilation: false,
+      // `TACK_READER_LAZY=1` compiles a page when it is first opened, not all of them at launch.
+      lazyCompilation:
+        process.env["TACK_READER_LAZY"] === "1" ? { imports: true, entries: false } : false,
       cliShortcuts: false,
       // A deleted page fails the build until the corpus drops it; the reader shows source errors.
       client: { overlay: false },
@@ -285,6 +344,8 @@ function startSite(
   };
   let boot: ReaderBoot | undefined;
   let served: ReaderProjectCorpus | undefined;
+  /** The stamp last written for each page. */
+  const stamps = new Map<string, string>();
   let close: (() => Promise<void>) | undefined;
   const listeners = new Set<ServerResponse>();
   // A comment line now and then keeps idle connections open through proxies and sleep.
@@ -324,6 +385,17 @@ function startSite(
       0,
       state.pages.length,
       ...corpus.documents.map(({ path, route }) => ({ path, route })),
+    );
+    // Stamps first: a page `live.ts` adds is compiled with its stamp in place.
+    const pageRoutes = new Map(corpus.documents.map(({ path, route }) => [resolve(path), route]));
+    await mkdir(join(options.buildCache, "stamps"), { recursive: true });
+    await Promise.all(
+      corpus.documents.map(async (document) => {
+        const stamp = stampOf(document, pageRoutes);
+        if (stamps.get(document.path) === stamp) return;
+        stamps.set(document.path, stamp);
+        await writeChanged(stampPath(options.buildCache, document.path), stamp);
+      }),
     );
     const icons = iconModuleSource(await corpusIconNames(corpus), lucideIconsDirectory());
     await writeChanged(join(options.theme, "icons.tsx"), icons);
@@ -422,6 +494,11 @@ function startSite(
       {
         name: "tack-readiness",
         setup(api: RsbuildPluginAPI) {
+          // Each page compiles again when its stamp changes; see `stampOf`.
+          api.transform({ test: /\.mdx?$/ }, ({ code, resourcePath, addDependency }) => {
+            addDependency(stampPath(options.buildCache, resourcePath));
+            return code;
+          });
           api.onBeforeDevCompile(() => {
             if (process.env["TACK_READER_TRACE"] === "1") log(`trace ${Date.now()} compile start`);
           });
@@ -530,9 +607,22 @@ async function buildStatic(
   if (entries.length > 0 && entries.includes("__tack") === false)
     throw new Error(`${out} holds other files; give an empty folder or an earlier reader build.`);
   const corpus = await loadProjectCorpus(options.input);
+  // Its own entry and page map, keyed by public names: nothing of the author's machine ships.
+  const names = publicNames(options.input, corpus);
+  const entry = join(options.theme, "static");
+  await mkdir(entry, { recursive: true });
+  await writeFile(join(entry, "index.tsx"), indexModule("../base.css"));
+  await writeFile(join(entry, "live.ts"), liveModule(corpus, names.path));
+  await writeFile(
+    join(entry, "icons.tsx"),
+    await readFile(join(options.theme, "icons.tsx"), "utf8"),
+  );
   const rsbuild = await createRsbuild({
     cwd: options.theme,
-    config: await readerConfig(options, state, "static", undefined, out),
+    config: await readerConfig(options, state, "static", undefined, out, {
+      entry: join(entry, "index.tsx"),
+      publicPath: names.path,
+    }),
   });
   const build = await rsbuild.build();
   await build.close();
@@ -546,7 +636,7 @@ async function buildStatic(
     reviews: false,
   });
   await mkdir(join(out, "__tack"), { recursive: true });
-  await writeFile(join(out, "__tack", "boot.json"), JSON.stringify(boot));
+  await writeFile(join(out, "__tack", "boot.json"), names.text(JSON.stringify(boot)));
   await Promise.all(
     corpus.documents.map(async (document) => {
       const directory = join(out, ...document.route.split("/").filter((part) => part !== ""));
@@ -554,7 +644,23 @@ async function buildStatic(
       await copyFile(join(out, "index.html"), join(directory, "index.html"));
     }),
   );
-  log(`live reader static build: ${out} in ${Math.round(performance.now() - started)} ms`);
+  // What would still name the machine: any file that holds a physical root.
+  const files = await readdir(out, { recursive: true, withFileTypes: true });
+  const leaks = (
+    await Promise.all(
+      files
+        .filter((file) => file.isFile() === true)
+        .map(async (file) => {
+          const text = await readFile(join(file.parentPath, file.name), "utf8");
+          return names.roots.some((root) => text.includes(root))
+            ? [relative(out, join(file.parentPath, file.name))]
+            : [];
+        }),
+    )
+  ).flat();
+  log(
+    `live reader static build: ${out} in ${Math.round(performance.now() - started)} ms; ${leaks.length === 0 ? "no file names a local path" : `local paths in ${leaks.join(", ")}`}`,
+  );
 }
 
 /** The engine's handlers: one site per engine, started by `Start` and kept until the engine ends. */

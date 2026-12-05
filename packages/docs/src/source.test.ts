@@ -2,7 +2,13 @@ import { afterEach, describe, expect, it } from "vitest";
 import { mkdtemp, mkdir, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { analyzeDocument, formatCopy, remarkSourceBlocks, sourceBlocksDigest } from "./source.ts";
+import {
+  analyzeDocument,
+  formatCopy,
+  linkTargets,
+  remarkSourceBlocks,
+  sourceBlocksDigest,
+} from "./source.ts";
 import { sourceVersion } from "./source-version.ts";
 import { loadDocuments, readerConfigFor } from "./source.test-support.ts";
 import { unified } from "unified";
@@ -185,6 +191,28 @@ describe("authored source provenance", () => {
       "[Link 0](../2026-10-19-23:44-target.mdx)",
     );
     expect(JSON.stringify(tree)).toContain(analyzed.blocks[0]?.id);
+  });
+
+  it("lists what each link resolves to, so a page whose links change can be compiled again", () => {
+    const page = {
+      path: "/project/docs/specs/page.mdx",
+      source:
+        "See [b](./b.md#part), [site](https://example.com) and [here](#local).\n\n[ref]: ../c.md\n",
+    };
+    const before = new Map([["/project/docs/c.md", "/c"]]);
+    const after = new Map([...before, ["/project/docs/specs/b.md", "/specs/b"]]);
+    expect(linkTargets(page, before)).toEqual([
+      "./b.md#part",
+      "https://example.com",
+      "#local",
+      "/c",
+    ]);
+    expect(linkTargets(page, after)).toEqual([
+      "/specs/b#part",
+      "https://example.com",
+      "#local",
+      "/c",
+    ]);
   });
 
   it("resolves a fragment's links relative to its own physical folder", async () => {

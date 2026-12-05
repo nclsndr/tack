@@ -297,6 +297,25 @@ function documentLink(url: string, path: string, routes: ReadonlyMap<string, str
   }
 }
 
+/**
+ * What each link of a document resolves to against the routes, in document order: what
+ * {@link remarkSourceBlocks} writes into the compiled page. A reader that keeps compiled pages
+ * compiles a page again when this changes, for example once the page a link names is added.
+ */
+export function linkTargets(
+  document: Pick<ReaderDocument, "path" | "source">,
+  routes: ReadonlyMap<string, string>,
+): string[] {
+  const targets: string[] = [];
+  const visit = (node: Root | RootContent) => {
+    if (node.type === "link" || node.type === "definition")
+      targets.push(documentLink(node.url, document.path, routes));
+    if ("children" in node) node.children.forEach(visit);
+  };
+  visit(authoredTree(document.path, document.source));
+  return targets;
+}
+
 function resolveDocumentLinks(
   node: Root | RootContent,
   path: string,
@@ -315,6 +334,12 @@ export function remarkSourceBlocks(
   options: {
     worktree?: string | ((path: string) => string);
     pages?: readonly Pick<ReaderDocument, "path" | "route">[];
+    /**
+     * The path a page shows for its physical file, in block ids and source attributes. A build
+     * for deploy names files from their source instead of the author's machine; absent, the
+     * physical path.
+     */
+    publicPath?: (path: string) => string;
   } = {},
 ) {
   const routes = new Map((options.pages ?? []).map((page) => [resolve(page.path), page.route]));
@@ -345,15 +370,17 @@ export function remarkSourceBlocks(
         sourceVersion(physicalSlice(contents, reference));
       const occurrence = occurrences.get(version) ?? 0;
       occurrences.set(version, occurrence + 1);
+      const shown = options.publicPath?.(path) ?? path;
+      const id = blockId({ ...reference, path: shown });
       const attributes = {
         // A key from the block's contents, not its lines: when lines are inserted above a block,
         // a new version of the page keeps the block's DOM node, so the reader does not jump.
         key: `${version}:${occurrence}`,
-        id: blockId(reference),
-        file: path,
+        id,
+        file: shown,
         version,
-        "data-source-id": blockId(reference),
-        "data-source-file": path,
+        "data-source-id": id,
+        "data-source-file": shown,
       };
       return {
         type: "mdxJsxFlowElement",

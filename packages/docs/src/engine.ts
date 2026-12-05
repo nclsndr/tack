@@ -22,7 +22,8 @@ import { readerFile } from "./reader-files.ts";
 declare const __TACK_READER_EFFECT__: string | undefined;
 import { isolateReaderStylesheet } from "./postcss.ts";
 import { loadProjectCorpus } from "./project-corpus.ts";
-import { remarkSourceBlocks, sourceBlocksDigest } from "./source.ts";
+import { readerMarkdown } from "./markdown.ts";
+import { sourceBlocksDigest } from "./source.ts";
 import { readerRoutes } from "./routes.ts";
 import { readerBoot } from "./boot.ts";
 import { readCheckout } from "./checkout.ts";
@@ -186,29 +187,20 @@ export function Layout() {
             addPages: () => writePageProxies(join(theme, "pages"), documents),
           },
         ],
-        markdown: {
-          remarkPlugins: [
-            [
-              remarkSourceBlocks,
-              {
-                worktree: (path: string) =>
-                  documents.find((document) => document.path === path)?.resource?.sourcePath ??
-                  options.input.resources.find((resource) => {
-                    const withinSource = relative(resource.sourcePath, path);
-                    return (
-                      withinSource !== ".." &&
-                      !withinSource.startsWith(`..${sep}`) &&
-                      !isAbsolute(withinSource)
-                    );
-                  })?.sourcePath ??
-                  options.input.project.root,
-                pages: documents.map(({ path, route }) => ({ path, route })),
-              },
-            ],
-          ],
-          link: { checkDeadLinks: false },
-          image: { checkDeadImages: false },
-        },
+        markdown: readerMarkdown({
+          worktree: (path: string) =>
+            documents.find((document) => document.path === path)?.resource?.sourcePath ??
+            options.input.resources.find((resource) => {
+              const withinSource = relative(resource.sourcePath, path);
+              return (
+                withinSource !== ".." &&
+                !withinSource.startsWith(`..${sep}`) &&
+                !isAbsolute(withinSource)
+              );
+            })?.sourcePath ??
+            options.input.project.root,
+          pages: documents.map(({ path, route }) => ({ path, route })),
+        }),
         builderConfig: {
           // Compilation depends on the source plugin implementation and the files its blocks draw on
           // beyond each page; Rspack tracks the pages themselves, so an edit to a page keeps the cache.
