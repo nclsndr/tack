@@ -18,7 +18,7 @@ import { createRoot } from "react-dom/client";
 import { documentAt } from "../document-route.ts";
 import { ReaderLayout, type ReaderBoot, type ReaderCustomization } from "../runtime.tsx";
 import type { ReaderDocument } from "../types.ts";
-import { applyDelta, type BootDelta } from "./delta.ts";
+import { applyDelta, isDelta } from "./delta.ts";
 import { slimDocument, viewBoot } from "./slim.ts";
 import { currentRegistry, mark, subscribe, type PageModule } from "./registry.ts";
 import { PageContent, routes, savedPosition, useLocation, useNavigationType } from "./router.tsx";
@@ -117,24 +117,6 @@ async function loadSearchTexts(): Promise<Record<string, string>> {
         ),
       )
     : {};
-}
-
-/** Whether a decoded event is a boot delta, as `delta.ts` builds it. */
-function isDelta(value: unknown): value is BootDelta {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "since" in value &&
-    typeof value.since === "string" &&
-    "revision" in value &&
-    typeof value.revision === "string" &&
-    "order" in value &&
-    Array.isArray(value.order) &&
-    "documents" in value &&
-    Array.isArray(value.documents) &&
-    "boot" in value &&
-    typeof value.boot === "object"
-  );
 }
 
 /** The blocks at least partly below the sticky header and in the viewport, with their offsets. */
