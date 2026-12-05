@@ -363,6 +363,36 @@
   color: var(--tack-line);
 }
 
+/* The sources figure: a file's lines inside its flow box. */
+.fp-flow-code {
+  margin: 8px 0 0;
+  padding: 10px 0 0;
+  overflow-x: auto;
+  border-top: 1px solid var(--tack-border);
+  background: transparent;
+  color: var(--tack-muted);
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.fp-flow-code code {
+  color: inherit;
+}
+
+/* The lines the declaration carries to the agents, and the lines they become. */
+.fp-flow-line[data-marked="true"] {
+  color: var(--tack-accent);
+}
+
+@media (max-width: 639px) {
+  .fp-flow-code {
+    font-size: 11px;
+  }
+}
+
 /* The reader, framed with the landing's drafting marks. */
 .fp-shot {
   position: relative;
