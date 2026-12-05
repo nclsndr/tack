@@ -3,16 +3,36 @@ import { Schema } from "effect";
 import type { ReviewBatch } from "@tackup/definitions";
 import { copyFromCorpus, corpusRevision, editorUrl } from "./api.ts";
 import { draftsRequest, sendDrafts } from "./review-draft-store.ts";
+import { readerEndpoints } from "./reader-endpoints.ts";
 import { answeredCount, saveReviewBatch } from "./review-store.ts";
+import type { ReaderBoot } from "./runtime.tsx";
 import type { ReaderCheckout, ReaderProjectCorpus } from "./types.ts";
+import { searchTexts, slimBoot } from "./app/slim.ts";
+
+/** The endpoints that answer from the published boot. */
+const corpusPaths = new Set<string>([
+  readerEndpoints.boot,
+  readerEndpoints.document,
+  readerEndpoints.searchText,
+]);
 
 /** The largest reader action body the server reads before refusing the request. */
 const requestLimit = { bytes: 1_000_000, refusal: "Copy request is too large." };
 /**
- * The names a browser reaches the reader by. A page on another name that resolves to this machine
- * could otherwise use the session token to act as the reader.
+ * Whether a `host` or origin host names this machine, as a browser reaches the reader. A page on
+ * another name that resolves to this machine could otherwise use the session token to act as the
+ * reader.
  */
-const thisMachine = /^(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/;
+export const fromThisMachine = (host: string): boolean =>
+  /^(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/.test(host);
+
+/**
+ * Whether a request with this `Origin` header may reach the reader's dev server at all: a page of
+ * another site may not drive it, not even with a request that only starts a lazy compile.
+ */
+export const acceptsOrigin = (origin: string | undefined): boolean =>
+  origin === undefined ||
+  (URL.canParse(origin) === true && fromThisMachine(new URL(origin).host) === true);
 
 /** The largest review the server reads: far above what people write, below what the limits of one add up to. */
 const reviewLimit = { bytes: 4_000_000, refusal: "Review is too large." };
@@ -24,14 +44,14 @@ const decodeEditorTarget = Schema.decodeUnknownSync(
 /** The reader's `/__tack/` API, kept apart from the dev server so it can be driven in process. */
 export type ReaderRoutes = {
   /**
-   * Makes a compiled reader generation the one `/__tack/status` reports. Call it only once that
-   * generation's output is ready, so a browser never reloads into an older build.
-   * @returns The revision the browser boots with for that generation.
+   * Makes the boot of a loaded corpus, under the session's settings generation, the one
+   * `/__tack/status` reports and the corpus endpoints serve.
+   * @returns The revision the browser boots with for that corpus.
    */
-  publish: (corpus: ReaderProjectCorpus, generation: string) => string;
+  publish: (boot: ReaderBoot, generation: string) => string;
   /**
-   * Reports a failed rebuild on the status of the generation still being served. The issues of a
-   * published generation are not status errors: they reach the browser in its boot payload.
+   * Reports a failed corpus load or page compile on the status of the corpus still served. The
+   * issues of a published corpus are not status errors: they reach the browser in its boot payload.
    */
   fail: (message: string) => void;
   /** Answers one `/__tack/` request. */
@@ -39,7 +59,10 @@ export type ReaderRoutes = {
 };
 
 /** The revision a browser boots with, and the one status checks compare it against. */
-export function readerRevision(corpus: ReaderProjectCorpus, generation: string): string {
+export function readerRevision(
+  corpus: Pick<ReaderProjectCorpus, "documents" | "issues">,
+  generation: string,
+): string {
   return `${corpusRevision(corpus.documents, corpus.issues)}:${generation}`;
 }
 
@@ -83,9 +106,9 @@ const decodeSent = Schema.decodeUnknownSync(
 /**
  * Serves the reader API for one session.
  * @param options.token - The session token that reader actions must carry.
- * @param options.load - Rebuilds the project corpus from saved files.
+ * @param options.load - Loads the project corpus from saved files.
  * @param options.checkout - Reads what the project root has checked out. Every status check calls
- * it, so a branch switch reaches the reader without a rebuild; it defaults to no checkout.
+ * it, so a branch switch reaches the reader before the corpus reloads; it defaults to no checkout.
  * @param options.reviews - The project's review folder, the project a batch names, and what to do
  * once one is saved; without it the session takes no reviews.
  */
@@ -101,14 +124,28 @@ export function readerRoutes(options: {
 }): ReaderRoutes {
   const checkout = options.checkout ?? (async () => null);
   let generation = "";
-  /** The served generation's state, or `undefined` before the first generation is published. */
+  /** The served corpus's status, or `undefined` before the first corpus is published. */
   let current: { revision: string; error: string } | undefined;
-  const revisionOf = (corpus: ReaderProjectCorpus) => readerRevision(corpus, generation);
+  /** The boot of the served corpus, or `undefined` before the first corpus is published. */
+  let boot: ReaderBoot | undefined;
+  const revisionOf = (corpus: Pick<ReaderProjectCorpus, "documents" | "issues">) =>
+    readerRevision(corpus, generation);
   const route = async (request: Request): Promise<Response> => {
     const host = request.headers.get("host");
-    if (host !== null && thisMachine.test(host) === false)
+    if (host !== null && fromThisMachine(host) === false)
       return json({ error: "The reader answers only to this machine." }, 403);
-    const { pathname } = new URL(request.url);
+    const url = new URL(request.url);
+    const { pathname } = url;
+    // The corpus in three parts: the slim index, one document's details, and every document's
+    // search text, each loaded when the reader needs it.
+    if (corpusPaths.has(pathname) === true) {
+      if (boot === undefined) return json({ error: "The reader is still compiling." }, 503);
+      if (pathname === readerEndpoints.boot) return json(slimBoot(boot));
+      if (pathname === readerEndpoints.searchText) return json(searchTexts(boot));
+      const path = url.searchParams.get("path");
+      const document = boot.documents.find((item) => item.path === path);
+      return document === undefined ? json({ error: "No such document." }, 404) : json(document);
+    }
     if (pathname === "/__tack/status") {
       if (current === undefined) return json({ error: "The reader is still compiling." }, 503);
       const status = statusOf(current.revision, current.error, await checkout());
@@ -174,9 +211,11 @@ export function readerRoutes(options: {
     return json({ error: "Unknown reader action." }, 404);
   };
   return {
-    publish(corpus, next) {
-      generation = next;
-      current = { revision: revisionOf(corpus), error: "" };
+    publish(next, nextGeneration) {
+      generation = nextGeneration;
+      boot = next;
+      // The boot was built with this generation and carries its revision: no second computation.
+      current = { revision: next.revision, error: "" };
       return current.revision;
     },
     fail(message) {

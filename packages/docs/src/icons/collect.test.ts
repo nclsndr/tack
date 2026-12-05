@@ -96,7 +96,7 @@ describe("iconModuleSource", () => {
   it("imports each named icon from its own Lucide module and maps names to them", () => {
     expect(iconModuleSource(["git-branch", "house"], "/lucide/icons")).toBe(
       [
-        "// The docs icons this reader generation draws, imported one module each.",
+        "// The docs icons the reader's pages draw, imported one module each.",
         'import icon0 from "/lucide/icons/git-branch.mjs";',
         'import icon1 from "/lucide/icons/house.mjs";',
         "",
@@ -109,7 +109,7 @@ describe("iconModuleSource", () => {
   it("exports an empty map when no document draws an icon", () => {
     expect(iconModuleSource([], "/lucide/icons")).toBe(
       [
-        "// The docs icons this reader generation draws, imported one module each.",
+        "// The docs icons the reader's pages draw, imported one module each.",
         "",
         "export const icons = {  };",
         "",

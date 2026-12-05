@@ -76,7 +76,13 @@ const transpilerLoaders: Readonly<Record<string, "ts" | "tsx" | "jsx">> = {
 
 function importedSpecifiers(path: string, source: string) {
   const loader = transpilerLoaders[extname(path)] ?? "js";
-  return scanImports(source, loader);
+  try {
+    return scanImports(source, loader);
+  } catch {
+    // A module that does not parse has no import to follow; the browser build check that runs
+    // next reports its error by file and line, where this scan would name neither.
+    return [];
+  }
 }
 
 function cssSpecifiers(source: string) {

@@ -12,13 +12,86 @@ import {
 import { authorComponentNames, calloutLabels, type AuthorComponentName } from "./kinds.ts";
 import { nearest, pageQuestions, partsIn, partsOf } from "./questions.ts";
 
-/** A misused author component of one document, by file and line. */
+/**
+ * A misused author component of one document, by file and line; `import` for an import of an
+ * Rspress module the reader does not provide.
+ */
 export type ComponentFinding = {
   readonly path: string;
   readonly line: number;
-  readonly component: AuthorComponentName;
+  readonly component: AuthorComponentName | "import";
   readonly message: string;
 };
+
+/**
+ * The Tack component to use for each `@rspress/core/theme` export that has one. `Callout` is the
+ * one export the reader provides itself: GitHub alerts and `:::` containers compile to it.
+ */
+const tackInsteadOf: Readonly<Record<string, string>> = {
+  Tabs: "Tabs",
+  Tab: "Tab",
+  PackageManagerTabs: "Tabs",
+  Steps: "Walkthrough",
+};
+
+/** Whether a module specifier names one of the Rspress modules the reader leaves out. */
+const rspressModule = (specifier: string): "theme" | "runtime" | undefined =>
+  (["theme", "runtime"] as const).find(
+    (name) =>
+      specifier === `@rspress/core/${name}` || specifier.startsWith(`@rspress/core/${name}/`),
+  );
+
+/**
+ * The imports of Rspress's theme and runtime in one MDX document. The reader is not an Rspress
+ * site: it provides `Callout` from `@rspress/core/theme`, and nothing from `@rspress/core/runtime`.
+ * Each other name is refused, with the Tack component to use instead when there is one.
+ */
+function rspressImports(path: string, tree: Root): readonly ComponentFinding[] {
+  return tree.children.flatMap((node): readonly ComponentFinding[] => {
+    if (node.type !== "mdxjsEsm") return [];
+    const line = node.position?.start.line ?? 0;
+    return (node.data?.estree?.body ?? []).flatMap((declaration): readonly ComponentFinding[] => {
+      if (declaration.type !== "ImportDeclaration") return [];
+      const specifier = String(declaration.source.value);
+      const module = rspressModule(specifier);
+      if (module === undefined) return [];
+      const finding = (message: string): ComponentFinding => ({
+        path,
+        line: declaration.loc?.start.line ?? line,
+        component: "import",
+        message,
+      });
+      if (module === "runtime")
+        return [
+          finding(
+            `the reader does not provide "${specifier}": a page cannot use Rspress's router or page data; link pages with Markdown links`,
+          ),
+        ];
+      const names = declaration.specifiers.map((item) =>
+        item.type === "ImportSpecifier" && item.imported.type === "Identifier"
+          ? item.imported.name
+          : undefined,
+      );
+      if (names.length === 0 || names.includes(undefined))
+        return [
+          finding(
+            `the reader provides only Callout from "${specifier}"; import Tack's components from "@tackup/docs"`,
+          ),
+        ];
+      return names.flatMap((name) => {
+        if (name === undefined || name === "Callout") return [];
+        const instead = tackInsteadOf[name];
+        return [
+          finding(
+            instead === undefined
+              ? `the reader does not provide ${name} from "${specifier}"; use Markdown or a component from "@tackup/docs"`
+              : `the reader does not provide ${name} from "${specifier}"; use ${instead} from "@tackup/docs"`,
+          ),
+        ];
+      });
+    });
+  });
+}
 
 /** What the component check found in one document: how many author components, and the misuses. */
 export type ComponentCheck = {
@@ -55,15 +128,17 @@ const tabsOf = (tabs: Element): readonly Element[] =>
 
 /**
  * The component check of one document: every `Callout`, `Tabs`, `Tab`, `Term`, `Question` and
- * `Option` of its MDX, and each one used so the reader cannot show it as meant. It reads nothing from disk, and reads the
- * document's shared tree, so a document the corpus already loaded is not parsed again. A `.md`
- * document renders no components.
+ * `Option` of its MDX, and each one used so the reader cannot show it as meant, and each import
+ * from Rspress's theme or runtime the reader does not provide. It reads nothing from disk, and
+ * reads the document's shared tree, so a document the corpus already loaded is not parsed again.
+ * A `.md` document renders no components.
  *
  * @param path - The document's path; its extension says whether it is MDX.
  */
 export function checkDocumentComponents(source: string, path: string): ComponentCheck {
   if (extname(path) !== ".mdx") return { components: 0, findings: [] };
-  const found = elements(authoredTree(path, source), false);
+  const tree = authoredTree(path, source);
+  const found = elements(tree, false);
   const findings = found.flatMap(([element, inTabs]): readonly ComponentFinding[] => {
     const line = element.position?.start.line ?? 0;
     const finding = (component: ComponentFinding["component"], message: string) => [
@@ -116,9 +191,12 @@ export function checkDocumentComponents(source: string, path: string): Component
   });
   return {
     components: found.length,
-    findings: [...findings, ...duplicates, ...questionFindings(source, path, found)].toSorted(
-      (left, right) => left.line - right.line,
-    ),
+    findings: [
+      ...rspressImports(path, tree),
+      ...findings,
+      ...duplicates,
+      ...questionFindings(source, path, found),
+    ].toSorted((left, right) => left.line - right.line),
   };
 }
 

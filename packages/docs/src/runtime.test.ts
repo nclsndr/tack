@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 const route = vi.hoisted(() => ({ pathname: "/page" }));
-vi.mock("@rspress/core/runtime", () => ({
+vi.mock("./app/router.tsx", () => ({
   Content: () => createElement("p", null, "MDX content"),
   useLocation: () => ({ pathname: route.pathname }),
   useNavigate: () => () => undefined,
@@ -10,7 +10,8 @@ vi.mock("@rspress/core/runtime", () => ({
   NavigationType: { Pop: "POP", Push: "PUSH", Replace: "REPLACE" },
   pathnameToRouteService: () => undefined,
 }));
-import { ReaderLayout, SourceBlock, type ReaderBoot } from "./runtime.tsx";
+import { SourceBlock, type ReaderBoot } from "./runtime.tsx";
+import { readerLayout } from "./runtime.test-support.ts";
 const document = {
   id: "/repo/page.mdx",
   path: "/repo/page.mdx",
@@ -42,7 +43,7 @@ afterEach(() => {
 });
 describe("reader layout", () => {
   it("renders folder navigation, outline, search filters and source copy controls", () => {
-    const html = renderToStaticMarkup(createElement(ReaderLayout, { boot, customization: {} }));
+    const html = renderToStaticMarkup(readerLayout({ boot, customization: {} }));
     expect(html).toContain("First reader");
     expect(html).toContain("Search documents");
     expect(html).toContain("Contents");
@@ -51,7 +52,7 @@ describe("reader layout", () => {
   });
   it("uses repository navigation and document layouts", () => {
     const html = renderToStaticMarkup(
-      createElement(ReaderLayout, {
+      readerLayout({
         boot: {
           ...boot,
           documents: [{ ...document, metadata: { ...document.metadata, layout: "focus" } }],
@@ -88,7 +89,7 @@ describe("reader layout", () => {
       resource: { ...alpha.resource, sourceRegistrationId: "beta", sourcePath: "/sources/beta" },
     };
     const html = renderToStaticMarkup(
-      createElement(ReaderLayout, {
+      readerLayout({
         boot: { ...boot, documents: [alpha, beta] },
         customization: {
           customizations: {
@@ -111,7 +112,7 @@ describe("reader layout", () => {
   });
   it("shows an unavailable resource beside healthy documents", () => {
     const html = renderToStaticMarkup(
-      createElement(ReaderLayout, {
+      readerLayout({
         boot: {
           ...boot,
           issues: [
@@ -141,40 +142,30 @@ describe("reader layout", () => {
       ),
     ).toContain('data-source-version="v"');
   });
-  it("uses the generated repository boot when no explicit boot prop is supplied", () => {
-    vi.stubGlobal("tackReaderBoot", boot);
-    expect(renderToStaticMarkup(createElement(ReaderLayout, { customization: {} }))).toContain(
-      "First reader",
-    );
-  });
   it("opens the first declared page at the root route and handles missing routes", () => {
     route.pathname = "/";
-    const root = renderToStaticMarkup(createElement(ReaderLayout, { boot, customization: {} }));
+    const root = renderToStaticMarkup(readerLayout({ boot, customization: {} }));
     expect(root).toContain("MDX content");
     expect(root).not.toContain("No declared documents");
     route.pathname = "/missing";
-    expect(
-      renderToStaticMarkup(createElement(ReaderLayout, { boot, customization: {} })),
-    ).toContain("Choose an available document");
+    expect(renderToStaticMarkup(readerLayout({ boot, customization: {} }))).toContain(
+      "Choose an available document",
+    );
     route.pathname = "/docs/00000000-0000-4000-8000-000000000000/shared/handbook/page";
-    expect(
-      renderToStaticMarkup(createElement(ReaderLayout, { boot, customization: {} })),
-    ).toContain("Docs route not found");
+    expect(renderToStaticMarkup(readerLayout({ boot, customization: {} }))).toContain(
+      "Docs route not found",
+    );
     route.pathname = "/";
     expect(
-      renderToStaticMarkup(
-        createElement(ReaderLayout, { boot: { ...boot, documents: [] }, customization: {} }),
-      ),
+      renderToStaticMarkup(readerLayout({ boot: { ...boot, documents: [] }, customization: {} })),
     ).toMatch(/class="tack-file-count[^"]*">0<\/span>/);
     expect(
-      renderToStaticMarkup(
-        createElement(ReaderLayout, { boot: { ...boot, documents: [] }, customization: {} }),
-      ),
+      renderToStaticMarkup(readerLayout({ boot: { ...boot, documents: [] }, customization: {} })),
     ).toContain("No declared documents");
   });
   it("hands the folder navigation to a repository navigation module", () => {
     const html = renderToStaticMarkup(
-      createElement(ReaderLayout, {
+      readerLayout({
         boot,
         customization: {
           Navigation: ({ children }) => createElement("div", { "data-module-nav": true }, children),
@@ -185,7 +176,7 @@ describe("reader layout", () => {
   });
   it("applies a repository default layout when the document does not name one", () => {
     const html = renderToStaticMarkup(
-      createElement(ReaderLayout, {
+      readerLayout({
         boot,
         customization: {
           layouts: {

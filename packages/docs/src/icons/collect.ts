@@ -17,7 +17,7 @@ export function corpusIconIssues(documents: readonly ReaderDocument[]): Document
 }
 
 /**
- * The docs icons a reader generation must bundle: every valid name the documents pass to `<Icon>`,
+ * The docs icons the reader must bundle for a corpus: every valid name the documents pass to `<Icon>`,
  * and every one written in the modules that render them (the customization modules and the
  * components their blocks are implemented by). A module that cannot be read adds nothing.
  */
@@ -47,14 +47,14 @@ export async function corpusIconNames(corpus: ReaderProjectCorpus): Promise<Docs
 }
 
 /**
- * The module a reader generation imports its docs icons from: each icon from its own Lucide
+ * The module the reader imports its docs icons from: each icon from its own Lucide
  * module, so the bundle holds only those, and one map from name to component.
  *
  * @param iconsDirectory - lucide-react's directory of per-icon ES modules.
  */
 export function iconModuleSource(names: readonly string[], iconsDirectory: string): string {
   return [
-    "// The docs icons this reader generation draws, imported one module each.",
+    "// The docs icons the reader's pages draw, imported one module each.",
     ...names.map(
       (name, index) =>
         `import icon${index} from ${JSON.stringify(`${iconsDirectory}/${name}.mjs`)};`,

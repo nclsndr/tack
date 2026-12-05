@@ -84,6 +84,36 @@ describe("issueEntry", () => {
     ).toBe("Expected a closing tag");
   });
 
+  it("names the line of a skipped document, from its prefix or from the MDX position", () => {
+    expect(
+      issueEntry({
+        ...documentIssue,
+        message: `${documentIssue.path ?? ""}:3:14: Expected a closing tag`,
+      }).name,
+    ).toBe("rollback.mdx:3");
+    expect(
+      issueEntry({
+        ...documentIssue,
+        message: `${documentIssue.path ?? ""}: cannot parse authored MDX: Expected a closing tag for \`<Note>\` (13:68-13:74) before the end of \`paragraph\``,
+      }).name,
+    ).toBe("rollback.mdx:13");
+  });
+
+  it("names the file, line and cause a resource fails on", () => {
+    expect(
+      issueEntry({
+        resource: handbook,
+        sourcePath: "/src/platform-handbook",
+        code: "resource-load",
+        message: '/src/platform-handbook/handbook/card.tsx:2: Unexpected "}"',
+      }),
+    ).toEqual({
+      name: "platform-handbook / handbook",
+      summary: 'card.tsx:2 · Unexpected "}"',
+      message: '/src/platform-handbook/handbook/card.tsx:2: Unexpected "}"',
+    });
+  });
+
   it("keeps a cause that mentions the path further in", () => {
     expect(
       issueEntry({ ...documentIssue, message: `Cannot read ${documentIssue.path ?? ""}` }).summary,
@@ -130,17 +160,17 @@ describe("issueLabel", () => {
   it.each([
     [[], "", ""],
     [[documentIssue], "", "1 doc skipped"],
-    [[], "Compilation failed", "Rebuild failed"],
-    [[documentIssue], "Compilation failed", "1 doc skipped · Rebuild failed"],
+    [[], "Compilation failed", "Updates paused"],
+    [[documentIssue], "Compilation failed", "1 doc skipped · Updates paused"],
   ])("labels %# as %j", (issues, failure, label) => {
     expect(issueLabel(issues, failure)).toBe(label);
   });
 
-  it("counts unknown icons after the skipped documents and before a failed rebuild", () => {
+  it("counts unknown icons after the skipped documents and before paused updates", () => {
     const icon = { path: "/docs/a.mdx", line: 3, message: 'unknown icon "home"', suggestions: [] };
     expect(issueLabel([], "", [icon])).toBe("1 unknown icon");
     expect(issueLabel([documentIssue], "Compilation failed", [icon, icon])).toBe(
-      "1 doc skipped · 2 unknown icons · Rebuild failed",
+      "1 doc skipped · 2 unknown icons · Updates paused",
     );
     expect(issueLabel([], "", [], [icon])).toBe("1 component issue");
     expect(issueLabel([], "", [icon], [icon, icon])).toBe("1 unknown icon · 2 component issues");
