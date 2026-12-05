@@ -10,14 +10,14 @@ scope, select from it: the sources' defaults, your picks and the profiles you en
 each one gets, and `tack sync` then links it. This page is the full set of rules.
 [Choose what each project gets](../guides/choose-skills) is the step-by-step version.
 
-| Command                          | Mode            | What it does                                                       |
-| -------------------------------- | --------------- | ------------------------------------------------------------------ |
-| `tack catalog`                   | `(read)`        | Lists every resource the sources declare, and what kept one out.   |
-| `tack pick`                      | `(read)`        | Lists the picks of every namespace, or of `--project` or `--user`. |
-| `tack pick include REFERENCE...` | `(now)`         | Selects resources in one namespace.                                |
-| `tack pick exclude REFERENCE...` | `(now)`         | Keeps resources out of one namespace.                              |
-| `tack pick remove REFERENCE...`  | `(now)`         | Forgets picks, so the defaults and enabled profiles decide again.  |
-| `tack explore`                   | `(conditional)` | Browses the catalog and edits one destination in a terminal.       |
+| Command                                 | Mode            | What it does                                                       |
+| --------------------------------------- | --------------- | ------------------------------------------------------------------ |
+| `tack catalog`                          | `(read)`        | Lists every resource the sources declare, and what kept one out.   |
+| `tack pick`                             | `(read)`        | Lists the picks of every namespace, or of `--project` or `--user`. |
+| `tack pick include SOURCE:KIND:NAME...` | `(now)`         | Selects resources in one namespace.                                |
+| `tack pick exclude SOURCE:KIND:NAME...` | `(now)`         | Keeps resources out of one namespace.                              |
+| `tack pick remove SOURCE:KIND:NAME...`  | `(now)`         | Forgets picks, so the defaults and enabled profiles decide again.  |
+| `tack explore`                          | `(conditional)` | Browses the catalog and edits one destination in a terminal.       |
 
 A pick saves at once and changes no link: `tack sync` previews the links it calls for, as
 [Sync, status and doctor](./sync) says. [Targets](./commands#targets) says which project or
