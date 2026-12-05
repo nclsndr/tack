@@ -26,6 +26,14 @@ const requestLimit = { bytes: 1_000_000, refusal: "Copy request is too large." }
 export const fromThisMachine = (host: string): boolean =>
   /^(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/.test(host);
 
+/**
+ * Whether a request with this `Origin` header may reach the reader's dev server at all: a page of
+ * another site may not drive it, not even with a request that only starts a lazy compile.
+ */
+export const acceptsOrigin = (origin: string | undefined): boolean =>
+  origin === undefined ||
+  (URL.canParse(origin) === true && fromThisMachine(new URL(origin).host) === true);
+
 /** The largest review the server reads: far above what people write, below what the limits of one add up to. */
 const reviewLimit = { bytes: 4_000_000, refusal: "Review is too large." };
 const decodeEditorTarget = Schema.decodeUnknownSync(
