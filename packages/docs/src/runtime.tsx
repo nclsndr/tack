@@ -32,6 +32,7 @@ import { Glyph } from "./glyph.tsx";
 import { ReaderTooltip } from "./tooltip.tsx";
 import { IssueNotice, ProjectHeader } from "./project-header.tsx";
 import { issueLabel } from "./project-summary.ts";
+import { parseFailure } from "./failure.ts";
 import type { DocumentIconIssue } from "./icons/collect.ts";
 import type { ComponentFinding } from "./authoring/check.ts";
 import { authoringComponents, PageQuestions } from "./authoring/components.tsx";
@@ -161,7 +162,45 @@ const liveStatus = {
   live: { label: "Live", detail: "Live from saved files" },
   refreshing: { label: "Reconnecting", detail: "Reconnecting to the local reader" },
   error: { label: "Source error", detail: "Saved source has an error" },
+  paused: {
+    label: "Updates paused",
+    detail: "A saved file does not compile; saved changes show once it does",
+  },
 } as const;
+const resumedNotice = "Updates resumed: saved changes show again.";
+
+/**
+ * Says, above the page, that saved changes wait for a file to compile: which file and line, what
+ * failed, and that every page catches up on its own once it compiles. The full path is on hover.
+ */
+function PausedNotice({ failure }: { failure: string }): ReactNode {
+  const { file, line, summary } = parseFailure(failure);
+  const clause = summary.replace(/\.$/, "");
+  return (
+    <div
+      className="tack-paused mb-6 ml-(--tack-gutter) rounded-md border border-red/35 bg-red-wash px-4 py-3 text-sm text-red"
+      aria-live="polite"
+      data-reader-controls
+    >
+      <strong className="font-semibold">Updates paused</strong>
+      {file === undefined ? (
+        <>: {clause}. Saved changes show once it is fixed.</>
+      ) : (
+        <>
+          :{" "}
+          <span
+            className="tack-paused-file font-mono"
+            title={`${file}${line === undefined ? "" : `:${line}`}`}
+          >
+            {file.split(/[\\/]/).at(-1) ?? file}
+          </span>
+          {line === undefined ? "" : `, line ${line},`} does not compile: {clause}. Saved changes to
+          this page and the others show once it compiles.
+        </>
+      )}
+    </div>
+  );
+}
 /** The documents' sheet, shared by the page sidebar and the narrow-viewport drawer. */
 const sidebarSheet =
   "tack-sidebar flex h-dvh min-h-0 flex-col gap-3 border-r border-rule bg-index px-3.5 pt-4 pb-3";
@@ -440,6 +479,14 @@ export function ReaderLayout({
     return () => clearTimeout(timer);
   }, [announcement]);
   const [liveNotice, setLiveNotice] = useState("");
+  // The failure last reported, across reconnections and new revisions: once it is gone, the page
+  // says updates resumed, as it catches up on its own.
+  const lastFailure = useRef("");
+  useEffect(() => {
+    if (liveNotice === refreshingNotice) return;
+    if (lastFailure.current !== "" && liveNotice === "") setNotice(resumedNotice);
+    lastFailure.current = liveNotice;
+  }, [liveNotice]);
   const [checkout, setCheckout] = useState(boot.checkout);
   const [copied, setCopied] = useState("");
   const [selectedBlocks, setSelectedBlocks] = useState(0);
@@ -739,7 +786,13 @@ export function ReaderLayout({
   const componentIssues = boot.componentIssues ?? [];
   const attention = issueLabel(issues, failure, iconIssues, componentIssues);
   const liveState =
-    liveNotice === refreshingNotice ? "refreshing" : attention === "" ? "live" : "error";
+    liveNotice === refreshingNotice
+      ? "refreshing"
+      : failure !== ""
+        ? "paused"
+        : attention === ""
+          ? "live"
+          : "error";
   const message = liveNotice === refreshingNotice ? liveNotice : notice;
   const resourceCustomization =
     current?.resource === undefined
@@ -908,7 +961,7 @@ export function ReaderLayout({
       <footer className="flex shrink-0 items-center justify-between gap-2 border-t border-rule px-0.5 pt-2">
         <AppearanceControl />
         <span
-          className="tack-live inline-flex min-w-0 items-center gap-1.5 text-xs text-muted before:size-1.5 before:shrink-0 before:rounded-full before:bg-print data-[live=error]:text-red data-[live=error]:before:bg-red data-[live=refreshing]:before:bg-muted"
+          className="tack-live inline-flex min-w-0 items-center gap-1.5 text-xs text-muted before:size-1.5 before:shrink-0 before:rounded-full before:bg-print data-[live=error]:text-red data-[live=error]:before:bg-red data-[live=paused]:text-red data-[live=paused]:before:bg-red data-[live=refreshing]:before:bg-muted"
           data-live={liveState}
           title={liveStatus[liveState].detail}
         >
@@ -1069,7 +1122,11 @@ export function ReaderLayout({
                   <div
                     role="status"
                     className="flex animate-notice-in items-center gap-2.5 rounded-md bg-ink px-4 py-3 text-sm leading-normal wrap-anywhere text-paper shadow-lg before:size-2 before:shrink-0 before:rounded-full before:bg-pen-wash max-md:self-stretch data-[tone=attention]:border data-[tone=attention]:border-red/35 data-[tone=attention]:bg-red-wash data-[tone=attention]:text-red data-[tone=attention]:before:bg-red"
-                    data-tone={message === copiedNotice ? "success" : "attention"}
+                    data-tone={
+                      message === copiedNotice || message === resumedNotice
+                        ? "success"
+                        : "attention"
+                    }
                   >
                     {message}
                   </div>
@@ -1094,6 +1151,7 @@ export function ReaderLayout({
                     }
                   }}
                 >
+                  {failure === "" ? null : <PausedNotice failure={failure} />}
                   {current === undefined ? (
                     <h1 className="ml-(--tack-gutter)">
                       {boot.documents.length === 0

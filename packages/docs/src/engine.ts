@@ -8,6 +8,7 @@
  * server-sent events, and Rspack's hot updates replace the changed pages in place.
  */
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import type { ServerResponse } from "node:http";
 import { isAbsolute, join, relative, sep } from "node:path";
@@ -22,6 +23,7 @@ import { readerBoot } from "./boot.ts";
 import { readCheckout } from "./checkout.ts";
 import { engineRunnerPlatform } from "./engine-channel.ts";
 import { pagesModule, readerServes } from "./engine-pages.ts";
+import { compileFailure, failureText } from "./failure.ts";
 import { stampPlugin, writeChanged, writeStamps } from "./engine-stamps.ts";
 import { apiRequest, portFor, startError, watchRoots } from "./engine-process.ts";
 import { lucideIconsDirectory } from "./icons/catalog-builder.ts";
@@ -401,7 +403,19 @@ function startSite(
             if (isFirstCompile === false) {
               compiledAgain(
                 stats.hasErrors() === true
-                  ? stats.toString({ all: false, errors: true }).trim()
+                  ? failureText(
+                      compileFailure(
+                        stats.toJson({ all: false, errors: true }).errors ?? [],
+                        (path) => {
+                          try {
+                            return readFileSync(path, "utf8");
+                          } catch {
+                            return undefined;
+                          }
+                        },
+                      ),
+                      stats.toString({ all: false, errors: true }).trim(),
+                    )
                   : undefined,
               );
               return;

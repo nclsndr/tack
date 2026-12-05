@@ -640,6 +640,25 @@ describe("reader views and live saved files", () => {
     expect(element(".tack-outline").textContent).toContain("Hidden step heading");
   });
 
+  it("names the file and line that pause updates, on every page, with the full path on hover", async () => {
+    vi.useFakeTimers();
+    liveResponse = {
+      revision: "revision-one",
+      error: "/repo/guides/intro.mdx:13: Module not found: Can't resolve './flow.png'\n\nreport",
+    };
+    await mount();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+
+    const paused = element(".tack-paused");
+    expect(paused.textContent).toBe(
+      "Updates paused: intro.mdx, line 13, does not compile: Module not found: Can't resolve './flow.png'. Saved changes to this page and the others show once it compiles.",
+    );
+    expect(element(".tack-paused-file").title).toBe("/repo/guides/intro.mdx:13");
+    expect(paused.getAttribute("aria-live")).toBe("polite");
+  });
+
   it("surfaces and clears source validation and polling errors", async () => {
     vi.useFakeTimers();
     const live = () => {
@@ -651,18 +670,27 @@ describe("reader views and live saved files", () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(1000);
     });
-    // A failed rebuild joins the issue popover instead of a transient notice.
+    // A failure joins the issue popover, and the page says updates wait for it.
     expect(ui.container.querySelector('[role="status"]')).toBeNull();
-    expect(element(".tack-issue-count").textContent).toBe("Rebuild failed");
+    expect(element(".tack-issue-count").textContent).toBe("Updates paused");
+    expect(element(".tack-paused").textContent).toBe(
+      "Updates paused: Missing document title. Saved changes show once it is fixed.",
+    );
     await click(element(".tack-issue-count"));
     expect(element(".tack-issues li").title).toBe("Missing document title");
-    expect(element(".tack-project-attention").title).toBe("Rebuild failed");
-    expect(live()).toEqual(["Source error", "Saved source has an error"]);
+    expect(element(".tack-project-attention").title).toBe("Updates paused");
+    expect(live()).toEqual([
+      "Updates paused",
+      "A saved file does not compile; saved changes show once it does",
+    ]);
     liveResponse = { revision: "revision-one" };
     await act(async () => {
       await vi.advanceTimersByTimeAsync(1000);
     });
-    expect(ui.container.querySelector('[role="status"]')).toBeNull();
+    expect(element('[role="status"]').textContent).toBe(
+      "Updates resumed: saved changes show again.",
+    );
+    expect(ui.container.querySelector(".tack-paused")).toBeNull();
     expect(ui.container.querySelector(".tack-issue-count")).toBeNull();
     expect(ui.container.querySelector(".tack-project-attention")).toBeNull();
     expect(live()).toEqual(["Live", "Live from saved files"]);
