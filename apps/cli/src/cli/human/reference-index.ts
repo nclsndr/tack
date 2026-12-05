@@ -4,7 +4,10 @@ import {
   resolveInvocationCatalog,
 } from "../../features/snapshot/command-snapshot.ts";
 import { emptyState } from "../../domain/state/state-schema.ts";
-import { namedSources, type ReferenceIndex } from "../../features/sources/resource-reference.ts";
+import {
+  withNamedSources,
+  type ReferenceIndex,
+} from "../../features/sources/resource-reference.ts";
 import type { StateOptions } from "../../services/state-store.ts";
 import type { PublicEnvelope } from "../envelope/public-outcome.ts";
 
@@ -22,10 +25,7 @@ export const loadReferenceIndex = (envelope: PublicEnvelope, stateOptions: State
         Effect.catchTag("StateNotInitializedError", () =>
           makeCommandSnapshot(emptyState()).pipe(Effect.flatMap((snapshot) => snapshot.catalog)),
         ),
-        Effect.map((catalog): ReferenceIndex | undefined => ({
-          entries: catalog.entries,
-          ...(catalog.sources === undefined ? {} : { sources: namedSources(catalog.sources) }),
-        })),
+        Effect.map((catalog): ReferenceIndex | undefined => withNamedSources(catalog)),
         Effect.catchCause(() => Effect.succeed<ReferenceIndex | undefined>(undefined)),
       )
     : Effect.succeed<ReferenceIndex | undefined>(undefined);

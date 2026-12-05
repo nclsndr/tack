@@ -1,13 +1,12 @@
 import { defineCommand, defineGroup, type HelpRow } from "@tackup/definitions";
 import { Effect } from "effect";
 import { Argument } from "effect/cli";
-import { selectableKinds } from "../../domain/resources/kinds.ts";
 import {
   ChoiceChangePayloadSchema,
   ChoiceListPayloadSchema,
   ChoiceRemovalPayloadSchema,
 } from "../../features/choices/choice.ts";
-import { kindChoice } from "../../features/sources/resource-reference.ts";
+import { selectableKindChoice } from "../../features/sources/resource-reference.ts";
 import { inspectListRow } from "./help-rows.ts";
 import { namespaceFrom, projectFlag, userFlag } from "./target-selector.ts";
 
@@ -22,7 +21,7 @@ const pickGroup = defineGroup({
 const resourceAddresses = {
   references: Argument.String("reference").pipe(
     Argument.withDescription(
-      `Resource as source:kind:name, where kind is ${kindChoice(selectableKinds)}; tack catalog prints each reference; repeatable`,
+      `Resource as source:kind:name, where kind is ${selectableKindChoice}; tack catalog prints each reference; repeatable`,
     ),
     Argument.atLeast(1),
   ),

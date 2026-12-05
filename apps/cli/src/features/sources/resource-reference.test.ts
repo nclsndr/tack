@@ -1,11 +1,16 @@
-import { Effect, Exit } from "effect";
+import { Effect } from "effect";
 import { expect, it } from "vitest";
 import {
+  listedReference,
+  parsePickReference,
   pickReferenceFor,
+  readPickReference,
   referenceFor,
   resolvePickReference,
   resolveResourceReference,
+  sourceIdOf,
   sourceQualifier,
+  withNamedSources,
   type ReferenceIndex,
 } from "./resource-reference.ts";
 import { generatedSkillRegistrationId } from "../../domain/generated/sources-skill.ts";
@@ -71,28 +76,6 @@ it("names a skill Tack generates by its name, which no catalog holds", () => {
   expect(sourceQualifier(index, generatedSkillRegistrationId)).toBe("generated");
 });
 
-const catalog = {
-  entries: [
-    entry(team, "skill", "review"),
-    entry(me, "skill", "review"),
-    entry(team, "skill", "lint"),
-  ].map((item) => ({ ...item, address: { ...item.address, kind: "skill" as const } })),
-  sources: [source(team, "team"), source(me, "me")],
-};
-
-it("keeps the chosen target in every command a failed reference suggests", () => {
-  const exit = Effect.runSyncExit(
-    resolveResourceReference(catalog, "review", ["skill"], "tack script run", [
-      "--project",
-      "demo",
-    ]),
-  );
-  expect(Exit.isFailure(exit)).toBe(true);
-  expect(JSON.stringify(exit)).toContain(
-    "tack script run team:review --project demo or tack script run me:review --project demo",
-  );
-});
-
 it("names a selectable resource by its source, its kind and its name", () => {
   expect(pickReferenceFor(index, { kind: "skill", name: "lint", sourceRegistrationId: team })).toBe(
     "team:skill:lint",
@@ -108,37 +91,46 @@ it("names a selectable resource by its source, its kind and its name", () => {
 
 const selectable = {
   entries: [
-    { address: { kind: "skill" as const, name: "review" }, sourceRegistrationId: me },
-    { address: { kind: "command" as const, name: "review" }, sourceRegistrationId: me },
-    { address: { kind: "command" as const, name: "deploy" }, sourceRegistrationId: team },
+    { address: { kind: "skill" as const, name: "review", sourceRegistrationId: me } },
+    { address: { kind: "command" as const, name: "review", sourceRegistrationId: me } },
+    { address: { kind: "command" as const, name: "deploy", sourceRegistrationId: team } },
+    { address: { kind: "script" as const, name: "review", sourceRegistrationId: me } },
   ],
   sources: [source(team, "team"), source(me, "me")],
 };
-const pickKinds = ["skill", "command"] as const;
 
 it("resolves the skill and the command that share a name, each by its kind", () => {
-  expect(
-    Effect.runSync(resolvePickReference(selectable, "me:skill:review", pickKinds)),
-  ).toMatchObject({ address: { kind: "skill", name: "review" }, sourceRegistrationId: me });
-  expect(
-    Effect.runSync(resolvePickReference(selectable, `${me}:command:review`, pickKinds)),
-  ).toMatchObject({ address: { kind: "command", name: "review" }, sourceRegistrationId: me });
-  expect(
-    Effect.runSync(resolvePickReference(selectable, "team:command:deploy", pickKinds)),
-  ).toMatchObject({ address: { kind: "command", name: "deploy" }, sourceRegistrationId: team });
+  expect(Effect.runSync(resolvePickReference(selectable, "me:skill:review"))).toEqual({
+    kind: "skill",
+    name: "review",
+    sourceRegistrationId: me,
+  });
+  expect(Effect.runSync(resolvePickReference(selectable, `${me}:command:review`))).toEqual({
+    kind: "command",
+    name: "review",
+    sourceRegistrationId: me,
+  });
+  expect(Effect.runSync(resolvePickReference(selectable, "team:command:deploy"))).toEqual({
+    kind: "command",
+    name: "deploy",
+    sourceRegistrationId: team,
+  });
 });
 
 it.each([
-  "review",
-  "me:review",
-  "skill:review",
   "me:skills:review",
   "me:script:review",
   "me:context:review",
+  "me:Skill:review",
   "me:skill:",
   ":skill:review",
-])("refuses %s, which is not source:kind:name", (reference) => {
-  const error = Effect.runSync(Effect.flip(resolvePickReference(selectable, reference, pickKinds)));
+  "Me:skill:review",
+  "me:skill:review ",
+  "me:skill:re:view",
+  "me:skill:review:",
+  "me::skill:review",
+])("refuses %s, which is not source:kind:name, and teaches the form", (reference) => {
+  const error = Effect.runSync(Effect.flip(parsePickReference(reference)));
   expect(error).toMatchObject({
     code: "resource-reference-invalid",
     message: `${reference} is not a resource reference. Write source:kind:name, where kind is skill or command, such as tools:skill:review. Run tack catalog to list each resource's reference.`,
@@ -147,39 +139,186 @@ it.each([
   });
 });
 
+it.each([
+  { reference: "review", meant: ["me:skill:review", "me:command:review"] },
+  { reference: "me:review", meant: ["me:skill:review", "me:command:review"] },
+  { reference: `${me}:review`, meant: ["me:skill:review", "me:command:review"] },
+  { reference: "me:skills:review", meant: ["me:skill:review", "me:command:review"] },
+  { reference: "deploy", meant: ["team:command:deploy"] },
+  { reference: "skill:deploy", meant: [] },
+  { reference: "team:review", meant: [] },
+])("names the references an old form such as $reference meant", ({ reference, meant }) => {
+  const error = Effect.runSync(
+    Effect.flip(
+      readPickReference(
+        selectable,
+        selectable.entries.map(({ address }) => address),
+        reference,
+      ),
+    ),
+  );
+  expect(error).toMatchObject({
+    code: "resource-reference-invalid",
+    candidates: meant,
+    next: [["tack", "catalog"]],
+  });
+  expect(error.message).toContain(
+    meant.length === 0
+      ? "such as tools:skill:review. Run tack catalog"
+      : `such as tools:skill:review. Did you mean ${meant.join(" or ")}? Run tack catalog`,
+  );
+});
+
 it("reports a well-formed reference that names no healthy resource", () => {
-  for (const reference of ["absent:skill:review", "me:skill:absent", "team:skill:review"]) {
-    const error = Effect.runSync(
-      Effect.flip(resolvePickReference(selectable, reference, pickKinds)),
-    );
+  for (const reference of ["me:skill:absent", "team:skill:review", "me:skill:deploy"]) {
+    const error = Effect.runSync(Effect.flip(resolvePickReference(selectable, reference)));
     expect(error).toMatchObject({
       code: "resource-not-found",
       message: `No healthy resource matches ${reference}. Run tack catalog to inspect available resources.`,
+      next: [["tack", "catalog"]],
     });
   }
 });
 
+it("reports a source part that names no registered source", () => {
+  const gone = "33333333-3333-4333-8333-333333333333";
+  const error = Effect.runSync(
+    Effect.flip(resolvePickReference(selectable, "absent:skill:review")),
+  );
+  expect(error).toMatchObject({
+    code: "source-not-found",
+    message:
+      "No registered source is named absent. Run tack source to list each source's label and registration ID.",
+    candidates: [],
+    next: [["tack", "source"]],
+  });
+  // A registration ID needs no label, so it reads without any source listed.
+  expect(Effect.runSync(sourceIdOf({}, gone))).toBe(gone);
+  expect(Effect.runSync(Effect.flip(sourceIdOf({}, "absent")))).toMatchObject({
+    code: "source-not-found",
+  });
+});
+
 it("refuses a pick reference whose source label several registrations share", () => {
   const shared = { ...selectable, sources: [source(team, "me"), source(me, "me")] };
-  const error = Effect.runSync(
-    Effect.flip(resolvePickReference(shared, "me:skill:review", pickKinds)),
-  );
-  expect(error).toMatchObject({ code: "source-label-ambiguous", candidates: [team, me] });
+  const error = Effect.runSync(Effect.flip(resolvePickReference(shared, "me:skill:review")));
+  expect(error).toMatchObject({
+    code: "source-label-ambiguous",
+    message: "Source label me belongs to several registrations. Use one registration ID.",
+    candidates: [team, me],
+  });
 });
 
-it("suggests a bare command when no flags are given", () => {
-  const exit = Effect.runSyncExit(
-    resolveResourceReference(catalog, "review", ["skill"], "tack script run"),
-  );
-  expect(JSON.stringify(exit)).toContain(
-    "Use tack script run team:review or tack script run me:review.",
-  );
+const healthy = (id: string, label: string, labelOrigin = "declared") => ({
+  ...source(id, label, labelOrigin),
+  status: "healthy" as const,
+  registration: { id, canonicalPath: `/Users/ada/sources/${label}` },
+});
+const unhealthy = (id: string, folder: string) => ({
+  status: "unhealthy" as const,
+  registration: { id, canonicalPath: `/Users/ada/sources/${folder}` },
+});
+const third = "44444444-4444-4444-8444-444444444444";
+
+it.each([
+  { case: "a label", sources: [healthy(team, "team"), healthy(me, "me")] },
+  {
+    case: "a label that is a kind word",
+    sources: [healthy(team, "skill"), healthy(me, "command")],
+  },
+  {
+    case: "a clashing label, printed as the registration ID",
+    sources: [healthy(team, "team", "clashing"), healthy(me, "team", "clashing")],
+  },
+  {
+    case: "no label",
+    sources: [team, me].map((id) => ({
+      status: "healthy" as const,
+      registration: { id, canonicalPath: `/Users/ada/sources/${id}` },
+    })),
+  },
+  {
+    case: "an unhealthy source's folder name",
+    sources: [unhealthy(team, "team-folder"), healthy(me, "me"), unhealthy(third, "me")],
+  },
+])("reads back every pick reference it prints, for a source named by $case", ({ sources }) => {
+  const named = withNamedSources({ sources });
+  for (const sourceRegistrationId of [team, me])
+    for (const kind of ["skill", "command"] as const) {
+      const address = { kind, name: "review", sourceRegistrationId };
+      expect(
+        Effect.runSync(readPickReference(named, [], pickReferenceFor(named, address))),
+      ).toEqual(address);
+      expect(Effect.runSync(parsePickReference(pickReferenceFor(named, address)))).toMatchObject({
+        kind,
+        name: "review",
+      });
+    }
 });
 
-it("refuses a source label that several registrations share", () => {
-  const shared = { ...catalog, sources: [source(team, "team"), source(me, "team")] };
+it("names an unhealthy source by its folder only when no other source takes that name", () => {
+  const named = withNamedSources({
+    sources: [unhealthy(team, "team-folder"), healthy(me, "me"), unhealthy(third, "me")],
+  });
+  expect(pickReferenceFor(named, { kind: "skill", name: "lint", sourceRegistrationId: team })).toBe(
+    "team-folder:skill:lint",
+  );
+  expect(
+    pickReferenceFor(named, { kind: "skill", name: "lint", sourceRegistrationId: third }),
+  ).toBe(`${third}:skill:lint`);
+  const unlisted = {};
+  expect(withNamedSources(unlisted)).toBe(unlisted);
+});
+
+it("lists a selectable resource by its pick reference and any other by its shortest reference", () => {
+  expect(listedReference(index, { kind: "skill", name: "lint", sourceRegistrationId: team })).toBe(
+    "team:skill:lint",
+  );
+  const withScript = { ...index, entries: [...index.entries, entry(team, "script", "lint")] };
+  expect(
+    listedReference(withScript, { kind: "script", name: "lint", sourceRegistrationId: team }),
+  ).toBe("lint");
+});
+
+const scripts = {
+  entries: [
+    entry(team, "script", "deploy"),
+    entry(me, "script", "deploy"),
+    entry(team, "script", "lint"),
+  ].map((item) => ({ ...item, address: { ...item.address, kind: "script" as const } })),
+  sources: [source(team, "team"), source(me, "me")],
+};
+
+it("keeps the chosen target in every command a failed script reference suggests", () => {
   const error = Effect.runSync(
-    Effect.flip(resolveResourceReference(shared, "team:review", ["skill"], "tack pick include")),
+    Effect.flip(
+      resolveResourceReference(scripts, "deploy", ["script"], "tack script run", [
+        "--project",
+        "demo",
+      ]),
+    ),
+  );
+  expect(error).toMatchObject({
+    code: "resource-ambiguous",
+    candidates: [
+      "tack script run team:deploy --project demo",
+      "tack script run me:deploy --project demo",
+    ],
+  });
+  expect(
+    Effect.runSync(
+      Effect.flip(resolveResourceReference(scripts, "deploy", ["script"], "tack script run")),
+    ),
+  ).toMatchObject({
+    message:
+      "deploy matches several resources. Use tack script run team:deploy or tack script run me:deploy.",
+  });
+});
+
+it("refuses a script source label that several registrations share", () => {
+  const shared = { ...scripts, sources: [source(team, "team"), source(me, "team")] };
+  const error = Effect.runSync(
+    Effect.flip(resolveResourceReference(shared, "team:deploy", ["script"], "tack script run")),
   );
   expect(error).toMatchObject({
     code: "source-label-ambiguous",
@@ -188,22 +327,23 @@ it("refuses a source label that several registrations share", () => {
   });
 });
 
-it("resolves a reference qualified with a registration ID or a label to that source", () => {
+it("resolves a script reference qualified with a registration ID or a label to that source", () => {
   expect(
     Effect.runSync(
-      resolveResourceReference(catalog, `${me}:review`, ["skill"], "tack pick include"),
+      resolveResourceReference(scripts, `${me}:deploy`, ["script"], "tack script run"),
     ),
   ).toMatchObject({ sourceRegistrationId: me });
   expect(
-    Effect.runSync(
-      resolveResourceReference(catalog, "team:review", ["skill"], "tack pick include"),
-    ),
+    Effect.runSync(resolveResourceReference(scripts, "team:deploy", ["script"], "tack script run")),
   ).toMatchObject({ sourceRegistrationId: team });
+  expect(
+    Effect.runSync(resolveResourceReference(scripts, "lint", ["script"], "tack script run")),
+  ).toMatchObject({ address: { name: "lint" }, sourceRegistrationId: team });
 });
 
-it("reports a reference that matches nothing", () => {
+it("reports a script reference that matches nothing", () => {
   const error = Effect.runSync(
-    Effect.flip(resolveResourceReference(catalog, "absent", ["skill"], "tack pick include")),
+    Effect.flip(resolveResourceReference(scripts, "absent", ["script"], "tack script run")),
   );
   expect(error).toMatchObject({
     code: "resource-not-found",

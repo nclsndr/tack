@@ -1,6 +1,7 @@
 import { BunServices } from "@effect/platform-bun";
 import { Effect } from "effect";
 import { commandNameOf, parseInvocation } from "../../src/cli/commands/index.ts";
+import { parsePickReference } from "../../src/features/sources/resource-reference.ts";
 
 /** Splits a hint like a POSIX shell would for the single-quote and plain-word forms views emit. */
 const shellSplit = (line: string): ReadonlyArray<string> => {
@@ -52,9 +53,20 @@ export const hintsIn = (output: string): ReadonlyArray<string> => {
     .filter((line) => line.startsWith("tack "));
 };
 
-/** The operation name the real grammar parses a hint as; fails when the grammar rejects it. */
+/** The commands whose references must read as `source:kind:name`. */
+const pickChanges: ReadonlyArray<string> = ["pick-include", "pick-exclude", "pick-remove"];
+
+/**
+ * The operation name the real grammar parses a hint as; fails when the grammar rejects it, or when
+ * a pick change names a reference `tack pick` cannot read.
+ */
 const parsedOperationOf = (hint: string) =>
   parseInvocation(shellSplit(hint).slice(1)).pipe(
+    Effect.tap(({ invocation }) =>
+      "references" in invocation && pickChanges.includes(invocation._tag)
+        ? Effect.forEach(invocation.references, (reference) => parsePickReference(reference))
+        : Effect.void,
+    ),
     Effect.map(({ invocation }) => commandNameOf(invocation._tag)),
     Effect.provide(BunServices.layer),
   );

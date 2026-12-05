@@ -427,8 +427,8 @@ describe("pick", () => {
     expect(lines[0]).toBe("tack pick · 2 choices · ✓ success");
     expect(output).toContain("Project workspace 1 choice");
     expect(output).toContain("User 1 choice");
-    expect(lines.some((line) => /\+ include\s+skill [0-9a-f-]{36}:review/.test(line))).toBe(true);
-    expect(lines.some((line) => /− exclude\s+skill [0-9a-f-]{36}:review/.test(line))).toBe(true);
+    expect(lines.some((line) => /\+ include\s+[0-9a-f-]{36}:skill:review/.test(line))).toBe(true);
+    expect(lines.some((line) => /− exclude\s+[0-9a-f-]{36}:skill:review/.test(line))).toBe(true);
     expect(hintsIn(output)).toEqual(["tack sync --project workspace"]);
   });
 
@@ -451,7 +451,7 @@ describe("pick", () => {
       }),
     );
     const output = render(envelope);
-    expect(output).toContain("command 00000000-0000-4000-8000-000000000001:style");
+    expect(output).toContain("00000000-0000-4000-8000-000000000001:command:style");
     expect(hintsIn(output)).toEqual(["tack sync --user"]);
   });
 

@@ -185,10 +185,7 @@ const stateValues = Effect.fnUntraced(function* (
     );
   if (source === "selectable")
     return catalogSelectableEntries(catalog).map((entry) =>
-      pickReferenceFor(catalog, {
-        ...entry.address,
-        sourceRegistrationId: entry.sourceRegistrationId,
-      }),
+      pickReferenceFor(catalog, entry.address),
     );
   return catalog.entries
     .filter(({ address }) => resourceKinds[address.kind].owner === owner)

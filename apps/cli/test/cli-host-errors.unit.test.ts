@@ -126,12 +126,12 @@ const cases: ReadonlyArray<Case> = [
     error: new ResourceReferenceError({
       code: "resource-ambiguous",
       message: "Review matches two resources.",
-      candidates: ["tack pick include team:review", "tack pick include me:review"],
+      candidates: ["tack script run team:review", "tack script run me:review"],
     }),
     classification: "invalid-configuration",
     code: "resource-ambiguous",
     message: "Review matches two resources.",
-    details: { candidates: ["tack pick include team:review", "tack pick include me:review"] },
+    details: { candidates: ["tack script run team:review", "tack script run me:review"] },
   },
   {
     error: new ResourceReferenceError({
