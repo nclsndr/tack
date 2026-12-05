@@ -338,6 +338,7 @@ export const lenses = [
       "A source is a folder, usually a Git repository, that hosts your resources: the skills, commands, docs and scripts your agents use. Its `tack.yaml` declares each one, and Tack reads it where it is.",
       "Projects and agents keep no copy. Tack links skills, commands and docs from their source and runs scripts from it by name, so one edit reaches every project, worktree and agent.",
       "Register as many sources as you keep, your own beside your team's. A team source is a Git repository each teammate clones and adds; edits arrive with their own `git pull`.",
+      "Each sync also writes a skill for your agents that names the source behind every link, who maintains it and the rules its authors wrote, so an agent can check them before it follows or edits your team's skill.",
     ],
     proof: "tack source add ~/agent-setup",
     details: [
@@ -355,6 +356,10 @@ export const lenses = [
         title: "Skills from GitHub, copied into your source.",
         text: "Tack copies the skills you choose into a source you own and records where they came from. The copy is yours: it changes only when you commit a change. The next sync links them into your projects; at user level a skill is opt-in by default, so it reaches you there only once you pick it.",
         command: "tack import add github:org/repo --skill pdf --into agent-setup",
+      },
+      {
+        title: "Rules your agents read first.",
+        text: "Write a `description`, `guidance` and `maintainers` in `tack.yaml`. The next sync puts them in the `tack-sources` skill of every project that links the source, and in `tack-user-sources` when you link it for yourself.",
       },
       {
         title: "Skills that need other skills.",

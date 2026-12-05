@@ -134,7 +134,8 @@ When a source's guidance bodies pass 2,048 bytes together, its block keeps every
 the `tack.yaml` that holds the bodies. Past about 8 KB in all, the skill shows less of one source at
 a time, the largest first: its bodies by reference, then one line with its path, docs mounts and
 `when` lines, then one bare line, until the body fits. [Source format](./tack-yaml#description-and-guidance)
-describes both keys.
+describes both keys, and [Tell agents how to use a source](../guides/source-guidance) shows a whole
+skill.
 
 The plan's `sourcesSkills` lists each skill with its `namespace`, its `path`, the hash of its
 `inputs` and its `state`: `current` when the copy on disk is the text sync would write, `stale`

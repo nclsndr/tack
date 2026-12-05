@@ -161,7 +161,7 @@ export const features = {
     {
       id: "sources",
       name: "Sources",
-      line: "A source hosts your skills, commands, docs and scripts, yours beside your team's. Every project links to it; edits arrive with `git pull`.",
+      line: "A source hosts your skills, commands, docs and scripts, yours beside your team's. Every project links to it; edits arrive with `git pull`. Agents learn who maintains each source and its rules.",
     },
     {
       id: "projects",
@@ -254,6 +254,11 @@ export const questions = [
     question: "Does it work in CI, or for a remote agent?",
     answer:
       "Yes. tack bundle export packs a profile your team reviewed into one file with checksums, and tack bundle apply sets it up on a fresh machine without the source and without fetching anything.",
+  },
+  {
+    question: "How does my agent know a skill is my team's?",
+    answer:
+      "Each sync writes a skill, tack-sources for the project and tack-user-sources for you, that names the source behind every link, where it lives, who maintains it and the guidance its authors wrote in tack.yaml, such as which branch to edit on. Its description asks the agent to load it before it follows or edits a linked skill.",
   },
   {
     question: "Will it touch my files?",
