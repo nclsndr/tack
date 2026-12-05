@@ -122,7 +122,7 @@ const scene = (
 const scriptRun = (reference: string, request: Partial<ScriptRun["request"]> = {}): ScriptRun => ({
   _tag: "script-run",
   reference,
-  request: { selector: { _tag: "user" }, quiet: true, inputStdin: false, ...request },
+  request: { selector: { _tag: "user" }, quiet: true, ...request },
 });
 
 it.layer(LiveTestLayer)("script run route", (test) => {
@@ -180,11 +180,10 @@ it.layer(LiveTestLayer)("script run route", (test) => {
       );
       yield* fs.writeFileString(`${root}/more/hello.ts`, "export default {};\n");
       yield* registerSource(options, { sourcePath: `${root}/more` });
-      const flags = `--project demo --root ${root}/project --cwd '${root}/a dir'`;
+      const flags = `--project demo --cwd '${root}/a dir'`;
       const ambiguous = yield* run(
         scriptRun("hello", {
           selector: { _tag: "project", projectName: "demo" },
-          root: `${root}/project`,
           cwd: `${root}/a dir`,
         }),
       ).pipe(Effect.flip);

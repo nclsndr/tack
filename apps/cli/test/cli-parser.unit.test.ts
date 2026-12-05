@@ -672,13 +672,10 @@ const scriptRows: Rows = [
       "script",
       "run",
       "team:nested-run",
-      "--root",
+      "--cwd",
       "/work",
-      "--input-json",
+      "--input",
       "{}",
-      "--input-file",
-      "input.json",
-      "--input-stdin",
       "--quiet",
       "--timeout",
       "100",
@@ -688,13 +685,19 @@ const scriptRows: Rows = [
       reference: "team:nested-run",
       request: {
         selector: { _tag: "bare" },
-        root: "/work",
-        inputJson: "{}",
-        inputFile: "input.json",
-        timeoutMs: 100,
-        inputStdin: true,
+        cwd: "/work",
+        input: "{}",
+        timeoutMs: 100_000,
         quiet: true,
       },
+    },
+  ],
+  [
+    ["script", "run", "run", "--user", "--input", "-"],
+    {
+      _tag: "script-run",
+      reference: "run",
+      request: { selector: { _tag: "user" }, input: "-", quiet: false },
     },
   ],
   [
@@ -702,7 +705,7 @@ const scriptRows: Rows = [
     {
       _tag: "script-run",
       reference: "run",
-      request: { selector: { _tag: "user" }, inputStdin: false, quiet: false },
+      request: { selector: { _tag: "user" }, quiet: false },
     },
   ],
   [
@@ -710,11 +713,7 @@ const scriptRows: Rows = [
     {
       _tag: "script-run",
       reference: "run",
-      request: {
-        selector: { _tag: "project", projectName: "demo" },
-        inputStdin: false,
-        quiet: false,
-      },
+      request: { selector: { _tag: "project", projectName: "demo" }, quiet: false },
     },
   ],
   [
@@ -722,7 +721,7 @@ const scriptRows: Rows = [
     {
       _tag: "script-run",
       reference: "run",
-      request: { selector: { _tag: "bare" }, cwd: "/work", inputStdin: false, quiet: false },
+      request: { selector: { _tag: "bare" }, cwd: "/work", quiet: false },
     },
   ],
   [
@@ -730,26 +729,7 @@ const scriptRows: Rows = [
     {
       _tag: "script-run",
       reference: "run",
-      request: {
-        selector: { _tag: "user" },
-        targetConflict: true,
-        inputStdin: false,
-        quiet: false,
-      },
-    },
-  ],
-  [
-    ["script", "run", "run", "--project", "demo", "--root", "/w"],
-    {
-      _tag: "script-run",
-      reference: "run",
-      request: {
-        selector: { _tag: "project", projectName: "demo" },
-        targetConflict: true,
-        root: "/w",
-        inputStdin: false,
-        quiet: false,
-      },
+      request: { selector: { _tag: "user" }, targetConflict: true, quiet: false },
     },
   ],
   [
@@ -760,44 +740,6 @@ const scriptRows: Rows = [
       request: {
         selector: { _tag: "user" },
         words: ["--repo", "nclsndr/tack", "--json", "--quiet"],
-        inputStdin: false,
-        quiet: false,
-      },
-    },
-  ],
-  [
-    ["script", "run", "run", "--timeout", "0"],
-    {
-      _tag: "script-run",
-      reference: "run",
-      request: { selector: { _tag: "bare" }, timeoutMs: 0, inputStdin: false, quiet: false },
-    },
-  ],
-  [
-    ["script", "run", "run", "--timeout", "-1"],
-    {
-      _tag: "script-run",
-      reference: "run",
-      request: { selector: { _tag: "bare" }, timeoutMs: -1, inputStdin: false, quiet: false },
-    },
-  ],
-  [
-    ["script", "run", "run", "--timeout", "1.5"],
-    {
-      _tag: "script-run",
-      reference: "run",
-      request: { selector: { _tag: "bare" }, timeoutMs: 1.5, inputStdin: false, quiet: false },
-    },
-  ],
-  [
-    ["script", "run", "run", "--timeout", "garbage"],
-    {
-      _tag: "script-run",
-      reference: "run",
-      request: {
-        selector: { _tag: "bare" },
-        timeoutMs: Number.NaN,
-        inputStdin: false,
         quiet: false,
       },
     },
@@ -1006,11 +948,21 @@ const refusals: ReadonlyArray<readonly [ReadonlyArray<string>, string, string]> 
   [["script", "run", "shared", "skill", "report"], "invalid-flag", "script run"],
   [["script", "run", "shared", "skill", "run", "--user"], "invalid-flag", "script run"],
   [["script", "run", "other", "script", "run", "--user"], "invalid-flag", "script run"],
-  [
-    ["script", "run", "run", "--input-json", "{}", "--input-json", "{}"],
-    "invalid-flag",
-    "script run",
-  ],
+  [["script", "run", "run", "--input", "{}", "--input", "{}"], "invalid-flag", "script run"],
+  // One --input remains: a file is `--input - < file`, and --cwd selects a root.
+  ...(
+    [
+      ["--input-json", "{}"],
+      ["--input-file", "input.json"],
+      ["--input-stdin"],
+      ["--root", "/work"],
+    ] as const
+  ).map((flag) => [["script", "run", "run", ...flag], "invalid-flag", "script run"] as const),
+  // The timeout is a whole number of seconds, from 1.
+  ...(["0", "-1", "1.5", "garbage", "86401"] as const).map(
+    (value) =>
+      [["script", "run", "run", "--timeout", value], "invalid-flag", "script run"] as const,
+  ),
   [["script", "history", "clear", "--apply", "--apply"], "invalid-flag", "script history clear"],
   [["script", "history", "--limit", "0"], "invalid-flag", "script history"],
   [["script", "history", "--limit", "101"], "invalid-flag", "script history"],
