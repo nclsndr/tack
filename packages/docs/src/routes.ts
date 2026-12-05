@@ -214,10 +214,8 @@ export function readerRoutes(options: {
     publish(next, nextGeneration) {
       generation = nextGeneration;
       boot = next;
-      current = {
-        revision: revisionOf({ documents: next.documents, issues: next.issues ?? [] }),
-        error: "",
-      };
+      // The boot was built with this generation and carries its revision: no second computation.
+      current = { revision: next.revision, error: "" };
       return current.revision;
     },
     fail(message) {

@@ -253,7 +253,8 @@ function startSite(
     pages: [] as { path: string; route: string }[],
   };
   let boot: ReaderBoot | undefined;
-  let served: ReaderProjectCorpus | undefined;
+  /** The generation `boot` was published under, kept so a good compile republishes it as is. */
+  let published = "";
   /** The stamp last written for each page. */
   const stamps = new Map<string, string>();
   /** Whether the last corpus load failed; the status shows it until a load succeeds. */
@@ -285,14 +286,9 @@ function startSite(
       return;
     }
     // A good compile clears a compile error, never a corpus load error the next save may clear.
-    if (
-      compileErrors.shown === true &&
-      boot !== undefined &&
-      served !== undefined &&
-      corpusFailed === false
-    ) {
+    if (compileErrors.shown === true && boot !== undefined && corpusFailed === false) {
       compileErrors.shown = false;
-      routes.publish(boot, settingsGeneration(generation, served));
+      routes.publish(boot, published);
     }
   }
 
@@ -310,7 +306,7 @@ function startSite(
     await writeChanged(join(options.theme, "icons.tsx"), icons);
     await writeChanged(join(options.theme, "pages.ts"), pagesModule(corpus));
     const previous = boot;
-    const published = settingsGeneration(generation, corpus);
+    published = settingsGeneration(generation, corpus);
     boot = readerBoot({
       input: options.input,
       corpus,
@@ -320,7 +316,6 @@ function startSite(
       version: options.version,
       reviews: options.reviews !== undefined,
     });
-    served = corpus;
     routes.publish(boot, published);
     if (previous === undefined || previous.revision === boot.revision) return;
     // Each open reader gets the documents that changed; one that missed a delta fetches the boot.

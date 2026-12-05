@@ -45,6 +45,15 @@ const action = (path: string, body: string, token = "session") =>
   request(path, { method: "POST", headers: { "X-Tack-Token": token }, body });
 
 describe("reader status route", () => {
+  it("reports the revision the published boot carries, without computing it again", async () => {
+    const { routes } = session();
+    const boot = { ...served(corpus, "generation-one"), revision: "the-boot-revision" };
+
+    expect(routes.publish(boot, "generation-one")).toBe("the-boot-revision");
+    const response = await routes.handle(request("/__tack/status"));
+    expect((await response.json()).revision).toBe("the-boot-revision");
+  });
+
   it("answers with the published revision and a validator, without rebuilding the corpus", async () => {
     const { load, routes } = session();
     const revision = routes.publish(served(corpus, "generation-one"), "generation-one");
