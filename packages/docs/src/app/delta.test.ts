@@ -117,6 +117,49 @@ describe("settingsGeneration", () => {
     complete: true,
   });
 
+  /** A corpus whose one resource holds its document, as a loaded corpus does. */
+  const loaded = (text: string, archive: string[]): ReaderProjectCorpus => {
+    const page = document("/source/docs/a.md", text);
+    return {
+      documents: [page],
+      resources: [
+        {
+          resource: {
+            sourceRegistrationId: "source",
+            name: "docs",
+            sourcePath: "/source",
+            directoryPath: "/source/docs",
+          },
+          documents: [page],
+          issues: [],
+          config: {
+            worktree: "/source",
+            configPath: "/source/tack.yaml",
+            content: [{ root: "/source/docs", include: ["**/*.md"], exclude: [] }],
+            navigation: { archive },
+            layouts: {},
+            components: {},
+            metadata: { types: [], statuses: [] },
+          },
+        },
+      ],
+      issues: [],
+      complete: true,
+    };
+  };
+
+  it("leaves out the documents a resource holds: their text is the revision's", () => {
+    expect(settingsGeneration("s", loaded("Before", []))).toBe(
+      settingsGeneration("s", loaded("After", [])),
+    );
+  });
+
+  it("changes when a source's settings change", () => {
+    expect(settingsGeneration("s", loaded("Same", ["/source/docs/old"]))).not.toBe(
+      settingsGeneration("s", loaded("Same", [])),
+    );
+  });
+
   it("stays the same for the same settings and changes with the sources blocks cite", () => {
     expect(settingsGeneration("s", corpus())).toBe(settingsGeneration("s", corpus()));
     expect(
