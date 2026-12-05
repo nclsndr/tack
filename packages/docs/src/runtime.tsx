@@ -32,7 +32,7 @@ import { Glyph } from "./glyph.tsx";
 import { ReaderTooltip } from "./tooltip.tsx";
 import { IssueNotice, ProjectHeader } from "./project-header.tsx";
 import { issueLabel } from "./project-summary.ts";
-import { parseFailure } from "./failure.ts";
+import { fileName as lastSegment, parseFailure } from "./failure.ts";
 import type { DocumentIconIssue } from "./icons/collect.ts";
 import type { ComponentFinding } from "./authoring/check.ts";
 import { authoringComponents, PageQuestions } from "./authoring/components.tsx";
@@ -188,11 +188,8 @@ function PausedNotice({ failure }: { failure: string }): ReactNode {
       ) : (
         <>
           :{" "}
-          <span
-            className="tack-paused-file font-mono"
-            title={`${file}${line === undefined ? "" : `:${line}`}`}
-          >
-            {file.split(/[\\/]/).at(-1) ?? file}
+          <span className="tack-paused-file font-mono" title={file}>
+            {lastSegment(file)}
           </span>
           {line === undefined ? "" : `, line ${line},`} does not compile: {clause}. Saved changes to
           this page and the others show once it compiles.

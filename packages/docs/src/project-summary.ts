@@ -1,4 +1,4 @@
-import { parseFailure } from "./failure.ts";
+import { failurePlace, parseFailure } from "./failure.ts";
 import { resourceIdentity, resourceLabel } from "./resource.ts";
 import type { ReaderDocument, ReaderResource, ReaderResourceIssue } from "./types.ts";
 
@@ -74,16 +74,13 @@ export function issueEntry(issue: ReaderResourceIssue): IssueEntry {
   }
   // A resource that fails on one of its files names that file and line before the cause.
   const failure = parseFailure(message);
-  const where =
-    failure.file === undefined
-      ? ""
-      : `${segments(failure.file).at(-1) ?? failure.file}${failure.line === undefined ? "" : `:${failure.line}`} · `;
+  const place = failurePlace(failure);
   return {
     name:
       issue.sourcePath === ""
         ? issue.resource.name
         : resourceLabel({ ...issue.resource, sourcePath: issue.sourcePath }),
-    summary: `${where}${firstClause(failure.file === undefined ? message : failure.summary)}`,
+    summary: place === "" ? firstClause(message) : `${place} · ${firstClause(failure.summary)}`,
     message,
   };
 }

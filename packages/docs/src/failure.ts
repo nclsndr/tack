@@ -95,13 +95,24 @@ export function failureText(failure: SourceFailure, details = ""): string {
 
 /** Reads back a failure from its status text; text another way names no file. */
 export function parseFailure(text: string): SourceFailure {
-  const first = text.split("\n")[0]?.trim() ?? "";
-  const located = /^((?:\/|[A-Za-z]:[\\/]).+?\.[A-Za-z0-9]+)(?::(\d+))?: (.+)$/.exec(first);
-  if (located === null) return { summary: first === "" ? text.trim() : first };
-  const [, file, line, summary] = located;
+  const first = text.trim().replace(/\n[\s\S]*$/, "");
+  const located = /^((?:\/|[A-Za-z]:[\\/]).+?\.[A-Za-z0-9]+)(?::(\d+))?: (?=.)/.exec(first);
+  if (located === null) return { summary: first };
+  const [prefix, file, line] = located;
   return {
     file,
     ...(line === undefined ? {} : { line: Number(line) }),
-    summary: summary ?? "",
+    summary: first.slice(prefix.length),
   };
+}
+
+/** The last segment of a path, with either separator. */
+export function fileName(path: string): string {
+  return path.slice(Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\")) + 1);
+}
+
+/** Where a failure is, as the reader names it: `file:line`, the file alone, or `""` for neither. */
+export function failurePlace({ file, line }: SourceFailure): string {
+  if (file === undefined) return "";
+  return line === undefined ? fileName(file) : `${fileName(file)}:${line}`;
 }
