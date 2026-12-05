@@ -52,10 +52,9 @@ const docsSelection = ({
 });
 
 const requested = (reference: string) => ({ reference });
-const sourceId = "00000000-0000-4000-8000-000000000001";
-const projectRule =
-  "The project is --project, or the registered project containing --cwd or the current directory.";
-const reference = Argument.String("reference");
+const reference = Argument.String("reference").pipe(
+  Argument.withDescription("A docs resource: name or source:name"),
+);
 
 /** The row `docs attach` and `docs detach` share. */
 const attachRow = {
@@ -79,11 +78,9 @@ export const docsList = defineCommand({
       usage: "docs",
       summary: "bare, list the attached docs",
     },
-    description: `Attach source-owned docs, mount them, search and serve them, and resolve writing targets; bare \`docs\` lists a project's attachments. ${projectRule}`,
-    examples: [
-      { command: "tack docs --project demo" },
-      { command: "tack docs --cwd /path/to/worktree" },
-    ],
+    description:
+      "Attach source-owned docs to a project, mount, search and serve them, and resolve writing targets; bare, list a project's attachments. The project is --project, or the registered project containing --cwd or the current directory",
+    examples: [{ command: "tack docs --project demo" }],
   },
 });
 
@@ -101,11 +98,8 @@ export const docsAttach = defineCommand({
   payloads: { applied: DocsSettingsPayloadSchema },
   help: {
     row: attachRow,
-    description: `Attach a source-owned docs resource to a project; run sync to mount it. ${projectRule}`,
-    examples: [
-      { command: "tack docs attach handbook" },
-      { command: `tack docs attach ${sourceId}:handbook --project demo` },
-    ],
+    description: "Attach a source-owned docs resource to a project; sync mounts it",
+    examples: [{ command: "tack docs attach handbook --project demo" }],
   },
 });
 
@@ -123,11 +117,9 @@ export const docsDetach = defineCommand({
   payloads: { applied: DocsSettingsPayloadSchema },
   help: {
     row: attachRow,
-    description: `Detach a docs resource from a project, clearing it as the writing default; run sync to unmount it. ${projectRule}`,
-    examples: [
-      { command: "tack docs detach handbook --project demo" },
-      { command: `tack docs detach ${sourceId}:handbook --project demo` },
-    ],
+    description:
+      "Detach a docs resource from a project and clear it as the writing default; sync unmounts it",
+    examples: [{ command: "tack docs detach handbook --project demo" }],
   },
 });
 
@@ -181,10 +173,10 @@ export const docsSearch = defineCommand({
   help: {
     row: { group: "docs", usage: "docs search <query>", summary: "search the attached docs" },
     description:
-      "Search the project's attached documents with physical source citations, without starting a server or needing a mount",
+      "Search the project's attached documents, citing each source file; needs no server or mount",
     examples: [
       { command: "tack docs search ownership --project demo --limit 5" },
-      { command: "tack docs search selection --cwd /path/to/worktree --type spec --tag skills" },
+      { command: "tack docs search selection --type spec --tag skills" },
     ],
   },
 });
@@ -210,7 +202,7 @@ export const docsIcons = defineCommand({
   help: {
     row: { group: "docs", usage: "docs icons [word]", summary: "find the icons docs may use" },
     description:
-      "List the Lucide icons a document may draw with <Icon name>, by category, with the Lucide version they come from. Use it to pick a name instead of recalling one",
+      "List the Lucide icons a document may draw with <Icon name>, by category, with their Lucide version; pick a name here rather than recall one",
     examples: [{ command: "tack docs icons database" }, { command: "tack docs icons" }],
   },
 });
@@ -233,11 +225,11 @@ export const docsTarget = defineCommand({
   payloads: { result: DocsTargetPayloadSchema },
   help: {
     row: { group: "docs", usage: "docs target", summary: "the verified path to write docs to" },
-    description: `Resolve the verified writing target of the default or a named attached docs resource. ${projectRule}`,
+    description:
+      "Resolve the verified writing target of the default, or a named, attached docs resource",
     examples: [
       { command: "tack docs target --project demo" },
       { command: "tack docs target --name handbook" },
-      { command: `tack docs target --project demo --name ${sourceId}:handbook` },
     ],
   },
 });
@@ -276,10 +268,10 @@ export const docsServe = defineCommand({
   help: {
     row: { group: "docs", usage: "docs serve", summary: "open the browser reader" },
     description:
-      "Serve the attached documents of --project, or of the project containing --cwd, in the foreground until interrupted; the result reports the reader URL. A browser opens only in an interactive terminal, unless --no-open is given",
+      "Serve the project's attached documents in the foreground until interrupted, and report the reader URL. A browser opens only in an interactive terminal, unless --no-open",
     examples: [
       { command: "tack docs serve --project demo" },
-      { command: "tack docs serve --cwd /path/to/worktree --no-open --port 0" },
+      { command: "tack docs serve --no-open --port 0" },
     ],
   },
 });
@@ -317,12 +309,10 @@ export const docsConfigure = defineCommand({
       usage: "docs configure",
       summary: "set the mount directory and default writing resource",
     },
-    description: `Set a project's docs mount directory or default writing resource. ${projectRule}`,
+    description: "Set a project's docs mount directory or default writing resource",
     examples: [
       { command: "tack docs configure --project demo --destination knowledge" },
       { command: "tack docs configure --default handbook" },
-      { command: `tack docs configure --project demo --default ${sourceId}:handbook` },
-      { command: "tack docs configure --project demo --clear-default" },
     ],
   },
 });
@@ -336,7 +326,7 @@ export const docsReviewWait = defineCommand({
     ...docsSelectors,
     page: optionalStringFlag(
       "page",
-      "Wait for the reviews of this page only: its file, or the end of its path when that names one page",
+      "Wait only for reviews of this page: its file, or the end of its path when that names one page",
     ),
     timeout: optionalIntegerFlag(
       "timeout",
@@ -359,7 +349,8 @@ export const docsReviewWait = defineCommand({
       usage: "docs review wait",
       summary: "receive the next review a person sends",
     },
-    description: `Wait until a person sends a review of a page from the docs reader, then print it and mark it received once it is printed, so the next run returns the next one. A review sent while nothing waited is returned at once. When --timeout passes first, the command succeeds with the status timed-out; run it again, a review sent meanwhile is kept. ${projectRule}`,
+    description:
+      "Wait until a person sends a review of a page from the docs reader, print it and mark it received, so the next run returns the next one; a review sent while nothing waited returns at once. When --timeout passes first, it succeeds with the status timed-out and keeps later reviews for the next run",
     examples: [
       { command: "tack docs review wait --project demo --page docs/plan.mdx" },
       { command: "tack docs review wait --project demo --timeout 540" },

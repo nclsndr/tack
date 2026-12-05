@@ -79,7 +79,7 @@ it.layer(LiveTestLayer)("tack completion", (completionIt) => {
       expect(yield* complete(["script", "history"], "")).toEqual(["show", "clear"]);
       expect(described.map((candidate) => candidate.description)).toEqual([
         expect.stringContaining("new directory"),
-        expect.stringContaining("Preview removing a registered source"),
+        expect.stringContaining("Preview removing a source's links"),
       ]);
     }),
   );

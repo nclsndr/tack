@@ -25,7 +25,7 @@ export const guide = defineCommand({
       summary: "print a guide for agents, such as onboarding; bare, list them",
     },
     description:
-      "Print a guide of the running Tack for an agent to follow, such as the onboarding guide for setting up a machine. Without a topic, list the guides. It needs no state and writes nothing",
+      "Print a guide of the running Tack for an agent to follow, such as onboarding; without a topic, list them. Needs no state",
     examples: [{ command: "tack guide onboarding" }, { command: "tack guide" }],
   },
 });

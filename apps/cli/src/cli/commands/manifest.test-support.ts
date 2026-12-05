@@ -1,5 +1,7 @@
 import { Effect, JsonSchema, Schema } from "effect";
+import { CommandFlagSchema } from "./command-payloads.ts";
 import { commandDeclarations, payloadSlots, type CommandDeclaration } from "./declarations.ts";
+import { versionFlagHelp } from "./version-request.ts";
 import {
   type CommandContract,
   CommandContractSchema,
@@ -16,6 +18,8 @@ import {
 export const CommandContractsSchema = Schema.Struct({
   /** JSON Schema of each typed payload kind named by a response slot; `json` slots have none. */
   payloads: Schema.Record(Schema.String, Schema.Json),
+  /** The root flags every command accepts, listed once; a command's `flags` are its own. */
+  rootFlags: Schema.Array(CommandFlagSchema),
   commands: Schema.Array(CommandContractSchema),
 });
 
@@ -108,12 +112,18 @@ export const describeContracts = Effect.fnUntraced(function* (commandPath: Reado
   const tree = yield* describeTree();
   if (!tree.some(({ grammar }) => samePath(grammar.commandPath, commandPath)))
     return yield* unknownPath(commandPath);
+  // The root's own flags, which every command inherits; `--version` stands alone, so it is not one.
+  const rootFlags = (
+    tree.find(({ grammar }) => grammar.commandPath.length === 0)?.grammar.flags ?? []
+  ).filter(({ name }) => name !== versionFlagHelp.name);
+  const isRootFlag = (name: string) => rootFlags.some((flag) => flag.name === name);
   const commands = tree.flatMap(({ grammar, responses }): ReadonlyArray<CommandContract> =>
     grammar.mutation !== undefined && startsWith(grammar.commandPath, commandPath)
       ? [
           {
             command: grammar.commandPath.join(" "),
             ...grammar,
+            flags: grammar.flags.filter(({ name }) => isRootFlag(name) === false),
             mutation: grammar.mutation,
             responses,
           },
@@ -129,6 +139,7 @@ export const describeContracts = Effect.fnUntraced(function* (commandPath: Reado
     payloads: Object.fromEntries(
       Object.entries(payloadSchemas).filter(([kind]) => referenced.has(kind)),
     ),
+    rootFlags,
     commands,
   } satisfies CommandContracts;
 });

@@ -10,7 +10,7 @@ export const status = defineCommand({
   grammar: {
     cwd: cwdFlag,
     all: allFlag,
-    details: booleanFlag("details", "Expand all human status rows"),
+    details: booleanFlag("details", "List every link in the text view"),
     projectName: projectFlag,
     user: userFlag,
   },
@@ -33,12 +33,8 @@ export const status = defineCommand({
       summary: "health and links of one target; --details lists every link",
     },
     description:
-      "Inspect source, project, selection, destination and pending-removal health. Bare selects the containing project; --all selects every project and the user target.",
-    examples: [
-      { command: "tack status" },
-      { command: "tack status --project demo" },
-      { command: "tack status --user" },
-    ],
+      "Inspect source, project, selection, link and pending-removal health. Bare selects the containing project; --all selects every project and the user target",
+    examples: [{ command: "tack status" }, { command: "tack status --user --details" }],
     notes: [
       {
         title: "Link states",
