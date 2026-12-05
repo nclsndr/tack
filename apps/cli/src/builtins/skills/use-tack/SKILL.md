@@ -33,7 +33,7 @@ The text view's first line names the command and its status (`✓ success`, `! p
 
 Add `--json` after `tack` only for exact state fields or a structured answer. Only `status`, `sync`, `init`, `doctor`, `upgrade` and `--version` carry a stable payload, and so does a docs command its own skill names; every other command's JSON has no schema ([JSON output](references/output.md#json-output)).
 
-Each command's help marks its mode: `(read)` changes nothing, `(now)` saves at once, `(plan)` previews and `--apply` writes, `(conditional)` may save at once. Replace uppercase arguments in examples with values from inspection.
+Each command's help marks its mode: `(read)` changes nothing, `(now)` saves at once, `(plan)` previews and `--apply` writes, `(conditional)` may save at once, `(run)` runs a script. Replace uppercase arguments in examples with values from inspection.
 
 ## Stay in scope
 
