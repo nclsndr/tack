@@ -21,8 +21,16 @@ import { ReaderLayout, type ReaderBoot, type ReaderCustomization } from "../runt
 import type { ReaderDocument } from "../types.ts";
 import { applyDelta, isDelta } from "./delta.ts";
 import { slimDocument, viewBoot } from "./slim.ts";
-import { currentRegistry, mark, subscribe, type PageModule } from "./registry.ts";
-import { PageContent, routes, savedPosition, useLocation, useNavigationType } from "./router.tsx";
+import { mark } from "./marks.ts";
+import { currentRegistry, subscribe, type PageModule } from "./registry.ts";
+import {
+  PageContent,
+  routes,
+  savedPosition,
+  startRouter,
+  useLocation,
+  useNavigationType,
+} from "./router.tsx";
 
 // Coverage skip: this module runs only in the browser, in the reader app the engine serves.
 /* v8 ignore start -- @preserve */
@@ -240,11 +248,32 @@ async function loadPage(path: string): Promise<LoadedPage | undefined> {
   return page;
 }
 
+/** The boot the reader shows last, as the event handlers and the router read it. */
+type LatestBoot = { current: ReaderBoot };
+
+/**
+ * Lets the router ask the shell, once, which addresses are pages and to load the next page. It
+ * reads the boot shown last: the links that ask render before any effect runs.
+ */
+function serveRoutes(latest: LatestBoot): void {
+  routes.has = (path) => documentAt(latest.current.documents, path) !== undefined;
+  // The router changes the location once the next page and its details are loaded.
+  routes.prepare = async (path) => {
+    const target = documentAt(latest.current.documents, path);
+    if (target === undefined) return;
+    failedDetails.delete(target.path);
+    await Promise.all([
+      loadedPages.has(target.path) ? undefined : loadPage(target.path),
+      loadDetails(target.path),
+    ]);
+  };
+}
+
 /** The shell around `ReaderLayout`: corpus, page module and live updates. */
-function Reader({ initial }: { initial: ReaderBoot }) {
-  const [boot, setBoot] = useState(initial);
-  // The boot the next delta applies to; a state update would reach the event handlers too late.
-  const latest = useRef(boot);
+function Reader({ latest }: { latest: LatestBoot }) {
+  // `latest` is the boot the next delta applies to; a state update would reach the event handlers
+  // too late.
+  const [boot, setBoot] = useState(latest.current);
   const registry = useSyncExternalStore(subscribe, currentRegistry);
   const customization = useCustomization();
   const location = useLocation();
@@ -262,17 +291,6 @@ function Reader({ initial }: { initial: ReaderBoot }) {
     current !== undefined && (details.has(current.path) || failedDetails.has(current.path))
       ? module
       : undefined;
-  routes.has = (path) => documentAt(latest.current.documents, path) !== undefined;
-  // The router changes the location once the next page and its details are loaded.
-  routes.prepare = async (path) => {
-    const target = documentAt(latest.current.documents, path);
-    if (target === undefined) return;
-    failedDetails.delete(target.path);
-    await Promise.all([
-      loadedPages.has(target.path) ? undefined : loadPage(target.path),
-      loadDetails(target.path),
-    ]);
-  };
 
   // The open document's details, when it was not opened through the router.
   useEffect(() => {
@@ -491,8 +509,11 @@ export async function startReader(): Promise<void> {
   const container = document.getElementById("root");
   if (container === null) throw new Error("The reader page has no #root element.");
   const root = createRoot(container);
+  startRouter();
   try {
-    root.render(<Reader initial={await fetchBoot()} />);
+    const latest = { current: await fetchBoot() };
+    serveRoutes(latest);
+    root.render(<Reader latest={latest} />);
   } catch (error) {
     root.render(<p role="alert">{error instanceof Error ? error.message : String(error)}</p>);
   }

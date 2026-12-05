@@ -51,7 +51,9 @@ const read = (type: NavigationKind): Snapshot => ({
   type,
 });
 
-let snapshot: Snapshot = read("POP");
+/** The location shown, read from the window on first use. */
+let snapshot: Snapshot | undefined;
+const current = (): Snapshot => (snapshot ??= read("POP"));
 const listeners = new Set<() => void>();
 const emit = (type: NavigationKind) => {
   snapshot = read(type);
@@ -82,42 +84,48 @@ export function savedPosition(): number | undefined {
   return typeof value === "number" ? value : undefined;
 }
 
-window.history.scrollRestoration = "manual";
-let saving: ReturnType<typeof setTimeout> | undefined;
-window.addEventListener(
-  "scroll",
-  () => {
-    clearTimeout(saving);
-    // The entry shown, not the history's current one: after Back, the old page stays on screen
-    // until the next one is loaded, and its scroll must not land on the entry it goes to.
-    const key = snapshot.location.key;
-    saving = setTimeout(() => {
-      // The 100 entries saved last: a long session does not grow the store without bound.
-      const kept = Object.entries(positions())
-        .filter(([entry]) => entry !== key)
-        .slice(-99);
-      window.sessionStorage.setItem(
-        positionsKey,
-        JSON.stringify(Object.fromEntries([...kept, [key, Math.round(window.scrollY)]])),
-      );
-    }, 100);
-  },
-  { passive: true },
-);
-let popped = 0;
-window.addEventListener("popstate", () => {
-  const ticket = ++popped;
-  void routes.prepare(window.location.pathname).finally(() => {
-    // A later Back or Forward replaces this one.
-    if (ticket === popped) emit("POP");
+/**
+ * Takes over the window's history: scroll positions are saved per entry and put back by the shell,
+ * and Back and Forward change the location once their page is loaded. The shell calls it once, as
+ * it starts.
+ */
+export function startRouter(): void {
+  window.history.scrollRestoration = "manual";
+  let saving: ReturnType<typeof setTimeout> | undefined;
+  window.addEventListener(
+    "scroll",
+    () => {
+      clearTimeout(saving);
+      // The entry shown, not the history's current one: after Back, the old page stays on screen
+      // until the next one is loaded, and its scroll must not land on the entry it goes to.
+      const key = current().location.key;
+      saving = setTimeout(() => {
+        // The 100 entries saved last: a long session does not grow the store without bound.
+        const kept = Object.entries(positions())
+          .filter(([entry]) => entry !== key)
+          .slice(-99);
+        window.sessionStorage.setItem(
+          positionsKey,
+          JSON.stringify(Object.fromEntries([...kept, [key, Math.round(window.scrollY)]])),
+        );
+      }, 100);
+    },
+    { passive: true },
+  );
+  let popped = 0;
+  window.addEventListener("popstate", () => {
+    const ticket = ++popped;
+    void routes.prepare(window.location.pathname).finally(() => {
+      // A later Back or Forward replaces this one.
+      if (ticket === popped) emit("POP");
+    });
   });
-});
+}
 
 const subscribe = (listener: () => void) => {
   listeners.add(listener);
   return () => listeners.delete(listener);
 };
-const current = () => snapshot;
 
 /** The current location, which changes on every navigation. */
 export const useLocation = (): Location => useSyncExternalStore(subscribe, current).location;

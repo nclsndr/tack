@@ -4,7 +4,6 @@ import { Glyph } from "./glyph.tsx";
 import { appearanceKey } from "./app/appearance.ts";
 import { ReaderTooltip } from "./tooltip.tsx";
 
-const storageKey = appearanceKey;
 const choices = [
   { value: "auto", label: "System", icon: Monitor },
   { value: "light", label: "Light", icon: Sun },
@@ -12,7 +11,7 @@ const choices = [
 ] as const;
 
 function storedPreference() {
-  const stored = typeof window === "undefined" ? null : window.localStorage.getItem(storageKey);
+  const stored = typeof window === "undefined" ? null : window.localStorage.getItem(appearanceKey);
   return choices.find((choice) => choice.value === stored)?.value ?? "auto";
 }
 
@@ -21,7 +20,7 @@ export function AppearanceControl() {
   const [preference, setPreference] = useState(storedPreference);
   useEffect(() => {
     const sync = (event: StorageEvent) => {
-      if (event.key === storageKey) setPreference(storedPreference());
+      if (event.key === appearanceKey) setPreference(storedPreference());
     };
     window.addEventListener("storage", sync);
     return () => window.removeEventListener("storage", sync);
@@ -40,13 +39,13 @@ export function AppearanceControl() {
             aria-label={choice.label}
             aria-pressed={preference === choice.value}
             onClick={() => {
-              const oldValue = localStorage.getItem(storageKey);
-              localStorage.setItem(storageKey, choice.value);
+              const oldValue = localStorage.getItem(appearanceKey);
+              localStorage.setItem(appearanceKey, choice.value);
               // `followAppearance` sets the page's classes from the preference on a `storage` event:
               // dispatch one in this tab, as the browser does in its other tabs.
               window.dispatchEvent(
                 new StorageEvent("storage", {
-                  key: storageKey,
+                  key: appearanceKey,
                   oldValue,
                   newValue: choice.value,
                   storageArea: localStorage,
