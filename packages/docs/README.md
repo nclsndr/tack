@@ -110,8 +110,12 @@ folder, the live state and the Tack release the CLI passed in.
 
 Skipped documents and unavailable resources live in one place: the bottom-right issue popover. Its
 closed state counts them (`1 doc skipped · 1 resource unavailable`); opened, it lists each by file
-or resource with the first clause of its cause, and the full message on hover. A failed corpus load or page compile
-joins that list. The header keeps only a small red mark while any issue is open, and healthy
+or resource with the first clause of its cause, and the full message on hover; a skipped page and a
+module that fails are named by file and line. A failed corpus load or page compile joins that list
+by file and line (`src/failure.ts` reads Rspack's error into the line of the saved file). While it
+fails, no saved change shows on any page, since Rspack applies a hot update only once the whole
+compile succeeds: the page says "Updates paused" with the file, the line and the cause, the footer
+says the same, and a notice says when updates resume. The header keeps only a small red mark while any issue is open, and healthy
 documents remain open. `/__tack/corpus` carries `documents`, `issues`, `complete`, a revision, and
 the session token; it loads the corpus again on each request and is a diagnostic, not the page's
 change check. `complete` is true exactly when the project has no resource issues, including

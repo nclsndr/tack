@@ -130,6 +130,13 @@ files and their edits apply without a restart. Changing the project, its attachm
 catalog needs a new `tack docs serve`. Each page compiles the first time you open it, so the
 reader starts in about two seconds whatever the size of the docs.
 
+A page you have opened that stops compiling, for example because it shows an image that does not
+exist yet, pauses saved changes to every page until it compiles again. The page then says
+**Updates paused** with the file, the line and the cause, and a notice says when updates resume;
+nothing needs a reload. A page that does not parse, or a component module that does not build,
+does not pause anything: the page, or its source's docs, leave the reader until you fix it, and the
+issue list in the bottom-right corner names the file and the line.
+
 The reader listens on this machine only, and its live routes answer only to this machine's names:
 `127.0.0.1`, `localhost` and `[::1]`, on any port. Under any other name, such as a tunnel's,
 `name.ts.net`, a LAN address or `app.localhost`, they answer `403` with `The reader answers only to
