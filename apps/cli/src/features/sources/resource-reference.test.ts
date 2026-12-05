@@ -256,6 +256,19 @@ it.each([
     }
 });
 
+it("reads back the pick reference of a skill Tack generates, unless a source takes the label", () => {
+  const generated = {
+    kind: "skill" as const,
+    name: "tack-sources",
+    sourceRegistrationId: generatedSkillRegistrationId,
+  };
+  const reference = pickReferenceFor(index, generated);
+  expect(reference).toBe("generated:skill:tack-sources");
+  expect(Effect.runSync(readPickReference(index, [], reference))).toEqual(generated);
+  const labelled = { sources: [source(team, "generated")] };
+  expect(Effect.runSync(sourceIdOf(labelled, "generated"))).toBe(team);
+});
+
 it("names an unhealthy source by its folder only when no other source takes that name", () => {
   const named = withNamedSources({
     sources: [unhealthy(team, "team-folder"), healthy(me, "me"), unhealthy(third, "me")],

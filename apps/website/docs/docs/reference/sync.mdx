@@ -142,6 +142,13 @@ when a source, a description, maintainers or guidance changed since, and `missin
 each copy that is not current, then links. Do not edit it: the next sync rewrites it. A source skill
 named `tack-sources` or `tack-user-sources` is quarantined with `skill-name-reserved`.
 
+To keep a hand-made `tack-sources` folder in a project's agent folder, turn the generated skill off
+for that project with `tack pick exclude generated:skill:tack-sources --project NAME`; for the user,
+`tack pick exclude generated:skill:tack-user-sources --user`. Tack then writes and links no sources
+skill there, so the hand-made folder no longer clashes. `tack status` and `tack doctor` offer that
+exclude when a hand-made folder holds the place. `tack pick remove` of the same reference turns the
+skill back on at the next sync. Only an exclude takes the `generated` source.
+
 ## Why a link is removed
 
 A `link-remove` action names why the link goes in `reason`, which the text view prints beside the

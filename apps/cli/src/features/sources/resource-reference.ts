@@ -229,9 +229,10 @@ const sourceNotFound = (source: string) =>
   });
 
 /**
- * The one registration a reference's source part names: the source with that label, or the
- * registration ID itself. A label several registrations share is refused, since the reference
- * would guess, and so is a word that names no registered source.
+ * The one registration a reference's source part names: the source with that label, the skills
+ * Tack generates for `generated` as {@link sourceQualifier} prints them, or the registration ID
+ * itself. A label several registrations share is refused, since the reference would guess, and so
+ * is a word that names no registered source.
  */
 export const sourceIdOf = (
   index: { readonly sources?: ReadonlyArray<ReferenceSource> },
@@ -248,6 +249,7 @@ export const sourceIdOf = (
       }),
     );
   if (only !== undefined) return Effect.succeed(only.registration.id);
+  if (source === generatedLabel) return Effect.succeed(generatedSkillRegistrationId);
   return isRegistrationId(source) ? Effect.succeed(source) : Effect.fail(sourceNotFound(source));
 };
 

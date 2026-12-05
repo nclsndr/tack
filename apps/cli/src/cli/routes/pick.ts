@@ -6,7 +6,12 @@ import {
   removeChoices,
   setChoices,
 } from "../../features/choices/choice.ts";
-import { checkPick, resolvePick, storedPickFor } from "../../features/choices/pick.ts";
+import {
+  checkPick,
+  pickableCatalog,
+  resolvePick,
+  storedPickFor,
+} from "../../features/choices/pick.ts";
 import { withCommandWriter } from "../../features/writer/recovered-writer.ts";
 import { readInvocationSnapshot } from "../../features/snapshot/command-snapshot.ts";
 import type { StateOptions } from "../../services/state-store.ts";
@@ -52,8 +57,9 @@ const setPicks = (
       yield* listChoices(snapshot.state, request.namespace);
       const catalog = yield* snapshot.catalog;
       const layers = yield* snapshot.profileLayers;
+      const pickable = pickableCatalog(catalog, request.decision, request.namespace);
       const [choices, failures] = yield* resolveEach(request.references, (reference) =>
-        resolvePick(catalog, reference).pipe(
+        resolvePick(pickable, reference).pipe(
           Effect.flatMap((address) =>
             checkPick(
               catalog,
@@ -70,7 +76,7 @@ const setPicks = (
       return choiceSetOutcome(
         outcome,
         yield* setChoices(writer, distinct(choices, choiceIdentity)),
-        (address) => catalogAddressCandidates(catalog, address),
+        (address) => catalogAddressCandidates(pickable, address),
       );
     }),
   );

@@ -24,6 +24,17 @@ export const sourcesSkillName = (namespace: Namespace) =>
   namespace._tag === "project" ? projectSourcesSkillName : userSourcesSkillName;
 
 /**
+ * The address of a namespace's sources skill. A namespace that holds an exclude of it gets none,
+ * which keeps a hand-made folder of that name in its place.
+ */
+export const sourcesSkillAddress = (namespace: Namespace) =>
+  ({
+    kind: "skill",
+    name: sourcesSkillName(namespace),
+    sourceRegistrationId: generatedSkillRegistrationId,
+  }) as const;
+
+/**
  * The description of a namespace's sources skill. It is fixed, whatever the sources, so it stays
  * well under the 1,024 characters that the Agent Skills format allows. It opens with when to load
  * the skill, together with the other namespace's one: before an agent reads, follows, edits or adds

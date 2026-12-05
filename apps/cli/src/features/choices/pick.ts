@@ -1,5 +1,6 @@
 import { Effect } from "effect";
-import type { Choice } from "../../domain/choices/choice-schema.ts";
+import type { Choice, Namespace } from "../../domain/choices/choice-schema.ts";
+import { sourcesSkillAddress } from "../../domain/generated/sources-skill.ts";
 import { argvLine } from "../../domain/hints/next-commands.ts";
 import type { ResolvedProfileLayer } from "../../domain/choices/profile-layer.ts";
 import {
@@ -75,6 +76,20 @@ type PickCatalog = {
   }>;
   readonly sources?: ReadonlyArray<ReferenceSource & NamedSource>;
 };
+
+/**
+ * The resources a new pick may name in one namespace: the catalog's, and for an exclude the sources
+ * skill Tack generates for that namespace, as `generated:skill:tack-sources`. Its exclude turns
+ * the skill off there, which keeps a hand-made folder of that name in its place.
+ */
+export const pickableCatalog = <Index extends PickCatalog>(
+  catalog: Index,
+  decision: Choice["decision"],
+  namespace: Namespace,
+): Index =>
+  decision === "exclude"
+    ? { ...catalog, entries: [...catalog.entries, { address: sourcesSkillAddress(namespace) }] }
+    : catalog;
 
 /**
  * The skill or command a `source:kind:name` reference names for a new pick: one the catalog holds.

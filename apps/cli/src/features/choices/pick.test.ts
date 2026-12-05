@@ -1,7 +1,8 @@
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 import type { Choice } from "../../domain/choices/choice-schema.ts";
-import { resolvePick, storedPickFor } from "./pick.ts";
+import { pickableCatalog, resolvePick, storedPickFor } from "./pick.ts";
+import { generatedSkillRegistrationId } from "../../domain/generated/sources-skill.ts";
 
 const tools = "11111111-1111-4111-8111-111111111111";
 const broken = "22222222-2222-4222-8222-222222222222";
@@ -109,6 +110,33 @@ describe("the stored pick a reference names", () => {
 });
 
 describe("the resource a reference names for a new pick", () => {
+  it.each([
+    { namespace: { _tag: "project", projectName: "app" } as const, name: "tack-sources" },
+    { namespace: { _tag: "user" } as const, name: "tack-user-sources" },
+  ])(
+    "lets an exclude, and only an exclude, name the $name skill Tack generates",
+    ({ namespace, name }) => {
+      const reference = `generated:skill:${name}`;
+      expect(
+        Effect.runSync(resolvePick(pickableCatalog(catalog, "exclude", namespace), reference)),
+      ).toEqual({ kind: "skill", name, sourceRegistrationId: generatedSkillRegistrationId });
+      expect(
+        Effect.runSync(
+          Effect.flip(resolvePick(pickableCatalog(catalog, "include", namespace), reference)),
+        ),
+      ).toMatchObject({ code: "resource-not-found" });
+      // Each namespace's exclude names its own generated skill only.
+      const other = name === "tack-sources" ? "tack-user-sources" : "tack-sources";
+      expect(
+        Effect.runSync(
+          Effect.flip(
+            resolvePick(pickableCatalog(catalog, "exclude", namespace), `generated:skill:${other}`),
+          ),
+        ),
+      ).toMatchObject({ code: "resource-not-found" });
+    },
+  );
+
   it("resolves a catalog resource, and refuses one only a stored pick names", () => {
     expect(Effect.runSync(resolvePick(catalog, "tools:command:review"))).toEqual(
       address(tools, "command", "review"),
