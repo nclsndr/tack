@@ -132,7 +132,7 @@ let pushed = 0;
  * Moves to an in-app address once its page is loaded, adding a history entry. A later navigation
  * replaces one still loading, so a slow first click never lands after a faster second one.
  */
-export async function navigate(to: string): Promise<void> {
+async function navigate(to: string): Promise<void> {
   const ticket = ++pushed;
   await routes.prepare(new URL(to, window.location.href).pathname);
   if (ticket !== pushed) return;

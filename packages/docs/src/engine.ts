@@ -10,7 +10,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import type { ServerResponse } from "node:http";
-import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   createRsbuild,
@@ -58,7 +58,15 @@ const resolved = (specifier: string) => fileURLToPath(import.meta.resolve(specif
 const mdxLoader = resolved("@rspress/core/dist/node/mdx/loader.js");
 const rspressStyles = resolved("@rspress/core/dist/theme/styles/index.js");
 const rspressPreflight = resolved("@rspress/core/dist/theme/styles/preflight.css");
-const packageDirectory = (name: string) => dirname(resolved(`${name}/package.json`));
+/**
+ * The installed folder of a package, from its main entry: Node refuses `<name>/package.json` for a
+ * package whose `exports` leave it out, as `@mdx-js/react`'s do.
+ */
+const packageDirectory = (name: string) => {
+  const entry = resolved(name);
+  const folder = `${sep}node_modules${sep}${name.split("/").join(sep)}${sep}`;
+  return entry.slice(0, entry.lastIndexOf(folder) + folder.length - 1);
+};
 /** The names a browser reaches the reader by, as `routes.ts` accepts them. */
 const thisMachine = /^(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/;
 /** Open reader tabs a session serves live updates to; more are refused. */
