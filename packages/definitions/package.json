@@ -1,6 +1,6 @@
 {
   "name": "@tackup/definitions",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "The contracts Tack's core and its extensions share: command specs and the builder's two halves.",
   "license": "MIT",

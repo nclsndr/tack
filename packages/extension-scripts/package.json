@@ -1,6 +1,6 @@
 {
   "name": "@tackup/extension-scripts",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "The scripts extension of Tack: run, describe and record the scripts registered sources declare, and write their editor types.",
   "license": "MIT",
