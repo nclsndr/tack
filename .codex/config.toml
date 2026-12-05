@@ -1,0 +1,4 @@
+[mcp_servers.gortex]
+command = "gortex"
+args = ["mcp"]
+startup_timeout_sec = 90
