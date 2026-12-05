@@ -36,7 +36,7 @@ const listeners = new Set<() => void>();
  * @public
  */
 export function publish(next: Omit<LiveRegistry, "version">): void {
-  performance.mark("tack:registry");
+  mark("tack:registry");
   registry = { ...next, version: registry.version + 1 };
   listeners.forEach((listener) => listener());
 }
@@ -45,6 +45,12 @@ export function publish(next: Omit<LiveRegistry, "version">): void {
 export function subscribe(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
+}
+
+/** Marks a step of a live update for the measurement harness, keeping only recent ones. */
+export function mark(name: string): void {
+  if (performance.getEntriesByType("mark").length > 200) performance.clearMarks();
+  performance.mark(name);
 }
 
 /** The registry published last. */

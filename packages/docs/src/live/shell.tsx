@@ -18,7 +18,7 @@ import { createRoot } from "react-dom/client";
 import { documentAt } from "../document-route.ts";
 import { ReaderLayout, type ReaderBoot, type ReaderCustomization } from "../runtime.tsx";
 import { applyDelta, type BootDelta } from "./delta.ts";
-import { currentRegistry, subscribe, type PageModule } from "./registry.ts";
+import { currentRegistry, mark, subscribe, type PageModule } from "./registry.ts";
 import { PageContent, routes, savedPosition, useLocation, useNavigationType } from "./router.tsx";
 
 // Coverage skip: this module runs only in the browser, in the live reader the live engine serves;
@@ -76,6 +76,19 @@ function visibleBlocks(): { element: Element; top: number }[] {
     .filter(({ rect }) => rect.bottom > 64 && rect.top < window.innerHeight)
     .slice(0, 12)
     .map(({ element, rect }) => ({ element, top: rect.top }));
+}
+
+/** Whether a navigation only moved between anchors of the page already shown. */
+function sameDocumentJump(
+  previous: ReturnType<typeof useLocation> | null,
+  next: ReturnType<typeof useLocation>,
+): boolean {
+  return (
+    previous !== null &&
+    previous.pathname === next.pathname &&
+    previous.search === next.search &&
+    previous.hash !== next.hash
+  );
 }
 
 /** The content function of the open page, called in place so a new version reconciles. */
@@ -207,7 +220,7 @@ function LiveReader({ initial }: { initial: ReaderBoot }) {
     const saved = pinned.current;
     pinned.current = null;
     if (saved === null) return;
-    performance.mark("tack:commit");
+    mark("tack:commit");
     const kept = saved.find(({ element }) => element.isConnected);
     if (kept === undefined) return;
     const shift = kept.element.getBoundingClientRect().top - kept.top;
@@ -219,10 +232,16 @@ function LiveReader({ initial }: { initial: ReaderBoot }) {
     pin();
     setBoot(next);
   };
+  // Only the latest fetch may land: an older answer arriving last would show an older corpus.
+  const fetches = useRef(0);
   const refresh = () => {
-    void fetchBoot().then((next) => {
-      if (next.revision !== latest.current.revision) show(next);
-    });
+    const ticket = ++fetches.current;
+    fetchBoot()
+      .then((next) => {
+        if (ticket === fetches.current && next.revision !== latest.current.revision) show(next);
+      })
+      // A failed fetch leaves the corpus shown; the status check marks the reader as reconnecting.
+      .catch(() => undefined);
   };
 
   useEffect(() => {
@@ -235,7 +254,7 @@ function LiveReader({ initial }: { initial: ReaderBoot }) {
     });
     events.addEventListener("delta", (event) => {
       if (event instanceof MessageEvent === false || typeof event.data !== "string") return;
-      performance.mark("tack:delta");
+      mark("tack:delta");
       const delta: unknown = JSON.parse(event.data);
       const next = isDelta(delta) ? applyDelta(latest.current, delta) : undefined;
       if (next === undefined) refresh();
@@ -270,12 +289,18 @@ function LiveReader({ initial }: { initial: ReaderBoot }) {
 
   // Back, Forward and a reload put the entry's scroll position back once its page is rendered,
   // once per navigation: the location object is new for each one.
-  const restored = useRef<object | null>(null);
+  const restored = useRef<ReturnType<typeof useLocation> | null>(null);
   useLayoutEffect(() => {
     if (navigationType !== "POP" || page === undefined || restored.current === location) return;
+    const previous = restored.current;
     restored.current = location;
+    // A jump to an anchor of this page: the browser has already scrolled to it.
+    if (sameDocumentJump(previous, location) === true) return;
     const position = savedPosition();
     if (position !== undefined) window.scrollTo(0, position);
+    else if (location.hash !== "")
+      // A page opened at a fragment: its element exists only now that the page is rendered.
+      document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView();
   }, [location, navigationType, page]);
 
   const render = page?.render ?? null;
