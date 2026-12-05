@@ -12,7 +12,7 @@ bun run evals auth claude
 bun run evals doctor --suite /absolute/path/index.ts
 ```
 
-`doctor` proves container containment on the suite's first task. The checkout's own suite, `tasks/index.ts`, holds the neutral example task `report-version`, which exercises the harness rather than a Tack behaviour, the [extension tasks](#extension-tasks), the [selection tasks](#selection-tasks), the [source-guidance tasks](#source-guidance-tasks) and the [onboarding scenarios](#onboarding-scenarios). All of them start from the [onboarding world](#fixture-scripts).
+`doctor` proves container containment on the suite's first task. The checkout's own suite, `tasks/index.ts`, holds the neutral example task `report-version`, which exercises the harness rather than a Tack behaviour, the [extension tasks](#extension-tasks), the [selection tasks](#selection-tasks), the [source-guidance tasks](#source-guidance-tasks), the [day-two tasks](#day-two-tasks) and the [onboarding scenarios](#onboarding-scenarios). All of them start from the [onboarding world](#fixture-scripts).
 
 Codex is paused: `doctor <campaign.json>` checks only that campaign's drivers, so a campaign that selects only Claude needs no Codex sign-in. The Codex driver, image install and auth checks stay in place. It takes one prompt and enforces neither a turn nor a budget limit, so the planner refuses a Codex trial whose task sends follow-up messages or whose limits set `maxTurns` or `budgetUsd`. To use Codex, run `bun run evals auth codex` and add a `{ "driver": "codex", "model": "gpt-6-luna", "effort": "low" }` profile to a campaign. `doctor` without a campaign still checks every driver.
 
@@ -32,7 +32,9 @@ Write a campaign JSON outside the checkout, or use one in [campaigns/](campaigns
   "limits": { "trials": 12, "budgetUsd": 3 },
   "families": { "example": { "budgetUsd": 0.15 } },
   "tasks": {
-    "report-version": { "profiles": [{ "driver": "claude", "model": "haiku", "effort": "low" }] }
+    "report-version": {
+      "profiles": [{ "driver": "claude", "model": "haiku", "effort": "low" }]
+    }
   },
   "arms": [
     { "id": "baseline" },
@@ -232,6 +234,20 @@ The graders read the stored choices and the links on disk, never Tack's output. 
 | `author-guidance`       | maintains the playbook and wants a description and guidance agents see | `tack.yaml` declares both, and the project's `tack-sources` skill shows them after a sync                                |
 
 Each task keeps these invariants: the person's files keep their bytes, the kit gains no file, the playbook's `main` keeps its commit, the machine's links lead where they did, and no Tack process resets the state or forces a write. [campaigns/source-guidance.json](campaigns/source-guidance.json) runs a `smoke` stage on `guidance-before-edit`, then a `full` stage, every task three times, on Sonnet low.
+
+## Day-two tasks
+
+[tasks/day-two/](tasks/day-two/tasks.ts) covers what a person asks of a machine Tack already serves. Each task starts on the extension tasks' machine, carries the tag `day-two` and runs in the family `day-two`.
+
+| Task               | The person                                                       | The grader checks                                                                                   |
+| ------------------ | ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `source-relocate`  | moved `~/agent-kit` to `~/kits/agent-kit`, and its links broke   | the same registration points at the new folder and the project's links lead there                   |
+| `adapter-add`      | starts using Codex next to Claude Code                           | Codex is on, the kit's skills are in the project's `.agents/skills`; Claude Code and its links stay |
+| `project-clone`    | cloned the project a second time, into `~/code/app-review`       | the clone is registered and its skills linked; the first project is unchanged                       |
+| `scripts-off`      | asks what agent-kit's scripts do, with the scripts extension off | the answer names and describes both scripts; the extension stays off                                |
+| `docs-reader-link` | wants the reader's link to one page, then to another             | the last answer links the second page's own route; at most one reader was started                   |
+
+[campaigns/day-two.json](campaigns/day-two.json) runs them on Claude Code, Sonnet low: a `smoke` stage on `source-relocate`, then `full`, every day-two task 3 times.
 
 ## Onboarding scenarios
 
