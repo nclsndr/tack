@@ -131,7 +131,7 @@ describe("parity with source add", () => {
     const excluded = await imported.json([
       "pick",
       "exclude",
-      "personal-brain:pdf",
+      "personal-brain:skill:pdf",
       "--project",
       "demo",
     ]);
@@ -139,7 +139,7 @@ describe("parity with source add", () => {
     const excludedEqual = await registered.json([
       "pick",
       "exclude",
-      "brain2:pdf",
+      "brain2:skill:pdf",
       "--project",
       "demo",
     ]);
@@ -182,7 +182,8 @@ describe("reach equals sync", () => {
       }
     ).resources.find((resource) => resource.address.name === "pdf")?.sourceRegistrationId;
     expect(
-      (await world.json(["pick", "exclude", `${otherPdf}:pdf`, "--project", "beta"])).exitCode,
+      (await world.json(["pick", "exclude", `${otherPdf}:skill:pdf`, "--project", "beta"]))
+        .exitCode,
     ).toBe(0);
     expect((await world.json(["sync", "--all", "--apply"])).exitCode).toBe(0);
 

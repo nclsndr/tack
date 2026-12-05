@@ -753,7 +753,7 @@ it.layer(LiveTestLayer)("source declaration output", (test) => {
       yield* run(root, state, ["state", "init"]);
       yield* run(root, state, ["source", "add", path.join(root, "old"), "--apply"]);
       yield* run(root, state, ["adapter", "enable", "claude", "--apply"]);
-      yield* run(root, state, ["pick", "include", "adhd", "--user"]);
+      yield* run(root, state, ["pick", "include", "old:skill:adhd", "--user"]);
       yield* run(root, state, ["sync", "--user", "--apply"]);
       const fs = yield* FileSystem.FileSystem;
       expect(yield* fs.realPath(path.join(root, ".claude/skills/adhd"))).toBe(

@@ -53,9 +53,17 @@ it.layer(LiveTestLayer)("project refresh against real Git", (refreshIt) => {
             }),
           );
           expectSuccess(
-            yield* hostTack(fixture, ["pick", "include", "valid", "--project", "other"]),
+            yield* hostTack(fixture, [
+              "pick",
+              "include",
+              "source:skill:valid",
+              "--project",
+              "other",
+            ]),
           );
-          expectSuccess(yield* hostTack(fixture, ["pick", "include", "personal", "--user"]));
+          expectSuccess(
+            yield* hostTack(fixture, ["pick", "include", "source:skill:personal", "--user"]),
+          );
           yield* enableAdapters(fixture.options, ["codex"]);
           const destination = (root: string, name = "valid") =>
             path.join(root, ".agents", "skills", name);
@@ -309,7 +317,13 @@ it.layer(LiveTestLayer)("project refresh against real Git", (refreshIt) => {
             ]),
           );
           expectSuccess(
-            yield* hostTack(fixture, ["pick", "include", "valid", "--project", "final-project"]),
+            yield* hostTack(fixture, [
+              "pick",
+              "include",
+              "source:skill:valid",
+              "--project",
+              "final-project",
+            ]),
           );
           yield* enableAdapters(fixture.options, ["codex"]);
           expectSuccess(

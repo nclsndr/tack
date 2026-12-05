@@ -93,8 +93,8 @@ const capture = Effect.gen(function* () {
   yield* invoke("source", "add", broken, "--apply");
   yield* invoke("project", "add", "workspace", "--repository-cwd", directory("project"), "--apply");
   yield* record("projectInspect", "project");
-  yield* invoke("pick", "include", "handbook:review", "--project", "workspace");
-  yield* invoke("pick", "exclude", "guide:review", "--user");
+  yield* invoke("pick", "include", "handbook:skill:review", "--project", "workspace");
+  yield* invoke("pick", "exclude", "guide:skill:review", "--user");
   yield* record("choiceListAll", "pick");
   yield* record("choiceListProject", "pick", "--project", "workspace");
   yield* invoke("adapter", "enable", "cursor", "codex", "--apply");

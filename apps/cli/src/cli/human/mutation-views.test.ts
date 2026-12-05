@@ -673,8 +673,8 @@ describe("pick include", () => {
       expect(all).not.toContain("  shared script reveiw");
       expect(all.indexOf("Closest catalog addresses")).toBeLessThan(all.indexOf("Next"));
       expect(hintsIn(output)).toEqual([
-        "tack pick include reviw --kind skill --project demo",
-        "tack pick remove skills:reveiw --kind skill --project demo",
+        "tack pick include skills:skill:reviw --project demo",
+        "tack pick remove skills:skill:reveiw --project demo",
         "tack sync --project demo",
       ]);
       expect(yield* parseHintsIn(output)).toEqual(["pick include", "pick remove", "sync"]);
@@ -762,8 +762,8 @@ describe("pick include", () => {
       "    warning choice-address-not-in-catalog · skill skills:reveiw",
     ]);
     expect(hintsIn(output)).toEqual([
-      "tack pick include reviw --kind skill --project demo",
-      "tack pick remove skills:reveiw --kind skill --project demo",
+      "tack pick include skills:skill:reviw --project demo",
+      "tack pick remove skills:skill:reveiw --project demo",
       "tack sync --project demo",
     ]);
   });

@@ -18,13 +18,13 @@ For each folder:
 3. Compare each skills entry's count with `find FOLDER -name SKILL.md`. Add `include` or `exclude` patterns to the JSON as the `manage-tack-sources` skill says; `"exclude": ["**/_*/**"]` keeps folders such as `_archive` out.
 4. When others use the folder through Git, say that the `tack.yaml` written there must be committed for them to see it.
 
-Show the folders together ("2 folders: ~/skills with 2 skills, ~/team with 5 skills and 1 command"), then ask once. On yes, rerun each previewed `tack source add` with `--apply`, piping the same JSON again for `-`: it registers the source and links its default skills for the agents and projects already set up. Then run `tack source check SOURCE` with the name it took, and fix every error the same way, showing each fix. Step 4's `SOURCE:NAME` picks use that name.
+Show the folders together ("2 folders: ~/skills with 2 skills, ~/team with 5 skills and 1 command"), then ask once. On yes, rerun each previewed `tack source add` with `--apply`, piping the same JSON again for `-`: it registers the source and links its default skills for the agents and projects already set up. Then run `tack source check SOURCE` with the name it took, and fix every error the same way, showing each fix. Step 4's `SOURCE:KIND:NAME` picks use that name.
 
 ## 4. Scope (full only)
 
 Why: decide which skills reach every project, and which stay out of one.
 
-Run `tack catalog`. Explain: each project gets the default skills of every source; user scope gets only Tack's own skills unless you pick more. Commands reach Cline, Cursor, OpenCode and Pi only. Ask which skills go everywhere and which stay out of a project. The picks are `tack pick include SOURCE:NAME --user` and `tack pick exclude SOURCE:NAME --project PROJECT` (once step 5 registered the project). They save at once: run them after the yes.
+Run `tack catalog`. Explain: each project gets the default skills of every source; user scope gets only Tack's own skills unless you pick more. Commands reach Cline, Cursor, OpenCode and Pi only. Ask which skills go everywhere and which stay out of a project. The picks are `tack pick include SOURCE:KIND:NAME --user` and `tack pick exclude SOURCE:KIND:NAME --project PROJECT` (once step 5 registered the project). They save at once: run them after the yes.
 
 ## 5. Projects
 
@@ -32,6 +32,6 @@ Why: a project is the repository whose agents get the links; registering it cove
 
 Quick: the repository you are in. Full: propose it and ask for others. The name is the folder's name unless the person picks another. Run `tack project add NAME` from inside each repository, or with `--repository-cwd PATH`: it previews the registration, the hand-made entries in the project's agent folders, and under Delivery the links. Show the previews together: per project, the agents, the link count and any conflict line. A skill picked for the user shows as `skip … linked for the user`: it reaches the project through the user's folder. On yes, rerun each with `--apply`, which registers and links it; "except project X" skips its `--apply`.
 
-Report the hand-made entries it lists. One named like a source skill keeps its place: Tack links that skill to every other agent folder and reports the one path. To keep theirs on purpose, `tack pick exclude SOURCE:NAME --project NAME` removes Tack's link for every agent in that project, not only the one whose folder holds theirs. Explain that cost, and run it only on a yes.
+Report the hand-made entries it lists. One named like a source skill keeps its place: Tack links that skill to every other agent folder and reports the one path. To keep theirs on purpose, `tack pick exclude SOURCE:KIND:NAME --project NAME` removes Tack's link for every agent in that project, not only the one whose folder holds theirs. Explain that cost, and run it only on a yes.
 
 Next: run `tack guide onboarding-3` and follow it.

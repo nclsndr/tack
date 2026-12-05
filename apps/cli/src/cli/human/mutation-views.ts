@@ -7,6 +7,7 @@ import {
 import type { Namespace } from "../../domain/choices/choice-schema.ts";
 import type { SelectableAddress } from "../../domain/sources/catalog-schema.ts";
 import { ChoiceAddressCandidatesSchema } from "../../features/choices/choice.ts";
+import { pickReference } from "../../features/sources/resource-reference.ts";
 import { ProjectRegistrationConflictDetailsSchema } from "../../features/projects/project.ts";
 import type { DeclaredPayload } from "../commands/declarations.ts";
 import type { Invocation } from "../commands/index.ts";
@@ -92,9 +93,7 @@ const compose = (envelope: PublicEnvelope, style: Style, parts: Parts): string =
   );
 
 const addressOperands = (address: SelectableAddress, style: Style) => [
-  style.reference(address),
-  "--kind",
-  address.kind,
+  pickReference(style.source, address),
 ];
 
 /** A hint naming what the failure's own message tells the operator to run next. */

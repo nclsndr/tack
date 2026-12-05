@@ -13,7 +13,11 @@ import { guideTopics } from "../../domain/guides/guide-schema.ts";
 import { resourceKinds } from "../../domain/resources/kinds.ts";
 import { catalogSelectableEntries } from "../../domain/sources/catalog-schema.ts";
 import { readInvocationSnapshot } from "../../features/snapshot/command-snapshot.ts";
-import { shortestReference, sourceQualifier } from "../../features/sources/resource-reference.ts";
+import {
+  pickReferenceFor,
+  shortestReference,
+  sourceQualifier,
+} from "../../features/sources/resource-reference.ts";
 import { commandSpecs } from "../commands/command-specs.ts";
 import { describeTree } from "../commands/manifest.ts";
 import { EnabledExtensions } from "../commands/enabled-extensions.ts";
@@ -179,11 +183,16 @@ const stateValues = Effect.fnUntraced(function* (
     return (catalog.sources ?? []).map((inspection) =>
       sourceQualifier(catalog, inspection.registration.id),
     );
-  const entries =
-    source === "selectable"
-      ? catalogSelectableEntries(catalog)
-      : catalog.entries.filter(({ address }) => resourceKinds[address.kind].owner === owner);
-  return entries.map((entry) => shortestReference(catalog, entry));
+  if (source === "selectable")
+    return catalogSelectableEntries(catalog).map((entry) =>
+      pickReferenceFor(catalog, {
+        ...entry.address,
+        sourceRegistrationId: entry.sourceRegistrationId,
+      }),
+    );
+  return catalog.entries
+    .filter(({ address }) => resourceKinds[address.kind].owner === owner)
+    .map((entry) => shortestReference(catalog, entry));
 });
 
 /**

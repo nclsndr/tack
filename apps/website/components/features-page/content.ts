@@ -404,7 +404,7 @@ export const lenses = [
       "Register a Git repository once and Tack finds its worktrees. Include or exclude resources from your sources for that project, and every worktree gets the same links.",
       "`tack sync --all` previews the changes for every project and for you before it writes.",
     ],
-    proof: "tack pick include review --project app",
+    proof: "tack pick include team:skill:review --project app",
     details: [
       {
         title: "A project is a Git repository.",
@@ -474,7 +474,7 @@ export const lenses = [
       {
         title: "For you, or for one project.",
         text: "Pick a skill for yourself with `--user` and every project sees it, or pick it for one project's own agent folders; the next sync links it.",
-        command: "tack pick include review --user",
+        command: "tack pick include team:skill:review --user",
       },
     ],
   },

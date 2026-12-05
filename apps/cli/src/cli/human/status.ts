@@ -476,7 +476,7 @@ const collisionSteps = (report: StatusPayload, style: Style): ReadonlyArray<stri
     destination._tag === "selection-conflict"
       ? collisionExcludeCommands(
           { addresses: destination.candidates ?? [], target: destination.target },
-          style.reference,
+          style.source,
         )
       : [],
   );
@@ -490,7 +490,7 @@ const handMadeSteps = (report: StatusPayload, style: Style): ReadonlyArray<strin
     destination._tag === "hand-made" && destination.address !== undefined
       ? collisionExcludeCommands(
           { addresses: [destination.address], target: destination.target },
-          (address) => `${style.source(address.sourceRegistrationId)}:${address.name}`,
+          style.source,
         )
       : [],
   );
@@ -549,7 +549,7 @@ export const renderStatus: HumanView<"status"> = (envelope, { result }, style, d
           [
             ...new Set([
               ...envelope.next,
-              ...userExcludeCommands(envelope.diagnostics, style.reference),
+              ...userExcludeCommands(envelope.diagnostics, style.source),
               ...nextSteps(report, style),
             ]),
           ],

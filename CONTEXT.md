@@ -148,9 +148,12 @@ It never holds a source label, so no address exists without its source.
 _Avoid_: reference (the text an operator types), qualified name, path
 
 **Resource reference**:
-The text an operator or agent types to name one resource: `name`, or `source:name` where the source
-part is a source label or a source registration ID. A reference resolves to exactly one resource
-address or fails and lists the candidates.
+The text an operator or agent types to name one resource. `tack pick` reads only
+`source:kind:name`, all three parts required and read by position: the source part is a source
+label or a source registration ID, and the kind is `skill` or `command`. Every pick
+command Tack prints, and the reference column of `tack catalog`, use that form. `tack script run`
+and the docs commands, whose kind is fixed, read `name` or `source:name`. A reference resolves to
+exactly one resource address or fails.
 _Avoid_: qualified name, path
 
 **Source target**:

@@ -205,7 +205,13 @@ it.layer(LiveTestLayer)("CLI host dispatch", (hostIt) => {
         path.join(root, "home"),
       );
       const adapterList = yield* invocation(["adapter", "list"]);
-      const choiceSet = yield* invocation(["pick", "include", "valid", "--project", "workspace"]);
+      const choiceSet = yield* invocation([
+        "pick",
+        "include",
+        "source:skill:valid",
+        "--project",
+        "workspace",
+      ]);
       const choiceList = yield* invocation(["pick", "--project", "workspace"]);
       const planning = ["--project", "workspace", "--adapter", "cursor"];
       const dryReconcile = yield* invocation(["sync", ...planning]);
@@ -217,7 +223,13 @@ it.layer(LiveTestLayer)("CLI host dispatch", (hostIt) => {
         "--apply",
       ]);
       const appliedReconcile = yield* invocation(["sync", "--project", "workspace", "--apply"]);
-      const choiceRemove = yield* invocation(["pick", "remove", "valid", "--project", "workspace"]);
+      const choiceRemove = yield* invocation([
+        "pick",
+        "remove",
+        "source:skill:valid",
+        "--project",
+        "workspace",
+      ]);
 
       expect(envelopeFrom(initialized)).toMatchObject({ applied: { kind: "initialization" } });
       expect(envelopeFrom(registered)).toMatchObject({
@@ -575,7 +587,7 @@ it.layer(LiveTestLayer)("CLI host dispatch", (hostIt) => {
           message: "Choose at most one of --project, --user and --all.",
         },
         {
-          arguments: ["pick", "include", "review"],
+          arguments: ["pick", "include", "source:skill:review"],
           code: "invalid-selector",
           command: "pick include",
           message: "Choose exactly one namespace with --project or --user.",
@@ -619,7 +631,15 @@ it.layer(LiveTestLayer)("CLI host dispatch", (hostIt) => {
       });
       yield* runJson(["--state-dir", stateDirectory, "state", "init"], git);
       const missingChoiceProject = yield* runJson(
-        ["--state-dir", stateDirectory, "pick", "include", "alpha", "--project", "missing"],
+        [
+          "--state-dir",
+          stateDirectory,
+          "pick",
+          "include",
+          "source:skill:alpha",
+          "--project",
+          "missing",
+        ],
         git,
       );
       const invalidAdapter = yield* runJson(
@@ -900,8 +920,8 @@ it.layer(LiveTestLayer)("CLI host dispatch", (hostIt) => {
         ["state", "clean", "--pending", ...nope],
         ["project", "refresh", ...nope],
         ["pick", ...nope],
-        ["pick", "include", "alpha", ...nope],
-        ["pick", "remove", "alpha", ...nope],
+        ["pick", "include", "source:skill:alpha", ...nope],
+        ["pick", "remove", "source:skill:alpha", ...nope],
         ["docs", "list", ...nope],
         ["docs", "target", ...nope],
         ["sync", "--no-adapters", ...nope],

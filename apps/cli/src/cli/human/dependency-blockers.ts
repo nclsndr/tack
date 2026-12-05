@@ -2,6 +2,7 @@ import { Match, Option, Schema } from "effect";
 import type { Namespace } from "../../domain/choices/choice-schema.ts";
 import type { RequiredDependencyBlocker } from "../../domain/choices/dependency-resolution.ts";
 import { DependencyBlockedSubjectSchema } from "../../features/reconciliation/partial-cause.ts";
+import { pickReference } from "../../features/sources/resource-reference.ts";
 import { commandLine } from "../envelope/command-line.ts";
 import type { Style } from "./style.ts";
 import { selectorFlags } from "@tackup/definitions";
@@ -31,8 +32,8 @@ const sentence = (
     ),
     Match.tag(
       "required-excluded",
-      () =>
-        `which is excluded. Run ${commandLine("pick-include", referenceOf(dependency), "--kind", dependency.kind, ...selectorFlags(namespace))}.`,
+      ({ excluded }) =>
+        `which is excluded. Run ${commandLine("pick-include", pickReference(style.source, excluded), ...selectorFlags(namespace))}.`,
     ),
     Match.tag(
       "required-source-undeclared",

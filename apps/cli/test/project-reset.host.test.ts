@@ -24,7 +24,9 @@ it.layer(LiveTestLayer)("project reset and retry", (resetIt) => {
           );
           // Picked for the user after the project sync, so the project keeps the link it made.
           expectSuccess(yield* hostTack(fixture, reconcile(["--project", "workspace"])));
-          expectSuccess(yield* hostTack(fixture, ["pick", "include", "valid", "--user"]));
+          expectSuccess(
+            yield* hostTack(fixture, ["pick", "include", "source:skill:valid", "--user"]),
+          );
           expectSuccess(yield* hostTack(fixture, reconcile(["--user"])));
 
           const managedDestinations = [
@@ -111,7 +113,9 @@ it.layer(LiveTestLayer)("project reset and retry", (resetIt) => {
           expectSuccess(yield* hostTack(fixture, ["adapter", "enable", "codex", "--apply"]));
           // Picked for the user after the project sync, so the project keeps the link it made.
           expectSuccess(yield* hostTack(fixture, reconcile(["--project", "workspace"])));
-          expectSuccess(yield* hostTack(fixture, ["pick", "include", "valid", "--user"]));
+          expectSuccess(
+            yield* hostTack(fixture, ["pick", "include", "source:skill:valid", "--user"]),
+          );
           expectSuccess(yield* hostTack(fixture, reconcile(["--user"])));
           const projectDestination = path.join(fixture.primaryRoot, ".agents", "skills", "valid");
           const userDestination = path.join(fixture.homeDirectory, ".agents", "skills", "valid");

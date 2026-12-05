@@ -1,6 +1,6 @@
 import type { SourceInspection } from "../../domain/sources/source-inspection.ts";
 import { Effect, Schema } from "effect";
-import type { ResourceKind } from "../../domain/resources/kinds.ts";
+import { selectableKinds, type ResourceKind } from "../../domain/resources/kinds.ts";
 import type { Catalog, CatalogEntry } from "../../domain/sources/catalog-schema.ts";
 import { SourceRegistrationIdSchema } from "@tackup/definitions";
 import { NextCommandsSchema } from "../../domain/hints/next-commands.ts";
@@ -16,6 +16,7 @@ export class ResourceReferenceError extends Schema.TaggedError<ResourceReference
     code: Schema.Literals([
       "resource-not-found",
       "resource-ambiguous",
+      "resource-reference-invalid",
       "source-label-ambiguous",
       "builtin-skill-locked",
     ]),
@@ -111,9 +112,135 @@ export const shortestReference = (
   });
 
 /**
- * Resolves a name, a label-qualified name, or an ID-qualified name without guessing. A failure
- * suggests `command` for each candidate, followed by `flags` so that a suggestion keeps the target
- * the operator chose, such as `--project demo`.
+ * The reference `tack pick` reads and every pick command Tack prints: `source:kind:name`, such as
+ * `tools:skill:review`. The source is the label when it names the source unambiguously, otherwise
+ * the registration ID.
+ */
+export const pickReferenceFor = (
+  index: { readonly sources?: ReadonlyArray<ReferenceSource> },
+  address: { readonly kind: string; readonly name: string; readonly sourceRegistrationId: string },
+): string => pickReference((id) => sourceQualifier(index, id), address);
+
+/**
+ * A `source:kind:name` reference whose source part `qualifier` names, such as the registration ID
+ * where a message must stay stable.
+ */
+export const pickReference = (
+  qualifier: (sourceRegistrationId: string) => string,
+  address: { readonly kind: string; readonly name: string; readonly sourceRegistrationId: string },
+): string => `${qualifier(address.sourceRegistrationId)}:${address.kind}:${address.name}`;
+
+/**
+ * The reference a listing prints for an agent to copy: a selectable resource as `tack pick` reads
+ * it, `source:kind:name`, and any other resource by its shortest reference.
+ */
+export const listedReference = (
+  index: ReferenceIndex,
+  address: { readonly kind: string; readonly name: string; readonly sourceRegistrationId: string },
+): string =>
+  selectableKinds.some((kind) => kind === address.kind)
+    ? pickReferenceFor(index, address)
+    : referenceFor(index, address);
+
+/** The kinds a reference may name, as a reader says them: `skill or command`. */
+export const kindChoice = (kinds: ReadonlyArray<string>): string =>
+  kinds.length < 2 ? kinds.join("") : `${kinds.slice(0, -1).join(", ")} or ${kinds.at(-1) ?? ""}`;
+
+/** The three parts of a pick reference, each read by its position. */
+export type PickReference = {
+  readonly source: string;
+  readonly kind: ResourceKind;
+  readonly name: string;
+};
+
+/**
+ * Splits `source:kind:name` by position: the source ends at the first `:`, the kind at the second,
+ * and the name is the rest, which keeps any `:` it holds. A reference with fewer parts,
+ * an empty part or a kind outside `kinds` is refused, and the error teaches the form.
+ */
+export const parsePickReference = (
+  reference: string,
+  kinds: ReadonlyArray<ResourceKind>,
+): Effect.Effect<PickReference, ResourceReferenceError> => {
+  const first = reference.indexOf(":");
+  const second = first < 0 ? -1 : reference.indexOf(":", first + 1);
+  const source = reference.slice(0, first);
+  const kind = kinds.find((candidate) => candidate === reference.slice(first + 1, second));
+  const name = reference.slice(second + 1);
+  if (second >= 0 && source !== "" && kind !== undefined && name !== "")
+    return Effect.succeed({ source, kind, name });
+  return Effect.fail(
+    new ResourceReferenceError({
+      code: "resource-reference-invalid",
+      message: `${reference} is not a resource reference. Write source:kind:name, where kind is ${kindChoice(kinds)}, such as tools:skill:review. Run ${inspectCatalog.join(" ")} to list each resource's reference.`,
+      candidates: [],
+      next: [inspectCatalog],
+    }),
+  );
+};
+
+/**
+ * The registration IDs a reference's source part names: the ID itself, or every source with that
+ * label. A label several registrations share is refused, since the reference would guess.
+ */
+export const sourceIdsOf = (
+  catalog: { readonly sources?: ReadonlyArray<ReferenceSource> },
+  source: string,
+): Effect.Effect<ReadonlyArray<string>, ResourceReferenceError> => {
+  const labelled = (catalog.sources ?? []).filter((item) => item.label === source);
+  if (labelled.length === 0 && isRegistrationId(source)) return Effect.succeed([source]);
+  return labelled.length > 1
+    ? Effect.fail(
+        new ResourceReferenceError({
+          code: "source-label-ambiguous",
+          message: `Source label ${source} belongs to several registrations. Use one registration ID.`,
+          candidates: labelled.map((item) => item.registration.id),
+        }),
+      )
+    : Effect.succeed(labelled.map((item) => item.registration.id));
+};
+
+/** The failure of a reference that names no healthy resource, with the catalog as its fix. */
+const notFound = (reference: string) =>
+  new ResourceReferenceError({
+    code: "resource-not-found",
+    message: `No healthy resource matches ${reference}. Run ${inspectCatalog.join(" ")} to inspect available resources.`,
+    candidates: [],
+    next: [inspectCatalog],
+  });
+
+/**
+ * Resolves a `source:kind:name` reference to the one healthy resource of `kinds` it names. Each
+ * part is mandatory, so the reference never guesses between sources or kinds.
+ */
+export const resolvePickReference = Effect.fnUntraced(function* <
+  Entry extends {
+    readonly address: { readonly kind: ResourceKind; readonly name: string };
+    readonly sourceRegistrationId: string;
+  },
+>(
+  catalog: {
+    readonly entries: ReadonlyArray<Entry>;
+    readonly sources?: ReadonlyArray<ReferenceSource>;
+  },
+  reference: string,
+  kinds: ReadonlyArray<ResourceKind>,
+) {
+  const { source, kind, name } = yield* parsePickReference(reference, kinds);
+  const sourceIds = yield* sourceIdsOf(catalog, source);
+  const entry = catalog.entries.find(
+    (candidate) =>
+      candidate.address.kind === kind &&
+      candidate.address.name === name &&
+      sourceIds.includes(candidate.sourceRegistrationId),
+  );
+  return entry ?? (yield* notFound(reference));
+});
+
+/**
+ * Resolves a name, a label-qualified name, or an ID-qualified name without guessing, as
+ * `tack script run` reads it. A failure suggests `command` for each candidate, followed by `flags`
+ * so that a suggestion keeps the target the operator chose, such as `--project demo`.
  */
 export const resolveResourceReference = Effect.fnUntraced(function* <
   Entry extends {
@@ -128,7 +255,6 @@ export const resolveResourceReference = Effect.fnUntraced(function* <
   reference: string,
   kinds: ReadonlyArray<ResourceKind>,
   command: string,
-  kind?: ResourceKind,
   flags: ReadonlyArray<string> = [],
 ) {
   const colon = reference.indexOf(":");
@@ -138,39 +264,23 @@ export const resolveResourceReference = Effect.fnUntraced(function* <
   const qualified =
     prefix !== undefined && (isRegistrationId(prefix) || matchingSources.length > 0);
   const name = qualified ? reference.slice(colon + 1) : reference;
-  if (matchingSources.length > 1)
-    return yield* new ResourceReferenceError({
-      code: "source-label-ambiguous",
-      message: `Source label ${prefix} belongs to several registrations. Use one registration ID.`,
-      candidates: matchingSources.map((item) => item.registration.id),
-    });
-  const sourceId =
-    prefix === undefined
-      ? undefined
-      : isRegistrationId(prefix)
-        ? prefix
-        : matchingSources[0]?.registration.id;
+  const sourceIds = qualified ? yield* sourceIdsOf(catalog, prefix) : undefined;
   const candidates = catalog.entries.filter(
     (entry) =>
       kinds.includes(entry.address.kind) &&
-      (kind === undefined || entry.address.kind === kind) &&
       entry.address.name === name &&
-      (sourceId === undefined || entry.sourceRegistrationId === sourceId),
+      (sourceIds === undefined || sourceIds.includes(entry.sourceRegistrationId)),
   );
   const [only] = candidates;
   if (only !== undefined && candidates.length === 1) return only;
-  const kindClash = new Set(candidates.map((entry) => entry.address.kind)).size > 1;
+  if (candidates.length === 0) return yield* notFound(reference);
   const commands = candidates.map(
     (entry) =>
-      `${command} ${sourceQualifier(catalog, entry.sourceRegistrationId)}:${entry.address.name}${kindClash ? ` --kind ${entry.address.kind}` : ""}${flags.map((flag) => ` ${flag}`).join("")}`,
+      `${command} ${sourceQualifier(catalog, entry.sourceRegistrationId)}:${entry.address.name}${flags.map((flag) => ` ${flag}`).join("")}`,
   );
   return yield* new ResourceReferenceError({
-    code: candidates.length === 0 ? "resource-not-found" : "resource-ambiguous",
-    message:
-      candidates.length === 0
-        ? `No healthy resource matches ${reference}. Run ${inspectCatalog.join(" ")} to inspect available resources.`
-        : `${reference} matches several resources. Use ${commands.join(" or ")}.`,
+    code: "resource-ambiguous",
+    message: `${reference} matches several resources. Use ${commands.join(" or ")}.`,
     candidates: commands,
-    ...(candidates.length === 0 ? { next: [inspectCatalog] } : {}),
   });
 });

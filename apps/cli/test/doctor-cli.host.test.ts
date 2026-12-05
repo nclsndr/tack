@@ -200,7 +200,13 @@ it.layer(LiveTestLayer)("doctor", (doctorIt) => {
           const fs = yield* FileSystem.FileSystem;
           const path = yield* Path.Path;
           expectSuccess(
-            yield* hostTack(fixture, ["pick", "include", "valid", "--project", "workspace"]),
+            yield* hostTack(fixture, [
+              "pick",
+              "include",
+              "source:skill:valid",
+              "--project",
+              "workspace",
+            ]),
           );
           yield* fs.writeFileString(
             path.join(fixture.sourceDirectory, "tack.yaml"),

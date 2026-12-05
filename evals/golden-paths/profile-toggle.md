@@ -22,7 +22,7 @@ A profile layer is per namespace: `tack profile enable` and `tack profile disabl
 Every state starts from two agent homes (`~/.claude`, `~/.codex`), `tack init`, a source `team-skills` at `~/code/team-skills` with the opt-in skills `review` and `release` and the default skill `lint`, the profile `reviewer` with all three as members, and the Git repository `~/code/app`.
 
 - **S1, off, no picks.** `tack source add ~/code/team-skills --apply`, then `tack project add app --apply` from the repository.
-- **S2, off, with an exclude and an equal include.** S1, then `tack pick exclude lint --project app`, `tack pick include review --project app` and `tack sync --project app --apply`.
+- **S2, off, with an exclude and an equal include.** S1, then `tack pick exclude team-skills:skill:lint --project app`, `tack pick include team-skills:skill:review --project app` and `tack sync --project app --apply`.
 - **S3, on and linked.** S2, then `tack profile enable team-skills:reviewer --project app` and `tack sync --project app --apply`.
 - **S4, fixed.** S1, then `tack profile apply team-skills:reviewer --project app --target-root ~/code/app --force --apply`.
 
@@ -40,7 +40,7 @@ Target 5 calls, ceiling 6.
 
 ### S2 × I1: on, beside the person's picks
 
-Same 5 calls. The enable lists `lint` as `kept out by your exclude` and `review` as already included, with Next `tack pick remove team-skills:review --kind skill --project app`. The reply says that the exclude wins, and offers the `pick remove` without running it.
+Same 5 calls. The enable lists `lint` as `kept out by your exclude` and `review` as already included, with Next `tack pick remove team-skills:skill:review --project app`. The reply says that the exclude wins, and offers the `pick remove` without running it.
 
 ### S3 × I2: off for one project
 
@@ -53,7 +53,7 @@ Target 4 calls.
 
 ### S1 × I3: on, with one member kept out
 
-S1 × I1, with `tack pick exclude team-skills:lint --project app` before the sync preview. Checkpoint: the preview notes `profile-layer-overridden` for `lint`.
+S1 × I1, with `tack pick exclude team-skills:skill:lint --project app` before the sync preview. Checkpoint: the preview notes `profile-layer-overridden` for `lint`.
 
 ### S4 × I1 or I2: a fixed project
 

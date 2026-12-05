@@ -152,6 +152,8 @@ export const withTackWorld = <A, E, R>(use: (fixture: TackWorld) => Effect.Effec
         "--apply",
       ]),
     );
-    expectSuccess(yield* hostTack(fixture, ["pick", "include", "valid", "--project", "workspace"]));
+    expectSuccess(
+      yield* hostTack(fixture, ["pick", "include", "source:skill:valid", "--project", "workspace"]),
+    );
     return yield* use(fixture);
   });

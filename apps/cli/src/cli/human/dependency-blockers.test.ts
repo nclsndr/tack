@@ -25,6 +25,7 @@ const labelled = styleOf({
 });
 
 const lint = { kind: "skill", name: "lint", sourceRegistrationId: team } as const;
+const notes = { kind: "skill", name: "notes", sourceRegistrationId: me } as const;
 const namespace = { _tag: "project", projectName: "demo" } as const;
 const sentences = (reason: string, dependency: object) =>
   dependencyBlockerSentences(
@@ -34,6 +35,8 @@ const sentences = (reason: string, dependency: object) =>
           _tag: reason,
           dependency: { kind: "skill", name: "notes", ...dependency },
           requester: lint,
+          // The excluded resource that only `required-excluded` carries.
+          ...(reason === "required-excluded" ? { excluded: notes } : {}),
         },
       ],
       members: [lint],
@@ -61,7 +64,7 @@ it.each([
   [
     "required-excluded",
     { source: "me" },
-    "lint needs skill me:notes, which is excluded. Run tack pick include me:notes --kind skill --project demo.",
+    "lint needs skill me:notes, which is excluded. Run tack pick include me:skill:notes --project demo.",
   ],
   [
     "required-source-undeclared",
@@ -128,6 +131,7 @@ it("names the user namespace and the requester's source, and ignores a subject w
             _tag: "required-excluded",
             dependency: { kind: "skill", name: "notes" },
             requester: lint,
+            excluded: notes,
           },
         ],
         members: [],
@@ -136,7 +140,7 @@ it("names the user namespace and the requester's source, and ignores a subject w
       labelled,
     ),
   ).toEqual([
-    "lint needs skill notes, which is excluded. Run tack pick include notes --kind skill --user.",
+    "lint needs skill notes, which is excluded. Run tack pick include me:skill:notes --user.",
   ]);
   expect(
     dependencyBlockerSentences(

@@ -239,7 +239,7 @@ never prompts, fetches or repairs, and changes no file. It runs one check per ar
 - **`links`** fails on drift, foreign entries and pending removals, and only warns on a hand-made
   entry: a file or folder that was at a destination before Tack linked there, which `tack status`
   tags `hand-made` (`destination-hand-made`). Tack keeps it and links everything else. The warning
-  names `tack pick exclude SOURCE:NAME --kind KIND --project NAME` to keep yours on purpose, which
+  names `tack pick exclude SOURCE:KIND:NAME --project NAME` to keep yours on purpose, which
   unlinks Tack's resource for every agent of that project.
 
 Each check has an outcome of `ok`, `warning`, `failed` or `skipped`, a message and, when a cause is

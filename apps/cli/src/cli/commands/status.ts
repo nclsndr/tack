@@ -50,7 +50,7 @@ export const status = defineCommand({
           },
           {
             term: "hand-made",
-            text: "a file or folder that was there before Tack linked; Tack keeps it and does not link its resource there. Run `tack pick exclude <source>:<name>` to keep yours on purpose, or move it, then sync",
+            text: "a file or folder that was there before Tack linked; Tack keeps it and does not link its resource there. Run `tack pick exclude <source>:<kind>:<name>` to keep yours on purpose, or move it, then sync",
           },
           {
             term: "foreign",
@@ -58,7 +58,7 @@ export const status = defineCommand({
           },
           {
             term: "conflict",
-            text: "two selected resources need the same path; run `tack pick exclude <source>:<name>` for the one you do not want, then sync",
+            text: "two selected resources need the same path; run `tack pick exclude <source>:<kind>:<name>` for the one you do not want, then sync",
           },
           {
             term: "no target, unreadable",
