@@ -7,6 +7,7 @@
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import type { ReaderCustomization } from "../runtime.tsx";
+import { mark } from "./marks.ts";
 
 // Coverage skip: this module runs only in the browser, in the reader app the engine serves.
 /* v8 ignore start -- @preserve */
@@ -45,12 +46,6 @@ export function publish(next: Omit<PageRegistry, "version">): void {
 export function subscribe(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
-}
-
-/** Marks a step of an update in the Performance timeline, keeping only recent ones. */
-export function mark(name: string): void {
-  if (performance.getEntriesByType("mark").length > 200) performance.clearMarks();
-  performance.mark(name);
 }
 
 /** The registry published last. */

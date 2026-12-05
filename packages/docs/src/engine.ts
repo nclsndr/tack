@@ -23,7 +23,7 @@ import { readCheckout } from "./checkout.ts";
 import { engineRunnerPlatform } from "./engine-channel.ts";
 import { pagesModule, readerServes } from "./engine-pages.ts";
 import { stampPlugin, writeChanged, writeStamps } from "./engine-stamps.ts";
-import { apiRequest, portFor, startError, watchRoots } from "./engine-support.ts";
+import { apiRequest, portFor, startError, watchRoots } from "./engine-process.ts";
 import { lucideIconsDirectory } from "./icons/catalog-builder.ts";
 import { corpusIconNames, iconModuleSource } from "./icons/collect.ts";
 import { isolateReaderStylesheet } from "./postcss.ts";
@@ -35,7 +35,7 @@ import { acceptsOrigin, fromThisMachine, readerRoutes } from "./routes.ts";
 import type { ReaderBoot } from "./runtime.tsx";
 import { readerMarkdown } from "./markdown.ts";
 import type { ReaderDocument, ReaderProjectCorpus, ReaderProjectInput } from "./types.ts";
-import { appearanceKey } from "./app/appearance.ts";
+import { appearanceScript } from "./app/appearance.ts";
 import { bootDelta, largeDelta, settingsGeneration } from "./app/delta.ts";
 
 // The docs package build names its prebuilt browser copy of Effect, relative to the reader's files.
@@ -128,7 +128,7 @@ function readerConfig(
         {
           tag: "script",
           append: false,
-          children: `{const s=localStorage.getItem(${JSON.stringify(appearanceKey)});const d=s==='dark'||(s!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',d);document.documentElement.classList.toggle('rp-dark',d);document.documentElement.style.colorScheme=d?'dark':'light'}`,
+          children: appearanceScript(),
         },
       ],
     },

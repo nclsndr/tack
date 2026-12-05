@@ -1,6 +1,7 @@
 /**
- * What both reader engines share: the bridge from a dev-server request to the reader API, the
- * port to serve on, the watcher process and the typed refusal of a start.
+ * The reader engine's ties to the processes and sockets around it: the bridge from a dev-server
+ * request to the reader API, the port to serve on, the watcher process and the typed refusal of a
+ * start.
  */
 import type { IncomingMessage } from "node:http";
 import { createServer } from "node:net";

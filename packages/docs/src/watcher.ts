@@ -11,7 +11,7 @@ import { watch } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { Effect, Latch, Schedule, Schema } from "effect";
-import type { WatcherMessage } from "./engine-support.ts";
+import type { WatcherMessage } from "./engine-process.ts";
 
 // Coverage skip: this module only runs as the watcher process the engine starts.
 /* v8 ignore start -- @preserve */

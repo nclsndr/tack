@@ -6,27 +6,35 @@
 /** Where the appearance preference is stored: `light`, `dark`, or `auto` and absent for the system's. */
 export const appearanceKey = "tack-reader-appearance";
 
-// Coverage skip: the rest of this module runs only in the browser, in the reader app.
-/* v8 ignore start -- @preserve */
-const storageKey = appearanceKey;
-
-/** Sets the classes for the stored preference, or the system's for `auto` and no preference. */
-function apply(): void {
-  const saved = window.localStorage.getItem(storageKey);
-  const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-  const dark = saved === "dark" || (saved !== "light" && prefersDark);
+/**
+ * Sets the classes for the preference stored under `key`, or the system's for `auto` and no
+ * preference. It reads nothing outside its body: the page head runs its source before the first
+ * paint (see `appearanceScript`).
+ */
+function applyAppearance(key: string): void {
+  const saved = window.localStorage.getItem(key);
+  const dark =
+    saved === "dark" ||
+    (saved !== "light" && window.matchMedia("(prefers-color-scheme: dark)").matches);
   document.documentElement.classList.toggle("dark", dark);
   document.documentElement.classList.toggle("rp-dark", dark);
   document.documentElement.style.colorScheme = dark ? "dark" : "light";
 }
 
+/**
+ * The inline script the page head runs before the first paint, so a dark system shows no light
+ * flash: `applyAppearance` itself, from its source, so the two cannot disagree.
+ */
+export const appearanceScript = (): string =>
+  `(${applyAppearance.toString()})(${JSON.stringify(appearanceKey)});`;
+
 /** Applies the appearance now, then after each preference change and each system change. */
 export function followAppearance(): void {
+  const apply = () => applyAppearance(appearanceKey);
   apply();
   // The control dispatches a `storage` event in this tab too; other tabs get the browser's.
   window.addEventListener("storage", (event) => {
-    if (event.key === storageKey) apply();
+    if (event.key === appearanceKey) apply();
   });
   window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", apply);
 }
-/* v8 ignore stop -- @preserve */
