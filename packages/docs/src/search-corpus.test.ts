@@ -1,9 +1,9 @@
-import { stringify } from "yaml";
 import { afterEach, describe, expect, it } from "vitest";
 import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { loadCorpus, loadReaderConfig, searchDocuments } from "@tackup/docs/search";
+import { searchDocuments } from "@tackup/docs/search";
+import { loadDocuments, readerConfigFor } from "./source.test-support.ts";
 
 const temporary: string[] = [];
 
@@ -16,17 +16,6 @@ describe("reader search corpus entry", () => {
     const root = await realpath(await mkdtemp(join(tmpdir(), "tack-reader-search-")));
     temporary.push(root);
     await mkdir(join(root, "reader"));
-    await writeFile(
-      join(root, "tack.reader.yaml"),
-      stringify({
-        version: 1,
-        content: [{ root: "reader", include: ["*.mdx"], exclude: ["fragment.mdx"] }],
-        navigation: { preset: "folders" },
-        layouts: { preset: "reader" },
-        components: { preset: "standard" },
-        metadata: { preset: "working-docs" },
-      }),
-    );
     const page = join(root, "reader/page.mdx");
     const fragment = join(root, "reader/fragment.mdx");
     const data = join(root, "reader/data.ts");
@@ -38,8 +27,10 @@ describe("reader search corpus entry", () => {
       writeFile(fragment, 'import { steps } from "./data.ts"\n\n<Walkthrough steps={steps} />\n'),
       writeFile(data, 'export const steps = [{ title: "Hidden needle" }];\n'),
     ]);
-    const config = await loadReaderConfig(root);
-    const first = searchDocuments(await loadCorpus(config), { query: "hidden needle" });
+    const config = await readerConfigFor(root, {
+      content: [{ root: "reader", include: ["*.mdx"], exclude: ["fragment.mdx"] }],
+    });
+    const first = searchDocuments(await loadDocuments(config), { query: "hidden needle" });
     expect(first.total).toBe(1);
     expect(first.hits[0]!.document).toMatchObject({
       path: page,
@@ -57,7 +48,7 @@ describe("reader search corpus entry", () => {
     });
     expect(match!.excerpt).toContain("Hidden needle");
     await writeFile(data, 'export const steps = [{ title: "Updated needle" }];\n');
-    const documents = await loadCorpus(config);
+    const documents = await loadDocuments(config);
     expect(searchDocuments(documents, { query: "hidden needle" }).total).toBe(0);
     const updated = searchDocuments(documents, { query: "updated needle" }).hits[0]!.matches.find(
       (entry) => entry.source.path === fragment,

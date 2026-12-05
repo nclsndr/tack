@@ -139,7 +139,7 @@ describe("project reader corpus", () => {
 
           name: "broken",
           ...broken,
-          readerConfig: { kind: "file", path: configPath },
+          readerConfig: { kind: "source", path: configPath },
         },
         { sourceRegistrationId: "source-a", name: "healthy", ...healthy },
       ],
@@ -163,14 +163,19 @@ describe("project reader corpus", () => {
       writeFile(join(entry.directoryPath, "plain.md"), "# Plain\n\nneedle prose\n"),
       writeFile(join(entry.sourcePath, "components.tsx"), "export const components = {{{ broken\n"),
       writeFile(
-        join(entry.sourcePath, "reader.yaml"),
+        join(entry.sourcePath, "tack.yaml"),
         stringify({
           version: 1,
-          content: [{ root: "docs", include: ["**/*.md"], exclude: [] }],
-          navigation: { preset: "folders" },
-          layouts: { preset: "reader" },
-          components: { module: "components.tsx" },
-          metadata: { preset: "working-docs" },
+          docs: [
+            {
+              name: "docs-a",
+              path: "docs",
+              reader: {
+                content: [{ root: "docs", include: ["**/*.md"], exclude: [] }],
+                components: { module: "components.tsx" },
+              },
+            },
+          ],
         }),
       ),
     ]);
@@ -182,7 +187,7 @@ describe("project reader corpus", () => {
 
           name: "docs-a",
           ...entry,
-          readerConfig: { kind: "file", path: join(entry.sourcePath, "reader.yaml") },
+          readerConfig: { kind: "source", path: join(entry.sourcePath, "tack.yaml") },
         },
       ],
       issues: [],
@@ -200,17 +205,11 @@ describe("project reader corpus", () => {
   it("keeps explicit configuration content inside its declared docs resource", async () => {
     const entry = await resource("bounded");
     await mkdir(join(entry.sourcePath, "outside"));
-    const configPath = join(entry.sourcePath, "reader.yaml");
+    const configPath = join(entry.sourcePath, "tack.yaml");
+    const reader = { content: [{ root: "outside", include: ["**/*.mdx"], exclude: [] }] };
     await writeFile(
       configPath,
-      stringify({
-        version: 1,
-        content: [{ root: "outside", include: ["**/*.mdx"], exclude: [] }],
-        navigation: { preset: "folders" },
-        layouts: { preset: "reader" },
-        components: { preset: "standard" },
-        metadata: { preset: "working-docs" },
-      }),
+      stringify({ version: 1, docs: [{ name: "docs-a", path: "docs", reader }] }),
     );
 
     const corpus = await loadProjectCorpus({
@@ -221,7 +220,7 @@ describe("project reader corpus", () => {
 
           name: "docs-a",
           ...entry,
-          readerConfig: { kind: "file", path: configPath },
+          readerConfig: { kind: "source", path: configPath },
         },
       ],
       issues: [],
@@ -233,16 +232,16 @@ describe("project reader corpus", () => {
 
   it("loads a resource whose configured content roots and archive folders are absent", async () => {
     const entry = await resource("optional-directories");
-    const configPath = join(entry.sourcePath, "reader.yaml");
+    const configPath = join(entry.sourcePath, "tack.yaml");
+    const reader = {
+      content: [{ root: "docs" }, { root: "docs/decisions" }, { root: "docs/research" }],
+      navigation: { archive: ["docs/archive"] },
+    };
     await Promise.all([
       writeFile(join(entry.directoryPath, "guide.md"), "# Guide\n"),
       writeFile(
         configPath,
-        stringify({
-          version: 1,
-          content: [{ root: "docs" }, { root: "docs/decisions" }, { root: "docs/research" }],
-          navigation: { preset: "folders", archive: ["docs/archive"] },
-        }),
+        stringify({ version: 1, docs: [{ name: "docs-a", path: "docs", reader }] }),
       ),
     ]);
     const input = {
@@ -253,7 +252,7 @@ describe("project reader corpus", () => {
 
           name: "docs-a",
           ...entry,
-          readerConfig: { kind: "file", path: configPath },
+          readerConfig: { kind: "source", path: configPath },
         },
       ],
       issues: [],
@@ -276,20 +275,20 @@ describe("project reader corpus", () => {
 
   it("merges a partial source configuration with ordinary Markdown defaults", async () => {
     const entry = await resource("partial");
-    const configPath = join(entry.sourcePath, "reader.yaml");
+    const configPath = join(entry.sourcePath, "tack.yaml");
+    const reader = {
+      content: [{ root: "docs" }],
+      navigation: {},
+      layouts: {},
+      components: { module: "docs/components.tsx" },
+      metadata: {},
+    };
     await Promise.all([
       writeFile(join(entry.directoryPath, "guide.md"), "---\ntags: [source-tag]\n---\n# Guide\n"),
       writeFile(join(entry.directoryPath, "components.tsx"), "export const Card = () => <div />\n"),
       writeFile(
         configPath,
-        stringify({
-          version: 1,
-          content: [{ root: "docs" }],
-          navigation: {},
-          layouts: {},
-          components: { module: "docs/components.tsx" },
-          metadata: {},
-        }),
+        stringify({ version: 1, docs: [{ name: "docs", path: "docs", reader }] }),
       ),
     ]);
     const corpus = await loadProjectCorpus({
@@ -300,7 +299,7 @@ describe("project reader corpus", () => {
 
           name: "docs",
           ...entry,
-          readerConfig: { kind: "file", path: configPath },
+          readerConfig: { kind: "source", path: configPath },
         },
       ],
       issues: [],
@@ -594,14 +593,11 @@ describe("project reader corpus", () => {
   it("keeps configured archive folders inside the declared docs resource", async () => {
     const entry = await resource("archive-bounds");
     await mkdir(join(entry.sourcePath, "outside"));
-    const configPath = join(entry.sourcePath, "reader.yaml");
+    const configPath = join(entry.sourcePath, "tack.yaml");
+    const reader = { content: [{ root: "docs" }], navigation: { archive: ["outside"] } };
     await writeFile(
       configPath,
-      stringify({
-        version: 1,
-        content: [{ root: "docs" }],
-        navigation: { preset: "folders", archive: ["outside"] },
-      }),
+      stringify({ version: 1, docs: [{ name: "docs-a", path: "docs", reader }] }),
     );
 
     const corpus = await loadProjectCorpus({
@@ -611,7 +607,7 @@ describe("project reader corpus", () => {
           sourceRegistrationId: "source-a",
           name: "docs-a",
           ...entry,
-          readerConfig: { kind: "file", path: configPath },
+          readerConfig: { kind: "source", path: configPath },
         },
       ],
       issues: [],

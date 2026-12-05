@@ -4,11 +4,8 @@ export const visualStyles = {
     "tack-visual overflow-hidden rounded-sm border border-rule-strong bg-sheet font-sans text-sm leading-normal text-body [counter-increment:tack-figure]",
   caption:
     "flex items-baseline gap-2.5 border-b border-rule px-4.5 pt-3.5 pb-3 text-base leading-snug font-semibold text-ink before:shrink-0 before:font-mono before:text-xs before:leading-none before:font-medium before:tracking-wide before:text-print before:content-['Fig._'_counter(tack-figure)]",
-  toolbar:
-    "flex flex-wrap items-center gap-x-4 gap-y-2.5 border-b border-rule px-4.5 py-2.5 text-sm",
   footer:
     "flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 border-t border-rule px-4.5 py-2.5 text-sm",
-  label: "inline-flex items-center gap-2 text-muted",
   output: "font-mono text-xs leading-none text-muted tabular-nums",
   readout: "border-t border-rule px-4.5 pt-3 pb-3.5 text-sm text-body",
   canvas: "bg-quad-ruled",

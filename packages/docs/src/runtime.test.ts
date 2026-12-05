@@ -32,7 +32,6 @@ const boot: ReaderBoot = {
   revision: "one",
   token: "test",
   metadata: { types: [], statuses: [], tags: [] },
-  presets: { navigation: "folders", layouts: "reader", components: "standard" },
   archive: [],
 };
 beforeEach(() => {
@@ -173,18 +172,16 @@ describe("reader layout", () => {
       ),
     ).toContain("No declared documents");
   });
-  it("does not inject folder navigation when a repository selects module-only navigation", () => {
+  it("hands the folder navigation to a repository navigation module", () => {
     const html = renderToStaticMarkup(
       createElement(ReaderLayout, {
-        boot: { ...boot, presets: {} },
+        boot,
         customization: {
           Navigation: ({ children }) => createElement("div", { "data-module-nav": true }, children),
         },
       }),
     );
-    expect(html).toContain('data-module-nav="true"');
-    expect(html).toContain('<div data-module-nav="true"></div>');
-    expect(html).not.toContain('href="/page"');
+    expect(html).toMatch(/<div data-module-nav="true">.*href="\/page"/s);
   });
   it("applies a repository default layout when the document does not name one", () => {
     const html = renderToStaticMarkup(

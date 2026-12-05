@@ -96,7 +96,7 @@ it.each([
       version: 1,
       kind: "docs",
       name: "notes",
-      reader: { navigation: { preset: "folders" } },
+      reader: { navigation: { archive: ["archive"] } },
     },
     yaml: [
       "version: 1",
@@ -106,9 +106,10 @@ it.each([
       "    path: .",
       "    reader:",
       "      navigation:",
-      "        preset: folders",
+      "        archive:",
+      "          - archive",
     ],
-    json: '{"version":1,"name":"notes","docs":[{"name":"notes","path":".","reader":{"navigation":{"preset":"folders"}}}]}',
+    json: '{"version":1,"name":"notes","docs":[{"name":"notes","path":".","reader":{"navigation":{"archive":["archive"]}}}]}',
   },
 ])("refuses kind with the exact declaration to write instead: $parsed.kind", (row) => {
   const says =

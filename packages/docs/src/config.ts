@@ -7,22 +7,11 @@ import { parseYaml, RepeatedYamlKeyError } from "./yaml.ts";
 const filled = Schema.String.check(Schema.isMinLength(1));
 const names = Schema.mutable(Schema.Array(Schema.Trim.check(Schema.isMinLength(1))));
 const someNames = names.check(Schema.isMinLength(1));
-const explicitCustomization = Schema.makeFilter(
-  (value: { readonly preset?: string | undefined; readonly module?: string | undefined }) =>
-    value.preset !== undefined || value.module !== undefined
-      ? []
-      : ["Select an explicit preset or module"],
-);
-const customization = <Preset extends string>(preset: Preset) =>
-  Schema.Struct({
-    preset: Schema.optional(Schema.Literal(preset)),
-    module: Schema.optional(filled),
-  }).check(explicitCustomization);
+const customization = Schema.Struct({ module: Schema.optional(filled) });
 const metadata = Schema.Struct({
   preset: Schema.optional(Schema.Literal("working-docs")),
   types: Schema.optional(names),
   statuses: Schema.optional(names),
-  tags: Schema.optional(names),
 }).check(
   Schema.makeFilter((value) =>
     value.preset !== undefined || (value.types !== undefined && value.statuses !== undefined)
@@ -31,27 +20,18 @@ const metadata = Schema.Struct({
   ),
 );
 const navigation = Schema.Struct({
-  preset: Schema.optional(Schema.Literal("folders")),
   module: Schema.optional(filled),
   archive: Schema.optional(someNames),
-}).check(
-  explicitCustomization,
-  Schema.makeFilter((value) =>
-    value.archive === undefined || value.preset !== undefined
-      ? []
-      : ["Archive folders require the folders navigation preset"],
-  ),
-);
+});
 /** Every object of the contract is strict, and every problem is reported at once. */
 const decodeConfig = Schema.decodeUnknownResult(
   Schema.Struct({
-    version: Schema.Literal(1),
     content: Schema.mutable(
       Schema.Array(Schema.Struct({ root: filled, include: someNames, exclude: names })),
     ).check(Schema.isMinLength(1)),
     navigation,
-    layouts: customization("reader"),
-    components: customization("standard"),
+    layouts: customization,
+    components: customization,
     metadata,
   }),
   { errors: "all", onExcessProperty: "error" },
@@ -61,7 +41,6 @@ const configIssues = SchemaIssue.makeFormatterStandardSchemaV1();
 const workingDocs = {
   types: ["walkthrough", "explanation", "reference", "decision", "spec", "note"],
   statuses: ["draft", "review", "accepted", "active", "complete", "superseded"],
-  tags: [],
 };
 
 /** A repository must fix configuration before a reader session can start. */
@@ -181,15 +160,6 @@ export async function readReaderYaml(configPath: string): Promise<unknown> {
   }
 }
 
-/** Loads a complete reader contract from an explicitly selected YAML file. */
-export async function loadReaderConfig(
-  worktree: string,
-  configPath = "tack.reader.yaml",
-): Promise<ReaderConfig> {
-  const absoluteConfig = resolve(worktree, configPath);
-  return resolveReaderConfig(worktree, await readReaderYaml(absoluteConfig), absoluteConfig);
-}
-
 /** Validates settings and resolves all declared locations against the owning source. */
 export async function resolveReaderConfig(
   worktree: string,
@@ -213,17 +183,9 @@ export async function resolveReaderConfig(
     );
   }
   const value = parsed.success;
-  const resolveCustomization = async <Preset extends string>(entry: {
-    preset?: Preset | undefined;
-    module?: string | undefined;
-  }) => ({
-    ...(entry.preset === undefined ? {} : { preset: entry.preset }),
-    ...(entry.module === undefined
-      ? {}
-      : { module: await declaredPath(root, entry.module, false) }),
-  });
+  const resolveCustomization = async (entry: { module?: string | undefined }) =>
+    entry.module === undefined ? {} : { module: await declaredPath(root, entry.module, false) };
   return {
-    version: value.version,
     worktree: root,
     configPath,
     content: await Promise.all(
@@ -258,12 +220,6 @@ export async function resolveReaderConfig(
           ...(value.metadata.statuses ?? []),
         ]),
       ],
-      tags: [
-        ...new Set([
-          ...(value.metadata.preset === undefined ? [] : workingDocs.tags),
-          ...(value.metadata.tags ?? []),
-        ]),
-      ],
     },
   };
 }
@@ -271,13 +227,12 @@ export async function resolveReaderConfig(
 /** Supplies ordinary Markdown defaults for one registered docs directory. */
 export function defaultReaderConfig(worktree: string, directory: string): ReaderConfig {
   return {
-    version: 1,
     worktree,
     configPath: `${directory}/(reader defaults)`,
     content: [{ root: directory, include: ["*.md", "*.mdx", "**/*.md", "**/*.mdx"], exclude: [] }],
-    navigation: { preset: "folders" },
-    layouts: { preset: "reader" },
-    components: { preset: "standard" },
+    navigation: {},
+    layouts: {},
+    components: {},
     metadata: { preset: "working-docs", ...workingDocs },
   };
 }

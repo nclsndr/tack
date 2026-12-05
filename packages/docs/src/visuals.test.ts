@@ -68,19 +68,18 @@ describe("shared reader visuals", () => {
           { label: "Setup", value: 120 },
           { label: "Second page", value: 18 },
         ],
-        scenarios: [
-          { id: "base", label: "Baseline", multiplier: 1 },
-          { id: "twice", label: "Double", multiplier: 2 },
-        ],
       }),
     );
     expect(html).toContain("Setup: 120 lines");
     expect(html).toContain("Second page: 18 lines");
-    expect(html).toContain("Scenario");
-    expect(html).toContain("Multiplier");
-    expect(html).toContain("Scale");
-    expect(html).toContain("Double");
     expect(html).not.toContain("NaN");
+  });
+
+  it("shows only the authored values, with no control that rescales them", () => {
+    const html = renderToStaticMarkup(
+      createElement(Chart, { id: "cost", data: [{ label: "Setup", value: 120 }] }),
+    );
+    expect(html).not.toMatch(/Scenario|Multiplier|Scale|<select|<input/);
   });
 
   it("handles zero, negative, and empty chart values", () => {
@@ -99,9 +98,8 @@ describe("shared reader visuals", () => {
       "No values have been authored.",
     );
     const invalid = renderToStaticMarkup(
-      createElement(Chart, { id: "invalid", data: [{ label: "Bad", value: NaN }], scenarios: [] }),
+      createElement(Chart, { id: "invalid", data: [{ label: "Bad", value: NaN }] }),
     );
     expect(invalid).toContain("No values have been authored.");
-    expect(invalid).toContain("Baseline");
   });
 });

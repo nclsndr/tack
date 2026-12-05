@@ -44,7 +44,7 @@ export type ReaderResource = DocsResourceReference & {
   sourcePath: string;
   directoryPath: string;
   /** Source declarations are re-read so saved inline settings and YAML links reload together. */
-  readerConfig?: { kind: "source" | "file"; path: string } | undefined;
+  readerConfig?: { kind: "source"; path: string } | undefined;
 };
 
 /**
@@ -110,22 +110,21 @@ export type ReaderProjectCorpus = {
   complete: boolean;
 };
 
-type Customization<Preset extends string> = { preset?: Preset; module?: string };
+/** A resource's own module for one part of the reader; absent keeps the built-in one. */
+type Customization = { module?: string };
 
 export type ReaderConfig = {
-  version: 1;
   worktree: string;
   configPath: string;
   content: { root: string; include: string[]; exclude: string[] }[];
   /** `archive` holds absolute folders whose documents leave the main index for its archive shelf. */
-  navigation: Customization<"folders"> & { archive?: string[] };
-  layouts: Customization<"reader">;
-  components: Customization<"standard">;
+  navigation: Customization & { archive?: string[] };
+  layouts: Customization;
+  components: Customization;
   metadata: {
     preset?: "working-docs";
     types: string[];
     statuses: string[];
-    tags: string[];
   };
 };
 

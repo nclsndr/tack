@@ -150,7 +150,7 @@ it.layer(LiveTestLayer)("bundle export findings", (test) => {
           "notes/tack.yaml",
           "version: 1\nname: notes\ndocs: [{name: notes, path: ., reader: notes.reader.yaml}]\n",
         );
-        yield* f.write("notes/notes.reader.yaml", "navigation: {preset: folders}\n");
+        yield* f.write("notes/notes.reader.yaml", "navigation: {archive: [archive]}\n");
         yield* f.write("notes/index.md", "# Notes\n");
         yield* f.write("notes/_partials/intro.md", "Intro\n");
         yield* f.write("notes/.obsidian/app.json", "{}");

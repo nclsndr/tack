@@ -26,11 +26,11 @@ const docsRows: Rows = [
   [
     [
       "docs",
+      "search",
       "--cwd",
       "/worktree",
       "--project",
       "demo",
-      "search",
       "owner",
       "--type",
       "spec",
@@ -86,7 +86,6 @@ const docsRows: Rows = [
     ["docs", "serve", "--cwd", "/worktree", "--project", "demo", "--port", "0", "--no-open"],
     { _tag: "docs-serve", projectName: "demo", cwd: "/worktree", open: false, port: 0 },
   ],
-  [["docs", "serve", "--open"], { _tag: "docs-serve", open: true }],
   [["docs"], { _tag: "docs-list" }],
   [["docs", "list"], { _tag: "docs-list" }],
   [["docs", "ls"], { _tag: "docs-list" }],
@@ -158,7 +157,7 @@ const docsRows: Rows = [
   [["docs", "target"], { _tag: "docs-target" }],
   // The group's shared selector parses before the subcommand as after it.
   [
-    ["docs", "--project", "demo", "target", "--name", "handbook"],
+    ["docs", "target", "--project", "demo", "--name", "handbook"],
     { _tag: "docs-target", projectName: "demo", resource: { reference: "handbook" } },
   ],
   [
@@ -172,7 +171,7 @@ const docsRows: Rows = [
   [["docs", "icons", "database"], { _tag: "docs-icons", word: "database" }],
   [["docs", "review", "wait"], { _tag: "docs-review-wait" }],
   [
-    ["docs", "--project", "demo", "review", "wait", "--page", "plan.mdx", "--timeout", "540"],
+    ["docs", "review", "wait", "--project", "demo", "--page", "plan.mdx", "--timeout", "540"],
     { _tag: "docs-review-wait", projectName: "demo", page: "plan.mdx", timeoutSeconds: 540 },
   ],
   [["docs", "review", "wait", "--cwd", "/work"], { _tag: "docs-review-wait", cwd: "/work" }],
@@ -995,7 +994,9 @@ const refusals: ReadonlyArray<readonly [ReadonlyArray<string>, string, string]> 
   [["docs", "search", "owner", "--no-open"], "invalid-flag", "docs search"],
   [["docs", "--no-open", "search", "owner"], "invalid-flag", "docs search"],
   [["docs", "search", "query", "--config", "reader.json"], "invalid-flag", "docs search"],
-  [["docs", "serve", "--open", "--no-open"], "invalid-flag", "docs serve"],
+  [["docs", "serve", "--open"], "invalid-flag", "docs serve"],
+  [["docs", "icons", "database", "--project", "demo"], "invalid-flag", "docs icons"],
+  [["docs", "icons", "--cwd", "/work"], "invalid-flag", "docs icons"],
   [["docs", "serve", "--port", "65536"], "invalid-flag", "docs serve"],
   [["docs", "review", "wait", "--timeout", "0"], "invalid-flag", "docs review wait"],
   [["docs", "serve", "--port", "-1"], "invalid-flag", "docs serve"],

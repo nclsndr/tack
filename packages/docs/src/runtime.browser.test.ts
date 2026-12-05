@@ -131,7 +131,6 @@ const boot: ReaderBoot = {
     statuses: ["active", "draft"],
     tags: ["skills", "cost"],
   },
-  presets: { navigation: "folders", layouts: "reader", components: "standard" },
   archive: [],
 };
 

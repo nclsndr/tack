@@ -26,7 +26,7 @@ it.layer(LiveTestLayer)("doctor in process", (doctorIt) => {
       path.join(fixture.sourceDirectory, "tack.yaml"),
       "version: 1\nname: source\nskills:\n  - path: skills\ndocs:\n  - name: notes\n    path: notes\n",
     );
-    expectSuccess(yield* hostTack(fixture, ["docs", "--project", "workspace", "attach", "notes"]));
+    expectSuccess(yield* hostTack(fixture, ["docs", "attach", "notes", "--project", "workspace"]));
   });
   // The fixture's project is a real repository, so doctor asks the real Git where it runs.
   const doctorIn = (fixture: TackWorld) =>

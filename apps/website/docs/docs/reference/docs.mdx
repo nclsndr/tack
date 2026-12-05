@@ -87,7 +87,6 @@ its own destination, and sync reports it as skipped until the parent is repaired
 ```sh
 tack docs serve --project demo
 tack docs serve --cwd /path/to/registered/worktree --no-open --port 0
-tack docs serve --project demo --open
 ```
 
 The reader needs initialized state, a registered project and registered sources for its
@@ -97,7 +96,7 @@ one shared search.
 
 The command stays in the foreground until Ctrl+C. A browser opens by default only at an interactive
 terminal: stdin and stdout are terminals, `TERM` is set and not `dumb`, `CI` is unset, and no coding
-agent is detected. `--open` opens one anyway and `--no-open` never does; the two conflict. `--port`
+agent is detected. `--no-open` keeps it closed everywhere. `--port`
 picks the port, and `0` asks for a free one. A successful start prints one envelope with
 `result: { kind: "reader-session", url, project: { name, root } }`. Ctrl+C, `SIGTERM` or a closed
 terminal stops the reader without another envelope and exits with code `130`. An unexpected stop
@@ -293,15 +292,15 @@ content:
     include: ["**/*.md", "**/*.mdx"]
     exclude: ["drafts/**"]
 navigation:
-  preset: folders
   archive: [docs/archive]
 components:
   module: docs/reader-components.tsx
 ```
 
 Every path in both forms resolves from the source root, also in a linked file stored in a subfolder.
-Settings may carry `version: 1`, the default. JSON files are not supported, and a linked file never
-links another.
+The keys are `content`, `navigation` (`module`, `archive`), `layouts` (`module`), `components`
+(`module`) and `metadata` (`preset: working-docs`, `types`, `statuses`); any other key is an error.
+JSON files are not supported, and a linked file never links another.
 
 `content` roots and `archive` folders stay inside the docs resource. They need not exist yet: an
 absent one counts as empty and its documents appear once the folder exists, so folders such as
@@ -322,7 +321,7 @@ tack docs icons database
 tack docs icons
 ```
 
-`tack docs icons` needs no project. It lists the set by category with the Lucide version it comes
+`tack docs icons` reads no project and takes no `--project` or `--cwd`. It lists the set by category with the Lucide version it comes
 from; a word keeps the icons whose name or old Lucide name contains it, or whose category has it as a
 word. A word that matches nothing is a `docs-icons-none` warning. A component checks names with the
 `DocsIconName` type: `import { Icon, type DocsIconName } from "@tackup/docs"`.

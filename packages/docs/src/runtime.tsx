@@ -75,11 +75,6 @@ export type ReaderBoot = {
   /** Whether this session takes reviews. */
   reviews?: boolean | undefined;
   metadata: { types: string[]; statuses: string[]; tags: string[] };
-  presets: {
-    navigation?: string | undefined;
-    layouts?: string | undefined;
-    components?: string | undefined;
-  };
   /** Worktree-relative folders whose documents sit on the archive shelf. */
   archive: string[];
   issues?: ReaderResourceIssue[];
@@ -706,7 +701,7 @@ export function ReaderLayout({
   const visible = filterDocuments(boot.documents, filters);
   const filterKey =
     filters.query === "" && activeFilters === 0 ? "" : new URLSearchParams(filters).toString();
-  const folderNavigation = (
+  const navigation = (
     <DocumentIndex
       documents={boot.documents}
       visible={visible}
@@ -732,7 +727,6 @@ export function ReaderLayout({
   const liveState =
     liveNotice === refreshingNotice ? "refreshing" : attention === "" ? "live" : "error";
   const message = liveNotice === refreshingNotice ? liveNotice : notice;
-  const navigation = boot.presets.navigation === "folders" ? folderNavigation : null;
   const resourceCustomization =
     current?.resource === undefined
       ? undefined
@@ -753,7 +747,7 @@ export function ReaderLayout({
     a: ReaderLink,
     Icon,
     ...authoringComponents,
-    ...(boot.presets.components === "standard" ? standardFigures : {}),
+    ...standardFigures,
     ...activeCustomization.components,
     SourceBlock,
   };

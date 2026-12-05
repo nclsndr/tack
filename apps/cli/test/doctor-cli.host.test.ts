@@ -271,7 +271,7 @@ it.layer(LiveTestLayer)("doctor", (doctorIt) => {
           "version: 1\nname: source\nskills:\n  - path: skills\ndocs:\n  - name: notes\n    path: notes\n",
         );
         expectSuccess(
-          yield* hostTack(fixture, ["docs", "--project", "workspace", "attach", "notes"]),
+          yield* hostTack(fixture, ["docs", "attach", "notes", "--project", "workspace"]),
         );
         const { report, exitCode } = doctorOf(yield* hostTack(fixture, ["doctor"]));
         expect(exitCode).toBe(0);
@@ -305,7 +305,7 @@ it.layer(LiveTestLayer)("doctor", (doctorIt) => {
           "version: 1\nname: source\nskills:\n  - path: skills\ndocs:\n  - name: broken\n    path: broken\n    reader: broken.reader.yaml\n",
         );
         expectSuccess(
-          yield* hostTack(fixture, ["docs", "--project", "workspace", "attach", "broken"]),
+          yield* hostTack(fixture, ["docs", "attach", "broken", "--project", "workspace"]),
         );
         const { report, exitCode } = doctorOf(yield* hostTack(fixture, ["doctor"]));
         expect(exitCode).toBe(1);

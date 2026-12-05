@@ -16,21 +16,12 @@ export type WalkthroughProps = {
   readonly steps: readonly WalkthroughStep[];
 };
 export type ChartDatum = { readonly label: string; readonly value: number };
-export type ChartScenario = {
-  readonly id: string;
-  readonly label: string;
-  readonly multiplier: number;
-};
 export type ChartProps = {
   readonly id: string;
   readonly title?: string;
   readonly data: readonly ChartDatum[];
   readonly unit?: string;
-  readonly scenarios?: readonly ChartScenario[];
 };
-
-const baselineScenario: ChartScenario = { id: "baseline", label: "Baseline", multiplier: 1 };
-const defaultScenarios: readonly ChartScenario[] = [baselineScenario];
 
 function stepReadable(step: WalkthroughStep): string {
   return (
@@ -126,27 +117,12 @@ export function Walkthrough({ id, title: authoredTitle, steps }: WalkthroughProp
   );
 }
 
-/** Renders authored values with a reproducible scenario, multiplier, scale, and selection. */
-export function Chart({
-  id,
-  title: authoredTitle,
-  data,
-  unit = "",
-  scenarios = defaultScenarios,
-}: ChartProps): ReactNode {
+/** Renders the authored values as bars, with a reproducible selection. */
+export function Chart({ id, title: authoredTitle, data, unit = "" }: ChartProps): ReactNode {
   const title = authoredTitle ?? "Chart";
   const [state, update] = useVisualState(id);
   const [hovered, setHovered] = useState<string | null>(null);
-  const availableScenarios = scenarios.length === 0 ? defaultScenarios : scenarios;
-  const scenario =
-    availableScenarios.find((item) => item.id === state["scenario"]) ??
-    availableScenarios[0] ??
-    baselineScenario;
-  const multiplier = numericState(state["multiplier"], { fallback: 1, min: 0.1, max: 5 });
-  const scale = state["scale"] === "sqrt" ? "sqrt" : "linear";
-  const values = data
-    .filter((item) => Number.isFinite(item.value) === true)
-    .map((item) => ({ ...item, value: item.value * multiplier * scenario.multiplier }));
+  const values = data.filter((item) => Number.isFinite(item.value) === true);
   const maximum = Math.max(1, ...values.map((item) => Math.abs(item.value)));
   const selected = values.find((item) => item.label === state["selected"]);
   const labelValue = (item: ChartDatum): string =>
@@ -154,7 +130,7 @@ export function Chart({
   const readable = [
     title,
     ...values.map((item) => labelValue(item)),
-    `Scenario: ${scenario.label}; multiplier: ${multiplier}; scale: ${scale}; selected: ${selected?.label ?? "none"}`,
+    `Selected: ${selected?.label ?? "none"}`,
   ].join("\n");
   return (
     <FigureFrame
@@ -163,50 +139,10 @@ export function Chart({
       title={title}
       issues={chartIssues({ id, title: authoredTitle, data })}
       readable={readable}
-      state={{
-        scenario: scenario.id,
-        multiplier,
-        scale,
-        selected: selected?.label ?? null,
-      }}
+      state={{ selected: selected?.label ?? null }}
       className="tack-chart"
     >
       <div className="tack-figure-body">
-        <div className={visualStyles.toolbar}>
-          <label className={visualStyles.label}>
-            Scenario
-            <select
-              value={scenario.id}
-              onChange={(event) => update({ scenario: event.target.value })}
-            >
-              {availableScenarios.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className={visualStyles.label}>
-            Multiplier
-            <input
-              aria-label="Multiplier"
-              type="range"
-              min="0.1"
-              max="5"
-              step="0.1"
-              value={multiplier}
-              onChange={(event) => update({ multiplier: event.target.value })}
-            />
-            <output className={visualStyles.output}>{multiplier}×</output>
-          </label>
-          <label className={visualStyles.label}>
-            Scale
-            <select value={scale} onChange={(event) => update({ scale: event.target.value })}>
-              <option value="linear">Linear</option>
-              <option value="sqrt">Square root</option>
-            </select>
-          </label>
-        </div>
         {values.length === 0 ? (
           <p className={visualStyles.readout}>No values have been authored.</p>
         ) : (
@@ -224,8 +160,7 @@ export function Chart({
               y2={values.length * 44 + 8}
             />
             {values.map((item, index) => {
-              const magnitude = Math.abs(item.value) / maximum;
-              const width = (scale === "sqrt" ? Math.sqrt(magnitude) : magnitude) * 360;
+              const width = (Math.abs(item.value) / maximum) * 360;
               const active = hovered === item.label || selected?.label === item.label;
               return (
                 <g

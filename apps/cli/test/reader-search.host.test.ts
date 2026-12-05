@@ -169,11 +169,7 @@ it.effect("searches only configured saved documents and reloads imported contrib
         await writeFile(
           join(root, "custom.yaml"),
           Bun.YAML.stringify({
-            version: 1,
             content: [{ root: "docs", include: ["**/*.mdx"], exclude: ["hidden.mdx"] }],
-            navigation: { preset: "folders" },
-            layouts: { preset: "reader" },
-            components: { preset: "standard" },
             metadata: { preset: "working-docs" },
           }),
         );

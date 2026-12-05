@@ -24,7 +24,6 @@ const boot: ReaderBoot = {
   token: "test",
   archive: [],
   metadata: { types: [], statuses: [], tags: [] },
-  presets: { navigation: "folders" },
   documents: ["broken", "healthy"].map((name) => ({
     id: `/source/${name}/page.md`,
     path: `/source/${name}/page.md`,

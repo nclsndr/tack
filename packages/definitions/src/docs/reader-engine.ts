@@ -21,7 +21,7 @@ export const ReaderProjectInputSchema = Schema.Struct({
         sourcePath: Schema.String,
         directoryPath: Schema.String,
         readerConfig: Schema.optional(
-          Schema.Struct({ kind: Schema.Literals(["source", "file"]), path: Schema.String }),
+          Schema.Struct({ kind: Schema.Literal("source"), path: Schema.String }),
         ),
       }),
     ),

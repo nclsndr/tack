@@ -23,17 +23,11 @@ const decodeSearch = Schema.decodeUnknownSync(SearchResult);
 
 const readerConfig = (content: string, components?: string) =>
   [
-    "version: 1",
     "content:",
     `  - root: ${content}`,
     '    include: ["**/*.md", "**/*.mdx"]',
     "    exclude: []",
-    "navigation:",
-    "  preset: folders",
-    "layouts:",
-    "  preset: reader",
-    "components:",
-    ...(components === undefined ? ["  preset: standard"] : [`  module: ${components}`]),
+    ...(components === undefined ? [] : ["components:", `  module: ${components}`]),
     "metadata:",
     "  preset: working-docs",
     "",

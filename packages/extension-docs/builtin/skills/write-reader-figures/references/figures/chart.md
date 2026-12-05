@@ -10,12 +10,11 @@ Answers: How much, how many, when comparing sizes is the point?
 | `title` | Yes | The claim, as a sentence of at least 4 words. Never a topic such as "Release layout". |
 | `data` | Yes | `{ label, value }` per bar, in order. `value` is a finite number; never invent one. |
 | `unit` | No | Shown after every value, such as `s` or `MB`. |
-| `scenarios` | No | `{ id, label, multiplier }`: alternatives that scale every value, such as a slower network. The first shows first. |
 
 What the reader draws:
 
 - One horizontal bar per value, in order, with its label and value; pointing at a bar selects it.
-- A scenario switch, a multiplier and a linear or square-root scale, kept in the view state.
+- The authored values only: no control rescales them, so a reader never sees a number nobody measured.
 - A few values of different units, or values a reader must look up, stay a Markdown table.
 
 Budget, checked by `tack source check`:
@@ -43,10 +42,6 @@ The figure:
     { label: "10 skills", value: 0.4 },
     { label: "100 skills", value: 1.2 },
     { label: "1,000 skills", value: 9.8 },
-  ]}
-  scenarios={[
-    { id: "laptop", label: "Laptop SSD", multiplier: 1 },
-    { id: "network", label: "Network home folder", multiplier: 4 },
   ]}
 />
 ```

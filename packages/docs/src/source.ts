@@ -766,17 +766,6 @@ export async function loadCorpusReport(
   };
 }
 
-/** Loads every selected document or rejects with the first document's original error. */
-export async function loadCorpus(
-  config: ReaderConfig,
-  options: CorpusLoadOptions = {},
-): Promise<ReaderDocument[]> {
-  const report = await loadCorpusReport(config, options);
-  const [first] = report.failures;
-  if (first !== undefined) throw first.cause;
-  return report.documents;
-}
-
 function uniqueReferences(blocks: SourceBlock[], includeImplementations: boolean) {
   const references = blocks.flatMap((block) => [
     block.source,

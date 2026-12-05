@@ -25,16 +25,19 @@ import {
 } from "./search.ts";
 import { DocsSettingsPayloadSchema } from "./settings.ts";
 
-/**
- * The `docs` group: its commands share the project selector, `--project`, or the registered
- * project containing `--cwd` or the current directory.
- */
+/** The `docs` group: its commands, and the words below it that run nothing themselves. */
 const docsGroup = defineGroup({
   name: "docs",
   owner: "docs",
-  shared: { projectName: projectFlag, cwd: cwdFlag },
+  shared: {},
   words: { review: "Receive the reviews people send from the docs reader" },
 });
+
+/**
+ * The project selector of every docs command that reads a project: `--project`, or the registered
+ * project containing `--cwd` or the current directory. `docs icons` reads none, so it takes neither.
+ */
+const docsSelectors = { projectName: projectFlag, cwd: cwdFlag };
 
 /** Keeps only the selectors the operator passed; omitted, the project comes from the cwd. */
 const docsSelection = ({
@@ -65,8 +68,7 @@ const attachRow = {
 export const docsList = defineCommand({
   tag: "docs-list",
   owner: "docs",
-  group: docsGroup,
-  grammar: {},
+  grammar: docsSelectors,
   decode: (parsed) => Effect.succeed(docsSelection(parsed)),
   writes: "nothing",
   payloads: { result: DocsListPayloadSchema },
@@ -90,7 +92,7 @@ export const docsAttach = defineCommand({
   tag: "docs-attach",
   owner: "docs",
   group: docsGroup,
-  grammar: { name: reference },
+  grammar: { ...docsSelectors, name: reference },
   decode: ({ name, ...selection }) =>
     Effect.succeed({ ...docsSelection(selection), resource: requested(name) }),
   operands: { reference: "owned" },
@@ -112,7 +114,7 @@ export const docsDetach = defineCommand({
   tag: "docs-detach",
   owner: "docs",
   group: docsGroup,
-  grammar: { name: reference },
+  grammar: { ...docsSelectors, name: reference },
   decode: ({ name, ...selection }) =>
     Effect.succeed({ ...docsSelection(selection), resource: requested(name) }),
   operands: { reference: "owned" },
@@ -141,6 +143,7 @@ export const docsSearch = defineCommand({
   owner: "docs",
   group: docsGroup,
   grammar: {
+    ...docsSelectors,
     query: Argument.String("query").pipe(
       Argument.withSchema(Schema.Trim.check(Schema.isMaxLength(maximumSearchQueryLength))),
       Argument.withDescription(
@@ -200,7 +203,6 @@ export const docsIcons = defineCommand({
       Argument.optional,
     ),
   },
-  // The command reads no project: the shared selector is accepted and left unused.
   decode: ({ word }) => Effect.succeed(Option.isSome(word) ? { word: word.value } : {}),
   operands: { word: "free" },
   writes: "nothing",
@@ -218,7 +220,10 @@ export const docsTarget = defineCommand({
   tag: "docs-target",
   owner: "docs",
   group: docsGroup,
-  grammar: { name: optionalStringFlag("name", "Select an attached docs resource by name") },
+  grammar: {
+    ...docsSelectors,
+    name: optionalStringFlag("name", "Select an attached docs resource by name"),
+  },
   decode: ({ name, ...selection }) =>
     Effect.succeed({
       ...docsSelection(selection),
@@ -237,12 +242,12 @@ export const docsTarget = defineCommand({
   },
 });
 
-/** What `docs serve` asks for: the project, an explicit browser choice, and the port. */
+/** What `docs serve` asks for: the project, whether to keep the browser closed, and the port. */
 type DocsServeRequest = {
   readonly projectName?: string;
   readonly cwd?: string;
-  /** An explicit browser choice; absent, the host opens one only at an interactive terminal. */
-  readonly open?: boolean;
+  /** `false` keeps the browser closed; absent, the host opens one only at an interactive terminal. */
+  readonly open?: false;
   readonly port?: number;
 };
 
@@ -252,10 +257,7 @@ export const docsServe = defineCommand({
   owner: "docs",
   group: docsGroup,
   grammar: {
-    open: booleanFlag(
-      "open",
-      "Open the local reader in a browser, even outside an interactive terminal",
-    ),
+    ...docsSelectors,
     noOpen: booleanFlag("no-open", "Do not open the local reader in a browser"),
     port: optionalIntegerFlag(
       "port",
@@ -263,30 +265,21 @@ export const docsServe = defineCommand({
       "Serve the reader on this port; 0 selects an available port",
     ),
   },
-  decode: ({ open, noOpen, port, ...selection }) =>
-    open === true && noOpen === true
-      ? Effect.fail(
-          new InvocationIssue({
-            code: "invalid-flag",
-            message: "--open and --no-open cannot be used together.",
-          }),
-        )
-      : Effect.succeed<DocsServeRequest>({
-          ...docsSelection(selection),
-          // Without either flag the host opens a browser only at an interactive terminal.
-          ...(open === true ? { open: true } : noOpen === true ? { open: false } : {}),
-          ...(port === undefined ? {} : { port }),
-        }),
+  decode: ({ noOpen, port, ...selection }) =>
+    Effect.succeed<DocsServeRequest>({
+      ...docsSelection(selection),
+      ...(noOpen === true ? { open: false } : {}),
+      ...(port === undefined ? {} : { port }),
+    }),
   writes: "nothing",
   payloads: { result: ReaderSessionPayloadSchema },
   help: {
     row: { group: "docs", usage: "docs serve", summary: "open the browser reader" },
     description:
-      "Serve the attached documents of --project, or of the project containing --cwd, in the foreground until interrupted; the result reports the reader URL. A browser opens by default only in an interactive terminal; --open and --no-open override that",
+      "Serve the attached documents of --project, or of the project containing --cwd, in the foreground until interrupted; the result reports the reader URL. A browser opens only in an interactive terminal, unless --no-open is given",
     examples: [
       { command: "tack docs serve --project demo" },
       { command: "tack docs serve --cwd /path/to/worktree --no-open --port 0" },
-      { command: "tack docs serve --project demo --open" },
     ],
   },
 });
@@ -297,6 +290,7 @@ export const docsConfigure = defineCommand({
   owner: "docs",
   group: docsGroup,
   grammar: {
+    ...docsSelectors,
     destination: optionalStringFlag("destination", "Set the relative docs mount directory"),
     defaultName: optionalStringFlag("default", "Set the default writing resource name"),
     clearDefault: booleanFlag("clear-default", "Clear the default writing resource"),
@@ -339,6 +333,7 @@ export const docsReviewWait = defineCommand({
   owner: "docs",
   group: docsGroup,
   grammar: {
+    ...docsSelectors,
     page: optionalStringFlag(
       "page",
       "Wait for the reviews of this page only: its file, or the end of its path when that names one page",
