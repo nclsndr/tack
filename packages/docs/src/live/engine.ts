@@ -41,6 +41,7 @@ import { sourceVersion } from "../source-version.ts";
 import { linkTargets } from "../source.ts";
 import type { ReaderDocument, ReaderProjectCorpus, ReaderProjectInput } from "../types.ts";
 import { bootDelta } from "./delta.ts";
+import { searchTexts, slimBoot } from "./slim.ts";
 
 // The docs package build names its prebuilt browser copy of Effect, relative to the reader's files.
 // oxlint-disable-next-line eslint/no-underscore-dangle -- The package build injects this constant by its reserved name.
@@ -453,11 +454,21 @@ function startSite(
       state.pages.length,
       ...corpus.documents.map(({ path, route }) => ({ path, route })),
     );
+    const steps: string[] = [];
+    let at = performance.now();
+    const step = (name: string) => {
+      const now = performance.now();
+      steps.push(`${name} ${Math.round(now - at)}`);
+      at = now;
+    };
     // Stamps first: a page `live.ts` adds is compiled with its stamp in place.
     await writeStamps(options.buildCache, corpus, stamps);
+    step("stamps");
     const icons = iconModuleSource(await corpusIconNames(corpus), lucideIconsDirectory());
     await writeChanged(join(options.theme, "icons.tsx"), icons);
+    step("icons");
     await writeChanged(join(options.theme, "live.ts"), liveModule(corpus));
+    step("live");
     const previous = boot;
     boot = readerBoot({
       input: options.input,
@@ -468,12 +479,16 @@ function startSite(
       version: options.version,
       reviews: options.reviews !== undefined,
     });
+    step("boot");
     served = corpus;
     routes.publish(corpus, generation);
+    step("publish");
     if (previous === undefined || previous.revision === boot.revision) return;
     // Each open reader gets the documents that changed; one that missed a delta fetches the boot.
     const message = `event: delta\ndata: ${JSON.stringify(bootDelta(previous, boot))}\n\n`;
     listeners.forEach((response) => response.write(message));
+    step("delta");
+    if (process.env["TACK_READER_TRACE"] === "1") log(`trace serve ${steps.join(", ")}`);
   }
 
   async function start() {
@@ -539,10 +554,30 @@ function startSite(
                 res.on("close", () => listeners.delete(res));
                 return;
               }
-              if (req.url === "/__tack/boot") {
+              // The corpus in three parts: the slim index, one document's details, and every
+              // document's search text, each loaded when the reader needs it.
+              const answer = (body: unknown, status = 200) => {
+                res.statusCode = status;
                 res.setHeader("Content-Type", "application/json");
                 res.setHeader("Cache-Control", "no-store");
-                res.end(JSON.stringify(boot));
+                res.end(JSON.stringify(body));
+              };
+              const requested = new URL(req.url, url);
+              if (requested.pathname === "/__tack/boot" && boot !== undefined) {
+                answer(slimBoot(boot));
+                return;
+              }
+              if (requested.pathname === "/__tack/document" && boot !== undefined) {
+                const path = requested.searchParams.get("path");
+                const document = boot.documents.find((item) => item.path === path);
+                answer(
+                  document ?? { error: "No such document." },
+                  document === undefined ? 404 : 200,
+                );
+                return;
+              }
+              if (requested.pathname === "/__tack/search-text" && boot !== undefined) {
+                answer(searchTexts(boot));
                 return;
               }
               void (async () => {
@@ -702,7 +737,20 @@ async function buildStatic(
     reviews: false,
   });
   await mkdir(join(out, "__tack"), { recursive: true });
-  await writeFile(join(out, "__tack", "boot.json"), names.text(JSON.stringify(boot)));
+  // The same three parts as the dev server: the slim index, each document's details under its
+  // public path, and the search text.
+  await writeFile(join(out, "__tack", "boot.json"), names.text(JSON.stringify(slimBoot(boot))));
+  await writeFile(
+    join(out, "__tack", "search-text.json"),
+    names.text(JSON.stringify(searchTexts(boot))),
+  );
+  await Promise.all(
+    boot.documents.map(async (document) => {
+      const file = join(out, "__tack", "documents", `${names.path(document.path)}.json`);
+      await mkdir(dirname(file), { recursive: true });
+      await writeFile(file, names.text(JSON.stringify(document)));
+    }),
+  );
   await Promise.all(
     corpus.documents.map(async (document) => {
       const directory = join(out, ...document.route.split("/").filter((part) => part !== ""));
