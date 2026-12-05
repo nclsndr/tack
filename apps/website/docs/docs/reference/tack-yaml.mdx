@@ -20,7 +20,9 @@ Run `tack source check` after every edit: it reports each problem by file and li
 
 ## tack.yaml
 
-A `tack.yaml` declares version 1, the only version Tack reads. Any other version is refused.
+A `tack.yaml` declares version 1, the only version Tack reads. Any other version is refused. The
+JSON of `tack source add --config` may leave `version` out: Tack writes `version: 1` into the
+`tack.yaml` it creates.
 
 ```yaml
 version: 1

@@ -48,6 +48,28 @@ it.layer(LiveTestLayer)("source check", (test) => {
     }),
   );
 
+  test.effect.each([
+    {
+      case: "without a version",
+      text: "name: fixture\nskills:\n  - path: skills\n",
+      code: "declaration-schema-invalid",
+    },
+    {
+      case: "with a version Tack does not read",
+      text: "version: 2\nname: fixture\nskills:\n  - path: skills\n",
+      code: "declaration-version-unsupported",
+    },
+  ])("refuses a tack.yaml $case: only source add --config fills it in", (row) =>
+    Effect.gen(function* () {
+      const { root, write } = yield* folders;
+      yield* write("tack.yaml", row.text);
+      yield* write("skills/review/SKILL.md", bareSkillText("review"));
+      const report = yield* checkSource(root);
+      expect(report.findings.map(({ code }) => code)).toEqual([row.code]);
+      expect(report.counts.skill).toBe(0);
+    }),
+  );
+
   test.effect("reports YAML nested too deeply to parse as malformed, not as a crash", () =>
     Effect.gen(function* () {
       const { path, root, write } = yield* folders;

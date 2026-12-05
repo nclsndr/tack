@@ -348,18 +348,18 @@ it.layer(LiveTestLayer)("setup hints", (hintIt) => {
     {
       layout: "flat skill folders",
       files: ["review/SKILL.md", "notes.md"],
-      suggests: '{"version":1,"name":"skills-folder","skills":[{"path":"."}]}',
+      suggests: '{"name":"skills-folder","skills":[{"path":"."}]}',
     },
     {
       layout: "a skills folder",
       files: ["skills/review/SKILL.md"],
-      suggests: '{"version":1,"name":"skills-folder","skills":[{"path":"skills"}]}',
+      suggests: '{"name":"skills-folder","skills":[{"path":"skills"}]}',
     },
     {
       layout: "a skills folder beside a commands folder",
       files: ["skills/review/SKILL.md", "commands/ship.md"],
       suggests:
-        '{"version":1,"name":"skills-folder","skills":[{"path":"skills"}],"commands":[{"path":"commands"}]}',
+        '{"name":"skills-folder","skills":[{"path":"skills"}],"commands":[{"path":"commands"}]}',
     },
   ])("names what to run for a folder of $layout without tack.yaml", ({ files, suggests }) =>
     Effect.gen(function* () {

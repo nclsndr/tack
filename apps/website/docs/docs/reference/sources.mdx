@@ -30,7 +30,7 @@ A command names a source by its folder, its registration ID or its label, as
 ```sh
 tack source add /path/to/my-source   # preview registering a source that has tack.yaml
 tack source add /path/to/my-source --apply   # register it and link its resources
-tack source add /path/to/skills --config '{"version": 1, "name": "skills", "skills": [{"path": "."}]}'   # preview the tack.yaml it writes
+tack source add /path/to/skills --config '{"name": "skills", "skills": [{"path": "."}]}'   # preview the tack.yaml it writes
 tack guide tack-yaml   # the keys a tack.yaml takes
 tack source
 tack catalog
@@ -49,7 +49,7 @@ and the `imports` key with `config-imports-not-allowed`, since only `tack import
 
 ```sh
 tack source add ~/brain --config - <<'EOF'
-{"version": 1, "name": "brain", "skills": [{"path": "personal/skills", "exclude": ["**/_*/**"]}]}
+{"name": "brain", "skills": [{"path": "personal/skills", "exclude": ["**/_*/**"]}]}
 EOF
 ```
 

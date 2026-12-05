@@ -83,11 +83,11 @@ A bad entry is quarantined alone: the rest of the source keeps working. `tack so
 
 ## Declaration creation
 
-`tack source add PATH --config '<json>'` writes `tack.yaml` from a declaration you write, never from a guess. The value is the declaration itself as JSON, with the keys and values of `tack.yaml`; `--config -` reads it from standard input. Any other text fails with `config-not-json`. `tack guide tack-yaml` lists every key, and `tack guide tack-yaml-schema` prints the JSON Schema. The `imports` key is refused with `config-imports-not-allowed`.
+`tack source add PATH --config '<json>'` writes `tack.yaml` from a declaration you write, never from a guess. The value is the declaration itself as JSON, with the keys and values of `tack.yaml` but no `version`: Tack writes `version: 1` into the file. `--config -` reads it from standard input. Any other text fails with `config-not-json`. `tack guide tack-yaml` lists every key, and `tack guide tack-yaml-schema` prints the JSON Schema. The `imports` key is refused with `config-imports-not-allowed`.
 
 ```sh
-tack source add /absolute/path --config '{"version": 1, "name": "personal", "skills": [{"path": "."}]}'
-tack source add /absolute/path --config '{"version": 1, "name": "personal", "skills": [{"path": "."}]}' --apply
+tack source add /absolute/path --config '{"name": "personal", "skills": [{"path": "."}]}'
+tack source add /absolute/path --config '{"name": "personal", "skills": [{"path": "."}]}' --apply
 tack catalog --details
 ```
 
@@ -95,7 +95,6 @@ For skills under `personal/skills` minus archived folders and a folder of comman
 
 ```json
 {
-  "version": 1,
   "name": "personal",
   "skills": [{ "path": "personal/skills", "exclude": ["**/_*/**"] }],
   "commands": [{ "path": "personal/commands" }]
