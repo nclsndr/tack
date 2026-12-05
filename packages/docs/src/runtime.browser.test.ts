@@ -12,7 +12,7 @@ import type { ReaderDocument } from "./types.ts";
 import { testRoot } from "./react.test-support.ts";
 
 const route = vi.hoisted(() => ({ pathname: "/page", navigate: vi.fn(), failing: false }));
-vi.mock("@rspress/core/runtime", () => ({
+vi.mock("./app/router.tsx", () => ({
   Content: () => createElement(FixtureContent),
   useLocation: () => ({ pathname: route.pathname }),
   useNavigate: () => route.navigate,
@@ -786,14 +786,6 @@ describe("reader views and live saved files", () => {
     } finally {
       vi.stubGlobal("window", original);
     }
-  });
-  it("asks nothing of the status route when status polling is off", async () => {
-    vi.useFakeTimers();
-    await ui.render(createElement(ReaderLayout, { boot, customization: {}, statusPolling: false }));
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(3000);
-    });
-    expect(fetchMock.mock.calls.some(([input]) => input === "/__tack/status")).toBe(false);
   });
   it("renders a page again in place once a new page revision replaces one that failed", async () => {
     route.failing = true;

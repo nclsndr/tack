@@ -36,7 +36,7 @@ The docs icon set is one generated file,
 `bun run icons:catalog`. A test fails until the file matches both, so a Lucide upgrade that renames
 or drops a curated icon fails until the list is fixed. From that file come the `DocsIconName` type,
 the names `tack source check` validates, the same messages in the reader's issue popover, and
-`tack docs icons`. Each reader generation bundles only the icons its documents and their component
+`tack docs icons`. The reader bundles only the icons its documents and their component
 modules name, one Lucide module each, which is why names must be plain strings.
 
 ## Author components
@@ -44,7 +44,9 @@ modules name, one Lucide module each, which is why names must be plain strings.
 `Callout`, `Tabs`, `Tab` and `Term` are built on Base UI; `Question` and `Option` ask the reader
 questions, which `pageQuestions` in [`src/authoring/questions.ts`](src/authoring/questions.ts) reads
 onto each document. `checkDocumentComponents(source, path)` in
-[`src/authoring/check.ts`](src/authoring/check.ts) finds each misuse by line; `tack source check` and the
+[`src/authoring/check.ts`](src/authoring/check.ts) finds each misuse by line, and each import from
+`@rspress/core/theme` or `@rspress/core/runtime` the reader does not provide (all but `Callout`, which
+GitHub alerts compile to), naming the Tack component to use instead; `tack source check` and the
 issue popover report it.
 
 ## Review
@@ -65,6 +67,33 @@ source-qualified presentation is isolated in the reader with an actionable error
 documents remain usable. A source's own modules and MDX are not scanned for Tailwind classes: the
 reader styles the token classes listed in [`src/figures/tokens.ts`](src/figures/tokens.ts) instead.
 
+## Engine
+
+`tack docs serve` starts [`src/engine.ts`](src/engine.ts) as a process of its own. It serves the
+reader as an [Rsbuild](https://rsbuild.rs) app that stays up for the whole session: the browser
+loads the app in [`src/app/`](src/app) once, and nothing reloads its window afterwards.
+
+- **Pages.** Each document is a module compiled with Rspress's own MDX loader and the Markdown
+  configuration in [`src/markdown.ts`](src/markdown.ts), which the public website shares; a test
+  compiles the website's docs both ways and compares them. A page compiles when it is first opened,
+  so the reader is ready in about two seconds whatever the corpus size. A generated `pages.ts`
+  holds one lazy import per document; an added or removed document rewrites it.
+- **Saved changes.** The watcher reloads the corpus 50 ms after a burst of saves. Rspack's hot
+  updates replace the changed pages in place, and the engine sends open readers the documents that
+  changed over server-sent events (`/__tack/events`); a change to more than 50 documents only
+  names the new revision, and each reader fetches the corpus again. The reader keeps the first
+  visible block where it was.
+- **Page stamps.** A page compiles again when what it draws from beyond its own text changes:
+  what its links resolve to and the files its blocks cite. Each page depends on a small stamp file
+  the engine rewrites only when that changes. Stamps and Rspack's build cache stay in the
+  project's cache folder across sessions.
+- **Corpus.** The browser first loads the corpus without blocks, source and search text
+  (`/__tack/boot`). The open document comes whole from `/__tack/document`, and the search text
+  from `/__tack/search-text` the first time the search box is used.
+- **Router.** [`src/app/router.tsx`](src/app/router.tsx) is the History API router: a navigation
+  waits until the next page is compiled and loaded, and Back and Forward put the scroll position
+  back.
+
 ## Browser reader
 
 The reader shows one project view. Its index has separate labeled roots for each source/docs
@@ -81,7 +110,7 @@ folder, the live state and the Tack release the CLI passed in.
 
 Skipped documents and unavailable resources live in one place: the bottom-right issue popover. Its
 closed state counts them (`1 doc skipped · 1 resource unavailable`); opened, it lists each by file
-or resource with the first clause of its cause, and the full message on hover. A failed rebuild
+or resource with the first clause of its cause, and the full message on hover. A failed corpus load or page compile
 joins that list. The header keeps only a small red mark while any issue is open, and healthy
 documents remain open. `/__tack/corpus` carries `documents`, `issues`, `complete`, a revision, and
 the session token; it rebuilds the corpus on each request and is a diagnostic, not the page's
@@ -101,14 +130,15 @@ apply. Interface glyphs are Lucide icons imported by name and drawn through the 
 `src/glyph.tsx`.
 
 The open page checks `/__tack/status` one second after its previous check settles. The status is
-`{ revision, error, checkout }`: the revision of the compiled generation being served, the message
-of a failed rebuild (empty otherwise; the served generation's own issues arrive in its boot
+`{ revision, error, checkout }`: the revision of the corpus being served, the message
+of a failed corpus load or page compile (empty otherwise; the served corpus's own issues arrive in its boot
 payload) and the project root's checkout, re-read from git's `HEAD` file on every check without
-spawning git, so a branch switch shows without a rebuild. `checkout` is `null` outside git. An
-`ETag` turns an unchanged check into an empty `304`. The page reloads only when the revision
-changes.
-Sidebar rows and Markdown links to reader pages open through the Rspress client router, so the
-reader stays loaded between documents. External, download, new-tab, same-page fragment and
+spawning git, so a branch switch shows at once. `checkout` is `null` outside git. An
+`ETag` turns an unchanged check into an empty `304`. The event stream normally brings a new
+revision first; a reader still behind a second after the status reports one fetches the corpus
+again.
+Sidebar rows and Markdown links to reader pages open through the reader's router, so the reader
+stays loaded between documents. External, download, new-tab, same-page fragment and
 modified clicks keep ordinary browser behavior.
 
 ## Copy and search

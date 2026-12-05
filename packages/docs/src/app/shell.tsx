@@ -1,8 +1,8 @@
 /**
- * The live reader's shell: it loads the corpus over HTTP, renders `ReaderLayout` around the page of
- * the current location, and applies saved changes in place. Rspack's hot updates replace a changed
- * page module; a server-sent event says the corpus changed, and the shell fetches it again. Nothing
- * reloads the window, so the reading position, the open folders and the sidebar's scroll stay.
+ * The reader's shell: it loads the corpus over HTTP, renders `ReaderLayout` around the page of the
+ * current location, and applies saved changes in place. Rspack's hot updates replace a changed page
+ * module; a server-sent event brings the documents that changed. Nothing reloads the window, so the
+ * reading position, the open folders and the sidebar's scroll stay.
  */
 import {
   createContext,
@@ -23,14 +23,10 @@ import { slimDocument, viewBoot } from "./slim.ts";
 import { currentRegistry, mark, subscribe, type PageModule } from "./registry.ts";
 import { PageContent, routes, savedPosition, useLocation, useNavigationType } from "./router.tsx";
 
-// Coverage skip: this module runs only in the browser, in the live reader the live engine serves;
-// the live-update, navigation and parity harnesses of the proof of concept exercise it there.
+// Coverage skip: this module runs only in the browser, in the reader app the engine serves.
 /* v8 ignore start -- @preserve */
 
-/** `dev` serves the API and live updates; `static` reads a corpus file written by the build. */
-declare const TACK_READER_MODE: "dev" | "static";
-
-const bootUrl = TACK_READER_MODE === "static" ? "/__tack/boot.json" : "/__tack/boot";
+const bootUrl = "/__tack/boot";
 
 /** Whether a decoded body has the shape of a boot payload: a revision and documents. */
 function isBoot(value: unknown): value is ReaderBoot {
@@ -82,12 +78,10 @@ let detailsEpoch = 0;
 
 /** Fetches one document whole, or `undefined` when it does not load. */
 async function fetchDocument(path: string): Promise<ReaderDocument | undefined> {
-  const url =
-    TACK_READER_MODE === "static"
-      ? `/__tack/documents${path.split("/").map(encodeURIComponent).join("/")}.json`
-      : `/__tack/document?path=${encodeURIComponent(path)}`;
   try {
-    const response = await fetch(url, { cache: "no-store" });
+    const response = await fetch(`/__tack/document?path=${encodeURIComponent(path)}`, {
+      cache: "no-store",
+    });
     if (response.ok === false) return undefined;
     const body: unknown = await response.json();
     return isDocument(body) ? body : undefined;
@@ -113,10 +107,7 @@ async function loadDetails(path: string): Promise<void> {
 
 /** Loads every document's search text, by path. */
 async function loadSearchTexts(): Promise<Record<string, string>> {
-  const response = await fetch(
-    TACK_READER_MODE === "static" ? "/__tack/search-text.json" : "/__tack/search-text",
-    { cache: "no-store" },
-  );
+  const response = await fetch("/__tack/search-text", { cache: "no-store" });
   if (response.ok === false) throw new Error(`The search text did not load (${response.status}).`);
   const body: unknown = await response.json();
   return typeof body === "object" && body !== null
@@ -269,7 +260,7 @@ async function loadPage(path: string): Promise<LoadedPage | undefined> {
 }
 
 /** The shell around `ReaderLayout`: corpus, page module and live updates. */
-function LiveReader({ initial }: { initial: ReaderBoot }) {
+function Reader({ initial }: { initial: ReaderBoot }) {
   const [boot, setBoot] = useState(initial);
   // The boot the next delta applies to; a state update would reach the event handlers too late.
   const latest = useRef(boot);
@@ -381,7 +372,6 @@ function LiveReader({ initial }: { initial: ReaderBoot }) {
   };
 
   useEffect(() => {
-    if (TACK_READER_MODE === "static") return undefined;
     // One stream while the tab is visible. A browser opens 6 connections per host at most over
     // HTTP/1.1, so hidden tabs give theirs back; on its return a tab catches up from the server's
     // revision, which each connection starts with.
@@ -502,17 +492,13 @@ function LiveReader({ initial }: { initial: ReaderBoot }) {
           customization={customization}
           icons={registry.icons}
           pageRevision={`${current?.path ?? ""}:${page?.version ?? 0}`}
-          {...(TACK_READER_MODE === "static"
-            ? { statusPolling: false }
-            : {
-                // The event stream normally brings the revision first; the status check only
-                // catches a reader that is still behind a second later.
-                onRevision: (revision: string) => {
-                  setTimeout(() => {
-                    if (latest.current.revision !== revision) refresh();
-                  }, 1000);
-                },
-              })}
+          // The event stream normally brings the revision first; the status check only catches
+          // a reader that is still behind a second later.
+          onRevision={(revision: string) => {
+            setTimeout(() => {
+              if (latest.current.revision !== revision) refresh();
+            }, 1000);
+          }}
         />
       </PageFunction.Provider>
     </PageContent.Provider>
@@ -520,12 +506,12 @@ function LiveReader({ initial }: { initial: ReaderBoot }) {
 }
 
 /** Starts the reader in `#root` once the corpus has loaded. */
-export async function startLiveReader(): Promise<void> {
+export async function startReader(): Promise<void> {
   const container = document.getElementById("root");
   if (container === null) throw new Error("The reader page has no #root element.");
   const root = createRoot(container);
   try {
-    root.render(<LiveReader initial={await fetchBoot()} />);
+    root.render(<Reader initial={await fetchBoot()} />);
   } catch (error) {
     root.render(<p role="alert">{error instanceof Error ? error.message : String(error)}</p>);
   }

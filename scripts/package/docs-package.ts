@@ -42,18 +42,6 @@ export const buildDocsPackage = async (
     },
   });
   // Rspack compiles the reader's runtime, components and styles from these sources at serve time.
-  // The live reader's engine sits one folder down: its reader files are one folder up.
-  await build({
-    ...bundleOptions,
-    plugins: [externalPackages(inlined)],
-    entryPoints: [join(checkout, "packages/docs/src/live/engine.ts")],
-    outdir: join(dist, "live"),
-    define: {
-      __TACK_READER_DIR__: JSON.stringify("../"),
-      __TACK_READER_ENTRY_EXTENSION__: JSON.stringify(".js"),
-      __TACK_READER_EFFECT__: JSON.stringify("./vendor/effect.js"),
-    },
-  });
   cpSync(join(checkout, "packages/docs/src"), dist, { recursive: true, filter: isShippedFile });
   // The pages import `effect`; they take this browser build of it, which the engine aliases.
   await build({
@@ -70,7 +58,6 @@ export const buildDocsPackage = async (
     exports: {
       "./package.json": "./package.json",
       "./engine": "./dist/engine.js",
-      "./live/engine": "./dist/live/engine.js",
       "./watcher": "./dist/watcher.js",
     },
     // The reader's npm dependencies but those the payload inlines: what its files import.

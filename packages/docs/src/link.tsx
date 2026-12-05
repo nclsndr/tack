@@ -1,4 +1,4 @@
-import { pathnameToRouteService, useNavigate } from "@rspress/core/runtime";
+import { pathnameToRouteService, useNavigate } from "./app/router.tsx";
 import { startTransition } from "react";
 import type { ComponentPropsWithoutRef, MouseEvent, ReactNode } from "react";
 

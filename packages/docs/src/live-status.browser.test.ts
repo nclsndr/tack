@@ -10,7 +10,7 @@ import type { ReaderProjectCorpus } from "./types.ts";
 import { testRoot } from "./react.test-support.ts";
 
 const route = vi.hoisted(() => ({ pathname: "/" }));
-vi.mock("@rspress/core/runtime", () => ({
+vi.mock("./app/router.tsx", () => ({
   Content: () => null,
   useLocation: () => ({ pathname: route.pathname }),
   useNavigate: () => () => undefined,

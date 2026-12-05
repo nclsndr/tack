@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 const route = vi.hoisted(() => ({ pathname: "/page" }));
-vi.mock("@rspress/core/runtime", () => ({
+vi.mock("./app/router.tsx", () => ({
   Content: () => createElement("p", null, "MDX content"),
   useLocation: () => ({ pathname: route.pathname }),
   useNavigate: () => () => undefined,

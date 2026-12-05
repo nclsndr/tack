@@ -1,16 +1,15 @@
 /**
- * The few routing APIs the reader takes from `@rspress/core/runtime`, served on the History API so
- * the live reader runs without Rspress. The Rsbuild reader aliases `@rspress/core/runtime` to this
- * module, so `runtime.tsx` and `link.tsx` keep their imports.
+ * The reader's router, on the History API: the location, the navigation type, `navigate`, and the
+ * page content element, with the names `@rspress/core/runtime` gives them.
  *
- * A navigation waits until the live shell has loaded the next page, then changes the location: the
+ * A navigation waits until the shell has loaded the next page, then changes the location: the
  * old page stays in place meanwhile, and the new one renders in the same commit as its location,
  * so a `#fragment` finds its element. Scroll positions are kept per history entry and put back
  * after Back and Forward, once the page is rendered.
  */
 import { createContext, useContext, useSyncExternalStore, type ReactNode } from "react";
 
-// Coverage skip: this module runs only in the browser, in the live reader the live engine serves.
+// Coverage skip: this module runs only in the browser, in the reader app the engine serves.
 /* v8 ignore start -- @preserve */
 
 /** How the current location was reached, with React Router's names. */
@@ -59,7 +58,7 @@ const emit = (type: NavigationKind) => {
   listeners.forEach((listener) => listener());
 };
 
-/** The live shell's page loader: it resolves once the page at a pathname can render. */
+/** The shell's page loader: it resolves once the page at a pathname can render. */
 export const routes = {
   has: (_pathname: string): boolean => false,
   prepare: async (_pathname: string): Promise<void> => undefined,
@@ -144,11 +143,11 @@ export async function navigate(to: string): Promise<void> {
 /** Returns the reader's navigate function, as React Router's hook does. */
 export const useNavigate = () => navigate;
 
-/** Whether an address is one of the reader's pages, as Rspress's route service answers. */
+/** Whether an address is one of the reader's pages, under the name Rspress's route service gives it. */
 export const pathnameToRouteService = (pathname: string): { path: string } | undefined =>
   routes.has(pathname) === true ? { path: pathname } : undefined;
 
-/** The element of the current location's page, which the live shell provides. */
+/** The element of the current location's page, which the shell provides. */
 export const PageContent = createContext<ReactNode>(null);
 
 /** Renders the current page, or nothing while it loads. */
