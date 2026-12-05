@@ -44,13 +44,25 @@ afterEach(() => {
 });
 
 /**
- * Starts the real reader API on the generated corpus, publishes it the way the engine does once a
- * generation is compiled, and routes the reader's `fetch` calls to it in process.
+ * Starts the real reader API on the generated corpus, publishes its boot the way the engine does
+ * once the corpus is loaded, and routes the reader's `fetch` calls to it in process.
  */
 function readerSession(delay = 0, failures = new Set<number>()) {
   const load = vi.fn(async () => corpus);
   const routes = readerRoutes({ token: "session", load });
-  const revision = routes.publish(corpus, "generation-one");
+  const unpublished: ReaderBoot = {
+    worktree: corpus.documents[0]?.path ?? "/",
+    project: { name: "Generated notes" },
+    resources: [],
+    checkout: null,
+    documents: corpus.documents,
+    issues: corpus.issues,
+    revision: "",
+    token: "session",
+    metadata: { types: [], statuses: [], tags: [] },
+    archive: [],
+  };
+  const boot = { ...unpublished, revision: routes.publish(unpublished, "generation-one") };
   const checks: Check[] = [];
   const signals: (AbortSignal | undefined)[] = [];
   const inFlight = { now: 0, most: 0 };
@@ -78,17 +90,6 @@ function readerSession(delay = 0, failures = new Set<number>()) {
       inFlight.now -= 1;
     }
   });
-  const boot: ReaderBoot = {
-    worktree: corpus.documents[0]?.path ?? "/",
-    project: { name: "Generated notes" },
-    resources: [],
-    checkout: null,
-    documents: corpus.documents,
-    revision,
-    token: "session",
-    metadata: { types: [], statuses: [], tags: [] },
-    archive: [],
-  };
   return { boot, load, checks, signals, inFlight };
 }
 
