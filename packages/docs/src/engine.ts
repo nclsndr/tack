@@ -25,7 +25,7 @@ import { engineRunnerPlatform } from "./engine-channel.ts";
 import { pagesModule, readerServes } from "./engine-pages.ts";
 import { compileFailure, failureText } from "./failure.ts";
 import { stampPlugin, writeChanged, writeStamps } from "./engine-stamps.ts";
-import { apiRequest, portFor, startError, watchRoots } from "./engine-process.ts";
+import { apiRequest, guardUpgrades, portFor, startError, watchRoots } from "./engine-process.ts";
 import { lucideIconsDirectory } from "./icons/catalog-builder.ts";
 import { corpusIconNames, iconModuleSource } from "./icons/collect.ts";
 import { isolateReaderStylesheet } from "./postcss.ts";
@@ -428,6 +428,8 @@ function startSite(
       },
     ]);
     const server = await rsbuild.startDevServer({ getPortSilently: false });
+    // Rsbuild checks the host of a hot-update socket, not the page that opens it.
+    guardUpgrades(server.server.httpServer);
     close = () => server.server.close();
     await compiled.promise;
   }

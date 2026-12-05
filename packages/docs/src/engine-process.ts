@@ -3,13 +3,16 @@
  * request to the reader API, the port to serve on, the watcher process and the typed refusal of a
  * start.
  */
+import type { EventEmitter } from "node:events";
 import type { IncomingMessage } from "node:http";
 import { createServer } from "node:net";
+import type { Duplex } from "node:stream";
 import { ReaderEngineStartError } from "@tackup/definitions";
 import { Effect, Latch, Queue, Schema } from "effect";
 import { ReaderConfigurationError } from "./config.ts";
 import { readerProcesses } from "./host.ts";
 import { readerEntry } from "./reader-files.ts";
+import { acceptsOrigin, fromThisMachine } from "./routes.ts";
 import { ReaderPortInUseError, readerStartupError } from "./startup-error.ts";
 
 // Coverage skip: this module only runs in the reader engine processes, which the reader's server
@@ -58,6 +61,29 @@ function bodyStream(req: IncomingMessage): ReadableStream<Uint8Array> {
     async cancel() {
       await chunks.return?.();
     },
+  });
+}
+
+/**
+ * Puts the reader's own checks in front of the socket upgrades a server already answers, such as
+ * Rsbuild's hot-update socket: an upgrade sent from another site's page, or naming a host other
+ * than this machine, is refused with a 403 before any listener sees it, as the reader's HTTP
+ * routes refuse it. Call it once the server has added its upgrade listeners; a server Rsbuild did
+ * not start, in middleware mode, is `null` and has none.
+ */
+export function guardUpgrades(server: EventEmitter | null): void {
+  if (server === null) return;
+  const listeners = server.listeners("upgrade");
+  server.removeAllListeners("upgrade");
+  server.on("upgrade", (req: IncomingMessage, socket: Duplex, head: Buffer) => {
+    if (
+      acceptsOrigin(req.headers.origin) === false ||
+      fromThisMachine(req.headers.host ?? "") === false
+    ) {
+      socket.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n");
+      return;
+    }
+    listeners.forEach((listener) => Reflect.apply(listener, server, [req, socket, head]));
   });
 }
 
