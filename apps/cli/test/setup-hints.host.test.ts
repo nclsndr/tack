@@ -293,7 +293,7 @@ it.layer(LiveTestLayer)("setup hints", (hintIt) => {
         added.applied,
       );
       expect(linksReview(delivery)).toBe(true);
-      yield* json(["pick", "include", "source:review", "--user"]);
+      yield* json(["pick", "include", "source:skill:review", "--user"]);
       const review = { kind: "skill", name: "review" };
 
       // Every project sync and the sync of all projects leave it to the user's link, with no note.
@@ -332,7 +332,7 @@ it.layer(LiveTestLayer)("setup hints", (hintIt) => {
       });
 
       // Without the user pick, the next project sync links it into the project again.
-      yield* json(["pick", "remove", "source:review", "--user"]);
+      yield* json(["pick", "remove", "source:skill:review", "--user"]);
       const restored = yield* json(["sync", "--project", "app"]);
       expect(unitOf(restored.plan, "project-root")).not.toHaveProperty("linkedForUser");
       expect(linksReview(restored.plan)).toBe(true);

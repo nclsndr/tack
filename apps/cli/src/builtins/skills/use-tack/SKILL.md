@@ -37,7 +37,7 @@ Each command's help marks its mode: `(read)` changes nothing, `(now)` saves at o
 
 ## Stay in scope
 
-Do only what was asked: do not pick or sync beyond the request, and preview before any change. Use `--help` only for the command the task needs, and skip broad inventory sweeps of `catalog`, `source`, `project`, `adapter` and `doctor`, except during onboarding.
+Do only what was asked: pick or sync nothing beyond the request; preview before any change. Use `--help` only for the command the task needs, and skip broad inventory sweeps of `catalog`, `source`, `project`, `adapter` and `doctor`, except during onboarding.
 
 ## Executable, state and selectors
 
@@ -59,7 +59,7 @@ Built-in skills ship with Tack and are always delivered; `pick` refuses them wit
 
 Read-only, each for the fact the task needs: `tack catalog`, `tack doctor`, `tack source`, `tack project`, `tack adapter`, `tack profile`, `tack status`.
 
-To deliver a registered skill: `tack pick include SOURCE:NAME --project PROJECT` (it takes several references, and saves none when one fails), then preview `tack sync --project PROJECT` and apply it with `--apply`. A preview that plans nothing usually means the skill is not picked yet. Read the first line and the unit headings of a `sync` preview, and state its selector and targets in your reply before you apply.
+To deliver a registered skill: `tack pick include SOURCE:KIND:NAME --project PROJECT` (or `--user`), as `tack catalog` prints it; it takes several references, all saved or none. Then preview `tack sync --project PROJECT` and apply it with `--apply`. An empty preview usually means nothing is picked. Read a `sync` preview's first line and unit headings; state its selector and targets in your reply before you apply.
 
 ## Preview, apply and verify
 

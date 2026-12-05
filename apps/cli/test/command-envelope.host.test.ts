@@ -598,7 +598,7 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
               fixture.repositoryDirectory,
               "--apply",
             ],
-            ["pick", "include", "valid", "--project", "workspace"],
+            ["pick", "include", "source:skill:valid", "--project", "workspace"],
           ] satisfies ReadonlyArray<ReadonlyArray<string>>) {
             const result = yield* hostTack(fixture, args);
             // The adapter enable above only previews, so registering the project links nothing.
@@ -727,7 +727,12 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
           });
 
           const beforeMissingPick = yield* fileSystem.readFileString(statePath);
-          const missing = yield* hostTack(fixture, ["pick", "include", "missing", "--user"]);
+          const missing = yield* hostTack(fixture, [
+            "pick",
+            "include",
+            "source:skill:missing",
+            "--user",
+          ]);
           expect(missing.exitCode).toBe(ChildProcessSpawner.ExitCode(2));
           expect(decodeEnvelope(missing.stdout).classification).toBe("invalid-configuration");
           expect(yield* fileSystem.readFileString(statePath)).toBe(beforeMissingPick);
@@ -855,8 +860,8 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
           ["source", "add", fixture.sourceDirectory, "--apply"],
           ["source", "add", privateSource, "--apply"],
           // Both candidates are included: one explicit include would win over the default twin.
-          ["pick", "include", "private-source:valid", "--user"],
-          ["pick", "include", "source:valid", "--user"],
+          ["pick", "include", "private-source:skill:valid", "--user"],
+          ["pick", "include", "source:skill:valid", "--user"],
         ] satisfies ReadonlyArray<ReadonlyArray<string>>) {
           const result = yield* hostTack(fixture, args);
           // No agent is enabled yet, so the source whose skill the user selects is not delivered;
@@ -936,7 +941,7 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
             "--apply",
           ],
           // The skill is a default for the user too; out of the user's folders, the project links it.
-          ["pick", "exclude", "source:valid", "--user"],
+          ["pick", "exclude", "source:skill:valid", "--user"],
         ] satisfies ReadonlyArray<ReadonlyArray<string>>) {
           const result = yield* hostTack(fixture, args);
           // No agent is enabled yet, so registering links nothing.
@@ -1041,8 +1046,8 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
             ["extension", "enable", "docs"],
             ["extension", "enable", "scripts"],
             ["source", "add", fixture.sourceDirectory, "--apply"],
-            ["pick", "include", "personal", "--user"],
-            ["pick", "include", "blocked", "--user"],
+            ["pick", "include", "source:skill:personal", "--user"],
+            ["pick", "include", "source:skill:blocked", "--user"],
           ]) {
             const result = yield* hostTack(fixture, args);
             // No agent is enabled yet, so registering links nothing.
@@ -1124,18 +1129,18 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
           });
           const statePath = path.join(fixture.stateDirectory, "state.json");
           const before = yield* fs.readFileString(statePath);
-          for (const kind of ["script"]) {
-            const rejected = yield* hostTack(fixture, [
-              "pick",
-              "include",
-              "review",
-              "--kind",
-              kind,
-              "--user",
-            ]);
-            expect(rejected.exitCode).toBe(ChildProcessSpawner.ExitCode(2));
-            expect(yield* fs.readFileString(statePath)).toBe(before);
-          }
+          // A script is not a pick kind, so its reference is refused and nothing is saved.
+          const rejected = yield* hostTack(fixture, [
+            "pick",
+            "include",
+            "source:script:broken",
+            "--user",
+          ]);
+          expect(rejected.exitCode).toBe(ChildProcessSpawner.ExitCode(2));
+          expect(decodeEnvelope(rejected.stdout).diagnostics).toMatchObject([
+            { code: "resource-reference-invalid" },
+          ]);
+          expect(yield* fs.readFileString(statePath)).toBe(before);
           const reconciled = decodeEnvelope(
             (yield* hostTack(fixture, ["sync", "--user", "--apply"])).stdout,
           );
@@ -1153,7 +1158,9 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
               path.join(fixture.homeDirectory, ".cursor", "commands", "review.md"),
             ),
           ).toBe(path.join(fixture.sourceDirectory, "commands", "review.md"));
-          expectSuccess(yield* hostTack(fixture, ["pick", "exclude", "review", "--user"]));
+          expectSuccess(
+            yield* hostTack(fixture, ["pick", "exclude", "source:command:review", "--user"]),
+          );
           const excluded = decodeEnvelope(
             (yield* hostTack(fixture, ["sync", "--user", "--apply"])).stdout,
           );

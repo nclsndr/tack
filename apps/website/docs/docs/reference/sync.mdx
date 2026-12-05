@@ -142,6 +142,13 @@ when a source, a description, maintainers or guidance changed since, and `missin
 each copy that is not current, then links. Do not edit it: the next sync rewrites it. A source skill
 named `tack-sources` or `tack-user-sources` is quarantined with `skill-name-reserved`.
 
+To keep a hand-made `tack-sources` folder in a project's agent folder, turn the generated skill off
+for that project with `tack pick exclude generated:skill:tack-sources --project NAME`; for the user,
+`tack pick exclude generated:skill:tack-user-sources --user`. Tack then writes and links no sources
+skill there, so the hand-made folder no longer clashes. `tack status` and `tack doctor` offer that
+exclude when a hand-made folder holds the place. `tack pick remove` of the same reference turns the
+skill back on at the next sync. Only an exclude takes the `generated` source.
+
 ## Why a link is removed
 
 A `link-remove` action names why the link goes in `reason`, which the text view prints beside the
@@ -239,7 +246,7 @@ never prompts, fetches or repairs, and changes no file. It runs one check per ar
 - **`links`** fails on drift, foreign entries and pending removals, and only warns on a hand-made
   entry: a file or folder that was at a destination before Tack linked there, which `tack status`
   tags `hand-made` (`destination-hand-made`). Tack keeps it and links everything else. The warning
-  names `tack pick exclude SOURCE:NAME --kind KIND --project NAME` to keep yours on purpose, which
+  names `tack pick exclude SOURCE:KIND:NAME --project NAME` to keep yours on purpose, which
   unlinks Tack's resource for every agent of that project.
 
 Each check has an outcome of `ok`, `warning`, `failed` or `skipped`, a message and, when a cause is

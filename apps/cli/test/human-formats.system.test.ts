@@ -146,8 +146,8 @@ it(
         ["source", "add", source, "--apply"],
         ["source", "add", source, "--apply"],
         ["adapter", "enable", "claude", "--apply"],
-        ["pick", "include", "review", "--user"],
-        ["pick", "remove", "review", "--user"],
+        ["pick", "include", "source:skill:review", "--user"],
+        ["pick", "remove", "source:skill:review", "--user"],
       ];
       for (const args of runs) {
         const human = await spawnCli([...args], options);

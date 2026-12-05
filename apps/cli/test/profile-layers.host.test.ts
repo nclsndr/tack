@@ -72,7 +72,7 @@ it.layer(LiveTestLayer)("profile layers", (test) => {
     () =>
       Effect.gen(function* () {
         const f = yield* fixture;
-        yield* f.tack("pick", "exclude", "notes", "--project", "ci");
+        yield* f.tack("pick", "exclude", "tools:skill:notes", "--project", "ci");
         const before = yield* f.stateBytes;
         const planned = (yield* f.json("sync", "--project", "ci")).plan;
 
@@ -109,8 +109,8 @@ it.layer(LiveTestLayer)("profile layers", (test) => {
   test.effect("reads the profile file at every sync, so an edit reaches the next preview", () =>
     Effect.gen(function* () {
       const f = yield* fixture;
-      yield* f.tack("pick", "exclude", "style", "--project", "ci");
-      yield* f.tack("pick", "exclude", "notes", "--project", "ci");
+      yield* f.tack("pick", "exclude", "tools:skill:style", "--project", "ci");
+      yield* f.tack("pick", "exclude", "tools:skill:notes", "--project", "ci");
       yield* f.write(
         "source/skills/deploy/SKILL.md",
         bareSkillText("deploy", { tack: ["activation: opt-in"] }),
@@ -193,8 +193,8 @@ it.layer(LiveTestLayer)("profile layers", (test) => {
     Effect.gen(function* () {
       const f = yield* fixture;
       yield* f.write("source/ci.yaml", "version: 1\nname: ci\nmembers: [review, notes, style]\n");
-      yield* f.tack("pick", "exclude", "notes", "--project", "ci");
-      yield* f.tack("pick", "include", "review", "--project", "ci");
+      yield* f.tack("pick", "exclude", "tools:skill:notes", "--project", "ci");
+      yield* f.tack("pick", "include", "tools:skill:review", "--project", "ci");
       const enabled = decodeChange(
         (yield* f.json("profile", "enable", "tools:ci", "--project", "ci")).applied,
       );
@@ -214,7 +214,7 @@ it.layer(LiveTestLayer)("profile layers", (test) => {
       const text = yield* f.tack("profile", "enable", "tools:ci", "--project", "ci");
       expect(text).toContain("notes");
       expect(text).toContain("kept out by your exclude");
-      expect(text).toContain("tack pick remove tools:review --kind skill --project ci");
+      expect(text).toContain("tack pick remove tools:skill:review --project ci");
       expect(text).toContain("Your picks are unchanged: 1 include, 1 exclude.");
     }),
   );
@@ -247,7 +247,7 @@ it.layer(LiveTestLayer)("profile layers", (test) => {
         )?.message,
       ).toContain(":base");
 
-      yield* f.tack("pick", "include", "ops:review", "--project", "ci");
+      yield* f.tack("pick", "include", "ops:skill:review", "--project", "ci");
       expect(
         (yield* f.json("sync", "--project", "ci")).diagnostics.map(({ code }) => code),
       ).not.toContain("selection-collision");
@@ -363,9 +363,9 @@ it.layer(LiveTestLayer)("profile layers", (test) => {
         "version: 1\nname: ci\nmembers: [review, base, kit, stuck, guide, more]\n",
       );
       yield* f.write("source/other.yaml", "version: 1\nname: other\nmembers: [base, more]\n");
-      yield* f.tack("pick", "include", "ops:review", "--project", "ci");
-      yield* f.tack("pick", "include", "user", "--project", "ci");
-      yield* f.tack("pick", "exclude", "notes", "--project", "ci");
+      yield* f.tack("pick", "include", "ops:skill:review", "--project", "ci");
+      yield* f.tack("pick", "include", "tools:skill:user", "--project", "ci");
+      yield* f.tack("pick", "exclude", "tools:skill:notes", "--project", "ci");
       yield* f.tack("docs", "attach", "guide", "--project", "ci");
       yield* f.json("profile", "enable", "tools:other", "--project", "ci");
       const enabled = yield* f.json("profile", "enable", "tools:ci", "--project", "ci");
@@ -929,7 +929,7 @@ it.layer(LiveTestLayer)("profile layers", (test) => {
       expect(message).not.toContain("An include of the one you want");
 
       // A sync of another source reports neither its profiles nor the members you keep out.
-      yield* f.tack("pick", "exclude", "tools:review", "--project", "ci");
+      yield* f.tack("pick", "exclude", "tools:skill:review", "--project", "ci");
       yield* f.write("source/ci.yaml", "version: 1\nname: ci\nmembers: [review, gone]\n");
       const codes = (source: string) =>
         f
@@ -1058,7 +1058,7 @@ it.layer(LiveTestLayer)("profile layers", (test) => {
       yield* f.json("profile", "enable", "tools:ci", "--user");
       expect(plannedLinks((yield* f.json("sync", "--user")).plan)).toContain("link-create review");
       yield* f.json("sync", "--user", "--apply");
-      const refused = yield* f.json("pick", "exclude", "review", "--project", "ci");
+      const refused = yield* f.json("pick", "exclude", "tools:skill:review", "--project", "ci");
       expect(refused.diagnostics[0]?.code).toBe("project-exclude-refused");
       yield* f.json("profile", "disable", "tools:ci", "--user");
       expect(plannedLinks((yield* f.json("sync", "--user")).plan)).toContain("link-remove review");

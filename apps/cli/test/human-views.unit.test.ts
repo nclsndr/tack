@@ -257,10 +257,12 @@ it("tags the user activation a resource resolves to, not the one it declares", (
     }),
     plainStyle(120),
   );
+  // A command row starts with its `source:command:name` reference.
   const row = (name: string) =>
     linesOf(text)
-      .find((line) => line.startsWith(`  ${name} `))
-      ?.replace(/\s+/g, " ")
+      .find((line) => new RegExp(`^ {2}\\S+:command:${name} `).test(line))
+      ?.replace(/^\s*\S+:command:/, "")
+      .replace(/\s+/g, " ")
       .trim();
   // An omitted user-activation is opt-in, so it reads the same as a declared one.
   expect(row("c-plain")).toBe("c-plain user opt-in Ship it");
@@ -437,10 +439,10 @@ it("explains what each link state means and what to run, after the examples", ()
   ])
     expect(text, state).toContain(state);
   expect(flat).toContain(
-    "hand-made a file or folder that was there before Tack linked; Tack keeps it and does not link its resource there. Run `tack pick exclude <source>:<name>` to keep yours on purpose, or move it, then sync",
+    "hand-made a file or folder that was there before Tack linked; Tack keeps it and does not link its resource there. Run `tack pick exclude <source>:<kind>:<name>` to keep yours on purpose, or move it, then sync",
   );
   expect(flat).toContain("`tack sync --apply`");
-  expect(flat).toContain("`tack pick exclude <source>:<name>`");
+  expect(flat).toContain("`tack pick exclude <source>:<kind>:<name>`");
   expect(text).toMatch(/Exit status\n {2}0 {2}every link is linked/);
   expect(text).toMatch(/ {2}1 {2}something needs attention: the classification is `partial`/);
 });
@@ -695,12 +697,13 @@ it("keeps unknown diagnostic subjects instead of dropping them", () => {
 
 it("measures wide characters when it pads and wraps", () => {
   const text = view("catalog", 160);
-  const localized = linesOf(text).find((line) => line.includes("localized"));
+  const localized = linesOf(text).find((line) => line.includes("日本語"));
   expect(localized).toBeDefined();
   // The Japanese description starts in the same column as every other description.
   const column = (line: string, marker: string) =>
     displayWidth(line.slice(0, line.indexOf(marker)));
-  const planner = linesOf(text).find((line) => line.includes("planner"));
+  const planner = linesOf(text).find((line) => line.includes("Plan work"));
+  expect(planner).toBeDefined();
   expect(column(localized ?? "", "日本語")).toBe(column(planner ?? "", "Plan work"));
   for (const line of linesOf(text)) expect(displayWidth(line)).toBeLessThanOrEqual(160);
 });

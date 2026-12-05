@@ -70,7 +70,7 @@ never hides the others. `kind` is no key of a `tack.yaml`: `tack source check` r
 names twice is refused with `declaration-malformed`, which names the key and both of its lines.
 
 Every `tack.yaml` declares its `name`. The label never comes from the folder, which can be called
-differently on each machine, so `depends-on` and `source:name` references resolve the same
+differently on each machine, so `depends-on` edges and `source:kind:name` references resolve the same
 everywhere. A `tack.yaml` without `name` makes the source unhealthy with
 `declaration-schema-invalid`, and the message suggests a name made from the folder's. Two registered
 sources with one label cannot qualify a reference until one changes; each stays reachable by

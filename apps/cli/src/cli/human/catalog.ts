@@ -12,7 +12,7 @@ import {
   resourceKinds,
   type ResourceKind,
 } from "../../domain/resources/kinds.ts";
-import { referenceFor, type ReferenceIndex } from "../../features/sources/resource-reference.ts";
+import { listedReference, type ReferenceIndex } from "../../features/sources/resource-reference.ts";
 import type { HumanView } from "./human-view.ts";
 import { withReferences, type Style } from "./style.ts";
 import { cell, flow, table, wrapText, type Cell } from "./text.ts";
@@ -130,7 +130,7 @@ const resourceSections = (
       );
       return [
         cell(
-          referenceFor(
+          listedReference(
             { entries: resources, sources },
             { ...resource.address, sourceRegistrationId: resource.sourceRegistrationId },
           ),

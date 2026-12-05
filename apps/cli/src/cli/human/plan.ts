@@ -481,11 +481,11 @@ export const renderPlan = (
                 unit.collisions.flatMap((collision) =>
                   collisionExcludeCommands(
                     { target: unit.target, addresses: collision.addresses },
-                    style.reference,
+                    style.source,
                   ),
                 ),
               ),
-              ...userExcludeCommands(envelope.diagnostics, style.reference),
+              ...userExcludeCommands(envelope.diagnostics, style.source),
               ...(applied === undefined && pending > 0
                 ? [
                     commandLine(

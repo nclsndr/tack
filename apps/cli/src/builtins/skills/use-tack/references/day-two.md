@@ -20,7 +20,7 @@ Write it in a declared skills folder and run `tack source check SOURCE` (bare: t
 
 ## A skill everywhere
 
-`tack pick include SOURCE:NAME --user` (writes at once), then `tack sync --user` and `--apply`. A project that also selects the skill keeps no link of its own: its sync preview shows `skip … linked for the user` and removes a link the project already had.
+`tack pick include SOURCE:KIND:NAME --user` (writes at once), then `tack sync --user` and `--apply`. A project that also selects the skill keeps no link of its own: its sync preview shows `skip … linked for the user` and removes a link the project already had.
 
 ## Turn a profile on or off
 

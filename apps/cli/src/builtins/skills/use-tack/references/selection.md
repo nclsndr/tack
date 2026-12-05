@@ -13,22 +13,22 @@ The bare read parents `source`, `project`, `pick`, `profile`, `adapter`, `extens
 ## Picks
 
 ```sh
-tack pick include SKILL --project PROJECT
-tack pick include COMMAND --kind command --project PROJECT
-tack pick exclude SOURCE:SKILL --user
-tack pick include SKILL OTHER-SOURCE:SKILL --project PROJECT
+tack pick include SOURCE:skill:NAME --project PROJECT
+tack pick include SOURCE:command:NAME --project PROJECT
+tack pick exclude SOURCE:skill:NAME --user
+tack pick include SOURCE:skill:NAME OTHER-SOURCE:command:NAME --project PROJECT
 tack pick --project PROJECT
-tack pick remove SKILL --project PROJECT
+tack pick remove SOURCE:skill:NAME --project PROJECT
 tack sync --project PROJECT
 tack sync --project PROJECT --apply
 tack status --project PROJECT
 ```
 
-A choice reference is `name` or `source:name`; `--kind` (`skill` or `command`) settles a name shared by kinds. Use exactly one of `--project PROJECT` or `--user`. `pick include`, `exclude` and `remove` take several references from any sources and change all or none: when one fails, nothing is written and each failure gets its own diagnostic. `--kind`, `--project` and `--user` apply to every reference. Every pick stores its source registration ID, kind, name and decision. Removing a choice restores what applies without it: an enabled profile that names the resource, or else the metadata.
+A choice reference is `source:kind:name`, all three parts required, such as `team:skill:review` or `team:command:deploy`: the source is its label or registration ID, and the kind is `skill` or `command`. `tack catalog` prints each resource's reference and `tack pick` lists each pick the same way; copy it. Any other form fails with `resource-reference-invalid`, which names the form and the references it most likely meant, and a source part that names no registered source fails with `source-not-found`. The source `generated` names the sources skill Tack generates, for an exclude only: `pick exclude generated:skill:tack-sources --project PROJECT` (or `generated:skill:tack-user-sources --user`) turns it off there, which keeps a hand-made folder of that name; `status` and `doctor` offer that command, and `pick remove` of the same reference turns it back on. Use exactly one of `--project PROJECT` or `--user`. `pick include`, `exclude` and `remove` take several references from any sources and change all or none: when one fails, nothing is written and each failure gets its own diagnostic. `--project` and `--user` apply to every reference. Every pick stores its source registration ID, kind, name and decision, and `pick remove SOURCE:KIND:NAME` takes the registration ID of a source that is gone. Removing a choice restores what applies without it: an enabled profile that names the resource, or else the metadata.
 
-The same kind and name in two sources is a name clash, not an error: both load, and a bare reference fails and lists the command for each candidate. An explicit `pick include SOURCE:NAME` wins over a same-name skill selected only by default. When two default-activated skills share a name and neither or both are included, neither is delivered until one is excluded: `status` and `sync` report a `selection-collision` that names `pick exclude SOURCE:NAME` for each candidate.
+The same kind and name in two sources is a name clash, not an error: both load, and each reference names one of them. An explicit `pick include SOURCE:KIND:NAME` wins over a same-name skill selected only by default. When two default-activated skills share a name and neither or both are included, neither is delivered until one is excluded: `status` and `sync` report a `selection-collision` that names `pick exclude SOURCE:KIND:NAME` for each candidate.
 
-Project choices cannot suppress a global skill, one the user namespace links. `pick exclude --project` refuses it with `project-exclude-refused`, and its Next names `pick exclude SOURCE:NAME --kind KIND --user`, which turns it off everywhere. An older project exclude of such a resource warns `project-exclude-linked-for-user`. Inspect `status --user` when that explains unexpected availability.
+Project choices cannot suppress a global skill, one the user namespace links. `pick exclude --project` refuses it with `project-exclude-refused`, and its Next names `pick exclude SOURCE:KIND:NAME --user`, which turns it off everywhere. An older project exclude of such a resource warns `project-exclude-linked-for-user`. Inspect `status --user` when that explains unexpected availability.
 
 ## Profiles on and off
 

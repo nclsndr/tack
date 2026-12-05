@@ -89,7 +89,7 @@ const messageOf = (cause: PartialCause): string => {
     ];
     return `${partialCauseRegistry[cause.code]} Exclude all but one: ${collisionExcludeCommands(
       cause.subject,
-      (address) => `${address.sourceRegistrationId}:${address.name}`,
+      (sourceRegistrationId) => sourceRegistrationId,
     ).join(" or ")}.${
       profiles.length === 0
         ? ""

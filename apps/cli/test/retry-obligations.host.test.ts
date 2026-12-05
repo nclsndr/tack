@@ -220,7 +220,13 @@ it.layer(LiveTestLayer)("retry settles only obligations", (retryIt) => {
             ]),
           );
           expectSuccess(
-            yield* hostTack(fixture, ["pick", "include", "valid", "--project", "final-project"]),
+            yield* hostTack(fixture, [
+              "pick",
+              "include",
+              "source:skill:valid",
+              "--project",
+              "final-project",
+            ]),
           );
           expectSuccess(
             yield* hostTack(fixture, [
