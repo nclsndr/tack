@@ -7,6 +7,7 @@ import { Result, Schema } from "effect";
 import { ReaderConfigurationError } from "./config.ts";
 import { globMatcher } from "./host.ts";
 import { pageQuestions } from "./authoring/questions.ts";
+import { physicalSlice } from "./source-lines.ts";
 import { sourceVersion } from "./source-version.ts";
 import { authoredTree } from "./parsed-source.ts";
 import { readerFile } from "./reader-files.ts";
@@ -74,13 +75,6 @@ function blockId(reference: SourceReference) {
 
 function contributingVersion(raw: string, contents: string[]) {
   return sourceVersion(contents.length === 0 ? raw : [raw, ...contents].join("\u0000"));
-}
-
-function physicalSlice(text: string, reference: SourceReference) {
-  return text
-    .split(/\r?\n/)
-    .slice(reference.startLine - 1, reference.endLine)
-    .join("\n");
 }
 
 function literalText(text: string) {
