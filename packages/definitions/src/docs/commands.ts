@@ -249,6 +249,8 @@ type DocsServeRequest = {
   /** `false` keeps the browser closed; absent, the host opens one only at an interactive terminal. */
   readonly open?: false;
   readonly port?: number;
+  /** The page whose own URL the result reports and the browser opens: its file, or the end of its path. */
+  readonly page?: string;
 };
 
 /** `tack docs serve`: serve a project's attached documents in the foreground. */
@@ -264,21 +266,27 @@ export const docsServe = defineCommand({
       { minimum: 0, maximum: 65535 },
       "Serve the reader on this port; 0 selects an available port",
     ),
+    page: optionalStringFlag(
+      "page",
+      "Report this page's own URL and open it instead of the index. Pass its path in its source, docs folder included, such as knowledge/oncall.md; the end of its path works when that names one page",
+    ),
   },
-  decode: ({ noOpen, port, ...selection }) =>
+  decode: ({ noOpen, port, page, ...selection }) =>
     Effect.succeed<DocsServeRequest>({
       ...docsSelection(selection),
       ...(noOpen === true ? { open: false } : {}),
       ...(port === undefined ? {} : { port }),
+      ...(page === undefined ? {} : { page }),
     }),
   writes: "nothing",
   payloads: { result: ReaderSessionPayloadSchema },
   help: {
     row: { group: "docs", usage: "docs serve", summary: "open the browser reader" },
     description:
-      "Serve the attached documents of --project, or of the project containing --cwd, in the foreground until interrupted; the result reports the reader URL. A browser opens only in an interactive terminal, unless --no-open is given",
+      "Serve the attached documents of --project, or of the project containing --cwd, in the foreground until interrupted; the result reports the reader URL, and with --page that page's own URL, which is the link to give for one page. A --page that names no page, or several, fails before the reader starts. A browser opens only in an interactive terminal, unless --no-open is given",
     examples: [
       { command: "tack docs serve --project demo" },
+      { command: "tack docs serve --project demo --page knowledge/oncall.md --no-open --port 0" },
       { command: "tack docs serve --cwd /path/to/worktree --no-open --port 0" },
     ],
   },

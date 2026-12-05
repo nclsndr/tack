@@ -40,6 +40,7 @@ export const readerViews = (kit: ViewKit) => {
           ...factRows(
             [
               ["URL", [cell(started.url)]],
+              ...(started.page === undefined ? [] : [["Page", [cell(started.page)]] as const]),
               ["Project", [cell(started.project.name)]],
               ["Root", [cell(style.path(started.project.root))]],
             ],

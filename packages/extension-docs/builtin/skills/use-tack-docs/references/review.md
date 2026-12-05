@@ -5,7 +5,7 @@ A person reads a page in `tack docs serve`, answers its questions and sends one 
 ## The loop
 
 1. Write the page in the docs source as `.mdx`. Where it needs a decision, ask with `<Question>` beside the text it is about; the `write-reader-figures` skill shows how. Run `tack source check PAGE`, which checks the source that holds the page, until clean.
-2. Give the person the reader URL, and say how to review: select text and press Comment, or use the comment control beside a block or Comment on a figure; answer the questions in place; then open Review at the bottom right and press Send to the agent. When none is running, start `tack docs serve --project PROJECT --no-open --port 0` in the background and read the URL it prints.
+2. Give the person the page's URL, and say how to review: select text and press Comment, or use the comment control beside a block or Comment on a figure; answer the questions in place; then open Review at the bottom right and press Send to the agent. Start `tack docs serve --project PROJECT --page PAGE --no-open --port 0` in the background and give the URL it prints under Page, which opens that page. PAGE is the page's path in its source, docs folder included, such as `knowledge/oncall.md`: pass that full path, not only its end. Never build a page URL by hand; one that names no page opens the index without an error.
 3. Wait: `tack docs review wait --project PROJECT --page PAGE --timeout 540`. Always name the page: a wait without `--page` takes the review of any page of the project, also one another agent wrote.
 4. `timed-out` is a success and loses nothing: run the same command again, as Next gives it. Stop when the person says the review is over.
 5. Leave the page as it is while the person reviews it: after a change they must delete the comments made before it. Once you received the review, change the page from it, run `tack source check PAGE`, say what you changed and what you did not, and wait again when the person wants another round.
@@ -30,5 +30,5 @@ A comment on a figure also carries the figure's id, its title, its node ids, the
 
 - The reader says `The reader answers only to this machine.`: the page was opened under another host name, such as a tunnel's, where it loads and takes no review. Give the person the URL `tack docs serve` printed, to open on this machine.
 - `docs-review-unreadable`, a warning: a pending file is not a review this Tack reads, usually written by another version. The message names the file, and the wait goes past it. Ask before moving it away: it holds the person's words.
-- `docs-review-page`: `--page` names no page of the project's docs, or several. Name the page's file.
+- `docs-review-page`: `--page` of `docs serve` or `docs review wait` names no page of the project's docs, or several. Name the page by its path in its source, docs folder included.
 - `docs-review-folder`: the review folder in the state directory cannot be made or read.

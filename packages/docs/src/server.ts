@@ -39,6 +39,8 @@ export type ReaderOptions = {
   readonly port?: number;
   /** Whether to open the URL in the operator's browser once the reader is ready. */
   readonly open?: boolean;
+  /** The path of the page the browser opens instead of the index, such as `/docs/ID/NAME/PAGE`. */
+  readonly openPath?: string;
   /** Where the engine's output and its own log lines go; defaults to stderr. */
   readonly diagnostic?: (message: string) => void;
 };
@@ -219,7 +221,7 @@ export const startReader = Effect.fn("reader.startReader")(function* (options: R
           ),
       }),
     );
-  if (options.open !== false) yield* openBrowser(url, diagnostic);
+  if (options.open !== false) yield* openBrowser(`${url}${options.openPath ?? ""}`, diagnostic);
   return {
     url,
     closed: Deferred.await(stopped).pipe(

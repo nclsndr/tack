@@ -36,7 +36,7 @@ Read the reference for the topic of the task:
 
 - [declare docs](references/declare-docs.md): the `docs` key of `tack.yaml`, its `reader` settings, the `.` entry, overlap and its catalog issue.
 - [docs maintenance](references/docs-maintenance.md): docs mounts in sync, removal, cleanup, status and explore, and what stays while docs is off.
-- [review a page](references/review.md): receive the comments and answers a person sends from the reader, with `tack docs review wait`. Read it before waiting for a review.
+- [review a page](references/review.md): give a page's link and receive the comments and answers a person sends from the reader, with `tack docs review wait`. Read it before sharing a page or waiting for a review.
 - [docs in profiles](references/docs-in-profiles.md): docs in profiles, fixed contexts and bundles.
 
 Docs is an extension, off until `tack extension enable docs` turns it on for the machine. While it is off, every `docs` command and `sync --no-docs` fail with `extension-disabled`, and `next` names that command.
@@ -64,4 +64,4 @@ Detach with `tack docs detach handbook --project PROJECT`, then preview and appl
 
 Search returns bounded excerpts with physical source paths and line ranges. Read the cited files before relying on their contents or editing them. Check `complete` and `issues` (add `--json` when the text view hides them): an incomplete search does not show that a result is absent. Narrow with `--type`, `--status` or `--tag` when the project uses those metadata fields.
 
-Write documentation to the verified `destinationPath` from `docs target`. It resolves to the attached source, so other projects attached to that source share the change. With no default writing resource, inspect `docs` and select one with `--name SOURCE:NAME` (the source is its label or registration ID). An absent or redirected mount needs repair; write only to the verified destination. `tack docs serve --project PROJECT --no-open --port 0` prints a local reader URL, then stays in the foreground until interrupted, so run it in the background.
+Write documentation to the verified `destinationPath` from `docs target`. It resolves to the attached source, so other projects attached to that source share the change. With no default writing resource, inspect `docs` and select one with `--name SOURCE:NAME` (the source is its label or registration ID). An absent or redirected mount needs repair; write only to the verified destination. `tack docs serve --project PROJECT --no-open --port 0` prints a local reader URL, then stays in the foreground until interrupted, so run it in the background. To link one page, add `--page` with the page's path in its source, docs folder included (`knowledge/oncall.md`, not `oncall.md`), and give the URL printed under Page; never build a page URL by hand.

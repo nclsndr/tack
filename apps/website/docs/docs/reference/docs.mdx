@@ -102,6 +102,7 @@ its own destination, and sync reports it as skipped until the parent is repaired
 ```sh
 tack docs serve --project demo
 tack docs serve --cwd /path/to/registered/worktree --no-open --port 0
+tack docs serve --project demo --page knowledge/oncall.md --no-open --port 0
 ```
 
 The reader needs initialized state, a registered project and registered sources for its
@@ -113,7 +114,18 @@ The command stays in the foreground until Ctrl+C. A browser opens by default onl
 terminal: stdin and stdout are terminals, `TERM` is set and not `dumb`, `CI` is unset, and no coding
 agent is detected. `--no-open` keeps it closed everywhere. `--port`
 picks the port, and `0` asks for a free one. A successful start prints one envelope with
-`result: { kind: "reader-session", url, project: { name, root } }`. Ctrl+C, `SIGTERM` or a closed
+`result: { kind: "reader-session", url, project: { name, root } }`.
+
+`--page` names one page, as `docs review wait --page` does: its path in its source with the docs
+folder included, such as `knowledge/oncall.md`, or its file. The end of its path also works when
+it names one page, but a full path never names two. The result then adds `page`, that page's own
+URL, which the human output prints as **Page** under the URL, and an opened browser shows that page
+instead of the index. Give that URL to link one page; a URL built by hand that names no page opens
+the index without an error. A `--page` that names no page, or several, fails with
+`docs-review-page` before the reader starts. A page that does not load yet still has its URL; it
+shows once its source is fixed.
+
+Ctrl+C, `SIGTERM` or a closed
 terminal stops the reader without another envelope and exits with code `130`. An unexpected stop
 reports on standard error and exits with code `1`.
 
