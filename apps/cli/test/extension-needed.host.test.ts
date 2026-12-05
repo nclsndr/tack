@@ -300,7 +300,7 @@ it.layer(LiveTestLayer)("an extension a source needs while it is off", (test) =>
         expect(yield* rootHelp).not.toMatch(/\bscripts?\b|\btypes\b|\brun\b/i);
         yield* tack(["extension", "enable", "scripts"]);
         const on = yield* rootHelp;
-        expect(on).toMatch(/^ {2}run {10}executes a declared script$/m);
+        expect(on).toMatch(/^ {2}\(run\) {10}executes a declared script$/m);
         expect(on).toMatch(/\bscript run <reference>/);
       }),
   );

@@ -470,8 +470,9 @@ or removes a delivery scope such as an adapter, such as `sync`, `source add`, `a
 its plan and writes nothing; with `--apply` it applies the plan it made. A command that only records
 intent, such as `pick include`, is `immediate` instead. `--help` names each command's
 mutation mode: `read-only`, `immediate` (persists at once, such as `pick include`), `preview-apply`,
-`execute` (runs a script) or `conditional`; the text help map shortens them to `read`, `now`,
-`plan`, `run` and `conditional`.
+`execute` (runs a script) or `conditional`. The text help marks each one with a short word in
+parentheses, `(read)`, `(now)`, `(plan)`, `(run)` or `(conditional)`, in the legend, the operation
+map, the `Mode` line with its meaning, and beside each subcommand of a group.
 _Avoid_: dry run, confirmation, force
 
 **Diagnostic**:

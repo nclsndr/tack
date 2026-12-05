@@ -3,7 +3,7 @@ import type { HelpPayloadSchema } from "../commands/index.ts";
 import { argvLine } from "../../domain/hints/next-commands.ts";
 import type { HumanView } from "./human-view.ts";
 import type { Style } from "./style.ts";
-import { mapModesOf, mapModeWords, operationMapFor } from "./help-map.ts";
+import { mapModesOf, mapModeWords, modeAtPath, modeMarker, operationMapFor } from "./help-map.ts";
 import { cell, flow, paragraph, table, type Cell } from "./text.ts";
 import {
   diagnosticLines,
@@ -64,7 +64,10 @@ const mapLines = (style: Style, available: ReadonlySet<string>): ReadonlyArray<s
   "",
   style.bold("Modes"),
   ...table(
-    mapModesOf(operationMapFor(available)).map(({ word, meaning }) => [cell(word), cell(meaning)]),
+    mapModesOf(operationMapFor(available)).map(({ mode, meaning }) => [
+      cell(modeMarker(mode)),
+      cell(meaning),
+    ]),
     { width: style.width },
   ),
   ...operationMapFor(available).flatMap(({ title, rows }) => [
@@ -73,7 +76,7 @@ const mapLines = (style: Style, available: ReadonlySet<string>): ReadonlyArray<s
     ...table(
       rows.map(({ usage, mode, summary }) => [
         cell(usage),
-        cell(mapModeWords[mode].word, style.dim),
+        cell(modeMarker(mode), style.dim),
         cell(summary),
       ]),
       { width: style.width },
@@ -111,6 +114,12 @@ const mapLines = (style: Style, available: ReadonlySet<string>): ReadonlyArray<s
   ),
 ];
 
+/** The marked mode of a group's subcommand, dimmed like the map's; blank for a pure group. */
+const subcommandModeCell = (path: ReadonlyArray<string>, style: Style): Cell => {
+  const mode = modeAtPath(path);
+  return mode === undefined ? cell("") : cell(modeMarker(mode), style.dim);
+};
+
 /** The titled `term  meaning` blocks a command declares, such as what each status value means. */
 const noteBlocks = (help: Help, style: Style): ReadonlyArray<ReadonlyArray<string>> =>
   (help.notes ?? []).map(({ title, rows }) => [
@@ -137,7 +146,17 @@ export const renderHelp: HumanView<"help"> = (envelope, { result }, style) =>
           : factRows(
               [
                 ["Usage", [cell(help.usage)]],
-                ...(help.mutation === undefined ? [] : [["Mode", [cell(help.mutation)]] as const]),
+                ...(help.mutation === undefined
+                  ? []
+                  : [
+                      [
+                        "Mode",
+                        [
+                          cell(modeMarker(help.mutation), style.dim),
+                          cell(mapModeWords[help.mutation].meaning),
+                        ],
+                      ] as const,
+                    ]),
               ],
               style,
             ),
@@ -157,6 +176,7 @@ export const renderHelp: HumanView<"help"> = (envelope, { result }, style) =>
               "Commands",
               help.subcommands.map((subcommand) => [
                 cell(subcommand.name),
+                subcommandModeCell([...help.commandPath, subcommand.name], style),
                 cell(subcommand.description),
               ]),
               style,

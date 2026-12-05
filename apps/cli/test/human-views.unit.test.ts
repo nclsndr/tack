@@ -4,7 +4,7 @@ import { Effect, Schema } from "effect";
 import { readFileSync } from "node:fs";
 import { HelpPayloadSchema, parseInvocation } from "../src/cli/commands/index.ts";
 import { rootFlagNames } from "../src/cli/human/help.ts";
-import { mapModeWords } from "../src/cli/human/help-map.ts";
+import { mapModesOf, mapModeWords } from "../src/cli/human/help-map.ts";
 import { operationMap } from "../src/cli/human/help-map.test-support.ts";
 import { renderGeneric, renderHuman as renderWith } from "../src/cli/human/render.ts";
 import type { HumanViewRegistry } from "../src/cli/human/human-view.ts";
@@ -406,9 +406,7 @@ it("marks each applied action and counts the outcomes", () => {
 it("renders help with usage, mode, flags, root flags and examples", () => {
   const text = view("help-status");
   expect(text.split("\n")[0]).toBe("tack help · status · ✓ success");
-  expect(text).toMatch(
-    /Usage {2}tack status \[flags\]\n {2}Mode {3}read-only|Usage {2}tack status/,
-  );
+  expect(text).toMatch(/Usage {2}tack status \[flags\]\n {2}Mode {3}\(read\) changes nothing\n/);
   expect(text).toContain("--project <string>");
   expect(text).toContain("Root flags");
   expect(text.indexOf("--project")).toBeLessThan(text.indexOf("Root flags"));
@@ -468,7 +466,7 @@ it("labels a changed, deselected link as changed and points at the sync that rel
 it("renders group help with its subcommands and a details hint", () => {
   const text = view("help-script");
   expect(text).toContain("Commands");
-  expect(text).toMatch(/run {2}Run one declared script/);
+  expect(text).toMatch(/run {2}\(run\) {2}Run one declared script/);
   expect(text.slice(text.indexOf("Next"))).toBe("Next\n  tack script run --help\n");
   const root = view("help-root");
   expect(root).not.toContain("Root flags");
@@ -484,12 +482,17 @@ it("renders the root help as the operation map, grouped by task, with no schema 
     for (const { usage, mode } of rows)
       expect(
         linesOf(text).some(
-          (line) => line.startsWith(`  ${usage} `) && line.includes(` ${mapModeWords[mode].word} `),
+          (line) =>
+            line.startsWith(`  ${usage} `) && line.includes(`  (${mapModeWords[mode].word})`),
         ),
         usage,
       ).toBe(true);
   }
   expect(linesOf(text)).toEqual(expect.arrayContaining(["Modes", "Flags"]));
+  for (const { word, meaning } of mapModesOf(operationMap))
+    expect(linesOf(text), word).toContainEqual(
+      expect.stringMatching(`^  \\(${word}\\) +${meaning}$`),
+    );
   const flat = text.replaceAll(/\s+/g, " ");
   expect(flat).toContain("--project <name> takes a registered project name, not a path");
   expect(flat).toContain("a source is named by its folder path, its registration ID or its label");

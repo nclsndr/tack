@@ -17,7 +17,7 @@ const renderDedicated = (
 ) => renderWith(envelope, style, registry);
 import { diagnosticLines } from "./view.ts";
 import { period } from "./run-text.ts";
-import { withReferences } from "./style.ts";
+import { makeStyle, withReferences } from "./style.ts";
 import { displayWidth, truncate } from "./text.ts";
 
 const sourceId = "00000000-0000-4000-8000-000000000001";
@@ -241,6 +241,40 @@ describe("help view", () => {
       "  tack adapter enable --help\n  tack adapter disable --help\n",
     );
   });
+  const profileGroupHelp = (style: Style) =>
+    renderDedicated(
+      envelopeOf({
+        command: "help",
+        result: {
+          ...Schema.decodeUnknownSync(HelpPayloadSchema)(humanFixture("help-choice-set").result),
+          commandPath: ["profile"],
+          mutation: "read-only",
+          subcommands: [
+            { name: "check", description: "Check a profile", executable: true },
+            { name: "enable", description: "Turn a profile on", executable: true },
+            { name: "apply", description: "Apply a profile", executable: true },
+            { name: "drafts", description: "A group of its own", executable: false },
+          ],
+        },
+      }),
+      style,
+    ) ?? "";
+
+  it("marks the group's own mode and the mode of each subcommand it lists", () => {
+    const text = profileGroupHelp(plainStyle);
+    expect(text).toMatch(/\n {2}Mode {3}\(read\) changes nothing\n/);
+    expect(text).toContain("  check   (read)  Check a profile\n");
+    expect(text).toContain("  enable  (now)   Turn a profile on\n");
+    expect(text).toContain("  apply   (plan)  Apply a profile\n");
+    expect(text).toContain("  drafts          A group of its own\n");
+  });
+
+  it("dims each mode marker on a color terminal", () => {
+    const text = profileGroupHelp(makeStyle({ color: true, homeDirectory: undefined, width: 80 }));
+    expect(text).toContain("\u001b[2m(read)\u001b[22m changes nothing");
+    expect(text).toContain("\u001b[2m(plan)\u001b[22m");
+  });
+
   it.each(["source", "project", "pick", "import", "docs", "profile", "script", "state"])(
     "points the %s group at the help of every subcommand",
     (group) => {

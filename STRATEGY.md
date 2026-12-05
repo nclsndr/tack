@@ -47,7 +47,7 @@ When Tack skips or ignores something, it says so with a diagnostic, and a silent
 
 ### Every command names its mode
 
-Each command has one mutation mode, and its help names it: read-only, immediate, preview-apply, execute or conditional.
+Each command has one mutation mode, and its help names it: read-only, immediate, preview-apply, execute or conditional, which the text help marks as `(read)`, `(now)`, `(plan)`, `(run)` or `(conditional)`.
 A command that changes links or delivery shows its plan and writes nothing until `--apply`.
 The two halves of an add and remove pair, such as `adapter enable` and `adapter disable`, each do their whole job, so both preview.
 A command that writes at once, such as `init` or `pick include`, reports everything it wrote.
