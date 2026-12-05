@@ -35,7 +35,7 @@ _Avoid_: machine configuration, registration, inherited defaults, area declarati
 **Source folder entry**:
 A resource declaration whose path is `.`: the folder that holds the `tack.yaml` is a folder of
 skills, of commands, or of docs. A `tack.yaml` with one declares that one kind, so content of
-another kind beside it is its own source. Context is never declared this way.
+another kind beside it is its own source.
 _Avoid_: collection, flat source, top entry, kind source
 
 **Resource declaration**:
@@ -49,7 +49,7 @@ it resolves inside the source.
 _Avoid_: root (a project worktree), location (a remote import location), target
 
 **Declared folder**:
-A folder named by a skills, commands or context declaration. Tack finds that kind's resources
+A folder named by a skills or commands declaration. Tack finds that kind's resources
 anywhere inside it, narrowed by the declaration's patterns, except inside a folder of another
 source.
 _Avoid_: kind folder, root, area, scope
@@ -126,7 +126,7 @@ text, and never a global skill, even though `sync --user` links it at user level
 _Avoid_: mandatory skill, always-loaded skill, global skill
 
 **Kind**:
-The category of a resource: skill, command, context, script, or docs. Each kind has its own
+The category of a resource: skill, command, script, or docs. Each kind has its own
 identity, selection, and delivery rules.
 _Avoid_: source
 
@@ -137,7 +137,7 @@ _Avoid_: copied content, installed package
 
 **Resource identity**:
 The source registration, the kind, and the name of one resource. It applies to skills, commands,
-context items, script entrypoints and docs resources alike. The same kind and name in two sources
+script entrypoints and docs resources alike. The same kind and name in two sources
 are two identities. Code and JSON carry it as a resource address.
 _Avoid_: qualified name
 
@@ -278,12 +278,6 @@ _Avoid_: command, plugin, arbitrary Markdown file
 An agent-facing Markdown instruction resource whose identity uses its filename without the
 extension. Its containing folders do not qualify its name.
 _Avoid_: Tack CLI command, shell command, script entrypoint
-
-**Context item**:
-An uninterpreted file found by a context declaration, named by its path relative to the declared
-folder, including extension.
-It is selected only by an explicit positive choice or an enabled profile, and has no agent delivery.
-_Avoid_: docs resource, attachment, automatically loaded context
 
 **Activation**:
 A skill or command's default selection policy for one namespace. Project and user activation are
@@ -551,8 +545,8 @@ _Avoid_: dev mode, local binary
 
 **Docs resource**:
 An explicitly declared, named document directory inside a source. It is attached to projects as a
-whole directory and remains distinct from individual context items.
-_Avoid_: context item, implicit project docs folder, merged corpus
+whole directory.
+_Avoid_: implicit project docs folder, merged corpus
 
 **Attachment**:
 A project's persisted association with one exact docs resource. It applies to the project's roots

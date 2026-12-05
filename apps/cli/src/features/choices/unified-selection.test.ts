@@ -10,7 +10,6 @@ import {
 } from "../../domain/choices/dependency-resolution.ts";
 import {
   SelectableAddressSchema,
-  type SelectableCatalogEntry,
   type LinkableCatalogEntry,
 } from "../../domain/sources/catalog-schema.ts";
 
@@ -41,48 +40,14 @@ const resource = (kind: "skill" | "command", name: string): LinkableCatalogEntry
       };
 };
 
-it.each(["project", "user"] as const)(
-  "selects context only through a positive choice in %s",
-  (scope) => {
-    const context: SelectableCatalogEntry = {
-      address: {
-        kind: "context",
-        name: "notes/design.md",
-        sourceRegistrationId: "00000000-0000-4000-8000-000000000001",
-      },
-      directoryPath: "/source/context/notes",
-      filePath: "/source/context/notes/design.md",
-      sourcePath: "/source",
-      sourceRegistrationId: "00000000-0000-4000-8000-000000000001",
-    };
-    const selectedNamespace = scope === "project" ? namespace : { _tag: "user" as const };
-    for (const decision of [undefined, "exclude", "include"] as const) {
-      const selected = resolveInitialSelection({
-        entries: [context],
-        namespace: selectedNamespace,
-        choices:
-          decision === undefined
-            ? []
-            : [{ namespace: selectedNamespace, address: context.address, decision }],
-      });
-      const closure = resolveDependencyClosure({
-        entries: [context],
-        includeOptional: true,
-        initialSelection: selected,
-        quarantined: [],
-      });
-      expect(selectedDependencyAddresses(closure)).toEqual(
-        decision === "include" ? [context.address] : [],
-      );
-    }
-    expect(() =>
-      Schema.decodeUnknownSync(SelectableAddressSchema)({
-        kind: "script",
-        name: "run",
-      }),
-    ).toThrow();
-  },
-);
+it("refuses a script as a selectable address", () => {
+  expect(() =>
+    Schema.decodeUnknownSync(SelectableAddressSchema)({
+      kind: "script",
+      name: "run",
+    }),
+  ).toThrow();
+});
 
 it("applies independent command activation, compatibility, and choice precedence", () => {
   const command = { ...resource("command", "review"), projects: ["other"] };

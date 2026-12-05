@@ -50,7 +50,6 @@ it.layer(LiveTestLayer)("source declaration creation", (test) => {
         const declaration = {
           docs: [{ path: "alpha/documents", name: "alpha" }],
           scripts: [{ name: "report", path: "tools/report.ts", description: "Weekly report" }],
-          context: [{ path: "notes" }],
           commands: [{ path: "prompts" }],
           skills: [{ path: "personal/skills", exclude: ["**/_*/**"] }],
           name: "brain",
@@ -69,8 +68,6 @@ it.layer(LiveTestLayer)("source declaration creation", (test) => {
             '      - "**/_*/**"',
             "commands:",
             "  - path: prompts",
-            "context:",
-            "  - path: notes",
             "scripts:",
             "  - name: report",
             "    path: tools/report.ts",
@@ -87,7 +84,6 @@ it.layer(LiveTestLayer)("source declaration creation", (test) => {
         ).toEqual([
           { kind: "skill", at: "personal/skills", resources: ["commit", "review"] },
           { kind: "command", at: "prompts", resources: ["ship"] },
-          { kind: "context", at: "notes", resources: ["guide.md"] },
           { kind: "script", at: "tools/report.ts", resources: ["report"] },
           { kind: "docs", at: "alpha/documents", resources: ["alpha"] },
         ]);
@@ -95,7 +91,7 @@ it.layer(LiveTestLayer)("source declaration creation", (test) => {
         yield* fs.writeFileString(path.join(root, "tack.yaml"), plan?.content ?? "");
         const report = yield* checkSource(root);
         expect(report.findings).toEqual([]);
-        expect(report.counts).toEqual({ skill: 2, command: 1, context: 1, script: 1, docs: 1 });
+        expect(report.counts).toEqual({ skill: 2, command: 1, script: 1, docs: 1 });
       }),
   );
   test.effect.each([
@@ -365,16 +361,14 @@ it.layer(LiveTestLayer)("source declaration creation", (test) => {
       suggests: '{"version":1,"name":"source","skills":[{"path":"."}]}.',
     },
     {
-      layout: "skill folders at its top beside skills, commands, docs and context folders",
+      layout: "skill folders at its top beside skills, commands and docs folders",
       files: {
         "review/SKILL.md": skillText("review"),
         "commands/ship.md": "Ship it",
         "skills/lint/SKILL.md": skillText("lint"),
         "docs/index.md": "# Docs",
-        "context/rules.md": "Rules",
       },
-      // The skills entry "." holds skills/; context needs a folder of a source, so it is no source
-      // of its own.
+      // The skills entry "." holds skills/.
       suggests:
         '{"version":1,"name":"source","skills":[{"path":"."}]}, {"version":1,"name":"commands","commands":[{"path":"."}]} for ROOT/commands as a source of its own, and {"version":1,"name":"docs","docs":[{"name":"docs","path":"."}]} for ROOT/docs as a source of its own.',
     },
@@ -389,7 +383,7 @@ it.layer(LiveTestLayer)("source declaration creation", (test) => {
         "notes/todo.md": "Todo",
       },
       suggests:
-        '{"version":1,"name":"source","skills":[{"path":"skills"}],"commands":[{"path":"command"}],"context":[{"path":"context"}]}.',
+        '{"version":1,"name":"source","skills":[{"path":"skills"}],"commands":[{"path":"command"}]}.',
     },
     {
       layout: "folders that name no kind",

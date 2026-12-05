@@ -39,12 +39,6 @@ export const CommandAddressSchema = Schema.Struct({
   name: SkillNameSchema,
   sourceRegistrationId: SourceRegistrationIdSchema,
 });
-/** The folder-relative identity of one context file. */
-export const ContextAddressSchema = Schema.Struct({
-  kind: Schema.Literal("context"),
-  name: Schema.String,
-  sourceRegistrationId: SourceRegistrationIdSchema,
-});
 /** The source-local identity of a declared document directory. */
 export const DocsAddressSchema = Schema.Struct({
   kind: Schema.Literal("docs"),
@@ -53,11 +47,7 @@ export const DocsAddressSchema = Schema.Struct({
 });
 
 /** Resources that may participate in namespace selection. */
-export const SelectableAddressSchema = Schema.Union([
-  SkillAddressSchema,
-  CommandAddressSchema,
-  ContextAddressSchema,
-]);
+export const SelectableAddressSchema = Schema.Union([SkillAddressSchema, CommandAddressSchema]);
 export type SelectableAddress = typeof SelectableAddressSchema.Type;
 
 /** Resources that adapters can deliver as managed symbolic links. */
@@ -78,7 +68,6 @@ export const isLinkableAddress = <Address extends { readonly kind: ResourceKind 
 export const ResourceAddressSchema = Schema.Union([
   SkillAddressSchema,
   CommandAddressSchema,
-  ContextAddressSchema,
   ScriptAddressSchema,
   DocsAddressSchema,
 ]);
@@ -248,17 +237,6 @@ const CommandCatalogEntrySchema = Schema.Struct({
   sourceRegistrationId: SourceRegistrationIdSchema,
 }).check(Schema.makeFilter(entrySourceAgreement));
 
-/** An uninterpreted context file. */
-const ContextCatalogEntrySchema = Schema.Struct({
-  ...builtinOrigin,
-  ...declaredByField,
-  address: ContextAddressSchema,
-  directoryPath: CanonicalPathSchema,
-  filePath: CanonicalPathSchema,
-  sourcePath: CanonicalPathSchema,
-  sourceRegistrationId: SourceRegistrationIdSchema,
-}).check(Schema.makeFilter(entrySourceAgreement));
-
 /** A declared TypeScript entrypoint, without executable-contract validation. */
 const ScriptCatalogEntrySchema = Schema.Struct({
   ...builtinOrigin,
@@ -283,11 +261,10 @@ const DocsCatalogEntrySchema = Schema.Struct({
 }).check(Schema.makeFilter(entrySourceAgreement));
 export type DocsCatalogEntry = typeof DocsCatalogEntrySchema.Type;
 
-/** Catalog resources eligible for selection, including undelivered context. */
+/** Catalog resources eligible for selection. */
 const SelectableCatalogEntrySchema = Schema.Union([
   SkillCatalogEntrySchema,
   CommandCatalogEntrySchema,
-  ContextCatalogEntrySchema,
 ]);
 export type SelectableCatalogEntry = typeof SelectableCatalogEntrySchema.Type;
 
@@ -302,7 +279,6 @@ export type LinkableCatalogEntry = typeof LinkableCatalogEntrySchema.Type;
 const CatalogEntrySchema = Schema.Union([
   SkillCatalogEntrySchema,
   CommandCatalogEntrySchema,
-  ContextCatalogEntrySchema,
   ScriptCatalogEntrySchema,
   DocsCatalogEntrySchema,
 ]);
@@ -382,7 +358,6 @@ export const catalogLinkableEntries = (catalog: {
 export const entryRootPath = byEntryKind<[], string>({
   skill: (entry) => entry.directoryPath,
   command: (entry) => entry.filePath,
-  context: (entry) => entry.filePath,
   script: (entry) => entry.filePath,
   docs: (entry) => entry.directoryPath,
 });

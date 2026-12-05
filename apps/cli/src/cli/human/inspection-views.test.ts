@@ -444,7 +444,7 @@ describe("pick", () => {
         choices: [
           {
             address: {
-              kind: "context",
+              kind: "command",
               name: "style",
               sourceRegistrationId: "00000000-0000-4000-8000-000000000001",
             },
@@ -455,7 +455,7 @@ describe("pick", () => {
       }),
     );
     const output = render(envelope);
-    expect(output).toContain("context 00000000-0000-4000-8000-000000000001:style");
+    expect(output).toContain("command 00000000-0000-4000-8000-000000000001:style");
     expect(hintsIn(output)).toEqual(["tack sync --user"]);
   });
 

@@ -155,7 +155,6 @@ describe("the onboarding-world script", () => {
         "agent-kit/skills/review-changes/SKILL.md",
         "code/api/README.md",
         "code/app/README.md",
-        "code/team-skills/context/conventions.md",
         "code/team-skills/skills/api-style/SKILL.md",
         "code/team-skills/skills/release-checklist/SKILL.md",
       ],

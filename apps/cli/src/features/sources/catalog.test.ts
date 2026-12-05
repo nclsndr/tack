@@ -230,7 +230,7 @@ it.layer(LiveTestLayer)("skill catalog", (sourceIt) => {
           "bad-kind",
           frontmatter(
             "bad-kind",
-            "metadata:\n  tack: |\n    version: 1\n    dependencies:\n      - kind: context\n        name: thing",
+            "metadata:\n  tack: |\n    version: 1\n    dependencies:\n      - kind: docs\n        name: thing",
           ),
         );
         yield* createSkill(

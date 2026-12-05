@@ -232,9 +232,8 @@ export const prepareReconciliation = Effect.fnUntraced(function* (
     namespaceResolutions.some(({ resolution }) =>
       selectedDependencyAddresses(resolution).some(
         (address) =>
-          address.kind !== "context" &&
-          (sourceRegistrationId === undefined ||
-            address.sourceRegistrationId === sourceRegistrationId),
+          sourceRegistrationId === undefined ||
+          address.sourceRegistrationId === sourceRegistrationId,
       ),
     );
 

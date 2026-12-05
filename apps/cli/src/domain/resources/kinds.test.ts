@@ -12,7 +12,7 @@ import {
 
 describe("resource kind table", () => {
   it("derives each set of kinds in catalog order", () => {
-    expect(selectableKinds).toEqual(["skill", "command", "context"]);
+    expect(selectableKinds).toEqual(["skill", "command"]);
     expect(linkableKinds).toEqual(["skill", "command"]);
     expect(dependencyTargetKinds).toEqual(["skill", "command"]);
   });
@@ -41,7 +41,6 @@ describe("resource kind table", () => {
     ).toEqual({
       skill: "directory",
       command: "file",
-      context: "file",
       script: "file",
       docs: "directory",
     });

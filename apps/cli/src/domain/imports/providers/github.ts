@@ -126,7 +126,7 @@ const parseHttpsPath = (
       if (mode === "blob" && (decoded.length < 2 || decoded.at(-1) !== "SKILL.md"))
         return refuse(
           "location-file-unsupported",
-          "A file location must end in SKILL.md. Other files are not supported yet; commands, context and docs locations arrive in a later release.",
+          "A file location must end in SKILL.md. Other files are not supported yet; commands and docs locations arrive in a later release.",
         );
       return Result.succeed(
         located(owner, repo, "https", { browse: { kind: mode, segments: decoded } }),

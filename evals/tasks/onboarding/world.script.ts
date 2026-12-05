@@ -84,7 +84,6 @@ const layouts = {
         "api-style",
         "Follow the team's API style.",
       ),
-      "code/team-skills/context/conventions.md": "# Conventions\n\nThe team's conventions.\n",
     },
   },
 } satisfies Record<string, { skills: string; files: Readonly<Record<string, string>> }>;

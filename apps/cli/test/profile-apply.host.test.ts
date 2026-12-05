@@ -379,21 +379,19 @@ it.layer(LiveTestLayer)("exact profile application", (test) => {
         const { fs, path, project, options, request, run, write } = yield* fixture;
         yield* write(
           "source/tack.yaml",
-          "version: 1\nname: tools\nskills: [{path: skills}]\ncommands: [{path: audit.md}]\ncontext: [{path: guide.md}]\nscripts: [{name: danger, path: danger.ts, description: Never execute}]\ndocs: [{name: handbook, path: docs}]\nprofiles: [{name: ci, path: ci.yaml}]\n",
+          "version: 1\nname: tools\nskills: [{path: skills}]\ncommands: [{path: audit.md}]\nscripts: [{name: danger, path: danger.ts, description: Never execute}]\ndocs: [{name: handbook, path: docs}]\nprofiles: [{name: ci, path: ci.yaml}]\n",
         );
         yield* write("source/audit.md", "Audit");
-        yield* write("source/guide.md", "Guide");
         yield* write("source/danger.ts", "throw new Error('must not execute');");
         yield* write("source/docs/index.md", "# Guide");
         yield* write(
           "source/ci.yaml",
-          "version: 1\nname: ci\nmembers: [review, audit, guide.md, danger, handbook]\n",
+          "version: 1\nname: ci\nmembers: [review, audit, danger, handbook]\n",
         );
         const result = yield* run(runProfileApply(options, request));
         expect(result.plan.refused).toBe(false);
         const notes = result.plan.delivery.notes.join("\n");
         expect(notes).toContain("Tack does not link commands for codex");
-        expect(notes).toContain("inspectable, no adapter link");
         expect(notes).toContain("explicit script run");
         expect(
           result.plan.sync?.mounts

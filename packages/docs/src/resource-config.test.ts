@@ -53,7 +53,6 @@ describe("source-owned YAML reader configuration", () => {
         name: "mixed",
         skills: [{ path: "skills", exclude: ["**/_*/**"] }],
         commands: [{ path: "commands" }],
-        context: [{ path: "context", include: ["**/*.md"] }],
         scripts: [{ name: "report", path: "tools/report.ts", description: "Report" }],
         docs: [{ name: "handbook", path: "docs", reader: selection }],
       }),

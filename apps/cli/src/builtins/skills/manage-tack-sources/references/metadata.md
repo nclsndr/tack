@@ -20,7 +20,7 @@ metadata:
         optional: true
 ```
 
-`activation` sets default selection for projects and `user-activation` for the user. Both accept `default` or `opt-in`; omitted, projects get `default` and the user gets `opt-in`. `projects` limits default selection to the named projects and does not restrict the user. An explicit pick wins in its own namespace, then an enabled profile that names the resource. Context items carry no metadata: they are always opt-in, selected only by `pick include` or an enabled profile, and have no delivery adapter yet.
+`activation` sets default selection for projects and `user-activation` for the user. Both accept `default` or `opt-in`; omitted, projects get `default` and the user gets `opt-in`. `projects` limits default selection to the named projects and does not restrict the user. An explicit pick wins in its own namespace, then an enabled profile that names the resource.
 
 Dependencies are declared per resource, in `metadata.tack.dependencies`. `depends-on` in the source's `tack.yaml` is the source-level allow list: a resource may always depend on its own source, and on another source only when its source lists that source's label in `depends-on`. Declare the source relationship explicitly before adding a cross-source edge. See [the worked source](worked-source.md) for matching declarations and skill frontmatter.
 

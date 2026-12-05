@@ -60,22 +60,23 @@ export const profileDelivery = (
 ) => {
   const results = application.inventory.flatMap((address): ReadonlyArray<DeliveryResult> => {
     const name = deliveryMemberName(address);
-    const { owner } = resourceKinds[address.kind];
-    const part = owner === "core" ? undefined : profileParts[owner];
-    if (part?.projectOnly !== undefined && application.namespace._tag === "user")
-      return [{ _tag: "issue", text: `${name}: ${part.projectOnly.delivery}` }];
-    if (kindIsOn(address.kind, enabledExtensions) === false)
-      return [
-        {
-          _tag: "note",
-          text: `${name}: kept in the profile, unused while the ${owner} extension is off`,
-        },
-      ];
-    if (part !== undefined) return [{ _tag: "note", text: `${name}: ${part.delivery}` }];
-    if (isLinkableKind(address.kind) === false)
-      return [{ _tag: "note", text: `${name}: inspectable, no adapter link` }];
-    if (adapters.length === 0) return [{ _tag: "issue", text: `${name}: no enabled adapter` }];
     const kind = address.kind;
+    // Every kind an adapter does not link belongs to an extension, whose part says how it arrives.
+    if (isLinkableKind(kind) === false) {
+      const { owner } = resourceKinds[kind];
+      const part = profileParts[owner];
+      if (part.projectOnly !== undefined && application.namespace._tag === "user")
+        return [{ _tag: "issue", text: `${name}: ${part.projectOnly.delivery}` }];
+      if (kindIsOn(kind, enabledExtensions) === false)
+        return [
+          {
+            _tag: "note",
+            text: `${name}: kept in the profile, unused while the ${owner} extension is off`,
+          },
+        ];
+      return [{ _tag: "note", text: `${name}: ${part.delivery}` }];
+    }
+    if (adapters.length === 0) return [{ _tag: "issue", text: `${name}: no enabled adapter` }];
     return adapters.flatMap((adapter) =>
       application.targets.map((canonicalPath): DeliveryResult => {
         const target = {

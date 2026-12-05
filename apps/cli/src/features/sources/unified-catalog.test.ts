@@ -36,7 +36,6 @@ const identities = (catalog: {
 const all = [
   "skills:\n  - path: skills",
   "commands:\n  - path: commands",
-  "context:\n  - path: context",
   "scripts:\n  - { name: run, path: scripts/run.ts, description: Run }",
 ];
 
@@ -70,14 +69,12 @@ it.layer(LiveTestLayer)("unified source catalog", (test) => {
           yield* write(root, "notes/guide.md");
           yield* write(root, "skills/valid/SKILL.md", bareSkillText("valid"));
           yield* write(root, "commands/review.md", "review");
-          yield* write(root, "context/note.md");
           yield* write(root, "scripts/run.ts");
           yield* write(root, "private/skills/personal/SKILL.md", bareSkillText("personal"));
           yield* registerSource(options, { sourcePath: root });
           const catalog = yield* resolveCatalogAt(options);
           expect(identities(catalog)).toEqual([
             "shared/command/review",
-            "shared/context/note.md",
             "shared/docs/handbook",
             "shared/script/run",
             "shared/skill/valid",
@@ -89,19 +86,23 @@ it.layer(LiveTestLayer)("unified source catalog", (test) => {
   test.effect("catalogs declared resources without importing scripts or another source", () =>
     withSource(({ root, options }) =>
       Effect.gen(function* () {
-        yield* write(root, "tack.yaml", declare("shared", ...all));
+        yield* write(
+          root,
+          "tack.yaml",
+          declare("shared", ...all.slice(0, 2), "  - path: team", ...all.slice(2)),
+        );
         yield* write(root, "skills/parent/SKILL.md", bareSkillText("parent"));
         yield* write(root, "skills/parent/child/SKILL.md", bareSkillText("child"));
         yield* write(root, "commands/nested/review.md", "# Plain command");
         yield* write(root, "commands/ignored.MD", "ignored");
-        yield* write(root, "context/tack.yaml", "version: 1\nname: context\n");
+        yield* write(root, "team/tack.yaml", "version: 1\nname: team\n");
         yield* write(root, "scripts/run.ts", 'throw new Error("must never import");');
         yield* write(root, "scripts/unlisted.ts", "invalid syntax");
         yield* write(root, "private/skills/parent/SKILL.md", bareSkillText("parent"));
         yield* write(root, "unknown/ignored/SKILL.md", bareSkillText("ignored"));
         yield* registerSource(options, { sourcePath: root });
         const catalog = yield* resolveCatalogAt(options);
-        // context/tack.yaml makes the declared context folder another source, so it is refused.
+        // team/tack.yaml makes the declared commands folder team another source, so it is refused.
         expect(identities(catalog)).toEqual([
           "shared/command/review",
           "shared/script/run",
@@ -145,28 +146,6 @@ it.layer(LiveTestLayer)("unified source catalog", (test) => {
         const catalog = yield* resolveCatalogAt(options);
         expect(identities(catalog)).toEqual([]);
         expect(catalog.quarantined).toEqual([]);
-      }),
-    ),
-  );
-  test.effect("quarantines an unreadable context file while preserving independent context", () =>
-    withSource(({ root, options }) =>
-      Effect.gen(function* () {
-        const fs = yield* FileSystem.FileSystem;
-        yield* write(root, "tack.yaml", declare("shared", "context:", "  - path: context"));
-        const blocked = yield* write(root, "context/blocked.md");
-        yield* write(root, "context/healthy.md");
-        yield* registerSource(options, { sourcePath: root });
-        const catalog = yield* provideTestFileSystem(resolveCatalogAt(options), {
-          ...fs,
-          access: (target, accessOptions) =>
-            target === blocked
-              ? Effect.fail(
-                  PlatformError.badArgument({ module: "unified-catalog-test", method: "access" }),
-                )
-              : fs.access(target, accessOptions),
-        });
-        expect(identities(catalog)).toEqual(["shared/context/healthy.md"]);
-        expect(catalog.quarantined).toMatchObject([{ code: "resource-unreadable" }]);
       }),
     ),
   );
@@ -265,8 +244,7 @@ it.layer(LiveTestLayer)("unified source catalog", (test) => {
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
-        yield* write(root, "tack.yaml", declare("shared", ...all.slice(0, 3)));
-        yield* write(root, "context/healthy.md");
+        yield* write(root, "tack.yaml", declare("shared", ...all.slice(0, 2)));
         yield* write(root, "commands/review.md", "review");
         yield* write(root, "skills/valid/SKILL.md", bareSkillText("valid"));
         yield* registerSource(options, { sourcePath: root });
@@ -282,7 +260,7 @@ it.layer(LiveTestLayer)("unified source catalog", (test) => {
                 )
               : fs.readDirectory(target),
         });
-        expect(identities(catalog)).toEqual(["shared/command/review", "shared/context/healthy.md"]);
+        expect(identities(catalog)).toEqual(["shared/command/review"]);
         expect(catalog.quarantined.map((entry) => entry.code)).toEqual([
           "skill-directory-unreadable",
         ]);

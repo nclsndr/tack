@@ -28,7 +28,6 @@ const declarationKeys = {
     "A list of guidance entries for agents, each a `when` and a `body`: how to read, use or edit the source. The `tack-sources` skill inlines them.",
   skills: "A list of folder entries, each a folder of skills or one skill folder.",
   commands: "A list of folder entries, each a folder of `.md` commands or one `.md` file.",
-  context: "A list of folder entries, each a folder or one file of context.",
   scripts: "A list of script entries, each one `.ts` module.",
   docs: "A list of docs entries, each a folder of Markdown.",
   profiles: "A list of profile declarations.",
@@ -67,8 +66,8 @@ const entryShapesFor = (enabled: ReadonlyArray<ExtensionId>) =>
     },
     {
       title: "Folder entries",
-      declares: ["skills", "commands", "context"],
-      keys: "`skills`, `commands` and `context`",
+      declares: ["skills", "commands"],
+      keys: "`skills` and `commands`",
       fields: folderEntrySchema.fields,
       described: {
         path: "The folder or file, relative to the source, written with `/` and without `.` or `..` segments; `.` alone for the source folder itself.",
@@ -180,7 +179,6 @@ export const tackYamlExample = {
   "depends-on": ["base-skills"],
   skills: [{ path: "personal/skills", exclude: ["**/_*/**"] }],
   commands: [{ path: "prompts" }],
-  context: [{ path: "notes/rules.md" }],
   scripts: [{ name: "report", path: "tools/report.ts", description: "Write the weekly report" }],
   docs: [{ name: "handbook", path: "team/handbook" }],
 };

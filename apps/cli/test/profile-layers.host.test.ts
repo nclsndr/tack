@@ -768,7 +768,7 @@ it.layer(LiveTestLayer)("profile layers", (test) => {
           f.write("source/guide/ci.yaml", "version: 1\nname: ci\nmembers: []\n"),
           f.write(
             "source/tack.yaml",
-            "version: 1\nname: tools\ncontext: [{path: guide}]\nprofiles: [{name: ci, path: guide/ci.yaml}]\n",
+            "version: 1\nname: tools\ncommands: [{path: guide}]\nprofiles: [{name: ci, path: guide/ci.yaml}]\n",
           ),
         ),
       (source: string) =>

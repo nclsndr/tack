@@ -102,7 +102,7 @@ export const sourcesCheck = (
     return {
       id: "sources",
       outcome: "warning",
-      message: `${plural(declaringNothing.length, "registered source")} declare${declaringNothing.length === 1 ? "s" : ""} no resources, so nothing from ${declaringNothing.length === 1 ? "it" : "them"} is cataloged. Use the manage-tack-sources skill, or add skills, commands, context, scripts or docs entries to the tack.yaml.`,
+      message: `${plural(declaringNothing.length, "registered source")} declare${declaringNothing.length === 1 ? "s" : ""} no resources, so nothing from ${declaringNothing.length === 1 ? "it" : "them"} is cataloged. Use the manage-tack-sources skill, or add skills, commands, scripts or docs entries to the tack.yaml.`,
       subjects: sorted(declaringNothing.map(({ registration }) => registration.canonicalPath)),
     };
   return sources.length === 0

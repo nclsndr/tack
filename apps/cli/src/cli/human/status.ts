@@ -234,7 +234,6 @@ const undeliveredReasons: {
   readonly [K in StatusNamespace["undelivered"][number]["reason"]]: string;
 } = {
   "capability-unsupported": "adapter cannot deliver this kind",
-  "context-not-delivered": "context is not delivered",
   "linked-for-user": "linked for the user instead",
   "no-enabled-adapter": "no adapter enabled",
 };

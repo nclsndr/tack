@@ -2,13 +2,7 @@ import type { ExtensionId } from "@tackup/definitions";
 import { Schema } from "effect";
 
 /** The resource kinds observable in the unified catalog. */
-export const ResourceKindSchema = Schema.Literals([
-  "skill",
-  "command",
-  "context",
-  "script",
-  "docs",
-]);
+export const ResourceKindSchema = Schema.Literals(["skill", "command", "script", "docs"]);
 /** A resource kind observable in the unified catalog. */
 export type ResourceKind = typeof ResourceKindSchema.Type;
 
@@ -61,17 +55,6 @@ export const resourceKinds = {
     owner: "core",
     mounts: false,
   },
-  context: {
-    selectable: true,
-    linkable: false,
-    dependencyTarget: false,
-    importable: false,
-    activation: false,
-    declarationKey: "context",
-    entryType: "file",
-    owner: "core",
-    mounts: false,
-  },
   script: {
     selectable: false,
     linkable: false,
@@ -109,7 +92,7 @@ type KindsWhere<Flag extends ResourceKindFlag> = {
   [Kind in ResourceKind]: (typeof resourceKinds)[Kind][Flag] extends true ? Kind : never;
 }[ResourceKind];
 
-/** A kind that takes part in namespace selection: skill, command or context. */
+/** A kind that takes part in namespace selection: skill or command. */
 export type SelectableKind = KindsWhere<"selectable">;
 /** A kind that adapters deliver as a managed link: skill or command. */
 export type LinkableKind = KindsWhere<"linkable">;

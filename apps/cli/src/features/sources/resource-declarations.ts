@@ -19,7 +19,6 @@ import {
   type SourceRegistration,
 } from "../../domain/sources/source-schema.ts";
 import { compareCodeUnits } from "../../domain/identity/ordering.ts";
-import { declarationFileName } from "./declaration-file.ts";
 import { docsWalkSkips, marksSourceEdge } from "@tackup/definitions/source-edges";
 import { checkDocs, discoverDocs, docsFolders, type DocsFolder } from "./docs-discovery.ts";
 import { profileDeclarations } from "./profile-declarations.ts";
@@ -219,8 +218,6 @@ type FoundBy = {
 /** A file found under a folder declaration, before its kind decides whether it is a resource. */
 type FoundFile = {
   readonly declared: FoundBy;
-  /** The folder the resource's name is relative to. */
-  readonly boundary: string;
   readonly filePath: string;
 };
 
@@ -263,15 +260,9 @@ const addFile = (discovery: Discovery, kind: FolderKind, found: FoundFile) => {
   if (candidate !== undefined) discovery.candidates.push(candidate);
 };
 
-/** Adds the one file a command or context declaration names, named as if found in its folder. */
+/** Adds the one file a command declaration names, named as if found in its folder. */
 const addDeclaredFile = (declared: FolderDeclared, discovery: Discovery) =>
-  Effect.sync(() =>
-    addFile(discovery, declared.kind, {
-      declared,
-      boundary: discovery.path.dirname(declared.resolved),
-      filePath: declared.resolved,
-    }),
-  );
+  Effect.sync(() => addFile(discovery, declared.kind, { declared, filePath: declared.resolved }));
 
 /** What a folder kind accepts as its declared path and how it reads what the path holds. */
 type FolderKindRules = {
@@ -292,7 +283,7 @@ type FolderKindRules = {
   readonly discoverOne: (declared: FolderDeclared, discovery: Discovery) => Effect.Effect<void>;
 };
 
-/** One row per folder kind: every rule that differs between skills, commands and context. */
+/** One row per folder kind: every rule that differs between skills and commands. */
 const folderKinds: { readonly [K in FolderKind]: FolderKindRules } = {
   skill: {
     misnamed: (type) => (type === "Directory" ? undefined : "a folder"),
@@ -340,30 +331,11 @@ const folderKinds: { readonly [K in FolderKind]: FolderKindRules } = {
     },
     discoverOne: addDeclaredFile,
   },
-  context: {
-    misnamed: (type) =>
-      type === "Directory" || type === "File" ? undefined : "a folder or one file",
-    one: "file",
-    skillFolders: false,
-    unreadableFolder: "resource-unreadable",
-    fileCandidate: ({ source, path }, { declared, boundary, filePath }) => ({
-      source,
-      kind: "context",
-      ...foundBy(declared),
-      address: {
-        kind: "context",
-        sourceRegistrationId: source.id,
-        name: path.relative(boundary, filePath).split(path.sep).join("/"),
-      },
-      filePath,
-    }),
-    discoverOne: addDeclaredFile,
-  },
 };
 
 /**
- * A path one entry owns, as the overlap rule compares it: a skills, commands, context, scripts or
- * docs entry, or a profile declaration.
+ * A path one entry owns, as the overlap rule compares it: a skills, commands, scripts or docs
+ * entry, or a profile declaration.
  */
 type Owner = {
   readonly kind: ResourceKind | "profile";
@@ -488,16 +460,6 @@ const declaredOwners = Effect.fnUntraced(function* (
         report(record, target, "declaration-path-invalid", `The ${label}: ${syntax}`, kind);
         continue;
       }
-      if (decoded.kind === "context" && entry.path === sourceFolderPath) {
-        report(
-          record,
-          target,
-          "declaration-path-invalid",
-          `The ${label} names the source folder itself, where context would take every file, the tack.yaml too. Name the folder or file that holds the context.`,
-          kind,
-        );
-        continue;
-      }
       if (entry.path.split("/")[0] === importStagingFolderName) {
         report(
           record,
@@ -549,16 +511,6 @@ const declaredOwners = Effect.fnUntraced(function* (
       const misnamed = rules.misnamed(resolved.type, resolved.resolved);
       if (misnamed !== undefined) {
         wrongType(misnamed);
-        continue;
-      }
-      if (resolved.resolved === path.join(root, declarationFileName)) {
-        report(
-          record,
-          target,
-          "declaration-path-invalid",
-          `The ${label} names the source declaration, which is not a resource.`,
-          kind,
-        );
         continue;
       }
       const single =
@@ -697,8 +649,8 @@ const acceptDeclarations = Effect.fnUntraced(function* (
 });
 
 /**
- * Why the profile declared at `profilePath` is refused because a skills, commands, context,
- * scripts or docs entry also owns its file, or undefined when none does.
+ * Why the profile declared at `profilePath` is refused because a skills, commands, scripts or docs
+ * entry also owns its file, or undefined when none does.
  */
 export const profileOverlap = Effect.fnUntraced(function* (
   root: string,
@@ -823,7 +775,7 @@ export const discoverDeclaredResources = Effect.fnUntraced(function* (
           return;
         visited.add(observed.canonical);
         if (selected(relative) === false) return;
-        addFile(discovery, kind, { declared, boundary, filePath: observed.canonical });
+        addFile(discovery, kind, { declared, filePath: observed.canonical });
       });
 
     const visitDirectory = (
@@ -947,7 +899,7 @@ export const declaredSkillsFolders = Effect.fnUntraced(function* (
 /**
  * How a validated source's declarations would reach a `tack.yaml` written at `folder`, or
  * undefined when none would. `holds` names an entry whose declared path is or lies inside
- * `folder`; `walks` names a skills, commands or context folder whose walk would enter `folder`,
+ * `folder`; `walks` names a skills or commands folder whose walk would enter `folder`,
  * with the path relative to that folder that an exclude must name. A docs folder and a `.` entry
  * reach nothing: their walks pass over another source without a finding.
  */

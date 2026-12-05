@@ -14,7 +14,7 @@ walk through each task from start to end.
 
 **Write it once, in one place every project draws from.** A source is a folder, usually a Git
 repository, that hosts your resources. A resource is one thing an agent uses: a skill, a command, a
-piece of context, a set of docs or a script. The source's `tack.yaml` declares each one; Tack does
+set of docs or a script. The source's `tack.yaml` declares each one; Tack does
 not guess from folder names.
 
 ```text
@@ -22,7 +22,6 @@ not guess from folder names.
 ├── tack.yaml                    declares the resources below
 ├── skills/review/SKILL.md       a skill
 ├── commands/ship.md             a command
-├── context/conventions.md       context, catalogued only
 ├── docs/handbook/               docs
 └── scripts/report.ts            a script
 ```
@@ -48,10 +47,9 @@ arrive with their own `git pull`.
 | The source folder          | A folder of skill folders, of commands or of docs declares itself with the path `.`.                                                                                                     | `tack source add ~/skills --config '{"version":1,"name":"skills","skills":[{"path":"."}]}'`                |
 | Import from GitHub         | Copies the skills you choose into a source you own and records where they came from. The only command that reaches the network.                                                          | `tack import add github:org/repo --skill pdf --into agent-setup`                                           |
 | Dependencies               | A skill can declare the skills and commands it needs, in its own source or in a source its source depends on. Selecting it brings them along.                                            |                                                                                                            |
-| Context, catalogued        | Rules and notes in a source show in `tack catalog` and can be picked, but no agent receives context yet.                                                                                 |                                                                                                            |
 | Check before use           | Reads a source with its profiles and docs, a profile or a bundle, without state, network or running your code, and reports each problem by file and line.                                | `tack source check ~/agent-setup`                                                                          |
 | Move the folder            | Points a registered source at its new folder. Every pick stays, and the next sync points the links at the new folder.                                                                    | `tack source relocate SOURCE PATH`                                                                         |
-| See what the sources offer | Lists every skill, command, context item, script and docs resource, with its source.                                                                                                     | `tack catalog`                                                                                             |
+| See what the sources offer | Lists every skill, command, script and docs resource, with its source.                                                                                                                   | `tack catalog`                                                                                             |
 
 Guides: [Add a source](./guides/add-a-source), [Get a teammate's new skill](./guides/team-source),
 [Write a skill](./guides/write-a-skill), [Import skills from GitHub](./guides/import-skills),
@@ -224,8 +222,6 @@ Guides: [Check health](./guides/check-health), [Remove a source, a project or Ta
 
 ## What Tack does not do yet
 
-- **Deliver context.** Tack catalogues context, and `sync` and `status` say so: no agent receives
-  it yet.
 - **Commands for every agent.** Commands reach Cline, Cursor, OpenCode and Pi. Claude Code, Codex,
   GitHub Copilot CLI and Gemini CLI get skills only.
 - **Write MCP server definitions.** Tack links files. It does not yet write an agent's MCP server

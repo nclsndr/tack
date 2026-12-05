@@ -104,7 +104,7 @@ export const openSelectionCopy = Effect.fnUntraced(function* (
       ),
       ...next.findings.map((finding) => `${finding.code}: ${finding.message}`),
       "",
-      "Docs members need a project; scripts remain explicit-run resources; context keeps its ordinary selection role.",
+      "Docs members need a project; scripts remain explicit-run resources.",
       "Confirm to choose source and name, then review the file/declaration diff. Nothing has been written.",
     ];
   };

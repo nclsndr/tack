@@ -33,9 +33,6 @@ skills:
 commands:
   - path: commands
   - path: prompts/review.md # one command
-context:
-  - path: context
-    include: ["**/*.md"]
 scripts:
   - name: report
     path: tools/report.ts
@@ -54,7 +51,6 @@ docs:
 | `depends-on`     | Labels of the sources whose resources this source's resources may depend on.                                                                                                                                                                                                                                                                     |
 | `skills`         | Entries with a `path` to a folder, or to one skill, and optional `include` and `exclude` patterns. Every folder below a declared folder that holds `SKILL.md` is a skill.                                                                                                                                                                        |
 | `commands`       | Entries with a `path` to a folder or one `.md` file, and optional patterns. Every `.md` file below a declared folder is a command.                                                                                                                                                                                                               |
-| `context`        | Entries with a `path` to a folder or one file, and optional patterns. Every regular file below a declared folder is a context item.                                                                                                                                                                                                              |
 | `scripts`        | Entries with a `name`, a `path` to one `.ts` file and a `description`. See [Scripts](./scripts).                                                                                                                                                                                                                                                 |
 | `profiles`       | `{ name, path }` declarations of profiles. See [Profiles and bundles](./profiles).                                                                                                                                                                                                                                                               |
 | `bundle-support` | Support files and folders, a complete closure and non-secret runtime prerequisites per resource. See [Profiles and bundles](./profiles#bundle-support).                                                                                                                                                                                          |
@@ -139,16 +135,15 @@ walk does. A `tack.yaml` with a `.` entry declares that one kind: another resour
 the same files, so it is refused with `declaration-schema-invalid` at that key. To hold several
 kinds, list each folder under its kind, with a skill folder at the top as an entry of its own:
 `skills: [{ path: deploy-service }, { path: rollback }]` beside
-`docs: [{ name: handbook, path: handbook }]`. A `context` entry is never `.`, since context would
-take every file: it is refused with `declaration-path-invalid`. A source with a skills entry `.`
+`docs: [{ name: handbook, path: handbook }]`. A source with a skills entry `.`
 whose folder holds `SKILL.md` is one skill, and the source is unhealthy with `source-is-one-skill`.
 
 ## Declared paths
 
 Every `path`, docs included, is `.` for the source folder, or non-empty, relative and
 `/`-separated, with no `.`, `..`, empty segment or backslash. It resolves, after symbolic links, to
-a place inside the source and exists with the right type: a folder for `skills`, a folder or file for
-`commands` and `context`, a `.ts` file for `scripts`, a folder for `docs`. A declared path may be a
+a place inside the source and exists with the right type: a folder for `skills`, a folder or `.md` file
+for `commands`, a `.ts` file for `scripts`, a folder for `docs`. A declared path may be a
 symbolic link to a place inside the source. Everything found inside a declared folder must resolve
 inside that folder, or it is refused with `resource-boundary-violation`; to use content elsewhere in
 the source, declare that path.
@@ -178,7 +173,7 @@ A source has one `tack.yaml`, at its top, that declares every folder. A subfolde
 `tack.yaml` marks the edge of a source, as a nested repository does in Git. Below a source's root, a
 folder that holds `tack.yaml` and no `SKILL.md` belongs to another source, registered or not, and the
 parent never reads it; configurations never merge or inherit. A declared path that is or lies inside
-such a folder is refused with `declaration-reaches-source`. A skills, commands or context folder
+such a folder is refused with `declaration-reaches-source`. A skills or commands folder
 whose walk meets one skips that folder and reports it with the same code; `exclude: ["vendor/**"]`
 on the entry says the nesting is intended. A docs folder passes over another source without a
 finding. A `tack.yaml` inside a skill folder is the skill's content.
@@ -188,8 +183,6 @@ finding. A `tack.yaml` inside a skill folder is the skill's content.
 - A skill is named by its own folder, which must match the frontmatter `name`, and has a
   description.
 - A command is named by its file name without `.md`.
-- A context item is named by its path relative to the declared folder, extension included, so
-  `context/notes.md` is `notes.md`; a single declared file is named by its file name.
 - A script is named by its declared `name`.
 
 Group folders never change a name. Two resources of one kind and name in one source are both
@@ -202,18 +195,18 @@ leaves the declared folder.
 ## Patterns
 
 `include` and `exclude` use the glob dialect of the docs reader's `content` setting and match a
-resource's path relative to the declared folder: a skill's folder path, a command's or context
-item's file path. A resource is contributed when it matches an `include` pattern (every path when
+resource's path relative to the declared folder: a skill's folder path or a command's file
+path. A resource is contributed when it matches an `include` pattern (every path when
 `include` is absent) and no `exclude` pattern. A folder whose relative path followed by `/` matches
 an `exclude` pattern is not entered, so nothing inside it is read or reported. Patterns need a
-declared folder: on a single skill, command or file the entry is quarantined. Folders whose name
+declared folder: on a single skill or command the entry is quarantined. Folders whose name
 starts with an underscore mean nothing unless a pattern says so; `exclude: ["**/_*/**"]` skips them
 at any depth.
 
 ## Sources that load nothing
 
-A `tack.yaml` with none of `skills`, `commands`, `context` or `scripts` (`docs` does not count) whose
-root holds a folder named `skills`, `commands`, `context` or `scripts` makes the source unhealthy
+A `tack.yaml` with none of `skills`, `commands` or `scripts` (`docs` does not count) whose root
+holds a folder named `skills`, `commands` or `scripts` makes the source unhealthy
 with `declaration-resources-undeclared`. Its message names each folder and the entry that declares
 it. Tack writes nothing: edit `tack.yaml`, or write `skills: []` when a folder is ordinary content. A
 sync preview shows `source-unhealthy` with that code beside each removal the unhealthy source would

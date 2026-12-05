@@ -323,25 +323,16 @@ it.each([
   },
 );
 
-it("selects a bundle-provided member and a context member of a layer", () => {
+it("selects a bundle-provided member of a layer", () => {
   const bundled = { ...entry("default", true), origin: "bundle" as const };
-  const context = {
-    address: { kind: "context", name: "tone", sourceRegistrationId: sharedSource },
-    description: "Tone",
-    directoryPath: "/sources/shared",
-    filePath: "/sources/shared/tone.md",
-    sourcePath: "/sources/shared",
-    sourceRegistrationId: sharedSource,
-  } as const;
   const { decisions } = resolveInitialSelection({
     choices: [],
-    entries: [bundled, context],
-    layers: [{ ...devLayer, members: [bundled.address, context.address] }],
+    entries: [bundled],
+    layers: [{ ...devLayer, members: [bundled.address] }],
     namespace: userNamespace,
   });
 
   expect(decisions).toMatchObject([
-    { _tag: "selected", reason: "profile", compatibility: "not-applicable" },
     { _tag: "selected", reason: "profile", compatibility: "not-applicable" },
   ]);
 });

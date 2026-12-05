@@ -57,7 +57,7 @@
           "sourceRegistrationId": "98a032d9-b6da-4f82-89ed-782fcd821af6"
         },
         "dependencies": [],
-        "description": "Use Tack to manage cross-agent resources, including skills, commands, context, docs, and scripts. Discover resources, select agent installations, search attached docs, and run declared scripts.",
+        "description": "Use Tack to manage cross-agent resources, including skills, commands, docs, and scripts. Discover resources, select agent installations, search attached docs, and run declared scripts.",
         "directoryPath": "/app/apps/cli/src/builtins/skills/use-tack",
         "filePath": "/app/apps/cli/src/builtins/skills/use-tack/SKILL.md",
         "kind": "skill",

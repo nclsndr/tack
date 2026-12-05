@@ -6,7 +6,7 @@
 
 `tack` exists so that the resources and tools that make coding agents useful are written once and reach every agent that needs them.
 It is a synchronization engine: it keeps the resources declared in sources in step with the places each agent reads them, for the user and for every project and worktree.
-Resources are what agents read, today skills, commands and context.
+Resources are what agents read, today skills and commands.
 Tools are what agents use, today docs to read and search, and scripts to run.
 The list of kinds follows how agents work: a kind joins when agents need it, and a kind leaves when agents stop using it.
 Tack delivers both the same way to every agent it supports, with no agent preferred.

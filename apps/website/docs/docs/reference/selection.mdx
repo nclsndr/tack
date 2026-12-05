@@ -5,7 +5,7 @@ description: How Tack registers projects and their worktrees, how a reference na
 
 # Projects and selection
 
-A registered project gets the skills, commands and context its selection holds, and you get yours
+A registered project gets the skills and commands its selection holds, and you get yours
 at user scope. This page is the full set of rules. [Choose what each project gets](../guides/choose-skills)
 is the step-by-step version.
 
@@ -60,7 +60,7 @@ tack project remove tack --apply
 A choice names one resource by a reference: `name`, or `source:name` where the source is a label or
 a registration ID. A bare name works when exactly one healthy resource of the accepted kinds has it.
 Otherwise the command fails, changes nothing and lists every candidate with the exact command that
-names it. `--kind` (`skill`, `command` or `context`) is needed only when one name exists in several
+names it. `--kind` (`skill` or `command`) is needed only when one name exists in several
 kinds. A failed reference keeps `--project` or `--user` in every command it suggests.
 
 ## Picks
@@ -141,11 +141,10 @@ name the exclude command for each candidate, with the namespace flag of the coll
 
 ## The catalog
 
-`tack catalog` reports skills, commands, context, scripts and declared docs. Choices cover skills,
-commands and context. Skills and commands share activation metadata and dependency resolution;
-context is opt-in. Every adapter links skills, and Cline, Cursor, OpenCode and Pi also link commands.
-`tack status` reports a selected resource no adapter delivers as undelivered. Context has no
-delivery adapter yet. Scripts are run by reference, not selected: see [Scripts](./scripts). Docs are
+`tack catalog` reports skills, commands, scripts and declared docs. Choices cover skills and
+commands, which share activation metadata and dependency resolution. Every adapter links skills, and
+Cline, Cursor, OpenCode and Pi also link commands. `tack status` reports a selected resource no
+adapter delivers as undelivered. Scripts are run by reference, not selected: see [Scripts](./scripts). Docs are
 attached: see [Docs and the reader](./docs).
 
 `tack catalog` returns `resources`, `issues` and `complete`. Each resource carries its `kind`, and
@@ -154,7 +153,7 @@ each resource's `declaredPath`, the path of the `tack.yaml` entry that put it in
 issue names its `subject`: a rejected candidate, with its address when one is known, or an
 unavailable source. `complete` is false whenever an issue kept something out, so an empty incomplete
 catalog never proves absence. `tack catalog --kind KIND` scopes the same report to one kind (`skill`,
-`command`, `context`, `script` or `docs`), keeping only the issues that can concern it.
+`command`, `script` or `docs`), keeping only the issues that can concern it.
 `tack catalog` only reports; `tack explore` edits.
 
 The bare read commands `tack source`, `tack project`, `tack pick`, `tack profile`, `tack adapter`,

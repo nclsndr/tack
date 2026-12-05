@@ -138,9 +138,6 @@ it.layer(LiveTestLayer)("source check", (test) => {
           "commands:",
           "  - path: commands",
           "  - path: prompts/review.md",
-          "context:",
-          "  - path: context",
-          "    include: ['**/*.md']",
           "scripts:",
           "  - name: report",
           "    path: tools/report.ts",
@@ -167,8 +164,6 @@ it.layer(LiveTestLayer)("source check", (test) => {
         "commands/ship.md": "# Ship",
         "commands/team/plan.md": "# Plan",
         "prompts/review.md": "# Review",
-        "context/notes.md": "x",
-        "context/skip.txt": "x",
         "tools/report.ts": "export {}",
         "knowledge/readme.md": "x",
         "manual/readme.md": "x",
@@ -184,35 +179,35 @@ it.layer(LiveTestLayer)("source check", (test) => {
         (entry) => entry.resources.length,
       );
       expect(named).toEqual(counted);
-      expect(counted).toEqual([1, 1, 1, 0, 0, 2, 1, 1, 1, 1, 1, 0]);
+      expect(counted).toEqual([1, 1, 1, 0, 0, 2, 1, 1, 1, 1, 0]);
     }),
   );
 
   test.effect.each([
     {
-      case: "a profile file inside a context folder refuses both",
+      case: "a profile file inside a commands folder refuses both",
       exclude: [],
       findings: [
         {
           code: "declaration-path-overlap",
-          file: "ctx/ci.yaml",
+          file: "cmds/ci.yaml",
           message:
-            'The profiles entry "ci" overlaps the context entry "ctx". Each file may belong to one declaration, so none of them loads until the overlap is removed. Add exclude: ["ci.yaml"] to the context entry "ctx", or keep one of them.',
+            'The profiles entry "ci" overlaps the commands entry "cmds". Each file may belong to one declaration, so none of them loads until the overlap is removed. Add exclude: ["ci.yaml"] to the commands entry "cmds", or keep one of them.',
         },
         {
           code: "declaration-path-overlap",
           file: "tack.yaml",
           message:
-            'The context entry "ctx" overlaps the profiles entry "ci". Each file may belong to one declaration, so none of them loads until the overlap is removed. Add exclude: ["ci.yaml"] to the context entry "ctx", or keep one of them.',
+            'The commands entry "cmds" overlaps the profiles entry "ci". Each file may belong to one declaration, so none of them loads until the overlap is removed. Add exclude: ["ci.yaml"] to the commands entry "cmds", or keep one of them.',
         },
       ],
-      context: 0,
+      commands: 0,
     },
     {
       case: "an exclude of the profile file ends the overlap",
       exclude: ["    exclude: [ci.yaml]"],
       findings: [],
-      context: 1,
+      commands: 1,
     },
   ])("$case", (row) =>
     Effect.gen(function* () {
@@ -222,22 +217,22 @@ it.layer(LiveTestLayer)("source check", (test) => {
         [
           "version: 1",
           "name: fixture",
-          "context:",
-          "  - path: ctx",
+          "commands:",
+          "  - path: cmds",
           ...row.exclude,
           "profiles:",
           "  - name: ci",
-          "    path: ctx/ci.yaml",
+          "    path: cmds/ci.yaml",
           "",
         ].join("\n"),
       );
-      yield* write("ctx/notes.md", "notes");
-      yield* write("ctx/ci.yaml", "version: 1\nname: ci\nmembers: []\n");
+      yield* write("cmds/notes.md", "notes");
+      yield* write("cmds/ci.yaml", "version: 1\nname: ci\nmembers: []\n");
       const report = yield* checkSource(root);
       expect(report.findings.map(({ code, file, message }) => ({ code, file, message }))).toEqual(
         row.findings.map((finding) => ({ ...finding, file: path.join(root, finding.file) })),
       );
-      expect(report.counts.context).toBe(row.context);
+      expect(report.counts.command).toBe(row.commands);
     }),
   );
 

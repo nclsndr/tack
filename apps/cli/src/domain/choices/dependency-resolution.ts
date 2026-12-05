@@ -390,14 +390,12 @@ export const unresolvedDependencyEdges = (
   const entries = catalogSelectableEntries(catalog);
   const index = indexDependencies(entries, catalog.quarantined, catalog.sources ?? []);
   return entries.flatMap((requester) =>
-    "dependencies" in requester
-      ? requester.dependencies.flatMap((dependency, position) => {
-          const found = findDependency(requester.address, dependency, index);
-          return found.target === undefined
-            ? [{ requester, dependency, position, failure: found }]
-            : [];
-        })
-      : [],
+    requester.dependencies.flatMap((dependency, position) => {
+      const found = findDependency(requester.address, dependency, index);
+      return found.target === undefined
+        ? [{ requester, dependency, position, failure: found }]
+        : [];
+    }),
   );
 };
 
@@ -410,9 +408,7 @@ const buildRequiredGraph = (
   const edges = new Map<string, ReadonlyArray<string>>();
 
   for (const [entryKey, entry] of entries) {
-    const required = ("dependencies" in entry ? entry.dependencies : []).filter(
-      (dependency) => dependency.optional !== true,
-    );
+    const required = entry.dependencies.filter((dependency) => dependency.optional !== true);
     const blockers: Array<RequiredDependencyBlocker> = [];
     const targets: Array<string> = [];
     for (const dependency of required) {
@@ -660,7 +656,7 @@ export const resolveDependencyClosure = ({
         if (member === undefined) {
           continue;
         }
-        const optionalDependencies = ("dependencies" in member ? member.dependencies : [])
+        const optionalDependencies = member.dependencies
           .filter((dependency) => dependency.optional === true)
           .sort((left, right) => compareCodeUnits(kindAndNameKey(left), kindAndNameKey(right)));
         for (const dependency of optionalDependencies) {
