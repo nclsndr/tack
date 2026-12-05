@@ -16,7 +16,7 @@ Tack links skills and commands from registered sources into supported agents. So
 - A new project, worktree, clone, source or skill after setup, or an agent or a profile turned on or off: `tack guide day-two`.
 - Start of work in a repository that uses Tack: the `prepare-tack-checkout` skill.
 - Creating or changing a source: `manage-tack-sources`. Profiles and bundles: `author-tack-profiles`.
-- Before you read or follow a linked skill: `tack-user-sources` (or `tack-sources` in a project) shows its source's guidance.
+- Before you read or follow a linked skill: read `tack-sources` and `tack-user-sources`, whichever exist, for source guidance.
 
 Read the reference for the topic of the task:
 

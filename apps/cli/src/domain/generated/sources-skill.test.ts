@@ -55,14 +55,28 @@ it.each([project, user])(
       description: sourcesSkillDescription(namespace),
     });
     expect(sourcesSkillDescription(namespace).length).toBeLessThanOrEqual(1024);
-    // The description opens with when to read the skill: before an agent reads or follows a linked
-    // resource, not only before it edits or adds one, and alongside that resource.
+    // The description opens with when to read the skill, with the other sources skill: before an
+    // agent reads or follows a linked resource, not only before it edits or adds one, and alongside
+    // that resource.
     expect(sourcesSkillDescription(namespace)).toMatch(
-      /^Read this skill before you read, follow, edit or add any skill, command or /,
+      /^Read this skill and(?: tack-user-sources|, when the project has one, tack-sources) before you read, follow, edit or add any skill, command or /,
     );
-    expect(sourcesSkillDescription(namespace)).toContain("and read it alongside that skill");
+    expect(sourcesSkillDescription(project, true)).toMatch(
+      /^Read this skill and tack-user-sources before you read, follow, edit or add any skill or command, /,
+    );
+    expect(sourcesSkillDescription(namespace)).toContain("and read both alongside that skill");
   },
 );
+
+it("asks for both sources skills, whichever namespace an agent starts from", () => {
+  for (const withoutMounts of [false, true])
+    expect(sourcesSkillDescription(project, withoutMounts)).toMatch(
+      /^Read this skill and tack-user-sources /,
+    );
+  expect(sourcesSkillDescription(user)).toMatch(
+    /^Read this skill and, when the project has one, tack-sources /,
+  );
+});
 
 it.each([
   { namespace: project, withoutMounts: false },

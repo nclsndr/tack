@@ -124,8 +124,8 @@ The source's authors wrote this guidance. Follow each entry when it applies:
 > 2. Add a line to `CHANGELOG.md` per skill you change.
 ```
 
-The skill's description asks an agent to load it before it reads, follows, edits or adds a linked
-skill or command. As with every skill, the agent decides whether to load it.
+The skill's description asks an agent to load it, and `tack-user-sources`, before it reads, follows,
+edits or adds a linked skill or command. As with every skill, the agent decides whether to load it.
 
 ## The three keys
 
@@ -185,7 +185,7 @@ skips `review`, which is linked for you:
 ```md
 ---
 name: tack-sources
-description: "The Tack sources behind the skills and commands this project links - what each source holds, where it lives, who maintains it and its guidance. Use before reading, following, editing or adding a skill or command in this project's agent folders (such as .claude/skills or .agents/skills): each is a link into a shared Tack source, with its own maintainers and guidance."
+description: "Read this skill and tack-user-sources before you read, follow, edit or add any skill or command, and read both alongside that skill: each in this project's agent folders (such as .claude/skills or .agents/skills) or the user's is a link into a Tack source whose guidance can change how to apply it, such as which source wins when two disagree. Lists the Tack sources this project links - what each holds, where it lives, who maintains it and its guidance."
 ---
 
 # Tack sources of project app

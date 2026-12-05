@@ -117,8 +117,8 @@ skills there. A project's skill leaves out a skill or command that the project l
 link ([How links are written](#how-links-are-written)), so a source linked only for the user is listed in
 `tack-user-sources` alone, unless the project also mounts its docs.
 
-Each skill has its own fixed description. Both ask an agent to load the skill before it reads,
-follows, edits or adds a linked skill or command. The project's one also covers the docs in
+Each skill has its own fixed description. Both ask an agent to load both skills, whichever exist,
+before it reads, follows, edits or adds a linked skill or command. The project's one also covers the docs in
 `.tack/docs`, and says that its mounts are symbolic links that `find -type f`, `grep -r` and
 `git ls-files` do not enter. The body lists each source with a linked resource, by name:
 
