@@ -10,15 +10,22 @@ metadata:
 
 # Use Tack docs
 
-Docs are folders of Markdown a source declares. Attach them to a project and every worktree of the project gets a link to them under `.tack/docs`, so agents read and search the same files people edit. This skill ships with the docs extension and is linked while it is on.
+Docs are folders of Markdown a source declares. Attach them to a project and every worktree of the project gets a link to them under `.tack/docs`, so agents read and search the same files people edit. The `use-tack` output and preview rules hold here. Of the docs commands, only `docs review wait` has a stable JSON payload.
 
-Replace uppercase arguments with values obtained from inspection. Examples use the installed `tack`; a source run swaps in the form the `use-tack` skill gives. Read the text view; add `--json` only when a program parses a stable payload; of the docs commands only `docs review wait` has one.
+Docs is an extension, off until `tack extension enable docs` turns it on for the machine. While it is off, every `docs` command and `sync --no-docs` fail with `extension-disabled`.
 
-Read-only commands: `tack docs --project PROJECT`, `tack docs search "QUERY" --project PROJECT --limit 5` and `tack docs target --project PROJECT`.
+Read-only: `tack docs --project PROJECT` lists the attachments, `tack docs search "QUERY" --project PROJECT --limit 5` searches them and `tack docs target --project PROJECT` resolves the writing target. Every `docs` command except `docs icons` takes `--project PROJECT`, or uses the registered project containing the current directory or `--cwd PATH`.
+
+Read the reference for the topic of the task:
+
+- [declare docs](references/declare-docs.md): the `docs` key of `tack.yaml`, its `reader` settings, the `.` entry, overlap and its catalog issue.
+- [docs maintenance](references/docs-maintenance.md): docs mounts in sync, removal, cleanup, status and explore, and what stays while docs is off.
+- [review a page](references/review.md): receive the comments and answers a person sends from the reader, with `tack docs review wait`. Read it before waiting for a review.
+- [docs in profiles](references/docs-in-profiles.md): docs in profiles, fixed targets and bundles.
 
 ## Attach documentation
 
-Declare documentation in the registered source's top-level `tack.yaml`:
+Declare documentation in the registered source's `tack.yaml`; plain Markdown needs no frontmatter or configuration:
 
 ```yaml
 version: 1
@@ -30,19 +37,9 @@ docs:
     path: knowledge
 ```
 
-The path is source-relative. Plain Markdown needs no frontmatter or reader configuration. A `tack.yaml` with `docs` and a folder named for another kind also needs that kind's key (`skills: []` when the folder is ordinary content, as the example shows with a `skills` entry).
-
-Read the reference for the topic of the task:
-
-- [declare docs](references/declare-docs.md): the `docs` key of `tack.yaml`, its `reader` settings, the `.` entry, overlap and its catalog issue.
-- [docs maintenance](references/docs-maintenance.md): docs mounts in sync, removal, cleanup, status and explore, and what stays while docs is off.
-- [review a page](references/review.md): receive the comments and answers a person sends from the reader, with `tack docs review wait`. Read it before waiting for a review.
-- [docs in profiles](references/docs-in-profiles.md): docs in profiles, fixed contexts and bundles.
-
-Docs is an extension, off until `tack extension enable docs` turns it on for the machine. While it is off, every `docs` command and `sync --no-docs` fail with `extension-disabled`, and `next` names that command.
+`tack docs attach`, `docs detach` and `docs configure` save at once; `sync` then mounts or unmounts:
 
 ```sh
-tack extension enable docs
 tack docs attach handbook --project PROJECT
 tack docs configure --project PROJECT --default handbook
 tack sync --no-adapters --project PROJECT
@@ -50,18 +47,18 @@ tack sync --no-adapters --project PROJECT --apply
 tack docs target --project PROJECT
 ```
 
-A docs resource is identified by source registration ID and name. Use `source:name` when the name is ambiguous; the source can be its label or registration ID. `docs configure --destination RELATIVE_PATH` changes the project-relative destination base; like every `docs` command except `docs icons` it takes `--project PROJECT` or the registered project containing the current directory or `--cwd PATH`. A destination that is absolute or leaves the project root fails with `docs-destination-invalid`. Reconcile afterward.
+A docs resource is identified by its source and name: use `source:name` when the name is ambiguous, the source by its label or registration ID. `docs configure --destination RELATIVE_PATH` changes the project-relative mount folder; an absolute one, or one that leaves the project root, fails with `docs-destination-invalid`. Sync afterward.
 
-`docs search` matches every query term, case-insensitively, across saved content and paths. The query is at most 512 characters, `--limit` is 1 to 50 and defaults to 10, and `--type`, `--status` and `--tag` filter on exact metadata. A project with no attached docs is incomplete, with `complete: false` and a `setup` object naming the `tack docs attach` command that closes the gap.
-
-Write files, run `tack source check SOURCE`, and repeat until clean. Pages are checked through their source: name it by its label, or give the path of the page or its folder, which checks the source that holds it. A path needs no state and no browser. The check covers the source's resources, declared profiles and every docs page; a folder of Markdown in no source is refused with `check-not-a-source`. Findings have file:line locations; errors exit 1, warnings exit 0. Figures, icons and author components use the reader's static rules without running a page; they run only while the docs extension is on, and otherwise the check says so with an info `extension-needed`. Unknown icons produce `icon-unknown`; misused components produce `component-issue`. Computed props produce `figure-not-checked`; unavailable inputs produce `check-path-unavailable`. A folder of skills without `tack.yaml` produces the warning `check-not-a-source` and gives the same advice as a bare `tack source add PATH`: a JSON declaration for `--config` read from its layout, a skills entry `.` for skill folders at its top or one entry per folder named after a kind, and the folder above for a `SKILL.md` at PATH. The `write-reader-figures` skill teaches figure authoring.
-
-`tack docs icons [WORD]` lists the Lucide icons a document may draw with `<Icon name>`, by category, with the Lucide version they come from; a word filters names, categories and old Lucide names. It needs no project. Pick names from it rather than from memory.
-
-Detach with `tack docs detach handbook --project PROJECT`, then preview and apply docs reconciliation. Detaching the default writing resource clears the default. Use `tack docs configure --project PROJECT --clear-default` to clear it without detaching.
+Detach with `tack docs detach handbook --project PROJECT`, then preview and apply the sync. Detaching the default writing resource clears the default; `tack docs configure --project PROJECT --clear-default` clears it without detaching.
 
 ## Search and write documentation
 
-Search returns bounded excerpts with physical source paths and line ranges. Read the cited files before relying on their contents or editing them. Check `complete` and `issues` (add `--json` when the text view hides them): an incomplete search does not show that a result is absent. Narrow with `--type`, `--status` or `--tag` when the project uses those metadata fields.
+`docs search` matches every query term, case-insensitively, across content and paths: at most 512 characters, `--limit` 1 to 50 (default 10), and `--type`, `--status` and `--tag` filter on exact metadata. It returns excerpts with physical source paths and line ranges: read the cited files before relying on or editing them. A project with no attached docs is incomplete and names the `tack docs attach` that closes the gap; an incomplete search does not prove absence.
 
-Write documentation to the verified `destinationPath` from `docs target`. It resolves to the attached source, so other projects attached to that source share the change. With no default writing resource, inspect `docs` and select one with `--name SOURCE:NAME` (the source is its label or registration ID). An absent or redirected mount needs repair; write only to the verified destination. `tack docs serve --project PROJECT --no-open --port 0` prints a local reader URL, then stays in the foreground until interrupted, so run it in the background.
+Write documentation only to the verified destination `docs target` resolves. It is the attached source, so other projects attached to it share the change. With no default writing resource, list `docs` and pass `--name SOURCE:NAME`. An absent or redirected mount needs repair first. `tack docs serve --project PROJECT --no-open --port 0` prints a local reader URL and stays in the foreground until interrupted: run it in the background.
+
+`tack docs icons [WORD]` lists the Lucide icons a page may draw with `<Icon name>`; a word filters names, categories and old Lucide names. Pick names from it, never from memory.
+
+## Check pages
+
+Write files, then run `tack source check SOURCE` until clean. Name the source by its label, or give the path of a page or its folder, which checks the whole source that holds it, without state or a browser. The check covers resources, declared profiles and every page; a folder in no source is refused with `check-not-a-source`. Findings have file:line locations; errors exit 1, warnings exit 0. Page rules run only while docs is on (otherwise an info `extension-needed`): `icon-unknown`, `component-issue`, `figure-not-checked` for a computed prop, `check-path-unavailable` for an input it cannot read. The `write-reader-figures` skill teaches figures and page components.

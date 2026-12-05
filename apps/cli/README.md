@@ -2,8 +2,8 @@
 
 The `tack` executable. It publishes to npm as `@tackup/cli`; its `bin` is `dist/main.js`. The
 documentation for using Tack is on [tackup.dev](https://tackup.dev/docs/): start with
-[Get started](https://tackup.dev/docs/getting-started), then the
-[reference](https://tackup.dev/docs/reference/setup) for every command, the
+[Get started](https://tackup.dev/docs/getting-started), then the reference pages, such as
+[setup](https://tackup.dev/docs/reference/setup), the
 [source format](https://tackup.dev/docs/reference/tack-yaml) and the
 [automation contract](https://tackup.dev/docs/reference/automation).
 
@@ -31,10 +31,9 @@ bun --bun vitest run apps/cli      # this package's tests
 | `src/domain`   | The domain model and the JSON payload schemas.                                                     |
 | `src/platform` | State, the file system, Git, bundles and processes.                                                |
 | `src/builtins` | The built-in source and its skills, copied into `dist/builtins` and shipped with each release.     |
-| `test`         | System, host and repository tests, and the shared support in `test/support`.                       |
+| `test`         | System, host, unit and repository tests, and the shared support in `test/support`.                 |
 
 The `tack-cli-architecture` skill in [.ai/skills](../../.ai/skills/tack-cli-architecture) explains
-where code goes. A change to a command, a flag, an output or the source format also updates the
-built-in skills and the matching [website docs](../website/docs/docs) page in the same pull request;
-the `maintain-tack` skill in [.ai/skills](../../.ai/skills/maintain-tack/SKILL.md) names what to
-update.
+where code goes. The `maintain-tack` skill in [.ai/skills](../../.ai/skills/maintain-tack/SKILL.md)
+names the built-in skills and [website docs](../website/docs/docs) pages that a change to a command,
+a flag, an output or the source format updates in the same pull request.

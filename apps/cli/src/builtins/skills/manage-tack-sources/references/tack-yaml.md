@@ -1,8 +1,6 @@
 # The source `tack.yaml` in detail
 
-A source declaration is version 1, the only version Tack reads. Beside ordinary resources it accepts `profiles`, an explicit list of `{ name, path }` declarations. Each file has its own profile schema and version. Use `author-tack-profiles` for the manifest and linkage rules. `tack source check` reports malformed profile declarations/files while leaving unrelated healthy resources available. It also accepts `bundle-support`, which names explicit resource support files/directories, complete closure and non-secret setup prerequisites. Read `author-tack-profiles` before authoring that section.
-
-A `tack.yaml` names folders and files in resource keys; the rules below are its rules. The path `.` names the folder that holds the `tack.yaml` itself.
+A source declaration is version 1, the only version Tack reads. Beside resource keys it accepts `profiles`, a list of `{ name, path }` profile declarations, and `bundle-support`, the support files and setup prerequisites of resources a bundle carries: the `author-tack-profiles` skill owns both. A broken profile leaves unrelated resources available. The path `.` names the folder that holds the `tack.yaml` itself.
 
 **The label.** `name` is the label operators and other sources write, as in `quality-tools:review`: up to 64 lowercase letters, digits and single hyphens. Every `tack.yaml` declares it: the label never comes from the folder. `tack`, `tack-docs`, `tack-scripts` and generated `bundle-` labels are reserved, a registration-ID-shaped value is rejected, and two sources with one label cannot qualify a reference until one changes. Picks store IDs, never labels.
 
@@ -71,9 +69,7 @@ docs:
 
 ## Entries
 
-The main skill shows the shape of a declaration and the names it produces. This reference holds the rules for each entry. Tack reads resources only from entries declared here, and a bad entry is quarantined alone: the rest of the source keeps working.
-
-**What each declaration contributes.** `tack source` lists the declarations of a healthy source with their patterns, the number of resources each one contributes and its problems. `tack catalog --details` shows `declaredPath` on each resource. A declaration that finds nothing, such as an empty folder before an import, is valid and shows `0`.
+A bad entry is quarantined alone: the rest of the source keeps working. `tack source` lists each declaration's patterns, resource count and problems, and `tack catalog --details` shows the entry that found each resource. A declaration that finds nothing, such as an empty folder before an import, is valid and shows `0`.
 
 **Paths.** Every `path` is `.`, the source folder, or relative and `/`-separated, with no `.`, `..`, empty segment or backslash. After symlinks it must exist inside the source with the right type: a folder for `skills` and a folder or one `.md` file for `commands`. Everything found inside a declared folder must resolve inside that folder, or it is refused with `resource-boundary-violation`: declare the other path instead. Resource declarations may not overlap, so one file belongs to one declaration: two entries overlap when their paths are equal or one lies inside the other, and every overlapping entry is quarantined with `declaration-path-overlap`. A profile declaration counts as a file entry, so a profile inside a declared folder is refused too. An `exclude` on the outer folder entry that prunes the inner path ends the overlap, because its walk never reaches that path: `skills` with `exclude: ["vendor/**"]` beside a `skills/vendor` entry. An `include` does not, since the walk still enters every folder. The finding names that exclude.
 
@@ -83,21 +79,19 @@ The main skill shows the shape of a declaration and the names it produces. This 
 
 **Skill folders are leaves.** A folder that holds `SKILL.md` is one skill and Tack never looks inside it for more skills: a `SKILL.md` below it is content. Tack finds skills and commands at any depth, and group folders never change a name.
 
-**Imports.** `tack import add --into SOURCE --apply` writes a skill folder into a declared skills folder and one record per skill into the top-level `imports` key, after one blank line and the comment `# Written by tack import`. A record holds the skill's folder, the location, the ref and its kind, the resolved revision, the upstream folder and tree ID, the import time, and a SHA-256 and executable bit for every file as imported. Tack replaces only that block, as text, and keeps every other byte of the file, comments and line endings included; it rewrites the block whole, so hand edits inside it are lost. `imports` in flow style, with an anchor, indented or repeated, makes every import command refuse the source with the line number. The catalog never reads it, and a source with the key is unhealthy for releases that predate import (`declaration-schema-invalid`). While a write runs, Tack stages it in `.tack-import-staging/` at the top of the source; a declaration entry that names that folder or a path inside it is quarantined with `declaration-path-invalid`, and a leftover folder is finished or rolled back by the next `import add` or `import remove` with `--apply` for the source.
+**Imports.** `tack import add --into SOURCE --apply` writes a skill folder into a declared skills folder and one record per skill into the top-level `imports` key, after the comment `# Written by tack import`. Tack rewrites only that block, whole, and keeps every other byte of the file; hand edits inside it are lost. `imports` in flow style, with an anchor, indented or repeated, makes every import command refuse the source with the line number. The catalog never reads it. Tack stages a write in `.tack-import-staging/` at the top of the source; an entry that names that folder or a path inside it is quarantined with `declaration-path-invalid`.
 
 ## Declaration creation
 
-`tack source add PATH --config '<json>'` writes `tack.yaml` from a declaration you write, never from a guess. The value of `--config` is the declaration itself, as JSON: the same keys and values as `tack.yaml`. `--config -` reads it from standard input instead, which suits a long declaration in a heredoc. A value is never read as a path, and YAML or any other text fails with `config-not-json`. `tack guide tack-yaml` lists every key a declaration and each entry takes, and `tack guide tack-yaml-schema` prints the JSON Schema of the whole declaration. The `imports` key is refused with `config-imports-not-allowed`: only `tack import add` writes it.
+`tack source add PATH --config '<json>'` writes `tack.yaml` from a declaration you write, never from a guess. The value is the declaration itself as JSON, with the keys and values of `tack.yaml`; `--config -` reads it from standard input. Any other text fails with `config-not-json`. `tack guide tack-yaml` lists every key, and `tack guide tack-yaml-schema` prints the JSON Schema. The `imports` key is refused with `config-imports-not-allowed`.
 
 ```sh
-tack init # once per machine; it writes at once
 tack source add /absolute/path --config '{"version": 1, "name": "personal", "skills": [{"path": "."}]}'
 tack source add /absolute/path --config '{"version": 1, "name": "personal", "skills": [{"path": "."}]}' --apply
-tack source check /absolute/path
 tack catalog --details
 ```
 
-For a source with skills under `personal/skills` minus archived folders and a folder of commands, pass this declaration, on one line or through `--config -`:
+For skills under `personal/skills` minus archived folders and a folder of commands, pass:
 
 ```json
 {
@@ -108,8 +102,11 @@ For a source with skills under `personal/skills` minus archived folders and a fo
 }
 ```
 
-`source add` checks the config as `tack source check` checks a `tack.yaml`, with the same decoder and the same catalog discovery. A config that does not decode fails before anything else, with every issue at once, each with its field and its line in the config: an unknown key names the keys its form takes, and a missing `name` suggests one from the folder. Exit 2, and `tack guide tack-yaml` is the next command. Otherwise the preview prints the `tack.yaml` that `--apply` writes, normalized to YAML in the order of the keys above, the source name to use in `SOURCE:NAME` references, and what each entry finds: the names of its resources, their count and its problems at their line in the config. It writes neither the file nor state, and never repeats the JSON back as a next command: run the same command again with `--apply`. `--apply` reads and checks the config again, exclusively creates the file, then registers the source; pipe the same JSON again for `--config -`.
+`source add` checks the config as `tack source check` checks a `tack.yaml`. A config that does not decode fails (exit 2) with every issue, its field and its line; a missing `name` gets a suggestion. Otherwise the preview prints the `tack.yaml` that `--apply` writes, the source name for `SOURCE:NAME` references, and each entry's resources, count and problems. Run the same command again with `--apply` (pipe the same JSON again for `--config -`): it checks again, creates the file exclusively, then registers the source.
 
-It never overwrites an existing file, including one created by another process during the operation: `--config` on a source that has `tack.yaml` fails with `declaration-exists`. Edit that file by hand and run `tack source check`. A bare `tack source add` on a folder without `tack.yaml` fails with `declaration-config-required` and suggests a declaration read from the folder's top: a skills entry `.` for skill folders there, plus a source of its own with a `.` entry for a `commands` folder beside them, or one entry per folder named after a kind. A folder that a registered source's skills or commands walk reaches, other than a `.` entry's, or that holds one of its declared paths, fails with `declaration-inside-source`: its new `tack.yaml` would take the folder out of that source. Exclude the folder there first, as the message says. A preview in which a declared resource cannot be read, such as a command whose frontmatter does not parse, is partial and lists each error under Problems with its file; `--apply` still registers the source. When every entry has a problem and finds no resource, as with a skills entry that names a Markdown file, the source would load nothing: the preview is partial with `declaration-loads-nothing` and offers no `--apply`, and `--apply` fails with the same code. Fix the entries, then preview again.
+- `--config` on a source that has `tack.yaml` fails with `declaration-exists`: edit that file by hand.
+- A bare `tack source add` on a folder without `tack.yaml` fails with `declaration-config-required` and suggests a declaration read from the folder's top.
+- A folder a registered source's walk reaches, or that holds one of its declared paths, fails with `declaration-inside-source`: exclude the folder in that source first.
+- A resource that cannot be read makes the preview partial; `--apply` still registers. When every entry has a problem and finds nothing, the preview is partial with `declaration-loads-nothing` and `--apply` fails with it: fix the entries first.
 
-Registration remains permissive: fix every resource issue and repeat `tack source check` until clean, then verify `catalog --details`. If registration fails after creation, the written declaration remains available to inspect and repair.
+Registration is permissive: repeat `tack source check` until clean, then verify `catalog --details`. A declaration written before a failed registration stays to inspect and repair.

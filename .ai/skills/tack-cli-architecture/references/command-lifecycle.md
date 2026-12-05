@@ -20,18 +20,18 @@ An extension's spec is in `@tackup/definitions` (`docs/commands.ts`, `scripts/co
 
 ## What fails when a step is missing
 
-| Missing or wrong                                          | Caught by                                                                                                                                                        |
-| --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A spec left out of `commandSpecs` or an extension's specs | Compiler: `commandDeclarations` `satisfies` a record over every tag of `Invocation`                                                                              |
-| Route or view                                             | `test/cli-host-routes.unit.test.ts`, over the routes and views of the core and every extension                                                                   |
-| An extension package left out of the loader               | Compiler: the table in `bootstrap/extension-modules.ts` is typed over every extension ID                                                                         |
-| A view reading the wrong payload type                     | Compiler: `HumanView<Tag>` receives `DeclaredPayload<Tag, Slot>`                                                                                                 |
-| The tag's path does not parse to the tag                  | `test/cli-parser.unit.test.ts`, whose operand table is itself checked over every tag                                                                             |
-| Manifest and declarations disagree                        | `test/cli-discovery.unit.test.ts`                                                                                                                                |
-| Help map mode differs from the declared one               | `test/help-map.unit.test.ts`                                                                                                                                     |
-| A payload its schema does not decode                      | `test/payload-declarations.unit.test.ts` over the captured envelopes, and every `--json` run in the in-process host runner (`test/support/declared-payloads.ts`) |
-| A view that overflows 40, 80 or 120 columns or leaks ANSI | `cli/human/render.test.ts`                                                                                                                                       |
-| A skill that names a removed command or flag              | `test/guidance-commands.repo.test.ts`                                                                                                                            |
+| Missing or wrong | Caught by |
+| --- | --- |
+| A spec left out of `commandSpecs` or an extension's specs | Compiler: `commandDeclarations` `satisfies` a record over every tag of `Invocation` |
+| Route or view | `test/cli-host-routes.unit.test.ts`, over the routes and views of the core and every extension |
+| An extension package left out of the loader | Compiler: the table in `bootstrap/extension-modules.ts` is typed over every extension ID |
+| A view reading the wrong payload type | Compiler: `HumanView<Tag>` receives `DeclaredPayload<Tag, Slot>` |
+| The tag's path does not parse to the tag | `test/cli-parser.unit.test.ts`, whose operand table is itself checked over every tag |
+| Manifest and declarations disagree | `test/cli-discovery.unit.test.ts` |
+| Help map mode differs from the declared one | `test/help-map.unit.test.ts` |
+| A payload its schema does not decode | `test/payload-declarations.unit.test.ts` over the captured envelopes, and every `--json` run in the in-process host runner (`test/support/declared-payloads.ts`) |
+| A view that overflows 40, 80 or 120 columns or leaks ANSI | `cli/human/render.test.ts` |
+| A skill that names a removed command or flag | `test/guidance-commands.repo.test.ts` |
 
 Subprocess runs are not decoded against the declarations, and no test catches a wrong sentence in a help text or a skill: run the command.
 
