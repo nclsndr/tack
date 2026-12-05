@@ -93,9 +93,13 @@ window.addEventListener(
     // until the next one is loaded, and its scroll must not land on the entry it goes to.
     const key = snapshot.location.key;
     saving = setTimeout(() => {
+      // The 100 entries saved last: a long session does not grow the store without bound.
+      const kept = Object.entries(positions())
+        .filter(([entry]) => entry !== key)
+        .slice(-99);
       window.sessionStorage.setItem(
         positionsKey,
-        JSON.stringify({ ...positions(), [key]: Math.round(window.scrollY) }),
+        JSON.stringify(Object.fromEntries([...kept, [key, Math.round(window.scrollY)]])),
       );
     }, 100);
   },
@@ -124,9 +128,15 @@ export const useNavigationType = (): NavigationKind =>
   useSyncExternalStore(subscribe, current).type;
 
 let entries = 0;
-/** Moves to an in-app address once its page is loaded, adding a history entry. */
+let pushed = 0;
+/**
+ * Moves to an in-app address once its page is loaded, adding a history entry. A later navigation
+ * replaces one still loading, so a slow first click never lands after a faster second one.
+ */
 export async function navigate(to: string): Promise<void> {
+  const ticket = ++pushed;
   await routes.prepare(new URL(to, window.location.href).pathname);
+  if (ticket !== pushed) return;
   window.history.pushState({ tack: `${Date.now()}-${++entries}` }, "", to);
   emit("PUSH");
 }

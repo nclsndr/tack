@@ -26,6 +26,8 @@ function documentKey(document: ReaderDocument): string {
     document.metadata,
     document.resource,
     pageVersion(document),
+    // Kit sources a block cites change without the page or its blocks' versions changing.
+    document.blocks.map((block) => block.implementations ?? []),
   ]);
 }
 

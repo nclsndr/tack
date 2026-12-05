@@ -12,7 +12,12 @@ import { copyFile, mkdir, readdir, readFile, writeFile } from "node:fs/promises"
 import type { ServerResponse } from "node:http";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createRsbuild, type RsbuildConfig, type RsbuildPluginAPI } from "@rsbuild/core";
+import {
+  createRsbuild,
+  type RsbuildConfig,
+  type RsbuildPlugin,
+  type RsbuildPluginAPI,
+} from "@rsbuild/core";
 import { pluginReact } from "@rsbuild/plugin-react";
 import tailwindcss from "@tailwindcss/postcss";
 import { ReaderEngineRpcs, type ReviewSaved } from "@tackup/definitions";
@@ -32,6 +37,7 @@ import { answeredCount } from "../review-store.ts";
 import { readerRoutes } from "../routes.ts";
 import type { ReaderBoot } from "../runtime.tsx";
 import { readerMarkdown } from "../markdown.ts";
+import { sourceVersion } from "../source-version.ts";
 import { linkTargets } from "../source.ts";
 import type { ReaderDocument, ReaderProjectCorpus, ReaderProjectInput } from "../types.ts";
 import { bootDelta } from "./delta.ts";
@@ -110,12 +116,58 @@ void startLiveReader();
  * routes, and its block versions, which include the fragments and data files it reads. The engine
  * rewrites a stamp only when that changes, so Rspack compiles exactly the pages it affects.
  */
-function stampOf(document: ReaderDocument, routes: ReadonlyMap<string, string>): string {
-  return JSON.stringify({
-    links: linkTargets(document, routes),
-    versions: document.blocks.map((block) => block.version),
-  });
+async function stampOf(
+  document: ReaderDocument,
+  routes: ReadonlyMap<string, string>,
+): Promise<string> {
+  // The other files its blocks draw on, by content: the page's own text is not in its stamp, so
+  // an edit of the page compiles it once, from the save, and not again from its stamp.
+  const files = [
+    ...new Set(
+      document.blocks
+        .flatMap((block) => block.contributors)
+        .map((reference) => reference.path)
+        .filter((path) => path !== document.path),
+    ),
+  ].sort();
+  const contents = await Promise.all(
+    files.map(async (path) => [path, sourceVersion(await readFile(path, "utf8").catch(() => ""))]),
+  );
+  return JSON.stringify({ links: linkTargets(document, routes), files: contents });
 }
+
+/** Writes the stamps of a corpus that changed since `written`, which it updates. */
+async function writeStamps(
+  buildCache: string,
+  corpus: ReaderProjectCorpus,
+  written: Map<string, string>,
+): Promise<void> {
+  const pageRoutes = new Map(corpus.documents.map(({ path, route }) => [resolve(path), route]));
+  await mkdir(join(buildCache, "stamps"), { recursive: true });
+  await Promise.all(
+    corpus.documents.map(async (document) => {
+      const stamp = await stampOf(document, pageRoutes);
+      if (written.get(document.path) === stamp) return;
+      written.set(document.path, stamp);
+      await writeChanged(stampPath(buildCache, document.path), stamp);
+    }),
+  );
+  const kept = new Set(corpus.documents.map((document) => document.path));
+  [...written.keys()]
+    .filter((path) => kept.has(path) === false)
+    .forEach((path) => written.delete(path));
+}
+
+/** Makes each page depend on its stamp, so it compiles again when the stamp changes. */
+const stampPlugin = (buildCache: string): RsbuildPlugin => ({
+  name: "tack-page-stamps",
+  setup(api) {
+    api.transform({ test: /\.mdx?$/ }, ({ code, resourcePath, addDependency }) => {
+      addDependency(stampPath(buildCache, resourcePath));
+      return code;
+    });
+  },
+});
 
 /** Where the stamp of the page at `path` is kept: beside the build cache, across sessions. */
 const stampPath = (buildCache: string, path: string) =>
@@ -148,8 +200,11 @@ type SiteOptions = {
  */
 function publicNames(input: ReaderProjectInput, corpus: ReaderProjectCorpus) {
   const roots = [
-    ...corpus.resources.flatMap(({ resource }, index) => {
-      const name = `/sources/${resource.name}${index === 0 ? "" : `-${index}`}`;
+    ...corpus.resources.flatMap(({ resource }, index, all) => {
+      // A source keeps its name; only a name two sources share takes the position to tell them
+      // apart, so adding a source does not rename the others.
+      const shared = all.filter((other) => other.resource.name === resource.name).length > 1;
+      const name = `/sources/${resource.name}${shared === true ? `-${index}` : ""}`;
       const physical = input.resources.find((item) => item.name === resource.name)?.sourcePath;
       return [
         [resource.sourcePath, name],
@@ -204,7 +259,10 @@ async function readerConfig(
     // modules its sources import. Everything Rsbuild writes goes to the theme and the build cache.
     root: options.input.project.root,
     mode: mode === "dev" ? "development" : "production",
-    plugins: [pluginReact({ fastRefresh: false, swcReactOptions: { development: false } })],
+    plugins: [
+      pluginReact({ fastRefresh: false, swcReactOptions: { development: false } }),
+      stampPlugin(options.buildCache),
+    ],
     source: {
       entry: { index: build.entry },
       define: {
@@ -248,7 +306,11 @@ async function readerConfig(
     performance: {
       buildCache: {
         cacheDirectory: join(options.buildCache, mode),
-        buildDependencies: [fileURLToPath(import.meta.url), readerFile("source.ts")],
+        buildDependencies: [
+          fileURLToPath(import.meta.url),
+          readerFile("source.ts"),
+          readerFile("markdown.ts"),
+        ],
       },
     },
     tools: {
@@ -287,7 +349,9 @@ async function readerConfig(
           .use("mdx-loader")
           .loader(mdxLoader)
           .options({
-            config: { markdown: readerMarkdown(sourceOptions) },
+            // Rspress's loader keeps one compile per file for a second compiler when
+            // NODE_ENV is production; this one compiler would get every other edit stale.
+            config: { markdown: { ...readerMarkdown(sourceOptions), crossCompilerCache: false } },
             docDirectory: options.input.project.root,
           });
         chain.resolve.extensions.prepend(".md").prepend(".mdx");
@@ -346,6 +410,8 @@ function startSite(
   let served: ReaderProjectCorpus | undefined;
   /** The stamp last written for each page. */
   const stamps = new Map<string, string>();
+  /** Whether the last corpus load failed; the status shows it until a load succeeds. */
+  let corpusFailed = false;
   let close: (() => Promise<void>) | undefined;
   const listeners = new Set<ServerResponse>();
   // A comment line now and then keeps idle connections open through proxies and sleep.
@@ -372,7 +438,8 @@ function startSite(
       }, 300);
       return;
     }
-    if (compileErrors.shown === true && served !== undefined) {
+    // A good compile clears a compile error, never a corpus load error the next save may clear.
+    if (compileErrors.shown === true && served !== undefined && corpusFailed === false) {
       compileErrors.shown = false;
       routes.publish(served, generation);
     }
@@ -387,16 +454,7 @@ function startSite(
       ...corpus.documents.map(({ path, route }) => ({ path, route })),
     );
     // Stamps first: a page `live.ts` adds is compiled with its stamp in place.
-    const pageRoutes = new Map(corpus.documents.map(({ path, route }) => [resolve(path), route]));
-    await mkdir(join(options.buildCache, "stamps"), { recursive: true });
-    await Promise.all(
-      corpus.documents.map(async (document) => {
-        const stamp = stampOf(document, pageRoutes);
-        if (stamps.get(document.path) === stamp) return;
-        stamps.set(document.path, stamp);
-        await writeChanged(stampPath(options.buildCache, document.path), stamp);
-      }),
-    );
+    await writeStamps(options.buildCache, corpus, stamps);
     const icons = iconModuleSource(await corpusIconNames(corpus), lucideIconsDirectory());
     await writeChanged(join(options.theme, "icons.tsx"), icons);
     await writeChanged(join(options.theme, "live.ts"), liveModule(corpus));
@@ -447,6 +505,15 @@ function startSite(
           allowedHosts: ["127.0.0.1", "localhost"],
           setup: ({ server: instance }) => {
             instance.middlewares.use((req, res, next) => {
+              // A page of another site may not drive this server: no cross-origin request,
+              // such as a POST that starts a lazy compile, reaches it.
+              const origin = req.headers.origin;
+              const from = origin !== undefined && URL.canParse(origin) ? new URL(origin).host : "";
+              if (origin !== undefined && thisMachine.test(from) === false) {
+                res.statusCode = 403;
+                res.end();
+                return;
+              }
               if (req.url?.startsWith("/__tack/") !== true) {
                 next();
                 return;
@@ -469,7 +536,7 @@ function startSite(
                 });
                 res.write(`event: hello\ndata: ${boot?.revision ?? ""}\n\n`);
                 listeners.add(res);
-                req.on("close", () => listeners.delete(res));
+                res.on("close", () => listeners.delete(res));
                 return;
               }
               if (req.url === "/__tack/boot") {
@@ -494,11 +561,6 @@ function startSite(
       {
         name: "tack-readiness",
         setup(api: RsbuildPluginAPI) {
-          // Each page compiles again when its stamp changes; see `stampOf`.
-          api.transform({ test: /\.mdx?$/ }, ({ code, resourcePath, addDependency }) => {
-            addDependency(stampPath(options.buildCache, resourcePath));
-            return code;
-          });
           api.onBeforeDevCompile(() => {
             if (process.env["TACK_READER_TRACE"] === "1") log(`trace ${Date.now()} compile start`);
           });
@@ -543,12 +605,14 @@ function startSite(
       const started = performance.now();
       const corpus = await loadProjectCorpus(options.input);
       const loaded = performance.now();
+      corpusFailed = false;
       await serve(corpus);
       log(
         `live reader corpus refreshed: load ${Math.round(loaded - started)} ms, serve ${Math.round(performance.now() - loaded)} ms${process.env["TACK_READER_TRACE"] === "1" ? ` (trace ${Date.now()})` : ""}`,
       );
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
+      corpusFailed = true;
       routes.fail(message);
       log(message);
     }
@@ -607,6 +671,8 @@ async function buildStatic(
   if (entries.length > 0 && entries.includes("__tack") === false)
     throw new Error(`${out} holds other files; give an empty folder or an earlier reader build.`);
   const corpus = await loadProjectCorpus(options.input);
+  // The static build's cache keeps pages too: their stamps compile again the ones that changed.
+  await writeStamps(options.buildCache, corpus, new Map());
   // Its own entry and page map, keyed by public names: nothing of the author's machine ships.
   const names = publicNames(options.input, corpus);
   const entry = join(options.theme, "static");
