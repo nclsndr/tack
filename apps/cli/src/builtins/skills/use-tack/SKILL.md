@@ -25,7 +25,7 @@ Read the reference for the topic of the task:
 - [imports](references/imports.md): copy skills from GitHub into a source.
 - [maintenance](references/maintenance.md): refresh, cleanup, removals, links in the way, checks, naming a source.
 - [output](references/output.md): the JSON envelope and exit codes.
-- [explore](references/explore.md): `tack explore`, the operator's terminal editor. Under an agent it fails with `terminal-required`: use `tack catalog`, `tack status` and `tack pick`.
+- [explore](references/explore.md): `tack explore`, the operator's terminal editor; under an agent (`terminal-required`) use `tack catalog`, `tack status` and `tack pick`.
 
 ## Output
 
@@ -41,9 +41,9 @@ Do only what was asked: do not pick or sync beyond the request, and preview befo
 
 ## Executable, state and selectors
 
-Find `tack` once per session with `command -v tack`. If there is none, report exactly: "Tack is not installed: no tack on PATH. Install it with npm install --global @tackup/cli." Installing and upgrading Tack is the operator's decision: `tack upgrade` names the command, and `tack init` then relinks the built-in skills. `tack init` writes at once, with no preview, and is safe to repeat.
+Find `tack` once per session with `command -v tack`. If there is none, report exactly: "Tack is not installed: no tack on PATH. Install it with npm install --global @tackup/cli." Installing and upgrading Tack is the operator's decision: `tack upgrade` names the command, and `tack init` then relinks the built-in skills. `tack init` is safe to repeat.
 
-State defaults to `~/.tack`; `TACK_STATE_DIR` or a root `--state-dir PATH` selects another. Keep one state directory throughout a workflow.
+State defaults to `~/.tack`; `TACK_STATE_DIR` or a root `--state-dir PATH` selects another. Keep one state directory per workflow.
 
 Pass an explicit selector: `--project PROJECT` for a registered project (its name, never a path; `tack project` lists them), `--user` for the user target. Never combine selectors, or pair one with `--cwd`. A request to add a skill "for me", "everywhere" or "globally" means `--user`: user-level links reach every project's agent sessions.
 
