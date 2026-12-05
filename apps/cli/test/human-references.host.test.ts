@@ -161,8 +161,7 @@ it.layer(LiveTestLayer)("shortest references in human output", (referencesIt) =>
       expect(attached).not.toMatch(/\bsource [0-9a-f-]{36}/);
       const listed = yield* tack(["docs", "--project", "workspace"]);
       expect(listed).toContain("✓ available");
-      expect(listed).toMatch(/^ {2}✓ available {2}handbook$/m);
-      expect(listed).toMatch(/^ {4}source +team$/m);
+      expect(listed).toMatch(/^ {2}✓ available {2}handbook {2}docs from source team$/m);
       expect(listed).toMatch(/^ {2}! unmounted +handbook$/m);
     }),
   );

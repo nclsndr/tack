@@ -7,6 +7,7 @@ import {
   resolveDocsTarget,
   resolveProjectDocs,
 } from "./docs.ts";
+import { unavailableDocsMessage } from "./docs-availability.ts";
 import { lookUpDocsIcons } from "./reader/icon-lookup.ts";
 import { holdReaderCache } from "./reader/reader-cache.ts";
 import { reviewDirectory, waitForReview } from "./reader/reviews.ts";
@@ -81,7 +82,7 @@ export const docsListOutcome = <Built>(
             {
               code: "docs-partial",
               details: { issues: docs.issues.length },
-              message: "Some attached docs resources or documents are unavailable.",
+              message: unavailableDocsMessage(docs),
             },
           ]),
     ],
