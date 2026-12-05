@@ -39,6 +39,9 @@ issues and every figure free of issues.
 | `src/authoring/`                                | `Callout`, `Tabs`, `Term`, `Question` and `check.ts`, which finds each component misuse by line            |
 | `src/review*.ts(x)`                             | Review mode: comments, answers, drafts and sent reviews                                                    |
 | `src/engine.ts`, `src/routes.ts`                | The engine process, and its live routes, such as `/__tack/status`, `/__tack/corpus` and `/__tack/review`   |
+| `src/engine-*.ts`                               | The engine's page map, page stamps and process helpers                                                     |
+| `src/app/`                                      | The browser app: shell, History API router, slim corpus and the deltas that keep it current                |
+| `src/failure.ts`                                | A failed compile told by file, saved line and cause, as the engine writes it and the reader shows it       |
 | `src/host.ts`                                   | What the reader asks of its runtime, so the same code runs under Node and Bun                              |
 | `examples/`                                     | The Atlas example and its test                                                                             |
 
@@ -51,6 +54,10 @@ issues and every figure free of issues.
   strings: each reader generation bundles only the icons its documents name.
 - The browser compiles the review modules from the published package, which ships no workspace
   package: they import other workspace packages for types only.
+- The engine is one [Rsbuild](https://rsbuild.rs) app for the whole session: pages compile with
+  Rspress's MDX loader and `src/markdown.ts`, each when first opened, and saved changes arrive as
+  hot updates and server-sent events, so nothing reloads the window. While one opened page does not
+  compile, no page updates: the reader says so by file and line, and says when updates resume.
 - `startReader` is scoped: closing its scope ends the engine. A refused start fails with
   `ReaderEngineStartError`, whose `kind` is `configuration`, `port-in-use` or `engine`.
 - Interactive parts use [Base UI](https://base-ui.com) styled with the reader's Tailwind tokens, and
