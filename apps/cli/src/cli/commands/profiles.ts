@@ -36,16 +36,18 @@ export const profileList = defineCommand({
       summary: "bare, list the declared profiles by the SOURCE:PROFILE that enable and apply take",
     },
     description:
-      "Turn declared profiles on and off, and author, check, save and apply them; bare `profile` lists the profiles registered sources declare, with the SOURCE:PROFILE reference that enable, check and apply take, and where each is on. tack bundle exports one to a content bundle",
+      "Turn declared profiles on and off, check, save and apply them; bare, list them by SOURCE:PROFILE and where each is on. tack bundle export packs one into a file",
     examples: [{ command: "tack profile" }],
   },
 });
 
+const profileArgument = Argument.String("profile").pipe(
+  Argument.withDescription("SOURCE:PROFILE, as tack profile lists it"),
+);
+
 /** The grammar of a command that changes one profile layer: a reference in one namespace. */
 const layerGrammar = {
-  reference: Argument.String("profile").pipe(
-    Argument.withDescription("SOURCE:PROFILE, as tack profile lists it"),
-  ),
+  reference: profileArgument,
   projectName: projectFlag,
   user: userFlag,
 };
@@ -84,7 +86,7 @@ export const profileEnable = defineCommand({
   help: {
     row: layerRow,
     description:
-      "Turn a declared SOURCE:PROFILE on for one project or the user: every sync selects its members as the file lists them then. Your excludes and includes win, and no pick changes. Sync previews the links.",
+      "Turn a declared profile on for one project or the user: each sync then selects its members as the file lists them. Your includes and excludes win; no pick changes",
     examples: [
       { command: "tack profile enable tools:ci --project demo" },
       { command: "tack profile enable tools:toolbox --user" },
@@ -106,7 +108,7 @@ export const profileDisable = defineCommand({
   help: {
     row: layerRow,
     description:
-      "Turn an enabled profile off for one project or the user. The next sync returns to your picks, the defaults and the profiles still on. No pick changes.",
+      "Turn a profile off for one project or the user; the next sync returns to your picks, the defaults and the profiles still on. No pick changes",
     examples: [
       { command: "tack profile disable tools:ci --project demo" },
       { command: "tack profile disable tools:toolbox --user" },
@@ -122,19 +124,15 @@ export const explicitTargetFlags = {
     Flag.atLeast(0),
     Flag.optional,
     Flag.map((value) => Option.getOrUndefined(value) ?? []),
+    Flag.withDescription("A root of the project; repeat for every root"),
   ),
   targetHome: optionalStringFlag(
     "target-home",
-    "Bind an isolated user HOME and its contained state directory",
+    "Bind an isolated user HOME and the state directory inside it",
   ),
-  force: booleanFlag(
-    "force",
-    "Replace existing target intent; preserve isolation and foreign content",
-  ),
+  force: booleanFlag("force", "Replace existing target intent; isolation and foreign content stay"),
   ...previewApply,
 };
-
-const profileArgument = Argument.String("profile");
 
 /** The row `profile save` and `bundle export` share. */
 export const copyRow: HelpRow = {
@@ -171,7 +169,7 @@ export const profileApply = defineCommand({
   help: {
     row: applyRow,
     description:
-      "Preview a registered SOURCE:PROFILE's exact inventory at one complete explicit target. List every project root with --target-root, or bind --user --target-home to an isolated HOME/context. --apply writes; --force replaces existing intent only.",
+      "Preview a registered profile's exact inventory at one complete target: --project with every root as --target-root, or --user with --target-home for an isolated HOME. --apply writes; --force replaces existing intent only",
     examples: [
       { command: "tack profile apply tools:ci --project ci --target-root /work/repo" },
       { command: "tack profile apply tools:ci --user --target-home /isolated/home" },
@@ -190,7 +188,10 @@ export const profileSave = defineCommand({
         "The source that holds the profile: its folder path, registration ID or label",
       ),
     ),
-    name: Argument.String("profile-name").pipe(Argument.withSchema(PortableNameSchema)),
+    name: Argument.String("profile-name").pipe(
+      Argument.withSchema(PortableNameSchema),
+      Argument.withDescription("The name of the profile to write"),
+    ),
     input: optionalFlag(
       Flag.Literals("input", ["user+project", "user", "project"]),
       "Choose user+project (default), user or project; never every project",
@@ -198,7 +199,7 @@ export const profileSave = defineCommand({
     projectName: projectFlag,
     edit: booleanFlag(
       "edit",
-      "Explicitly edit an existing profile after reviewing its membership diff",
+      "Allow changing an existing profile, after reviewing its membership diff",
     ),
     ...previewApply,
   },
@@ -214,7 +215,7 @@ export const profileSave = defineCommand({
   help: {
     row: copyRow,
     description:
-      "Copy effective daily membership into a source profile. Defaults to user + one named/containing project; preview file/declaration changes. --apply saves only the profile. Use tack explore to adjust membership before source/name choice.",
+      "Preview copying the effective daily membership of the user and the named or containing project into a source profile; --apply saves only the profile and its declaration. Adjust membership first with tack explore",
     examples: [
       { command: "tack profile save tools ci --project demo" },
       { command: "tack profile save ./agent-setup toolbox --input user --apply" },

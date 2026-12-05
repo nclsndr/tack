@@ -89,10 +89,8 @@ export const scriptRun = defineCommand({
     description:
       "Run one declared script against exactly one target: --user, --project, or the deepest registered root containing --cwd or the current directory. Give its input as arguments after --, or as one JSON value with --input, where - reads standard input",
     examples: [
-      { command: "tack script run report --project demo" },
-      { command: "tack script run report --project demo -- --repo nclsndr/tack --limit 5" },
-      { command: "tack script run brain:nested-report --cwd /path/to/worktree --quiet" },
       { command: "tack script run report --user --input '{\"limit\":5}' --timeout 30" },
+      { command: "tack script run report --project demo -- --limit 5" },
     ],
   },
 });
@@ -113,7 +111,7 @@ export const scriptShow = defineCommand({
       summary: "a script's arguments and secrets",
     },
     description:
-      "Show one declared script: its description, file, arguments and secrets. Tack loads the script to read them but never runs it",
+      "Show a declared script's description, file, arguments and secrets; Tack loads it but never runs it",
     examples: [{ command: "tack script show report" }],
   },
 });
@@ -126,7 +124,7 @@ export const scriptTypes = defineCommand({
   grammar: {
     target: Argument.String("target").pipe(
       Argument.withDescription(
-        "The source: the path of the folder that holds its tack.yaml, its registration ID or its label; defaults to the current folder",
+        "The source: its folder path, registration ID or label; defaults to the current folder",
       ),
       Argument.optional,
     ),
@@ -144,11 +142,8 @@ export const scriptTypes = defineCommand({
       summary: "editor types for a source's scripts",
     },
     description:
-      "Preview writing tack-env.d.ts, the types of the script API this Tack provides, and a tsconfig.json when the source has none; --apply writes them. Commit both, and rerun after upgrading Tack",
-    examples: [
-      { command: "tack script types tools" },
-      { command: "tack script types --apply", description: "Write them in the current folder" },
-    ],
+      "Preview writing tack-env.d.ts, the script API types of this Tack, and a tsconfig.json when the source has none; --apply writes them. Commit both; rerun after upgrading Tack",
+    examples: [{ command: "tack script types tools" }, { command: "tack script types --apply" }],
   },
 });
 

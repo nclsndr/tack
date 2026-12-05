@@ -77,7 +77,8 @@ export const stateClean = defineCommand({
   payloads: stateRemoval,
   help: {
     row: cleanupRow,
-    description: "Preview selected managed-link cleanup; --pending retries obligations only",
+    description:
+      "Preview removing the managed links of the selected target; --pending only retries pending removals",
     examples: [
       { command: "tack state clean --project demo" },
       { command: "tack state clean --pending --user --apply" },

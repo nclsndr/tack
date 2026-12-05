@@ -13,7 +13,7 @@ export const init = defineCommand({
   owner: "core",
   grammar: {
     adapters: repeatableAdapterFlag(
-      "Enable this agent; repeatable. Init then looks for no other agent, and never disables an enabled one",
+      "Enable this agent; repeatable. Init then looks for no other agent and disables none",
     ),
   },
   decode: ({ adapters }) =>
@@ -34,7 +34,7 @@ export const init = defineCommand({
       summary: "set up this machine: state, agents and the built-in skills; rerun after an upgrade",
     },
     description:
-      "Set up this machine and say what was written: the state, the agents you name with --adapter and their user links, which are the built-in skills on a new machine. Without --adapter, a first setup enables the agents whose home folder exists (~/.claude, ~/.cline or ~/Documents/Cline, ~/.codex or ~/.agents, ~/.copilot, ~/.cursor, ~/.gemini, ~/.config/opencode, ~/.pi); once an agent is enabled, init only reports the others it finds and names tack adapter enable. Hand-made entries are listed and left alone. Safe to repeat, and the one step after an upgrade",
+      "Set up the state, the agents and their user links (the built-in skills), and report what was written. Without --adapter, a first setup enables each agent whose home folder exists, such as ~/.claude; later runs only report new ones and name tack adapter enable. Hand-made entries are left alone. Safe to repeat; the one step after an upgrade",
     examples: [
       { command: "tack init --adapter claude --adapter cursor" },
       { command: "tack init" },

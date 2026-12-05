@@ -90,14 +90,17 @@ it.effect("parses every documented example as the operation it documents", () =>
 
 it.effect("documents exactly the flags the parser accepts for every operation", () =>
   Effect.gen(function* () {
-    const { commands } = yield* contracts();
+    const { commands, rootFlags } = yield* contracts();
     const everyFlag = new Map(
-      commands.flatMap(({ flags }) => flags.map((flag) => [flag.name, flag] as const)),
+      [...rootFlags, ...commands.flatMap(({ flags }) => flags)].map(
+        (flag) => [flag.name, flag] as const,
+      ),
     );
     let rejected = 0;
     for (const contract of commands) {
       const example = firstExample(contract);
-      const documented = new Set(contract.flags.map(({ name }) => name));
+      // Every command accepts the root flags, which the contracts list once.
+      const documented = new Set([...rootFlags, ...contract.flags].map(({ name }) => name));
       for (const [name, flag] of everyFlag) {
         const result = yield* Effect.result(
           parseInvocation([...argvOf(example), ...flagArguments(flag)]),
@@ -231,6 +234,26 @@ it.effect("lists --version among the root flags and nowhere else", () =>
   }),
 );
 
+it.effect("publishes the root flags once in the contracts, not in each command", () =>
+  Effect.gen(function* () {
+    const { commands, rootFlags } = decodeContracts(yield* contracts());
+    expect(rootFlags.map(({ name }) => name)).toEqual(["json", "state-dir"]);
+    expect(rootFlags.find(({ name }) => name === "json")).toMatchObject({
+      type: "boolean",
+      required: false,
+    });
+    for (const contract of commands)
+      expect(
+        contract.flags.filter(({ name }) => name === "json" || name === "state-dir"),
+        contract.command,
+      ).toEqual([]);
+    // The help payload of a command still lists every flag the command accepts.
+    expect(decodeHelp(yield* help(["status"])).flags.map(({ name }) => name)).toEqual(
+      expect.arrayContaining(["json", "state-dir"]),
+    );
+  }),
+);
+
 it.effect("scopes help and schema to known command paths", () =>
   Effect.gen(function* () {
     const group = decodeHelp(yield* help(["pick"]));
@@ -340,12 +363,7 @@ it.effect("types only the stable commands' payloads and leaves every other comma
     const contractOf = (command: string) =>
       payload.commands.find((contract) => contract.command === command);
     expect(contractOf("catalog")?.mutation).toBe("read-only");
-    expect(contractOf("catalog")?.flags.map(({ name }) => name)).toEqual([
-      "json",
-      "state-dir",
-      "details",
-      "kind",
-    ]);
+    expect(contractOf("catalog")?.flags.map(({ name }) => name)).toEqual(["details", "kind"]);
     expect(contractOf("explore")).toMatchObject({ mutation: "conditional" });
     expect(contractOf("explore")?.flags.map(({ name }) => name)).toEqual(
       expect.arrayContaining(["project", "user"]),
@@ -364,15 +382,9 @@ it.effect("scopes payloads to command paths and keeps published schemas within s
     expect(Object.keys(plan.payloads)).toEqual(["sync-plan", "sync-application"]);
     expect(JSON.stringify(plan.payloads["sync-plan"])).toContain('"selection"');
     expect(JSON.stringify(full.payloads["skill-status"])).toContain('"$defs"');
-    // The init payloads embed the sync payloads, which are most of their size. Every mount names its
-    // owner and its kind, in each payload that lists links, init lists the extensions needed, a switch
-    // lists the links it made, and a review carries its batch. Profile layers add one change payload, the layers behind a
-    // collision in each sync payload, and the layers of a namespace in status, its removals and its
-    // picks. A pick reports one change per reference it takes (+565 bytes), and init lists the
-    // agents it found and left off (+466 bytes). Each command group checks with its own verb, so
-    // three commands list the check report (+2,980 bytes): 196,429 bytes, ~0.3% headroom.
-    expect(Buffer.byteLength(JSON.stringify(full))).toBeLessThan(197_000);
-    expect(Buffer.byteLength(JSON.stringify(status))).toBeLessThan(41_000);
+    // The full schema is 163,388 bytes and status 37,033; each budget leaves about 3% headroom.
+    expect(Buffer.byteLength(JSON.stringify(full))).toBeLessThan(169_000);
+    expect(Buffer.byteLength(JSON.stringify(status))).toBeLessThan(39_000);
   }),
 );
 

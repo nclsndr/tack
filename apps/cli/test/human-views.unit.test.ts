@@ -403,14 +403,15 @@ it("marks each applied action and counts the outcomes", () => {
   expect(text).not.toContain("Next");
 });
 
-it("renders help with usage, mode, flags, root flags and examples", () => {
+it("renders a command's help with usage, mode, its own flags and examples, not the root flags", () => {
   const text = view("help-status");
   expect(text.split("\n")[0]).toBe("tack help · status · ✓ success");
   expect(text).toMatch(/Usage {2}tack status \[flags\]\n {2}Mode {3}\(read\) changes nothing\n/);
   expect(text).toContain("--project <string>");
-  expect(text).toContain("Root flags");
-  expect(text.indexOf("--project")).toBeLessThan(text.indexOf("Root flags"));
-  expect(text.indexOf("--json")).toBeGreaterThan(text.indexOf("Root flags"));
+  // The root help lists the root flags once; a command's help does not repeat them.
+  expect(text).not.toContain("Root flags");
+  expect(text).not.toContain("--json");
+  expect(text).not.toContain("--state-dir");
   expect(text).toContain("Examples");
   expect(text).toContain("  tack status --project demo");
   // A leaf's help points nowhere else: the machine-readable forms are not advertised.
@@ -511,6 +512,35 @@ it("keeps every line of the root help within a narrow terminal", () => {
       linesOf(view("help-root", width)).filter((line) => line.length > width),
       `${width} columns`,
     ).toEqual([]);
+});
+
+it("names the choices of a long choice flag after its description, so flags stay in columns", () => {
+  // The raw fixture, so one flag can be added before it is decoded.
+  const envelope: { readonly result: { readonly flags: ReadonlyArray<unknown> } } = JSON.parse(
+    readFileSync(new URL("help-reconcile.json", fixtureDirectory), "utf8"),
+  );
+  const help = envelope.result;
+  const layout = {
+    choices: ["horizontal-tree", "vertical-tree", "radial"],
+    description: "Draw the plan in this layout",
+    name: "layout",
+    required: false,
+    type: "choice",
+  };
+  const text = renderHuman(
+    decodeEnvelope({ ...envelope, result: { ...help, flags: [...help.flags, layout] } }),
+    plainStyle(80),
+  );
+  // A short choice list stays in the usage; a long one moves after the description.
+  expect(linesOf(text)).toContainEqual(
+    expect.stringMatching(/^ {2}--adapter <claude\|codex\|cursor> +Limit planning/),
+  );
+  expect(linesOf(text)).toContainEqual(
+    expect.stringMatching(/^ {2}--layout <choice> +Draw the plan in this layout;/),
+  );
+  expect(text.replaceAll(/\s+/g, " ")).toContain(
+    "layout; one of horizontal-tree, vertical-tree, radial",
+  );
 });
 
 it("lists arguments", () => {

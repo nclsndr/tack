@@ -9,10 +9,13 @@ export const catalog = defineCommand({
   tag: "catalog",
   owner: "core",
   grammar: {
-    details: booleanFlag("details", "Include each resource's complete authored frontmatter"),
+    details: booleanFlag(
+      "details",
+      "Add each resource's authored frontmatter and declaration path",
+    ),
     kind: optionalFlag(
       Flag.Literals("kind", ResourceKindSchema.literals),
-      "Report only this resource kind and the issues that can concern it",
+      "Report only this kind and the issues that can concern it",
     ),
   },
   decode: ({ details, kind }) =>
@@ -26,11 +29,7 @@ export const catalog = defineCommand({
       summary: "every resource the sources declare; --kind, --details",
     },
     description:
-      "Resolve declared resources and issues; --details adds authored frontmatter and declaration paths; --kind narrows by kind. To browse and edit selections in an interactive terminal, run tack explore.",
-    examples: [
-      { command: "tack catalog" },
-      { command: "tack catalog --details", description: "Include authored frontmatter" },
-      { command: "tack catalog --kind script", description: "List declared scripts only" },
-    ],
+      "List every resource the registered sources declare, and their issues. To browse and edit selections in a terminal, run tack explore",
+    examples: [{ command: "tack catalog" }, { command: "tack catalog --kind script --details" }],
   },
 });

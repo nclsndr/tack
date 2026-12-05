@@ -47,14 +47,11 @@ it("describes the grammar before init and without a home directory", async () =>
 
   const contracts = await readContracts();
   expect(contracts.commands.map(({ command }) => command)).toContain("sync");
+  expect(contracts.rootFlags.find(({ name }) => name === "json")).toMatchObject({
+    required: false,
+    type: "boolean",
+  });
   for (const contract of contracts.commands) {
-    expect(
-      contract.flags.find(({ name }) => name === "json"),
-      contract.command,
-    ).toMatchObject({
-      required: false,
-      type: "boolean",
-    });
     const help = decodeHelp(
       await Effect.runPromise(
         describeHelp(contract.commandPath).pipe(Effect.provide(BunServices.layer)),

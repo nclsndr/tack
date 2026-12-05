@@ -55,7 +55,7 @@ export const adapterList = defineCommand({
   help: {
     row: registeredListRow,
     description:
-      "Enable and disable the coding-agent adapters that receive links; bare `adapter` lists the enabled ones",
+      "Enable and disable the coding-agent adapters that receive links; bare, list the enabled ones",
     examples: [{ command: "tack adapter" }],
   },
 });
@@ -79,7 +79,7 @@ export const adapterEnable = defineCommand({
       summary: "choose the agents that receive links, and link them",
     },
     description:
-      "Preview enabling these adapters in addition to the enabled ones and linking them on every target; --apply enables, then links",
+      "Enable adapters beside the enabled ones and link them on every target; --apply enables, then links",
     examples: [
       { command: "tack adapter enable claude codex cursor" },
       { command: "tack adapter enable cursor --apply" },
@@ -103,7 +103,7 @@ export const adapterDisable = defineCommand({
       summary: "remove an adapter and its links",
     },
     description:
-      "Preview removing an adapter's managed links and disabling it; --apply cleans up, then disables",
+      "Remove an adapter's managed links on every target; --apply cleans up, then disables it",
     examples: [
       { command: "tack adapter disable cursor" },
       { command: "tack adapter disable cursor --apply" },

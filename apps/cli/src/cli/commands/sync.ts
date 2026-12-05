@@ -22,11 +22,8 @@ const planningFlags = {
   adapters: repeatableAdapterFlag("Limit planning to this enabled adapter; repeatable"),
   cwd: cwdFlag,
   all: allFlag,
-  noAdapters: booleanFlag("no-adapters", "Plan without any adapter; cannot combine with --adapter"),
-  source: optionalStringFlag(
-    "source",
-    "Plan only the links of this source: its label, registration ID or folder",
-  ),
+  noAdapters: booleanFlag("no-adapters", "Plan without any adapter; not with --adapter"),
+  source: optionalStringFlag("source", "Plan only the links of this source"),
   projectName: projectFlag,
   user: userFlag,
 } as const;
@@ -95,16 +92,8 @@ export const sync = defineCommand({
   help: {
     row: { group: "select-and-deliver", usage: "sync", summary: "create and remove links" },
     description:
-      "Preview the links of the selected and attached resources; --apply replans and writes them. Bare selects the containing project; --all selects every project and the user target.",
-    examples: [
-      { command: "tack sync --project demo" },
-      { command: "tack sync --project demo --no-adapters --apply" },
-      { command: "tack sync --user --apply" },
-      {
-        command: "tack sync --all --source brain",
-        description: "Preview only the links of one source",
-      },
-    ],
+      "Preview the links of the selected and attached resources; --apply replans and writes them. Bare selects the containing project; --all selects every project and the user target",
+    examples: [{ command: "tack sync --project demo" }, { command: "tack sync --user --apply" }],
   },
 });
 

@@ -56,11 +56,12 @@ const choiceRequest = ({
     })),
   );
 
-/** What a change of several references does when one of them fails. */
-const allOrNothing =
-  "every reference resolves first, and when one fails nothing is written and each failure is named";
-
-const setDescription = `Persist an include or exclude choice for each reference in exactly one namespace: --project or --user; ${allOrNothing}; built-in skills are locked`;
+/**
+ * The help of a command that changes the choice of each reference in one namespace, and what it
+ * does when one of them fails.
+ */
+const changeDescription = (change: string) =>
+  `${change} exactly one namespace, --project or --user; when one reference fails to resolve, nothing is written. Built-in skills are locked`;
 
 /** `tack pick`: persisted choices in every namespace, or only in `--project` or `--user`. */
 export const pickList = defineCommand({
@@ -77,7 +78,7 @@ export const pickList = defineCommand({
   help: {
     row: inspectListRow,
     description:
-      "List persisted choices in every namespace, or only in --project or --user; include, exclude and remove change them",
+      "List saved includes and excludes in every namespace, or only in --project or --user; include, exclude and remove change them",
     examples: [{ command: "tack pick" }, { command: "tack pick --project demo" }],
   },
 });
@@ -94,11 +95,8 @@ export const pickInclude = defineCommand({
   payloads: { applied: ChoiceChangePayloadSchema },
   help: {
     row: changeRow,
-    description: setDescription,
-    examples: [
-      { command: "tack pick include review --project demo" },
-      { command: "tack pick include review tools:lint --project demo" },
-    ],
+    description: changeDescription("Include each reference in"),
+    examples: [{ command: "tack pick include review tools:lint --project demo" }],
   },
 });
 
@@ -114,7 +112,7 @@ export const pickExclude = defineCommand({
   payloads: { applied: ChoiceChangePayloadSchema },
   help: {
     row: changeRow,
-    description: setDescription,
+    description: changeDescription("Exclude each reference from"),
     examples: [{ command: "tack pick exclude review --project demo" }],
   },
 });
@@ -131,10 +129,7 @@ export const pickRemove = defineCommand({
   payloads: { applied: ChoiceRemovalPayloadSchema },
   help: {
     row: changeRow,
-    description: `Remove the persisted choice of each reference from exactly one namespace: --project or --user; ${allOrNothing}; built-in skills are locked`,
-    examples: [
-      { command: "tack pick remove review --user" },
-      { command: "tack pick remove review lint --user" },
-    ],
+    description: changeDescription("Forget the include or exclude of each reference in"),
+    examples: [{ command: "tack pick remove review lint --user" }],
   },
 });
