@@ -28,15 +28,35 @@ export function settingsGeneration(session: string, corpus: ReaderProjectCorpus)
 
 /**
  * The change from the boot at revision `since` to the boot at `revision`: every field but the
- * documents, the order of the documents by path, and the documents that are new or changed.
+ * documents, the documents that are new or changed, and the order of the documents by path when
+ * it changed. A save of one document leaves the order out, so the event does not carry the path of
+ * every document.
  */
 export type BootDelta = {
   readonly since: string;
   readonly revision: string;
   readonly boot: Omit<ReaderBoot, "documents">;
-  readonly order: readonly string[];
+  readonly order?: readonly string[];
   readonly documents: readonly ReaderDocument[];
 };
+
+/** Whether a decoded event has the shape of a boot delta, as `bootDelta` builds it. */
+export function isDelta(value: unknown): value is BootDelta {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "since" in value &&
+    typeof value.since === "string" &&
+    "revision" in value &&
+    typeof value.revision === "string" &&
+    ("order" in value === false || Array.isArray(value.order)) &&
+    "documents" in value &&
+    Array.isArray(value.documents) &&
+    "boot" in value &&
+    typeof value.boot === "object" &&
+    value.boot !== null
+  );
+}
 
 /**
  * Whether the browser shows two versions of a document the same. Fields are compared directly,
@@ -69,11 +89,14 @@ function sameDocument(before: ReaderDocument | undefined, after: ReaderDocument)
 export function bootDelta(previous: ReaderBoot, next: ReaderBoot): BootDelta {
   const before = new Map(previous.documents.map((document) => [document.path, document]));
   const { documents, ...boot } = next;
+  const moved =
+    documents.length !== previous.documents.length ||
+    documents.some((document, index) => previous.documents[index]?.path !== document.path);
   return {
     since: previous.revision,
     revision: next.revision,
     boot,
-    order: documents.map((document) => document.path),
+    ...(moved === true ? { order: documents.map((document) => document.path) } : {}),
     documents: documents.filter(
       (document) => sameDocument(before.get(document.path), document) === false,
     ),
@@ -88,8 +111,12 @@ export function bootDelta(previous: ReaderBoot, next: ReaderBoot): BootDelta {
 export function applyDelta(boot: ReaderBoot, delta: BootDelta): ReaderBoot | undefined {
   if (boot.revision !== delta.since) return undefined;
   const byPath = new Map(boot.documents.map((document) => [document.path, document]));
+  // Without an order, the delta only replaces documents the boot holds, in their places.
+  if (delta.order === undefined && delta.documents.some((item) => byPath.has(item.path) === false))
+    return undefined;
   delta.documents.forEach((document) => byPath.set(document.path, document));
-  const documents = delta.order.flatMap((path) => byPath.get(path) ?? []);
-  if (documents.length !== delta.order.length) return undefined;
+  const order = delta.order ?? boot.documents.map((document) => document.path);
+  const documents = order.flatMap((path) => byPath.get(path) ?? []);
+  if (documents.length !== order.length) return undefined;
   return { ...delta.boot, documents };
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ReaderBoot } from "../runtime.tsx";
 import type { ReaderDocument, ReaderProjectCorpus, SourceReference } from "../types.ts";
-import { applyDelta, bootDelta, settingsGeneration } from "./delta.ts";
+import { applyDelta, bootDelta, isDelta, settingsGeneration } from "./delta.ts";
 
 const document = (path: string, source: string, title = path): ReaderDocument => ({
   id: path,
@@ -40,6 +40,30 @@ describe("bootDelta", () => {
     expect(delta.revision).toBe("r2");
     expect(delta.order).toEqual(["d.md", "a.md", "b.md"]);
     expect(delta.documents.map((item) => item.path)).toEqual(["d.md", "b.md"]);
+  });
+
+  it("leaves the order out when every path stays in its place", () => {
+    const before = boot("r1", [document("a.md", "A"), document("b.md", "B")]);
+    const after = boot("r2", [document("a.md", "A"), document("b.md", "B2")]);
+
+    const delta = bootDelta(before, after);
+
+    expect("order" in delta).toBe(false);
+    expect(delta.documents.map((item) => item.path)).toEqual(["b.md"]);
+  });
+
+  it.each([
+    ["a document is added", ["a.md", "b.md", "c.md"]],
+    ["a document is removed", ["a.md"]],
+    ["two documents swap places", ["b.md", "a.md"]],
+  ])("sends the order when %s", (_case, paths) => {
+    const before = boot("r1", [document("a.md", "A"), document("b.md", "B")]);
+    const after = boot(
+      "r2",
+      paths.map((path) => document(path, path === "c.md" ? "C" : path.charAt(0).toUpperCase())),
+    );
+
+    expect(bootDelta(before, after).order).toEqual(paths);
   });
 
   it("sends a document again when only its title changed", () => {
@@ -114,10 +138,50 @@ describe("applyDelta", () => {
     expect(next?.documents[0]).toBe(kept);
   });
 
+  it("keeps the boot's order for a delta without one", () => {
+    const first = document("a.md", "A");
+    const before = boot("r1", [first, document("b.md", "B")]);
+    const after = boot("r2", [first, document("b.md", "B2")]);
+
+    const next = applyDelta(before, bootDelta(before, after));
+
+    expect(next?.documents.map((item) => item.source)).toEqual(["A", "B2"]);
+    expect(next?.documents[0]).toBe(first);
+  });
+
+  it("refuses a delta without an order that names a document the boot does not hold", () => {
+    const before = boot("r1", [document("a.md", "A")]);
+
+    expect(
+      applyDelta(before, {
+        since: "r1",
+        revision: "r2",
+        boot: before,
+        documents: [document("b.md", "B")],
+      }),
+    ).toBeUndefined();
+  });
+
   it("refuses a delta computed from another revision", () => {
     const before = boot("r1", [document("a.md", "A")]);
     const after = boot("r2", [document("a.md", "A2")]);
 
     expect(applyDelta(boot("r0", []), bootDelta(before, after))).toBeUndefined();
+  });
+});
+
+describe("isDelta", () => {
+  const delta = { since: "r1", revision: "r2", boot: {}, documents: [] };
+
+  it.each([
+    ["accepts a delta without an order", true, delta],
+    ["accepts a delta with an order", true, { ...delta, order: ["a.md"] }],
+    ["refuses an order that is not a list", false, { ...delta, order: "a.md" }],
+    ["refuses a delta without documents", false, { ...delta, documents: undefined }],
+    ["refuses a delta without a boot", false, { ...delta, boot: null }],
+    ["refuses a revision that is not text", false, { ...delta, revision: 2 }],
+    ["refuses a value that is no object", false, "delta"],
+  ])("%s", (_case, expected, value) => {
+    expect(isDelta(value)).toBe(expected);
   });
 });
