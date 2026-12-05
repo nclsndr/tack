@@ -9,7 +9,6 @@ The scripts that build, gate, release and maintain this repository. They are not
 | `release`  | What the release workflows decide: whether to release, which commit to tag, the notes, and whether an Experimental build may be published |
 | `version`  | The one repository version: the bump, the lockstep check and Experimental versions                                                        |
 | `install`  | Installing this checkout as the global `tack`                                                                                             |
-| `skills`   | The links that give coding agents the skills in `.ai/skills`                                                                              |
 | `generate` | Files generated from code                                                                                                                 |
 | `guidance` | The drift check for skills and docs                                                                                                       |
 | `ci`       | Which CI jobs a pull request needs                                                                                                        |

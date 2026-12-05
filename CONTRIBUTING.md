@@ -21,11 +21,8 @@ search), `packages/harness` (the agent prompts the website and evals share), `sc
 maintenance scripts) and `evals` (Docker-only agent evals, a private workspace that releases never
 include).
 
-The repository's own agent skills live in `.ai/skills`. Link them into `.claude/skills`,
-`.agents/skills`, `.cursor/skills` and `.opencode/skills` with `bun run ai:init`, and remove those
-links with `bun run ai:reset`. Run `ai:init` again after you add or rename a skill. The root
-`tack.yaml` also declares these skills, so Tack can deliver them instead: [AGENTS.md](AGENTS.md)
-gives the steps.
+The repository's own agent skills live in `.ai/skills`. The root `tack.yaml` declares them, and
+Tack delivers them into your agents' folders: [AGENTS.md](AGENTS.md) gives the steps.
 
 ## Run your changes
 

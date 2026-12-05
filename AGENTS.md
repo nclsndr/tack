@@ -20,8 +20,8 @@ the installed `tack`, from the root of the checkout:
 
 1. Check Tack with `tack --version` and `tack doctor`. When `tack` is missing, install this checkout
    with `bun run install:local`, as [CONTRIBUTING.md](CONTRIBUTING.md#run-your-changes) describes.
-2. When `bun run ai:init` linked the skills before, run `bun run ai:reset` first. Tack does not
-   replace links it did not make and reports them as `foreign-destination`.
+2. When links into `.ai/skills` that Tack did not make sit in the agent folders, remove them first.
+   Tack does not replace links it did not make and reports them as `foreign-destination`.
 3. Run `tack source`. When no `tack-repo` source is listed, run `tack source add "$PWD"`, read the
    preview, then run it with `--apply`. Register
    one checkout only: each checkout of this repository is another `tack-repo` source, and the skill
