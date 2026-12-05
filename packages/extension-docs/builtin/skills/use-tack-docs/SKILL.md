@@ -14,7 +14,7 @@ Docs are folders of Markdown a source declares. Attach them to a project and eve
 
 Docs is an extension, off until `tack extension enable docs` turns it on for the machine. While it is off, every `docs` command and `sync --no-docs` fail with `extension-disabled`.
 
-Read-only: `tack docs --project PROJECT` lists the attachments, `tack docs search "QUERY" --project PROJECT --limit 5` searches them and `tack docs target --project PROJECT` resolves the writing target. Every `docs` command except `docs icons` takes `--project PROJECT`, or uses the registered project containing the current directory or `--cwd PATH`.
+Read-only: `tack docs --project PROJECT` lists the attachments, `tack docs search "QUERY" --project PROJECT --limit 5` searches them and `tack docs target --project PROJECT` resolves the writing target. Every `docs` command except `docs icons` takes `--project PROJECT`, or uses the registered project containing the current directory or `--cwd PATH`. PROJECT is a registered project's name, as `tack project` lists it, never a path such as `.`; inside the project, leave `--project` out.
 
 Read the reference for the topic of the task:
 
@@ -56,7 +56,7 @@ Detach with `tack docs detach handbook --project PROJECT`, then preview and appl
 `docs search` matches every query term, case-insensitively, across content and paths: at most 512 characters, `--limit` 1 to 50 (default 10), and `--type`, `--status` and `--tag` filter on exact metadata. It returns excerpts with physical source paths and line ranges: read the cited files before relying on or editing them. A project with no attached docs is incomplete and names the `tack docs attach` that closes the gap; an incomplete search does not prove absence.
 
 Write documentation only to the verified destination `docs target` resolves. It is the attached source, so other projects attached to it share the change. With no default writing resource, list `docs` and pass `--name SOURCE:NAME`. An absent or redirected mount needs repair first. `tack docs serve --project PROJECT --no-open --port 0` prints a local reader URL and stays in the foreground until interrupted: run it in the background.
-To link one page, give the reader URL followed by `/docs/SOURCE-ID/NAME/PATH`, as [review a page](references/review.md) details.
+To link one page, give the reader URL followed by `/docs/SOURCE-ID/NAME/PATH`, as [review a page](references/review.md) details. PATH is the page's path inside the docs resource, without `.md` or `.mdx`, not its path on disk: `knowledge/oncall.md` in `handbook` docs declared at `knowledge` is `oncall`.
 
 `tack docs icons [WORD]` lists the Lucide icons a page may draw with `<Icon name>`; a word filters names, categories and old Lucide names. Pick names from it, never from memory.
 
