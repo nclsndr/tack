@@ -1,5 +1,5 @@
 import { Result, Schema } from "effect";
-import { sha256 } from "../identity/portable.ts";
+import { sha256 } from "@tackup/definitions";
 import {
   BundleContentSchema,
   BundleManifestSchema,

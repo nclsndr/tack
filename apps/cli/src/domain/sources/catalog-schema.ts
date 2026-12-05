@@ -1,6 +1,10 @@
-import { ScriptAddressSchema } from "@tackup/definitions";
+import {
+  ScriptAddressSchema,
+  PortableNameSchema,
+  SourceRegistrationIdSchema,
+} from "@tackup/definitions";
 import { Schema } from "effect";
-import { CanonicalPathSchema, PortableNameSchema } from "../identity/identity-schema.ts";
+import { CanonicalPathSchema } from "../identity/identity-schema.ts";
 import { ProjectNameSchema } from "../projects/project-schema.ts";
 import {
   dependencyTargetKinds,
@@ -11,7 +15,6 @@ import {
   type ResourceKind,
   type SelectableKind,
 } from "../resources/kinds.ts";
-import { SourceRegistrationIdSchema } from "./source-schema.ts";
 
 /** The only resource-metadata schema version supported by this Tack release. */
 export const resourceMetadataVersion = 1 as const;

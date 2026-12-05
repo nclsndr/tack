@@ -2,7 +2,7 @@ import { Schema } from "effect";
 import { NamespaceSchema } from "../choices/choice-schema.ts";
 import { CanonicalPathSchema } from "../identity/identity-schema.ts";
 import { ResourceAddressSchema, resourceAddressIdentity } from "../sources/catalog-schema.ts";
-import { SourceRegistrationIdSchema } from "../sources/source-schema.ts";
+import { SourceRegistrationIdSchema } from "@tackup/definitions";
 
 /** Exact local intent retained even after an empty or incomplete application. */
 export const ProfileApplicationSchema = Schema.Struct({

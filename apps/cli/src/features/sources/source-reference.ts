@@ -1,6 +1,5 @@
-import { parseSourceTarget, type SourceTarget } from "@tackup/definitions";
+import { parseSourceTarget, type SourceTarget, compareCodeUnits } from "@tackup/definitions";
 import { Effect, FileSystem, Option, Path, Schema } from "effect";
-import { compareCodeUnits } from "../../domain/identity/ordering.ts";
 import type { DeclaredSourceInspection } from "../../domain/sources/source-inspection.ts";
 
 /** Reports an operand that names no single registered source. */

@@ -1,11 +1,15 @@
-import { defineCommand, InvocationIssue, previewApply } from "@tackup/definitions";
+import {
+  defineCommand,
+  InvocationIssue,
+  previewApply,
+  compareCodeUnits,
+} from "@tackup/definitions";
 import { Effect, Option, Schema } from "effect";
 import { Argument, Flag } from "effect/cli";
 import {
   AgentAdapterIdSchema,
   type AgentAdapterId,
 } from "../../domain/agents/agent-adapter-schema.ts";
-import { compareCodeUnits } from "../../domain/identity/ordering.ts";
 import {
   AdapterEnablementApplicationSchema,
   AdapterEnablementPlanSchema,

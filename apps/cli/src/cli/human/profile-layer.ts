@@ -1,10 +1,11 @@
 import { Match } from "effect";
 import { resourceKinds } from "../../domain/resources/kinds.ts";
 import type { LayerMember } from "../../features/profiles/profile-layer.ts";
-import { commandLine, selectorFlags } from "../envelope/command-line.ts";
+import { commandLine } from "../envelope/command-line.ts";
 import { mutationView } from "./mutation-views.ts";
 import { cell, paragraph, table } from "./text.ts";
 import { addressText, namespaceText, plural, profileText } from "./view.ts";
+import { selectorFlags } from "@tackup/definitions";
 
 const keptBy: { readonly [K in NonNullable<LayerMember["by"]>]: string } = {
   attachment: "attached by you",

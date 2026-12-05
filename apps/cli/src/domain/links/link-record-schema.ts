@@ -1,4 +1,4 @@
-import { ExtensionIdSchema } from "@tackup/definitions";
+import { ExtensionIdSchema, compareCodeUnits } from "@tackup/definitions";
 import { Schema } from "effect";
 import { isStrictlyInside } from "../identity/path-containment.ts";
 import { agentAdapterDescriptor } from "../agents/agent-adapter.ts";
@@ -17,7 +17,6 @@ import {
   managedLinkTargetIdentity,
   type ManagedLinkEvidence,
 } from "./managed-link-schema.ts";
-import { compareCodeUnits } from "../identity/ordering.ts";
 import { isMounted, resourceKinds } from "../resources/kinds.ts";
 import {
   PendingRemovalCauseSchema,

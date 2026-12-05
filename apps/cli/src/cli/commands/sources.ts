@@ -1,4 +1,4 @@
-import { defineCommand, type HelpRow, previewApply } from "@tackup/definitions";
+import { defineCommand, type HelpRow, previewApply, optionalStringFlag } from "@tackup/definitions";
 import { Effect, Schema } from "effect";
 import { Argument } from "effect/cli";
 import { SourceListPayloadSchema } from "../../features/imports/import-display.ts";
@@ -12,7 +12,7 @@ import {
   SourceRegistrationPlanSchema,
   SourceRelocationPayloadSchema,
 } from "../../features/sources/source.ts";
-import { cleanupDetailsFlag, optionalStringFlag } from "./flag-utils.ts";
+import { cleanupDetailsFlag } from "./flag-utils.ts";
 import { registeredListRow } from "./help-rows.ts";
 
 const sourcePathArgument = Argument.String("source-path").pipe(

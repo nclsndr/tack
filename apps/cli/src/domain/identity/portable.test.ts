@@ -2,7 +2,8 @@ import { createHash } from "node:crypto";
 import nodePath from "node:path";
 import { isDeepStrictEqual as nodeDeepEqual } from "node:util";
 import { describe, expect, it } from "vitest";
-import { deepStrictEqual, posixPath, sha256 } from "./portable.ts";
+import { deepStrictEqual, posixPath } from "./portable.ts";
+import { sha256 } from "@tackup/definitions";
 
 describe("portable POSIX paths", () => {
   type Paths = Pick<

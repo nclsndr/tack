@@ -1,6 +1,6 @@
 import { Schema } from "effect";
 import { NextCommandsSchema } from "../hints/next-commands.ts";
-import { compareCodeUnits } from "../identity/ordering.ts";
+import { compareCodeUnits } from "@tackup/definitions";
 
 /** One authoring finding, always anchored to a physical file and a one-based line. */
 const CheckFindingSchema = Schema.Struct({

@@ -13,7 +13,7 @@ import {
 } from "../../domain/choices/choice-schema.ts";
 import { ProfileLayerSchema } from "../../domain/choices/profile-layer-schema.ts";
 import { NextCommandsSchema } from "../../domain/hints/next-commands.ts";
-import { compareCodeUnits } from "../../domain/identity/ordering.ts";
+import { compareCodeUnits } from "@tackup/definitions";
 import { allChoices, allProfileLayers } from "../../domain/state/state-intent.ts";
 import { projectLifecycle } from "../../domain/projects/project-schema.ts";
 import {

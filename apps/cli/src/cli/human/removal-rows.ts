@@ -12,7 +12,7 @@ import type {
   RemovalResult,
   RemovalScope,
 } from "../../domain/reconciliation/removal-schema.ts";
-import { compareCodeUnits } from "../../domain/identity/ordering.ts";
+import { compareCodeUnits } from "@tackup/definitions";
 import type {
   ManagedLinkEvidence,
   ManagedLinkTarget,

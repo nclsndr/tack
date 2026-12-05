@@ -6,7 +6,7 @@ import type {
   ImportLimits,
   TreeEntry,
 } from "../../services/import-remote.ts";
-import { compareCodeUnits } from "../../domain/identity/ordering.ts";
+import { compareCodeUnits } from "@tackup/definitions";
 import { SkillNameSchema } from "../../domain/sources/catalog-schema.ts";
 import { resolveCatalog } from "../sources/catalog.ts";
 import { type DiscoveredSkillFolder, unsafeRelativePath } from "./import-discovery.ts";

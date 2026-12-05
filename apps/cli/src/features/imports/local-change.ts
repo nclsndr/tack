@@ -1,5 +1,5 @@
 import { Effect, FileSystem, PlatformError } from "effect";
-import { compareCodeUnits } from "../../domain/identity/ordering.ts";
+import { compareCodeUnits } from "@tackup/definitions";
 import { sha256Hex, type ImportRecord } from "../../domain/imports/import-record.ts";
 
 /** Operating-system files that never count as a local change, at any depth. */

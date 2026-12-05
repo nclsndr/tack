@@ -1,4 +1,10 @@
-import { defineCommand, InvocationIssue, previewApply } from "@tackup/definitions";
+import {
+  defineCommand,
+  InvocationIssue,
+  previewApply,
+  booleanFlag,
+  optionalStringFlag,
+} from "@tackup/definitions";
 import { Effect, Option } from "effect";
 import { Argument, Flag } from "effect/cli";
 import {
@@ -9,7 +15,6 @@ import {
   ImportRemovalPlanSchema,
 } from "../../domain/imports/import-schema.ts";
 import { exampleLocation, locationHelpText } from "../../domain/imports/providers/registry.ts";
-import { booleanFlag, optionalStringFlag } from "./flag-utils.ts";
 import { inspectListRow } from "./help-rows.ts";
 
 const example = exampleLocation();

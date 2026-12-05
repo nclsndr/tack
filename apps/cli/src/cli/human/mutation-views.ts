@@ -10,7 +10,7 @@ import { ChoiceAddressCandidatesSchema } from "../../features/choices/choice.ts"
 import { ProjectRegistrationConflictDetailsSchema } from "../../features/projects/project.ts";
 import type { DeclaredPayload } from "../commands/declarations.ts";
 import type { Invocation } from "../commands/index.ts";
-import { commandLine, selectorFlags } from "../envelope/command-line.ts";
+import { commandLine } from "../envelope/command-line.ts";
 import type { PublicEnvelope } from "../envelope/public-outcome.ts";
 import { handMadeLines } from "./hand-made.ts";
 import { repeatedByRows } from "./plan.ts";
@@ -26,6 +26,7 @@ import {
 } from "./view.ts";
 import type { HumanView } from "./human-view.ts";
 import type { Style } from "./style.ts";
+import { selectorFlags } from "@tackup/definitions";
 
 // Diagnostic details are read through the schema of the failure or warning that carries them.
 const decodeCandidates = Schema.decodeUnknownOption(ChoiceAddressCandidatesSchema);

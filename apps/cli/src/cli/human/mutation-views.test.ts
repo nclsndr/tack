@@ -22,9 +22,9 @@ import { StateNotInitializedError } from "../../services/state-store.ts";
 import { SourceAddRequestError } from "../../features/sources/source-scaffold.ts";
 import { outcomeForError, outcomeForReferenceErrors } from "../envelope/errors.ts";
 import { ResourceReferenceError } from "../../features/sources/resource-reference.ts";
-import { appliedOutcome, choiceSetOutcome, outcomeBuildersOf } from "../envelope/outcomes.ts";
+import { choiceSetOutcome, outcomeBuildersOf } from "../envelope/outcomes.ts";
 import { pickExclude, pickInclude } from "../commands/pick.ts";
-import { appliedAs } from "../envelope/outcomes.test-support.ts";
+import { appliedAs, appliedOutcome } from "../envelope/outcomes.test-support.ts";
 import {
   expectViewContract,
   flat,

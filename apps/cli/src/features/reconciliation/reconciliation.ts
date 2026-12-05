@@ -40,7 +40,7 @@ import {
   isOwnedClaim,
   type DestinationClaim,
 } from "../links/link-delivery.ts";
-import { compareCodeUnits, sortAndDedupeBy } from "../../domain/identity/ordering.ts";
+import { sortAndDedupeBy } from "../../domain/identity/ordering.ts";
 import {
   reconciliationPlanVersion,
   type NamespaceDependencyResolution,
@@ -68,6 +68,7 @@ import { profileApplicationFor } from "../../domain/profiles/profile-application
 import type { State } from "../../domain/state/state-schema.ts";
 import { linkedForUser, type UserLink } from "./linked-for-user.ts";
 import { generatedSkillRegistrationId } from "../../domain/generated/sources-skill.ts";
+import { compareCodeUnits } from "@tackup/definitions";
 
 export { ReconciliationPlanSchema } from "../../domain/reconciliation/reconciliation-schema.ts";
 export type { NamespaceDependencyResolution } from "../../domain/reconciliation/reconciliation-schema.ts";

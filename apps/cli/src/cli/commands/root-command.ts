@@ -1,5 +1,5 @@
 import { Command } from "effect/cli";
-import { optionalStringFlag } from "./flag-utils.ts";
+import { optionalStringFlag } from "@tackup/definitions";
 import { jsonFlag } from "./output-flag.ts";
 
 const stateDirectoryFlag = optionalStringFlag("state-dir", "Override the Tack state directory");

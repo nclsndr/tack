@@ -5,11 +5,11 @@ import {
   isPathSpelling,
   type Owner,
   type ValueSource,
+  compareCodeUnits,
 } from "@tackup/definitions";
 import { Effect, FileSystem, Path } from "effect";
 import { agentAdapterIds } from "../../domain/agents/agent-adapter.ts";
 import { guideTopics } from "../../domain/guides/guide-schema.ts";
-import { compareCodeUnits } from "../../domain/identity/ordering.ts";
 import { resourceKinds } from "../../domain/resources/kinds.ts";
 import { catalogSelectableEntries } from "../../domain/sources/catalog-schema.ts";
 import { readInvocationSnapshot } from "../../features/snapshot/command-snapshot.ts";

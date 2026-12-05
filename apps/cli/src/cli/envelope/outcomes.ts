@@ -1,4 +1,9 @@
-import { type OutcomeBuilders, type OutcomeNotes, type PayloadSchemas } from "@tackup/definitions";
+import {
+  type OutcomeBuilders,
+  type OutcomeNotes,
+  type PayloadSchemas,
+  compareCodeUnits,
+} from "@tackup/definitions";
 import { Schema, SchemaAST } from "effect";
 import { layerOverrides, type LayerOverride } from "../../domain/choices/selection.ts";
 import { statusPayload, type StatusReport } from "../../domain/status/status-schema.ts";
@@ -31,7 +36,6 @@ import type { BundleApplyPlan } from "../../features/profiles/bundle-apply.ts";
 import type { ProjectInspection, SelectionEcho } from "../../features/projects/project.ts";
 import type { CheckoutObservation } from "../../features/projects/checkout.ts";
 import type { State } from "../../domain/state/state-schema.ts";
-import { compareCodeUnits } from "../../domain/identity/ordering.ts";
 import { sourceLoadsNothing, type SourceListEntry } from "../../features/imports/import-display.ts";
 import type { RemovalPlan, RemovalResult } from "../../domain/reconciliation/removal-schema.ts";
 import type { DoctorReport } from "../../domain/doctor/doctor-schema.ts";
@@ -56,13 +60,6 @@ export const resultOutcome = (result: unknown): PublicOutcome => ({
   classification: "success",
   diagnostics: [],
   result: toJson(result),
-});
-
-/** A successful immediate mutation. */
-export const appliedOutcome = (applied: unknown): PublicOutcome => ({
-  applied: toJson(applied),
-  classification: "success",
-  diagnostics: [],
 });
 
 /** The `kind` literal that leads a payload schema, or `undefined` for a schema without one. */
@@ -186,12 +183,6 @@ const planOutcome = (
   ...partialWhen(warnings),
   plan: toJson(execution.plan),
 });
-
-/** A successful preview, plus its application when one ran. */
-export const previewOutcome = (execution: {
-  readonly plan: unknown;
-  readonly applied?: unknown;
-}): PublicOutcome => planOutcome(execution, []);
 
 /**
  * Presents a preview/apply workflow whose removal work can retain obligations: each blocked action

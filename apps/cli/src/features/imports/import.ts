@@ -3,7 +3,7 @@ import { ImportRemote } from "../../services/import-remote.ts";
 import { withStateCheckpointWriter, type StateOptions } from "../../services/state-store.ts";
 import { type State } from "../../domain/state/state-schema.ts";
 import { readInvocationSnapshot } from "../snapshot/command-snapshot.ts";
-import { compareCodeUnits } from "../../domain/identity/ordering.ts";
+import { compareCodeUnits } from "@tackup/definitions";
 import { resolveCatalog } from "../sources/catalog.ts";
 import { resolveProfileLayers } from "../sources/profile-layers.ts";
 import { inspectSources } from "../sources/source.ts";

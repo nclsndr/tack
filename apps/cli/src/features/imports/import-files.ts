@@ -1,5 +1,5 @@
 import { Effect, FileSystem, Path } from "effect";
-import { compareCodeUnits } from "../../domain/identity/ordering.ts";
+import { compareCodeUnits } from "@tackup/definitions";
 import { ImportError } from "./import-error.ts";
 import { unsafeRelativePath } from "./import-discovery.ts";
 import {

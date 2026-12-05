@@ -19,7 +19,7 @@ const renderHuman = (
   options: { readonly details?: boolean } = {},
 ) => renderWith(envelope, style, registry ?? views, options);
 import { makeStyle } from "../src/cli/human/style.ts";
-import { shellWord } from "../src/domain/hints/next-commands.ts";
+import { shellWord } from "@tackup/definitions";
 import { expectViewContract } from "../src/cli/human/human.test-support.ts";
 import { displayWidth } from "../src/cli/human/text.ts";
 import { PublicEnvelopeSchema, type PublicEnvelope } from "../src/cli/envelope/public-outcome.ts";

@@ -9,7 +9,7 @@ import {
   type Namespace,
   type Choice,
 } from "./choice-schema.ts";
-import { compareCodeUnits, sortAndDedupeBy } from "../identity/ordering.ts";
+import { sortAndDedupeBy } from "../identity/ordering.ts";
 import {
   ProfileLayersSchema,
   profileLayerIdentity,
@@ -25,6 +25,7 @@ import {
   type SelectableAddress,
   type SelectableCatalogEntry,
 } from "../sources/catalog-schema.ts";
+import { compareCodeUnits } from "@tackup/definitions";
 
 /** How project compatibility contributed to one initial selection decision. */
 const InitialSelectionCompatibilitySchema = Schema.Literals([

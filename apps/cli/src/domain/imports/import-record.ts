@@ -1,6 +1,6 @@
 import { Result, Schema } from "effect";
-import { compareCodeUnits, sortedUnique } from "../identity/ordering.ts";
-import { sha256 } from "../identity/portable.ts";
+import { sortedUnique } from "../identity/ordering.ts";
+import { compareCodeUnits, sha256 } from "@tackup/definitions";
 import { RecordLocationSchema, TransportSchema } from "./providers/provider-schema.ts";
 
 const hexDigest = (length: number) =>

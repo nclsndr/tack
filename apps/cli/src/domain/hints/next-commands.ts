@@ -1,3 +1,4 @@
+import { shellWord } from "@tackup/definitions";
 import { Schema } from "effect";
 
 /**
@@ -11,10 +12,6 @@ export const NextCommandsSchema = Schema.Array(
 
 /** Commands a failure names as its fix; see {@link NextCommandsSchema}. */
 export type NextCommands = typeof NextCommandsSchema.Type;
-
-import { shellWord } from "@tackup/definitions";
-
-export { shellWord } from "@tackup/definitions";
 
 /** A whole argument vector as one shell line, such as a doctor check's `next`. */
 export const argvLine = (argv: ReadonlyArray<string>): string => argv.map(shellWord).join(" ");

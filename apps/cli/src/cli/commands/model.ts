@@ -54,9 +54,6 @@ type FlagRequestInvocation = FlagRequestSpecs extends infer Spec
 /** The parsed, transport-free request handled by the CLI application boundary. */
 export type Invocation = FlagRequestInvocation | BuiltInvocation;
 
-/** The tags of the commands built with the command builder. */
-export type BuiltTag = BuiltInvocation["_tag"];
-
 /** Format requests accepted by the shared root flag. */
 
 /** One parsed command invocation beside the root transport settings shared by every command. */

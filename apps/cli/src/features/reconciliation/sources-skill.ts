@@ -18,7 +18,7 @@ import {
 import type { SourcesSkillReport } from "../../domain/generated/sources-skill-schema.ts";
 import type { SourceInspection } from "../../domain/sources/source-inspection.ts";
 import type { State } from "../../domain/state/state-schema.ts";
-import { compareCodeUnits } from "../../domain/identity/ordering.ts";
+import { compareCodeUnits } from "@tackup/definitions";
 import type { AgentAdapterId } from "../../domain/agents/agent-adapter-schema.ts";
 import { agentAdapterDescriptor } from "../../domain/agents/agent-adapter.ts";
 import { deliversKind } from "../../domain/agents/agent-layout.ts";

@@ -36,7 +36,7 @@ import { declaredProfiles } from "./declared-profiles.ts";
 import { explorerEntries, labelledAddress } from "./entries.ts";
 import { pendingText, stagedState, type PendingChange } from "./edit.ts";
 import { unitSummary } from "../human/plan.ts";
-import { namespaceText } from "../human/view.ts";
+import { namespaceText, plural } from "../human/view.ts";
 import type { ExplorerState, ExplorerEntry } from "./model.ts";
 import type { RouteServices } from "../envelope/route-services.ts";
 import { userExcludeCommand } from "../envelope/command-line.ts";
@@ -198,8 +198,6 @@ const changeLines = (pending: ReadonlyArray<PendingChange>, namespace: Namespace
       }`,
   ),
 ];
-
-const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
 /**
  * Builds the edit-mode effects. Previews plan against `stagedState`, so nothing is persisted until

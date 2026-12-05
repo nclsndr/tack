@@ -1,5 +1,5 @@
 import { Schema } from "effect";
-import { PortableNameSchema } from "../identity/identity-schema.ts";
+import { PortableNameSchema } from "@tackup/definitions";
 import { ResourceKindSchema } from "../resources/kinds.ts";
 import { ResourceAddressSchema } from "../sources/catalog-schema.ts";
 import { SourceLabelSchema } from "../sources/source-schema.ts";

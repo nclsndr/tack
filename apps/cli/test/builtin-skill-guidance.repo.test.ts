@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { expect, it } from "vitest";
-import { referenceGuideTopics } from "../src/domain/guides/guide-schema.ts";
+import { referenceGuideTopics } from "../src/domain/guides/guide-schema.test-support.ts";
 import { readContracts } from "#test/support/contracts.ts";
 import {
   extensionBuiltIn,

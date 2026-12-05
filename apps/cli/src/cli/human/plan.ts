@@ -19,7 +19,7 @@ import {
 import type { ManagedLinkTarget } from "../../domain/links/managed-link-schema.ts";
 import { selectedDependencyAddresses } from "../../domain/choices/dependency-resolution.ts";
 import { collisionExcludeCommands, userExcludeCommands } from "../envelope/collision-hints.ts";
-import { commandLine, selectorFlags } from "../envelope/command-line.ts";
+import { commandLine } from "../envelope/command-line.ts";
 import type { PublicEnvelope } from "../envelope/public-outcome.ts";
 import type { Style } from "./style.ts";
 import { cell, flow, table, wrapText, type Cell } from "./text.ts";
@@ -35,6 +35,7 @@ import {
   sections,
   withoutPayload,
 } from "./view.ts";
+import { selectorFlags } from "@tackup/definitions";
 
 const decodePlan = Schema.decodeUnknownOption(ReconciliationCommandPlanSchema);
 const decodeApplied = Schema.decodeUnknownOption(ReconciliationApplyResultSchema);

@@ -21,7 +21,7 @@ import {
   sourcesCheck,
 } from "./doctor-observations.ts";
 import type { DoctorCheck, DoctorReport } from "../../domain/doctor/doctor-schema.ts";
-import { skippedCheck } from "../../domain/doctor/doctor-checks.ts";
+import { skippedCheck } from "@tackup/definitions";
 
 /** Carries `--state-dir` into a suggested command when the operator chose the state directory. */
 const withStateDirectory = (stateOptions: StateOptions, argv: ReadonlyArray<string>) => {

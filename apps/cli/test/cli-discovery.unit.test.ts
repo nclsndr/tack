@@ -2,7 +2,7 @@ import { BunServices } from "@effect/platform-bun";
 import { expect, it } from "@effect/vitest";
 import { Effect, Record, Result, Schema } from "effect";
 import type { Command } from "effect/cli";
-import { extensionIds } from "@tackup/definitions";
+import { extensionIds, PortableNameSchema } from "@tackup/definitions";
 import { tackCommandFor } from "../src/cli/commands/command-builder.ts";
 import { isListAlias } from "../src/cli/commands/list-alias.ts";
 import {
@@ -17,7 +17,6 @@ import {
   CommandContractsSchema,
   describeContracts,
 } from "../src/cli/commands/manifest.test-support.ts";
-import { PortableNameSchema } from "../src/domain/identity/identity-schema.ts";
 
 const parseInvocation = (arguments_: ReadonlyArray<string>) =>
   parseInvocationEffect(arguments_).pipe(Effect.provide(BunServices.layer));

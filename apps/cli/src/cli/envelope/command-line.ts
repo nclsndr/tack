@@ -22,8 +22,6 @@ export const invocation = (
 export const commandLine = (command: CommandName, ...words: ReadonlyArray<string>): string =>
   argvLine(invocation(command, ...words));
 
-export { selectorFlags } from "@tackup/definitions";
-
 /**
  * The user exclude that turns a resource off everywhere: the fix that a refused project exclude and
  * the `project-exclude-linked-for-user` warning name.

@@ -14,7 +14,7 @@ import {
   managedLinkTargetIdentity,
   type ManagedLinkEvidence,
 } from "../../domain/links/managed-link-schema.ts";
-import { compareCodeUnits, sortAndDedupeBy } from "../../domain/identity/ordering.ts";
+import { sortAndDedupeBy } from "../../domain/identity/ordering.ts";
 import {
   reportPendingRemoval,
   type PendingRemoval,
@@ -40,6 +40,7 @@ import {
   type RemovalRequest,
   type RemovalScope,
 } from "../../domain/reconciliation/removal-schema.ts";
+import { compareCodeUnits } from "@tackup/definitions";
 
 /** A registered project as state holds it: its handoff roots are always listed, possibly none. */
 type RemovalProject = ProjectRecord & { readonly removingRoots: ReadonlyArray<string> };

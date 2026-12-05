@@ -2,7 +2,7 @@ import { BunServices } from "@effect/platform-bun";
 import { expect, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { describeContracts } from "../src/cli/commands/manifest.test-support.ts";
-import { MutationModeSchema, type MutationMode } from "../src/cli/commands/operation-contract.ts";
+import { MutationModeSchema, type MutationMode } from "@tackup/definitions";
 import { operationMap } from "../src/cli/human/help-map.test-support.ts";
 
 const contracts = describeContracts([]).pipe(Effect.provide(BunServices.layer));

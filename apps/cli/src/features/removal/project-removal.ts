@@ -14,7 +14,7 @@ import {
 } from "../../domain/reconciliation/removal-schema.ts";
 import { ProjectNameSchema } from "../../domain/projects/project-schema.ts";
 import { profileApplicationFor } from "../../domain/profiles/profile-application.ts";
-import { SourceRegistrationIdSchema } from "../../domain/sources/source-schema.ts";
+import { SourceRegistrationIdSchema } from "@tackup/definitions";
 import type { State } from "../../domain/state/state-schema.ts";
 import type { StateCheckpointWriter, StateOptions } from "../../services/state-store.ts";
 import { applyRemovalWithWriter } from "./removal-apply.ts";

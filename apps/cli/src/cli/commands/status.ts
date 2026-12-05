@@ -1,7 +1,6 @@
-import { defineCommand } from "@tackup/definitions";
+import { defineCommand, booleanFlag } from "@tackup/definitions";
 import { Effect } from "effect";
 import { StatusPayloadSchema } from "../../domain/status/status-schema.ts";
-import { booleanFlag } from "./flag-utils.ts";
 import { allFlag, cwdFlag, projectFlag, selectorFrom, userFlag } from "./target-selector.ts";
 
 /** `tack status`: read-only health of the links, sources and pending removals of a scope. */

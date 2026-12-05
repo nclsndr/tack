@@ -1,6 +1,6 @@
 import type { TreeEntry } from "../../services/import-remote.ts";
 import { agentAdapterDescriptors } from "../../domain/agents/agent-adapter.ts";
-import { compareCodeUnits } from "../../domain/identity/ordering.ts";
+import { compareCodeUnits } from "@tackup/definitions";
 
 /** One folder that holds a skill, and which documented place it was found in. */
 export type DiscoveredSkillFolder = {

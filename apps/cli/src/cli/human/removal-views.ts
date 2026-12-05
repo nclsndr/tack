@@ -21,7 +21,7 @@ import type { SelectedRemovalPlanSchema } from "../../features/removal/selected-
 import type { DeclaredPayload } from "../commands/declarations.ts";
 import type { Invocation } from "../commands/index.ts";
 import type { PublicEnvelope } from "../envelope/public-outcome.ts";
-import { commandLine, selectorFlags } from "../envelope/command-line.ts";
+import { commandLine } from "../envelope/command-line.ts";
 import { frameView } from "./frame.ts";
 import { handMadeLines } from "./hand-made.ts";
 import type { HumanView } from "./human-view.ts";
@@ -48,6 +48,7 @@ import {
 import type { Style } from "./style.ts";
 import { cell, flow, paragraph, type Paint } from "./text.ts";
 import { headingLines, namespaceText, plural, profileText } from "./view.ts";
+import { selectorFlags } from "@tackup/definitions";
 
 // The view builder
 

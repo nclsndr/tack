@@ -1,6 +1,6 @@
 /** The payload schemas of the results the CLI itself produces: help pages and explorer sessions. */
 import { Schema } from "effect";
-import { MutationModeSchema } from "./operation-contract.ts";
+import { MutationModeSchema } from "@tackup/definitions";
 
 /** One positional operand, in declaration order. */
 export const CommandArgumentSchema = Schema.Struct({

@@ -11,9 +11,9 @@ import {
   type SelectableAddress,
 } from "../../domain/sources/catalog-schema.ts";
 import { destinationPlace } from "../../domain/status/destination-place.ts";
-import { compareCodeUnits } from "../../domain/identity/ordering.ts";
+import { compareCodeUnits, selectorFlags } from "@tackup/definitions";
 import { collisionExcludeCommands, userExcludeCommands } from "../envelope/collision-hints.ts";
-import { commandLine, selectorFlags } from "../envelope/command-line.ts";
+import { commandLine } from "../envelope/command-line.ts";
 import type { HumanView } from "./human-view.ts";
 import type { Style } from "./style.ts";
 import { cell, paragraph, sanitize, table, wrapText, type Cell } from "./text.ts";

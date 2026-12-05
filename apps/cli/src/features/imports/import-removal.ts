@@ -3,7 +3,7 @@ import { withStateCheckpointWriter, type StateOptions } from "../../services/sta
 import { type State } from "../../domain/state/state-schema.ts";
 import { readInvocationSnapshot } from "../snapshot/command-snapshot.ts";
 import { managedLinksOf } from "../../domain/links/link-record-schema.ts";
-import { compareCodeUnits } from "../../domain/identity/ordering.ts";
+import { compareCodeUnits } from "@tackup/definitions";
 import { allChoices } from "../../domain/state/state-intent.ts";
 import { inspectSources } from "../sources/source.ts";
 import { sourceDisplayName } from "./import-destination.ts";

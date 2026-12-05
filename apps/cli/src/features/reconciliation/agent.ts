@@ -6,7 +6,7 @@ import {
   EnabledAdaptersSchema,
   type AgentAdapterId,
 } from "../../domain/agents/agent-adapter-schema.ts";
-import { compareCodeUnits } from "../../domain/identity/ordering.ts";
+import { compareCodeUnits } from "@tackup/definitions";
 import type { StateMutation, StateOptions } from "../../services/state-store.ts";
 import { type State } from "../../domain/state/state-schema.ts";
 import { readInvocationSnapshot } from "../snapshot/command-snapshot.ts";

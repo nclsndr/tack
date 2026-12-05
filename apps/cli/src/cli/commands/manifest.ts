@@ -8,7 +8,7 @@ import { commandNameOf, commandPathOf, InvocationError } from "./model.ts";
 import { versionFlagHelp } from "./version-request.ts";
 import { InvocationReceiver } from "./invocation-receiver.ts";
 import { HelpNotesAnnotation } from "./help-notes.ts";
-import { MutationModeSchema } from "./operation-contract.ts";
+import { MutationModeSchema } from "@tackup/definitions";
 import {
   commandDeclarations,
   payloadSlots,

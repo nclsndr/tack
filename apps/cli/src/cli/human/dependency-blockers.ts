@@ -2,8 +2,9 @@ import { Match, Option, Schema } from "effect";
 import type { Namespace } from "../../domain/choices/choice-schema.ts";
 import type { RequiredDependencyBlocker } from "../../domain/choices/dependency-resolution.ts";
 import { DependencyBlockedSubjectSchema } from "../../features/reconciliation/partial-cause.ts";
-import { commandLine, selectorFlags } from "../envelope/command-line.ts";
+import { commandLine } from "../envelope/command-line.ts";
 import type { Style } from "./style.ts";
+import { selectorFlags } from "@tackup/definitions";
 
 const decodeSubject = Schema.decodeUnknownOption(DependencyBlockedSubjectSchema);
 
