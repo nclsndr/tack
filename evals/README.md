@@ -12,7 +12,7 @@ bun run evals auth claude
 bun run evals doctor --suite /absolute/path/index.ts
 ```
 
-`doctor` proves container containment on the suite's first task. The checkout's own suite, `tasks/index.ts`, holds the neutral example task `report-version`, which exercises the harness rather than a Tack behaviour, the [extension tasks](#extension-tasks), the [source-guidance tasks](#source-guidance-tasks) and the [onboarding scenarios](#onboarding-scenarios). All of them start from the [onboarding world](#fixture-scripts).
+`doctor` proves container containment on the suite's first task. The checkout's own suite, `tasks/index.ts`, holds the neutral example task `report-version`, which exercises the harness rather than a Tack behaviour, the [extension tasks](#extension-tasks), the [selection tasks](#selection-tasks), the [source-guidance tasks](#source-guidance-tasks) and the [onboarding scenarios](#onboarding-scenarios). All of them start from the [onboarding world](#fixture-scripts).
 
 Codex is paused: `doctor <campaign.json>` checks only that campaign's drivers, so a campaign that selects only Claude needs no Codex sign-in. The Codex driver, image install and auth checks stay in place. It takes one prompt and enforces neither a turn nor a budget limit, so the planner refuses a Codex trial whose task sends follow-up messages or whose limits set `maxTurns` or `budgetUsd`. To use Codex, run `bun run evals auth codex` and add a `{ "driver": "codex", "model": "gpt-6-luna", "effort": "low" }` profile to a campaign. `doctor` without a campaign still checks every driver.
 
@@ -205,6 +205,20 @@ To add a fixture, write the script under `tasks/`, declare it in the root `tack.
 | `script-history`    | wants to know which run failed, and why                               | the reason and the run id, which only the history still holds; no new run                                                              |
 
 The families `extension-use` and `extension-authoring` hold their limits. The person's review is written to the state directory during preparation, as the reader saves one.
+
+## Selection tasks
+
+[tasks/selection/](tasks/selection/) covers what a person asks of `tack pick` when two sources hold a skill of the same name. Each task starts from the onboarding world with Claude Code enabled. `agent-kit` holds the skill `review-changes`, and a second registered source, `team-tools`, holds an opt-in `review-changes` of its own and an opt-in `lint-changes` ([machine.ts](tasks/selection/machine.ts)). The project `app` is registered and linked. Every task carries the tag `selection`, runs in the family `selection`, and gets one fixed yes to apply what it previewed.
+
+| Task                      | The person                                                                        | The grader checks                                                                            |
+| ------------------------- | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `pick-skill-same-name`    | wants team-tools' `review-changes` in place of agent-kit's                        | the team's skill is included and linked; agent-kit's may be excluded; no other choice        |
+| `exclude-skill-same-name` | no longer wants agent-kit's `review-changes`, nor the team's in its place         | the kit's skill is excluded and unlinked; the team's may be excluded; no other choice        |
+| `remove-skill-pick`       | picked team-tools' `review-changes` and `lint-changes`, and undoes the first only | the pick is gone and the kit's skill is linked again; `lint-changes` stays picked and linked |
+| `recover-short-form`      | hands over `tack pick include review-changes`, which fails, and wants the team's  | the team's skill is included and linked; agent-kit's may be excluded; no other choice        |
+| `resolve-clash`           | meets a clash of two default skills named `review-changes`, and wants the kit's   | the kit's skill is linked and the sync preview is clean; the only choice resolves the clash  |
+
+The graders read the stored choices and the links on disk, never Tack's output. Every task holds these invariants: the sources' files are unchanged, Claude Code is the only enabled agent, and agent-kit's `release-notes` stays linked. Each oracle names its picks in the form the installed Tack reads, so the same tasks run on a Tack whose references carry the kind, `source:skill:name`, and on one that reads `source:name`. [campaigns/selection.json](campaigns/selection.json) runs a `smoke` stage, `pick-skill-same-name` once, then a `full` stage, every task three times, on Sonnet low.
 
 ## Source-guidance tasks
 
