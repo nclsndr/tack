@@ -1,59 +1,28 @@
 ---
-title: Projects and selection
-description: How Tack registers projects and their worktrees, how a reference names one resource, how picks, selectors and name clashes work, and what tack catalog and tack explore show.
+title: Catalog and selection
+description: What tack catalog lists, how a reference names one resource, how picks, enabled profiles and name clashes decide what a project and you get, and what tack explore shows.
 ---
 
-# Projects and selection
+# Catalog and selection
 
-A registered project gets the skills and commands its selection holds, and you get yours
-at user scope. This page is the full set of rules. [Choose what each project gets](../guides/choose-skills)
-is the step-by-step version.
+The catalog holds every resource your sources declare. Each registered project, and you at user
+scope, select from it: the sources' defaults, your picks and the profiles you enable decide what
+each one gets, and `tack sync` then links it. This page is the full set of rules.
+[Choose what each project gets](../guides/choose-skills) is the step-by-step version.
 
-## Projects
+| Command                          | Mode            | What it does                                                       |
+| -------------------------------- | --------------- | ------------------------------------------------------------------ |
+| `tack catalog`                   | `(read)`        | Lists every resource the sources declare, and what kept one out.   |
+| `tack pick`                      | `(read)`        | Lists the picks of every namespace, or of `--project` or `--user`. |
+| `tack pick include REFERENCE...` | `(now)`         | Selects resources in one namespace.                                |
+| `tack pick exclude REFERENCE...` | `(now)`         | Keeps resources out of one namespace.                              |
+| `tack pick remove REFERENCE...`  | `(now)`         | Forgets picks, so the defaults and enabled profiles decide again.  |
+| `tack explore`                   | `(conditional)` | Browses the catalog and edits one destination in a terminal.       |
 
-Projects are Git repositories. Registering a project records its Git anchor and every reachable
-non-bare worktree root, so project commands keep a stable name from any directory.
-
-```sh
-tack project add tack                # preview the registration and its links
-tack project add tack --apply
-tack project
-```
-
-`tack project add` previews and writes nothing: the registration it would make, with its anchor
-and roots, and under `Delivery` the links and docs mounts its `--apply` makes, as
-`tack sync --project tack` plans them. `--apply` registers the project, then syncs it. With no
-agent enabled the result is partial with `no-adapters-enabled`, as `tack sync` is. On a project
-registered already, the preview shows what is left to link. `tack project remove` undoes both. It
-also lists the hand-made entries in the project's agent folders: the files, folders and links in
-the skill and command folders of the enabled agents, in every worktree, that Tack has no record
-of. They are information only. Tack leaves them where they are, and one named like a skill Tack
-links shows up as `hand-made` in `tack status` after a sync. `tack project refresh` lists them for
-the worktrees it adds or brings back. In JSON both are under `handMade`.
-
-Pass `--repository-cwd PATH` to register a repository from another directory. Refresh the
-registration after worktrees change:
-
-```sh
-tack project refresh                 # preview this project's worktrees
-tack project refresh --apply
-tack project refresh --all           # preview every registered project
-tack project refresh --project tack --apply
-```
-
-Retire a whole project with `tack project remove`. The preview lists every agent link and docs mount
-in the project's roots, its picks, its docs attachments, its enabled profiles and its fixed profile
-application.
-`--apply` removes the links and docs mounts, then the project with all of its intent. When a link
-cannot be removed safely, the project stays as `removal requested` until a second
-`tack project remove --apply` or `tack state clean --pending --project NAME --apply` settles it. The
-worktrees are never touched. A single worktree that went away leaves through
-`tack project refresh --apply`.
-
-```sh
-tack project remove tack             # preview
-tack project remove tack --apply
-```
+A pick saves at once and changes no link: `tack sync` previews the links it calls for, as
+[Sync, status and doctor](./sync) says. [Targets](./commands#targets) says which project or
+namespace a command acts on. Turning a profile on is `tack profile enable`, in
+[Profiles and bundles](./profiles#enable-and-disable-a-profile).
 
 ## References
 
@@ -108,19 +77,6 @@ Which resources a namespace gets without a pick depends on their metadata: see
 A profile you enable adds its members to a namespace's selection, above the defaults and below your
 picks: an exclude keeps a member out, and an include of another resource of the same name wins. See
 [Enable and disable a profile](./profiles#enable-and-disable-a-profile).
-
-## Selectors
-
-For `tack sync`, `tack status` and `tack state clean`, `--project NAME` selects that project's
-active worktrees and pending removals, and `--user` selects the user target. Without a selector,
-these commands select only the project that contains the current directory, or `--cwd`. A bare
-command fails outside a registered active root. `tack project refresh` also finds a registered
-project from the Git directory of a new worktree. `--all` selects every project and the user target,
-except that refresh has no user target. `--cwd` cannot be combined with a selector.
-
-Agents prefer `--project` or `--user`, and never add `--all` to recover from a failed bare
-selection. Plans and status echo the selection as `selection: { selector, containingRoot?, targets }`,
-where `containingRoot` names the project and root found for a bare request.
 
 ## Name clashes
 
@@ -236,5 +192,6 @@ members.
 
 ## Next
 
-- [Sync and status](./sync): what a sync writes and how status reads it.
+- [Sync, status and doctor](./sync): what a sync writes and how status reads it.
 - [Source format](./tack-yaml): how resources get into the catalog.
+- [Sources and projects](./sources): register the sources and projects a selection draws on.

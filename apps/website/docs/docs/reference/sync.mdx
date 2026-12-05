@@ -1,13 +1,19 @@
 ---
-title: Sync and status
-description: What tack sync plans and writes, why it removes or skips a link, how it adopts and releases links, how adapters are turned on and off, and what tack status, tack doctor and state cleanup report.
+title: Sync, status and doctor
+description: What tack sync plans and writes, why it removes or skips a link, how it adopts and releases links, the sources skill it writes, and what tack status and tack doctor report.
 ---
 
-# Sync and status
+# Sync, status and doctor
 
 `tack sync` turns the selection into links and docs mounts. `tack status` and `tack doctor` read
 what is on disk against that plan. This page is the full set of rules;
 [Check health](../guides/check-health) is the short version.
+
+| Command       | Mode     | What it does                                                                  |
+| ------------- | -------- | ----------------------------------------------------------------------------- |
+| `tack sync`   | `(plan)` | Previews the links and docs mounts of one target; `--apply` writes them.      |
+| `tack status` | `(read)` | Reports the health and links of one target; `--details` lists every link.     |
+| `tack doctor` | `(read)` | Reports the health of the whole machine; each problem names its next command. |
 
 ## Preview and apply
 
@@ -43,14 +49,12 @@ tack sync --project tack --no-docs
 tack sync --all --source team
 ```
 
-These also preview before they write: `tack source add`, `tack project add`,
-`tack project refresh`, `tack project remove`, `tack source remove`, `tack adapter enable`,
-`tack adapter disable`, `tack state clean`, `tack state clean --pending` and `tack state reset`.
+Every command that changes links previews the same way; [Commands](./commands) marks each one
+`(plan)`, and the ones that save at once, such as picks and `tack profile enable`, `(now)`.
 `tack project add --apply` registers the project, then syncs it as `tack sync --project NAME --apply`
-does. Picks, docs attachments and settings, `tack profile enable` and `disable`, and
-`tack extension enable` and `disable` take effect at once.
+does.
 
-[Projects and selection](./selection#selectors) describes which targets a sync covers.
+[Targets](./commands#targets) describes which targets a sync covers.
 `tack sync --adapter claude --user --apply` limits one sync to an enabled adapter; sync refuses an
 adapter that is not enabled and names `tack adapter enable`, which previews enabling it and linking it
 on every target.
@@ -63,7 +67,7 @@ selected resource of an unsupported kind is not linked for that adapter.
 ## One source
 
 `--source SOURCE` limits a sync to one source, named by its label, its registration ID or its
-folder, as [Name a source](./tack-yaml#name-a-source) says. It plans that source's links and docs
+folder, as [Name a source](./commands#name-a-source) says. It plans that source's links and docs
 mounts, and the sources skill of each namespace that lists the source or still holds one of its
 links. Every other link, mount and sources skill stays as it is, even with a change pending. Each
 decision is still made from the whole selection: a name the source shares with another source's
@@ -191,32 +195,6 @@ Any other entry in the way, such as a link with other text, a file or a folder, 
 `expectedTarget`, the link text Tack would write. `git rm` the entry when the repository commits it,
 or move it away, and ignore Tack's links in `.gitignore`; then sync.
 
-## Adapters
-
-Turn adapters on and off independently. Each half does its whole job, so both preview:
-`tack adapter enable` plans the setting and the links of the named adapters on every target, and
-`tack adapter disable` plans the removal of the adapter's links. `tack adapter enable` never removes
-an adapter:
-
-```sh
-tack adapter enable claude codex cursor           # preview the setting and the links
-tack adapter enable claude codex cursor --apply
-tack adapter
-tack adapter disable cursor                       # preview cleanup and disablement
-tack adapter disable cursor --apply
-```
-
-`tack adapter` lists the enabled adapters, not every known one. An adapter is machine-wide, so both
-previews cover every project and the user target. The enable preview counts the links per adapter
-and target, as `tack sync --all` does; a hand-made entry in the way stays a `foreign-destination`
-conflict, the rest links, and the setting is recorded. Like every cleanup view (`tack state clean`, `tack state
-reset`, `tack source remove`, `tack project remove`, `tack project refresh`), the disable preview
-counts the actions per adapter and target, such as `cursor → user · 5 to remove` and
-`cursor → app (3 roots) · 36 to remove`, then lists the first 10 actions; `--details` lists them
-all. After a settled `--apply`, its `Next` is `tack status --all`.
-
-[Agent support](../agent-support) lists every adapter's folders and what each agent reads.
-
 ## Status
 
 `tack status` reports source, project, selection, delivery, destination and pending-removal health
@@ -278,24 +256,12 @@ the `state` check. An unreadable or corrupt state is a persistence failure that 
 the report could not be trusted. `tack status` stays the report of one selection; its problems and
 repair hints agree with doctor.
 
-## Clean up
-
-`tack state clean` removes the links Tack manages from a selected target. `tack state clean --pending`
-retries pending removals, agent links and docs mounts alike. Both need `--apply` to change files.
-
-```sh
-tack state clean --project tack
-tack state clean --project tack --apply
-tack state clean --pending --user --apply
-```
-
-`tack state reset` plans the removal of every managed link and state record. With `--apply` it runs
-that cleanup and deletes the state only after the cleanup settles, with the files the extensions
-keep in the state directory's `extensions` folder, such as the script run history, whether they are
-on or off.
-[Remove a source, a project or Tack](../guides/remove) walks through each removal.
+A link that cannot be removed safely stays owed as a pending removal: status, sync and doctor
+report it, and `tack state clean --pending` retries it, as
+[Clean up and reset](./setup#clean-up-and-reset) says.
 
 ## Next
 
 - [Automation](./automation): the JSON envelope, diagnostic codes and exit codes.
-- [Projects and selection](./selection): what a sync delivers.
+- [Catalog and selection](./selection): what a sync delivers.
+- [Setup, state and upgrades](./setup#adapters): turn the agents a sync links into on and off.

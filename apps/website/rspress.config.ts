@@ -8,7 +8,10 @@ import { pageHead, repositoryUrl, siteOrigin } from "./components/site.ts";
 /** Resolves a path inside this package. */
 const local = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 
-/** The docs sidebar, in reading order: where to start, the guides, then the reference. */
+/**
+ * The docs sidebar, in reading order: where to start, the guides by task, then the reference, which
+ * opens on the command map and follows the command groups.
+ */
 const sidebar = [
   {
     text: "Docs",
@@ -21,37 +24,54 @@ const sidebar = [
     ],
   },
   {
-    text: "Guides",
+    text: "Set up",
     items: [
       { text: "Share skills between agents", link: "/docs/guides/share-across-agents" },
       { text: "Add a source", link: "/docs/guides/add-a-source" },
       { text: "Move an existing setup into Tack", link: "/docs/guides/migrate" },
-      { text: "Onboard a team", link: "/docs/guides/team-onboarding" },
-      { text: "Get a teammate's new skill", link: "/docs/guides/team-source" },
+      { text: "Add or turn off an agent", link: "/docs/guides/agents" },
+    ],
+  },
+  {
+    text: "Everyday tasks",
+    items: [
       { text: "Write a skill", link: "/docs/guides/write-a-skill" },
       { text: "Choose what each project gets", link: "/docs/guides/choose-skills" },
-      { text: "Link docs into a project", link: "/docs/guides/link-docs" },
-      { text: "Add a document", link: "/docs/guides/write-a-document" },
-      { text: "Run a script", link: "/docs/guides/run-a-script" },
-      { text: "Share a fixed set with a profile", link: "/docs/guides/profiles" },
       { text: "Add a worktree or clone", link: "/docs/guides/worktrees" },
-      { text: "Add or turn off an agent", link: "/docs/guides/agents" },
       { text: "Import skills from GitHub", link: "/docs/guides/import-skills" },
       { text: "Check health", link: "/docs/guides/check-health" },
       { text: "Remove a source, a project or Tack", link: "/docs/guides/remove" },
     ],
   },
   {
+    text: "Teams and profiles",
+    items: [
+      { text: "Onboard a team", link: "/docs/guides/team-onboarding" },
+      { text: "Get a teammate's new skill", link: "/docs/guides/team-source" },
+      { text: "Share a fixed set with a profile", link: "/docs/guides/profiles" },
+    ],
+  },
+  {
+    text: "Docs and scripts",
+    items: [
+      { text: "Link docs into a project", link: "/docs/guides/link-docs" },
+      { text: "Add a document", link: "/docs/guides/write-a-document" },
+      { text: "Run a script", link: "/docs/guides/run-a-script" },
+    ],
+  },
+  {
     text: "Reference",
     items: [
+      { text: "Commands", link: "/docs/reference/commands" },
       { text: "Setup, state and upgrades", link: "/docs/reference/setup" },
+      { text: "Sources and projects", link: "/docs/reference/sources" },
       { text: "Source format", link: "/docs/reference/tack-yaml" },
-      { text: "Projects and selection", link: "/docs/reference/selection" },
-      { text: "Sync and status", link: "/docs/reference/sync" },
-      { text: "Docs and the reader", link: "/docs/reference/docs" },
-      { text: "Scripts", link: "/docs/reference/scripts" },
+      { text: "Catalog and selection", link: "/docs/reference/selection" },
+      { text: "Sync, status and doctor", link: "/docs/reference/sync" },
       { text: "Profiles and bundles", link: "/docs/reference/profiles" },
       { text: "Skill imports", link: "/docs/reference/import" },
+      { text: "Docs and the reader", link: "/docs/reference/docs" },
+      { text: "Scripts", link: "/docs/reference/scripts" },
       { text: "Automation", link: "/docs/reference/automation" },
     ],
   },

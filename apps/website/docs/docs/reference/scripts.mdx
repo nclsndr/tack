@@ -28,11 +28,22 @@ A script is named by the `name` its source declares in the `scripts` list of its
 written `source:name` when another source declares the same one. Quarantined, duplicate and
 undeclared scripts cannot run.
 
+| Command                           | Mode     | What it does                                                                   |
+| --------------------------------- | -------- | ------------------------------------------------------------------------------ |
+| `tack script run REFERENCE`       | `(run)`  | Runs one declared script against exactly one target.                           |
+| `tack script show REFERENCE`      | `(read)` | Shows a script's description, file, arguments and secrets, without running it. |
+| `tack script types`               | `(plan)` | Writes `tack-env.d.ts`, and a `tsconfig.json` when the source has none.        |
+| `tack script history`             | `(read)` | Lists the retained runs, newest first.                                         |
+| `tack script history show RUN_ID` | `(read)` | Shows one retained run record, pending ones included.                          |
+| `tack script history clear`       | `(plan)` | Deletes the retained run records.                                              |
+
+`tack catalog --kind script` lists the declared scripts.
+
 ## Editor types and inspection
 
 `tack script types [SOURCE] --apply` writes `tack-env.d.ts` into a source folder, the current one by
 default; name another source by its folder, its registration ID or its label, as
-[Name a source](./tack-yaml#name-a-source) says. The file holds
+[Name a source](./commands#name-a-source) says. The file holds
 the script API's types as an ambient `@tackup/cli` module, from the running Tack. It also writes a
 `tsconfig.json` when the folder has none, and otherwise warns with `types-stub-out-of-scope` when the
 existing one does not include the file. Without `--apply` it previews. A folder without `tack.yaml`

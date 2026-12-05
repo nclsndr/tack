@@ -131,7 +131,7 @@ tack bundle check reviewer.tar.gz
 A path, such as `~/agent-setup` or a page inside it, needs no state, so the check works in CI or
 before you register the source; a path to a file checks the whole source that holds it. A label,
 such as `agent-setup`, names a registered source, and `agent-setup:reviewer` one of its profiles.
-[Name a source](../reference/tack-yaml#name-a-source) has the rules. Pass companion sources
+[Name a source](../reference/commands#name-a-source) has the rules. Pass companion sources
 together when a profile names members from both, or name the profile by its label so Tack finds them
 among the registered sources. [Write a skill](./write-a-skill#2-check-it) shows a failing check and
 its fix.
@@ -145,4 +145,5 @@ installed.
 ## Next
 
 - [Remove a source, a project or Tack](./remove).
+- [Sync, status and doctor](../reference/sync) for every check and link state.
 - The [features reference](../features) for everything Tack does.

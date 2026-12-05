@@ -1,0 +1,243 @@
+---
+title: Sources and projects
+description: The tack source and tack project command groups - register, list, check, relocate and remove a source, and register, refresh and remove a project and its worktrees.
+---
+
+# Sources and projects
+
+A source is a folder of resources with a `tack.yaml`; a project is a Git repository whose worktrees
+receive links. Each is registered once per machine. This page covers the `tack source` and
+`tack project` commands. [Source format](./tack-yaml) describes the `tack.yaml` itself, and
+[Add a source](../guides/add-a-source) is the step-by-step version.
+
+| Command                            | Mode     | What it does                                                            |
+| ---------------------------------- | -------- | ----------------------------------------------------------------------- |
+| `tack source`                      | `(read)` | Lists every registered source, its health and its declarations.         |
+| `tack source add PATH`             | `(plan)` | Registers a source, and writes its `tack.yaml` with `--config`.         |
+| `tack source check TARGET...`      | `(read)` | Checks a source, without state when named by its path.                  |
+| `tack source relocate SOURCE PATH` | `(now)`  | Points a registered source at a new folder, keeping its ID.             |
+| `tack source remove SOURCE`        | `(plan)` | Removes a source's links, picks and attachments, then its registration. |
+| `tack project`                     | `(read)` | Lists every registered project, its roots and its health.               |
+| `tack project add NAME`            | `(plan)` | Registers the Git project in the current directory, then syncs it.      |
+| `tack project refresh`             | `(plan)` | Updates a project's worktree roots and their links.                     |
+| `tack project remove NAME`         | `(plan)` | Removes a project's links, picks and settings, then its registration.   |
+
+A command names a source by its folder, its registration ID or its label, as
+[Name a source](./commands#name-a-source) says, and a project by its registered name.
+
+## Register a source
+
+```sh
+tack source add /path/to/my-source   # preview registering a source that has tack.yaml
+tack source add /path/to/my-source --apply   # register it and link its resources
+tack source add /path/to/skills --config '{"version": 1, "name": "skills", "skills": [{"path": "."}]}'   # preview the tack.yaml it writes
+tack guide tack-yaml   # the keys a tack.yaml takes
+tack source
+tack catalog
+```
+
+`tack source add` previews registering an existing declaration: the name the source would take, its
+counts and issues, any state its `--apply` would set up, and the links and docs mounts its `--apply`
+makes. `--apply` registers it, then links its resources in every project and for the user as
+[`tack sync --all --source`](./sync#one-source) plans them, and adds a `tack source check` hint when the
+check found issues. It changes no other source's links.
+
+For a folder without `tack.yaml`, give its declaration as JSON, as the value of `--config`, or
+`--config -` to read it from standard input. A value is never read as a path. The JSON takes the
+keys and values of `tack.yaml`, in any of its forms. YAML or other text fails with `config-not-json`,
+and the `imports` key with `config-imports-not-allowed`, since only `tack import add` writes it.
+
+```sh
+tack source add ~/brain --config - <<'EOF'
+{"version": 1, "name": "brain", "skills": [{"path": "personal/skills", "exclude": ["**/_*/**"]}]}
+EOF
+```
+
+`tack source add` checks the config with the decoder and discovery `tack source check` uses. A config that
+does not decode fails with exit `2` and every issue at once, each with its field and its line in the
+config: an unknown key names the keys its form takes, and a missing `name` suggests one from the
+folder. Otherwise the preview shows the `tack.yaml` that `--apply` writes, normalized to YAML, the
+name the source would take, and what each entry finds, at its line in the config. Run the same
+command again with `--apply`, piping the same config again for `--config -`. `--apply` reads and
+checks the config again, creates the file without overwriting, and registers the source.
+
+- `--config` on a source that has `tack.yaml` fails with `declaration-exists`: edit that file.
+- A bare `tack source add` on a folder without one fails with `declaration-config-required` and
+  suggests a declaration read from the folder's top: a skills entry `.` when skill folders sit
+  there, with a `commands` or `docs` folder beside them as a source of its own, or else one entry per
+  folder named after a kind.
+- A `tack.yaml` inside a registered source's declared folder would take the folder out of that
+  source, so `tack source add` refuses it with `declaration-inside-source` until that source
+  excludes the folder.
+- When every entry has a problem and finds no resource, the preview is partial with
+  `declaration-loads-nothing` and offers no `--apply`, and `--apply` fails with that code.
+
+With no agent enabled, the source is registered and nothing is linked: `--apply` succeeds (exit 0)
+with the warning `no-adapters-enabled`, and its `Next` names `tack adapter enable`. The preview is
+partial with the same warning, as `tack sync` is. On a machine without state, `tack source add`
+sets the state up first, as [Where the state lives](./setup#where-the-state-lives) says.
+
+Registration keeps only a stable ID and the canonical path. Another path to the same folder reuses
+that ID, and `tack source relocate` keeps it. A bad root declaration makes a registered source
+unhealthy; a bad entry quarantines only itself. Errors recover after repair without registering
+again. A link never crosses kinds: a skill is linked as a skill, a command as a command.
+
+## List sources
+
+`tack source` leads each source with its label and its folder on one line, such as
+`✓ tools  /sources/team-tools`, then its registration ID below. A source without a usable label
+leads with its folder, and one that is not healthy carries a `status unhealthy` or `status broken`
+line. It lists each healthy source's declarations, grouped by kind and in file order: the
+declared path, its `include` and `exclude` patterns, how many resources the catalog holds because of
+it, and its problems with their codes. A declaration that finds nothing shows `0 resources` and is
+not an issue, such as an empty folder before an import. `tack catalog --details` and the explorer
+show which declaration found each resource. With `--json`, each healthy source carries the same facts
+as `declarations` (`kind`, `path`, `name`, `include`, `exclude`, `resources`, `problems`), with no
+stable schema. Cataloguing never imports a source's modules or checks
+whether their dependencies are ready.
+
+The built-in sources, labelled `tack`, `tack-docs` and `tack-scripts`, are listed without a
+registration, as [Built-in skills](./setup#built-in-skills) says.
+
+## Check a source
+
+Write files, run `tack source check`, and repeat until clean. With no target it checks the source of
+the current folder.
+
+```sh
+tack source check
+tack source check tools
+tack source check /sources/tools /sources/helpers
+tack source check /sources/tools/docs/architecture.mdx
+```
+
+`tack source check` reads a whole source: its declaration and resources, the dependency edges of
+its skills and commands, its declared profiles and, with the docs extension on, its pages. A path to
+a file or a folder inside a source checks that whole source, the nearest folder above that holds a
+`tack.yaml`, so docs pages are checked through their source. A folder of skills without a
+`tack.yaml` is the warning `check-not-a-source`, with the declaration `tack source add` would
+suggest; any other folder or file in no source is the error `check-not-a-source`.
+`tack source check tools:ci` is refused with `check-target-not-a-source`, since `label:name` names
+what a source holds: [Check a profile](./profiles#check-a-profile) covers `tack profile check`, and
+[Bundles](./profiles#bundles) covers `tack bundle check`.
+
+A check whose every target is a path reads no state, so CI runs `tack source check .` without
+`tack init`. Dependency edges and profile linkage then use only the source folders passed in the
+same check, plus the built-in skills: pass companion sources together. A target named by label or
+registration ID reads the registrations, read-only, and every registered source then resolves
+companions. No check fetches a source, registers anything or runs authored code.
+
+A `tack.yaml` that does not decode reports every issue at once, each at its field and line; an
+unknown key names the keys its form takes.
+
+A dependency edge that names no single resource is reported at its line: `dependency-missing`,
+`dependency-quarantined`, `dependency-source-undeclared` and `dependency-ambiguous` are errors, or
+warnings on an optional edge. An edge that resolves nowhere while a declared source is missing from
+the check is the warning `dependency-source-unchecked`, which names that source, and while a passed
+source cannot be read it is `dependency-source-unhealthy`. An edge that resolves is not checked
+against a source missing from the check, which could still make it ambiguous at sync.
+
+One combined report gives file:line findings. Overlapping targets are checked once. Errors exit `1`,
+warnings exit `0`; an unavailable input is `check-path-unavailable` and an unsupported file is
+`check-path-unsupported`. A report with findings closes with the command that ran, such as
+`Fix the files, run tack source check again, and repeat until clean.` [Check docs](./docs#check-docs)
+lists what a docs check reads.
+
+## Relocate a source
+
+```sh
+tack source relocate /path/to/my-source /path/to/moved-source   # by its old folder, its label or its ID
+```
+
+`tack source relocate` changes the registration at once and keeps its registration ID, so the
+picks and docs attachments that name the source stay. Existing links keep their recorded source
+until the next `tack sync` replaces them, and that sync also moves the docs mounts. The built-in
+source cannot be relocated.
+
+## Remove a source
+
+`tack source remove` names the source by its label, its registration ID or its folder; a source
+whose folder is gone has no label, so use its ID from `tack source` or the folder it was registered
+at. The preview lists every agent link and docs mount Tack made for the source's resources, in every
+project and for the user, the picks and docs attachments that name the source, the enabled profiles
+it declares, the fixed profile applications it affects, and the registered sources that still refer
+to it.
+
+```sh
+tack source remove brain             # preview
+tack source remove brain --apply
+```
+
+`--apply` removes those links and mounts, then the registration, the picks, the docs attachments and
+the enabled profiles. A fixed profile application of a profile the source declares is dropped, so its project returns to
+daily selection on its next sync. An application that only holds members of the source keeps them
+as unresolved members. A source that names the removed one in `depends-on` is reported, because its
+resources that require the removed source's resources become blocked. A link that cannot be removed
+safely stays as a pending removal for `tack state clean --pending`. The built-in source and
+bundle-provided sources cannot be removed, and the source folder is never touched.
+
+## Projects
+
+Projects are Git repositories. Registering a project records its Git anchor and every reachable
+non-bare worktree root, so project commands keep a stable name from any directory. `tack project`
+lists every registered project with its roots and its health.
+
+### Register a project
+
+```sh
+tack project add tack                # preview the registration and its links
+tack project add tack --apply
+tack project
+```
+
+`tack project add` previews and writes nothing: the registration it would make, with its anchor
+and roots, and under `Delivery` the links and docs mounts its `--apply` makes, as
+`tack sync --project tack` plans them. `--apply` registers the project, then syncs it. With no
+agent enabled the result is partial with `no-adapters-enabled`, as `tack sync` is. On a project
+registered already, the preview shows what is left to link. `tack project remove` undoes both. It
+also lists the hand-made entries in the project's agent folders: the files, folders and links in
+the skill and command folders of the enabled agents, in every worktree, that Tack has no record
+of. They are information only. Tack leaves them where they are, and one named like a skill Tack
+links shows up as `hand-made` in `tack status` after a sync. `tack project refresh` lists them for
+the worktrees it adds or brings back. In JSON both are under `handMade`.
+
+Pass `--repository-cwd PATH` to register a repository from another directory.
+
+### Refresh a project
+
+Refresh the registration after worktrees change:
+
+```sh
+tack project refresh                 # preview this project's worktrees
+tack project refresh --apply
+tack project refresh --all           # preview every registered project
+tack project refresh --project tack --apply
+```
+
+A bare `tack project refresh` finds the project from the current directory, also from the Git folder
+of a worktree it does not know yet. The preview lists the roots it adds and drops, and the links and
+docs mounts they change; `--details` lists every cleanup action. A docs conflict after the roots
+change is a partial result with the applied changes.
+
+### Remove a project
+
+Retire a whole project with `tack project remove`. The preview lists every agent link and docs mount
+in the project's roots, its picks, its docs attachments, its enabled profiles and its fixed profile
+application.
+`--apply` removes the links and docs mounts, then the project with all of its intent. When a link
+cannot be removed safely, the project stays as `removal requested` until a second
+`tack project remove --apply` or `tack state clean --pending --project NAME --apply` settles it. The
+worktrees are never touched. A single worktree that went away leaves through
+`tack project refresh --apply`.
+
+```sh
+tack project remove tack             # preview
+tack project remove tack --apply
+```
+
+[Remove a source, a project or Tack](../guides/remove) walks through each removal.
+
+## Next
+
+- [Source format](./tack-yaml): every key a `tack.yaml` takes.
+- [Catalog and selection](./selection): what each project and you get from the sources.
