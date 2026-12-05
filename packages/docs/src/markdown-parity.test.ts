@@ -2,7 +2,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-// Rspress's own MDX compile, the one its loader calls: the website and both reader engines use it.
+// Rspress's own MDX compile, the one its loader calls: the website and the reader engine use it.
 import { compile } from "@rspress/core/dist/node/mdx/processor.js";
 import { readerMarkdown, websiteMarkdown } from "./markdown.ts";
 

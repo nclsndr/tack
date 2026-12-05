@@ -4,7 +4,7 @@
  *
  * On macOS, Bun serves every recursive watch of a process from one FSEvents stream and rebuilds that
  * stream whenever a watcher opens or closes, losing changes saved meanwhile. The dev server opens and
- * closes watchers each time the engine restarts it, so a watcher sharing its process misses saves.
+ * closes its own watchers as it compiles pages, so a watcher sharing its process could miss saves.
  * This process opens its watchers once and never again.
  */
 import { watch } from "node:fs";

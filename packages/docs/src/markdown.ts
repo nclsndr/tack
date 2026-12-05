@@ -1,6 +1,6 @@
 /**
  * The Markdown options of the reader: Rspress's MDX pipeline as the website runs it, plus the
- * reader's one remark plugin. Both reader engines compile pages with these options, and
+ * reader's one remark plugin. The reader engine compiles pages with these options, and
  * `markdown-parity.test.ts` checks that every website docs page renders the same through them as
  * through the website's own options.
  */

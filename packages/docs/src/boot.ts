@@ -29,11 +29,12 @@ function documentChecks(document: ReaderProjectCorpus["documents"][number]) {
 }
 
 /**
- * Builds the payload a compiled reader generation boots with in the browser.
- * @param options.generation - The compiled generation; with the corpus it fixes the revision the
- * status route reports once that generation is published.
- * @param options.checkout - What the project root had checked out when the generation compiled.
- * The status route keeps it fresh afterwards.
+ * Builds the payload the reader boots with in the browser for one served corpus.
+ * @param options.generation - The session's generation with its settings digest (see
+ * `settingsGeneration`); with the corpus it fixes the revision the status route reports once the
+ * corpus is published.
+ * @param options.checkout - What the project root had checked out when the corpus loaded. The
+ * status route keeps it fresh afterwards.
  * @param options.version - The Tack release stamp the CLI passed, left out when none was passed.
  * @param options.reviews - Whether the session takes reviews.
  */

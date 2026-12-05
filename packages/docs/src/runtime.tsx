@@ -139,7 +139,6 @@ class PresentationBoundary extends Component<
   }
 }
 
-declare const tackReaderBoot: ReaderBoot;
 declare module "react" {
   // oxlint-disable-next-line typescript/consistent-type-definitions -- Only an interface can augment React's style properties.
   interface CSSProperties {
@@ -360,26 +359,23 @@ function readableBlock(element: Element, authored: AuthoredBlock | undefined): s
 
 /** Renders the configured worktree reader around the page the shell compiled and routed. */
 export function ReaderLayout({
-  boot = tackReaderBoot,
+  boot,
   customization,
   icons = {},
   onRevision,
   pageRevision,
 }: {
-  boot?: ReaderBoot;
+  boot: ReaderBoot;
   customization: ReaderCustomization;
-  /** The docs icons this generation bundled, by name, for the MDX `Icon`. */
+  /** The docs icons the served pages use, by name, for the MDX `Icon`. */
   icons?: Readonly<Record<string, LucideIcon>>;
+  /** Called when the status reports a revision other than the boot's: the shell catches up. */
+  onRevision: (revision: string) => void;
   /**
-   * Called when the status reports a revision other than the boot's. Without it the reader
-   * reloads the window, as a reader whose corpus is compiled into its bundle must.
+   * Changes with each new version of the open page. With the corpus revision it resets the page's
+   * presentation boundary, which a live corpus update does not mount again.
    */
-  onRevision?: (revision: string) => void;
-  /**
-   * Keys the page's presentation boundary instead of the corpus revision, so a live corpus update
-   * does not mount the page again. Absent, every revision mounts it again.
-   */
-  pageRevision?: string;
+  pageRevision: string;
 }) {
   const { pathname } = useLocation();
   const navigationType = useNavigationType();
@@ -543,13 +539,7 @@ export function ReaderLayout({
         if (response.status !== 304) {
           if (response.ok === false) throw new Error("Reader refresh failed.");
           const live = decodeLive(await response.json());
-          if (live.revision !== boot.revision) {
-            if (onRevision === undefined) {
-              window.location.reload();
-              return;
-            }
-            onRevision(live.revision);
-          }
+          if (live.revision !== boot.revision) onRevision(live.revision);
           validator = response.headers.get("etag");
           savedNotice = live.error ?? "";
           if (live.checkout !== undefined) setCheckout(live.checkout);
@@ -743,7 +733,7 @@ export function ReaderLayout({
   const currentResourceLabel =
     current?.resource === undefined ? "" : resourceLabel(current.resource);
   const issues = boot.issues ?? [];
-  /** A failed rebuild of the served generation; its issues arrive with the boot payload instead. */
+  /** A failed corpus load or page compile; the corpus's issues arrive with the boot instead. */
   const failure = liveNotice === refreshingNotice ? "" : liveNotice;
   const iconIssues = boot.iconIssues ?? [];
   const componentIssues = boot.componentIssues ?? [];
@@ -757,8 +747,6 @@ export function ReaderLayout({
       : customization.customizations?.[resourceIdentity(current.resource)];
   const resourceKey =
     current?.resource === undefined ? "project" : resourceIdentity(current.resource);
-  const presentationKey =
-    pageRevision === undefined ? `${resourceKey}:${boot.revision}` : resourceKey;
   const presentationLabel =
     currentResourceLabel === "" ? "Project documentation" : currentResourceLabel;
   const pendingPresentation = customization.pendingResources?.includes(resourceKey) ?? false;
@@ -910,11 +898,7 @@ export function ReaderLayout({
         {Navigation === undefined ? (
           navigation
         ) : (
-          <PresentationBoundary
-            key={presentationKey}
-            label={presentationLabel}
-            fallback={navigation}
-          >
+          <PresentationBoundary key={resourceKey} label={presentationLabel} fallback={navigation}>
             <Navigation documents={visible} current={current}>
               {navigation}
             </Navigation>
@@ -1192,9 +1176,9 @@ export function ReaderLayout({
                           />
                         ) : (
                           <PresentationBoundary
-                            key={presentationKey}
+                            key={resourceKey}
                             label={presentationLabel}
-                            reset={`${pageRevision ?? ""}:${boot.revision}`}
+                            reset={`${pageRevision}:${boot.revision}`}
                           >
                             {boot.reviews === true ? (
                               <ReviewProvider
