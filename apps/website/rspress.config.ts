@@ -28,6 +28,7 @@ const sidebar = [
     items: [
       { text: "Share skills between agents", link: "/docs/guides/share-across-agents" },
       { text: "Add a source", link: "/docs/guides/add-a-source" },
+      { text: "Tell agents how to use a source", link: "/docs/guides/source-guidance" },
       { text: "Move an existing setup into Tack", link: "/docs/guides/migrate" },
       { text: "Add or turn off an agent", link: "/docs/guides/agents" },
     ],

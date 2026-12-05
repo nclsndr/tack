@@ -79,7 +79,9 @@ run history use the registration ID.
 
 Two optional keys tell agents what a source holds and how to read, use and edit it. They take effect
 at the next `tack sync`, which writes them into the `tack-sources` skill of every project that links
-the source ([The sources skill](./sync#the-sources-skill)).
+the source, and into `tack-user-sources` when the source is linked for the user
+([The sources skill](./sync#the-sources-skill)). [Tell agents how to use a source](../guides/source-guidance)
+shows what an agent reads.
 
 ```yaml
 version: 1

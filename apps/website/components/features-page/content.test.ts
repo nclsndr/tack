@@ -12,6 +12,7 @@ import {
   previewFigure,
   profileFigure,
   sharedAgents,
+  sourceFigure,
 } from "./content.ts";
 
 const escape = String.fromCharCode(27);
@@ -25,6 +26,7 @@ const commands = [
   ]),
   ...groundRules.rules.flatMap((rule) => ("command" in rule ? [rule.command] : [])),
   ...profileFigure.steps.flatMap((step) => ("command" in step ? [step.command] : [])),
+  sourceFigure.command,
   previewFigure.command,
 ];
 

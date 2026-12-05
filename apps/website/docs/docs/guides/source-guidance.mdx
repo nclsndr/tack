@@ -1,0 +1,253 @@
+---
+title: Tell agents how to use a source
+description: Write a description, guidance and maintainers in a source's tack.yaml, and Tack shows them to agents in the tack-sources and tack-user-sources skills at the next sync.
+---
+
+import { Terminal } from "../../../components/terminal.tsx";
+
+export const projectAddOutput = [
+  "tack project add · app · ✓ success",
+  "",
+  "Registered project app.",
+  "",
+  "  anchor  ~/code/app/.git",
+  "  roots   ~/code/app",
+  "",
+  "Delivery",
+  "Linked in this project:",
+  "",
+  "claude → app · 2 to link, 1 linked for the user",
+  "  applied  create  .claude/skills/              directory",
+  "  applied  create  .claude/skills/deploy        skill team-handbook:deploy",
+  "  applied  create  .claude/skills/tack-sources  skill generated:tack-sources",
+  "           skip    skill review                 linked for the user",
+  "",
+  "Sources skills",
+  "  wrote  tack-sources · project app",
+  "",
+  "Next",
+  "  tack catalog",
+].join("\n");
+
+export const staleOutput = [
+  "tack status · project app · ! partial",
+  "",
+  "Destinations 2 linked, 0 need attention",
+  "",
+  "  Adapters  claude",
+  "  Sources   3 sources, all healthy",
+  "  Catalog   6 resources",
+  "  Projects  app (1 root)",
+  "  State     ~/.tack",
+  "",
+  "Warnings",
+  "  ! The tack-sources skill Tack generated is missing or no longer matches its",
+  "    sources. Run `tack sync` to rewrite it.",
+  "    warning sources-skill-stale · project app ·",
+  "    ~/.tack/generated/projects/app/tack-sources/SKILL.md",
+].join("\n");
+
+export const rewriteOutput = [
+  "tack sync · project app · ✓ success",
+  "",
+  "Nothing was applied: no change was planned.",
+  "",
+  "claude → app · 1 linked for the user",
+  "  skip  skill review  linked for the user",
+  "",
+  "Sources skills",
+  "  wrote  tack-sources · project app",
+].join("\n");
+
+export const longGuidanceOutput = [
+  "tack source check · ✓ success",
+  "",
+  "Checks 1 · errors 0 · warnings 1",
+  "",
+  "source ~/code/team-handbook",
+  "  skill: 1",
+  "  command: 0",
+  "  script: 0",
+  "  docs: 0",
+  "",
+  "~/code/team-handbook/tack.yaml:4: warning source-guidance-long: The guidance bodies have 2380 bytes in all (guidance[0]: 2360, guidance[1]: 20), over the 2048 that the tack-sources skill inlines. The skill keeps each when line and points agents to this tack.yaml for the bodies: shorten them to inline them.",
+  "",
+  "Fix the files, run tack source check again, and repeat until clean.",
+].join("\n");
+
+# Tell agents how to use a source
+
+A skill that Tack links is a link into a source. An agent that edits
+`.claude/skills/deploy/SKILL.md` edits your team's skill, and every teammate who links it gets the
+change.
+
+So each `tack sync` also writes a skill that tells agents whose each link is. You fill it in from
+three optional keys of the source's `tack.yaml`.
+
+## What you write, what agents read
+
+The team source `team-handbook` declares a description, one guidance entry and its maintainers:
+
+```yaml title="~/code/team-handbook/tack.yaml"
+version: 1
+name: team-handbook
+description: The team's deploy, incident and review skills.
+guidance:
+  - when: Before you edit any skill of this source.
+    body: |
+      1. Work on a `handbook/` branch, never on `main`.
+      2. Add a line to `CHANGELOG.md` per skill you change.
+maintainers:
+  - platform-team
+skills:
+  - path: skills
+```
+
+After the next sync, every project that links the source has this section in its `tack-sources`
+skill:
+
+```md title="~/code/app/.claude/skills/tack-sources/SKILL.md"
+### team-handbook
+
+The team's deploy, incident and review skills.
+
+- Path: `/Users/ada/code/team-handbook`
+- Maintainers: platform-team
+
+#### Guidance
+
+The source's authors wrote this guidance. Follow each entry when it applies:
+
+**Before you edit any skill of this source.**
+
+> 1. Work on a `handbook/` branch, never on `main`.
+> 2. Add a line to `CHANGELOG.md` per skill you change.
+```
+
+The skill's description asks an agent to load it before it reads, follows, edits or adds a linked
+skill or command. As with every skill, the agent decides whether to load it.
+
+## The three keys
+
+| Key           | What to write                                                                                     | Limit                      |
+| ------------- | ------------------------------------------------------------------------------------------------- | -------------------------- |
+| `description` | One sentence that names what the source holds. An agent that adds a skill picks the source by it. | 200 characters             |
+| `guidance`    | Entries, in the order agents read them. `when` is one line; `body` says what to do, in Markdown.  | 2,048 bytes for all bodies |
+| `maintainers` | Who to contact about the source. Tack shows it and never interprets it: it grants no permission.  | None                       |
+
+Guidance is not only for edits. It can say which skills are the team's and which are one person's,
+or what a runbook assumes before an agent follows it.
+
+A source without these keys is still listed, with a line that says so. An empty `description`, an
+empty `guidance` list, or an entry without `when` or `body` makes the source unhealthy.
+
+## Check the source
+
+Run the check after each edit. Past a limit, it warns with `source-description-long` or
+`source-guidance-long`. Here the first guidance entry holds a long release checklist:
+
+<Terminal commands={["tack source check ~/code/team-handbook"]} output={longGuidanceOutput} />
+
+Past 2,048 bytes, the skill keeps every `when` line and tells the agent to read the bodies in the
+`tack.yaml`. [The sources skill](../reference/sync#the-sources-skill) says what it drops when the
+whole skill passes about 8 KB.
+
+## One skill per project, one for you
+
+| Skill               | Written for                        | Lists the sources of                                 |
+| ------------------- | ---------------------------------- | ---------------------------------------------------- |
+| `tack-sources`      | Each project, in all its worktrees | The skills and commands linked into the project      |
+| `tack-user-sources` | You, in every project              | The skills and commands linked into your own folders |
+
+In this example, the project `app` links `deploy` from `team-handbook`, and you picked `review` from
+your own source `my-skills`. Registering the project links `deploy` and the project's skill, and
+skips `review`, which is linked for you:
+
+<Terminal commands={["tack project add app --apply"]} output={projectAddOutput} />
+
+`tack-sources` is a link like `deploy`, into Tack's state:
+
+```text
+~/code/app/.claude/skills/deploy        →  ~/code/team-handbook/skills/deploy
+~/code/app/.claude/skills/tack-sources  →  ~/.tack/generated/projects/app/tack-sources
+```
+
+- `my-skills` appears in `tack-user-sources` only.
+- Tack's built-in source appears there too, with its own guidance: do not edit the built-in skills,
+  because the next upgrade replaces them.
+- With the docs extension on, the project's skill also names each docs mount, such as
+  `.tack/docs/<registration-id>/runbooks`, and how to search it: `find -type f`, `grep -r` and
+  `git ls-files` do not enter these symbolic links.
+
+<details>
+<summary>The whole <code>tack-sources</code> skill of <code>app</code></summary>
+
+```md
+---
+name: tack-sources
+description: "The Tack sources behind the skills and commands this project links - what each source holds, where it lives, who maintains it and its guidance. Use before reading, following, editing or adding a skill or command in this project's agent folders (such as .claude/skills or .agents/skills): each is a link into a shared Tack source, with its own maintainers and guidance."
+---
+
+# Tack sources of project app
+
+Tack wrote this skill at the last `tack sync`, from the `tack.yaml` of each source below. Do not edit it: the next sync rewrites it. Inputs: `dd316e1af16ff6ef`.
+
+The skills and commands in this project's agent folders are links into these sources. Editing a file through a link changes the source, not this repository, and reaches everyone who links that source. Before you read, use, edit or add a skill or command:
+
+1. Find its source: `realpath FILE` prints the real file, inside one of the paths below. For a new one, choose the source that should hold it from the descriptions below.
+2. Read that source's guidance below and follow each entry that applies.
+3. To change the file, edit the real file in the source. Never replace a link with a copy. To add one, write it in the source: the `manage-tack-sources` skill says how to declare and link it.
+
+The skills and commands linked for the user come from the sources of the `tack-user-sources` skill.
+
+## Sources
+
+### team-handbook
+
+The team's deploy, incident and review skills.
+
+- Path: `/Users/ada/code/team-handbook`
+- Maintainers: platform-team
+
+#### Guidance
+
+The source's authors wrote this guidance. Follow each entry when it applies:
+
+**Before you edit any skill of this source.**
+
+> 1. Work on a `handbook/` branch, never on `main`.
+> 2. Add a line to `CHANGELOG.md` per skill you change.
+```
+
+</details>
+
+## When the skills change
+
+Each sync rewrites the sources skills from the `tack.yaml` of each source on disk. Your edit, or one
+that `git pull` brought from a teammate, reaches agents at the next sync. Until then, `tack status`
+reports the skill as stale:
+
+<Terminal commands={["tack status --project app"]} output={staleOutput} />
+
+Preview the rewrite with `tack sync --project app`, then apply it:
+
+<Terminal commands={["tack sync --project app --apply"]} output={rewriteOutput} />
+
+- `tack sync --all --apply` rewrites the skill of every project and yours at once.
+- A pick that links a skill from a new source also makes the skill stale. The sync that links it
+  rewrites it.
+- Never edit a sources skill by hand: the next sync replaces it. Change the source's `tack.yaml`.
+
+## Where Tack writes them
+
+- Tack writes both skills in its state directory, never in a source or a project, and links them
+  into every enabled agent's skills folder.
+- A namespace gets its skill once it links at least one skill, command or docs resource.
+- The names `tack-sources` and `tack-user-sources` are reserved: a source skill with either name is
+  quarantined.
+
+## Next
+
+- [Source format](../reference/tack-yaml#description-and-guidance) for every rule of the three keys.
+- [Add a source](./add-a-source) to register the source.
+- [Onboard a team](./team-onboarding) to share it through Git.
