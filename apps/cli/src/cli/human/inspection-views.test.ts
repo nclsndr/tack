@@ -633,6 +633,7 @@ describe("docs", () => {
   it("points a single attachment at the writing target", () => {
     const output = render(envelopeOf("docsListOne"));
     expect(output).toContain("✓ available");
+    expect(output).not.toContain("Fix ");
     expect(output).toContain("handbook");
     expect(hintsIn(output)).toEqual([
       "tack sync --project workspace",
@@ -696,7 +697,44 @@ describe("docs", () => {
     );
     expect(output).not.toContain(captured.root);
     expect(joined(output)).toContain("1 attached docs resource does not load: handbook.");
-    expect(hintsIn(output)).toEqual(["tack docs --project workspace"]);
+    expect(flat(output)).toContain(
+      "Fix reader.navigation.archive in ~/handbook/tack.yaml, then run tack docs --project workspace again.",
+    );
+    expect(output).not.toContain("\nNext\n");
+    expect(envelopeOf("docsListUnloadable").next).toEqual([]);
+  });
+
+  it("names the source to fix when a resource fails to load for another reason", () => {
+    const resource = {
+      name: "handbook",
+      sourceRegistrationId: "00000000-0000-4000-8000-000000000001",
+    };
+    const payload = {
+      complete: false,
+      documents: 0,
+      issues: [
+        {
+          code: "resource-load",
+          message: "Reader path notes/nav.tsx does not exist or cannot be read.",
+          resource,
+          sourcePath: "/work/team",
+        },
+      ],
+      mounts: [],
+      project: { name: "demo", root: "/work/demo" },
+      resources: [{ ...resource, sourcePath: "/work/team", directoryPath: "/work/team/notes" }],
+      settings: {},
+    };
+    const envelope = createPublicEnvelope(
+      "docs",
+      docsListOutcome(outcomeBuildersOf(docsList.payloads), payload),
+    );
+    const output = render(envelope, wide);
+    expect(flat(output)).toContain(
+      "Fix the cause above in source 00000000-0000-4000-8000-000000000001, then run tack docs --project demo again.",
+    );
+    expect(hintsIn(output)).toEqual([]);
+    expectViewContract(envelope, { views });
   });
 
   it("shows a custom destination and reader config", () => {

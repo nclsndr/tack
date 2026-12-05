@@ -3,9 +3,11 @@ import { isAbsolute, relative, resolve, sep } from "node:path";
 import { Result, Schema } from "effect";
 import {
   defaultReaderConfig,
+  invalidSettingsOf,
   readReaderYaml,
   ReaderConfigurationError,
   resolveReaderConfig,
+  settingProblems,
 } from "./config.ts";
 import type { ReaderResource } from "./types.ts";
 
@@ -105,13 +107,13 @@ async function readSettings(resource: ReaderResource, source: string) {
     );
   }
   if (entry.reader === undefined) return undefined;
-  if (typeof entry.reader !== "string") return { value: entry.reader, path };
+  if (typeof entry.reader !== "string") return { value: entry.reader, path, keyPrefix: "reader." };
   const link = decodeYamlLink(entry.reader);
   if (Result.isFailure(link) === true) {
     throw new ReaderConfigurationError(`${path}: ${link.failure.message}`);
   }
   const linked = await sourcePath(source, link.success);
-  return { value: await readReaderYaml(linked), path: linked };
+  return { value: await readReaderYaml(linked), path: linked, keyPrefix: "" };
 }
 
 /** Resolves inline or linked YAML settings with defaults for one docs resource. */
@@ -125,7 +127,10 @@ export async function loadResourceConfig(
   if (settings === undefined) return { config: defaults, validateMetadata: false };
   const parsed = decodePartialConfig(settings.value);
   if (Result.isFailure(parsed) === true) {
-    throw new ReaderConfigurationError(`${settings.path}: ${parsed.failure.message}`);
+    throw new ReaderConfigurationError(
+      `${settings.path}: ${parsed.failure.message}`,
+      invalidSettingsOf(settings.path, settings.keyPrefix, settingProblems(parsed.failure.issue)),
+    );
   }
   const custom = parsed.success;
   const config = await resolveReaderConfig(
@@ -147,6 +152,7 @@ export async function loadResourceConfig(
       },
     },
     settings.path,
+    settings.keyPrefix,
   );
   return {
     config,

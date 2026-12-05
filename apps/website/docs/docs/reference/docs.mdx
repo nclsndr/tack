@@ -269,7 +269,10 @@ characters; full files are not returned, so read the cited files before editing.
 
 Failures stay isolated. A broken document yields its own `document-load` issue with its `path` and
 cause, while every healthy sibling stays searchable. Invalid reader settings yield one
-`resource-load` issue and make only that resource unavailable. Either way `complete` is `false`.
+`resource-load` issue and make only that resource unavailable; when the settings themselves fail
+validation, its `invalidSettings` names the `file` to edit and the `keys` as written there, such as
+`reader.navigation.archive`. `tack docs` then ends on that edit instead of a Next block. Either way
+`complete` is `false`.
 Search reads plain Markdown and never compiles custom modules, so a broken component hides no hit;
 `tack docs serve` still reports it. A complete search with no match succeeds with exit code `0`. An
 invalid invocation or a missing registration exits `2`; a partial result exits `1`. Neither the

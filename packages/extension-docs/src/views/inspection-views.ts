@@ -34,8 +34,8 @@ export const docsInspectionViews = (kit: ViewKit) => {
     left.name === right.name;
 
   /**
-   * A resource that does not load points at checking it again once its source is fixed: no command
-   * repairs a source's files. An attachment that no longer resolves, or a missing mount, points at
+   * A resource that does not load has no Next: no command repairs a source's files, so the view ends
+   * on the edit to make instead. An attachment that no longer resolves, or a missing mount, points at
    * reconciliation. Healthy resources point at the writing target when it resolves (a default, or
    * one attachment), and otherwise at choosing the default.
    */
@@ -44,12 +44,12 @@ export const docsInspectionViews = (kit: ViewKit) => {
     { resolved, unresolved }: ReturnType<typeof docsAvailability>,
     style: ViewStyle,
   ) => {
+    if (resolved.some(({ causes }) => causes.length > 0) === true) return [];
     const [only, ...others] = resources;
     // A writing default needs an attachment of the project itself.
     const own = resources.find(
       (resource) => fromProfiles.some((layered) => sameResource(resource, layered)) === false,
     );
-    const unloaded = resolved.some(({ causes }) => causes.length > 0);
     const unmounted = mounts.some((mount) => mount.state !== "mounted");
     return [
       ...(setup === undefined ? [] : [setup.next]),
@@ -58,27 +58,53 @@ export const docsInspectionViews = (kit: ViewKit) => {
         : [commandLine("sync", "--project", project.name)]),
       ...(only === undefined
         ? []
-        : unloaded === true
-          ? [commandLine("docs-list", "--project", project.name)]
-          : settings.defaultWritingResource !== undefined || others.length === 0
-            ? [commandLine("docs-target", "--project", project.name)]
-            : [
-                own === undefined
-                  ? commandLine(
-                      "docs-attach",
-                      referenceText(only, style),
-                      "--project",
-                      project.name,
-                    )
-                  : commandLine(
-                      "docs-configure",
-                      "--project",
-                      project.name,
-                      "--default",
-                      referenceText(own, style),
-                    ),
-              ]),
+        : settings.defaultWritingResource !== undefined || others.length === 0
+          ? [commandLine("docs-target", "--project", project.name)]
+          : [
+              own === undefined
+                ? commandLine("docs-attach", referenceText(only, style), "--project", project.name)
+                : commandLine(
+                    "docs-configure",
+                    "--project",
+                    project.name,
+                    "--default",
+                    referenceText(own, style),
+                  ),
+            ]),
     ];
+  };
+
+  /**
+   * The edits that make each resource that does not load load again, then the check to rerun: the
+   * invalid settings and their file when the settings themselves are wrong, otherwise the source.
+   */
+  const fixLines = (
+    projectName: string,
+    { resolved }: ReturnType<typeof docsAvailability>,
+    style: ViewStyle,
+  ) => {
+    const words = (text: string) => text.split(" ").map((word) => cell(word));
+    // The command is one cell, so it moves to the next line whole rather than breaking.
+    const again = [
+      cell("then"),
+      cell("run"),
+      cell(commandLine("docs-list", "--project", projectName)),
+      cell("again."),
+    ];
+    return resolved.flatMap(({ resource, causes }) => {
+      const settings = causes.flatMap((cause) =>
+        cause.invalidSettings === undefined ? [] : [cause.invalidSettings],
+      );
+      const edits =
+        settings.length > 0
+          ? settings.map(({ file, keys }) => `Fix ${keys.join(", ")} in ${style.path(file)},`)
+          : causes.length > 0
+            ? [`Fix the cause above in source ${style.source(resource.sourceRegistrationId)},`]
+            : [];
+      return edits.flatMap((edit) =>
+        flow([...words(edit), ...again], { width: style.width, indent: 0 }),
+      );
+    });
   };
 
   /** Shortens every absolute path in an issue's message the way the view prints paths. */
@@ -222,6 +248,7 @@ export const docsInspectionViews = (kit: ViewKit) => {
                 style,
               ),
             ],
+        fixLines(project.name, availability, style),
       ],
       hints: docsListHints(docs, availability, style),
     };

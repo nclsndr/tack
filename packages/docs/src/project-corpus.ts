@@ -273,6 +273,9 @@ export async function loadProjectCorpus(
             sourcePath: resource.sourcePath,
             code: "resource-load",
             message: causeMessage(error),
+            ...(error instanceof ReaderConfigurationError && error.invalidSettings !== undefined
+              ? { invalidSettings: error.invalidSettings }
+              : {}),
           };
           return { resource, documents: [], issues: [issue] };
         }
