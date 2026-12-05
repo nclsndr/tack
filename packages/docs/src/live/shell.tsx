@@ -68,17 +68,47 @@ function isDocument(value: unknown): value is ReaderDocument {
   );
 }
 
-/** Loads one document whole, unless it is loaded already. */
-async function loadDetails(path: string): Promise<void> {
-  if (details.has(path)) return;
+/**
+ * Documents whose details did not load: their page renders from the slim document, without
+ * block data, rather than not at all. Opening the page again retries.
+ */
+const failedDetails = new Set<string>();
+
+/**
+ * Counts each replacement of details by a delta or a whole corpus: a fetch that started before
+ * one would bring an older document, and is dropped.
+ */
+let detailsEpoch = 0;
+
+/** Fetches one document whole, or `undefined` when it does not load. */
+async function fetchDocument(path: string): Promise<ReaderDocument | undefined> {
   const url =
     TACK_READER_MODE === "static"
       ? `/__tack/documents${path.split("/").map(encodeURIComponent).join("/")}.json`
       : `/__tack/document?path=${encodeURIComponent(path)}`;
-  const response = await fetch(url, { cache: "no-store" });
-  if (response.ok === false) return;
-  const body: unknown = await response.json();
-  if (isDocument(body) === true) details.set(path, body);
+  try {
+    const response = await fetch(url, { cache: "no-store" });
+    if (response.ok === false) return undefined;
+    const body: unknown = await response.json();
+    return isDocument(body) ? body : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Loads one document whole, unless it is loaded already. */
+async function loadDetails(path: string): Promise<void> {
+  if (details.has(path)) return;
+  const epoch = detailsEpoch;
+  const document = await fetchDocument(path);
+  // A newer copy arrived meanwhile, or every copy was dropped: the next render asks again.
+  if (epoch !== detailsEpoch || details.has(path)) return;
+  if (document === undefined) {
+    failedDetails.add(path);
+    return;
+  }
+  failedDetails.delete(path);
+  details.set(path, document);
 }
 
 /** Loads every document's search text, by path. */
@@ -87,6 +117,7 @@ async function loadSearchTexts(): Promise<Record<string, string>> {
     TACK_READER_MODE === "static" ? "/__tack/search-text.json" : "/__tack/search-text",
     { cache: "no-store" },
   );
+  if (response.ok === false) throw new Error(`The search text did not load (${response.status}).`);
   const body: unknown = await response.json();
   return typeof body === "object" && body !== null
     ? Object.fromEntries(
@@ -254,13 +285,17 @@ function LiveReader({ initial }: { initial: ReaderBoot }) {
   const view = viewBoot(boot, details, texts);
   const current = documentAt(boot.documents, pathname);
   const module = current === undefined ? undefined : loadedPages.get(current.path);
-  // A page renders once its module and its details are both loaded.
-  const page = current !== undefined && details.has(current.path) ? module : undefined;
+  // A page renders once its module and its details are both loaded, or its details failed.
+  const page =
+    current !== undefined && (details.has(current.path) || failedDetails.has(current.path))
+      ? module
+      : undefined;
   routes.has = (path) => documentAt(latest.current.documents, path) !== undefined;
   // The router changes the location once the next page and its details are loaded.
   routes.prepare = async (path) => {
     const target = documentAt(latest.current.documents, path);
     if (target === undefined) return;
+    failedDetails.delete(target.path);
     await Promise.all([
       loadedPages.has(target.path) ? undefined : loadPage(target.path),
       loadDetails(target.path),
@@ -319,16 +354,26 @@ function LiveReader({ initial }: { initial: ReaderBoot }) {
     pin();
     setBoot(next);
   };
-  // Only the latest fetch may land: an older answer arriving last would show an older corpus.
+  // Only the latest corpus may land: a fetch answered after a newer fetch or a newer delta would
+  // show an older corpus. Both take a ticket.
   const fetches = useRef(0);
   const refresh = () => {
     const ticket = ++fetches.current;
+    const open = documentAt(latest.current.documents, window.location.pathname)?.path;
     fetchBoot()
-      .then((next) => {
+      .then(async (next) => {
         if (ticket !== fetches.current || next.revision === latest.current.revision) return;
-        // A whole new corpus: the details and search text loaded so far may be stale.
+        // The open document is fetched before the corpus is shown, so its page stays rendered
+        // and the reader keeps its place; the other details loaded so far may be stale.
+        const kept =
+          open !== undefined && next.documents.some((item) => item.path === open)
+            ? await fetchDocument(open)
+            : undefined;
+        if (ticket !== fetches.current) return;
+        detailsEpoch += 1;
         details.clear();
-        if (searching.current === true) void loadSearchTexts().then(setTexts);
+        if (kept !== undefined) details.set(kept.path, kept);
+        if (searching.current === true) void loadSearchTexts().then(setTexts, () => undefined);
         show(next);
       })
       // A failed fetch leaves the corpus shown; the status check marks the reader as reconnecting.
@@ -337,13 +382,24 @@ function LiveReader({ initial }: { initial: ReaderBoot }) {
 
   useEffect(() => {
     if (TACK_READER_MODE === "static") return undefined;
-    // One stream for the session. It reconnects on its own; each connection starts with the
-    // server's revision, and a reader that missed changes meanwhile fetches the whole corpus.
-    const events = new EventSource("/__tack/events");
-    events.addEventListener("hello", (event) => {
-      if (event instanceof MessageEvent && event.data !== latest.current.revision) refresh();
-    });
-    events.addEventListener("delta", (event) => {
+    // One stream while the tab is visible. A browser opens 6 connections per host at most over
+    // HTTP/1.1, so hidden tabs give theirs back; on its return a tab catches up from the server's
+    // revision, which each connection starts with.
+    let events: EventSource | undefined;
+    const connect = () => {
+      events = new EventSource("/__tack/events");
+      events.addEventListener("hello", (event) => {
+        if (event instanceof MessageEvent && event.data !== latest.current.revision) refresh();
+      });
+      events.addEventListener("delta", received);
+    };
+    const visibility = () => {
+      if (document.hidden === true) {
+        events?.close();
+        events = undefined;
+      } else if (events === undefined) connect();
+    };
+    const received = (event: Event) => {
       if (event instanceof MessageEvent === false || typeof event.data !== "string") return;
       mark("tack:delta");
       const delta: unknown = JSON.parse(event.data);
@@ -352,10 +408,16 @@ function LiveReader({ initial }: { initial: ReaderBoot }) {
         refresh();
         return;
       }
-      // A delta sends changed documents whole: they become the details, and the index keeps them
-      // slim, as the rest; the search text follows when it is loaded.
+      // A refresh still in flight now answers with an older corpus.
+      fetches.current += 1;
+      detailsEpoch += 1;
+      // A delta sends changed documents whole: the open one and those already loaded become the
+      // details, the others load when opened; the index keeps them all slim.
+      const open = documentAt(next.documents, window.location.pathname)?.path;
       const changed = new Set(delta.documents.map((document) => document.path));
-      delta.documents.forEach((document) => details.set(document.path, document));
+      delta.documents
+        .filter((document) => document.path === open || details.has(document.path))
+        .forEach((document) => details.set(document.path, document));
       setTexts((previous) =>
         previous === undefined
           ? previous
@@ -370,8 +432,13 @@ function LiveReader({ initial }: { initial: ReaderBoot }) {
           changed.has(item.path) ? slimDocument(item) : item,
         ),
       });
-    });
-    return () => events.close();
+    };
+    if (document.hidden === false) connect();
+    document.addEventListener("visibilitychange", visibility);
+    return () => {
+      document.removeEventListener("visibilitychange", visibility);
+      events?.close();
+    };
   }, []);
 
   // The open page is loaded when missing, and again after each hot update, which may have replaced
@@ -413,9 +480,16 @@ function LiveReader({ initial }: { initial: ReaderBoot }) {
       fragment();
       return;
     }
+    // An address opened with a fragment goes to it, unless the tab reloads, where the reader
+    // keeps its place. Its element exists only now that the page is rendered.
+    const [entry] = performance.getEntriesByType("navigation");
+    const reload = entry instanceof PerformanceNavigationTiming && entry.type === "reload";
+    if (previous === null && location.hash !== "" && reload === false) {
+      fragment();
+      return;
+    }
     const position = savedPosition();
     if (position !== undefined) window.scrollTo(0, position);
-    // A page opened at a fragment: its element exists only now that the page is rendered.
     else if (location.hash !== "") fragment();
   }, [location, navigationType, page]);
 
