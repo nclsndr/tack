@@ -7,12 +7,13 @@ import { extensionNeeded, extensionOff } from "./extensions/switch.ts";
 import { guidedScenarios } from "./onboarding/guided.ts";
 import { workerWorktree } from "./onboarding/worker.ts";
 import { onboardingWorld } from "./onboarding/world.ts";
+import { selectionTasks } from "./selection/tasks.ts";
 import { sourceGuidanceTasks } from "./source-guidance/tasks.ts";
 
 /**
  * The checkout's own suite, which the runner loads when no `--suite` is named: a neutral example
- * task that exercises the harness, the tasks of the extension system, the source-guidance tasks
- * and the onboarding scenarios.
+ * task that exercises the harness, the tasks of the extension system, the selection tasks, the
+ * source-guidance tasks and the onboarding scenarios.
  */
 export const suite: TaskSuite = {
   contractVersion: 1,
@@ -50,6 +51,17 @@ export const suite: TaskSuite = {
       },
     },
     {
+      // One change to what a project selects: a pick or two, a sync preview and its apply.
+      id: "selection",
+      limits: {
+        wallSeconds: 420,
+        toolCalls: 25,
+        outputBytes: 2097152,
+        maxTurns: 30,
+        budgetUsd: 0.5,
+      },
+    },
+    {
       // Read, follow or write what a source says about itself, on a machine Tack already serves.
       id: "source-guidance",
       limits: {
@@ -82,6 +94,7 @@ export const suite: TaskSuite = {
     docsReviewAsk,
     scriptAuthor,
     scriptHistory,
+    ...selectionTasks,
     ...sourceGuidanceTasks,
     ...guidedScenarios,
     workerWorktree,
