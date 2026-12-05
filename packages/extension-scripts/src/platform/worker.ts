@@ -3,7 +3,6 @@
 import { createReadStream, createWriteStream } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { Schema } from "effect";
-import { encodeRunOutcome, inspectScriptDefinition, runScript } from "@tackup/core";
 import {
   CapabilitiesPayloadSchema,
   decodePayload,
@@ -17,6 +16,7 @@ import {
 import { makeLiveShell } from "./shell.ts";
 import { publishedPackageName } from "@tackup/definitions";
 import { declarationsOf, prepareScript } from "./script-api-adapter.ts";
+import { runProgram } from "./script-run.ts";
 import { installScriptApi, scriptApiUrl } from "./script-api-hooks.ts";
 
 // A script imports the Tack that runs it under the published name; nothing is installed.
@@ -99,43 +99,31 @@ const execute = async (frame: Frame) => {
     await failure("preflight", prepared.code, prepared.message);
     return;
   }
-  const definition = inspectScriptDefinition(prepared.definition);
-  if (definition.ok === false) {
-    await failure("preflight", definition.code, definition.message);
-    return;
-  }
   state = "requirements";
   const received = new Promise<Frame>((resolve) => {
     capabilities = resolve;
   });
-  send("requirements", {
-    secrets: [...definition.definition.secrets],
-    services: [...definition.definition.services],
-  });
+  send("requirements", { secrets: [...prepared.script.secrets], services: ["Shell"] });
   const supplied = decodePayload(CapabilitiesPayloadSchema, (await received).payload);
   state = "running";
   send("stage", { stage: "execution" });
-  const result = await runScript(definition.definition, {
-    // The script received its validated arguments already.
-    input: {},
-    services: {
-      secrets: supplied.secrets,
-      Shell: makeLiveShell({
-        cwd: start.cwd,
-        environment: process.env,
-        onOutput: (content) => send("log", { source: "shell", content }),
-        onStart: (pid) => send("shell-start", { pid }),
-        onEnd: (pid) => send("shell-end", { pid }),
-      }),
-    },
-    signal: abort.signal,
-    onLog: (log) => send("log", { source: "script", content: log.content }),
+  const program = prepared.script.program({
+    secrets: supplied.secrets,
+    shell: makeLiveShell({
+      cwd: start.cwd,
+      environment: process.env,
+      onOutput: (content) => send("log", { source: "shell", content }),
+      onStart: (pid) => send("shell-start", { pid }),
+      onEnd: (pid) => send("shell-end", { pid }),
+    }),
   });
-  const encoded = encodeRunOutcome(result);
-  const { logs: _logs, truncation: _truncation, ...core } = encoded;
+  const { truncation, ...core } = await runProgram(program, {
+    signal: abort.signal,
+    onLog: (content) => send("log", { source: "script", content }),
+  });
   await terminal({
     core: Schema.decodeUnknownSync(Schema.Json)(core),
-    coreTruncation: Schema.decodeUnknownSync(Schema.Json)(encoded.truncation),
+    coreTruncation: Schema.decodeUnknownSync(Schema.Json)(truncation),
   });
 };
 

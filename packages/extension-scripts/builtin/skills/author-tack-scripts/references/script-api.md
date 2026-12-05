@@ -62,6 +62,9 @@ Tack replaces every declared secret value with `<redacted>` in logs, results and
 | `secret_missing`     | A declared secret has no value.                                                            |
 | `expected_failure`   | `run` called `fail`.                                                                       |
 | `executed_defect`    | `run` threw, an `exec` exited non-zero, or the result is not JSON. The message says which. |
+| `boundary_too_large` | The result, or the `fail` details, is over 1 MiB of JSON.                                  |
+| `interrupted`        | The operator interrupted the run; `signal` aborted and `finally` cleanup ran.              |
+| `timeout`            | The run passed `--timeout`; `signal` aborted and `finally` cleanup ran.                    |
 | `invalid_definition` | The module's default export is not a valid `defineScript` definition.                      |
 | `cleanup_failed`     | Cleanup in `finally` threw after the run was cancelled.                                    |
 

@@ -1,14 +1,9 @@
 import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import picomatch from "picomatch";
-import { Effect, Redacted, Schema } from "effect";
-import {
-  defineScript as defineContractScript,
-  ScriptError,
-  Secret,
-  Shell,
-  type ShellService,
-} from "@tackup/core";
+import { Effect, Schema } from "effect";
+import { ScriptError, type ScriptProgram } from "./script-run.ts";
+import type { ShellService } from "./shell.ts";
 import { expectedArgumentValue, recognizeScript } from "@tackup/core/script-api";
 import { ScriptDeclarationsSchema, type ScriptDeclarations } from "@tackup/definitions";
 import type {
@@ -268,116 +263,121 @@ export const makeExec =
 const logText = (parts: ReadonlyArray<unknown>) =>
   parts.map((part) => (typeof part === "string" ? part : JSON.stringify(part))).join(" ");
 
-const ExpectedFailureSchema = Schema.Struct({ message: Schema.String, details: Schema.Json });
-
 /** The message a run shows for what a script threw. */
 const thrownMessage = (error: unknown) =>
   error instanceof Error ? error.message : `The script threw ${String(error)}.`;
 
+/** What the supervisor supplies to a run: the declared secrets' values and the live Shell. */
+type ScriptCapabilities = {
+  readonly secrets: Readonly<Record<string, string>>;
+  readonly shell: ShellService;
+};
+
+/** A script ready to run: the secrets it declares, and its program once they are supplied. */
+export type AdaptedScript = {
+  readonly secrets: ReadonlyArray<string>;
+  readonly program: (capabilities: ScriptCapabilities) => ScriptProgram;
+};
+
 /**
- * Runs a script-API definition on the contract 1 runner, so the supervisor, the outcome model, the
- * run log and history stay as they are. The author's function gets plain values and promises: the
- * declared secrets as strings, `exec` over the live Shell, `fs`, `log`, `fail`, and the run's
- * cancellation signal. Every message that leaves the run has the secret values replaced.
+ * Turns a script-API definition into one Effect program. The author's function gets plain values
+ * and promises: the declared secrets as strings, `exec` over the live Shell, `fs`, `log`, `fail`,
+ * and the run's cancellation signal. Every message that leaves the run has the secret values
+ * replaced.
  */
-export const adaptScript = (options: RecognizedScriptOptions, args: unknown, cwd: string) => {
+export const adaptScript = (
+  options: RecognizedScriptOptions,
+  args: unknown,
+  cwd: string,
+): AdaptedScript => {
   const names = options.secrets ?? [];
-  const program = Effect.gen(function* () {
-    const shell = yield* Shell;
-    const secrets: Readonly<Record<string, string>> = Object.fromEntries(
-      yield* Effect.forEach(names, (name) =>
-        Effect.map(Secret(name), (value) => [name, Redacted.value(value)] as const),
-      ),
-    );
-    const scrub = (text: string) => scrubSecrets(text, Object.values(secrets));
-    const context = yield* Effect.context();
-    const runSync = Effect.runSyncWith(context);
-    const write =
-      (level: typeof Effect.logInfo) =>
-      (...parts: ReadonlyArray<unknown>) =>
-        runSync(level(scrub(logText(parts))));
-    const log: Log = Object.assign(write(Effect.logInfo), {
-      debug: write(Effect.logDebug),
-      info: write(Effect.logInfo),
-      warn: write(Effect.logWarning),
-      error: write(Effect.logError),
-    });
-    const settle = (signal: AbortSignal) =>
-      Promise.resolve()
-        .then(() =>
-          options.run({
-            // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- `parseArguments` validated these values against the same declarations.
-            args: args as never,
-            secrets,
-            log,
-            fs: makeFiles(cwd, signal),
-            exec: makeExec(
-              (command) => Effect.runPromiseWith(context)(shell.execute(command), { signal }),
-              cwd,
-            ),
-            cwd,
-            signal,
-            fail: (message, details) => {
-              throw new ExpectedFailure(message, details ?? null);
-            },
-          }),
-        )
-        .then(
-          (value: unknown) => ({ ok: true as const, value: value === undefined ? null : value }),
-          (error: unknown) => ({ ok: false as const, error }),
-        );
-    // A cancelled run aborts the signal; closing the run's scope then waits for the script to
-    // settle, so its own `finally` cleanup completes before the run reports its finalization. An
-    // error that cleanup raises, other than the abort itself, is a cleanup failure.
-    const controller = new AbortController();
-    let finished = false;
-    const settled = yield* Effect.acquireRelease(
-      Effect.sync(() =>
-        settle(controller.signal).then((result) => {
-          finished = true;
-          return result;
+  const program = ({ secrets: supplied, shell }: ScriptCapabilities) =>
+    Effect.gen(function* () {
+      const secrets: Readonly<Record<string, string>> = Object.fromEntries(
+        names.flatMap((name) => {
+          const value = supplied[name];
+          return value === undefined ? [] : [[name, value]];
         }),
-      ),
-      (running) => {
-        if (finished === true) return Effect.void;
-        controller.abort(new DOMException("The run was cancelled.", "AbortError"));
-        return Effect.flatMap(
-          Effect.promise(() => running),
-          (result) =>
-            result.ok === false && result.error !== controller.signal.reason
-              ? Effect.die(new ScriptError(scrub(thrownMessage(result.error))))
-              : Effect.void,
-        );
-      },
-    );
-    const outcome = yield* Effect.promise(() => settled);
-    if (outcome.ok === true) {
-      const problem = jsonProblem(outcome.value);
-      if (problem !== undefined) return yield* Effect.die(new ScriptError(problem));
-      return yield* Effect.succeed(
-        Schema.decodeUnknownSync(Schema.Json)(JSON.parse(scrub(JSON.stringify(outcome.value)))),
       );
-    }
-    if (outcome.error instanceof ExpectedFailure)
-      return yield* Effect.fail({
-        message: scrub(outcome.error.message),
-        details: Schema.decodeUnknownSync(Schema.Json)(
-          JSON.parse(scrub(JSON.stringify(outcome.error.details) ?? "null")),
-        ),
+      const scrub = (text: string) => scrubSecrets(text, Object.values(secrets));
+      const context = yield* Effect.context();
+      const runSync = Effect.runSyncWith(context);
+      const write =
+        (level: typeof Effect.logInfo) =>
+        (...parts: ReadonlyArray<unknown>) =>
+          runSync(level(scrub(logText(parts))));
+      const log: Log = Object.assign(write(Effect.logInfo), {
+        debug: write(Effect.logDebug),
+        info: write(Effect.logInfo),
+        warn: write(Effect.logWarning),
+        error: write(Effect.logError),
       });
-    return yield* Effect.die(new ScriptError(scrub(thrownMessage(outcome.error))));
-  });
-  // The declared secrets are only known at run time, so the requirement proof cannot be stated.
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- The adapter supplies exactly the declared secrets and the Shell it asks for.
-  return defineContractScript({
-    contract: 1,
-    input: Schema.Struct({}),
-    output: Schema.Json,
-    error: ExpectedFailureSchema,
-    secrets: names,
-    services: ["Shell"],
-    run: () => program,
-  } as never);
+      const settle = (signal: AbortSignal) =>
+        Promise.resolve()
+          .then(() =>
+            options.run({
+              // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- `parseArguments` validated these values against the same declarations.
+              args: args as never,
+              secrets,
+              log,
+              fs: makeFiles(cwd, signal),
+              exec: makeExec(
+                (command) => Effect.runPromiseWith(context)(shell.execute(command), { signal }),
+                cwd,
+              ),
+              cwd,
+              signal,
+              fail: (message, details) => {
+                throw new ExpectedFailure(message, details ?? null);
+              },
+            }),
+          )
+          .then(
+            (value: unknown) => ({ ok: true as const, value: value === undefined ? null : value }),
+            (error: unknown) => ({ ok: false as const, error }),
+          );
+      // A cancelled run aborts the signal; closing the run's scope then waits for the script to
+      // settle, so its own `finally` cleanup completes before the run reports its finalization. An
+      // error that cleanup raises, other than the abort itself, is a cleanup failure.
+      const controller = new AbortController();
+      let finished = false;
+      const settled = yield* Effect.acquireRelease(
+        Effect.sync(() =>
+          settle(controller.signal).then((result) => {
+            finished = true;
+            return result;
+          }),
+        ),
+        (running) => {
+          if (finished === true) return Effect.void;
+          controller.abort(new DOMException("The run was cancelled.", "AbortError"));
+          return Effect.flatMap(
+            Effect.promise(() => running),
+            (result) =>
+              result.ok === false && result.error !== controller.signal.reason
+                ? Effect.die(new ScriptError(scrub(thrownMessage(result.error))))
+                : Effect.void,
+          );
+        },
+      );
+      const outcome = yield* Effect.promise(() => settled);
+      if (outcome.ok === true) {
+        const problem = jsonProblem(outcome.value);
+        if (problem !== undefined) return yield* Effect.die(new ScriptError(problem));
+        return yield* Effect.succeed(
+          Schema.decodeUnknownSync(Schema.Json)(JSON.parse(scrub(JSON.stringify(outcome.value)))),
+        );
+      }
+      if (outcome.error instanceof ExpectedFailure)
+        return yield* Effect.fail({
+          message: scrub(outcome.error.message),
+          details: Schema.decodeUnknownSync(Schema.Json)(
+            JSON.parse(scrub(JSON.stringify(outcome.error.details) ?? "null")),
+          ),
+        });
+      return yield* Effect.die(new ScriptError(scrub(thrownMessage(outcome.error))));
+    });
+  return { secrets: names, program };
 };
 
 /** Why a module's default export cannot run, with the code and message the run reports. */
@@ -422,7 +422,7 @@ export const prepareScript = (
   input: unknown,
   cwd: string,
   words?: ReadonlyArray<string>,
-): { readonly ok: true; readonly definition: ReturnType<typeof adaptScript> } | ScriptRefusal => {
+): { readonly ok: true; readonly script: AdaptedScript } | ScriptRefusal => {
   const options = recognizeScript(exported);
   if (options === undefined) return refusal;
   const specs = options.args ?? {};
@@ -430,6 +430,6 @@ export const prepareScript = (
   const parsed = parseArguments(specs, spelled.input);
   const problems = [...spelled.problems, ...(parsed.ok === true ? [] : parsed.problems)];
   return parsed.ok === true && problems.length === 0
-    ? { ok: true, definition: adaptScript(options, parsed.args, cwd) }
+    ? { ok: true, script: adaptScript(options, parsed.args, cwd) }
     : { ok: false, code: "invalid_args", message: problems.join("\n") };
 };

@@ -6,30 +6,17 @@ type Pin = readonly [RunFailure["stage"], string, RunFailure["classification"]];
 // Every stage and code an operator run produces, with the classification its producer assigned
 // before classification moved into one function.
 const pins: ReadonlyArray<Pin> = [
-  // Core outcomes, projected by the supervisor.
+  // Script outcomes, projected by the supervisor.
   ["output", "success", "success"],
   ["execution", "interrupted", "interruption"],
   ["execution", "expected_failure", "domain"],
-  ["execution", "capability_failure", "domain"],
-  ["execution", "invalid_expected_failure", "domain"],
   ["execution", "boundary_too_large", "domain"],
-  ["output", "invalid_output", "domain"],
   ["output", "boundary_too_large", "domain"],
   ["cleanup", "cleanup_failed", "domain"],
-  ["preflight", "invalid_definition", "invalid-configuration"],
-  ["preflight", "unsupported_contract", "invalid-configuration"],
-  ["preflight", "unknown_capability", "invalid-configuration"],
-  ["preflight", "missing_capability", "invalid-configuration"],
-  ["input", "invalid_input", "invalid-configuration"],
-  ["input", "input_too_large", "invalid-configuration"],
-  ["input", "schema_defect", "invalid-configuration"],
-  ["construction", "construction_defect", "internal"],
-  ["construction", "invalid_program", "internal"],
   ["execution", "executed_defect", "internal"],
-  ["execution", "unexpected_failure", "internal"],
-  ["execution", "schema_defect", "internal"],
-  ["output", "schema_defect", "internal"],
   // Worker terminal failures, classified by the supervisor.
+  ["preflight", "invalid_definition", "invalid-configuration"],
+  ["preflight", "invalid_args", "invalid-configuration"],
   ["load", "dependency_unavailable", "invalid-configuration"],
   ["load", "module_load_failed", "invalid-configuration"],
   ["load", "protocol_failure", "invalid-configuration"],

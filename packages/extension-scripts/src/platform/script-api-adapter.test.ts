@@ -3,14 +3,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Effect } from "effect";
 import { afterEach, describe, expect, it } from "vitest";
-import {
-  defineScript as defineContractScript,
-  encodeRunOutcome,
-  NoExpectedFailure,
-  runScript,
-  type ShellCommand,
-} from "@tackup/core";
-import { Schema } from "effect";
 import { defineScript, recognizeScript, type ArgSpec } from "@tackup/core/script-api";
 import {
   adaptScript,
@@ -23,6 +15,8 @@ import {
   prepareScript,
   scrubSecrets,
 } from "./script-api-adapter.ts";
+import { runProgram } from "./script-run.ts";
+import type { ShellCommand } from "./shell.ts";
 
 const roots: string[] = [];
 afterEach(async () => {
@@ -182,7 +176,7 @@ describe("exec", () => {
   });
 });
 
-describe("the adapter on the contract 1 runner", () => {
+describe("the adapted script's program", () => {
   const shell = {
     execute: (command: ShellCommand) =>
       Effect.succeed({ stdout: `${command.executable} ran`, stderr: "", exitCode: 0 }),
@@ -192,14 +186,16 @@ describe("the adapter on the contract 1 runner", () => {
     if (recognized === undefined) throw new Error("The definition was not recognized.");
     return adaptScript(recognized, args, cwd);
   };
-  const run = async (definition: ReturnType<typeof adaptScript>) => {
+  const run = async (
+    script: ReturnType<typeof adaptScript>,
+    signal = new AbortController().signal,
+  ) => {
     const logs: string[] = [];
-    const outcome = await runScript(definition, {
-      input: {},
-      services: { secrets: { API_TOKEN: "s3cret" }, Shell: shell },
-      onLog: (log) => logs.push(log.content),
-    });
-    return { outcome: encodeRunOutcome(outcome), logs };
+    const outcome = await runProgram(
+      script.program({ secrets: { API_TOKEN: "s3cret", UNDECLARED: "kept out" }, shell }),
+      { signal, onLog: (content) => logs.push(content) },
+    );
+    return { outcome, logs };
   };
 
   it("gives the script its arguments, secrets, log and exec, and scrubs the result", async () => {
@@ -217,6 +213,7 @@ describe("the adapter on the contract 1 runner", () => {
               name: args["name"],
               ran: (await exec("echo")).stdout,
               token: secrets["API_TOKEN"],
+              secrets: Object.keys(secrets),
             };
           },
         },
@@ -227,7 +224,7 @@ describe("the adapter on the contract 1 runner", () => {
 
     expect(outcome.primary).toMatchObject({
       code: "success",
-      encoded: { name: "Ada", ran: "echo ran", token: "<redacted>" },
+      encoded: { name: "Ada", ran: "echo ran", token: "<redacted>", secrets: ["API_TOKEN"] },
     });
     expect(logs).toContain('token <redacted> {"cwd":"/project"}');
     expect(logs).toEqual(expect.arrayContaining(["warn", "error"]));
@@ -275,7 +272,7 @@ describe("the adapter on the contract 1 runner", () => {
     const controller = new AbortController();
     const started = Promise.withResolvers<void>();
     let cleaned = false;
-    const pending = runScript(
+    const pending = run(
       adapted({
         run: async ({ signal }) => {
           try {
@@ -289,11 +286,11 @@ describe("the adapter on the contract 1 runner", () => {
           }
         },
       }),
-      { input: {}, services: { secrets: {}, Shell: shell }, signal: controller.signal },
+      controller.signal,
     );
     await started.promise;
     controller.abort();
-    const outcome = encodeRunOutcome(await pending);
+    const { outcome } = await pending;
 
     expect(cleaned).toBe(true);
     expect(outcome.primary).toMatchObject({ code: "interrupted" });
@@ -302,7 +299,7 @@ describe("the adapter on the contract 1 runner", () => {
   it("reports an error that cleanup raises after cancellation as a cleanup failure", async () => {
     const controller = new AbortController();
     const started = Promise.withResolvers<void>();
-    const pending = runScript(
+    const pending = run(
       adapted({
         run: async ({ signal }) => {
           try {
@@ -316,11 +313,11 @@ describe("the adapter on the contract 1 runner", () => {
           }
         },
       }),
-      { input: {}, services: { secrets: {}, Shell: shell }, signal: controller.signal },
+      controller.signal,
     );
     await started.promise;
     controller.abort();
-    const outcome = encodeRunOutcome(await pending);
+    const { outcome } = await pending;
 
     expect(outcome).toMatchObject({
       code: "cleanup_failed",
@@ -349,16 +346,8 @@ describe("preparing a module's default export", () => {
     });
   });
 
-  it("refuses a contract 1 definition and anything else that defineScript did not return", () => {
-    const contract = defineContractScript({
-      contract: 1,
-      input: Schema.Struct({}),
-      output: Schema.String,
-      error: NoExpectedFailure,
-      secrets: [],
-      services: [],
-      run: () => Effect.succeed("done"),
-    });
+  it("refuses an Effect contract definition and anything else that defineScript did not return", () => {
+    const contract = { contract: 1, secrets: [], services: [], run: () => Effect.succeed("done") };
 
     expect(prepareScript(contract, {}, "/")).toMatchObject({
       ok: false,

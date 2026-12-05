@@ -76,9 +76,6 @@
     "packages/core": {
       "name": "@tackup/core",
       "version": "0.1.0",
-      "dependencies": {
-        "effect": "catalog:",
-      },
     },
     "packages/definitions": {
       "name": "@tackup/definitions",

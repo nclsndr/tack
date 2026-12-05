@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { StringDecoder } from "node:string_decoder";
 import { Duplex } from "node:stream";
 import { Schema } from "effect";
-import { EncodedRunOutcomeSchema } from "@tackup/core";
+import { ScriptOutcomeSchema } from "./script-outcome.ts";
 import {
   classifyRunFailure,
   executionLimits,
@@ -32,7 +32,7 @@ import { signalCommandTree } from "./shell.ts";
 import type { RunHost } from "./run-host.ts";
 import { currentRuntime, workerInvocation } from "./worker-invocation.ts";
 
-/** Validates the encoded contract before exposing safe fields and local diagnostic evidence. */
+/** Validates the reported script outcome before exposing safe fields and local diagnostic evidence. */
 const projectCore = (
   value: Schema.Json,
   secretValues: ReadonlyArray<string>,
@@ -40,9 +40,8 @@ const projectCore = (
 ) => {
   if (value === null || typeof value !== "object" || Array.isArray(value))
     throw new ProtocolFailure();
-  const core = Schema.decodeUnknownSync(EncodedRunOutcomeSchema, { onExcessProperty: "error" })({
+  const core = Schema.decodeUnknownSync(ScriptOutcomeSchema, { onExcessProperty: "error" })({
     ...Object.fromEntries(Object.entries(value)),
-    logs: [],
     truncation,
   });
   const primaryDiagnostics =
@@ -92,7 +91,8 @@ const projectCore = (
     primary: safePrimary,
     finalization: safeFinalization,
     truncation: core.truncation,
-    ...(core.encodedInput === undefined ? {} : { encodedInput: core.encodedInput }),
+    // A script gets its arguments directly; every result has kept this empty input since then.
+    encodedInput: {},
   });
   return {
     safe,

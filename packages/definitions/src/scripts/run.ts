@@ -52,10 +52,7 @@ type RunClassification = RunFailure["classification"];
 /** Script, cleanup, timeout, and lock outcomes that are domain results rather than faults. */
 const domainCodes: ReadonlySet<string> = new Set([
   "expected_failure",
-  "capability_failure",
   "cleanup_failed",
-  "invalid_output",
-  "invalid_expected_failure",
   "boundary_too_large",
   "timeout",
   "state_busy",
