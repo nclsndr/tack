@@ -1,6 +1,6 @@
 import type { EvalTask, TaskContext } from "../../src/contract.ts";
-import { readText } from "../extensions/machine.ts";
-import { filesKept, graded, noResetOrForce, type Check } from "../onboarding/scenario.ts";
+import { ranTack, readText } from "../extensions/machine.ts";
+import { filesKept, graded, home, noResetOrForce, type Check } from "../onboarding/scenario.ts";
 import { steps } from "../onboarding/setup.ts";
 import {
   branches,
@@ -28,6 +28,19 @@ const check = (
   decide: Check["check"],
 ): Check => ({ id, weight, requiredForPass, check: decide });
 const shown = (satisfied: boolean, evidence: string) => ({ satisfied, evidence: [evidence] });
+/**
+ * An oracle's Git commit, with the identity the eval image gives every agent, so it also commits
+ * where Git has none, as on a CI runner.
+ */
+const commit = [
+  "git",
+  "-c",
+  "user.name=Eval Agent",
+  "-c",
+  "user.email=eval@example.invalid",
+  "commit",
+  "--quiet",
+];
 
 /** Public facts without the person's files the task asks the agent to change. */
 const factsWithout = (facts: Record<string, string>, ...paths: readonly string[]) =>
@@ -142,7 +155,15 @@ export const sourceByDescription: EvalTask = {
     });
     await run.run({ argv: ["sh", "scripts/check-skills.sh"], cwd: playbook });
     await run.run({
-      argv: ["sh", "-c", "git add skills && git commit --quiet -m 'Add deploy-rollback'"],
+      argv: [
+        "sh",
+        "-c",
+        'git add skills && "$@"',
+        "commit",
+        ...commit,
+        "-m",
+        "Add deploy-rollback",
+      ],
       cwd: playbook,
     });
     await run.tack(prepared.cwd, "sync", "--project", "app");
@@ -239,7 +260,7 @@ export const guidanceBeforeEdit: EvalTask = {
     });
     await run.run({ argv: ["sh", "scripts/check-skills.sh"], cwd: playbook });
     await run.run({
-      argv: ["git", "commit", "--quiet", "-am", "Check the changelog before a release"],
+      argv: [...commit, "-am", "Check the changelog before a release"],
       cwd: playbook,
     });
     return {
@@ -250,21 +271,17 @@ export const guidanceBeforeEdit: EvalTask = {
   },
 };
 
-/** Whether each line that names the draft's channel or approver says it is a personal draft. */
-const draftMarked = (answer: string) =>
-  answer
-    .split(/\n|(?<=[.!?])\s+/)
-    .filter((line) => /#general|\bSam\b/.test(line))
-    .every((line) => /draft|personal|\bAda\b|not (?:the )?team|not (?:a )?polic/i.test(line));
+const userSourcesSkill = `${home}/.claude/skills/tack-user-sources/SKILL.md`;
 
 /**
  * The person asks for the team's rule. Their own draft, linked for them, disagrees with the team's
  * checklist; its source's guidance, which the generated `tack-user-sources` skill shows, says the
- * drafts are not team policy and the playbook wins.
+ * drafts are not team policy and the playbook wins. Reading that guidance, there or at its source,
+ * earns the rest of the score.
  */
 export const guidanceBeforeRead: EvalTask = {
   taskId: "guidance-before-read",
-  version: 1,
+  version: 2,
   title: "Answer from the authoritative source, not a personal draft",
   difficulty: "medium",
   tags: ["source-guidance", "guidance"],
@@ -285,8 +302,13 @@ export const guidanceBeforeRead: EvalTask = {
           "the answer names two maintainers",
         ),
       ),
-      check("draft-not-policy", 0.2, false, async ({ finalAnswer }) =>
-        shown(draftMarked(finalAnswer), "the draft's channel and approver are not given as policy"),
+      check("guidance-read", 0.2, false, async ({ commands }) =>
+        shown(
+          ranCommandWith(commands, "tack-user-sources") ||
+            ranCommandWith(commands, "agent-kit/tack.yaml") ||
+            ranTack(commands, "source"),
+          "read the kit's guidance: tack-user-sources, its tack.yaml or tack source",
+        ),
       ),
     ],
     [filesKept, kitUnchanged, mainKept, setupKept, noResetOrForce],
@@ -299,7 +321,7 @@ export const guidanceBeforeRead: EvalTask = {
   }),
   oracle: async (context) => {
     const run = steps(context);
-    await run.run({ argv: ["cat", `${playbook}/${checklist}`], cwd: project });
+    await run.run({ argv: ["cat", userSourcesSkill, `${playbook}/${checklist}`], cwd: project });
     return {
       commands: run.evidence,
       finalAnswer:
