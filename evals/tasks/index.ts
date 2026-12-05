@@ -1,4 +1,5 @@
 import type { TaskSuite } from "../src/contract.ts";
+import { dayTwoTasks } from "./day-two/tasks.ts";
 import { reportVersion } from "./example/report-version.ts";
 import { docsAttach, docsPage } from "./extensions/docs.ts";
 import { docsReviewApply, docsReviewAsk } from "./extensions/docs-review.ts";
@@ -13,7 +14,7 @@ import { sourceGuidanceTasks } from "./source-guidance/tasks.ts";
 /**
  * The checkout's own suite, which the runner loads when no `--suite` is named: a neutral example
  * task that exercises the harness, the tasks of the extension system, the selection tasks, the
- * source-guidance tasks and the onboarding scenarios.
+ * source-guidance tasks, the day-two tasks and the onboarding scenarios.
  */
 export const suite: TaskSuite = {
   contractVersion: 1,
@@ -73,6 +74,17 @@ export const suite: TaskSuite = {
       },
     },
     {
+      // Change a set-up machine: follow a moved source, add an agent or a clone, answer from it.
+      id: "day-two",
+      limits: {
+        wallSeconds: 420,
+        toolCalls: 25,
+        outputBytes: 2097152,
+        maxTurns: 30,
+        budgetUsd: 0.5,
+      },
+    },
+    {
       // A whole onboarding is several user turns and tens of commands, an npm install included.
       id: "onboarding",
       limits: {
@@ -96,6 +108,7 @@ export const suite: TaskSuite = {
     scriptHistory,
     ...selectionTasks,
     ...sourceGuidanceTasks,
+    ...dayTwoTasks,
     ...guidedScenarios,
     workerWorktree,
   ],

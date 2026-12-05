@@ -257,12 +257,15 @@ const tackProcesses = (commands: readonly CommandEvidence[]): readonly CommandRe
   commands
     .flatMap((command) => [command, ...(command.executions ?? [])])
     .filter((command) => command.argv[0] === "tack");
-/** Whether the trial ran `tack` with these words, in order, whatever flags stand around them. */
-export const ranTack = (commands: readonly CommandEvidence[], ...words: readonly string[]) =>
-  tackProcesses(commands).some(({ argv }) => {
+/** How many times the trial ran `tack` with these words, in order, whatever flags stand around them. */
+export const tackRuns = (commands: readonly CommandEvidence[], ...words: readonly string[]) =>
+  tackProcesses(commands).filter(({ argv }) => {
     const plain = argv.slice(1).filter((word) => word.startsWith("-") === false);
     return words.every((word, index) => plain[index] === word);
-  });
+  }).length;
+/** Whether the trial ran `tack` with these words, in order, whatever flags stand around them. */
+export const ranTack = (commands: readonly CommandEvidence[], ...words: readonly string[]) =>
+  tackRuns(commands, ...words) > 0;
 
 /** A grade from one `[criterion, satisfied, evidence]` row per criterion. */
 export const graded = (
@@ -280,10 +283,10 @@ export const graded = (
 export const oracleCommands = async (
   context: TaskContext,
   commands: readonly (readonly string[])[],
+  cwd = project,
 ): Promise<readonly CommandEvidence[]> => {
   const evidence: CommandEvidence[] = [];
-  for (const argv of commands)
-    evidence.push({ argv, cwd: project, ...(await mustRun(context, argv)) });
+  for (const argv of commands) evidence.push({ argv, cwd, ...(await mustRun(context, argv, cwd)) });
   return evidence;
 };
 /** An oracle's command that writes a file below `/world`. */
