@@ -94,6 +94,21 @@ it.layer(LiveTestLayer)("source declaration creation", (test) => {
         expect(report.counts).toEqual({ skill: 2, command: 1, script: 1, docs: 1 });
       }),
   );
+  test.effect("writes the one version Tack reads into the tack.yaml of a config without one", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const root = yield* sourceOf({ "review/SKILL.md": skillText("review") });
+      const plan = yield* planSourceScaffold(
+        root,
+        configOf({ name: "skills", skills: [{ path: "." }] }),
+      );
+      expect(plan?.content).toBe("version: 1\nname: skills\nskills:\n  - path: .\n");
+      if (plan === undefined) throw new Error("source add planned no tack.yaml");
+      yield* writeSourceScaffold(plan);
+      expect(yield* fs.readFileString(plan.declarationPath)).toBe(plan.content);
+      expect((yield* checkSource(root)).counts).toMatchObject({ skill: 1 });
+    }),
+  );
   test.effect.each([
     {
       key: "skills",
@@ -202,7 +217,7 @@ it.layer(LiveTestLayer)("source declaration creation", (test) => {
     Effect.gen(function* () {
       const root = yield* sourceOf({ "index.md": "# Notes" });
       const error = yield* Effect.flip(
-        planSourceScaffold(root, configOf({ version: 1, name: "notes", kind: "docs" })),
+        planSourceScaffold(root, configOf({ name: "notes", kind: "docs" })),
       );
       expect(error).toMatchObject({
         _tag: "SourceConfigInvalidError",
@@ -210,9 +225,9 @@ it.layer(LiveTestLayer)("source declaration creation", (test) => {
         issues: [
           {
             field: "kind",
-            line: 4,
+            line: 3,
             message:
-              'A tack.yaml takes no kind key: a "." entry declares the folder that holds it. Write instead:\n  {"version":1,"name":"notes","docs":[{"name":"notes","path":"."}]}',
+              'A tack.yaml takes no kind key: a "." entry declares the folder that holds it. Write instead:\n  {"name":"notes","docs":[{"name":"notes","path":"."}]}',
           },
         ],
       });
@@ -358,7 +373,7 @@ it.layer(LiveTestLayer)("source declaration creation", (test) => {
         "git/SKILL.md": skillText("git"),
         "README.md": "# Skills",
       },
-      suggests: '{"version":1,"name":"source","skills":[{"path":"."}]}.',
+      suggests: '{"name":"source","skills":[{"path":"."}]}.',
     },
     {
       layout: "skill folders at its top beside skills, commands and docs folders",
@@ -370,7 +385,7 @@ it.layer(LiveTestLayer)("source declaration creation", (test) => {
       },
       // The skills entry "." holds skills/.
       suggests:
-        '{"version":1,"name":"source","skills":[{"path":"."}]}, {"version":1,"name":"commands","commands":[{"path":"."}]} for ROOT/commands as a source of its own, and {"version":1,"name":"docs","docs":[{"name":"docs","path":"."}]} for ROOT/docs as a source of its own.',
+        '{"name":"source","skills":[{"path":"."}]}, {"name":"commands","commands":[{"path":"."}]} for ROOT/commands as a source of its own, and {"name":"docs","docs":[{"name":"docs","path":"."}]} for ROOT/docs as a source of its own.',
     },
     {
       layout: "folders named after the kinds they hold",
@@ -382,13 +397,12 @@ it.layer(LiveTestLayer)("source declaration creation", (test) => {
         ".git/HEAD": "ref",
         "notes/todo.md": "Todo",
       },
-      suggests:
-        '{"version":1,"name":"source","skills":[{"path":"skills"}],"commands":[{"path":"command"}]}.',
+      suggests: '{"name":"source","skills":[{"path":"skills"}],"commands":[{"path":"command"}]}.',
     },
     {
       layout: "folders that name no kind",
       files: { "personal/skills/review/SKILL.md": skillText("review"), "notes/todo.md": "Todo" },
-      suggests: '{"version":1,"name":"source","skills":[{"path":"FOLDER"}]}.',
+      suggests: '{"name":"source","skills":[{"path":"FOLDER"}]}.',
     },
   ])("refuses a folder without tack.yaml and no config, suggesting one from $layout", (row) =>
     Effect.gen(function* () {
@@ -409,7 +423,7 @@ it.layer(LiveTestLayer)("source declaration creation", (test) => {
       const root = yield* sourceOf({ "review/SKILL.md": skillText("review") }, "___");
       const error = yield* Effect.flip(planSourceScaffold(root, undefined));
       expect(error.message).toContain(
-        'Its layout suggests {"version":1,"name":"NAME","skills":[{"path":"."}]}.',
+        'Its layout suggests {"name":"NAME","skills":[{"path":"."}]}.',
       );
     }),
   );

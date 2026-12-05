@@ -4,7 +4,6 @@ import { ResourceKindSchema, resourceKinds } from "../../domain/resources/kinds.
 import { SourceFindingSchema, type SourceFinding } from "../../domain/sources/source-check.ts";
 import {
   declarationResourceKeys,
-  sourceDeclarationVersion,
   sourceFolderPath,
   SourceValidationErrorCodeSchema,
   suggestedSourceName,
@@ -175,8 +174,8 @@ const layoutDeclarations = Effect.fnUntraced(function* (root: string) {
     const key = keyNamedBy(name);
     return key === undefined ? [] : [{ key, name }];
   });
+  // The suggestion leaves out version: source add writes it into the tack.yaml.
   const head = (folder: string) => ({
-    version: sourceDeclarationVersion,
     name: suggestedSourceName(path.basename(folder)) ?? "NAME",
   });
   if (skillFolders.length > 0)
@@ -263,6 +262,8 @@ export const scaffoldLoadsNothing = (plan: typeof SourceScaffoldPlanSchema.Type)
  * tack.yaml and no config was given, so the source registers as it is. It refuses a config for a
  * source that has tack.yaml, and a source without one that no config describes. A config is JSON,
  * names no `imports`, and validates as `tack source check` validates the tack.yaml it would write.
+ * A config without `version` takes the one version Tack reads, and the tack.yaml it writes names it;
+ * a version it names must be that one.
  */
 export const planSourceScaffold = Effect.fn("sources.planSourceScaffold")(
   function* (sourcePath: string, config: SourceConfig | undefined) {
@@ -311,10 +312,12 @@ export const planSourceScaffold = Effect.fn("sources.planSourceScaffold")(
         message:
           "--config cannot declare imports: tack import add writes that key when it imports a skill. Remove it, register the source, then import with tack import add.",
       });
+    // JSON without a version declares the one Tack reads, which the tack.yaml it writes names.
     const validated = yield* validateDeclaration(root, {
       text: config.text,
       parsed,
       format: "json",
+      versionOptional: true,
     }).pipe(
       Effect.mapError(
         (error) =>

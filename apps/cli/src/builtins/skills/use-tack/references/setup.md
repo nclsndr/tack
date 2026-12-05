@@ -31,7 +31,7 @@ When a registered source declares what an off extension handles, `sync`, `status
 tack source check /absolute/path/to/source  # check it before it is registered
 tack source add /absolute/path/to/source  # preview a source that has tack.yaml
 tack source add /absolute/path/to/source --apply  # register and link it
-tack source add /absolute/path/to/skills --config '{"version": 1, "name": "skills", "skills": [{"path": "."}]}'  # preview its tack.yaml
+tack source add /absolute/path/to/skills --config '{"name": "skills", "skills": [{"path": "."}]}'  # preview its tack.yaml
 tack project add PROJECT --repository-cwd /absolute/path/to/repository  # preview the project and its links
 tack project add PROJECT --repository-cwd /absolute/path/to/repository --apply  # register and link it
 tack catalog --details

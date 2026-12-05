@@ -75,7 +75,7 @@ export const sourceAdd = defineCommand({
     examples: [
       { command: "tack source add ~/code/agent-setup --apply" },
       {
-        command: `tack source add ~/skills --config '{"version":1,"name":"skills","skills":[{"path":"."}]}'`,
+        command: `tack source add ~/skills --config '{"name":"skills","skills":[{"path":"."}]}'`,
       },
     ],
   },

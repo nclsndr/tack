@@ -33,7 +33,6 @@ scripts:
 
 ```json
 {
-  "version": 1,
   "name": "personal",
   "skills": [{ "path": "personal/skills", "exclude": ["**/_*/**"] }],
   "scripts": [{ "name": "report", "path": "tools/report.ts", "description": "Weekly report" }]

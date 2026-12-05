@@ -6,7 +6,7 @@ description: Register a folder of skills, commands and docs as a Tack source, wi
 import { Terminal } from "../../../components/terminal.tsx";
 
 export const sourceConfig =
-  '{"version": 1, "name": "agent-setup", "skills": [{"path": "skills"}], "commands": [{"path": "commands"}], "docs": [{"name": "handbook", "path": "handbook"}]}';
+  '{"name": "agent-setup", "skills": [{"path": "skills"}], "commands": [{"path": "commands"}], "docs": [{"name": "handbook", "path": "handbook"}]}';
 
 export const sourceAddCommand = `tack source add ~/agent-setup --config '${sourceConfig}'`;
 
@@ -131,11 +131,10 @@ Say your folder looks like this:
 ```
 
 Write its `tack.yaml` as JSON: the same keys and values. Each entry names a folder inside the
-source by what it holds, and `version` and `name` are required. Here is the declaration:
+source by what it holds, and `name` is required: Tack adds the `version`. Here is the declaration:
 
 ```json
 {
-  "version": 1,
   "name": "agent-setup",
   "skills": [{ "path": "skills" }],
   "commands": [{ "path": "commands" }],
@@ -167,7 +166,6 @@ standard input, with a heredoc for instance, then pipe the same JSON again with 
 ```sh
 tack source add ~/agent-setup --config - <<'EOF'
 {
-  "version": 1,
   "name": "agent-setup",
   "skills": [{ "path": "skills" }],
   "commands": [{ "path": "commands" }],
@@ -187,7 +185,7 @@ the folders it recognises by name, here `skills` and `commands`; add the `handbo
 Its `Next` is `tack guide tack-yaml`.
 
 When the skill folders sit at the top of the folder, such as `~/skills/review/SKILL.md`, declare the
-folder itself with the path `.`: `{"version": 1, "name": "skills", "skills": [{"path": "."}]}`. Its
+folder itself with the path `.`: `{"name": "skills", "skills": [{"path": "."}]}`. Its
 walk passes over dot and underscore folders, `node_modules` and the folders of other sources. A
 `tack.yaml` with a `.` entry declares that one kind. When a folder of commands or docs sits beside
 the skills, keep one `tack.yaml` and name each folder instead of `.`, a skill folder as an entry of
@@ -195,7 +193,6 @@ its own:
 
 ```json
 {
-  "version": 1,
   "name": "skills",
   "skills": [{ "path": "review" }, { "path": "deploy" }],
   "docs": [{ "name": "handbook", "path": "handbook" }]

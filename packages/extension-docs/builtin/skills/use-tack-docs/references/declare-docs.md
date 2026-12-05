@@ -53,7 +53,6 @@ Docs overlap like any other entry. A `skills` entry with `exclude: ["handbook/**
 
 ```json
 {
-  "version": 1,
   "name": "personal",
   "skills": [{ "path": "personal/skills", "exclude": ["**/_*/**"] }],
   "docs": [{ "name": "handbook", "path": "team/handbook" }]

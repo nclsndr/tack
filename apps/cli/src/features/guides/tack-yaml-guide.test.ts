@@ -140,7 +140,10 @@ it("prints an example that decodes as a declaration whose every entry decodes", 
   const block = /```json\n([\s\S]*?)```/.exec(guide)?.[1] ?? "";
   const parsed: unknown = JSON.parse(block);
   expect(parsed).toEqual(tackYamlExample);
-  expect(Effect.runSync(decodeSourceDeclaration(parsed))).toEqual(tackYamlExample);
+  // The example is JSON for source add --config, which leaves out the version Tack writes.
+  expect(parsed).not.toHaveProperty("version");
+  const declaration = { version: 1, ...tackYamlExample };
+  expect(Effect.runSync(decodeSourceDeclaration(declaration))).toEqual(declaration);
   for (const [key, kind] of [
     ["skills", "skill"],
     ["commands", "skill"],

@@ -17,7 +17,8 @@ type Described<F extends Fields> = { readonly [K in keyof F]: string };
 
 /** What the keys of a declaration take. */
 const declarationKeys = {
-  version: "`1`, the one version Tack reads.",
+  version:
+    "`1`, the one version Tack reads. JSON for `source add --config` may leave it out: Tack writes it into the `tack.yaml`.",
   name: "The source label: lowercase letters, digits and single hyphens, at most 64 characters. `depends-on` and `source:` references name the source by it on every machine.",
   description:
     "One sentence, about 200 characters, that says what the source holds, such as its skills or runbooks. The `tack-sources` skill that sync generates shows it to agents.",
@@ -172,9 +173,8 @@ const compactJson = (value: unknown, indent = ""): string => {
   return `{\n${items.join(",\n")}\n${indent}}`;
 };
 
-/** A declaration that uses each kind of entry, as `source add --config` takes it. */
+/** A declaration that uses each kind of entry, as `source add --config` takes it: without version. */
 export const tackYamlExample = {
-  version: 1,
   name: "brain",
   "depends-on": ["base-skills"],
   skills: [{ path: "personal/skills", exclude: ["**/_*/**"] }],

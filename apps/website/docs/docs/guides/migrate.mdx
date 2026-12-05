@@ -57,11 +57,11 @@ export const initOutput = [
 ].join("\n");
 
 export const sourceConfig =
-  '{"version": 1, "name": "agent-setup", "skills": [{"path": "skills"}], "commands": [{"path": "commands"}]}';
+  '{"name": "agent-setup", "skills": [{"path": "skills"}], "commands": [{"path": "commands"}]}';
 
 export const sourceCommand = `tack source add ~/agent-setup --config '${sourceConfig}'`;
 
-export const repoSourceConfig = '{"version": 1, "name": "app", "skills": [{"path": ".ai/skills"}]}';
+export const repoSourceConfig = '{"name": "app", "skills": [{"path": ".ai/skills"}]}';
 
 export const repoSourceCommand = `tack source add . --config '${repoSourceConfig}'`;
 
