@@ -17,10 +17,9 @@ import {
   Schema,
   Stream,
 } from "effect";
-import type { ReaderProjectInput } from "@tackup/docs/search-core";
 import { DocsError } from "../docs-error.ts";
 import { type DocsSelector, resolveProjectDocs } from "../docs-selection.ts";
-import { ReaderCorpus } from "../services/reader-corpus.ts";
+import { pageNamed, pagesOf } from "./pages.ts";
 import { posixPath } from "./posix-path.ts";
 
 /**
@@ -59,44 +58,6 @@ const isRunning = (processId: number) =>
       return error instanceof Error && "code" in error && error.code === "EPERM";
     }
   });
-
-/** Every page of the project's docs, also one that cannot be read right now. */
-const pagesOf = Effect.fnUntraced(function* (input: ReaderProjectInput) {
-  const { documents, issues } = yield* (yield* ReaderCorpus).loadProject(input);
-  return [...documents, ...issues].flatMap(({ path }) => (path === undefined ? [] : [path]));
-});
-
-/**
- * The page a wait names, as the path its reviews carry, among `pages`: the project's docs and the
- * pages with a pending review. It is a page's file, also through a mount, or the end of one page's
- * path; a name for none or for several pages is refused.
- */
-const pageNamed = Effect.fnUntraced(function* (
-  named: string,
-  cwd: string,
-  pages: ReadonlyArray<string>,
-) {
-  const fileSystem = yield* FileSystem.FileSystem;
-  const full = posixPath.resolve(cwd, named);
-  const file = yield* fileSystem.realPath(full).pipe(Effect.orElseSucceed(() => full));
-  const suffix = `/${named.replace(/^(?:\.\/)+/, "")}`;
-  const exact = pages.filter((page) => page === full || page === file);
-  const found =
-    named === ""
-      ? []
-      : exact.length > 0 || posixPath.isAbsolute(named) === true
-        ? exact
-        : pages.filter((page) => page.endsWith(suffix));
-  const [page] = found;
-  if (page !== undefined && found.length === 1) return page;
-  return yield* new DocsError({
-    code: "docs-review-page",
-    message:
-      page === undefined
-        ? `No page of this project is named "${named}". Name the page's file.`
-        : `"${named}" names ${found.length} pages. Name one by its file: ${found.toSorted().join(", ")}.`,
-  });
-});
 
 /**
  * Waits for the oldest review of the project that no agent received and answers it, or none once the
@@ -201,14 +162,18 @@ export const waitForReview = Effect.fn("docs.waitForReview")(
     const page =
       named === undefined
         ? undefined
-        : yield* pageNamed(named, request.cwd ?? ".", [
-            ...new Set([
-              ...(yield* Effect.forEach(yield* pendingNames, read)).flatMap((batch) =>
-                Option.isSome(batch) === true ? [batch.value.page.path] : [],
-              ),
-              ...(yield* pagesOf(input)),
-            ]),
-          ]);
+        : (yield* pageNamed(
+            named,
+            request.cwd ?? ".",
+            [
+              ...new Set([
+                ...(yield* Effect.forEach(yield* pendingNames, read)).flatMap((batch) =>
+                  Option.isSome(batch) === true ? [batch.value.page.path] : [],
+                ),
+                ...(yield* pagesOf(input)).map(({ path }) => path),
+              ]),
+            ].map((path) => ({ path })),
+          )).path;
     const wanted = (batch: ReviewBatch) =>
       batch.project.name === project.name && (page === undefined || batch.page.path === page);
 

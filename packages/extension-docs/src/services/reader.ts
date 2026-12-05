@@ -11,6 +11,8 @@ type ReaderOptions = {
   readonly reviewDirectory?: string;
   readonly port?: number;
   readonly open: boolean;
+  /** The path of the page to open instead of the index, such as `/docs/SOURCE-ID/NAME/PAGE`. */
+  readonly openPath?: string;
 };
 
 /**
