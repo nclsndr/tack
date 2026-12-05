@@ -61,10 +61,10 @@
         "type": "string"
       },
       {
-        "description": "Select a registered project",
+        "description": "Select a registered project by name; inside it, leave this out",
         "name": "project",
         "required": false,
-        "type": "string"
+        "type": "name"
       },
       {
         "description": "Select the user namespace",
