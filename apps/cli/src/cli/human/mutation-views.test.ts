@@ -646,7 +646,7 @@ describe("pick include", () => {
     Effect.gen(function* () {
       const output = view(choiceSet(true, review));
       expect(lines(output)[0]).toBe("tack pick include · project demo · ✓ success");
-      expect(lines(output)).toContain("Set skill review to include for project demo.");
+      expect(lines(output)).toContain("Set skills:skill:review to include for project demo.");
       expect(output).not.toMatch(/^(Problems|Warnings|Notes)$/m);
       expect(hintsIn(output)).toEqual(["tack sync --project demo"]);
       expect(yield* parseHintsIn(output)).toEqual(["sync"]);
@@ -655,7 +655,7 @@ describe("pick include", () => {
 
   it("says nothing changed when the choice already held", () => {
     expect(lines(view(choiceSet(false, review, projectDemo, "exclude")))).toContain(
-      "skill review is already set to exclude for project demo; nothing changed.",
+      "skills:skill:review is already set to exclude for project demo; nothing changed.",
     );
   });
 
@@ -663,18 +663,18 @@ describe("pick include", () => {
     Effect.gen(function* () {
       const output = view(choiceSet(true, typo));
       const all = lines(output);
-      expect(all).toContain("Set skill skills:reveiw to include for project demo.");
+      expect(all).toContain("Set skills:skill:reveiw to include for project demo.");
       expect(all).toContain("Warnings");
       expect(all).toContain("    warning choice-address-not-in-catalog · skill skills:reveiw");
       expect(all.indexOf("Warnings")).toBeLessThan(all.indexOf("Closest catalog addresses"));
       expect(all).toContain("Closest catalog addresses");
-      expect(all).toContain("  skill review");
-      expect(all).toContain("  skill reviw");
-      expect(all).not.toContain("  shared script reveiw");
+      expect(all).toContain("  skills:skill:review");
+      expect(all).toContain("  skills:skill:reviw");
+      expect(all).not.toContain("  shared:script:reveiw");
       expect(all.indexOf("Closest catalog addresses")).toBeLessThan(all.indexOf("Next"));
       expect(hintsIn(output)).toEqual([
-        "tack pick include reviw --kind skill --project demo",
-        "tack pick remove skills:reveiw --kind skill --project demo",
+        "tack pick include skills:skill:reviw --project demo",
+        "tack pick remove skills:skill:reveiw --project demo",
         "tack sync --project demo",
       ]);
       expect(yield* parseHintsIn(output)).toEqual(["pick include", "pick remove", "sync"]);
@@ -692,7 +692,7 @@ describe("pick include", () => {
     Effect.gen(function* () {
       const output = view(choiceSet(true, review, { _tag: "user" }, "exclude"));
       expect(lines(output)[0]).toBe("tack pick exclude · user · ✓ success");
-      expect(lines(output)).toContain("Set skill review to exclude for the user namespace.");
+      expect(lines(output)).toContain("Set skills:skill:review to exclude for the user namespace.");
       expect(hintsIn(output)).toEqual(["tack sync --user"]);
       expect(yield* parseHintsIn(output)).toEqual(["sync"]);
     }),
@@ -710,10 +710,11 @@ describe("pick include", () => {
         ),
       ),
     );
-    const first = all.indexOf("Set skill review to include for the user namespace.");
+    const first = all.indexOf("Set skills:skill:review to include for the user namespace.");
     expect(first).toBeGreaterThan(0);
-    expect(all[first + 1]).toBe(
-      "skill reviw is already set to include for the user namespace; nothing changed.",
+    // The confirmation wraps at the view's width.
+    expect(all.slice(first + 1, first + 3).join(" ")).toBe(
+      "skills:skill:reviw is already set to include for the user namespace; nothing changed.",
     );
     expect(
       hintsIn(
@@ -737,8 +738,8 @@ describe("pick include", () => {
         ]),
       ),
     );
-    expect(all).toContain("Closest catalog addresses to skill skills:reveiw");
-    expect(all).toContain("Closest catalog addresses to skill skills:zzzzzz");
+    expect(all).toContain("Closest catalog addresses to skills:skill:reveiw");
+    expect(all).toContain("Closest catalog addresses to skills:skill:zzzzzz");
     expect(all).not.toContain("Closest catalog addresses");
   });
 
@@ -756,14 +757,14 @@ describe("pick include", () => {
       ]),
     );
     const all = lines(output);
-    expect(all).toContain("Set skill review to include for project demo.");
-    expect(all).toContain("Set skill skills:reveiw to include for project demo.");
+    expect(all).toContain("Set skills:skill:review to include for project demo.");
+    expect(all).toContain("Set skills:skill:reveiw to include for project demo.");
     expect(all.filter((line) => line.includes("choice-address-not-in-catalog"))).toEqual([
       "    warning choice-address-not-in-catalog · skill skills:reveiw",
     ]);
     expect(hintsIn(output)).toEqual([
-      "tack pick include reviw --kind skill --project demo",
-      "tack pick remove skills:reveiw --kind skill --project demo",
+      "tack pick include skills:skill:reviw --project demo",
+      "tack pick remove skills:skill:reveiw --project demo",
       "tack sync --project demo",
     ]);
   });
@@ -795,10 +796,10 @@ describe("pick remove", () => {
       ),
     );
     const all = lines(output);
-    const first = all.indexOf("Removed the choice for skill review from project demo.");
+    const first = all.indexOf("Removed the choice for skills:skill:review from project demo.");
     expect(first).toBeGreaterThan(0);
     expect(all[first + 1]).toBe(
-      "No choice for skill reviw exists in project demo; nothing changed.",
+      "No choice for skills:skill:reviw exists in project demo; nothing changed.",
     );
     expect(hintsIn(output)).toEqual(["tack sync --project demo"]);
   });
@@ -812,7 +813,9 @@ describe("pick remove", () => {
   it.effect("confirms the removal and hints at plan", () =>
     Effect.gen(function* () {
       const output = view(removal(true, projectDemo));
-      expect(lines(output)).toContain("Removed the choice for skill review from project demo.");
+      expect(lines(output)).toContain(
+        "Removed the choice for skills:skill:review from project demo.",
+      );
       expect(hintsIn(output)).toEqual(["tack sync --project demo"]);
       expect(yield* parseHintsIn(output)).toEqual(["sync"]);
     }),
@@ -821,7 +824,7 @@ describe("pick remove", () => {
   it("says nothing changed when there was no such choice", () => {
     const output = view(removal(false, { _tag: "user" }));
     expect(lines(output)).toContain(
-      "No choice for skill review exists in the user namespace; nothing changed.",
+      "No choice for skills:skill:review exists in the user namespace; nothing changed.",
     );
     expect(hintsIn(output)).toEqual([]);
   });
@@ -998,10 +1001,11 @@ describe("failures", () => {
           "pick include",
           outcomeForReferenceErrors([
             {
-              reference: "missing",
+              reference: "tools:skill:missing",
               error: new ResourceReferenceError({
                 code: "resource-not-found",
-                message: "No healthy resource matches missing. Run tack catalog to inspect.",
+                message:
+                  "No healthy resource matches tools:skill:missing. Run tack catalog to inspect.",
                 candidates: [],
                 next: [["tack", "catalog"]],
               }),
@@ -1009,9 +1013,10 @@ describe("failures", () => {
             {
               reference: "review",
               error: new ResourceReferenceError({
-                code: "resource-ambiguous",
-                message: "review matches several resources.",
-                candidates: ["tack pick include tools:review --user"],
+                code: "resource-reference-invalid",
+                message: "review is not a resource reference. Did you mean tools:skill:review?",
+                candidates: ["tools:skill:review"],
+                next: [["tack", "catalog"]],
               }),
             },
           ]),
@@ -1019,8 +1024,8 @@ describe("failures", () => {
       );
       const all = lines(output);
       expect(all[0]).toBe("tack pick include · ✗ invalid-configuration");
-      expect(all).toContain("    error resource-not-found · missing");
-      expect(all).toContain("    error resource-ambiguous · review");
+      expect(all).toContain("    error resource-not-found · tools:skill:missing");
+      expect(all).toContain("    error resource-reference-invalid · review");
       expect(yield* parseHintsIn(output)).toEqual(["catalog"]);
     }),
   );

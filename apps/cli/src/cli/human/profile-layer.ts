@@ -1,6 +1,7 @@
 import { Match } from "effect";
 import { resourceKinds } from "../../domain/resources/kinds.ts";
 import type { LayerMember } from "../../features/profiles/profile-layer.ts";
+import { pickReference } from "../../features/sources/resource-reference.ts";
 import { commandLine } from "../envelope/command-line.ts";
 import { mutationView } from "./mutation-views.ts";
 import { cell, paragraph, table } from "./text.ts";
@@ -98,13 +99,7 @@ export const profileLayerView = mutationView<"profile-enable" | "profile-disable
       ],
       hints: [
         ...redundantPicks.map((address) =>
-          commandLine(
-            "pick-remove",
-            `${style.source(address.sourceRegistrationId)}:${address.name}`,
-            "--kind",
-            address.kind,
-            ...flags,
-          ),
+          commandLine("pick-remove", pickReference(style.source, address), ...flags),
         ),
         ...(change.changed ? [commandLine("sync", ...flags)] : []),
       ],

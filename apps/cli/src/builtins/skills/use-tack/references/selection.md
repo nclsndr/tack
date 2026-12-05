@@ -15,22 +15,22 @@ The bare read parents `source`, `project`, `pick`, `profile`, `adapter`, `extens
 ## Select and deliver resources
 
 ```sh
-tack pick include SKILL --project PROJECT
-tack pick include COMMAND --kind command --project PROJECT
-tack pick exclude SOURCE:SKILL --user
-tack pick include SKILL OTHER-SOURCE:SKILL --project PROJECT
+tack pick include SOURCE:skill:NAME --project PROJECT
+tack pick include SOURCE:command:NAME --project PROJECT
+tack pick exclude SOURCE:skill:NAME --user
+tack pick include SOURCE:skill:NAME OTHER-SOURCE:command:NAME --project PROJECT
 tack pick --project PROJECT
-tack pick remove SKILL --project PROJECT
+tack pick remove SOURCE:skill:NAME --project PROJECT
 tack sync --project PROJECT
 tack sync --project PROJECT --apply
 tack status --project PROJECT
 ```
 
-A choice reference is `name` or `source:name`; use `--kind` when kinds clash. The same kind and name in two sources is a name clash, not an error: both resources load, a bare reference to the name fails and lists the exact command for each candidate. An explicit `pick include SOURCE:NAME` wins over a same-name skill that is only selected by default, so one include resolves the clash. If two default-activated skills share a name and neither is included, or both are, neither is delivered until one is excluded with `pick exclude SOURCE:NAME`. `status` and `sync` both report that case as a `selection-collision` diagnostic whose message names that command for each candidate, and a failed reference keeps `--project` or `--user` in every command it suggests. New picks store the source registration ID, kind, name and decision. Use exactly one of `--project PROJECT` or `--user` for choice mutations. Removing a choice leaves the enabled profiles and the metadata to decide, including opt-in user activation when `user-activation` is omitted. Project choices cannot suppress a global skill, one the user namespace selects and links at user level. `pick exclude --project` refuses such a resource with `project-exclude-refused` and records nothing; its Next names `pick exclude SOURCE:NAME --kind KIND --user`, which turns the resource off everywhere. `tack explore` refuses the same exclude in its preview and before it saves any staged change. An exclude recorded before the user namespace linked the resource stays, and `sync` and `status` warn about it with `project-exclude-linked-for-user` and the same Next command. Inspect `status --user` when that explains unexpected availability.
+A choice reference is `source:kind:name`, all three parts required, such as `team:skill:review` or `team:command:deploy`: the source is its label or registration ID, and the kind is `skill` or `command`. `tack catalog` prints each resource's reference and `tack pick` lists each pick the same way; copy it. Any other form fails with `resource-reference-invalid`, which names the form and the references it most likely meant, and a source part that names no registered source fails with `source-not-found`. The same kind and name in two sources is a name clash, not an error: both resources load, and each reference names one of them. An explicit `pick include SOURCE:KIND:NAME` wins over a same-name skill that is only selected by default, so one include resolves the clash. If two default-activated skills share a name and neither is included, or both are, neither is delivered until one is excluded with `pick exclude SOURCE:KIND:NAME`. `status` and `sync` both report that case as a `selection-collision` diagnostic whose message names that command for each candidate, with the `--project` or `--user` that selected it. New picks store the source registration ID, kind, name and decision. Use exactly one of `--project PROJECT` or `--user` for choice mutations. Removing a choice leaves the enabled profiles and the metadata to decide, including opt-in user activation when `user-activation` is omitted. Project choices cannot suppress a global skill, one the user namespace selects and links at user level. `pick exclude --project` refuses such a resource with `project-exclude-refused` and records nothing; its Next names `pick exclude SOURCE:KIND:NAME --user`, which turns the resource off everywhere. `tack explore` refuses the same exclude in its preview and before it saves any staged change. An exclude recorded before the user namespace linked the resource stays, and `sync` and `status` warn about it with `project-exclude-linked-for-user` and the same Next command. Inspect `status --user` when that explains unexpected availability.
 
-`pick include`, `pick exclude` and `pick remove` take one or more references, from any sources, and change all of them or none: Tack resolves every reference first, and when one fails it writes nothing and names each failing reference in its own diagnostic. Fix those and run the whole command again. `--kind`, `--project` and `--user` apply to every reference, so give references of another kind or namespace their own command. A resource named twice changes once. The result prints one line per resource.
+`pick include`, `pick exclude` and `pick remove` take one or more references, from any sources, and change all of them or none: Tack resolves every reference first, and when one fails it writes nothing and names each failing reference in its own diagnostic. Fix those and run the whole command again. `--project` and `--user` apply to every reference, so give references of another namespace their own command; references of different kinds share one. A resource named twice changes once. The result prints one line per resource.
 
-Every pick stores its source, so there is no pick without one: a bare name that matches several sources fails and lists the command for each candidate. `pick remove NAME` or `pick remove SOURCE:NAME` removes a stored pick, with `--kind` when kinds clash.
+Every pick stores its source and its kind. `pick remove SOURCE:KIND:NAME` removes a stored pick; its source may be the registration ID, which still names a pick whose source is gone.
 
 ## Profiles on and off
 

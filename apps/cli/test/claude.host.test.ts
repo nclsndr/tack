@@ -44,7 +44,7 @@ it.layer(LiveTestLayer)("Claude Code adapter", (claudeIt) => {
             enabledAdapters: allAdapters,
           });
           if (target === "user") {
-            for (const args of [["pick", "include", "valid", "--user"]]) {
+            for (const args of [["pick", "include", "source:skill:valid", "--user"]]) {
               expectSuccess(yield* hostTack(fixture, args));
             }
           }
@@ -147,7 +147,7 @@ it.layer(LiveTestLayer)("Claude Code adapter", (claudeIt) => {
         yield* fileSystem.makeDirectory(path.dirname(destination), { recursive: true });
         yield* fileSystem.writeFileString(destination, "operator-owned\n");
         yield* enableAdapters(fixture.options, ["claude"]);
-        for (const args of [["pick", "include", "valid", "--user"]]) {
+        for (const args of [["pick", "include", "source:skill:valid", "--user"]]) {
           expectSuccess(yield* hostTack(fixture, args));
         }
 

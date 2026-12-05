@@ -332,41 +332,44 @@ const statusRows: Rows = [
 
 const pickRows: Rows = [
   [
-    ["pick", "include", "alpha", "--project", "workspace"],
+    ["pick", "include", "tools:skill:alpha", "--project", "workspace"],
     {
       _tag: "pick-include",
-      references: ["alpha"],
+      references: ["tools:skill:alpha"],
       namespace: { _tag: "project", projectName: "workspace" },
     },
   ],
   [
-    ["pick", "include", "alpha", "tools:beta", "--kind", "skill", "--user"],
+    ["pick", "include", "tools:skill:alpha", "tools:command:beta", "--user"],
     {
       _tag: "pick-include",
-      references: ["alpha", "tools:beta"],
-      kind: "skill",
+      references: ["tools:skill:alpha", "tools:command:beta"],
       namespace: { _tag: "user" },
     },
   ],
   [
-    ["pick", "exclude", "beta", "--user"],
-    { _tag: "pick-exclude", references: ["beta"], namespace: { _tag: "user" } },
+    ["pick", "exclude", "tools:skill:beta", "--user"],
+    { _tag: "pick-exclude", references: ["tools:skill:beta"], namespace: { _tag: "user" } },
   ],
   [
-    ["pick", "exclude", "alpha", "beta", "--project", "workspace"],
+    ["pick", "exclude", "tools:skill:alpha", "tools:command:beta", "--project", "workspace"],
     {
       _tag: "pick-exclude",
-      references: ["alpha", "beta"],
+      references: ["tools:skill:alpha", "tools:command:beta"],
       namespace: { _tag: "project", projectName: "workspace" },
     },
   ],
   [
-    ["pick", "remove", "alpha", "--user"],
-    { _tag: "pick-remove", references: ["alpha"], namespace: { _tag: "user" } },
+    ["pick", "remove", "tools:skill:alpha", "--user"],
+    { _tag: "pick-remove", references: ["tools:skill:alpha"], namespace: { _tag: "user" } },
   ],
   [
-    ["pick", "remove", "alpha", "beta", "--user"],
-    { _tag: "pick-remove", references: ["alpha", "beta"], namespace: { _tag: "user" } },
+    ["pick", "remove", "tools:skill:alpha", "tools:skill:beta", "--user"],
+    {
+      _tag: "pick-remove",
+      references: ["tools:skill:alpha", "tools:skill:beta"],
+      namespace: { _tag: "user" },
+    },
   ],
   [["pick"], { _tag: "pick-list" }],
   [["pick", "list"], { _tag: "pick-list" }],
@@ -884,12 +887,16 @@ const refusals: ReadonlyArray<readonly [ReadonlyArray<string>, string, string]> 
   [["docs", "--project", "demo", "--project", "demo"], "invalid-selector", "docs"],
   [["docs", "list", "--project", "demo", "--project", "demo"], "invalid-selector", "unknown"],
   [["pick", "include"], "missing-argument", "pick include"],
-  [["pick", "include", "alpha"], "invalid-selector", "pick include"],
-  [["pick", "include", "alpha", "--kind", "nope", "--user"], "invalid-flag", "pick include"],
-  [["pick", "include", "alpha", "--kind", "context", "--user"], "invalid-flag", "pick include"],
+  [["pick", "include", "tools:skill:alpha"], "invalid-selector", "pick include"],
   [["catalog", "--kind", "context"], "invalid-flag", "catalog"],
+  // The kind flag is gone: the reference names the kind.
   [
-    ["pick", "remove", "alpha", "--project", "workspace", "--user"],
+    ["pick", "include", "tools:skill:alpha", "--kind", "skill", "--user"],
+    "invalid-flag",
+    "pick include",
+  ],
+  [
+    ["pick", "remove", "tools:skill:alpha", "--project", "workspace", "--user"],
     "invalid-selector",
     "pick remove",
   ],
@@ -1213,9 +1220,9 @@ it.effect("keeps every public command path in agreement with the declared comman
       "project-refresh": [],
       "project-remove": ["demo"],
       catalog: [],
-      "pick-include": ["alpha", "--user"],
-      "pick-exclude": ["alpha", "--user"],
-      "pick-remove": ["alpha", "--user"],
+      "pick-include": ["tools:skill:alpha", "--user"],
+      "pick-exclude": ["tools:skill:alpha", "--user"],
+      "pick-remove": ["tools:skill:alpha", "--user"],
       "pick-list": [],
       "adapter-enable": ["codex"],
       "adapter-list": [],

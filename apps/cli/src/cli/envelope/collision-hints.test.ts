@@ -26,20 +26,20 @@ const labelled = styleOf({
 });
 
 it("names one exclude command per collision candidate, in the colliding namespace", () => {
-  expect(collisionExcludeCommands({ target: project, addresses }, labelled.reference)).toEqual([
-    "tack pick exclude me:review --kind skill --project demo",
-    "tack pick exclude team:review --kind skill --project demo",
+  expect(collisionExcludeCommands({ target: project, addresses }, labelled.source)).toEqual([
+    "tack pick exclude me:skill:review --project demo",
+    "tack pick exclude team:skill:review --project demo",
   ]);
-  expect(collisionExcludeCommands({ target: user, addresses }, labelled.reference)).toEqual([
-    "tack pick exclude me:review --kind skill --user",
-    "tack pick exclude team:review --kind skill --user",
+  expect(collisionExcludeCommands({ target: user, addresses }, labelled.source)).toEqual([
+    "tack pick exclude me:skill:review --user",
+    "tack pick exclude team:skill:review --user",
   ]);
   expect(
     collisionExcludeCommands(
       { target: { ...project, projectName: "my project" }, addresses },
-      labelled.reference,
+      labelled.source,
     )[0],
-  ).toBe("tack pick exclude me:review --kind skill --project 'my project'");
+  ).toBe("tack pick exclude me:skill:review --project 'my project'");
 });
 
 it("puts the same commands in the cause message, by registration ID so the diagnostic stays stable", () => {
@@ -48,7 +48,7 @@ it("puts the same commands in the cause message, by registration ID so the diagn
     subject: { adapter: "claude", target: project, addresses, name: "review" },
   });
   expect(message).toBe(
-    `Two or more selected resources need the same destination name. Exclude all but one: tack pick exclude ${me}:review --kind skill --project demo or tack pick exclude ${team}:review --kind skill --project demo.`,
+    `Two or more selected resources need the same destination name. Exclude all but one: tack pick exclude ${me}:skill:review --project demo or tack pick exclude ${team}:skill:review --project demo.`,
   );
   // Every other cause keeps its registry message.
   expect(

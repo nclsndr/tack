@@ -34,6 +34,8 @@ export const RequiredDependencyBlockerSchema = Schema.Union([
   Schema.TaggedStruct("required-excluded", {
     dependency: ResourceDependencySchema,
     requester: SelectableAddressSchema,
+    /** The resource the dependency names, which the namespace excludes. */
+    excluded: SelectableAddressSchema,
   }),
   Schema.TaggedStruct("required-source-undeclared", {
     dependency: ResourceDependencySchema,
@@ -162,7 +164,12 @@ type DependencyFind =
  */
 type DependencyLookupFailure =
   | DependencyFindFailure
-  | { readonly reason: "excluded"; readonly target?: never };
+  | {
+      readonly reason: "excluded";
+      readonly target?: never;
+      /** The resource the dependency names, which the namespace excludes. */
+      readonly excluded: SelectableAddress;
+    };
 
 type DependencyLookup =
   | { readonly target: SelectableAddress; readonly reason?: never }
@@ -323,7 +330,7 @@ const dependencyLookup = (
 ): DependencyLookup => {
   const found = findDependency(requester, dependency, index);
   return found.target !== undefined && excluded.has(resourceAddressIdentity(found.target))
-    ? { reason: "excluded" }
+    ? { reason: "excluded", excluded: found.target }
     : found;
 };
 
@@ -355,6 +362,27 @@ export const unresolvedDependencyEdges = (
   );
 };
 
+/** The blocker a failed lookup makes, with the facts its reason carries. */
+const blockerOf = (
+  requester: SelectableAddress,
+  dependency: typeof ResourceDependencySchema.Type,
+  failure: DependencyLookupFailure,
+): RequiredDependencyBlocker => {
+  switch (failure.reason) {
+    case "source-unhealthy":
+      return {
+        _tag: "required-source-unhealthy",
+        dependency,
+        requester,
+        unhealthySources: failure.unhealthySources,
+      };
+    case "excluded":
+      return { _tag: "required-excluded", dependency, requester, excluded: failure.excluded };
+    default:
+      return { _tag: `required-${failure.reason}`, dependency, requester };
+  }
+};
+
 const buildRequiredGraph = (
   entries: ReadonlyMap<string, SelectableCatalogEntry>,
   index: DependencyIndex,
@@ -371,16 +399,7 @@ const buildRequiredGraph = (
       if (lookup.target !== undefined) {
         targets.push(resourceAddressIdentity(lookup.target));
       } else {
-        blockers.push(
-          lookup.reason === "source-unhealthy"
-            ? {
-                _tag: "required-source-unhealthy",
-                dependency,
-                requester: entry.address,
-                unhealthySources: lookup.unhealthySources,
-              }
-            : { _tag: `required-${lookup.reason}`, dependency, requester: entry.address },
-        );
+        blockers.push(blockerOf(entry.address, dependency, lookup));
       }
     }
     directBlockers.set(entryKey, sortAndDedupeBy(blockers, blockerIdentity));

@@ -95,7 +95,7 @@ Read references/checklist.md before reviewing the change.
 
 ## Resolve name clashes
 
-Both dependency sources provide a skill called `lint`. They are healthy resources with distinct identities. If the `review` dependency omitted `source: base-skills`, both declared sources would match and block `review`. Keep the explicit `source` on that edge. For an operator choice, use a qualified reference such as `tack pick include base-skills:lint --project PROJECT`. Qualification chooses a candidate; including both skills still causes a delivery collision. If both are selected by default, explicitly include the desired candidate or exclude the other.
+Both dependency sources provide a skill called `lint`. They are healthy resources with distinct identities. If the `review` dependency omitted `source: base-skills`, both declared sources would match and block `review`. Keep the explicit `source` on that edge. For an operator choice, use a qualified reference such as `tack pick include base-skills:skill:lint --project PROJECT`. Qualification chooses a candidate; including both skills still causes a delivery collision. If both are selected by default, explicitly include the desired candidate or exclude the other.
 
 Within `quality-tools`, adding `vendor/skills/review/SKILL.md` would instead duplicate the same kind and name in one source. Both skills would be quarantined, and `quality-tools:review` would not resolve the duplicate. Rename the new folder to `vendor-review` and its frontmatter to `name: vendor-review`, or exclude `review` from the `vendor/skills` declaration. No source label can distinguish two same-kind resources inside one source. Two sources with the same label also need distinct `name` values before that label can qualify references.
 

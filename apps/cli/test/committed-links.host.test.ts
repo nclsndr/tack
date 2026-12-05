@@ -135,9 +135,9 @@ it.layer(LiveTestLayer)("links committed to a repository", (committedIt) => {
 
         // The adopted link is Tack's own: deselecting its skill removes it like any other. The
         // project then links nothing of a source, so its sources skill goes too.
-        expect((yield* second.json(["pick", "exclude", "review", "--project", "app"])).status).toBe(
-          "success",
-        );
+        expect(
+          (yield* second.json(["pick", "exclude", "app:skill:review", "--project", "app"])).status,
+        ).toBe("success");
         expect(yield* second.json(["sync", "--project", "app", "--apply"])).toMatchObject({
           status: "success",
           applied: {

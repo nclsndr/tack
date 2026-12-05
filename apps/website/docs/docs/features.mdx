@@ -63,16 +63,16 @@ Guides: [Add a source](./guides/add-a-source), [Get a teammate's new skill](./gu
 finds its worktrees. Include or exclude skills for that project, and every worktree gets the same
 links. `tack sync --all` previews the changes for every project and for you before it writes.
 
-| Feature                   | What it does                                                                                                                                                               | Command                                      |
-| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| Register a project        | Records the Git repository in the current folder and every worktree it has, so `--project app` works from any folder. Previews first; `--apply` registers it and links it. | `tack project add app`                       |
-| Pick for one project      | Includes or excludes a resource for one project. An explicit pick always wins over the skill's default.                                                                    | `tack pick include review --project app`     |
-| Preview, then link        | Plans every link the picks call for; `--apply` writes them.                                                                                                                | `tack sync --project app`                    |
-| New worktree, same setup  | After you add a worktree, refresh the project and the next sync links it like the others.                                                                                  | `tack project refresh --project app --apply` |
-| Browse and pick           | Lists every resource with its state in the project, in the terminal. Stage picks, docs and profiles, review the sync, then apply.                                          | `tack explore --project app`                 |
-| Skills that choose        | A skill can be on by default or opt-in, and can limit its default to named projects.                                                                                       |                                              |
-| Every link, accounted for | Shows each link's health. A file you made by hand is listed and left alone. `--details` prints the lines for `.gitignore`.                                                 | `tack status --project app`                  |
-| Setup for `AGENTS.md`     | Prints a section for the repository's `AGENTS.md`, so an agent in a fresh clone links the repository's skills before it starts.                                            | `tack guide agent-instructions`              |
+| Feature                   | What it does                                                                                                                                                               | Command                                             |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| Register a project        | Records the Git repository in the current folder and every worktree it has, so `--project app` works from any folder. Previews first; `--apply` registers it and links it. | `tack project add app`                              |
+| Pick for one project      | Includes or excludes a resource for one project. An explicit pick always wins over the skill's default.                                                                    | `tack pick include team:skill:review --project app` |
+| Preview, then link        | Plans every link the picks call for; `--apply` writes them.                                                                                                                | `tack sync --project app`                           |
+| New worktree, same setup  | After you add a worktree, refresh the project and the next sync links it like the others.                                                                                  | `tack project refresh --project app --apply`        |
+| Browse and pick           | Lists every resource with its state in the project, in the terminal. Stage picks, docs and profiles, review the sync, then apply.                                          | `tack explore --project app`                        |
+| Skills that choose        | A skill can be on by default or opt-in, and can limit its default to named projects.                                                                                       |                                                     |
+| Every link, accounted for | Shows each link's health. A file you made by hand is listed and left alone. `--details` prints the lines for `.gitignore`.                                                 | `tack status --project app`                         |
+| Setup for `AGENTS.md`     | Prints a section for the repository's `AGENTS.md`, so an agent in a fresh clone links the repository's skills before it starts.                                            | `tack guide agent-instructions`                     |
 
 Guides: [Choose what each project gets](./guides/choose-skills), [Add a worktree or clone](./guides/worktrees).
 
@@ -107,12 +107,12 @@ Several agents also read another agent's folder. OpenCode reads `.claude/skills`
 read `.claude/skills`. A skill that the Claude Code or Codex adapter links can then show up twice
 in those agents. An open agent session can need a restart, or `/reload` in Pi, to see a new link.
 
-| Feature                  | What it does                                                                                                              | Command                           |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
-| Add an agent             | Previews enabling an adapter and linking every skill you already use into its folder.                                     | `tack adapter enable opencode pi` |
-| Turn an agent off        | Previews removing the adapter's links. Tack removes only the links it made.                                               | `tack adapter disable cursor`     |
-| For you or for a project | A pick with `--user` reaches every project through your home folders; a pick with `--project` reaches one project.        | `tack pick include review --user` |
-| Your agent runs Tack     | Every enabled agent gets the built-in skills, `use-tack` among them. The onboarding guide gives an agent the setup steps. | `tack guide onboarding`           |
+| Feature                  | What it does                                                                                                              | Command                                      |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| Add an agent             | Previews enabling an adapter and linking every skill you already use into its folder.                                     | `tack adapter enable opencode pi`            |
+| Turn an agent off        | Previews removing the adapter's links. Tack removes only the links it made.                                               | `tack adapter disable cursor`                |
+| For you or for a project | A pick with `--user` reaches every project through your home folders; a pick with `--project` reaches one project.        | `tack pick include team:skill:review --user` |
+| Your agent runs Tack     | Every enabled agent gets the built-in skills, `use-tack` among them. The onboarding guide gives an agent the setup steps. | `tack guide onboarding`                      |
 
 ### More agents, through folders they share
 

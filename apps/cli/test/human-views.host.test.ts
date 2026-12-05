@@ -64,7 +64,9 @@ const prepare = Effect.fnUntraced(function* (prefix: string) {
     status: "partial",
     diagnostics: [{ code: "no-adapters-enabled" }],
   });
-  expect((yield* run(["pick", "include", "review", "--project", "demo"])).exit).toMatchObject({
+  expect(
+    (yield* run(["pick", "include", "source:skill:review", "--project", "demo"])).exit,
+  ).toMatchObject({
     _tag: "Success",
   });
   yield* enableAdapters(stateOptionsAt(state, home), ["claude"]);

@@ -45,9 +45,9 @@ const scene = Effect.gen(function* () {
     homeDirectory: path.join(root, "home"),
   } satisfies StateOptions;
   yield* initializeState(options);
-  yield* registerSource(options, { sourcePath: path.join(root, "tools") });
+  const tools = yield* registerSource(options, { sourcePath: path.join(root, "tools") });
   yield* registerSource(options, { sourcePath: path.join(root, "more") });
-  return { options };
+  return { options, toolsId: tools.registration.id };
 });
 
 const user = { _tag: "user" } as const;
@@ -94,26 +94,16 @@ const failures = (outcome: PublicOutcome) =>
 const decodeChanges = Schema.decodeUnknownSync(ChoiceChangePayloadSchema);
 
 it.layer(LiveTestLayer)("pick routes", (test) => {
-  test.effect("includes and excludes the resource of the requested kind", () =>
+  test.effect("includes and excludes the resource of the kind each reference names", () =>
     Effect.gen(function* () {
       const { options } = yield* scene;
-      expect(
-        yield* routeOutcome(
-          routes["pick-include"].run(
-            {
-              _tag: "pick-include",
-              references: ["tools:review"],
-              kind: "command",
-              namespace: user,
-            },
-            options,
-          ),
-        ),
-      ).toMatchObject({ classification: "success" });
+      expect(yield* include(options, ["tools:command:review"])).toMatchObject({
+        classification: "success",
+      });
       expect(
         yield* routeOutcome(
           routes["pick-exclude"].run(
-            { _tag: "pick-exclude", references: ["more:review"], kind: "skill", namespace: user },
+            { _tag: "pick-exclude", references: ["more:skill:review"], namespace: user },
             options,
           ),
         ),
@@ -128,7 +118,7 @@ it.layer(LiveTestLayer)("pick routes", (test) => {
   test.effect("includes references from several sources in one run, one change each", () =>
     Effect.gen(function* () {
       const { options } = yield* scene;
-      expect(yield* include(options, ["tools:lint", "more:format"])).toMatchObject({
+      expect(yield* include(options, ["tools:skill:lint", "more:skill:format"])).toMatchObject({
         classification: "success",
         applied: {
           kind: "choice-change",
@@ -142,7 +132,7 @@ it.layer(LiveTestLayer)("pick routes", (test) => {
         "include skill format",
         "include skill lint",
       ]);
-      expect(yield* include(options, ["format", "lint"])).toMatchObject({
+      expect(yield* include(options, ["more:skill:format", "tools:skill:lint"])).toMatchObject({
         applied: {
           changes: [
             { changed: false, choice: { address: { name: "format" } } },
@@ -153,7 +143,7 @@ it.layer(LiveTestLayer)("pick routes", (test) => {
     }),
   );
 
-  test.effect("applies --kind to every reference of an exclude", () =>
+  test.effect("excludes the skills that share a name with a command, one per source", () =>
     Effect.gen(function* () {
       const { options } = yield* scene;
       expect(
@@ -161,8 +151,7 @@ it.layer(LiveTestLayer)("pick routes", (test) => {
           routes["pick-exclude"].run(
             {
               _tag: "pick-exclude",
-              references: ["tools:review", "more:review"],
-              kind: "skill",
+              references: ["tools:skill:review", "more:skill:review"],
               namespace: user,
             },
             options,
@@ -185,13 +174,17 @@ it.layer(LiveTestLayer)("pick routes", (test) => {
   test.effect("writes nothing when one reference fails, and names that reference", () =>
     Effect.gen(function* () {
       const { options } = yield* scene;
-      const outcome = yield* include(options, ["lint", "missing", "format"]);
+      const outcome = yield* include(options, [
+        "tools:skill:lint",
+        "tools:skill:missing",
+        "more:skill:format",
+      ]);
       expect(outcome).toMatchObject({
         classification: "invalid-configuration",
         next: [["tack", "catalog"]],
       });
       expect(outcome).not.toHaveProperty("applied");
-      expect(failures(outcome)).toEqual(["missing resource-not-found"]);
+      expect(failures(outcome)).toEqual(["tools:skill:missing resource-not-found"]);
       expect(yield* userPicks(options)).toEqual([]);
     }),
   );
@@ -199,11 +192,15 @@ it.layer(LiveTestLayer)("pick routes", (test) => {
   test.effect("names every failing reference, in the order given", () =>
     Effect.gen(function* () {
       const { options } = yield* scene;
-      const outcome = yield* include(options, ["missing", "lint", "review"]);
+      const outcome = yield* include(options, [
+        "tools:skill:missing",
+        "tools:skill:lint",
+        "review",
+      ]);
       expect(outcome).toMatchObject({ classification: "invalid-configuration" });
       expect(failures(outcome)).toEqual([
-        "missing resource-not-found",
-        "review resource-ambiguous",
+        "tools:skill:missing resource-not-found",
+        "review resource-reference-invalid",
       ]);
       expect(yield* userPicks(options)).toEqual([]);
     }),
@@ -211,15 +208,20 @@ it.layer(LiveTestLayer)("pick routes", (test) => {
 
   test.effect("changes a resource named twice once, and names a failure named twice once", () =>
     Effect.gen(function* () {
-      const { options } = yield* scene;
-      expect(yield* include(options, ["lint", "lint", "tools:lint"])).toMatchObject({
+      const { options, toolsId } = yield* scene;
+      expect(
+        yield* include(options, ["tools:skill:lint", "tools:skill:lint", `${toolsId}:skill:lint`]),
+      ).toMatchObject({
         applied: { changes: [{ changed: true, choice: { address: { name: "lint" } } }] },
       });
       expect(
-        decodeChanges((yield* include(options, ["lint", "lint", "format"])).applied).changes,
+        decodeChanges(
+          (yield* include(options, ["tools:skill:lint", "tools:skill:lint", "more:skill:format"]))
+            .applied,
+        ).changes,
       ).toHaveLength(2);
-      expect(failures(yield* include(options, ["missing", "missing"]))).toEqual([
-        "missing resource-not-found",
+      expect(failures(yield* include(options, ["review", "review"]))).toEqual([
+        "review resource-reference-invalid",
       ]);
     }),
   );
@@ -227,14 +229,17 @@ it.layer(LiveTestLayer)("pick routes", (test) => {
   test.effect("removes several picks in one run, and none when one reference fails", () =>
     Effect.gen(function* () {
       const { options } = yield* scene;
-      yield* include(options, ["tools:lint", "more:format"]);
-      const refused = yield* remove(options, ["lint", "unknown"]);
-      expect(failures(refused)).toEqual(["unknown resource-not-found"]);
+      yield* include(options, ["tools:skill:lint", "more:skill:format"]);
+      const refused = yield* remove(options, ["tools:skill:lint", "tools:skill:unknown"]);
+      expect(failures(refused)).toEqual(["tools:skill:unknown resource-not-found"]);
       expect(decodeReferenceFailure(refused.diagnostics[0]).message).toBe(
-        "No stored pick matches unknown. Run tack pick to list picks.",
+        "No stored pick matches tools:skill:unknown. Run tack pick to list picks.",
       );
+      expect(refused.next).toEqual([["tack", "pick"]]);
       expect((yield* userPicks(options)).length).toBe(2);
-      expect(yield* remove(options, ["lint", "more:format", "lint"])).toMatchObject({
+      expect(
+        yield* remove(options, ["tools:skill:lint", "more:skill:format", "tools:skill:lint"]),
+      ).toMatchObject({
         classification: "success",
         applied: {
           kind: "choice-removal",
@@ -248,57 +253,26 @@ it.layer(LiveTestLayer)("pick routes", (test) => {
     }),
   );
 
-  test.effect("names one remove command per stored pick an unqualified name matches", () =>
+  test.effect("removes the stored pick of one kind and keeps the other kind of that name", () =>
     Effect.gen(function* () {
-      const { options } = yield* scene;
-      for (const [reference, kind] of [
-        ["tools:review", "command"],
-        ["more:review", "skill"],
-      ] as const)
-        yield* routeOutcome(
-          routes["pick-include"].run(
-            { _tag: "pick-include", references: [reference], kind, namespace: user },
-            options,
-          ),
-        );
-      const refused = yield* remove(options, ["review"]);
-      const candidates = [
-        "tack pick remove tools:review --kind command --user",
-        "tack pick remove more:review --kind skill --user",
-      ];
-      expect(failures(refused)).toEqual(["review resource-ambiguous"]);
-      const { details, message } = decodeReferenceFailure(refused.diagnostics[0]);
-      // Stored picks keep registration order, and registration IDs are random.
-      expect(details.candidates.toSorted()).toEqual(candidates.toSorted());
-      expect(message).toBe(`review matches several picks. Use ${details.candidates.join(" or ")}.`);
+      const { options, toolsId } = yield* scene;
+      yield* include(options, ["tools:command:review", "tools:skill:review"]);
+      const refused = yield* remove(options, ["review", "tools:review"]);
+      expect(failures(refused)).toEqual([
+        "review resource-reference-invalid",
+        "tools:review resource-reference-invalid",
+      ]);
       expect((yield* userPicks(options)).length).toBe(2);
 
-      expect(
-        yield* routeOutcome(
-          routes["pick-remove"].run(
-            { _tag: "pick-remove", references: ["review"], kind: "command", namespace: user },
-            options,
-          ),
-        ),
-      ).toMatchObject({ classification: "success" });
-      expect(yield* userPicks(options)).toEqual(["include skill review"]);
-    }),
-  );
-
-  test.effect("reports a removal that matches neither a stored pick nor the catalog", () =>
-    Effect.gen(function* () {
-      const { options } = yield* scene;
-      const refused = yield* remove(options, ["unknown"]);
-      expect(refused).toMatchObject({
-        classification: "invalid-configuration",
-        diagnostics: [
-          {
-            code: "resource-not-found",
-            details: { candidates: [], subject: { reference: "unknown" } },
-            message: "No stored pick matches unknown. Run tack pick to list picks.",
-          },
-        ],
+      expect(yield* remove(options, ["tools:command:review"])).toMatchObject({
+        classification: "success",
       });
+      expect(yield* userPicks(options)).toEqual(["include skill review"]);
+      // The registration ID names the source as well as its label.
+      expect(yield* remove(options, [`${toolsId}:skill:review`])).toMatchObject({
+        classification: "success",
+      });
+      expect(yield* userPicks(options)).toEqual([]);
     }),
   );
 });

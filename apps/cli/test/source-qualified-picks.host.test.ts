@@ -95,12 +95,18 @@ const userPick = (id: string | undefined, name: string, decision = "include") =>
 });
 
 describe("source-qualified picks", () => {
-  it("pins a unique bare name to its source and keeps the other source's pick apart", async () => {
+  it("refuses a bare name and keeps each source's pick of a shared name apart", async () => {
     const { ids, picks, run } = await fixture();
 
-    expect((await run(["pick", "include", "solo", "--user"])).exitCode).toBe(0);
-    expect((await run(["pick", "include", "alpha:review", "--user"])).exitCode).toBe(0);
-    expect((await run(["pick", "exclude", "beta:review", "--user"])).exitCode).toBe(0);
+    // Even a name only one source declares must name its source and kind.
+    const bare = await run(["pick", "include", "solo", "--user"]);
+    expect(bare.exitCode).not.toBe(0);
+    expect(bare.envelope.diagnostics).toMatchObject([{ code: "resource-reference-invalid" }]);
+    expect(await picks()).toEqual([]);
+
+    expect((await run(["pick", "include", "alpha:skill:solo", "--user"])).exitCode).toBe(0);
+    expect((await run(["pick", "include", "alpha:skill:review", "--user"])).exitCode).toBe(0);
+    expect((await run(["pick", "exclude", "beta:skill:review", "--user"])).exitCode).toBe(0);
 
     // The order follows the source registration IDs, which are random, so the picks are unordered.
     expect(await picks()).toHaveLength(3);
@@ -115,31 +121,32 @@ describe("source-qualified picks", () => {
 
   it("replaces the decision of the same source's pick", async () => {
     const { ids, picks, run } = await fixture();
-    expect((await run(["pick", "include", "alpha:review", "--user"])).exitCode).toBe(0);
+    expect((await run(["pick", "include", "alpha:skill:review", "--user"])).exitCode).toBe(0);
 
-    expect((await run(["pick", "exclude", "alpha:review", "--user"])).exitCode).toBe(0);
+    expect((await run(["pick", "exclude", "alpha:skill:review", "--user"])).exitCode).toBe(0);
 
     expect(await picks()).toEqual([userPick(ids["alpha"], "review", "exclude")]);
   });
 
-  it("still names a working command when two picks share a name", async () => {
+  it("removes only the named source's pick when two picks share a name", async () => {
     const { ids, picks, run } = await fixture();
     for (const label of ["alpha", "beta"]) {
-      expect((await run(["pick", "include", `${label}:review`, "--user"])).exitCode).toBe(0);
+      expect((await run(["pick", "include", `${label}:skill:review`, "--user"])).exitCode).toBe(0);
     }
 
-    const failed = await run(["pick", "remove", "review", "--user", "--kind", "skill"]);
-    expect(failed.envelope.diagnostics[0]).toMatchObject({ code: "resource-ambiguous" });
-    const [command] = /tack pick remove (alpha:review --kind skill)/.exec(
-      failed.envelope.diagnostics[0]?.message ?? "",
-    ) ?? [undefined];
-    expect(command).toBeDefined();
-
-    expect(
-      (await run(["pick", "remove", "alpha:review", "--kind", "skill", "--user"])).exitCode,
-    ).toBe(0);
+    expect((await run(["pick", "remove", "alpha:skill:review", "--user"])).exitCode).toBe(0);
     expect((await picks()).map(({ address }) => address.sourceRegistrationId)).toEqual([
       ids["beta"],
+    ]);
+
+    // The pick is gone, so a second remove finds nothing to remove.
+    const again = await run(["pick", "remove", "alpha:skill:review", "--user"]);
+    expect(again.exitCode).not.toBe(0);
+    expect(again.envelope.diagnostics).toMatchObject([
+      {
+        code: "resource-not-found",
+        message: expect.stringContaining("No stored pick matches alpha:skill:review."),
+      },
     ]);
   });
 });
@@ -149,7 +156,7 @@ describe("release-owned picks", () => {
     const { root, run } = await fixture();
     skill(join(root, "alpha"), "use-tack");
     for (const operation of ["include", "exclude", "remove"]) {
-      expect((await run(["pick", operation, "alpha:use-tack", "--user"])).exitCode).toBe(0);
+      expect((await run(["pick", operation, "alpha:skill:use-tack", "--user"])).exitCode).toBe(0);
     }
   });
 
@@ -164,10 +171,10 @@ describe("release-owned picks", () => {
     ).toBe(1);
     const before = readFileSync(statePath, "utf8");
     const references = [
-      "use-tack",
-      "tack:manage-tack-sources",
-      "98a032d9-b6da-4f82-89ed-782fcd821af6:prepare-tack-checkout",
-      "98a032d9-b6da-4f82-89ed-782fcd821af6:author-tack-profiles",
+      "tack:skill:use-tack",
+      "tack:skill:manage-tack-sources",
+      "98a032d9-b6da-4f82-89ed-782fcd821af6:skill:prepare-tack-checkout",
+      "98a032d9-b6da-4f82-89ed-782fcd821af6:skill:author-tack-profiles",
     ];
     for (const scope of [["--user"], ["--project", "demo"]]) {
       for (const operation of ["include", "exclude", "remove"]) {

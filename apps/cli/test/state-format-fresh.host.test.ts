@@ -58,7 +58,7 @@ it("starts from an empty directory and writes one format 1 file that status read
   );
   await run(["source", "add", source, "--apply"]);
   await run(["project", "add", "demo", "--apply"], project);
-  await run(["pick", "include", "pdf", "--project", "demo"]);
+  await run(["pick", "include", "team:skill:pdf", "--project", "demo"]);
   await run(["docs", "attach", "handbook", "--project", "demo"]);
   await run(["sync", "--project", "demo", "--apply"]);
 
