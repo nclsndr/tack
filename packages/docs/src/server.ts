@@ -39,6 +39,8 @@ export type ReaderOptions = {
   readonly port?: number;
   /** Whether to open the URL in the operator's browser once the reader is ready. */
   readonly open?: boolean;
+  /** The path of the page the browser opens instead of the index, such as `/docs/ID/NAME/PAGE`. */
+  readonly openPath?: string;
   /** Where the engine's output and its own log lines go; defaults to stderr. */
   readonly diagnostic?: (message: string) => void;
 };
@@ -77,7 +79,7 @@ const buildDirectories = (
           return { theme, buildCache: join(theme, "build") };
         }
         const theme = join(cacheDirectory, "theme");
-        // A session that could not clean up leaves its theme, whose page proxies no longer match.
+        // A session that could not clean up leaves its theme, whose generated modules are stale.
         await rm(theme, { recursive: true, force: true });
         await mkdir(theme, { recursive: true });
         return { theme, buildCache: join(cacheDirectory, "build") };
@@ -165,8 +167,8 @@ const openBrowser = (url: string, diagnostic: (message: string) => void) =>
   });
 
 /**
- * Starts one isolated Rspress process with logs separated from Tack's public stdout, and asks it
- * through `ReaderEngineRpcs` to build and serve the project. The engine loads the corpus itself and
+ * Starts one isolated reader engine process with logs separated from Tack's public stdout, and asks
+ * it through `ReaderEngineRpcs` to serve the project. The engine loads the corpus itself and
  * reports a corpus it cannot serve as `ReaderEngineStartError`. Closing the scope ends the engine,
  * then removes its theme.
  */
@@ -219,7 +221,7 @@ export const startReader = Effect.fn("reader.startReader")(function* (options: R
           ),
       }),
     );
-  if (options.open !== false) yield* openBrowser(url, diagnostic);
+  if (options.open !== false) yield* openBrowser(`${url}${options.openPath ?? ""}`, diagnostic);
   return {
     url,
     closed: Deferred.await(stopped).pipe(

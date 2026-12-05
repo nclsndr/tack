@@ -1,16 +1,16 @@
 // @vitest-environment jsdom
-import { act, createElement } from "react";
+import { act } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { generatedCorpus } from "./generated-corpus.test-support.ts";
 import { loadProjectCorpus } from "./project-corpus.ts";
 import { readerRoutes } from "./routes.ts";
-import { ReaderLayout } from "./runtime.tsx";
+import { readerLayout } from "./runtime.test-support.ts";
 import type { ReaderBoot } from "./runtime.tsx";
 import type { ReaderProjectCorpus } from "./types.ts";
 import { testRoot } from "./react.test-support.ts";
 
 const route = vi.hoisted(() => ({ pathname: "/" }));
-vi.mock("@rspress/core/runtime", () => ({
+vi.mock("./app/router.tsx", () => ({
   Content: () => null,
   useLocation: () => ({ pathname: route.pathname }),
   useNavigate: () => () => undefined,
@@ -44,13 +44,25 @@ afterEach(() => {
 });
 
 /**
- * Starts the real reader API on the generated corpus, publishes it the way the engine does once a
- * generation is compiled, and routes the reader's `fetch` calls to it in process.
+ * Starts the real reader API on the generated corpus, publishes its boot the way the engine does
+ * once the corpus is loaded, and routes the reader's `fetch` calls to it in process.
  */
 function readerSession(delay = 0, failures = new Set<number>()) {
   const load = vi.fn(async () => corpus);
   const routes = readerRoutes({ token: "session", load });
-  const revision = routes.publish(corpus, "generation-one");
+  const unpublished: ReaderBoot = {
+    worktree: corpus.documents[0]?.path ?? "/",
+    project: { name: "Generated notes" },
+    resources: [],
+    checkout: null,
+    documents: corpus.documents,
+    issues: corpus.issues,
+    revision: "",
+    token: "session",
+    metadata: { types: [], statuses: [], tags: [] },
+    archive: [],
+  };
+  const boot = { ...unpublished, revision: routes.publish(unpublished, "generation-one") };
   const checks: Check[] = [];
   const signals: (AbortSignal | undefined)[] = [];
   const inFlight = { now: 0, most: 0 };
@@ -78,17 +90,6 @@ function readerSession(delay = 0, failures = new Set<number>()) {
       inFlight.now -= 1;
     }
   });
-  const boot: ReaderBoot = {
-    worktree: corpus.documents[0]?.path ?? "/",
-    project: { name: "Generated notes" },
-    resources: [],
-    checkout: null,
-    documents: corpus.documents,
-    revision,
-    token: "session",
-    metadata: { types: [], statuses: [], tags: [] },
-    archive: [],
-  };
   return { boot, load, checks, signals, inFlight };
 }
 
@@ -101,7 +102,7 @@ async function idle(milliseconds: number): Promise<void> {
 describe("idle reader status checks", () => {
   it("transfer only a small status body, revalidate, and rebuild no corpus after readiness", async () => {
     const session = readerSession();
-    await ui.render(createElement(ReaderLayout, { boot: session.boot, customization: {} }));
+    await ui.render(readerLayout({ boot: session.boot, customization: {} }));
     await idle(idleChecks * 1000);
 
     // Freshness stays at about one check per second.
@@ -121,7 +122,7 @@ describe("idle reader status checks", () => {
 
   it("restores the live state when an unchanged check follows a failed one", async () => {
     const session = readerSession(0, new Set([2]));
-    await ui.render(createElement(ReaderLayout, { boot: session.boot, customization: {} }));
+    await ui.render(readerLayout({ boot: session.boot, customization: {} }));
     await idle(2000);
     expect(ui.container.querySelector(".tack-live")?.textContent).toBe("Reconnecting");
     await idle(1000);
@@ -132,7 +133,7 @@ describe("idle reader status checks", () => {
 
   it("never stacks a slow check on top of the one still in flight", async () => {
     const session = readerSession(2500);
-    await ui.render(createElement(ReaderLayout, { boot: session.boot, customization: {} }));
+    await ui.render(readerLayout({ boot: session.boot, customization: {} }));
     await idle(10_000);
 
     expect(session.checks.length).toBeGreaterThanOrEqual(2);
@@ -141,7 +142,7 @@ describe("idle reader status checks", () => {
 
   it("cancels the outstanding check when the reader goes away", async () => {
     const session = readerSession(60_000);
-    await ui.render(createElement(ReaderLayout, { boot: session.boot, customization: {} }));
+    await ui.render(readerLayout({ boot: session.boot, customization: {} }));
     await idle(1000);
     await ui.unmount();
 

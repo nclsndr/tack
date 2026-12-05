@@ -69,10 +69,7 @@ describe("readerBoot", () => {
     });
 
     expect(boot.revision).toBe(
-      readerRoutes({ token: "session", load: async () => corpus }).publish(
-        corpus,
-        "generation-one",
-      ),
+      readerRoutes({ token: "session", load: async () => corpus }).publish(boot, "generation-one"),
     );
   });
 

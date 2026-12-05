@@ -20,7 +20,7 @@ Read the reference for the topic of the task:
 
 - [declare docs](references/declare-docs.md): the `docs` key of `tack.yaml`, its `reader` settings, the `.` entry, overlap and its catalog issue.
 - [docs maintenance](references/docs-maintenance.md): docs mounts in sync, removal, cleanup, status and explore, and what stays while docs is off.
-- [review a page](references/review.md): receive the comments and answers a person sends from the reader, with `tack docs review wait`. Read it before waiting for a review.
+- [review a page](references/review.md): give a page's link and receive the comments and answers a person sends from the reader, with `tack docs review wait`. Read it before sharing a page or waiting for a review.
 - [docs in profiles](references/docs-in-profiles.md): docs in profiles, fixed targets and bundles.
 
 ## Attach documentation
@@ -56,10 +56,10 @@ Detach with `tack docs detach handbook --project PROJECT`, then preview and appl
 `docs search` matches every query term, case-insensitively, across content and paths: at most 512 characters, `--limit` 1 to 50 (default 10), and `--type`, `--status` and `--tag` filter on exact metadata. It returns excerpts with physical source paths and line ranges: read the cited files before relying on or editing them. A project with no attached docs is incomplete and names the `tack docs attach` that closes the gap; an incomplete search does not prove absence.
 
 Write documentation only to the verified destination `docs target` resolves. It is the attached source, so other projects attached to it share the change. With no default writing resource, list `docs` and pass `--name SOURCE:NAME`. An absent or redirected mount needs repair first. `tack docs serve --project PROJECT --no-open --port 0` prints a local reader URL and stays in the foreground until interrupted: run it in the background.
-To link one page, give the reader URL followed by `/docs/SOURCE-ID/NAME/PATH`, as [review a page](references/review.md) details. PATH is the page's path inside the docs resource, without `.md` or `.mdx`, not its path on disk: `knowledge/oncall.md` in `handbook` docs declared at `knowledge` is `oncall`.
+To link one page, add `--page` with the page's path in its source, docs folder included (`knowledge/oncall.md`, not `oncall.md`), and give the URL printed under Page. Never build a page URL by hand: its path is the page's path inside the docs resource (`oncall`), not on disk, as [review a page](references/review.md) details.
 
 `tack docs icons [WORD]` lists the Lucide icons a page may draw with `<Icon name>`; a word filters names, categories and old Lucide names. Pick names from it, never from memory.
 
 ## Check pages
 
-Write files, then run `tack source check SOURCE` until clean. Name the source by its label, or give the path of a page or its folder, which checks the whole source that holds it, without state or a browser. The check covers resources, declared profiles and every page; a folder in no source is refused with `check-not-a-source`. Findings have file:line locations; errors exit 1, warnings exit 0. Page rules run only while docs is on (otherwise an info `extension-needed`): `icon-unknown`, `component-issue`, `figure-not-checked` for a computed prop, `check-path-unavailable` for an input it cannot read. The `write-reader-figures` skill teaches figures and page components.
+Write files, then run `tack source check SOURCE` until clean. Name the source by its label, or give the path of a page or its folder, which checks the whole source that holds it, without state or a browser. The check covers resources, declared profiles and every page; a folder in no source is refused with `check-not-a-source`. Findings have file:line locations; errors exit 1, warnings exit 0. Page rules run only while docs is on (otherwise an info `extension-needed`): `icon-unknown`, `component-issue` (also an import from `@rspress/core/theme` or `/runtime`: import from `@tackup/docs`), `figure-not-checked` for a computed prop, `check-path-unavailable` for an input it cannot read. The `write-reader-figures` skill teaches figures and page components.

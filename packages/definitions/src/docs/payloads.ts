@@ -106,9 +106,13 @@ export const DocsIconsPayloadSchema = Schema.Struct({
 /** What `tack docs icons` reports. */
 export type DocsIconLookup = Omit<typeof DocsIconsPayloadSchema.Type, "kind">;
 
-/** The `docs serve` payload: the URL a ready reader serves the project's attached docs on. */
+/**
+ * The `docs serve` payload: the URL a ready reader serves the project's attached docs on, and the
+ * URL of the page `--page` named.
+ */
 export const ReaderSessionPayloadSchema = Schema.Struct({
   kind: Schema.Literal("reader-session"),
   url: Schema.String,
+  page: Schema.optionalKey(Schema.String),
   project: ReaderProjectSchema,
 });

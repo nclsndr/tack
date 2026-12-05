@@ -241,6 +241,8 @@ type DocsServeRequest = {
   /** `false` keeps the browser closed; absent, the host opens one only at an interactive terminal. */
   readonly open?: false;
   readonly port?: number;
+  /** The page whose own URL the result reports and the browser opens: its file, or the end of its path. */
+  readonly page?: string;
 };
 
 /** `tack docs serve`: serve a project's attached documents in the foreground. */
@@ -256,22 +258,28 @@ export const docsServe = defineCommand({
       { minimum: 0, maximum: 65535 },
       "Serve the reader on this port; 0 selects an available port",
     ),
+    page: optionalStringFlag(
+      "page",
+      "Report and open this page's own URL; pass its path in its source, docs folder included, such as knowledge/oncall.md",
+    ),
   },
-  decode: ({ noOpen, port, ...selection }) =>
+  decode: ({ noOpen, port, page, ...selection }) =>
     Effect.succeed<DocsServeRequest>({
       ...docsSelection(selection),
       ...(noOpen === true ? { open: false } : {}),
       ...(port === undefined ? {} : { port }),
+      ...(page === undefined ? {} : { page }),
     }),
   writes: "nothing",
   payloads: { result: ReaderSessionPayloadSchema },
   help: {
     row: { group: "docs", usage: "docs serve", summary: "open the browser reader" },
     description:
-      "Serve the project's attached documents in the foreground until interrupted, and report the reader URL. A browser opens only in an interactive terminal, unless --no-open",
+      "Serve the project's attached documents in the foreground until interrupted, and report the reader URL; with --page, also that page's own URL, the link to give for one page. A --page that names no page, or several, fails before the reader starts. A browser opens only in an interactive terminal, unless --no-open",
     examples: [
       { command: "tack docs serve --project demo" },
       { command: "tack docs serve --no-open --port 0" },
+      { command: "tack docs serve --page knowledge/oncall.md --no-open --port 0" },
     ],
   },
 });

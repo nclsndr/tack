@@ -175,12 +175,14 @@ Narrow it with `--type`, `--status`, `--tag` and `--limit`.
 ## 5. Read in the browser
 
 `tack docs serve` starts the reader and opens it in your browser. It shows every attached source in
-one view, with search and metadata filters, and reloads when you save a file. It runs until you
-press Ctrl+C.
+one view, with search and metadata filters, and shows each saved file in place, where you were
+reading. It runs until you press Ctrl+C.
 
 <Terminal commands={["tack docs serve --project app"]} output={serveOutput} />
 
-`--port` picks the port, and `--no-open` keeps the browser closed.
+`--port` picks the port, and `--no-open` keeps the browser closed. `--page knowledge/oncall.md`
+opens that page instead of the index and prints its own URL under **Page**: the link to share for
+one page.
 
 The first launch for a project compiles every page. Later launches reuse the compiled pages, which
 Tack keeps in its state directory.

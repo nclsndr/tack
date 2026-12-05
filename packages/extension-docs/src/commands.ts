@@ -8,6 +8,7 @@ import {
   resolveProjectDocs,
 } from "./docs.ts";
 import { lookUpDocsIcons } from "./reader/icon-lookup.ts";
+import { pageRoute } from "./reader/pages.ts";
 import { holdReaderCache } from "./reader/reader-cache.ts";
 import { reviewDirectory, waitForReview } from "./reader/reviews.ts";
 import { searchReader } from "./reader/search.ts";
@@ -195,6 +196,11 @@ export const docsCommands = (kit: ViewKit) => {
           const project = yield* resolveProjectDocs(stateOptions, input);
           const refusal = yield* host.payloadRefusal("tack docs serve");
           if (refusal !== undefined) return yield* readerUnavailable(refusal);
+          // A page that names none fails here, before the reader starts.
+          const route =
+            input.page === undefined
+              ? undefined
+              : yield* pageRoute(project, input.page, input.cwd ?? ".");
           // Held before the reader starts, so it is released only once the reader has stopped.
           const stateDirectory = yield* host.stateDirectory(stateOptions);
           const cacheDirectory = yield* holdReaderCache(stateDirectory, project.project);
@@ -206,6 +212,7 @@ export const docsCommands = (kit: ViewKit) => {
             reviewDirectory: reviewDirectory(stateDirectory, project.project.name),
             open: input.open ?? (yield* host.interactive()),
             ...(input.port === undefined ? {} : { port: input.port }),
+            ...(route === undefined ? {} : { openPath: route }),
           });
           const stdio = yield* Stdio.Stdio;
           yield* session.reviews.pipe(
@@ -215,7 +222,11 @@ export const docsCommands = (kit: ViewKit) => {
             Effect.forkScoped,
           );
           return {
-            outcome: outcome.result({ url: session.url, project: project.project }),
+            outcome: outcome.result({
+              url: session.url,
+              ...(route === undefined ? {} : { page: `${session.url}${route}` }),
+              project: project.project,
+            }),
             // Startup success reports readiness; a later engine failure uses stderr and the exit.
             serve: session.closed.pipe(
               Effect.catch((error) => Effect.fail(new SessionStopped({ message: error.message }))),

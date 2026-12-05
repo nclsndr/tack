@@ -1,3 +1,4 @@
+import { failurePlace, parseFailure } from "./failure.ts";
 import { resourceIdentity, resourceLabel } from "./resource.ts";
 import type { ReaderDocument, ReaderResource, ReaderResourceIssue } from "./types.ts";
 
@@ -57,17 +58,29 @@ export function firstClause(message: string): string {
 export function issueEntry(issue: ReaderResourceIssue): IssueEntry {
   const { path, message } = issue;
   if (path !== undefined) {
-    const cause = message.startsWith(path)
-      ? message.slice(path.length).replace(/^(?::\d+)*:\s*/, "")
-      : message;
-    return { name: segments(path).at(-1) ?? path, summary: firstClause(cause), message };
+    const prefixed = message.startsWith(path);
+    const rest = prefixed ? message.slice(path.length) : message;
+    const cause = prefixed ? rest.replace(/^(?::\d+)*:\s*/, "") : message;
+    // The line, from a `path:line:` prefix, or else from the position the MDX parser gives.
+    const line =
+      (prefixed ? /^:(\d+)/.exec(rest)?.[1] : undefined) ??
+      /\((\d+):\d+(?:-\d+:\d+)?\)/.exec(cause)?.[1];
+    const file = segments(path).at(-1) ?? path;
+    return {
+      name: line === undefined ? file : `${file}:${line}`,
+      summary: firstClause(cause),
+      message,
+    };
   }
+  // A resource that fails on one of its files names that file and line before the cause.
+  const failure = parseFailure(message);
+  const place = failurePlace(failure);
   return {
     name:
       issue.sourcePath === ""
         ? issue.resource.name
         : resourceLabel({ ...issue.resource, sourcePath: issue.sourcePath }),
-    summary: firstClause(message),
+    summary: place === "" ? firstClause(message) : `${place} · ${firstClause(failure.summary)}`,
     message,
   };
 }
@@ -106,7 +119,7 @@ export function issueLabel(
     components.length === 0
       ? ""
       : `${components.length} component ${components.length === 1 ? "issue" : "issues"}`,
-    failure === "" ? "" : "Rebuild failed",
+    failure === "" ? "" : "Updates paused",
   ]
     .filter((part) => part !== "")
     .join(" · ");
