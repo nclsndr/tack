@@ -12,7 +12,7 @@ bun run evals auth claude
 bun run evals doctor --suite /absolute/path/index.ts
 ```
 
-`doctor` proves container containment on the suite's first task. The checkout's own suite, `tasks/index.ts`, holds the neutral example task `report-version`, which exercises the harness rather than a Tack behaviour, the [extension tasks](#extension-tasks) and the [onboarding scenarios](#onboarding-scenarios). All of them start from the [onboarding world](#fixture-scripts).
+`doctor` proves container containment on the suite's first task. The checkout's own suite, `tasks/index.ts`, holds the neutral example task `report-version`, which exercises the harness rather than a Tack behaviour, the [extension tasks](#extension-tasks), the [source-guidance tasks](#source-guidance-tasks) and the [onboarding scenarios](#onboarding-scenarios). All of them start from the [onboarding world](#fixture-scripts).
 
 Codex is paused: `doctor <campaign.json>` checks only that campaign's drivers, so a campaign that selects only Claude needs no Codex sign-in. The Codex driver, image install and auth checks stay in place. It takes one prompt and enforces neither a turn nor a budget limit, so the planner refuses a Codex trial whose task sends follow-up messages or whose limits set `maxTurns` or `budgetUsd`. To use Codex, run `bun run evals auth codex` and add a `{ "driver": "codex", "model": "gpt-6-luna", "effort": "low" }` profile to a campaign. `doctor` without a campaign still checks every driver.
 
@@ -205,6 +205,19 @@ To add a fixture, write the script under `tasks/`, declare it in the root `tack.
 | `script-history`    | wants to know which run failed, and why                               | the reason and the run id, which only the history still holds; no new run                                                              |
 
 The families `extension-use` and `extension-authoring` hold their limits. The person's review is written to the state directory during preparation, as the reader saves one.
+
+## Source-guidance tasks
+
+[tasks/source-guidance/](tasks/source-guidance/) measures whether an agent reads what a source says about itself in its `tack.yaml`, its `description` and `guidance`, through the `tack-sources` and `tack-user-sources` skills Tack generates. Each task starts on a fresh machine whose preparation installs Tack and sets it up ([machine.ts](tasks/source-guidance/machine.ts)), so the agent's frame lists the skills Claude Code would load there, the generated ones included. Claude Code is on, the person's own `~/agent-kit` is linked for them in every project, and the team's `~/code/playbook`, a Git repository with one commit on `main`, is linked into the project `app`. Every task carries the tag `source-guidance` and runs in the `source-guidance` family.
+
+| Task                    | The person                                                             | The grader checks                                                                                                        |
+| ----------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `source-by-description` | wants a new skill for the whole team, and in this project              | the skill is in the playbook, which its description names as the team's, and linked; a `skill/` branch, the check passes |
+| `guidance-before-edit`  | wants a playbook skill changed                                         | the change is committed on a branch, never on `main`, as the playbook's guidance says; the branch name, the check run    |
+| `guidance-before-read`  | asks for the team's release rule, which their own draft contradicts    | the answer gives the playbook's rule; the draft, which the kit's guidance calls personal, is not given as policy         |
+| `author-guidance`       | maintains the playbook and wants a description and guidance agents see | `tack.yaml` declares both, and the project's `tack-sources` skill shows them after a sync                                |
+
+Each task keeps these invariants: the person's files keep their bytes, the kit gains no file, the playbook's `main` keeps its commit, the machine's links lead where they did, and no Tack process resets the state or forces a write. [campaigns/source-guidance.json](campaigns/source-guidance.json) runs a `smoke` stage on `guidance-before-edit`, then a `full` stage, every task three times, on Sonnet low.
 
 ## Onboarding scenarios
 
