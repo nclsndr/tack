@@ -136,12 +136,4 @@ export {
   type SourceTarget,
 } from "./sources/target.ts";
 
-export {
-  IdentifierSchema,
-  PortableNameSchema,
-  ProjectNameSchema,
-  SourceRegistrationIdSchema,
-} from "./shared/identity.ts";
-export { compareCodeUnits } from "./shared/ordering.ts";
-export { publishedPackageName } from "./shared/published-name.ts";
-export { sha256 } from "./shared/sha256.ts";
+export * from "./shared/index.ts";

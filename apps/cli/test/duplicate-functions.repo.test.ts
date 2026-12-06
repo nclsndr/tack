@@ -61,6 +61,8 @@ describe("the function scan", () => {
     writeFileSync(
       path,
       [
+        "/** Shouts. Loudly: the second sentence is left out.",
+        " * @param text what to shout */",
         "export const shout = (text: string) => text.toUpperCase();",
         "export function count(items: ReadonlyArray<string>) { return items.length; }",
         "const listed = (value: number) => value + 1;",
@@ -76,15 +78,33 @@ describe("the function scan", () => {
     );
 
     expect(
-      functionsOf(path).map(({ name, line, exported, body }) => ({ name, line, exported, body })),
+      functionsOf(path).map(({ name, line, exported, body, summary }) => ({
+        name,
+        line,
+        exported,
+        body,
+        summary,
+      })),
     ).toEqual([
-      { name: "shout", line: 1, exported: true, body: "$P0.toUpperCase()" },
-      { name: "count", line: 2, exported: true, body: "{return$P0.length;}" },
-      { name: "listed", line: 3, exported: true, body: "$P0+1" },
-      { name: "local", line: 4, exported: false, body: "{constinner=()=>$P0;return$P0+1;}" },
-      { name: "inner", line: 6, exported: false, body: "other" },
-      { name: "nameOf", line: 10, exported: false, body: "$P0.name" },
-      { name: "load", line: 11, exported: false, body: "{returnyield*read($P0);}" },
+      { name: "shout", line: 3, exported: true, body: "$P0.toUpperCase()", summary: "Shouts." },
+      { name: "count", line: 4, exported: true, body: "{return$P0.length;}", summary: undefined },
+      { name: "listed", line: 5, exported: true, body: "$P0+1", summary: undefined },
+      {
+        name: "local",
+        line: 6,
+        exported: false,
+        body: "{constinner=()=>$P0;return$P0+1;}",
+        summary: undefined,
+      },
+      { name: "inner", line: 8, exported: false, body: "other", summary: undefined },
+      { name: "nameOf", line: 12, exported: false, body: "$P0.name", summary: undefined },
+      {
+        name: "load",
+        line: 13,
+        exported: false,
+        body: "{returnyield*read($P0);}",
+        summary: undefined,
+      },
     ]);
   });
 });
