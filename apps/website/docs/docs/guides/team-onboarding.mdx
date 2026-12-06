@@ -119,8 +119,8 @@ export const ciProjectAddOutput = [
 # Onboard a team
 
 A team shares skills the way it shares code: in Git repositories. Each teammate clones them and
-registers them once; Tack links them into each teammate's agents, and every `git pull` brings the
-edits. Nothing is hosted and no account is needed.
+registers them once; Tack links them into each teammate's agent harnesses, and every `git pull`
+brings the edits. Nothing is hosted and no account is needed.
 
 <GuideVideo name="team-onboarding" title="Onboard a team" />
 
@@ -248,7 +248,8 @@ folder:
 <Terminal commands={["tack source check ."]} output={ciCheckOutput} />
 
 **Link them on a clean machine.** Registering the project on a fresh runner syncs it, which proves
-that every skill the project selects loads and links. Name the agent with `--adapter`, since a runner has no agent folders:
+that every skill the project selects loads and links. Name the adapter with `--adapter`, since a
+runner has no harness folders:
 
 ```sh
 tack init --adapter claude

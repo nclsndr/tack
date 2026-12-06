@@ -95,7 +95,7 @@ Each partial or warning diagnostic has a kebab-case `code`, such as `no-adapters
 `root-missing` or `destination-foreign-entry`, and names what it concerns in `details.subject`.
 Script run outcome codes are snake_case: see [tack script run](./commands/script#target).
 
-**Links and mounts.** A docs mount is a link like an agent link, of the `mount` delivery kind, and
+**Links and mounts.** A docs mount is a link like a harness link, of the `mount` delivery kind, and
 each one names its `owner`, the extension that asked for it (`docs`), and its `resource` with its
 `kind`. The `tack sync`, `tack project refresh` and `tack profile apply` payloads carry `mounts`, one
 plan or result per owner and project, each with its `owner` and its actions. `tack status` carries
@@ -103,7 +103,7 @@ plan or result per owner and project, each with its `owner` and its actions. `ta
 `owner`, `projectName`, `destinationPath` and `state` (`linked`, `absent` or `changed`).
 
 **Removals still owed.** `tack status`, the `tack sync` plan and result, and every removal result
-carry `pendingRemovals`: one list of the removals still owed, agent links and mounts alike, in
+carry `pendingRemovals`: one list of the removals still owed, harness links and mounts alike, in
 destination order. Each entry holds the `cause`, the `destinationPath`, the link's evidence (a mount's
 names its `owner`) and, once attempted, its `lastResult` (`blocked`, `filesystem-failure` or
 `interrupted`, with a `message`). Sync reports only the mounts of the projects it covers. Each owed

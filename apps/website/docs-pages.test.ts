@@ -249,7 +249,7 @@ describe("features reference", () => {
 });
 
 describe("agent support", () => {
-  const lines = pageText("/docs/agent-support").split("\n");
+  const lines = pageText("/docs/harness-support").split("\n");
   /** The table rows whose first cell names `agent`, as their trimmed cells. */
   const rows = (agent: string) =>
     lines

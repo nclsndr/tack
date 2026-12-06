@@ -114,8 +114,9 @@ never moves or copies your files. Register each folder once; every project then 
 <GuideVideo name="add-a-source" title="Add a source" />
 
 Run `tack init` once first, as [Get started](../getting-started) shows. It creates Tack's state,
-enables the agents it finds and links the built-in skills. If you skip it, the first `source add`
-that registers creates the state and enables the agents it finds, and says so in a note.
+enables the adapters of the agent harnesses it finds and links the built-in skills. If you skip it,
+the first `source add` that registers creates the state and enables the adapters of the harnesses
+it finds, and says so in a note.
 
 This guide registers two sources: `~/agent-setup`, a folder of your own without a `tack.yaml`, and
 `~/code/acme-agent-skills`, a team repository that already has one.
@@ -248,10 +249,10 @@ Once the source is registered, edit its `tack.yaml` directly. Your agent's built
 goes into every registered project, and a skill picked for you into your home folders, as
 `tack sync --all --source agent-setup` plans them. The preview lists those links under `Delivery`,
 and nothing of your other sources changes. Here no project is registered yet, so nothing is linked:
-at user level a skill is opt-in until you pick it. With no agent enabled, nothing is linked either:
-`--apply` still registers the source and succeeds, warns `no-adapters-enabled`, and its `Next` names
-`tack adapter enable`. `tack init` enables the agents you name with `--adapter`, or on a first setup
-the ones it finds.
+at user level a skill is opt-in until you pick it. With no adapter enabled, nothing is linked
+either: `--apply` still registers the source and succeeds, warns `no-adapters-enabled`, and its
+`Next` names `tack adapter enable`. `tack init` enables the adapters you name with `--adapter`, or
+on a first setup those of the harnesses it finds.
 
 A project you register after the source gets its links when you register it. From inside the
 repository, `tack project add app` previews the registration and the links, and writes nothing;

@@ -31,7 +31,7 @@ names the skills Tack generates, and only `pick exclude` takes it: see
 
 Which resources a namespace gets without a pick depends on their metadata: see
 [skill metadata](./tack-yaml#skill-metadata). Selections are independent for each project and for
-the user, and every project's agent also loads the user's resources.
+the user, and every project's agent harness also loads the user's resources.
 
 ### Enabled profiles
 
@@ -73,11 +73,11 @@ flag of the colliding target.
 ## How links are written
 
 Each link is relative text computed from the real directory that contains it, which is where the
-operating system resolves it. An agent folder or home reached through a symbolic link, such as
+operating system resolves it. A harness folder or home reached through a symbolic link, such as
 dotfiles managed by stow or chezmoi, still links to the source. `tack status` and planning observe
 links the same way, so a link that only resolves lexically is reported as drift.
 
-An alias between agent folders inside a root, such as `.claude/skills -> ../.agents/skills`, is
+An alias between harness folders inside a root, such as `.claude/skills -> ../.agents/skills`, is
 recognized when it is a relative link to a real directory inside the same target. Adapters that
 reach one physical directory share one link: one adapter writes it and holds its record, the others
 report it as `matching` with a `sharing` entry, and a plan unit lists the alias under
@@ -87,10 +87,10 @@ directory stay a collision. Cleanup and `tack adapter disable` remove a link onl
 and a removal preview names the other adapters that reach the directory in `alsoReachedBy`; the
 next sync restores any link that is still selected.
 
-A project does not link a skill or command that the same adapter links for the user: agents in the
-project load it from the user's folder, so they list it once. The plan unit names such resources in
-`linkedForUser`, and the text view shows each as `skip … linked for the user`. A project link made
-before the user pick is removed with the reason `linked-for-user`, and `tack status` lists the
+A project does not link a skill or command that the same adapter links for the user: harnesses in
+the project load it from the user's folder, so they list it once. The plan unit names such resources
+in `linkedForUser`, and the text view shows each as `skip … linked for the user`. A project link
+made before the user pick is removed with the reason `linked-for-user`, and `tack status` lists the
 resource as undelivered with that reason. After the user pick is removed, the next project sync
 links the resource into the project again. A resource of another source with the same name is not
 affected.
@@ -131,12 +131,12 @@ when a source, a description, maintainers or guidance changed since, and `missin
 rewrites each copy that is not current, then links. Do not edit it: the next sync rewrites it. A
 source skill named `tack-sources` or `tack-user-sources` is quarantined with `skill-name-reserved`.
 
-To keep a hand-made `tack-sources` folder in a project's agent folder, turn the generated skill off
-for that project with `tack pick exclude generated:skill:tack-sources --project NAME`; for the user,
-`tack pick exclude generated:skill:tack-user-sources --user`. Tack then writes and links no sources
-skill there, so the hand-made folder no longer clashes. `tack status` and `tack doctor` offer that
-exclude when a hand-made folder holds the place. `tack pick remove` of the same reference turns the
-skill back on at the next sync. Only an exclude takes the `generated` source.
+To keep a hand-made `tack-sources` folder in a project's harness folder, turn the generated skill
+off for that project with `tack pick exclude generated:skill:tack-sources --project NAME`; for the
+user, `tack pick exclude generated:skill:tack-user-sources --user`. Tack then writes and links no
+sources skill there, so the hand-made folder no longer clashes. `tack status` and `tack doctor`
+offer that exclude when a hand-made folder holds the place. `tack pick remove` of the same reference
+turns the skill back on at the next sync. Only an exclude takes the `generated` source.
 
 ## Why a link is removed
 

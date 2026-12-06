@@ -7,3 +7,9 @@
 /docs/reference/import.md /docs/reference/commands/import.md 301
 /docs/reference/scripts /docs/reference/commands/script 301
 /docs/reference/scripts.md /docs/reference/commands/script.md 301
+/docs/agent-support /docs/harness-support 301
+/docs/agent-support.md /docs/harness-support.md 301
+/docs/guides/agents /docs/guides/harnesses 301
+/docs/guides/agents.md /docs/guides/harnesses.md 301
+/docs/guides/share-across-agents /docs/guides/share-across-harnesses 301
+/docs/guides/share-across-agents.md /docs/guides/share-across-harnesses.md 301

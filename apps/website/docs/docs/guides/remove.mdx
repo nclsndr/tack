@@ -173,10 +173,10 @@ its picks, its enabled profiles and its docs attachments:
 The repository and its worktrees stay as they are. A single worktree you deleted leaves through
 `tack project refresh --apply` instead.
 
-## Remove an agent
+## Stop using a harness
 
-`tack adapter disable` removes every link of one agent; see
-[Add or turn off an agent](./agents#turn-an-agent-off).
+To stop using an agent harness, turn its adapter off: `tack adapter disable` removes every link
+Tack made for that adapter; see [Add or turn off a harness](./harnesses#turn-a-harness-off).
 
 ## Leave Tack
 
@@ -192,8 +192,8 @@ installed it, such as `npm uninstall --global @tackup/cli`, and `@tackup/docs` t
 installed the docs reader.
 
 Two things stay. `~/.tack/.env` keeps the script secrets you put there: delete it yourself. The
-agent folders Tack created, such as an empty `~/.agents/skills`, stay too, and a later `tack init`
-treats a folder like `~/.agents` as a sign that the agent is installed.
+harness folders Tack created, such as an empty `~/.agents/skills`, stay too, and a later `tack init`
+treats a folder like `~/.agents` as a sign that the harness is installed.
 
 ## When a link cannot be removed
 

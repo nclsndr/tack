@@ -68,11 +68,11 @@ Three commands tell you what state your setup is in. None of them changes anythi
 
 <GuideVideo name="check-health" title="Check health" />
 
-| Command                           | Reads                                                                            | Use it when                                  |
-| --------------------------------- | -------------------------------------------------------------------------------- | -------------------------------------------- |
-| `tack doctor`                     | The whole machine: state, agents, sources, profiles, projects, links, extensions | You are not sure what is wrong               |
-| `tack status --project app`       | One project's links, or yours with `--user`                                      | A skill is missing in one project            |
-| `tack source check ~/agent-setup` | A source's files, without any state                                              | You edited a source, a profile or a document |
+| Command                           | Reads                                                                              | Use it when                                  |
+| --------------------------------- | ---------------------------------------------------------------------------------- | -------------------------------------------- |
+| `tack doctor`                     | The whole machine: state, adapters, sources, profiles, projects, links, extensions | You are not sure what is wrong               |
+| `tack status --project app`       | One project's links, or yours with `--user`                                        | A skill is missing in one project            |
+| `tack source check ~/agent-setup` | A source's files, without any state                                                | You edited a source, a profile or a document |
 
 ## The whole machine
 
@@ -84,7 +84,7 @@ new skill, `write-changelog`, was written into a source but not synced yet:
 A failed check exits with code `1`; warnings and skipped checks exit `0`. Doctor works before
 `tack init` too, and then names it as the first step.
 
-When a project's fixed profile holds a member an enabled agent cannot take, such as a command with
+When a project's fixed profile holds a member an enabled adapter cannot take, such as a command with
 Claude Code enabled, the `profiles` check passes and names the skipped member in a note. See
 [Share a fixed set with a profile](./profiles#when-an-agent-cannot-take-a-member).
 
@@ -113,8 +113,8 @@ command that fixes it. Run inside a project, it reads that project:
 | `selection-collision` | Two sources give a selected resource the same name.                                            | `tack pick exclude SOURCE:KIND:NAME` for the one you do not want                                                                                 |
 | `dependency-blocked`  | A selected skill needs a skill that is excluded or missing.                                    | The diagnostic names the blocker and the step that lifts it                                                                                      |
 
-`tack status --project app --details` lists every link, what each agent gets and why, and the lines
-for `.gitignore`.
+`tack status --project app --details` lists every link, what each adapter delivers and why, and
+the lines for `.gitignore`.
 
 ## Before anyone uses it
 

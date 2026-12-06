@@ -37,7 +37,7 @@ overwritten.
 
 A mount that cannot be removed safely (the destination was replaced, a parent is no longer an
 ordinary directory, or the unlink failed) stays on disk as a pending removal with its cause and last
-result, like an agent link: the removal finishes, `tack status`, `tack sync` and `tack doctor`
+result, like a harness link: the removal finishes, `tack status`, `tack sync` and `tack doctor`
 report what is owed, and `tack state clean --pending` retries it. `tack project refresh` previews
 and updates the mounts of changed worktrees; a docs conflict after the roots change is a partial
 result with the applied changes. `tack source relocate` keeps the registration ID; sync docs
