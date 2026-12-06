@@ -20,8 +20,8 @@ tack init [flags]
 
 **Mode** `(now)` saves at once.
 
-| Flag                 | Description                                                                                                                                                              |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Flag                 | Description                                                                                                                                                                        |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `--adapter <choice>` | Enable this adapter; repeatable. Init then looks for no other agent harness and disables none. One of `claude`, `cline`, `codex`, `copilot`, `cursor`, `gemini`, `opencode`, `pi`. |
 
 **Output** A text view for people. With `--json`, the [envelope](../automation#the-envelope) fills `plan` (`init-plan`) and `applied` (`init-application`). The payload is [stable](../automation#stable-payloads): its `kind` is in parentheses.

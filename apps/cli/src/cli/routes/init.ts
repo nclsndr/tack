@@ -35,7 +35,7 @@ const adapterChoices = `${adapterIds.slice(0, -1).join(", ")} or ${adapterIds.at
  * The note on the harnesses found on a set-up machine and left off, naming the command that enables
  * them after it previews their links on every target. It is information: nothing is wrong.
  */
-const agentFoundNotEnabled = (plan: MachineInitExecution["plan"]) => {
+const harnessesFoundNotEnabled = (plan: MachineInitExecution["plan"]) => {
   const adapters = plan.adapters.notEnabled;
   if (adapters.length === 0) return [];
   const next = commandArgv("adapter-enable", ...adapters);
@@ -81,7 +81,7 @@ const machineInitOutcome = (
   return withExtensionNeeds(
     {
       classification: diagnostics.length === 0 ? "success" : "partial",
-      diagnostics: [...diagnostics, ...agentFoundNotEnabled(plan)],
+      diagnostics: [...diagnostics, ...harnessesFoundNotEnabled(plan)],
       plan: toJson(
         validInitPlan({
           kind: "init-plan",
