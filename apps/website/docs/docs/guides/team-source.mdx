@@ -128,7 +128,7 @@ folder you just pulled, so there is nothing more to do.
 
 ## 2. See what is missing
 
-A new skill has no link yet. `tack status` names it for each harness of the project:
+A new skill has no link yet. `tack status` names it for each agent harness of the project:
 
 <Terminal commands={["tack status --project app"]} output={statusOutput} />
 
@@ -145,7 +145,7 @@ The preview shows only what changes. Apply it:
 
 <Terminal commands={["tack sync --all --apply"]} output={applyOutput} />
 
-Each harness's folder in the project now holds a link back to the team repository:
+Each agent harness's folder in the project now holds a link back to the team repository:
 
 <Terminal commands={["ls -l ~/code/app/.claude/skills"]} output={linksOutput} />
 

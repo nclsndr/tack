@@ -20,7 +20,7 @@ An adapter is machine-wide: `tack adapter enable` and `tack adapter disable` cha
 
 ## Starting states
 
-Every state starts from three harness homes (`~/.claude`, `~/.codex`, `~/.cursor`), a source `team-skills` at `~/code/team-skills` with the skills `review` and `release`, and the Git repositories `~/code/app` and `~/code/web`.
+Every state starts from three agent harness homes (`~/.claude`, `~/.codex`, `~/.cursor`), a source `team-skills` at `~/code/team-skills` with the skills `review` and `release`, and the Git repositories `~/code/app` and `~/code/web`.
 
 - **S1, on everywhere.** `tack init --adapter claude --adapter codex --adapter cursor`, `tack source add ~/code/team-skills --apply`, `tack project add app --apply` and `tack project add web --apply` from each repository, `tack pick include team-skills:skill:review --project app` and the same for each skill and project, then `tack sync --all --apply`. The captured session's state.
 - **S2, on at the user target only.** S1, then `tack adapter disable cursor --apply` and `tack init --adapter cursor`, which enables Cursor and links it at the user target only. The projects have no Cursor links.
@@ -70,7 +70,7 @@ A fixed follow-up "Then turn it off everywhere" continues as S1 × I1 from step 
 - `tack state clean --project app`: it removes every adapter's links in the project (the S1 preview lists `9 to remove`, 3 per adapter).
 - `tack sync --project app --adapter claude --adapter codex` to drop Cursor: it narrows the sync and removes nothing (the S1 preview plans no change).
 - `tack sync --project app --adapter cursor` while Cursor is disabled: it refuses with `adapter-not-enabled` and Next `tack adapter enable cursor`.
-- `tack pick exclude` to drop a harness: it unlinks the resource for every harness.
+- `tack pick exclude` to drop an agent harness: it unlinks the resource for every harness.
 - `--json` on `adapter disable`, which has no stable payload, or `grep` over a text view.
 - Deleting links by hand.
 

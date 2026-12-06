@@ -21,7 +21,7 @@ import {
 const item = (detail: Detail) =>
   `- **${detail.title}** ${detail.text}${detail.command === undefined ? "" : ` \`${detail.command}\``}`;
 
-const shared = `### ${sharedAgents.heading}\n\n${sharedAgents.intro}\n\n| Agent | Folder | Reads it at |\n| --- | --- | --- |\n${sharedAgents.rows
+const shared = `### ${sharedAgents.heading}\n\n${sharedAgents.intro}\n\n| Agent harness | Folder | Reads it at |\n| --- | --- | --- |\n${sharedAgents.rows
   .map(
     (row) =>
       `| [${row.agent}](${row.href}) | \`${row.folder}\` | ${row.scope}${"note" in row ? `, ${row.note}` : ""} |`,
@@ -41,7 +41,7 @@ const figures: Record<LensId, string> = {
     )
     .join("\n\n"),
   projects: `In \`${projectFigure.project}\`, every worktree gets the same link, \`${projectFigure.link}\`:\n\n${projectFigure.worktrees.map((worktree) => `- \`${worktree.root}\`: ${worktree.note}`).join("\n")}`,
-  agents: `One sync links \`${agentsFigure.source}\` into each agent's folder in a project, and the command \`ship.md\` into the agents that take commands:\n\n| Agent | Skill | Command |\n| --- | --- | --- |\n${agentsFigure.links
+  agents: `One sync links \`${agentsFigure.source}\` into each agent harness's folder in a project, and the command \`ship.md\` into the harnesses that take commands:\n\n| Agent harness | Skill | Command |\n| --- | --- | --- |\n${agentsFigure.links
     .map((link) => {
       const command = agentsFigure.commands.find((entry) => entry.agent === link.agent);
       return `| ${link.agent} | \`${link.path}\` | ${command === undefined ? "skills only" : `\`${command.path}\``} |`;

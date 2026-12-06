@@ -5,7 +5,7 @@ import { defineScript } from "@tackup/cli";
 const skill = (name: string, description: string) =>
   `---\nname: ${name}\ndescription: ${description}\n---\n\n# ${name}\n\n${description}\n`;
 
-/** The harness folders `tack init` detects; nothing in them is a skill. */
+/** The agent harness folders `tack init` detects; nothing in them is a skill. */
 const harnessFolders = { ".claude/settings.json": "{}\n", ".codex/config.toml": "" };
 const app = { "code/app/README.md": "# app\n\nA small application.\n" };
 /** A folder that groups its skills under `skills/`. */
@@ -67,7 +67,7 @@ const layouts = {
       ...app,
     },
   },
-  /** Three harnesses, the folder of skills, a cloned team repository and two projects. */
+  /** Three agent harnesses, the folder of skills, a cloned team repository and two projects. */
   team: {
     skills: "agent-kit/skills",
     files: {
@@ -104,10 +104,10 @@ const gitEnvironment = {
 };
 
 /**
- * Builds the machine a person onboards Tack on: a home with its harnesses' folders, folders of
- * skills and Git projects under `code/`, each with one commit on `main`. The layout chooses which;
- * the default holds a retired skill under `_archive`. Tack itself has no state there. It writes
- * only under `<into>/home` and refuses a home that already holds something.
+ * Builds the machine a person onboards Tack on: a home with its agent harnesses' folders, folders
+ * of skills and Git projects under `code/`, each with one commit on `main`. The layout chooses
+ * which; the default holds a retired skill under `_archive`. Tack itself has no state there. It
+ * writes only under `<into>/home` and refuses a home that already holds something.
  */
 export default defineScript({
   args: {

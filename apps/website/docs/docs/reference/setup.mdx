@@ -67,7 +67,7 @@ resources from other registered sources have `origin: "registered"`.
 The source belongs to the running Tack. An npm package copies it once per version into
 `~/.tack/builtins/VERSION/`, so harness links never point into npm's folder, which npm may replace.
 `TACK_BUILTINS_DIR` moves that folder; `--state-dir` and `TACK_STATE_DIR` never do, so several
-states share the copies. Harness folders hold symbolic links to those files.
+states share the copies. Agent harness folders hold symbolic links to those files.
 
 A source run reads the files of its checkout, unless `TACK_BUILTINS_DIR` names a folder: it then
 uses one copy there, `VERSION+dev`, like a package. Tack reads a complete copy as it is, so you can

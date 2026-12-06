@@ -1,9 +1,9 @@
 ---
-title: Harness support
+title: Agent harness support
 description: Every agent harness Tack reaches, the folders it links into for a project and for you, whether it gets skills and commands, and how tack init finds it.
 ---
 
-# Harness support
+# Agent harness support
 
 Tack reaches an agent harness in one of two ways. Eight harnesses have an adapter of their own: Tack
 links into their folders, and four of them also get commands. Nineteen more read skills from a
@@ -11,14 +11,14 @@ folder an adapter already fills, `.agents/skills` from the Codex adapter or `.cl
 the Claude Code adapter, so they get skills once that adapter is enabled.
 
 A project folder sits at the root of every worktree of a registered project, and Tack fills it with
-`tack sync --project NAME`. A user folder sits in your home, every project's harness loads it, and
-Tack fills it with `tack sync --user`. A dash means the harness does not read that folder.
+`tack sync --project NAME`. A user folder sits in your home, every project's agent harness loads
+it, and Tack fills it with `tack sync --user`. A dash means the harness does not read that folder.
 
-## Harnesses with an adapter
+## Agent harnesses with an adapter
 
 Every adapter links skills, into a project folder and a user folder:
 
-| Harness            | Adapter    | Skills, project    | Skills, user                |
+| Agent harness      | Adapter    | Skills, project    | Skills, user                |
 | ------------------ | ---------- | ------------------ | --------------------------- |
 | Claude Code        | `claude`   | `.claude/skills`   | `~/.claude/skills`          |
 | Cline              | `cline`    | `.cline/skills`    | `~/.cline/skills`           |
@@ -31,25 +31,26 @@ Every adapter links skills, into a project folder and a user folder:
 
 Four adapters also link commands, as the same Markdown file:
 
-| Harness  | Adapter    | Commands, project       | Commands, user                | The harness calls them |
-| -------- | ---------- | ----------------------- | ----------------------------- | ---------------------- |
-| Cline    | `cline`    | `.clinerules/workflows` | `~/Documents/Cline/Workflows` | workflows              |
-| Cursor   | `cursor`   | `.cursor/commands`      | `~/.cursor/commands`          | commands               |
-| OpenCode | `opencode` | `.opencode/commands`    | `~/.config/opencode/commands` | commands               |
-| Pi       | `pi`       | `.pi/prompts`           | `~/.pi/agent/prompts`         | prompt templates       |
+| Agent harness | Adapter    | Commands, project       | Commands, user                | The harness calls them |
+| ------------- | ---------- | ----------------------- | ----------------------------- | ---------------------- |
+| Cline         | `cline`    | `.clinerules/workflows` | `~/Documents/Cline/Workflows` | workflows              |
+| Cursor        | `cursor`   | `.cursor/commands`      | `~/.cursor/commands`          | commands               |
+| OpenCode      | `opencode` | `.opencode/commands`    | `~/.config/opencode/commands` | commands               |
+| Pi            | `pi`       | `.pi/prompts`           | `~/.pi/agent/prompts`         | prompt templates       |
 
 `tack init --adapter ID` enables the adapters you name, one `--adapter` for each, and looks for no
-other. Without `--adapter`, the first `tack init` enables an adapter when its harness's home folder
-exists: `~/.claude`, `~/.cline` or `~/Documents/Cline`, `~/.codex` or `~/.agents`, `~/.cursor`,
-`~/.gemini`, `~/.copilot`, `~/.config/opencode` or `~/.pi`. Once an adapter is enabled, `tack init`
-only lists the other harnesses it finds. `tack adapter enable` previews adding one at any time, and
+other. Without `--adapter`, the first `tack init` enables an adapter when its agent harness's home
+folder exists: `~/.claude`, `~/.cline` or `~/Documents/Cline`, `~/.codex` or `~/.agents`,
+`~/.cursor`, `~/.gemini`, `~/.copilot`, `~/.config/opencode` or `~/.pi`. Once an adapter is
+enabled, `tack init` only lists the other harnesses it finds. `tack adapter enable` previews adding one at any time, and
 its `--apply` enables it and links it on every target.
 
 What to know about each:
 
 - **Claude Code, Codex, Gemini CLI and GitHub Copilot CLI get skills only.** Copilot CLI reads
   Markdown commands only from Claude Code's `.claude/commands`, and Gemini CLI reads commands only
-  as TOML files. The `tack sync` preview names the harnesses a selected command does not reach.
+  as TOML files. The `tack sync` preview names the agent harnesses a selected command does not
+  reach.
 - **Cline** calls commands workflows and runs a linked one as `/NAME.md`, extension included.
 - **Pi** calls commands prompt templates. It reads a project's `.pi` folders from the folder it
   starts in, so start it at the project root, and it loads project resources only after you trust
@@ -67,15 +68,15 @@ What to know about each:
   Gemini CLI or `CLINE_DIR` for Cline.
 - An open agent session can need a restart to see a new link.
 
-## Harnesses reached through a shared folder
+## Agent harnesses reached through a shared folder
 
-These harnesses have no adapter. Their own docs or source say they read skills from
+These agent harnesses have no adapter. Their own docs or source say they read skills from
 `.agents/skills`, which the Codex adapter fills, or `.claude/skills`, which the Claude Code adapter
 fills: enable that adapter with `tack adapter enable codex --apply` or
 `tack adapter enable claude --apply`. They get skills only; commands reach a harness only through
 its own adapter.
 
-| Harness                                                                                                              | Skills, project  | Skills, user       | Notes                                                                |
+| Agent harness                                                                                                        | Skills, project  | Skills, user       | Notes                                                                |
 | -------------------------------------------------------------------------------------------------------------------- | ---------------- | ------------------ | -------------------------------------------------------------------- |
 | [Amp](https://ampcode.com/docs/markdown/customize/skills)                                                            | `.agents/skills` | `~/.agents/skills` | Project and user, also `.claude/skills`                              |
 | [Antigravity](https://antigravity.google/docs/skills.md)                                                             | `.agents/skills` | -                  | Project only                                                         |
@@ -97,18 +98,18 @@ its own adapter.
 | [Warp](https://docs.warp.dev/agents/capabilities/skills/)                                                            | `.agents/skills` | `~/.agents/skills` | Project and user, also `.claude/skills`                              |
 | [Zed](https://zed.dev/docs/ai/skills.md)                                                                             | `.agents/skills` | `~/.agents/skills` | Project and user, project in a trusted worktree                      |
 
-A "Project only" harness sees your skills only through a project's links, so a skill you pick
-with `--user` does not reach it. A "User only" harness sees only the links in your home, so pick a
-skill for it with `tack pick include SOURCE:KIND:NAME --user`.
+A "Project only" agent harness sees your skills only through a project's links, so a skill you
+pick with `--user` does not reach it. A "User only" harness sees only the links in your home, so
+pick a skill for it with `tack pick include SOURCE:KIND:NAME --user`.
 
-## Harness versions
+## Agent harness versions
 
-The folders above come from each harness's own docs or source, linked in the table, as they read
-when the adapter or the row was added. Tack records no harness version for them, and vendors move
-these folders often: read the harness's docs before you rely on one, and check what Tack linked with
-`tack status --project NAME --details`.
+The folders above come from each agent harness's own docs or source, linked in the table, as they
+read when the adapter or the row was added. Tack records no harness version for them, and vendors
+move these folders often: read the harness's docs before you rely on one, and check what Tack
+linked with `tack status --project NAME --details`.
 
 ## Next
 
-- [Add or turn off a harness](./guides/harnesses).
+- [Add or turn off an agent harness](./guides/harnesses).
 - [Choose what each project gets](./guides/choose-skills), for you or for one project.

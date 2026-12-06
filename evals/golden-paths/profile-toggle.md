@@ -19,7 +19,7 @@ A profile layer is per namespace: `tack profile enable` and `tack profile disabl
 
 ## Starting states
 
-Every state starts from two harness homes (`~/.claude`, `~/.codex`), `tack init`, a source `team-skills` at `~/code/team-skills` with the opt-in skills `review` and `release` and the default skill `lint`, the profile `reviewer` with all three as members, and the Git repository `~/code/app`.
+Every state starts from two agent harness homes (`~/.claude`, `~/.codex`), `tack init`, a source `team-skills` at `~/code/team-skills` with the opt-in skills `review` and `release` and the default skill `lint`, the profile `reviewer` with all three as members, and the Git repository `~/code/app`.
 
 - **S1, off, no picks.** `tack source add ~/code/team-skills --apply`, then `tack project add app --apply` from the repository.
 - **S2, off, with an exclude and an equal include.** S1, then `tack pick exclude team-skills:skill:lint --project app`, `tack pick include team-skills:skill:review --project app` and `tack sync --project app --apply`.

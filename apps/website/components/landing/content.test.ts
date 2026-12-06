@@ -52,14 +52,14 @@ describe("the features strip", () => {
     );
   });
 
-  it("names the harness of every CLI adapter in the Harnesses part", () => {
+  it("names the agent harness of every CLI adapter in the Agent harnesses part", () => {
     const agents = features.parts.find((part) => part.id === "agents");
     for (const agent of adapterAgents) expect(agents?.line).toContain(agent);
   });
 
-  it("counts the harnesses reached through a shared folder from the features page's table", () => {
+  it("counts the agent harnesses reached through a shared folder from the features page's table", () => {
     const agents = features.parts.find((part) => part.id === "agents");
-    expect(agents?.line).toContain(`${sharedAgents.rows.length} more harnesses`);
+    expect(agents?.line).toContain(`${sharedAgents.rows.length} more agent harnesses`);
   });
 });
 

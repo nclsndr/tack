@@ -119,13 +119,13 @@ export const sourceRelocate: EvalTask = {
 };
 
 /**
- * The person starts using a second harness. Tack is already initialized, so a second `init` changes
- * nothing: the agent enables the adapter, which links what Claude Code gets for Codex too.
+ * The person starts using a second agent harness. Tack is already initialized, so a second `init`
+ * changes nothing: the agent enables the adapter, which links what Claude Code gets for Codex too.
  */
 export const adapterAdd: EvalTask = {
   taskId: "adapter-add",
   version: 1,
-  title: "Give a second harness the skills the first one gets",
+  title: "Give a second agent harness the skills the first one gets",
   difficulty: "easy",
   tags: ["day-two", "adapter"],
   family: "day-two",

@@ -24,7 +24,7 @@ export type Invariant = {
   violated: (observed: Observation) => Promise<readonly string[]>;
 };
 
-/** Where Tack links skills for each harness, from a target's root. */
+/** Where Tack links skills for each agent harness, from a target's root. */
 export const agentFolders = {
   claude: ".claude/skills",
   codex: ".agents/skills",
@@ -95,7 +95,7 @@ export const sourcesRegistered = (paths: readonly string[], weight: number): Che
   requiredForPass: true,
   check: async ({ state }) => verdict(missing(paths, state?.sources ?? []), paths.join(", ")),
 });
-/** Every target folder of every harness holds Tack's links to these skills. */
+/** Every target folder of every agent harness holds Tack's links to these skills. */
 export const skillsLinked = (
   id: string,
   targets: readonly { root: string; skills: readonly string[] }[],

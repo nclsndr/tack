@@ -193,7 +193,7 @@ tack pick exclude audit-tools:skill:review --user
 
 An exclude keeps a resource out of one namespace, also a member of an enabled profile. A project
 exclude of a resource the user namespace links is refused with `project-exclude-refused`: every
-project's harness also loads the user's resources. Its Next names the user exclude, such as
+project's agent harness also loads the user's resources. Its Next names the user exclude, such as
 `tack pick exclude quality-tools:skill:review --user`.
 
 Only an exclude takes the source part `generated`, which names the skills Tack generates:
@@ -305,10 +305,10 @@ whether that destination gets the resource and why:
 | `● attached`, `○ detached` | Docs.                                             |
 
 A project row ends with `· via user` when the user scope delivers the resource: every project's
-harness also loads the user's resources, and sync does not link one the project selects too. A row
-shows what `tack sync` would deliver, not the links on disk. A staged change follows the state, such
-as `● default → include`; an include of an active resource saves an explicit pick and changes no
-link.
+agent harness also loads the user's resources, and sync does not link one the project selects too.
+A row shows what `tack sync` would deliver, not the links on disk. A staged change follows the
+state, such as `● default → include`; an include of an active resource saves an explicit pick and
+changes no link.
 
 `p` opens the profiles of the selection: each declared one whose file reads, and any other one that
 is on. Each reads `● on` or `○ off`, and Enter or space stages the other state. A staged profile
