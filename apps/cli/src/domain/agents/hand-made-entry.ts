@@ -1,4 +1,5 @@
 import { Schema } from "effect";
+import { linkableKinds } from "../resources/kinds.ts";
 import { AgentAdapterIdSchema } from "./agent-adapter-schema.ts";
 
 /**
@@ -20,8 +21,8 @@ const HandMadeEntryTypeSchema = Schema.Literals([
  */
 export const HandMadeEntrySchema = Schema.Struct({
   adapter: AgentAdapterIdSchema,
-  kind: Schema.Literals(["skill", "command"]).annotate({
-    description: "The folder it was found in: the adapter's skill folder or its command folder.",
+  kind: Schema.Literals(linkableKinds).annotate({
+    description: "The folder it was found in: the adapter's skill, command or agent folder.",
   }),
   path: Schema.String.annotate({ description: "The absolute path of the entry." }),
   entry: HandMadeEntryTypeSchema,

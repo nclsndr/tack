@@ -43,7 +43,7 @@ Why: Tack keeps a record of what it links, and gives your agents the skills to r
 
 Why: these terms explain every later question.
 
-- A source is a folder you keep that holds skills or commands; its `tack.yaml` says what it holds.
+- A source is a folder you keep that holds skills, commands or agent definitions; its `tack.yaml` says what it holds.
 - A project is a Git repository whose agents get links, in every worktree.
 - User scope means every project on this machine; project scope, one repository.
 - Tack writes links that point back to your files, previews each change, and removes only links it made.

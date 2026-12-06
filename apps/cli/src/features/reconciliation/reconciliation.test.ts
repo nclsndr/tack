@@ -131,12 +131,17 @@ it.layer(LiveTestLayer)("reconciliation planning", (planningIt) => {
           path.join(home, ".config", "opencode", "skills"),
           path.join(home, ".pi", "agent", "skills"),
         ];
-        const skillsOnly = { command: "unsupported", skill: "delivered" } as const;
-        const skillsAndCommands = { command: "delivered", skill: "delivered" } as const;
+        const skillsOnly = {
+          agent: "unsupported",
+          command: "unsupported",
+          skill: "delivered",
+        } as const;
+        const skillsAndAgents = { ...skillsOnly, agent: "delivered" } as const;
+        const skillsAndCommands = { ...skillsOnly, command: "delivered" } as const;
         expect(
           plan.units.map((unit) => [unit.target.canonicalPath, unit.adapter, unit.delivery]),
         ).toEqual([
-          [project, "claude", skillsOnly],
+          [project, "claude", skillsAndAgents],
           [project, "cline", skillsAndCommands],
           [project, "codex", skillsOnly],
           [project, "copilot", skillsOnly],
@@ -144,7 +149,7 @@ it.layer(LiveTestLayer)("reconciliation planning", (planningIt) => {
           [project, "gemini", skillsOnly],
           [project, "opencode", skillsAndCommands],
           [project, "pi", skillsAndCommands],
-          [home, "claude", skillsOnly],
+          [home, "claude", skillsAndAgents],
           [home, "cline", skillsAndCommands],
           [home, "codex", skillsOnly],
           [home, "copilot", skillsOnly],
@@ -794,7 +799,7 @@ it.layer(LiveTestLayer)("reconciliation planning", (planningIt) => {
           {
             actions: [],
             adapter: "claude",
-            delivery: { command: "unsupported", skill: "delivered" },
+            delivery: { agent: "delivered", command: "unsupported", skill: "delivered" },
           },
           {
             actions: [
@@ -805,7 +810,7 @@ it.layer(LiveTestLayer)("reconciliation planning", (planningIt) => {
               },
             ],
             adapter: "cursor",
-            delivery: { command: "delivered", skill: "delivered" },
+            delivery: { agent: "unsupported", command: "delivered", skill: "delivered" },
           },
         ]);
       }),

@@ -70,7 +70,7 @@ Run these against your change and read the code, not the skill, to decide what i
 | Docs conflict reasons, mounts, search | `packages/extension-docs/src` (`docs-links.ts`), the code table of `reference/automation.mdx` and the `use-tack-docs` references. Update every name, not one. |
 | Adapters, delivery paths, which kinds an adapter links | `domain/agents/agent-adapter.ts` and the adapter table in `selection.md`. |
 | Source format: keys, paths, patterns, names, overlap | `domain/sources/source-schema.ts`, and `resource-declarations.ts`, `declared-path.ts` and `docs-discovery.ts` in `features/sources`. |
-| Skill or command metadata, activation, dependency rules | `features/sources/resource-frontmatter.ts`, `features/choices`, and the metadata section of `manage-tack-sources`. |
+| Skill, command or agent metadata, activation, dependency rules | `features/sources/resource-frontmatter.ts`, `features/choices`, and the metadata section of `manage-tack-sources`. |
 | Source or project health, `doctor` checks | `features/doctor`, `source-schema.ts` warnings, and `manage-tack-sources/references/catalog-issues.md`. |
 | Profiles, fixed application, the `profile` commands | `domain/profiles`, `features/profiles/profile-*.ts`, `cli/commands/profiles.ts`, and `author-tack-profiles` with its `apply` and `copy-workflows` references. |
 | Profile layers: order, diagnostics, `enable` and `disable` | `domain/choices/profile-layer.ts` and `profile-layer-schema.ts`, `features/profiles/profile-layer.ts`, `selection.md`, `reference/selection.mdx` and `reference/commands/profile.mdx`. |

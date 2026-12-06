@@ -4,6 +4,7 @@ import { isStrictlyInside } from "../identity/path-containment.ts";
 import { agentAdapterDescriptor } from "../agents/agent-adapter.ts";
 import { deliversKind, managedLinkDestinationPath } from "../agents/agent-layout.ts";
 import {
+  AgentAddressSchema,
   CommandAddressSchema,
   DocsAddressSchema,
   SkillAddressSchema,
@@ -53,6 +54,7 @@ const LinkDeliverySchema = Schema.Union([
 const LinkResourceSchema = Schema.Union([
   SkillAddressSchema,
   CommandAddressSchema,
+  AgentAddressSchema,
   DocsAddressSchema,
 ]);
 

@@ -111,7 +111,11 @@ const deliveryOf = (units: Partial<Record<"claude" | "codex", ReadonlyArray<unkn
           actions,
           collisions: [],
           conflicts: [],
-          delivery: { command: "unsupported", skill: "delivered" },
+          delivery: {
+            agent: adapter === "claude" ? "delivered" : "unsupported",
+            command: "unsupported",
+            skill: "delivered",
+          },
           summary: {
             adopt: 0,
             blocked: 0,
@@ -347,7 +351,7 @@ describe("source add", () => {
           inspection: {
             kind: "source-check",
             sourcePath,
-            counts: { skill: 1, command: 0, script: 0, docs: 0 },
+            counts: { skill: 1, command: 0, agent: 0, script: 0, docs: 0 },
             findings: [],
           },
           registrationId: provisional,

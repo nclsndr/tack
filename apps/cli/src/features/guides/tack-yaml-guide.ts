@@ -29,6 +29,8 @@ const declarationKeys = {
     "A list of guidance entries for agents, each a `when` and a `body`: how to read, use or edit the source. The `tack-sources` skill inlines them.",
   skills: "A list of folder entries, each a folder of skills or one skill folder.",
   commands: "A list of folder entries, each a folder of `.md` commands or one `.md` file.",
+  agents:
+    "A list of folder entries, each a folder of `.md` agent definitions or one `.md` file, linked untranslated for agents that read the Claude Code format.",
   scripts: "A list of script entries, each one `.ts` module.",
   docs: "A list of docs entries, each a folder of Markdown.",
   profiles: "A list of profile declarations.",
@@ -67,8 +69,8 @@ const entryShapesFor = (enabled: ReadonlyArray<ExtensionId>) =>
     },
     {
       title: "Folder entries",
-      declares: ["skills", "commands"],
-      keys: "`skills` and `commands`",
+      declares: ["skills", "commands", "agents"],
+      keys: "`skills`, `commands` and `agents`",
       fields: folderEntrySchema.fields,
       described: {
         path: "The folder or file, relative to the source, written with `/` and without `.` or `..` segments; `.` alone for the source folder itself.",

@@ -264,7 +264,7 @@ export const parseSkillDocument = Effect.fnUntraced(function* ({
   };
 });
 
-/** Parses the shared metadata carrier used by skills and commands. */
+/** Parses the shared metadata carrier used by skills, commands and agents. */
 export const parseResourceMetadata = Effect.fnUntraced(function* (
   frontmatter: Record<string, unknown>,
 ) {
@@ -335,6 +335,82 @@ export const parseResourceMetadata = Effect.fnUntraced(function* (
       : { userActivation: tackMetadata["user-activation"] }),
     dependencies: tackMetadata?.dependencies ?? [],
     projects: tackMetadata?.projects ?? [],
+  };
+});
+
+/**
+ * The frontmatter an agent definition needs: the name and description every agent requires.
+ * Every other key belongs to the agent that reads the file and passes through unvalidated.
+ */
+const AgentFrontmatterSchema = Schema.StructWithRest(
+  Schema.Struct({
+    name: Schema.String,
+    description: Schema.String.check(Schema.isMinLength(1)),
+    metadata: Schema.optionalKey(Schema.Unknown),
+  }),
+  [Schema.Record(Schema.String, Schema.Unknown)],
+);
+
+const decodeAgentFrontmatter = Schema.decodeUnknownEffect(AgentFrontmatterSchema, {
+  errors: "all",
+});
+
+/** The inputs needed to parse one agent definition file. */
+type ParseAgentDocumentInput = {
+  /** The filename without `.md`: the agent's identity, which its `name` must repeat. */
+  readonly fileStem: string;
+  readonly encoded: string;
+};
+
+/**
+ * Parses an agent definition: frontmatter that opens the file, a `name` equal to the filename and
+ * a description, as the agents that read these files require, then the shared Tack metadata.
+ */
+export const parseAgentDocument = Effect.fnUntraced(function* ({
+  fileStem,
+  encoded,
+}: ParseAgentDocumentInput) {
+  const frontmatterEncoded = yield* extractFrontmatter(encoded).pipe(
+    Effect.mapError(() =>
+      candidateError(
+        "agent-frontmatter-missing",
+        "An agent file must begin with YAML frontmatter between two --- lines.",
+      ),
+    ),
+  );
+  const parsed = yield* parseYamlMapping(
+    frontmatterEncoded,
+    {
+      malformed: "skill-frontmatter-yaml-malformed",
+      root: "skill-frontmatter-root-not-mapping",
+    },
+    frontmatterFirstLine,
+  ).pipe(Effect.mapError((error) => candidateError("agent-frontmatter-invalid", error.message)));
+  const frontmatter = yield* decodeAgentFrontmatter(parsed).pipe(
+    Effect.mapError((cause) =>
+      candidateError(
+        "agent-frontmatter-invalid",
+        `An agent's frontmatter needs a name and a non-empty description. ${cause.message}`,
+      ),
+    ),
+  );
+  if (frontmatter.name !== fileStem) {
+    return yield* candidateError(
+      "agent-name-mismatch",
+      `The agent name must match its filename: rename the file to ${frontmatter.name}.md or set name: ${fileStem}.`,
+      "name",
+    );
+  }
+  const metadata = yield* parseResourceMetadata(frontmatter).pipe(
+    Effect.mapError((error) =>
+      candidateError("agent-metadata-invalid", error.message, error.field),
+    ),
+  );
+  return {
+    ...metadata,
+    description: frontmatter.description,
+    frontmatter,
+    name: frontmatter.name,
   };
 });
 

@@ -1,6 +1,6 @@
 ---
 name: use-tack
-description: Operate Tack, which manages cross-agent skills and commands. Use for any `tack` command - discover resources, pick and sync them into Claude Code, Codex, Cursor, GitHub Copilot CLI, Gemini CLI, Cline, OpenCode or Pi, check health and upgrades. To create or edit a source, use the `manage-tack-sources` skill.
+description: Operate Tack, which manages cross-agent skills, commands and agents. Use for any `tack` command - discover resources, pick and sync them into Claude Code, Codex, Cursor, GitHub Copilot CLI, Gemini CLI, Cline, OpenCode or Pi, check health and upgrades. To create or edit a source, use the `manage-tack-sources` skill.
 metadata:
   tack: |
     version: 1
@@ -10,7 +10,7 @@ metadata:
 
 # Use Tack
 
-Tack links skills and commands from registered sources into supported agents. Source files stay where they are. Extensions add tools; `tack extension` lists them, and each one that is on brings its own skill.
+Tack links skills, commands and agent definitions from registered sources into agents. Source files stay where they are. Extensions add tools; `tack extension` lists them, and each one that is on brings its own skill.
 
 - First-time setup, or a request to set up Tack: run `tack guide onboarding` and follow it, through the part each part names last.
 - A new project, worktree, clone, source or skill after setup, or an agent or a profile turned on or off: `tack guide day-two`.
@@ -33,7 +33,7 @@ The text view's first line names the command and its status (`✓ success`, `! p
 
 Add `--json` after `tack` only for exact state fields or a structured answer. Only `status`, `sync`, `init`, `doctor`, `upgrade` and `--version` carry a stable payload, and so does a docs command its own skill names; every other command's JSON has no schema ([JSON output](references/output.md#json-output)).
 
-Each command's help marks its mode: `(read)` changes nothing, `(now)` saves at once, `(plan)` previews and `--apply` writes, `(conditional)` may save at once, `(run)` runs a script. Replace uppercase arguments in examples with values from inspection.
+Each command's help marks its mode: `(read)` changes nothing, `(now)` saves at once, `(plan)` previews and `--apply` writes, `(conditional)` may save at once, `(run)` runs a script. Replace uppercase arguments in examples with inspected values.
 
 ## Stay in scope
 
@@ -57,9 +57,9 @@ Built-in skills ship with Tack and are always delivered; `pick` refuses them wit
 
 ## Find and deliver
 
-Read-only, each for the fact the task needs: `tack catalog`, `tack doctor`, `tack source`, `tack project`, `tack adapter`, `tack profile`, `tack status`.
+Read-only, for the fact the task needs: `tack catalog`, `tack doctor`, `tack source`, `tack project`, `tack adapter`, `tack profile`, `tack status`.
 
-To deliver a registered skill: `tack pick include SOURCE:KIND:NAME --project PROJECT` (or `--user`), as `tack catalog` prints it; it takes several references, all saved or none. Then preview `tack sync --project PROJECT` and apply it with `--apply`. An empty preview usually means nothing is picked. Read a `sync` preview's first line and unit headings; state its selector and targets in your reply before you apply.
+To deliver a registered skill: `tack pick include SOURCE:KIND:NAME --project PROJECT` (or `--user`), as `tack catalog` prints it; it takes several references, all saved or none. Then preview `tack sync --project PROJECT` and apply it with `--apply`. An empty preview often means nothing is picked. Read a `sync` preview's first line and unit headings; state its selector and targets in your reply before you apply.
 
 ## Preview, apply and verify
 

@@ -59,10 +59,10 @@ it.each([project, user])(
     // agent reads or follows a linked resource, not only before it edits or adds one, and alongside
     // that resource.
     expect(sourcesSkillDescription(namespace)).toMatch(
-      /^Read this skill and(?: tack-user-sources|, when the project has one, tack-sources) before you read, follow, edit or add any skill, command or /,
+      /^Read this skill and(?: tack-user-sources|, when the project has one, tack-sources) before you read, follow, edit or add any skill, command, agent definition or /,
     );
     expect(sourcesSkillDescription(project, true)).toMatch(
-      /^Read this skill and tack-user-sources before you read, follow, edit or add any skill or command, /,
+      /^Read this skill and tack-user-sources before you read, follow, edit or add any skill, command or agent definition, /,
     );
     expect(sourcesSkillDescription(namespace)).toContain("and read both alongside that skill");
   },

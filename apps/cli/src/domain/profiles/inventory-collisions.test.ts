@@ -1,9 +1,9 @@
 import { expect, it } from "vitest";
 import { profileDeliveryCollisions } from "./inventory-collisions.ts";
 
-it("finds competing skill/command deliveries without treating exact duplicates or inspectable kinds as collisions", () => {
+it("finds competing linked deliveries without treating exact duplicates or inspectable kinds as collisions", () => {
   const address = (
-    kind: "skill" | "command" | "docs" | "script",
+    kind: "skill" | "command" | "agent" | "docs" | "script",
     sourceRegistrationId: string,
   ) => ({ kind, name: "review", sourceRegistrationId });
   expect(
@@ -19,8 +19,10 @@ it("finds competing skill/command deliveries without treating exact duplicates o
       address("skill", "two"),
       address("command", "one"),
       address("command", "two"),
+      address("agent", "one"),
+      address("agent", "two"),
     ]),
-  ).toEqual(["skill:review", "command:review"]);
+  ).toEqual(["skill:review", "command:review", "agent:review"]);
   expect(
     profileDeliveryCollisions([
       address("docs", "one"),

@@ -13,9 +13,9 @@ const targets = [
   { _tag: "project-root", canonicalPath: "/work/repo" },
 ] as const;
 
-const kinds = ["skill", "command"] as const;
+const kinds = ["skill", "command", "agent"] as const;
 
-it("derives delivery from adapter directories: every adapter links skills, some link commands", () => {
+it("derives delivery from adapter directories: every adapter links skills, some commands and agents", () => {
   const delivering = (kind: (typeof kinds)[number]) =>
     targets.map((target) =>
       agentAdapterDescriptors
@@ -27,6 +27,7 @@ it("derives delivery from adapter directories: every adapter links skills, some 
     targets.map(() => agentAdapterDescriptors.map((descriptor) => descriptor.id)),
   );
   expect(delivering("command")).toEqual(targets.map(() => ["cline", "cursor", "opencode", "pi"]));
+  expect(delivering("agent")).toEqual(targets.map(() => ["claude"]));
 });
 
 it("derives every directory and destination from one adapter and target layout", () => {
@@ -39,6 +40,7 @@ it("derives every directory and destination from one adapter and target layout",
   expect(resourceDirectory("claude", user, "command")).toBeUndefined();
   expect(resourceName({ kind: "command", name: "review" })).toBe("review.md");
   expect(resourceName({ kind: "skill", name: "review" })).toBe("review");
+  expect(resourceName({ kind: "agent", name: "reviewer" })).toBe("reviewer.md");
   expect(
     managedLinkDestinationPath({
       adapter: "cursor",
@@ -56,6 +58,8 @@ it("derives every directory and destination from one adapter and target layout",
 });
 
 it.each([
+  ["claude", "user", "agent", "/home/operator/.claude/agents"],
+  ["claude", "project-root", "agent", "/work/repo/.claude/agents"],
   ["cline", "user", "skill", "/home/operator/.cline/skills"],
   ["cline", "user", "command", "/home/operator/Documents/Cline/Workflows"],
   ["cline", "project-root", "skill", "/work/repo/.cline/skills"],
@@ -126,6 +130,7 @@ it("lists every folder that may hold managed links for the user and each project
     ]),
   ).toEqual([
     "/home/ada/.claude/skills",
+    "/home/ada/.claude/agents",
     "/home/ada/.cline/skills",
     "/home/ada/Documents/Cline/Workflows",
     "/home/ada/.agents/skills",
@@ -138,6 +143,7 @@ it("lists every folder that may hold managed links for the user and each project
     "/home/ada/.pi/agent/skills",
     "/home/ada/.pi/agent/prompts",
     "/work/demo/.claude/skills",
+    "/work/demo/.claude/agents",
     "/work/demo/.cline/skills",
     "/work/demo/.clinerules/workflows",
     "/work/demo/.agents/skills",

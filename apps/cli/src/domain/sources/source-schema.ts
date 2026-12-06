@@ -75,7 +75,7 @@ export const SourceGuidanceSchema = Schema.Array(GuidanceEntrySchema).check(
  * The resource keys of a declaration. `docs` is a resource key, but a source that declares only
  * `docs` still has its resource folders checked.
  */
-export const declarationResourceKeys = ["skills", "commands", "scripts", "docs"] as const;
+export const declarationResourceKeys = ["skills", "commands", "agents", "scripts", "docs"] as const;
 
 /** The declared path that names the source folder itself, the one that holds the `tack.yaml`. */
 export const sourceFolderPath = ".";
@@ -100,6 +100,7 @@ export const keysAtSourceFolder = (value: { readonly [key: string]: unknown }) =
 const eachOf = {
   skills: "each skill folder",
   commands: "each command file",
+  agents: "each agent file",
   scripts: "each script",
   docs: "each docs folder",
 } as const satisfies Record<(typeof declarationResourceKeys)[number], string>;
@@ -138,6 +139,7 @@ export const DeclarationSchema = Schema.Struct({
   // bad entry never makes the whole source unhealthy.
   skills: Schema.optionalKey(Schema.Unknown),
   commands: Schema.optionalKey(Schema.Unknown),
+  agents: Schema.optionalKey(Schema.Unknown),
   scripts: Schema.optionalKey(Schema.Unknown),
   docs: Schema.optionalKey(Schema.Unknown),
   profiles: Schema.optionalKey(Schema.Unknown),

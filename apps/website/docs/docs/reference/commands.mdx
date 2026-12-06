@@ -122,8 +122,8 @@ Each `Next` line Tack prints names the shortest exact target, such as `tack prof
 
 `tack pick include`, `tack pick exclude` and `tack pick remove` name a resource by a reference of
 three parts, all required: `source:kind:name`, such as `tools:skill:review` or
-`tools:command:deploy`. The source is its label or registration ID, and the kind is `skill` or
-`command`. `tack catalog` prints each skill and command in this form, `tack pick` lists each pick in
+`tools:command:deploy`. The source is its label or registration ID, and the kind is `skill`,
+`command` or `agent`. `tack catalog` prints each skill, command and agent definition in this form, `tack pick` lists each pick in
 it, and any other form fails with `resource-reference-invalid`, as
 [References](./selection#references) says. `tack script run` and the docs commands, whose kind is
 fixed, take `name`, or `source:name` when another source has the same name.

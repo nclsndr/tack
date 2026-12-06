@@ -1,7 +1,11 @@
 import { skillText } from "#test/support/source-tree.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect } from "effect";
-import { parseCommandDocument, parseSkillDocument } from "./resource-frontmatter.ts";
+import {
+  parseAgentDocument,
+  parseCommandDocument,
+  parseSkillDocument,
+} from "./resource-frontmatter.ts";
 
 it.effect("reads optional command frontmatter and the shared Tack metadata contract", () =>
   Effect.gen(function* () {
@@ -32,6 +36,55 @@ it.effect.each([
 ] as const)("quarantines invalid supplied command metadata %s", ([encoded, code]) =>
   Effect.gen(function* () {
     expect(yield* Effect.flip(parseCommandDocument(encoded))).toMatchObject({ code });
+  }),
+);
+
+it.effect("reads an agent definition's name, description, other keys and Tack metadata", () =>
+  Effect.gen(function* () {
+    const agent = yield* parseAgentDocument({
+      fileStem: "reviewer",
+      encoded:
+        "---\nname: reviewer\ndescription: Reviews a diff\ntools: Read, Grep\nmodel: inherit\nmetadata:\n  tack: |\n    version: 1\n    activation: opt-in\n    dependencies:\n      - kind: skill\n        name: review\n---\nYou review diffs.\n",
+    });
+    expect(agent).toEqual({
+      activation: "opt-in",
+      dependencies: [{ kind: "skill", name: "review" }],
+      projects: [],
+      description: "Reviews a diff",
+      name: "reviewer",
+      frontmatter: {
+        name: "reviewer",
+        description: "Reviews a diff",
+        tools: "Read, Grep",
+        model: "inherit",
+        metadata: {
+          tack: "version: 1\nactivation: opt-in\ndependencies:\n  - kind: skill\n    name: review\n",
+        },
+      },
+    });
+  }),
+);
+
+it.effect.each([
+  ["Plain markdown", "agent-frontmatter-missing"],
+  ["---\nname: reviewer\ndescription: Reviews", "agent-frontmatter-missing"],
+  ["---\n[broken\n---", "agent-frontmatter-invalid"],
+  ["---\n- scalar\n---", "agent-frontmatter-invalid"],
+  ["---\ndescription: Reviews\n---", "agent-frontmatter-invalid"],
+  ["---\nname: reviewer\n---", "agent-frontmatter-invalid"],
+  ["---\nname: reviewer\ndescription: ''\n---", "agent-frontmatter-invalid"],
+  ["---\nname: [reviewer]\ndescription: Reviews\n---", "agent-frontmatter-invalid"],
+  ["---\nname: critic\ndescription: Reviews\n---", "agent-name-mismatch"],
+  ["---\nname: reviewer\ndescription: Reviews\nmetadata: invalid\n---", "agent-metadata-invalid"],
+  [
+    "---\nname: reviewer\ndescription: Reviews\nmetadata:\n  tack: |\n    version: 99\n---",
+    "agent-metadata-invalid",
+  ],
+] as const)("quarantines the agent definition %j", ([encoded, code]) =>
+  Effect.gen(function* () {
+    expect(yield* Effect.flip(parseAgentDocument({ fileStem: "reviewer", encoded }))).toMatchObject(
+      { code },
+    );
   }),
 );
 

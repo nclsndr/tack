@@ -4,7 +4,7 @@ A source declaration is version 1, the only version Tack reads. Beside resource 
 
 **The label.** `name` is the label operators and other sources write, as in `quality-tools:review`: up to 64 lowercase letters, digits and single hyphens. Every `tack.yaml` declares it: the label never comes from the folder. `tack`, `tack-docs`, `tack-scripts` and generated `bundle-` labels are reserved, a registration-ID-shaped value is rejected, and two sources with one label cannot qualify a reference until one changes. Picks store IDs, never labels.
 
-**Resource keys.** Every key but `version` and `name` is optional, so a source may declare only what it holds, such as `commands` alone. Each resource key is a list and may be empty: `skills: []`. A kind with no entries has no resources, whatever folders exist, so name every folder that holds resources. Group folders, the folders between a declared folder and a resource, organize a source and never change a name. `skills` and `commands` entries have a `path` to a folder or one resource, `.` for the source folder, and optional `include` and `exclude` globs that need a folder. A key an extension adds takes entries of its own shape, which that extension's skill gives. Add `exclude` patterns only for what must stay out, such as archives: `exclude: ["**/_*/**"]`.
+**Resource keys.** Every key but `version` and `name` is optional, so a source may declare only what it holds, such as `commands` alone. Each resource key is a list and may be empty: `skills: []`. A kind with no entries has no resources, whatever folders exist, so name every folder that holds resources. Group folders, the folders between a declared folder and a resource, organize a source and never change a name. `skills`, `commands` and `agents` entries have a `path` to a folder or one resource, `.` for the source folder, and optional `include` and `exclude` globs that need a folder. A key an extension adds takes entries of its own shape, which that extension's skill gives. Add `exclude` patterns only for what must stay out, such as archives: `exclude: ["**/_*/**"]`.
 
 ## The source folder
 
@@ -17,6 +17,7 @@ skills:
 
 - A `skills` entry `.`: the source folder is a folder of skills. Its walk finds each folder below it that holds `SKILL.md`, as for any skills folder.
 - A `commands` entry `.`: each `.md` file below the source folder whose name is a command name is a command. Exclude a `README.md` with `exclude: ["README.md"]`.
+- An `agents` entry `.`: the same for agent definitions.
 
 A `.` entry walks the source folder as a declared folder, with `include` and `exclude`, and it passes over dot, underscore and `node_modules` names, so `_drafts/` and `.git/` stay out. It passes over another source's folder without a finding. A `tack.yaml` with a `.` entry declares that one kind: another resource key would read the same files, so `tack source check` refuses each other key with `declaration-schema-invalid`. To hold several kinds, keep the one `tack.yaml` and list each folder under its kind instead of `.`: each skill folder at the top is an entry of its own.
 
@@ -31,6 +32,15 @@ commands:
 ```
 
 A source with a skills entry `.` whose folder holds `SKILL.md` is one skill, and the source is unhealthy with `source-is-one-skill`: register the folder above it, or import it with `tack import add`.
+
+**Agent definitions.** An `agents` entry declares a folder of agent definitions, or one `.md` file: Claude Code subagent files, one Markdown file each, whose frontmatter opens on line 1 and holds `name` and a non-empty `description`. The name is the filename without `.md`, and `name` must equal it, or the file is quarantined with `agent-name-mismatch`. Tack links the file untranslated into `.claude/agents` for a project and `~/.claude/agents` for the user; other agents read another format, so `tack sync` notes that they get none. Every other frontmatter key, such as `tools` or `model`, is the agent's and Tack does not check it. An agent may depend on a skill it preloads, and a skill or command may depend on an agent.
+
+```yaml
+version: 1
+name: review-team
+agents:
+  - path: agents
+```
 
 `kind` is no key of a `tack.yaml`. `tack source check` refuses it with `declaration-schema-invalid` and prints the `tack.yaml` to write instead, with the kind's `.` entry.
 

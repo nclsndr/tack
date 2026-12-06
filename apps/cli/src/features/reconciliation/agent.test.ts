@@ -68,6 +68,8 @@ it("returns a total descriptor for every closed adapter ID", () => {
     id: "claude",
     projectSkillDirectory: [".claude", "skills"],
     userSkillDirectory: [".claude", "skills"],
+    projectAgentDirectory: [".claude", "agents"],
+    userAgentDirectory: [".claude", "agents"],
   });
 });
 

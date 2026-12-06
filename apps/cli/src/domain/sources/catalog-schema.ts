@@ -42,6 +42,12 @@ export const CommandAddressSchema = Schema.Struct({
   name: SkillNameSchema,
   sourceRegistrationId: SourceRegistrationIdSchema,
 });
+/** The filename identity of one discovered agent definition, which its `name` repeats. */
+export const AgentAddressSchema = Schema.Struct({
+  kind: Schema.Literal("agent"),
+  name: SkillNameSchema,
+  sourceRegistrationId: SourceRegistrationIdSchema,
+});
 /** The source-local identity of a declared document directory. */
 export const DocsAddressSchema = Schema.Struct({
   kind: Schema.Literal("docs"),
@@ -50,11 +56,19 @@ export const DocsAddressSchema = Schema.Struct({
 });
 
 /** Resources that may participate in namespace selection. */
-export const SelectableAddressSchema = Schema.Union([SkillAddressSchema, CommandAddressSchema]);
+export const SelectableAddressSchema = Schema.Union([
+  SkillAddressSchema,
+  CommandAddressSchema,
+  AgentAddressSchema,
+]);
 export type SelectableAddress = typeof SelectableAddressSchema.Type;
 
 /** Resources that adapters can deliver as managed symbolic links. */
-export const LinkableAddressSchema = Schema.Union([SkillAddressSchema, CommandAddressSchema]);
+export const LinkableAddressSchema = Schema.Union([
+  SkillAddressSchema,
+  CommandAddressSchema,
+  AgentAddressSchema,
+]);
 export type LinkableAddress = typeof LinkableAddressSchema.Type;
 
 /** Whether an address names a resource that takes part in namespace selection. */
@@ -71,6 +85,7 @@ export const isLinkableAddress = <Address extends { readonly kind: ResourceKind 
 export const ResourceAddressSchema = Schema.Union([
   SkillAddressSchema,
   CommandAddressSchema,
+  AgentAddressSchema,
   ScriptAddressSchema,
   DocsAddressSchema,
 ]);
@@ -94,7 +109,7 @@ const entrySourceAgreement = (entry: {
     ? []
     : ["A catalog entry's address and registration must name the same source."];
 
-/** One exact skill or command dependency edge. */
+/** One exact dependency edge to a skill, command or agent. */
 export const ResourceDependencySchema = Schema.Struct({
   kind: Schema.Literals(dependencyTargetKinds),
   name: SkillNameSchema,
@@ -157,6 +172,11 @@ export const CatalogQuarantineReasonSchema = Schema.Literals([
   "command-name-invalid",
   "command-frontmatter-invalid",
   "command-metadata-invalid",
+  "agent-name-invalid",
+  "agent-frontmatter-missing",
+  "agent-frontmatter-invalid",
+  "agent-name-mismatch",
+  "agent-metadata-invalid",
   "skill-directory-unreadable",
   "skill-file-unreadable",
   "skill-frontmatter-missing",
@@ -239,6 +259,26 @@ const CommandCatalogEntrySchema = Schema.Struct({
   sourceRegistrationId: SourceRegistrationIdSchema,
 }).check(Schema.makeFilter(entrySourceAgreement));
 
+/**
+ * An agent definition: one Markdown file whose required frontmatter names it and describes it.
+ * Every other frontmatter key belongs to the agent that reads the file and is kept unvalidated.
+ */
+const AgentCatalogEntrySchema = Schema.Struct({
+  ...builtinOrigin,
+  ...declaredByField,
+  activation: SkillActivationSchema,
+  userActivation: Schema.optionalKey(SkillActivationSchema),
+  address: AgentAddressSchema,
+  dependencies: Schema.Array(ResourceDependencySchema),
+  description: Schema.String,
+  frontmatter: Schema.Record(Schema.String, Schema.Unknown),
+  projects: Schema.Array(ProjectNameSchema),
+  directoryPath: CanonicalPathSchema,
+  filePath: CanonicalPathSchema,
+  sourcePath: CanonicalPathSchema,
+  sourceRegistrationId: SourceRegistrationIdSchema,
+}).check(Schema.makeFilter(entrySourceAgreement));
+
 /** A declared TypeScript entrypoint, without executable-contract validation. */
 const ScriptCatalogEntrySchema = Schema.Struct({
   ...builtinOrigin,
@@ -267,6 +307,7 @@ export type DocsCatalogEntry = typeof DocsCatalogEntrySchema.Type;
 const SelectableCatalogEntrySchema = Schema.Union([
   SkillCatalogEntrySchema,
   CommandCatalogEntrySchema,
+  AgentCatalogEntrySchema,
 ]);
 export type SelectableCatalogEntry = typeof SelectableCatalogEntrySchema.Type;
 
@@ -274,6 +315,7 @@ export type SelectableCatalogEntry = typeof SelectableCatalogEntrySchema.Type;
 const LinkableCatalogEntrySchema = Schema.Union([
   SkillCatalogEntrySchema,
   CommandCatalogEntrySchema,
+  AgentCatalogEntrySchema,
 ]);
 export type LinkableCatalogEntry = typeof LinkableCatalogEntrySchema.Type;
 
@@ -281,6 +323,7 @@ export type LinkableCatalogEntry = typeof LinkableCatalogEntrySchema.Type;
 const CatalogEntrySchema = Schema.Union([
   SkillCatalogEntrySchema,
   CommandCatalogEntrySchema,
+  AgentCatalogEntrySchema,
   ScriptCatalogEntrySchema,
   DocsCatalogEntrySchema,
 ]);
@@ -360,6 +403,7 @@ export const catalogLinkableEntries = (catalog: {
 export const entryRootPath = byEntryKind<[], string>({
   skill: (entry) => entry.directoryPath,
   command: (entry) => entry.filePath,
+  agent: (entry) => entry.filePath,
   script: (entry) => entry.filePath,
   docs: (entry) => entry.directoryPath,
 });
