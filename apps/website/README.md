@@ -20,7 +20,9 @@ bun run website:build   # static site in apps/website/dist
 | `components/llms-txt.ts`          | How `llms.txt` lists the pages, the landing page first                     |
 | `components/audience.tsx`         | `<Agent>` and `<Human>`                                                    |
 | `components/terminal.tsx`         | `<Terminal>`, a command and its output in a terminal frame                 |
-| `components/guide-video.tsx`      | `<GuideVideo>`, a guide's terminal recording in the same frame             |
+| `components/terminal-video.tsx`   | `<TerminalVideo>`, a terminal recording in the same frame                  |
+| `components/media.ts`             | Where the recordings are served, from `TACK_MEDIA_URL`                     |
+| `components/guide-video.tsx`      | `<GuideVideo>`, a guide's recording in `<TerminalVideo>`                   |
 | `components/command-groups.ts`    | The command reference's pages and the commands each one documents          |
 | `components/command-reference.ts` | The parts of each command's section written from the CLI grammar           |
 | `styles/tokens.css`               | Brand tokens: the only file to change for a new palette, type or corners   |
@@ -59,12 +61,22 @@ around them is written by hand. After a change to a command or its help, run
 
 `docs-pages.test.ts` fails until every command has exactly one up-to-date section.
 
-## Guide recordings
+## Terminal recordings
 
-Each guide shows a terminal recording of its steps with `<GuideVideo>`. The videos are not in the
-repository: a build shows them only when `TACK_GUIDE_VIDEOS` names where `<guide>.webm`,
-`<guide>.mp4` and `<guide>-poster.png` are served. For a local build, copy them into the ignored
-`docs/public/videos/guides/` and run `TACK_GUIDE_VIDEOS=/videos/guides bun run build`.
+The features page and the guides show terminal recordings of the real `tack`, in `<TerminalVideo>`.
+The videos are not in the repository: a build shows them only when `TACK_MEDIA_URL` names where they
+are served, such as the media bucket's domain. Under it, a recording is `<folder>/<name>.webm`,
+`.mp4` and `-poster.png`, with `features` and `guides` as the folders. Without `TACK_MEDIA_URL`, the
+features page keeps its static figures and the guides show no recording.
+
+`scripts/videos/` holds the features page's tapes, renders them into the ignored
+`docs/public/videos/features/` and uploads them; its README shows how. For a local build of those
+files, run `TACK_MEDIA_URL=/videos bun run build`.
+
+A recording on the features page plays while at least half of it is in view, loops without sound
+and pauses out of view; a click or the window bar's button toggles it. With reduced motion nothing
+plays by itself and the controls show. Under 640px its text is too small to read, so the page shows
+the static figure instead.
 
 ## Illustrations
 
