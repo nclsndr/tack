@@ -149,17 +149,22 @@ describe("reader layout", () => {
     expect(root).toContain("MDX content");
     expect(root).not.toContain("No declared documents");
     route.pathname = "/missing";
-    expect(renderToStaticMarkup(readerLayout({ boot, customization: {} }))).toContain(
-      "Choose an available document",
-    );
+    const missing = renderToStaticMarkup(readerLayout({ boot, customization: {} }));
+    expect(missing).toContain("Page not found");
+    expect(missing).toContain("No document has the route <code>/missing</code>");
+    expect(missing).not.toContain("Choose a document");
     route.pathname = "/docs/00000000-0000-4000-8000-000000000000/shared/handbook/page";
     expect(renderToStaticMarkup(readerLayout({ boot, customization: {} }))).toContain(
-      "Docs route not found",
+      "Page not found",
     );
     route.pathname = "/";
     expect(
       renderToStaticMarkup(readerLayout({ boot: { ...boot, documents: [] }, customization: {} })),
     ).toMatch(/class="tack-file-count[^"]*">0<\/span>/);
+    expect(
+      renderToStaticMarkup(readerLayout({ boot: { ...boot, documents: [] }, customization: {} })),
+    ).toContain("No declared documents");
+    route.pathname = "/missing";
     expect(
       renderToStaticMarkup(readerLayout({ boot: { ...boot, documents: [] }, customization: {} })),
     ).toContain("No declared documents");

@@ -26,3 +26,14 @@ export function documentAt<Document extends { readonly route: string }>(
     documents.find((document) => folded(document.route) === folded(pathname))
   );
 }
+
+/**
+ * Whether the reader has a page at `pathname`: the root, which is the index even with no
+ * document, and every route `documentAt` resolves. The server answers any other route with 404.
+ */
+export function servesRoute(
+  documents: readonly { readonly route: string }[],
+  pathname: string,
+): boolean {
+  return pathname === "/" || documentAt(documents, pathname) !== undefined;
+}

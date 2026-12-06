@@ -36,6 +36,7 @@ import { readerEndpoints } from "./protocol/endpoints.ts";
 import { acceptsOrigin, fromThisMachine, readerRoutes } from "./routes.ts";
 import type { ReaderBoot } from "./protocol/boot.ts";
 import { readerMarkdown } from "./markdown.ts";
+import { servesRoute } from "./model/document-route.ts";
 import type { ReaderDocument, ReaderProjectCorpus, ReaderProjectInput } from "./types.ts";
 import { appearanceScript } from "./app/appearance.ts";
 import { bootDelta, largeDelta, settingsGeneration } from "./protocol/delta.ts";
@@ -351,7 +352,8 @@ function startSite(
         historyApiFallback: true,
         // The hot-update socket and the assets answer only to this machine's names, as the API.
         allowedHosts: ["127.0.0.1", "localhost"],
-        setup: ({ server: instance }) => {
+        setup: (context) => {
+          const instance = context.server;
           instance.middlewares.use((req, res, next) => {
             // A page of another site may not drive this server: no cross-origin request,
             // such as a POST that starts a lazy compile, reaches it.
@@ -392,6 +394,36 @@ function startSite(
               res.end(Buffer.from(await response.arrayBuffer()));
             })().catch(next);
           });
+          // The reader only runs Rsbuild's dev server, whose environments serve the built shell.
+          if (context.action !== "dev") return undefined;
+          const shell = () => context.server.environments["web"]?.getTransformedHtml("index");
+          // Runs after Rsbuild's assets, before its fallback serves the shell at any address: a
+          // page request no document answers gets the same shell with 404, so a wrong link, or a
+          // probe of one, does not pass for a page.
+          return () => {
+            instance.middlewares.use((req, res, next) => {
+              const accept = req.headers.accept ?? "";
+              if (
+                (req.method !== "GET" && req.method !== "HEAD") ||
+                (accept.includes("text/html") === false && accept.includes("*/*") === false) ||
+                servesRoute(state.documents, new URL(req.url ?? "/", url).pathname) === true
+              ) {
+                next();
+                return;
+              }
+              void (async () => {
+                const html = await shell();
+                if (html === undefined) {
+                  next();
+                  return;
+                }
+                res.statusCode = 404;
+                res.setHeader("Content-Type", "text/html; charset=utf-8");
+                res.setHeader("Cache-Control", "no-store");
+                res.end(req.method === "HEAD" ? undefined : html);
+              })().catch(next);
+            });
+          };
         },
       }),
     });
