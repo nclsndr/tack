@@ -1,6 +1,6 @@
 import { Option } from "effect";
 import type { HumanView } from "./human-view.ts";
-import { addressText, headerLines, sections } from "./view.ts";
+import { addressText, headerLines, issueLines, sections } from "./view.ts";
 
 /** Shows the independent copy's input origins and exact authoring diff before save. */
 export const renderProfileSave: HumanView<"profile-save"> = (envelope, payloads, style) => {
@@ -34,7 +34,7 @@ export const renderProfileSave: HumanView<"profile-save"> = (envelope, payloads,
           "+++ tack.yaml after",
           plan.declarationAfter,
         ],
-    plan.findings.map((finding) => `${finding.code}: ${finding.message}`),
+    plan.findings.flatMap((finding) => issueLines(finding, 0, style)),
     [
       "Save changes only the source profile/declaration. Daily choices and links remain independent.",
     ],

@@ -1,5 +1,5 @@
 import { Option } from "effect";
-import { diagnosticLines, headerLines, hintLines, sections } from "./view.ts";
+import { diagnosticLines, headerLines, hintLines, issueLines, sections } from "./view.ts";
 import type { HumanView } from "./human-view.ts";
 
 /**
@@ -24,7 +24,8 @@ export const renderCheck: HumanView<"source-check" | "profile-check" | "bundle-c
       ...check.details.map((detail) => `  ${detail}`),
     ]),
     report.findings.flatMap((finding) => [
-      `${style.path(finding.file)}:${finding.line}: ${finding.severity} ${finding.code}: ${finding.message}`,
+      `${style.path(finding.file)}:${finding.line}`,
+      ...issueLines(finding, 2, style),
       ...(finding.remedy === undefined ? [] : [`  Fix: ${finding.remedy}`]),
     ]),
     // A clean report has nothing left to repeat for.

@@ -126,6 +126,22 @@ export type ViewKit = {
     },
   ): ReadonlyArray<string>;
   truncate(this: void, text: string, width: number): string;
+  /** Prints every absolute path in text the way `style.path` prints a path alone. */
+  pathsIn(this: void, text: string, style: ViewStyle): string;
+  /**
+   * One problem in the layout of the diagnostics block: its message at `indent`, its paths
+   * shortened, then its severity and code on a dim line below.
+   */
+  issueLines(
+    this: void,
+    issue: {
+      readonly code: string;
+      readonly message: string;
+      readonly severity?: ViewDiagnostic["severity"];
+    },
+    indent: number,
+    style: ViewStyle,
+  ): ReadonlyArray<string>;
   wrapText(
     this: void,
     text: string,

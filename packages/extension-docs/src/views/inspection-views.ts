@@ -20,6 +20,7 @@ export const docsInspectionViews = (kit: ViewKit) => {
     flow,
     headingLines,
     indented,
+    issueLines,
     paragraph,
     plural,
     resultView,
@@ -107,15 +108,9 @@ export const docsInspectionViews = (kit: ViewKit) => {
     });
   };
 
-  /** Shortens every absolute path in an issue's message the way the view prints paths. */
-  const messageText = (message: string, style: ViewStyle) =>
-    message.replace(/(?<=^|\s)\/[^\s:]+/g, (absolutePath) => style.path(absolutePath));
-
   /** Why a resource does not load, then its code on a dim line, as the diagnostics end with theirs. */
-  const causeLines = (issue: DocsList["issues"][number], style: ViewStyle) => [
-    ...indented(`Does not load: ${messageText(issue.message, style)}`, 4, style),
-    ...flow([cell(issue.code, style.dim)], { width: style.width, indent: 4 }),
-  ];
+  const causeLines = (issue: DocsList["issues"][number], style: ViewStyle) =>
+    issueLines({ code: issue.code, message: `Does not load: ${issue.message}` }, 4, style);
 
   /** The head of one resource row: its state, its name, and that it is docs from one source. */
   const resourceHead = (resource: Reference, available: boolean, style: ViewStyle) => [
@@ -225,7 +220,7 @@ export const docsInspectionViews = (kit: ViewKit) => {
               ),
               ...documentIssues.flatMap((issue) => [
                 ...indented(`! ${referenceText(issue.resource, style)}`, 2, style),
-                ...indented(messageText(issue.message, style), 4, style),
+                ...issueLines(issue, 4, style),
               ]),
             ],
         docs.mounts.length === 0

@@ -37,6 +37,7 @@ it("lists a script's arguments in declaration order, its secrets and how to run 
 
   expect(output.split("\n")[0]).toBe("tack script show · ✓ success");
   expect(output).toContain("Description  Summarize open pull requests.");
+  expect(output).toContain("File         ~/source/scripts/report.ts\n");
   expect(output).toContain(
     [
       "Arguments",

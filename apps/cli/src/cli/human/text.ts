@@ -181,6 +181,26 @@ export const wrapText = (
   return line === "" ? lines : [...lines, line];
 };
 
+/** How a view prints one absolute path: `~/notes` under the home, otherwise whole. */
+type PathStyle = { readonly path: (absolutePath: string) => string };
+
+/**
+ * An absolute path inside text: it starts the text or follows a space, a quote, `(` or `=`, and runs
+ * up to a space, `:`, a quote or a bracket. A `//` after a scheme's `:` never matches.
+ */
+const absolutePathToken = /(?<=^|[\s'"`(=])\/[^\s:'"`()[\]{}]+/g;
+
+/** Prints every absolute path in text the way the style prints a path alone. */
+export const pathsIn = (text: string, style: PathStyle): string =>
+  text.replace(absolutePathToken, (absolutePath) => style.path(absolutePath));
+
+/**
+ * A path relative to `root` when it lies inside it (`.claude/skills/review`), otherwise the way the
+ * style prints a path alone.
+ */
+export const pathFrom = (root: string, path: string, style: PathStyle): string =>
+  path.startsWith(`${root}/`) ? path.slice(root.length + 1) : style.path(path);
+
 /** Layout options shared by `flow` and `table`. */
 export type FlowOptions = {
   readonly width: number;

@@ -374,7 +374,7 @@ describe("clean", () => {
         output,
         `✓ applied forget /home/me/demo/.claude/skills/stale skill ${sourceRegistrationId}:stale · claude`,
       );
-      expect(output).toContain("failed (filesystem-failure): EACCES: permission denied");
+      expect(output).toContain("      EACCES: permission denied\n      filesystem-failure\n");
       expect(output).toContain("skipped: The destination is an existing directory.");
       expect(rows).toContain("Pending cleanup");
       expect(output).toContain("last attempt blocked: The destination is an existing directory.");
@@ -748,7 +748,7 @@ describe("adapter disable", () => {
       const output = render(envelope);
       expect(lines(output)).toContain("Enabled adapters  now claude, codex");
       expect(statementOf(output)).toBe("Applied: 1 failed, 1 cleanup obligation still pending.");
-      expect(output).toContain("failed (filesystem-failure): EIO: i/o error");
+      expect(output).toContain("      EIO: i/o error\n      filesystem-failure\n");
       expect(hintsIn(output)).toEqual(["tack state clean --pending --project demo"]);
       expect(yield* parseHintsIn(output)).toEqual(["state clean"]);
     }),
@@ -1729,7 +1729,7 @@ describe("project refresh", () => {
       expect(rows).toContain("Project workspace 2 root changes");
       expectRow(output, "✓ applied add /home/me/workspace-feature");
       expectRow(output, "✓ applied handoff /home/me/workspace-old");
-      expect(output).toContain("failed (filesystem-failure): EACCES: permission denied");
+      expect(output).toContain("      EACCES: permission denied\n      filesystem-failure\n");
       expect(output).toContain("skipped: The destination is an existing directory.");
       expect(output).toContain(
         "failed: The destination changed before mutation; retry reconciliation.",
