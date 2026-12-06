@@ -782,7 +782,7 @@ it("round-trips normalized ownership across CLI restarts, roots, adapters, docs,
         JSON.parse(await readFile(statePath, "utf8")),
       );
     const installed = await readDisk();
-    const agentLinks = (links: typeof installed.data.links) =>
+    const harnessLinks = (links: typeof installed.data.links) =>
       links.filter(
         (link) =>
           link.delivery._tag === "agent" &&
@@ -792,12 +792,12 @@ it("round-trips normalized ownership across CLI restarts, roots, adapters, docs,
       links.filter((link) => link.resource.sourceRegistrationId === generatedSkillRegistrationId);
     const docsLinks = (links: typeof installed.data.links) =>
       links.filter((link) => link.delivery._tag === "mount");
-    // One ledger holds the four agent links, the four links of the project's sources skill and the
+    // One ledger holds the four harness links, the four links of the project's sources skill and the
     // two docs mounts.
     expect(installed.data.links).toHaveLength(10);
-    expect(agentLinks(installed.data.links)).toHaveLength(4);
+    expect(harnessLinks(installed.data.links)).toHaveLength(4);
     expect(sourcesSkillLinks(installed.data.links)).toHaveLength(4);
-    expect(agentLinks(installed.data.links)).toMatchObject(
+    expect(harnessLinks(installed.data.links)).toMatchObject(
       roots.flatMap((root) =>
         ["codex", "cursor"].map((adapter) => ({
           delivery: { _tag: "agent", adapter },
@@ -831,7 +831,7 @@ it("round-trips normalized ownership across CLI restarts, roots, adapters, docs,
     expect((await f.run(["source", "relocate", source.id, moved])).code).toBe(0);
     const relocated = await readDisk();
     expect(relocated.data.sources?.[0]?.canonicalPath).toBe(moved);
-    expect(agentLinks(relocated.data.links)[0]?.sourceDirectoryPath).toBe(
+    expect(harnessLinks(relocated.data.links)[0]?.sourceDirectoryPath).toBe(
       join(f.source, "skills", "review"),
     );
     // Links to the historical source path now dangle with exactly the text Tack wrote, which

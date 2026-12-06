@@ -5,8 +5,8 @@ import type {
   InitApplicationSchema,
   InitPlanSchema,
 } from "../../domain/setup/machine-init-schema.ts";
-import { agentAdapterIds } from "../../domain/agents/agent-adapter.ts";
-import type { AgentAdapterId } from "../../domain/agents/agent-adapter-schema.ts";
+import { adapterIds } from "../../domain/adapters/adapter.ts";
+import type { AdapterId } from "../../domain/adapters/adapter-schema.ts";
 import { argvLine } from "../../domain/hints/next-commands.ts";
 import { commandLine } from "../envelope/command-line.ts";
 import type { HumanView } from "./human-view.ts";
@@ -36,7 +36,7 @@ const sum = (units: ReadonlyArray<ReconciliationUnitPlan>, count: typeof workOf)
 const appliedLinks = (
   applied: ReconciliationApplyResult | null,
   tag: "link-create" | "link-remove",
-  adapter?: AgentAdapterId,
+  adapter?: AdapterId,
 ) =>
   (applied?.units ?? [])
     .filter((unit) => adapter === undefined || unit.adapter === adapter)
@@ -48,21 +48,21 @@ const listed = (texts: ReadonlyArray<string>, paint?: (text: string) => string) 
   texts.map((text, index) => cell(`${text}${index < texts.length - 1 ? "," : ""}`, paint));
 
 /**
- * The agents, by what init did with them: each enabled one on its own line, with the links this run
+ * The adapters, by what init did with them: each enabled one on its own line, with the links this run
  * made for it when this run enabled it; then the ones found and left off; then the ones not found.
  * With `--adapter` nothing was looked for, so only the enabled ones are listed, without a home.
  */
-const agentRows = (
+const adapterRows = (
   { adapters }: InitPlan,
   applied: InitApplication,
   style: Style,
 ): ReadonlyArray<FactRow> => {
   const enabled = [...adapters.enabled, ...adapters.toEnable];
-  const home = (adapter: AgentAdapterId) => {
+  const home = (adapter: AdapterId) => {
     const detection = adapters.detection.find((entry) => entry.adapter === adapter);
     return detection?.found === true ? ` ${style.path(detection.home)}` : "";
   };
-  const enabledRows = agentAdapterIds
+  const enabledRows = adapterIds
     .filter((adapter) => enabled.includes(adapter))
     .map((adapter, index): FactRow => [
       index === 0 ? "enabled" : "",
@@ -167,7 +167,7 @@ const nextCommands = (plan: InitPlan, applied: InitApplication, attention: numbe
 };
 
 /**
- * `tack init`: what setting up this machine wrote, the agents it found, the user links in the same
+ * `tack init`: what setting up this machine wrote, the harnesses it found, the user links in the same
  * rows as `sync`, the hand-made entries it leaves alone, and what to run next.
  */
 export const renderInit: HumanView<"init"> = (envelope, payloads, style) => {
@@ -184,7 +184,7 @@ export const renderInit: HumanView<"init"> = (envelope, payloads, style) => {
     wrapText(statement(plan, applied, attention, style), style.width).map((line) =>
       style.dim(line),
     ),
-    factRows(agentRows(plan, applied, style), style),
+    factRows(adapterRows(plan, applied, style), style),
     ...(resources === null || (work === 0 && attention === 0)
       ? []
       : unitSections(resources, applied.user.resources ?? undefined, style)),

@@ -1,6 +1,6 @@
 import { expect, it } from "@effect/vitest";
 import { mountLink } from "../links/mount-schema.ts";
-import { agentLink } from "../links/link-record-schema.ts";
+import { harnessLink } from "../links/link-record-schema.ts";
 import { journalOf, withJournal, withPreparedEntries } from "./state-journal.ts";
 import { emptyState, type JournalEntry } from "./state-schema.ts";
 
@@ -8,7 +8,7 @@ const source = "21380456-fa78-4ed4-95ae-110da2a6d41c";
 
 const agent: JournalEntry = {
   _tag: "create",
-  link: agentLink({
+  link: harnessLink({
     adapter: "codex",
     address: { kind: "skill", name: "guide", sourceRegistrationId: source },
     sourceDirectoryPath: "/sources/guide",

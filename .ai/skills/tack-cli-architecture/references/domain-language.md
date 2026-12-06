@@ -17,8 +17,8 @@ Each term is in the glossary except the resolved selector, which only the code n
 | Choice | `Choice`, beside `Namespace`: a stored include or exclude of one resource | activation |
 | Profile layer | `ProfileLayer` in `domain/choices/profile-layer-schema.ts`: a declared profile enabled in one namespace | a fixed profile application |
 | Pick | The CLI word for a choice: `tack pick`, checked by `checkPick` and stored by `setChoice` | a second concept; a pick is a choice |
-| Harness | The program that runs agents and reads skills and commands from its folders, such as Claude Code; the code reaches it only through an adapter | an agent, the AI working in a session; an adapter |
-| Adapter | `AgentAdapterId` and the adapter table in `domain/agents/agent-adapter.ts`: the destinations one harness prefers | a harness, since one adapter can serve several harnesses |
+| Harness | The program that runs agents and reads skills and commands from its folders, such as Claude Code. `harnessHomes` and `HarnessDetection` in `features/setup/machine-init.ts` find one; a link into its folders is a harness link | an agent, the AI working in a session; an adapter |
+| Adapter | `AdapterId` and the adapter table in `domain/adapters/adapter.ts`: the destinations one harness prefers | a harness, since one adapter can serve several harnesses |
 
 A word the operator types names the code that serves it: the tag `pick-include`, the family files `cli/commands/pick.ts` and `cli/routes/pick.ts`, the use case in `features/choices`. When the CLI word and the glossary word differ, as pick and choice do, the glossary records both and says they are one thing.
 

@@ -3,7 +3,7 @@ import { fakeGit } from "#test/support/fake-git.ts";
 import { writeUnder } from "#test/support/source-tree.ts";
 import { setChoice } from "#test/support/snapshot-helpers.ts";
 import {
-  agentLink,
+  harnessLink,
   managedLinksOf,
   pendingRemovalsOf,
 } from "../../domain/links/link-record-schema.ts";
@@ -15,7 +15,7 @@ import { LiveTestLayer, provideTestFileSystem } from "#test/support/live-test-la
 import { initializeState, readState, type StateOptions } from "../../services/state-store.ts";
 import { registerSource } from "../sources/source.ts";
 
-import { enableAdapters } from "./agent.test-support.ts";
+import { enableAdapters } from "./adapter.test-support.ts";
 import { runStatus } from "../status/status.ts";
 import { cleanManagedLinks, resetTack } from "../removal/selected-removal.ts";
 import { disableAdapter } from "../removal/adapter-disablement.ts";
@@ -325,7 +325,7 @@ it.layer(LiveTestLayer)("unified resource links", (test) => {
       yield* f.fs.symlink(action.relativeTarget, f.command);
       yield* mutateStateFixture(f.options, (state) => ({
         ...state,
-        data: { ...state.data, journal: [{ _tag: "create", link: agentLink(action.evidence) }] },
+        data: { ...state.data, journal: [{ _tag: "create", link: harnessLink(action.evidence) }] },
       }));
       expect((yield* f.reconcile()).partial).toBe(false);
       const state = yield* readState(f.options);

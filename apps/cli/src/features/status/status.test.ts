@@ -4,7 +4,7 @@ import { mutateStateFixture, withStateFixture, relativeLink } from "#test/suppor
 import { LiveTestLayer, provideTestFileSystem } from "#test/support/live-test-layer.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path, PlatformError, Schema } from "effect";
-import { managedLinkDestinationPath } from "../../domain/agents/agent-layout.ts";
+import { managedLinkDestinationPath } from "../../domain/adapters/adapter-layout.ts";
 import { Destination } from "../../services/destination.ts";
 import { registerSource } from "../sources/source.ts";
 import { runStatus, statusPartialCauses } from "./status.ts";
@@ -111,7 +111,7 @@ it.layer(LiveTestLayer)("read-only status", (statusIt) => {
           yield* fileSystem.writeFileString(foreignDestination, "operator-owned\n");
           yield* fileSystem.writeFileString(pendingDestination, "replacement\n");
 
-          const agentLinks = [evidenceFor("beta"), evidenceFor("delta"), evidenceFor("orphan")];
+          const harnessLinks = [evidenceFor("beta"), evidenceFor("delta"), evidenceFor("orphan")];
           yield* mutateStateFixture(options, (state) => ({
             ...state,
             data: {
@@ -137,7 +137,7 @@ it.layer(LiveTestLayer)("read-only status", (statusIt) => {
                 },
               ],
               enabledAdapters: ["codex"],
-              agentLinks,
+              harnessLinks,
               pendingRemovals: [
                 {
                   cause: "clean" as const,
@@ -393,7 +393,7 @@ it.layer(LiveTestLayer)("read-only status", (statusIt) => {
             data: {
               ...state.data,
               enabledAdapters: ["cursor"],
-              agentLinks: [retainedEvidence],
+              harnessLinks: [retainedEvidence],
               projects: [
                 {
                   gitCommonDirectory: canonicalAnchor,
@@ -573,7 +573,7 @@ it.layer(LiveTestLayer)("read-only status", (statusIt) => {
               },
             ],
             // A link recorded under each root before it went bad.
-            agentLinks: projectRoots.map((canonicalPath) => ({
+            harnessLinks: projectRoots.map((canonicalPath) => ({
               adapter: "codex" as const,
               address: {
                 kind: "skill" as const,

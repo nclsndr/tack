@@ -2,7 +2,7 @@ import { expect, it } from "@effect/vitest";
 import { Effect } from "effect";
 import { runtimeFixture } from "#test/support/state-fixture.ts";
 import { mountLink } from "../links/mount-schema.ts";
-import { agentLink } from "../links/link-record-schema.ts";
+import { harnessLink } from "../links/link-record-schema.ts";
 import type { ManagedLinkEvidence } from "../links/managed-link-schema.ts";
 import { decodeState, encodeState } from "./state-codec.ts";
 import { emptyState, type State } from "./state-schema.ts";
@@ -98,7 +98,7 @@ it.effect("orders every collection canonically whatever order it arrives in", ()
           { name: "zeta", gitCommonDirectory: "/z/.git", roots: ["/z/a", "/z/b"] },
           { name: "alpha", gitCommonDirectory: "/a/.git", roots: ["/a"] },
         ],
-        agentLinks: [evidence("zed"), evidence("able")],
+        harnessLinks: [evidence("zed"), evidence("able")],
         docsLinks: [mount("guide")],
       },
     });
@@ -249,7 +249,7 @@ it.effect("refuses a resource identity without a source in any collection", () =
         ...document,
         data: {
           ...document.data,
-          links: [{ ...agentLink(evidence("writing")), resource: unpinned }],
+          links: [{ ...harnessLink(evidence("writing")), resource: unpinned }],
         },
       }),
     ).toBe(true);
@@ -292,13 +292,13 @@ it.effect("refuses fields of earlier layouts and any other excess field", () =>
 
 it.effect("keeps one ledger record per destination across both delivery kinds", () =>
   Effect.gen(function* () {
-    const agent = agentLink(evidence("guide"));
-    // A docs mount that claims the destination of an agent link.
+    const agent = harnessLink(evidence("guide"));
+    // A docs mount that claims the destination of a harness link.
     const claiming = {
       ...mountLink({ ...mount("guide"), destinationPath: agent.destinationPath }),
     };
     expect(yield* failsEncoding(withData({ links: [agent, claiming] }))).toBe(true);
-    expect(yield* failsEncoding(withData({ links: [agent, agentLink(evidence("other"))] }))).toBe(
+    expect(yield* failsEncoding(withData({ links: [agent, harnessLink(evidence("other"))] }))).toBe(
       false,
     );
   }),
@@ -306,8 +306,8 @@ it.effect("keeps one ledger record per destination across both delivery kinds", 
 
 it.effect("holds a journal that is a list with each destination at most once", () =>
   Effect.gen(function* () {
-    const first = agentLink(evidence("first"));
-    const second = agentLink(evidence("second"));
+    const first = harnessLink(evidence("first"));
+    const second = harnessLink(evidence("second"));
     const state = withData({
       journal: [
         { _tag: "create", link: first },
@@ -346,8 +346,8 @@ it.effect("holds a journal that is a list with each destination at most once", (
 
 it.effect("agrees prepared entries with retained ownership or exact replacement evidence", () =>
   Effect.gen(function* () {
-    const retained = agentLink(evidence("writing"));
-    const next = agentLink(evidence("writing", { sourceDirectoryPath: "/sources/next/writing" }));
+    const retained = harnessLink(evidence("writing"));
+    const next = harnessLink(evidence("writing", { sourceDirectoryPath: "/sources/next/writing" }));
     // The same evidence may be prepared again, as a create or as a remove.
     expect(
       yield* failsEncoding(
@@ -386,7 +386,7 @@ it.effect("agrees prepared entries with retained ownership or exact replacement 
             {
               _tag: "replace",
               link: next,
-              previous: agentLink(evidence("writing", { adapter: "claude" })),
+              previous: harnessLink(evidence("writing", { adapter: "claude" })),
             },
           ],
         }),

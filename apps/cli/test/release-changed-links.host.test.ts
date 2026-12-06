@@ -68,7 +68,7 @@ it.layer(LiveTestLayer)("releasing links changed outside Tack", (releaseIt) => {
           expectSuccess(yield* hostTack(fixture, ["sync", ...project, "--apply"]));
           expect(yield* validRecords).toHaveLength(3);
 
-          // The operator moves the skill into the repository and points every agent link at it.
+          // The operator moves the skill into the repository and points every harness link at it.
           yield* fileSystem.makeDirectory(moved, { recursive: true });
           yield* fileSystem.writeFileString(
             path.join(moved, "SKILL.md"),

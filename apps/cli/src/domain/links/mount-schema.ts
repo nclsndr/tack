@@ -129,14 +129,14 @@ export type ReportedMountLink = typeof ReportedMountLinkSchema.Type;
 /** One mount whose removal is owed, with why and how its last attempt ended. */
 const MountPendingRemovalSchema = Schema.Struct({
   cause: PendingRemovalCauseSchema,
-  /** The mount's destination, as an agent link's owed removal names it. */
+  /** The mount's destination, as a harness link's owed removal names it. */
   destinationPath: CanonicalPathSchema,
   evidence: ReportedMountLinkSchema,
   lastResult: Schema.optionalKey(PendingRemovalLastResultSchema),
 });
 export type MountPendingRemoval = typeof MountPendingRemovalSchema.Type;
 
-/** An owed removal of either delivery kind: an agent link's, or a mount's with its owner. */
+/** An owed removal of either delivery kind: a harness link's, or a mount's with its owner. */
 const OwedRemovalSchema = Schema.Union([ReportedPendingRemovalSchema, MountPendingRemovalSchema]);
 export type OwedRemoval = typeof OwedRemovalSchema.Type;
 
@@ -151,22 +151,22 @@ export const OwedRemovalsSchema = Schema.Array(OwedRemovalSchema).check(
   }),
 );
 
-/** Whether an owed removal is a mount's, narrowing it from an agent link's. */
+/** Whether an owed removal is a mount's, narrowing it from a harness link's. */
 export const isMountRemoval = (removal: OwedRemoval): removal is MountPendingRemoval =>
   "owner" in removal.evidence;
 
 /** The one list of owed removals split by delivery kind, each part in the list's order. */
 export const splitOwedRemovals = (removals: ReadonlyArray<OwedRemoval>) => ({
-  agent: removals.flatMap((removal) => (isMountRemoval(removal) ? [] : [removal])),
+  harness: removals.flatMap((removal) => (isMountRemoval(removal) ? [] : [removal])),
   mounts: removals.filter(isMountRemoval),
 });
 
-/** Agent and mount removals merged into the one canonical list. */
+/** Harness-link and mount removals merged into the one canonical list. */
 export const owedRemovalsOf = (
-  agent: ReadonlyArray<OwedRemoval>,
+  harness: ReadonlyArray<OwedRemoval>,
   mounts: ReadonlyArray<OwedRemoval>,
 ): OwedRemoval[] =>
-  [...agent, ...mounts].sort((left, right) =>
+  [...harness, ...mounts].sort((left, right) =>
     compareCodeUnits(left.destinationPath, right.destinationPath),
   );
 

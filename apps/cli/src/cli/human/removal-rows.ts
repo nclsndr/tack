@@ -351,7 +351,7 @@ const pendingRow = (
 });
 
 /**
- * Retained obligations after an application, agent links then docs mounts: what is still pending,
+ * Retained obligations after an application, harness links then docs mounts: what is still pending,
  * and why.
  */
 export const pendingRows = (

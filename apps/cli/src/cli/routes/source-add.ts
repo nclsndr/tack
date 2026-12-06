@@ -1,5 +1,5 @@
 import { Effect, Match, Schema, Stdio, Stream } from "effect";
-import { agentAdapterIds } from "../../domain/agents/agent-adapter.ts";
+import { adapterIds } from "../../domain/adapters/adapter.ts";
 import type { SourceFinding } from "../../domain/sources/source-check.ts";
 import type { PlannedInitialization } from "../../features/registration/preview-base.ts";
 import { addSource } from "../../features/registration/source-add.ts";
@@ -97,7 +97,7 @@ const readConfig = Effect.fnUntraced(function* (config: string) {
 
 /**
  * What a preview tells about the state its `--apply` initializes, as plain registration would: the
- * default state directory and the agents found in the home. Nothing when the state exists.
+ * default state directory and the harnesses found in the home. Nothing when the state exists.
  */
 export const initializationNotice = (initialization: PlannedInitialization | undefined) => {
   if (initialization === undefined) return [];
@@ -215,7 +215,7 @@ export const sourceAddOutcome = Effect.fnUntraced(
       },
       registered: ({ source, scaffold, delivery, projectToRegister }) => {
         const warnings = warningsOf(syncWarnings(delivery));
-        // With no agent turned on there is nothing to link yet: the source is registered, as asked.
+        // With no adapter turned on there is nothing to link yet: the source is registered, as asked.
         const problems = warnings.filter(({ code }) => code !== "no-adapters-enabled");
         const needs = sourceExtensionNeeds(source.name, source.inspection.counts, enabled);
         return withExtensionNeeds(
@@ -227,7 +227,7 @@ export const sourceAddOutcome = Effect.fnUntraced(
             }),
             classification: problems.length === 0 ? ("success" as const) : ("partial" as const),
             diagnostics: warnings,
-            // Problems the check found come first; then an agent to turn on when none is, and the
+            // Problems the check found come first; then an adapter to turn on when none is, and the
             // project that would receive the resources.
             next: [
               ...(source.inspection.findings.length === 0
@@ -235,7 +235,7 @@ export const sourceAddOutcome = Effect.fnUntraced(
                 : [["tack", "source", "check", source.name ?? source.registration.canonicalPath]]),
               ...(problems.length === warnings.length
                 ? []
-                : [["tack", "adapter", "enable", ...agentAdapterIds.slice(0, 1)]]),
+                : [["tack", "adapter", "enable", ...adapterIds.slice(0, 1)]]),
               ...(projectToRegister === undefined ? [] : [projectToRegister]),
             ],
             ...(scaffold === undefined ? {} : { plan: toJson(scaffoldPlanJson(scaffold)) }),

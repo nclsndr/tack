@@ -1,8 +1,8 @@
-import { agentAdapterDescriptor } from "../../domain/agents/agent-adapter.ts";
-import { deliversKind } from "../../domain/agents/agent-layout.ts";
+import { adapterDescriptor } from "../../domain/adapters/adapter.ts";
+import { deliversKind } from "../../domain/adapters/adapter-layout.ts";
 import type { Choice, UserLinkedExclude } from "../../domain/choices/choice-schema.ts";
 import { selectedDependencyAddresses } from "../../domain/choices/dependency-resolution.ts";
-import type { AgentAdapterId } from "../../domain/agents/agent-adapter-schema.ts";
+import type { AdapterId } from "../../domain/adapters/adapter-schema.ts";
 import type { ResolvedProfileLayer } from "../../domain/choices/profile-layer.ts";
 import { resolveContextSelection } from "../../domain/profiles/profile-application.ts";
 import {
@@ -15,7 +15,7 @@ import type { State } from "../../domain/state/state-schema.ts";
 
 /** A resource that a user sync links for one adapter. */
 export type UserLink = {
-  readonly adapter: AgentAdapterId;
+  readonly adapter: AdapterId;
   readonly address: LinkableAddress;
 };
 
@@ -35,23 +35,21 @@ export const userLinksOf = (
   ).filter(isLinkableAddress);
   return state.data.enabledAdapters.flatMap((adapter) =>
     addresses
-      .filter((address) =>
-        deliversKind(agentAdapterDescriptor(adapter), { _tag: "user" }, address.kind),
-      )
+      .filter((address) => deliversKind(adapterDescriptor(adapter), { _tag: "user" }, address.kind))
       .map((address) => ({ adapter, address })),
   );
 };
 
 /**
  * The resources among a project's `selected` ones that `adapter` leaves to the user's link: the
- * ones the same adapter links for the user. An agent would list such a resource twice, once from
+ * ones the same adapter links for the user. A harness would list such a resource twice, once from
  * each folder. A resource whose name another selected resource of its kind needs stays in, so the
  * plan still reports that collision.
  */
 export const linkedForUser = (
   selected: ReadonlyArray<LinkableAddress>,
   userLinks: ReadonlyArray<UserLink>,
-  adapter: AgentAdapterId,
+  adapter: AdapterId,
 ): ReadonlyArray<LinkableAddress> => {
   const linked = new Set(
     userLinks.flatMap((link) =>
@@ -72,7 +70,7 @@ export const linkedForUser = (
 
 /**
  * The project excludes among `choices` whose resource `userLinks` links for the user. The
- * project's own link goes, but the user's stays in front of every agent in the project, so such
+ * project's own link goes, but the user's stays in front of every harness in the project, so such
  * an exclude hides nothing until the resource is excluded for the user too.
  */
 export const userLinkedExcludes = (

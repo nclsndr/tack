@@ -13,11 +13,11 @@ import { hostTack, withTackWorld } from "#test/support/tack-world.ts";
 import {
   decodeEnvelope,
   expectPartial,
-  expectRegisteredWithoutAgents,
+  expectRegisteredWithoutAdapters,
   expectSuccess,
 } from "#test/support/envelope.ts";
 import { runGit } from "#test/support/git.ts";
-import { enableAdapters } from "../src/features/reconciliation/agent.test-support.ts";
+import { enableAdapters } from "../src/features/reconciliation/adapter.test-support.ts";
 
 // Real Git, and Tack in process. The process-level smoke test is in
 // `project-refresh.system.test.ts`.
@@ -32,7 +32,7 @@ it.layer(LiveTestLayer)("project refresh against real Git", (refreshIt) => {
           const fixtureRoot = path.dirname(fixture.primaryRoot);
           const otherRoot = path.join(fixtureRoot, "other");
           yield* runGit(fixtureRoot, ["clone", path.join(fixtureRoot, "remote.git"), otherRoot]);
-          expectRegisteredWithoutAgents(
+          expectRegisteredWithoutAdapters(
             yield* hostTack(fixture, [
               "project",
               "add",
@@ -306,7 +306,7 @@ it.layer(LiveTestLayer)("project refresh against real Git", (refreshIt) => {
             "main",
           ]);
           const canonicalFinalRoot = yield* fileSystem.realPath(finalRoot);
-          expectRegisteredWithoutAgents(
+          expectRegisteredWithoutAdapters(
             yield* hostTack(fixture, [
               "project",
               "add",
@@ -506,7 +506,7 @@ it.layer(LiveTestLayer)("project refresh against real Git", (refreshIt) => {
           const fixtureRoot = path.dirname(fixture.primaryRoot);
           const otherRoot = path.join(fixtureRoot, "other");
           yield* runGit(fixtureRoot, ["clone", path.join(fixtureRoot, "remote.git"), otherRoot]);
-          expectRegisteredWithoutAgents(
+          expectRegisteredWithoutAdapters(
             yield* hostTack(fixture, [
               "project",
               "add",

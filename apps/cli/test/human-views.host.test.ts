@@ -7,7 +7,7 @@ import { type TerminalContextShape } from "../src/cli/human/terminal-context.ts"
 import { displayWidth } from "../src/cli/human/text.ts";
 import { runHost } from "#test/support/host-runner.ts";
 import { stateOptionsAt } from "#test/support/state-fixture.ts";
-import { enableAdapters } from "../src/features/reconciliation/agent.test-support.ts";
+import { enableAdapters } from "../src/features/reconciliation/adapter.test-support.ts";
 
 const interactive: TerminalContextShape = {
   columns: 80,
@@ -50,7 +50,7 @@ const prepare = Effect.fnUntraced(function* (prefix: string) {
     ["source", "add", source, "--apply"],
   ])
     expect((yield* run(setup)).exit).toMatchObject({ _tag: "Success" });
-  // No agent is enabled yet, so the sync of the project links nothing and says so.
+  // No adapter is enabled yet, so the sync of the project links nothing and says so.
   const added = yield* run([
     "--json",
     "project",

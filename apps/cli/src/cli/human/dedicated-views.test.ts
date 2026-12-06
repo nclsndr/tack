@@ -1,6 +1,6 @@
 import { Schema } from "effect";
 import { describe, expect, it } from "vitest";
-import { agentAdapterIds } from "../../domain/agents/agent-adapter.ts";
+import { adapterIds } from "../../domain/adapters/adapter.ts";
 import { HelpPayloadSchema } from "../commands/index.ts";
 import { envelopeOf, flat, hintRecorder, humanFixture, plainStyle } from "./human.test-support.ts";
 import { renderDedicated as renderWith } from "./render.ts";
@@ -370,7 +370,7 @@ describe("adapter list view", () => {
         command: "adapter",
         result: {
           kind: "adapters",
-          enabledAdapters: agentAdapterIds,
+          enabledAdapters: adapterIds,
         },
       }),
       style,

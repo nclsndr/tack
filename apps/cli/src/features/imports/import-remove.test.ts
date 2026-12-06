@@ -15,7 +15,7 @@ import {
 } from "#test/support/import-world.ts";
 import { mutateState, readState } from "../../services/state-store.ts";
 
-import { agentLink } from "../../domain/links/link-record-schema.ts";
+import { harnessLink } from "../../domain/links/link-record-schema.ts";
 import { registerSource } from "../sources/source.ts";
 import { applyImport } from "./import.ts";
 import { inspectImports } from "./import-inspect.ts";
@@ -267,7 +267,7 @@ it.layer(LiveTestLayer)("import remove", (test) => {
               data: {
                 ...state.data,
                 links: [
-                  agentLink({
+                  harnessLink({
                     adapter: "claude",
                     address: { kind: "skill", name: "pdf", sourceRegistrationId: registrationId },
                     sourceDirectoryPath: `${world.root}/skills/pdf`,

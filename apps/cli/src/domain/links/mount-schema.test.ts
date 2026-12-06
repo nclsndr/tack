@@ -84,7 +84,7 @@ it("reports owed mount removals in destination order with their owner and link t
   ]);
   expect(removals[0]?.evidence.relativeTarget).toBe("../../../../sources/docs/guide");
   expect(removals.every(isMountRemoval)).toBe(true);
-  expect(splitOwedRemovals(removals)).toEqual({ agent: [], mounts: removals });
+  expect(splitOwedRemovals(removals)).toEqual({ harness: [], mounts: removals });
   expect(Schema.decodeUnknownSync(OwedRemovalsSchema)(removals)).toEqual(removals);
 });
 

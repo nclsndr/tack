@@ -17,7 +17,7 @@ import {
   AdapterDisablementResultSchema,
   disableAdapter,
 } from "./adapter-disablement.ts";
-import { managedLinkDestinationPath } from "../../domain/agents/agent-layout.ts";
+import { managedLinkDestinationPath } from "../../domain/adapters/adapter-layout.ts";
 import { readState, StateBusyError } from "../../services/state-store.ts";
 
 const project = (activeRoot: string, removingRoot?: string) => ({
@@ -102,7 +102,7 @@ it.layer(LiveTestLayer)("adapter disablement", (adapterIt) => {
               ...state.data,
               choices,
               enabledAdapters: ["codex", "cursor"],
-              agentLinks: [codexActive, cursorActive, cursorRemoving, cursorUser],
+              harnessLinks: [codexActive, cursorActive, cursorRemoving, cursorUser],
               projects,
             },
           }));
@@ -207,7 +207,7 @@ it.layer(LiveTestLayer)("adapter disablement", (adapterIt) => {
           data: {
             ...state.data,
             enabledAdapters: ["cursor"],
-            agentLinks: [command, skill],
+            harnessLinks: [command, skill],
             projects: [project(projectRoot)],
           },
         }));
@@ -263,7 +263,7 @@ it.layer(LiveTestLayer)("adapter disablement", (adapterIt) => {
           data: {
             ...state.data,
             enabledAdapters: ["codex"],
-            agentLinks: [evidence],
+            harnessLinks: [evidence],
             pendingRemovals: [{ cause: "adapter-disable" as const, evidence }],
           },
         }));
@@ -311,7 +311,7 @@ it.layer(LiveTestLayer)("adapter disablement", (adapterIt) => {
         const destinationPath = yield* setupLink(evidence);
         yield* mutateStateFixture(options, (state) => ({
           ...state,
-          data: { ...state.data, enabledAdapters: ["cursor"], agentLinks: [evidence] },
+          data: { ...state.data, enabledAdapters: ["cursor"], harnessLinks: [evidence] },
         }));
         const entered = yield* Deferred.make<void>();
         const release = yield* Deferred.make<void>();

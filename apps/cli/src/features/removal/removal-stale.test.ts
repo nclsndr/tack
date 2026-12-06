@@ -50,7 +50,7 @@ const linkedWorld = Effect.gen(function* () {
   };
   yield* mutateStateFixture(options, (state) => ({
     ...state,
-    data: { ...state.data, agentLinks: [evidence], projects: [project] },
+    data: { ...state.data, harnessLinks: [evidence], projects: [project] },
   }));
   return { fs, path, root, options, projectRoot, destination, evidence, project };
 });
@@ -83,8 +83,8 @@ it.layer(LiveTestLayer)("removal against state that moved on", (test) => {
         ...state,
         data: {
           ...state.data,
-          agentLinks: [evidence],
-          preparedAgentAction: { action: { _tag: "link-remove", evidence } },
+          harnessLinks: [evidence],
+          preparedHarnessAction: { action: { _tag: "link-remove", evidence } },
         },
       }));
       // A reset journals nothing, so applying it without recovery finds the earlier entry.
@@ -121,7 +121,7 @@ it.layer(LiveTestLayer)("removal against state that moved on", (test) => {
         format: 1,
         data: {
           ...state.data,
-          agentLinks: [],
+          harnessLinks: [],
           projects: [other, { ...project, roots: [], removingRoots: project.roots }],
           profileApplications: [
             application({ _tag: "user" }),

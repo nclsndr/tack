@@ -6,7 +6,7 @@ import {
   enableAdapters,
   type AdapterEnablementExecution,
 } from "../../features/reconciliation/adapter-enablement.ts";
-import { listEnabledAdapters } from "../../features/reconciliation/agent.ts";
+import { listEnabledAdapters } from "../../features/reconciliation/adapter.ts";
 import { disableAdapter } from "../../features/removal/adapter-disablement.ts";
 import { removalOutcome, syncOutcome, toJson } from "../envelope/outcomes.ts";
 import type { PublicOutcome } from "../envelope/public-outcome.ts";
@@ -91,5 +91,5 @@ const disableCommand = implement(adapterDisable, {
   view: adapterDisableView,
 });
 
-/** The `adapter` group: list, enable and disable the coding-agent adapters. */
+/** The `adapter` group: list, enable and disable the adapters. */
 export const adapterCommands = [listCommand, enableCommand, disableCommand] as const;

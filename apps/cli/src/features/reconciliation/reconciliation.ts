@@ -1,16 +1,13 @@
 import { Effect, Path } from "effect";
 import { isStrictlyInside } from "../../domain/identity/path-containment.ts";
-import type {
-  AgentAdapterDescriptor,
-  AgentAdapterId,
-} from "../../domain/agents/agent-adapter-schema.ts";
-import { agentAdapterDescriptor } from "../../domain/agents/agent-adapter.ts";
+import type { AdapterDescriptor, AdapterId } from "../../domain/adapters/adapter-schema.ts";
+import { adapterDescriptor } from "../../domain/adapters/adapter.ts";
 import {
   deliversKind,
   managedLinkDestinationPath,
   managedLinkRelativeTarget,
-  resourceDirectory as agentResourceDirectory,
-} from "../../domain/agents/agent-layout.ts";
+  resourceDirectory as adapterResourceDirectory,
+} from "../../domain/adapters/adapter-layout.ts";
 import { choiceNamespaceIdentity } from "../../domain/choices/choice-schema.ts";
 import {
   selectedDependencyAddresses,
@@ -30,7 +27,7 @@ import {
   type ManagedLinkEvidence,
   type ManagedLinkTarget,
 } from "../../domain/links/managed-link-schema.ts";
-import { agentLink } from "../../domain/links/link-record-schema.ts";
+import { harnessLink } from "../../domain/links/link-record-schema.ts";
 import {
   classifyDestination,
   isOwnedClaim,
@@ -102,7 +99,7 @@ export const reconciliationNamespaces = (
  * selected address has its catalog resource.
  */
 export type PlanReconciliationInput = {
-  readonly adapters: ReadonlyArray<AgentAdapterDescriptor>;
+  readonly adapters: ReadonlyArray<AdapterDescriptor>;
   readonly catalogEntries: ReadonlyArray<LinkableCatalogEntry>;
   readonly managedLinks: ReadonlyArray<ManagedLinkEvidence>;
   readonly namespaces: ReadonlyArray<ReconciliationNamespace>;
@@ -138,7 +135,7 @@ export type PlanReconciliationInput = {
  * adds the managed links it plans against.
  */
 export const plannerInputCore = (input: {
-  readonly adapters: ReadonlyArray<AgentAdapterId>;
+  readonly adapters: ReadonlyArray<AdapterId>;
   readonly catalog: Pick<Catalog, "entries" | "quarantined" | "unhealthySources">;
   readonly resolutions: ReadonlyArray<NamespacePlanInput>;
   readonly targets: ReadonlyArray<ManagedLinkTarget>;
@@ -146,7 +143,7 @@ export const plannerInputCore = (input: {
   PlanReconciliationInput,
   "adapters" | "catalogEntries" | "namespaces" | "quarantinedAddresses" | "unhealthySourceIds"
 > => ({
-  adapters: input.adapters.map(agentAdapterDescriptor),
+  adapters: input.adapters.map(adapterDescriptor),
   catalogEntries: catalogLinkableEntries(input.catalog),
   namespaces: reconciliationNamespaces(input.resolutions, input.targets),
   quarantinedAddresses: input.catalog.quarantined.flatMap((item) =>
@@ -183,7 +180,7 @@ export const plannedManagedLinks = (
  */
 export type PlannedDestination = {
   readonly actions: ReadonlyArray<ReconciliationAction>;
-  readonly adapter: AgentAdapterId;
+  readonly adapter: AdapterId;
   readonly conflicts: ReadonlyArray<ReconciliationConflict>;
   readonly desired: ReadonlyArray<ManagedLinkEvidence>;
   readonly destinationPath: string;
@@ -228,7 +225,7 @@ const conflictIdentity = (conflict: ReconciliationConflict) => {
 };
 
 const desiredLink = (
-  descriptor: AgentAdapterDescriptor,
+  descriptor: AdapterDescriptor,
   target: ManagedLinkTarget,
   linkDirectory: string,
   entry: LinkableCatalogEntry,
@@ -260,9 +257,9 @@ type RetainedEvidence = {
   readonly claim: DestinationClaim;
 };
 
-/** Asks the agent delivery kind what an observed destination is to retained evidence. */
+/** Asks the `agent` delivery kind what an observed destination is to retained evidence. */
 const retain = (observation: DestinationObservation, evidence: ManagedLinkEvidence) =>
-  classifyDestination(observation, agentLink(evidence)).pipe(
+  classifyDestination(observation, harnessLink(evidence)).pipe(
     Effect.map((claim): RetainedEvidence => ({ claim, evidence })),
   );
 
@@ -502,7 +499,7 @@ const emptyKindPlan = {
  * `plan`, and apply all derive their view of a directory from this one decision.
  */
 type ClassifiedDirectory = {
-  readonly adapter: AgentAdapterId;
+  readonly adapter: AdapterId;
   readonly directory: string;
   /** An operator's relative leaf symbolic link to a directory inside the same target. */
   readonly alias: boolean;
@@ -518,11 +515,11 @@ type ClassifiedDirectory = {
  * ordinary observations, which the planner reports as conflicts.
  */
 const classifyDirectory = Effect.fnUntraced(function* (
-  adapter: AgentAdapterId,
+  adapter: AdapterId,
   target: ManagedLinkTarget,
   kind: LinkableAddress["kind"],
 ): Effect.fn.Return<ClassifiedDirectory | undefined, never, Destination | Path.Path> {
-  const directory = agentResourceDirectory(adapter, target, kind);
+  const directory = adapterResourceDirectory(adapter, target, kind);
   if (directory === undefined) return undefined;
   const observation = yield* observeDestination(directory);
   const linkDirectory = yield* resolveLinkDirectory(directory);
@@ -547,19 +544,19 @@ type TargetInput = {
 };
 
 const planKind = Effect.fnUntraced(function* (
-  descriptor: AgentAdapterDescriptor,
+  descriptor: AdapterDescriptor,
   { generated, resolution, target }: TargetInput,
   input: PlanReconciliationInput,
   kind: LinkableAddress["kind"],
 ): Effect.fn.Return<KindPlan, never, Destination | Path.Path> {
   const path = yield* Path.Path;
-  const resourceDirectory = agentResourceDirectory(descriptor.id, target, kind);
+  const resourceDirectory = adapterResourceDirectory(descriptor.id, target, kind);
   if (resourceDirectory === undefined) {
     return emptyKindPlan;
   }
 
   // Link text is relative to the real directory that will contain the link, where the OS resolves
-  // it, so an agent directory or home reached through a symbolic link still reaches the source.
+  // it, so a harness directory or home reached through a symbolic link still reaches the source.
   const linkDirectory = yield* resolveLinkDirectory(resourceDirectory);
   const own = yield* classifyDirectory(descriptor.id, target, kind);
   // Adapters whose directories resolve to one physical directory share it only through an
@@ -692,7 +689,7 @@ const planKind = Effect.fnUntraced(function* (
   }
 
   /** The one adapter that writes and owns the physical link of a name in a shared directory. */
-  const writerFor = (name: string): AgentAdapterId => {
+  const writerFor = (name: string): AdapterId => {
     const holder = sharers.find((member) =>
       input.managedLinks.some(
         (item) =>
@@ -705,7 +702,7 @@ const planKind = Effect.fnUntraced(function* (
     const canonical = sharers.find((member) => member.directory === member.linkDirectory);
     return (holder ?? canonical ?? sharers[0])?.adapter ?? descriptor.id;
   };
-  const sharingOf = (writer: AgentAdapterId, role: "shared" | "writer") =>
+  const sharingOf = (writer: AdapterId, role: "shared" | "writer") =>
     ({
       adapters: sharers.map((member) => member.adapter),
       directory: resourceDirectory,
@@ -835,13 +832,13 @@ const unitSummary = (
 };
 
 const kindDelivery = (
-  descriptor: AgentAdapterDescriptor,
+  descriptor: AdapterDescriptor,
   target: ManagedLinkTarget,
   kind: LinkableAddress["kind"],
 ) => (deliversKind(descriptor, target, kind) ? ("delivered" as const) : ("unsupported" as const));
 
 const planUnit = Effect.fnUntraced(function* (
-  descriptor: AgentAdapterDescriptor,
+  descriptor: AdapterDescriptor,
   targetInput: TargetInput,
   input: PlanReconciliationInput,
 ) {

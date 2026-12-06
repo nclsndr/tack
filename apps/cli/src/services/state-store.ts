@@ -1,6 +1,6 @@
 import { Context, Effect, Schema } from "effect";
 import type { State } from "../domain/state/state-schema.ts";
-import type { AgentAdapterId } from "../domain/agents/agent-adapter-schema.ts";
+import type { AdapterId } from "../domain/adapters/adapter-schema.ts";
 
 /** Inputs that the application boundary resolves before operating on Tack state. */
 export type StateOptions = {
@@ -14,10 +14,10 @@ export type StateOptions = {
   /** Told what persisting during this invocation did; the host installs one per invocation. */
   readonly observer?: StateObserver;
   /**
-   * The adapters a state that the first mutation initializes starts with: the agents found in the
+   * The adapters a state that the first mutation initializes starts with: the harnesses found in the
    * operator home, as `tack init` finds them. Left out, the new state enables none.
    */
-  readonly initialAdapters?: Effect.Effect<ReadonlyArray<AgentAdapterId>>;
+  readonly initialAdapters?: Effect.Effect<ReadonlyArray<AdapterId>>;
 };
 
 /**
@@ -95,7 +95,7 @@ export type StateObserver = {
    */
   readonly initialized: (
     stateDirectory: string,
-    enabledAdapters?: ReadonlyArray<AgentAdapterId>,
+    enabledAdapters?: ReadonlyArray<AdapterId>,
   ) => void;
 };
 
@@ -103,7 +103,7 @@ export type StateObserver = {
 export type StateNotices = {
   readonly initialized?: {
     readonly stateDirectory: string;
-    readonly enabledAdapters?: ReadonlyArray<AgentAdapterId>;
+    readonly enabledAdapters?: ReadonlyArray<AdapterId>;
   };
 };
 

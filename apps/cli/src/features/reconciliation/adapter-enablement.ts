@@ -1,10 +1,10 @@
 import { everyOwnerLeftOut } from "@tackup/definitions";
 import { Effect, Schema } from "effect";
 import {
-  AgentAdapterIdSchema,
+  AdapterIdSchema,
   EnabledAdaptersSchema,
-  type AgentAdapterId,
-} from "../../domain/agents/agent-adapter-schema.ts";
+  type AdapterId,
+} from "../../domain/adapters/adapter-schema.ts";
 import { SyncApplicationSchema, SyncPlanSchema } from "../../domain/reconciliation/sync-schema.ts";
 import type { StateOptions } from "../../services/state-store.ts";
 import {
@@ -13,7 +13,7 @@ import {
   type CommandSnapshot,
 } from "../snapshot/command-snapshot.ts";
 import { withCommandWriter } from "../writer/recovered-writer.ts";
-import { enableAdaptersIn } from "./agent.ts";
+import { enableAdaptersIn } from "./adapter.ts";
 import { applySyncPlan, planSync, type SyncApplication, type SyncPlan } from "./sync-command.ts";
 
 /** What enabling adapters plans: the setting it records and the links it creates on every target. */
@@ -23,7 +23,7 @@ export const AdapterEnablementPlanSchema = Schema.Struct({
   enabledAdapters: EnabledAdaptersSchema.annotate({
     description: "The adapters enabled before this run; enabling never disables one.",
   }),
-  toEnable: Schema.Array(AgentAdapterIdSchema).annotate({
+  toEnable: Schema.Array(AdapterIdSchema).annotate({
     description: "The named adapters that are not enabled yet.",
   }),
   sync: SyncPlanSchema.annotate({
@@ -43,9 +43,9 @@ export const AdapterEnablementApplicationSchema = Schema.Struct({
 
 /** The typed plan of one adapter enablement, before it becomes a payload. */
 type AdapterEnablementPlan = {
-  readonly adapters: ReadonlyArray<AgentAdapterId>;
-  readonly enabledAdapters: ReadonlyArray<AgentAdapterId>;
-  readonly toEnable: ReadonlyArray<AgentAdapterId>;
+  readonly adapters: ReadonlyArray<AdapterId>;
+  readonly enabledAdapters: ReadonlyArray<AdapterId>;
+  readonly toEnable: ReadonlyArray<AdapterId>;
   readonly sync: SyncPlan;
 };
 
@@ -53,7 +53,7 @@ type AdapterEnablementPlan = {
 export type AdapterEnablementExecution = {
   readonly plan: AdapterEnablementPlan;
   readonly applied?: {
-    readonly enabledAdapters: ReadonlyArray<AgentAdapterId>;
+    readonly enabledAdapters: ReadonlyArray<AdapterId>;
     readonly sync: SyncApplication;
   };
 };
@@ -64,7 +64,7 @@ export type AdapterEnablementExecution = {
  */
 const planEnablement = Effect.fnUntraced(function* (
   stateOptions: StateOptions,
-  adapters: ReadonlyArray<AgentAdapterId>,
+  adapters: ReadonlyArray<AdapterId>,
   cwd: string,
   snapshot: CommandSnapshot,
 ) {
@@ -94,11 +94,11 @@ const planEnablement = Effect.fnUntraced(function* (
  * `adapter disable` unlinks one everywhere. Without `apply` it only plans. With it, under one
  * writer session, it plans, records the setting, then applies the sync; a link in the way leaves
  * the setting recorded and the run partial, as a sync does. A state the run creates enables only
- * the named adapters, not the agents found in the home.
+ * the named adapters, not the harnesses found in the home.
  */
 export const enableAdapters = Effect.fn("reconciliation.enableAdapters")(function* (
   { initialAdapters: _detected, ...stateOptions }: StateOptions,
-  adapters: ReadonlyArray<AgentAdapterId>,
+  adapters: ReadonlyArray<AdapterId>,
   options: { readonly apply: boolean; readonly cwd: string },
 ) {
   if (options.apply === false) {

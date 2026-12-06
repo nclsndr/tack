@@ -1,5 +1,5 @@
 import { Schema } from "effect";
-import { managedLinkDestinationPath } from "../agents/agent-layout.ts";
+import { managedLinkDestinationPath } from "../adapters/adapter-layout.ts";
 import { ManagedLinkEvidenceSchema } from "./managed-link-schema.ts";
 import { CanonicalPathSchema } from "../identity/identity-schema.ts";
 import { sortedUnique } from "../identity/ordering.ts";

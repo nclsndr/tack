@@ -1,6 +1,6 @@
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Layer, Path } from "effect";
-import { managedLinkDestinationPath } from "../../domain/agents/agent-layout.ts";
+import { managedLinkDestinationPath } from "../../domain/adapters/adapter-layout.ts";
 import { decodeState, encodeState } from "../../domain/state/state-codec.ts";
 import type { State } from "../../domain/state/state-schema.ts";
 import { runtimeFixture } from "#test/support/state-fixture.ts";
@@ -65,7 +65,7 @@ const state: State = runtimeFixture({
   data: {
     docsLinks: [docs],
     enabledAdapters: ["codex", "cursor"],
-    agentLinks: [owned, foreign, cursorOwned, absent, userOwned],
+    harnessLinks: [owned, foreign, cursorOwned, absent, userOwned],
     pendingRemovals: [
       {
         cause: "project-removal",
@@ -190,7 +190,7 @@ it.effect("orders docs removal evidence by code units, not locale", () =>
 );
 
 /**
- * The projects that hold the root `/project` of an agent link and a docs mount, in each lifecycle a
+ * The projects that hold the root `/project` of a harness link and a docs mount, in each lifecycle a
  * removal scope reads.
  */
 const lifecycles: Readonly<Record<string, ProjectRecord>> = {
@@ -221,12 +221,12 @@ const linkScopes: ReadonlyArray<RemovalScope> = [
   { _tag: "maintenance" },
 ];
 
-it.effect("selects an agent link and a docs mount on one root alike, except where stated", () =>
+it.effect("selects a harness link and a docs mount on one root alike, except where stated", () =>
   Effect.gen(function* () {
-    // Agent links and docs mounts each have their own scope rules (`targetInRemovalScope` and
+    // Harness links and docs mounts each have their own scope rules (`targetInRemovalScope` and
     // `docsMountInScope`). This compares them on one root, managed and owed, so a change to one
     // rule that the other does not follow fails here unless it is added to the stated differences.
-    const agentLink = evidence("guide", demoRoot);
+    const harnessLink = evidence("guide", demoRoot);
     const rows = yield* Effect.forEach(
       ["managed", "owed"].flatMap((record) =>
         Object.entries(lifecycles).flatMap(([lifecycle, holder]) =>
@@ -238,9 +238,9 @@ it.effect("selects an agent link and a docs mount on one root alike, except wher
           runtimeFixture({
             data:
               record === "managed"
-                ? { agentLinks: [agentLink], docsLinks: [docs], projects: [holder] }
+                ? { harnessLinks: [harnessLink], docsLinks: [docs], projects: [holder] }
                 : {
-                    pendingRemovals: [{ cause: "clean", evidence: agentLink }],
+                    pendingRemovals: [{ cause: "clean", evidence: harnessLink }],
                     links: [{ ...mountLink(docs), removal: { cause: "clean" }, pendingOnly: true }],
                     projects: [holder],
                   },
@@ -249,7 +249,7 @@ it.effect("selects an agent link and a docs mount on one root alike, except wher
         ).pipe(
           Effect.map((plan) => ({
             case: `${record} on ${lifecycle}, ${scope._tag}`,
-            agent: plan.actions.length > 0,
+            harness: plan.actions.length > 0,
             docs: (plan.mountActions?.length ?? 0) > 0,
           })),
           // A root the project does not list cannot be named by a root removal.
@@ -261,7 +261,7 @@ it.effect("selects an agent link and a docs mount on one root alike, except wher
     expect(compared).toHaveLength(rows.length - 2);
     // Only a healthy link on an active root is left alone by both retry and maintenance.
     expect(
-      compared.filter((row) => row.agent === false && row.docs === false).map((row) => row.case),
+      compared.filter((row) => row.harness === false && row.docs === false).map((row) => row.case),
     ).toEqual([
       "managed on an active root, retry-targets",
       "managed on an active root, maintenance",
@@ -270,21 +270,21 @@ it.effect("selects an agent link and a docs mount on one root alike, except wher
     expect(compared.filter((row) => row.case.endsWith(", adapter"))).toEqual(
       compared
         .filter((row) => row.case.endsWith(", adapter"))
-        .map((row) => ({ ...row, agent: true, docs: false })),
+        .map((row) => ({ ...row, harness: true, docs: false })),
     );
     expect(
       compared
-        .filter((row) => row.agent !== row.docs && row.case.endsWith(", adapter") === false)
-        .map((row) => `${row.case}: ${row.agent === true ? "agent link" : "docs mount"} only`),
+        .filter((row) => row.harness !== row.docs && row.case.endsWith(", adapter") === false)
+        .map((row) => `${row.case}: ${row.harness === true ? "harness link" : "docs mount"} only`),
     ).toEqual([
       // Retry settles what is owed. A managed docs mount on a root that is no longer active counts
-      // as owed; a managed agent link there waits for maintenance or a scope that names it.
+      // as owed; a managed harness link there waits for maintenance or a scope that names it.
       "managed on a handed-off root, retry-targets: docs mount only",
       "managed on a removing project, retry-targets: docs mount only",
       "managed on a root its removing project no longer lists, retry-targets: docs mount only",
-      // Maintenance removes every agent link of a project without roots; a docs mount only when its
+      // Maintenance removes every harness link of a project without roots; a docs mount only when its
       // own root is handed off.
-      "managed on a root its removing project no longer lists, maintenance: agent link only",
+      "managed on a root its removing project no longer lists, maintenance: harness link only",
     ]);
   }).pipe(Effect.provideService(Destination, destinations), Effect.provide(world)),
 );

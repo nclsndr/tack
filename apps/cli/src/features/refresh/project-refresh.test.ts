@@ -1,7 +1,7 @@
 import { selectTargetsAt } from "#test/support/snapshot-helpers.ts";
 import { fakeGit } from "#test/support/fake-git.ts";
 import {
-  agentLink,
+  harnessLink,
   managedLinksOf,
   pendingRemovalsOf,
 } from "../../domain/links/link-record-schema.ts";
@@ -19,7 +19,7 @@ import type { ProjectRefreshScope } from "./project-refresh-schema.ts";
 import { ProjectRecordSchema } from "../../domain/projects/project-schema.ts";
 import { ProjectRootOwnershipError } from "../projects/project.ts";
 import { projectLifecycle } from "../../domain/projects/project-schema.ts";
-import { managedLinkDestinationPath } from "../../domain/agents/agent-layout.ts";
+import { managedLinkDestinationPath } from "../../domain/adapters/adapter-layout.ts";
 import { removeProjectRoot, retryPendingRemovals } from "#test/support/removal.ts";
 import { initializeState, readState, type StateOptions } from "../../services/state-store.ts";
 import { mountPendingRemovalsOf } from "../../domain/links/mount-schema.ts";
@@ -349,7 +349,7 @@ it.layer(LiveTestLayer)("project worktree refresh planning", (refreshIt) => {
           ...state,
           data: {
             ...state.data,
-            agentLinks: [],
+            harnessLinks: [],
             projects: [
               {
                 gitCommonDirectory: canonicalAnchor,
@@ -471,7 +471,7 @@ it.layer(LiveTestLayer)("project worktree refresh planning", (refreshIt) => {
                 namespace: { _tag: "project" as const, projectName: "project" },
               },
             ],
-            agentLinks: [evidence],
+            harnessLinks: [evidence],
             projects: [{ gitCommonDirectory: anchor, name: "project", roots: [kept, stale] }],
           },
         }));
@@ -745,7 +745,7 @@ it.layer(LiveTestLayer)("project worktree refresh planning", (refreshIt) => {
                 namespace: { _tag: "project" as const, projectName: "project" },
               },
             ],
-            agentLinks: [managedEvidence(missingPath)],
+            harnessLinks: [managedEvidence(missingPath)],
             projects: [{ gitCommonDirectory: anchor, name: "project", roots: [missingPath] }],
           },
         }));
@@ -864,7 +864,7 @@ it.layer(LiveTestLayer)("project worktree refresh planning", (refreshIt) => {
           ...state,
           data: {
             ...state.data,
-            agentLinks: [managedEvidence(missingPath), managedEvidence(unregisteredRoot)],
+            harnessLinks: [managedEvidence(missingPath), managedEvidence(unregisteredRoot)],
             projects: [{ gitCommonDirectory: anchor, name: "project", roots: [missingPath] }],
           },
         }));
@@ -1044,7 +1044,7 @@ it.layer(LiveTestLayer)("project worktree refresh planning", (refreshIt) => {
           ...state,
           data: {
             ...state.data,
-            agentLinks: [evidence],
+            harnessLinks: [evidence],
             projects: [{ gitCommonDirectory: anchor, name: "project", roots: [projectRoot] }],
           },
         }));
@@ -1183,7 +1183,7 @@ it.layer(LiveTestLayer)("project worktree refresh planning", (refreshIt) => {
           ...state,
           data: {
             ...state.data,
-            agentLinks: [kept],
+            harnessLinks: [kept],
             pendingRemovals: [
               { cause: "root-removal" as const, evidence: kept },
               { cause: "root-removal" as const, evidence: owedOnly },
@@ -1371,7 +1371,7 @@ it.layer(LiveTestLayer)("project worktree refresh planning", (refreshIt) => {
           };
           yield* mutateStateFixture(options, (state) => ({
             ...state,
-            data: { ...state.data, links: [...state.data.links, agentLink(evidence)] },
+            data: { ...state.data, links: [...state.data.links, harnessLink(evidence)] },
           }));
           const newRoot = path.join(root, "project-c");
           const conflict = path.join(newRoot, ".tack/docs", sourceId, "handbook");

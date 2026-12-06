@@ -255,10 +255,10 @@ export const linksCheck = (status: StatusReport, next: NextCommand): DoctorCheck
       destination._tag !== "hand-made",
   );
   const handMade = status.destinations.filter((destination) => destination._tag === "hand-made");
-  // A mount that owes its removal is an owed removal like an agent link's.
+  // A mount that owes its removal is an owed removal like a harness link's.
   const owed = splitOwedRemovals(status.pendingRemovals);
   const pending = [
-    ...owed.agent.map(({ evidence: { target } }) => target),
+    ...owed.harness.map(({ evidence: { target } }) => target),
     ...owed.mounts.map(
       ({ evidence }) =>
         ({

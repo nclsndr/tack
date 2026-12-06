@@ -1,30 +1,30 @@
 import type { Path } from "effect";
 import { linkableKinds, resourceKinds, type LinkableKind } from "../resources/kinds.ts";
-import type { AgentAdapterDescriptor, AgentAdapterId } from "./agent-adapter-schema.ts";
-import { agentAdapterDescriptor, agentAdapterIds } from "./agent-adapter.ts";
+import type { AdapterDescriptor, AdapterId } from "./adapter-schema.ts";
+import { adapterDescriptor, adapterIds } from "./adapter.ts";
 
 /** A concrete user or project-root target whose adapter directories can receive managed links. */
-export type AgentLayoutTarget = {
+export type AdapterLayoutTarget = {
   readonly _tag: "project-root" | "user";
   readonly canonicalPath: string;
 };
 
 /** A resource kind that an adapter can receive as a managed link. */
-export type AgentLayoutKind = LinkableKind;
+export type AdapterLayoutKind = LinkableKind;
 
 /** The facts that place one managed link: its adapter, kind and name, and target. */
-export type AgentLayoutLink = {
-  readonly adapter: AgentAdapterId;
-  readonly address: { readonly kind: AgentLayoutKind; readonly name: string };
-  readonly target: AgentLayoutTarget;
+export type AdapterLayoutLink = {
+  readonly adapter: AdapterId;
+  readonly address: { readonly kind: AdapterLayoutKind; readonly name: string };
+  readonly target: AdapterLayoutTarget;
 };
 
-type TargetKind = Pick<AgentLayoutTarget, "_tag">;
+type TargetKind = Pick<AdapterLayoutTarget, "_tag">;
 
 const resourceDirectorySegments = (
-  descriptor: AgentAdapterDescriptor,
+  descriptor: AdapterDescriptor,
   target: TargetKind,
-  kind: AgentLayoutKind,
+  kind: AdapterLayoutKind,
 ): ReadonlyArray<string> | undefined => {
   const project = target._tag === "project-root";
   if (kind === "skill") {
@@ -54,30 +54,30 @@ const joinCanonicalPath = (canonicalPath: string, segments: ReadonlyArray<string
  * evidence cannot disagree about which kinds an adapter receives.
  */
 export const deliversKind = (
-  descriptor: AgentAdapterDescriptor,
+  descriptor: AdapterDescriptor,
   target: TargetKind,
-  kind: AgentLayoutKind,
+  kind: AdapterLayoutKind,
 ) => resourceDirectorySegments(descriptor, target, kind) !== undefined;
 
 /** Derives a kind-specific adapter directory, or absence when the adapter does not deliver it. */
 export const resourceDirectory = (
-  adapter: AgentAdapterId,
-  target: AgentLayoutTarget,
-  kind: AgentLayoutKind,
+  adapter: AdapterId,
+  target: AdapterLayoutTarget,
+  kind: AdapterLayoutKind,
 ): string | undefined => {
-  const segments = resourceDirectorySegments(agentAdapterDescriptor(adapter), target, kind);
+  const segments = resourceDirectorySegments(adapterDescriptor(adapter), target, kind);
   return segments === undefined ? undefined : joinCanonicalPath(target.canonicalPath, segments);
 };
 
 /** Returns the adapter filename for one resource: commands are Markdown files, skills directories. */
-export const resourceName = (address: AgentLayoutLink["address"]) =>
+export const resourceName = (address: AdapterLayoutLink["address"]) =>
   resourceKinds[address.kind].entryType === "file" ? `${address.name}.md` : address.name;
 
 /**
  * Derives the physical destination of one managed link from its adapter, address, and target.
  * Managed-link evidence always names a delivered kind, so any other input is a programming error.
  */
-export const managedLinkDestinationPath = (link: AgentLayoutLink) => {
+export const managedLinkDestinationPath = (link: AdapterLayoutLink) => {
   const directory = resourceDirectory(link.adapter, link.target, link.address.kind);
   if (directory === undefined)
     throw new Error("Managed-link evidence requires a supported adapter destination.");
@@ -103,11 +103,11 @@ export const managedLinkRelativeTarget = (
 };
 
 /** Every folder where an adapter may hold managed links for these targets, in every linkable kind. */
-export const agentLinkFolders = (
-  targets: ReadonlyArray<AgentLayoutTarget>,
+export const harnessLinkFolders = (
+  targets: ReadonlyArray<AdapterLayoutTarget>,
 ): ReadonlyArray<string> =>
   targets.flatMap((target) =>
-    agentAdapterIds.flatMap((adapter) =>
+    adapterIds.flatMap((adapter) =>
       linkableKinds.flatMap((kind) => resourceDirectory(adapter, target, kind) ?? []),
     ),
   );

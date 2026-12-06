@@ -23,7 +23,7 @@ import { emptyState, StateSchema, type State } from "../../domain/state/state-sc
 import { stateFormat } from "../../domain/state/state-format.ts";
 import { makeStateStoreService } from "./state.ts";
 import { decodeState, encodeState } from "../../domain/state/state-codec.ts";
-import { agentLink } from "../../domain/links/link-record-schema.ts";
+import { harnessLink } from "../../domain/links/link-record-schema.ts";
 import { mountLink } from "../../domain/links/mount-schema.ts";
 import { mutateStateFixture, runtimeFixture, stateOptionsAt } from "#test/support/state-fixture.ts";
 
@@ -459,7 +459,7 @@ it.layer(LiveTestLayer)("state", (stateIt) => {
               projects: [{ name: "active", gitCommonDirectory: "/repo/.git", roots: ["/repo"] }],
               sources: [{ id: sourceRegistrationId, canonicalPath: "/active-source" }],
               choices: [{ namespace: { _tag: "user" }, address, decision: "include" }],
-              agentLinks: [evidence],
+              harnessLinks: [evidence],
               pendingRemovals: [
                 {
                   cause: "reset",
@@ -500,7 +500,7 @@ it.layer(LiveTestLayer)("state", (stateIt) => {
             ),
           ).toEqual(["agent", "mount"]);
           expect(encoded.data.links[0]).toMatchObject({
-            destinationPath: agentLink(evidence).destinationPath,
+            destinationPath: harnessLink(evidence).destinationPath,
             resource: address,
             delivery: { _tag: "agent", adapter: "codex" },
             removal: { cause: "reset" },
@@ -562,12 +562,12 @@ it.layer(LiveTestLayer)("state", (stateIt) => {
           format: 1,
           data: {
             ...emptyState().data,
-            links: [agentLink(retained)],
+            links: [harnessLink(retained)],
             // A prepared create that disagrees with the retained evidence for its destination.
             journal: [
               {
                 _tag: "create",
-                link: agentLink({ ...retained, sourceDirectoryPath: "/other/guide" }),
+                link: harnessLink({ ...retained, sourceDirectoryPath: "/other/guide" }),
               },
             ],
           },

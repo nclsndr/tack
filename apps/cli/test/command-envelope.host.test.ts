@@ -1,6 +1,6 @@
 import {
   decodeEnvelope,
-  expectRegisteredWithoutAgents,
+  expectRegisteredWithoutAdapters,
   expectSuccess,
 } from "#test/support/envelope.ts";
 import { writeUnder } from "#test/support/source-tree.ts";
@@ -19,7 +19,7 @@ import { isolationOf, withFixture, type CliFixture } from "#test/support/envelop
 import { runTackInProcess } from "#test/support/host-runner.ts";
 import { runGit } from "#test/support/git.ts";
 import { type TackRun } from "#test/support/tack-process.ts";
-import { enableAdapters } from "../src/features/reconciliation/agent.test-support.ts";
+import { enableAdapters } from "../src/features/reconciliation/adapter.test-support.ts";
 import { stateOptionsAt } from "#test/support/state-fixture.ts";
 
 const resourcePlan = (result: TackRun) => {
@@ -602,7 +602,7 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
           ] satisfies ReadonlyArray<ReadonlyArray<string>>) {
             const result = yield* hostTack(fixture, args);
             // The adapter enable above only previews, so registering the project links nothing.
-            if (args[0] === "project") expectRegisteredWithoutAgents(result);
+            if (args[0] === "project") expectRegisteredWithoutAdapters(result);
             else expectSuccess(result);
           }
           yield* enableAdapters(stateOptionsAt(fixture.stateDirectory, fixture.homeDirectory), [
@@ -750,8 +750,9 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
           ["source", "add", fixture.sourceDirectory, "--apply"],
         ] satisfies ReadonlyArray<ReadonlyArray<string>>) {
           const result = yield* hostTack(fixture, args);
-          // No agent is enabled yet, so registering links nothing.
-          if (args[0] === "source" || args[0] === "project") expectRegisteredWithoutAgents(result);
+          // No adapter is enabled yet, so registering links nothing.
+          if (args[0] === "source" || args[0] === "project")
+            expectRegisteredWithoutAdapters(result);
           else expectSuccess(result);
         }
         yield* enableAdapters(stateOptionsAt(fixture.stateDirectory, fixture.homeDirectory), [
@@ -808,8 +809,9 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
           ["source", "add", fixture.sourceDirectory, "--apply"],
         ] satisfies ReadonlyArray<ReadonlyArray<string>>) {
           const result = yield* hostTack(fixture, args);
-          // No agent is enabled yet, so registering links nothing.
-          if (args[0] === "source" || args[0] === "project") expectRegisteredWithoutAgents(result);
+          // No adapter is enabled yet, so registering links nothing.
+          if (args[0] === "source" || args[0] === "project")
+            expectRegisteredWithoutAdapters(result);
           else expectSuccess(result);
         }
         yield* enableAdapters(stateOptionsAt(fixture.stateDirectory, fixture.homeDirectory), [
@@ -864,9 +866,9 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
           ["pick", "include", "source:skill:valid", "--user"],
         ] satisfies ReadonlyArray<ReadonlyArray<string>>) {
           const result = yield* hostTack(fixture, args);
-          // No agent is enabled yet, so the source whose skill the user selects is not delivered;
+          // No adapter is enabled yet, so the source whose skill the user selects is not delivered;
           // the private skill is selected nowhere until it is picked.
-          if (args[2] === fixture.sourceDirectory) expectRegisteredWithoutAgents(result);
+          if (args[2] === fixture.sourceDirectory) expectRegisteredWithoutAdapters(result);
           else expectSuccess(result);
         }
         yield* enableAdapters(stateOptionsAt(fixture.stateDirectory, fixture.homeDirectory), [
@@ -944,8 +946,9 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
           ["pick", "exclude", "source:skill:valid", "--user"],
         ] satisfies ReadonlyArray<ReadonlyArray<string>>) {
           const result = yield* hostTack(fixture, args);
-          // No agent is enabled yet, so registering links nothing.
-          if (args[0] === "source" || args[0] === "project") expectRegisteredWithoutAgents(result);
+          // No adapter is enabled yet, so registering links nothing.
+          if (args[0] === "source" || args[0] === "project")
+            expectRegisteredWithoutAdapters(result);
           else expectSuccess(result);
         }
         yield* enableAdapters(stateOptionsAt(fixture.stateDirectory, fixture.homeDirectory), [
@@ -1050,9 +1053,9 @@ it.layer(LiveTestLayer)("command envelope", (cliIt) => {
             ["pick", "include", "source:skill:blocked", "--user"],
           ]) {
             const result = yield* hostTack(fixture, args);
-            // No agent is enabled yet, so registering links nothing.
+            // No adapter is enabled yet, so registering links nothing.
             if (args[0] === "source" || args[0] === "project")
-              expectRegisteredWithoutAgents(result);
+              expectRegisteredWithoutAdapters(result);
             else expectSuccess(result);
           }
           yield* enableAdapters(stateOptionsAt(fixture.stateDirectory, fixture.homeDirectory), [

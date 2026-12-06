@@ -8,8 +8,8 @@ import {
 import { pendingRemovalsOf } from "../../domain/links/link-record-schema.ts";
 import { allChoices } from "../../domain/state/state-intent.ts";
 import { Effect, FileSystem, Path, PlatformError, Schema } from "effect";
-import { agentAdapterDescriptor } from "../../domain/agents/agent-adapter.ts";
-import { deliversKind, managedLinkDestinationPath } from "../../domain/agents/agent-layout.ts";
+import { adapterDescriptor } from "../../domain/adapters/adapter.ts";
+import { deliversKind, managedLinkDestinationPath } from "../../domain/adapters/adapter-layout.ts";
 import { choiceNamespaceIdentity, type Namespace } from "../../domain/choices/choice-schema.ts";
 import { selectedDependencyAddresses } from "../../domain/choices/dependency-resolution.ts";
 import { Destination, observeDestination } from "../../services/destination.ts";
@@ -287,7 +287,7 @@ const statusNamespace = (
       return enabledAdapters.flatMap((adapter): StatusNamespace["undelivered"] => {
         if (
           deliversKind(
-            agentAdapterDescriptor(adapter),
+            adapterDescriptor(adapter),
             { _tag: namespace._tag === "project" ? "project-root" : "user" },
             address.kind,
           ) === false

@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Effect } from "effect";
 import { runTackInProcess } from "#test/support/host-runner.ts";
-import { enableAdapters } from "../src/features/reconciliation/agent.test-support.ts";
+import { enableAdapters } from "../src/features/reconciliation/adapter.test-support.ts";
 import { stateOptionsAt } from "#test/support/state-fixture.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 

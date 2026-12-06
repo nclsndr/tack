@@ -1,7 +1,7 @@
 import { BunCrypto, BunRuntime, BunServices } from "@effect/platform-bun";
 import { Effect, FileSystem, Path } from "effect";
 import { SecureRandom } from "effect/crypto";
-import { agentAdapterDescriptor } from "../../src/domain/agents/agent-adapter.ts";
+import { adapterDescriptor } from "../../src/domain/adapters/adapter.ts";
 import { withRecoveredWriter } from "../../src/features/writer/recovered-writer.ts";
 import { Destination } from "../../src/services/destination.ts";
 import { applyMountActions, mountPreparedBatchOf } from "../../src/features/links/mount-links.ts";
@@ -32,7 +32,7 @@ if (stateDirectory === undefined || homeDirectory === undefined || sourcesDirect
 }
 
 /**
- * Applies one plan that creates `count` agent links, and with TACK_TEST_MIXED also `count` docs
+ * Applies one plan that creates `count` harness links, and with TACK_TEST_MIXED also `count` docs
  * mounts in the same prepared batch, and kills this process at one point of the batch:
  *
  * - `after-prepare` kills right after the prepare checkpoint, before any link exists;
@@ -78,7 +78,7 @@ const program = Effect.gen(function* () {
     // Initializing wrote the empty document; the crash points count the apply's own writes.
     armed = true;
     const plan = yield* planReconciliation({
-      adapters: [agentAdapterDescriptor("cursor")],
+      adapters: [adapterDescriptor("cursor")],
       catalogEntries: entries,
       managedLinks: [],
       namespaces: reconciliationNamespaces(

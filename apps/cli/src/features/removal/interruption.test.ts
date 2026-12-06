@@ -64,7 +64,7 @@ it.layer(LiveTestLayer)("maintenance interruption", (interruptIt) => {
             data: {
               ...state.data,
               enabledAdapters: ["codex", "cursor"],
-              agentLinks: [evidence],
+              harnessLinks: [evidence],
             },
           }));
           const lockPath = path.join(path.dirname(statePath), "state.lock");

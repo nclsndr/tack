@@ -1,6 +1,6 @@
 import { expect, it } from "@effect/vitest";
 import { Effect } from "effect";
-import { agentLink, type LinkRecord } from "../src/domain/links/link-record-schema.ts";
+import { harnessLink, type LinkRecord } from "../src/domain/links/link-record-schema.ts";
 import { mountLink } from "../src/domain/links/mount-schema.ts";
 import { runProfileApply } from "../src/features/profiles/profile-apply.ts";
 import { readState } from "../src/services/state-store.ts";
@@ -48,7 +48,7 @@ it.layer(LiveTestLayer)("profile target guards", (test) => {
   test.effect("counts a mount and an owed removal, and not a link the computed defaults made", () =>
     Effect.gen(function* () {
       const { options, request, run, project, source, sourceId } = yield* profileFixture;
-      const link = agentLink({
+      const link = harnessLink({
         adapter: "codex",
         address: { kind: "skill", name: "notes", sourceRegistrationId: sourceId },
         sourceDirectoryPath: `${source}/skills/notes`,
@@ -84,7 +84,7 @@ it.layer(LiveTestLayer)("profile target guards", (test) => {
           journal: [
             {
               _tag: "create",
-              link: agentLink({
+              link: harnessLink({
                 adapter: "codex",
                 address: { kind: "skill", name: "notes", sourceRegistrationId: sourceId },
                 sourceDirectoryPath: `${source}/skills/notes`,

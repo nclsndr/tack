@@ -1,6 +1,6 @@
 import { syncFlagFields } from "@tackup/definitions";
 import { Schema } from "effect";
-import { AgentAdapterIdSchema } from "../agents/agent-adapter-schema.ts";
+import { AdapterIdSchema } from "../adapters/adapter-schema.ts";
 import {
   MountApplicationSchema,
   MountPlanSchema,
@@ -16,7 +16,7 @@ import { SourcesSkillReportSchema } from "../generated/sources-skill-schema.ts";
  * showed. `--no-adapters` is not echoed: it is the plan's `resources` being null.
  */
 const SyncOptionsSchema = Schema.Struct({
-  adapters: Schema.optionalKey(Schema.Array(AgentAdapterIdSchema)),
+  adapters: Schema.optionalKey(Schema.Array(AdapterIdSchema)),
   ...syncFlagFields,
   /** The source `--source` named, by its label, registration ID or folder, as the request gave it. */
   source: Schema.optionalKey(Schema.String),

@@ -1,6 +1,6 @@
 import { Effect, FileSystem, Path, Schema } from "effect";
 import type { LinkEvidence } from "../../domain/links/link-record-schema.ts";
-import { managedAgentEvidence } from "../../domain/links/link-record-schema.ts";
+import { managedHarnessEvidence } from "../../domain/links/link-record-schema.ts";
 import { isStrictlyInside } from "../../domain/identity/path-containment.ts";
 import {
   MountConflictCodeSchema,
@@ -111,7 +111,7 @@ export const isOwnedClaim = (claim: DestinationClaim): boolean =>
   claim === "linked" || claim === "dangling";
 
 /**
- * What the engine asks of a delivery kind. These are the only facts on which agent links and
+ * What the engine asks of a delivery kind. These are the only facts on which harness links and
  * mounts differ once a link is planned; each is defined once per kind below.
  */
 export type LinkDeliveryKind = {
@@ -140,9 +140,9 @@ const ownsBy =
   (observation, link) =>
     classify(observation, link).pipe(Effect.map(isOwnedClaim));
 
-/** An agent delivery can hold only a skill or a command; a destination for anything else is foreign. */
-const classifyAgent: LinkDeliveryKind["classify"] = (observation, link) => {
-  const evidence = managedAgentEvidence(link);
+/** A harness link can hold only a skill or a command; a destination for anything else is foreign. */
+const classifyHarnessLink: LinkDeliveryKind["classify"] = (observation, link) => {
+  const evidence = managedHarnessEvidence(link);
   if (evidence === undefined) return Effect.succeed("foreign");
   if (observation._tag === "absent") return Effect.succeed("absent");
   return ownsObservedLink(observation, evidence).pipe(
@@ -161,18 +161,18 @@ const classifyMount: LinkDeliveryKind["classify"] = (observation, link) => {
 };
 
 /**
- * Agent links resolve through directory aliases, so their parents need no check and a dangling
+ * Harness links resolve through directory aliases, so their parents need no check and a dangling
  * link is owned when its text is the text Tack derives from the real directory. A creation is
  * recorded when the link resolves to the recorded source.
  */
-const agentKind: LinkDeliveryKind = {
+const harnessKind: LinkDeliveryKind = {
   parents: () => Effect.succeed(safeParents),
   created: (observation, link) => {
-    const evidence = managedAgentEvidence(link);
+    const evidence = managedHarnessEvidence(link);
     return evidence !== undefined && linkResolvesToEvidence(observation, evidence);
   },
-  classify: classifyAgent,
-  owns: ownsBy(classifyAgent),
+  classify: classifyHarnessLink,
+  owns: ownsBy(classifyHarnessLink),
 };
 
 /**
@@ -189,7 +189,7 @@ const mountKind: LinkDeliveryKind = {
 
 /** The delivery kind that decides the parent policy and the proofs for one link. */
 export const deliveryKindOf = (link: LinkEvidence): LinkDeliveryKind =>
-  link.delivery._tag === "mount" ? mountKind : agentKind;
+  link.delivery._tag === "mount" ? mountKind : harnessKind;
 
 /** Asks the delivery kind of a link what an observed destination is to its evidence. */
 export const classifyDestination = (observation: DestinationObservation, link: LinkEvidence) =>

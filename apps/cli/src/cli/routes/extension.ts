@@ -26,7 +26,7 @@ const listCommand = implement(extensionList, {
  * built-in skills.
  */
 const enableCommand = implement(extensionEnable, {
-  // Its skills are linked in the user's agent folders.
+  // Its skills are linked in the user's harness folders.
   run: ({ extensions }, { stateOptions, outcome }) =>
     Effect.gen(function* () {
       const cwd = yield* cwdOrCurrent(undefined);
@@ -47,7 +47,7 @@ const enableCommand = implement(extensionEnable, {
  * and their data stay.
  */
 const disableCommand = implement(extensionDisable, {
-  // Its skills are linked in the user's agent folders.
+  // Its skills are linked in the user's harness folders.
   run: ({ extensions }, { stateOptions, outcome }) =>
     Effect.gen(function* () {
       const cwd = yield* cwdOrCurrent(undefined);

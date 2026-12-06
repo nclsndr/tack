@@ -8,7 +8,7 @@ import { LiveTestLayer, provideTestFileSystem } from "#test/support/live-test-la
 import { faultyFileSystem, platformTestError, stallAt } from "#test/support/faults.ts";
 import { expect, it } from "@effect/vitest";
 import { Deferred, Effect, FileSystem, Fiber, Path, Schema } from "effect";
-import { agentAdapterDescriptor } from "../../domain/agents/agent-adapter.ts";
+import { adapterDescriptor } from "../../domain/adapters/adapter.ts";
 import type { Namespace } from "../../domain/choices/choice-schema.ts";
 import type { DependencyResolution } from "../../domain/choices/dependency-resolution.ts";
 import {
@@ -136,7 +136,7 @@ it.layer(LiveTestLayer)("safe reconciliation application", (applyIt) => {
         yield* initializeState(options);
         const entry = catalogEntry("skill", source);
         const plan = yield* planReconciliation({
-          adapters: [agentAdapterDescriptor("cursor")],
+          adapters: [adapterDescriptor("cursor")],
           catalogEntries: [entry],
           managedLinks: [],
           namespaces: reconciliationNamespaces(
@@ -178,11 +178,11 @@ it.layer(LiveTestLayer)("safe reconciliation application", (applyIt) => {
         const managed = evidence("cursor", targetUser(home), entry);
         yield* mutateStateFixture(options, (state) => ({
           ...state,
-          data: { ...state.data, agentLinks: [managed] },
+          data: { ...state.data, harnessLinks: [managed] },
         }));
 
         const removePlan = yield* planReconciliation({
-          adapters: [agentAdapterDescriptor("cursor")],
+          adapters: [adapterDescriptor("cursor")],
           catalogEntries: [],
           managedLinks: [managed],
           namespaces: reconciliationNamespaces([namespaceResolution([])], [targetUser(home)]),
@@ -193,14 +193,14 @@ it.layer(LiveTestLayer)("safe reconciliation application", (applyIt) => {
         expect(managedLinksOf((yield* readState(options)).data.links)).toEqual([]);
 
         const absentPlan = yield* planReconciliation({
-          adapters: [agentAdapterDescriptor("cursor")],
+          adapters: [adapterDescriptor("cursor")],
           catalogEntries: [],
           managedLinks: [managed],
           namespaces: reconciliationNamespaces([namespaceResolution([])], [targetUser(home)]),
         });
         yield* mutateStateFixture(options, (state) => ({
           ...state,
-          data: { ...state.data, agentLinks: [managed] },
+          data: { ...state.data, harnessLinks: [managed] },
         }));
         const retired = yield* applyReconciliationPlan(options, absentPlan);
         expect(retired.units[0]?.actions[0]?._tag).toBe("applied");
@@ -228,10 +228,10 @@ it.layer(LiveTestLayer)("safe reconciliation application", (applyIt) => {
         const managed = evidence("cursor", targetUser(home), catalogEntry("skill", source));
         yield* mutateStateFixture(options, (state) => ({
           ...state,
-          data: { ...state.data, agentLinks: [managed] },
+          data: { ...state.data, harnessLinks: [managed] },
         }));
         const plan = yield* planReconciliation({
-          adapters: [agentAdapterDescriptor("cursor")],
+          adapters: [adapterDescriptor("cursor")],
           catalogEntries: [],
           managedLinks: [managed],
           namespaces: reconciliationNamespaces([namespaceResolution([])], [targetUser(home)]),
@@ -267,10 +267,10 @@ it.layer(LiveTestLayer)("safe reconciliation application", (applyIt) => {
         const managed = evidence("cursor", targetUser(home), catalogEntry("skill", source));
         yield* mutateStateFixture(options, (state) => ({
           ...state,
-          data: { ...state.data, agentLinks: [managed] },
+          data: { ...state.data, harnessLinks: [managed] },
         }));
         const plan = yield* planReconciliation({
-          adapters: [agentAdapterDescriptor("cursor")],
+          adapters: [adapterDescriptor("cursor")],
           catalogEntries: [],
           managedLinks: [managed],
           namespaces: reconciliationNamespaces([namespaceResolution([])], [targetUser(home)]),
@@ -312,10 +312,10 @@ it.layer(LiveTestLayer)("safe reconciliation application", (applyIt) => {
           const managed = evidence("cursor", targetUser(home), catalogEntry("skill", source));
           yield* mutateStateFixture(options, (state) => ({
             ...state,
-            data: { ...state.data, agentLinks: [managed] },
+            data: { ...state.data, harnessLinks: [managed] },
           }));
           const plan = yield* planReconciliation({
-            adapters: [agentAdapterDescriptor("cursor")],
+            adapters: [adapterDescriptor("cursor")],
             catalogEntries: [],
             managedLinks: [managed],
             namespaces: reconciliationNamespaces([namespaceResolution([])], [targetUser(home)]),
@@ -378,10 +378,10 @@ it.layer(LiveTestLayer)("safe reconciliation application", (applyIt) => {
         const oldEvidence = evidence("cursor", targetUser(home), oldEntry);
         yield* mutateStateFixture(options, (state) => ({
           ...state,
-          data: { ...state.data, agentLinks: [oldEvidence] },
+          data: { ...state.data, harnessLinks: [oldEvidence] },
         }));
         const plan = yield* planReconciliation({
-          adapters: [agentAdapterDescriptor("cursor")],
+          adapters: [adapterDescriptor("cursor")],
           catalogEntries: [newEntry],
           managedLinks: [oldEvidence],
           namespaces: reconciliationNamespaces(
@@ -425,7 +425,7 @@ it.layer(LiveTestLayer)("safe reconciliation application", (applyIt) => {
         const foreignEntry = catalogEntry("foreign", path.join(root, "source", "desired-foreign"));
         const healthyEntry = catalogEntry("healthy", healthySource);
         const plan = yield* planReconciliation({
-          adapters: [agentAdapterDescriptor("cursor")],
+          adapters: [adapterDescriptor("cursor")],
           catalogEntries: [foreignEntry, healthyEntry],
           managedLinks: [],
           namespaces: reconciliationNamespaces(
@@ -460,7 +460,7 @@ it.layer(LiveTestLayer)("safe reconciliation application", (applyIt) => {
         const sharedEntry = catalogEntry("skill", sharedSource, "shared");
         const privateEntry = catalogEntry("skill", privateSource, "private");
         const plan = yield* planReconciliation({
-          adapters: [agentAdapterDescriptor("cursor")],
+          adapters: [adapterDescriptor("cursor")],
           catalogEntries: [sharedEntry, privateEntry],
           managedLinks: [],
           namespaces: reconciliationNamespaces(
@@ -500,10 +500,10 @@ it.layer(LiveTestLayer)("safe reconciliation application", (applyIt) => {
         const managed = evidence("cursor", targetUser(home), oldEntry);
         yield* mutateStateFixture(options, (state) => ({
           ...state,
-          data: { ...state.data, agentLinks: [managed] },
+          data: { ...state.data, harnessLinks: [managed] },
         }));
         const plan = yield* planReconciliation({
-          adapters: [agentAdapterDescriptor("cursor")],
+          adapters: [adapterDescriptor("cursor")],
           catalogEntries: [sharedEntry, privateEntry],
           managedLinks: [managed],
           namespaces: reconciliationNamespaces(
@@ -540,10 +540,10 @@ it.layer(LiveTestLayer)("safe reconciliation application", (applyIt) => {
         const managed = evidence("cursor", targetUser(home), entry);
         yield* mutateStateFixture(options, (state) => ({
           ...state,
-          data: { ...state.data, agentLinks: [managed] },
+          data: { ...state.data, harnessLinks: [managed] },
         }));
         const plan = yield* planReconciliation({
-          adapters: [agentAdapterDescriptor("cursor")],
+          adapters: [adapterDescriptor("cursor")],
           catalogEntries: [],
           managedLinks: [managed],
           namespaces: reconciliationNamespaces([namespaceResolution([])], [targetUser(home)]),
@@ -580,10 +580,10 @@ it.layer(LiveTestLayer)("safe reconciliation application", (applyIt) => {
         const managed = evidence("cursor", targetUser(home), oldEntry);
         yield* mutateStateFixture(options, (state) => ({
           ...state,
-          data: { ...state.data, agentLinks: [managed] },
+          data: { ...state.data, harnessLinks: [managed] },
         }));
         const plan = yield* planReconciliation({
-          adapters: [agentAdapterDescriptor("cursor")],
+          adapters: [adapterDescriptor("cursor")],
           catalogEntries: [newEntry],
           managedLinks: [managed],
           namespaces: reconciliationNamespaces(
@@ -628,7 +628,7 @@ it.layer(LiveTestLayer)("safe reconciliation application", (applyIt) => {
         yield* initializeState(options);
         const entry = catalogEntry("skill", source);
         const plan = yield* planReconciliation({
-          adapters: [agentAdapterDescriptor("cursor")],
+          adapters: [adapterDescriptor("cursor")],
           catalogEntries: [entry],
           managedLinks: [],
           namespaces: reconciliationNamespaces(
@@ -665,7 +665,7 @@ it.layer(LiveTestLayer)("safe reconciliation application", (applyIt) => {
           yield* initializeState(options);
           const entry = catalogEntry("skill", source);
           const plan = yield* planReconciliation({
-            adapters: [agentAdapterDescriptor("codex"), agentAdapterDescriptor("cursor")],
+            adapters: [adapterDescriptor("codex"), adapterDescriptor("cursor")],
             catalogEntries: [entry],
             managedLinks: [],
             namespaces: reconciliationNamespaces(
@@ -714,7 +714,7 @@ it.layer(LiveTestLayer)("safe reconciliation application", (applyIt) => {
         yield* initializeState(options);
         const entry = catalogEntry("skill", source);
         const plan = yield* planReconciliation({
-          adapters: [agentAdapterDescriptor("cursor")],
+          adapters: [adapterDescriptor("cursor")],
           catalogEntries: [entry],
           managedLinks: [],
           namespaces: reconciliationNamespaces(
@@ -755,10 +755,10 @@ it.layer(LiveTestLayer)("safe reconciliation application", (applyIt) => {
         const managed = evidence("cursor", targetUser(home), entry);
         yield* mutateStateFixture(options, (state) => ({
           ...state,
-          data: { ...state.data, agentLinks: [managed] },
+          data: { ...state.data, harnessLinks: [managed] },
         }));
         const plan = yield* planReconciliation({
-          adapters: [agentAdapterDescriptor("cursor")],
+          adapters: [adapterDescriptor("cursor")],
           catalogEntries: [],
           managedLinks: [managed],
           namespaces: reconciliationNamespaces([namespaceResolution([])], [targetUser(home)]),
@@ -794,7 +794,7 @@ it.layer(LiveTestLayer)("safe reconciliation application", (applyIt) => {
         yield* initializeState(options);
         const entry = catalogEntry("skill", source);
         const plan = yield* planReconciliation({
-          adapters: [agentAdapterDescriptor("cursor")],
+          adapters: [adapterDescriptor("cursor")],
           catalogEntries: [entry],
           managedLinks: [],
           namespaces: reconciliationNamespaces(
@@ -837,7 +837,7 @@ it.layer(LiveTestLayer)("safe reconciliation application", (applyIt) => {
         yield* initializeState(options);
         const entry = catalogEntry("skill", source);
         const planInput = {
-          adapters: [agentAdapterDescriptor("cursor")],
+          adapters: [adapterDescriptor("cursor")],
           catalogEntries: [entry],
           namespaces: reconciliationNamespaces(
             [namespaceResolution([entry.address])],
@@ -887,7 +887,7 @@ it.layer(LiveTestLayer)("safe reconciliation application", (applyIt) => {
         yield* initializeState(options);
         const entry = catalogEntry("skill", source);
         const planInput = {
-          adapters: [agentAdapterDescriptor("cursor")],
+          adapters: [adapterDescriptor("cursor")],
           catalogEntries: [entry],
           namespaces: reconciliationNamespaces(
             [namespaceResolution([entry.address])],
@@ -944,10 +944,10 @@ it.layer(LiveTestLayer)("safe reconciliation application", (applyIt) => {
         const managed = evidence("cursor", targetUser(home), entry);
         yield* mutateStateFixture(options, (state) => ({
           ...state,
-          data: { ...state.data, agentLinks: [managed] },
+          data: { ...state.data, harnessLinks: [managed] },
         }));
         const planInput = {
-          adapters: [agentAdapterDescriptor("cursor")],
+          adapters: [adapterDescriptor("cursor")],
           catalogEntries: [],
           namespaces: reconciliationNamespaces([namespaceResolution([])], [targetUser(home)]),
         };
@@ -1000,7 +1000,7 @@ it.layer(LiveTestLayer)("safe reconciliation application", (applyIt) => {
         const entry = catalogEntry("skill", source);
         const managed = evidence("cursor", targetUser(home), entry);
         const planInput = {
-          adapters: [agentAdapterDescriptor("cursor")],
+          adapters: [adapterDescriptor("cursor")],
           catalogEntries: [entry],
           namespaces: reconciliationNamespaces(
             [namespaceResolution([entry.address])],
@@ -1015,7 +1015,7 @@ it.layer(LiveTestLayer)("safe reconciliation application", (applyIt) => {
         yield* fileSystem.symlink(path.relative(path.dirname(destination), source), destination);
         yield* mutateStateFixture(options, (state) => ({
           ...state,
-          data: { ...state.data, preparedAgentAction: { action: preparedAction } },
+          data: { ...state.data, preparedHarnessAction: { action: preparedAction } },
         }));
 
         const result = yield* replan(options, planInput);
@@ -1051,12 +1051,12 @@ it.layer(LiveTestLayer)("safe reconciliation application", (applyIt) => {
           ...state,
           data: {
             ...state.data,
-            agentLinks: [previous],
+            harnessLinks: [previous],
             pendingRemovals: [{ cause: "root-removal", evidence: previous }],
           },
         }));
         const plan = yield* planReconciliation({
-          adapters: [agentAdapterDescriptor("cursor")],
+          adapters: [adapterDescriptor("cursor")],
           catalogEntries: [newEntry],
           managedLinks: [previous],
           namespaces: reconciliationNamespaces(
@@ -1099,7 +1099,7 @@ it.layer(LiveTestLayer)("safe reconciliation application", (applyIt) => {
         yield* initializeState(options);
         const entry = catalogEntry("skill", source);
         const plan = yield* planReconciliation({
-          adapters: [agentAdapterDescriptor("cursor")],
+          adapters: [adapterDescriptor("cursor")],
           catalogEntries: [entry],
           managedLinks: [],
           namespaces: reconciliationNamespaces(

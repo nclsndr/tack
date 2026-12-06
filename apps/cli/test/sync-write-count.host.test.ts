@@ -4,7 +4,7 @@ import { Effect, FileSystem, Path } from "effect";
 import { type GitService } from "../src/services/git.ts";
 import { readState } from "../src/services/state-store.ts";
 import { runHost } from "#test/support/host-runner.ts";
-import { enableAdapters } from "../src/features/reconciliation/agent.test-support.ts";
+import { enableAdapters } from "../src/features/reconciliation/adapter.test-support.ts";
 import { LiveTestLayer, provideTestFileSystem } from "#test/support/live-test-layer.ts";
 import { stateOptionsAt } from "#test/support/state-fixture.ts";
 
@@ -72,9 +72,9 @@ const fixture = (skillCount: number, withDocs = false) =>
     yield* tack(["state", "init"]);
     const enabled = yield* tack(["extension", "enable", "docs"], homeDirectory);
     expect(JSON.parse(enabled.output)).toMatchObject({ status: "success" });
-    // Registered before any agent or project, so its delivery links nothing yet.
+    // Registered before any adapter or project, so its delivery links nothing yet.
     yield* tack(["source", "add", source, "--apply"], homeDirectory);
-    // Registered before any agent too, so the sync of the project links nothing yet either.
+    // Registered before any adapter too, so the sync of the project links nothing yet either.
     yield* tack(["project", "add", "p1", "--repository-cwd", projectRoot, "--apply"]);
     yield* enableAdapters(stateOptionsAt(stateDirectory, homeDirectory), ["claude"]);
     if (withDocs) yield* tack(["docs", "attach", "handbook", "--project", "p1"]);

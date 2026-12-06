@@ -8,7 +8,7 @@ import { readState } from "../src/services/state-store.ts";
 import { StatusPayloadSchema } from "../src/domain/status/status-schema.ts";
 import { decodeEnvelope, expectPartial, expectSuccess } from "#test/support/envelope.ts";
 import { hostTack, withTackWorld } from "#test/support/tack-world.ts";
-import { enableAdapters } from "../src/features/reconciliation/agent.test-support.ts";
+import { enableAdapters } from "../src/features/reconciliation/adapter.test-support.ts";
 
 const adapterDestination = (adapter: "codex" | "cursor", projectRoot: string, path: Path.Path) =>
   path.join(projectRoot, adapter === "codex" ? ".agents" : ".cursor", "skills", "valid");

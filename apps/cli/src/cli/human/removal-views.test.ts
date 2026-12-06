@@ -63,7 +63,7 @@ import {
   type RemovalResult,
   type RemovalScope,
 } from "../../domain/reconciliation/removal-schema.ts";
-import { managedLinkDestinationPath } from "../../domain/agents/agent-layout.ts";
+import { managedLinkDestinationPath } from "../../domain/adapters/adapter-layout.ts";
 import {
   managedLinkDestinationIdentity,
   type ManagedLinkEvidence,
@@ -1194,7 +1194,7 @@ describe("sync", () => {
       expect(rows).toContain("Issues");
       expect(output).toContain("docs-resource-unavailable");
       expect(output).toContain("docs-resource-unavailable");
-      // The preview planned docs only, so the apply command must not widen it to agent links.
+      // The preview planned docs only, so the apply command must not widen it to harness links.
       expect(hintsIn(output)).toEqual(["tack sync --project demo --no-adapters --apply"]);
       expect(yield* parseHintsIn(output)).toEqual(["sync"]);
     }),
@@ -1298,7 +1298,7 @@ describe("sync", () => {
     expectViewContract(docsEnvelope(plan));
   });
 
-  /** A sync over the captured agent-link plan of project demo and the given docs plans. */
+  /** A sync over the captured harness-link plan of project demo and the given docs plans. */
   const combined = (
     docs: ReadonlyArray<ReturnType<typeof docsReport>>,
     applied?: ReadonlyArray<ReadonlyArray<MountOutcome>>,
@@ -1325,7 +1325,7 @@ describe("sync", () => {
     });
   };
 
-  it("shows the docs of a sync with agent links inside the one frame, before its Next", () => {
+  it("shows the docs of a sync with harness links inside the one frame, before its Next", () => {
     const output = render(combined([docsReport([{ action: "create", evidence: create }])]), 120);
     expect(output.match(/^tack sync /gm)).toHaveLength(1);
     const rows = lines(output);
@@ -1353,7 +1353,7 @@ describe("sync", () => {
     expect(rows.some((row) => row.startsWith("Docs ·"))).toBe(false);
   });
 
-  it("states once that a sync with agent links has no docs links to reconcile", () => {
+  it("states once that a sync with harness links has no docs links to reconcile", () => {
     const output = render(combined([docsReport([]), docsReport([])]));
     expect(output.match(/^tack sync /gm)).toHaveLength(1);
     expect(output.match(/no docs links to reconcile/g)).toHaveLength(1);
@@ -1384,7 +1384,7 @@ describe("sync", () => {
     expect(output).not.toContain("no docs links to reconcile");
   });
 
-  it("frames the docs of several projects once when agent links are left out", () => {
+  it("frames the docs of several projects once when harness links are left out", () => {
     const other = mountLink("other", "/home/me/other", "guide");
     const output = render(
       createPublicEnvelope(

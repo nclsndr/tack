@@ -1,10 +1,7 @@
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path, PlatformError, Schema } from "effect";
-import {
-  agentAdapterDescriptor,
-  agentAdapterDescriptors,
-} from "../../domain/agents/agent-adapter.ts";
+import { adapterDescriptor, adapterDescriptors } from "../../domain/adapters/adapter.ts";
 import {
   type ManagedLinkEvidence,
   type ManagedLinkTarget,
@@ -101,7 +98,7 @@ it.layer(LiveTestLayer)("reconciliation planning", (planningIt) => {
         const before = yield* fileSystem.readDirectory(root);
 
         const plan = yield* planReconciliation({
-          adapters: agentAdapterDescriptors,
+          adapters: adapterDescriptors,
           catalogEntries: [entry],
           managedLinks: [],
           namespaces: reconciliationNamespaces(
@@ -201,7 +198,7 @@ it.layer(LiveTestLayer)("reconciliation planning", (planningIt) => {
           );
 
           const plan = yield* planReconciliation({
-            adapters: [agentAdapterDescriptor("cursor")],
+            adapters: [adapterDescriptor("cursor")],
             catalogEntries: [selected, stale, returning],
             managedLinks: [
               evidence("cursor", targetUser(home), selected),
@@ -254,7 +251,7 @@ it.layer(LiveTestLayer)("reconciliation planning", (planningIt) => {
         );
 
         const plan = yield* planReconciliation({
-          adapters: [agentAdapterDescriptor("cursor")],
+          adapters: [adapterDescriptor("cursor")],
           catalogEntries: [moved],
           managedLinks: [
             evidence("cursor", targetUser(home), old),
@@ -318,7 +315,7 @@ it.layer(LiveTestLayer)("reconciliation planning", (planningIt) => {
           yield* fileSystem.symlink(`./${tackText}`, path.join(skillDirectory, "spelled"));
 
           const plan = yield* planReconciliation({
-            adapters: [agentAdapterDescriptor("cursor")],
+            adapters: [adapterDescriptor("cursor")],
             catalogEntries: [absolute, drifted, exact, foreign, spelled],
             managedLinks: [
               evidence("cursor", targetUser(home), absolute),
@@ -390,7 +387,7 @@ it.layer(LiveTestLayer)("reconciliation planning", (planningIt) => {
         yield* fileSystem.symlink("../../../missing/foreign", path.join(skillDirectory, "foreign"));
 
         const plan = yield* planReconciliation({
-          adapters: [agentAdapterDescriptor("cursor")],
+          adapters: [adapterDescriptor("cursor")],
           catalogEntries: [recorded, foreign],
           managedLinks: [evidence("cursor", targetUser(home), recorded)],
           namespaces: reconciliationNamespaces(
@@ -447,7 +444,7 @@ it.layer(LiveTestLayer)("reconciliation planning", (planningIt) => {
           yield* linkTo("owned", path.relative(skillDirectory, entries["owned"]!.directoryPath));
 
           const plan = yield* planReconciliation({
-            adapters: [agentAdapterDescriptor("cursor")],
+            adapters: [adapterDescriptor("cursor")],
             catalogEntries: Object.values(entries),
             managedLinks: Object.values(entries).map((entry) =>
               evidence("cursor", targetUser(home), entry),
@@ -516,7 +513,7 @@ it.layer(LiveTestLayer)("reconciliation planning", (planningIt) => {
         );
 
         const plan = yield* planReconciliation({
-          adapters: [agentAdapterDescriptor("cursor")],
+          adapters: [adapterDescriptor("cursor")],
           catalogEntries: [shared, owned],
           managedLinks: [evidence("cursor", targetUser(home), shared)],
           namespaces: reconciliationNamespaces(
@@ -560,7 +557,7 @@ it.layer(LiveTestLayer)("reconciliation planning", (planningIt) => {
         );
 
         const plan = yield* planReconciliation({
-          adapters: [agentAdapterDescriptor("claude"), agentAdapterDescriptor("codex")],
+          adapters: [adapterDescriptor("claude"), adapterDescriptor("codex")],
           catalogEntries: entries,
           managedLinks: [evidence("claude", targetProject(project), beta)],
           namespaces: reconciliationNamespaces(
@@ -616,7 +613,7 @@ it.layer(LiveTestLayer)("reconciliation planning", (planningIt) => {
         const project = { _tag: "project", projectName: "shop" } as const;
 
         const plan = yield* planReconciliation({
-          adapters: [agentAdapterDescriptor("claude")],
+          adapters: [adapterDescriptor("claude")],
           catalogEntries: [],
           managedLinks: [],
           namespaces: reconciliationNamespaces(
@@ -684,7 +681,7 @@ it.layer(LiveTestLayer)("reconciliation planning", (planningIt) => {
           }
 
           const plan = yield* planReconciliation({
-            adapters: adapters.map(agentAdapterDescriptor),
+            adapters: adapters.map(adapterDescriptor),
             catalogEntries: change === "deselected" ? [tackGit] : [],
             managedLinks: adapters.map((adapter) => evidence(adapter, target, tackGit)),
             namespaces: reconciliationNamespaces(
@@ -730,7 +727,7 @@ it.layer(LiveTestLayer)("reconciliation planning", (planningIt) => {
         const directoryEntry = catalogEntry("directory", source);
 
         const plan = yield* planReconciliation({
-          adapters: [agentAdapterDescriptor("cursor")],
+          adapters: [adapterDescriptor("cursor")],
           catalogEntries: [fileEntry, directoryEntry],
           managedLinks: [],
           namespaces: reconciliationNamespaces(
@@ -775,7 +772,7 @@ it.layer(LiveTestLayer)("reconciliation planning", (planningIt) => {
           sourceRegistrationId: registrationId,
         } satisfies CatalogEntryOf<"command">;
         const plan = yield* planReconciliation({
-          adapters: [agentAdapterDescriptor("claude"), agentAdapterDescriptor("cursor")],
+          adapters: [adapterDescriptor("claude"), adapterDescriptor("cursor")],
           catalogEntries: [command],
           managedLinks: [],
           namespaces: [
@@ -827,7 +824,7 @@ it.layer(LiveTestLayer)("reconciliation planning", (planningIt) => {
           const skillDirectory = path.join(home, ".cursor", "skills");
           const entry = catalogEntry("self", skillDirectory);
           const plan = yield* planReconciliation({
-            adapters: [agentAdapterDescriptor("cursor")],
+            adapters: [adapterDescriptor("cursor")],
             catalogEntries: [entry],
             managedLinks: [],
             namespaces: reconciliationNamespaces(
@@ -871,7 +868,7 @@ it.layer(LiveTestLayer)("reconciliation planning", (planningIt) => {
         );
 
         const plan = yield* planReconciliation({
-          adapters: [agentAdapterDescriptor("cursor")],
+          adapters: [adapterDescriptor("cursor")],
           catalogEntries: [privateEntry, healthy, shared],
           managedLinks: [evidence("cursor", targetUser(home), shared)],
           namespaces: reconciliationNamespaces(
@@ -916,7 +913,7 @@ it.layer(LiveTestLayer)("reconciliation planning", (planningIt) => {
           catalogEntry(name, path.join(root, "private", name), "private"),
         ]);
         const plan = yield* planReconciliation({
-          adapters: [agentAdapterDescriptor("cursor")],
+          adapters: [adapterDescriptor("cursor")],
           catalogEntries: entries,
           managedLinks: [],
           namespaces: reconciliationNamespaces(
@@ -970,7 +967,7 @@ it.layer(LiveTestLayer)("reconciliation planning", (planningIt) => {
           }
 
           const plan = yield* planReconciliation({
-            adapters: [agentAdapterDescriptor("cursor")],
+            adapters: [adapterDescriptor("cursor")],
             catalogEntries: [dropped],
             managedLinks: [broken, dropped, faulty].map((entry) =>
               evidence("cursor", targetUser(home), entry),
@@ -1034,7 +1031,7 @@ it.layer(LiveTestLayer)("reconciliation planning", (planningIt) => {
         } as const;
 
         const plan = yield* planReconciliation({
-          adapters: [agentAdapterDescriptor("cursor")],
+          adapters: [adapterDescriptor("cursor")],
           catalogEntries: [requester, healthy],
           managedLinks: [evidence("cursor", targetUser(home), requester)],
           namespaces: reconciliationNamespaces(
@@ -1086,7 +1083,7 @@ it.layer(LiveTestLayer)("reconciliation planning", (planningIt) => {
         });
         const root = yield* fileSystem.realPath(temporaryRoot);
         const plan = yield* planReconciliation({
-          adapters: [agentAdapterDescriptor("codex")],
+          adapters: [adapterDescriptor("codex")],
           catalogEntries: [],
           managedLinks: [],
           namespaces: reconciliationNamespaces(
@@ -1122,7 +1119,7 @@ it.layer(LiveTestLayer)("reconciliation planning", (planningIt) => {
         ];
         const targets = [targetUser(home), targetProject(project)];
         const input = {
-          adapters: agentAdapterDescriptors,
+          adapters: adapterDescriptors,
           catalogEntries: [entry],
           managedLinks: [],
           namespaces: reconciliationNamespaces(resolutions, targets),
@@ -1184,7 +1181,7 @@ it.layer(LiveTestLayer)("reconciliation planning", (planningIt) => {
         ).toMatchObject([{ _tag: "destination-directory-conflict" }]);
         // Every user and project unit plans its links except the one whose observation failed.
         expect(forward.units.filter((unit) => unit.actions.length > 0)).toHaveLength(
-          agentAdapterDescriptors.length * targets.length - 1,
+          adapterDescriptors.length * targets.length - 1,
         );
       }),
     ),
@@ -1229,7 +1226,7 @@ it.layer(LiveTestLayer)("reconciliation planning", (planningIt) => {
             requester: held.address,
           } as const;
           const input = {
-            adapters: [agentAdapterDescriptor("cursor")],
+            adapters: [adapterDescriptor("cursor")],
             catalogEntries: [alpha, beta, gamma, gammaPrivate, kept, left, held],
             // Each source has a link whose resource is no longer selected.
             managedLinks: [

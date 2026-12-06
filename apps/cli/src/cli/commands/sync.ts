@@ -11,7 +11,7 @@ import {
   optionalStringFlag,
 } from "@tackup/definitions";
 import { Effect } from "effect";
-import type { AgentAdapterId } from "../../domain/agents/agent-adapter-schema.ts";
+import type { AdapterId } from "../../domain/adapters/adapter-schema.ts";
 import { decodeAdapters, repeatableAdapterFlag } from "./adapter.ts";
 import type { ReconcilePlanningRequest } from "./model.ts";
 import { SyncApplicationSchema, SyncPlanSchema } from "../../domain/reconciliation/sync-schema.ts";
@@ -62,7 +62,7 @@ const decodeSync = ({
       return yield* invalidFlag(`--no-adapters cannot be combined with --${given[1].name}.`);
     const adapterOverride =
       noAdapters === true
-        ? ([] satisfies ReadonlyArray<AgentAdapterId>)
+        ? ([] satisfies ReadonlyArray<AdapterId>)
         : adapters.length === 0
           ? undefined
           : yield* decodeAdapters(adapters);

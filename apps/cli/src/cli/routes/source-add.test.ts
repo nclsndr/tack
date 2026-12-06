@@ -5,7 +5,7 @@ import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { mutateStateFixture, stateOptionsAt } from "#test/support/state-fixture.ts";
 import { initializeState } from "../../services/state-store.ts";
 import { registerSource } from "../../features/sources/source.ts";
-import { enableAdapters } from "../../features/reconciliation/agent.test-support.ts";
+import { enableAdapters } from "../../features/reconciliation/adapter.test-support.ts";
 import { userSourcesSkillName } from "../../domain/generated/sources-skill.ts";
 import { outsideRepositoryGit } from "#test/support/fake-git.ts";
 import { Git } from "../../services/git.ts";
@@ -35,7 +35,7 @@ import { routes } from "#test/support/views.ts";
 
 it.layer(LiveTestLayer)("source add route", (test) => {
   test.effect(
-    "previews the state its apply initializes with no agent when none is named for it",
+    "previews the state its apply initializes with no adapter when none is named for it",
     () =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
@@ -56,7 +56,7 @@ it.layer(LiveTestLayer)("source add route", (test) => {
           name: "agent-setup",
           skills: [{ path: "skills" }],
         });
-        // No `initialAdapters`: the new state would enable no agent, and the preview says so.
+        // No `initialAdapters`: the new state would enable no adapter, and the preview says so.
         const preview = yield* routeOutcome(
           routes["source-add"].run(
             { _tag: "source-add", sourcePath: folder, apply: false, config },
@@ -238,7 +238,7 @@ it.layer(LiveTestLayer)("source add route", (test) => {
       }),
   );
 
-  test.effect("registers a source with no agent enabled, warns and names how to enable one", () =>
+  test.effect("registers a source with no adapter enabled, warns and names how to enable one", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;

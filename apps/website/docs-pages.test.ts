@@ -1,4 +1,4 @@
-import { agentAdapterDescriptors } from "@tackup/cli/core";
+import { adapterDescriptors } from "@tackup/cli/core";
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { commandGroups } from "./components/command-groups.ts";
@@ -222,14 +222,14 @@ describe("features reference", () => {
   });
 
   it("names every adapter's project and user skill folders", () => {
-    for (const adapter of agentAdapterDescriptors) {
+    for (const adapter of adapterDescriptors) {
       expect(text).toContain(`\`${adapter.projectSkillDirectory.join("/")}\``);
       expect(text).toContain(`\`~/${adapter.userSkillDirectory.join("/")}\``);
     }
   });
 
   it("names the command folders of exactly the adapters that take commands", () => {
-    for (const adapter of agentAdapterDescriptors) {
+    for (const adapter of adapterDescriptors) {
       if ("projectCommandDirectory" in adapter && adapter.projectCommandDirectory !== undefined) {
         expect(text).toContain(`\`${adapter.projectCommandDirectory.join("/")}\``);
         expect(text).toContain(`\`~/${adapter.userCommandDirectory?.join("/")}\``);
@@ -273,7 +273,7 @@ describe("agent support", () => {
   };
   const code = (path: string) => `\`${path}\``;
 
-  it.each(agentAdapterDescriptors)("lists the $id adapter's folders", (adapter) => {
+  it.each(adapterDescriptors)("lists the $id adapter's folders", (adapter) => {
     const [skills, commandRow] = rows(names[adapter.id] ?? adapter.id);
     expect(skills?.slice(1, 4)).toEqual([
       code(adapter.id),

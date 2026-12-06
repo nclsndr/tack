@@ -1,7 +1,7 @@
 import { Schema } from "effect";
-import { agentAdapterDescriptor } from "../agents/agent-adapter.ts";
-import { deliversKind, managedLinkDestinationPath } from "../agents/agent-layout.ts";
-import { AgentAdapterIdSchema, type AgentAdapterId } from "../agents/agent-adapter-schema.ts";
+import { adapterDescriptor } from "../adapters/adapter.ts";
+import { deliversKind, managedLinkDestinationPath } from "../adapters/adapter-layout.ts";
+import { AdapterIdSchema, type AdapterId } from "../adapters/adapter-schema.ts";
 import type { ResourceAddress } from "../sources/catalog-schema.ts";
 import { kindIsOn } from "../extensions/extension-need.ts";
 import { isLinkableKind, resourceKinds } from "../resources/kinds.ts";
@@ -9,12 +9,12 @@ import { type ExtensionId, profileParts } from "@tackup/definitions";
 import type { ProfileApplication } from "../state/profile-application-schema.ts";
 
 /**
- * A member one enabled agent cannot take, such as a command for an agent Tack links no commands
- * for. The member still reaches every agent that takes it, so a skip is not a failure.
+ * A member one enabled adapter cannot take, such as a command for a harness Tack links no commands
+ * for. The member still reaches every adapter that takes it, so a skip is not a failure.
  */
 export const ProfileDeliverySkipSchema = Schema.Struct({
   member: Schema.String,
-  adapter: AgentAdapterIdSchema,
+  adapter: AdapterIdSchema,
   reason: Schema.String,
 });
 
@@ -45,7 +45,7 @@ const resultText = (result: DeliveryResult) =>
 
 /**
  * Explains each kind's real delivery role without executing or importing resource content. A
- * member an enabled agent cannot take is skipped for that agent; delivery is incomplete only when a
+ * member an enabled adapter cannot take is skipped for that adapter; delivery is incomplete only when a
  * member cannot be delivered as the application asks, such as with no enabled adapter.
  */
 export const profileDelivery = (
@@ -54,7 +54,7 @@ export const profileDelivery = (
     enabledAdapters: adapters,
     enabledExtensions,
   }: {
-    readonly enabledAdapters: ReadonlyArray<AgentAdapterId>;
+    readonly enabledAdapters: ReadonlyArray<AdapterId>;
     readonly enabledExtensions?: ReadonlyArray<ExtensionId> | undefined;
   },
 ) => {
@@ -84,7 +84,7 @@ export const profileDelivery = (
             application.namespace._tag === "user" ? ("user" as const) : ("project-root" as const),
           canonicalPath,
         };
-        return deliversKind(agentAdapterDescriptor(adapter), target, kind)
+        return deliversKind(adapterDescriptor(adapter), target, kind)
           ? {
               _tag: "note",
               text: `${name}: ${adapter} → ${managedLinkDestinationPath({ adapter, address: { kind, name: address.name }, target })}`,
@@ -97,7 +97,7 @@ export const profileDelivery = (
     );
   });
   const issues = results.flatMap((result) => (result._tag === "issue" ? [result.text] : []));
-  // One entry per member and agent, however many targets the application has.
+  // One entry per member and adapter, however many targets the application has.
   const skipped = [
     ...new Map(
       results.flatMap((result) =>

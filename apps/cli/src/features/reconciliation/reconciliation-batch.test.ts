@@ -1,14 +1,14 @@
 import { expect, it } from "@effect/vitest";
 import { stallAt } from "#test/support/faults.ts";
 import { Deferred, Effect, Fiber, FileSystem, Path, PlatformError } from "effect";
-import { agentAdapterDescriptor } from "../../domain/agents/agent-adapter.ts";
+import { adapterDescriptor } from "../../domain/adapters/adapter.ts";
 import {
   initializeState,
   readState,
   StateStorageError,
   type StateOptions,
 } from "../../services/state-store.ts";
-import { agentLink, managedLinksOf } from "../../domain/links/link-record-schema.ts";
+import { harnessLink, managedLinksOf } from "../../domain/links/link-record-schema.ts";
 import type { ManagedLinkEvidence } from "../../domain/links/managed-link-schema.ts";
 import { LiveTestLayer, provideTestFileSystem } from "#test/support/live-test-layer.ts";
 import { mutateStateFixture } from "#test/support/state-fixture.ts";
@@ -136,7 +136,7 @@ const planFor = (
   state?: ManagedLinkEvidence[],
 ) =>
   planReconciliation({
-    adapters: [agentAdapterDescriptor("cursor")],
+    adapters: [adapterDescriptor("cursor")],
     catalogEntries: entries,
     managedLinks: state ?? [],
     namespaces: reconciliationNamespaces(
@@ -557,7 +557,7 @@ it.layer(LiveTestLayer)("one apply is one prepared batch", (batchIt) => {
             ),
           ).toBe(false);
           expect((yield* readState(world.options)).data.links).toEqual([
-            { ...agentLink(evidence), removal: { cause: "root-removal" } },
+            { ...harnessLink(evidence), removal: { cause: "root-removal" } },
           ]);
         }),
       ),

@@ -131,7 +131,7 @@ const cleanupBlocks = (
     docs.length === 0 ? [] : [style.bold("Docs links"), ...docs],
     applied === undefined || applied.pendingRemovals.length === 0
       ? []
-      : [style.bold("Pending cleanup"), ...pendingRows(pending.agent, pending.mounts, style)],
+      : [style.bold("Pending cleanup"), ...pendingRows(pending.harness, pending.mounts, style)],
   ];
 };
 

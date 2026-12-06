@@ -151,7 +151,7 @@ describe("status view", () => {
     const docsNote = "The docs mounts are in a folder, so their line ends with /.";
     expect(flat(render({ projects }, true).text)).toContain(docsNote);
     expect(flat(render({}, true).text)).not.toContain(docsNote);
-    // A project with docs and no agent link still gets its docs line.
+    // A project with docs and no harness link still gets its docs line.
     expect(ignored([])).toEqual([line]);
     expect(render({ destinations: [], projects }).text).not.toContain("For .gitignore");
   });
@@ -186,7 +186,7 @@ describe("status view", () => {
     expect(text).not.toContain("For .gitignore");
   });
 
-  it("shows no agent directories when no destination is shared", () => {
+  it("shows no harness directories when no destination is shared", () => {
     expect(render({}, true).text).not.toContain("Agent directories");
   });
 

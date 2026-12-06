@@ -1,4 +1,4 @@
-import { managedAgentEvidence, managedLinksOf } from "../../domain/links/link-record-schema.ts";
+import { managedHarnessEvidence, managedLinksOf } from "../../domain/links/link-record-schema.ts";
 import {
   managedLinkDestinationIdentity,
   type ManagedLinkEvidence,
@@ -91,7 +91,7 @@ export const projectManagedLinks = (
 const allProjectEvidence = (state: State, projectName: string) =>
   sortAndDedupeBy(
     state.data.links.flatMap((record) => {
-      const evidence = managedAgentEvidence(record);
+      const evidence = managedHarnessEvidence(record);
       return evidence !== undefined &&
         evidence.target._tag === "project-root" &&
         evidence.target.projectName === projectName

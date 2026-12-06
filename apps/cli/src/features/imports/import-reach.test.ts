@@ -293,7 +293,7 @@ it.layer(LiveTestLayer)("import reach", (test) => {
       ),
   );
 
-  test.effect("a selected skill reaches nothing while no agent adapter is enabled", () =>
+  test.effect("a selected skill reaches nothing while no adapter is enabled", () =>
     withImportWorld(
       {
         declaration,

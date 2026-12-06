@@ -1,5 +1,5 @@
 import type { TreeEntry } from "../../services/import-remote.ts";
-import { agentAdapterDescriptors } from "../../domain/agents/agent-adapter.ts";
+import { adapterDescriptors } from "../../domain/adapters/adapter.ts";
 import { compareCodeUnits } from "@tackup/definitions";
 
 /** One folder that holds a skill, and which documented place it was found in. */
@@ -15,8 +15,8 @@ type DiscoveryOptions = {
   readonly fullDepth?: boolean | undefined;
 };
 
-/** Each supported agent's project skill folder, in adapter table order. */
-const agentSkillPlaces = agentAdapterDescriptors.map((adapter) =>
+/** Each adapter's project skill folder, in adapter table order. */
+const harnessSkillPlaces = adapterDescriptors.map((adapter) =>
   adapter.projectSkillDirectory.join("/"),
 );
 
@@ -26,7 +26,7 @@ const namedPlaces = [
   "skills/.curated",
   "skills/.experimental",
   "skills/.system",
-  ...agentSkillPlaces,
+  ...harnessSkillPlaces,
 ];
 
 const containerDepth = 3;
@@ -50,7 +50,7 @@ export const discoveryPathspecs = (options: DiscoveryOptions): ReadonlyArray<str
   const scope = options.scope ?? "";
   if (options.fullDepth === true) return scope.length === 0 ? [] : [scope];
   if (scope.length > 0) return [scope];
-  return ["SKILL.md", "skills", ...agentSkillPlaces];
+  return ["SKILL.md", "skills", ...harnessSkillPlaces];
 };
 
 /**

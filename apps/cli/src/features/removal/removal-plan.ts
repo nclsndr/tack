@@ -1,10 +1,13 @@
 import { Effect, FileSystem, Path } from "effect";
-import type { AgentAdapterId } from "../../domain/agents/agent-adapter-schema.ts";
-import { agentAdapterDescriptors } from "../../domain/agents/agent-adapter.ts";
-import { managedLinkDestinationPath, resourceDirectory } from "../../domain/agents/agent-layout.ts";
+import type { AdapterId } from "../../domain/adapters/adapter-schema.ts";
+import { adapterDescriptors } from "../../domain/adapters/adapter.ts";
 import {
-  agentLink,
-  managedAgentEvidence,
+  managedLinkDestinationPath,
+  resourceDirectory,
+} from "../../domain/adapters/adapter-layout.ts";
+import {
+  harnessLink,
+  managedHarnessEvidence,
   managedLinksOf,
   pendingRemovalsOf,
   type LinkRecord,
@@ -129,7 +132,7 @@ const sortRemovalEvidence = (evidence: ReadonlyArray<ManagedLinkEvidence>) =>
 const evidenceForRemovalScope = (state: RemovalFacts, scope: RemovalScope) =>
   sortRemovalEvidence(
     state.data.links.flatMap((record) => {
-      const evidence = managedAgentEvidence(record);
+      const evidence = managedHarnessEvidence(record);
       return evidence !== undefined &&
         ((record.pendingOnly !== true && targetInRemovalScope(state, evidence, scope)) ||
           (record.removal !== undefined &&
@@ -183,7 +186,7 @@ const removalActionFromObservation = (
   destinationPath: string,
   observation: DestinationObservation,
   owned: boolean,
-  alsoReachedBy: ReadonlyArray<AgentAdapterId>,
+  alsoReachedBy: ReadonlyArray<AdapterId>,
 ): RemovalAction => {
   if (observation._tag === "absent") {
     return { _tag: "retire", destinationPath, evidence };
@@ -208,14 +211,14 @@ const removalActionFromObservation = (
 
 /**
  * The other adapters whose resource directory resolves to the same physical directory as one
- * link's, which happens when an operator aliases agent directories. Authority to remove the link
+ * link's, which happens when an operator aliases harness directories. Authority to remove the link
  * still comes only from the evidence; this names who else sees the removal.
  */
 const adaptersReachingLink = Effect.fnUntraced(function* (evidence: ManagedLinkEvidence) {
   const path = yield* Path.Path;
   const physical = yield* resolveLinkDirectory(path.dirname(managedLinkDestinationPath(evidence)));
   const others = yield* Effect.forEach(
-    agentAdapterDescriptors.filter((descriptor) => descriptor.id !== evidence.adapter),
+    adapterDescriptors.filter((descriptor) => descriptor.id !== evidence.adapter),
     (descriptor) => {
       const directory = resourceDirectory(descriptor.id, evidence.target, evidence.address.kind);
       return directory === undefined
@@ -225,7 +228,7 @@ const adaptersReachingLink = Effect.fnUntraced(function* (evidence: ManagedLinkE
           );
     },
   );
-  return others.filter((adapter): adapter is AgentAdapterId => adapter !== undefined);
+  return others.filter((adapter): adapter is AdapterId => adapter !== undefined);
 });
 
 const docsEntryOnTarget = (
@@ -288,7 +291,7 @@ const docsObligationInScope = (entry: MountLink, scope: RemovalScope) => {
 /**
  * Selects the docs mounts a removal plan removes: the managed ones the scope covers, and every
  * mount that owes its removal inside the scope, so an obligation that outlived its project can be
- * retried like an agent link's.
+ * retried like a harness link's.
  */
 const docsEvidenceForRemoval = (state: RemovalFacts, scope: RemovalScope) =>
   state.data.links
@@ -358,8 +361,8 @@ export const planRemoval = Effect.fnUntraced(function* (
     Effect.gen(function* () {
       const destinationPath = managedLinkDestinationPath(item);
       const observation = yield* observeDestination(destinationPath);
-      // Agent links and docs mounts are both asked of their delivery kind whether Tack owns them.
-      const owned = isOwnedClaim(yield* classifyDestination(observation, agentLink(item)));
+      // Harness links and docs mounts are both asked of their delivery kind whether Tack owns them.
+      const owned = isOwnedClaim(yield* classifyDestination(observation, harnessLink(item)));
       // Sharing is reported only for a removal Tack is authorized to make.
       const alsoReachedBy = owned === true ? yield* adaptersReachingLink(item) : [];
       return removalActionFromObservation(item, destinationPath, observation, owned, alsoReachedBy);

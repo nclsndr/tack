@@ -1,8 +1,8 @@
 import { Effect, Schema } from "effect";
-import { agentAdapterIds } from "../../domain/agents/agent-adapter.ts";
+import { adapterIds } from "../../domain/adapters/adapter.ts";
 import { InitApplicationSchema, InitPlanSchema } from "../../domain/setup/machine-init-schema.ts";
 import {
-  agentHomes,
+  harnessHomes,
   runMachineInit,
   type MachineInitExecution,
 } from "../../features/setup/machine-init.ts";
@@ -25,14 +25,14 @@ const validInitApplication = Schema.decodeUnknownSync(InitApplicationSchema, {
   onExcessProperty: "error",
 });
 
-/** The diagnostic code of a setup that found no agent and was given none. */
+/** The diagnostic code of a setup that found no harness and was given none. */
 const agentHomeNotFound = "agent-home-not-found";
 
 /** Every adapter `--adapter` accepts, in table order, such as `claude, codex or cursor`. */
-const adapterChoices = `${agentAdapterIds.slice(0, -1).join(", ")} or ${agentAdapterIds.at(-1)}`;
+const adapterChoices = `${adapterIds.slice(0, -1).join(", ")} or ${adapterIds.at(-1)}`;
 
 /**
- * The note on the agents found on a set-up machine and left off, naming the command that enables
+ * The note on the harnesses found on a set-up machine and left off, naming the command that enables
  * them after it previews their links on every target. It is information: nothing is wrong.
  */
 const agentFoundNotEnabled = (plan: MachineInitExecution["plan"]) => {
@@ -52,9 +52,9 @@ const agentFoundNotEnabled = (plan: MachineInitExecution["plan"]) => {
 
 /**
  * Presents what `tack init` planned and applied. Its user part is exactly `sync --user`'s payload,
- * with that sync's diagnostics. It is partial when that sync is, or when no agent was found or
+ * with that sync's diagnostics. It is partial when that sync is, or when no harness was found or
  * named, in which case only the state is set up and the sync's own no-adapter warning is replaced
- * by one that names the agent folders looked for. Agents found and left off on a set-up machine are
+ * by one that names the harness folders looked for. Harnesses found and left off on a set-up machine are
  * an info note that keeps it a success.
  */
 const machineInitOutcome = (
@@ -62,19 +62,19 @@ const machineInitOutcome = (
   needs: ReadonlyArray<ExtensionNeed>,
 ): PublicOutcome => {
   const sync = syncOutcome({ plan: plan.sync, applied: applied.sync }, undefined);
-  const noAgent = plan.adapters.enabled.length === 0 && plan.adapters.toEnable.length === 0;
+  const noAdapter = plan.adapters.enabled.length === 0 && plan.adapters.toEnable.length === 0;
   const diagnostics = [
-    ...(noAgent
+    ...(noAdapter
       ? [
           {
             code: agentHomeNotFound,
-            message: `No agent folder was found in ${plan.home} (it looks for ${Object.values(agentHomes).flat().join(", ")}), so Tack has no agent to link into. Name yours with --adapter ${adapterChoices}.`,
+            message: `No agent folder was found in ${plan.home} (it looks for ${Object.values(harnessHomes).flat().join(", ")}), so Tack has no agent to link into. Name yours with --adapter ${adapterChoices}.`,
             severity: "warning" as const,
           },
         ]
       : []),
     ...sync.diagnostics.filter(
-      (diagnostic) => noAgent === false || diagnostic.code !== "no-adapters-enabled",
+      (diagnostic) => noAdapter === false || diagnostic.code !== "no-adapters-enabled",
     ),
   ];
   const extensionsNeeded = needs.map(extensionNeededPayload);
@@ -108,7 +108,7 @@ const machineInitOutcome = (
   );
 };
 
-/** `tack init`: one machine setup, written at once: state, agents and their user links. */
+/** `tack init`: one machine setup, written at once: state, adapters and their user links. */
 export const initCommand = implement(init, {
   view: renderInit,
   run: (invocation, { stateOptions }) =>

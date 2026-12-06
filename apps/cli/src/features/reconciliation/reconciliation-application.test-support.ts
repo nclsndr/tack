@@ -13,7 +13,7 @@ import {
 /**
  * Applies a plan built from `writer.current()` under this same writer lock, after the caller
  * recovered the prepared journal, as one prepared batch (see `runPreparedBatch`). Sync applies
- * agent links and docs mounts in one batch (`runSyncCommand`); tests apply agent links alone.
+ * harness links and docs mounts in one batch (`runSyncCommand`); tests apply harness links alone.
  */
 export const applyReconciliationWithWriter = Effect.fnUntraced(function* (
   writer: StateCheckpointWriter,

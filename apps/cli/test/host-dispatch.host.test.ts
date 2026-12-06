@@ -15,7 +15,7 @@ import { ExecutionWorker } from "@tackup/extension-scripts/services/execution-pl
 import { interruptSignals } from "../src/platform/process/main-runtime.ts";
 import { makeRunCancellation } from "@tackup/extension-scripts/platform";
 import { initializeState, readState } from "../src/services/state-store.ts";
-import { enableAdapters } from "../src/features/reconciliation/agent.test-support.ts";
+import { enableAdapters } from "../src/features/reconciliation/adapter.test-support.ts";
 
 it.effect("redacts malformed host envelopes before they reach stdout", () =>
   Effect.gen(function* () {
@@ -238,7 +238,7 @@ it.layer(LiveTestLayer)("CLI host dispatch", (hostIt) => {
       expect(envelopeFrom(relocated)).toMatchObject({
         applied: { kind: "source-registration", relocated: true },
       });
-      // No agent is enabled yet, so the sync of the project links nothing and says so.
+      // No adapter is enabled yet, so the sync of the project links nothing and says so.
       expect(envelopeFrom(project)).toMatchObject({
         applied: { kind: "project-registration", alreadyRegistered: false },
         status: "partial",
@@ -1097,7 +1097,7 @@ it.layer(LiveTestLayer)("CLI host dispatch", (hostIt) => {
         ...state,
         data: {
           ...state.data,
-          agentLinks: [evidence("alpha", sourceAlpha), evidence("beta", sourceBeta)],
+          harnessLinks: [evidence("alpha", sourceAlpha), evidence("beta", sourceBeta)],
           projects: [
             {
               gitCommonDirectory: path.join(projectRoot, ".git"),

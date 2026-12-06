@@ -5,7 +5,7 @@ import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
 import { ChildProcessSpawner } from "effect/process";
 import { decodeState } from "../src/domain/state/state-codec.ts";
-import { managedLinkDestinationPath } from "../src/domain/agents/agent-layout.ts";
+import { managedLinkDestinationPath } from "../src/domain/adapters/adapter-layout.ts";
 import { hostTack, withTackWorld } from "#test/support/tack-world.ts";
 import { decodeEnvelope, expectPartial, expectSuccess } from "#test/support/envelope.ts";
 

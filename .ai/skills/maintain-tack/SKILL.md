@@ -68,7 +68,7 @@ Run these against your change and read the code, not the skill, to decide what i
 | Human output, `--format`, color, `next` | The views in `cli/human`. Skills teach the text view and its `Next` block, and say that text views are unstable and not to be parsed. |
 | Diagnostic or quarantine codes                                | The string literals in `apps/cli/src` and `packages/extension-*/src`. Codes are kebab-case; script run outcome codes are snake_case.                                                                                                                                                                |
 | Docs conflict reasons, mounts, search | `packages/extension-docs/src` (`docs-links.ts`), the code table of `reference/automation.mdx` and the `use-tack-docs` references. Update every name, not one. |
-| Adapters, delivery paths, which kinds an adapter links | `domain/agents/agent-adapter.ts` and the adapter table in `selection.md`. |
+| Adapters, delivery paths, which kinds an adapter links | `domain/adapters/adapter.ts` and the adapter table in `selection.md`. |
 | Source format: keys, paths, patterns, names, overlap | `domain/sources/source-schema.ts`, and `resource-declarations.ts`, `declared-path.ts` and `docs-discovery.ts` in `features/sources`. |
 | Skill or command metadata, activation, dependency rules | `features/sources/resource-frontmatter.ts`, `features/choices`, and the metadata section of `manage-tack-sources`. |
 | Source or project health, `doctor` checks | `features/doctor`, `source-schema.ts` warnings, and `manage-tack-sources/references/catalog-issues.md`. |

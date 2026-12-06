@@ -41,10 +41,10 @@ describe("init view", () => {
     expect(flatText).toContain(
       `Created ~/.tack. Enabled claude, codex. Linked ${links} skills at user scope.`,
     );
-    // Each agent the run enabled is named on its own line, with the links made for it.
-    const perAgent = plan.user.resources?.units.map(({ summary }) => summary.create) ?? [];
+    // Each adapter the run enabled is named on its own line, with the links made for it.
+    const perAdapter = plan.user.resources?.units.map(({ summary }) => summary.create) ?? [];
     expect(flatText).toContain(
-      `enabled claude ~/.claude · enabled now, ${perAgent[0]} links codex ~/.codex · enabled now, ${perAgent[1]} links not found cursor ~/.cursor`,
+      `enabled claude ~/.claude · enabled now, ${perAdapter[0]} links codex ~/.codex · enabled now, ${perAdapter[1]} links not found cursor ~/.cursor`,
     );
     expect(flatText).toContain("applied create .claude/skills/use-tack");
     expect(flatText).toContain(
@@ -130,7 +130,7 @@ describe("init view", () => {
     const { flatText, hints } = render(again);
     expect(flatText).toContain("Nothing was written: Tack was already set up on this machine.");
     expect(flatText).not.toContain("→ user");
-    // An agent found and left off has its own row, and the command that enables it comes first.
+    // A harness found and left off has its own row, and the command that enables it comes first.
     expect(flatText).toContain(
       "enabled claude ~/.claude not enabled codex ~/.codex not found cursor ~/.cursor",
     );

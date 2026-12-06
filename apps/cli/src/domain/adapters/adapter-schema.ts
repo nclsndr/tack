@@ -1,10 +1,10 @@
 import { Schema } from "effect";
 
-import { agentAdapterIds } from "./agent-adapter.ts";
+import { adapterIds } from "./adapter.ts";
 import { sortedUnique } from "../identity/ordering.ts";
 
-/** The built-in agent adapters supported by Tack, the keys of the adapter table. */
-export const AgentAdapterIdSchema = Schema.Literals(agentAdapterIds);
+/** The built-in adapters supported by Tack, the keys of the adapter table. */
+export const AdapterIdSchema = Schema.Literals(adapterIds);
 
 const AdapterDirectorySegmentSchema = Schema.String.check(Schema.isMinLength(1)).check(
   Schema.makeFilter((segment) =>
@@ -20,34 +20,34 @@ const AdapterDirectorySchema = Schema.NonEmptyArray(AdapterDirectorySegmentSchem
  * One adapter's destinations: a row of the adapter table. What the adapter delivers derives from
  * them; one without command directories links no command.
  */
-const AgentAdapterDestinationsSchema = Schema.Struct({
+const AdapterDestinationsSchema = Schema.Struct({
   projectSkillDirectory: AdapterDirectorySchema,
   userSkillDirectory: AdapterDirectorySchema,
   projectCommandDirectory: Schema.optionalKey(AdapterDirectorySchema),
   userCommandDirectory: Schema.optionalKey(AdapterDirectorySchema),
-  /** How the agent handles a linked command differently from its author's intent, as a clause. */
+  /** How the harness handles a linked command differently from its author's intent, as a clause. */
   commandLimit: Schema.optionalKey(Schema.String.check(Schema.isMinLength(1))),
 });
 
 /** The strict, code-owned description of one adapter's destinations. */
-export const AgentAdapterDescriptorSchema = Schema.Struct({
-  ...AgentAdapterDestinationsSchema.fields,
-  id: AgentAdapterIdSchema,
+export const AdapterDescriptorSchema = Schema.Struct({
+  ...AdapterDestinationsSchema.fields,
+  id: AdapterIdSchema,
 });
 
 /** The persisted canonical enabled-adapter collection. */
-export const EnabledAdaptersSchema = Schema.Array(AgentAdapterIdSchema).check(
+export const EnabledAdaptersSchema = Schema.Array(AdapterIdSchema).check(
   sortedUnique((adapter) => adapter, {
     duplicate: "Enabled adapters must be unique.",
     unordered: "Enabled adapters must use canonical code-unit ordering.",
   }),
 );
 
-/** A validated agent adapter ID. */
-export type AgentAdapterId = typeof AgentAdapterIdSchema.Type;
+/** A validated adapter ID. */
+export type AdapterId = typeof AdapterIdSchema.Type;
 
 /** One row of the adapter table, which the table key completes into a descriptor. */
-export type AgentAdapterDestinations = typeof AgentAdapterDestinationsSchema.Type;
+export type AdapterDestinations = typeof AdapterDestinationsSchema.Type;
 
 /** A validated adapter descriptor. */
-export type AgentAdapterDescriptor = typeof AgentAdapterDescriptorSchema.Type;
+export type AdapterDescriptor = typeof AdapterDescriptorSchema.Type;

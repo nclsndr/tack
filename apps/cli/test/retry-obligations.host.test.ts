@@ -6,7 +6,7 @@ import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path, Schema } from "effect";
 import { readState } from "../src/services/state-store.ts";
-import { managedLinkDestinationPath } from "../src/domain/agents/agent-layout.ts";
+import { managedLinkDestinationPath } from "../src/domain/adapters/adapter-layout.ts";
 import { hostTack, withTackWorld, type TackWorld } from "#test/support/tack-world.ts";
 
 /** Attaches one docs resource to the fixture project and mounts it with a real reconcile. */

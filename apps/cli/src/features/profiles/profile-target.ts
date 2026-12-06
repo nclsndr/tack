@@ -2,7 +2,7 @@ import { type ExtensionId, extensionIds, profileParts } from "@tackup/definition
 import { generatedSkillRegistrationId } from "../../domain/generated/sources-skill.ts";
 import { Source } from "../sources/source.ts";
 import { Effect, FileSystem, Path } from "effect";
-import { agentAdapterDescriptor } from "../../domain/agents/agent-adapter.ts";
+import { adapterDescriptor } from "../../domain/adapters/adapter.ts";
 import { choiceNamespaceIdentity, type Namespace } from "../../domain/choices/choice-schema.ts";
 import { profileApplicationFor } from "../../domain/profiles/profile-application.ts";
 import type { ProfileApplication } from "../../domain/state/profile-application-schema.ts";
@@ -103,7 +103,7 @@ const observeProfileTarget = Effect.fnUntraced(function* (
   const settings = extensionIds.flatMap((id) => settingsHeldIn(project, id));
   const hasLayers = profileLayersOf(state, namespace).length > 0;
   const hasApplication = profileApplicationFor(state, namespace) !== undefined;
-  // Without any of these, an agent link with no removal owed is one the computed defaults made, as
+  // Without any of these, a harness link with no removal owed is one the computed defaults made, as
   // `project add --apply` does, and defaults are not a selection.
   const isExplicit =
     relevantJournal.length > 0 || hasChoices || settings.length > 0 || hasLayers || hasApplication;
@@ -136,7 +136,7 @@ const observeProfileTarget = Effect.fnUntraced(function* (
         "Prepared recovery belongs to another context. Settle that recovery before applying a profile here.",
     });
   for (const root of targets) {
-    const descriptors = state.data.enabledAdapters.map((id) => agentAdapterDescriptor(id));
+    const descriptors = state.data.enabledAdapters.map((id) => adapterDescriptor(id));
     const directories = descriptors.flatMap((adapter) =>
       [
         namespace._tag === "user" ? adapter.userSkillDirectory : adapter.projectSkillDirectory,

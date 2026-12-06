@@ -4,7 +4,7 @@ import { ResolvedProfileLayerSchema } from "../choices/profile-layer.ts";
 import { ProfileDeliverySchema } from "../profiles/profile-delivery.ts";
 import { ProfileApplicationSchema } from "../state/profile-application-schema.ts";
 import { Schema, Struct } from "effect";
-import { AgentAdapterIdSchema, EnabledAdaptersSchema } from "../agents/agent-adapter-schema.ts";
+import { AdapterIdSchema, EnabledAdaptersSchema } from "../adapters/adapter-schema.ts";
 import {
   NamespaceSchema,
   ChoiceSchema,
@@ -138,7 +138,7 @@ export const StatusNamespaceSchema = Schema.Struct({
   undelivered: Schema.Array(
     Schema.Struct({
       address: SelectableAddressSchema,
-      adapter: Schema.optionalKey(AgentAdapterIdSchema),
+      adapter: Schema.optionalKey(AdapterIdSchema),
       reason: Schema.Literals(["capability-unsupported", "linked-for-user", "no-enabled-adapter"]),
     }),
   ),
@@ -178,7 +178,7 @@ const targetHealthSchema = Schema.Literals(["healthy", "missing", "unhealthy"]).
 });
 
 const destinationFields = {
-  adapter: AgentAdapterIdSchema,
+  adapter: AdapterIdSchema,
   desired: Schema.Array(ManagedLinkEvidenceSchema),
   destinationPath: CanonicalPathSchema,
   evidence: Schema.optionalKey(ManagedLinkEvidenceSchema),
@@ -308,7 +308,7 @@ export const StatusReportSchema = Schema.Struct({
   ),
   kind: Schema.Literal("skill-status"),
   namespaces: Schema.Array(StatusNamespaceSchema),
-  /** Every removal still owed, agent links and mounts alike, each mount with its owner. */
+  /** Every removal still owed, harness links and mounts alike, each mount with its owner. */
   pendingRemovals: OwedRemovalsSchema,
   projects: Schema.Array(StatusProjectSchema),
   selection: ReconciliationSelectionSchema,
@@ -372,7 +372,7 @@ const ObservedEntrySchema = Schema.Union([
 });
 
 const publicDestinationFields = {
-  adapter: AgentAdapterIdSchema,
+  adapter: AdapterIdSchema,
   /** The resource this destination serves: the selected one, else the one Tack last recorded. */
   address: Schema.optionalKey(SelectableAddressSchema),
   /** Every selected resource that needs this destination; present for a `selection-conflict`. */

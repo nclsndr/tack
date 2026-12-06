@@ -1,8 +1,8 @@
 import { Schema } from "effect";
-import { agentAdapterDescriptor } from "../agents/agent-adapter.ts";
-import { deliversKind } from "../agents/agent-layout.ts";
+import { adapterDescriptor } from "../adapters/adapter.ts";
+import { deliversKind } from "../adapters/adapter-layout.ts";
 import type { Namespace } from "../choices/choice-schema.ts";
-import { AgentAdapterIdSchema } from "../agents/agent-adapter-schema.ts";
+import { AdapterIdSchema } from "../adapters/adapter-schema.ts";
 import { CanonicalPathSchema } from "../identity/identity-schema.ts";
 import { ProjectNameSchema } from "../projects/project-schema.ts";
 import { resourceAddressIdentity, LinkableAddressSchema } from "../sources/catalog-schema.ts";
@@ -19,7 +19,7 @@ export const ManagedLinkTargetSchema = Schema.Union([
 
 /** Durable evidence for the exact relative link Tack created at one physical destination. */
 export const ManagedLinkEvidenceSchema = Schema.Struct({
-  adapter: AgentAdapterIdSchema,
+  adapter: AdapterIdSchema,
   address: LinkableAddressSchema,
   sourceDirectoryPath: CanonicalPathSchema,
   sourceRegistrationId: SourceRegistrationIdSchema,
@@ -30,7 +30,7 @@ export const ManagedLinkEvidenceSchema = Schema.Struct({
       ? []
       : ["Managed-link evidence must name one source for its address and its registration."]),
     ...(deliversKind(
-      agentAdapterDescriptor(evidence.adapter),
+      adapterDescriptor(evidence.adapter),
       evidence.target,
       evidence.address.kind,
     ) === false

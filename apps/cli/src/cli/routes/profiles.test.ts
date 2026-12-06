@@ -100,7 +100,7 @@ it.layer(LiveTestLayer)("profile routes", (test) => {
     }),
   );
 
-  test.effect("applies a member an enabled agent cannot take as skipped, not partial", () =>
+  test.effect("applies a member an enabled adapter cannot take as skipped, not partial", () =>
     Effect.gen(function* () {
       const world = yield* profileFixture;
       yield* world.write(

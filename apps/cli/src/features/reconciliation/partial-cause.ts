@@ -1,5 +1,5 @@
 import { Match, Schema } from "effect";
-import type { AgentAdapterId } from "../../domain/agents/agent-adapter-schema.ts";
+import type { AdapterId } from "../../domain/adapters/adapter-schema.ts";
 import type { ManagedLinkTarget } from "../../domain/links/managed-link-schema.ts";
 import {
   NamespaceSchema,
@@ -41,7 +41,7 @@ export const DependencyBlockedSubjectSchema = Schema.Struct({
 });
 
 /** The target-and-adapter unit a reconciliation cause belongs to. */
-type UnitSubject = { readonly adapter: AgentAdapterId; readonly target: ManagedLinkTarget };
+type UnitSubject = { readonly adapter: AdapterId; readonly target: ManagedLinkTarget };
 
 /**
  * One reason a command result is partial, with the subject it is about. The code is the specific
@@ -137,7 +137,7 @@ export type PartialCause =
     }
   | {
       readonly code: "no-adapters-enabled";
-      readonly subject: { readonly enabledAdapters: ReadonlyArray<AgentAdapterId> };
+      readonly subject: { readonly enabledAdapters: ReadonlyArray<AdapterId> };
     }
   | {
       readonly code: "selection-collision";
@@ -425,7 +425,7 @@ export const removalCauses = (
             },
           ];
         }),
-        // A docs mount that stays owed is reported like an agent link that stays owed.
+        // A docs mount that stays owed is reported like a harness link that stays owed.
         ...(removal.mountActions ?? []).flatMap((outcome): ReadonlyArray<PartialCause> => {
           if (outcome._tag === "applied") return [];
           return [

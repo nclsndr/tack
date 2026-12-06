@@ -1,4 +1,4 @@
-import { agentLink } from "../../domain/links/link-record-schema.ts";
+import { harnessLink } from "../../domain/links/link-record-schema.ts";
 import { Effect, FileSystem, Path, PlatformError } from "effect";
 import {
   destinationObservationMessage,
@@ -53,19 +53,19 @@ const intentsOf = (plan: ReconciliationPlan): ReadonlyArray<LinkIntent> =>
     .flatMap((unit) => unit.actions)
     .flatMap((action): ReadonlyArray<LinkIntent> => {
       if (action._tag === "link-remove")
-        return [{ _tag: "remove", link: agentLink(action.evidence) }];
+        return [{ _tag: "remove", link: harnessLink(action.evidence) }];
       // An adoption is journaled as a creation: recovery records it once the link it names is there.
       if (action._tag === "link-adopt")
-        return [{ _tag: "create", link: agentLink(action.evidence) }];
+        return [{ _tag: "create", link: harnessLink(action.evidence) }];
       return action._tag === "link-create"
         ? [
             {
               _tag: "create",
-              link: agentLink(action.evidence),
+              link: harnessLink(action.evidence),
               previous:
                 action.previousEvidence === undefined
                   ? undefined
-                  : agentLink(action.previousEvidence),
+                  : harnessLink(action.previousEvidence),
             },
           ]
         : [];
@@ -182,7 +182,7 @@ const applyLinkCreate = Effect.fnUntraced(function* (
   never,
   Destination | FileSystem.FileSystem | Path.Path
 > {
-  const result = yield* createLink(ledger, agentLink(action.evidence), action.relativeTarget);
+  const result = yield* createLink(ledger, harnessLink(action.evidence), action.relativeTarget);
   return linkOutcome(action, describeCreate(result));
 });
 
@@ -194,7 +194,7 @@ const applyLinkAdopt = Effect.fnUntraced(function* (
   never,
   Destination | FileSystem.FileSystem | Path.Path
 > {
-  const result = yield* adoptLink(ledger, agentLink(action.evidence), action.relativeTarget);
+  const result = yield* adoptLink(ledger, harnessLink(action.evidence), action.relativeTarget);
   return linkOutcome(action, describeAdopt(result));
 });
 
@@ -206,7 +206,7 @@ const applyLinkRemove = Effect.fnUntraced(function* (
   never,
   Destination | FileSystem.FileSystem | Path.Path
 > {
-  const link = agentLink(action.evidence);
+  const link = harnessLink(action.evidence);
   const failure = describeRemove(yield* removeLink(ledger, link));
   if (failure === undefined) conclude(ledger, link, "retire");
   else concludeUnchanged(ledger, link);
@@ -235,7 +235,7 @@ const applyEvidenceRetire = Effect.fnUntraced(function* (
     return failedOutcome(action, observation);
   }
   // Nothing was prepared: the link is gone or not Tack's, and the settle step ends its evidence.
-  ledger.changes.push({ _tag: "unmanage", link: agentLink(action.evidence) });
+  ledger.changes.push({ _tag: "unmanage", link: harnessLink(action.evidence) });
   return { _tag: "applied", action };
 });
 

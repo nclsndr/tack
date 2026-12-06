@@ -1,4 +1,4 @@
-import { enableAdapters } from "../src/features/reconciliation/agent.test-support.ts";
+import { enableAdapters } from "../src/features/reconciliation/adapter.test-support.ts";
 import { disableAdapter } from "../src/features/removal/adapter-disablement.ts";
 import { ExecutionPlatformLive } from "../src/bootstrap/execution-platform.ts";
 import { checkPaths } from "#test/support/check-paths.ts";
@@ -173,7 +173,7 @@ it.layer(LiveTestLayer)("profile workflow agreements", (test) => {
             ),
           ).toBe(true);
         }
-        // With no agent left, no member can land anywhere: delivery is incomplete everywhere.
+        // With no adapter left, no member can land anywhere: delivery is incomplete everywhere.
         yield* f.run(disableAdapter(f.options, "cursor", { apply: true }));
         const synced = yield* f.run(
           runSyncCommand(f.options, {

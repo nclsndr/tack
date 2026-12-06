@@ -7,10 +7,10 @@ import { initializeState, readState, type StateOptions } from "../../services/st
 import { disableAdapter } from "../removal/adapter-disablement.ts";
 import { registerSource } from "../sources/source.ts";
 import { runStatus } from "../status/status.ts";
-import { enableAdapters } from "./agent.test-support.ts";
+import { enableAdapters } from "./adapter.test-support.ts";
 import { syncResources } from "#test/support/reconciliation.ts";
 import { planReconciliation, reconciliationNamespaces } from "./reconciliation.ts";
-import { agentAdapterDescriptor } from "../../domain/agents/agent-adapter.ts";
+import { adapterDescriptor } from "../../domain/adapters/adapter.ts";
 import type { SkillCatalogEntry } from "../../domain/sources/catalog-schema.ts";
 import { stateOptionsAt } from "#test/support/state-fixture.ts";
 import { generatedSkillRegistrationId } from "../../domain/generated/sources-skill.ts";
@@ -86,7 +86,7 @@ const aliasClaudeToAgents = Effect.fnUntraced(function* (home: string) {
   );
 });
 
-it.layer(LiveTestLayer)("agent directory aliases", (aliasIt) => {
+it.layer(LiveTestLayer)("harness directory aliases", (aliasIt) => {
   aliasIt.effect(
     "writes one physical link for a leaf alias and converges with status in agreement",
     () =>
@@ -322,7 +322,7 @@ it.layer(LiveTestLayer)("agent directory aliases", (aliasIt) => {
           }) satisfies SkillCatalogEntry;
         const entries = [entry("shared"), entry("private")];
         const plan = yield* planReconciliation({
-          adapters: [agentAdapterDescriptor("claude"), agentAdapterDescriptor("codex")],
+          adapters: [adapterDescriptor("claude"), adapterDescriptor("codex")],
           catalogEntries: entries,
           managedLinks: [],
           namespaces: reconciliationNamespaces(

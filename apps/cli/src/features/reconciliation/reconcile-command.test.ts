@@ -4,7 +4,7 @@ import { mutateStateFixture, stateOptionsAt } from "#test/support/state-fixture.
 import { LiveTestLayer, provideTestFileSystem } from "#test/support/live-test-layer.ts";
 import { expect, it } from "@effect/vitest";
 import { Deferred, Effect, FileSystem, Fiber, Path, PlatformError, Schema } from "effect";
-import { enableAdapters } from "./agent.test-support.ts";
+import { enableAdapters } from "./adapter.test-support.ts";
 import { syncResources } from "#test/support/reconciliation.ts";
 import { cleanManagedLinks, retrySelectedPendingRemovals } from "../removal/selected-removal.ts";
 import { ReconciliationApplyResultSchema } from "./reconciliation-application.ts";
@@ -148,7 +148,7 @@ it.layer(LiveTestLayer)("reconciliation command lifecycle", (reconcileIt) => {
         yield* fileSystem.symlink(preparedAction.relativeTarget, preparedAction.destinationPath);
         yield* mutateStateFixture(options, (state) => ({
           ...state,
-          data: { ...state.data, preparedAgentAction: { action: preparedAction } },
+          data: { ...state.data, preparedHarnessAction: { action: preparedAction } },
         }));
 
         const result = yield* syncResources(options, {
@@ -196,7 +196,7 @@ const userReconciliation = (apply: boolean) =>
 /**
  * Builds one registered source and a home directory whose path crosses an operator symlink.
  * `layout` receives the canonical temporary root and returns the lexical home directory after
- * creating the symlinks that make that home or its agent directory resolve elsewhere.
+ * creating the symlinks that make that home or its harness directory resolve elsewhere.
  */
 const withSymlinkedHome = <A, E, R>(
   layout: (
@@ -237,8 +237,8 @@ const withSymlinkedHome = <A, E, R>(
     });
   });
 
-/** A canonical home whose agent directory is a stow or chezmoi symlink at a different depth. */
-const symlinkedAgentDirectory = Effect.fnUntraced(function* (root: string) {
+/** A canonical home whose harness directory is a stow or chezmoi symlink at a different depth. */
+const symlinkedHarnessDirectory = Effect.fnUntraced(function* (root: string) {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const homeDirectory = path.join(root, "home");
@@ -261,7 +261,7 @@ const symlinkedHomeAncestor = Effect.fnUntraced(function* (root: string) {
 
 it.layer(LiveTestLayer)("reconciliation through operator symlinks", (symlinkIt) => {
   for (const [name, layout] of [
-    ["a symlinked agent directory", symlinkedAgentDirectory],
+    ["a symlinked harness directory", symlinkedHarnessDirectory],
     ["a symlinked home ancestor", symlinkedHomeAncestor],
   ] as const) {
     symlinkIt.effect(`creates a link that the OS resolves through ${name}`, () =>
@@ -304,7 +304,7 @@ it.layer(LiveTestLayer)("reconciliation through operator symlinks", (symlinkIt) 
 
   symlinkIt.effect("reports a link that resolves only lexically as drift, not matching", () =>
     withSymlinkedHome(
-      symlinkedAgentDirectory,
+      symlinkedHarnessDirectory,
       ({ destinationPath, homeDirectory, options, skillDirectory }) =>
         Effect.gen(function* () {
           const fileSystem = yield* FileSystem.FileSystem;

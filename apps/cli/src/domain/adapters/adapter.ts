@@ -1,16 +1,12 @@
 import { keys } from "effect/Record";
 
-import type {
-  AgentAdapterId,
-  AgentAdapterDescriptor,
-  AgentAdapterDestinations,
-} from "./agent-adapter-schema.ts";
+import type { AdapterId, AdapterDescriptor, AdapterDestinations } from "./adapter-schema.ts";
 
 /**
  * The static adapter registry used by planning, reconciliation and import discovery, keyed by
  * adapter ID in canonical code-unit order. Its keys are the closed set of adapter IDs.
  */
-const agentAdapterTable = {
+const adapterTable = {
   claude: {
     projectSkillDirectory: [".claude", "skills"],
     userSkillDirectory: [".claude", "skills"],
@@ -56,16 +52,16 @@ const agentAdapterTable = {
     projectSkillDirectory: [".pi", "skills"],
     userSkillDirectory: [".pi", "agent", "skills"],
   },
-} as const satisfies Readonly<Record<string, AgentAdapterDestinations>>;
+} as const satisfies Readonly<Record<string, AdapterDestinations>>;
 
 /** The adapter IDs in table order, which is canonical code-unit order. */
-export const agentAdapterIds = keys(agentAdapterTable);
+export const adapterIds = keys(adapterTable);
 
 /** Returns the statically advertised descriptor for one adapter ID. */
-export const agentAdapterDescriptor = (adapter: AgentAdapterId): AgentAdapterDescriptor => ({
+export const adapterDescriptor = (adapter: AdapterId): AdapterDescriptor => ({
   id: adapter,
-  ...agentAdapterTable[adapter],
+  ...adapterTable[adapter],
 });
 
 /** Every adapter descriptor in table order. */
-export const agentAdapterDescriptors = agentAdapterIds.map(agentAdapterDescriptor);
+export const adapterDescriptors = adapterIds.map(adapterDescriptor);

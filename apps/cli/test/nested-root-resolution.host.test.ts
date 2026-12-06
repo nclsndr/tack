@@ -1,6 +1,6 @@
 import {
   expectPartial,
-  expectRegisteredWithoutAgents,
+  expectRegisteredWithoutAdapters,
   expectSuccess,
 } from "#test/support/envelope.ts";
 import { runGit } from "#test/support/git.ts";
@@ -40,7 +40,7 @@ it.layer(LiveTestLayer)("nested registered roots", (nestedIt) => {
           const deeper = path.join(innerRoot, "deeper");
           yield* runGit(fixture.primaryRoot, ["init", innerRoot]);
           yield* fileSystem.makeDirectory(deeper, { recursive: true });
-          expectRegisteredWithoutAgents(
+          expectRegisteredWithoutAdapters(
             yield* hostTack(fixture, [
               "project",
               "add",

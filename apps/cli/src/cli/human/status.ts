@@ -446,7 +446,7 @@ const keptLines = (report: StatusPayload, style: Style): ReadonlyArray<string> =
     ),
   ]);
 
-/** The removals a status report says are owed, for agent links and docs mounts alike. */
+/** The removals a status report says are owed, for harness links and docs mounts alike. */
 const obligationCount = (report: StatusPayload) => report.pendingRemovals.length;
 
 /** Diagnostics the destination rows, the catalog line and the profile lines already carry. */

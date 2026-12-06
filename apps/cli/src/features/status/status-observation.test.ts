@@ -5,7 +5,7 @@ import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
 import { initializeState } from "../../services/state-store.ts";
 import { registerSource } from "../sources/source.ts";
-import { enableAdapters } from "../reconciliation/agent.test-support.ts";
+import { enableAdapters } from "../reconciliation/adapter.test-support.ts";
 import { runStatus } from "./status.ts";
 import { generatedSkillRegistrationId } from "../../domain/generated/sources-skill.ts";
 
@@ -128,7 +128,7 @@ it.layer(LiveTestLayer)("status observation", (test) => {
       // Both adapters linked the skill before `.claude/skills` became an alias.
       yield* mutateStateFixture(options, (state) => ({
         ...state,
-        data: { ...state.data, agentLinks: [evidenceFor("claude"), evidenceFor("codex")] },
+        data: { ...state.data, harnessLinks: [evidenceFor("claude"), evidenceFor("codex")] },
       }));
       const report = yield* runStatus(options, { cwd: home, selector: { _tag: "user" } });
       // The first adapter holding a record writes the physical link; the other only shares it.
@@ -159,7 +159,7 @@ it.layer(LiveTestLayer)("status observation", (test) => {
           projects: [
             { gitCommonDirectory: path.join(root, "git"), name: "demo", roots: [blocked] },
           ],
-          agentLinks: [recorded],
+          harnessLinks: [recorded],
         },
       }));
       const report = yield* runStatus(options, {

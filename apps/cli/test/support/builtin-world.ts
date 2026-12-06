@@ -8,7 +8,7 @@ import { decodeEnvelope } from "./envelope.ts";
 import { runTack, type TackRun } from "./tack-process.ts";
 import { LiveTestLayer } from "./live-test-layer.ts";
 import { stateOptionsAt } from "./state-fixture.ts";
-import { enableAdapters } from "../../src/features/reconciliation/agent.test-support.ts";
+import { enableAdapters } from "../../src/features/reconciliation/adapter.test-support.ts";
 
 const roots: Array<string> = [];
 

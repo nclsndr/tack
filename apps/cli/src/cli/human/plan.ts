@@ -11,7 +11,7 @@ import {
   type ReconciliationUnitPlan,
 } from "../../domain/reconciliation/reconciliation-schema.ts";
 import type { DestinationObservation } from "../../domain/reconciliation/destination-observation-schema.ts";
-import { agentAdapterDescriptor } from "../../domain/agents/agent-adapter.ts";
+import { adapterDescriptor } from "../../domain/adapters/adapter.ts";
 import {
   resourceAddressIdentity,
   type LinkableAddress,
@@ -341,7 +341,7 @@ const unitLines = (
 };
 
 /**
- * One block per unit of an agent-link plan: its adapter and target, its summary, and a row for
+ * One block per unit of a harness-link plan: its adapter and target, its summary, and a row for
  * every action, conflict and collision, with each action's outcome once `applied` is given.
  */
 export const unitSections = (
@@ -365,11 +365,11 @@ export const unitSections = (
 };
 
 /**
- * Why a selected command is missing from an agent's folder, or arrives degraded: only some
- * adapters link commands, and some agents run a linked command differently. Nothing is said when
+ * Why a selected command is missing from a harness's folder, or arrives degraded: only some
+ * adapters link commands, and some harnesses run a linked command differently. Nothing is said when
  * every selected kind arrives as authored.
  */
-/** The note that names the agents a planned command reaches, and the ones it does not. */
+/** The note that names the adapters a planned command reaches, and the ones it does not. */
 export const reachLines = (
   plan: typeof ReconciliationCommandPlanSchema.Type,
   style: Style,
@@ -394,7 +394,7 @@ export const reachLines = (
       : []),
     ...(kinds.has("command") === true
       ? reach.flatMap((adapter) => {
-          const limit = agentAdapterDescriptor(adapter).commandLimit;
+          const limit = adapterDescriptor(adapter).commandLimit;
           return limit === undefined ? [] : [`${adapter} ${limit}.`];
         })
       : []),
@@ -423,7 +423,7 @@ const appliedStatement = (applied: ReconciliationApplyResult): string => {
 };
 
 /**
- * Renders the agent-link plan of `sync`, preview or apply, or `undefined` for an unreadable payload.
+ * Renders the harness-link plan of `sync`, preview or apply, or `undefined` for an unreadable payload.
  * `extra` holds the docs part of the same sync: its sections follow the units, and its hints join
  * the one Next block.
  */

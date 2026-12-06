@@ -7,7 +7,7 @@ import {
 } from "../../services/state-store.ts";
 import { makeCommandSnapshot, readInvocationSnapshot } from "../snapshot/command-snapshot.ts";
 
-/** The state an `--apply` initializes: the default state directory and the agents it enables. */
+/** The state an `--apply` initializes: the default state directory and the adapters it enables. */
 export type PlannedInitialization = {
   readonly stateDirectory: string;
   readonly enabledAdapters: ReadonlyArray<string>;
@@ -23,7 +23,7 @@ const plannedInitialization = Effect.fnUntraced(function* (stateOptions: StateOp
 
 /**
  * What a preview reads: the snapshot of the state, or, with no state yet, of the empty state its
- * `--apply` initializes with the agents it would enable. `initialization` is that state, absent when
+ * `--apply` initializes with the adapters it would enable. `initialization` is that state, absent when
  * the state exists or would not be initialized.
  */
 export const previewBase = Effect.fnUntraced(function* (stateOptions: StateOptions) {
