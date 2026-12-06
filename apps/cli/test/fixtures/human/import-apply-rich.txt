@@ -11,8 +11,9 @@ Recovered first
   Rolled back the interrupted import of skills/old.
 
 Skipped (1)
-  ✗ x-deck: name must use lowercase letters, digits and single hyphens
-    (skill-frontmatter-schema-invalid)
+  ✗ x-deck
+    name must use lowercase letters, digits and single hyphens
+    skill-frontmatter-schema-invalid
 
   Nothing is delivered until sync; the new skills follow their source's
   activation.

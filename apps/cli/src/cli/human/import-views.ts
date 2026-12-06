@@ -16,7 +16,7 @@ import type { HumanView } from "./human-view.ts";
 import { uniqueHints } from "./removal-hints.ts";
 import type { Style } from "./style.ts";
 import { cell, flow, paragraph, table, tableRows, type Cell, type Paint } from "./text.ts";
-import { factRows, plural } from "./view.ts";
+import { factRows, issueLines, plural } from "./view.ts";
 import { declarationFileName } from "../../features/sources/declaration-file.ts";
 
 /** The diagnostics the views state in the body instead, so no fact appears twice. */
@@ -418,9 +418,10 @@ const applyView = (envelope: PublicEnvelope, applied: ImportApplication, style: 
         ? undefined
         : [
             style.bold(`Skipped (${applied.rejected.length})`),
-            ...applied.rejected.flatMap((item) =>
-              marked(cell("✗"), `${item.name}: ${item.message} (${item.code})`, style, 2),
-            ),
+            ...applied.rejected.flatMap((item) => [
+              ...marked(cell("✗"), item.name, style, 2),
+              ...issueLines(item, 4, style),
+            ]),
           ],
       indented(
         "Nothing is delivered until sync; the new skills follow their source's activation.",

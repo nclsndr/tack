@@ -36,6 +36,22 @@ const paint =
   (value) =>
     enabled ? `\u001b[${open}m${value}\u001b[${close}m` : value;
 
+const unpainted: Paint = (value) => value;
+
+/**
+ * The same style without color, for text a screen measures and cuts itself, such as the explorer's
+ * panes.
+ */
+export const withoutColor = (style: Style): Style => ({
+  ...style,
+  bold: unpainted,
+  dim: unpainted,
+  red: unpainted,
+  yellow: unpainted,
+  green: unpainted,
+  cyan: unpainted,
+});
+
 /** The same style with its references read from another catalog, such as one a report carries. */
 export const withReferences = (style: Style, references: ReferenceIndex): Style => ({
   ...style,

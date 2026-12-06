@@ -71,7 +71,12 @@ export const longGuidanceOutput = [
   "  script: 0",
   "  docs: 0",
   "",
-  "~/code/team-handbook/tack.yaml:4: warning source-guidance-long: The guidance bodies have 2380 bytes in all (guidance[0]: 2360, guidance[1]: 20), over the 2048 that the tack-sources skill inlines. The skill keeps each when line and points agents to this tack.yaml for the bodies: shorten them to inline them.",
+  "~/code/team-handbook/tack.yaml:4",
+  "  The guidance bodies have 2380 bytes in all (guidance[0]: 2360, guidance[1]:",
+  "  20), over the 2048 that the tack-sources skill inlines. The skill keeps each",
+  "  when line and points agents to this tack.yaml for the bodies: shorten them to",
+  "  inline them.",
+  "  warning source-guidance-long",
   "",
   "Fix the files, run tack source check again, and repeat until clean.",
 ].join("\n");

@@ -223,9 +223,11 @@ it.layer(LiveTestLayer)("explorer destinations", (test) => {
       expect(preview).toContain(
         `skill ${review.sourceRegistrationId}:review · explicit adjustment`,
       );
-      expect(preview).toContain(
-        "profile-copy-required: Required closure is blocked. Repair missing/ambiguous dependencies before saving.",
+      const finding = preview.indexOf(
+        "Required closure is blocked. Repair missing/ambiguous dependencies before saving.",
       );
+      expect(finding).toBeGreaterThan(0);
+      expect(preview[finding + 1]).toBe("profile-copy-required");
       const applied = yield* opened.editor.apply(pending);
       expect(applied.nextState).toBeUndefined();
       expect(applied.lines).toEqual(preview);

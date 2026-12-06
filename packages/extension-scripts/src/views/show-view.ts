@@ -58,7 +58,7 @@ export const scriptShowViews = (kit: ViewKit) => {
           [
             ["Script", [cell(shown.address.name)]],
             ["Description", [cell(shown.description)]],
-            ["File", [cell(shown.filePath)]],
+            ["File", [cell(style.path(shown.filePath))]],
           ],
           style,
         ),

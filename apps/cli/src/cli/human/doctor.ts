@@ -5,7 +5,7 @@ import { frameView } from "./frame.ts";
 import { indented } from "./inspection-support.ts";
 import type { HumanView } from "./human-view.ts";
 import type { Style } from "./style.ts";
-import { cell, flow } from "./text.ts";
+import { cell, flow, pathsIn } from "./text.ts";
 import { headingLines, plural } from "./view.ts";
 
 const markOf = (check: DoctorCheck, style: Style) =>
@@ -20,10 +20,13 @@ const markOf = (check: DoctorCheck, style: Style) =>
 const commandOf = (check: DoctorCheck) =>
   check.next === undefined ? undefined : argvLine(check.next);
 
-/** One check: its mark and ID, its message under it, then the exact command that addresses it. */
+/**
+ * One check: its mark and ID, its message under it with its paths shortened, then the exact command
+ * that addresses it.
+ */
 const checkLines = (check: DoctorCheck, style: Style): ReadonlyArray<string> => [
   ...flow([markOf(check, style), cell(check.id)], { width: style.width, indent: 2, hang: 4 }),
-  ...indented(check.message, 4, style),
+  ...indented(pathsIn(check.message, style), 4, style),
   ...(commandOf(check) === undefined ? [] : [`    ${style.cyan(commandOf(check) ?? "")}`]),
 ];
 

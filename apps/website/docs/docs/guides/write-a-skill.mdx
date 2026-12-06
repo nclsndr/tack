@@ -17,7 +17,9 @@ export const checkErrorOutput = [
   "  script: 0",
   "  docs: 0",
   "",
-  "~/agent-setup/skills/triage-issue/SKILL.md:1: error skill-name-mismatch: The SKILL.md name must match its directory basename.",
+  "~/agent-setup/skills/triage-issue/SKILL.md:1",
+  "  The SKILL.md name must match its directory basename.",
+  "  error skill-name-mismatch",
   "",
   "Fix the files, run tack source check again, and repeat until clean.",
 ].join("\n");

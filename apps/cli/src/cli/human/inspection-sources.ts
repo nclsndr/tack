@@ -10,15 +10,9 @@ import {
 import type { ProjectInspection } from "../../features/projects/project.ts";
 import type { Style } from "./style.ts";
 import { cell, displayWidth, paragraph, sanitize, tableRows } from "./text.ts";
-import { headingLines, needAttention, plural } from "./view.ts";
-import { type Entry, entryLines, facts, indented, resultView } from "./inspection-support.ts";
+import { headingLines, issueLines, needAttention, plural } from "./view.ts";
+import { type Entry, entryLines, facts, resultView } from "./inspection-support.ts";
 import { commandLine } from "../envelope/command-line.ts";
-
-const issueLine = (
-  issue: { readonly code: string; readonly message: string },
-  indent: number,
-  style: Style,
-) => indented(`${issue.code}: ${issue.message}`, indent, style);
 
 /** `include a, b · exclude c`: the patterns that narrow one declaration. */
 const patternText = (declaration: DeclarationFacts) =>
@@ -52,9 +46,7 @@ const declarationLines = (
     `    ${style.dim("declarations")}`,
     ...declarations.flatMap((declaration, index) => [
       ...(rows[index] ?? []),
-      ...declaration.problems.flatMap((problem) =>
-        indented(`! ${problem.code}: ${problem.message}`, 8, style),
-      ),
+      ...declaration.problems.flatMap((problem) => issueLines(problem, 8, style)),
     ]),
   ];
 };
@@ -107,15 +99,15 @@ const sourceEntry = (source: SourceListEntry, style: Style): SourceRow => {
         style,
       ),
       ...(source.origin === "builtin" ? [`    ${style.dim("built-in")}`] : []),
-      ...(source.labelIssues ?? []).flatMap((labelIssue) => issueLine(labelIssue, 4, style)),
-      ...(source.warnings ?? []).flatMap((warning) => issueLine(warning, 4, style)),
+      ...(source.labelIssues ?? []).flatMap((labelIssue) => issueLines(labelIssue, 4, style)),
+      ...(source.warnings ?? []).flatMap((warning) => issueLines(warning, 4, style)),
       ...(source.status === "unhealthy" || source.declarations.length === 0
         ? []
         : declarationLines(source.declarations, style)),
       ...(issue === undefined
         ? []
         : [
-            ...issueLine(issue, 4, style),
+            ...issueLines(issue, 4, style),
             ...facts(
               [
                 ...(issue.operation === undefined ? [] : [["operation", issue.operation] as const]),
@@ -239,7 +231,7 @@ const projectEntry = ({ anchor, project, roots }: ProjectInspection, style: Styl
     ],
     details: observations.flatMap(({ issue }, index) => [
       ...(rows[index] ?? []),
-      ...(issue === undefined ? [] : issueLine(issue, 8, style)),
+      ...(issue === undefined ? [] : issueLines(issue, 8, style)),
     ]),
   };
 };

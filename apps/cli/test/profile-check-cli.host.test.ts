@@ -44,7 +44,7 @@ it.layer(LiveTestLayer)("profile files through profile check", (test) => {
         );
         const invalidText = yield* run(command);
         expect(invalidText).toContain(
-          `${path.join(root, "ci.yaml")}:3: error profile-member-missing:`,
+          `${path.join(root, "ci.yaml")}:3\n  Member missing is missing in its owning source.\n  error profile-member-missing\n`,
         );
         const invalid = decodeEnvelope(yield* run(["--json", ...command]));
         expect(exitCodeForEnvelope(invalid)).toBe(1);

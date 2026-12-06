@@ -17,7 +17,8 @@ import {
   selectedDependencyAddresses,
 } from "../../domain/choices/dependency-resolution.ts";
 import type { StateOptions } from "../../services/state-store.ts";
-import type { Style } from "../human/style.ts";
+import { withoutColor, type Style } from "../human/style.ts";
+import { issueLines } from "../human/view.ts";
 import type { CopyDestination, DestinationOption } from "./destination.ts";
 import type { ExplorerState } from "./model.ts";
 import { loadExplorer, type ExplorerEditor } from "./editor.ts";
@@ -102,7 +103,7 @@ export const openSelectionCopy = Effect.fnUntraced(function* (
         (member) =>
           `${member.address.kind} ${member.address.sourceRegistrationId}:${member.address.name} · ${member.origins.join(", ")}`,
       ),
-      ...next.findings.map((finding) => `${finding.code}: ${finding.message}`),
+      ...next.findings.flatMap((finding) => issueLines(finding, 0, withoutColor(style))),
       "",
       "Docs members need a project; scripts remain explicit-run resources.",
       "Confirm to choose source and name, then review the file/declaration diff. Nothing has been written.",
