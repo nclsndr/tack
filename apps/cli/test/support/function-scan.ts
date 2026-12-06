@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { parse } from "@babel/parser";
+import { compareCodeUnits } from "@tackup/definitions";
 import { repositoryRoot } from "./paths.ts";
 
 /**
@@ -15,12 +16,15 @@ export type ScannedFunction = {
   readonly exported: boolean;
   /** The body without comments or whitespace, each reference to a plain parameter renamed by position. */
   readonly body: string;
+  /** The first sentence of the JSDoc above a top-level declaration; undefined when it has none. */
+  readonly summary: string | undefined;
 };
 
 type SyntaxNode = { readonly type: string; readonly [key: string]: unknown };
 type Range = { readonly start: number; readonly end: number };
 /** A replacement of one range of the source text. */
 type Edit = Range & { readonly text: string };
+type Comment = Range & { readonly block: boolean; readonly value: string };
 
 const isSyntaxNode = (value: unknown): value is SyntaxNode =>
   typeof value === "object" && value !== null && "type" in value && typeof value.type === "string";
@@ -147,6 +151,33 @@ const normalisedBody = (source: string, fn: SyntaxNode, comments: ReadonlyArray<
     .replace(/\s+/g, "");
 };
 
+/**
+ * The first sentence of the JSDoc that ends right above a statement, its lines joined; undefined
+ * when no JSDoc sits there.
+ */
+const docSummary = (
+  source: string,
+  comments: ReadonlyArray<Comment>,
+  statement: Range,
+): string | undefined => {
+  const doc = comments.find(
+    (comment) =>
+      comment.block === true &&
+      comment.value.startsWith("*") === true &&
+      comment.end <= statement.start &&
+      source.slice(comment.end, statement.start).trim() === "",
+  );
+  if (doc === undefined) return undefined;
+  const text = doc.value
+    .split("\n")
+    .map((line) => line.replace(/^\s*\*+\s?/, "").trim())
+    .filter((line) => line.startsWith("@") === false)
+    .join(" ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return text === "" ? undefined : (/^.+?[.!?](?=\s|$)/.exec(text)?.[0] ?? text);
+};
+
 /** The local names a module exports through a list, as in `export { a, b as c }`. */
 const listedExports = (program: SyntaxNode): ReadonlySet<string> =>
   new Set(
@@ -170,17 +201,33 @@ export const functionsOf = (path: string): ReadonlyArray<ScannedFunction> => {
     sourceType: "module",
     plugins: path.endsWith("x") === true ? ["typescript", "jsx"] : ["typescript"],
   });
-  const comments =
-    tree.comments?.map((comment) => ({ start: comment.start ?? 0, end: comment.end ?? 0 })) ?? [];
+  const comments: ReadonlyArray<Comment> =
+    tree.comments?.map((comment) => ({
+      start: comment.start ?? 0,
+      end: comment.end ?? 0,
+      block: comment.type === "CommentBlock",
+      value: comment.value,
+    })) ?? [];
   const program: unknown = tree.program;
   if (isSyntaxNode(program) === false) return [];
   const listed = listedExports(program);
-  // A list export names a top-level declaration; a nested function of the same name stays local.
-  const topLevel = new Set(
-    childNodes(program).flatMap((node) =>
-      node.type === "VariableDeclaration" ? childNodes(node) : [node],
-    ),
+  // Each top-level declaration, with the statement that holds it, under `export` or not. A list
+  // export names a top-level declaration; a nested function of the same name stays local.
+  const statementOf = new Map(
+    childNodes(program).flatMap((statement) => {
+      const declaration =
+        statement.type === "ExportNamedDeclaration" && isSyntaxNode(statement["declaration"])
+          ? statement["declaration"]
+          : statement;
+      return (
+        declaration.type === "VariableDeclaration" ? childNodes(declaration) : [declaration]
+      ).map((node) => [node, statement] as const);
+    }),
   );
+  const summaryOf = (node: SyntaxNode) => {
+    const statement = statementOf.get(node);
+    return statement === undefined ? undefined : docSummary(source, comments, rangeOf(statement));
+  };
   const visit = (node: SyntaxNode, exported: boolean): ReadonlyArray<ScannedFunction> => {
     const declared = declaredFunction(node);
     const own =
@@ -193,8 +240,9 @@ export const functionsOf = (path: string): ReadonlyArray<ScannedFunction> => {
               line: lineOf(node),
               exported:
                 exported === true ||
-                (topLevel.has(node) === true && listed.has(declared.name) === true),
+                (statementOf.has(node) === true && listed.has(declared.name) === true),
               body: normalisedBody(source, declared.fn, comments),
+              summary: summaryOf(node),
             },
           ];
     const below =
@@ -235,15 +283,74 @@ export const productionModules = (): ReadonlyArray<string> =>
   productionFolders().flatMap(modulesUnder);
 
 const sharedFolder = join(repositoryRoot, "packages/definitions/src/shared");
+const definitionsFolder = join(repositoryRoot, "packages/definitions/src");
 const viewKitModule = join(repositoryRoot, "apps/cli/src/cli/human/view-kit.ts");
 
+/** The names the view kit imports as values, by the module path or package it names. */
+const viewKitImports = (): ReadonlyArray<{
+  readonly names: ReadonlyArray<string>;
+  readonly from: string;
+}> =>
+  [...readFileSync(viewKitModule, "utf8").matchAll(/^import \{([^}]*)\} from "([^"]+)";$/gm)].map(
+    (match) => ({
+      names: (match[1] ?? "")
+        .split(",")
+        .map((name) => name.trim())
+        .filter((name) => name !== "" && name.startsWith("type ") === false),
+      from: match[2] ?? "",
+    }),
+  );
+
 /**
- * The modules that hold the helpers every workspace or view should reuse: each module of
- * `packages/definitions/src/shared`, and each CLI module the view kit takes its helpers from.
+ * The helpers every workspace or view should reuse: each exported function of
+ * `packages/definitions/src/shared`, of each CLI module the view kit takes helpers from, and each
+ * function the view kit takes from a package.
  */
-export const sharedHelperModules = (): ReadonlyArray<string> => [
-  ...modulesUnder(sharedFolder),
-  ...[...readFileSync(viewKitModule, "utf8").matchAll(/from\s+"(\.[^"]+)"/g)].map((match) =>
-    resolve(dirname(viewKitModule), match[1] ?? ""),
-  ),
-];
+export const sharedHelpers = (): ReadonlyArray<ScannedFunction> => {
+  const definitions = modulesUnder(definitionsFolder);
+  const kit = viewKitImports().flatMap(({ names, from }) => {
+    const modules =
+      from.startsWith(".") === true ? [resolve(dirname(viewKitModule), from)] : definitions;
+    return modules
+      .flatMap(functionsOf)
+      .filter(
+        (fn) =>
+          fn.exported === true &&
+          (from.startsWith(".") === true || names.includes(fn.name) === true),
+      );
+  });
+  return [
+    ...modulesUnder(sharedFolder)
+      .flatMap(functionsOf)
+      .filter((fn) => fn.exported === true),
+    ...kit,
+  ].toSorted(
+    (left, right) =>
+      compareCodeUnits(left.file, right.file) || compareCodeUnits(left.name, right.name),
+  );
+};
+
+/** Where the shared-helper index is written, beside the code rules that tell a reader to check it. */
+export const sharedHelperIndexPath = join(
+  repositoryRoot,
+  ".ai/skills/repo-code-quality/references/shared-helpers.md",
+);
+
+/**
+ * The shared-helper index: one line per function of {@link sharedHelpers}, with its module and the
+ * first sentence of its JSDoc. `bun run helpers:reference` writes it.
+ */
+export const sharedHelperIndex = (): string =>
+  [
+    "# Shared helpers",
+    "",
+    "Generated by `bun run helpers:reference`; a repo test fails when it is stale. One line per",
+    "exported function of `packages/definitions/src/shared/`, of the CLI modules the view kit",
+    "(`apps/cli/src/cli/human/view-kit.ts`) takes helpers from, and of each function it takes from a",
+    "package. Read it before writing a helper.",
+    "",
+    ...sharedHelpers().map(
+      (fn) => `- \`${fn.name}\` in \`${fn.file}\`: ${fn.summary ?? "(no JSDoc yet)"}`,
+    ),
+    "",
+  ].join("\n");
