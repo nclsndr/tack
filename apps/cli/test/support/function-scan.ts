@@ -1,23 +1,26 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { parse } from "@babel/parser";
+import { repositoryRoot } from "./paths.ts";
 
-/** The root of this repository. */
-const repositoryRoot = resolve(import.meta.dirname, "../../../..");
-
-/** One named function of a production module: a declaration, or a variable holding an arrow or function expression. */
+/**
+ * One named function of a production module: a declaration, or a variable that holds an arrow or
+ * function expression, bare or passed to `Effect.fn`, `Effect.fnUntraced` or `Effect.gen`.
+ */
 export type ScannedFunction = {
   readonly name: string;
   /** Repository-relative path, with `/` separators. */
   readonly file: string;
   readonly line: number;
   readonly exported: boolean;
-  /** The body without comments or whitespace, its plain parameters renamed by position. */
+  /** The body without comments or whitespace, each reference to a plain parameter renamed by position. */
   readonly body: string;
 };
 
 type SyntaxNode = { readonly type: string; readonly [key: string]: unknown };
 type Range = { readonly start: number; readonly end: number };
+/** A replacement of one range of the source text. */
+type Edit = Range & { readonly text: string };
 
 const isSyntaxNode = (value: unknown): value is SyntaxNode =>
   typeof value === "object" && value !== null && "type" in value && typeof value.type === "string";
@@ -50,26 +53,63 @@ const identifierName = (value: unknown) =>
     ? value["name"]
     : undefined;
 
-const childNodes = (node: SyntaxNode): ReadonlyArray<SyntaxNode> =>
+/** Each child node with the key it sits under; locations and attached comments left out. */
+const childEntries = (node: SyntaxNode): ReadonlyArray<readonly [string, SyntaxNode]> =>
   Object.entries(node)
     .filter(([key]) => key !== "loc" && key !== "leadingComments" && key !== "trailingComments")
-    .flatMap(([, value]) => (Array.isArray(value) === true ? value : [value]))
-    .filter(isSyntaxNode);
+    .flatMap(([key, value]) =>
+      (Array.isArray(value) === true ? value : [value])
+        .filter(isSyntaxNode)
+        .map((child) => [key, child] as const),
+    );
+
+const childNodes = (node: SyntaxNode): ReadonlyArray<SyntaxNode> =>
+  childEntries(node).map(([, child]) => child);
 
 const wrappers = new Set(["TSAsExpression", "TSSatisfiesExpression", "ParenthesizedExpression"]);
+const effectConstructors = new Set(["fn", "fnUntraced", "gen"]);
 
-/** The function a variable holds, under any `as`, `satisfies` or parentheses. */
-const functionOf = (init: unknown): SyntaxNode | undefined =>
-  isSyntaxNode(init) === false
-    ? undefined
-    : wrappers.has(init.type) === true
-      ? functionOf(init["expression"])
-      : init.type === "ArrowFunctionExpression" || init.type === "FunctionExpression"
-        ? init
-        : undefined;
+/** Whether a callee is `Effect.fn`, `Effect.fnUntraced` or `Effect.gen`, or a call of one: `Effect.fn("name")`. */
+const isEffectConstructor = (callee: unknown): boolean =>
+  isSyntaxNode(callee) === true &&
+  ((callee.type === "MemberExpression" &&
+    identifierName(callee["object"]) === "Effect" &&
+    effectConstructors.has(identifierName(callee["property"]) ?? "") === true) ||
+    (callee.type === "CallExpression" && isEffectConstructor(callee["callee"]) === true));
 
-/** An identifier as a pattern: `$` is the one character it may hold that a pattern reads as syntax. */
-const identifierPattern = (name: string) => new RegExp(`\\b${name.replace(/[$]/g, "\\$")}\\b`, "g");
+/** The function a variable holds: under any `as`, `satisfies` or parentheses, or passed to an Effect constructor. */
+const functionOf = (init: unknown): SyntaxNode | undefined => {
+  if (isSyntaxNode(init) === false) return undefined;
+  if (wrappers.has(init.type) === true) return functionOf(init["expression"]);
+  if (init.type === "ArrowFunctionExpression" || init.type === "FunctionExpression") return init;
+  return init.type === "CallExpression" &&
+    isEffectConstructor(init["callee"]) === true &&
+    Array.isArray(init["arguments"]) === true
+    ? init["arguments"].map(functionOf).find((fn) => fn !== undefined)
+    : undefined;
+};
+
+const memberTypes = new Set(["MemberExpression", "OptionalMemberExpression"]);
+const keyedTypes = new Set(["ObjectProperty", "ObjectMethod", "ClassProperty", "ClassMethod"]);
+
+/** Whether the child under `key` is a property name, such as `name` in `item.name`, not a reference. */
+const isPropertyName = (node: SyntaxNode, key: string) =>
+  node["computed"] !== true &&
+  ((key === "property" && memberTypes.has(node.type) === true) ||
+    (key === "key" && keyedTypes.has(node.type) === true));
+
+/** An edit for each reference to a parameter, which writes the parameter's position instead. */
+const parameterEdits = (
+  node: SyntaxNode,
+  positions: ReadonlyMap<string, number>,
+): ReadonlyArray<Edit> => {
+  const position = positions.get(identifierName(node) ?? "");
+  return position !== undefined
+    ? [{ ...rangeOf(node), text: `$P${position}` }]
+    : childEntries(node)
+        .filter(([key]) => isPropertyName(node, key) === false)
+        .flatMap(([, child]) => parameterEdits(child, positions));
+};
 
 /** The name and function of a function declaration, or of a variable that holds a function. */
 const declaredFunction = (node: SyntaxNode) => {
@@ -83,25 +123,26 @@ const declaredFunction = (node: SyntaxNode) => {
   return name === undefined || fn === undefined ? undefined : { name, fn };
 };
 
-/** The body text without comments or whitespace, each plain parameter renamed to its position. */
+/** The body text without comments or whitespace, each reference to a plain parameter renamed. */
 const normalisedBody = (source: string, fn: SyntaxNode, comments: ReadonlyArray<Range>): string => {
-  const body = isSyntaxNode(fn["body"]) === true ? rangeOf(fn["body"]) : { start: 0, end: 0 };
-  const inside = comments
-    .filter((comment) => comment.start >= body.start && comment.end <= body.end)
-    .toSorted((left, right) => right.start - left.start);
-  const text = inside.reduce(
-    (current, comment) =>
-      current.slice(0, comment.start - body.start) + current.slice(comment.end - body.start),
-    source.slice(body.start, body.end),
-  );
+  const body = fn["body"];
+  if (isSyntaxNode(body) === false) return "";
+  const range = rangeOf(body);
   const parameters = Array.isArray(fn["params"]) === true ? fn["params"].map(identifierName) : [];
-  return parameters
-    .reduce<string>(
-      (current, parameter, index) =>
-        parameter === undefined
-          ? current
-          : current.replace(identifierPattern(parameter), `$P${index}`),
-      text,
+  const positions = new Map(
+    parameters.flatMap((name, index) => (name === undefined ? [] : [[name, index] as const])),
+  );
+  return [
+    ...comments
+      .filter((comment) => comment.start >= range.start && comment.end <= range.end)
+      .map((comment) => ({ ...comment, text: "" })),
+    ...parameterEdits(body, positions),
+  ]
+    .toSorted((left, right) => right.start - left.start)
+    .reduce(
+      (text, edit) =>
+        text.slice(0, edit.start - range.start) + edit.text + text.slice(edit.end - range.start),
+      source.slice(range.start, range.end),
     )
     .replace(/\s+/g, "");
 };

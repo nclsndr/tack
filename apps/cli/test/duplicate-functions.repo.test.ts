@@ -56,7 +56,7 @@ describe("the function scan", () => {
   const folder = mkdtempSync(join(tmpdir(), "function-scan-"));
   afterAll(() => rmSync(folder, { recursive: true, force: true }));
 
-  it("names each function, whether the module exports it, and its body without names or comments", () => {
+  it("names each function, whether the module exports it, and its body without parameter names or comments", () => {
     const path = join(folder, "sample.ts");
     writeFileSync(
       path,
@@ -70,6 +70,8 @@ describe("the function scan", () => {
         "  return other + 1;",
         "};",
         "export { listed };",
+        "const nameOf = ((name: { name: string }) => name.name) as (value: unknown) => string;",
+        "const load = Effect.fnUntraced(function* (path: string) { return yield* read(path); });",
       ].join("\n"),
     );
 
@@ -81,6 +83,8 @@ describe("the function scan", () => {
       { name: "listed", line: 3, exported: true, body: "$P0+1" },
       { name: "local", line: 4, exported: false, body: "{constinner=()=>$P0;return$P0+1;}" },
       { name: "inner", line: 6, exported: false, body: "other" },
+      { name: "nameOf", line: 10, exported: false, body: "$P0.name" },
+      { name: "load", line: 11, exported: false, body: "{returnyield*read($P0);}" },
     ]);
   });
 });

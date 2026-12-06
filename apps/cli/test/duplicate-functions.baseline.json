@@ -66,6 +66,10 @@
       "apps/cli/src/features/sources/resource-declarations.ts#field"
     ],
     [
+      "apps/cli/src/features/sources/source.ts#isPlatformReason",
+      "apps/cli/src/platform/state/state.ts#isPlatformReason"
+    ],
+    [
       "packages/core/src/script-api.ts#isRecord",
       "packages/docs/src/figures/issues.ts#isRecord",
       "packages/extension-scripts/src/platform/script-api-adapter.ts#isRecord"
