@@ -314,7 +314,7 @@ it.layer(LiveTestLayer)("import reach", (test) => {
           );
           expect(plan.reach[0]?.user).toEqual({
             receives: false,
-            reason: "no agent adapter is enabled",
+            reason: "no adapter is enabled",
           });
         }),
     ),

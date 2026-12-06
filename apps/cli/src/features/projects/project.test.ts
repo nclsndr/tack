@@ -128,7 +128,7 @@ it.layer(LiveTestLayer)("project registration and targeting", (projectIt) => {
   );
 
   projectIt.effect(
-    "reports the hand-made entries in every root's agent folders and leaves them in place",
+    "reports the hand-made entries in every root's agent harness folders and leaves them in place",
     () =>
       withStateFixture(({ options, root }) =>
         Effect.gen(function* () {

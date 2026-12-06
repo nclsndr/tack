@@ -47,7 +47,7 @@ export const requireVisibleExcludes = Effect.fnUntraced(function* (
     code: "project-exclude-refused",
     address,
     projectName,
-    message: `Project ${projectName} cannot hide ${address.kind} ${address.name}: the user namespace links it, so every agent in the project would still see it. Nothing was recorded. Run \`${argvLine(command)}\` to turn it off everywhere.`,
+    message: `Project ${projectName} cannot hide ${address.kind} ${address.name}: the user namespace links it, so every agent harness in the project would still see it. Nothing was recorded. Run \`${argvLine(command)}\` to turn it off everywhere.`,
     next: [command],
   });
 });

@@ -132,7 +132,7 @@ it("names what is in the way of a skill, and leaves it", async () => {
     enabled.diagnostics.find(({ details }) => JSON.stringify(details) === JSON.stringify({ path }))
       ?.message;
   expect(message(link("write-reader-figures", ".claude"))).toContain("is in the way");
-  expect(message(join(home, ".cursor", "skills"))).toContain("the agent's folder");
+  expect(message(join(home, ".cursor", "skills"))).toContain("the folder of an agent harness");
   expect(message(link("use-tack", ".claude"))).toBeUndefined();
   expect(existsSync(link("write-reader-figures"))).toBe(true);
 });

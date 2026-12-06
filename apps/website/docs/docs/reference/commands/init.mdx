@@ -12,7 +12,7 @@ through a first run, and [State, built-ins and extensions](../setup) describes w
 
 {/* Generated from the CLI grammar: run `bun run commands:reference` after changing tack init. */}
 
-Set up the state, the agents and their user links (the built-in skills), and report what was written. Without `--adapter`, a first setup enables each agent whose home folder exists, such as ~/.claude; later runs only report new ones and name tack adapter enable. Hand-made entries are left alone. Safe to repeat; the one step after an upgrade.
+Set up the state, the adapters and their user links (the built-in skills), and report what was written. Without `--adapter`, a first setup enables the adapter of each agent harness whose home folder exists, such as ~/.claude; later runs only report new ones and name tack adapter enable. Hand-made entries are left alone. Safe to repeat; the one step after an upgrade.
 
 ```text
 tack init [flags]
@@ -20,9 +20,9 @@ tack init [flags]
 
 **Mode** `(now)` saves at once.
 
-| Flag                 | Description                                                                                                                                                              |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `--adapter <choice>` | Enable this agent; repeatable. Init then looks for no other agent and disables none. One of `claude`, `cline`, `codex`, `copilot`, `cursor`, `gemini`, `opencode`, `pi`. |
+| Flag                 | Description                                                                                                                                                                        |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--adapter <choice>` | Enable this adapter; repeatable. Init then looks for no other agent harness and disables none. One of `claude`, `cline`, `codex`, `copilot`, `cursor`, `gemini`, `opencode`, `pi`. |
 
 **Output** A text view for people. With `--json`, the [envelope](../automation#the-envelope) fills `plan` (`init-plan`) and `applied` (`init-application`). The payload is [stable](../automation#stable-payloads): its `kind` is in parentheses.
 
@@ -49,7 +49,7 @@ plain `tack init` is the fallback that looks for them. It plans the whole setup,
    `opencode` from `~/.config/opencode`, `pi` from `~/.pi`. It enables the ones it finds only on a
    first setup, while no adapter is enabled. Once one is, it enables none it finds, so a rerun never
    undoes `tack adapter disable`. It lists them as `not enabled` with the info
-   `agent-found-not-enabled`, and `Next` names `tack adapter enable ID`, which previews their links
+   `harness-found-not-enabled`, and `Next` names `tack adapter enable ID`, which previews their links
    on every target. The output names each adapter it enabled on its own line, with the links it made
    for it, then the ones not enabled and the ones not found. It only adds adapters and never
    disables one.
@@ -62,8 +62,8 @@ plain `tack init` is the fallback that looks for them. It plans the whole setup,
 It creates the state when absent, then, under one writer lock, enables the adapters and applies the
 user sync. It prints what it created, enabled, linked and removed, with every link action. It never
 touches sources, projects or picks. On a machine that is set up it writes nothing and says so, so
-`tack init` is also the one step after an upgrade. With no harness home found and no `--adapter`, it
-sets up the state only and is partial with `agent-home-not-found`. Its `Next` names what to run; on
+`tack init` is also the one step after an upgrade. With no agent harness home found and no `--adapter`, it
+sets up the state only and is partial with `harness-home-not-found`. Its `Next` names what to run; on
 a first run, `tack guide onboarding` comes first.
 
 `tack init` lists each extension a registered source needs, while it is off, under

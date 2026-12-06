@@ -141,7 +141,7 @@ The `docs` and `script` groups belong to extensions: run `tack extension enable 
 
 | Command                                        | Mode     | What it does                                                                                                                                        |
 | ---------------------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`tack init`](./commands/init#tack-init)       | `(now)`  | Set up the state, the agents and their user links (the built-in skills), and report what was written.                                               |
+| [`tack init`](./commands/init#tack-init)       | `(now)`  | Set up the state, the adapters and their user links (the built-in skills), and report what was written.                                             |
 | [`tack guide`](./commands/init#tack-guide)     | `(read)` | Print a guide of the running Tack for an agent to follow, such as onboarding.                                                                       |
 | [`tack upgrade`](./commands/init#tack-upgrade) | `(read)` | Tack never upgrades itself: report how this Tack was installed and the command that upgrades it, such as npm install `--global` @tackup/cli@latest. |
 
@@ -155,11 +155,11 @@ The `docs` and `script` groups belong to extensions: run `tack extension enable 
 
 ### [tack adapter](./commands/adapter)
 
-| Command                                                           | Mode     | What it does                                                           |
-| ----------------------------------------------------------------- | -------- | ---------------------------------------------------------------------- |
-| [`tack adapter`](./commands/adapter#tack-adapter)                 | `(read)` | Enable and disable the coding-agent adapters that receive links.       |
-| [`tack adapter enable`](./commands/adapter#tack-adapter-enable)   | `(plan)` | Enable adapters beside the enabled ones and link them on every target. |
-| [`tack adapter disable`](./commands/adapter#tack-adapter-disable) | `(plan)` | Remove an adapter's managed links on every target.                     |
+| Command                                                           | Mode     | What it does                                                              |
+| ----------------------------------------------------------------- | -------- | ------------------------------------------------------------------------- |
+| [`tack adapter`](./commands/adapter#tack-adapter)                 | `(read)` | Enable and disable the adapters that link resources into agent harnesses. |
+| [`tack adapter enable`](./commands/adapter#tack-adapter-enable)   | `(plan)` | Enable adapters beside the enabled ones and link them on every target.    |
+| [`tack adapter disable`](./commands/adapter#tack-adapter-disable) | `(plan)` | Remove an adapter's managed links on every target.                        |
 
 ### [tack extension](./commands/extension)
 

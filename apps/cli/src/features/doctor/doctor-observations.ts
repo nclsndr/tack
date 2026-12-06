@@ -23,7 +23,7 @@ export const adaptersCheck = (status: StatusReport, next: NextCommand): DoctorCh
       id: "adapters",
       outcome: "warning",
       message:
-        "No agent adapter is enabled, so nothing is delivered. tack init enables the agents it finds in your home.",
+        "No adapter is enabled, so nothing is delivered. tack init enables the adapters of the agent harnesses it finds in your home.",
       next: next(["tack", "init"]),
     };
   const unobserved = status.destinations.filter(

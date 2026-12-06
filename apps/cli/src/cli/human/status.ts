@@ -137,7 +137,7 @@ const aliasLines = (report: StatusPayload, style: Style): ReadonlyArray<string> 
   if (physical.size === 0) return [];
   return [
     ...headingLines(
-      "Agent directories",
+      "Agent harness directories",
       plural(physical.size, "shared directory", "shared directories"),
       style,
     ),

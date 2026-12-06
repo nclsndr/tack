@@ -156,7 +156,7 @@ const outcomeCells = (
 };
 
 const conflictDescriptions: { readonly [K in ReconciliationConflict["_tag"]]: string } = {
-  "destination-directory-conflict": "an entry Tack cannot use occupies the agent directory",
+  "destination-directory-conflict": "an entry Tack cannot use occupies the agent harness directory",
   "foreign-destination": "an entry Tack does not own is in the way",
   "managed-link-drift": "the managed link changed after Tack recorded it",
   "relative-target-unavailable": "no relative link target can be computed",
@@ -389,7 +389,7 @@ export const reachLines = (
   const notes = [
     ...(kinds.has("command") === true && without.length > 0
       ? [
-          `Commands reach ${reach.length === 0 ? "no agent here" : `${reach.join(", ")} only`}: Tack does not link commands for ${without.join(", ")}.`,
+          `Commands reach ${reach.length === 0 ? "no agent harness here" : `${reach.join(", ")} only`}: Tack does not link commands for ${without.join(", ")}.`,
         ]
       : []),
     ...(kinds.has("command") === true

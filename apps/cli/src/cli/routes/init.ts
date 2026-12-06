@@ -26,7 +26,7 @@ const validInitApplication = Schema.decodeUnknownSync(InitApplicationSchema, {
 });
 
 /** The diagnostic code of a setup that found no harness and was given none. */
-const agentHomeNotFound = "agent-home-not-found";
+const harnessHomeNotFound = "harness-home-not-found";
 
 /** Every adapter `--adapter` accepts, in table order, such as `claude, codex or cursor`. */
 const adapterChoices = `${adapterIds.slice(0, -1).join(", ")} or ${adapterIds.at(-1)}`;
@@ -35,16 +35,16 @@ const adapterChoices = `${adapterIds.slice(0, -1).join(", ")} or ${adapterIds.at
  * The note on the harnesses found on a set-up machine and left off, naming the command that enables
  * them after it previews their links on every target. It is information: nothing is wrong.
  */
-const agentFoundNotEnabled = (plan: MachineInitExecution["plan"]) => {
+const harnessesFoundNotEnabled = (plan: MachineInitExecution["plan"]) => {
   const adapters = plan.adapters.notEnabled;
   if (adapters.length === 0) return [];
   const next = commandArgv("adapter-enable", ...adapters);
   const one = adapters.length === 1;
   return [
     {
-      code: "agent-found-not-enabled",
+      code: "harness-found-not-enabled",
       details: { adapters: [...adapters], next },
-      message: `Found ${new Intl.ListFormat("en").format(adapters)} in this home and left ${one ? "it" : "them"} off: init enables the agents it finds only when none is enabled yet. Run \`${argvLine(next)}\` to preview linking ${one ? "it" : "them"} on every target, then add --apply.`,
+      message: `Found ${new Intl.ListFormat("en").format(adapters)} in this home and left ${one ? "it" : "them"} off: init enables the adapters of the agent harnesses it finds only when none is enabled yet. Run \`${argvLine(next)}\` to preview linking ${one ? "it" : "them"} on every target, then add --apply.`,
       severity: "info" as const,
     },
   ];
@@ -67,8 +67,8 @@ const machineInitOutcome = (
     ...(noAdapter
       ? [
           {
-            code: agentHomeNotFound,
-            message: `No agent folder was found in ${plan.home} (it looks for ${Object.values(harnessHomes).flat().join(", ")}), so Tack has no agent to link into. Name yours with --adapter ${adapterChoices}.`,
+            code: harnessHomeNotFound,
+            message: `No agent harness folder was found in ${plan.home} (it looks for ${Object.values(harnessHomes).flat().join(", ")}), so Tack has no harness to link into. Name yours with --adapter ${adapterChoices}.`,
             severity: "warning" as const,
           },
         ]
@@ -81,7 +81,7 @@ const machineInitOutcome = (
   return withExtensionNeeds(
     {
       classification: diagnostics.length === 0 ? "success" : "partial",
-      diagnostics: [...diagnostics, ...agentFoundNotEnabled(plan)],
+      diagnostics: [...diagnostics, ...harnessesFoundNotEnabled(plan)],
       plan: toJson(
         validInitPlan({
           kind: "init-plan",

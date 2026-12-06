@@ -164,7 +164,7 @@ describe("init view", () => {
   });
 
   it("keeps the view contract for every captured init envelope", () => {
-    for (const name of ["init-apply", "init-apply-trouble", "init-no-agent"])
+    for (const name of ["init-apply", "init-apply-trouble", "init-no-harness"])
       expectViewContract(humanFixture(name), { homeDirectory: "/fx/home" });
   });
 });

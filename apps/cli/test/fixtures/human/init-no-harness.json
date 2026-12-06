@@ -18,8 +18,8 @@
   "command": "init",
   "diagnostics": [
     {
-      "code": "agent-home-not-found",
-      "message": "No agent folder was found in /fx/home (it looks for .claude, .codex, .agents, .cursor, .config/opencode, .pi), so Tack has no agent to link into. Name yours with --adapter claude, codex, cursor, opencode or pi.",
+      "code": "harness-home-not-found",
+      "message": "No agent harness folder was found in /fx/home (it looks for .claude, .codex, .agents, .cursor, .config/opencode, .pi), so Tack has no harness to link into. Name yours with --adapter claude, codex, cursor, opencode or pi.",
       "severity": "warning"
     }
   ],

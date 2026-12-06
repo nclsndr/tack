@@ -95,7 +95,7 @@ export const ProjectRefreshCommandPlanSchema = Schema.Struct({
   mounts: Schema.Array(MountPlanSchema),
   handMade: Schema.Array(HandMadeEntrySchema).annotate({
     description:
-      "Entries in the skill and command folders of the enabled agents, in the roots this refresh adds or reactivates, that Tack has no record of. Refresh leaves them untouched.",
+      "Entries in the skill and command folders of the enabled adapters, in the roots this refresh adds or reactivates, that Tack has no record of. Refresh leaves them untouched.",
   }),
   kind: Schema.Literal("project-refresh-command-plan"),
   refresh: ProjectRefreshPlanSchema,
