@@ -17,18 +17,32 @@ then a re-render. The videos are never committed: they are served from a media b
 
 ## Render
 
-Needs `vhs` (`brew install vhs`, which brings `ffmpeg`) and `tree`. From the repository root:
+Needs `vhs` (`brew install vhs`, which brings `ffmpeg` with SVT-AV1 and x264), `tree` and `cwebp`
+(`brew install tree webp`). From the repository root:
 
 ```sh
 scripts/videos/record.sh                   # every recording
 scripts/videos/record.sh preview-first     # one
 ```
 
-VHS records in real time: each recording takes one to two minutes. They land in
-`apps/website/docs/public/videos/features/` as `<name>.webm`, `<name>.mp4` and `<name>-poster.png`.
-Git ignores that folder. Read a frame at the end of every step before you publish
-(`ffmpeg -ss <seconds> -i <name>.mp4 -frames:v 1 frame.png`): no username, machine path or private
-name may show.
+VHS records in real time: each recording takes one to two minutes, then its encode about as long.
+They land in `apps/website/docs/public/videos/features/`, which Git ignores:
+
+| File                 | What                                                                        |
+| -------------------- | --------------------------------------------------------------------------- |
+| `<name>.av1.mp4`     | AV1, the file browsers with AV1 play: about 0.5 MB for two minutes          |
+| `<name>.h264.mp4`    | H.264, the fallback for browsers without AV1, such as Safari before M3 Macs |
+| `<name>-poster.webp` | The poster, lossless: about 25 KB                                           |
+
+`record.sh` encodes them from VHS's raw frames rather than using VHS's own files, which are 5–7 times
+larger. Both videos keep only the frames that change (a terminal is still most of the time, so about
+one frame in five), are 4:2:0 at twice the width the page shows them, and are converted and tagged
+BT.709 so browsers show the site's navy. It prints each file's `codecs` string; `media.ts` declares
+level 5.0 for every recording, the level of the largest preset.
+
+Read a frame at the end of every step before you publish
+(`ffmpeg -ss <seconds> -i <name>.h264.mp4 -frames:v 1 frame.png`): no username, machine path or
+private name may show.
 
 See them in the site with a local build:
 

@@ -3,8 +3,8 @@
  * machine, in `<TerminalVideo>`'s frame, started by the reader.
  *
  * The videos are not in the repository. A build shows them only when `TACK_MEDIA_URL` names where
- * the media is served (see `media.ts`): a guide's recording is `guides/<name>.webm`, `.mp4` and
- * `-poster.png` under it. Without it, the page shows no recording.
+ * the media is served (see `media.ts`): a guide's recording is `guides/<name>.av1.mp4`, `.h264.mp4`
+ * and `-poster.webp` under it. Without it, the page shows no recording.
  */
 import { mediaUrl, recordingFiles } from "./media.ts";
 import { siteOrigin } from "./site.ts";
@@ -22,9 +22,10 @@ export function GuideVideo({ name, title }: GuideVideoProps) {
   const files = recordingFiles(mediaUrl, "guides", name);
   if (files === undefined) return null;
   // The Markdown twin's links are absolute, so they still lead somewhere without the page's address.
+  // They name the H.264 file, which every player opens.
   if (import.meta.env.SSG_MD === true)
     return (
-      <>{`\n[Watch the recording: ${title}](${files.mp4.startsWith("/") ? siteOrigin : ""}${files.mp4})\n`}</>
+      <>{`\n[Watch the recording: ${title}](${files.h264.src.startsWith("/") ? siteOrigin : ""}${files.h264.src})\n`}</>
     );
   // The docs preset of the recording kit: 1600x1200, shown about 800px wide.
   return (

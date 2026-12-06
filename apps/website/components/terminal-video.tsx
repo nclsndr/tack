@@ -109,8 +109,8 @@ export function TerminalVideo({
         onPause={() => setPlaying(false)}
         onClick={controls === true ? undefined : toggle}
       >
-        <source src={files.webm} type="video/webm" />
-        <source src={files.mp4} type="video/mp4" />
+        <source src={files.av1.src} type={files.av1.type} />
+        <source src={files.h264.src} type={files.h264.type} />
       </video>
     </figure>
   );

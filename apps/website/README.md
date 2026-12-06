@@ -65,8 +65,8 @@ around them is written by hand. After a change to a command or its help, run
 
 The features page and the guides show terminal recordings of the real `tack`, in `<TerminalVideo>`.
 The videos are not in the repository: a build shows them only when `TACK_MEDIA_URL` names where they
-are served, such as the media bucket's domain. Under it, a recording is `<folder>/<name>.webm`,
-`.mp4` and `-poster.png`, with `features` and `guides` as the folders. Without `TACK_MEDIA_URL`, the
+are served, such as the media bucket's domain. Under it, a recording is `<folder>/<name>.av1.mp4`,
+`.h264.mp4` and `-poster.webp`, with `features` and `guides` as the folders. Without `TACK_MEDIA_URL`, the
 features page keeps its static figures and the guides show no recording.
 
 `scripts/videos/` holds the features page's tapes, renders them into the ignored

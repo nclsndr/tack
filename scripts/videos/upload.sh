@@ -4,7 +4,7 @@
 #
 #   scripts/videos/upload.sh <features|guides> [--apply]
 #
-# Takes every <name>.webm, <name>.mp4 and <name>-poster.png in TACK_VIDEO_OUT, by default
+# Takes every <name>.av1.mp4, <name>.h264.mp4 and <name>-poster.webp in TACK_VIDEO_OUT, by default
 # apps/website/docs/public/videos/<folder>, where record.sh writes them, and puts each one at
 # <folder>/<file> in the bucket, with its content type and a cache lifetime. Without --apply it
 # only lists what it would upload. A re-upload replaces the files under the same names.
@@ -40,15 +40,14 @@ cache_control="public, max-age=86400, stale-while-revalidate=604800"
 
 content_type_of() {
   case $1 in
-    *.webm) echo video/webm ;;
     *.mp4) echo video/mp4 ;;
-    *-poster.png) echo image/png ;;
+    *-poster.webp) echo image/webp ;;
   esac
 }
 
 shopt -s nullglob
 files=()
-for file in "$source_dir"/*.webm "$source_dir"/*.mp4 "$source_dir"/*-poster.png; do
+for file in "$source_dir"/*.av1.mp4 "$source_dir"/*.h264.mp4 "$source_dir"/*-poster.webp; do
   files+=("$file")
 done
 if [ ${#files[@]} -eq 0 ]; then

@@ -10,17 +10,23 @@ describe("a recording's files", () => {
     "https://media.example.com",
     "https://media.example.com/",
     "https://media.example.com//",
-  ])("sit in the folder under %s, webm then mp4 then the poster", (base) => {
+  ])("sit in the folder under %s: AV1, the H.264 fallback, then the poster", (base) => {
     expect(recordingFiles(base, "guides", "add-a-source")).toEqual({
-      webm: "https://media.example.com/guides/add-a-source.webm",
-      mp4: "https://media.example.com/guides/add-a-source.mp4",
-      poster: "https://media.example.com/guides/add-a-source-poster.png",
+      av1: {
+        src: "https://media.example.com/guides/add-a-source.av1.mp4",
+        type: 'video/mp4; codecs="av01.0.12M.08"',
+      },
+      h264: {
+        src: "https://media.example.com/guides/add-a-source.h264.mp4",
+        type: 'video/mp4; codecs="avc1.640032"',
+      },
+      poster: "https://media.example.com/guides/add-a-source-poster.webp",
     });
   });
 
   it("keep a site-relative address for files the local build serves", () => {
-    expect(recordingFiles("/videos", "features", "projects-explore")?.mp4).toBe(
-      "/videos/features/projects-explore.mp4",
+    expect(recordingFiles("/videos", "features", "projects-explore")?.h264.src).toBe(
+      "/videos/features/projects-explore.h264.mp4",
     );
   });
 });
