@@ -115,6 +115,13 @@ install command and removes the label. Adding it again publishes a newer commit.
 `latest` or `next`, and a pull request from a fork never publishes. Experimental versions stay on
 npm: deprecate them by hand once a release supersedes them.
 
+## Website previews
+
+A pull request gets no website preview by default. To see its website, add the label
+`preview-website`: it deploys a preview to Cloudflare Pages and comments its address. Each push
+deploys again while the label is on; remove the label to stop. A pull request from a fork never
+deploys. `main` deploys to production on each push.
+
 ## Branches, commits and pull requests
 
 - Name a branch `<type>/<short-name>`, such as `fix/sync-preview`. CI's `changes` job enforces
