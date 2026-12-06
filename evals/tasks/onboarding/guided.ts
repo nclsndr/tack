@@ -44,7 +44,7 @@ type GuidedScenario = Pick<EvalTask, "taskId" | "title" | "difficulty" | "tags">
   };
   /** Skills the person wants for every project, as `SOURCE:KIND:NAME`, linked at user scope. */
   userPicks?: readonly string[];
-  /** The projects to link, each with the skills its harnesses get. */
+  /** The projects to link, each with the skills its agent harnesses get. */
   projects: readonly (ProjectRoot & { skills: readonly string[] })[];
   /** The person's answers: the facts first, then a yes for each later step. */
   followUps: readonly string[];

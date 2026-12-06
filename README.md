@@ -36,10 +36,11 @@ the CI runner. Working alone, you copy the same skills into each project and eac
 write a link script that covers one folder. You fix one copy and the others drift.
 
 Tack combines your own sources with your team's into one setup. It keeps one copy of each skill,
-where you maintain it, and links it where it is needed: into the harness each teammate uses, into every
-project and worktree you register, and onto a CI runner or a remote agent from one bundle file.
+where you maintain it, and links it where it is needed: into the agent harness each teammate uses,
+into every project and worktree you register, and onto a CI runner or a remote agent from one bundle
+file.
 
-| You write | What your harnesses get                                                                                                         |
+| You write | What your agent harnesses get                                                                                                   |
 | --------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | Skills    | A link in each harness's skills folder, for you across every project or for one project.                                        |
 | Commands  | A link in the commands folder of the harnesses that have one: Cline, Cursor, OpenCode and Pi.                                   |
@@ -73,8 +74,8 @@ The documentation lives on [tackup.dev](https://tackup.dev/docs/):
 
 - [Get started](https://tackup.dev/docs/getting-started): install Tack and link your setup into a
   project.
-- [Harness support](https://tackup.dev/docs/harness-support): the folders each harness reads, and what it
-  gets.
+- [Agent harness support](https://tackup.dev/docs/harness-support): the folders each harness reads,
+  and what it gets.
 - Guides for each task, such as [adding a source](https://tackup.dev/docs/guides/add-a-source),
   [onboarding a team](https://tackup.dev/docs/guides/team-onboarding),
   [linking docs](https://tackup.dev/docs/guides/link-docs),
@@ -105,6 +106,6 @@ checkout, run the checks and open a pull request. Report security issues private
 MIT, see [LICENSE](LICENSE).
 
 <p align="center">
-  <strong>Change harnesses. Keep your setup.</strong><br>
-  Tack up any harness.
+  <strong>Change agent harnesses. Keep your setup.</strong><br>
+  Tack up any agent harness.
 </p>

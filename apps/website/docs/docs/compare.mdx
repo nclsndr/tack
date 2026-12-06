@@ -14,7 +14,7 @@ from their own docs, linked from each row, as they read on 2026-11-27.
 
 | Your situation                                                                                                                                                                                                                      | Use                                      |
 | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
-| One harness, one machine                                                                                                                                                                                                            | The harness's own skills folder, no tool |
+| One agent harness, one machine                                                                                                                                                                                                      | The harness's own skills folder, no tool |
 | One repository, and harnesses that all read `.agents/skills`                                                                                                                                                                        | A committed folder, no tool              |
 | Public skills installed fast, with updates tracked in a lockfile                                                                                                                                                                    | The `skills` CLI                         |
 | A manifest and a lockfile in each project, installed with one command                                                                                                                                                               | APM or dotagents                         |
@@ -22,8 +22,8 @@ from their own docs, linked from each row, as they read on 2026-11-27.
 
 ## Why not a link script?
 
-A script covers one machine, one repository and one harness folder, and that is often enough. Tack
-adds what the script does not keep:
+A script covers one machine, one repository and one agent harness's folder, and that is often
+enough. Tack adds what the script does not keep:
 
 - A set for each project: `tack pick include team:skill:review --project app`.
 - Every worktree of the project, with the same links: `tack project refresh --project app --apply`,
@@ -38,9 +38,9 @@ adds what the script does not keep:
 
 ## Why not one shared `.agents/skills` folder?
 
-Most harnesses read `.agents/skills`: of the harnesses with a Tack adapter, Codex, Cursor, OpenCode,
-Pi, Gemini CLI and Copilot CLI do, and so do most harnesses without one, as
-[harness support](./harness-support) lists. Claude Code reads `.claude/skills`; its
+Most agent harnesses read `.agents/skills`: of the harnesses with a Tack adapter, Codex, Cursor,
+OpenCode, Pi, Gemini CLI and Copilot CLI do, and so do most harnesses without one, as
+[agent harness support](./harness-support) lists. Claude Code reads `.claude/skills`; its
 [skills docs](https://code.claude.com/docs/en/skills) list no `.agents` folder. With one
 repository, one machine and harnesses that all read `.agents/skills`, commit the folder and use no
 tool.
@@ -53,18 +53,18 @@ set for each project, your own skills beside the team's, a teammate on Claude Co
 Each tool's name links to the docs its row comes from. A cell that says "not documented" means the
 tool's docs did not say, not that the tool cannot.
 
-### Where skills live and what reaches the harness
+### Where skills live and what reaches the agent harness
 
-| Tool                                                  | Where your skills live                                                       | How a skill reaches the harness                          | What it delivers                                              |
+| Tool                                                  | Where your skills live                                                       | How a skill reaches the agent harness                    | What it delivers                                              |
 | ----------------------------------------------------- | ---------------------------------------------------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------- |
 | Tack                                                  | Folders and Git repositories you own, read in place                          | A symbolic link                                          | Skills, commands for four harnesses, docs and scripts         |
 | [`skills` CLI](https://github.com/vercel-labs/skills) | A repository, a URL or a local folder, installed into a project or your home | A symbolic link to a copy in `.agents/skills`, or a copy | Skills                                                        |
 | [APM](https://microsoft.github.io/apm)                | Packages from Git and marketplaces, declared in `apm.yml`                    | Generated or copied files                                | Instructions, skills, prompts, agents, hooks, plugins and MCP |
 | [dotagents](https://dotagents.sentry.dev)             | Git, HTTPS or local sources, declared in `agents.toml`                       | A copy in `.agents`, then symbolic links                 | Skills, MCP, hooks, subagents and plugins                     |
 
-### Projects, worktrees and harnesses
+### Projects, worktrees and agent harnesses
 
-| Tool         | Preview before a write                    | A set for each project                                  | Git worktrees                                                       | Harnesses                                                |
+| Tool         | Preview before a write                    | A set for each project                                  | Git worktrees                                                       | Agent harnesses                                          |
 | ------------ | ----------------------------------------- | ------------------------------------------------------- | ------------------------------------------------------------------- | -------------------------------------------------------- |
 | Tack         | By default: `--apply` writes              | Picks and profiles for each project, and skill metadata | Every worktree of a registered project; one refresh after a new one | 8 with an adapter, 19 more through the folders they fill |
 | `skills` CLI | Questions as it goes; no dry run on `add` | Project scope by default, in `skills-lock.json`         | Not documented                                                      | 79                                                       |
@@ -85,16 +85,16 @@ runs scripts beside the skills.
 
 ## Where Tack is not the right choice
 
-- **You want MCP servers, hooks or rules files written for each harness.** APM and dotagents write
-  them. Tack does not yet.
+- **You want MCP servers, hooks or rules files written for each agent harness.** APM and dotagents
+  write them. Tack does not yet.
 - **You work on Windows.** Tack's links are untested there. APM documents Windows.
 - **You want third-party skills updated from a lockfile.** The `skills` CLI and APM track
   updates. Tack keeps your own copy and does not check where it came from for a newer one.
 - **You want one install command after a clone.** APM and dotagents install from the project's
   manifest. With Tack, a teammate registers the team's sources and the project, or lets their agent
   follow the repository's `AGENTS.md`, as [Onboard a team](./guides/team-onboarding) shows.
-- **You use one harness, or harnesses that all read one folder, in one repository.** A committed
-  folder is enough.
+- **You use one agent harness, or harnesses that all read one folder, in one repository.** A
+  committed folder is enough.
 - **You want a catalog to find skills in.** Tack runs no registry. Find a skill where you like, then
   `tack import add` keeps your own copy.
 

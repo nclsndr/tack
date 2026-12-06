@@ -120,7 +120,7 @@ export const agentsFigure = {
     { path: ".opencode/skills/review", agent: "OpenCode" },
     { path: ".pi/skills/review", agent: "Pi" },
   ],
-  commandsLabel: "and the command ship.md, for the agents that take commands",
+  commandsLabel: "and the command ship.md, for the agent harnesses that take commands",
   commands: [
     { path: ".clinerules/workflows/ship.md", agent: "Cline" },
     { path: ".cursor/commands/ship.md", agent: "Cursor" },
@@ -145,9 +145,9 @@ type SharedAgent = {
  * name the folder are listed. They get skills only; commands need an adapter of their own.
  */
 export const sharedAgents = {
-  heading: "More harnesses, through folders they share",
+  heading: "More agent harnesses, through folders they share",
   intro:
-    "These agents have no adapter of their own, but read skills from a folder one already fills: `.agents/skills`, from the Codex adapter, or `.claude/skills`, from the Claude Code adapter. They get skills, not commands.",
+    "These agent harnesses have no adapter of their own, but read skills from a folder one already fills: `.agents/skills`, from the Codex adapter, or `.claude/skills`, from the Claude Code adapter. They get skills, not commands.",
   rows: [
     {
       agent: "Amp",
@@ -439,17 +439,17 @@ export const lenses = [
   },
   {
     id: "agents",
-    name: "Harnesses",
+    name: "Agent harnesses",
     when: "You use more than one agent harness, or want to try the next one.",
     claim: "One skill, whatever harness reads it.",
     lines: [
-      "Harnesses read skills from a few folders: most read `.agents/skills`, Claude Code reads `.claude/skills`, and some read a folder of their own. Tack links one skill folder into the folder of each harness you turn on, so nobody has to know which harness reads what.",
-      "Edit the skill once and every harness sees the change, because each one reads the same folder.",
+      "Agent harnesses read skills from a few folders: most read `.agents/skills`, Claude Code reads `.claude/skills`, and some read a folder of their own. Tack links one skill folder into the folder of each harness you turn on, so nobody has to know which harness reads what.",
+      "Edit the skill once and every agent harness sees the change, because each one reads the same folder.",
     ],
     proof: "tack sync --project app",
     details: [
       {
-        title: "Add a harness at any time.",
+        title: "Add an agent harness at any time.",
         text: "Enabling it previews every skill you already use in its folder; --apply links them.",
         command: "tack adapter enable opencode pi",
       },
@@ -463,7 +463,7 @@ export const lenses = [
         command: "tack guide onboarding",
       },
       {
-        title: "Turn a harness off cleanly.",
+        title: "Turn an agent harness off cleanly.",
         text: "Disabling its adapter previews removing its links. Tack removes only the links it made.",
         command: "tack adapter disable cursor",
       },
@@ -658,7 +658,7 @@ export const groundRules = {
   notYetHeading: "What Tack does not do yet",
   notYet: [
     {
-      title: "Commands for every harness.",
+      title: "Commands for every agent harness.",
       text: "Commands reach Cline, Cursor, OpenCode and Pi. Claude Code, Codex, GitHub Copilot CLI and Gemini CLI get skills only.",
     },
     {
@@ -682,7 +682,7 @@ export const groundRules = {
     },
     {
       title: "Convert skills.",
-      text: "Every harness gets a link to the same `SKILL.md` folder.",
+      text: "Every agent harness gets a link to the same `SKILL.md` folder.",
     },
     {
       title: "Find skills for you.",

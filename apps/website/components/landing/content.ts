@@ -38,7 +38,7 @@ export const hero = {
   messages: [
     {
       title: "Your team's skills come from Git",
-      text: "A teammate pushes, you run `git pull`, and every harness reads the new version. Tack links what is new after you confirm.",
+      text: "A teammate pushes, you run `git pull`, and every agent harness reads the new version. Tack links what is new after you confirm.",
       lights: ["team", "agents"],
     },
     {
@@ -83,7 +83,7 @@ export const story = {
     {
       id: "fit",
       title: "Fit every harness.",
-      text: "Tack links your skills into each harness you use. Linked, never copied: edit a skill once and every harness sees it.",
+      text: "Tack links your skills into each agent harness you use. Linked, never copied: edit a skill once and every harness sees it.",
       proof: ".claude/skills/review → ~/skills/review",
       region: { left: 44.6, top: 29, width: 11.4, height: 31 },
       caption: { left: 58, top: 46 },
@@ -170,8 +170,8 @@ export const features = {
     },
     {
       id: "agents",
-      name: "Harnesses",
-      line: `Claude Code, Codex, Cursor, Copilot CLI, Gemini CLI, Cline, OpenCode, Pi, and ${sharedAgents.rows.length} more harnesses that read the same folders.`,
+      name: "Agent harnesses",
+      line: `Claude Code, Codex, Cursor, Copilot CLI, Gemini CLI, Cline, OpenCode, Pi, and ${sharedAgents.rows.length} more agent harnesses that read the same folders.`,
     },
     {
       id: "profiles",
@@ -238,17 +238,17 @@ export const questions = [
   {
     question: "I can symlink my skills myself.",
     answer:
-      "You can, and for one agent, one repository and one machine a script is enough. Tack adds what a script does not have: a set for each project, every worktree of each project, a preview of what it will link before it does, a record of every link so that it removes only its own, and your own skills combined with your team's. tack status tells you when a link is broken.",
+      "You can, and for one agent harness, one repository and one machine a script is enough. Tack adds what a script does not have: a set for each project, every worktree of each project, a preview of what it will link before it does, a record of every link so that it removes only its own, and your own skills combined with your team's. tack status tells you when a link is broken.",
   },
   {
-    question: "Most agents read .agents/skills now. Do I still need Tack?",
+    question: "Most agent harnesses read .agents/skills now. Do I still need Tack?",
     answer:
-      "Not always. With one repository, one machine and agents that all read .agents/skills, commit the folder and use no tool. Tack is for the next step: the same skills in several repositories, a different set for each project, worktrees, a teammate on Claude Code, which reads .claude/skills, and a CI runner.",
+      "Not always. With one repository, one machine and harnesses that all read .agents/skills, commit the folder and use no tool. Tack is for the next step: the same skills in several repositories, a different set for each project, worktrees, a teammate on Claude Code, which reads .claude/skills, and a CI runner.",
   },
   {
     question: "How is Tack different from the skills CLI?",
     answer:
-      "The skills CLI installs skills from a repository into a project or your home, and tracks their updates in a lockfile. Tack links your skills and your team's, from as many repositories as you keep, into every project and worktree for each agent, shows what it will link before it does, and carries docs and scripts with the skills. Compare, in the docs, has the table and says when another tool fits better.",
+      "The skills CLI installs skills from a repository into a project or your home, and tracks their updates in a lockfile. Tack links your skills and your team's, from as many repositories as you keep, into every project and worktree for each agent harness, shows what it will link before it does, and carries docs and scripts with the skills. Compare, in the docs, has the table and says when another tool fits better.",
   },
   {
     question: "Does it work in CI, or for a remote agent?",
@@ -288,7 +288,7 @@ export const footer = {
 
 /** The closing section and the footer line. */
 export const closing = {
-  heading: "Change harnesses. Keep your setup.",
+  heading: "Change agent harnesses. Keep your setup.",
   text: "Your skills stay in your sources. Tack links them into the next harness you try.",
-  footerLine: "Tack up any harness.",
+  footerLine: "Tack up any agent harness.",
 } as const;

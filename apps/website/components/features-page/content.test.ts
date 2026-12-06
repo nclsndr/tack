@@ -115,7 +115,7 @@ describe("features page limits", () => {
     expect(groundRules.notYetHeading).toBe("What Tack does not do yet");
     expect(intro.limitsLink.startsWith(groundRules.notYetHeading)).toBe(true);
     expect(groundRules.notYet.map((limit) => limit.title)).toEqual([
-      "Commands for every harness.",
+      "Commands for every agent harness.",
       "Write MCP server definitions.",
       "Watch an imported skill upstream.",
       "Deliver without symbolic links.",
@@ -147,13 +147,15 @@ describe("features page limits", () => {
   });
 });
 
-describe("features page shared agents", () => {
+describe("features page shared agent harnesses", () => {
   const docsPage = readFileSync(
     new URL("../../docs/docs/harness-support.mdx", import.meta.url),
     "utf8",
   );
-  const section = docsPage.slice(docsPage.indexOf("## Harnesses reached through a shared folder"));
-  /** The table rows of the docs section, as agent, link, project folder, user folder and notes. */
+  const section = docsPage.slice(
+    docsPage.indexOf("## Agent harnesses reached through a shared folder"),
+  );
+  /** The table rows of the docs section, as agent harness, link, project folder, user folder and notes. */
   const tableRows = section
     .split("\n")
     .filter((line) => line.startsWith("| ["))

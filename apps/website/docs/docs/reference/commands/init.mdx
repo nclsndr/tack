@@ -43,8 +43,8 @@ plain `tack init` is the fallback that looks for them. It plans the whole setup,
 1. **State.** It creates the state and its `.env` when they are absent and keeps them otherwise. A
    state this release cannot read fails the command before anything is planned.
 2. **Adapters.** `--adapter ID`, repeatable, names the adapters to enable, and `tack init` then
-   looks for no other. Without it, `tack init` looks for each harness's home folder: `claude` from
-   `~/.claude`, `cline` from `~/.cline` or `~/Documents/Cline`, `codex` from `~/.codex` or
+   looks for no other. Without it, `tack init` looks for each agent harness's home folder: `claude`
+   from `~/.claude`, `cline` from `~/.cline` or `~/Documents/Cline`, `codex` from `~/.codex` or
    `~/.agents`, `copilot` from `~/.copilot`, `cursor` from `~/.cursor`, `gemini` from `~/.gemini`,
    `opencode` from `~/.config/opencode`, `pi` from `~/.pi`. It enables the ones it finds only on a
    first setup, while no adapter is enabled. Once one is, it enables none it finds, so a rerun never
@@ -68,7 +68,8 @@ a first run, `tack guide onboarding` comes first.
 
 `tack init` lists each extension a registered source needs, while it is off, under
 `extensionsNeeded` in its plan and its application, and its enable command under Next. Init never
-turns one on. [Harness support](../../harness-support) lists the folders each adapter links into.
+turns one on. [Agent harness support](../../harness-support) lists the folders each adapter links
+into.
 
 ## tack guide
 
@@ -108,9 +109,9 @@ the version, with the sections of the extensions that are on.
 `agent-instructions` (the Tack section for a project's `AGENTS.md`), `day-two` (what to run for a
 new project, worktree, source or skill, or to turn an adapter or a profile on or off), `tack-yaml`
 (the keys a `tack.yaml` takes) and `tack-yaml-schema` (its JSON Schema). Each guide prints in under
-8,000 characters, the length at which some harnesses start to cut a result, so a longer one comes in
-parts: each part ends with the command for the next, and its JSON `next` names it. It needs no state
-and writes nothing, so it works before `tack init`. An unknown topic fails with
+8,000 characters, the length at which some agent harnesses start to cut a result, so a longer one
+comes in parts: each part ends with the command for the next, and its JSON `next` names it. It
+needs no state and writes nothing, so it works before `tack init`. An unknown topic fails with
 `guide-topic-unknown` and the list of guides.
 
 An extension that is on adds its own sections: with docs on, `day-two` and the onboarding parts say

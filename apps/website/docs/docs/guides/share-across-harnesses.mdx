@@ -13,14 +13,14 @@ export const sourceConfig = '{"name": "skills", "skills": [{"path": "."}]}';
 You keep your skills in one folder, such as `~/skills`, with one `SKILL.md` folder per skill, and
 you want Claude Code, Codex and Cursor to load them in a project. The three agent harnesses do not
 read the same folder: Claude Code reads `.claude/skills`, Codex reads `.agents/skills`, and Cursor
-reads `.cursor/skills` and also `.agents/skills`. [Harness support](../harness-support) lists every
-harness's folders.
+reads `.cursor/skills` and also `.agents/skills`. [Agent harness support](../harness-support) lists
+every harness's folders.
 
-<GuideVideo name="share-across-harnesses" title="Share skills between harnesses" />
+<GuideVideo name="share-across-harnesses" title="Share skills between agent harnesses" />
 
 ## By hand
 
-Two links reach all three harnesses in one repository:
+Two links reach all three agent harnesses in one repository:
 
 <Terminal
   commands={[
@@ -30,10 +30,10 @@ Two links reach all three harnesses in one repository:
   ]}
 />
 
-An edit in `~/skills/review` reaches every harness at once, because each link points at the same
-folder. This holds for one repository on one machine. It stops when:
+An edit in `~/skills/review` reaches every agent harness at once, because each link points at the
+same folder. This holds for one repository on one machine. It stops when:
 
-- **You open a second project.** Each skill needs its links again, in each harness's folder.
+- **You open a second project.** Each skill needs its links again, in each agent harness's folder.
 - **You add a Git worktree.** A new worktree has none of the links, and a committed link points to a
   folder on your machine, which a teammate's does not have.
 - **You remove or rename a skill.** Every link to it breaks, in every project, and nothing lists
@@ -54,8 +54,8 @@ writes it and registers the source.
   ]}
 />
 
-A first `tack init` enables the adapter of each harness whose folder it finds in your home. Enable
-the others, then register the project and link it. `tack project add app` prints its plan and
+A first `tack init` enables the adapter of each agent harness whose folder it finds in your home.
+Enable the others, then register the project and link it. `tack project add app` prints its plan and
 writes nothing; `--apply` registers the project and makes the links.
 
 <Terminal
@@ -79,6 +79,6 @@ made. `tack status --project app` lists a link that broke. To give a teammate th
 
 ## When you do not need Tack
 
-With one repository, one machine and harnesses that all read `.agents/skills`, commit the folder to
-the repository and use no tool. [Compare](../compare) sets Tack beside a link script, a shared
-folder and the other tools.
+With one repository, one machine and agent harnesses that all read `.agents/skills`, commit the
+folder to the repository and use no tool. [Compare](../compare) sets Tack beside a link script, a
+shared folder and the other tools.

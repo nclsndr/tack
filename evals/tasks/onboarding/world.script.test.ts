@@ -53,7 +53,7 @@ afterAll(async () => {
 });
 
 describe("the onboarding-world script", () => {
-  it("builds a home with harness folders, skills, a retired skill and a Git project", async () => {
+  it("builds a home with agent harness folders, skills, a retired skill and a Git project", async () => {
     const into = join(root, "world");
     const home = join(into, "home");
     const project = join(home, "code/app");
@@ -80,7 +80,7 @@ describe("the onboarding-world script", () => {
     });
   });
 
-  it("builds a world Tack onboards: both harnesses detected, the retired skill excludable", async () => {
+  it("builds a world Tack onboards: both agent harnesses detected, the retired skill excludable", async () => {
     const into = join(root, "onboarded");
     await build(into);
     const home = join(into, "home");

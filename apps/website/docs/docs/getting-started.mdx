@@ -61,16 +61,16 @@ moves or copies them.
 ## 1. Install and set up this machine
 
 `tack init` sets up Tack at once and prints what it did: its state in `~/.tack`, the adapters it
-enabled and Tack's own skills linked into each. Name the adapters of the harnesses you use with
-`--adapter`, once each: `claude`, `codex`, `cursor`, `copilot`, `gemini`, `cline`, `opencode` or
-`pi`.
+enabled and Tack's own skills linked into each. Name the adapters of the agent harnesses you use
+with `--adapter`, once each: `claude`, `codex`, `cursor`, `copilot`, `gemini`, `cline`, `opencode`
+or `pi`.
 
 <Terminal
   commands={["npm install --global @tackup/cli", "tack init --adapter claude --adapter codex"]}
 />
 
-Without `--adapter`, the first `tack init` enables the adapter of every harness whose folder it
-finds in your home (Claude Code, Codex, Cursor, GitHub Copilot CLI, Gemini CLI, Cline, OpenCode,
+Without `--adapter`, the first `tack init` enables the adapter of every agent harness whose folder
+it finds in your home (Claude Code, Codex, Cursor, GitHub Copilot CLI, Gemini CLI, Cline, OpenCode,
 Pi). Once an adapter is enabled, `tack init` enables no other it finds: it lists it as not enabled
 and names `tack adapter enable`, which shows every link it would make before it makes them.
 
@@ -100,15 +100,15 @@ with the `docs` and `scripts` keys while their extension is on.
 
 A folder that already has a `tack.yaml`, such as a team repository you cloned, previews too:
 `tack source add ~/code/acme-agent-skills`, then the same command with `--apply`, which registers
-it and links its skills into the harnesses and projects already set up. In a repository
+it and links its skills into the agent harnesses and projects already set up. In a repository
 you share, commit the `tack.yaml` that Tack writes, so others get the same source. Repeat this
 section for each folder of skills. To change a source later, edit its `tack.yaml`; your agent's
 `manage-tack-sources` skill knows how.
 
-Every harness gets your skills. Commands reach Cline, Cursor, OpenCode and Pi only: Claude Code,
-Codex, GitHub Copilot CLI and Gemini CLI have no Markdown commands folder Tack links into, and the
-`tack sync` preview names the harnesses a selected command does not reach. Cline runs a command as
-`/NAME.md`, extension included.
+Every agent harness gets your skills. Commands reach Cline, Cursor, OpenCode and Pi only: Claude
+Code, Codex, GitHub Copilot CLI and Gemini CLI have no Markdown commands folder Tack links into, and
+the `tack sync` preview names the harnesses a selected command does not reach. Cline runs a command
+as `/NAME.md`, extension included.
 
 ## 3. Link them into a project
 
