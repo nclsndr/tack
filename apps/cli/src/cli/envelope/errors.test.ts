@@ -16,7 +16,7 @@ const address = {
   name: "shared",
   sourceRegistrationId: "00000000-0000-4000-8000-000000000001",
 } as const;
-const userExclude = ["tack", "pick", "exclude", "tools:shared", "--kind", "skill", "--user"];
+const userExclude = ["tack", "pick", "exclude", "tools:skill:shared", "--user"];
 
 describe("outcomeForReferenceErrors", () => {
   it("names each failing reference in order, with the first classification and each fix once", () => {

@@ -178,7 +178,6 @@ const syncRows: Rows = [
     {
       _tag: "sync",
       apply: false,
-      includeOptional: false,
       noDocs: false,
       selector: { _tag: "bare" },
     },
@@ -189,7 +188,6 @@ const syncRows: Rows = [
       _tag: "sync",
       apply: false,
       cwd: "/elsewhere",
-      includeOptional: false,
       noDocs: false,
       selector: { _tag: "bare" },
     },
@@ -199,117 +197,51 @@ const syncRows: Rows = [
     {
       _tag: "sync",
       apply: false,
-      includeOptional: false,
       noDocs: false,
       selector: { _tag: "user" },
     },
   ],
   [
-    [
-      "sync",
-      "--adapter",
-      "cursor",
-      "--adapter",
-      "codex",
-      "--require-capability",
-      "command-links",
-      "--include-optional",
-      "--cwd",
-      "/elsewhere",
-    ],
+    ["sync", "--adapter", "cursor", "--adapter", "codex", "--cwd", "/elsewhere"],
     {
       _tag: "sync",
       apply: false,
       adapterOverride: ["codex", "cursor"],
       cwd: "/elsewhere",
-      includeOptional: true,
       noDocs: false,
-      requiredCapability: "command-links",
       selector: { _tag: "bare" },
     },
   ],
   [
-    [
-      "sync",
-      "--adapter",
-      "cursor",
-      "--adapter",
-      "codex",
-      "--require-capability",
-      "command-links",
-      "--include-optional",
-      "--cwd",
-      "/elsewhere",
-      "--apply",
-    ],
+    ["sync", "--adapter", "cursor", "--adapter", "codex", "--cwd", "/elsewhere", "--apply"],
     {
       _tag: "sync",
       apply: true,
       adapterOverride: ["codex", "cursor"],
       cwd: "/elsewhere",
-      includeOptional: true,
       noDocs: false,
-      requiredCapability: "command-links",
       selector: { _tag: "bare" },
     },
   ],
   [
-    [
-      "sync",
-      "--apply",
-      "--adapter",
-      "cursor",
-      "--adapter",
-      "codex",
-      "--include-optional",
-      "--require-capability",
-      "skill-links",
-      "--cwd",
-      "/elsewhere",
-    ],
+    ["sync", "--apply", "--adapter", "cursor", "--adapter", "codex", "--cwd", "/elsewhere"],
     {
       _tag: "sync",
       apply: true,
       adapterOverride: ["codex", "cursor"],
       cwd: "/elsewhere",
-      includeOptional: true,
       noDocs: false,
-      requiredCapability: "skill-links",
       selector: { _tag: "bare" },
     },
   ],
   [
-    [
-      "sync",
-      "--require-capability",
-      "skill-links",
-      "--adapter",
-      "codex",
-      "--project",
-      "workspace",
-      "--apply",
-      "--include-optional",
-    ],
+    ["sync", "--adapter", "codex", "--project", "workspace", "--apply"],
     {
       _tag: "sync",
       apply: true,
       adapterOverride: ["codex"],
-      includeOptional: true,
       noDocs: false,
-      requiredCapability: "skill-links",
       selector: { _tag: "project", projectName: "workspace" },
-    },
-  ],
-  [
-    ["sync", "--adapter", "claude", "--require-capability", "command-links"],
-    {
-      _tag: "sync",
-      apply: false,
-      adapterOverride: ["claude"],
-      includeOptional: false,
-      noDocs: false,
-      requiredCapability: "command-links",
-      selector: { _tag: "bare" },
     },
   ],
   [
@@ -318,7 +250,6 @@ const syncRows: Rows = [
       _tag: "sync",
       apply: true,
       adapterOverride: ["claude"],
-      includeOptional: false,
       noDocs: false,
       selector: { _tag: "user" },
     },
@@ -328,7 +259,6 @@ const syncRows: Rows = [
     {
       _tag: "sync",
       apply: false,
-      includeOptional: false,
       noDocs: false,
       selector: { _tag: "project", projectName: "workspace" },
       source: "brain",
@@ -340,7 +270,6 @@ const syncRows: Rows = [
       _tag: "sync",
       apply: false,
       adapterOverride: [],
-      includeOptional: false,
       noDocs: false,
       selector: { _tag: "bare" },
     },
@@ -351,7 +280,6 @@ const syncRows: Rows = [
       _tag: "sync",
       apply: false,
       adapterOverride: [],
-      includeOptional: false,
       noDocs: false,
       selector: { _tag: "project", projectName: "workspace" },
     },
@@ -362,7 +290,6 @@ const syncRows: Rows = [
       _tag: "sync",
       apply: true,
       adapterOverride: [],
-      includeOptional: false,
       noDocs: false,
       selector: { _tag: "project", projectName: "demo" },
     },
@@ -374,7 +301,6 @@ const syncRows: Rows = [
       apply: true,
       adapterOverride: [],
       cwd: "/work",
-      includeOptional: false,
       noDocs: false,
       selector: { _tag: "bare" },
     },
@@ -384,7 +310,6 @@ const syncRows: Rows = [
     {
       _tag: "sync",
       apply: false,
-      includeOptional: false,
       noDocs: false,
       selector: { _tag: "all" },
     },
@@ -392,63 +317,59 @@ const syncRows: Rows = [
 ];
 
 const statusRows: Rows = [
-  [
-    ["status"],
-    { _tag: "status", includeOptional: false, details: false, selector: { _tag: "bare" } },
-  ],
+  [["status"], { _tag: "status", details: false, selector: { _tag: "bare" } }],
   [
     ["status", "--cwd", "/elsewhere"],
     {
       _tag: "status",
       cwd: "/elsewhere",
-      includeOptional: false,
       details: false,
       selector: { _tag: "bare" },
     },
   ],
-  [
-    ["status", "--user", "--include-optional"],
-    { _tag: "status", includeOptional: true, details: false, selector: { _tag: "user" } },
-  ],
+  [["status", "--user"], { _tag: "status", details: false, selector: { _tag: "user" } }],
 ];
 
 const pickRows: Rows = [
   [
-    ["pick", "include", "alpha", "--project", "workspace"],
+    ["pick", "include", "tools:skill:alpha", "--project", "workspace"],
     {
       _tag: "pick-include",
-      references: ["alpha"],
+      references: ["tools:skill:alpha"],
       namespace: { _tag: "project", projectName: "workspace" },
     },
   ],
   [
-    ["pick", "include", "alpha", "tools:beta", "--kind", "skill", "--user"],
+    ["pick", "include", "tools:skill:alpha", "tools:command:beta", "--user"],
     {
       _tag: "pick-include",
-      references: ["alpha", "tools:beta"],
-      kind: "skill",
+      references: ["tools:skill:alpha", "tools:command:beta"],
       namespace: { _tag: "user" },
     },
   ],
   [
-    ["pick", "exclude", "beta", "--user"],
-    { _tag: "pick-exclude", references: ["beta"], namespace: { _tag: "user" } },
+    ["pick", "exclude", "tools:skill:beta", "--user"],
+    { _tag: "pick-exclude", references: ["tools:skill:beta"], namespace: { _tag: "user" } },
   ],
   [
-    ["pick", "exclude", "alpha", "beta", "--project", "workspace"],
+    ["pick", "exclude", "tools:skill:alpha", "tools:command:beta", "--project", "workspace"],
     {
       _tag: "pick-exclude",
-      references: ["alpha", "beta"],
+      references: ["tools:skill:alpha", "tools:command:beta"],
       namespace: { _tag: "project", projectName: "workspace" },
     },
   ],
   [
-    ["pick", "remove", "alpha", "--user"],
-    { _tag: "pick-remove", references: ["alpha"], namespace: { _tag: "user" } },
+    ["pick", "remove", "tools:skill:alpha", "--user"],
+    { _tag: "pick-remove", references: ["tools:skill:alpha"], namespace: { _tag: "user" } },
   ],
   [
-    ["pick", "remove", "alpha", "beta", "--user"],
-    { _tag: "pick-remove", references: ["alpha", "beta"], namespace: { _tag: "user" } },
+    ["pick", "remove", "tools:skill:alpha", "tools:skill:beta", "--user"],
+    {
+      _tag: "pick-remove",
+      references: ["tools:skill:alpha", "tools:skill:beta"],
+      namespace: { _tag: "user" },
+    },
   ],
   [["pick"], { _tag: "pick-list" }],
   [["pick", "list"], { _tag: "pick-list" }],
@@ -754,13 +675,10 @@ const scriptRows: Rows = [
       "script",
       "run",
       "team:nested-run",
-      "--root",
+      "--cwd",
       "/work",
-      "--input-json",
+      "--input",
       "{}",
-      "--input-file",
-      "input.json",
-      "--input-stdin",
       "--quiet",
       "--timeout",
       "100",
@@ -770,13 +688,19 @@ const scriptRows: Rows = [
       reference: "team:nested-run",
       request: {
         selector: { _tag: "bare" },
-        root: "/work",
-        inputJson: "{}",
-        inputFile: "input.json",
-        timeoutMs: 100,
-        inputStdin: true,
+        cwd: "/work",
+        input: "{}",
+        timeoutMs: 100_000,
         quiet: true,
       },
+    },
+  ],
+  [
+    ["script", "run", "run", "--user", "--input", "-"],
+    {
+      _tag: "script-run",
+      reference: "run",
+      request: { selector: { _tag: "user" }, input: "-", quiet: false },
     },
   ],
   [
@@ -784,7 +708,7 @@ const scriptRows: Rows = [
     {
       _tag: "script-run",
       reference: "run",
-      request: { selector: { _tag: "user" }, inputStdin: false, quiet: false },
+      request: { selector: { _tag: "user" }, quiet: false },
     },
   ],
   [
@@ -792,11 +716,7 @@ const scriptRows: Rows = [
     {
       _tag: "script-run",
       reference: "run",
-      request: {
-        selector: { _tag: "project", projectName: "demo" },
-        inputStdin: false,
-        quiet: false,
-      },
+      request: { selector: { _tag: "project", projectName: "demo" }, quiet: false },
     },
   ],
   [
@@ -804,7 +724,7 @@ const scriptRows: Rows = [
     {
       _tag: "script-run",
       reference: "run",
-      request: { selector: { _tag: "bare" }, cwd: "/work", inputStdin: false, quiet: false },
+      request: { selector: { _tag: "bare" }, cwd: "/work", quiet: false },
     },
   ],
   [
@@ -812,26 +732,7 @@ const scriptRows: Rows = [
     {
       _tag: "script-run",
       reference: "run",
-      request: {
-        selector: { _tag: "user" },
-        targetConflict: true,
-        inputStdin: false,
-        quiet: false,
-      },
-    },
-  ],
-  [
-    ["script", "run", "run", "--project", "demo", "--root", "/w"],
-    {
-      _tag: "script-run",
-      reference: "run",
-      request: {
-        selector: { _tag: "project", projectName: "demo" },
-        targetConflict: true,
-        root: "/w",
-        inputStdin: false,
-        quiet: false,
-      },
+      request: { selector: { _tag: "user" }, targetConflict: true, quiet: false },
     },
   ],
   [
@@ -842,44 +743,6 @@ const scriptRows: Rows = [
       request: {
         selector: { _tag: "user" },
         words: ["--repo", "nclsndr/tack", "--json", "--quiet"],
-        inputStdin: false,
-        quiet: false,
-      },
-    },
-  ],
-  [
-    ["script", "run", "run", "--timeout", "0"],
-    {
-      _tag: "script-run",
-      reference: "run",
-      request: { selector: { _tag: "bare" }, timeoutMs: 0, inputStdin: false, quiet: false },
-    },
-  ],
-  [
-    ["script", "run", "run", "--timeout", "-1"],
-    {
-      _tag: "script-run",
-      reference: "run",
-      request: { selector: { _tag: "bare" }, timeoutMs: -1, inputStdin: false, quiet: false },
-    },
-  ],
-  [
-    ["script", "run", "run", "--timeout", "1.5"],
-    {
-      _tag: "script-run",
-      reference: "run",
-      request: { selector: { _tag: "bare" }, timeoutMs: 1.5, inputStdin: false, quiet: false },
-    },
-  ],
-  [
-    ["script", "run", "run", "--timeout", "garbage"],
-    {
-      _tag: "script-run",
-      reference: "run",
-      request: {
-        selector: { _tag: "bare" },
-        timeoutMs: Number.NaN,
-        inputStdin: false,
         quiet: false,
       },
     },
@@ -988,6 +851,10 @@ const refusals: ReadonlyArray<readonly [ReadonlyArray<string>, string, string]> 
   [["docs", "serve", "--config", "reader.json"], "invalid-flag", "docs serve"],
   [["docs", "serve", "--no-open", "--no-open"], "invalid-flag", "docs serve"],
   [["docs", "attach"], "missing-argument", "docs attach"],
+  // Dependency edges are all required, and delivery derives from each adapter's directories.
+  [["sync", "--include-optional"], "invalid-flag", "sync"],
+  [["status", "--include-optional"], "invalid-flag", "status"],
+  [["sync", "--require-capability", "command-links"], "invalid-flag", "sync"],
   // The kind flags are gone: --config declares a new source.
   ...(["--skills", "--commands", "--context", "--docs"] as const).map(
     (flag) => [["source", "add", "/brain", flag, "."], "invalid-flag", "source add"] as const,
@@ -1020,12 +887,16 @@ const refusals: ReadonlyArray<readonly [ReadonlyArray<string>, string, string]> 
   [["docs", "--project", "demo", "--project", "demo"], "invalid-selector", "docs"],
   [["docs", "list", "--project", "demo", "--project", "demo"], "invalid-selector", "unknown"],
   [["pick", "include"], "missing-argument", "pick include"],
-  [["pick", "include", "alpha"], "invalid-selector", "pick include"],
-  [["pick", "include", "alpha", "--kind", "nope", "--user"], "invalid-flag", "pick include"],
-  [["pick", "include", "alpha", "--kind", "context", "--user"], "invalid-flag", "pick include"],
+  [["pick", "include", "tools:skill:alpha"], "invalid-selector", "pick include"],
   [["catalog", "--kind", "context"], "invalid-flag", "catalog"],
+  // The kind flag is gone: the reference names the kind.
   [
-    ["pick", "remove", "alpha", "--project", "workspace", "--user"],
+    ["pick", "include", "tools:skill:alpha", "--kind", "skill", "--user"],
+    "invalid-flag",
+    "pick include",
+  ],
+  [
+    ["pick", "remove", "tools:skill:alpha", "--project", "workspace", "--user"],
     "invalid-selector",
     "pick remove",
   ],
@@ -1070,14 +941,6 @@ const refusals: ReadonlyArray<readonly [ReadonlyArray<string>, string, string]> 
   [["sync", "--adapter", "windsurf"], "invalid-flag", "sync"],
   [["sync", "--adapter", "claude", "--adapter", "claude"], "invalid-flag", "sync"],
   [["sync", "--apply", "--apply"], "invalid-flag", "sync"],
-  [["sync", "--include-optional", "--include-optional"], "invalid-flag", "sync"],
-  [["sync", "--require-capability"], "missing-argument", "sync"],
-  [["sync", "--require-capability", "other"], "invalid-flag", "sync"],
-  [
-    ["sync", "--require-capability", "skill-links", "--require-capability", "skill-links"],
-    "invalid-flag",
-    "sync",
-  ],
   [["sync", "--no-adapters", "--project", "Not A Name"], "invalid-selector", "sync"],
   [["source", "add"], "missing-argument", "source add"],
   [["source", "add", "/source", "--accept-identity-change"], "invalid-flag", "source add"],
@@ -1092,11 +955,21 @@ const refusals: ReadonlyArray<readonly [ReadonlyArray<string>, string, string]> 
   [["script", "run", "shared", "skill", "report"], "invalid-flag", "script run"],
   [["script", "run", "shared", "skill", "run", "--user"], "invalid-flag", "script run"],
   [["script", "run", "other", "script", "run", "--user"], "invalid-flag", "script run"],
-  [
-    ["script", "run", "run", "--input-json", "{}", "--input-json", "{}"],
-    "invalid-flag",
-    "script run",
-  ],
+  [["script", "run", "run", "--input", "{}", "--input", "{}"], "invalid-flag", "script run"],
+  // One --input remains: a file is `--input - < file`, and --cwd selects a root.
+  ...(
+    [
+      ["--input-json", "{}"],
+      ["--input-file", "input.json"],
+      ["--input-stdin"],
+      ["--root", "/work"],
+    ] as const
+  ).map((flag) => [["script", "run", "run", ...flag], "invalid-flag", "script run"] as const),
+  // The timeout is a whole number of seconds, from 1.
+  ...(["0", "-1", "1.5", "garbage", "86401"] as const).map(
+    (value) =>
+      [["script", "run", "run", "--timeout", value], "invalid-flag", "script run"] as const,
+  ),
   [["script", "history", "clear", "--apply", "--apply"], "invalid-flag", "script history clear"],
   [["script", "history", "--limit", "0"], "invalid-flag", "script history"],
   [["script", "history", "--limit", "101"], "invalid-flag", "script history"],
@@ -1229,7 +1102,6 @@ it.effect.each(
         _tag: "sync",
         apply: false,
         cwd: "/elsewhere",
-        includeOptional: false,
         noDocs: false,
         selector: { _tag: "bare" },
       },
@@ -1348,9 +1220,9 @@ it.effect("keeps every public command path in agreement with the declared comman
       "project-refresh": [],
       "project-remove": ["demo"],
       catalog: [],
-      "pick-include": ["alpha", "--user"],
-      "pick-exclude": ["alpha", "--user"],
-      "pick-remove": ["alpha", "--user"],
+      "pick-include": ["tools:skill:alpha", "--user"],
+      "pick-exclude": ["tools:skill:alpha", "--user"],
+      "pick-remove": ["tools:skill:alpha", "--user"],
       "pick-list": [],
       "adapter-enable": ["codex"],
       "adapter-list": [],
@@ -1468,7 +1340,7 @@ describe("a command of an extension that is off", () => {
         next: [["tack", "extension", "enable", "docs"]],
       });
       const { invocation } = yield* parseWithDocsOff(["sync", "--all"]);
-      expect(invocation).toMatchObject({ _tag: "sync", includeOptional: false });
+      expect(invocation).toMatchObject({ _tag: "sync", apply: false });
       expect(invocation).not.toHaveProperty("noDocs");
     }),
   );

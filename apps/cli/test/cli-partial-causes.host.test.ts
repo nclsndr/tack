@@ -76,20 +76,9 @@ it.layer(LiveTestLayer)("structured partial causes", (causesIt) => {
         );
 
       expect((yield* planOf([])).options).toBeUndefined();
-      expect(
-        (yield* planOf([
-          "--adapter",
-          "claude",
-          "--include-optional",
-          "--no-docs",
-          "--require-capability",
-          "skill-links",
-        ])).options,
-      ).toEqual({
+      expect((yield* planOf(["--adapter", "claude", "--no-docs"])).options).toEqual({
         adapters: ["claude"],
-        includeOptional: true,
         noDocs: true,
-        requiredCapability: "skill-links",
       });
       // `--no-adapters` is the absence of resources, not a second copy of the fact.
       const docsOnly = yield* planOf(["--no-adapters"]);
@@ -119,7 +108,7 @@ it.layer(LiveTestLayer)("structured partial causes", (causesIt) => {
       expect(codes(status)).not.toContain("destination-selection-conflict");
       const collision = status.diagnostics.find(({ code }) => code === "selection-collision");
       expect(collision?.message).toMatch(
-        /^Two or more selected resources need the same destination name\. Exclude all but one: tack pick exclude \S+:valid --kind skill --project workspace or tack pick exclude \S+:valid --kind skill --project workspace\.$/,
+        /^Two or more selected resources need the same destination name\. Exclude all but one: tack pick exclude \S+:skill:valid --project workspace or tack pick exclude \S+:skill:valid --project workspace\.$/,
       );
       // Status and sync tell the same story about the same fact.
       expect(sync.diagnostics.find(({ code }) => code === "selection-collision")).toEqual(
@@ -129,8 +118,8 @@ it.layer(LiveTestLayer)("structured partial causes", (causesIt) => {
       const text = yield* human(["status", "--project", "workspace"]);
       expect(text).toContain("conflict");
       expect(text).toMatch(/needed by\s+\S*valid,\s+\S*valid/);
-      expect(text).toContain("tack pick exclude source:valid --kind skill --project workspace");
-      expect(text).toContain("tack pick exclude twin:valid --kind skill --project workspace");
+      expect(text).toContain("tack pick exclude source:skill:valid --project workspace");
+      expect(text).toContain("tack pick exclude twin:skill:valid --project workspace");
     }),
   );
   causesIt.effect("classifies a missing project root as partial in inspection and status", () =>
@@ -380,8 +369,8 @@ it.layer(LiveTestLayer)("structured partial causes", (causesIt) => {
       const { tack } = yield* fixture;
       const choose = (name: string) => tack(["pick", "include", name, "--project", "workspace"]);
 
-      const mistyped = yield* choose("vaild");
-      const exact = yield* choose("valid");
+      const mistyped = yield* choose("source:skill:vaild");
+      const exact = yield* choose("source:skill:valid");
 
       expect(mistyped).toMatchObject({
         applied: null,

@@ -27,7 +27,8 @@ export const bundleReadRow: HelpRow = {
   summary: "read a content bundle's inventory, or check all of it",
 };
 
-const fileArgument = Argument.String("file").pipe(
+/** The content bundle that `bundle inspect`, `bundle check` and `bundle apply` read. */
+export const bundleFileArgument = Argument.String("file").pipe(
   Argument.withDescription("A content bundle, the .tar.gz file bundle export writes"),
 );
 
@@ -40,7 +41,7 @@ export const bundleExport = defineCommand({
     reference: Argument.String("profile").pipe(
       Argument.withDescription("SOURCE:PROFILE, as tack profile lists it"),
     ),
-    output: Argument.String("output"),
+    output: Argument.String("output").pipe(Argument.withDescription("The .tar.gz file to write")),
     ...previewApply,
   },
   operands: { profile: "free", output: "paths" },
@@ -49,7 +50,7 @@ export const bundleExport = defineCommand({
   help: {
     row: copyRow,
     description:
-      "Preview exact direct/required content, support, prerequisites and sensitive-path findings. --apply writes a new tar.gz artifact. No code, hook or installer runs.",
+      "Preview a profile's direct and required content, support, prerequisites and sensitive-path findings; --apply writes a new .tar.gz. No code runs",
     examples: [{ command: "tack bundle export tools:ci /artifacts/ci.tar.gz" }],
   },
 });
@@ -59,14 +60,14 @@ export const bundleInspect = defineCommand({
   tag: "bundle-inspect",
   owner: "core",
   group: bundleGroup,
-  grammar: { file: fileArgument },
+  grammar: { file: bundleFileArgument },
   operands: { file: "paths" },
   writes: "nothing",
   payloads: { result: BundleInspectionPayloadSchema },
   help: {
     row: bundleReadRow,
     description:
-      "Read a content bundle's manifest, files, inventory and setup requirements offline. Run tack bundle check FILE for complete validation. No state, original source, fetch or execution.",
+      "Read a content bundle's manifest, files, inventory and setup requirements offline, with no state, fetch or execution; tack bundle check validates all of it",
     examples: [{ command: "tack bundle inspect /artifacts/ci.tar.gz" }],
   },
 });
@@ -76,7 +77,7 @@ export const bundleApply = defineCommand({
   tag: "bundle-apply",
   owner: "core",
   group: bundleGroup,
-  grammar: { file: fileArgument, ...explicitTargetFlags },
+  grammar: { file: bundleFileArgument, ...explicitTargetFlags },
   decode: ({ projectName, user, targetHome, ...request }) =>
     namespaceFrom({ projectName, user }, true).pipe(
       Effect.map((namespace) => ({
@@ -92,7 +93,7 @@ export const bundleApply = defineCommand({
   help: {
     row: applyRow,
     description:
-      "Preview verified content at one complete dedicated target. --apply retains payloads, registers fresh bundle-provided sources and applies fixed inventory; originals remain independent. --force replaces existing intent only.",
+      "Preview a verified bundle at one complete dedicated target; --apply keeps its payloads, registers the sources it brings, apart from the originals, and applies its fixed inventory. --force replaces existing intent only",
     examples: [
       { command: "tack bundle apply /artifacts/ci.tar.gz --project ci --target-root /work/repo" },
     ],

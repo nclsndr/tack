@@ -41,7 +41,6 @@ export type ProjectAddition =
 const deliveryOf = (cwd: string, projectName: string) => ({
   apply: false,
   cwd,
-  includeOptional: false,
   selector: { _tag: "project", projectName } as const,
 });
 

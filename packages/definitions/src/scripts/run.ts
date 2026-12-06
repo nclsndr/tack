@@ -52,10 +52,7 @@ type RunClassification = RunFailure["classification"];
 /** Script, cleanup, timeout, and lock outcomes that are domain results rather than faults. */
 const domainCodes: ReadonlySet<string> = new Set([
   "expected_failure",
-  "capability_failure",
   "cleanup_failed",
-  "invalid_output",
-  "invalid_expected_failure",
   "boundary_too_large",
   "timeout",
   "state_busy",
@@ -128,11 +125,9 @@ export type OperatorRunRequest = {
   readonly address: typeof ScriptAddressSchema.Type;
   readonly selector: Selector;
   readonly cwd?: string;
-  readonly root?: string;
   readonly targetConflict?: boolean;
-  readonly inputJson?: string;
-  readonly inputFile?: string;
-  readonly inputStdin?: boolean;
+  /** The run input: JSON text, or `-` to read it from standard input. */
+  readonly input?: string;
   /** The command-line words after `--`: the script's arguments, read by the worker. */
   readonly words?: ReadonlyArray<string>;
   readonly timeoutMs?: number;

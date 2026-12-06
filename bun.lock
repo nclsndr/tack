@@ -19,7 +19,7 @@
     },
     "apps/cli": {
       "name": "@tackup/cli",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "bin": {
         "tack": "./dist/main.js",
       },
@@ -59,6 +59,7 @@
         "react-dom": "^19.2.0",
       },
       "devDependencies": {
+        "@effect/platform-bun": "catalog:",
         "@effect/vitest": "catalog:",
         "@types/react": "^19.2.0",
         "vitest": "catalog:",
@@ -75,25 +76,23 @@
     },
     "packages/core": {
       "name": "@tackup/core",
-      "version": "0.1.0",
-      "dependencies": {
-        "effect": "catalog:",
-      },
+      "version": "0.2.0",
     },
     "packages/definitions": {
       "name": "@tackup/definitions",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "dependencies": {
         "effect": "catalog:",
       },
     },
     "packages/docs": {
       "name": "@tackup/docs",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "dependencies": {
         "@base-ui/react": "1.9.0",
         "@mdx-js/react": "3.1.1",
         "@rsbuild/core": "2.3.2",
+        "@rsbuild/plugin-react": "2.1.1",
         "@rspack/core": "2.3.2",
         "@rspress/core": "2.1.3",
         "@tackup/definitions": "workspace:*",
@@ -127,7 +126,7 @@
     },
     "packages/extension-docs": {
       "name": "@tackup/extension-docs",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "dependencies": {
         "@tackup/definitions": "workspace:*",
         "@tackup/docs": "workspace:*",
@@ -136,7 +135,7 @@
     },
     "packages/extension-scripts": {
       "name": "@tackup/extension-scripts",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "dependencies": {
         "@tackup/core": "workspace:*",
         "@tackup/definitions": "workspace:*",

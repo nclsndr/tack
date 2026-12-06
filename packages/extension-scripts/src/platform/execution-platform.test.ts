@@ -144,7 +144,7 @@ describe("production execution adapters", () => {
     fixture(async (directory) => {
       expect(
         await platformError((platform) =>
-          platform.input({ ...request, inputJson: "{}", inputStdin: true }),
+          platform.input({ ...request, input: "{}", words: ["--name", "Ada"] }),
         ),
       ).toMatchObject({ stage: "invocation", code: "input_sources_conflict" });
       const blocked = join(directory, "blocked");
@@ -178,9 +178,9 @@ describe("production execution adapters", () => {
 
   it("reads input and keeps run history through the production layer", () =>
     fixture(async (directory) => {
-      expect(await run((platform) => platform.input({ ...request, inputJson: '{"a":1}' }))).toEqual(
-        { a: 1 },
-      );
+      expect(await run((platform) => platform.input({ ...request, input: '{"a":1}' }))).toEqual({
+        a: 1,
+      });
       const record: HistoryRecord = {
         version: 1,
         runId: crypto.randomUUID(),

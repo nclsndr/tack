@@ -86,23 +86,22 @@ metadata:
         source: base-skills
       - kind: command
         name: release
-        optional: true
 ---
 
 Read references/checklist.md before reviewing the change.
 ```
 
-`git` resolves in the requester's own source, `quality-tools`. `lint` resolves in `base-skills`, which `depends-on` allows. The optional edge to the local `release` command is followed only when optional dependencies are requested. `depends-on` alone selects nothing: the per-resource edges say which resources are needed. Required edges can select opt-in dependencies; an explicit exclusion blocks the requester. See [metadata rules](metadata.md) for activation defaults.
+`git` resolves in the requester's own source, `quality-tools`. `lint` resolves in `base-skills`, which `depends-on` allows. The edge to the local `release` command selects it whenever `review` is selected. `depends-on` alone selects nothing: the per-resource edges say which resources are needed. Required edges can select opt-in dependencies; an explicit exclusion blocks the requester. See [metadata rules](metadata.md) for activation defaults.
 
 ## Resolve name clashes
 
-Both dependency sources provide a skill called `lint`. They are healthy resources with distinct identities. If the `review` dependency omitted `source: base-skills`, both declared sources would match and block `review`. Keep the explicit `source` on that edge. For an operator choice, use a qualified reference such as `tack pick include base-skills:lint --project PROJECT`. Qualification chooses a candidate; including both skills still causes a delivery collision. If both are selected by default, explicitly include the desired candidate or exclude the other.
+Both dependency sources provide a skill called `lint`. They are healthy resources with distinct identities. If the `review` dependency omitted `source: base-skills`, both declared sources would match and block `review`. Keep the explicit `source` on that edge. For an operator choice, use a qualified reference such as `tack pick include base-skills:skill:lint --project PROJECT`. Qualification chooses a candidate; including both skills still causes a delivery collision. If both are selected by default, explicitly include the desired candidate or exclude the other.
 
 Within `quality-tools`, adding `vendor/skills/review/SKILL.md` would instead duplicate the same kind and name in one source. Both skills would be quarantined, and `quality-tools:review` would not resolve the duplicate. Rename the new folder to `vendor-review` and its frontmatter to `name: vendor-review`, or exclude `review` from the `vendor/skills` declaration. No source label can distinguish two same-kind resources inside one source. Two sources with the same label also need distinct `name` values before that label can qualify references.
 
 ## Check the authored source
 
-Create the files before registration. Write each `tack.yaml` by hand, or give its declaration as JSON to `tack source add PATH --config '<json>'`, which previews the `tack.yaml` it writes and checks it as `tack source check` does. `source add` previews each existing `tack.yaml` as it is, with the links its `--apply` makes; `--apply` registers it and links its default resources in every registered project and for the user. Check each source before registration, repair local findings, then initialize state if absent. Use absolute paths for the three source directories:
+Create the files before registration, by hand or with `tack source add PATH --config '<json>'`. Check the three sources together, repair findings, then register them with absolute paths:
 
 ```sh
 # One run checks the three together, so the depends-on edges between them resolve.
@@ -118,4 +117,4 @@ tack catalog --details
 tack doctor
 ```
 
-Read every declaration's count and problems. An empty declaration is valid, so an exit code alone does not prove that a pattern found the intended resources. Fix every catalog issue, then check again. The qualified choices above change state immediately; register a test project before trying them. Preview `tack sync --project PROJECT` before applying delivery.
+Read every declaration's count and problems: an empty declaration is valid, so an exit code alone does not prove that a pattern found the intended resources. The qualified picks above change state at once; register a test project before trying them, and preview `tack sync --project PROJECT` before applying delivery.

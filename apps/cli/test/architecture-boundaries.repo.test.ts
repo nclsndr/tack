@@ -380,7 +380,7 @@ describe("CLI architecture boundaries", () => {
       // failure class, which execution-platform.ts maps once into ExecutionError.
       "platform/execution-platform.ts": 7,
       "platform/history.ts": 10,
-      "platform/input.ts": 9,
+      "platform/input.ts": 7,
       "platform/secrets.ts": 4,
       // The script API throws into the author's code: a failed exec() rejects, fail() never returns.
       "platform/script-api-adapter.ts": 3,

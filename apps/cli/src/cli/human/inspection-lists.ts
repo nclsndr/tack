@@ -1,9 +1,10 @@
 import { choiceNamespaceIdentity, type Choice } from "../../domain/choices/choice-schema.ts";
 import { AgentAdapterIdSchema } from "../../domain/agents/agent-adapter-schema.ts";
 import { cell, paragraph, table } from "./text.ts";
-import { addressText, factRows, headingLines, namespaceText, plural, profileText } from "./view.ts";
+import { factRows, headingLines, namespaceText, plural, profileText } from "./view.ts";
 import { entryLines, indented, resultView } from "./inspection-support.ts";
 import { commandLine } from "../envelope/command-line.ts";
+import { pickReference } from "../../features/sources/resource-reference.ts";
 
 const namespaceTitle = (namespace: Choice["namespace"]) =>
   namespace._tag === "project" ? `Project ${namespace.projectName}` : "User";
@@ -35,7 +36,7 @@ export const choiceListView = resultView<"pick-list">((payload, _envelope, style
             ...table(
               members.map((choice) => [
                 cell(choice.decision === "include" ? "+ include" : "− exclude"),
-                cell(addressText(choice.address, style)),
+                cell(pickReference(style.source, choice.address)),
               ]),
               { width: style.width },
             ),

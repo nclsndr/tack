@@ -13,7 +13,11 @@ import { guideTopics } from "../../domain/guides/guide-schema.ts";
 import { resourceKinds } from "../../domain/resources/kinds.ts";
 import { catalogSelectableEntries } from "../../domain/sources/catalog-schema.ts";
 import { readInvocationSnapshot } from "../../features/snapshot/command-snapshot.ts";
-import { shortestReference, sourceQualifier } from "../../features/sources/resource-reference.ts";
+import {
+  pickReferenceFor,
+  shortestReference,
+  sourceQualifier,
+} from "../../features/sources/resource-reference.ts";
 import { commandSpecs } from "../commands/command-specs.ts";
 import { describeTree } from "../commands/manifest.ts";
 import { EnabledExtensions } from "../commands/enabled-extensions.ts";
@@ -34,11 +38,9 @@ const flagSources: Readonly<Record<string, ValueSource>> = {
   "--source": "source-targets",
   "--cwd": "directories",
   "--repository-cwd": "directories",
-  "--root": "directories",
   "--target-root": "directories",
   "--target-home": "directories",
-  "--input-file": "paths",
-  "--input-json": "free",
+  "--input": "free",
   "--type": "free",
   "--status": "free",
   "--tag": "free",
@@ -181,11 +183,13 @@ const stateValues = Effect.fnUntraced(function* (
     return (catalog.sources ?? []).map((inspection) =>
       sourceQualifier(catalog, inspection.registration.id),
     );
-  const entries =
-    source === "selectable"
-      ? catalogSelectableEntries(catalog)
-      : catalog.entries.filter(({ address }) => resourceKinds[address.kind].owner === owner);
-  return entries.map((entry) => shortestReference(catalog, entry));
+  if (source === "selectable")
+    return catalogSelectableEntries(catalog).map((entry) =>
+      pickReferenceFor(catalog, entry.address),
+    );
+  return catalog.entries
+    .filter(({ address }) => resourceKinds[address.kind].owner === owner)
+    .map((entry) => shortestReference(catalog, entry));
 });
 
 /**

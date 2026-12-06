@@ -1,18 +1,18 @@
 # Portable profile content
 
-`profile apply` needs reachable registered sources. A bundle supplies copied content and fresh recipient-local source registrations; it is separate from `import add`, which copies upstream skills into an authored source and maintains import provenance.
+`profile apply` needs registered sources. A content bundle carries copied content instead and registers fresh sources on the recipient. It is separate from `import add`, which copies upstream skills into an authored source.
 
 ## Export and check
 
-Preview `tack bundle export tools:ci /artifacts/ci.tar.gz`. The report lists direct/required resources, source keys, exact files, sizes, modes, SHA-256 digests, provenance and setup requirements. Review known sensitive-path findings, then repeat with `--apply` to write a new artifact. Export never overwrites an occupied output. Source names do not pin revisions: the bundle freezes current bytes, including local edits to imported skills, and records their upstream facts as provenance.
+Preview `tack bundle export tools:ci /artifacts/ci.tar.gz`: direct and required resources, source keys, exact files, sizes, modes, SHA-256 digests, provenance and setup requirements. Review the known sensitive-path findings, then repeat with `--apply`. Export never overwrites an existing file. The bundle freezes current bytes, local edits to imported skills included, and records their upstream facts as provenance.
 
-`tack bundle inspect /artifacts/ci.tar.gz` reads its manifest, files and setup information. Run `tack bundle check /artifacts/ci.tar.gz` to validate archive safety, integrity and the projected profile's actual direct/dependency inventory. Both work without state, original sources or network. Neither imports supplied modules, runs supplied code, fetches content or installs packages. Checksums establish integrity, not publisher authenticity.
+`tack bundle inspect /artifacts/ci.tar.gz` reads its manifest, files and setup information; `tack bundle check /artifacts/ci.tar.gz` validates archive safety, integrity and the profile's direct and required inventory. Both work without state, original sources or network, and run nothing. Checksums prove integrity, not publisher authenticity.
 
-The artifact contains `manifest.json`, the defining profile file, source-separated projections and only required resource/support content. Skills include their whole folders; commands keep source-relative files/support. Operator state, UUID authority, journals, ownership records, execution history, dotenv and credentials are excluded. Known sensitive paths refuse even when declared as support, including `.git-credentials`. Ordinary authored text is not certified secret-free.
+The artifact holds `manifest.json`, the profile file, one projection per source and only the required resource and support content: whole skill folders, command files and declared support. State, registration IDs, history, `.env` and credentials are excluded. Known sensitive paths such as `.git-credentials` refuse even when declared as support. Ordinary text is not certified secret-free.
 
-## Declare support before claiming completeness
+## Declare support
 
-Commands and skills can declare required support in a `bundle-support` entry of their source's `tack.yaml`; an extension's skill says when one of its resources needs one. Every entry names one existing resource and uses `complete: true`, `files` and non-secret `prerequisites`. Files/directories are source-relative. No tool discovers closure by executing content.
+A resource that needs more than its own files declares it in a `bundle-support` entry of its source's `tack.yaml`; an extension's skill says when one of its resources needs one. Each entry names one existing resource with `complete: true`, source-relative `files` and non-secret `prerequisites`. Nothing is executed to discover closure.
 
 ```yaml
 version: 1
@@ -30,13 +30,11 @@ bundle-support:
     prerequisites: [GitHub CLI]
 ```
 
-If modules import external packages, include package.json and lock information and name the package in the setup prerequisites. Materialize workspace/file dependencies or declare published external prerequisites. No package hook runs automatically.
-
-Any non-literal import/require argument is computed. Missing helpers, undeclared package facts or computed module paths produce `profile-bundle-incomplete` with a repair. Add the named regular content; do not execute it to infer closure. Source symlinks require explicit materialization.
+When modules import external packages, include `package.json` and lock information and name the package in the prerequisites; materialize workspace or file dependencies. A missing helper, undeclared package facts or a computed import path produce `profile-bundle-incomplete` with a repair: add the named content. Source symlinks need explicit materialization. No package hook runs.
 
 ## Apply in a fresh dedicated environment
 
-Provision the bundle separately, then use this sequence with an explicit state directory:
+Provision the bundle separately, then use an explicit state directory:
 
 ```sh
 tack --state-dir /var/lib/tack-ci state init
@@ -46,14 +44,15 @@ tack --state-dir /var/lib/tack-ci bundle apply /artifacts/ci.tar.gz --project ci
 tack --state-dir /var/lib/tack-ci bundle apply /artifacts/ci.tar.gz --project ci --target-root /workspace/repo --apply
 ```
 
-No original `source add`, prior ordinary sync or force is needed for this fresh defaults-only target. Repeat `--target-root` for every root sharing the named project. User application instead needs `--user --target-home /isolated/home`, matching HOME and an explicit state directory inside that home. Scratch paths that still share ordinary user intent or redirected adapter parents refuse. Force never authorizes partial roots, unsafe parents or another context's recovery.
+A fresh target with only defaults needs no `source add`, prior sync or force. Repeat `--target-root` for every root of the project; a user target needs `--user --target-home /isolated/home`, as `profile apply` does, with the same isolation and force rules.
 
-Apply validates the complete boundary before retaining payloads, registering projections or replacing selection. It retains content under the explicit state directory and creates fresh local identities mapped from artifact/source keys. Original registrations and bytes remain independent, including newer same-name originals. Every resource/dependency resolves through the artifact mapping; missing members never fall back to originals. Qualified `bundle-…` labels distinguish retained projections. They do not contribute ordinary defaults to other targets; enabling a bundle profile there brings its members. A member wins over a default-selected original of its name; a required dependency collides with one, and an exclude of the original settles it.
+Apply validates the whole target before it retains payloads under the state directory, registers the projections under fresh `bundle-` labels and replaces the selection. Originals stay independent, newer same-name ones included, and missing members never fall back to them. Intent and payloads remain after incomplete delivery, and later syncs retry the same inventory. Reapplying an identical artifact reuses its registrations and still needs force while intent exists; different revisions keep distinct payloads.
 
-Existing picks, exclusions, enabled profiles, mounts, owed removals, recovery records and empty/incomplete applications require `--force`. Foreign files remain protected conflicts. Intent and payloads remain after incomplete delivery, even with zero successful links; subsequent sync retries the same fixed inventory. Reapplying an identical artifact reuses only its verified registrations and content, and still needs force when intent exists. Different revisions keep distinct retained payloads.
+## Failures
 
-`profile-bundle-identity` means conflicting source keys/mappings, changed retained bytes or foreign occupied payload paths. Repair the named mapping/path or choose another dedicated context; force cannot overwrite or rebind it. Retained projections are immutable: save into an authored source instead of editing them. Status/doctor expose `source-bundle-changed` when retained integrity fails. Do not remove payloads still referenced by links or recovery.
+- `profile-bundle-identity`: conflicting source keys or mappings, changed retained bytes or a foreign file at a payload path. Repair the named mapping or path, or use another dedicated target; force cannot overwrite it.
+- `source-bundle-changed` (status, doctor): retained integrity failed. Retained projections are immutable: save into an authored source instead of editing them, and never remove payloads that links or recovery still use.
+- `profile-bundle-file-access-failed`: the bundle, the export output or a retained payload path cannot be accessed; the message names the path and the reason.
+- `profile-bundle-version`: the bundle needs a compatible release, or a version 1 export.
 
-`profile-bundle-file-access-failed` means a file the command reads or writes cannot be accessed: the bundle named on the command line, the export output or a retained payload path. The message names the path and the reason, such as "it does not exist". Correct the path or its permissions and run the command again.
-
-The initial bundle version is 1, using bounded POSIX ustar regular files/directories in gzip: 8 MiB compressed, 32 MiB expanded, 8 MiB per file, 5,000 entries. Unsafe/absolute/traversing paths, duplicates, case/Unicode conflicts, unsafe parents, links, special files, unsupported versions and bad digests refuse before target mutation. `profile-bundle-version` requires a compatible release or a version-1 export; source, profile, bundle and state versions are independent.
+Bundle version 1 is a gzip POSIX ustar archive of regular files and folders, at most 8 MiB compressed, 32 MiB expanded, 8 MiB per file and 5,000 entries. Unsafe, absolute or traversing paths, duplicates, case or Unicode conflicts, links, special files and bad digests refuse before the target changes.

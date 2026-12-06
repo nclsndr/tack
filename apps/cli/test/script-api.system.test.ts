@@ -61,7 +61,7 @@ let home = "";
 let state = "";
 const run = async (name: string, input: unknown) => {
   const { stdout } = await runTack(
-    ["--json", "script", "run", name, "--user", "--input-json", JSON.stringify(input)],
+    ["--json", "script", "run", name, "--user", "--input", JSON.stringify(input)],
     {
       cwd: root,
       entrypoint: builtEntrypoint,

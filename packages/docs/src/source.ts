@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { readFile, realpath, readdir } from "node:fs/promises";
 import { basename, dirname, extname, isAbsolute, relative, resolve, sep } from "node:path";
 import type { Root, RootContent } from "mdast";
@@ -8,6 +7,7 @@ import { Result, Schema } from "effect";
 import { ReaderConfigurationError } from "./config.ts";
 import { globMatcher } from "./host.ts";
 import { pageQuestions } from "./authoring/questions.ts";
+import { physicalSlice } from "./source-lines.ts";
 import { sourceVersion } from "./source-version.ts";
 import { authoredTree } from "./parsed-source.ts";
 import { readerFile } from "./reader-files.ts";
@@ -75,13 +75,6 @@ function blockId(reference: SourceReference) {
 
 function contributingVersion(raw: string, contents: string[]) {
   return sourceVersion(contents.length === 0 ? raw : [raw, ...contents].join("\u0000"));
-}
-
-function physicalSlice(text: string, reference: SourceReference) {
-  return text
-    .split(/\r?\n/)
-    .slice(reference.startLine - 1, reference.endLine)
-    .join("\n");
 }
 
 function literalText(text: string) {
@@ -297,6 +290,25 @@ function documentLink(url: string, path: string, routes: ReadonlyMap<string, str
   }
 }
 
+/**
+ * What each link of a document resolves to against the routes, in document order: what
+ * {@link remarkSourceBlocks} writes into the compiled page. A reader that keeps compiled pages
+ * compiles a page again when this changes, for example once the page a link names is added.
+ */
+export function linkTargets(
+  document: Pick<ReaderDocument, "path" | "source">,
+  routes: ReadonlyMap<string, string>,
+): string[] {
+  const targets: string[] = [];
+  const visit = (node: Root | RootContent) => {
+    if (node.type === "link" || node.type === "definition")
+      targets.push(documentLink(node.url, document.path, routes));
+    if ("children" in node) node.children.forEach(visit);
+  };
+  visit(authoredTree(document.path, document.source));
+  return targets;
+}
+
 function resolveDocumentLinks(
   node: Root | RootContent,
   path: string,
@@ -336,17 +348,24 @@ export function remarkSourceBlocks(
     const analyzed = await contributorsFor(path, contents, root, new Set([path]));
     resolveDocumentLinks(tree, path, routes);
     treeFences(tree);
+    const occurrences = new Map<string, number>();
     tree.children = tree.children.map((node) => {
       if (isWrappedBlock(node) === false) return node;
       const reference = sourceReference(path, node);
       const version =
         analyzed.blocks.find((block) => block.id === blockId(reference))?.version ??
         sourceVersion(physicalSlice(contents, reference));
+      const occurrence = occurrences.get(version) ?? 0;
+      occurrences.set(version, occurrence + 1);
+      const id = blockId(reference);
       const attributes = {
-        id: blockId(reference),
+        // A key from the block's contents, not its lines: when lines are inserted above a block,
+        // a new version of the page keeps the block's DOM node, so the reader does not jump.
+        key: `${version}:${occurrence}`,
+        id,
         file: path,
         version,
-        "data-source-id": blockId(reference),
+        "data-source-id": id,
         "data-source-file": path,
       };
       return {
@@ -361,32 +380,6 @@ export function remarkSourceBlocks(
       } satisfies MdxJsxFlowElement;
     });
   };
-}
-
-/**
- * Identifies what {@link remarkSourceBlocks} compiles into a page besides the page's own file: the
- * other files its block versions draw on (imported data and fragments) and the page routes its
- * links resolve against. Rspack tracks each page's file and the components it imports, so a build
- * cache keyed on this digest survives an edit to either, and is replaced when a file Rspack cannot
- * connect to the page's output changes.
- */
-export async function sourceBlocksDigest(documents: readonly ReaderDocument[]): Promise<string> {
-  const paths = [
-    ...new Set(
-      documents.flatMap((document) =>
-        document.blocks
-          .flatMap((block) => block.contributors.map((reference) => reference.path))
-          .filter((path) => path !== document.path),
-      ),
-    ),
-  ].sort();
-  const files = await Promise.all(
-    // A file removed since the corpus loaded still yields a digest; the watcher rebuilds after it.
-    paths.map(async (path) => [path, await readFile(path, "utf8").catch(() => null)]),
-  );
-  return createHash("sha256")
-    .update(JSON.stringify({ pages: documents.map(({ path, route }) => [path, route]), files }))
-    .digest("hex");
 }
 
 /**

@@ -5,14 +5,15 @@ import { act, createElement, Fragment, useState } from "react";
 import type { ReactNode } from "react";
 import { press, pressKey, settle, tabOut } from "./popover.test-support.ts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ReaderLayout, SourceBlock } from "./runtime.tsx";
+import { SourceBlock } from "./runtime.tsx";
+import { readerLayout } from "./runtime.test-support.ts";
 import type { ReaderBoot, ReaderCustomization } from "./runtime.tsx";
 import { pageVersion } from "./source-version.ts";
 import type { ReaderDocument } from "./types.ts";
 import { testRoot } from "./react.test-support.ts";
 
-const route = vi.hoisted(() => ({ pathname: "/page", navigate: vi.fn() }));
-vi.mock("@rspress/core/runtime", () => ({
+const route = vi.hoisted(() => ({ pathname: "/page", navigate: vi.fn(), failing: false }));
+vi.mock("./app/router.tsx", () => ({
   Content: () => createElement(FixtureContent),
   useLocation: () => ({ pathname: route.pathname }),
   useNavigate: () => route.navigate,
@@ -27,6 +28,7 @@ function authored(id: string, children: ReactNode): ReactNode {
 }
 
 function FixtureContent(): ReactNode {
+  if (route.failing === true) throw new Error("Page module failed");
   const [hidden, setHidden] = useState(true);
   const components = useMDXComponents();
   const RepositoryComponent = components["RepositoryComponent"];
@@ -146,6 +148,7 @@ beforeEach(() => {
   window.localStorage.clear();
   asksQuestion = false;
   route.pathname = "/page";
+  route.failing = false;
   route.navigate.mockClear();
   window.history.replaceState({ router: "keep" }, "", "/page#part");
   clipboard = vi.fn(async () => undefined);
@@ -173,7 +176,7 @@ async function mount(
   selectedBoot: ReaderBoot = boot,
   icons: Readonly<Record<string, LucideIcon>> = {},
 ): Promise<void> {
-  await ui.render(createElement(ReaderLayout, { boot: selectedBoot, customization, icons }));
+  await ui.render(readerLayout({ boot: selectedBoot, customization, icons }));
 }
 
 // oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- DOM selectors do not encode their concrete control type, so test callers supply it.
@@ -637,6 +640,37 @@ describe("reader views and live saved files", () => {
     expect(element(".tack-outline").textContent).toContain("Hidden step heading");
   });
 
+  it("names the file and line that pause updates, on every page, with the full path on hover", async () => {
+    vi.useFakeTimers();
+    liveResponse = {
+      revision: "revision-one",
+      error: "/repo/guides/intro.mdx:13: Module not found: Can't resolve './flow.png'\n\nreport",
+    };
+    await mount();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+
+    const paused = element(".tack-paused");
+    expect(paused.textContent).toBe(
+      "Updates paused: intro.mdx, line 13, does not compile: Module not found: Can't resolve './flow.png'. Saved changes to this page and the others show once it compiles.",
+    );
+    expect(element(".tack-paused-file").title).toBe("/repo/guides/intro.mdx");
+    expect(paused.getAttribute("aria-live")).toBe("polite");
+
+    // A failure Rspack locates in no line still names its file.
+    liveResponse = {
+      revision: "revision-one",
+      error: "/repo/guides/card.tsx: Expression expected",
+    };
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    expect(element(".tack-paused").textContent).toBe(
+      "Updates paused: card.tsx does not compile: Expression expected. Saved changes to this page and the others show once it compiles.",
+    );
+  });
+
   it("surfaces and clears source validation and polling errors", async () => {
     vi.useFakeTimers();
     const live = () => {
@@ -648,18 +682,27 @@ describe("reader views and live saved files", () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(1000);
     });
-    // A failed rebuild joins the issue popover instead of a transient notice.
+    // A failure joins the issue popover, and the page says updates wait for it.
     expect(ui.container.querySelector('[role="status"]')).toBeNull();
-    expect(element(".tack-issue-count").textContent).toBe("Rebuild failed");
+    expect(element(".tack-issue-count").textContent).toBe("Updates paused");
+    expect(element(".tack-paused").textContent).toBe(
+      "Updates paused: Missing document title. Saved changes show once it is fixed.",
+    );
     await click(element(".tack-issue-count"));
     expect(element(".tack-issues li").title).toBe("Missing document title");
-    expect(element(".tack-project-attention").title).toBe("Rebuild failed");
-    expect(live()).toEqual(["Source error", "Saved source has an error"]);
+    expect(element(".tack-project-attention").title).toBe("Updates paused");
+    expect(live()).toEqual([
+      "Updates paused",
+      "A saved file does not compile; saved changes show once it does",
+    ]);
     liveResponse = { revision: "revision-one" };
     await act(async () => {
       await vi.advanceTimersByTimeAsync(1000);
     });
-    expect(ui.container.querySelector('[role="status"]')).toBeNull();
+    expect(element('[role="status"]').textContent).toBe(
+      "Updates resumed: saved changes show again.",
+    );
+    expect(ui.container.querySelector(".tack-paused")).toBeNull();
     expect(ui.container.querySelector(".tack-issue-count")).toBeNull();
     expect(ui.container.querySelector(".tack-project-attention")).toBeNull();
     expect(live()).toEqual(["Live", "Live from saved files"]);
@@ -751,21 +794,28 @@ describe("reader views and live saved files", () => {
     });
     expect(element('[role="status"]').textContent).toContain("Refreshing the local reader");
   });
-  it("reloads into a changed partial corpus instead of retaining stale documents", async () => {
+  it("hands a changed revision to onRevision", async () => {
     vi.useFakeTimers();
-    await mount();
-    const original = window;
-    const reload = vi.fn();
-    vi.stubGlobal("window", { location: { reload } });
-    try {
-      liveResponse = { revision: "revision-two", error: "Beta source module cannot be resolved" };
-      await act(async () => {
-        await vi.advanceTimersByTimeAsync(1000);
-      });
-      expect(reload).toHaveBeenCalledOnce();
-    } finally {
-      vi.stubGlobal("window", original);
-    }
+    const onRevision = vi.fn();
+    await ui.render(readerLayout({ boot, customization: {}, onRevision }));
+    liveResponse = { revision: "revision-two", error: "Beta source module cannot be resolved" };
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    expect(onRevision).toHaveBeenCalledWith("revision-two");
+  });
+  it("renders a page again in place once a new page revision replaces one that failed", async () => {
+    route.failing = true;
+    const render = (pageRevision: string) =>
+      ui.render(readerLayout({ boot, customization: {}, pageRevision }));
+    await render("/repo/page.mdx:1");
+    expect(ui.container.textContent).toContain("Page module failed");
+    route.failing = false;
+    await render("/repo/page.mdx:1");
+    expect(ui.container.textContent).toContain("Page module failed");
+    await render("/repo/page.mdx:2");
+    expect(ui.container.textContent).toContain("Alpha authored prose.");
+    expect(ui.container.textContent).not.toContain("Page module failed");
   });
   it("asks for an available document when a live source disappears from the current route", async () => {
     route.pathname = "/removed";
@@ -783,19 +833,16 @@ describe("reader views and live saved files", () => {
         complete = resolve;
       }),
     );
-    await mount();
+    const onRevision = vi.fn();
+    await ui.render(readerLayout({ boot, customization: {}, onRevision }));
     await act(async () => {
       await vi.advanceTimersByTimeAsync(1000);
     });
     await ui.unmount();
-    const original = window;
-    const reload = vi.fn();
-    vi.stubGlobal("window", { location: { reload } });
     await act(async () => {
       complete(new Response(JSON.stringify({ revision: "revision-two" })));
     });
-    expect(reload).not.toHaveBeenCalled();
-    vi.stubGlobal("window", original);
+    expect(onRevision).not.toHaveBeenCalled();
   });
   it("discards a delayed live rejection after the reader unmounts", async () => {
     vi.useFakeTimers();

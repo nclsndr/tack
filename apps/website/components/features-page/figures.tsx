@@ -95,14 +95,62 @@ function LinkFigure({
   );
 }
 
-/** One source, with one file of each kind it can hold. */
+/** A file of the sources figure: its path, who it is for, its lines and the ones it marks. */
+type FlowFile = {
+  readonly file: string;
+  readonly how: string;
+  readonly code: ReadonlyArray<string>;
+  readonly marked: ReadonlyArray<number>;
+};
+
+/** A file in a flow box: its step, its path, who it is for, then its lines, the marked ones lit. */
+function FileBox({ index, file }: { readonly index: number; readonly file: FlowFile }) {
+  return (
+    <span className="fp-flow-box">
+      <span className="fp-step">{String(index + 1).padStart(2, "0")}</span>
+      <code>
+        <PathText path={file.file} />
+      </code>
+      <span className="fp-flow-how">{file.how}</span>
+      <pre className="fp-flow-code">
+        <code>
+          {file.code.map((line, at) => (
+            <span key={at} className="fp-flow-line" data-marked={file.marked.includes(at)}>
+              {line}
+              {at < file.code.length - 1 ? "\n" : null}
+            </span>
+          ))}
+        </code>
+      </pre>
+    </span>
+  );
+}
+
+/**
+ * A source's `tack.yaml`, then the sync, then the part of the project's `tack-sources` skill that
+ * the sync writes from it: what the author declares, and what the agents read.
+ */
 function SourceFigure() {
   return (
-    <LinkFigure
-      origin={sourceFigure.root}
-      label={`A source folder, ${sourceFigure.root}, holding ${sourceFigure.entries.map((entry) => entry.path).join(", ")}.`}
-      rows={sourceFigure.entries.map((entry) => ({ path: entry.path, tag: entry.kind }))}
-    />
+    <figure
+      className="links-figure fp-flow"
+      aria-label={`${sourceFigure.declaration.file}, ${sourceFigure.declaration.how}; then ${sourceFigure.command} writes ${sourceFigure.skill.file}, ${sourceFigure.skill.how}.`}
+    >
+      <ol>
+        <motion.li className="fp-flow-step" data-intro="" variants={settle(rowDelay(0), 8)}>
+          <FileBox index={0} file={sourceFigure.declaration} />
+        </motion.li>
+        <motion.li className="fp-flow-step" data-intro="" variants={settle(rowDelay(2), 8)}>
+          <span className="fp-flow-command">
+            <span className="fp-flow-arrow" aria-hidden="true">
+              ↓
+            </span>
+            {sourceFigure.command}
+          </span>
+          <FileBox index={1} file={sourceFigure.skill} />
+        </motion.li>
+      </ol>
+    </figure>
   );
 }
 

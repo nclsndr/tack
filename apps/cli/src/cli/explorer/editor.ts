@@ -19,7 +19,8 @@ import { catalogReport } from "../../domain/sources/catalog-report.ts";
 import { profileLayersOf } from "../../domain/state/state-intent.ts";
 import { withStateCheckpointWriter, type StateOptions } from "../../services/state-store.ts";
 import { referencesOf } from "../human/catalog.ts";
-import { withReferences, type Style } from "../human/style.ts";
+import { withReferences, withoutColor, type Style } from "../human/style.ts";
+import { pathFrom } from "../human/text.ts";
 import type { Catalog } from "../../domain/sources/catalog-schema.ts";
 import type { State } from "../../domain/state/state-schema.ts";
 import { profileLayerIdentity } from "../../domain/choices/profile-layer-schema.ts";
@@ -36,7 +37,7 @@ import { declaredProfiles } from "./declared-profiles.ts";
 import { explorerEntries, labelledAddress } from "./entries.ts";
 import { pendingText, stagedState, type PendingChange } from "./edit.ts";
 import { unitSummary } from "../human/plan.ts";
-import { namespaceText, plural } from "../human/view.ts";
+import { issueLines, namespaceText, plural } from "../human/view.ts";
 import type { ExplorerState, ExplorerEntry } from "./model.ts";
 import type { RouteServices } from "../envelope/route-services.ts";
 import { userExcludeCommand } from "../envelope/command-line.ts";
@@ -166,9 +167,6 @@ const describe = (error: unknown): string => {
   return String(error);
 };
 
-const relativeTo = (root: string, path: string, style: Style) =>
-  path.startsWith(`${root}/`) ? path.slice(root.length + 1) : style.path(path);
-
 /** Names a resource by its source label, as the details panel does. */
 const labelled = (address: Parameters<typeof labelledAddress>[0], style: Style) =>
   labelledAddress(address, style.source);
@@ -179,14 +177,14 @@ const actionLine = (
   style: Style,
 ): string | undefined => {
   if (action._tag === "directory-create")
-    return `  create dir  ${relativeTo(root, action.directoryPath, style)}/`;
+    return `  create dir  ${pathFrom(root, action.directoryPath, style)}/`;
   if (action._tag === "link-create")
-    return `  ${action.previousEvidence === undefined ? "link   " : "replace"}     ${relativeTo(root, action.destinationPath, style)}  ${labelled(action.evidence.address, style)}`;
+    return `  ${action.previousEvidence === undefined ? "link   " : "replace"}     ${pathFrom(root, action.destinationPath, style)}  ${labelled(action.evidence.address, style)}`;
   if (action._tag === "link-remove")
-    return `  unlink      ${relativeTo(root, action.destinationPath, style)}  ${labelled(action.evidence.address, style)} (${action.reason})`;
+    return `  unlink      ${pathFrom(root, action.destinationPath, style)}  ${labelled(action.evidence.address, style)} (${action.reason})`;
   if (action._tag === "link-adopt")
-    return `  adopt       ${relativeTo(root, action.destinationPath, style)}  ${labelled(action.evidence.address, style)} (already linked)`;
-  return `  forget      ${relativeTo(root, action.destinationPath, style)}  record only`;
+    return `  adopt       ${pathFrom(root, action.destinationPath, style)}  ${labelled(action.evidence.address, style)} (already linked)`;
+  return `  forget      ${pathFrom(root, action.destinationPath, style)}  record only`;
 };
 
 const changeLines = (pending: ReadonlyArray<PendingChange>, namespace: Namespace, style: Style) => [
@@ -220,7 +218,6 @@ export const makeExplorerEditor = (options: {
   const syncOptions: ReconcileCommandOptions = {
     apply: false,
     cwd: options.cwd,
-    includeOptional: false,
     selector:
       namespace._tag === "user"
         ? { _tag: "user" }
@@ -294,7 +291,7 @@ export const makeExplorerEditor = (options: {
             lines.push(
               `  conflict    ${
                 "destinationPath" in conflict
-                  ? `${relativeTo(unit.target.canonicalPath, conflict.destinationPath, style)}  `
+                  ? `${pathFrom(unit.target.canonicalPath, conflict.destinationPath, style)}  `
                   : ""
               }${conflict._tag} (left untouched)`,
             );
@@ -313,7 +310,7 @@ export const makeExplorerEditor = (options: {
             ...mounts.flatMap(({ actions }) =>
               actions.map(
                 (action) =>
-                  `  ${action.action.padEnd(11)} ${relativeTo(action.evidence.root, action.evidence.destinationPath, style)}`,
+                  `  ${action.action.padEnd(11)} ${pathFrom(action.evidence.root, action.evidence.destinationPath, style)}`,
               ),
             ),
             ...mounts.flatMap(({ issues }) => issues.map(({ code }) => `  note        ${code}`)),
@@ -395,7 +392,14 @@ export const makeExplorerEditor = (options: {
               ].join(", ")}`,
         );
         for (const outcome of outcomes)
-          if (outcome._tag === "failed") lines.push(`  failed ${outcome.code}: ${outcome.message}`);
+          if (outcome._tag === "failed")
+            lines.push(
+              ...issueLines(
+                { code: outcome.code, message: outcome.message, severity: "error" },
+                2,
+                withoutColor(style),
+              ),
+            );
         for (const id of extensionIds) {
           const mounted = (result.applied?.mounts ?? []).flatMap((entry) =>
             entry.owner === id ? entry.actions : [],

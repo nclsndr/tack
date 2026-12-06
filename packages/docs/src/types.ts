@@ -57,6 +57,8 @@ export type ReaderResourceIssue = {
   code: string;
   message: string;
   path?: string | undefined;
+  /** The settings to edit, when the resource's reader settings themselves fail validation. */
+  invalidSettings?: { file: string; keys: ReadonlyArray<string> } | undefined;
 };
 
 /**

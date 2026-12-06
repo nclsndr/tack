@@ -93,7 +93,7 @@ describe each of these values.
 
 Each partial or warning diagnostic has a kebab-case `code`, such as `no-adapters-enabled`,
 `root-missing` or `destination-foreign-entry`, and names what it concerns in `details.subject`.
-Script run outcome codes are snake_case: see [Scripts](./scripts#target).
+Script run outcome codes are snake_case: see [tack script run](./commands/script#target).
 
 **Links and mounts.** A docs mount is a link like an agent link, of the `mount` delivery kind, and
 each one names its `owner`, the extension that asked for it (`docs`), and its `resource` with its
@@ -159,5 +159,5 @@ directory. With `--json` it returns `{ "kind": "version", "version", "commit", "
 run from a checkout reports `0.y.z+dev` with a `null` commit. A built release stamps its commit as
 `0.y.z+gCOMMIT` and, when it was ahead of `origin/main`, `0.y.z+gCOMMIT.ahead.N`. An Experimental build
 of a pull request reports a version such as `0.1.1-exp.pr140.g2cc0baa`. Build metadata does
-not affect version order. This version is separate from the envelope `version`, the state format and
-the script contract version, which keep their own numbers.
+not affect version order. This version is separate from the envelope `version` and the state
+format, which keep their own numbers.

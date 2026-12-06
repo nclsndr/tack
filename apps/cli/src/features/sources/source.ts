@@ -352,6 +352,11 @@ export type DeclarationDocument = {
   readonly parsed: unknown;
   /** How the text is written, so a fix the refusal shows is written the same way. */
   readonly format: DeclarationFormat;
+  /**
+   * Whether a declaration without `version` takes the one Tack reads, as the JSON of
+   * `source add --config` does. A fix a refusal shows leaves it out, as the text did.
+   */
+  readonly versionOptional?: boolean;
 };
 
 /**
@@ -382,7 +387,12 @@ export const validateDeclaration = Effect.fnUntraced(function* (
     });
   }
 
-  const declaration = yield* decodeDeclaration(parsedDeclaration).pipe(
+  const versioned =
+    document.versionOptional === true &&
+    Predicate.hasProperty(parsedDeclaration, "version") === false
+      ? { version: sourceDeclarationVersion, ...parsedDeclaration }
+      : parsedDeclaration;
+  const declaration = yield* decodeDeclaration(versioned).pipe(
     Effect.mapError((cause) => {
       const issues = declarationIssues(
         parsedDeclaration,

@@ -141,7 +141,7 @@ it("ships manage-tack-sources as one short skill that matches the commands", asy
   expect(guide).not.toMatch(/\bscripts?\b/i);
   for (const word of ["tack source", "tack catalog", "source add", "source relocate"])
     expect(text).toContain(word);
-  expect(text).toContain("`source:name`");
+  expect(text).toContain("`source:kind:name`");
   expect(text).toContain("references/worked-source.md");
   expect(text).not.toMatch(/edits\s*:/);
 });

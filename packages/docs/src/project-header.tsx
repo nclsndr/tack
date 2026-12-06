@@ -4,7 +4,6 @@ import { Glyph } from "./glyph.tsx";
 import { menuPanel, ReaderPopover } from "./menu.tsx";
 import {
   attachedDocs,
-  firstClause,
   issueEntry,
   issueLabel,
   projectMonogram,
@@ -14,11 +13,12 @@ import {
   type IssueEntry,
 } from "./project-summary.ts";
 import type { ComponentFinding } from "./authoring/check.ts";
+import { failurePlace, parseFailure } from "./failure.ts";
 import type { DocumentIconIssue } from "./icons/collect.ts";
 import type { ReaderCheckout, ReaderDocument, ReaderResourceIssue } from "./types.ts";
 
 /** The reader's live connection as the footer and the project popover state it. */
-export type LiveIndicator = { state: "live" | "refreshing" | "error"; label: string };
+export type LiveIndicator = { state: "live" | "refreshing" | "error" | "paused"; label: string };
 
 const docs = (count: number) => `${count} ${count === 1 ? "doc" : "docs"}`;
 
@@ -150,7 +150,7 @@ export function ProjectHeader({
       </section>
       <p className="tack-project-footer flex items-center justify-between gap-2 border-t border-rule pt-2.5 text-xs text-muted">
         <span
-          className="inline-flex items-center gap-1.5 before:size-1.5 before:shrink-0 before:rounded-full before:bg-print data-[live=error]:text-red data-[live=error]:before:bg-red data-[live=refreshing]:before:bg-muted"
+          className="inline-flex items-center gap-1.5 before:size-1.5 before:shrink-0 before:rounded-full before:bg-print data-[live=error]:text-red data-[live=error]:before:bg-red data-[live=paused]:text-red data-[live=paused]:before:bg-red data-[live=refreshing]:before:bg-muted"
           data-live={live.state}
         >
           {live.label}
@@ -159,6 +159,13 @@ export function ProjectHeader({
       </p>
     </ReaderPopover>
   );
+}
+
+/** The entry of a failure that pauses updates: its file and line, or "Last save" without one. */
+function failureEntry(failure: string): IssueEntry {
+  const parsed = parseFailure(failure);
+  const place = failurePlace(parsed);
+  return { name: place === "" ? "Last save" : place, summary: parsed.summary, message: failure };
 }
 
 /**
@@ -193,9 +200,7 @@ export function IssueNotice({
       summary: part.message,
       message: `${part.path}:${part.line}: ${part.message}`,
     })),
-    ...(failure === ""
-      ? []
-      : [{ name: "Last save", summary: firstClause(failure), message: failure }]),
+    ...(failure === "" ? [] : [failureEntry(failure)]),
   ];
   if (entries.length === 0) return null;
   return (
@@ -215,8 +220,13 @@ export function IssueNotice({
           </li>
         ))}
       </ul>
+      {failure === "" ? null : (
+        <p className="tack-issue-paused text-xs text-red">
+          Saved changes to every page wait until it compiles, then show on their own.
+        </p>
+      )}
       <p className="border-t border-rule pt-2 text-xs text-muted">
-        Fix the source and save; the reader reloads it.
+        Fix the source and save; the reader picks it up.
       </p>
     </ReaderPopover>
   );

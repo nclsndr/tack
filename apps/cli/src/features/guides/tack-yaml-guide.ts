@@ -17,7 +17,8 @@ type Described<F extends Fields> = { readonly [K in keyof F]: string };
 
 /** What the keys of a declaration take. */
 const declarationKeys = {
-  version: "`1`, the one version Tack reads.",
+  version:
+    "`1`, the one version Tack reads. JSON for `source add --config` may leave it out: Tack writes it into the `tack.yaml`.",
   name: "The source label: lowercase letters, digits and single hyphens, at most 64 characters. `depends-on` and `source:` references name the source by it on every machine.",
   description:
     "One sentence, about 200 characters, that says what the source holds, such as its skills or runbooks. The `tack-sources` skill that sync generates shows it to agents.",
@@ -172,9 +173,8 @@ const compactJson = (value: unknown, indent = ""): string => {
   return `{\n${items.join(",\n")}\n${indent}}`;
 };
 
-/** A declaration that uses each kind of entry, as `source add --config` takes it. */
+/** A declaration that uses each kind of entry, as `source add --config` takes it: without version. */
 export const tackYamlExample = {
-  version: 1,
   name: "brain",
   "depends-on": ["base-skills"],
   skills: [{ path: "personal/skills", exclude: ["**/_*/**"] }],
@@ -193,9 +193,9 @@ export const tackYamlGuide = (enabled: ReadonlyArray<ExtensionId> = extensionIds
   [
     "# Write a tack.yaml",
     "",
-    "A source's `tack.yaml` declares what Tack reads from it. Tack builds this guide from the schemas `tack source check` and `tack source add --config` validate a declaration with, so it lists every key this release takes.",
+    "A source's `tack.yaml` declares what Tack reads from it. This guide is built from the schemas `tack source check` validates a declaration with, so it lists every key this release takes.",
     "",
-    "Declare a folder that has no `tack.yaml` with its declaration as JSON: the same keys and values. Pass it as the value of `tack source add PATH --config '<json>'`, or pipe it to `--config -`, which reads standard input. The preview reports every issue at once, each with its field and its line, then shows the `tack.yaml` that `--apply` writes. Edit a `tack.yaml` that exists by hand, then run `tack source check PATH`.",
+    "For a folder without a `tack.yaml`, pass the declaration as JSON, with the same keys and values, to `tack source add PATH --config '<json>'`, or pipe it to `--config -`. The preview reports every issue with its field and line, then shows the `tack.yaml` that `--apply` writes. Edit an existing `tack.yaml` by hand, then run `tack source check PATH`.",
     "",
     "```json",
     "{",
@@ -215,11 +215,11 @@ export const tackYamlGuide = (enabled: ReadonlyArray<ExtensionId> = extensionIds
     "",
     "## The source folder",
     "",
-    'An entry whose `path` is `.` declares the folder that holds the `tack.yaml` itself, such as a folder of skills or of commands: `"skills": [{ "path": "." }]`. Its walk passes over dot, underscore and `node_modules` names. A `tack.yaml` with a `.` entry declares that one kind: another resource key would read the same files, so `tack source check` refuses it. To hold several kinds, keep the one `tack.yaml` and name each folder under its kind instead, a skill folder as an entry of its own, such as `"skills": [{ "path": "deploy-service" }, { "path": "rollback" }]` beside `"commands": [{ "path": "prompts" }]`. A `context` entry is never `.`, since context would take every file.',
+    'An entry whose `path` is `.` declares the folder that holds the `tack.yaml`, such as `"skills": [{ "path": "." }]`; its walk skips dot, underscore and `node_modules` names. A `tack.yaml` with a `.` entry declares that one kind: another resource key would read the same files, so `tack source check` refuses it. To hold several kinds, name each folder under its kind instead, a skill folder as its own entry, such as `"skills": [{ "path": "deploy-service" }, { "path": "rollback" }]` beside `"commands": [{ "path": "prompts" }]`.',
     "",
     "## Entries",
     "",
-    "`guidance` takes a list of entries, and a bad one makes the source unhealthy. Each resource key takes a list of entries. A bad entry is quarantined alone: the rest of the source keeps working.",
+    "A bad `guidance` entry makes the source unhealthy. A bad resource entry is quarantined alone: the rest of the source keeps working.",
     "",
     ...entryShapesFor(enabled).flatMap((shape) => [
       `### ${shape.title}`,
@@ -232,7 +232,7 @@ export const tackYamlGuide = (enabled: ReadonlyArray<ExtensionId> = extensionIds
     ]),
     "Two entries of any kind may not overlap: when their paths are equal or one lies inside the other, `tack source check` refuses both with `declaration-path-overlap`. Only an `exclude` on the outer folder entry that prunes the inner path ends an overlap.",
     "",
-    "The `manage-tack-sources` skill holds the rules each entry follows: paths, patterns, overlap and the edge case of a nested source.",
+    "The `manage-tack-sources` skill holds the rules for paths, patterns, overlap and nested sources.",
     "",
     "Next: run `tack guide tack-yaml-schema` and follow it.",
     "",
@@ -315,7 +315,7 @@ export const tackYamlSchemaGuide = (enabled: ReadonlyArray<ExtensionId> = extens
     "",
     "## JSON Schema",
     "",
-    "The whole shape at once, for a JSON Schema validator or an editor. Tack builds it from the same entry schemas. It cannot state the rules that need the folder, such as a path that must exist, nor that a `.` entry leaves no other resource key, so `source add --config` and `tack source check` remain the check.",
+    "The whole shape, for a JSON Schema validator or an editor, built from the same entry schemas. It cannot state the rules that need the folder, such as a path that must exist, nor that a `.` entry leaves no other resource key, so `tack source add --config` and `tack source check` remain the check.",
     "",
     "```json",
     compactJson(authoringSchemaFor(enabled)),

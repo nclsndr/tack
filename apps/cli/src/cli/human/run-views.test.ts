@@ -90,7 +90,25 @@ it("shows the reader URL, project and root at startup", () => {
   expect(output).toContain("http://127.0.0.1:3000");
   expect(output).toContain("~/Code/demo");
   expect(output).toContain("until interrupted");
+  expect(output).not.toContain("Page");
   expect(hintsIn(output)).toEqual([]);
+});
+
+it("shows the page --page named under the reader URL", () => {
+  const page = "http://127.0.0.1:3000/docs/abc/handbook/oncall";
+  const output = render(
+    createPublicEnvelope(
+      "docs serve",
+      resultAs("docs-serve")({
+        url: "http://127.0.0.1:3000",
+        page,
+        project: { name: "demo", root: "/Users/ada/Code/demo" },
+      }),
+    ),
+  );
+  const rows = lines(output);
+  const url = rows.findIndex((row) => row.includes("URL"));
+  expect(rows[url + 1]).toMatch(new RegExp(`^\\s*Page\\s+${page.replaceAll("/", "\\/")}$`));
 });
 
 it("keeps the reader readable at narrow and wide widths with long roots", () => {

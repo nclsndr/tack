@@ -123,37 +123,3 @@ describe("defineScript", () => {
     );
   });
 });
-
-describe("a script-API error in the runner", () => {
-  it("becomes the run's message, while any other defect stays generic", async () => {
-    const { Effect, Schema } = await import("effect");
-    const {
-      defineScript: defineContract,
-      NoExpectedFailure,
-      runScript,
-      ScriptError,
-    } = await import("../src/index.ts");
-    const dying = (defect: unknown) =>
-      defineContract({
-        contract: 1,
-        input: Schema.Struct({}),
-        output: Schema.String,
-        error: NoExpectedFailure,
-        secrets: [],
-        services: [],
-        run: () => Effect.die(defect),
-      });
-
-    const thrown = await runScript(dying(new ScriptError("Boom: <redacted>")), {
-      input: {},
-      services: {},
-    });
-    const other = await runScript(dying(new Error("internal")), { input: {}, services: {} });
-
-    expect(thrown.primary).toMatchObject({ code: "executed_defect", message: "Boom: <redacted>" });
-    expect(other.primary).toMatchObject({
-      code: "executed_defect",
-      message: "Program execution defect.",
-    });
-  });
-});

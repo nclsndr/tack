@@ -7,6 +7,7 @@ import {
   type ViewKit,
   type ViewStyle,
 } from "@tackup/definitions";
+import { docsAvailability } from "../docs-availability.ts";
 
 /** The `docs` and `docs target` views, over the core's view kit. */
 export const docsInspectionViews = (kit: ViewKit) => {
@@ -16,8 +17,10 @@ export const docsInspectionViews = (kit: ViewKit) => {
     entryLines,
     factRows,
     facts,
+    flow,
     headingLines,
     indented,
+    issueLines,
     paragraph,
     plural,
     resultView,
@@ -32,13 +35,17 @@ export const docsInspectionViews = (kit: ViewKit) => {
     left.name === right.name;
 
   /**
-   * Unavailable resources point at reconciliation. Healthy ones point at the writing target when it
-   * resolves (a default, or one attachment), and otherwise at choosing the default.
+   * A resource that does not load has no Next: no command repairs a source's files, so the view ends
+   * on the edit to make instead. An attachment that no longer resolves, or a missing mount, points at
+   * reconciliation. Healthy resources point at the writing target when it resolves (a default, or
+   * one attachment), and otherwise at choosing the default.
    */
   const docsListHints = (
-    { project, resources, issues, settings, setup, mounts, fromProfiles = [] }: DocsList,
+    { project, resources, settings, setup, mounts, fromProfiles = [] }: DocsList,
+    { resolved, unresolved }: ReturnType<typeof docsAvailability>,
     style: ViewStyle,
   ) => {
+    if (resolved.some(({ causes }) => causes.length > 0) === true) return [];
     const [only, ...others] = resources;
     // A writing default needs an attachment of the project itself.
     const own = resources.find(
@@ -47,7 +54,7 @@ export const docsInspectionViews = (kit: ViewKit) => {
     const unmounted = mounts.some((mount) => mount.state !== "mounted");
     return [
       ...(setup === undefined ? [] : [setup.next]),
-      ...(issues.length === 0 && !unmounted
+      ...(unresolved.length === 0 && unmounted === false
         ? []
         : [commandLine("sync", "--project", project.name)]),
       ...(only === undefined
@@ -68,14 +75,61 @@ export const docsInspectionViews = (kit: ViewKit) => {
     ];
   };
 
+  /**
+   * The edits that make each resource that does not load load again, then the check to rerun: the
+   * invalid settings and their file when the settings themselves are wrong, otherwise the source.
+   */
+  const fixLines = (
+    projectName: string,
+    { resolved }: ReturnType<typeof docsAvailability>,
+    style: ViewStyle,
+  ) => {
+    const words = (text: string) => text.split(" ").map((word) => cell(word));
+    // The command is one cell, so it moves to the next line whole rather than breaking.
+    const again = [
+      cell("then"),
+      cell("run"),
+      cell(commandLine("docs-list", "--project", projectName)),
+      cell("again."),
+    ];
+    return resolved.flatMap(({ resource, causes }) => {
+      const settings = causes.flatMap((cause) =>
+        cause.invalidSettings === undefined ? [] : [cause.invalidSettings],
+      );
+      const edits =
+        settings.length > 0
+          ? settings.map(({ file, keys }) => `Fix ${keys.join(", ")} in ${style.path(file)},`)
+          : causes.length > 0
+            ? [`Fix the cause above in source ${style.source(resource.sourceRegistrationId)},`]
+            : [];
+      return edits.flatMap((edit) =>
+        flow([...words(edit), ...again], { width: style.width, indent: 0 }),
+      );
+    });
+  };
+
+  /** Why a resource does not load, then its code on a dim line, as the diagnostics end with theirs. */
+  const causeLines = (issue: DocsList["issues"][number], style: ViewStyle) =>
+    issueLines({ code: issue.code, message: `Does not load: ${issue.message}` }, 4, style);
+
+  /** The head of one resource row: its state, its name, and that it is docs from one source. */
+  const resourceHead = (resource: Reference, available: boolean, style: ViewStyle) => [
+    available === true ? cell("✓ available", style.green) : cell("! unavailable", style.yellow),
+    cell(referenceText(resource, style), style.bold),
+    cell(`docs from source ${style.source(resource.sourceRegistrationId)}`, style.dim),
+  ];
+
   const writingMark = (resource: Reference, writing: Reference | undefined, style: ViewStyle) =>
     sameResource(resource, writing) ? [`    ${style.cyan("default writing resource")}`] : [];
 
   const docsListView = resultView<typeof DocsListPayloadSchema.Type>((docs, _envelope, style) => {
     const { project, resources, issues, settings, fromProfiles = [] } = docs;
     const writing = settings.defaultWritingResource;
-    const resourceEntries = resources.map((resource): Entry => ({
-      head: [cell("✓ available", style.green), cell(referenceText(resource, style), style.bold)],
+    const availability = docsAvailability(docs);
+    const { resolved, unresolved, unavailable, attached, documentIssues } = availability;
+    // A resource that resolves but does not load is one row: its locations, then why it fails.
+    const resourceEntries = resolved.map(({ resource, causes }): Entry => ({
+      head: resourceHead(resource, causes.length === 0, style),
       details: [
         ...writingMark(resource, writing, style),
         ...facts(
@@ -83,43 +137,29 @@ export const docsInspectionViews = (kit: ViewKit) => {
             ...(fromProfiles.some((layered) => sameResource(resource, layered))
               ? [["attached by", "an enabled profile"] as const]
               : []),
-            ["source", style.source(resource.sourceRegistrationId)],
             ["source path", style.path(resource.sourcePath)],
             ["docs", style.path(resource.directoryPath)],
             ...(resource.readerConfig === undefined
               ? []
-              : [
-                  [
-                    `reader config (${resource.readerConfig.kind})`,
-                    style.path(resource.readerConfig.path),
-                  ] as const,
-                ]),
+              : [["reader settings", style.path(resource.readerConfig.path)] as const]),
           ],
           4,
           style,
         ),
+        ...causes.flatMap((issue) => causeLines(issue, style)),
       ],
     }));
-    const unavailable = issues.filter((issue) => issue.path === undefined);
-    const documentIssues = issues.filter((issue) => issue.path !== undefined);
-    const issueEntries = unavailable.map((issue): Entry => ({
-      head: [
-        cell("! unavailable", style.yellow),
-        cell(referenceText(issue.resource, style), style.bold),
-      ],
+    // An attachment that no longer resolves has no locations of its own beyond its source.
+    const issueEntries = unresolved.map((issue): Entry => ({
+      head: resourceHead(issue.resource, false, style),
       details: [
         ...writingMark(issue.resource, writing, style),
         ...facts(
-          [
-            ["source", style.source(issue.resource.sourceRegistrationId)],
-            ...(issue.sourcePath === ""
-              ? []
-              : [["source path", style.path(issue.sourcePath)] as const]),
-          ],
+          issue.sourcePath === "" ? [] : [["source path", style.path(issue.sourcePath)]],
           4,
           style,
         ),
-        ...indented(`${issue.code}: ${issue.message}`, 4, style),
+        ...causeLines(issue, style),
       ],
     }));
     return {
@@ -152,9 +192,10 @@ export const docsInspectionViews = (kit: ViewKit) => {
           : [
               ...headingLines(
                 "Attached docs",
-                unavailable.length === 0
-                  ? plural(resources.length, "resource")
-                  : `${resources.length} available · ${unavailable.length} unavailable`,
+                [
+                  plural(attached, "resource"),
+                  ...(unavailable.length === 0 ? [] : [`${unavailable.length} unavailable`]),
+                ].join(" · "),
                 style,
               ),
               ...entryLines([...resourceEntries, ...issueEntries], style),
@@ -179,7 +220,7 @@ export const docsInspectionViews = (kit: ViewKit) => {
               ),
               ...documentIssues.flatMap((issue) => [
                 ...indented(`! ${referenceText(issue.resource, style)}`, 2, style),
-                ...indented(issue.message, 4, style),
+                ...issueLines(issue, 4, style),
               ]),
             ],
         docs.mounts.length === 0
@@ -202,8 +243,9 @@ export const docsInspectionViews = (kit: ViewKit) => {
                 style,
               ),
             ],
+        fixLines(project.name, availability, style),
       ],
-      hints: docsListHints(docs, style),
+      hints: docsListHints(docs, availability, style),
     };
   });
 

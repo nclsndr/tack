@@ -4,6 +4,7 @@ description: Enable another coding agent so it gets every skill you already use,
 ---
 
 import { Terminal } from "../../../components/terminal.tsx";
+import { GuideVideo } from "../../../components/guide-video.tsx";
 
 export const listOutput = [
   "tack adapter · 2 of 8 enabled · ✓ success",
@@ -115,6 +116,8 @@ Tack links your skills into each agent it has an adapter for: Claude Code (`clau
 without `--adapter`, a first `tack init` enables the ones whose folder it finds in your home. Turn one on or off at any time; the [features reference](../features#agents) lists
 each adapter's folders.
 
+<GuideVideo name="agents" title="Add or turn off an agent" />
+
 This guide uses a machine where Claude Code and Codex are enabled, with the project `app`.
 
 ## See what is enabled
@@ -171,4 +174,4 @@ that read only a project's folder or only your home's.
 
 - [Choose what each project gets](./choose-skills).
 - [Check health](./check-health) after a change of agents.
-- [Adapters](../reference/setup#adapters) in the reference.
+- [tack adapter](../reference/commands/adapter) in the reference.

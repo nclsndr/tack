@@ -24,8 +24,8 @@ An `.mdx` page can mark a kind of thing with a Lucide icon, inline with the word
 Three more components work in every `.mdx` page, without an import:
 
 ```mdx
-<Callout kind="warning" title="Breaking">
-  `tack source check` checks every page of a source; there is no `docs check`.
+<Callout kind="warning" title="Before you commit">
+  Run `tack source check` on the source that holds this page.
 </Callout>
 
 <Tabs>

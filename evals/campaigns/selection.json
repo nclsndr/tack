@@ -1,0 +1,10 @@
+{
+  "seed": 42,
+  "profiles": [{ "driver": "claude", "model": "sonnet", "effort": "low" }],
+  "repetitions": 1,
+  "limits": { "trials": 30, "budgetUsd": 20 },
+  "stages": [
+    { "id": "smoke", "taskIds": ["pick-skill-same-name"] },
+    { "id": "full", "tags": ["selection"], "repetitions": 3 }
+  ]
+}

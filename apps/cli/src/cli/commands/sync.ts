@@ -8,15 +8,10 @@ import {
   syncFlagEntries,
   type SyncFlags,
   booleanFlag,
-  optionalFlag,
   optionalStringFlag,
 } from "@tackup/definitions";
 import { Effect } from "effect";
-import { Flag } from "effect/cli";
-import {
-  AgentCapabilitySchema,
-  type AgentAdapterId,
-} from "../../domain/agents/agent-adapter-schema.ts";
+import type { AgentAdapterId } from "../../domain/agents/agent-adapter-schema.ts";
 import { decodeAdapters, repeatableAdapterFlag } from "./adapter.ts";
 import type { ReconcilePlanningRequest } from "./model.ts";
 import { SyncApplicationSchema, SyncPlanSchema } from "../../domain/reconciliation/sync-schema.ts";
@@ -25,18 +20,10 @@ import { allFlag, cwdFlag, projectFlag, selectorFrom, userFlag } from "./target-
 /** Flags for one sync of every kind of link. */
 const planningFlags = {
   adapters: repeatableAdapterFlag("Limit planning to this enabled adapter; repeatable"),
-  requiredCapability: optionalFlag(
-    Flag.Literals("require-capability", AgentCapabilitySchema.literals),
-    "Block the plan when a selected adapter lacks this capability",
-  ),
   cwd: cwdFlag,
   all: allFlag,
-  includeOptional: booleanFlag("include-optional", "Include optional skill dependencies"),
-  noAdapters: booleanFlag("no-adapters", "Plan without any adapter; cannot combine with --adapter"),
-  source: optionalStringFlag(
-    "source",
-    "Plan only the links of this source: its label, registration ID or folder",
-  ),
+  noAdapters: booleanFlag("no-adapters", "Plan without any adapter; not with --adapter"),
+  source: optionalStringFlag("source", "Plan only the links of this source"),
   projectName: projectFlag,
   user: userFlag,
 } as const;
@@ -59,10 +46,8 @@ const grammar = { ...planningFlags, ...previewApply } as const;
 const decodeSync = ({
   apply,
   adapters,
-  requiredCapability,
   cwd,
   all,
-  includeOptional,
   noAdapters,
   source,
   projectName,
@@ -88,9 +73,7 @@ const decodeSync = ({
       apply,
       ...(adapterOverride === undefined ? {} : { adapterOverride }),
       ...(cwd === undefined ? {} : { cwd }),
-      includeOptional,
       ...contributed,
-      ...(requiredCapability === undefined ? {} : { requiredCapability }),
       selector,
       ...(source === undefined ? {} : { source }),
     } satisfies ReconcilePlanningRequest & { readonly apply: boolean };
@@ -109,16 +92,8 @@ export const sync = defineCommand({
   help: {
     row: { group: "select-and-deliver", usage: "sync", summary: "create and remove links" },
     description:
-      "Preview the links of the selected and attached resources; --apply replans and writes them. Bare selects the containing project; --all selects every project and the user target.",
-    examples: [
-      { command: "tack sync --project demo" },
-      { command: "tack sync --project demo --no-adapters --apply" },
-      { command: "tack sync --user --apply" },
-      {
-        command: "tack sync --all --source brain",
-        description: "Preview only the links of one source",
-      },
-    ],
+      "Preview the links of the selected and attached resources; --apply replans and writes them. Bare selects the containing project; --all selects every project and the user target",
+    examples: [{ command: "tack sync --project demo" }, { command: "tack sync --user --apply" }],
   },
 });
 

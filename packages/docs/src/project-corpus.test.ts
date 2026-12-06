@@ -504,6 +504,28 @@ describe("project reader corpus", () => {
     expect(corpus.documents.map((document) => document.title)).toEqual(["Guide"]);
   });
 
+  it("names the file and line of a source component that does not parse", async () => {
+    const source = await resource("parse-failure");
+    const card = join(source.directoryPath, "card.tsx");
+    await Promise.all([
+      writeFile(card, "export default () => <strong>Card</strong>;\n}\n"),
+      writeFile(
+        join(source.directoryPath, "guide.mdx"),
+        'import Card from "./card.tsx"\n\n# Guide\n\n<Card />\n',
+      ),
+    ]);
+
+    const corpus = await loadProjectCorpus({
+      project: { name: "Tack", root: "/project" },
+      resources: [{ sourceRegistrationId: "parse", name: "docs", ...source }],
+      issues: [],
+    });
+
+    expect(corpus.issues).toMatchObject([
+      { code: "resource-load", message: expect.stringContaining(`${card}:2: `) },
+    ]);
+  });
+
   it("reports the compiler's message when a source component fails to bundle", async () => {
     const source = await resource("bundle-failure");
     await Promise.all([

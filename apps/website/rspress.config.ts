@@ -1,5 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "@rspress/core";
+import { commandGroups } from "./components/command-groups.ts";
 import { pageMeta } from "./components/features-page/content.ts";
 import { definingSentence, getStarted, pageTitle } from "./components/landing/content.ts";
 import { llmsTxt } from "./components/llms-txt.ts";
@@ -9,8 +10,8 @@ import { pageHead, repositoryUrl, siteOrigin } from "./components/site.ts";
 const local = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 
 /**
- * The docs sidebar, in reading order: where to start, the guides by task, then the reference, which
- * opens on the command map and follows the command groups.
+ * The docs sidebar, in reading order: where to start, the guides by task, the commands by command
+ * group, then the reference pages that are not about one command.
  */
 const sidebar = [
   {
@@ -24,61 +25,84 @@ const sidebar = [
     ],
   },
   {
-    text: "Set up",
+    text: "Guides",
     items: [
-      { text: "Share skills between agents", link: "/docs/guides/share-across-agents" },
-      { text: "Add a source", link: "/docs/guides/add-a-source" },
-      { text: "Move an existing setup into Tack", link: "/docs/guides/migrate" },
-      { text: "Add or turn off an agent", link: "/docs/guides/agents" },
+      {
+        text: "Set up",
+        collapsible: true,
+        items: [
+          { text: "Share skills between agents", link: "/docs/guides/share-across-agents" },
+          { text: "Add a source", link: "/docs/guides/add-a-source" },
+          { text: "Tell agents how to use a source", link: "/docs/guides/source-guidance" },
+          { text: "Move an existing setup into Tack", link: "/docs/guides/migrate" },
+          { text: "Add or turn off an agent", link: "/docs/guides/agents" },
+        ],
+      },
+      {
+        text: "Everyday tasks",
+        collapsible: true,
+        items: [
+          { text: "Write a skill", link: "/docs/guides/write-a-skill" },
+          { text: "Choose what each project gets", link: "/docs/guides/choose-skills" },
+          { text: "Add a worktree or clone", link: "/docs/guides/worktrees" },
+          { text: "Import skills from GitHub", link: "/docs/guides/import-skills" },
+          { text: "Check health", link: "/docs/guides/check-health" },
+          { text: "Remove a source, a project or Tack", link: "/docs/guides/remove" },
+        ],
+      },
+      {
+        text: "Teams and profiles",
+        collapsible: true,
+        items: [
+          { text: "Onboard a team", link: "/docs/guides/team-onboarding" },
+          { text: "Get a teammate's new skill", link: "/docs/guides/team-source" },
+          { text: "Share a fixed set with a profile", link: "/docs/guides/profiles" },
+        ],
+      },
+      {
+        text: "Docs and scripts",
+        collapsible: true,
+        items: [
+          { text: "Link docs into a project", link: "/docs/guides/link-docs" },
+          { text: "Add a document", link: "/docs/guides/write-a-document" },
+          { text: "Run a script", link: "/docs/guides/run-a-script" },
+        ],
+      },
     ],
   },
   {
-    text: "Everyday tasks",
+    text: "Commands",
     items: [
-      { text: "Write a skill", link: "/docs/guides/write-a-skill" },
-      { text: "Choose what each project gets", link: "/docs/guides/choose-skills" },
-      { text: "Add a worktree or clone", link: "/docs/guides/worktrees" },
-      { text: "Import skills from GitHub", link: "/docs/guides/import-skills" },
-      { text: "Check health", link: "/docs/guides/check-health" },
-      { text: "Remove a source, a project or Tack", link: "/docs/guides/remove" },
-    ],
-  },
-  {
-    text: "Teams and profiles",
-    items: [
-      { text: "Onboard a team", link: "/docs/guides/team-onboarding" },
-      { text: "Get a teammate's new skill", link: "/docs/guides/team-source" },
-      { text: "Share a fixed set with a profile", link: "/docs/guides/profiles" },
-    ],
-  },
-  {
-    text: "Docs and scripts",
-    items: [
-      { text: "Link docs into a project", link: "/docs/guides/link-docs" },
-      { text: "Add a document", link: "/docs/guides/write-a-document" },
-      { text: "Run a script", link: "/docs/guides/run-a-script" },
+      { text: "All commands", link: "/docs/reference/commands" },
+      ...commandGroups.map((group) => ({
+        text: group.title,
+        link: `/docs/reference/commands/${group.slug}`,
+      })),
     ],
   },
   {
     text: "Reference",
     items: [
-      { text: "Commands", link: "/docs/reference/commands" },
-      { text: "Setup, state and upgrades", link: "/docs/reference/setup" },
-      { text: "Sources and projects", link: "/docs/reference/sources" },
       { text: "Source format", link: "/docs/reference/tack-yaml" },
-      { text: "Catalog and selection", link: "/docs/reference/selection" },
-      { text: "Sync, status and doctor", link: "/docs/reference/sync" },
-      { text: "Profiles and bundles", link: "/docs/reference/profiles" },
-      { text: "Skill imports", link: "/docs/reference/import" },
-      { text: "Docs and the reader", link: "/docs/reference/docs" },
-      { text: "Scripts", link: "/docs/reference/scripts" },
+      { text: "Selection and links", link: "/docs/reference/selection" },
+      { text: "State, built-ins and extensions", link: "/docs/reference/setup" },
+      { text: "Profile and bundle files", link: "/docs/reference/profiles" },
+      { text: "Docs resources and the reader", link: "/docs/reference/docs" },
       { text: "Automation", link: "/docs/reference/automation" },
     ],
   },
 ];
 
+/** The links of a sidebar group and of the groups inside it, in order. */
+type SidebarEntry = { readonly link?: string; readonly items?: ReadonlyArray<SidebarEntry> };
+const linksOf = (entries: ReadonlyArray<SidebarEntry>): ReadonlyArray<string> =>
+  entries.flatMap((entry) => [
+    ...(entry.link === undefined ? [] : [entry.link]),
+    ...linksOf(entry.items ?? []),
+  ]);
+
 /** Every page of the sidebar, in its order, which `llms.txt` keeps. */
-const sidebarLinks = sidebar.flatMap((group) => group.items.map((item) => item.link));
+const sidebarLinks = linksOf(sidebar);
 
 export default defineConfig({
   root: local("./docs"),
@@ -92,6 +116,13 @@ export default defineConfig({
   globalStyles: local("./styles/site.css"),
   // The set-up-tack skill, served where /.well-known/agent-skills/index.json says it is.
   builderConfig: {
+    // The guides' recordings are not in the repository: a build shows them only when
+    // TACK_GUIDE_VIDEOS names where they are served (see components/guide-video.tsx).
+    source: {
+      define: {
+        "import.meta.env.TACK_GUIDE_VIDEOS": JSON.stringify(process.env["TACK_GUIDE_VIDEOS"] ?? ""),
+      },
+    },
     output: {
       copy: [
         {

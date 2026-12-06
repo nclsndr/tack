@@ -1,6 +1,7 @@
 import type { ResolvedProfileLayer } from "../../domain/choices/profile-layer.ts";
 import { Effect, FileSystem, Path } from "effect";
 import { choiceNamespaceIdentity, type Namespace } from "../../domain/choices/choice-schema.ts";
+import { allChoices } from "../../domain/state/state-intent.ts";
 import { selectedDependencyAddresses } from "../../domain/choices/dependency-resolution.ts";
 import {
   isLinkableAddress,
@@ -11,6 +12,7 @@ import type { NamespaceDependencyResolution } from "../../domain/reconciliation/
 import {
   generatedSkillRegistrationId,
   renderSourcesSkill,
+  sourcesSkillAddress,
   sourcesSkillDescription,
   sourcesSkillName,
   type SourcesSkillSource,
@@ -104,6 +106,18 @@ const mountsOf = (input: LinkedSourcesInput, namespace: Namespace) =>
     ? input.sourceMounts.flatMap((mounts) => mounts(input.state, namespace.projectName))
     : [];
 
+/** Whether a namespace holds an exclude of its sources skill, which turns the skill off there. */
+const sourcesSkillExcluded = (state: State, namespace: Namespace) => {
+  const skill = resourceAddressIdentity(sourcesSkillAddress(namespace));
+  const place = choiceNamespaceIdentity(namespace);
+  return allChoices(state).some(
+    (choice) =>
+      choice.decision === "exclude" &&
+      choiceNamespaceIdentity(choice.namespace) === place &&
+      resourceAddressIdentity(choice.address) === skill,
+  );
+};
+
 /** What the sources skill shows about one healthy source, with its docs mounts in `mounts`. */
 const skillSource = (
   inspection: Extract<SourceInspection, { status: "healthy" }>,
@@ -134,6 +148,7 @@ const plannedSourcesSkills = (
   },
 ): ReadonlyArray<SourcesSkill> =>
   input.selections.flatMap(({ namespace, resolution }): ReadonlyArray<SourcesSkill> => {
+    if (sourcesSkillExcluded(input.state, namespace)) return [];
     const ids = linkedSourceIds(input, { namespace, resolution });
     const mounts = mountsOf(input, namespace);
     const listed = input.sources.filter(
@@ -168,7 +183,7 @@ const plannedSourcesSkills = (
         text,
         entry: {
           activation: "default",
-          address: { kind: "skill", name, sourceRegistrationId: generatedSkillRegistrationId },
+          address: sourcesSkillAddress(namespace),
           dependencies: [],
           description,
           directoryPath,

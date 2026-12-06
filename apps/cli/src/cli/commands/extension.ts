@@ -26,7 +26,7 @@ export const extensionList = defineCommand({
       summary: "list the extensions, which are on, and what each needs and brings",
     },
     description:
-      "Switch the docs and scripts extensions on and off for this machine; bare `extension` lists them, the package each needs, the registered sources that need it, and its commands and skills",
+      "Switch the docs and scripts extensions on and off for this machine; bare, list them with the package each needs, the sources that need it, and its commands and skills",
     examples: [{ command: "tack extension" }],
   },
 });
@@ -48,11 +48,8 @@ export const extensionEnable = defineCommand({
       summary: "switch extensions on for this machine and link their skills",
     },
     description:
-      "Switch one or more extensions on for this machine and link their built-in skills, at once and changing no other link. It refuses, naming the install command and switching none, when a package one of them needs is not installed beside Tack",
-    examples: [
-      { command: "tack extension enable docs" },
-      { command: "tack extension enable docs scripts" },
-    ],
+      "Switch extensions on for this machine and link their built-in skills; no other link changes. When a package one needs is not installed beside Tack, it switches none and names the install command",
+    examples: [{ command: "tack extension enable docs scripts" }],
   },
 });
 
@@ -73,7 +70,7 @@ export const extensionDisable = defineCommand({
       summary: "switch extensions off and unlink their skills; their data stays",
     },
     description:
-      "Unlink the built-in skills of one or more extensions, then switch them off for this machine, at once and changing no other link. Their data and their other links stay, and enabling them again uses them",
+      "Unlink the built-in skills of extensions, then switch them off for this machine; no other link changes. Their data and other links stay for when they are on again",
     examples: [{ command: "tack extension disable docs" }],
   },
 });

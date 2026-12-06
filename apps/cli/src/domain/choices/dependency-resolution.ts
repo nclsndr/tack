@@ -34,6 +34,8 @@ export const RequiredDependencyBlockerSchema = Schema.Union([
   Schema.TaggedStruct("required-excluded", {
     dependency: ResourceDependencySchema,
     requester: SelectableAddressSchema,
+    /** The resource the dependency names, which the namespace excludes. */
+    excluded: SelectableAddressSchema,
   }),
   Schema.TaggedStruct("required-source-undeclared", {
     dependency: ResourceDependencySchema,
@@ -64,52 +66,14 @@ const DependencyGroupSchema = Schema.Union([
   }),
 ]);
 
-const OptionalDependencySkipSchema = Schema.Union([
-  Schema.TaggedStruct("optional-missing", {
-    dependency: ResourceDependencySchema,
-    requester: SelectableAddressSchema,
-  }),
-  Schema.TaggedStruct("optional-quarantined", {
-    dependency: ResourceDependencySchema,
-    requester: SelectableAddressSchema,
-  }),
-  Schema.TaggedStruct("optional-excluded", {
-    dependency: ResourceDependencySchema,
-    requester: SelectableAddressSchema,
-  }),
-  Schema.TaggedStruct("optional-source-undeclared", {
-    dependency: ResourceDependencySchema,
-    requester: SelectableAddressSchema,
-  }),
-  Schema.TaggedStruct("optional-source-unregistered", {
-    dependency: ResourceDependencySchema,
-    requester: SelectableAddressSchema,
-  }),
-  Schema.TaggedStruct("optional-source-unhealthy", {
-    dependency: ResourceDependencySchema,
-    requester: SelectableAddressSchema,
-    unhealthySources: UnhealthySourcesSchema,
-  }),
-  Schema.TaggedStruct("optional-ambiguous", {
-    dependency: ResourceDependencySchema,
-    requester: SelectableAddressSchema,
-  }),
-  Schema.TaggedStruct("optional-required-closure-blocked", {
-    blockers: Schema.NonEmptyArray(RequiredDependencyBlockerSchema),
-    dependency: ResourceDependencySchema,
-    requester: SelectableAddressSchema,
-  }),
-]);
-
 const RequestedSkillBlockerSchema = Schema.Union([
   Schema.TaggedStruct("requested-missing", { address: SelectableAddressSchema }),
   Schema.TaggedStruct("requested-quarantined", { address: SelectableAddressSchema }),
 ]);
 
-/** Deterministic dependency groups, optional skips, and explicit request failures. */
+/** Deterministic dependency groups and explicit request failures. */
 export const DependencyResolutionSchema = Schema.Struct({
   groups: Schema.Array(DependencyGroupSchema),
-  optionalSkips: Schema.Array(OptionalDependencySkipSchema),
   requestBlockers: Schema.Array(RequestedSkillBlockerSchema),
 });
 
@@ -118,13 +82,11 @@ export type DependencyResolution = typeof DependencyResolutionSchema.Type;
 
 /** One reason a required dependency blocks its requester. */
 export type RequiredDependencyBlocker = typeof RequiredDependencyBlockerSchema.Type;
-type OptionalDependencySkip = typeof OptionalDependencySkipSchema.Type;
 
 /** Inputs to one pure dependency-closure calculation. */
 export type ResolveDependencyClosureInput = {
   /** The selectable catalog resources the initial selection decided, which carry dependencies. */
   readonly entries: ReadonlyArray<SelectableCatalogEntry>;
-  readonly includeOptional: boolean;
   readonly initialSelection: InitialSelection;
   readonly quarantined: ReadonlyArray<CatalogQuarantine>;
   readonly sources?: NonNullable<Catalog["sources"]>;
@@ -148,13 +110,9 @@ const asNonEmpty = <A>(values: ReadonlyArray<A>): [A, ...Array<A>] | undefined =
 
 const blockerIdentity = (blocker: RequiredDependencyBlocker) =>
   `${blocker._tag}\u0000${resourceAddressIdentity(blocker.requester)}\u0000${JSON.stringify(blocker.dependency)}`;
-
-const optionalSkipIdentity = (skip: OptionalDependencySkip) =>
-  `${resourceAddressIdentity(skip.requester)}\u0000${JSON.stringify(skip.dependency)}\u0000${skip._tag}`;
-
 /**
  * Why a dependency names no single catalog resource, whatever any namespace selects, as the
- * stateless check reports it. Blockers and skips copy only the reason, never the names.
+ * stateless check reports it. Blockers copy only the reason, never the names.
  */
 type DependencyFindFailure =
   | { readonly reason: "missing"; readonly target?: never }
@@ -201,12 +159,17 @@ type DependencyFind =
   | DependencyFindFailure;
 
 /**
- * Why a requester cannot use one dependency in a namespace, shared by required blockers and
- * optional skips: the dependency names no single resource, or the namespace excludes it.
+ * Why a requester cannot use one dependency in a namespace: the dependency names no single
+ * resource, or the namespace excludes it.
  */
 type DependencyLookupFailure =
   | DependencyFindFailure
-  | { readonly reason: "excluded"; readonly target?: never };
+  | {
+      readonly reason: "excluded";
+      readonly target?: never;
+      /** The resource the dependency names, which the namespace excludes. */
+      readonly excluded: SelectableAddress;
+    };
 
 type DependencyLookup =
   | { readonly target: SelectableAddress; readonly reason?: never }
@@ -367,7 +330,7 @@ const dependencyLookup = (
 ): DependencyLookup => {
   const found = findDependency(requester, dependency, index);
   return found.target !== undefined && excluded.has(resourceAddressIdentity(found.target))
-    ? { reason: "excluded" }
+    ? { reason: "excluded", excluded: found.target }
     : found;
 };
 
@@ -381,8 +344,7 @@ export type UnresolvedDependencyEdge = {
 };
 
 /**
- * Finds every dependency edge, required or optional, that names no single resource of the
- * catalog. It reads no selection, so no resource is excluded: what it reports breaks in every
+ * Finds every dependency edge that names no single resource of the catalog. It reads no selection, so no resource is excluded: what it reports breaks in every
  * namespace. The resolution's own lookup decides each edge.
  */
 export const unresolvedDependencyEdges = (
@@ -400,6 +362,27 @@ export const unresolvedDependencyEdges = (
   );
 };
 
+/** The blocker a failed lookup makes, with the facts its reason carries. */
+const blockerOf = (
+  requester: SelectableAddress,
+  dependency: typeof ResourceDependencySchema.Type,
+  failure: DependencyLookupFailure,
+): RequiredDependencyBlocker => {
+  switch (failure.reason) {
+    case "source-unhealthy":
+      return {
+        _tag: "required-source-unhealthy",
+        dependency,
+        requester,
+        unhealthySources: failure.unhealthySources,
+      };
+    case "excluded":
+      return { _tag: "required-excluded", dependency, requester, excluded: failure.excluded };
+    default:
+      return { _tag: `required-${failure.reason}`, dependency, requester };
+  }
+};
+
 const buildRequiredGraph = (
   entries: ReadonlyMap<string, SelectableCatalogEntry>,
   index: DependencyIndex,
@@ -409,24 +392,14 @@ const buildRequiredGraph = (
   const edges = new Map<string, ReadonlyArray<string>>();
 
   for (const [entryKey, entry] of entries) {
-    const required = entry.dependencies.filter((dependency) => dependency.optional !== true);
     const blockers: Array<RequiredDependencyBlocker> = [];
     const targets: Array<string> = [];
-    for (const dependency of required) {
+    for (const dependency of entry.dependencies) {
       const lookup = dependencyLookup(entry.address, dependency, index, excluded);
       if (lookup.target !== undefined) {
         targets.push(resourceAddressIdentity(lookup.target));
       } else {
-        blockers.push(
-          lookup.reason === "source-unhealthy"
-            ? {
-                _tag: "required-source-unhealthy",
-                dependency,
-                requester: entry.address,
-                unhealthySources: lookup.unhealthySources,
-              }
-            : { _tag: `required-${lookup.reason}`, dependency, requester: entry.address },
-        );
+        blockers.push(blockerOf(entry.address, dependency, lookup));
       }
     }
     directBlockers.set(entryKey, sortAndDedupeBy(blockers, blockerIdentity));
@@ -567,10 +540,9 @@ const buildRequiredGroups = (
   return { groupKeyByMember, groups };
 };
 
-/** Resolves required SCCs and invocation-only optional closure without mutating state. */
+/** Resolves the required dependency closure, one group per SCC, without mutating state. */
 export const resolveDependencyClosure = ({
   entries: catalogEntries,
-  includeOptional,
   initialSelection,
   quarantined,
   sources = [],
@@ -637,71 +609,6 @@ export const resolveDependencyClosure = ({
     }
   }
 
-  const optionalSkips: Array<OptionalDependencySkip> = [];
-  if (includeOptional === true) {
-    const processedGroups = new Set<string>();
-    while (true) {
-      const groupKey = [...selectedGroupKeys]
-        .sort(compareCodeUnits)
-        .find((candidate) => processedGroups.has(candidate) === false);
-      if (groupKey === undefined) {
-        break;
-      }
-      processedGroups.add(groupKey);
-      const group = groups.get(groupKey);
-      if (group === undefined) {
-        continue;
-      }
-      for (const memberKey of group.memberKeys) {
-        const member = entries.get(memberKey);
-        if (member === undefined) {
-          continue;
-        }
-        const optionalDependencies = member.dependencies
-          .filter((dependency) => dependency.optional === true)
-          .sort((left, right) => compareCodeUnits(kindAndNameKey(left), kindAndNameKey(right)));
-        for (const dependency of optionalDependencies) {
-          const lookup = dependencyLookup(member.address, dependency, index, excluded);
-          if (lookup.reason !== undefined) {
-            optionalSkips.push(
-              lookup.reason === "source-unhealthy"
-                ? {
-                    _tag: "optional-source-unhealthy",
-                    dependency,
-                    requester: member.address,
-                    unhealthySources: lookup.unhealthySources,
-                  }
-                : { _tag: `optional-${lookup.reason}`, dependency, requester: member.address },
-            );
-            continue;
-          }
-          const targetGroupKey = groupKeyByMember.get(resourceAddressIdentity(lookup.target));
-          if (targetGroupKey === undefined) {
-            continue;
-          }
-          const targetGroup = groups.get(targetGroupKey);
-          if (targetGroup === undefined) {
-            continue;
-          }
-          if (targetGroup.blockers.length > 0) {
-            const blockers = asNonEmpty(targetGroup.blockers);
-            if (blockers === undefined) {
-              continue;
-            }
-            optionalSkips.push({
-              _tag: "optional-required-closure-blocked",
-              blockers,
-              dependency,
-              requester: member.address,
-            });
-            continue;
-          }
-          selectHealthyClosure(targetGroupKey);
-        }
-      }
-    }
-  }
-
   const outputGroupKeys = [...new Set([...selectedGroupKeys, ...blockedGroupKeys])].sort(
     compareCodeUnits,
   );
@@ -751,7 +658,6 @@ export const resolveDependencyClosure = ({
 
   return {
     groups: outputGroups,
-    optionalSkips: sortAndDedupeBy(optionalSkips, optionalSkipIdentity),
     requestBlockers,
   };
 };

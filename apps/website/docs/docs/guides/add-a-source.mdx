@@ -4,9 +4,10 @@ description: Register a folder of skills, commands and docs as a Tack source, wi
 ---
 
 import { Terminal } from "../../../components/terminal.tsx";
+import { GuideVideo } from "../../../components/guide-video.tsx";
 
 export const sourceConfig =
-  '{"version": 1, "name": "agent-setup", "skills": [{"path": "skills"}], "commands": [{"path": "commands"}], "docs": [{"name": "handbook", "path": "handbook"}]}';
+  '{"name": "agent-setup", "skills": [{"path": "skills"}], "commands": [{"path": "commands"}], "docs": [{"name": "handbook", "path": "handbook"}]}';
 
 export const sourceAddCommand = `tack source add ~/agent-setup --config '${sourceConfig}'`;
 
@@ -110,6 +111,8 @@ A source is a folder you own that holds skills, commands, docs or scripts, with 
 `tack.yaml` at its top that says where each kind lives. Tack reads the folder where it is: it
 never moves or copies your files. Register each folder once; every project then picks from it.
 
+<GuideVideo name="add-a-source" title="Add a source" />
+
 Run `tack init` once first, as [Get started](../getting-started) shows. It creates Tack's state,
 enables the agents it finds and links the built-in skills. If you skip it, the first `source add`
 that registers creates the state and enables the agents it finds, and says so in a note.
@@ -131,11 +134,10 @@ Say your folder looks like this:
 ```
 
 Write its `tack.yaml` as JSON: the same keys and values. Each entry names a folder inside the
-source by what it holds, and `version` and `name` are required. Here is the declaration:
+source by what it holds, and `name` is required: Tack adds the `version`. Here is the declaration:
 
 ```json
 {
-  "version": 1,
   "name": "agent-setup",
   "skills": [{ "path": "skills" }],
   "commands": [{ "path": "commands" }],
@@ -167,7 +169,6 @@ standard input, with a heredoc for instance, then pipe the same JSON again with 
 ```sh
 tack source add ~/agent-setup --config - <<'EOF'
 {
-  "version": 1,
   "name": "agent-setup",
   "skills": [{ "path": "skills" }],
   "commands": [{ "path": "commands" }],
@@ -179,7 +180,7 @@ EOF
 The JSON takes every key a `tack.yaml` takes, except `imports`: `tack guide tack-yaml` lists them,
 and [Source format](../reference/tack-yaml) describes each one. `--config` takes the JSON itself,
 not YAML or a file path, and Tack writes the `tack.yaml` as plain YAML whatever the layout of your
-JSON. [Register a source](../reference/sources#register-a-source) lists every refusal.
+JSON. [tack source add](../reference/commands/source#tack-source-add) lists every refusal.
 
 Run `tack source add ~/agent-setup` without `--config` and Tack refuses with
 `declaration-config-required`. It reads the top of the folder and suggests a JSON declaration for
@@ -187,7 +188,7 @@ the folders it recognises by name, here `skills` and `commands`; add the `handbo
 Its `Next` is `tack guide tack-yaml`.
 
 When the skill folders sit at the top of the folder, such as `~/skills/review/SKILL.md`, declare the
-folder itself with the path `.`: `{"version": 1, "name": "skills", "skills": [{"path": "."}]}`. Its
+folder itself with the path `.`: `{"name": "skills", "skills": [{"path": "."}]}`. Its
 walk passes over dot and underscore folders, `node_modules` and the folders of other sources. A
 `tack.yaml` with a `.` entry declares that one kind. When a folder of commands or docs sits beside
 the skills, keep one `tack.yaml` and name each folder instead of `.`, a skill folder as an entry of
@@ -195,7 +196,6 @@ its own:
 
 ```json
 {
-  "version": 1,
   "name": "skills",
   "skills": [{ "path": "review" }, { "path": "deploy" }],
   "docs": [{ "name": "handbook", "path": "handbook" }]
@@ -226,6 +226,9 @@ The `name` is the label you and other sources type, as in `acme:release-notes`. 
 needs one: Tack never takes the label from the folder, which can be called differently on each
 machine. Commit the `tack.yaml` of a repository you share, so every teammate gets the
 same source.
+
+`maintainers`, with a `description` and `guidance`, tells agents whose the source is and how to
+edit it: [Tell agents how to use a source](./source-guidance) shows what they read.
 
 ## Check it
 
@@ -266,7 +269,10 @@ alone: attach them first, as [Link docs into a project](./link-docs) shows.
 
 ## Next
 
+- [Tell agents how to use a source](./source-guidance) with its description, guidance and
+  maintainers.
 - [Get a teammate's new skill](./team-source) when the team repository changes.
 - [Write a skill](./write-a-skill) in your own source.
 - [Link docs into a project](./link-docs) for the `handbook` folder.
-- [Sources and projects](../reference/sources) for every `tack source` and `tack project` command.
+- [tack source](../reference/commands/source) and [tack project](../reference/commands/project) for
+  every `tack source` and `tack project` command.

@@ -1,17 +1,40 @@
 import { relative } from "node:path";
-import { checkDocumentComponents } from "./authoring/check.ts";
-import { corpusIconIssues } from "./icons/collect.ts";
+import { checkDocumentComponents, type ComponentFinding } from "./authoring/check.ts";
+import { corpusIconIssues, type DocumentIconIssue } from "./icons/collect.ts";
 import { resourceIdentity } from "./resource.ts";
 import { readerRevision } from "./routes.ts";
 import type { ReaderBoot } from "./runtime.tsx";
 import type { ReaderCheckout, ReaderProjectCorpus, ReaderProjectInput } from "./types.ts";
 
+/** The checks of each document path, with the source they ran on. */
+const checked = new Map<
+  string,
+  { source: string; icons: DocumentIconIssue[]; components: readonly ComponentFinding[] }
+>();
+
 /**
- * Builds the payload a compiled reader generation boots with in the browser.
- * @param options.generation - The compiled generation; with the corpus it fixes the revision the
- * status route reports once that generation is published.
- * @param options.checkout - What the project root had checked out when the generation compiled.
- * The status route keeps it fresh afterwards.
+ * A document's icon and component findings, run again only when its source changed: a live
+ * reader builds a boot on every save, and most documents did not change.
+ */
+function documentChecks(document: ReaderProjectCorpus["documents"][number]) {
+  const known = checked.get(document.path);
+  if (known?.source === document.source) return known;
+  const result = {
+    source: document.source,
+    icons: corpusIconIssues([document]),
+    components: checkDocumentComponents(document.source, document.path).findings,
+  };
+  checked.set(document.path, result);
+  return result;
+}
+
+/**
+ * Builds the payload the reader boots with in the browser for one served corpus.
+ * @param options.generation - The session's generation with its settings digest (see
+ * `settingsGeneration`); with the corpus it fixes the revision the status route reports once the
+ * corpus is published.
+ * @param options.checkout - What the project root had checked out when the corpus loaded. The
+ * status route keeps it fresh afterwards.
  * @param options.version - The Tack release stamp the CLI passed, left out when none was passed.
  * @param options.reviews - Whether the session takes reviews.
  */
@@ -26,6 +49,10 @@ export function readerBoot(options: {
 }): ReaderBoot {
   const { input, corpus } = options;
   const { documents } = corpus;
+  const served = new Set(documents.map((document) => document.path));
+  [...checked.keys()]
+    .filter((path) => served.has(path) === false)
+    .forEach((path) => checked.delete(path));
   return {
     worktree: input.project.root,
     project: { name: input.project.name },
@@ -45,10 +72,8 @@ export function readerBoot(options: {
     },
     documents,
     issues: corpus.issues,
-    iconIssues: corpusIconIssues(documents),
-    componentIssues: documents.flatMap(
-      (document) => checkDocumentComponents(document.source, document.path).findings,
-    ),
+    iconIssues: documents.flatMap((document) => documentChecks(document).icons),
+    componentIssues: documents.flatMap((document) => documentChecks(document).components),
     complete: corpus.complete,
     revision: readerRevision(corpus, options.generation),
     token: options.token,

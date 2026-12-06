@@ -10,19 +10,14 @@ export const status = defineCommand({
   grammar: {
     cwd: cwdFlag,
     all: allFlag,
-    includeOptional: booleanFlag(
-      "include-optional",
-      "Include optional dependencies, as sync --include-optional does",
-    ),
-    details: booleanFlag("details", "Expand all human status rows"),
+    details: booleanFlag("details", "List every link in the text view"),
     projectName: projectFlag,
     user: userFlag,
   },
-  decode: ({ cwd, all, includeOptional, details, projectName, user }) =>
+  decode: ({ cwd, all, details, projectName, user }) =>
     selectorFrom({ projectName, user, all, cwd }).pipe(
       Effect.map((selector) => ({
         ...(cwd === undefined ? {} : { cwd }),
-        includeOptional,
         details,
         selector,
       })),
@@ -38,12 +33,8 @@ export const status = defineCommand({
       summary: "health and links of one target; --details lists every link",
     },
     description:
-      "Inspect source, project, selection, destination and pending-removal health. Bare selects the containing project; --all selects every project and the user target.",
-    examples: [
-      { command: "tack status" },
-      { command: "tack status --project demo" },
-      { command: "tack status --user" },
-    ],
+      "Inspect source, project, selection, link and pending-removal health. Bare selects the containing project; --all selects every project and the user target",
+    examples: [{ command: "tack status" }, { command: "tack status --user --details" }],
     notes: [
       {
         title: "Link states",
@@ -59,7 +50,7 @@ export const status = defineCommand({
           },
           {
             term: "hand-made",
-            text: "a file or folder that was there before Tack linked; Tack keeps it and does not link its resource there. Run `tack pick exclude <source>:<name>` to keep yours on purpose, or move it, then sync",
+            text: "a file or folder that was there before Tack linked; Tack keeps it and does not link its resource there. Run `tack pick exclude <source>:<kind>:<name>` to keep yours on purpose, or move it, then sync",
           },
           {
             term: "foreign",
@@ -67,7 +58,7 @@ export const status = defineCommand({
           },
           {
             term: "conflict",
-            text: "two selected resources need the same path; run `tack pick exclude <source>:<name>` for the one you do not want, then sync",
+            text: "two selected resources need the same path; run `tack pick exclude <source>:<kind>:<name>` for the one you do not want, then sync",
           },
           {
             term: "no target, unreadable",

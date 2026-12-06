@@ -7,7 +7,7 @@ Tack manages explicitly declared, versioned sources of skills, commands, scripts
 Read the Vision in [STRATEGY.md](STRATEGY.md) before any product or design decision.
 
 - `apps/cli` contains the `tack` executable and CLI-owned behavior.
-- `packages/core` contains the reusable workbench script contract and author-facing helpers.
+- `packages/core` contains the script API that script authors write against.
 - `packages/extension-docs` contains the docs extension: its commands, use cases, views and slots.
 - `packages/extension-scripts` contains the scripts extension, laid out the same way.
 - `packages/docs` contains the docs reader and search that `tack docs serve` runs.

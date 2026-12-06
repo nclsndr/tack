@@ -125,38 +125,29 @@ describe("operator private framing", () => {
 });
 
 describe("run input and secrets", () => {
-  it("defaults input, rejects conflicts and limits before parsing, and distinguishes reads", () =>
-    fixture(async (directory) => {
-      expect(await readRunInput(request)).toEqual({});
-      await expect(
-        readRunInput({ ...request, inputJson: "{}", inputStdin: true }),
-      ).rejects.toMatchObject({ outcome: { code: "input_sources_conflict" } });
-      expect(await readRunInput({ ...request, words: ["--name", "Ada"] })).toEqual({});
-      await expect(
-        readRunInput({ ...request, inputJson: "{}", words: ["--name", "Ada"] }),
-      ).rejects.toMatchObject({
-        outcome: {
-          code: "input_sources_conflict",
-          message: "Choose one of inline JSON, a JSON file, standard input, or arguments after --.",
-        },
-      });
-      await expect(
-        readRunInput({ ...request, inputFile: join(directory, "missing") }),
-      ).rejects.toMatchObject({ outcome: { code: "input_file_read_failed" } });
-      await expect(
-        readRunInput({ ...request, inputJson: "x".repeat(1048577) }),
-      ).rejects.toMatchObject({ outcome: { code: "input_too_large" } });
-      await expect(readRunInput({ ...request, inputJson: "{" })).rejects.toMatchObject({
-        outcome: { code: "input_json_invalid" },
-      });
-      const file = join(directory, "input.json");
-      await writeFile(file, '{"name":"Ada"}');
-      expect(await readRunInput({ ...request, inputFile: file })).toEqual({ name: "Ada" });
-      async function* stdin() {
-        yield Buffer.from("[1]");
-      }
-      expect(await readRunInput({ ...request, inputStdin: true }, stdin())).toEqual([1]);
-    }));
+  it("defaults input, rejects conflicts and limits before parsing, and reads - from stdin", async () => {
+    expect(await readRunInput(request)).toEqual({});
+    expect(await readRunInput({ ...request, words: ["--name", "Ada"] })).toEqual({});
+    await expect(
+      readRunInput({ ...request, input: "{}", words: ["--name", "Ada"] }),
+    ).rejects.toMatchObject({
+      outcome: {
+        code: "input_sources_conflict",
+        message: "Choose one of --input or the script's arguments after --.",
+      },
+    });
+    await expect(readRunInput({ ...request, input: "x".repeat(1048577) })).rejects.toMatchObject({
+      outcome: { code: "input_too_large" },
+    });
+    await expect(readRunInput({ ...request, input: "{" })).rejects.toMatchObject({
+      outcome: { code: "input_json_invalid" },
+    });
+    expect(await readRunInput({ ...request, input: '{"name":"Ada"}' })).toEqual({ name: "Ada" });
+    async function* stdin() {
+      yield Buffer.from("[1]");
+    }
+    expect(await readRunInput({ ...request, input: "-" }, stdin())).toEqual([1]);
+  });
   it("uses process over dotenv, rejects empty primary values and omits secrets from ambient environment", () =>
     fixture(async (directory) => {
       await writeFile(join(directory, ".env"), "TACK_TOKEN=dotenv\nTACK_ONLY=local\n");
@@ -638,7 +629,7 @@ describe("worker failure and termination evidence", () => {
 it("cancels a stdin read without requiring EOF and keeps UTF8 log truncation within its byte limit", async () => {
   const stream = new PassThrough();
   const controller = new AbortController();
-  const pending = readRunInput({ ...request, inputStdin: true }, stream, controller.signal);
+  const pending = readRunInput({ ...request, input: "-" }, stream, controller.signal);
   controller.abort();
   await expect(pending).rejects.toMatchObject({
     outcome: { code: "interrupted", classification: "interruption" },
@@ -817,14 +808,14 @@ describe("bounded run input", () => {
     controller.abort();
     const stream = new PassThrough();
     await expect(
-      readRunInput({ ...request, inputStdin: true }, stream, controller.signal),
+      readRunInput({ ...request, input: "-" }, stream, controller.signal),
     ).rejects.toMatchObject({ outcome: { code: "interrupted" } });
     expect(stream.destroyed).toBe(true);
     async function* never() {
       yield Buffer.from("{}");
     }
     await expect(
-      readRunInput({ ...request, inputStdin: true }, never(), controller.signal),
+      readRunInput({ ...request, input: "-" }, never(), controller.signal),
     ).rejects.toMatchObject({ outcome: { code: "interrupted" } });
   });
 
@@ -833,41 +824,35 @@ describe("bounded run input", () => {
     const pending: AsyncIterable<Uint8Array> = {
       [Symbol.asyncIterator]: () => ({ next: () => new Promise(() => undefined) }),
     };
-    const reading = readRunInput({ ...request, inputStdin: true }, pending, controller.signal);
+    const reading = readRunInput({ ...request, input: "-" }, pending, controller.signal);
     controller.abort();
     await expect(reading).rejects.toMatchObject({
       outcome: { code: "interrupted", classification: "interruption" },
     });
   });
 
-  it("stops reading standard input past 1 MiB from streams, iterables and files", () =>
-    fixture(async (directory) => {
-      const stream = new PassThrough();
-      for (const chunk of oversized()) stream.write(chunk);
-      stream.end();
-      await expect(readRunInput({ ...request, inputStdin: true }, stream)).rejects.toMatchObject({
-        outcome: { code: "input_too_large" },
-      });
-      expect(stream.destroyed).toBe(true);
-      async function* chunks() {
-        yield* oversized();
-      }
-      await expect(readRunInput({ ...request, inputStdin: true }, chunks())).rejects.toMatchObject({
-        outcome: { code: "input_too_large" },
-      });
-      const file = join(directory, "large.json");
-      await writeFile(file, Buffer.concat(oversized()));
-      await expect(readRunInput({ ...request, inputFile: file })).rejects.toMatchObject({
-        outcome: { code: "input_too_large" },
-      });
-    }));
+  it("stops reading standard input past 1 MiB from streams and iterables", async () => {
+    const stream = new PassThrough();
+    for (const chunk of oversized()) stream.write(chunk);
+    stream.end();
+    await expect(readRunInput({ ...request, input: "-" }, stream)).rejects.toMatchObject({
+      outcome: { code: "input_too_large" },
+    });
+    expect(stream.destroyed).toBe(true);
+    async function* chunks() {
+      yield* oversized();
+    }
+    await expect(readRunInput({ ...request, input: "-" }, chunks())).rejects.toMatchObject({
+      outcome: { code: "input_too_large" },
+    });
+  });
 
   it("reports a failing standard input as a read failure", async () => {
     async function* failing(): AsyncGenerator<Uint8Array> {
       yield Buffer.from("{");
       throw new Error("stdin broke");
     }
-    await expect(readRunInput({ ...request, inputStdin: true }, failing())).rejects.toMatchObject({
+    await expect(readRunInput({ ...request, input: "-" }, failing())).rejects.toMatchObject({
       outcome: { code: "input_stdin_read_failed" },
     });
   });

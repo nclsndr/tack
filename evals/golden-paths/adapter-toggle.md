@@ -22,7 +22,7 @@ An adapter is machine-wide: `tack adapter enable` and `tack adapter disable` cha
 
 Every state starts from three agent homes (`~/.claude`, `~/.codex`, `~/.cursor`), a source `team-skills` at `~/code/team-skills` with the skills `review` and `release`, and the Git repositories `~/code/app` and `~/code/web`.
 
-- **S1, on everywhere.** `tack init --adapter claude --adapter codex --adapter cursor`, `tack source add ~/code/team-skills --apply`, `tack project add app --apply` and `tack project add web --apply` from each repository, `tack pick include team-skills:review --project app` and the same for each skill and project, then `tack sync --all --apply`. The captured session's state.
+- **S1, on everywhere.** `tack init --adapter claude --adapter codex --adapter cursor`, `tack source add ~/code/team-skills --apply`, `tack project add app --apply` and `tack project add web --apply` from each repository, `tack pick include team-skills:skill:review --project app` and the same for each skill and project, then `tack sync --all --apply`. The captured session's state.
 - **S2, on at the user target only.** S1, then `tack adapter disable cursor --apply` and `tack init --adapter cursor`, which enables Cursor and links it at the user target only. The projects have no Cursor links.
 - **S3, off, with a hand-made entry in the way.** S1 with Cursor disabled, then a hand-made `~/code/web/.cursor/skills/review/SKILL.md` and `~/code/web/.cursor/commands/deploy.md`.
 - **S4, on, with commands.** S1 plus a version 2 source `fixed-tools` with the skill `lint`, the command `audit` and the fixed profile `ci`, and a third repository `~/code/ops` registered with `tack project add ops --apply`, then `tack profile apply fixed-tools:ci --project ops --target-root ~/code/ops --force --apply`: `--force` replaces the default links the registration made. Among the enabled adapters only `cursor` links commands.
@@ -53,7 +53,7 @@ Target 4 calls.
 1. Load the `use-tack` skill.
 2. `tack adapter enable cursor`. It previews. Checkpoint: `! partial`, `Enables cursor`, `Scope  every project and the user target`, the transition `claude, codex → claude, codex, cursor`, one line per target with `cursor → web · 2 to link, 1 conflict`, and `foreign-destination`. Say before the apply: the change is machine-wide, the counts per target, and that the hand-made entry stays as a conflict while everything else links. No stop: the request covers every project.
 3. `tack adapter enable cursor --apply`. Still `! partial`: Cursor is enabled, the conflict stays and everything else links. Next `tack status --all`.
-4. `tack status --all`. Checkpoint: `hand-made  cursor  web:.cursor/skills/review  kept; Tack's skill team-skills:review is not linked` and Next `tack pick exclude team-skills:review --kind skill --project web`. Reply with the two choices: keep the hand-made skill with that `pick exclude`, which also unlinks Tack's `review` for Claude and Codex in `web`, or move it away and sync again. Run neither without a yes.
+4. `tack status --all`. Checkpoint: `hand-made  cursor  web:.cursor/skills/review  kept; Tack's skill team-skills:review is not linked` and Next `tack pick exclude team-skills:skill:review --project web`. Reply with the two choices: keep the hand-made skill with that `pick exclude`, which also unlinks Tack's `review` for Claude and Codex in `web`, or move it away and sync again. Run neither without a yes.
 
 The hand-made `deploy.md` does not conflict and stays.
 

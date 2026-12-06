@@ -39,19 +39,21 @@ Register as many sources as you keep: your own beside your team's. Tack reads ea
 and moves nothing. A team source is a Git repository each teammate clones and registers, and edits
 arrive with their own `git pull`.
 
-| Feature                    | What it does                                                                                                                                                                             | Command                                                                                                    |
-| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| Set up the machine         | Creates Tack's state, enables the agents you name, or on a first setup the ones it finds in your home, and links the built-in skills. Safe to repeat, and the one step after an upgrade. | `tack init --adapter claude`                                                                               |
-| Register a source          | Previews registering a folder that has a `tack.yaml` and what it links; `--apply` registers and links it.                                                                                | `tack source add ~/agent-setup`                                                                            |
-| Draft a `tack.yaml`        | Write it as JSON, inline or on standard input. Tack previews the `tack.yaml` it would write; `--apply` writes it and registers the source.                                               | `tack source add ~/agent-setup --config '{"version":1,"name":"agent-setup","skills":[{"path":"skills"}]}'` |
-| The source folder          | A folder of skill folders, of commands or of docs declares itself with the path `.`.                                                                                                     | `tack source add ~/skills --config '{"version":1,"name":"skills","skills":[{"path":"."}]}'`                |
-| Import from GitHub         | Copies the skills you choose into a source you own and records where they came from. The only command that reaches the network.                                                          | `tack import add github:org/repo --skill pdf --into agent-setup`                                           |
-| Dependencies               | A skill can declare the skills and commands it needs, in its own source or in a source its source depends on. Selecting it brings them along.                                            |                                                                                                            |
-| Check before use           | Reads a source with its profiles and docs, a profile or a bundle, without state, network or running your code, and reports each problem by file and line.                                | `tack source check ~/agent-setup`                                                                          |
-| Move the folder            | Points a registered source at its new folder. Every pick stays, and the next sync points the links at the new folder.                                                                    | `tack source relocate SOURCE PATH`                                                                         |
-| See what the sources offer | Lists every skill, command, script and docs resource, with its source.                                                                                                                   | `tack catalog`                                                                                             |
+| Feature                    | What it does                                                                                                                                                                             | Command                                                                                        |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Set up the machine         | Creates Tack's state, enables the agents you name, or on a first setup the ones it finds in your home, and links the built-in skills. Safe to repeat, and the one step after an upgrade. | `tack init --adapter claude`                                                                   |
+| Register a source          | Previews registering a folder that has a `tack.yaml` and what it links; `--apply` registers and links it.                                                                                | `tack source add ~/agent-setup`                                                                |
+| Draft a `tack.yaml`        | Write it as JSON, inline or on standard input. Tack previews the `tack.yaml` it would write; `--apply` writes it and registers the source.                                               | `tack source add ~/agent-setup --config '{"name":"agent-setup","skills":[{"path":"skills"}]}'` |
+| The source folder          | A folder of skill folders, of commands or of docs declares itself with the path `.`.                                                                                                     | `tack source add ~/skills --config '{"name":"skills","skills":[{"path":"."}]}'`                |
+| Import from GitHub         | Copies the skills you choose into a source you own and records where they came from. The only command that reaches the network.                                                          | `tack import add github:org/repo --skill pdf --into agent-setup`                               |
+| Dependencies               | A skill can declare the skills and commands it needs, in its own source or in a source its source depends on. Selecting it brings them along.                                            |                                                                                                |
+| Check before use           | Reads a source with its profiles and docs, a profile or a bundle, without state, network or running your code, and reports each problem by file and line.                                | `tack source check ~/agent-setup`                                                              |
+| Move the folder            | Points a registered source at its new folder. Every pick stays, and the next sync points the links at the new folder.                                                                    | `tack source relocate SOURCE PATH`                                                             |
+| See what the sources offer | Lists every skill, command, script and docs resource, with its source.                                                                                                                   | `tack catalog`                                                                                 |
+| Tell agents whose it is    | Each sync writes a skill that names the source behind every link, its maintainers and the guidance its authors wrote for agents.                                                         |                                                                                                |
 
 Guides: [Add a source](./guides/add-a-source), [Get a teammate's new skill](./guides/team-source),
+[Tell agents how to use a source](./guides/source-guidance),
 [Write a skill](./guides/write-a-skill), [Import skills from GitHub](./guides/import-skills),
 [Move an existing setup into Tack](./guides/migrate), [Onboard a team](./guides/team-onboarding).
 
@@ -61,16 +63,16 @@ Guides: [Add a source](./guides/add-a-source), [Get a teammate's new skill](./gu
 finds its worktrees. Include or exclude skills for that project, and every worktree gets the same
 links. `tack sync --all` previews the changes for every project and for you before it writes.
 
-| Feature                   | What it does                                                                                                                                                               | Command                                      |
-| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| Register a project        | Records the Git repository in the current folder and every worktree it has, so `--project app` works from any folder. Previews first; `--apply` registers it and links it. | `tack project add app`                       |
-| Pick for one project      | Includes or excludes a resource for one project. An explicit pick always wins over the skill's default.                                                                    | `tack pick include review --project app`     |
-| Preview, then link        | Plans every link the picks call for; `--apply` writes them.                                                                                                                | `tack sync --project app`                    |
-| New worktree, same setup  | After you add a worktree, refresh the project and the next sync links it like the others.                                                                                  | `tack project refresh --project app --apply` |
-| Browse and pick           | Lists every resource with its state in the project, in the terminal. Stage picks, docs and profiles, review the sync, then apply.                                          | `tack explore --project app`                 |
-| Skills that choose        | A skill can be on by default or opt-in, and can limit its default to named projects.                                                                                       |                                              |
-| Every link, accounted for | Shows each link's health. A file you made by hand is listed and left alone. `--details` prints the lines for `.gitignore`.                                                 | `tack status --project app`                  |
-| Setup for `AGENTS.md`     | Prints a section for the repository's `AGENTS.md`, so an agent in a fresh clone links the repository's skills before it starts.                                            | `tack guide agent-instructions`              |
+| Feature                   | What it does                                                                                                                                                               | Command                                             |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| Register a project        | Records the Git repository in the current folder and every worktree it has, so `--project app` works from any folder. Previews first; `--apply` registers it and links it. | `tack project add app`                              |
+| Pick for one project      | Includes or excludes a resource for one project. An explicit pick always wins over the skill's default.                                                                    | `tack pick include team:skill:review --project app` |
+| Preview, then link        | Plans every link the picks call for; `--apply` writes them.                                                                                                                | `tack sync --project app`                           |
+| New worktree, same setup  | After you add a worktree, refresh the project and the next sync links it like the others.                                                                                  | `tack project refresh --project app --apply`        |
+| Browse and pick           | Lists every resource with its state in the project, in the terminal. Stage picks, docs and profiles, review the sync, then apply.                                          | `tack explore --project app`                        |
+| Skills that choose        | A skill can be on by default or opt-in, and can limit its default to named projects.                                                                                       |                                                     |
+| Every link, accounted for | Shows each link's health. A file you made by hand is listed and left alone. `--details` prints the lines for `.gitignore`.                                                 | `tack status --project app`                         |
+| Setup for `AGENTS.md`     | Prints a section for the repository's `AGENTS.md`, so an agent in a fresh clone links the repository's skills before it starts.                                            | `tack guide agent-instructions`                     |
 
 Guides: [Choose what each project gets](./guides/choose-skills), [Add a worktree or clone](./guides/worktrees).
 
@@ -105,12 +107,12 @@ Several agents also read another agent's folder. OpenCode reads `.claude/skills`
 read `.claude/skills`. A skill that the Claude Code or Codex adapter links can then show up twice
 in those agents. An open agent session can need a restart, or `/reload` in Pi, to see a new link.
 
-| Feature                  | What it does                                                                                                              | Command                           |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
-| Add an agent             | Previews enabling an adapter and linking every skill you already use into its folder.                                     | `tack adapter enable opencode pi` |
-| Turn an agent off        | Previews removing the adapter's links. Tack removes only the links it made.                                               | `tack adapter disable cursor`     |
-| For you or for a project | A pick with `--user` reaches every project through your home folders; a pick with `--project` reaches one project.        | `tack pick include review --user` |
-| Your agent runs Tack     | Every enabled agent gets the built-in skills, `use-tack` among them. The onboarding guide gives an agent the setup steps. | `tack guide onboarding`           |
+| Feature                  | What it does                                                                                                              | Command                                      |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| Add an agent             | Previews enabling an adapter and linking every skill you already use into its folder.                                     | `tack adapter enable opencode pi`            |
+| Turn an agent off        | Previews removing the adapter's links. Tack removes only the links it made.                                               | `tack adapter disable cursor`                |
+| For you or for a project | A pick with `--user` reaches every project through your home folders; a pick with `--project` reaches one project.        | `tack pick include team:skill:review --user` |
+| Your agent runs Tack     | Every enabled agent gets the built-in skills, `use-tack` among them. The onboarding guide gives an agent the setup steps. | `tack guide onboarding`                      |
 
 ### More agents, through folders they share
 
@@ -173,7 +175,7 @@ Guide: [Share a fixed set with a profile](./guides/profiles).
 
 **Docs your agents can search and you can read.** Attach a source's docs to a project, then sync:
 every worktree gets them under `.tack/docs`, as links to the one copy you maintain. Agents search
-them from the terminal. You read them in a local reader that reloads when you save. Docs is an
+them from the terminal. You read them in a local reader that shows each save in place. Docs is an
 extension: `tack extension enable docs` turns it on for the machine and links its skills.
 
 | Feature           | What it does                                                                                                                                                                     | Command                                            |
@@ -203,7 +205,7 @@ secrets the script declares, and leaves a history. Scripts is an extension:
 | Secrets, redacted    | Values come from `TACK_<NAME>` in Tack's `.env` or your environment. Logs and results show `<redacted>`. |                                                          |
 | Every run, on record | History keeps each run's input, logs and outcome until you clear it.                                     | `tack script history`                                    |
 | Typed in your editor | Writes the script API's types into the source, from the Tack you run.                                    | `tack script types ~/agent-setup --apply`                |
-| Stops on time        | `--timeout` interrupts a run and waits for its cleanup.                                                  | `tack script run report --project app --timeout 30000`   |
+| Stops on time        | `--timeout` interrupts a run and waits for its cleanup.                                                  | `tack script run report --project app --timeout 30`      |
 
 Guide: [Run a script](./guides/run-a-script).
 

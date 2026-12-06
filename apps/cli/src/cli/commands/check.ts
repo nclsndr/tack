@@ -2,7 +2,7 @@ import { defineCommand, type HelpRow } from "@tackup/definitions";
 import { Effect } from "effect";
 import { Argument } from "effect/cli";
 import { CheckReportSchema } from "../../domain/check/check-schema.ts";
-import { bundleGroup, bundleReadRow } from "./bundles.ts";
+import { bundleFileArgument, bundleGroup, bundleReadRow } from "./bundles.ts";
 import { profileGroup } from "./profiles.ts";
 
 /** The row `source check` and `profile check` share. */
@@ -25,7 +25,7 @@ export const sourceCheck = defineCommand({
   owner: "core",
   grammar: {
     targets: targetsArgument(
-      "A source: the path of its folder or of a file in it, its registration ID or its label. Defaults to the current folder",
+      "A source: its folder or a file in it, its registration ID or its label. Defaults to the current folder",
     ),
   },
   decode: orCurrentFolder,
@@ -35,12 +35,8 @@ export const sourceCheck = defineCommand({
   help: {
     row: checkRow,
     description:
-      "Check each source, or the source of the current folder when none is given: its tack.yaml, resources, dependency edges, profiles and, with an extension on, its pages. A path is checked without state or registration, so CI needs no tack init; a registration ID or a label reads the registrations, read-only, and resolves companion sources from them. A one-word target that names no registration is checked as the folder of that name, and the report says so. One file:line report; errors exit 1, warnings exit 0. No authored code runs.",
-    examples: [
-      { command: "tack source check", description: "Check the source of the current folder" },
-      { command: "tack source check tools", description: "Check the registered source tools" },
-      { command: "tack source check . ../helpers" },
-    ],
+      "Check each source's tack.yaml, resources, dependency edges, profiles and, with an extension on, its pages. A path needs no state, so CI needs no tack init; an ID or label reads the registrations to resolve companion sources. A one-word target that names no registration is checked as a folder. One file:line report; errors exit 1, warnings exit 0. No authored code runs",
+    examples: [{ command: "tack source check" }, { command: "tack source check tools ../helpers" }],
   },
 });
 
@@ -51,7 +47,7 @@ export const profileCheck = defineCommand({
   group: profileGroup,
   grammar: {
     targets: targetsArgument(
-      "A profile: SOURCE:PROFILE as tack profile lists it, or the path of its YAML file; a source's label, ID or folder checks each of its profiles. Defaults to the current folder",
+      "SOURCE:PROFILE or a profile file path; a source checks each of its profiles. Defaults to the current folder",
     ),
   },
   decode: orCurrentFolder,
@@ -61,7 +57,7 @@ export const profileCheck = defineCommand({
   help: {
     row: checkRow,
     description:
-      "Check one declared profile, or every profile of a source: its structure, source linkage and direct and required inventory. SOURCE:PROFILE reads the registrations, read-only, so companion sources resolve as they do for apply. A profile file by path is checked without state: add the folder of each companion source as another target.",
+      "Check a profile's structure, source linkage and direct and required inventory. SOURCE:PROFILE resolves companion sources from the registrations; a profile file path is checked without state, so add each companion source's folder as another target",
     examples: [
       { command: "tack profile check tools:ci" },
       { command: "tack profile check profiles/ci.yaml ../helpers" },
@@ -74,14 +70,14 @@ export const bundleCheck = defineCommand({
   tag: "bundle-check",
   owner: "core",
   group: bundleGroup,
-  grammar: { file: Argument.String("file") },
+  grammar: { file: bundleFileArgument },
   operands: { file: "paths" },
   writes: "nothing",
   payloads: { result: CheckReportSchema },
   help: {
     row: bundleReadRow,
     description:
-      "Check a content bundle without state, its original sources or a fetch: its manifest, inventory and every file of its payload. One file:line report; errors exit 1.",
+      "Check a content bundle's manifest, inventory and every payload file, with no state, original source or fetch. One file:line report; errors exit 1",
     examples: [{ command: "tack bundle check /artifacts/ci.tar.gz" }],
   },
 });

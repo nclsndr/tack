@@ -157,6 +157,37 @@ describe("source-owned YAML reader configuration", () => {
     expect(corpus.documents.map((doc) => doc.title)).toEqual(["Guide", "Hidden"]);
   });
 
+  it.each([
+    ["an inline rule", { navigation: { archive: [] } }, ["reader.navigation.archive"]],
+    ["an inline unknown key", { navigation: { preset: "folders" } }, ["reader.navigation.preset"]],
+    [
+      "inline problems",
+      { navigation: { preset: "folders" }, layouts: { preset: "reader" } },
+      ["reader.navigation.preset", "reader.layouts.preset"],
+    ],
+  ])("names %s by its place in tack.yaml", async (_case, reader, keys) => {
+    const { input, path } = await fixture(reader);
+    expect((await loadProjectCorpus(input)).issues).toMatchObject([
+      { code: "resource-load", invalidSettings: { file: path, keys } },
+    ]);
+  });
+
+  it("names invalid linked settings by their place in the linked file", async () => {
+    const { input, sourcePath } = await fixture("reader.yaml");
+    const linked = join(sourcePath, "reader.yaml");
+    await writeFile(linked, "navigation:\n  archive: []\n");
+    expect((await loadProjectCorpus(input)).issues).toMatchObject([
+      { invalidSettings: { file: linked, keys: ["navigation.archive"] } },
+    ]);
+  });
+
+  it("names no setting when the settings are valid but a path they name is not", async () => {
+    const { input } = await fixture({ content: [{ root: "../outside" }] });
+    const [issue] = (await loadProjectCorpus(input)).issues;
+    expect(issue?.code).toBe("resource-load");
+    expect(issue).not.toHaveProperty("invalidSettings");
+  });
+
   it("reports malformed or missing linked YAML and recovers after a saved repair", async () => {
     const { input, sourcePath } = await fixture("reader.yaml");
     const path = join(sourcePath, "reader.yaml");

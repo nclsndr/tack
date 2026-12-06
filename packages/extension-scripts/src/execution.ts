@@ -56,12 +56,12 @@ const safeFailure = (error: unknown): RunFailure => {
 };
 
 const inspectHint = "Run `tack project` to list registered projects and roots.";
-const targetFlags = "Choose a target with --project <name>, --root <path>, or --user.";
+const targetFlags = "Choose a target with --project <name>, --cwd <path>, or --user.";
 
 /**
- * Resolves the one target a run executes in. A bare run, with or without `--root`, uses the
- * deepest active registered root containing the lookup directory; `--root` must name that root
- * exactly. Each refusal names the input to change and carries it in `details`.
+ * Resolves the one target a run executes in. A bare run uses the deepest active registered root
+ * containing the current directory or `--cwd`. Each refusal names the input to change and carries
+ * it in `details`.
  */
 const resolveRunTarget = Effect.fnUntraced(function* (
   state: StateHandle,
@@ -100,51 +100,32 @@ const resolveRunTarget = Effect.fnUntraced(function* (
       return yield* executionError(
         "resolution",
         "run_target_not_unique",
-        `${scope} has ${targets.length} active registered roots. Choose one with --root <path>.`,
+        `${scope} has ${targets.length} active registered roots. Choose one with --cwd <path>.`,
         { ...projectDetails, roots: targets.map((candidate) => candidate.canonicalPath) },
       );
     return selected;
   }
-  const explicit = request.root !== undefined;
-  const lookup = path.resolve(request.root ?? request.cwd ?? ".");
-  const { canonicalCwd, containing } = yield* host.containingRoot(state, lookup).pipe(
-    Effect.mapError((error) => {
-      if (error._tag !== "TargetSelectionError") return error;
-      return explicit === true
-        ? executionError(
-            "resolution",
-            "run_root_unavailable",
-            `The --root path is not an accessible directory. ${inspectHint}`,
-            { root: lookup },
-          )
-        : executionError(
-            "resolution",
-            "run_cwd_unavailable",
-            `The current directory (or --cwd) is not an accessible directory. ${targetFlags}`,
-            { cwd: lookup },
-          );
-    }),
-  );
+  const lookup = path.resolve(request.cwd ?? ".");
+  const { containing } = yield* host
+    .containingRoot(state, lookup)
+    .pipe(
+      Effect.mapError((error) =>
+        error._tag !== "TargetSelectionError"
+          ? error
+          : executionError(
+              "resolution",
+              "run_cwd_unavailable",
+              `The current directory (or --cwd) is not an accessible directory. ${targetFlags}`,
+              { cwd: lookup },
+            ),
+      ),
+    );
   if (containing === undefined)
-    return yield* explicit === true
-      ? executionError(
-          "resolution",
-          "run_root_not_registered",
-          `The --root path is not a registered active project root. ${inspectHint}`,
-          { root: lookup },
-        )
-      : executionError(
-          "resolution",
-          "run_cwd_not_registered",
-          `The current directory (or --cwd) is not inside an active registered project root. ${targetFlags}`,
-          { cwd: lookup },
-        );
-  if (explicit === true && canonicalCwd !== containing.root)
     return yield* executionError(
       "resolution",
-      "run_root_not_registered",
-      `The --root path is inside registered root ${containing.root} but is not itself a registered root. Use --root ${containing.root}.`,
-      { root: lookup, containingRoot: containing.root },
+      "run_cwd_not_registered",
+      `The current directory (or --cwd) is not inside an active registered project root. ${targetFlags}`,
+      { cwd: lookup },
     );
   return {
     _tag: "project-root",
@@ -232,17 +213,6 @@ const runWithCancellation = Effect.fnUntraced(function* (
         "invocation",
         "run_targets_conflict",
         "Choose exactly one run target.",
-      );
-    if (
-      request.timeoutMs !== undefined &&
-      (Number.isFinite(request.timeoutMs) === false ||
-        Number.isInteger(request.timeoutMs) === false ||
-        request.timeoutMs <= 0)
-    )
-      return yield* executionError(
-        "invocation",
-        "timeout_invalid",
-        "The run timeout must be a positive duration.",
       );
     originalInput = yield* platform.input(request, cancellation.signal);
     yield* Effect.fromResult(observedState);

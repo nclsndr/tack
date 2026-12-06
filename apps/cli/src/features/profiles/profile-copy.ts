@@ -153,7 +153,7 @@ export const collectProfileInput = Effect.fnUntraced(function* (
       });
       continue;
     }
-    const selected = resolveContextSelection(snapshot.state, catalog, layers, namespace, false);
+    const selected = resolveContextSelection(snapshot.state, catalog, layers, namespace);
     if (
       selected.selection.unresolvedChoices.length > 0 ||
       resolutionIsUnresolved(selected.resolution)

@@ -55,8 +55,39 @@ it.each([project, user])(
       description: sourcesSkillDescription(namespace),
     });
     expect(sourcesSkillDescription(namespace).length).toBeLessThanOrEqual(1024);
-    // The description asks for the skill before an agent adds a resource, not only before it edits.
-    expect(sourcesSkillDescription(namespace)).toMatch(/editing or adding a skill, command/);
+    // The description opens with when to read the skill, with the other sources skill: before an
+    // agent reads or follows a linked resource, not only before it edits or adds one, and alongside
+    // that resource.
+    expect(sourcesSkillDescription(namespace)).toMatch(
+      /^Read this skill and(?: tack-user-sources|, when the project has one, tack-sources) before you read, follow, edit or add any skill, command or /,
+    );
+    expect(sourcesSkillDescription(project, true)).toMatch(
+      /^Read this skill and tack-user-sources before you read, follow, edit or add any skill or command, /,
+    );
+    expect(sourcesSkillDescription(namespace)).toContain("and read both alongside that skill");
+  },
+);
+
+it("asks for both sources skills, whichever namespace an agent starts from", () => {
+  for (const withoutMounts of [false, true])
+    expect(sourcesSkillDescription(project, withoutMounts)).toMatch(
+      /^Read this skill and tack-user-sources /,
+    );
+  expect(sourcesSkillDescription(user)).toMatch(
+    /^Read this skill and, when the project has one, tack-sources /,
+  );
+});
+
+it.each([
+  { namespace: project, withoutMounts: false },
+  { namespace: project, withoutMounts: true },
+  { namespace: user, withoutMounts: false },
+])(
+  "says why the $namespace._tag skill matters before a linked skill is followed (without mounts: $withoutMounts)",
+  ({ namespace, withoutMounts }) => {
+    expect(sourcesSkillDescription(namespace, withoutMounts)).toContain(
+      "whose guidance can change how to apply it, such as which source wins when two disagree",
+    );
   },
 );
 

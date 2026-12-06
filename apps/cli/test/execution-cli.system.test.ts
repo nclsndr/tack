@@ -32,7 +32,7 @@ import { runTack, tackEnvironment } from "#test/support/tack-process.ts";
 
 const decodeRun = Schema.decodeUnknownSync(RunResultSchema);
 /** `--timeout` argument for tests that need the deadline to fire only after the script is running. */
-const runTimeoutMs = "4000";
+const runTimeoutSeconds = "4";
 const decodeHistory = Schema.decodeUnknownSync(HistoryListPayloadSchema);
 const decodeRecord = Schema.decodeUnknownSync(HistoryRecordSchema);
 /** A script on the script API; `body` is its async run function's body, with `context` in scope. */
@@ -135,9 +135,11 @@ describe("operator CLI execution", () => {
         "run",
         "run",
         "--user",
-        "--input-json",
+        "--input",
         "{}",
-        "--input-stdin",
+        "--",
+        "--name",
+        "Ada",
       ]);
       expect(conflict.code).toBe(2);
       expect(decodeRun(conflict.envelope.result).outcome.code).toBe("input_sources_conflict");
@@ -171,7 +173,7 @@ describe("operator CLI execution", () => {
     }));
   it("lists a corrupt history partially, keeps history lookups distinct, and clears unread", () =>
     fixture(async (f) => {
-      await f.run(["script", "run", "run", "--user", "--input-json", "{}", "--input-stdin"]);
+      await f.run(["script", "run", "run", "--user"]);
       const [valid] = await listRuns(f);
       const corrupt = join(historyDirectory(f.state), `${crypto.randomUUID()}.json`);
       await writeFile(corrupt, '{"version":1,');
@@ -382,7 +384,7 @@ it(
         // The built CLI takes no injected clock, so the wall-clock deadline (armed at worker spawn)
         // must outlast worker startup for finalization to be observed. Spawn-to-running measured
         // 54ms idle and 245ms at 5x CPU oversubscription; 4s keeps a >15x margin.
-        runTimeoutMs,
+        runTimeoutSeconds,
       ]);
       expect(completed.code, completed.stdout + completed.stderr).toBe(1);
       const result = decodeRun(completed.envelope.result);
@@ -426,7 +428,7 @@ it(
         code: "run_target_not_unique",
         details: { outcome: { roots: [first, second] } },
       });
-      expect(broad.envelope.diagnostics[0]?.message).toContain("--root <path>");
+      expect(broad.envelope.diagnostics[0]?.message).toContain("--cwd <path>");
       const ghost = await f.run(["script", "run", "run", "--project", "ghost"]);
       expect(ghost.code).toBe(2);
       expect(ghost.envelope).toMatchObject({
@@ -441,7 +443,7 @@ it(
         code: "run_cwd_not_registered",
         details: { cwd: f.root },
       });
-      const exact = await f.run(["script", "run", "run", "--root", first]);
+      const exact = await f.run(["script", "run", "run", "--cwd", first]);
       expect(exact.code, exact.stdout).toBe(0);
       expect(decodeRun(exact.envelope.result).core).toMatchObject({
         primary: { encoded: first },
@@ -451,13 +453,7 @@ it(
       expect(decodeRun(containing.envelope.result).core).toMatchObject({
         primary: { encoded: first },
       });
-      const invalid = await f.run(["script", "run", "run", "--root", nested]);
-      expect(invalid.code).toBe(2);
-      expect(decodeRun(invalid.envelope.result).outcome).toMatchObject({
-        code: "run_root_not_registered",
-        details: { root: nested, containingRoot: first },
-      });
-      const conflict = await f.run(["script", "run", "run", "--user", "--root", first]);
+      const conflict = await f.run(["script", "run", "run", "--user", "--project", "demo"]);
       expect(conflict.code).toBe(2);
       expect(decodeRun(conflict.envelope.result).outcome.code).toBe("run_targets_conflict");
     }),
@@ -533,7 +529,7 @@ it(
 );
 
 it(
-  "retains original inline, file and stdin JSON and rejects unreadable input before imports",
+  "retains original inline and stdin JSON and rejects malformed input before imports",
   () =>
     fixture(async (f) => {
       await writeFile(
@@ -542,14 +538,11 @@ it(
       );
       const input = { name: "Ada" };
       const json = JSON.stringify(input);
-      const file = join(f.root, "input.json");
-      await writeFile(file, json);
-      for (const [flags, stdin] of [
-        [["--input-json", json], undefined],
-        [["--input-file", file], undefined],
-        [["--input-stdin"], json],
-      ] satisfies ReadonlyArray<readonly [string[], string | undefined]>) {
-        const result = await f.run(["script", "run", "run", "--user", ...flags], stdin);
+      for (const [value, stdin] of [
+        [json, undefined],
+        ["-", json],
+      ] satisfies ReadonlyArray<readonly [string, string | undefined]>) {
+        const result = await f.run(["script", "run", "run", "--user", "--input", value], stdin);
         expect(result.code, result.stdout).toBe(0);
         const run = decodeRun(result.envelope.result);
         const stored = JSON.parse(
@@ -557,17 +550,7 @@ it(
         );
         expect(stored.originalInput).toEqual(input);
       }
-      const missing = await f.run([
-        "script",
-        "run",
-        "run",
-        "--user",
-        "--input-file",
-        join(f.root, "missing"),
-      ]);
-      expect(missing.code).toBe(2);
-      expect(decodeRun(missing.envelope.result).outcome.code).toBe("input_file_read_failed");
-      const malformed = await f.run(["script", "run", "run", "--user", "--input-json", "{"]);
+      const malformed = await f.run(["script", "run", "run", "--user", "--input", "{"]);
       expect(malformed.code).toBe(2);
       expect(decodeRun(malformed.envelope.result).outcome.code).toBe("input_json_invalid");
     }),
@@ -593,7 +576,8 @@ it(
           "run",
           "run",
           "--user",
-          "--input-stdin",
+          "--input",
+          "-",
           "--quiet",
         ],
         {
@@ -640,25 +624,6 @@ it(
   20000,
 );
 
-it("records invalid timeout attempts before executable loading", () =>
-  fixture(async (f) => {
-    const marker = join(f.root, "imported");
-    await writeFile(
-      join(f.source, "scripts/run.ts"),
-      `await Bun.write(${JSON.stringify(marker)},"imported");`,
-    );
-    for (const raw of ["0", "-1", "1.5", "garbage"]) {
-      const result = await f.run(["script", "run", "run", "--user", "--timeout", raw]);
-      expect(result.code).toBe(2);
-      expect(decodeRun(result.envelope.result)).toMatchObject({
-        outcome: { stage: "invocation", code: "timeout_invalid" },
-        finalization: "not-started",
-      });
-    }
-    expect(await listRuns(f)).toHaveLength(4);
-    await expect(access(marker)).rejects.toThrow();
-  }));
-
 it("keeps cleanup failure above timeout in the built public outcome and process status", () =>
   fixture(async (f) => {
     await writeFile(
@@ -671,9 +636,9 @@ it("keeps cleanup failure above timeout in the built public outcome and process 
       "run",
       "--user",
       "--quiet",
-      // The deadline must fire after the finalizer is registered; see runTimeoutMs.
+      // The deadline must fire after the finalizer is registered; see runTimeoutSeconds.
       "--timeout",
-      runTimeoutMs,
+      runTimeoutSeconds,
     ]);
     expect(execution.code, execution.stdout + execution.stderr).toBe(1);
     expect(decodeRun(execution.envelope.result)).toMatchObject({

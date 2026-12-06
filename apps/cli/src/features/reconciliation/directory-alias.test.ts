@@ -68,7 +68,6 @@ const reconcile = (options: StateOptions, home: string, apply: boolean) =>
   syncResources(options, {
     apply,
     cwd: home,
-    includeOptional: false,
     selector: { _tag: "user" },
   });
 
@@ -335,7 +334,6 @@ it.layer(LiveTestLayer)("agent directory aliases", (aliasIt) => {
                     _tag: "selected" as const,
                     members: [member.address],
                   })),
-                  optionalSkips: [],
                   requestBlockers: [],
                 },
               },

@@ -3,12 +3,8 @@ import { isStrictlyInside } from "../../domain/identity/path-containment.ts";
 import type {
   AgentAdapterDescriptor,
   AgentAdapterId,
-  AgentCapability,
 } from "../../domain/agents/agent-adapter-schema.ts";
-import {
-  agentAdapterDescriptor,
-  resolveAdapterCapability,
-} from "../../domain/agents/agent-adapter.ts";
+import { agentAdapterDescriptor } from "../../domain/agents/agent-adapter.ts";
 import {
   deliversKind,
   managedLinkDestinationPath,
@@ -110,8 +106,6 @@ export type PlanReconciliationInput = {
   readonly catalogEntries: ReadonlyArray<LinkableCatalogEntry>;
   readonly managedLinks: ReadonlyArray<ManagedLinkEvidence>;
   readonly namespaces: ReadonlyArray<ReconciliationNamespace>;
-  /** A capability every planned adapter must support; a unit whose adapter lacks it is blocked. */
-  readonly requiredCapability?: AgentCapability;
   /**
    * The one source whose destinations are planned, as `sync --source` names it: a destination is
    * planned when a resource of this source wants its name, or a skill Tack generates for a
@@ -141,7 +135,7 @@ export type PlanReconciliationInput = {
 /**
  * Builds the part of the planner input that sync and status assemble the same way: the adapter
  * descriptors, the linkable catalog entries and each namespace with its own targets. Each caller
- * adds the managed links it plans against, and sync adds its required capability.
+ * adds the managed links it plans against.
  */
 export const plannerInputCore = (input: {
   readonly adapters: ReadonlyArray<AgentAdapterId>;
@@ -574,12 +568,7 @@ const planKind = Effect.fnUntraced(function* (
     own === undefined || !isDirectory(own)
       ? []
       : (yield* Effect.forEach(
-          input.adapters.filter(
-            (other) =>
-              other.id !== descriptor.id &&
-              (input.requiredCapability === undefined ||
-                resolveAdapterCapability(other, input.requiredCapability)._tag !== "blocked"),
-          ),
+          input.adapters.filter((other) => other.id !== descriptor.id),
           (other) => classifyDirectory(other.id, target, kind),
         )).filter(
           (other): other is ClassifiedDirectory =>
@@ -857,23 +846,14 @@ const planUnit = Effect.fnUntraced(function* (
   input: PlanReconciliationInput,
 ) {
   const { target } = targetInput;
-  const capability =
-    input.requiredCapability === undefined
-      ? undefined
-      : resolveAdapterCapability(descriptor, input.requiredCapability);
   const base = {
     adapter: descriptor.id,
-    ...(capability === undefined ? {} : { capability }),
     delivery: {
       command: kindDelivery(descriptor, target, "command"),
       skill: kindDelivery(descriptor, target, "skill"),
     } satisfies ReconciliationUnitDelivery,
     target,
   };
-  if (capability?._tag === "blocked") {
-    const empty = { actions: [], collisions: [], conflicts: [] };
-    return { unit: { ...base, ...empty, summary: unitSummary(empty, 0) }, destinations: [] };
-  }
   const skills = yield* planKind(descriptor, targetInput, input, "skill");
   const commands = yield* planKind(descriptor, targetInput, input, "command");
   const work = {

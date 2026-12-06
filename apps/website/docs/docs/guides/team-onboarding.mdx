@@ -4,6 +4,7 @@ description: Share skills through Git repositories, bring a new teammate from no
 ---
 
 import { Terminal } from "../../../components/terminal.tsx";
+import { GuideVideo } from "../../../components/guide-video.tsx";
 
 export const teamSourceOutput = [
   "tack source add · ✓ success",
@@ -85,7 +86,9 @@ export const ciCheckOutput = [
   "  script: 0",
   "  docs: 0",
   "",
-  "~/app/.ai/skills/app-conventions/SKILL.md:1: error skill-name-mismatch: The SKILL.md name must match its directory basename.",
+  "~/app/.ai/skills/app-conventions/SKILL.md:1",
+  "  The SKILL.md name must match its directory basename.",
+  "  error skill-name-mismatch",
   "",
   "Fix the files, run tack source check again, and repeat until clean.",
 ].join("\n");
@@ -119,6 +122,8 @@ A team shares skills the way it shares code: in Git repositories. Each teammate 
 registers them once; Tack links them into each teammate's agents, and every `git pull` brings the
 edits. Nothing is hosted and no account is needed.
 
+<GuideVideo name="team-onboarding" title="Onboard a team" />
+
 This guide uses two repositories:
 
 - `acme-agent-skills`, a folder of skills the whole team uses, as in
@@ -140,6 +145,9 @@ maintainers:
 skills:
   - path: .
 ```
+
+Add a `description` and `guidance` beside `maintainers`, such as which branch to edit on, and
+every teammate's agent reads them: see [Tell agents how to use a source](./source-guidance).
 
 The project repository commits its `tack.yaml`, its skills, and an `AGENTS.md` with the Tack
 section that `tack guide agent-instructions` prints. It names the project, so every teammate
@@ -215,13 +223,13 @@ starts in a fresh clone loads `prepare-tack-checkout` and runs these steps, and
 
 ## Day to day
 
-| When                                    | Each teammate runs                                       |
-| --------------------------------------- | -------------------------------------------------------- |
-| A teammate edited a skill               | `git pull` in the source; no sync                        |
-| A teammate added or deleted a skill     | `git pull`, then `tack sync --all` and `--apply`         |
-| A new worktree of the project           | `tack project refresh --apply`, then `tack sync --apply` |
-| Someone wants a skill the others do not | `tack pick include NAME --project app` on their machine  |
-| Someone wants a set the team declares   | `tack profile enable SOURCE:PROFILE --project app`       |
+| When                                    | Each teammate runs                                                  |
+| --------------------------------------- | ------------------------------------------------------------------- |
+| A teammate edited a skill               | `git pull` in the source; no sync                                   |
+| A teammate added or deleted a skill     | `git pull`, then `tack sync --all` and `--apply`                    |
+| A new worktree of the project           | `tack project refresh --apply`, then `tack sync --apply`            |
+| Someone wants a skill the others do not | `tack pick include SOURCE:KIND:NAME --project app` on their machine |
+| Someone wants a set the team declares   | `tack profile enable SOURCE:PROFILE --project app`                  |
 
 Picks and enabled profiles are local to each machine, and both come off again: see
 [Turn a profile on and off](./profiles#turn-a-profile-on-and-off). When every teammate and every CI runner must get exactly the same

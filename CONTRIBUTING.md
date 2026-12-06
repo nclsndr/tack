@@ -13,7 +13,7 @@ bun install --frozen-lockfile
 ```
 
 The workspaces are `apps/cli` (the `tack` executable), `apps/website` (the landing page and public
-docs), `packages/core` (the script API and runner), `packages/definitions` (the command specs and
+docs), `packages/core` (the script API), `packages/definitions` (the command specs and
 contracts that the CLI's core and its extensions share), `packages/extension-docs` (the docs
 extension: its commands, use cases, views and slots), `packages/extension-scripts` (the scripts
 extension, laid out the same way), `packages/docs` (the docs reader and
@@ -146,7 +146,7 @@ deploys. `main` deploys to production on each push.
 | `apps/website`                         | The landing page and public docs; its [README](apps/website/README.md) explains the layout. |
 | `apps/cli/README.md`                   | The CLI package: how to run, build and test it, and where its code lives.                   |
 | `packages/docs/README.md`              | The docs reader's internals: routes, figures, icons, the browser reader and search.         |
-| `packages/core/README.md`              | The script API and runner.                                                                  |
+| `packages/core/README.md`              | The script API.                                                                             |
 | `packages/definitions/README.md`       | The command builder's contracts.                                                            |
 | `packages/extension-docs/README.md`    | The docs extension: its commands, use cases, views and slots.                               |
 | `packages/extension-scripts/README.md` | The scripts extension: its commands, use cases, views and slots.                            |

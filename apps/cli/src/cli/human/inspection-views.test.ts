@@ -93,8 +93,8 @@ const capture = Effect.gen(function* () {
   yield* invoke("source", "add", broken, "--apply");
   yield* invoke("project", "add", "workspace", "--repository-cwd", directory("project"), "--apply");
   yield* record("projectInspect", "project");
-  yield* invoke("pick", "include", "handbook:review", "--project", "workspace");
-  yield* invoke("pick", "exclude", "guide:review", "--user");
+  yield* invoke("pick", "include", "handbook:skill:review", "--project", "workspace");
+  yield* invoke("pick", "exclude", "guide:skill:review", "--user");
   yield* record("choiceListAll", "pick");
   yield* record("choiceListProject", "pick", "--project", "workspace");
   yield* invoke("adapter", "enable", "cursor", "codex", "--apply");
@@ -111,6 +111,14 @@ const capture = Effect.gen(function* () {
   yield* invoke("sync", "--no-adapters", "--project", "workspace", "--apply");
   yield* record("docsList", "docs", "--project", "workspace");
   yield* record("docsTarget", "docs", "target", "--project", "workspace");
+  // Reader settings the reader refuses: the resource resolves, but it does not load.
+  const handbookDeclaration = yield* fileSystem.readFileString(path.join(handbook, "tack.yaml"));
+  yield* write(
+    path.join(handbook, "tack.yaml"),
+    `${handbookDeclaration}    reader:\n      navigation:\n        archive: []\n`,
+  );
+  yield* record("docsListUnloadable", "docs", "--project", "workspace");
+  yield* write(path.join(handbook, "tack.yaml"), handbookDeclaration);
   yield* fileSystem.remove(directory("guide", "notes"), { recursive: true });
   yield* record("docsListPartial", "docs", "--project", "workspace");
   yield* fileSystem.remove(path.join(broken, "tack.yaml"));
@@ -162,6 +170,7 @@ const capturedNames = [
   "docsTargetNoDefault",
   "docsList",
   "docsTarget",
+  "docsListUnloadable",
   "docsListPartial",
   "sourceInspect",
   "projectInspectPartial",
@@ -366,7 +375,9 @@ describe("project", () => {
     expect(
       lines.some((line) => line.includes("! missing") && line.includes(`${captured.root}/project`)),
     ).toBe(true);
-    expect(output).toContain("root-missing: The registered project path is missing.");
+    expect(output).toContain(
+      "        The registered project path is missing.\n        root-missing\n",
+    );
     expect(output).toContain("Warnings");
     expect(hintsIn(output)).toEqual(["tack project refresh --project workspace"]);
   });
@@ -407,8 +418,10 @@ describe("project", () => {
     expect(output).toContain("! removing");
     expect(output).toContain("removal requested");
     expect(output).toContain("/repo/old-worktree");
-    expect(output).toContain("anchor-missing: The registered project path is missing.");
-    expect(output).toContain("root-access-failed: Permission denied.");
+    expect(output).toContain(
+      "        The registered project path is missing.\n        anchor-missing\n",
+    );
+    expect(output).toContain("        Permission denied.\n        root-access-failed\n");
     expect(output).toContain("0 healthy · 2 need attention");
     expect(hintsIn(output)).toEqual(["tack project refresh --project demo"]);
   });
@@ -427,8 +440,8 @@ describe("pick", () => {
     expect(lines[0]).toBe("tack pick · 2 choices · ✓ success");
     expect(output).toContain("Project workspace 1 choice");
     expect(output).toContain("User 1 choice");
-    expect(lines.some((line) => /\+ include\s+skill [0-9a-f-]{36}:review/.test(line))).toBe(true);
-    expect(lines.some((line) => /− exclude\s+skill [0-9a-f-]{36}:review/.test(line))).toBe(true);
+    expect(lines.some((line) => /\+ include\s+[0-9a-f-]{36}:skill:review/.test(line))).toBe(true);
+    expect(lines.some((line) => /− exclude\s+[0-9a-f-]{36}:skill:review/.test(line))).toBe(true);
     expect(hintsIn(output)).toEqual(["tack sync --project workspace"]);
   });
 
@@ -451,7 +464,7 @@ describe("pick", () => {
       }),
     );
     const output = render(envelope);
-    expect(output).toContain("command 00000000-0000-4000-8000-000000000001:style");
+    expect(output).toContain("00000000-0000-4000-8000-000000000001:command:style");
     expect(hintsIn(output)).toEqual(["tack sync --user"]);
   });
 
@@ -624,6 +637,7 @@ describe("docs", () => {
   it("points a single attachment at the writing target", () => {
     const output = render(envelopeOf("docsListOne"));
     expect(output).toContain("✓ available");
+    expect(output).not.toContain("Fix ");
     expect(output).toContain("handbook");
     expect(hintsIn(output)).toEqual([
       "tack sync --project workspace",
@@ -656,16 +670,117 @@ describe("docs", () => {
     const output = render(envelopeOf("docsListPartial"));
     const lines = linesOf(output);
     expect(lines[0]).toBe("tack docs · project workspace · ! partial");
-    expect(output).toContain("1 available · 1 unavailable");
+    expect(output).toContain("2 resources · 1 unavailable");
     expect(lines.some((line) => line.includes("! unavailable") && line.includes("guide"))).toBe(
       true,
     );
     expect(output).toContain("docs-partial");
-    expect(output).toContain("Some attached docs resources or documents are unavailable.");
+    expect(joined(output)).toContain("1 attached docs resource does not load: guide.");
     expect(hintsIn(output)).toEqual([
       "tack sync --project workspace",
       "tack docs target --project workspace",
     ]);
+  });
+
+  it("lists a resource that resolves but does not load once, with its cause and its files", () => {
+    const output = renderView(envelopeOf("docsListUnloadable"), {
+      width: wide,
+      views,
+      homeDirectory: captured.root,
+    });
+    const heads = linesOf(output).filter((line) => /^ {2}[✓!] (available|unavailable)/.test(line));
+    expect(heads).toHaveLength(2);
+    expect(heads.filter((line) => line.includes("handbook"))).toEqual([
+      expect.stringMatching(/^ {2}! unavailable\s+\S*handbook\s+docs from source \S+$/),
+    ]);
+    expect(output).toContain("Attached docs 2 resources · 1 unavailable");
+    expect(flat(output)).toContain("docs ~/handbook/notes");
+    expect(flat(output)).toContain("reader settings ~/handbook/tack.yaml");
+    expect(output).toMatch(
+      /Does not load: ~\/handbook\/tack\.yaml: navigation\.archive: .+\n {4}resource-load\n/,
+    );
+    expect(output).not.toContain(captured.root);
+    expect(joined(output)).toContain("1 attached docs resource does not load: handbook.");
+    expect(flat(output)).toContain(
+      "Fix reader.navigation.archive in ~/handbook/tack.yaml, then run tack docs --project workspace again.",
+    );
+    expect(output).not.toContain("\nNext\n");
+    expect(envelopeOf("docsListUnloadable").next).toEqual([]);
+  });
+
+  it("names the source to fix when a resource fails to load for another reason", () => {
+    const resource = {
+      name: "handbook",
+      sourceRegistrationId: "00000000-0000-4000-8000-000000000001",
+    };
+    const payload = {
+      complete: false,
+      documents: 0,
+      issues: [
+        {
+          code: "resource-load",
+          message: "Reader path notes/nav.tsx does not exist or cannot be read.",
+          resource,
+          sourcePath: "/work/team",
+        },
+      ],
+      mounts: [],
+      project: { name: "demo", root: "/work/demo" },
+      resources: [{ ...resource, sourcePath: "/work/team", directoryPath: "/work/team/notes" }],
+      settings: {},
+    };
+    const envelope = createPublicEnvelope(
+      "docs",
+      docsListOutcome(outcomeBuildersOf(docsList.payloads), payload),
+    );
+    const output = render(envelope, wide);
+    expect(flat(output)).toContain(
+      "Fix the cause above in source 00000000-0000-4000-8000-000000000001, then run tack docs --project demo again.",
+    );
+    expect(hintsIn(output)).toEqual([]);
+    expectViewContract(envelope, { views });
+  });
+
+  // Node's errors quote a path, and a cause may put one in parentheses: each prints shortened, as
+  // the diagnostics block prints the same message.
+  it("shortens a path a cause quotes, then names the code of each failure under it", () => {
+    const resource = { name: "team", sourceRegistrationId: "00000000-0000-4000-8000-000000000001" };
+    const sourcePath = "/home/me/team";
+    const payload = {
+      complete: false,
+      documents: 1,
+      issues: [
+        {
+          code: "resource-load",
+          message: "ENOENT: no such file or directory, open '/home/me/team/tack.docs.yaml'",
+          resource,
+          sourcePath,
+        },
+        {
+          code: "document-load",
+          message: "Cannot read the docs folder (/home/me/team/notes/drafts).",
+          path: "/home/me/team/notes/drafts/a.md",
+          resource,
+          sourcePath,
+        },
+      ],
+      mounts: [],
+      project: { name: "demo", root: "/home/me/demo" },
+      resources: [{ ...resource, sourcePath, directoryPath: `${sourcePath}/notes` }],
+      settings: {},
+    };
+    const envelope = createPublicEnvelope(
+      "docs",
+      docsListOutcome(outcomeBuildersOf(docsList.payloads), payload),
+    );
+    const output = renderView(envelope, { width: wide, views, homeDirectory: "/home/me" });
+    expect(output).toContain(
+      "    Does not load: ENOENT: no such file or directory, open '~/team/tack.docs.yaml'\n    resource-load\n",
+    );
+    expect(output).toContain(
+      "    Cannot read the docs folder (~/team/notes/drafts).\n    document-load\n",
+    );
+    expect(output).not.toContain("/home/me/");
   });
 
   it("shows a custom destination and reader config", () => {
@@ -696,7 +811,7 @@ describe("docs", () => {
     );
     const output = render(envelope);
     expect(output).toMatch(/destination\s+docs\/mounts/);
-    expect(flat(output)).toContain("reader config (source) /src/tack.yaml");
+    expect(flat(output)).toContain("reader settings /src/tack.yaml");
   });
 
   it("fits wide characters", () => {

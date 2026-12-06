@@ -37,6 +37,7 @@
     "packages/docs": {
       "entry": [
         "src/engine.ts",
+        "src/app/{shell.tsx,appearance.ts,registry.ts,theme.ts}",
         "src/**/*.test.{ts,tsx}",
         "examples/**/*.{ts,tsx}",
         "fixtures/**/*.ts"
@@ -48,6 +49,7 @@
         "rspress.config.ts",
         "docs/**/*.tsx",
         "components/audience.tsx",
+        "components/guide-video.tsx",
         "functions/**/*.ts"
       ],
       "project": [

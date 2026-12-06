@@ -4,14 +4,14 @@
  *
  * On macOS, Bun serves every recursive watch of a process from one FSEvents stream and rebuilds that
  * stream whenever a watcher opens or closes, losing changes saved meanwhile. The dev server opens and
- * closes watchers each time the engine restarts it, so a watcher sharing its process misses saves.
+ * closes its own watchers as it compiles pages, so a watcher sharing its process could miss saves.
  * This process opens its watchers once and never again.
  */
 import { watch } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { Effect, Latch, Schedule, Schema } from "effect";
-import type { WatcherMessage } from "./engine.ts";
+import type { WatcherMessage } from "./engine-process.ts";
 
 // Coverage skip: this module only runs as the watcher process the engine starts.
 /* v8 ignore start -- @preserve */

@@ -188,12 +188,7 @@ const resourceEntry = (
       `project ${activationIn(resource, "project")} · user ${activationIn(resource, "user")}`,
     ]);
     if (resource.dependencies.length > 0)
-      facts.push([
-        "depends on",
-        resource.dependencies
-          .map((item) => `${dependencyText(item)}${item.optional === true ? " (optional)" : ""}`)
-          .join(", "),
-      ]);
+      facts.push(["depends on", resource.dependencies.map(dependencyText).join(", ")]);
     if (resource.projects.length > 0) facts.push(["projects", resource.projects.join(", ")]);
   }
   facts.push(...stateFacts(resource.address, destinations, edited));

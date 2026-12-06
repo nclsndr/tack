@@ -1,0 +1,196 @@
+---
+title: tack project
+description: The tack project command group - list the registered projects, register a Git project and link it, refresh its worktree roots, and remove it with its links and picks.
+---
+
+# tack project
+
+Projects are Git repositories. Registering a project records its Git anchor and every reachable
+non-bare worktree root, so project commands keep a stable name from any directory. A command names a
+project by its registered name. [Add a worktree or clone](../../guides/worktrees) is the
+step-by-step version.
+
+## tack project
+
+{/* Generated from the CLI grammar: run `bun run commands:reference` after changing tack project. */}
+
+Register, refresh and remove Git projects; bare, list every registered project with its roots and health.
+
+```text
+tack project <subcommand> [flags]
+```
+
+**Mode** `(read)` changes nothing.
+
+**Output** A text view for people. With `--json`, the [envelope](../automation#the-envelope) fills `result`. The payload has no stable schema.
+
+**Exit codes** `0` success, `1` a partial result or a domain failure, `2` an invalid invocation or configuration, `3` a persistence or internal failure, `130` interrupted: see [Exit codes](../commands#exit-codes).
+
+**Examples**
+
+```sh
+tack project
+```
+
+{/* End of the generated part. */}
+
+`tack project` lists every registered project with its roots and its health.
+
+## tack project add
+
+{/* Generated from the CLI grammar: run `bun run commands:reference` after changing tack project add. */}
+
+Preview registering the Git repository at the current directory, with every non-bare worktree root, and the links its sync makes; `--apply` registers it, then syncs it.
+
+```text
+tack project add [flags] <name>
+```
+
+**Mode** `(plan)` previews; add `--apply` to write.
+
+| Argument | Description                                 |
+| -------- | ------------------------------------------- |
+| `<name>` | Project name used by `--project` selectors. |
+
+| Flag                        | Description                                                     |
+| --------------------------- | --------------------------------------------------------------- |
+| `--repository-cwd <string>` | Register the repository at this directory, not the current one. |
+| `--apply`                   | Apply the planned changes.                                      |
+
+**Output** A text view for people. With `--json`, the [envelope](../automation#the-envelope) fills `plan`; with `--apply`, `plan` and `applied`. The payload has no stable schema.
+
+**Exit codes** `0` success, `1` a partial result or a domain failure, `2` an invalid invocation or configuration, `3` a persistence or internal failure, `130` interrupted: see [Exit codes](../commands#exit-codes).
+
+**Examples**
+
+```sh
+tack project add demo
+tack project add demo --repository-cwd ~/code/app --apply
+```
+
+{/* End of the generated part. */}
+
+```sh
+tack project add tack                # preview the registration and its links
+tack project add tack --apply
+tack project
+```
+
+`tack project add` previews and writes nothing: the registration it would make, with its anchor
+and roots, and under `Delivery` the links and docs mounts its `--apply` makes, as
+`tack sync --project tack` plans them. `--apply` registers the project, then syncs it as
+`tack sync --project NAME --apply` does. With no agent enabled the result is partial with
+`no-adapters-enabled`, as `tack sync` is. On a project registered already, the preview shows what is
+left to link. `tack project remove` undoes both.
+
+It also lists the hand-made entries in the project's agent folders: the files, folders and links in
+the skill and command folders of the enabled agents, in every worktree, that Tack has no record of.
+They are information only. Tack leaves them where they are, and one named like a skill Tack links
+shows up as `hand-made` in `tack status` after a sync. `tack project refresh` lists them for the
+worktrees it adds or brings back. In JSON both are under `handMade`.
+
+Pass `--repository-cwd PATH` to register a repository from another directory. On a machine without
+state, `tack project add` sets the state up first, as
+[Where the state lives](../setup#where-the-state-lives) says.
+
+## tack project refresh
+
+{/* Generated from the CLI grammar: run `bun run commands:reference` after changing tack project refresh. */}
+
+Preview a project's worktree root changes and the links they change; `--apply` writes them. Bare selects the containing project; `--all` selects every project.
+
+```text
+tack project refresh [flags]
+```
+
+**Mode** `(plan)` previews; add `--apply` to write.
+
+| Flag               | Description                                                     |
+| ------------------ | --------------------------------------------------------------- |
+| `--apply`          | Apply the planned changes.                                      |
+| `--project <name>` | Select a registered project by name; inside it, leave this out. |
+| `--all`            | Select every registered project.                                |
+| `--cwd <string>`   | Resolve the target from this directory.                         |
+| `--details`        | List every cleanup action, not only the first ones.             |
+
+**Output** A text view for people. With `--json`, the [envelope](../automation#the-envelope) fills `plan`; with `--apply`, `plan` and `applied`. The payload has no stable schema.
+
+**Exit codes** `0` success, `1` a partial result or a domain failure, `2` an invalid invocation or configuration, `3` a persistence or internal failure, `130` interrupted: see [Exit codes](../commands#exit-codes).
+
+**Examples**
+
+```sh
+tack project refresh
+tack project refresh --project demo --apply
+```
+
+{/* End of the generated part. */}
+
+Refresh the registration after worktrees change:
+
+```sh
+tack project refresh                 # preview this project's worktrees
+tack project refresh --apply
+tack project refresh --all           # preview every registered project
+tack project refresh --project tack --apply
+```
+
+A bare `tack project refresh` finds the project from the current directory, also from the Git folder
+of a worktree it does not know yet. The preview lists the roots it adds and drops, and the links and
+docs mounts they change; `--details` lists every cleanup action. A docs conflict after the roots
+change is a partial result with the applied changes. While the docs extension is off, refresh neither
+creates nor removes docs mounts.
+
+## tack project remove
+
+{/* Generated from the CLI grammar: run `bun run commands:reference` after changing tack project remove. */}
+
+Preview removing a project's links, picks, extension settings and fixed profile application; `--apply` removes them, then the registration. Its worktrees are never touched.
+
+```text
+tack project remove [flags] <name>
+```
+
+**Mode** `(plan)` previews; add `--apply` to write.
+
+| Argument | Description              |
+| -------- | ------------------------ |
+| `<name>` | Registered project name. |
+
+| Flag        | Description                                         |
+| ----------- | --------------------------------------------------- |
+| `--apply`   | Apply the planned changes.                          |
+| `--details` | List every cleanup action, not only the first ones. |
+
+**Output** A text view for people. With `--json`, the [envelope](../automation#the-envelope) fills `plan`; with `--apply`, `plan` and `applied`. The payload has no stable schema.
+
+**Exit codes** `0` success, `1` a partial result or a domain failure, `2` an invalid invocation or configuration, `3` a persistence or internal failure, `130` interrupted: see [Exit codes](../commands#exit-codes).
+
+**Examples**
+
+```sh
+tack project remove demo
+tack project remove demo --apply
+```
+
+{/* End of the generated part. */}
+
+Retire a whole project with `tack project remove`. The preview lists every agent link and docs mount
+in the project's roots, its picks, its docs attachments, its enabled profiles and its fixed profile
+application. `--apply` removes the links and docs mounts, then the project with all of its intent.
+When a link cannot be removed safely, the project stays as `removal requested` until a second
+`tack project remove --apply` or `tack state clean --pending --project NAME --apply` settles it. The
+worktrees are never touched. A single worktree that went away leaves through
+`tack project refresh --apply`.
+
+```sh
+tack project remove tack             # preview
+tack project remove tack --apply
+```
+
+[Remove a source, a project or Tack](../../guides/remove) walks through each removal.
+
+## Next
+
+- [tack catalog, pick and explore](./selection): choose what each project gets.
+- [tack sync, status and doctor](./sync): link it and check it.

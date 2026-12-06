@@ -56,18 +56,28 @@ Docs and scripts are [extensions](./reference/setup#extensions): `tack extension
 | Write a new document into a docs source                 | [Add a document](./guides/write-a-document)                              |
 | Run a TypeScript script by name, with its secrets       | [Run a script](./guides/run-a-script)                                    |
 
+## Commands
+
+| For                                                                     | Read                                                                                     |
+| ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Every command by group, with its mode; targets and how to name a source | [Commands](./reference/commands)                                                         |
+| Set a machine up, print a guide for agents, upgrade                     | [tack init, guide and upgrade](./reference/commands/init)                                |
+| Register, check, relocate and remove sources                            | [tack source](./reference/commands/source)                                               |
+| Register, refresh and remove projects                                   | [tack project](./reference/commands/project)                                             |
+| The catalog, picks and the explorer                                     | [tack catalog, pick and explore](./reference/commands/selection)                         |
+| What sync writes, status and doctor                                     | [tack sync, status and doctor](./reference/commands/sync)                                |
+| Profiles turned on as layers, saved and applied; bundles                | [tack profile](./reference/commands/profile), [tack bundle](./reference/commands/bundle) |
+| Import locations, records and reach                                     | [tack import](./reference/commands/import)                                               |
+| Attach, search, serve and review docs                                   | [tack docs](./reference/commands/docs)                                                   |
+| Script targets, arguments, secrets and history                          | [tack script](./reference/commands/script)                                               |
+
 ## Reference
 
-| For                                                                         | Read                                           |
-| --------------------------------------------------------------------------- | ---------------------------------------------- |
-| Every command by group, with its mode; targets and how to name a source     | [Commands](./reference/commands)               |
-| `tack init`, adapters, extensions, the state and its cleanup, upgrades      | [Setup, state and upgrades](./reference/setup) |
-| Register, check, relocate and remove sources; register and refresh projects | [Sources and projects](./reference/sources)    |
-| Every `tack.yaml` key, skill metadata and dependencies                      | [Source format](./reference/tack-yaml)         |
-| The catalog, references, picks, name clashes and the explorer               | [Catalog and selection](./reference/selection) |
-| What sync writes and removes, status and doctor                             | [Sync, status and doctor](./reference/sync)    |
-| Profile files, profiles turned on as layers, fixed application and bundles  | [Profiles and bundles](./reference/profiles)   |
-| Import locations, records and reach                                         | [Skill imports](./reference/import)            |
-| Docs mounts, the reader, page reviews, search and docs authoring            | [Docs and the reader](./reference/docs)        |
-| Script targets, arguments, secrets and history                              | [Scripts](./reference/scripts)                 |
-| The JSON envelope, stable payloads and exit codes                           | [Automation](./reference/automation)           |
+| For                                                                 | Read                                                 |
+| ------------------------------------------------------------------- | ---------------------------------------------------- |
+| Every `tack.yaml` key, skill metadata and dependencies              | [Source format](./reference/tack-yaml)               |
+| References, selection order, name clashes and how links are written | [Selection and links](./reference/selection)         |
+| The state, the built-in skills and the extensions                   | [State, built-ins and extensions](./reference/setup) |
+| The profile file, bundle support and the bundle format              | [Profile and bundle files](./reference/profiles)     |
+| Docs folders, reader settings, components, reviews and page checks  | [Docs resources and the reader](./reference/docs)    |
+| The JSON envelope, stable payloads and exit codes                   | [Automation](./reference/automation)                 |

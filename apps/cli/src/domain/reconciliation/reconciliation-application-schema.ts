@@ -33,7 +33,7 @@ const ReconciliationActionOutcomeSchema = Schema.Union([
 const ReconciliationUnitOutcomeSchema = Schema.Struct({
   actions: Schema.Array(ReconciliationActionOutcomeSchema),
   adapter: AgentAdapterIdSchema,
-  status: Schema.Literals(["success", "partial", "failed", "blocked"]),
+  status: Schema.Literals(["success", "partial", "failed"]),
   target: ManagedLinkTargetSchema,
 });
 

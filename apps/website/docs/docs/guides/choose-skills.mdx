@@ -4,6 +4,7 @@ description: Include or exclude a skill for one project or for yourself, see eve
 ---
 
 import { Terminal } from "../../../components/terminal.tsx";
+import { GuideVideo } from "../../../components/guide-video.tsx";
 
 export const excludeOutput = [
   "tack pick exclude · project app · ✓ success",
@@ -172,17 +173,20 @@ export const statusOutput = [
 
 Every project starts with the skills and commands its sources turn on by default. A pick changes
 that for one target: one project with `--project`, or your user folders with `--user`. A pick saves
-at once and links nothing; `tack sync` then previews the links it calls for.
+at once and links nothing; `tack sync` then previews the links it calls for. A pick names its
+resource by source, kind and name, such as `agent-setup:skill:triage-issue`, as `tack catalog` prints it.
 
-| Command                                                       | What it does                                                |
-| ------------------------------------------------------------- | ----------------------------------------------------------- |
-| `tack pick include triage-issue --project app`                | Selects a skill for one project, even an opt-in one         |
-| `tack pick exclude incident-report --project app`             | Keeps a default skill out of one project                    |
-| `tack pick include commit-message --user`                     | Links a skill into your user folders, for every project     |
-| `tack pick include triage-issue commit-message --project app` | Selects several skills at once, or none when one name fails |
-| `tack pick remove incident-report --project app`              | Forgets the pick, so the source's default applies again     |
-| `tack pick remove commit-message --user`                      | Forgets a user pick                                         |
-| `tack pick`                                                   | Lists every pick, for each project and for you              |
+<GuideVideo name="choose-skills" title="Choose what each project gets" />
+
+| Command                                                                                    | What it does                                                |
+| ------------------------------------------------------------------------------------------ | ----------------------------------------------------------- |
+| `tack pick include agent-setup:skill:triage-issue --project app`                           | Selects a skill for one project, even an opt-in one         |
+| `tack pick exclude acme:skill:incident-report --project app`                               | Keeps a default skill out of one project                    |
+| `tack pick include acme:skill:commit-message --user`                                       | Links a skill into your user folders, for every project     |
+| `tack pick include agent-setup:skill:triage-issue acme:skill:commit-message --project app` | Selects several skills at once, or none when one name fails |
+| `tack pick remove acme:skill:incident-report --project app`                                | Forgets the pick, so the source's default applies again     |
+| `tack pick remove acme:skill:commit-message --user`                                        | Forgets a user pick                                         |
+| `tack pick`                                                                                | Lists every pick, for each project and for you              |
 
 `include`, `exclude` and `remove` each take one or more names. Tack checks every name before it
 saves anything: when one fails, it saves none of them and names each one that failed.
@@ -191,7 +195,10 @@ saves anything: when one fails, it saves none of them and names each one that fa
 
 The project `app` gets `incident-report` from the team source, but it has no use for it. Exclude it:
 
-<Terminal commands={["tack pick exclude incident-report --project app"]} output={excludeOutput} />
+<Terminal
+  commands={["tack pick exclude acme:skill:incident-report --project app"]}
+  output={excludeOutput}
+/>
 
 The sync preview removes its links, with the reason `deselected`:
 
@@ -212,7 +219,10 @@ An opt-in skill reaches a project only once you include it or enable a profile t
 A skill you want in every repository belongs in your user folders, such as `~/.claude/skills`.
 Every agent loads it in every project, registered or not:
 
-<Terminal commands={["tack pick include commit-message --user"]} output={userPickOutput} />
+<Terminal
+  commands={["tack pick include acme:skill:commit-message --user"]}
+  output={userPickOutput}
+/>
 
 `tack sync --all` previews your user folders and every project together. A project does not keep a
 link of its own to a skill your user folders already hold, so each agent lists it once: the preview
@@ -220,7 +230,7 @@ removes those project links with the reason `linked-for-user`.
 
 <Terminal commands={["tack sync --all"]} output={userSyncOutput} />
 
-Apply it with `tack sync --all --apply`. To undo it, run `tack pick remove commit-message --user`:
+Apply it with `tack sync --all --apply`. To undo it, run `tack pick remove acme:skill:commit-message --user`:
 the next `tack sync --all` removes the user links and links the skill back into each project that
 selects it.
 
@@ -246,5 +256,5 @@ profiles on and off with `p`, review the sync, then confirm. It needs an interac
 - [Add a worktree or clone](./worktrees): picks belong to the project, so every worktree follows.
 - [Turn a profile on and off](./profiles#turn-a-profile-on-and-off) for a set your team declares.
 - [Share a fixed set with a profile](./profiles) when picks should not change at all.
-- [Catalog and selection](../reference/selection) for every rule of picks, name clashes and the
-  explorer.
+- [Selection and links](../reference/selection) for every rule of picks and name clashes, and
+  [tack catalog, pick and explore](../reference/commands/selection) for the explorer.

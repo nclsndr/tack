@@ -1,197 +1,201 @@
 ---
-title: Catalog and selection
-description: What tack catalog lists, how a reference names one resource, how picks, enabled profiles and name clashes decide what a project and you get, and what tack explore shows.
+title: Selection and links
+description: How a reference names one resource, the order in which picks, enabled profiles and defaults decide what a project and you get, name clashes, how Tack writes links, the sources skill, and why a sync removes, releases or adopts a link.
 ---
 
-# Catalog and selection
+# Selection and links
 
-The catalog holds every resource your sources declare. Each registered project, and you at user
-scope, select from it: the sources' defaults, your picks and the profiles you enable decide what
-each one gets, and `tack sync` then links it. This page is the full set of rules.
-[Choose what each project gets](../guides/choose-skills) is the step-by-step version.
-
-| Command                          | Mode            | What it does                                                       |
-| -------------------------------- | --------------- | ------------------------------------------------------------------ |
-| `tack catalog`                   | `(read)`        | Lists every resource the sources declare, and what kept one out.   |
-| `tack pick`                      | `(read)`        | Lists the picks of every namespace, or of `--project` or `--user`. |
-| `tack pick include REFERENCE...` | `(now)`         | Selects resources in one namespace.                                |
-| `tack pick exclude REFERENCE...` | `(now)`         | Keeps resources out of one namespace.                              |
-| `tack pick remove REFERENCE...`  | `(now)`         | Forgets picks, so the defaults and enabled profiles decide again.  |
-| `tack explore`                   | `(conditional)` | Browses the catalog and edits one destination in a terminal.       |
-
-A pick saves at once and changes no link: `tack sync` previews the links it calls for, as
-[Sync, status and doctor](./sync) says. [Targets](./commands#targets) says which project or
-namespace a command acts on. Turning a profile on is `tack profile enable`, in
-[Profiles and bundles](./profiles#enable-and-disable-a-profile).
+Each registered project, and you at user scope, select from the catalog: the sources' defaults,
+your picks and the profiles you enable decide what each one gets, and `tack sync` then links it.
+This page is the full set of rules the [selection commands](./commands/selection) and
+[tack sync](./commands/sync#tack-sync) follow. [Targets](./commands#targets) says which project or
+namespace a command acts on.
 
 ## References
 
-A choice names one resource by a reference: `name`, or `source:name` where the source is a label or
-a registration ID. A bare name works when exactly one healthy resource of the accepted kinds has it.
-Otherwise the command fails, changes nothing and lists every candidate with the exact command that
-names it. `--kind` (`skill` or `command`) is needed only when one name exists in several
-kinds. A failed reference keeps `--project` or `--user` in every command it suggests.
+A choice names one resource by a reference of three parts, all required: `source:kind:name`, such
+as `quality-tools:skill:review`. The source is a label or a registration ID, and the kind is
+`skill` or `command`. Each part is read by its position, and a reference has exactly three: no label
+or name holds a `:`. `tack catalog` prints each skill and command in this form, and `tack pick`
+lists each pick in it. A built-in skill's reference is printed too, but the skill stays locked.
+Any other form, such as a bare `review` or the older `quality-tools:review`, fails with
+`resource-reference-invalid` and changes nothing; its `details.candidates` lists the references it
+most likely meant, such as `quality-tools:skill:review` and `quality-tools:command:review`. A
+well-formed reference that names no healthy resource fails with `resource-not-found`. Both name
+`tack catalog` as the next command. A source part that is neither a registered label nor a
+registration ID fails with `source-not-found` and names `tack source`. The source part `generated`
+names the skills Tack generates, and only `pick exclude` takes it: see
+[the sources skill](#the-sources-skill).
 
-## Picks
-
-Selections are independent for each project and for the user.
-
-```sh
-tack pick include review --project tack
-tack pick include review --kind command --project tack
-tack pick include notes.md --project tack
-tack pick include quality-tools:review --kind skill --project tack
-tack pick exclude audit-tools:review --user
-tack pick include review lint quality-tools:format --project tack
-tack pick --project tack
-tack pick remove review --user
-tack pick remove review lint --user
-```
-
-A new choice stores the exact resource: namespace, source registration, kind, name and decision. It
-never stores the label, so renaming a source breaks no choice. `tack pick include`,
-`tack pick exclude` and `tack pick remove` accept registered resources only and need exactly one
-namespace: `--project NAME` or `--user`.
-
-Each of the three takes one or more references, from any sources, and changes them all or none.
-Tack resolves every reference before it writes: when one fails, it writes nothing and names each
-failing reference in its own diagnostic, with the reference in `details.subject.reference`. `--kind`
-and the namespace apply to every reference. A resource named twice, or by two references, changes
-once. The text view prints one line per resource, and the `choice-change` payload lists each one in
-`changes`, as the `choice-removal` payload does in `removals`, in the order named.
-
-`tack pick remove` resolves its reference against the
-stored choices, so it also works for a resource that has left the catalog; it takes `source:name`,
-or a bare name that matches one stored pick, with `--kind` when kinds clash. `tack pick` without a
-namespace lists the choices of every namespace. The user namespace links into your own agent
-folders.
-
-A project exclude of a resource the user namespace links is refused with `project-exclude-refused`:
-every project's agent also loads the user's resources.
+## What a namespace gets
 
 Which resources a namespace gets without a pick depends on their metadata: see
-[skill metadata](./tack-yaml#skill-metadata).
+[skill metadata](./tack-yaml#skill-metadata). Selections are independent for each project and for
+the user, and every project's agent also loads the user's resources.
 
 ### Enabled profiles
 
 A profile you enable adds its members to a namespace's selection, above the defaults and below your
-picks: an exclude keeps a member out, and an include of another resource of the same name wins. See
-[Enable and disable a profile](./profiles#enable-and-disable-a-profile).
+picks: an exclude keeps a member out, and an include of another resource of the same name wins. The
+selection decides a resource in this order:
+
+| Order | Case                                                                        | Result                                |
+| ----- | --------------------------------------------------------------------------- | ------------------------------------- |
+| 1     | You exclude it                                                              | Not selected                          |
+| 2     | You include it                                                              | Selected                              |
+| 3     | An enabled profile names it, and you include no other resource of that name | Selected, whatever its activation     |
+| 4     | Its metadata selects it by default                                          | Selected, unless 2 or 3 took the name |
+
+Required dependencies of a member follow the ordinary rules: an exclude of one blocks the member, and
+one that shares its name with a default-selected resource collides with it, until you exclude that
+resource or include the dependency. Two profiles that name the same resource select it once. Two
+that bring different resources of one name collide: `selection-collision` names both profiles,
+neither resource is linked, and an include or an exclude of one settles it. Layers have no order.
+[tack profile enable](./commands/profile#tack-profile-enable) turns a profile on.
 
 ## Name clashes
 
-The same kind and name in two sources are two healthy resources: a name clash. Every human view
-prints the shortest unambiguous reference, the bare name, or `source:name` when another resource of
-that kind has it. A link row of `tack status --details` or `tack sync` always names its source, as
-`skill acme:release-notes`. A bare reference to a clashing name fails and lists the commands that
-name each candidate.
+The same kind and name in two sources are two healthy resources: a name clash. A pick reference
+names one of them by its source, and `tack catalog` prints `source:kind:name` for each. Other human
+views print the shortest unambiguous display name, the bare name, or `source:name` when another
+resource of that kind has it. A link row of `tack status --details` or `tack sync` always names its
+source, as `skill acme:release-notes`.
 
 If two sources both provide a default-activated skill with one name, neither is delivered until you
-run `tack pick include SOURCE:NAME` for the one you want, which wins over its default-activated
-twin, or `tack pick exclude SOURCE:NAME` for the one you do not. Including both still collides. A
+run `tack pick include SOURCE:KIND:NAME` for the one you want, which wins over its default-activated
+twin, or `tack pick exclude SOURCE:KIND:NAME` for the one you do not. Including both still collides. A
 member of an enabled profile wins over a default-activated twin, and your include wins over the
 member. Two enabled profiles with different resources of one name collide, and the diagnostic and the
-sync preview name both profiles.
-`tack status` and `tack sync` report a collision as the same `selection-collision` diagnostic, and
-name the exclude command for each candidate, with the namespace flag of the colliding target.
+sync preview name both profiles. `tack status` and `tack sync` report a collision as the same
+`selection-collision` diagnostic, and name the exclude command for each candidate, with the namespace
+flag of the colliding target.
 
-## The catalog
+## How links are written
 
-`tack catalog` reports skills, commands, scripts and declared docs. Choices cover skills and
-commands, which share activation metadata and dependency resolution. Every adapter links skills, and
-Cline, Cursor, OpenCode and Pi also link commands. `tack status` reports a selected resource no
-adapter delivers as undelivered. Scripts are run by reference, not selected: see [Scripts](./scripts). Docs are
-attached: see [Docs and the reader](./docs).
+Each link is relative text computed from the real directory that contains it, which is where the
+operating system resolves it. An agent folder or home reached through a symbolic link, such as
+dotfiles managed by stow or chezmoi, still links to the source. `tack status` and planning observe
+links the same way, so a link that only resolves lexically is reported as drift.
 
-`tack catalog` returns `resources`, `issues` and `complete`. Each resource carries its `kind`, and
-a skill or command carries its description. `--details` adds the complete authored frontmatter and
-each resource's `declaredPath`, the path of the `tack.yaml` entry that put it in the catalog. Each
-issue names its `subject`: a rejected candidate, with its address when one is known, or an
-unavailable source. `complete` is false whenever an issue kept something out, so an empty incomplete
-catalog never proves absence. `tack catalog --kind KIND` scopes the same report to one kind (`skill`,
-`command`, `script` or `docs`), keeping only the issues that can concern it.
-`tack catalog` only reports; `tack explore` edits.
+An alias between agent folders inside a root, such as `.claude/skills -> ../.agents/skills`, is
+recognized when it is a relative link to a real directory inside the same target. Adapters that
+reach one physical directory share one link: one adapter writes it and holds its record, the others
+report it as `matching` with a `sharing` entry, and a plan unit lists the alias under
+`directoryAliases`. A dangling alias, an alias to a file, an absolute alias, and an alias that leaves
+the target stay `destination-directory-conflict`. Two resources with one name in the shared
+directory stay a collision. Cleanup and `tack adapter disable` remove a link only with a record,
+and a removal preview names the other adapters that reach the directory in `alsoReachedBy`; the
+next sync restores any link that is still selected.
 
-The bare read commands `tack source`, `tack project`, `tack pick`, `tack profile`, `tack adapter`,
-`tack extension`, `tack import`, `tack docs` and `tack script history` also accept `list`.
+A project does not link a skill or command that the same adapter links for the user: agents in the
+project load it from the user's folder, so they list it once. The plan unit names such resources in
+`linkedForUser`, and the text view shows each as `skip … linked for the user`. A project link made
+before the user pick is removed with the reason `linked-for-user`, and `tack status` lists the
+resource as undelivered with that reason. After the user pick is removed, the next project sync
+links the resource into the project again. A resource of another source with the same name is not
+affected.
 
-## The explorer
+## The sources skill
 
-`tack explore` opens the explorer in an interactive terminal and refuses with `terminal-required`
-elsewhere, including under an agent. Agents use `tack catalog`, `tack pick` and `tack status`.
-Without a flag it opens the selection of the project that contains the current directory, or else
-the destination chooser. `--project NAME` and `--user` open that selection.
+Each sync also writes a skill that tells agents which sources stand behind the links, and how to
+edit them. A project gets `tack-sources`; the user's own links get `tack-user-sources`. Tack writes
+each one in its state directory, under `generated/`, never in a source or a project, and links it
+into every enabled adapter's skills folder like a selected skill. A namespace gets one once it links
+at least one skill, command or docs resource of a healthy source, and an enabled adapter links
+skills there. A project's skill leaves out a skill or command that the project leaves to the user's
+link ([How links are written](#how-links-are-written)), so a source linked only for the user is
+listed in `tack-user-sources` alone, unless the project also mounts its docs.
 
-Inside the window, `d` opens the destination chooser. It lists `Browse only`, then three groups:
-"Daily selections" (you and each project), "Profiles" (each declared profile and a new profile per
-source) and "Save selection as profile". `Browse only`, and Esc on the opening chooser, leave the
-window read-only.
+Each skill has its own fixed description. Both ask an agent to load both skills, whichever exist,
+before it reads, follows, edits or adds a linked skill or command. The project's one also covers the
+docs in `.tack/docs`, and says that its mounts are symbolic links that `find -type f`, `grep -r` and
+`git ls-files` do not enter. The body lists each source with a linked resource, by name:
 
-In a selection, the explorer stages, previews and applies choices, docs attachments and profiles. It
-checks the whole staged batch before its first write, and refuses what `tack pick` refuses, such as a
-project exclude of a resource linked for you, in its preview as well as on apply. Each row shows
-whether that destination gets the resource and why:
+- its `description` from `tack.yaml`, or a line that says it has none;
+- its real path, where the `tack.yaml` is, and its `maintainers`;
+- in a project, each of its docs mounts by name and path, such as
+  `.tack/docs/<registration-id>/runbooks`;
+- a Guidance block: every `guidance` entry in declaration order, its `when` in bold and its body as
+  a quote, or a line that says the source declares none.
 
-| Mark                       | Meaning                                           |
-| -------------------------- | ------------------------------------------------- |
-| `● default`                | Selected by its metadata.                         |
-| `● included`               | Selected by a pick.                               |
-| `● dependency`             | Selected because a selected resource requires it. |
-| `● team/dev`               | Brought by an enabled profile; `+1` adds another. |
-| `○ excluded`               | Kept out by a pick.                               |
-| `○ excluded · team/dev`    | Kept out of an enabled profile by a pick.         |
-| `○ opt-in`                 | Selected only by a pick or an enabled profile.    |
-| `○ other project`          | Its `projects` metadata names other projects.     |
-| `○ superseded`             | Another resource of that name wins.               |
-| `✗ blocked`                | A required dependency is missing.                 |
-| `locked`                   | A built-in skill.                                 |
-| `● attached`, `○ detached` | Docs.                                             |
+When a source's guidance bodies pass 2,048 bytes together, its block keeps every `when` and names
+the `tack.yaml` that holds the bodies. Past about 8 KB in all, the skill shows less of one source at
+a time, the largest first: its bodies by reference, then one line with its path, docs mounts and
+`when` lines, then one bare line, until the body fits.
+[Source format](./tack-yaml#description-and-guidance) describes both keys, and
+[Tell agents how to use a source](../guides/source-guidance) shows a whole skill.
 
-A project row ends with `· via user` when the user scope delivers the resource: every project's
-agent also loads the user's resources, and sync does not link one the project selects too. A row
-shows what `tack sync` would deliver, not the links on disk. A staged change follows the state, such
-as `● default → include`; an include of an active resource saves an explicit pick and changes no
-link.
+The plan's `sourcesSkills` lists each skill with its `namespace`, its `path`, the hash of its
+`inputs` and its `state`: `current` when the copy on disk is the text sync would write, `stale`
+when a source, a description, maintainers or guidance changed since, and `missing`. `--apply`
+rewrites each copy that is not current, then links. Do not edit it: the next sync rewrites it. A
+source skill named `tack-sources` or `tack-user-sources` is quarantined with `skill-name-reserved`.
 
-`p` opens the profiles of the selection: each declared one whose file reads, and any other one that
-is on. Each reads `● on` or `○ off`, and Enter or
-space stages the other state. A staged profile joins the staged picks: `c` reviews them together,
-and applying saves what [`tack profile enable` and `tack profile
-disable`](./profiles#enable-and-disable-a-profile) save. A profile that does not fully resolve is
-refused before the first write. An enabled profile whose declaration is gone stays listed, so it can
-be turned off.
+To keep a hand-made `tack-sources` folder in a project's agent folder, turn the generated skill off
+for that project with `tack pick exclude generated:skill:tack-sources --project NAME`; for the user,
+`tack pick exclude generated:skill:tack-user-sources --user`. Tack then writes and links no sources
+skill there, so the hand-made folder no longer clashes. `tack status` and `tack doctor` offer that
+exclude when a hand-made folder holds the place. `tack pick remove` of the same reference turns the
+skill back on at the next sync. Only an exclude takes the `generated` source.
 
-A project that a fixed profile owns opens read-only: its header says `fixed by SOURCE/PROFILE`, its
-rows show `● member`, `● required` or `○ not a member`, and the staging keys say to edit the profile
-instead. A profile destination's rows use the same three words.
+## Why a link is removed
 
-The detail pane shows `activation` for both scopes, such as `project default · user opt-in`, then
-the resource's state in three groups: `user`, `projects` and, when a source declares a profile,
-`profiles`. `›` marks the edited destination. After each state it says where the state comes from:
-`pick`, `fixed by SOURCE/PROFILE`, `loads in every project` (user), `loaded through user` (a project
-the user scope covers), `profiles A, B` (several enabled profiles), `on for PROJECT` or `applied to
-PROJECT` (a profile).
+A `link-remove` action names why the link goes in `reason`, which the text view prints beside the
+resource:
 
-| Key | On a resource row                               | On a source or folder row                      |
-| --- | ----------------------------------------------- | ---------------------------------------------- |
-| `i` | Include it.                                     | Include every descendant that is not included. |
-| `x` | Exclude it.                                     | Exclude every descendant that is not excluded. |
-| `a` | Attach or detach docs.                          | Attach or detach every docs descendant.        |
-| `p` | List the profiles to turn on or off.            | The same.                                      |
-| `u` | Unstage the row.                                | Unstage every descendant.                      |
-| `r` | Stage the removal of its saved pick.            | Stage the removal of every descendant's pick.  |
-| `c` | Review each child's change before confirmation. | The same.                                      |
+| Reason             | Meaning                                                                                                |
+| ------------------ | ------------------------------------------------------------------------------------------------------ |
+| `deselected`       | No choice, enabled profile or default selects the resource any more.                                   |
+| `source-unhealthy` | Still chosen, but its source cannot be read, such as a `tack.yaml` with an unknown key.                |
+| `quarantined`      | Still chosen, but the catalog quarantined the resource, such as a `SKILL.md` that no longer validates. |
+| `blocked`          | A required dependency is blocked; the action names its `blockers`.                                     |
+| `collision`        | Another selected resource has the same name.                                                           |
+| `linked-for-user`  | The same adapter links it for the user.                                                                |
+| `source-missing`   | The recorded source was deleted or moved, so the link no longer resolves.                              |
+| `replace`          | The link is rewritten for the same name, followed by its `link-create`.                                |
 
-Each key toggles: pressing the key that staged a change again unstages it, and the detail pane and
-footer name what each key does next. On a group already saved one way, `i` or `x` resets its
-choices to declarations and `a` detaches its docs. Folder actions cover folded and filtered-out
-descendants, skip built-in skills and incompatible resources, and show all, some or none counts
-from the staged state. Leaving with `q` and confirming discards the staged changes. In a profile or
-save-selection destination, `i` includes members and `x` excludes them; built-in skills are never
-members.
+When sync also warns with `profile-layer-unresolved`, a `deselected` can come from a broken profile
+file. Run the `tack profile check` or `tack source check` it names before you apply.
+
+Fix the source or the file and the next sync links a `source-unhealthy` or `quarantined` resource
+again.
+
+A link whose recorded source was deleted or moved still belongs to Tack when its text is exactly the
+text Tack writes for its record. A sync then replaces it if the resource is still selected, or
+removes it with `source-missing`; `tack state clean` and `tack state clean --pending` remove it too.
+A dangling link with any other text is not Tack's and is never removed.
+
+A link that cannot be removed safely stays owed as a pending removal: status, sync and doctor
+report it, and [tack state clean](./commands/state#tack-state-clean) `--pending` retries it.
+
+## Links changed outside Tack
+
+A recorded link that was changed outside Tack, such as one pointed at a copy of the skill inside the
+repository, is left in place. While its resource is selected, sync reports it as
+`managed-link-drift`. Once the resource is deselected or gone from its source, sync releases it: the
+plan carries an `evidence-retire` action with reason `released`, counted under `release`, the text
+view notes it once as `release PATH … changed outside Tack, no longer managed`, and applying it
+forgets the record without touching the link. A dangling link with foreign text is released the
+same way. Until then `tack status` reports the destination as `evidence-changed`. A changed link
+whose name two selected resources collide on stays `managed-link-drift` until the collision is
+resolved. A recorded link that is absent is retired with reason `absent`.
+
+## Links Tack adopts
+
+A link Tack has no record of that is exactly the link Tack would write, with identical text that
+resolves to the selected source, is adopted. A link committed to a repository arrives this way in
+every other clone. The plan carries a `link-adopt` action, counted under `adopt`, the text view
+shows it as `adopt PATH … already linked, record only`, and applying it records the link without
+touching it. `tack status` reports it as `unrecorded` until then; afterwards it is like any link
+Tack created.
+
+Any other entry in the way, such as a link with other text, a file or a folder, stays a
+`foreign-destination` conflict: Tack never replaces it. The conflict names what is there and, in
+`expectedTarget`, the link text Tack would write. `git rm` the entry when the repository commits it,
+or move it away, and ignore Tack's links in `.gitignore`; then sync.
 
 ## Next
 
-- [Sync, status and doctor](./sync): what a sync writes and how status reads it.
+- [tack catalog, pick and explore](./commands/selection): the commands that choose.
+- [tack sync, status and doctor](./commands/sync): the commands that link and check.
 - [Source format](./tack-yaml): how resources get into the catalog.
-- [Sources and projects](./sources): register the sources and projects a selection draws on.

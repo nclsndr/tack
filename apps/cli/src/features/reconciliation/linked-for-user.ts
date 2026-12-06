@@ -29,10 +29,9 @@ export const userLinksOf = (
   state: State,
   catalog: Catalog,
   layers: ReadonlyArray<ResolvedProfileLayer>,
-  includeOptional: boolean,
 ): ReadonlyArray<UserLink> => {
   const addresses = selectedDependencyAddresses(
-    resolveContextSelection(state, catalog, layers, { _tag: "user" }, includeOptional).resolution,
+    resolveContextSelection(state, catalog, layers, { _tag: "user" }).resolution,
   ).filter(isLinkableAddress);
   return state.data.enabledAdapters.flatMap((adapter) =>
     addresses

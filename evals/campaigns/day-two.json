@@ -1,0 +1,11 @@
+{
+  "seed": 42,
+  "profiles": [{ "driver": "claude", "model": "sonnet", "effort": "low" }],
+  "repetitions": 1,
+  "limits": { "trials": 30, "budgetUsd": 20 },
+  "arms": [{ "id": "baseline" }],
+  "stages": [
+    { "id": "smoke", "taskIds": ["source-relocate"] },
+    { "id": "full", "tags": ["day-two"], "repetitions": 3 }
+  ]
+}

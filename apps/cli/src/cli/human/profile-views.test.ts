@@ -71,10 +71,12 @@ describe("profile check lines", () => {
       "  skill review",
       "Required dependencies (1)",
       "  command ship",
-      "error: profile-member-missing: review is not in the catalog.",
+      "review is not in the catalog.",
+      "error profile-member-missing",
       "  ~/source/profiles/daily.yaml · members[0]",
       "  Fix: Remove it.",
-      "warning: profile-unused: Nothing uses it.",
+      "Nothing uses it.",
+      "warning profile-unused",
       "  /elsewhere/daily.yaml",
       "  Fix: Delete it.",
     ]);
@@ -277,7 +279,7 @@ describe("profile apply view", () => {
       `Retained source ${bundleSourceLabel({ identity: digest("b"), sourceKey: "personal-brain" })} · from personal-brain · ~/.tack/personal-brain\n`,
     );
     expect(text).toContain("Existing selection: skill review, skill audit\n");
-    expect(text).toContain("profile-drift: Selection differs.\n");
+    expect(text).toContain("Selection differs.\nprofile-drift\n");
   });
 
   it("says a refused apply stopped before mutation, even without listed sources", () => {
@@ -536,7 +538,8 @@ describe("profile save view", () => {
         "+++ tack.yaml after",
         "profiles: [daily]",
         "",
-        "profile-copy-note: One member is opt-in.",
+        "One member is opt-in.",
+        "profile-copy-note",
         "",
         "Save changes only the source profile/declaration. Daily choices and links remain independent.",
         "",
@@ -742,7 +745,7 @@ describe("bundle export view", () => {
     );
     expect(text).not.toContain("Bundle version");
     expect(text).toContain(
-      "Exact payload (0 files/directories)\n\nbundle-sensitive-path: .env is refused.\n",
+      "Exact payload (0 files/directories)\n\n.env is refused.\nbundle-sensitive-path\n",
     );
   });
 });

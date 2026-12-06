@@ -24,11 +24,7 @@ const syncOptionsOf = (request: ReconcilePlanningRequest) => {
   const adapters = request.adapterOverride ?? [];
   const options = {
     ...(adapters.length === 0 ? {} : { adapters }),
-    ...(request.includeOptional ? { includeOptional: true as const } : {}),
     ...givenFlags(request),
-    ...(request.requiredCapability === undefined
-      ? {}
-      : { requiredCapability: request.requiredCapability }),
     ...(request.source === undefined ? {} : { source: request.source }),
   } satisfies SyncOptions;
   return Object.keys(options).length === 0 ? undefined : options;
@@ -88,11 +84,7 @@ const syncOf = (stateOptions: StateOptions, request: ReconcilePlanningRequest, a
           : { adapterOverride: request.adapterOverride }),
         apply,
         cwd,
-        includeOptional: request.includeOptional,
         ...givenFlags(request),
-        ...(request.requiredCapability === undefined
-          ? {}
-          : { requiredCapability: request.requiredCapability }),
         selector: request.selector,
         ...(request.source === undefined ? {} : { source: request.source }),
       }),

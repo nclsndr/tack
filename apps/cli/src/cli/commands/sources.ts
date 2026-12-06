@@ -16,7 +16,7 @@ import { cleanupDetailsFlag } from "./flag-utils.ts";
 import { registeredListRow } from "./help-rows.ts";
 
 const sourcePathArgument = Argument.String("source-path").pipe(
-  Argument.withDescription("Directory that contains the source's tack.yaml declaration"),
+  Argument.withDescription("The folder that holds the source's tack.yaml"),
 );
 
 /** The row `source remove` and `project remove` share. */
@@ -36,7 +36,7 @@ export const sourceList = defineCommand({
   help: {
     row: registeredListRow,
     description:
-      "Register, check, relocate and remove sources; bare `source` inspects every registered source, its health and what each of its declarations contributes. A source is named by its label, its registration ID or its folder path",
+      "Register, check, relocate and remove sources; bare, list every registered source with its health and what each declaration contributes. Name a source by its folder path, registration ID or label",
     examples: [{ command: "tack source" }],
   },
 });
@@ -49,7 +49,7 @@ export const sourceAdd = defineCommand({
     sourcePath: sourcePathArgument,
     config: optionalStringFlag(
       "config",
-      "Declare the source in a new tack.yaml from this JSON declaration, or - to read it from standard input; tack guide tack-yaml lists every key",
+      "Write a new tack.yaml from this JSON declaration, or - to read it from standard input; tack guide tack-yaml lists every key",
     ),
     ...previewApply,
   },
@@ -71,25 +71,11 @@ export const sourceAdd = defineCommand({
       summary: "preview registering a source, and any tack.yaml it needs; --apply writes",
     },
     description:
-      "Preview registering a source: for a folder that has a tack.yaml, what it holds and the name it takes; --apply registers it. For a folder without one, give its declaration as JSON with --config '<json>', or --config - to read it from standard input: source add validates it as tack source check would, previews the tack.yaml it would write and what each entry finds, and --apply writes it and registers the source. --config never writes over an existing tack.yaml.",
+      "Preview registering a source folder, what it holds and its name; --apply registers it. A folder without a tack.yaml takes its declaration as JSON from --config: source add checks it as tack source check would, previews the tack.yaml, and --apply writes it, never over an existing one, then registers the source",
     examples: [
+      { command: "tack source add ~/code/agent-setup --apply" },
       {
-        command: "tack source add /path/to/source",
-        description: "Preview registering a source that has a tack.yaml",
-      },
-      { command: "tack source add /path/to/source --apply", description: "Register it" },
-      {
-        command: `tack source add ~/brain --config '{"version":1,"name":"brain","skills":[{"path":"skills"}]}'`,
-        description: "Preview the tack.yaml a JSON declaration writes for a folder without one",
-      },
-      {
-        command: `tack source add ~/brain --config '{"version":1,"name":"brain","skills":[{"path":"skills"}]}' --apply`,
-        description: "Write the previewed tack.yaml and register the source",
-      },
-      {
-        command: "tack source add ~/skills --config -",
-        description:
-          'Preview the declaration piped to standard input, such as {"version":1,"name":"skills","skills":[{"path":"."}]} for a folder of skills',
+        command: `tack source add ~/skills --config '{"name":"skills","skills":[{"path":"."}]}'`,
       },
     ],
   },
@@ -102,7 +88,7 @@ export const sourceRelocate = defineCommand({
   grammar: {
     source: Argument.String("source").pipe(
       Argument.withDescription(
-        "The registered source: its label, its registration ID or its old folder path; a source that is gone has no label",
+        "Its label, registration ID or old folder path; a source that is gone has no label",
       ),
     ),
     sourcePath: sourcePathArgument,
@@ -116,14 +102,8 @@ export const sourceRelocate = defineCommand({
       usage: "source relocate <source> <path>",
       summary: "point a registered source at a new folder",
     },
-    description:
-      "Point a registered source at a new directory, keeping its registration ID. Name the source by its label, its registration ID or the folder it was registered at",
-    examples: [
-      { command: "tack source relocate ~/old/agent-setup ~/code/agent-setup" },
-      {
-        command: "tack source relocate 00000000-0000-4000-8000-000000000001 /path/to/moved-source",
-      },
-    ],
+    description: "Point a registered source at a new directory, keeping its registration ID",
+    examples: [{ command: "tack source relocate ~/old/agent-setup ~/code/agent-setup" }],
   },
 });
 
@@ -134,7 +114,7 @@ export const sourceRemove = defineCommand({
   grammar: {
     source: Argument.String("source").pipe(
       Argument.withDescription(
-        "The source: its label, its registration ID or its folder path; a source that is gone has no label",
+        "Its label, registration ID or folder path; a source that is gone has no label",
       ),
     ),
     ...previewApply,
@@ -146,7 +126,7 @@ export const sourceRemove = defineCommand({
   help: {
     row: removeRow,
     description:
-      "Preview removing a registered source: every link of its resources, its picks and attachments in every namespace and the fixed profile applications of the profiles it declares; --apply removes them, then the registration. The source directory is never touched.",
+      "Preview removing a source's links, its picks and attachments in every namespace and the fixed applications of its profiles; --apply removes them, then the registration. Its folder is never touched",
     examples: [
       { command: "tack source remove brain" },
       { command: "tack source remove 00000000-0000-4000-8000-000000000001 --apply" },

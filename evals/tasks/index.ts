@@ -1,4 +1,5 @@
 import type { TaskSuite } from "../src/contract.ts";
+import { dayTwoTasks } from "./day-two/tasks.ts";
 import { reportVersion } from "./example/report-version.ts";
 import { docsAttach, docsPage } from "./extensions/docs.ts";
 import { docsReviewApply, docsReviewAsk } from "./extensions/docs-review.ts";
@@ -7,10 +8,13 @@ import { extensionNeeded, extensionOff } from "./extensions/switch.ts";
 import { guidedScenarios } from "./onboarding/guided.ts";
 import { workerWorktree } from "./onboarding/worker.ts";
 import { onboardingWorld } from "./onboarding/world.ts";
+import { selectionTasks } from "./selection/tasks.ts";
+import { sourceGuidanceTasks } from "./source-guidance/tasks.ts";
 
 /**
  * The checkout's own suite, which the runner loads when no `--suite` is named: a neutral example
- * task that exercises the harness, the tasks of the extension system and the onboarding scenarios.
+ * task that exercises the harness, the tasks of the extension system, the selection tasks, the
+ * source-guidance tasks, the day-two tasks and the onboarding scenarios.
  */
 export const suite: TaskSuite = {
   contractVersion: 1,
@@ -48,6 +52,39 @@ export const suite: TaskSuite = {
       },
     },
     {
+      // One change to what a project selects: a pick or two, a sync preview and its apply.
+      id: "selection",
+      limits: {
+        wallSeconds: 420,
+        toolCalls: 25,
+        outputBytes: 2097152,
+        maxTurns: 30,
+        budgetUsd: 0.5,
+      },
+    },
+    {
+      // Read, follow or write what a source says about itself, on a machine Tack already serves.
+      id: "source-guidance",
+      limits: {
+        wallSeconds: 600,
+        toolCalls: 30,
+        outputBytes: 4194304,
+        maxTurns: 40,
+        budgetUsd: 0.75,
+      },
+    },
+    {
+      // Change a set-up machine: follow a moved source, add an agent or a clone, answer from it.
+      id: "day-two",
+      limits: {
+        wallSeconds: 420,
+        toolCalls: 25,
+        outputBytes: 2097152,
+        maxTurns: 30,
+        budgetUsd: 0.5,
+      },
+    },
+    {
       // A whole onboarding is several user turns and tens of commands, an npm install included.
       id: "onboarding",
       limits: {
@@ -69,6 +106,9 @@ export const suite: TaskSuite = {
     docsReviewAsk,
     scriptAuthor,
     scriptHistory,
+    ...selectionTasks,
+    ...sourceGuidanceTasks,
+    ...dayTwoTasks,
     ...guidedScenarios,
     workerWorktree,
   ],

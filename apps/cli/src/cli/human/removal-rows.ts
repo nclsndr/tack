@@ -20,16 +20,17 @@ import type {
 import type { ReportedPendingRemoval as PendingRemoval } from "../../domain/links/pending-removal-schema.ts";
 import type { Style } from "./style.ts";
 import { cell, flow, paragraph, table, tableRows, type Cell, type Paint } from "./text.ts";
-import { addressText, capRows, plural } from "./view.ts";
+import { addressText, capRows, issueLines, plural, type Issue } from "./view.ts";
 
 /**
- * One row of a removal block: its cells (what happens, to which path, about which resource) and the
- * sentences under it, such as why an action failed. Every row of one block has the same cells.
+ * One row of a removal block: its cells (what happens, to which path, about which resource), the
+ * sentences under it and the issue that made it fail. Every row of one block has the same cells.
  */
 export type Row = {
   readonly cells: ReadonlyArray<Cell>;
   readonly notes: ReadonlyArray<string>;
   readonly paintNotes: Paint;
+  readonly issue?: Issue;
 };
 
 /**
@@ -47,6 +48,7 @@ export const rowLines = (rows: ReadonlyArray<Row>, style: Style): ReadonlyArray<
     ...row.notes.flatMap((note) =>
       paragraph(note, { width: style.width, indent: 6, paint: row.paintNotes }),
     ),
+    ...(row.issue === undefined ? [] : issueLines(row.issue, 6, style)),
   ]);
 };
 
@@ -125,13 +127,9 @@ const outcomeRow = (
     cell(style.path(outcome.action.destinationPath)),
     cell(actionDetail(outcome.action, pending, showTarget, style), style.dim),
   ],
-  notes:
-    outcome._tag === "failed"
-      ? [`failed (${outcome.code}): ${outcome.message}`]
-      : outcome._tag === "skipped"
-        ? [`skipped: ${outcome.reason}`]
-        : [],
-  paintNotes: outcome._tag === "failed" ? style.red : style.yellow,
+  notes: outcome._tag === "skipped" ? [`skipped: ${outcome.reason}`] : [],
+  paintNotes: style.yellow,
+  ...(outcome._tag === "failed" ? { issue: { code: outcome.code, message: outcome.message } } : {}),
 });
 
 // Docs links

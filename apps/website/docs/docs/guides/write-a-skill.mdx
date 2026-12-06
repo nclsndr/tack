@@ -4,6 +4,7 @@ description: Write a new skill in a registered source, check it, choose whether 
 ---
 
 import { Terminal } from "../../../components/terminal.tsx";
+import { GuideVideo } from "../../../components/guide-video.tsx";
 
 export const checkErrorOutput = [
   "tack source check · ✗ domain",
@@ -16,7 +17,9 @@ export const checkErrorOutput = [
   "  script: 0",
   "  docs: 0",
   "",
-  "~/agent-setup/skills/triage-issue/SKILL.md:1: error skill-name-mismatch: The SKILL.md name must match its directory basename.",
+  "~/agent-setup/skills/triage-issue/SKILL.md:1",
+  "  The SKILL.md name must match its directory basename.",
+  "  error skill-name-mismatch",
   "",
   "Fix the files, run tack source check again, and repeat until clean.",
 ].join("\n");
@@ -81,6 +84,8 @@ export const syncOutput = [
 A skill is a folder that holds a `SKILL.md`. Write it inside a skills folder that a registered
 source declares, and Tack catalogues it at once. A new skill needs one sync to get its links; an
 edit to a skill that is already linked needs none, because every link points at your folder.
+
+<GuideVideo name="write-a-skill" title="Write a skill" />
 
 This guide adds the skill `triage-issue` to the source `~/agent-setup`, whose `tack.yaml` declares
 `skills: [{ path: skills }]`, and links it into the project `app`.
@@ -170,7 +175,10 @@ An opt-in skill reaches no project yet, so the sync plans nothing:
 
 Include it in the project. A pick saves at once and links nothing:
 
-<Terminal commands={["tack pick include triage-issue --project app"]} output={pickOutput} />
+<Terminal
+  commands={["tack pick include agent-setup:skill:triage-issue --project app"]}
+  output={pickOutput}
+/>
 
 Then preview the sync and apply it:
 

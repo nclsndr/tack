@@ -5,7 +5,9 @@ import { runDoctor } from "../src/features/doctor/doctor.ts";
 import type { DoctorReport } from "../src/domain/doctor/doctor-schema.ts";
 import { ReaderCorpus, ReaderSearchError } from "@tackup/extension-docs/services/reader-corpus";
 import { ExecutionPlatformLive } from "../src/bootstrap/execution-platform.ts";
-import { expectPartial, expectSuccess } from "#test/support/envelope.ts";
+import { decodeEnvelope, expectPartial, expectSuccess } from "#test/support/envelope.ts";
+import { hintsIn } from "#test/support/hints.ts";
+import { runTackInProcess } from "#test/support/host-runner.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { GitLive } from "../src/platform/git/git.ts";
 import { hostTack, withTackWorld, type TackWorld } from "#test/support/tack-world.ts";
@@ -98,9 +100,7 @@ it.layer(LiveTestLayer)("doctor in process", (doctorIt) => {
               "tack",
               "pick",
               "exclude",
-              "source:valid",
-              "--kind",
-              "skill",
+              "source:skill:valid",
               "--project",
               "workspace",
               "--state-dir",
@@ -109,6 +109,60 @@ it.layer(LiveTestLayer)("doctor in process", (doctorIt) => {
           });
           expect(report.summary.failed).toBe(0);
           expect(yield* fileSystem.readFileString(path.join(own, "SKILL.md"))).toBe("mine\n");
+        }),
+      ),
+  );
+
+  doctorIt.effect(
+    "keeps a hand-made sources skill folder with the exclude status and doctor offer",
+    () =>
+      withTackWorld((fixture) =>
+        Effect.gen(function* () {
+          const fileSystem = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          const own = path.join(fixture.primaryRoot, ".claude", "skills", projectSourcesSkillName);
+          yield* fileSystem.makeDirectory(own, { recursive: true });
+          yield* fileSystem.writeFileString(path.join(own, "SKILL.md"), "mine\n");
+          yield* enableAdapters(fixture.options, ["claude"]);
+          yield* hostTack(fixture, ["sync", "--project", "workspace", "--apply"]);
+          const exclude = [
+            "pick",
+            "exclude",
+            `generated:skill:${projectSourcesSkillName}`,
+            "--project",
+            "workspace",
+          ];
+          const status = yield* runTackInProcess(["status", "--project", "workspace"], {
+            cwd: fixture.primaryRoot,
+            home: fixture.homeDirectory,
+            state: fixture.stateDirectory,
+          });
+          expect(hintsIn(status.stdout)).toContain(`tack ${exclude.join(" ")}`);
+          expect(outcomeOf(yield* doctorIn(fixture), "links")).toMatchObject({
+            outcome: "warning",
+            next: ["tack", ...exclude, "--state-dir", fixture.stateDirectory],
+          });
+
+          // The offered exclude is recorded as asked, with no warning, and the clash is gone.
+          const picked = expectSuccess(yield* hostTack(fixture, exclude));
+          expect(picked.diagnostics).toEqual([]);
+          expectSuccess(yield* hostTack(fixture, ["sync", "--project", "workspace", "--apply"]));
+          const after = expectSuccess(
+            yield* hostTack(fixture, ["status", "--project", "workspace"]),
+          );
+          expect(after.result).toMatchObject({
+            destinations: [{ _tag: "matching", adapter: "claude", address: { name: "valid" } }],
+          });
+          expect(outcomeOf(yield* doctorIn(fixture), "links")).toMatchObject({ outcome: "ok" });
+          expect(yield* fileSystem.readFileString(path.join(own, "SKILL.md"))).toBe("mine\n");
+
+          // Only an exclude names the generated skill, and its removal brings the skill back.
+          const included = yield* hostTack(fixture, ["pick", "include", ...exclude.slice(2)]);
+          expect(decodeEnvelope(included.stdout).diagnostics).toMatchObject([
+            { code: "resource-not-found" },
+          ]);
+          expectSuccess(yield* hostTack(fixture, ["pick", "remove", ...exclude.slice(2)]));
+          expectPartial(yield* hostTack(fixture, ["status", "--project", "workspace"]));
         }),
       ),
   );

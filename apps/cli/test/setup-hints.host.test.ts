@@ -293,7 +293,7 @@ it.layer(LiveTestLayer)("setup hints", (hintIt) => {
         added.applied,
       );
       expect(linksReview(delivery)).toBe(true);
-      yield* json(["pick", "include", "source:review", "--user"]);
+      yield* json(["pick", "include", "source:skill:review", "--user"]);
       const review = { kind: "skill", name: "review" };
 
       // Every project sync and the sync of all projects leave it to the user's link, with no note.
@@ -332,7 +332,7 @@ it.layer(LiveTestLayer)("setup hints", (hintIt) => {
       });
 
       // Without the user pick, the next project sync links it into the project again.
-      yield* json(["pick", "remove", "source:review", "--user"]);
+      yield* json(["pick", "remove", "source:skill:review", "--user"]);
       const restored = yield* json(["sync", "--project", "app"]);
       expect(unitOf(restored.plan, "project-root")).not.toHaveProperty("linkedForUser");
       expect(linksReview(restored.plan)).toBe(true);
@@ -348,18 +348,18 @@ it.layer(LiveTestLayer)("setup hints", (hintIt) => {
     {
       layout: "flat skill folders",
       files: ["review/SKILL.md", "notes.md"],
-      suggests: '{"version":1,"name":"skills-folder","skills":[{"path":"."}]}',
+      suggests: '{"name":"skills-folder","skills":[{"path":"."}]}',
     },
     {
       layout: "a skills folder",
       files: ["skills/review/SKILL.md"],
-      suggests: '{"version":1,"name":"skills-folder","skills":[{"path":"skills"}]}',
+      suggests: '{"name":"skills-folder","skills":[{"path":"skills"}]}',
     },
     {
       layout: "a skills folder beside a commands folder",
       files: ["skills/review/SKILL.md", "commands/ship.md"],
       suggests:
-        '{"version":1,"name":"skills-folder","skills":[{"path":"skills"}],"commands":[{"path":"commands"}]}',
+        '{"name":"skills-folder","skills":[{"path":"skills"}],"commands":[{"path":"commands"}]}',
     },
   ])("names what to run for a folder of $layout without tack.yaml", ({ files, suggests }) =>
     Effect.gen(function* () {

@@ -4,8 +4,9 @@ description: Use one skill folder from Claude Code, Codex and Cursor, by hand wi
 ---
 
 import { Terminal } from "../../../components/terminal.tsx";
+import { GuideVideo } from "../../../components/guide-video.tsx";
 
-export const sourceConfig = '{"version": 1, "name": "skills", "skills": [{"path": "."}]}';
+export const sourceConfig = '{"name": "skills", "skills": [{"path": "."}]}';
 
 # Share skills between Claude Code, Codex and Cursor
 
@@ -14,6 +15,8 @@ you want Claude Code, Codex and Cursor to load them in a project. The three agen
 same folder: Claude Code reads `.claude/skills`, Codex reads `.agents/skills`, and Cursor reads
 `.cursor/skills` and also `.agents/skills`. [Agent support](../agent-support) lists every agent's
 folders.
+
+<GuideVideo name="share-across-agents" title="Share skills between Claude Code, Codex and Cursor" />
 
 ## By hand
 

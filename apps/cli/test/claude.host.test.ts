@@ -44,19 +44,12 @@ it.layer(LiveTestLayer)("Claude Code adapter", (claudeIt) => {
             enabledAdapters: allAdapters,
           });
           if (target === "user") {
-            for (const args of [["pick", "include", "valid", "--user"]]) {
+            for (const args of [["pick", "include", "source:skill:valid", "--user"]]) {
               expectSuccess(yield* hostTack(fixture, args));
             }
           }
           const beforeDryRun = yield* fileSystem.readFileString(statePath);
-          const reconcile = [
-            "sync",
-            ...selector,
-            "--adapter",
-            "claude",
-            "--require-capability",
-            "skill-links",
-          ];
+          const reconcile = ["sync", ...selector, "--adapter", "claude"];
           const dryRun = expectSuccess(yield* hostTack(fixture, reconcile));
           const plan = reconciliationPlan(dryRun.plan);
           expect(plan.units).toMatchObject([
@@ -65,7 +58,6 @@ it.layer(LiveTestLayer)("Claude Code adapter", (claudeIt) => {
               actions: expect.arrayContaining([
                 { _tag: "directory-create", directoryPath: claudeDirectory },
               ]),
-              capability: { _tag: "supported", capability: "skill-links" },
               delivery: { command: "unsupported", skill: "delivered" },
             },
           ]);
@@ -155,7 +147,7 @@ it.layer(LiveTestLayer)("Claude Code adapter", (claudeIt) => {
         yield* fileSystem.makeDirectory(path.dirname(destination), { recursive: true });
         yield* fileSystem.writeFileString(destination, "operator-owned\n");
         yield* enableAdapters(fixture.options, ["claude"]);
-        for (const args of [["pick", "include", "valid", "--user"]]) {
+        for (const args of [["pick", "include", "source:skill:valid", "--user"]]) {
           expectSuccess(yield* hostTack(fixture, args));
         }
 

@@ -43,10 +43,53 @@ const workingDocs = {
   statuses: ["draft", "review", "accepted", "active", "complete", "superseded"],
 };
 
+/** Reader settings that fail validation: the file that holds them and each key as written there. */
+export type InvalidReaderSettings = {
+  readonly file: string;
+  readonly keys: ReadonlyArray<string>;
+};
+
 /** A repository must fix configuration before a reader session can start. */
 export class ReaderConfigurationError extends Error {
   override name = "ReaderConfigurationError";
+
+  /**
+   * Present only when the settings themselves fail validation, so the fix is an edit of these
+   * keys; absent when valid settings name a path that does not work.
+   */
+  readonly invalidSettings: InvalidReaderSettings | undefined;
+
+  constructor(message: string, invalidSettings?: InvalidReaderSettings) {
+    super(message);
+    this.invalidSettings = invalidSettings;
+  }
 }
+
+/**
+ * The problems of a settings decode, each with the dotted key it is about, relative to the settings
+ * object that was decoded.
+ */
+export const settingProblems = (issue: SchemaIssue.Issue) =>
+  configIssues(issue).issues.map((problem) => ({
+    key: (problem.path ?? [])
+      .map((segment) =>
+        // Coverage skip: Standard Schema allows a `{ key }` segment; Effect's formatter emits keys.
+        /* v8 ignore next -- @preserve */
+        String(typeof segment === "object" ? segment.key : segment),
+      )
+      .join("."),
+    message: problem.message,
+  }));
+
+/** The invalid settings of one file: each key once, written as the file spells it. */
+export const invalidSettingsOf = (
+  file: string,
+  keyPrefix: string,
+  problems: ReadonlyArray<{ readonly key: string }>,
+): InvalidReaderSettings => ({
+  file,
+  keys: [...new Set(problems.map(({ key }) => `${keyPrefix}${key}`))],
+});
 
 function inside(worktree: string, path: string) {
   const difference = relative(worktree, path);
@@ -165,21 +208,16 @@ export async function resolveReaderConfig(
   worktree: string,
   input: unknown,
   configPath: string,
+  /** What precedes a settings key in `configPath`: `reader.` when the settings sit inline there. */
+  keyPrefix = "",
 ): Promise<ReaderConfig> {
   const root = await realpath(resolve(worktree));
   const parsed = decodeConfig(input);
   if (Result.isFailure(parsed) === true) {
+    const problems = settingProblems(parsed.failure.issue);
     throw new ReaderConfigurationError(
-      `${configPath}: ${configIssues(parsed.failure.issue)
-        .issues.map((issue) => {
-          const path = (issue.path ?? []).map((segment) =>
-            // Coverage skip: Standard Schema allows a `{ key }` segment; Effect's formatter emits keys.
-            /* v8 ignore next -- @preserve */
-            String(typeof segment === "object" ? segment.key : segment),
-          );
-          return `${path.join(".")}: ${issue.message}`;
-        })
-        .join("; ")}`,
+      `${configPath}: ${problems.map(({ key, message }) => `${key}: ${message}`).join("; ")}`,
+      invalidSettingsOf(configPath, keyPrefix, problems),
     );
   }
   const value = parsed.success;

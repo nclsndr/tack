@@ -1,0 +1,53 @@
+/**
+ * What the generated `pages.ts` module hands the shell: one loader per compiled page, the docs
+ * icons and the source customizations. Rspack's hot updates run `pages.ts` again after a page is
+ * added, removed or changed; each run publishes a new registry here, and this module, which is not
+ * updated, keeps the subscribers.
+ */
+import type { LucideIcon } from "lucide-react";
+import type { ReactNode } from "react";
+import type { ReaderCustomization } from "../runtime.tsx";
+import { mark } from "./marks.ts";
+
+// Coverage skip: this module runs only in the browser, in the reader app the engine serves.
+/* v8 ignore start -- @preserve */
+
+/** A compiled page module: MDX's content function, a function component, as its default export. */
+export type PageModule = { default: (props: Record<string, never>) => ReactNode };
+
+/** The customization a source's reader configuration loads: navigation, layouts and components. */
+type CustomizationModule = ReaderCustomization;
+
+/** The compiled pages, icons and customizations of one generation of `pages.ts`. */
+export type PageRegistry = {
+  /** Increments with each published registry. */
+  readonly version: number;
+  /** Loads a page by its absolute path. */
+  readonly pages: Readonly<Record<string, () => Promise<PageModule>>>;
+  readonly icons: Readonly<Record<string, LucideIcon>>;
+  readonly customizations: Readonly<Record<string, () => Promise<CustomizationModule>>>;
+};
+
+let registry: PageRegistry = { version: 0, pages: {}, icons: {}, customizations: {} };
+const listeners = new Set<() => void>();
+
+/**
+ * Makes a new generation of `pages.ts` the one the shell reads. The engine generates the only
+ * caller, `pages.ts`.
+ * @public
+ */
+export function publish(next: Omit<PageRegistry, "version">): void {
+  mark("tack:registry");
+  registry = { ...next, version: registry.version + 1 };
+  listeners.forEach((listener) => listener());
+}
+
+/** Calls `listener` after each publish; returns the unsubscribe function. */
+export function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+/** The registry published last. */
+export const currentRegistry = (): PageRegistry => registry;
+/* v8 ignore stop -- @preserve */

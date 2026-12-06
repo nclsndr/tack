@@ -267,7 +267,7 @@ describe("status view", () => {
     );
     expect(hints).toEqual([
       "tack catalog",
-      `tack pick exclude ${sourceId}:review --kind skill --project demo`,
+      `tack pick exclude ${sourceId}:skill:review --project demo`,
     ]);
   });
 

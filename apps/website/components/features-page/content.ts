@@ -62,16 +62,46 @@ export const install = {
   docs: "Read the docs",
 } as const;
 
-/** One source hosting one resource of each kind. */
+/**
+ * What a source author writes and what an agent then reads: a `tack.yaml` that declares skills
+ * and commands with a description, maintainers and guidance, and the part of the
+ * project's generated `tack-sources` skill that a sync writes from it: an excerpt of what the CLI
+ * writes, without its blank lines and the line that introduces the guidance.
+ */
 export const sourceFigure = {
-  root: "~/agent-setup",
-  entries: [
-    { path: "tack.yaml", kind: "declares the resources" },
-    { path: "skills/review/SKILL.md", kind: "skill" },
-    { path: "commands/ship.md", kind: "command" },
-    { path: "docs/handbook/", kind: "docs" },
-    { path: "scripts/report.ts", kind: "script" },
-  ],
+  declaration: {
+    file: "~/agent-setup/tack.yaml",
+    how: "you write it",
+    code: [
+      "version: 1",
+      "name: agent-setup",
+      "description: Review and release skills.",
+      "maintainers: [platform-team]",
+      "guidance:",
+      "  - when: Before you edit any skill of this source.",
+      "    body: Branch first, never commit on main.",
+      "skills: [{ path: skills }]",
+      "commands: [{ path: commands }]",
+    ],
+    /** The lines the skill carries to the agents, drawn in the accent. */
+    marked: [2, 3, 4, 5, 6],
+  },
+  command: "tack sync --project app --apply",
+  skill: {
+    file: "~/code/app/.claude/skills/tack-sources/SKILL.md",
+    how: "Tack writes it at each sync; your agents read it (excerpt)",
+    code: [
+      "### agent-setup",
+      "Review and release skills.",
+      "- Path: `/Users/ada/agent-setup`",
+      "- Maintainers: platform-team",
+      "#### Guidance",
+      "**Before you edit any skill of this source.**",
+      "> Branch first, never commit on main.",
+    ],
+    /** The lines that come from the declaration's marked lines. */
+    marked: [1, 3, 4, 5, 6],
+  },
 } as const;
 
 /**
@@ -335,39 +365,33 @@ export const lenses = [
     when: "You keep skills, commands, docs and scripts in folders of your own and in your team's.",
     claim: "Host it once. Every project draws from it.",
     lines: [
-      "A source is a folder, usually a Git repository, that hosts your resources: the skills, commands, docs and scripts your agents use. Its `tack.yaml` declares each one, and Tack reads it where it is.",
-      "Projects and agents keep no copy. Tack links skills, commands and docs from their source and runs scripts from it by name, so one edit reaches every project, worktree and agent.",
-      "Register as many sources as you keep, your own beside your team's. A team source is a Git repository each teammate clones and adds; edits arrive with their own `git pull`.",
+      "A source is a folder, usually a Git repository, whose `tack.yaml` declares its skills, commands, docs and scripts. Projects link to it.",
+      "Add your team's source beside yours: its edits arrive with `git pull`, and its guidance reaches your agents.",
     ],
     proof: "tack source add ~/agent-setup",
     details: [
       {
-        title: "One command sets up the machine.",
-        text: "`tack init` creates Tack's state, enables the agents it finds in your home and links the built-in skills. It is safe to repeat.",
-        command: "tack init",
-      },
-      {
-        title: "No tack.yaml yet? Tack writes it.",
-        text: "Pass its keys as JSON, inline or on standard input. Tack checks them as `tack source check` would and previews the `tack.yaml` it would write; `--apply` writes it and registers the source.",
-        command: `tack source add ~/agent-setup --config '{"version":1,"name":"agent-setup","skills":[{"path":"skills"}]}'`,
-      },
-      {
         title: "Skills from GitHub, copied into your source.",
-        text: "Tack copies the skills you choose into a source you own and records where they came from. The copy is yours: it changes only when you commit a change. The next sync links them into your projects; at user level a skill is opt-in by default, so it reaches you there only once you pick it.",
+        text: "Tack copies the skills you pick into your source and records where they came from. From then on the copy is yours.",
         command: "tack import add github:org/repo --skill pdf --into agent-setup",
       },
       {
-        title: "Skills that need other skills.",
-        text: "A skill can declare the skills and commands it depends on, in its own source or in a source its source depends on. Selecting it brings them along.",
-      },
-      {
         title: "Checked before anyone uses it.",
-        text: "`tack source check` reads a source with its profiles and docs, `tack profile check` a profile and `tack bundle check` a bundle, without state, network or running your code, and each reports every problem by file and line.",
+        text: "`tack source check` reads a source, profiles and docs included, offline and without running your code, and names each problem's file and line.",
         command: "tack source check ~/agent-setup",
       },
       {
+        title: "Skills that need other skills.",
+        text: "A skill can declare the skills and commands it depends on. Selecting it brings them along.",
+      },
+      {
+        title: "No tack.yaml yet? Tack writes it.",
+        text: "Pass its keys as JSON; Tack previews the file, and `--apply` writes it and registers the source.",
+        command: `tack source add ~/agent-setup --config '{"version":1,"name":"agent-setup","skills":[{"path":"skills"}]}'`,
+      },
+      {
         title: "Move the folder, keep the setup.",
-        text: "`tack source relocate` points a registered source, named by its label or its old folder, at its new folder. It keeps its registration, so every pick stays, and the next sync points the links at the new folder.",
+        text: "`tack source relocate` points a registered source at its new folder. Every pick stays, and the next sync moves the links.",
       },
     ],
   },
@@ -380,7 +404,7 @@ export const lenses = [
       "Register a Git repository once and Tack finds its worktrees. Include or exclude resources from your sources for that project, and every worktree gets the same links.",
       "`tack sync --all` previews the changes for every project and for you before it writes.",
     ],
-    proof: "tack pick include review --project app",
+    proof: "tack pick include team:skill:review --project app",
     details: [
       {
         title: "A project is a Git repository.",
@@ -450,7 +474,7 @@ export const lenses = [
       {
         title: "For you, or for one project.",
         text: "Pick a skill for yourself with `--user` and every project sees it, or pick it for one project's own agent folders; the next sync links it.",
-        command: "tack pick include review --user",
+        command: "tack pick include team:skill:review --user",
       },
     ],
   },

@@ -10,7 +10,7 @@ Every command is built with the command builder in two halves. The `adapter` gro
 2. **Tree.** The command tree and the help map derive from the order of `commandSpecs`: a spec's path places it, and a bare spec heads the group its longer paths form. When a group's commands share flags, such as `--project` and `--cwd` of `docs`, declare the group once with `defineGroup` and name it in each spec as `group`: the parent parses the shared flags before or after the subcommand, and each `decode` receives them with the command's own. A group with no bare command, such as `script`, is declared the same way, with a `description`. Commands that share a row of `tack --help` hold the same row object. `packages/definitions/src/docs/commands.ts` and `scripts/commands.ts` are the examples.
 3. **Use case.** Put the behaviour in `features/<folder>` and return typed facts and typed failures. A preview-and-apply command runs through `previewOrApply` in `features/writer/recovered-writer.ts`.
 4. **Implementation.** In the family file of `cli/routes`, `implement(spec, { run, view })`: `run` receives the decoded request and a context with `stateOptions` and `outcome`, one builder per declared slot and `report` for several slots at once, each led by the slot's `kind`; a builder's notes add warnings, and a warning makes the run partial unless `partial: false`. `view` is a `HumanView` from `cli/human`. Add the command to `coreCommands` in `cli/routes/index.ts`. A new failure gets its public code in `cli/envelope/errors.ts`.
-5. **Guidance.** Update the reference page that owns the command in `apps/website/docs/docs/reference`, and the built-in skills, as the `maintain-tack` skill says.
+5. **Guidance.** Update the section that owns the command on its group page in `apps/website/docs/docs/reference/commands`, run `bun run commands:reference`, and update the built-in skills, as the `maintain-tack` skill says.
 
 The `Invocation` member, the declaration, the route and the view registry entry derive from the pair; `test/command-builder.unit.test.ts` checks the rest. No module names a tag outside its spec, its implementation and their tests: a route fills its payloads through the context's `outcome`, never through the tag.
 
@@ -20,18 +20,18 @@ An extension's spec is in `@tackup/definitions` (`docs/commands.ts`, `scripts/co
 
 ## What fails when a step is missing
 
-| Missing or wrong                                          | Caught by                                                                                                                                                        |
-| --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A spec left out of `commandSpecs` or an extension's specs | Compiler: `commandDeclarations` `satisfies` a record over every tag of `Invocation`                                                                              |
-| Route or view                                             | `test/cli-host-routes.unit.test.ts`, over the routes and views of the core and every extension                                                                   |
-| An extension package left out of the loader               | Compiler: the table in `bootstrap/extension-modules.ts` is typed over every extension ID                                                                         |
-| A view reading the wrong payload type                     | Compiler: `HumanView<Tag>` receives `DeclaredPayload<Tag, Slot>`                                                                                                 |
-| The tag's path does not parse to the tag                  | `test/cli-parser.unit.test.ts`, whose operand table is itself checked over every tag                                                                             |
-| Manifest and declarations disagree                        | `test/cli-discovery.unit.test.ts`                                                                                                                                |
-| Help map mode differs from the declared one               | `test/help-map.unit.test.ts`                                                                                                                                     |
-| A payload its schema does not decode                      | `test/payload-declarations.unit.test.ts` over the captured envelopes, and every `--json` run in the in-process host runner (`test/support/declared-payloads.ts`) |
-| A view that overflows 40, 80 or 120 columns or leaks ANSI | `cli/human/render.test.ts`                                                                                                                                       |
-| A skill that names a removed command or flag              | `test/guidance-commands.repo.test.ts`                                                                                                                            |
+| Missing or wrong | Caught by |
+| --- | --- |
+| A spec left out of `commandSpecs` or an extension's specs | Compiler: `commandDeclarations` `satisfies` a record over every tag of `Invocation` |
+| Route or view | `test/cli-host-routes.unit.test.ts`, over the routes and views of the core and every extension |
+| An extension package left out of the loader | Compiler: the table in `bootstrap/extension-modules.ts` is typed over every extension ID |
+| A view reading the wrong payload type | Compiler: `HumanView<Tag>` receives `DeclaredPayload<Tag, Slot>` |
+| The tag's path does not parse to the tag | `test/cli-parser.unit.test.ts`, whose operand table is itself checked over every tag |
+| Manifest and declarations disagree | `test/cli-discovery.unit.test.ts` |
+| Help map mode differs from the declared one | `test/help-map.unit.test.ts` |
+| A payload its schema does not decode | `test/payload-declarations.unit.test.ts` over the captured envelopes, and every `--json` run in the in-process host runner (`test/support/declared-payloads.ts`) |
+| A view that overflows 40, 80 or 120 columns or leaks ANSI | `cli/human/render.test.ts` |
+| A skill that names a removed command or flag | `test/guidance-commands.repo.test.ts` |
 
 Subprocess runs are not decoded against the declarations, and no test catches a wrong sentence in a help text or a skill: run the command.
 

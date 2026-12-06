@@ -37,30 +37,20 @@ Tack combines your own sources with your team's into one setup. It keeps one cop
 where you maintain it, and links it where it is needed: into the agent each teammate uses, into every
 project and worktree you register, and onto a CI runner or a remote agent from one bundle file.
 
-## What Tack manages
-
 | You write | What your agents get                                                                                                            |
 | --------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | Skills    | A link in each agent's skills folder, for you across every project or for one project.                                          |
-| Commands  | A link in the commands folder of Cursor and OpenCode, in Cline's workflows and in Pi's prompts folder.                          |
+| Commands  | A link in the commands folder of the agents that have one: Cline, Cursor, OpenCode and Pi.                                      |
 | Docs      | A mount at `.tack/docs` in every worktree, a local browser reader and `tack docs search`.                                       |
 | Scripts   | `tack script run NAME` in any registered project, with only the secrets the script declares and a run history.                  |
 | Profiles  | A reviewed set to turn on beside your own picks, or to fix a project to exactly, carried to another machine in one bundle file. |
 
-Docs and scripts are extensions: `tack extension enable docs` and `tack extension enable scripts` turn
-them on for your machine. Apart from these switches, which link Tack's own skills, and `tack init`,
-which sets Tack up, every command that changes links shows its plan first and writes nothing until you
-add `--apply`. [Features](https://tackup.dev/docs/features) lists
-everything Tack does, and what it does not do yet.
-
-## How Tack compares
-
-A link script covers one machine, one repository and one agent folder. With one repository and
-agents that all read `.agents/skills`, a committed folder needs no tool at all. Tack is for the step
-after: your skills and your team's in several repositories and worktrees, a different set for each
-project, agents that read different folders, and a CI runner.
-[Tack and the other ways to share agent skills](https://tackup.dev/docs/compare) compares it with
-the `skills` CLI, APM and dotagents, and says when another one fits better.
+Docs and scripts are extensions, turned on with `tack extension enable docs` or `scripts`. Apart from
+`tack init` and these switches, which link Tack's own skills, a command that changes links shows its
+plan first and writes nothing until you add `--apply`.
+[Features](https://tackup.dev/docs/features) lists everything Tack does and does not do yet;
+[Compare](https://tackup.dev/docs/compare) says when a link script, a committed folder, the `skills`
+CLI, APM or dotagents fits better.
 
 ## Install
 
@@ -88,16 +78,16 @@ The documentation lives on [tackup.dev](https://tackup.dev/docs/):
   [linking docs](https://tackup.dev/docs/guides/link-docs),
   [running a script](https://tackup.dev/docs/guides/run-a-script) and
   [turning a profile on or sharing a fixed set](https://tackup.dev/docs/guides/profiles).
-- The reference: [every command and its mode](https://tackup.dev/docs/reference/commands),
-  [setup, state and upgrades](https://tackup.dev/docs/reference/setup),
-  [sources and projects](https://tackup.dev/docs/reference/sources),
-  [the source format](https://tackup.dev/docs/reference/tack-yaml),
-  [catalog and selection](https://tackup.dev/docs/reference/selection),
-  [sync, status and doctor](https://tackup.dev/docs/reference/sync),
-  [docs and the reader](https://tackup.dev/docs/reference/docs),
-  [scripts](https://tackup.dev/docs/reference/scripts),
-  [profiles and bundles](https://tackup.dev/docs/reference/profiles),
-  [skill imports](https://tackup.dev/docs/reference/import) and the
+- [Every command](https://tackup.dev/docs/reference/commands), group by group, such as
+  [tack source](https://tackup.dev/docs/reference/commands/source),
+  [tack sync, status and doctor](https://tackup.dev/docs/reference/commands/sync) and
+  [tack docs](https://tackup.dev/docs/reference/commands/docs), each with its usage, flags, output
+  and examples.
+- The reference: [the source format](https://tackup.dev/docs/reference/tack-yaml),
+  [selection and links](https://tackup.dev/docs/reference/selection),
+  [state, built-ins and extensions](https://tackup.dev/docs/reference/setup),
+  [profile and bundle files](https://tackup.dev/docs/reference/profiles),
+  [docs resources and the reader](https://tackup.dev/docs/reference/docs) and the
   [automation contract](https://tackup.dev/docs/reference/automation).
 
 The [glossary](CONTEXT.md) defines source, resource identity, scope and activation.

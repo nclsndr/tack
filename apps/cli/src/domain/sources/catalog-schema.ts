@@ -98,7 +98,6 @@ const entrySourceAgreement = (entry: {
 export const ResourceDependencySchema = Schema.Struct({
   kind: Schema.Literals(dependencyTargetKinds),
   name: SkillNameSchema,
-  optional: Schema.optionalKey(Schema.Literal(true)),
   source: Schema.optionalKey(Schema.String),
 });
 

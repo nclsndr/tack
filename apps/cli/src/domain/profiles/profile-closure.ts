@@ -17,7 +17,6 @@ export const profileDependencyClosure = (
     entries,
     sources: catalog.sources ?? [],
     quarantined: catalog.quarantined,
-    includeOptional: false,
     initialSelection: {
       namespace: { _tag: "user" },
       unresolvedChoices: [],

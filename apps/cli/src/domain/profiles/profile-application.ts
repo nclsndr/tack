@@ -70,7 +70,6 @@ const retainedProfileSelection = (
     sources: catalog.sources ?? [],
     quarantined: catalog.quarantined,
     initialSelection: selection,
-    includeOptional: false,
   });
   const available = new Set(catalog.entries.map((entry) => resourceAddressIdentity(entry.address)));
   const missing = profileControlledAddresses(catalog, application.inventory).filter(
@@ -93,7 +92,6 @@ const retainedProfileSelection = (
         _tag: "selected",
         members: [address],
       })),
-      optionalSkips: [],
       requestBlockers: [],
     },
     issues: [
@@ -121,7 +119,6 @@ export const resolveContextSelection = (
   catalog: Catalog,
   layers: ReadonlyArray<ResolvedProfileLayer>,
   namespace: Namespace,
-  includeOptional: boolean,
   actualTargets?: ReadonlyArray<string>,
 ) => {
   const application = profileApplicationFor(state, namespace);
@@ -130,7 +127,6 @@ export const resolveContextSelection = (
         ...resolveNamespaceSelection({
           catalog,
           namespace,
-          includeOptional,
           layers: layersIn(layers, namespace),
           choices: allChoices(state),
         }),

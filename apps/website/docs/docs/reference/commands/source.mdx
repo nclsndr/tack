@@ -1,0 +1,307 @@
+---
+title: tack source
+description: The tack source command group - list the registered sources, register a source and write its tack.yaml from JSON, check a source with its profiles and pages, point it at a new folder, and remove it with its links and picks.
+---
+
+# tack source
+
+A source is a folder of resources with a `tack.yaml`, registered once per machine. A command names a
+source by its folder, its registration ID or its label, as [Name a source](../commands#name-a-source) says.
+[Source format](../tack-yaml) describes the `tack.yaml` itself, and
+[Add a source](../../guides/add-a-source) is the step-by-step version.
+
+## tack source
+
+{/* Generated from the CLI grammar: run `bun run commands:reference` after changing tack source. */}
+
+Register, check, relocate and remove sources; bare, list every registered source with its health and what each declaration contributes. Name a source by its folder path, registration ID or label.
+
+```text
+tack source <subcommand> [flags]
+```
+
+**Mode** `(read)` changes nothing.
+
+**Output** A text view for people. With `--json`, the [envelope](../automation#the-envelope) fills `result`. The payload has no stable schema.
+
+**Exit codes** `0` success, `1` a partial result or a domain failure, `2` an invalid invocation or configuration, `3` a persistence or internal failure, `130` interrupted: see [Exit codes](../commands#exit-codes).
+
+**Examples**
+
+```sh
+tack source
+```
+
+{/* End of the generated part. */}
+
+`tack source` leads each source with its label and its folder on one line, such as
+`✓ tools  /sources/team-tools`, then its registration ID below. A source without a usable label
+leads with its folder, and one that is not healthy carries a `status unhealthy` or `status broken`
+line. It lists each healthy source's declarations, grouped by kind and in file order: the
+declared path, its `include` and `exclude` patterns, how many resources the catalog holds because of
+it, and its problems with their codes. A declaration that finds nothing shows `0 resources` and is
+not an issue, such as an empty folder before an import. `tack catalog --details` and the explorer
+show which declaration found each resource. With `--json`, each healthy source carries the same facts
+as `declarations` (`kind`, `path`, `name`, `include`, `exclude`, `resources`, `problems`), with no
+stable schema. Cataloguing never imports a source's modules or checks whether their dependencies are
+ready.
+
+The built-in sources, labelled `tack`, `tack-docs` and `tack-scripts`, are listed without a
+registration, as [Built-in skills](../setup#built-in-skills) says.
+
+## tack source add
+
+{/* Generated from the CLI grammar: run `bun run commands:reference` after changing tack source add. */}
+
+Preview registering a source folder, what it holds and its name; `--apply` registers it. A folder without a `tack.yaml` takes its declaration as JSON from `--config`: source add checks it as tack source check would, previews the `tack.yaml`, and `--apply` writes it, never over an existing one, then registers the source.
+
+```text
+tack source add [flags] <source-path>
+```
+
+**Mode** `(plan)` previews; add `--apply` to write.
+
+| Argument        | Description                                     |
+| --------------- | ----------------------------------------------- |
+| `<source-path>` | The folder that holds the source's `tack.yaml`. |
+
+| Flag                | Description                                                                                                                    |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `--config <string>` | Write a new `tack.yaml` from this JSON declaration, or - to read it from standard input; tack guide tack-yaml lists every key. |
+| `--apply`           | Apply the planned changes.                                                                                                     |
+
+**Output** A text view for people. With `--json`, the [envelope](../automation#the-envelope) fills `plan`; with `--apply`, `plan` and `applied`. The payload has no stable schema.
+
+**Exit codes** `0` success, `1` a partial result or a domain failure, `2` an invalid invocation or configuration, `3` a persistence or internal failure, `130` interrupted: see [Exit codes](../commands#exit-codes).
+
+**Examples**
+
+```sh
+tack source add ~/code/agent-setup --apply
+tack source add ~/skills --config '{"name":"skills","skills":[{"path":"."}]}'
+```
+
+{/* End of the generated part. */}
+
+```sh
+tack source add /path/to/my-source   # preview registering a source that has tack.yaml
+tack source add /path/to/my-source --apply   # register it and link its resources
+tack source add /path/to/skills --config '{"name": "skills", "skills": [{"path": "."}]}'   # preview the tack.yaml it writes
+tack guide tack-yaml   # the keys a tack.yaml takes
+```
+
+`tack source add` previews registering an existing declaration: the name the source would take, its
+counts and issues, any state its `--apply` would set up, and the links and docs mounts its `--apply`
+makes. `--apply` registers it, then links its resources in every project and for the user as
+[`tack sync --all --source`](./sync#one-source) plans them, and adds a `tack source check` hint when
+the check found issues. It changes no other source's links.
+
+For a folder without `tack.yaml`, give its declaration as JSON, as the value of `--config`, or
+`--config -` to read it from standard input. A value is never read as a path. The JSON takes the
+keys and values of `tack.yaml`, in any of its forms. YAML or other text fails with `config-not-json`,
+and the `imports` key with `config-imports-not-allowed`, since only `tack import add` writes it.
+
+```sh
+tack source add ~/brain --config - <<'EOF'
+{"name": "brain", "skills": [{"path": "personal/skills", "exclude": ["**/_*/**"]}]}
+EOF
+```
+
+`tack source add` checks the config with the decoder and discovery `tack source check` uses. A config
+that does not decode fails with exit `2` and every issue at once, each with its field and its line in
+the config: an unknown key names the keys its form takes, and a missing `name` suggests one from the
+folder. Otherwise the preview shows the `tack.yaml` that `--apply` writes, normalized to YAML, the
+name the source would take, and what each entry finds, at its line in the config. Run the same
+command again with `--apply`, piping the same config again for `--config -`. `--apply` reads and
+checks the config again, creates the file without overwriting, and registers the source.
+
+- `--config` on a source that has `tack.yaml` fails with `declaration-exists`: edit that file.
+- A bare `tack source add` on a folder without one fails with `declaration-config-required` and
+  suggests a declaration read from the folder's top: a skills entry `.` when skill folders sit
+  there, with a `commands` or `docs` folder beside them as a source of its own, or else one entry per
+  folder named after a kind.
+- A `tack.yaml` inside a registered source's declared folder would take the folder out of that
+  source, so `tack source add` refuses it with `declaration-inside-source` until that source
+  excludes the folder.
+- When every entry has a problem and finds no resource, the preview is partial with
+  `declaration-loads-nothing` and offers no `--apply`, and `--apply` fails with that code.
+
+With no agent enabled, the source is registered and nothing is linked: `--apply` succeeds (exit 0)
+with the warning `no-adapters-enabled`, and its `Next` names `tack adapter enable`. The preview is
+partial with the same warning, as `tack sync` is. On a machine without state, `tack source add` sets
+the state up first, as [Where the state lives](../setup#where-the-state-lives) says. A healthy source
+that declares what an off extension handles gives the info `extension-needed`.
+
+Registration keeps only a stable ID and the canonical path. Another path to the same folder reuses
+that ID, and `tack source relocate` keeps it. A bad root declaration makes a registered source
+unhealthy; a bad entry quarantines only itself. Errors recover after repair without registering
+again. A link never crosses kinds: a skill is linked as a skill, a command as a command.
+
+## tack source check
+
+{/* Generated from the CLI grammar: run `bun run commands:reference` after changing tack source check. */}
+
+Check each source's `tack.yaml`, resources, dependency edges, profiles and, with an extension on, its pages. A path needs no state, so CI needs no tack init; an ID or label reads the registrations to resolve companion sources. A one-word target that names no registration is checked as a folder. One file:line report; errors exit 1, warnings exit 0. No authored code runs.
+
+```text
+tack source check [flags] [<target...>]
+```
+
+**Mode** `(read)` changes nothing.
+
+| Argument        | Description                                                                                             |
+| --------------- | ------------------------------------------------------------------------------------------------------- |
+| `[<target>...]` | A source: its folder or a file in it, its registration ID or its label. Defaults to the current folder. |
+
+**Output** A text view for people. With `--json`, the [envelope](../automation#the-envelope) fills `result`. The payload has no stable schema.
+
+**Exit codes** `0` success, `1` a partial result or a domain failure, `2` an invalid invocation or configuration, `3` a persistence or internal failure, `130` interrupted: see [Exit codes](../commands#exit-codes).
+
+**Examples**
+
+```sh
+tack source check
+tack source check tools ../helpers
+```
+
+{/* End of the generated part. */}
+
+Write files, run `tack source check`, and repeat until clean. With no target it checks the source of
+the current folder.
+
+```sh
+tack source check
+tack source check tools
+tack source check /sources/tools /sources/helpers
+tack source check /sources/tools/docs/architecture.mdx
+```
+
+`tack source check` reads a whole source: its declaration and resources, the dependency edges of
+its skills and commands, its declared profiles and, with the docs extension on, its pages. A path to
+a file or a folder inside a source checks that whole source, the nearest folder above that holds a
+`tack.yaml`, so docs pages are checked through their source. A folder of skills without a
+`tack.yaml` is the warning `check-not-a-source`, with the declaration `tack source add` would
+suggest; any other folder or file in no source is the error `check-not-a-source`.
+`tack source check tools:ci` is refused with `check-target-not-a-source`, since `label:name` names
+what a source holds: [tack profile check](./profile#tack-profile-check) checks a profile, and
+[tack bundle check](./bundle#tack-bundle-check) a bundle.
+
+A check whose every target is a path reads no state, so CI runs `tack source check .` without
+`tack init`. Dependency edges and profile linkage then use only the source folders passed in the
+same check, plus the built-in skills: pass companion sources together. A target named by label or
+registration ID reads the registrations, read-only, and every registered source then resolves
+companions. No check fetches a source, registers anything or runs authored code.
+
+A `tack.yaml` that does not decode reports every issue at once, each at its field and line; an
+unknown key names the keys its form takes.
+
+A dependency edge that names no single resource is reported at its line: `dependency-missing`,
+`dependency-quarantined`, `dependency-source-undeclared` and `dependency-ambiguous` are errors. An
+edge that resolves nowhere while a declared source is missing from the check is the warning
+`dependency-source-unchecked`, which names that source, and while a passed source cannot be read it
+is `dependency-source-unhealthy`. An edge that resolves is not checked against a source missing from
+the check, which could still make it ambiguous at sync.
+
+One combined report gives file:line findings. Overlapping targets are checked once. Errors exit `1`,
+warnings exit `0`; an unavailable input is `check-path-unavailable` and an unsupported file is
+`check-path-unsupported`. A report with findings closes with the command that ran, such as
+`Fix the files, run tack source check again, and repeat until clean.` [Check docs](../docs#check-docs)
+lists what a docs check reads.
+
+## tack source relocate
+
+{/* Generated from the CLI grammar: run `bun run commands:reference` after changing tack source relocate. */}
+
+Point a registered source at a new directory, keeping its registration ID.
+
+```text
+tack source relocate [flags] <source> <source-path>
+```
+
+**Mode** `(now)` saves at once.
+
+| Argument        | Description                                                                        |
+| --------------- | ---------------------------------------------------------------------------------- |
+| `<source>`      | Its label, registration ID or old folder path; a source that is gone has no label. |
+| `<source-path>` | The folder that holds the source's `tack.yaml`.                                    |
+
+**Output** A text view for people. With `--json`, the [envelope](../automation#the-envelope) fills `applied`. The payload has no stable schema.
+
+**Exit codes** `0` success, `1` a partial result or a domain failure, `2` an invalid invocation or configuration, `3` a persistence or internal failure, `130` interrupted: see [Exit codes](../commands#exit-codes).
+
+**Examples**
+
+```sh
+tack source relocate ~/old/agent-setup ~/code/agent-setup
+```
+
+{/* End of the generated part. */}
+
+```sh
+tack source relocate /path/to/my-source /path/to/moved-source   # by its old folder, its label or its ID
+```
+
+`tack source relocate` changes the registration at once and keeps its registration ID, so the
+picks and docs attachments that name the source stay. Existing links keep their recorded source
+until the next `tack sync` replaces them, and that sync also moves the docs mounts. The built-in
+source cannot be relocated.
+
+## tack source remove
+
+{/* Generated from the CLI grammar: run `bun run commands:reference` after changing tack source remove. */}
+
+Preview removing a source's links, its picks and attachments in every namespace and the fixed applications of its profiles; `--apply` removes them, then the registration. Its folder is never touched.
+
+```text
+tack source remove [flags] <source>
+```
+
+**Mode** `(plan)` previews; add `--apply` to write.
+
+| Argument   | Description                                                                    |
+| ---------- | ------------------------------------------------------------------------------ |
+| `<source>` | Its label, registration ID or folder path; a source that is gone has no label. |
+
+| Flag        | Description                                         |
+| ----------- | --------------------------------------------------- |
+| `--apply`   | Apply the planned changes.                          |
+| `--details` | List every cleanup action, not only the first ones. |
+
+**Output** A text view for people. With `--json`, the [envelope](../automation#the-envelope) fills `plan`; with `--apply`, `plan` and `applied`. The payload has no stable schema.
+
+**Exit codes** `0` success, `1` a partial result or a domain failure, `2` an invalid invocation or configuration, `3` a persistence or internal failure, `130` interrupted: see [Exit codes](../commands#exit-codes).
+
+**Examples**
+
+```sh
+tack source remove brain
+tack source remove 00000000-0000-4000-8000-000000000001 --apply
+```
+
+{/* End of the generated part. */}
+
+`tack source remove` names the source by its label, its registration ID or its folder; a source
+whose folder is gone has no label, so use its ID from `tack source` or the folder it was registered
+at. The preview lists every agent link and docs mount Tack made for the source's resources, in every
+project and for the user, the picks and docs attachments that name the source, the enabled profiles
+it declares, the fixed profile applications it affects, and the registered sources that still refer
+to it.
+
+```sh
+tack source remove brain             # preview
+tack source remove brain --apply
+```
+
+`--apply` removes those links and mounts, then the registration, the picks, the docs attachments and
+the enabled profiles. A fixed profile application of a profile the source declares is dropped, so
+its project returns to daily selection on its next sync. An application that only holds members of
+the source keeps them as unresolved members. A source that names the removed one in `depends-on` is
+reported, because its resources that require the removed source's resources become blocked. A link
+that cannot be removed safely stays as a pending removal for `tack state clean --pending`. The
+built-in source and bundle-provided sources cannot be removed, and the source folder is never
+touched.
+
+## Next
+
+- [tack project](./project): register the Git projects that receive links.
+- [Source format](../tack-yaml): every key a `tack.yaml` takes.

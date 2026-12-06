@@ -1,12 +1,12 @@
-import { defineCommand, defineGroup, type HelpRow, optionalFlag } from "@tackup/definitions";
+import { defineCommand, defineGroup, type HelpRow } from "@tackup/definitions";
 import { Effect } from "effect";
-import { Argument, Flag } from "effect/cli";
-import { selectableKinds } from "../../domain/resources/kinds.ts";
+import { Argument } from "effect/cli";
 import {
   ChoiceChangePayloadSchema,
   ChoiceListPayloadSchema,
   ChoiceRemovalPayloadSchema,
 } from "../../features/choices/choice.ts";
+import { selectableKindChoice } from "../../features/sources/resource-reference.ts";
 import { inspectListRow } from "./help-rows.ts";
 import { namespaceFrom, projectFlag, userFlag } from "./target-selector.ts";
 
@@ -17,15 +17,13 @@ const pickGroup = defineGroup({
   shared: { projectName: projectFlag, user: userFlag },
 });
 
-/** One or more resource references, and a kind, for all of them, only when kinds share a name. */
+/** One or more resource references, each naming its source, its kind and its name. */
 const resourceAddresses = {
   references: Argument.String("reference").pipe(
-    Argument.withDescription("Resource name or source:name; repeatable"),
+    Argument.withDescription(
+      `Resource as source:kind:name, where kind is ${selectableKindChoice}; tack catalog prints each reference; repeatable`,
+    ),
     Argument.atLeast(1),
-  ),
-  kind: optionalFlag(
-    Flag.Literals("kind", selectableKinds),
-    "Narrow a name shared by kinds, for every reference",
   ),
 };
 
@@ -39,28 +37,23 @@ const changeRow: HelpRow = {
 /** The request of a command that changes choices in exactly one namespace. */
 const choiceRequest = ({
   references,
-  kind,
   projectName,
   user,
 }: {
   readonly references: ReadonlyArray<string>;
-  readonly kind: (typeof selectableKinds)[number] | undefined;
   readonly projectName: string | undefined;
   readonly user: boolean;
 }) =>
   namespaceFrom({ projectName, user }, true).pipe(
-    Effect.map((namespace) => ({
-      references,
-      ...(kind === undefined ? {} : { kind }),
-      namespace,
-    })),
+    Effect.map((namespace) => ({ references, namespace })),
   );
 
-/** What a change of several references does when one of them fails. */
-const allOrNothing =
-  "every reference resolves first, and when one fails nothing is written and each failure is named";
-
-const setDescription = `Persist an include or exclude choice for each reference in exactly one namespace: --project or --user; ${allOrNothing}; built-in skills are locked`;
+/**
+ * The help of a command that changes the choice of each reference in one namespace, and what it
+ * does when one of them fails.
+ */
+const changeDescription = (change: string) =>
+  `${change} exactly one namespace, --project or --user; when one reference fails to resolve, nothing is written. Built-in skills are locked`;
 
 /** `tack pick`: persisted choices in every namespace, or only in `--project` or `--user`. */
 export const pickList = defineCommand({
@@ -77,7 +70,7 @@ export const pickList = defineCommand({
   help: {
     row: inspectListRow,
     description:
-      "List persisted choices in every namespace, or only in --project or --user; include, exclude and remove change them",
+      "List saved includes and excludes in every namespace, or only in --project or --user; include, exclude and remove change them",
     examples: [{ command: "tack pick" }, { command: "tack pick --project demo" }],
   },
 });
@@ -94,11 +87,8 @@ export const pickInclude = defineCommand({
   payloads: { applied: ChoiceChangePayloadSchema },
   help: {
     row: changeRow,
-    description: setDescription,
-    examples: [
-      { command: "tack pick include review --project demo" },
-      { command: "tack pick include review tools:lint --project demo" },
-    ],
+    description: changeDescription("Include each reference in"),
+    examples: [{ command: "tack pick include tools:skill:review tools:skill:lint --project demo" }],
   },
 });
 
@@ -114,8 +104,8 @@ export const pickExclude = defineCommand({
   payloads: { applied: ChoiceChangePayloadSchema },
   help: {
     row: changeRow,
-    description: setDescription,
-    examples: [{ command: "tack pick exclude review --project demo" }],
+    description: changeDescription("Exclude each reference from"),
+    examples: [{ command: "tack pick exclude tools:skill:review --project demo" }],
   },
 });
 
@@ -131,10 +121,7 @@ export const pickRemove = defineCommand({
   payloads: { applied: ChoiceRemovalPayloadSchema },
   help: {
     row: changeRow,
-    description: `Remove the persisted choice of each reference from exactly one namespace: --project or --user; ${allOrNothing}; built-in skills are locked`,
-    examples: [
-      { command: "tack pick remove review --user" },
-      { command: "tack pick remove review lint --user" },
-    ],
+    description: changeDescription("Forget the include or exclude of each reference in"),
+    examples: [{ command: "tack pick remove tools:skill:review tools:skill:lint --user" }],
   },
 });

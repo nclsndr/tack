@@ -27,10 +27,9 @@ const address = (name: string, owner: "shared" | "private" = "shared") =>
         : "00000000-0000-4000-8000-000000000002",
   }) satisfies SkillAddress;
 
-const dependency = (name: string, _owner: "shared" | "private" = "shared", optional = false) => ({
+const dependency = (name: string, _owner: "shared" | "private" = "shared") => ({
   kind: "skill" as const,
   name,
-  ...(optional ? { optional: true as const } : {}),
 });
 
 const entry = (
@@ -82,21 +81,18 @@ const quarantine = (catalogAddress: SkillAddress) =>
 const resolve = ({
   choices = [],
   entries,
-  includeOptional = false,
   namespace = userNamespace,
   quarantined = [],
   sources = [],
 }: {
   readonly choices?: ReadonlyArray<Choice>;
   readonly entries: ReadonlyArray<SkillCatalogEntry>;
-  readonly includeOptional?: boolean;
   readonly namespace?: Namespace;
   readonly quarantined?: ReadonlyArray<CatalogQuarantine>;
   readonly sources?: NonNullable<Catalog["sources"]>;
 }) =>
   resolveDependencyClosure({
     entries,
-    includeOptional,
     initialSelection: resolveInitialSelection({ choices, entries, namespace }),
     quarantined,
     sources,
@@ -218,7 +214,7 @@ it.each([
   }
 });
 
-it("blocks missing required commands and skips missing optional commands", () => {
+it("blocks missing required commands", () => {
   const command = { kind: "command", name: "review" } as const;
   const required = entry("root", { dependencies: [command] });
   const independent = entry("independent");
@@ -228,13 +224,6 @@ it("blocks missing required commands and skips missing optional commands", () =>
     blockers: [{ _tag: "required-missing", dependency: command }],
   });
   expect(selectedNames(blocked)).toEqual(["shared/independent"]);
-  const optional = entry("optional", { dependencies: [{ ...command, optional: true }] });
-  expect(selectedNames(resolve({ entries: [optional] }))).toEqual(["shared/optional"]);
-  const requested = resolve({ entries: [optional], includeOptional: true });
-  expect(groupFor(requested, "optional")).toMatchObject({ _tag: "selected" });
-  expect(requested.optionalSkips).toMatchObject([
-    { _tag: "optional-missing", dependency: command },
-  ]);
 });
 
 it("treats required self and multi-node cycles as co-installation groups", () => {
@@ -316,90 +305,6 @@ it("retains a healthy dependency that is independently selected despite a blocke
   expect(selectedNames(result)).toEqual(["shared/independent"]);
 });
 
-it("ignores optional edges unless requested", () => {
-  const root = entry("root", { dependencies: [dependency("optional", "shared", true)] });
-  const optional = entry("optional", { activation: "opt-in" });
-
-  const result = resolve({ entries: [optional, root] });
-
-  expect(selectedNames(result)).toEqual(["shared/root"]);
-  expect(result.optionalSkips).toEqual([]);
-});
-
-it("recursively includes usable optional groups without merging optional cycles", () => {
-  const root = entry("root", { dependencies: [dependency("alpha", "shared", true)] });
-  const alpha = entry("alpha", {
-    activation: "opt-in",
-    dependencies: [dependency("beta", "shared", true)],
-    projects: ["another-project"],
-  });
-  const beta = entry("beta", {
-    activation: "opt-in",
-    dependencies: [dependency("alpha", "shared", true)],
-    projects: ["another-project"],
-  });
-
-  const result = resolve({
-    entries: [beta, root, alpha],
-    includeOptional: true,
-    namespace: projectNamespace,
-  });
-
-  expect(selectedNames(result)).toEqual(["shared/alpha", "shared/beta", "shared/root"]);
-  expect(groupFor(result, "alpha")?.members).toEqual([address("alpha")]);
-  expect(groupFor(result, "beta")?.members).toEqual([address("beta")]);
-  expect(result.optionalSkips).toEqual([]);
-});
-
-it.each([
-  ["optional-missing", [], [], "shared", false],
-  ["optional-quarantined", [], [quarantine(address("target"))], "shared", false],
-  ["optional-excluded", [choice(address("target"), "exclude")], [], "shared", true],
-  ["optional-source-undeclared", [], [], "private", true],
-] as const)(
-  "skips an unusable optional edge as %s without blocking its requester",
-  (code, choices, quarantined, targetOwner, includeTarget) => {
-    const root = entry("root", {
-      dependencies: [dependency("target", targetOwner, true)],
-    });
-    const target = entry("target", { activation: "opt-in", owner: targetOwner });
-    const entries = includeTarget ? [target, root] : [root];
-
-    const result = resolve({
-      choices,
-      entries,
-      includeOptional: true,
-      quarantined,
-      sources: [source("shared"), source("private")],
-    });
-
-    expect(selectedNames(result)).toEqual(["shared/root"]);
-    expect(result.optionalSkips).toMatchObject([
-      { _tag: code, dependency: dependency("target", targetOwner), requester: address("root") },
-    ]);
-  },
-);
-
-it("skips an optional target with broken required closure", () => {
-  const root = entry("root", { dependencies: [dependency("optional", "shared", true)] });
-  const optional = entry("optional", {
-    activation: "opt-in",
-    dependencies: [dependency("missing")],
-  });
-
-  const result = resolve({ entries: [optional, root], includeOptional: true });
-
-  expect(selectedNames(result)).toEqual(["shared/root"]);
-  expect(result.optionalSkips).toMatchObject([
-    {
-      _tag: "optional-required-closure-blocked",
-      blockers: [{ _tag: "required-missing", requester: address("optional") }],
-      dependency: dependency("optional"),
-      requester: address("root"),
-    },
-  ]);
-});
-
 it.each([
   ["requested-missing", []],
   ["requested-quarantined", [quarantine(address("unresolved"))]],
@@ -417,13 +322,13 @@ it.each([
 
 it("normalizes input permutations and round-trips its JSON-safe schema", () => {
   const root = entry("root", {
-    dependencies: [dependency("required"), dependency("optional", "shared", true)],
+    dependencies: [dependency("required"), dependency("second")],
   });
   const required = entry("required", { activation: "opt-in" });
-  const optional = entry("optional", { activation: "opt-in" });
-  const input = [root, required, optional];
-  const forward = resolve({ entries: input, includeOptional: true });
-  const reversed = resolve({ entries: [...input].reverse(), includeOptional: true });
+  const second = entry("second", { activation: "opt-in" });
+  const input = [root, required, second];
+  const forward = resolve({ entries: input });
+  const reversed = resolve({ entries: [...input].reverse() });
 
   expect(reversed).toEqual(forward);
   expect(
@@ -549,13 +454,13 @@ it.each([
   },
 );
 
-it("lists every edge, required or optional, that names no single resource, with its position", () => {
+it("lists every edge that names no single resource, with its position", () => {
   const root = entryIn(
     "root",
     sharedId,
     [
       { kind: "skill", name: "target" },
-      { kind: "skill", name: "absent", optional: true },
+      { kind: "skill", name: "absent" },
       { kind: "skill", name: "target", source: "elsewhere" },
       { kind: "command", name: "broken" },
       { kind: "skill", name: "twin" },
@@ -818,30 +723,6 @@ it.each([
   },
 );
 
-it("skips an optional dependency whose source cannot be read as from an unhealthy source", () => {
-  const root = entryIn(
-    "root",
-    sharedId,
-    [{ kind: "skill", name: "target", source: "helpers", optional: true }],
-    "default",
-  );
-
-  const result = resolve({
-    entries: [root],
-    includeOptional: true,
-    sources: [sourceAt(sharedId, "shared", { dependsOn: ["helpers"] }), unhealthySourceAt(thirdId)],
-  });
-
-  expect(result.optionalSkips).toEqual([
-    {
-      _tag: "optional-source-unhealthy",
-      dependency: { kind: "skill", name: "target", source: "helpers", optional: true },
-      requester: root.address,
-      unhealthySources: [`/sources/${thirdId}`],
-    },
-  ]);
-});
-
 it("resolves a bundled source's declared label through its bundle bindings", () => {
   const otherBundle = "b".repeat(64);
   const root = entryIn(
@@ -904,24 +785,6 @@ it("keeps one blocked group when two selected requesters share its failure", () 
       ["blocked", ["right"]],
     ],
   );
-});
-
-it("walks several optional dependencies in kind and name order", () => {
-  const root = entry("root", {
-    dependencies: [
-      dependency("zeta", "shared", true),
-      { kind: "command", name: "absent", optional: true },
-      dependency("alpha", "shared", true),
-    ],
-  });
-
-  const result = resolve({ entries: [root], includeOptional: true });
-
-  expect(result.optionalSkips.map((skip) => [skip._tag, skip.dependency.name])).toEqual([
-    ["optional-missing", "absent"],
-    ["optional-missing", "alpha"],
-    ["optional-missing", "zeta"],
-  ]);
 });
 
 it("blocks a dependency naming a source its requester never declared", () => {

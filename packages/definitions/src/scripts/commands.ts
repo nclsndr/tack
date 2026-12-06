@@ -45,53 +45,36 @@ export const scriptRun = defineCommand({
   grammar: {
     reference: scriptReference,
     cwd: cwdFlag,
-    root: optionalStringFlag("root", "Run in this registered project root"),
     projectName: projectFlag,
     user: userFlag,
-    inputJson: optionalStringFlag("input-json", "Read the run input from this JSON text"),
-    inputFile: optionalStringFlag("input-file", "Read the run input from this JSON file"),
-    inputStdin: booleanFlag("input-stdin", "Read the run input from standard input"),
+    input: optionalStringFlag(
+      "input",
+      "The run input as JSON text, or - to read it from standard input",
+    ),
     quiet: booleanFlag("quiet", "Capture logs without mirroring them to standard error"),
-    timeoutMs: optionalStringFlag(
+    timeout: optionalIntegerFlag(
       "timeout",
-      "Interrupt the run after this many milliseconds; a positive integer",
+      { minimum: 1, maximum: 86_400 },
+      "Interrupt the run after this many seconds",
     ),
     words: Argument.String("arguments").pipe(
       Argument.withDescription("The script's own arguments, after --, such as -- --name Ada"),
       Argument.variadic(),
     ),
   },
-  decode: ({
-    reference,
-    cwd,
-    root,
-    projectName,
-    user,
-    inputJson,
-    inputFile,
-    inputStdin,
-    quiet,
-    timeoutMs,
-    words,
-  }) => {
-    const targetCount =
-      Number(user) + Number(projectName !== undefined) + Number(root !== undefined);
-    return Effect.succeed({
+  decode: ({ reference, cwd, projectName, user, input, quiet, timeout, words }) =>
+    Effect.succeed({
       reference,
       request: {
         selector: selectorOf({ projectName, user }),
-        ...(targetCount > 1 ? { targetConflict: true } : {}),
+        ...(user === true && projectName !== undefined ? { targetConflict: true } : {}),
         ...(cwd === undefined ? {} : { cwd }),
-        ...(root === undefined ? {} : { root }),
-        ...(inputJson === undefined ? {} : { inputJson }),
-        ...(inputFile === undefined ? {} : { inputFile }),
-        ...(timeoutMs === undefined ? {} : { timeoutMs: Number(timeoutMs) }),
+        ...(input === undefined ? {} : { input }),
+        ...(timeout === undefined ? {} : { timeoutMs: timeout * 1000 }),
         ...(words.length === 0 ? {} : { words }),
-        inputStdin,
         quiet,
       },
-    });
-  },
+    }),
   operands: { reference: "owned", arguments: "free" },
   afterTerminator: {
     operand: "words",
@@ -104,12 +87,10 @@ export const scriptRun = defineCommand({
   help: {
     row: { group: "scripts", usage: "script run <reference>", summary: "run a declared script" },
     description:
-      "Run one declared script against exactly one target: --user, --project, --root, or the deepest registered root containing --cwd",
+      "Run one declared script against exactly one target: --user, --project, or the deepest registered root containing --cwd or the current directory. Give its input as arguments after --, or as one JSON value with --input, where - reads standard input",
     examples: [
-      { command: "tack script run report --project demo" },
-      { command: "tack script run report --project demo -- --repo nclsndr/tack --limit 5" },
-      { command: "tack script run brain:nested-report --root /path/to/worktree --quiet" },
-      { command: "tack script run report --user --input-stdin --timeout 30000" },
+      { command: "tack script run report --user --input '{\"limit\":5}' --timeout 30" },
+      { command: "tack script run report --project demo -- --limit 5" },
     ],
   },
 });
@@ -130,7 +111,7 @@ export const scriptShow = defineCommand({
       summary: "a script's arguments and secrets",
     },
     description:
-      "Show one declared script: its description, file, arguments and secrets. Tack loads the script to read them but never runs it",
+      "Show a declared script's description, file, arguments and secrets; Tack loads it but never runs it",
     examples: [{ command: "tack script show report" }],
   },
 });
@@ -143,7 +124,7 @@ export const scriptTypes = defineCommand({
   grammar: {
     target: Argument.String("target").pipe(
       Argument.withDescription(
-        "The source: the path of the folder that holds its tack.yaml, its registration ID or its label; defaults to the current folder",
+        "The source: its folder path, registration ID or label; defaults to the current folder",
       ),
       Argument.optional,
     ),
@@ -161,11 +142,8 @@ export const scriptTypes = defineCommand({
       summary: "editor types for a source's scripts",
     },
     description:
-      "Preview writing tack-env.d.ts, the types of the script API this Tack provides, and a tsconfig.json when the source has none; --apply writes them. Commit both, and rerun after upgrading Tack",
-    examples: [
-      { command: "tack script types tools" },
-      { command: "tack script types --apply", description: "Write them in the current folder" },
-    ],
+      "Preview writing tack-env.d.ts, the script API types of this Tack, and a tsconfig.json when the source has none; --apply writes them. Commit both; rerun after upgrading Tack",
+    examples: [{ command: "tack script types tools" }, { command: "tack script types --apply" }],
   },
 });
 

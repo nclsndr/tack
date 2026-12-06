@@ -4,8 +4,6 @@ import type {
   AgentAdapterId,
   AgentAdapterDescriptor,
   AgentAdapterDestinations,
-  AgentCapability,
-  AgentCapabilityDecision,
 } from "./agent-adapter-schema.ts";
 
 /**
@@ -14,13 +12,11 @@ import type {
  */
 const agentAdapterTable = {
   claude: {
-    capabilities: ["skill-links"],
     projectSkillDirectory: [".claude", "skills"],
     userSkillDirectory: [".claude", "skills"],
   },
   // Cline calls commands workflows. Its extension and CLI both read these two workflow folders.
   cline: {
-    capabilities: ["skill-links", "command-links"],
     commandLimit: "runs a command as /NAME.md, extension included",
     projectCommandDirectory: [".clinerules", "workflows"],
     userCommandDirectory: ["Documents", "Cline", "Workflows"],
@@ -28,18 +24,15 @@ const agentAdapterTable = {
     userSkillDirectory: [".cline", "skills"],
   },
   codex: {
-    capabilities: ["skill-links"],
     projectSkillDirectory: [".agents", "skills"],
     userSkillDirectory: [".agents", "skills"],
   },
   // Copilot CLI reads Markdown commands only from Claude Code's `.claude/commands`, so it gets none.
   copilot: {
-    capabilities: ["skill-links"],
     projectSkillDirectory: [".github", "skills"],
     userSkillDirectory: [".copilot", "skills"],
   },
   cursor: {
-    capabilities: ["skill-links", "command-links"],
     projectCommandDirectory: [".cursor", "commands"],
     userCommandDirectory: [".cursor", "commands"],
     projectSkillDirectory: [".cursor", "skills"],
@@ -47,12 +40,10 @@ const agentAdapterTable = {
   },
   // Gemini CLI reads commands only as TOML files, and Tack links Markdown untranslated.
   gemini: {
-    capabilities: ["skill-links"],
     projectSkillDirectory: [".gemini", "skills"],
     userSkillDirectory: [".gemini", "skills"],
   },
   opencode: {
-    capabilities: ["skill-links", "command-links"],
     projectCommandDirectory: [".opencode", "commands"],
     userCommandDirectory: [".config", "opencode", "commands"],
     projectSkillDirectory: [".opencode", "skills"],
@@ -60,7 +51,6 @@ const agentAdapterTable = {
   },
   // Pi calls commands prompt templates and loads only direct `.md` children of `prompts`.
   pi: {
-    capabilities: ["skill-links", "command-links"],
     projectCommandDirectory: [".pi", "prompts"],
     userCommandDirectory: [".pi", "agent", "prompts"],
     projectSkillDirectory: [".pi", "skills"],
@@ -79,12 +69,3 @@ export const agentAdapterDescriptor = (adapter: AgentAdapterId): AgentAdapterDes
 
 /** Every adapter descriptor in table order. */
 export const agentAdapterDescriptors = agentAdapterIds.map(agentAdapterDescriptor);
-
-/** Checks one required capability without inspecting the host or installed products. */
-export const resolveAdapterCapability = (
-  descriptor: AgentAdapterDescriptor,
-  capability: AgentCapability,
-): AgentCapabilityDecision =>
-  descriptor.capabilities.includes(capability) === true
-    ? { _tag: "supported", capability }
-    : { _tag: "blocked", capability };

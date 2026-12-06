@@ -1,6 +1,6 @@
 import { syncFlagFields } from "@tackup/definitions";
 import { Schema } from "effect";
-import { AgentAdapterIdSchema, AgentCapabilitySchema } from "../agents/agent-adapter-schema.ts";
+import { AgentAdapterIdSchema } from "../agents/agent-adapter-schema.ts";
 import {
   MountApplicationSchema,
   MountPlanSchema,
@@ -17,9 +17,7 @@ import { SourcesSkillReportSchema } from "../generated/sources-skill-schema.ts";
  */
 const SyncOptionsSchema = Schema.Struct({
   adapters: Schema.optionalKey(Schema.Array(AgentAdapterIdSchema)),
-  includeOptional: Schema.optionalKey(Schema.Literal(true)),
   ...syncFlagFields,
-  requiredCapability: Schema.optionalKey(AgentCapabilitySchema),
   /** The source `--source` named, by its label, registration ID or folder, as the request gave it. */
   source: Schema.optionalKey(Schema.String),
 });

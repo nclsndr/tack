@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PublicEnvelope } from "../envelope/public-outcome.ts";
 import { plainStyle } from "./human.test-support.ts";
-import { namespaceText, subjectText } from "./view.ts";
+import { diagnosticLines, issueLines, namespaceText, subjectText } from "./view.ts";
 
 type Diagnostic = PublicEnvelope["diagnostics"][number];
 const sourceId = "00000000-0000-4000-8000-000000000001";
@@ -91,5 +91,62 @@ describe("namespace text", () => {
   it("names a namespace inside a sentence", () => {
     expect(namespaceText({ _tag: "user" }, "prose")).toBe("the user namespace");
     expect(namespaceText(demo, "prose")).toBe("project demo");
+  });
+});
+
+describe("issue lines", () => {
+  it("prints the message with its paths shortened, then the code on its own line", () => {
+    expect(
+      issueLines(
+        { code: "docs-config-invalid", message: "Cannot read '/home/me/notes/tack.docs.yaml'." },
+        4,
+        plainStyle,
+      ),
+    ).toEqual(["    Cannot read '~/notes/tack.docs.yaml'.", "    docs-config-invalid"]);
+  });
+
+  it("names the severity before the code when the issue has one", () => {
+    expect(
+      issueLines(
+        { code: "name-clash", message: "Two skills share a name.", severity: "warning" },
+        0,
+        plainStyle,
+      ),
+    ).toEqual(["Two skills share a name.", "warning name-clash"]);
+  });
+
+  it("wraps the message inside the width and keeps one line per listed problem", () => {
+    const lines = issueLines(
+      { code: "x", message: `${"word ".repeat(30).trim()}\nsecond problem` },
+      6,
+      plainStyle,
+    );
+    expect(
+      lines.every((line) => line.length <= plainStyle.width && line.startsWith("      ")),
+    ).toBe(true);
+    expect(lines.at(-2)).toBe("      second problem");
+  });
+
+  it("keeps the indent of each line of a snippet the message quotes", () => {
+    expect(
+      issueLines(
+        { code: "x", message: "Write instead:\n  - path: .\n    kind: skill" },
+        2,
+        plainStyle,
+      ),
+    ).toEqual(["  Write instead:", "    - path: .", "      kind: skill", "  x"]);
+  });
+
+  // An issue a view lists and the same problem in the diagnostics block must read alike.
+  it.each([
+    "Cannot read the docs folder (/home/me/notes/docs).",
+    `${"a long message that wraps ".repeat(8).trim()} at /home/me/code/app/tack.yaml`,
+    "first problem in /home/me/a\nsecond problem in /home/me/b",
+  ])("lays out %j as the diagnostics block does, without the mark", (message) => {
+    const issue = { code: "source-invalid", message, severity: "error" } as const;
+    const [, ...block] = diagnosticLines([issue], plainStyle);
+    expect(block.map((line) => line.replace(/^ {2}✗ /, "    "))).toEqual(
+      issueLines(issue, 4, plainStyle),
+    );
   });
 });

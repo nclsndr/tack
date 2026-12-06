@@ -4,11 +4,14 @@ import {
   displayWidth,
   flow,
   paragraph,
+  pathFrom,
+  pathsIn,
   table,
   tableRows,
   truncate,
   wrapText,
 } from "../src/cli/human/text.ts";
+import { makeStyle } from "../src/cli/human/style.ts";
 
 const widest = (lines: ReadonlyArray<string>) => Math.max(0, ...lines.map(displayWidth));
 
@@ -70,6 +73,70 @@ describe("wrapText", () => {
 
   it("makes progress when one character is wider than the line", () => {
     expect(wrapText("日本", 1)).toEqual(["日", "本"]);
+  });
+});
+
+describe("pathsIn", () => {
+  const style = makeStyle({ color: false, homeDirectory: "/Users/ada", width: 80 });
+
+  // The docs list view once shortened a path only at the start of a message or after a space, so
+  // a path after a quote, a parenthesis or `=` kept its full form there and in Problems alike.
+  it.each([
+    [
+      "/Users/ada/notes/tack.docs.yaml: reader.title must be a string",
+      "~/notes/tack.docs.yaml: reader.title must be a string",
+    ],
+    [
+      "ENOENT: no such file or directory, open '/Users/ada/notes/tack.docs.yaml'",
+      "ENOENT: no such file or directory, open '~/notes/tack.docs.yaml'",
+    ],
+    ['Cannot read "/Users/ada/notes/a b.md" now', 'Cannot read "~/notes/a b.md" now'],
+    [
+      "Cannot read the docs folder (/Users/ada/notes/docs).",
+      "Cannot read the docs folder (~/notes/docs).",
+    ],
+    ["docs folder=/Users/ada/notes/docs", "docs folder=~/notes/docs"],
+    [
+      "Move /Users/ada/notes/.tack/review.json away, then reload.",
+      "Move ~/notes/.tack/review.json away, then reload.",
+    ],
+  ])("shortens every absolute path in %j", (text, shortened) => {
+    expect(pathsIn(text, style)).toBe(shortened);
+  });
+
+  it.each([
+    ["a path outside the home", "/Users/adam/notes: denied"],
+    ["the home itself", "/Users/ada: denied"],
+    ["a relative path", "notes/Users/ada/x is fine"],
+    ["a URL", "see https://example.com/Users/ada/x"],
+  ])("leaves %s as it is", (_case, text) => {
+    expect(pathsIn(text, style)).toBe(text);
+  });
+
+  it("gives each path the form the style prints alone", () => {
+    const path = "/Users/ada/code/app/.claude/skills/review";
+    expect(pathsIn(`open '${path}'`, style)).toBe(`open '${style.path(path)}'`);
+  });
+});
+
+describe("pathFrom", () => {
+  const style = makeStyle({ color: false, homeDirectory: "/Users/ada", width: 80 });
+
+  it.each([
+    [
+      "inside the root, relative to it",
+      "/Users/ada/code/app/.claude/skills/review",
+      ".claude/skills/review",
+    ],
+    ["outside the root, as the style prints it", "/Users/ada/notes/review", "~/notes/review"],
+    ["the root itself, as the style prints it", "/Users/ada/code/app", "~/code/app"],
+    [
+      "beside the root with a shared prefix, whole",
+      "/Users/ada/code/application/x",
+      "~/code/application/x",
+    ],
+  ])("names a path %s", (_case, path, shown) => {
+    expect(pathFrom("/Users/ada/code/app", path, style)).toBe(shown);
   });
 });
 

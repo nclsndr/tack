@@ -39,7 +39,7 @@ export const projectList = defineCommand({
   help: {
     row: registeredListRow,
     description:
-      "Register, refresh and remove Git projects; bare `project` inspects every registered project, its roots and its health",
+      "Register, refresh and remove Git projects; bare, list every registered project with its roots and health",
     examples: [{ command: "tack project" }],
   },
 });
@@ -54,7 +54,7 @@ export const projectAdd = defineCommand({
     ),
     repositoryCwd: optionalStringFlag(
       "repository-cwd",
-      "Register the repository at this directory instead of the current directory",
+      "Register the repository at this directory, not the current one",
     ),
     ...previewApply,
   },
@@ -71,11 +71,10 @@ export const projectAdd = defineCommand({
       summary: "register the Git project in the current directory, and link it",
     },
     description:
-      "Preview registering the Git repository at the current directory, with its anchor and every non-bare worktree root, and the links a sync of the project makes; --apply registers it, then syncs it",
+      "Preview registering the Git repository at the current directory, with every non-bare worktree root, and the links its sync makes; --apply registers it, then syncs it",
     examples: [
       { command: "tack project add demo" },
-      { command: "tack project add demo --apply" },
-      { command: "tack project add demo --repository-cwd /path/to/repository --apply" },
+      { command: "tack project add demo --repository-cwd ~/code/app --apply" },
     ],
   },
 });
@@ -116,7 +115,7 @@ export const projectRefresh = defineCommand({
       summary: "update a project's worktree roots and their links",
     },
     description:
-      "Preview worktree root changes, and the links they change, for the containing project; --all selects every project; --apply writes them",
+      "Preview a project's worktree root changes and the links they change; --apply writes them. Bare selects the containing project; --all selects every project",
     examples: [
       { command: "tack project refresh" },
       { command: "tack project refresh --project demo --apply" },
@@ -140,7 +139,7 @@ export const projectRemove = defineCommand({
   help: {
     row: removeRow,
     description:
-      "Preview removing a whole project: every link in its roots, its picks, its extensions' settings and its fixed profile application; --apply removes them, then the registration. The worktrees are never touched.",
+      "Preview removing a project's links, picks, extension settings and fixed profile application; --apply removes them, then the registration. Its worktrees are never touched",
     examples: [
       { command: "tack project remove demo" },
       { command: "tack project remove demo --apply" },

@@ -69,7 +69,6 @@ const fixture = Effect.gen(function* () {
     runSyncCommand(options, {
       apply,
       cwd: project,
-      includeOptional: false,
       noDocs: false,
       selector: shop,
     });
@@ -87,7 +86,6 @@ const fixture = Effect.gen(function* () {
     runSyncCommand(options, {
       apply: true,
       cwd: home,
-      includeOptional: false,
       noDocs: true,
       selector: { _tag: "user" },
     });
@@ -292,7 +290,6 @@ it.layer(LiveTestLayer)("the sources skill", (test) => {
             adapterOverride: [],
             apply: false,
             cwd: f.project,
-            includeOptional: false,
             noDocs: false,
             selector: { _tag: "project", projectName: "shop" },
           })).plan.sourcesSkills,

@@ -18,7 +18,8 @@ import {
 } from "../../domain/reconciliation/reconciliation-schema.ts";
 import { unitSections } from "./plan.ts";
 import { docsRows } from "./removal-rows.ts";
-import { addressText, diagnosticLines, headerLines, sections } from "./view.ts";
+import { addressText, diagnosticLines, headerLines, issueLines, sections } from "./view.ts";
+import { pathFrom } from "./text.ts";
 
 /**
  * A delivery note with the member it opens with named by its shortest reference, as every other
@@ -48,8 +49,8 @@ const labelledNote = (
  */
 const destinationText = (destination: string, targets: ReadonlyArray<string>, style: Style) => {
   const [target] = targets;
-  return targets.length === 1 && target !== undefined && destination.startsWith(`${target}/`)
-    ? destination.slice(target.length + 1)
+  return targets.length === 1 && target !== undefined
+    ? pathFrom(target, destination, style)
     : style.path(destination);
 };
 
@@ -64,7 +65,7 @@ export const profileCheckLines = (
   `Required dependencies (${report.required.length})`,
   ...report.required.map((address) => `  ${addressText(address, style)}`),
   ...report.findings.flatMap((finding) => [
-    `${finding.severity}: ${finding.code}: ${finding.message}`,
+    ...issueLines(finding, 0, style),
     `  ${style.path(finding.file)}${finding.field === undefined ? "" : ` · ${finding.field}`}`,
     `  Fix: ${finding.remedy}`,
   ]),
@@ -210,7 +211,7 @@ export const renderProfileApply: HumanView<"profile-apply" | "bundle-apply"> = (
       .map((note) => labelledNote(note, members, report.targets, style)),
     ...skippedSections(report.delivery.skipped, members, report.targets, style),
     ...deliverySections(envelope, style),
-    report.findings.map((finding) => `${finding.code}: ${finding.message}`),
+    report.findings.flatMap((finding) => issueLines(finding, 0, style)),
     diagnosticLines(envelope.diagnostics, style),
     [
       "Ambient user instructions and release-owned skills remain outside this target's profile control.",

@@ -11,6 +11,10 @@ export const ReaderResourceIssueSchema = Schema.Struct({
   code: Schema.String,
   message: Schema.String,
   path: Schema.optional(Schema.String),
+  /** The file and keys to edit, when the resource's reader settings themselves fail validation. */
+  invalidSettings: Schema.optional(
+    Schema.Struct({ file: Schema.String, keys: Schema.Array(Schema.String) }),
+  ),
 });
 
 /** An incomplete reader setup: the project has no attached docs, with a valid way to attach one. */
@@ -106,9 +110,13 @@ export const DocsIconsPayloadSchema = Schema.Struct({
 /** What `tack docs icons` reports. */
 export type DocsIconLookup = Omit<typeof DocsIconsPayloadSchema.Type, "kind">;
 
-/** The `docs serve` payload: the URL a ready reader serves the project's attached docs on. */
+/**
+ * The `docs serve` payload: the URL a ready reader serves the project's attached docs on, and the
+ * URL of the page `--page` named.
+ */
 export const ReaderSessionPayloadSchema = Schema.Struct({
   kind: Schema.Literal("reader-session"),
   url: Schema.String,
+  page: Schema.optionalKey(Schema.String),
   project: ReaderProjectSchema,
 });

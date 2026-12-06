@@ -34,7 +34,12 @@ const shared = `### ${sharedAgents.heading}\n\n${sharedAgents.intro}\n\n| Agent 
  * reader, which the part's lines already describe.
  */
 const figures: Record<LensId, string> = {
-  sources: `One source, \`${sourceFigure.root}\`:\n\n${sourceFigure.entries.map((entry) => `- \`${entry.path}\`: ${entry.kind}`).join("\n")}`,
+  sources: [sourceFigure.declaration, sourceFigure.skill]
+    .map(
+      (file, index) =>
+        `${index === 0 ? "" : `\`${sourceFigure.command}\` writes `}\`${file.file}\`, ${file.how}:\n\n\`\`\`${index === 0 ? "yaml" : "md"}\n${file.code.join("\n")}\n\`\`\``,
+    )
+    .join("\n\n"),
   projects: `In \`${projectFigure.project}\`, every worktree gets the same link, \`${projectFigure.link}\`:\n\n${projectFigure.worktrees.map((worktree) => `- \`${worktree.root}\`: ${worktree.note}`).join("\n")}`,
   agents: `One sync links \`${agentsFigure.source}\` into each agent's folder in a project, and the command \`ship.md\` into the agents that take commands:\n\n| Agent | Skill | Command |\n| --- | --- | --- |\n${agentsFigure.links
     .map((link) => {

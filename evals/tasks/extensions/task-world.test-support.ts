@@ -2,9 +2,14 @@ import type { CommandEvidence, EvalTask, TaskContext } from "../../src/contract.
 import { scoreGrade } from "../../src/plan.ts";
 import { localContext } from "../task-context.test-support.ts";
 
-/** One task prepared in a fresh local world, and what its grader says about it at any moment. */
+/**
+ * One task prepared in a fresh local world, on the machine the task names, and what its grader
+ * says about it at any moment.
+ */
 export async function taskWorld(task: EvalTask) {
-  const { context, close } = await localContext();
+  const { context, close } = await localContext(
+    task.machine === undefined ? {} : { machine: task.machine },
+  );
   const prepared = await task.prepare(context);
   /** The criteria a trial that ends here would miss, the invariants it would violate, and its result. */
   const grade = async (

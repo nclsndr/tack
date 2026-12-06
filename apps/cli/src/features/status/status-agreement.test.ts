@@ -21,9 +21,8 @@ import {
 import { compareCodeUnits } from "@tackup/definitions";
 
 /**
- * A source with a default skill that optionally depends on an opt-in skill, a default command, a
- * skill only projects select, and one registered project, so selections differ by namespace and by
- * optional closure.
+ * A source with a default skill, a default command, a skill only projects select, and one
+ * registered project, so selections differ by namespace.
  */
 const agreementFixture = Effect.fnUntraced(function* () {
   const fileSystem = yield* FileSystem.FileSystem;
@@ -43,20 +42,7 @@ const agreementFixture = Effect.fnUntraced(function* () {
   yield* write("tack.yaml", "version: 1\nname: source\nskills:\n  - path: skills\n");
   yield* write(
     "skills/lead/SKILL.md",
-    bareSkillText("lead", {
-      description: "Lead",
-      tack: [
-        "user-activation: default",
-        "dependencies:",
-        "  - kind: skill",
-        "    name: extra",
-        "    optional: true",
-      ],
-    }),
-  );
-  yield* write(
-    "skills/extra/SKILL.md",
-    bareSkillText("extra", { description: "Extra", tack: ["activation: opt-in"] }),
+    bareSkillText("lead", { description: "Lead", tack: ["user-activation: default"] }),
   );
   // Only projects select it; a project leaves the others to the user's links.
   yield* write("skills/local/SKILL.md", bareSkillText("local", { description: "Local" }));
@@ -79,23 +65,16 @@ const agreementFixture = Effect.fnUntraced(function* () {
   const reconcile = (request: {
     readonly apply: boolean;
     readonly cwd?: string;
-    readonly includeOptional: boolean;
     readonly selector: Selector;
   }) =>
     syncResources(options, {
       apply: request.apply,
       cwd: request.cwd ?? root,
-      includeOptional: request.includeOptional,
       selector: request.selector,
     });
-  const status = (request: {
-    readonly cwd?: string;
-    readonly includeOptional: boolean;
-    readonly selector: Selector;
-  }) =>
+  const status = (request: { readonly cwd?: string; readonly selector: Selector }) =>
     runStatus(options, {
       cwd: request.cwd ?? root,
-      includeOptional: request.includeOptional,
       selector: request.selector,
     });
   return { fileSystem, home, options, path, reconcile, root, source, status, workspace };
@@ -109,24 +88,16 @@ const nonMatching = (report: {
     .map((destination) => [destination._tag, destination.destinationPath]);
 
 it.layer(LiveTestLayer)("status agrees with the reconciliation planner", (agreementIt) => {
-  for (const [name, selector, includeOptional, cwdInWorkspace] of [
-    ["the user target", { _tag: "user" }, false, false],
-    ["the user target with optional dependencies", { _tag: "user" }, true, false],
-    ["a project", { _tag: "project", projectName: "workspace" }, false, false],
-    [
-      "a project with optional dependencies",
-      { _tag: "project", projectName: "workspace" },
-      true,
-      false,
-    ],
-    ["a bare selector with optional dependencies", { _tag: "bare" }, true, true],
+  for (const [name, selector, cwdInWorkspace] of [
+    ["the user target", { _tag: "user" }, false],
+    ["a project", { _tag: "project", projectName: "workspace" }, false],
+    ["a bare selector", { _tag: "bare" }, true],
   ] as const) {
     agreementIt.effect(`reports only matching destinations after applying ${name}`, () =>
       Effect.gen(function* () {
         const f = yield* agreementFixture();
         const request = {
           ...(cwdInWorkspace ? { cwd: f.workspace } : {}),
-          includeOptional,
           selector,
         };
 
@@ -142,39 +113,6 @@ it.layer(LiveTestLayer)("status agrees with the reconciliation planner", (agreem
       }),
     );
   }
-
-  agreementIt.effect(
-    "tags optional links that a plain reconcile would remove the way the planner decides",
-    () =>
-      Effect.gen(function* () {
-        const f = yield* agreementFixture();
-        yield* f.reconcile({ apply: true, includeOptional: true, selector: { _tag: "user" } });
-
-        const plain = yield* f.reconcile({
-          apply: false,
-          includeOptional: false,
-          selector: { _tag: "user" },
-        });
-        const plainStatus = yield* f.status({ includeOptional: false, selector: { _tag: "user" } });
-        const withOptional = yield* f.status({ includeOptional: true, selector: { _tag: "user" } });
-
-        const removed = plain.plan.units
-          .flatMap((unit) => unit.actions)
-          .filter((action) => action._tag === "link-remove");
-        expect(removed.map((action) => action.reason)).toEqual(
-          removed.map(() => "deselected" as const),
-        );
-        expect(removed.length).toBeGreaterThan(0);
-        expect(
-          plainStatus.destinations
-            .filter((destination) => destination._tag !== "matching")
-            .map((destination) => destination.destinationPath)
-            .sort(),
-        ).toEqual(removed.map((action) => action.destinationPath).sort());
-        expect(nonMatching(withOptional)).toEqual([]);
-        expect(statusPartialCauses(withOptional)).toHaveLength(0);
-      }),
-  );
 
   agreementIt.effect(
     "does not make status partial for an exclude choice whose resource is absent",
@@ -200,10 +138,9 @@ it.layer(LiveTestLayer)("status agrees with the reconciliation planner", (agreem
 
         const applied = yield* f.reconcile({
           apply: true,
-          includeOptional: false,
           selector: { _tag: "user" },
         });
-        const report = yield* f.status({ includeOptional: false, selector: { _tag: "user" } });
+        const report = yield* f.status({ selector: { _tag: "user" } });
 
         expect(applied.partial).toBe(false);
         expect(report.namespaces[0]?.selection.unresolvedChoices).toHaveLength(1);
@@ -216,7 +153,7 @@ it.layer(LiveTestLayer)("status agrees with the reconciliation planner", (agreem
     () =>
       Effect.gen(function* () {
         const f = yield* agreementFixture();
-        const user = { includeOptional: false, selector: { _tag: "user" } } as const;
+        const user = { selector: { _tag: "user" } } as const;
         yield* f.reconcile({ ...user, apply: true });
         const lead = (yield* f.status(user)).destinations.filter(
           (destination) => destination.evidence?.address.name === "lead",
@@ -280,7 +217,7 @@ it.layer(LiveTestLayer)("status agrees with the reconciliation planner", (agreem
   agreementIt.effect("does not report evidence for a different user target than reconcile", () =>
     Effect.gen(function* () {
       const f = yield* agreementFixture();
-      yield* f.reconcile({ apply: true, includeOptional: false, selector: { _tag: "user" } });
+      yield* f.reconcile({ apply: true, selector: { _tag: "user" } });
       const oldHome = f.path.join(f.root, "old-home");
       const oldEvidence = {
         adapter: "codex" as const,
@@ -316,10 +253,9 @@ it.layer(LiveTestLayer)("status agrees with the reconciliation planner", (agreem
 
       const replanned = yield* f.reconcile({
         apply: false,
-        includeOptional: false,
         selector: { _tag: "user" },
       });
-      const report = yield* f.status({ includeOptional: false, selector: { _tag: "user" } });
+      const report = yield* f.status({ selector: { _tag: "user" } });
 
       expect(replanned.partial).toBe(false);
       expect(replanned.plan.units.flatMap((unit) => [...unit.actions, ...unit.conflicts])).toEqual(
@@ -339,7 +275,6 @@ it.layer(LiveTestLayer)("status agrees with the reconciliation planner", (agreem
       Effect.gen(function* () {
         const f = yield* agreementFixture();
         const project = {
-          includeOptional: false,
           selector: { _tag: "project", projectName: "workspace" },
         } as const;
         const stale = f.path.join(f.root, "stale");
@@ -387,7 +322,7 @@ it.layer(LiveTestLayer)("status agrees with the reconciliation planner", (agreem
       const source = makeSourceService(yield* SecureRandom.SecureRandom, f.fileSystem, f.path, [
         { canonicalPath: builtins, id: "00000000-0000-4000-8000-0000000000b1" },
       ]);
-      const user = { includeOptional: false, selector: { _tag: "user" } } as const;
+      const user = { selector: { _tag: "user" } } as const;
 
       yield* Effect.gen(function* () {
         yield* f.reconcile({ ...user, apply: true });

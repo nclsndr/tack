@@ -6,17 +6,17 @@
 
 Each term is in the glossary except the resolved selector, which only the code names.
 
-| Term              | In code                                                                                                                  | Do not confuse with                           |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------- |
-| Selector          | `Selector` in `domain/projects/project-schema.ts`; each is in `apps/website/docs/docs/reference/commands.mdx#targets` | a target or a namespace                       |
-| Resolved selector | `ResolvedSelector`, beside it: a bare selector after the working directory chose its project                             | the requested selector, which `--json` echoes |
-| Namespace         | `Namespace` in `domain/choices/choice-schema.ts`: one project or the user                                                | a source, a root or a command group           |
-| Command group     | The first word of a command path, such as `source` or `bundle`; `defineGroup` when its commands share flags              | a namespace                                   |
-| Target            | One resolved destination within a selector's scope (`ManagedLinkTarget`, `RunTarget`)                                    | a selector                                    |
-| Source target     | `parseSourceTarget` in `@tackup/definitions`, resolved by `features/sources/source-reference.ts`: a path, ID or label   | a target, which is a destination              |
-| Choice            | `Choice`, beside `Namespace`: a stored include or exclude of one resource                                                | activation                                    |
-| Profile layer     | `ProfileLayer` in `domain/choices/profile-layer-schema.ts`: a declared profile enabled in one namespace                  | a fixed profile application                   |
-| Pick              | The CLI word for a choice: `tack pick`, and the use case `pickChoice`                                                    | a second concept; a pick is a choice          |
+| Term | In code | Do not confuse with |
+| --- | --- | --- |
+| Selector | `Selector` in `domain/projects/project-schema.ts`; each is in `apps/website/docs/docs/reference/commands.mdx#targets` | a target or a namespace |
+| Resolved selector | `ResolvedSelector`, beside it: a bare selector after the working directory chose its project | the requested selector, which `--json` echoes |
+| Namespace | `Namespace` in `domain/choices/choice-schema.ts`: one project or the user | a source, a root or a command group |
+| Command group | The first word of a command path, such as `source` or `bundle`; `defineGroup` when its commands share flags | a namespace |
+| Target | One resolved destination within a selector's scope (`ManagedLinkTarget`, `RunTarget`) | a selector |
+| Source target | `parseSourceTarget` in `@tackup/definitions`, resolved by `features/sources/source-reference.ts`: a path, ID or label | a target, which is a destination |
+| Choice | `Choice`, beside `Namespace`: a stored include or exclude of one resource | activation |
+| Profile layer | `ProfileLayer` in `domain/choices/profile-layer-schema.ts`: a declared profile enabled in one namespace | a fixed profile application |
+| Pick | The CLI word for a choice: `tack pick`, checked by `checkPick` and stored by `setChoice` | a second concept; a pick is a choice |
 
 A word the operator types names the code that serves it: the tag `pick-include`, the family files `cli/commands/pick.ts` and `cli/routes/pick.ts`, the use case in `features/choices`. When the CLI word and the glossary word differ, as pick and choice do, the glossary records both and says they are one thing.
 

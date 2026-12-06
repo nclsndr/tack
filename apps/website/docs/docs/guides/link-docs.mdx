@@ -4,6 +4,7 @@ description: Declare a folder of docs in a source, attach it to a project, mount
 ---
 
 import { Terminal } from "../../../components/terminal.tsx";
+import { GuideVideo } from "../../../components/guide-video.tsx";
 
 export const attachOutput = [
   "tack docs attach · app · ✓ success",
@@ -48,11 +49,10 @@ export const docsOutput = [
   "  default writing  none set",
   "",
   "Attached docs 1 resource",
-  "  ✓ available  handbook",
-  "    source                  agent-setup",
-  "    source path             ~/agent-setup",
-  "    docs                    ~/agent-setup/handbook",
-  "    reader config (source)  ~/agent-setup/tack.yaml",
+  "  ✓ available  handbook  docs from source agent-setup",
+  "    source path      ~/agent-setup",
+  "    docs             ~/agent-setup/handbook",
+  "    reader settings  ~/agent-setup/tack.yaml",
   "",
   "  documents  1",
   "  coverage   complete",
@@ -99,6 +99,8 @@ export const serveOutput = [
 Docs live in a source, like skills. Attach them to a project and every worktree of the project gets
 a link to them under `.tack/docs`, so your agents read and search the same files you edit. You read
 them in a local reader.
+
+<GuideVideo name="link-docs" title="Link docs into a project" />
 
 This guide links the `handbook` folder of `~/agent-setup` into the project `app`.
 
@@ -175,12 +177,14 @@ Narrow it with `--type`, `--status`, `--tag` and `--limit`.
 ## 5. Read in the browser
 
 `tack docs serve` starts the reader and opens it in your browser. It shows every attached source in
-one view, with search and metadata filters, and reloads when you save a file. It runs until you
-press Ctrl+C.
+one view, with search and metadata filters, and shows each saved file in place, where you were
+reading. It runs until you press Ctrl+C.
 
 <Terminal commands={["tack docs serve --project app"]} output={serveOutput} />
 
-`--port` picks the port, and `--no-open` keeps the browser closed.
+`--port` picks the port, and `--no-open` keeps the browser closed. `--page knowledge/oncall.md`
+opens that page instead of the index and prints its own URL under **Page**: the link to share for
+one page.
 
 The first launch for a project compiles every page. Later launches reuse the compiled pages, which
 Tack keeps in its state directory.
@@ -195,4 +199,5 @@ Tack keeps in its state directory.
 - [Add a document](./write-a-document) through the mount.
 - [Review a page](../reference/docs#review-a-page) in the reader and hand the review to its agent.
 - The `write-reader-figures` skill, linked while docs is on, teaches your agent to draw figures in docs.
-- [Docs and the reader](../reference/docs) for every `tack docs` command and the reader settings.
+- [tack docs](../reference/commands/docs) for every `tack docs` command, and
+  [Docs resources and the reader](../reference/docs) for the reader settings.

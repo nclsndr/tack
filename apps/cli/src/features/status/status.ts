@@ -143,8 +143,6 @@ const statusImports = (display: ImportsDisplay): StatusImports => ({
 /** Inputs for one scoped, read-only status inspection. */
 export type StatusOptions = {
   readonly cwd: string;
-  /** Includes optional dependency closure in the desired state, as `reconcile` does. */
-  readonly includeOptional?: boolean;
   readonly selector: Selector;
   readonly userTarget?: string;
 };
@@ -226,7 +224,6 @@ const statusNamespace = (
   layers: ReadonlyArray<ResolvedProfileLayer>,
   namespace: Namespace,
   project: ProjectRecord | undefined,
-  includeOptional: boolean,
   actualTargets: ReadonlyArray<string>,
   userLinks: ReadonlyArray<UserLink>,
 ): StatusNamespace => {
@@ -240,14 +237,7 @@ const statusNamespace = (
         resourceAddressIdentity(right.address),
       ),
     );
-  const selected = resolveContextSelection(
-    state,
-    catalog,
-    layers,
-    namespace,
-    includeOptional,
-    actualTargets,
-  );
+  const selected = resolveContextSelection(state, catalog, layers, namespace, actualTargets);
   const { application, resolution, selection } = selected;
   const retained = application === undefined ? undefined : selected;
   const enabledLayers = layersIn(layers, namespace).map(reportedLayer);
@@ -709,7 +699,7 @@ export const statusFromSnapshot = Effect.fn("status.statusFromSnapshot")(functio
             { namespace: { _tag: "user" as const } },
           ];
   const userTarget = selected.targets.find((target) => target._tag === "user")?.canonicalPath;
-  const userLinks = userLinksOf(state, catalog, layers, options.includeOptional ?? false);
+  const userLinks = userLinksOf(state, catalog, layers);
   const namespaces = namespaceInputs
     .map(({ namespace, project }) =>
       statusNamespace(
@@ -718,7 +708,6 @@ export const statusFromSnapshot = Effect.fn("status.statusFromSnapshot")(functio
         layers,
         namespace,
         project,
-        options.includeOptional ?? false,
         project?.roots ?? (userTarget === undefined ? [] : [userTarget]),
         userLinks,
       ),

@@ -331,7 +331,7 @@ it.layer(LiveTestLayer)("operator run execution", (test) => {
     ),
   );
 
-  test.effect("conflicting targets and an invalid timeout are refused before any input", () =>
+  test.effect("conflicting targets are refused before any input", () =>
     fixture((options) =>
       Effect.gen(function* () {
         const conflict = yield* runOperatorScript(options, { ...request, targetConflict: true });
@@ -340,11 +340,6 @@ it.layer(LiveTestLayer)("operator run execution", (test) => {
           code: "run_targets_conflict",
           classification: "invalid-invocation",
         });
-        for (const timeoutMs of [0, -5, 1.5, Number.POSITIVE_INFINITY, Number.NaN])
-          expect(
-            (yield* runOperatorScript(options, { ...request, timeoutMs })).outcome.code,
-            String(timeoutMs),
-          ).toBe("timeout_invalid");
       }),
     ),
   );
@@ -456,8 +451,8 @@ it.layer(LiveTestLayer)("operator attempt lifetime", (test) => {
         Effect.gen(function* () {
           const conflict = yield* runOperatorScript(options, {
             ...request,
-            inputJson: "{}",
-            inputStdin: true,
+            input: "{}",
+            words: ["--name", "Ada"],
           });
           expect(conflict.outcome.code).toBe("input_sources_conflict");
           const missing = yield* runOperatorScript(options, request);
@@ -757,7 +752,7 @@ it.layer(LiveTestLayer)("operator attempt lifetime", (test) => {
           classification: "invalid-configuration",
           details: { cwd: options.homeDirectory },
         });
-        for (const flag of ["--project", "--root", "--user"])
+        for (const flag of ["--project", "--cwd", "--user"])
           expect(outside.outcome.message).toContain(flag);
         const missing = yield* runOperatorScript(options, {
           ...request,
@@ -773,58 +768,7 @@ it.layer(LiveTestLayer)("operator attempt lifetime", (test) => {
       }),
     ),
   );
-  test.effect("an explicit root reports whether it is unregistered, unavailable, or nested", () =>
-    fixture((options, root) =>
-      Effect.gen(function* () {
-        const fs = yield* FileSystem.FileSystem;
-        const [first = ""] = yield* registerProject(options, root, ["first"]);
-        const outside = yield* runOperatorScript(options, {
-          ...request,
-          selector: { _tag: "bare" },
-          root: options.homeDirectory,
-        });
-        expect(outside.outcome).toMatchObject({
-          stage: "resolution",
-          code: "run_root_not_registered",
-          classification: "invalid-configuration",
-          details: { root: options.homeDirectory },
-        });
-        expect(outside.outcome.details).not.toHaveProperty("containingRoot");
-        expect(outside.outcome.message).toContain("tack project");
-        const unavailable = yield* runOperatorScript(options, {
-          ...request,
-          selector: { _tag: "bare" },
-          root: `${root}/missing`,
-        });
-        expect(unavailable.outcome).toMatchObject({
-          stage: "resolution",
-          code: "run_root_unavailable",
-          classification: "invalid-configuration",
-          details: { root: `${root}/missing` },
-        });
-        const nested = `${first}/nested`;
-        yield* fs.makeDirectory(nested);
-        const inside = yield* runOperatorScript(options, {
-          ...request,
-          selector: { _tag: "bare" },
-          root: nested,
-        });
-        expect(inside.outcome).toMatchObject({
-          code: "run_root_not_registered",
-          details: { root: nested, containingRoot: first },
-        });
-        expect(inside.outcome.message).toContain(`Use --root ${first}`);
-        const exact = yield* runOperatorScript(options, {
-          ...request,
-          selector: { _tag: "bare" },
-          root: first,
-          cwd: options.homeDirectory,
-        });
-        expect(exact.outcome.code).toBe("script_not_found");
-      }),
-    ),
-  );
-  test.effect("a project with several roots lists them and suggests --root", () =>
+  test.effect("a project with several roots lists them and suggests --cwd", () =>
     fixture((options, root) =>
       Effect.gen(function* () {
         const roots = yield* registerProject(options, root, ["third", "first", "second"]);
@@ -838,7 +782,7 @@ it.layer(LiveTestLayer)("operator attempt lifetime", (test) => {
           classification: "invalid-configuration",
           details: { projectName: "demo", roots: [...roots].sort() },
         });
-        expect(result.outcome.message).toContain("--root <path>");
+        expect(result.outcome.message).toContain("--cwd <path>");
       }),
     ),
   );
@@ -871,7 +815,7 @@ it.layer(LiveTestLayer)("operator attempt lifetime", (test) => {
         expect(home).toBe(options.homeDirectory);
         const nested = path.join(home, "nested");
         yield* fs.makeDirectory(nested);
-        for (const selection of [{ cwd: nested }, { root: home }]) {
+        for (const selection of [{ cwd: nested }, { cwd: home }]) {
           const result = yield* runOperatorScript(options, {
             ...request,
             selector: { _tag: "bare" },

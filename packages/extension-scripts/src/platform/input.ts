@@ -1,5 +1,4 @@
 import { Readable } from "node:stream";
-import { open } from "node:fs/promises";
 import {
   executionLimits,
   runFailure,
@@ -62,36 +61,19 @@ const readBounded = async (
   return Buffer.concat(chunks).toString("utf8");
 };
 
-/** Reads exactly one JSON source, preserving the original JSON value without runtime serialization. */
+/** Reads the one JSON input a run takes, preserving the original value without runtime serialization. */
 export const readRunInput = async (
   request: OperatorRunRequest,
   stdin: AsyncIterable<Uint8Array> = process.stdin,
   signal?: AbortSignal,
 ): Promise<Schema.Json> => {
-  const sources = [
-    request.inputJson !== undefined,
-    request.inputFile !== undefined,
-    request.inputStdin === true,
-    request.words !== undefined,
-  ].filter((value) => value).length;
-  if (sources > 1)
+  if (request.input !== undefined && request.words !== undefined)
     throw failure(
       "input_sources_conflict",
-      "Choose one of inline JSON, a JSON file, standard input, or arguments after --.",
+      "Choose one of --input or the script's arguments after --.",
     );
-  let text = request.inputJson ?? "{}";
-  if (request.inputFile !== undefined) {
-    let file;
-    try {
-      file = await open(request.inputFile, "r");
-      text = await readBounded(file.createReadStream({ autoClose: false }), signal);
-    } catch (error) {
-      if (error instanceof InputFailure) throw error;
-      throw failure("input_file_read_failed", "The JSON input file could not be read.");
-    } finally {
-      await file?.close();
-    }
-  } else if (request.inputStdin === true) {
+  let text = request.input ?? "{}";
+  if (request.input === "-") {
     try {
       text = await readBounded(stdin, signal);
     } catch (error) {

@@ -10,18 +10,21 @@ bun run website:build   # static site in apps/website/dist
 
 ## Layout
 
-| Path                       | Content                                                                    |
-| -------------------------- | -------------------------------------------------------------------------- |
-| `docs/index.tsx`           | The landing page, a custom TSX route without the docs chrome               |
-| `docs/docs/*.mdx`          | The docs pages                                                             |
-| `docs/public/`             | Static files: illustrations, favicon, `robots.txt` and the `_headers` file |
-| `components/landing/`      | Landing sections, copy (`content.ts`), its Markdown twin and the mark      |
-| `components/site.ts`       | The site's origin and the canonical address of each page                   |
-| `components/llms-txt.ts`   | How `llms.txt` lists the pages, the landing page first                     |
-| `components/audience.tsx`  | `<Agent>` and `<Human>`                                                    |
-| `components/terminal.tsx`  | `<Terminal>`, a command and its output in a terminal frame                 |
-| `styles/tokens.css`        | Brand tokens: the only file to change for a new palette, type or corners   |
-| `functions/_middleware.ts` | The Cloudflare Pages Function for `Accept: text/markdown`                  |
+| Path                              | Content                                                                    |
+| --------------------------------- | -------------------------------------------------------------------------- |
+| `docs/index.tsx`                  | The landing page, a custom TSX route without the docs chrome               |
+| `docs/docs/*.mdx`                 | The docs pages                                                             |
+| `docs/public/`                    | Static files: illustrations, favicon, `robots.txt` and the `_headers` file |
+| `components/landing/`             | Landing sections, copy (`content.ts`), its Markdown twin and the mark      |
+| `components/site.ts`              | The site's origin and the canonical address of each page                   |
+| `components/llms-txt.ts`          | How `llms.txt` lists the pages, the landing page first                     |
+| `components/audience.tsx`         | `<Agent>` and `<Human>`                                                    |
+| `components/terminal.tsx`         | `<Terminal>`, a command and its output in a terminal frame                 |
+| `components/guide-video.tsx`      | `<GuideVideo>`, a guide's terminal recording in the same frame             |
+| `components/command-groups.ts`    | The command reference's pages and the commands each one documents          |
+| `components/command-reference.ts` | The parts of each command's section written from the CLI grammar           |
+| `styles/tokens.css`               | Brand tokens: the only file to change for a new palette, type or corners   |
+| `functions/_middleware.ts`        | The Cloudflare Pages Function for `Accept: text/markdown`                  |
 
 ## Writing docs for people and agents
 
@@ -36,6 +39,32 @@ figures draw.
 - `<Terminal commands={[...]} output="...">` draws a terminal window in HTML and a `text` fence in
   Markdown. Keep multi-line output with leading spaces in an `export const` at the top of the MDX
   file: MDX strips indentation inside JSX attribute expressions.
+
+## The command reference
+
+`docs/reference/commands.mdx` lists every command, and `docs/reference/commands/` holds one page per
+command group, with a section per command. Each section's usage, arguments, flags, output, exit codes
+and examples come from the CLI grammar, the tree `tack --help` reads, between two markers; the prose
+around them is written by hand. After a change to a command or its help, run
+`bun run commands:reference` from the repository root. A new command needs a place in
+`components/command-groups.ts` and an empty section on its page:
+
+```mdx
+## tack source frobnicate
+
+{/* Generated from the CLI grammar: run `bun run commands:reference` after changing tack source frobnicate. */}
+
+{/* End of the generated part. */}
+```
+
+`docs-pages.test.ts` fails until every command has exactly one up-to-date section.
+
+## Guide recordings
+
+Each guide shows a terminal recording of its steps with `<GuideVideo>`. The videos are not in the
+repository: a build shows them only when `TACK_GUIDE_VIDEOS` names where `<guide>.webm`,
+`<guide>.mp4` and `<guide>-poster.png` are served. For a local build, copy them into the ignored
+`docs/public/videos/guides/` and run `TACK_GUIDE_VIDEOS=/videos/guides bun run build`.
 
 ## Illustrations
 
@@ -58,6 +87,8 @@ from a branch of this repository gets a preview when it carries the label `previ
 `.github/workflows/README.md` describes the workflow.
 
 - `docs/public/_headers` serves `.md` files as `text/markdown` and sets `Vary: Accept`.
+- `docs/public/_redirects` sends the addresses of moved pages, and of their Markdown twins, to the
+  page that holds their content now; a test checks each target exists.
 - `docs/public/.well-known/agent-skills/index.json` lists the `set-up-tack` skill for skill
   installers, such as `npx skills add https://tackup.dev`. The build copies the skill from
   `skills/set-up-tack` at the repository root, the folder `npx skills add nclsndr/tack` reads, and a

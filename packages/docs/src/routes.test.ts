@@ -4,7 +4,10 @@ import { join } from "node:path";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { generatedCorpus } from "./generated-corpus.test-support.ts";
 import { loadProjectCorpus } from "./project-corpus.ts";
-import { readerRoutes } from "./routes.ts";
+import { slimBoot } from "./app/slim.ts";
+import { readerBoot } from "./boot.ts";
+import { readerEndpoints } from "./reader-endpoints.ts";
+import { acceptsOrigin, fromThisMachine, readerRoutes } from "./routes.ts";
 import type { ReaderCheckout, ReaderProjectCorpus, ReaderProjectInput } from "./types.ts";
 
 let input: ReaderProjectInput;
@@ -30,6 +33,10 @@ function session(
   };
 }
 
+/** The boot the engine publishes for a corpus under a generation. */
+const served = (loaded: ReaderProjectCorpus, generation: string) =>
+  readerBoot({ input, corpus: loaded, generation, token: "session", checkout: null });
+
 function request(path: string, init: RequestInit = {}): Request {
   return new Request(new URL(path, "http://127.0.0.1:4173"), init);
 }
@@ -38,9 +45,18 @@ const action = (path: string, body: string, token = "session") =>
   request(path, { method: "POST", headers: { "X-Tack-Token": token }, body });
 
 describe("reader status route", () => {
+  it("reports the revision the published boot carries, without computing it again", async () => {
+    const { routes } = session();
+    const boot = { ...served(corpus, "generation-one"), revision: "the-boot-revision" };
+
+    expect(routes.publish(boot, "generation-one")).toBe("the-boot-revision");
+    const response = await routes.handle(request("/__tack/status"));
+    expect((await response.json()).revision).toBe("the-boot-revision");
+  });
+
   it("answers with the published revision and a validator, without rebuilding the corpus", async () => {
     const { load, routes } = session();
-    const revision = routes.publish(corpus, "generation-one");
+    const revision = routes.publish(served(corpus, "generation-one"), "generation-one");
     const response = await routes.handle(request("/__tack/status"));
     const body = await response.text();
 
@@ -53,7 +69,7 @@ describe("reader status route", () => {
 
   it("answers an unchanged check with an empty 304", async () => {
     const { routes } = session();
-    routes.publish(corpus, "generation-one");
+    routes.publish(served(corpus, "generation-one"), "generation-one");
     const first = await routes.handle(request("/__tack/status"));
     const validator = first.headers.get("etag") ?? "";
     const second = await routes.handle(
@@ -67,9 +83,9 @@ describe("reader status route", () => {
 
   it("changes revision and validator when a rebuilt generation is published", async () => {
     const { routes } = session();
-    routes.publish(corpus, "generation-one");
+    routes.publish(served(corpus, "generation-one"), "generation-one");
     const before = await routes.handle(request("/__tack/status"));
-    const next = routes.publish(corpus, "generation-two");
+    const next = routes.publish(served(corpus, "generation-two"), "generation-two");
     const after = await routes.handle(
       request("/__tack/status", { headers: { "If-None-Match": before.headers.get("etag") ?? "" } }),
     );
@@ -90,7 +106,7 @@ describe("reader status route", () => {
       ],
     });
     const { routes } = session(() => unhealthy);
-    routes.publish(unhealthy, "generation-one");
+    routes.publish(served(unhealthy, "generation-one"), "generation-one");
     const status: unknown = await (await routes.handle(request("/__tack/status"))).json();
 
     expect(unhealthy.issues.length).toBe(2);
@@ -100,7 +116,7 @@ describe("reader status route", () => {
   it("re-reads the checkout on every check, so a branch switch reaches an idle reader", async () => {
     let checkout: ReaderCheckout | null = { kind: "branch", name: "main" };
     const { routes } = session(undefined, async () => checkout);
-    const revision = routes.publish(corpus, "generation-one");
+    const revision = routes.publish(served(corpus, "generation-one"), "generation-one");
     const before = await routes.handle(request("/__tack/status"));
     const validator = before.headers.get("etag") ?? "";
     checkout = { kind: "branch", name: "feat/billing-export" };
@@ -125,7 +141,7 @@ describe("reader status route", () => {
 
   it("reports a failed rebuild on the generation still being served", async () => {
     const { routes } = session();
-    const revision = routes.publish(corpus, "generation-one");
+    const revision = routes.publish(served(corpus, "generation-one"), "generation-one");
     const before = await routes.handle(request("/__tack/status"));
     routes.fail("Compilation failed: bad.mdx");
     const after = await routes.handle(
@@ -148,6 +164,66 @@ describe("reader status route", () => {
   });
 });
 
+describe("reader corpus routes", () => {
+  it("serves the slim corpus of the published boot, without loading the corpus", async () => {
+    const { load, routes } = session();
+    const boot = served(corpus, "generation-one");
+    routes.publish(boot, "generation-one");
+    const response = await routes.handle(request(readerEndpoints.boot));
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(await response.json()).toEqual(JSON.parse(JSON.stringify(slimBoot(boot))));
+    expect(load).not.toHaveBeenCalled();
+  });
+
+  it("serves one document whole by its path, and refuses a path the boot does not hold", async () => {
+    const { routes } = session();
+    routes.publish(served(corpus, "generation-one"), "generation-one");
+    const document = corpus.documents[1]!;
+    const path = (value: string) =>
+      request(`${readerEndpoints.document}?path=${encodeURIComponent(value)}`);
+    const found = await routes.handle(path(document.path));
+    const missing = await routes.handle(path("/Users/ada/app/docs/missing.md"));
+    const unnamed = await routes.handle(request(readerEndpoints.document));
+
+    expect(await found.json()).toEqual(JSON.parse(JSON.stringify(document)));
+    expect([missing.status, await missing.json()]).toEqual([404, { error: "No such document." }]);
+    expect(unnamed.status).toBe(404);
+  });
+
+  it("serves every document's search text by path", async () => {
+    const { routes } = session();
+    routes.publish(served(corpus, "generation-one"), "generation-one");
+    const body: unknown = await (await routes.handle(request(readerEndpoints.searchText))).json();
+
+    expect(body).toEqual(
+      Object.fromEntries(corpus.documents.map((document) => [document.path, document.searchText])),
+    );
+  });
+
+  it.each([readerEndpoints.boot, readerEndpoints.document, readerEndpoints.searchText])(
+    "answers %s with 503 before a corpus is published",
+    async (path) => {
+      const { routes } = session();
+      expect((await routes.handle(request(path))).status).toBe(503);
+    },
+  );
+
+  it("serves the corpus published last", async () => {
+    const { routes } = session();
+    routes.publish(served(corpus, "generation-one"), "generation-one");
+    const renamed = {
+      ...corpus,
+      documents: corpus.documents.map((document) => ({ ...document, title: "Renamed" })),
+    };
+    routes.publish(served(renamed, "generation-one"), "generation-one");
+    const body: unknown = await (await routes.handle(request(readerEndpoints.boot))).json();
+
+    expect(body).toMatchObject({ documents: renamed.documents.map(() => ({ title: "Renamed" })) });
+  });
+});
+
 describe("reader action routes", () => {
   it("reports a corpus failure that is not an Error as a conflict", async () => {
     const { routes } = session(() => {
@@ -164,7 +240,7 @@ describe("reader action routes", () => {
 
   it("serves the full corpus diagnostic with the session token", async () => {
     const { routes } = session();
-    const revision = routes.publish(corpus, "generation-one");
+    const revision = routes.publish(served(corpus, "generation-one"), "generation-one");
     const body: unknown = await (await routes.handle(request("/__tack/corpus"))).json();
 
     expect(body).toMatchObject({ revision, token: "session", complete: true, error: "" });
@@ -184,7 +260,7 @@ describe("reader action routes", () => {
 
   it("copies and opens declared blocks for a request carrying the session token", async () => {
     const { routes } = session();
-    const revision = routes.publish(corpus, "generation-one");
+    const revision = routes.publish(served(corpus, "generation-one"), "generation-one");
     const document = corpus.documents[0]!;
     const block = document.blocks[0]!;
     const copied = await routes.handle(
@@ -205,7 +281,7 @@ describe("reader action routes", () => {
 
   it("refuses missing tokens, unknown actions, invalid input and oversized bodies", async () => {
     const { routes } = session();
-    routes.publish(corpus, "generation-one");
+    routes.publish(served(corpus, "generation-one"), "generation-one");
     const statuses = await Promise.all(
       [
         request("/__tack/copy", { method: "POST", body: "{}" }),
@@ -241,10 +317,33 @@ describe("the host a reader is reached by", () => {
     ["127.0.0.1.evil.example", 403],
   ])("answers %s with %i, so another site's name cannot read the token", async (host, status) => {
     const { routes } = session();
-    const response = await routes.handle(
-      new Request("http://127.0.0.1:4173/__tack/corpus", { headers: { host } }),
+    routes.publish(served(corpus, "generation-one"), "generation-one");
+    const responses = await Promise.all(
+      ["/__tack/corpus", readerEndpoints.boot, readerEndpoints.searchText].map((path) =>
+        routes.handle(new Request(`http://127.0.0.1:4173${path}`, { headers: { host } })),
+      ),
     );
-    expect(response.status).toBe(status);
+    expect(responses.map((response) => response.status)).toEqual([status, status, status]);
+  });
+
+  it.each([
+    ["127.0.0.1:4173", true],
+    ["localhost", true],
+    ["[::1]:80", true],
+    ["evil.example", false],
+    ["localhost.evil.example", false],
+    ["", false],
+  ])("reads %s as this machine: %s", (host, expected) => {
+    expect(fromThisMachine(host)).toBe(expected);
+  });
+
+  it.each([
+    ["no origin, as a same-origin page load sends", undefined, true],
+    ["a reader page's origin", "http://127.0.0.1:4173", true],
+    ["another site's origin", "https://evil.example", false],
+    ["an opaque origin", "null", false],
+  ])("lets %s reach the dev server: %s", (_case, origin, expected) => {
+    expect(acceptsOrigin(origin)).toBe(expected);
   });
 });
 

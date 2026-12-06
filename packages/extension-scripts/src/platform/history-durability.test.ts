@@ -1,9 +1,15 @@
-import { mkdtemp, readdir, readFile, realpath, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { HistoryRecord } from "@tackup/definitions";
-import { clearHistory, createPendingHistory, finishHistory, readHistory } from "./history.ts";
+import {
+  clearHistory,
+  createPendingHistory,
+  finishHistory,
+  listHistory,
+  readHistory,
+} from "./history.ts";
 import { historyDirectory } from "./history-location.ts";
 
 /** Device failures the history module meets through `node:fs/promises`, injected per call. */
@@ -121,6 +127,84 @@ describe("terminal history durability", () => {
           await readFile(join(historyDirectory(directory), `${record.runId}.json`), "utf8"),
         ),
       ).toEqual(complete(record));
+    }));
+});
+
+describe("records an earlier Tack saved", () => {
+  /** A finished run whose result carries an earlier run outcome, as its version wrote it. */
+  const saved = (
+    outcome: { readonly stage: string; readonly code: string; readonly classification: string },
+    core: Readonly<Record<string, unknown>>,
+  ) => {
+    const runId = crypto.randomUUID();
+    return {
+      version: 1,
+      runId,
+      status: "complete",
+      startedAt: "2026-01-01T00:00:00.000Z",
+      finishedAt: "2026-01-01T00:00:01.000Z",
+      address: {
+        kind: "script",
+        name: "test",
+        sourceRegistrationId: "00000000-0000-4000-8000-000000000001",
+      },
+      originalInput: { count: "1" },
+      result: {
+        runId,
+        outcome: { ...outcome, message: "Recorded." },
+        core: { status: "failure", ...core },
+        logs: [],
+        logTruncation: { truncated: false, observedBytes: 0, observedEvents: 0, reasons: [] },
+        finalization: "not-started",
+      },
+      diagnostics: { primary: [{ kind: "Fail", message: "<runtime value>" }], cleanup: null },
+    };
+  };
+  const records = [
+    saved(
+      { stage: "input", code: "invalid_input", classification: "invalid-configuration" },
+      {
+        stage: "input",
+        code: "invalid_input",
+        primary: { status: "failure", stage: "input", code: "invalid_input", message: "Bad." },
+        finalization: { status: "not_started" },
+        truncation: [],
+      },
+    ),
+    saved(
+      { stage: "execution", code: "capability_failure", classification: "domain" },
+      {
+        stage: "execution",
+        code: "capability_failure",
+        primary: { status: "failure", stage: "execution", code: "capability_failure", message: "" },
+        finalization: { status: "complete" },
+        truncation: [],
+        encodedInput: { count: "1" },
+      },
+    ),
+  ];
+
+  it("reads every run outcome they recorded, as they recorded it", () =>
+    fixture(async (directory) => {
+      await mkdir(historyDirectory(directory), { recursive: true });
+      for (const record of records)
+        await writeFile(
+          join(historyDirectory(directory), `${record.runId}.json`),
+          JSON.stringify(record),
+        );
+
+      for (const record of records)
+        expect(await readHistory(directory, record.runId)).toEqual(record);
+      const listed = await listHistory(directory);
+      expect(listed.issues).toEqual([]);
+      expect(listed.runs.map((run) => run.outcome)).toEqual(
+        expect.arrayContaining(
+          records.map((record) => ({
+            code: record.result.outcome.code,
+            classification: record.result.outcome.classification,
+          })),
+        ),
+      );
     }));
 });
 

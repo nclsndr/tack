@@ -34,16 +34,16 @@ it("discovers the bundled skills without source registration and installs them o
     }
   await run(["status", "--user"]);
   const skill = realpathSync(link("use-tack"));
-  expect((await run(["pick", "exclude", "use-tack", "--user"], 2)).diagnostics).toMatchObject([
-    { code: "builtin-skill-locked" },
-  ]);
+  expect(
+    (await run(["pick", "exclude", "tack:skill:use-tack", "--user"], 2)).diagnostics,
+  ).toMatchObject([{ code: "builtin-skill-locked" }]);
   await run(["sync", "--user", "--apply"]);
   expect(existsSync(link("use-tack"))).toBe(true);
   expect(existsSync(link("manage-tack-sources"))).toBe(true);
   expect(existsSync(join(skill, "SKILL.md"))).toBe(true);
-  expect((await run(["pick", "remove", "use-tack", "--user"], 2)).diagnostics).toMatchObject([
-    { code: "builtin-skill-locked" },
-  ]);
+  expect(
+    (await run(["pick", "remove", "tack:skill:use-tack", "--user"], 2)).diagnostics,
+  ).toMatchObject([{ code: "builtin-skill-locked" }]);
   await run(["sync", "--user", "--apply"]);
   expect(existsSync(link("use-tack"))).toBe(true);
   await run(["state", "reset", "--apply"]);

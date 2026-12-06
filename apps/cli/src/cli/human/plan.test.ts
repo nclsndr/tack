@@ -80,7 +80,7 @@ describe("sync plan view", () => {
     });
     expect(flatText).toContain("unit partial");
     expect(flatText).toContain(
-      "failed create .claude/skills/localized skill 0d5b3402-2162-4620-ae41-ddc81538eb23:localized · filesystem-failure: disk full",
+      "failed create .claude/skills/localized skill 0d5b3402-2162-4620-ae41-ddc81538eb23:localized disk full filesystem-failure",
     );
     expect(flatText).toContain(
       "skipped create .claude/skills/planner skill 0d5b3402-2162-4620-ae41-ddc81538eb23:planner · an earlier action failed",

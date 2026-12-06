@@ -1,0 +1,128 @@
+---
+title: tack state
+description: The tack state command group - create the state directory, remove the managed links of one target or retry owed removals, and reset Tack by removing every managed link and all state.
+---
+
+# tack state
+
+`tack state` creates Tack's state and cleans it up. [Where the state lives](../setup#where-the-state-lives)
+describes the state directory, and [Remove a source, a project or Tack](../../guides/remove) walks
+through each removal.
+
+## tack state init
+
+{/* Generated from the CLI grammar: run `bun run commands:reference` after changing tack state init. */}
+
+Initialize Tack state explicitly; safe to repeat.
+
+```text
+tack state init [flags]
+```
+
+**Mode** `(now)` saves at once.
+
+**Output** A text view for people. With `--json`, the [envelope](../automation#the-envelope) fills `applied`. The payload has no stable schema.
+
+**Exit codes** `0` success, `1` a partial result or a domain failure, `2` an invalid invocation or configuration, `3` a persistence or internal failure, `130` interrupted: see [Exit codes](../commands#exit-codes).
+
+**Examples**
+
+```sh
+tack state init
+```
+
+{/* End of the generated part. */}
+
+`tack state init` creates the state directory, a `state.json` file and an operator-owned `.env`
+file, and nothing else; `tack init` runs it first. It never overwrites existing state or `.env`
+files.
+
+## tack state clean
+
+{/* Generated from the CLI grammar: run `bun run commands:reference` after changing tack state clean. */}
+
+Preview removing the managed links of the selected target; `--pending` only retries pending removals.
+
+```text
+tack state clean [flags]
+```
+
+**Mode** `(plan)` previews; add `--apply` to write.
+
+| Flag               | Description                                                     |
+| ------------------ | --------------------------------------------------------------- |
+| `--apply`          | Apply the planned changes.                                      |
+| `--pending`        | Retry pending removals and removing roots only.                 |
+| `--cwd <string>`   | Resolve the target from this directory.                         |
+| `--all`            | Select every project and the user target.                       |
+| `--project <name>` | Select a registered project by name; inside it, leave this out. |
+| `--user`           | Select the user namespace.                                      |
+| `--details`        | List every cleanup action, not only the first ones.             |
+
+**Output** A text view for people. With `--json`, the [envelope](../automation#the-envelope) fills `plan`; with `--apply`, `plan` and `applied`. The payload has no stable schema.
+
+**Exit codes** `0` success, `1` a partial result or a domain failure, `2` an invalid invocation or configuration, `3` a persistence or internal failure, `130` interrupted: see [Exit codes](../commands#exit-codes).
+
+**Examples**
+
+```sh
+tack state clean --project demo
+tack state clean --pending --user --apply
+```
+
+{/* End of the generated part. */}
+
+`tack state clean` removes the links Tack manages from a selected target, chosen as
+[Targets](../commands#targets) says. `tack state clean --pending` retries pending removals, agent links and
+docs mounts alike. Both need `--apply` to change files.
+
+```sh
+tack state clean --project tack
+tack state clean --project tack --apply
+tack state clean --pending --user --apply
+```
+
+Like every cleanup view, the preview counts the actions per adapter and target, then lists the first
+10 actions; `--details` lists them all. A link whose recorded source was deleted or moved still
+belongs to Tack when its text is exactly the text Tack writes for its record, so `tack state clean`
+removes it too, as [Why a link is removed](../selection#why-a-link-is-removed) says.
+
+## tack state reset
+
+{/* Generated from the CLI grammar: run `bun run commands:reference` after changing tack state reset. */}
+
+Preview removing every managed link and all Tack state; `--apply` deletes state only after cleanup settles.
+
+```text
+tack state reset [flags]
+```
+
+**Mode** `(plan)` previews; add `--apply` to write.
+
+| Flag        | Description                                         |
+| ----------- | --------------------------------------------------- |
+| `--apply`   | Apply the planned changes.                          |
+| `--details` | List every cleanup action, not only the first ones. |
+
+**Output** A text view for people. With `--json`, the [envelope](../automation#the-envelope) fills `plan`; with `--apply`, `plan` and `applied`. The payload has no stable schema.
+
+**Exit codes** `0` success, `1` a partial result or a domain failure, `2` an invalid invocation or configuration, `3` a persistence or internal failure, `130` interrupted: see [Exit codes](../commands#exit-codes).
+
+**Examples**
+
+```sh
+tack state reset
+tack state reset --apply
+```
+
+{/* End of the generated part. */}
+
+`tack state reset` plans the removal of every managed link and state record. With `--apply` it runs
+that cleanup and deletes the state only after the cleanup settles, with the files the extensions
+keep in the state directory's `extensions` folder, such as the script run history, whether they are
+on or off. A fixed profile application also ends with a reset.
+
+## Next
+
+- [State, built-ins and extensions](../setup): what the state holds.
+- [tack init](./init#tack-init): set the machine up again.

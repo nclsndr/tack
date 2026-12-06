@@ -4,6 +4,7 @@ description: Unregister a source or a project with every link Tack made for it, 
 ---
 
 import { Terminal } from "../../../components/terminal.tsx";
+import { GuideVideo } from "../../../components/guide-video.tsx";
 
 export const sourcePreviewOutput = [
   "tack source remove · source acme · ✓ success",
@@ -132,6 +133,8 @@ export const resetOutput = [
 Removing is a preview first, like every change to links. Tack removes only the links it made and
 its own records. It never deletes a source folder, a repository or a file you made.
 
+<GuideVideo name="remove" title="Remove a source, a project or Tack" />
+
 This guide uses a machine with Claude Code and Codex, the sources `agent-setup` and `acme`, and the
 project `app`.
 
@@ -202,6 +205,6 @@ A project with a pending removal stays registered until it settles.
 ## Next
 
 - [Check health](./check-health) after a removal.
-- [Remove a source](../reference/sources#remove-a-source),
-  [Remove a project](../reference/sources#remove-a-project) and
-  [Clean up and reset](../reference/setup#clean-up-and-reset) in the reference.
+- [tack source remove](../reference/commands/source#tack-source-remove),
+  [tack project remove](../reference/commands/project#tack-project-remove) and
+  [tack state](../reference/commands/state) in the reference.

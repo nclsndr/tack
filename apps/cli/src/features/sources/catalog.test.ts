@@ -106,7 +106,7 @@ it.layer(LiveTestLayer)("skill catalog", (sourceIt) => {
           "configured",
           frontmatter(
             "configured",
-            `description: Configured\nallowed-tools: Bash\ncompatibility: Requires Bun.\nlicense: MIT\nmetadata:\n  author: ada\n  tack: |\n    version: 1\n    activation: opt-in\n    projects:\n      - demo-app\n    dependencies:\n      - kind: skill\n        name: default-skill\n        optional: true`,
+            `description: Configured\nallowed-tools: Bash\ncompatibility: Requires Bun.\nlicense: MIT\nmetadata:\n  author: ada\n  tack: |\n    version: 1\n    activation: opt-in\n    projects:\n      - demo-app\n    dependencies:\n      - kind: skill\n        name: default-skill`,
           ),
         );
         yield* registerSource(options, { sourcePath });
@@ -127,7 +127,7 @@ it.layer(LiveTestLayer)("skill catalog", (sourceIt) => {
         expect(configured).toMatchObject({
           activation: "opt-in",
           projects: ["demo-app"],
-          dependencies: [{ kind: "skill", name: "default-skill", optional: true }],
+          dependencies: [{ kind: "skill", name: "default-skill" }],
           frontmatter: {
             "allowed-tools": "Bash",
             compatibility: "Requires Bun.",
@@ -291,7 +291,7 @@ it.layer(LiveTestLayer)("skill catalog", (sourceIt) => {
           "duplicate-dep",
           frontmatter(
             "duplicate-dep",
-            `metadata:\n  tack: |\n    version: 1\n    dependencies:\n      - kind: skill\n        name: target\n      - kind: skill\n        name: target\n        optional: true`,
+            `metadata:\n  tack: |\n    version: 1\n    dependencies:\n      - kind: skill\n        name: target\n      - kind: skill\n        name: target`,
           ),
         );
         yield* registerSource(options, { sourcePath });

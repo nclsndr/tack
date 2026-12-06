@@ -5,8 +5,8 @@ import {
   sourceCheckLines,
 } from "./source-authoring.ts";
 import type { Namespace } from "../../domain/choices/choice-schema.ts";
-import type { SelectableAddress } from "../../domain/sources/catalog-schema.ts";
 import { ChoiceAddressCandidatesSchema } from "../../features/choices/choice.ts";
+import { pickReference } from "../../features/sources/resource-reference.ts";
 import { ProjectRegistrationConflictDetailsSchema } from "../../features/projects/project.ts";
 import type { DeclaredPayload } from "../commands/declarations.ts";
 import type { Invocation } from "../commands/index.ts";
@@ -16,14 +16,7 @@ import { handMadeLines } from "./hand-made.ts";
 import { repeatedByRows } from "./plan.ts";
 import { deliverySections } from "./sync.ts";
 import { displayWidth, padEnd, wrapText } from "./text.ts";
-import {
-  addressText,
-  diagnosticLines,
-  headerLines,
-  hintLines,
-  namespaceText,
-  sections,
-} from "./view.ts";
+import { diagnosticLines, headerLines, hintLines, namespaceText, sections } from "./view.ts";
 import type { HumanView } from "./human-view.ts";
 import type { Style } from "./style.ts";
 import { selectorFlags } from "@tackup/definitions";
@@ -90,12 +83,6 @@ const compose = (envelope: PublicEnvelope, style: Style, parts: Parts): string =
     parts.after,
     hintLines(parts.hints ?? [], style),
   );
-
-const addressOperands = (address: SelectableAddress, style: Style) => [
-  style.reference(address),
-  "--kind",
-  address.kind,
-];
 
 /** A hint naming what the failure's own message tells the operator to run next. */
 const failureHints = (envelope: PublicEnvelope): ReadonlyArray<string> =>
@@ -278,7 +265,7 @@ export const choiceSetView = mutationView<"pick-include" | "pick-exclude">(
     return {
       ...scope,
       confirmation: changes.map(({ changed, choice }) => {
-        const subject = addressText(choice.address, style);
+        const subject = pickReference(style.source, choice.address);
         const where = namespaceText(choice.namespace, "prose");
         return changed
           ? `Set ${subject} to ${choice.decision} for ${where}.`
@@ -288,19 +275,19 @@ export const choiceSetView = mutationView<"pick-include" | "pick-exclude">(
         style.bold(
           warned.length === 1
             ? "Closest catalog addresses"
-            : `Closest catalog addresses to ${addressText(subject.address, style)}`,
+            : `Closest catalog addresses to ${pickReference(style.source, subject.address)}`,
         ),
         ...(candidates.length === 0
           ? ["  none; no catalog address is close to it"]
-          : candidates.map((address) => `  ${addressText(address, style)}`)),
+          : candidates.map((address) => `  ${pickReference(style.source, address)}`)),
       ]),
       hints: unique([
         ...warned.flatMap(({ candidates: [closest], subject: { address } }) =>
           closest === undefined
             ? []
             : [
-                commandLine(again, ...addressOperands(closest, style), ...flags),
-                commandLine("pick-remove", ...addressOperands(address, style), ...flags),
+                commandLine(again, pickReference(style.source, closest), ...flags),
+                commandLine("pick-remove", pickReference(style.source, address), ...flags),
               ],
         ),
         commandLine("sync", ...flags),
@@ -315,7 +302,7 @@ export const choiceRemoveView = mutationView<"pick-remove">(({ removals }, style
   return {
     ...scope,
     confirmation: removals.map(({ address, namespace, removed }) => {
-      const subject = addressText(address, style);
+      const subject = pickReference(style.source, address);
       const where = namespaceText(namespace, "prose");
       return removed
         ? `Removed the choice for ${subject} from ${where}.`

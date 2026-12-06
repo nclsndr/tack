@@ -83,6 +83,49 @@ describe("checkDocumentComponents", () => {
     });
   });
 
+  it("refuses Rspress theme and runtime imports but Callout, and names the Tack component", () => {
+    const imports = [
+      'import { Callout, Tabs, Badge } from "@rspress/core/theme";',
+      'import { useLocation } from "@rspress/core/runtime";',
+      'import * as theme from "@rspress/core/theme";',
+      'import { Callout as Note } from "@rspress/core/theme";',
+      'import { Term } from "@tackup/docs";',
+      "",
+      "# Page",
+    ].join("\n");
+
+    expect(checkDocumentComponents(imports, "/docs/page.mdx").findings).toEqual([
+      {
+        path: "/docs/page.mdx",
+        line: 1,
+        component: "import",
+        message:
+          'the reader does not provide Tabs from "@rspress/core/theme"; use Tabs from "@tackup/docs"',
+      },
+      {
+        path: "/docs/page.mdx",
+        line: 1,
+        component: "import",
+        message:
+          'the reader does not provide Badge from "@rspress/core/theme"; use Markdown or a component from "@tackup/docs"',
+      },
+      {
+        path: "/docs/page.mdx",
+        line: 2,
+        component: "import",
+        message:
+          'the reader does not provide "@rspress/core/runtime": a page cannot use Rspress\'s router or page data; link pages with Markdown links',
+      },
+      {
+        path: "/docs/page.mdx",
+        line: 3,
+        component: "import",
+        message:
+          'the reader provides only Callout from "@rspress/core/theme"; import Tack\'s components from "@tackup/docs"',
+      },
+    ]);
+  });
+
   it("checks no Markdown, which renders no components", () => {
     expect(checkDocumentComponents('<Callout kind="danger" />', "/docs/a.md")).toEqual({
       components: 0,

@@ -536,7 +536,6 @@
               ]
             }
           ],
-          "optionalSkips": [],
           "requestBlockers": []
         },
         "selection": {
@@ -656,7 +655,6 @@
               ]
             }
           ],
-          "optionalSkips": [],
           "requestBlockers": []
         },
         "selection": {

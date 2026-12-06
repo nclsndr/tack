@@ -148,9 +148,14 @@ It never holds a source label, so no address exists without its source.
 _Avoid_: reference (the text an operator types), qualified name, path
 
 **Resource reference**:
-The text an operator or agent types to name one resource: `name`, or `source:name` where the source
-part is a source label or a source registration ID. A reference resolves to exactly one resource
-address or fails and lists the candidates.
+The text an operator or agent types to name one resource. `tack pick` reads only
+`source:kind:name`, exactly three parts read by position: the source part is a source
+label or a source registration ID, and the kind is `skill` or `command`. Every pick
+command Tack prints, each row of `tack pick` and the reference column of `tack catalog` use that
+form, and an unhealthy source keeps the name the views show for it. A built-in skill's reference is
+printed too, but the skill stays locked. `tack script run`
+and the docs commands, whose kind is fixed, read `name` or `source:name`. A reference resolves to
+exactly one resource address or fails.
 _Avoid_: qualified name, path
 
 **Source target**:
@@ -302,9 +307,9 @@ _Avoid_: install, pin, selection
 
 **Resource dependency**:
 An edge from a skill or command to another skill or command, naming a kind and a name. It resolves
-inside the requester's source or a source the requester's source declares. Required dependencies
-extend selection; optional dependencies participate only when requested for the invocation.
-_Avoid_: package dependency, name-only dependency, capability requirement
+inside the requester's source or a source the requester's source declares. Every dependency is
+required: it extends selection, and one that cannot resolve blocks its requester.
+_Avoid_: package dependency, name-only dependency, optional dependency, capability requirement
 
 **Selection**:
 The desired resource set for one namespace after activation, compatibility, choices, profile layers
@@ -343,6 +348,7 @@ _Avoid_: activation, delivery
 
 **Agent adapter**:
 Tack's known mapping between resource kinds and one coding agent's preferred destinations.
+What it delivers follows from those destinations: a kind it has no directory for is not delivered.
 Enabling an adapter is an operator decision, independent of installed-product detection.
 _Avoid_: detected agent, agent installation
 
@@ -373,10 +379,6 @@ _Avoid_: optional dependency, sidecar
 **Payload contract**:
 The requests and streams that an extension's code and its payload package's process both implement, each with its schemas and tagged error, declared once in `@tackup/definitions`. Docs has one, `ReaderEngineRpcs`.
 _Avoid_: protocol, IPC, API
-
-**Adapter capability**:
-A delivery operation supported by an agent adapter, such as skill links or command links.
-_Avoid_: script capability, capability requirement
 
 **Managed link**:
 A relative symbolic link with retained evidence that Tack created it for an exact resource and
@@ -607,29 +609,19 @@ running Tack provides it, so a script always matches the Tack that runs it.
 _Avoid_: installed script package, Effect contract
 
 **Capability requirement**:
-A secret name or Tack-provided service that a script declares it needs for execution. It is
-separate from the delivery operations supported by an agent adapter.
+A secret name that a script declares it needs for execution. A run gets only the secrets its
+script declares. It is separate from the kinds an agent adapter delivers.
 _Avoid_: ambient dependency, hidden service, adapter capability
 
 **Expected failure**:
-A domain failure intentionally exposed by a Tack script through its declared expected-failure
-boundary. Declaring no expected failure does not make required services operationally infallible.
-_Avoid_: capability failure, defect, interruption, cleanup failure
-
-**Capability failure**:
-An operational failure from a Tack-provided service. It is distinct from the script author's domain
-failures and does not pass through the expected-failure boundary.
-_Avoid_: expected failure, non-zero shell exit, defect
-
-**Direct test run**:
-An author's in-process execution of a Tack script with explicit fake capabilities. It uses the
-script's boundary and outcome rules without an operator history record.
-_Avoid_: operator run, live-service invocation
+A domain failure a Tack script reports on purpose with `fail`, as a message and JSON details. A
+thrown error, including a command `exec` could not start, is a defect instead.
+_Avoid_: defect, interruption, cleanup failure
 
 **Operator run**:
 A supervised attempt to execute one addressed Tack script against exactly one run target,
 with local history and a public outcome.
-_Avoid_: direct test run, reconciliation unit, multi-root run
+_Avoid_: reconciliation unit, multi-root run
 
 **Run target**:
 Exactly one registered project root or the user-level target chosen for an operator run. It

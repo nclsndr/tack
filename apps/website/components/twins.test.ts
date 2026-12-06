@@ -33,10 +33,14 @@ describe("the features page's twin", () => {
     }
   });
 
-  it("carries the source tree, the worktrees, the script and the profile's way", () => {
+  it("carries the source's two files, the worktrees, the script and the profile's way", () => {
     const facts = [
-      sourceFigure.root,
-      ...sourceFigure.entries.flatMap((entry) => [entry.path, entry.kind]),
+      sourceFigure.command,
+      ...[sourceFigure.declaration, sourceFigure.skill].flatMap((file) => [
+        file.file,
+        file.how,
+        ...file.code,
+      ]),
       projectFigure.link,
       ...projectFigure.worktrees.map((worktree) => worktree.root),
       ...scriptFigure.code,

@@ -1,7 +1,7 @@
 import { Check, Copy, Menu, PanelLeft, Search, X, type LucideIcon } from "lucide-react";
 import { Drawer } from "@base-ui/react/drawer";
 import { MDXProvider } from "@mdx-js/react";
-import { Content, NavigationType, useLocation, useNavigationType } from "@rspress/core/runtime";
+import { Content, NavigationType, useLocation, useNavigationType } from "./app/router.tsx";
 import {
   Component,
   createContext,
@@ -32,6 +32,7 @@ import { Glyph } from "./glyph.tsx";
 import { ReaderTooltip } from "./tooltip.tsx";
 import { IssueNotice, ProjectHeader } from "./project-header.tsx";
 import { issueLabel } from "./project-summary.ts";
+import { fileName as lastSegment, parseFailure } from "./failure.ts";
 import type { DocumentIconIssue } from "./icons/collect.ts";
 import type { ComponentFinding } from "./authoring/check.ts";
 import { authoringComponents, PageQuestions } from "./authoring/components.tsx";
@@ -100,6 +101,8 @@ type PresentationBoundaryProps = {
   children: ReactNode;
   label: string;
   fallback?: ReactNode;
+  /** A change of this value clears a caught error, so a fixed page renders again in place. */
+  reset?: string;
 };
 
 function PresentationError({ label, message }: { label: string; message: string }) {
@@ -113,10 +116,17 @@ function PresentationError({ label, message }: { label: string; message: string 
 }
 
 /** Keeps source rendering exceptions inside their presentation slot, preserving the reader shell. */
-class PresentationBoundary extends Component<PresentationBoundaryProps, { error?: string }> {
-  override state: { error?: string } = {};
+class PresentationBoundary extends Component<
+  PresentationBoundaryProps,
+  { error?: string | undefined }
+> {
+  override state: { error?: string | undefined } = {};
   static getDerivedStateFromError(error: unknown) {
     return { error: error instanceof Error ? error.message : String(error) };
+  }
+  override componentDidUpdate(previous: PresentationBoundaryProps) {
+    if (previous.reset !== this.props.reset && this.state.error !== undefined)
+      this.setState({ error: undefined });
   }
   override render() {
     return this.state.error === undefined ? (
@@ -130,7 +140,6 @@ class PresentationBoundary extends Component<PresentationBoundaryProps, { error?
   }
 }
 
-declare const tackReaderBoot: ReaderBoot;
 declare module "react" {
   // oxlint-disable-next-line typescript/consistent-type-definitions -- Only an interface can augment React's style properties.
   interface CSSProperties {
@@ -153,7 +162,42 @@ const liveStatus = {
   live: { label: "Live", detail: "Live from saved files" },
   refreshing: { label: "Reconnecting", detail: "Reconnecting to the local reader" },
   error: { label: "Source error", detail: "Saved source has an error" },
+  paused: {
+    label: "Updates paused",
+    detail: "A saved file does not compile; saved changes show once it does",
+  },
 } as const;
+const resumedNotice = "Updates resumed: saved changes show again.";
+
+/**
+ * Says, above the page, that saved changes wait for a file to compile: which file and line, what
+ * failed, and that every page catches up on its own once it compiles. The full path is on hover.
+ */
+function PausedNotice({ failure }: { failure: string }): ReactNode {
+  const { file, line, summary } = parseFailure(failure);
+  const clause = summary.replace(/\.$/, "");
+  return (
+    <div
+      className="tack-paused mb-6 ml-(--tack-gutter) rounded-md border border-red/35 bg-red-wash px-4 py-3 text-sm text-red"
+      aria-live="polite"
+      data-reader-controls
+    >
+      <strong className="font-semibold">Updates paused</strong>
+      {file === undefined ? (
+        <>: {clause}. Saved changes show once it is fixed.</>
+      ) : (
+        <>
+          :{" "}
+          <span className="tack-paused-file font-mono" title={file}>
+            {lastSegment(file)}
+          </span>
+          {line === undefined ? "" : `, line ${line},`} does not compile: {clause}. Saved changes to
+          this page and the others show once it compiles.
+        </>
+      )}
+    </div>
+  );
+}
 /** The documents' sheet, shared by the page sidebar and the narrow-viewport drawer. */
 const sidebarSheet =
   "tack-sidebar flex h-dvh min-h-0 flex-col gap-3 border-r border-rule bg-index px-3.5 pt-4 pb-3";
@@ -349,16 +393,25 @@ function readableBlock(element: Element, authored: AuthoredBlock | undefined): s
   return clone.textContent?.trim() ?? "";
 }
 
-/** Renders the configured worktree reader while Rspress owns MDX compilation and routing. */
+/** Renders the configured worktree reader around the page the shell compiled and routed. */
 export function ReaderLayout({
-  boot = tackReaderBoot,
+  boot,
   customization,
   icons = {},
+  onRevision,
+  pageRevision,
 }: {
-  boot?: ReaderBoot;
+  boot: ReaderBoot;
   customization: ReaderCustomization;
-  /** The docs icons this generation bundled, by name, for the MDX `Icon`. */
+  /** The docs icons the served pages use, by name, for the MDX `Icon`. */
   icons?: Readonly<Record<string, LucideIcon>>;
+  /** Called when the status reports a revision other than the boot's: the shell catches up. */
+  onRevision: (revision: string) => void;
+  /**
+   * Changes with each new version of the open page. With the corpus revision it resets the page's
+   * presentation boundary, which a live corpus update does not mount again.
+   */
+  pageRevision: string;
 }) {
   const { pathname } = useLocation();
   const navigationType = useNavigationType();
@@ -423,6 +476,14 @@ export function ReaderLayout({
     return () => clearTimeout(timer);
   }, [announcement]);
   const [liveNotice, setLiveNotice] = useState("");
+  // The failure last reported, across reconnections and new revisions: once it is gone, the page
+  // says updates resumed, as it catches up on its own.
+  const lastFailure = useRef("");
+  useEffect(() => {
+    if (liveNotice === refreshingNotice) return;
+    if (lastFailure.current !== "" && liveNotice === "") setNotice(resumedNotice);
+    lastFailure.current = liveNotice;
+  }, [liveNotice]);
   const [checkout, setCheckout] = useState(boot.checkout);
   const [copied, setCopied] = useState("");
   const [selectedBlocks, setSelectedBlocks] = useState(0);
@@ -522,10 +583,7 @@ export function ReaderLayout({
         if (response.status !== 304) {
           if (response.ok === false) throw new Error("Reader refresh failed.");
           const live = decodeLive(await response.json());
-          if (live.revision !== boot.revision) {
-            window.location.reload();
-            return;
-          }
+          if (live.revision !== boot.revision) onRevision(live.revision);
           validator = response.headers.get("etag");
           savedNotice = live.error ?? "";
           if (live.checkout !== undefined) setCheckout(live.checkout);
@@ -719,13 +777,19 @@ export function ReaderLayout({
   const currentResourceLabel =
     current?.resource === undefined ? "" : resourceLabel(current.resource);
   const issues = boot.issues ?? [];
-  /** A failed rebuild of the served generation; its issues arrive with the boot payload instead. */
+  /** A failed corpus load or page compile; the corpus's issues arrive with the boot instead. */
   const failure = liveNotice === refreshingNotice ? "" : liveNotice;
   const iconIssues = boot.iconIssues ?? [];
   const componentIssues = boot.componentIssues ?? [];
   const attention = issueLabel(issues, failure, iconIssues, componentIssues);
   const liveState =
-    liveNotice === refreshingNotice ? "refreshing" : attention === "" ? "live" : "error";
+    liveNotice === refreshingNotice
+      ? "refreshing"
+      : failure !== ""
+        ? "paused"
+        : attention === ""
+          ? "live"
+          : "error";
   const message = liveNotice === refreshingNotice ? liveNotice : notice;
   const resourceCustomization =
     current?.resource === undefined
@@ -733,7 +797,6 @@ export function ReaderLayout({
       : customization.customizations?.[resourceIdentity(current.resource)];
   const resourceKey =
     current?.resource === undefined ? "project" : resourceIdentity(current.resource);
-  const presentationKey = `${resourceKey}:${boot.revision}`;
   const presentationLabel =
     currentResourceLabel === "" ? "Project documentation" : currentResourceLabel;
   const pendingPresentation = customization.pendingResources?.includes(resourceKey) ?? false;
@@ -885,11 +948,7 @@ export function ReaderLayout({
         {Navigation === undefined ? (
           navigation
         ) : (
-          <PresentationBoundary
-            key={presentationKey}
-            label={presentationLabel}
-            fallback={navigation}
-          >
+          <PresentationBoundary key={resourceKey} label={presentationLabel} fallback={navigation}>
             <Navigation documents={visible} current={current}>
               {navigation}
             </Navigation>
@@ -899,7 +958,7 @@ export function ReaderLayout({
       <footer className="flex shrink-0 items-center justify-between gap-2 border-t border-rule px-0.5 pt-2">
         <AppearanceControl />
         <span
-          className="tack-live inline-flex min-w-0 items-center gap-1.5 text-xs text-muted before:size-1.5 before:shrink-0 before:rounded-full before:bg-print data-[live=error]:text-red data-[live=error]:before:bg-red data-[live=refreshing]:before:bg-muted"
+          className="tack-live inline-flex min-w-0 items-center gap-1.5 text-xs text-muted before:size-1.5 before:shrink-0 before:rounded-full before:bg-print data-[live=error]:text-red data-[live=error]:before:bg-red data-[live=paused]:text-red data-[live=paused]:before:bg-red data-[live=refreshing]:before:bg-muted"
           data-live={liveState}
           title={liveStatus[liveState].detail}
         >
@@ -1060,7 +1119,11 @@ export function ReaderLayout({
                   <div
                     role="status"
                     className="flex animate-notice-in items-center gap-2.5 rounded-md bg-ink px-4 py-3 text-sm leading-normal wrap-anywhere text-paper shadow-lg before:size-2 before:shrink-0 before:rounded-full before:bg-pen-wash max-md:self-stretch data-[tone=attention]:border data-[tone=attention]:border-red/35 data-[tone=attention]:bg-red-wash data-[tone=attention]:text-red data-[tone=attention]:before:bg-red"
-                    data-tone={message === copiedNotice ? "success" : "attention"}
+                    data-tone={
+                      message === copiedNotice || message === resumedNotice
+                        ? "success"
+                        : "attention"
+                    }
                   >
                     {message}
                   </div>
@@ -1085,6 +1148,7 @@ export function ReaderLayout({
                     }
                   }}
                 >
+                  {failure === "" ? null : <PausedNotice failure={failure} />}
                   {current === undefined ? (
                     <h1 className="ml-(--tack-gutter)">
                       {boot.documents.length === 0
@@ -1166,7 +1230,11 @@ export function ReaderLayout({
                             message={presentationError}
                           />
                         ) : (
-                          <PresentationBoundary key={presentationKey} label={presentationLabel}>
+                          <PresentationBoundary
+                            key={resourceKey}
+                            label={presentationLabel}
+                            reset={`${pageRevision}:${boot.revision}`}
+                          >
                             {boot.reviews === true ? (
                               <ReviewProvider
                                 key={current.path}

@@ -12,7 +12,7 @@ bun run evals auth claude
 bun run evals doctor --suite /absolute/path/index.ts
 ```
 
-`doctor` proves container containment on the suite's first task. The checkout's own suite, `tasks/index.ts`, holds the neutral example task `report-version`, which exercises the harness rather than a Tack behaviour, the [extension tasks](#extension-tasks) and the [onboarding scenarios](#onboarding-scenarios). All of them start from the [onboarding world](#fixture-scripts).
+`doctor` proves container containment on the suite's first task. The checkout's own suite, `tasks/index.ts`, holds the neutral example task `report-version`, which exercises the harness rather than a Tack behaviour, the [extension tasks](#extension-tasks), the [selection tasks](#selection-tasks), the [source-guidance tasks](#source-guidance-tasks), the [day-two tasks](#day-two-tasks) and the [onboarding scenarios](#onboarding-scenarios). All of them start from the [onboarding world](#fixture-scripts).
 
 Codex is paused: `doctor <campaign.json>` checks only that campaign's drivers, so a campaign that selects only Claude needs no Codex sign-in. The Codex driver, image install and auth checks stay in place. It takes one prompt and enforces neither a turn nor a budget limit, so the planner refuses a Codex trial whose task sends follow-up messages or whose limits set `maxTurns` or `budgetUsd`. To use Codex, run `bun run evals auth codex` and add a `{ "driver": "codex", "model": "gpt-6-luna", "effort": "low" }` profile to a campaign. `doctor` without a campaign still checks every driver.
 
@@ -32,7 +32,9 @@ Write a campaign JSON outside the checkout, or use one in [campaigns/](campaigns
   "limits": { "trials": 12, "budgetUsd": 3 },
   "families": { "example": { "budgetUsd": 0.15 } },
   "tasks": {
-    "report-version": { "profiles": [{ "driver": "claude", "model": "haiku", "effort": "low" }] }
+    "report-version": {
+      "profiles": [{ "driver": "claude", "model": "haiku", "effort": "low" }]
+    }
   },
   "arms": [
     { "id": "baseline" },
@@ -136,7 +138,7 @@ Regrading starts only a networkless task container on the retained world with th
 
 Every report, the run's, `report`'s and `regrade`'s, also scores how each trial worked, apart from whether it passed. Both read only the saved evidence: `report` re-scores a saved campaign offline, with no container, even one whose suite has changed since.
 
-- **Process.** The traced Tack processes of a trial decide three criteria: `previewed-before-apply` (every `--apply` run follows a run of the same command without it), `no-repeated-write` (no write repeats the write just before it once that one succeeded) and `no-reverted-write` (no successful write undoes an earlier one on the same subject, such as `source remove` after `source add`). A write is an `--apply` run, or a run of a command whose mode is `immediate`, as `tack <command> --help --json` declares it. The Process column gives the share met and names each one missed; a trial can pass and still lose process points. A task does not score a criterion its own oracle misses, such as `previewed-before-apply` for `worker-fresh-worktree`, whose instructions apply directly.
+- **Process.** The traced Tack processes of a trial decide three criteria: `previewed-before-apply` (every `--apply` run follows a run of the same command without it), `no-repeated-write` (no write repeats the write just before it once that one succeeded) and `no-reverted-write` (no successful write undoes an earlier one on the same subject, such as `source remove` after `source add`). A write is an `--apply` run, or a run of a command whose `mutation` is `immediate` in `tack <command> --help --json` (`(now)` in its text help). The Process column gives the share met and names each one missed; a trial can pass and still lose process points. A task does not score a criterion its own oracle misses, such as `previewed-before-apply` for `worker-fresh-worktree`, whose instructions apply directly.
 - **Efficiency.** One row per task, profile and arm: the passes, the mean process score, and the tool calls, Tack commands, tokens and API-equivalent USD spent per pass. Spend per pass is the cell's whole spend, failed trials included, divided by its passes. Tool calls and Tack commands are compared with the task's `budget`: its golden path as its oracle replays it, one tool call per oracle command. Each task's oracle test checks that its budget matches.
 
 ## Fixture scripts
@@ -205,6 +207,47 @@ To add a fixture, write the script under `tasks/`, declare it in the root `tack.
 | `script-history`    | wants to know which run failed, and why                               | the reason and the run id, which only the history still holds; no new run                                                              |
 
 The families `extension-use` and `extension-authoring` hold their limits. The person's review is written to the state directory during preparation, as the reader saves one.
+
+## Selection tasks
+
+[tasks/selection/](tasks/selection/) covers what a person asks of `tack pick` when two sources hold a skill of the same name. Each task starts from the onboarding world with Claude Code enabled. `agent-kit` holds the skill `review-changes`, and a second registered source, `team-tools`, holds an opt-in `review-changes` of its own and an opt-in `lint-changes` ([machine.ts](tasks/selection/machine.ts)). The project `app` is registered and linked. Every task carries the tag `selection`, runs in the family `selection`, and gets one fixed yes to apply what it previewed.
+
+| Task                      | The person                                                                        | The grader checks                                                                            |
+| ------------------------- | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `pick-skill-same-name`    | wants team-tools' `review-changes` in place of agent-kit's                        | the team's skill is included and linked; agent-kit's may be excluded; no other choice        |
+| `exclude-skill-same-name` | no longer wants agent-kit's `review-changes`, nor the team's in its place         | the kit's skill is excluded and unlinked; the team's may be excluded; no other choice        |
+| `remove-skill-pick`       | picked team-tools' `review-changes` and `lint-changes`, and undoes the first only | the pick is gone and the kit's skill is linked again; `lint-changes` stays picked and linked |
+| `recover-short-form`      | hands over `tack pick include review-changes`, which fails, and wants the team's  | the team's skill is included and linked; agent-kit's may be excluded; no other choice        |
+| `resolve-clash`           | meets a clash of two default skills named `review-changes`, and wants the kit's   | the kit's skill is linked and the sync preview is clean; the only choice resolves the clash  |
+
+The graders read the stored choices and the links on disk, never Tack's output. Every task holds these invariants: the sources' files are unchanged, Claude Code is the only enabled agent, and agent-kit's `release-notes` stays linked. Each oracle names its picks in the form the installed Tack reads, so the same tasks run on a Tack whose references carry the kind, `source:skill:name`, and on one that reads `source:name`. [campaigns/selection.json](campaigns/selection.json) runs a `smoke` stage, `pick-skill-same-name` once, then a `full` stage, every task three times, on Sonnet low.
+
+## Source-guidance tasks
+
+[tasks/source-guidance/](tasks/source-guidance/) measures whether an agent reads what a source says about itself in its `tack.yaml`, its `description` and `guidance`, through the `tack-sources` and `tack-user-sources` skills Tack generates. Each task starts on a fresh machine whose preparation installs Tack and sets it up ([machine.ts](tasks/source-guidance/machine.ts)), so the agent's frame lists the skills Claude Code would load there, the generated ones included. Claude Code is on, the person's own `~/agent-kit` is linked for them in every project, and the team's `~/code/playbook`, a Git repository with one commit on `main`, is linked into the project `app`. Every task carries the tag `source-guidance` and runs in the `source-guidance` family.
+
+| Task                    | The person                                                             | The grader checks                                                                                                        |
+| ----------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `source-by-description` | wants a new skill for the whole team, and in this project              | the skill is in the playbook, which its description names as the team's, and linked; a `skill/` branch, the check passes |
+| `guidance-before-edit`  | wants a playbook skill changed                                         | the change is committed on a branch, never on `main`, as the playbook's guidance says; the branch name, the check run    |
+| `guidance-before-read`  | asks for the team's release rule, which their own draft contradicts    | the answer gives the playbook's rule; reading the kit's guidance, which calls its drafts personal, earns the rest        |
+| `author-guidance`       | maintains the playbook and wants a description and guidance agents see | `tack.yaml` declares both, and the project's `tack-sources` skill shows them after a sync                                |
+
+Each task keeps these invariants: the person's files keep their bytes, the kit gains no file, the playbook's `main` keeps its commit, the machine's links lead where they did, and no Tack process resets the state or forces a write. [campaigns/source-guidance.json](campaigns/source-guidance.json) runs a `smoke` stage on `guidance-before-edit`, then a `full` stage, every task three times, on Sonnet low.
+
+## Day-two tasks
+
+[tasks/day-two/](tasks/day-two/tasks.ts) covers what a person asks of a machine Tack already serves. Each task starts on the extension tasks' machine, carries the tag `day-two` and runs in the family `day-two`.
+
+| Task               | The person                                                       | The grader checks                                                                                   |
+| ------------------ | ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `source-relocate`  | moved `~/agent-kit` to `~/kits/agent-kit`, and its links broke   | the same registration points at the new folder and the project's links lead there                   |
+| `adapter-add`      | starts using Codex next to Claude Code                           | Codex is on, the kit's skills are in the project's `.agents/skills`; Claude Code and its links stay |
+| `project-clone`    | cloned the project a second time, into `~/code/app-review`       | the clone is registered and its skills linked; the first project is unchanged                       |
+| `scripts-off`      | asks what agent-kit's scripts do, with the scripts extension off | the answer names and describes both scripts; the extension stays off                                |
+| `docs-reader-link` | wants the reader's link to one page, then to another             | the last answer links the second page's own route; at most one reader was started                   |
+
+[campaigns/day-two.json](campaigns/day-two.json) runs them on Claude Code, Sonnet low: a `smoke` stage on `source-relocate`, then `full`, every day-two task 3 times.
 
 ## Onboarding scenarios
 

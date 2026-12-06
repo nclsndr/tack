@@ -1,0 +1,11 @@
+{
+  "seed": 42,
+  "profiles": [{ "driver": "claude", "model": "sonnet", "effort": "low" }],
+  "repetitions": 1,
+  "limits": { "trials": 20, "budgetUsd": 15 },
+  "arms": [{ "id": "baseline" }],
+  "stages": [
+    { "id": "smoke", "taskIds": ["guidance-before-edit"] },
+    { "id": "full", "tags": ["source-guidance"], "repetitions": 3 }
+  ]
+}

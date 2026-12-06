@@ -1,7 +1,7 @@
 import { Option } from "effect";
 import type { BundleManifest } from "../../domain/bundles/bundle-schema.ts";
 import type { HumanView } from "./human-view.ts";
-import { headerLines, sections, withoutPayload } from "./view.ts";
+import { headerLines, issueLines, sections, withoutPayload } from "./view.ts";
 
 const inventoryLines = (manifest: BundleManifest) => [
   `Bundle version ${manifest.version} · ${manifest.identity}`,
@@ -37,7 +37,7 @@ export const renderBundleExport: HumanView<"bundle-export"> = (envelope, payload
     ],
     plan.manifest === undefined ? [] : inventoryLines(plan.manifest),
     fileLines(plan.files),
-    plan.findings.map((finding) => `${finding.code}: ${finding.message}`),
+    plan.findings.flatMap((finding) => issueLines(finding, 0, style)),
     [
       "Content only: no sender state, installed links, ownership, execution history or automatic setup.",
       "Known sensitive paths are refused; arbitrary authored text is not certified secret-free. Checksums establish integrity, not publisher authenticity.",

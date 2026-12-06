@@ -1,6 +1,6 @@
 ---
 name: write-reader-figures
-description: Write figures in Tack docs - architecture maps, running systems, schemas and domain models, file trees, walkthroughs, charts and authored figures that the docs reader renders with one frame. Use when a document needs a picture of how code is organised, which parts run and what they send each other, which tables or entities exist and who may touch them, what is on disk, an ordered procedure, quantities or a one-off mechanism, before writing any figure or a `tree` block, and instead of ASCII art. Also for icons, callouts, tabs, defined terms and questions to the reader in MDX docs. Run `tack source check` on the page when done.
+description: Write figures in Tack docs - architecture maps, running systems, schemas and domain models, file trees, walkthroughs, charts and authored figures. Use before writing any figure or `tree` block, when a page needs a picture of code structure, running parts and their messages, tables and roles, files on disk, a procedure or quantities, and instead of ASCII art. Also for icons, callouts, tabs, terms and questions to the reader in MDX docs.
 metadata:
   tack: |
     version: 1
@@ -63,4 +63,4 @@ Check the source that holds the page, and repeat until clean. The path of the pa
 tack source check docs/architecture.mdx
 ```
 
-A path needs no registered state; no browser runs, and prints file:line findings with the reader's own figure, icon and author-component rules: `icon-unknown`, `component-issue`. Errors exit 1; warnings exit 0. `figure-not-checked` means a prop is computed at runtime: make it literal or import it from a static data module. Then open the page in the reader (`tack docs serve`), point at a box, pin one, and run each replay once to see that the steps read in order.
+A path needs no registered state and no browser. It prints file:line findings from the reader's own figure, icon and component rules, such as `icon-unknown` and `component-issue`. Errors exit 1; warnings exit 0. `figure-not-checked` means a prop is computed at runtime: make it literal or import it from a static data module. Then open the page in the reader (`tack docs serve`), point at a box, pin one, and run each replay once to see that the steps read in order.

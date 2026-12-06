@@ -11,7 +11,7 @@ import {
 } from "../src/features/sources/resource-frontmatter.ts";
 import { declaredPathSyntaxIssue } from "../src/features/sources/declared-path.ts";
 import { docsEntrySchema } from "../src/features/sources/docs-discovery.ts";
-import { Effect, Schema } from "effect";
+import { Effect, Predicate, Schema } from "effect";
 import { readContracts } from "#test/support/contracts.ts";
 import { extensionBuiltIns } from "#test/support/paths.ts";
 import { decodeEntry, declarationKinds } from "../src/features/sources/resource-declarations.ts";
@@ -70,7 +70,7 @@ it("recognizes unknown commands and flags, list aliases and placeholders", () =>
   ]);
   expect(scan("Use `<executable> --json upgrade`, `tack --json PATH... --help`.")).toEqual([]);
   expect(scan("Inspect `source list` and `tack --json pick list`.")).toEqual([]);
-  expect(scan("Read `sync --include-optional` and `explore --user`.")).toEqual([]);
+  expect(scan("Read `sync --no-adapters` and `explore --user`.")).toEqual([]);
   expect(scan("Read `catalog --no-such-flag`.")).toEqual(["flag-unknown"]);
   expect(scan("Run `tack script run report --user -- --repo x --no-such-flag`.")).toEqual([]);
   expect(scan("Run `tack docs check` and `docs frobnicate --project demo`.")).toEqual([
@@ -191,14 +191,36 @@ it("documents every source declaration key and declaration quarantine code", () 
     ).toBe(true);
 });
 
-/** The `tack.yaml` examples in a text: fenced YAML blocks that open with `version: 1`. */
-/** The fenced declarations in `text`: YAML for a `tack.yaml`, JSON for a `source add --config`. */
+/**
+ * The fenced declarations in `text`: YAML for a `tack.yaml`, which opens with `version: 1`, and
+ * JSON for a `source add --config`, which opens with its `name`.
+ */
 const declarationExamples = (text: string): ReadonlyArray<string> =>
   [...text.matchAll(/```(?:ya?ml|json)\n([\s\S]*?)```/g)]
     .map((match) => match[1] ?? "")
-    .filter(
-      (block) => block.startsWith("version: 1\n") || /^\{\s*"version": 1,\s*"name":/.test(block),
-    );
+    .filter((block) => block.startsWith("version: 1\n") || /^\{\s*"name":/.test(block));
+
+/** Every page of the docs site, guides and references alike. */
+const docsPages = filesUnder(join(repository, "apps/website/docs/docs"), ".mdx").map((path) =>
+  relative(repository, path),
+);
+
+it("shows version in every tack.yaml example and leaves it out of --config JSON", () => {
+  const files = [...skills, ...docsPages];
+  expect(files.length).toBeGreaterThan(skills.length);
+  const offenders = files.flatMap((file) =>
+    [
+      // A tack.yaml needs its version, which only source add --config fills in.
+      ...[...read(file).matchAll(/```ya?ml\n(name: [\s\S]*?)```/g)]
+        .map((match) => match[1] ?? "")
+        // A block that declares resources, not a workflow file that also opens with its name.
+        .filter((block) => declarationKinds.some(({ key }) => block.includes(`\n${key}:`))),
+      // The JSON leaves it out: source add writes it into the tack.yaml.
+      ...(read(file).match(/\{\s*"version":\s*1,\s*"name":/g) ?? []),
+    ].map((example) => ({ file, example })),
+  );
+  expect(offenders).toEqual([]);
+});
 
 it("keeps every tack.yaml example in the guidance a valid declaration", () => {
   const files = [
@@ -219,7 +241,12 @@ it("keeps every tack.yaml example in the guidance a valid declaration", () => {
   expect(examples.length).toBeGreaterThanOrEqual(4);
   for (const { file, example } of examples) {
     const parsed: unknown = Bun.YAML.parse(example);
-    const declaration = Effect.runSync(decodeSourceDeclaration(parsed));
+    // JSON for source add --config leaves out the version, which source add fills in.
+    const declaration = Effect.runSync(
+      decodeSourceDeclaration(
+        example.startsWith("{") && Predicate.isObject(parsed) ? { version: 1, ...parsed } : parsed,
+      ),
+    );
     for (const { key, kind } of declarationKinds) {
       const entries: unknown = declaration[key] ?? [];
       if (Array.isArray(entries) === false) throw new Error(`${file}: ${key} is not a list`);

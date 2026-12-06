@@ -113,7 +113,6 @@ it.layer(LiveTestLayer)("check findings", (test) => {
               "    name: git",
               "  - kind: skill",
               "    name: changelog",
-              "    optional: true",
               "  - kind: command",
               "    name: audit",
               "    source: elsewhere",
@@ -156,22 +155,22 @@ it.layer(LiveTestLayer)("check findings", (test) => {
           },
           {
             code: "dependency-missing",
-            severity: "warning",
+            severity: "error",
             file: release,
             line: 13,
             message:
-              "skill release needs skill changelog (optional), which neither kit nor a source it declares provides.",
+              "skill release needs skill changelog, which neither kit nor a source it declares provides.",
           },
           {
             code: "dependency-source-undeclared",
             severity: "error",
             file: release,
-            line: 16,
+            line: 15,
             message:
               "skill release needs command elsewhere:audit, from elsewhere, which kit does not declare.",
           },
         ]);
-        expect(report.summary).toMatchObject({ errors: 3, warnings: 1 });
+        expect(report.summary).toMatchObject({ errors: 4, warnings: 0 });
 
         const alone = yield* checkPaths([kit]);
         expect(alone.findings).toContainEqual(

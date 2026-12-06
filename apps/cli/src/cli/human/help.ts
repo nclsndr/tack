@@ -17,15 +17,42 @@ import {
 type Help = typeof HelpPayloadSchema.Type;
 
 /**
- * The flags the root command declares for every operation. Help lists them after an operation's own
- * flags, under a separate heading. A test checks this list against the root help payload.
+ * The flags the root command declares for every operation. Only the root help lists them; an
+ * operation's help shows its own flags. A test checks this list against the root help payload.
  */
 export const rootFlagNames: ReadonlyArray<string> = ["json", "state-dir", "version"];
 
-const flagUsage = (flag: Help["flags"][number]) =>
+/**
+ * The widest usage that names a flag's choices inline, such as `--kind <skill|command|script|docs>`.
+ * A longer list would widen the flag column until the table stacks every flag over its description.
+ */
+const inlineChoicesWidth = 36;
+
+type Flag = Help["flags"][number];
+
+/** The choices of a flag whose usage would be too wide to name them inline; none otherwise. */
+const trailingChoices = (flag: Flag) =>
+  flag.choices !== undefined &&
+  `--${flag.name} <${flag.choices.join("|")}>`.length > inlineChoicesWidth
+    ? flag.choices
+    : undefined;
+
+const flagUsage = (flag: Flag) =>
   flag.type === "boolean"
     ? `--${flag.name}`
-    : `--${flag.name} <${flag.choices === undefined ? flag.type : flag.choices.join("|")}>`;
+    : `--${flag.name} <${
+        flag.choices === undefined
+          ? flag.type
+          : trailingChoices(flag) === undefined
+            ? flag.choices.join("|")
+            : "choice"
+      }>`;
+
+const flagDescription = (flag: Flag) => {
+  const choices = trailingChoices(flag);
+  const description = flag.description ?? "";
+  return choices === undefined ? description : `${description}; one of ${choices.join(", ")}`;
+};
 
 const flagRows = (flags: Help["flags"], style: Style): ReadonlyArray<ReadonlyArray<Cell>> =>
   flags.map((flag) => [
@@ -33,7 +60,7 @@ const flagRows = (flags: Help["flags"], style: Style): ReadonlyArray<ReadonlyArr
       `${flagUsage(flag)}${flag.required ? " (required)" : ""}`,
       flag.required ? style.yellow : undefined,
     ),
-    cell(flag.description ?? ""),
+    cell(flagDescription(flag)),
   ]);
 
 const block = (
@@ -135,9 +162,11 @@ export const renderHelp: HumanView<"help"> = (envelope, { result }, style) =>
   Option.match(result, {
     onNone: () => withoutPayload(envelope, undefined, style),
     onSome: (help) => {
-      const ownFlags = help.flags.filter(({ name }) => !rootFlagNames.includes(name));
-      const rootFlags = help.flags.filter(({ name }) => rootFlagNames.includes(name));
       const isRoot = help.commandPath.length === 0;
+      // The root help lists the root flags once; a command's help shows only its own.
+      const shownFlags = isRoot
+        ? help.flags
+        : help.flags.filter(({ name }) => rootFlagNames.includes(name) === false);
       return sections(
         headerLines(envelope, isRoot ? "root" : help.commandPath.join(" "), style),
         paragraph(help.description, { width: style.width }),
@@ -181,8 +210,7 @@ export const renderHelp: HumanView<"help"> = (envelope, { result }, style) =>
               ]),
               style,
             ),
-        block("Flags", flagRows(ownFlags, style), style),
-        block(isRoot ? "Flags" : "Root flags", flagRows(rootFlags, style), style),
+        block("Flags", flagRows(shownFlags, style), style),
         help.examples.length === 0
           ? undefined
           : [
