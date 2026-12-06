@@ -144,7 +144,7 @@ describe.concurrent("the selection tasks", () => {
     }
   }, 180_000);
 
-  it("reports a change to the sources, the agents or another link", async () => {
+  it("reports a change to the sources, the adapters or another link", async () => {
     const world = await taskWorld(pickSkillSameName);
     try {
       await world.oracle();

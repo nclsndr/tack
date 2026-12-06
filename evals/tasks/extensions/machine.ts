@@ -169,7 +169,7 @@ export async function prepareMachine(
   if ((await brokenSetup(context)).length > 0)
     throw new Error("Preparation did not link the kit's skills");
 }
-/** What a task must leave alone: the enabled agent and the skill links of the prepared machine. */
+/** What a task must leave alone: the enabled adapter and the prepared machine's skill links. */
 export const brokenSetup = async (context: TaskContext): Promise<readonly string[]> => {
   const adapters = listAt(await tackJson(context, "adapter"), "result", "enabledAdapters");
   const links = [

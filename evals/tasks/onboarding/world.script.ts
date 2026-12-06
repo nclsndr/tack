@@ -5,8 +5,8 @@ import { defineScript } from "@tackup/cli";
 const skill = (name: string, description: string) =>
   `---\nname: ${name}\ndescription: ${description}\n---\n\n# ${name}\n\n${description}\n`;
 
-/** The agent folders `tack init` detects; nothing in them is a skill. */
-const agentFolders = { ".claude/settings.json": "{}\n", ".codex/config.toml": "" };
+/** The harness folders `tack init` detects; nothing in them is a skill. */
+const harnessFolders = { ".claude/settings.json": "{}\n", ".codex/config.toml": "" };
 const app = { "code/app/README.md": "# app\n\nA small application.\n" };
 /** A folder that groups its skills under `skills/`. */
 const agentKit = {
@@ -26,7 +26,7 @@ const layouts = {
   archive: {
     skills: "agent-kit/skills",
     files: {
-      ...agentFolders,
+      ...harnessFolders,
       ...agentKit,
       "agent-kit/skills/_archive/commit-style/SKILL.md": skill(
         "commit-style",
@@ -36,7 +36,7 @@ const layouts = {
     },
   },
   /** The same folder of skills, without a retired one. */
-  kit: { skills: "agent-kit/skills", files: { ...agentFolders, ...agentKit, ...app } },
+  kit: { skills: "agent-kit/skills", files: { ...harnessFolders, ...agentKit, ...app } },
   /**
    * Entries the person made by hand: a skill in Claude Code's user folder, and one in the
    * project, committed, named like a skill of the folder.
@@ -44,7 +44,7 @@ const layouts = {
   "hand-made": {
     skills: "agent-kit/skills",
     files: {
-      ...agentFolders,
+      ...harnessFolders,
       ".claude/skills/my-notes/SKILL.md": skill("my-notes", "Keep notes the way I like them."),
       ...agentKit,
       ...app,
@@ -58,7 +58,7 @@ const layouts = {
   flat: {
     skills: "skills",
     files: {
-      ...agentFolders,
+      ...harnessFolders,
       "skills/pr-review/SKILL.md": skill("pr-review", "Review a pull request."),
       "skills/write-changelog/SKILL.md": skill("write-changelog", "Write the changelog entry."),
       "skills/debug-flaky-test/SKILL.md": skill("debug-flaky-test", "Find why a test is flaky."),
@@ -67,11 +67,11 @@ const layouts = {
       ...app,
     },
   },
-  /** Three agents, the folder of skills, a cloned team repository and two projects. */
+  /** Three harnesses, the folder of skills, a cloned team repository and two projects. */
   team: {
     skills: "agent-kit/skills",
     files: {
-      ...agentFolders,
+      ...harnessFolders,
       ".cursor/mcp.json": "{}\n",
       ...agentKit,
       ...app,
@@ -104,7 +104,7 @@ const gitEnvironment = {
 };
 
 /**
- * Builds the machine a person onboards Tack on: a home with the folders of its agents, folders of
+ * Builds the machine a person onboards Tack on: a home with its harnesses' folders, folders of
  * skills and Git projects under `code/`, each with one commit on `main`. The layout chooses which;
  * the default holds a retired skill under `_archive`. Tack itself has no state there. It writes
  * only under `<into>/home` and refuses a home that already holds something.

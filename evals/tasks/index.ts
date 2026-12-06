@@ -74,7 +74,7 @@ export const suite: TaskSuite = {
       },
     },
     {
-      // Change a set-up machine: follow a moved source, add an agent or a clone, answer from it.
+      // Change a set-up machine: follow a moved source, add a harness or a clone, answer from it.
       id: "day-two",
       limits: {
         wallSeconds: 420,

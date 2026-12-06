@@ -141,7 +141,10 @@ export const storedChoices = async (context: TaskContext): Promise<readonly stri
   ].toSorted((left, right) => left.localeCompare(right));
 };
 
-/** What every selection task leaves alone: the agents, the world's files and the kit's other skill. */
+/**
+ * What every selection task leaves alone: the enabled adapters, the world's files and the kit's
+ * other skill.
+ */
 export const brokenWorld = async (
   context: TaskContext,
   teamSkill: "opt-in" | "default",
