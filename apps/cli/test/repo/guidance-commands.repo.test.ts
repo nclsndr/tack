@@ -146,14 +146,16 @@ it("documents the adapter table in the selection reference row for row", () => {
     );
   const directory = (segments: ReadonlyArray<string>, prefix: string) =>
     `\`${prefix}${segments.join("/")}\``;
-  const commands = (segments: ReadonlyArray<string> | undefined, prefix: string) =>
+  const files = (segments: ReadonlyArray<string> | undefined, prefix: string) =>
     segments === undefined ? "not delivered" : `\`${prefix}${segments.join("/")}/NAME.md\``;
   const coded = adapterDescriptors.map((adapter) => [
     `\`${adapter.id}\``,
     directory(adapter.userSkillDirectory, "~/"),
-    commands(adapter.userCommandDirectory, "~/"),
+    files(adapter.userCommandDirectory, "~/"),
+    files(adapter.userAgentDirectory, "~/"),
     directory(adapter.projectSkillDirectory, ""),
-    commands(adapter.projectCommandDirectory, ""),
+    files(adapter.projectCommandDirectory, ""),
+    files(adapter.projectAgentDirectory, ""),
   ]);
   expect(documented).toEqual(coded);
 });

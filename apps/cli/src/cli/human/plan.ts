@@ -12,6 +12,7 @@ import {
 } from "../../domain/reconciliation/reconciliation-schema.ts";
 import type { DestinationObservation } from "../../domain/reconciliation/destination-observation-schema.ts";
 import { adapterDescriptor } from "../../domain/adapters/adapter.ts";
+import { linkableKinds, type LinkableKind } from "../../domain/resources/kinds.ts";
 import {
   resourceAddressIdentity,
   type LinkableAddress,
@@ -155,7 +156,9 @@ const outcomeCells = (
   ];
 };
 
-const conflictDescriptions: { readonly [K in ReconciliationConflict["_tag"]]: string } = {
+const conflictDescriptions: {
+  readonly [K in ReconciliationConflict["_tag"]]: string;
+} = {
   "destination-directory-conflict": "an entry Tack cannot use occupies the agent harness directory",
   "foreign-destination": "an entry Tack does not own is in the way",
   "managed-link-drift": "the managed link changed after Tack recorded it",
@@ -365,11 +368,20 @@ export const unitSections = (
 };
 
 /**
- * Why a selected command is missing from a harness's folder, or arrives degraded: only some
- * adapters link commands, and some harnesses run a linked command differently. Nothing is said when
- * every selected kind arrives as authored.
+ * What a sentence about links calls one and several resources of each linkable kind. "Agent
+ * definition" keeps the kind apart from the agents that receive it.
  */
-/** The note that names the adapters a planned command reaches, and the ones it does not. */
+export const linkedNouns = {
+  skill: ["skill", "skills"],
+  command: ["command", "commands"],
+  agent: ["agent", "agents"],
+} as const satisfies Record<LinkableKind, readonly [singular: string, pluralForm: string]>;
+
+/**
+ * Why a selected command or agent is missing from a harness's folder, or arrives
+ * degraded: only some adapters link each kind, and some harnesses run a linked command differently.
+ * Nothing is said when every selected kind arrives as authored.
+ */
 export const reachLines = (
   plan: typeof ReconciliationCommandPlanSchema.Type,
   style: Style,
@@ -379,26 +391,31 @@ export const reachLines = (
       selectedDependencyAddresses(resolution).map(({ kind }) => kind),
     ),
   );
-  const adapters = (delivery: "delivered" | "unsupported") => [
+  const adapters = (kind: LinkableKind, delivery: "delivered" | "unsupported") => [
     ...new Set(
-      plan.units.filter((unit) => unit.delivery.command === delivery).map((unit) => unit.adapter),
+      plan.units.filter((unit) => unit.delivery[kind] === delivery).map((unit) => unit.adapter),
     ),
   ];
-  const without = adapters("unsupported");
-  const reach = adapters("delivered");
-  const notes = [
-    ...(kinds.has("command") === true && without.length > 0
-      ? [
-          `Commands reach ${reach.length === 0 ? "no agent harness here" : `${reach.join(", ")} only`}: Tack does not link commands for ${without.join(", ")}.`,
-        ]
-      : []),
-    ...(kinds.has("command") === true
-      ? reach.flatMap((adapter) => {
-          const limit = adapterDescriptor(adapter).commandLimit;
-          return limit === undefined ? [] : [`${adapter} ${limit}.`];
-        })
-      : []),
-  ];
+  const notes = linkableKinds
+    .filter((kind) => kinds.has(kind) === true)
+    .flatMap((kind) => {
+      const without = adapters(kind, "unsupported");
+      const reach = adapters(kind, "delivered");
+      const [, noun] = linkedNouns[kind];
+      return [
+        ...(without.length > 0
+          ? [
+              `${noun.charAt(0).toUpperCase()}${noun.slice(1)} reach ${reach.length === 0 ? "no agent harness here" : `${reach.join(", ")} only`}: Tack does not link ${noun} for ${without.join(", ")}.`,
+            ]
+          : []),
+        ...(kind === "command"
+          ? reach.flatMap((adapter) => {
+              const limit = adapterDescriptor(adapter).commandLimit;
+              return limit === undefined ? [] : [`${adapter} ${limit}.`];
+            })
+          : []),
+      ];
+    });
   return notes.flatMap((note) => wrapText(note, style.width).map((line) => style.dim(line)));
 };
 

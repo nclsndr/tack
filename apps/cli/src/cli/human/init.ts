@@ -11,7 +11,8 @@ import { argvLine } from "../../domain/hints/next-commands.ts";
 import { commandLine } from "../envelope/command-line.ts";
 import type { HumanView } from "./human-view.ts";
 import { handMadeLines } from "./hand-made.ts";
-import { attentionOf, repeatedByRows, unitSections, workOf } from "./plan.ts";
+import { linkableKinds } from "../../domain/resources/kinds.ts";
+import { attentionOf, linkedNouns, repeatedByRows, unitSections, workOf } from "./plan.ts";
 import type { Style } from "./style.ts";
 import { cell, wrapText } from "./text.ts";
 import {
@@ -109,22 +110,20 @@ const adapterRows = (
 const linkedText = (applied: ReconciliationApplyResult | null) => {
   const outcomes = applied?.units.flatMap((unit) => unit.actions) ?? [];
   const created = appliedLinks(applied, "link-create");
-  const skills = created.filter(
-    (outcome) =>
-      outcome.action._tag === "link-create" && outcome.action.evidence.address.kind === "skill",
-  ).length;
-  const commands = created.length - skills;
+  const linked = linkableKinds.flatMap((kind) => {
+    const count = created.filter(
+      (outcome) =>
+        outcome.action._tag === "link-create" && outcome.action.evidence.address.kind === kind,
+    ).length;
+    const [singular, pluralForm] = linkedNouns[kind];
+    return count === 0 ? [] : [plural(count, singular, pluralForm)];
+  });
   const removed = appliedLinks(applied, "link-remove").length;
   const failed = outcomes.filter((outcome) => outcome._tag === "failed").length;
   return [
     ...(created.length === 0
       ? []
-      : [
-          `Linked ${[
-            ...(skills === 0 ? [] : [plural(skills, "skill")]),
-            ...(commands === 0 ? [] : [plural(commands, "command")]),
-          ].join(" and ")} at user scope.`,
-        ]),
+      : [`Linked ${new Intl.ListFormat("en").format(linked)} at user scope.`]),
     ...(removed === 0 ? [] : [`Removed ${plural(removed, "link")}.`]),
     ...(failed === 0 ? [] : [`${plural(failed, "link")} failed.`]),
   ];

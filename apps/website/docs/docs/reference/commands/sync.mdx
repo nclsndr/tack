@@ -86,10 +86,14 @@ does. [Targets](../commands#targets) describes which targets a sync covers.
 adapter that is not enabled and names `tack adapter enable`, which previews enabling it and linking it
 on every target.
 
-What an adapter delivers follows from its directories: every adapter links skills, and only one
-with command directories links commands. Each plan unit states which kinds its adapter delivers,
-such as `delivery: { skill: "delivered", command: "unsupported" }`; a selected resource of an
-unsupported kind is not linked for that adapter.
+What an adapter delivers follows from its directories: every adapter links skills, only one with
+command directories links commands, and only one with agent directories, Claude Code's, links agent
+definitions. Each plan unit states which kinds its adapter delivers, such as
+`delivery: { agent: "unsupported", command: "unsupported", skill: "delivered" }`; a selected
+resource of an unsupported kind is not linked for that adapter. The text preview names the adapters a
+selected command or agent does not reach, such as
+`Agents reach claude only: Tack does not link agents for codex.`, and
+`tack status` lists it as undelivered there with `capability-unsupported`.
 
 Sync also writes the [sources skill](../selection#the-sources-skill) of each namespace, and reports
 each owed removal as a `pending-removal` partial diagnostic. While the docs extension is off it

@@ -5,6 +5,7 @@ import {
   type AdapterLayoutTarget,
 } from "../../domain/adapters/adapter-layout.ts";
 import { compareCodeUnits } from "@tackup/definitions";
+import { linkableKinds } from "../../domain/resources/kinds.ts";
 import type { AdapterId } from "../../domain/adapters/adapter-schema.ts";
 import type { LinkRecord } from "../../domain/links/link-record-schema.ts";
 import type { DestinationObservation } from "../../domain/reconciliation/destination-observation-schema.ts";
@@ -13,7 +14,7 @@ import { observeDestination } from "../../services/destination.ts";
 
 /** The folders an adapter links into at one target, each with the kind it receives. */
 const harnessFolders = (adapter: AdapterId, target: AdapterLayoutTarget) =>
-  (["skill", "command"] as const).flatMap((kind) => {
+  linkableKinds.flatMap((kind) => {
     const folder = resourceDirectory(adapter, target, kind);
     return folder === undefined ? [] : [{ adapter, kind, folder }];
   });
@@ -44,7 +45,7 @@ const entryTypeOf = (observation: DestinationObservation): HandMadeEntry["entry"
 };
 
 /**
- * The entries in the skill and command folders of `adapters` at `target` that no link record of
+ * The entries in the skill, command and agent folders of `adapters` at `target` that no link record of
  * `links` names: the operator or another tool made them. Hidden entries, such as `.DS_Store`, are
  * left out, and a folder that is missing or cannot be listed holds none. It only reads.
  */
@@ -88,7 +89,7 @@ export const observeHandMadeEntries = Effect.fnUntraced(function* (
 });
 
 /**
- * The hand-made entries in the project skill and command folders of every root in `roots`, for the
+ * The hand-made entries in the project skill, command and agent folders of every root in `roots`, for the
  * adapters `state` enables, against the link records `state` holds. It only reads.
  */
 export const observeRootHandMadeEntries = Effect.fnUntraced(function* (

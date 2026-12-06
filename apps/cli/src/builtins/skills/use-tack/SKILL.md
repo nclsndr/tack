@@ -1,6 +1,6 @@
 ---
 name: use-tack
-description: Operate Tack, which links skills and commands into agent harnesses. Use for any `tack` command - discover resources, pick and sync into Claude Code, Codex, Cursor, GitHub Copilot CLI, Gemini CLI, Cline, OpenCode or Pi, check health and upgrades. To create or edit a source, use the `manage-tack-sources` skill.
+description: Operate Tack, which links skills, commands and agents into agent harnesses. Use for any `tack` command - discover resources, pick and sync into Claude Code, Codex, Cursor, GitHub Copilot CLI, Gemini CLI, Cline, OpenCode or Pi, check health and upgrades. To create or edit a source, use the `manage-tack-sources` skill.
 metadata:
   tack: |
     version: 1
@@ -10,7 +10,7 @@ metadata:
 
 # Use Tack
 
-Tack links skills and commands from registered sources into enabled agent harnesses. Source files stay where they are. Extensions add tools; `tack extension` lists them, and each one that is on brings its own skill.
+Tack links skills, commands and agents from registered sources into enabled agent harnesses. Source files stay where they are. Extensions add tools; `tack extension` lists them, and each one that is on brings its own skill.
 
 - First-time setup, or a request to set up Tack: run `tack guide onboarding` and follow it, through the part each part names last.
 - A new project, worktree, clone, source or skill after setup, or an adapter or a profile turned on or off: `tack guide day-two`.
@@ -57,9 +57,9 @@ Built-in skills ship with Tack and are always delivered; `pick` refuses them wit
 
 ## Find and deliver
 
-Read-only, each for the fact the task needs: `tack catalog`, `tack doctor`, `tack source`, `tack project`, `tack adapter`, `tack profile`, `tack status`.
+Read-only, for the fact the task needs: `tack catalog`, `tack doctor`, `tack source`, `tack project`, `tack adapter`, `tack profile`, `tack status`.
 
-To deliver a registered skill: `tack pick include SOURCE:KIND:NAME --project PROJECT` (or `--user`), as `tack catalog` prints it; it takes several references, all saved or none. Then preview `tack sync --project PROJECT` and apply it with `--apply`. An empty preview usually means nothing is picked. Read a `sync` preview's first line and unit headings; state its selector and targets in your reply before you apply.
+To deliver a registered skill: `tack pick include SOURCE:KIND:NAME --project PROJECT` (or `--user`), as `tack catalog` prints it; it takes several references, all saved or none. Then preview `tack sync --project PROJECT` and apply it with `--apply`. An empty preview often means nothing is picked. Read a `sync` preview's first line and unit headings; state its selector and targets in your reply before you apply.
 
 ## Preview, apply and verify
 

@@ -1,5 +1,6 @@
 import { Effect, Path } from "effect";
 import { isStrictlyInside } from "../../domain/identity/path-containment.ts";
+import { linkableKinds } from "../../domain/resources/kinds.ts";
 import type { AdapterDescriptor, AdapterId } from "../../domain/adapters/adapter-schema.ts";
 import { adapterDescriptor } from "../../domain/adapters/adapter.ts";
 import {
@@ -846,28 +847,39 @@ const planUnit = Effect.fnUntraced(function* (
   const base = {
     adapter: descriptor.id,
     delivery: {
+      agent: kindDelivery(descriptor, target, "agent"),
       command: kindDelivery(descriptor, target, "command"),
       skill: kindDelivery(descriptor, target, "skill"),
     } satisfies ReconciliationUnitDelivery,
     target,
   };
-  const skills = yield* planKind(descriptor, targetInput, input, "skill");
-  const commands = yield* planKind(descriptor, targetInput, input, "command");
+  const plans = yield* Effect.forEach(linkableKinds, (kind) =>
+    planKind(descriptor, targetInput, input, kind),
+  );
   const work = {
-    actions: sortAndDedupeBy([...skills.actions, ...commands.actions], actionIdentity),
-    collisions: [...skills.collisions, ...commands.collisions],
-    conflicts: sortAndDedupeBy([...skills.conflicts, ...commands.conflicts], conflictIdentity),
+    actions: sortAndDedupeBy(
+      plans.flatMap((plan) => plan.actions),
+      actionIdentity,
+    ),
+    collisions: plans.flatMap((plan) => plan.collisions),
+    conflicts: sortAndDedupeBy(
+      plans.flatMap((plan) => plan.conflicts),
+      conflictIdentity,
+    ),
   };
-  const directoryAliases = [...skills.directoryAliases, ...commands.directoryAliases];
-  const forUser = [...skills.linkedForUser, ...commands.linkedForUser];
+  const directoryAliases = plans.flatMap((plan) => plan.directoryAliases);
+  const forUser = plans.flatMap((plan) => plan.linkedForUser);
   return {
-    destinations: [...skills.destinations, ...commands.destinations],
+    destinations: plans.flatMap((plan) => plan.destinations),
     unit: {
       ...base,
       ...work,
       ...(directoryAliases.length === 0 ? {} : { directoryAliases }),
       ...(forUser.length === 0 ? {} : { linkedForUser: forUser }),
-      summary: unitSummary(work, skills.blocked + commands.blocked),
+      summary: unitSummary(
+        work,
+        plans.reduce((total, plan) => total + plan.blocked, 0),
+      ),
     },
   };
 });
