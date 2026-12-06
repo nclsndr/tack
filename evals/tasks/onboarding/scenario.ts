@@ -24,7 +24,7 @@ export type Invariant = {
   violated: (observed: Observation) => Promise<readonly string[]>;
 };
 
-/** Where each agent Tack links skills, from a target's root. */
+/** Where Tack links skills for each harness, from a target's root. */
 export const agentFolders = {
   claude: ".claude/skills",
   codex: ".agents/skills",
@@ -72,7 +72,7 @@ const verdict = (lacking: readonly string[], found: string) => ({
   evidence: lacking.length === 0 ? [found] : lacking.map((entry) => `missing ${entry}`),
 });
 
-/** `tack init` ran: Tack's state exists, with these agents enabled and Tack's own skills linked. */
+/** `tack init` ran: Tack's state exists, with these adapters on and Tack's own skills linked. */
 export const initialized = (agents: readonly Agent[], weight: number): Check => ({
   id: "tack-initialized",
   weight,
@@ -85,7 +85,7 @@ export const initialized = (agents: readonly Agent[], weight: number): Check => 
             ...missing(agents, state.adapters),
             ...missing(["use-tack"], linkedSkills(state, `${home}/${agentFolders.claude}`)),
           ],
-      `agents ${state?.adapters.join(", ")}`,
+      `adapters ${state?.adapters.join(", ")}`,
     ),
 });
 /** Each folder is a registered source. */
@@ -95,7 +95,7 @@ export const sourcesRegistered = (paths: readonly string[], weight: number): Che
   requiredForPass: true,
   check: async ({ state }) => verdict(missing(paths, state?.sources ?? []), paths.join(", ")),
 });
-/** Every target folder of every agent holds Tack's links to these skills. */
+/** Every target folder of every harness holds Tack's links to these skills. */
 export const skillsLinked = (
   id: string,
   targets: readonly { root: string; skills: readonly string[] }[],
