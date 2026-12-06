@@ -1,6 +1,6 @@
 ---
 name: repo-code-quality
-description: Code and test rules for this repo - test-first loop, explicit comparisons, strict types, deriving facts instead of recomputing them, JSDoc, test files and support, near-100% coverage, package names. Use when writing, reviewing or editing TypeScript or tests here, when fixing a test warning or naming a new package, and when one value or label is computed in two places.
+description: Code and test rules for this repo - test-first loop, explicit comparisons, strict types, deriving facts instead of recomputing them, reusing helpers before writing one, a guard with every fix, JSDoc, test files and support, near-100% coverage, package names. Use when writing, reviewing or editing TypeScript or tests here, when fixing a test warning or naming a new package, and when one value or label is computed in two places, and before writing a helper.
 ---
 
 # Code quality
@@ -37,6 +37,14 @@ The same fact computed in two places from different inputs drifts as soon as som
 A name is a claim: `unused`, `complete`, `failed`, `total`, `count` each assert something. When the inputs cannot see everything that would falsify it, derive the value from what can, or weaken the name. In Tack this covers CLI results, package APIs and install plans: a plan's summary derives its counts and status from the same results it displays.
 
 Mandatory in `apps/` and `packages/`. A script keeps one source of truth for each reported value and asserts any required duplicate in its test.
+
+## Reuse first
+
+Before you write a helper, search the code for the behaviour, not for the name you would give it: the helper that turns an error into text, pluralises a noun or sorts names may exist under another name. Look first in `packages/definitions/src/shared/`, which every workspace may import, then in the view helpers of `apps/cli/src/cli/human/` (`text.ts`, `view-kit.ts`). When a helper exists, use it or extend it, and export it when another file needs it. When two layers or two packages need a new one, put it in the lowest module both may import, never a copy on each side. List every helper you add in the pull request description: its name, its home, and why no existing one fits.
+
+## Ship a guard with every fix
+
+A fix for a defect that could return ships with a guard: a test, a lint rule or a row in a check table that fails when the same defect is written again. When no guard is possible, the pull request says why. This matters most after a review or a sweep of one defect class: fixing the sites found leaves nothing that stops the next copy.
 
 ## JSDoc
 
