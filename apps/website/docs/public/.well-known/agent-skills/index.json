@@ -6,7 +6,7 @@
       "type": "skill-md",
       "description": "Install and set up Tack (@tackup/cli, tackup.dev), the CLI that links skills, commands and docs from folders and Git repositories you own into Claude Code, Codex, Cursor, Copilot CLI, Gemini CLI, Cline, OpenCode and Pi, in every project and Git worktree. Use when asked to share skills between coding agents, to link one skills folder into .claude/skills, .agents/skills or .cursor/skills, or to install Tack.",
       "url": "/.well-known/agent-skills/set-up-tack/SKILL.md",
-      "digest": "sha256:b1228dc9c3376347b6924631a15f2559bf061e46dbc120a9017f1e91729edd61"
+      "digest": "sha256:14c3ec11e789b22f35fe4b0694f6036fbfa556c8efd83675e3d360f23d5a8ab4"
     }
   ]
 }

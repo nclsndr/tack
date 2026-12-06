@@ -14,6 +14,7 @@ export const packageLinks = {
     homepage: "https://tackup.dev",
     keywords: [
       "tack",
+      "agent-harness",
       "agent-skills",
       "ai-agents",
       "claude-code",

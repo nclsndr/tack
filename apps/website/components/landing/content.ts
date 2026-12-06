@@ -11,7 +11,7 @@ import { repositoryUrl } from "../site.ts";
  * the docs overview and the package descriptions (`content.test.ts` checks each one).
  */
 export const definingSentence =
-  "Tack is an open-source CLI that combines the agent skills, commands, docs and scripts in the folders and Git repositories you and your team own into one setup, links it into every coding agent, project and Git worktree, and shows what it will link before it does.";
+  "Tack is an open-source CLI that combines the agent skills, commands, docs and scripts in the folders and Git repositories you and your team own into one setup, links it into every agent harness, project and Git worktree, and shows what it will link before it does.";
 
 /**
  * Hero copy: the tagline, the lead line under it, the free line under the buttons, some agents Tack
@@ -21,9 +21,9 @@ export const definingSentence =
  * as inline code.
  */
 export const hero = {
-  headline: "One setup. Every agent, project and worktree.",
+  headline: "One setup. Every harness, project and worktree.",
   subhead:
-    "Combine your team's skills and docs with your own. Tack links them into every coding agent you use.",
+    "Combine your team's skills and docs with your own. Tack links them into every agent harness you use.",
   free: ["Free and open source, MIT", "No account", "No telemetry"],
   agents: "Claude Code, Codex, Cursor, OpenCode, Pi, Copilot and more.",
   visual: {
@@ -38,7 +38,7 @@ export const hero = {
   messages: [
     {
       title: "Your team's skills come from Git",
-      text: "A teammate pushes, you run `git pull`, and every agent reads the new version. Tack links what is new after you confirm.",
+      text: "A teammate pushes, you run `git pull`, and every harness reads the new version. Tack links what is new after you confirm.",
       lights: ["team", "agents"],
     },
     {
@@ -58,7 +58,7 @@ export const hero = {
 export const docsHref = "/docs/";
 
 /** The landing page's title, for the browser tab and for a shared link. */
-export const pageTitle = "Tack: one setup for every agent, project and worktree";
+export const pageTitle = "Tack: one setup for every harness, project and worktree";
 
 /**
  * The story plate, right after the hero: the metaphor of what Tack does. The agent is the horse and
@@ -82,8 +82,8 @@ export const story = {
     },
     {
       id: "fit",
-      title: "Fit every agent.",
-      text: "Tack links your skills into each agent you use. Linked, never copied: edit a skill once and every agent sees it.",
+      title: "Fit every harness.",
+      text: "Tack links your skills into each harness you use. Linked, never copied: edit a skill once and every harness sees it.",
       proof: ".claude/skills/review → ~/skills/review",
       region: { left: 44.6, top: 29, width: 11.4, height: 31 },
       caption: { left: 58, top: 46 },
@@ -170,8 +170,8 @@ export const features = {
     },
     {
       id: "agents",
-      name: "Agents",
-      line: `Claude Code, Codex, Cursor, Copilot CLI, Gemini CLI, Cline, OpenCode, Pi, and ${sharedAgents.rows.length} more agents that read the same folders.`,
+      name: "Harnesses",
+      line: `Claude Code, Codex, Cursor, Copilot CLI, Gemini CLI, Cline, OpenCode, Pi, and ${sharedAgents.rows.length} more harnesses that read the same folders.`,
     },
     {
       id: "profiles",
@@ -288,7 +288,7 @@ export const footer = {
 
 /** The closing section and the footer line. */
 export const closing = {
-  heading: "Change agents. Keep your setup.",
-  text: "Your skills stay in your sources. Tack links them into the next agent you try.",
-  footerLine: "Tack up any agent.",
+  heading: "Change harnesses. Keep your setup.",
+  text: "Your skills stay in your sources. Tack links them into the next harness you try.",
+  footerLine: "Tack up any harness.",
 } as const;

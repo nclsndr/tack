@@ -11,7 +11,7 @@ documentation for using Tack is on [tackup.dev](https://tackup.dev/docs/): start
 
 From the repository root, run the checkout's CLI from source with `bun tack`. Give every run that
 tests Tack itself a throwaway home and state directory, as [CONTRIBUTING.md](../../CONTRIBUTING.md#run-your-changes)
-shows, so it never touches your real `~/.tack` or agent folders.
+shows, so it never touches your real `~/.tack` or harness folders.
 
 ```sh
 bun run --cwd apps/cli build       # dist/main.js and dist/builtins

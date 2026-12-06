@@ -115,7 +115,7 @@ describe("features page limits", () => {
     expect(groundRules.notYetHeading).toBe("What Tack does not do yet");
     expect(intro.limitsLink.startsWith(groundRules.notYetHeading)).toBe(true);
     expect(groundRules.notYet.map((limit) => limit.title)).toEqual([
-      "Commands for every agent.",
+      "Commands for every harness.",
       "Write MCP server definitions.",
       "Watch an imported skill upstream.",
       "Deliver without symbolic links.",
