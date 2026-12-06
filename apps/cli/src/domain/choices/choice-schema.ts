@@ -55,7 +55,7 @@ export const choiceIdentity = (choice: {
 
 /**
  * A project exclude that cannot hide its resource, because the user namespace links it: the
- * project's own link goes, but the user's stays in front of every agent in the project.
+ * project's own link goes, but the user's stays in front of every harness in the project.
  */
 export const UserLinkedExcludeSchema = Schema.Struct({
   address: LinkableAddressSchema,

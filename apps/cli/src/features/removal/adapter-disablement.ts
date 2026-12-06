@@ -1,10 +1,10 @@
 import { Effect, Schema } from "effect";
 
 import {
-  AgentAdapterIdSchema,
+  AdapterIdSchema,
   EnabledAdaptersSchema,
-  type AgentAdapterId,
-} from "../../domain/agents/agent-adapter-schema.ts";
+  type AdapterId,
+} from "../../domain/adapters/adapter-schema.ts";
 import { applyRemovalWithWriter } from "./removal-apply.ts";
 import { planRemoval } from "./removal-plan.ts";
 import {
@@ -17,7 +17,7 @@ import type { StateCheckpointWriter, StateOptions } from "../../services/state-s
 
 /** A deterministic adapter setting transition paired with its exact cleanup proof. */
 export const AdapterDisablementPlanSchema = Schema.Struct({
-  adapter: AgentAdapterIdSchema,
+  adapter: AdapterIdSchema,
   enabledAdapters: EnabledAdaptersSchema,
   expectedEnabledAdapters: EnabledAdaptersSchema,
   kind: Schema.Literal("adapter-disablement-plan"),
@@ -27,7 +27,7 @@ export const AdapterDisablementPlanSchema = Schema.Struct({
 
 /** The durable outcome of applying one adapter disablement plan. */
 export const AdapterDisablementResultSchema = Schema.Struct({
-  adapter: AgentAdapterIdSchema,
+  adapter: AdapterIdSchema,
   enabledAdapters: EnabledAdaptersSchema,
   kind: Schema.Literal("adapter-disablement-application"),
   removal: RemovalResultSchema,
@@ -47,11 +47,11 @@ export class AdapterDisablementValidationError extends Schema.TaggedError<Adapte
 ) {}
 
 const decodeAdapter = (candidate: unknown) =>
-  Schema.decodeUnknownEffect(AgentAdapterIdSchema)(candidate).pipe(
+  Schema.decodeUnknownEffect(AdapterIdSchema)(candidate).pipe(
     Effect.mapError((cause) => new AdapterDisablementValidationError({ message: cause.message })),
   );
 
-const planFromState = Effect.fnUntraced(function* (state: State, adapter: AgentAdapterId) {
+const planFromState = Effect.fnUntraced(function* (state: State, adapter: AdapterId) {
   const expectedEnabledAdapters = state.data.enabledAdapters;
   const removal = yield* planRemoval(state, {
     cause: "adapter-disable",

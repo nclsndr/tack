@@ -160,7 +160,7 @@ const intentsOf = (plans: ReadonlyArray<{ readonly actions: ReadonlyArray<MountA
 
 /**
  * The journal entries for the mount plans of one apply: one for every destination they create,
- * replace or remove, exactly as agent links are prepared.
+ * replace or remove, exactly as harness links are prepared.
  */
 export const mountPreparedBatchOf = (
   plans: ReadonlyArray<{ readonly actions: ReadonlyArray<MountAction> }>,
@@ -261,7 +261,7 @@ export const applyMountPlan = Effect.fnUntraced(function* (
 /**
  * Removes the mounts a validated lifecycle removal plan names. The plan's batch already owes
  * every one of them, so a mount that cannot be removed safely keeps its obligation with the reason
- * and a later `clean` retries it, as for an agent link.
+ * and a later `clean` retries it, as for a harness link.
  */
 export const removeMounts = Effect.fnUntraced(function* (
   ledger: LinkLedger,

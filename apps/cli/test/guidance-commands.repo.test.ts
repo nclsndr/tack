@@ -2,7 +2,7 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { expect, it } from "vitest";
 import { describeDrift, scanCodes, scanCommands } from "../../../scripts/guidance/drift.ts";
-import { agentAdapterDescriptors } from "../src/domain/agents/agent-adapter.ts";
+import { adapterDescriptors } from "../src/domain/adapters/adapter.ts";
 import { CatalogQuarantineReasonSchema } from "../src/domain/sources/catalog-schema.ts";
 import { DeclarationSchema, decodeSourceDeclaration } from "../src/domain/sources/source-schema.ts";
 import {
@@ -147,7 +147,7 @@ it("documents the adapter table in the selection reference row for row", () => {
     `\`${prefix}${segments.join("/")}\``;
   const commands = (segments: ReadonlyArray<string> | undefined, prefix: string) =>
     segments === undefined ? "not delivered" : `\`${prefix}${segments.join("/")}/NAME.md\``;
-  const coded = agentAdapterDescriptors.map((adapter) => [
+  const coded = adapterDescriptors.map((adapter) => [
     `\`${adapter.id}\``,
     directory(adapter.userSkillDirectory, "~/"),
     commands(adapter.userCommandDirectory, "~/"),

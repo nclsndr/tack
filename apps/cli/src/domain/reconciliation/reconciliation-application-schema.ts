@@ -1,5 +1,5 @@
 import { Schema } from "effect";
-import { AgentAdapterIdSchema } from "../agents/agent-adapter-schema.ts";
+import { AdapterIdSchema } from "../adapters/adapter-schema.ts";
 import { CanonicalPathSchema } from "../identity/identity-schema.ts";
 import { ManagedLinkTargetSchema } from "../links/managed-link-schema.ts";
 import { ReconciliationActionSchema, reconciliationPlanVersion } from "./reconciliation-schema.ts";
@@ -32,7 +32,7 @@ const ReconciliationActionOutcomeSchema = Schema.Union([
  */
 const ReconciliationUnitOutcomeSchema = Schema.Struct({
   actions: Schema.Array(ReconciliationActionOutcomeSchema),
-  adapter: AgentAdapterIdSchema,
+  adapter: AdapterIdSchema,
   status: Schema.Literals(["success", "partial", "failed"]),
   target: ManagedLinkTargetSchema,
 });

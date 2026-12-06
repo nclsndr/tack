@@ -5,7 +5,7 @@ import {
   type StatePersistenceError,
 } from "../../services/state-store.ts";
 import {
-  agentLink,
+  harnessLink,
   applyLinkChanges,
   onlyOwedRemovals,
   type LinkChange,
@@ -59,7 +59,7 @@ import type {
 
 /**
  * The docs mounts a plan removes, a conflict included: apply owes each one and re-proves ownership
- * before it unlinks, as it does for a blocked agent link.
+ * before it unlinks, as it does for a blocked harness link.
  */
 const mountEvidenceOf = (plan: RemovalPlan) =>
   (plan.mountActions ?? []).map((action) => action.evidence);
@@ -69,7 +69,7 @@ const seedPendingWithPath = (state: State, plan: RemovalPlan): State => {
   const links = applyLinkChanges(state.data.links, [
     ...plan.actions.map((action): LinkChange => ({
       _tag: "owe",
-      link: agentLink(action.evidence),
+      link: harnessLink(action.evidence),
       cause: causeForRemovalEvidence(state, action.evidence.target, plan.cause),
     })),
     ...mountEvidenceOf(plan).map((evidence): LinkChange => {
@@ -163,14 +163,14 @@ export const isMinimalRecoveryState = (state: State) => {
 
 /** Records that an action settled its destination: the record and its removal are deleted. */
 const concludeActionSettled = (ledger: LinkLedger, action: RemovalAction) =>
-  concludeSettled(ledger, agentLink(action.evidence));
+  concludeSettled(ledger, harnessLink(action.evidence));
 
 /** Records the result of an attempt that left its destination in place. */
 const concludeActionResult = (
   ledger: LinkLedger,
   action: RemovalAction,
   lastResult: PendingRemovalLastResult,
-) => concludeResult(ledger, agentLink(action.evidence), lastResult);
+) => concludeResult(ledger, harnessLink(action.evidence), lastResult);
 
 const attemptRemove = Effect.fnUntraced(function* (
   ledger: LinkLedger,
@@ -178,7 +178,7 @@ const attemptRemove = Effect.fnUntraced(function* (
 ): Effect.fn.Return<RemovalActionOutcome, never, Destination | FileSystem.FileSystem | Path.Path> {
   // The recovery intent was already checkpointed with the batch. No state I/O may occur between
   // observing a matching link and unlinking that exact destination.
-  const failure = describeRemove(yield* removeLink(ledger, agentLink(action.evidence)));
+  const failure = describeRemove(yield* removeLink(ledger, harnessLink(action.evidence)));
   if (failure === undefined) {
     concludeActionSettled(ledger, action);
     return { _tag: "applied", action };
@@ -215,10 +215,10 @@ const applyRemovalAction = Effect.fnUntraced(function* (
   return yield* attemptRemove(ledger, action);
 });
 
-/** The journal entries for the unlinks of a plan: one for every agent and docs link it removes. */
+/** The journal entries for the unlinks of a plan: one for every harness and docs link it removes. */
 const removalBatchOf = (plan: RemovalPlan): ReadonlyArray<JournalEntry> => [
   ...plan.actions.flatMap((action): JournalEntry[] =>
-    action._tag === "remove" ? [{ _tag: "remove", link: agentLink(action.evidence) }] : [],
+    action._tag === "remove" ? [{ _tag: "remove", link: harnessLink(action.evidence) }] : [],
   ),
   ...mountEvidenceOf(plan).map((evidence): JournalEntry => ({
     _tag: "remove",
@@ -231,10 +231,10 @@ const removalBatchOf = (plan: RemovalPlan): ReadonlyArray<JournalEntry> => [
  * caller recovered the journal, as one prepared batch (see `runPreparedBatch`). The state is
  * written twice at most, whatever the plan holds:
  *
- * 1. **Prepare.** One checkpoint seeds every obligation, agent links and docs mounts alike, and
+ * 1. **Prepare.** One checkpoint seeds every obligation, harness links and docs mounts alike, and
  *    the lifecycle transition, and journals every unlink. Reset and a retry of a state that holds
  *    only obligations journal nothing, because that state is its own recovery record.
- * 2. **Act.** Agent links are removed in plan order, then docs mounts. Each re-proves ownership
+ * 2. **Act.** Harness links are removed in plan order, then docs mounts. Each re-proves ownership
  *    right before it unlinks. A link that cannot be removed safely keeps its obligation.
  * 3. **Settle.** One checkpoint records every result, finalizes the scope the plan names and clears
  *    the journal, deciding an unlink that did not run or did not finish by observation as recovery
@@ -286,11 +286,11 @@ export const applyRemovalWithWriter = Effect.fnUntraced(function* (
     terminalCleanup ? [] : removalBatchOf(plan),
     (ledger) =>
       Effect.gen(function* () {
-        const agent = yield* Effect.forEach(plan.actions, (action) =>
+        const harness = yield* Effect.forEach(plan.actions, (action) =>
           applyRemovalAction(ledger, action),
         );
         const mounts = yield* removeMounts(ledger, mountEvidenceOf(plan));
-        return { actions: agent, mountActions: mounts };
+        return { actions: harness, mountActions: mounts };
       }),
     extension,
   );

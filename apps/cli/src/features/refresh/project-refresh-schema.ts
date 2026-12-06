@@ -1,5 +1,5 @@
 import { Schema } from "effect";
-import { HandMadeEntrySchema } from "../../domain/agents/hand-made-entry.ts";
+import { HandMadeEntrySchema } from "../../domain/adapters/hand-made-entry.ts";
 import { ManagedLinkEvidenceCollectionSchema } from "../../domain/links/managed-link-schema.ts";
 import { MountApplicationSchema, MountPlanSchema } from "../../domain/links/mount-schema.ts";
 import {

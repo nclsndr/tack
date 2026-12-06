@@ -155,7 +155,7 @@ const withBundleLabels = (
   };
 };
 
-/** One section per agent that cannot take some members: each member, and why it is skipped. */
+/** One section per adapter that cannot take some members: each member, and why it is skipped. */
 const skippedSections = (
   skipped: ReadonlyArray<ProfileDeliverySkip>,
   members: ReadonlyArray<ResourceAddress>,
@@ -182,7 +182,7 @@ export const renderProfileApply: HumanView<"profile-apply" | "bundle-apply"> = (
       ? base
       : withBundleLabels(base, report.sources, report.bundle.identity);
   const members = [...report.direct, ...report.required];
-  // A skipped member is listed under its agent, not among the delivery notes.
+  // A skipped member is listed under its adapter, not among the delivery notes.
   const skipNotes = new Set(report.delivery.skipped.map(skipNote));
   return sections(
     headerLines(envelope, undefined, style),

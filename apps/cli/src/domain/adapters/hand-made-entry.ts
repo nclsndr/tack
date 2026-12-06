@@ -1,5 +1,5 @@
 import { Schema } from "effect";
-import { AgentAdapterIdSchema } from "./agent-adapter-schema.ts";
+import { AdapterIdSchema } from "./adapter-schema.ts";
 
 /**
  * What a hand-made entry is on disk: a folder, a file, a symbolic link Tack has no record of, an
@@ -14,12 +14,12 @@ const HandMadeEntryTypeSchema = Schema.Literals([
 ]);
 
 /**
- * One entry in an agent's skill or command folder that Tack holds no record of: the operator or
+ * One entry in a harness's skill or command folder that Tack holds no record of: the operator or
  * another tool made it. Tack reports it and leaves it untouched; it never moves, adopts or blocks
  * on it.
  */
 export const HandMadeEntrySchema = Schema.Struct({
-  adapter: AgentAdapterIdSchema,
+  adapter: AdapterIdSchema,
   kind: Schema.Literals(["skill", "command"]).annotate({
     description: "The folder it was found in: the adapter's skill folder or its command folder.",
   }),
@@ -27,5 +27,5 @@ export const HandMadeEntrySchema = Schema.Struct({
   entry: HandMadeEntryTypeSchema,
 });
 
-/** One entry Tack did not make in an agent folder; see {@link HandMadeEntrySchema}. */
+/** One entry Tack did not make in a harness folder; see {@link HandMadeEntrySchema}. */
 export type HandMadeEntry = typeof HandMadeEntrySchema.Type;

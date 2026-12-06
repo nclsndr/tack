@@ -13,7 +13,7 @@ const git = (root: string) => fakeGit(root, [{ path: root }]);
 
 /**
  * Runs one command in process and returns its raw stdout. The scratch root is the home, so a
- * user-scope command writes its links there and never into the operator's real agent folders.
+ * user-scope command writes its links there and never into the operator's real harness folders.
  */
 const run = (root: string, state: string, arguments_: ReadonlyArray<string>, stdin?: string) =>
   runHost({

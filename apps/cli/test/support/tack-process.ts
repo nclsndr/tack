@@ -6,7 +6,7 @@ import { sourceEntrypoint } from "./paths.ts";
 /**
  * Where one Tack process keeps its home and state. The inherited `HOME`, `TACK_STATE_DIR`, every
  * `XDG_*` variable, `CI` and every agent marker are dropped first, so a run never reads or writes
- * the operator's real home or state, nor behaves differently under CI or a coding agent.
+ * the operator's real home or state, nor behaves differently under CI or a harness.
  */
 export type TackIsolation = {
   /** `HOME`; left out, the process runs without one. */

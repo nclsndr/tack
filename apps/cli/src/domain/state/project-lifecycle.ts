@@ -146,7 +146,7 @@ export const finalizeRoot = (state: State, projectName: string, root: string): S
     : withoutUnregisteredApplications(next);
 };
 
-const holdsAgentLinks = (state: State, projectName: string, root?: string) =>
+const holdsHarnessLinks = (state: State, projectName: string, root?: string) =>
   state.data.links.some(
     (record) =>
       record.delivery._tag === "agent" &&
@@ -156,8 +156,8 @@ const holdsAgentLinks = (state: State, projectName: string, root?: string) =>
   );
 
 /**
- * Forgets the handoff roots that hold no agent link any more, for every project or only the
- * selected ones. A removing project with no agent link left anywhere goes, with its fixed profile
+ * Forgets the handoff roots that hold no harness link any more, for every project or only the
+ * selected ones. A removing project with no harness link left anywhere goes, with its fixed profile
  * application; one that still holds a link outside its handoff roots keeps all of them.
  */
 export const finalizeHandoffs = (
@@ -170,9 +170,11 @@ export const finalizeHandoffs = (
     }
     const handoffRoots = project.removingRoots;
     if (handoffRoots.length === 0) return [project];
-    const retainedRoots = handoffRoots.filter((root) => holdsAgentLinks(state, project.name, root));
+    const retainedRoots = handoffRoots.filter((root) =>
+      holdsHarnessLinks(state, project.name, root),
+    );
     const removing = projectLifecycle(project) === "removing";
-    const holdsAnyLink = holdsAgentLinks(state, project.name);
+    const holdsAnyLink = holdsHarnessLinks(state, project.name);
     if (removing === true && retainedRoots.length === 0 && holdsAnyLink === false) return [];
     return [
       {

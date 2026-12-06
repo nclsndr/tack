@@ -3,7 +3,7 @@ import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
 import { initializeState } from "../../services/state-store.ts";
-import { enableAdapters } from "./agent.test-support.ts";
+import { enableAdapters } from "./adapter.test-support.ts";
 import { syncResources } from "#test/support/reconciliation.ts";
 
 it.layer(LiveTestLayer)("reconcile targets", (test) => {

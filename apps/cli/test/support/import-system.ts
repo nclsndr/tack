@@ -138,11 +138,12 @@ export const addProject = async (world: SystemWorld, name: string): Promise<stri
     repository,
     "--apply",
   ]);
-  // No agent is enabled yet, so the sync of the project links nothing and reports it as partial.
-  const onlyNoAgents =
+  // No adapter is enabled yet, so the sync of the project links nothing and reports it as partial.
+  const onlyNoAdapters =
     added.exitCode === 1 &&
     added.envelope.diagnostics.every((diagnostic) => diagnostic.code === "no-adapters-enabled");
-  if (added.exitCode !== 0 && onlyNoAgents === false) throw new Error(added.stdout + added.stderr);
+  if (added.exitCode !== 0 && onlyNoAdapters === false)
+    throw new Error(added.stdout + added.stderr);
   return repository;
 };
 

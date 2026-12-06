@@ -15,7 +15,7 @@ const pipe: TerminalContextShape = {
 };
 
 /**
- * A temporary machine with Claude enabled and the repository `app`, whose agent folder holds a
+ * A temporary machine with Claude enabled and the repository `app`, whose harness folder holds a
  * hand-made `code-review` skill. Its worktree `app-wt`, with a hand-made `notes.md`, is listed by
  * Git only once the test adds it. `json` and `text` run `tack` with an explicit state directory.
  */

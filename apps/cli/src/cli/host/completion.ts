@@ -8,7 +8,7 @@ import {
   compareCodeUnits,
 } from "@tackup/definitions";
 import { Effect, FileSystem, Path } from "effect";
-import { agentAdapterIds } from "../../domain/agents/agent-adapter.ts";
+import { adapterIds } from "../../domain/adapters/adapter.ts";
 import { guideTopics } from "../../domain/guides/guide-schema.ts";
 import { resourceKinds } from "../../domain/resources/kinds.ts";
 import { catalogSelectableEntries } from "../../domain/sources/catalog-schema.ts";
@@ -268,7 +268,7 @@ export const completeTack = Effect.fnUntraced(function* (
     source === "free"
       ? []
       : source === "adapters"
-        ? agentAdapterIds
+        ? adapterIds
         : source === "extensions"
           ? extensionIds
           : source === "guides"

@@ -3,10 +3,10 @@ import { Effect, Schema } from "effect";
 import {
   LinkRecordsSchema,
   LinkRecordSchema,
-  agentLink,
+  harnessLink,
   applyLinkChanges,
   linkEvidenceEqual,
-  managedAgentEvidence,
+  managedHarnessEvidence,
   managedLinksOf,
   onlyOwedRemovals,
   pendingRemovalsOf,
@@ -37,9 +37,9 @@ const evidence = (
   ...overrides,
 });
 
-/** The flat link the ledger holds for one agent evidence. */
+/** The flat link the ledger holds for one harness-link evidence. */
 const link = (name: string, overrides: Partial<ManagedLinkEvidence> = {}): LinkEvidence =>
-  agentLink(evidence(name, overrides));
+  harnessLink(evidence(name, overrides));
 
 const blocked = { _tag: "blocked" as const, message: "Foreign destination." };
 const interrupted = { _tag: "interrupted" as const, message: "Cleanup was interrupted." };
@@ -200,7 +200,7 @@ it("converts a docs mount to a ledger record owned by docs, and back", () => {
   expect(stored).toMatchObject({ delivery: { _tag: "mount" }, owner: "docs" });
   expect(Schema.is(LinkRecordSchema)(stored)).toBe(true);
   expect(managedMountEvidence(stored)).toEqual(mount);
-  expect(managedAgentEvidence(stored)).toBeUndefined();
+  expect(managedHarnessEvidence(stored)).toBeUndefined();
   expect(managedMountsOf([stored, link("a")])).toEqual([mount]);
   expect(managedLinksOf([stored, link("a")])).toEqual([evidence("a")]);
   expect(managedMountEvidence(link("a"))).toBeUndefined();
@@ -212,10 +212,10 @@ it("refuses a record whose delivery does not fit its resource", () => {
   const decode = Schema.decodeUnknownEffect(LinkRecordSchema);
   const agent = link("a");
   const cases = [
-    // An agent link must sit where its adapter places the resource.
+    // A harness link must sit where its adapter places the resource.
     { ...agent, destinationPath: "/work/demo/elsewhere/a" },
     // A mount must deliver a kind that mounts, owned by the extension that owns the kind, to a
-    // project root, inside that root; an agent link has no owner.
+    // project root, inside that root; a harness link has no owner.
     { ...agent, delivery: { _tag: "mount" } },
     { ...agent, owner: "docs" },
     {
@@ -238,7 +238,7 @@ it("refuses a record whose delivery does not fit its resource", () => {
       }),
       owner: "scripts",
     },
-    // An agent delivery cannot deliver docs.
+    // A harness link cannot deliver docs.
     {
       ...agent,
       resource: { kind: "docs", name: "guide", sourceRegistrationId: source },

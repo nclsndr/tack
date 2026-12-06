@@ -6,7 +6,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { MountLink } from "../links/mount-schema.ts";
 import type { ManagedLinkEvidence } from "../links/managed-link-schema.ts";
-import { managedLinkDestinationPath } from "../agents/agent-layout.ts";
+import { managedLinkDestinationPath } from "../adapters/adapter-layout.ts";
 import type { State } from "./state-schema.ts";
 import { runtimeFixture, type FixtureData } from "#test/support/state-fixture.ts";
 import {
@@ -143,8 +143,8 @@ const orphan = link("orphan", {
   target: { _tag: "project-root", projectName: "omega", canonicalPath: omegaRoot },
 });
 
-const agentLinks: Data = {
-  agentLinks: [retiring, link("writing"), userLink, commandLink, windowsLink],
+const harnessLinks: Data = {
+  harnessLinks: [retiring, link("writing"), userLink, commandLink, windowsLink],
   pendingRemovals: [
     pending(windowsLink, "reset"),
     pending(retiring, "adapter-disable", { _tag: "blocked", message: "Keep this reason." }),
@@ -156,8 +156,8 @@ const agentLinks: Data = {
 
 const replacement = { ...link("writing"), sourceDirectoryPath: "/sources/a/next/writing" };
 const linkJournal: Data = {
-  agentLinks: [link("writing")],
-  preparedAgentAction: {
+  harnessLinks: [link("writing")],
+  preparedHarnessAction: {
     action: {
       _tag: "link-create",
       evidence: replacement,
@@ -198,8 +198,8 @@ const removalMatrix: Data = {
 };
 
 const linkRemoveJournal: Data = {
-  agentLinks: [link("writing")],
-  preparedAgentAction: {
+  harnessLinks: [link("writing")],
+  preparedHarnessAction: {
     action: {
       _tag: "link-remove",
       destinationPath: managedLinkDestinationPath(link("writing")),
@@ -211,7 +211,7 @@ const linkRemoveJournal: Data = {
 
 const realSized: Data = {
   ...registrations,
-  agentLinks: Array.from({ length: 1_274 }, (_, index) =>
+  harnessLinks: Array.from({ length: 1_274 }, (_, index) =>
     link(`skill-${String(index % 39).padStart(2, "0")}`, {
       target: {
         _tag: "project-root",
@@ -229,7 +229,7 @@ const fixtureNames = [
   "registrations",
   "choices",
   "docsSettings",
-  "agentLinks",
+  "harnessLinks",
   "linkJournal",
   "docsLinks",
   "recovery",
@@ -245,7 +245,7 @@ const fixtures: Record<(typeof fixtureNames)[number], Data> = {
   registrations,
   choices,
   docsSettings,
-  agentLinks,
+  harnessLinks,
   linkJournal,
   docsLinks,
   recovery,
@@ -257,7 +257,7 @@ const fixtures: Record<(typeof fixtureNames)[number], Data> = {
     ...choices,
     ...docsSettings,
     ...linkJournal,
-    ...agentLinks,
+    ...harnessLinks,
     ...docsLinks,
   },
 };
@@ -425,7 +425,7 @@ it.effect("pins the on-disk document of the combined fixture", () =>
       attachments: [guide, { ...handbook, writingDefault: true }],
       destination: "manual/docs",
     });
-    // Agent links and docs mounts share one ledger, ordered by destination.
+    // Harness links and docs mounts share one ledger, ordered by destination.
     expect(document.data.links).toHaveLength(8);
     const mount = document.data.links.find((record) => record.delivery._tag === "mount");
     expect(mount).toEqual({
@@ -436,7 +436,7 @@ it.effect("pins the on-disk document of the combined fixture", () =>
       delivery: { _tag: "mount" },
       owner: "docs",
     });
-    // The agent journal entry and the docs journal entry live in the one list.
+    // The harness-link journal entry and the docs journal entry live in the one list.
     expect(document.data.journal?.map((entry) => entry._tag)).toEqual(["replace", "remove"]);
   }),
 );

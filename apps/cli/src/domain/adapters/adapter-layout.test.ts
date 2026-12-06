@@ -1,12 +1,12 @@
 import { expect, it } from "vitest";
-import { agentAdapterDescriptors } from "./agent-adapter.ts";
+import { adapterDescriptors } from "./adapter.ts";
 import {
-  agentLinkFolders,
+  harnessLinkFolders,
   deliversKind,
   managedLinkDestinationPath,
   resourceDirectory,
   resourceName,
-} from "./agent-layout.ts";
+} from "./adapter-layout.ts";
 
 const targets = [
   { _tag: "user", canonicalPath: "/home/operator" },
@@ -18,13 +18,13 @@ const kinds = ["skill", "command"] as const;
 it("derives delivery from adapter directories: every adapter links skills, some link commands", () => {
   const delivering = (kind: (typeof kinds)[number]) =>
     targets.map((target) =>
-      agentAdapterDescriptors
+      adapterDescriptors
         .filter((descriptor) => deliversKind(descriptor, target, kind))
         .map((descriptor) => descriptor.id),
     );
 
   expect(delivering("skill")).toEqual(
-    targets.map(() => agentAdapterDescriptors.map((descriptor) => descriptor.id)),
+    targets.map(() => adapterDescriptors.map((descriptor) => descriptor.id)),
   );
   expect(delivering("command")).toEqual(targets.map(() => ["cline", "cursor", "opencode", "pi"]));
 });
@@ -73,7 +73,7 @@ it.each([
   ["pi", "project-root", "skill", "/work/repo/.pi/skills"],
   ["pi", "project-root", "command", "/work/repo/.pi/prompts"],
 ] as const)(
-  "places %s %s %s links in the agent's native folder",
+  "places %s %s %s links in the harness's native folder",
   (adapter, tag, kind, directory) => {
     const target = targets.find((candidate) => candidate._tag === tag) ?? targets[0];
 
@@ -93,7 +93,7 @@ it.each([
 });
 
 it("gives every adapter folders of its own, so no two adapters plan the same link", () => {
-  const folders = agentLinkFolders(targets);
+  const folders = harnessLinkFolders(targets);
 
   expect(new Set(folders).size).toBe(folders.length);
 });
@@ -120,7 +120,7 @@ it("refuses to place a managed link for a kind the adapter does not deliver", ()
 
 it("lists every folder that may hold managed links for the user and each project root", () => {
   expect(
-    agentLinkFolders([
+    harnessLinkFolders([
       { _tag: "user", canonicalPath: "/home/ada" },
       { _tag: "project-root", canonicalPath: "/work/demo" },
     ]),

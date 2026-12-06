@@ -22,7 +22,7 @@ import {
 import type { PendingRemovalLastResult } from "../../domain/links/pending-removal-schema.ts";
 
 /*
- * The one engine that applies agent links and docs mounts: prepare one batch, act, settle once.
+ * The one engine that applies harness links and docs mounts: prepare one batch, act, settle once.
  * What differs between the two kinds is asked of `deliveryKindOf` and nowhere else.
  */
 
@@ -370,7 +370,7 @@ export const removeLink = Effect.fnUntraced(function* (
 
 /**
  * Why a create or remove did not happen, in the engine's words. Each caller maps the code to the
- * code it publishes, because agent links, docs mounts and removal publish different ones today.
+ * code it publishes, because harness links, docs mounts and removal publish different ones today.
  * The conclusion is what a removal obligation records for the attempt.
  */
 export type LinkFailure =

@@ -1,8 +1,8 @@
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
 import { ChildProcess } from "effect/process";
-import { agentAdapterDescriptor } from "../src/domain/agents/agent-adapter.ts";
-import { managedLinkDestinationPath } from "../src/domain/agents/agent-layout.ts";
+import { adapterDescriptor } from "../src/domain/adapters/adapter.ts";
+import { managedLinkDestinationPath } from "../src/domain/adapters/adapter-layout.ts";
 import {
   planReconciliation,
   reconciliationNamespaces,
@@ -165,7 +165,7 @@ it.layer(LiveTestLayer)("a killed apply converges on the next writer", (crashIt)
           // The next writer recovers the journal, then plans and applies what remains.
           yield* planAndApplyReconciliation(options, (state) =>
             planReconciliation({
-              adapters: [agentAdapterDescriptor("cursor")],
+              adapters: [adapterDescriptor("cursor")],
               catalogEntries: entries,
               managedLinks: managedLinksOf(state.data.links),
               namespaces: reconciliationNamespaces(
@@ -288,7 +288,7 @@ it.layer(LiveTestLayer)("a killed removal converges on the next writer", (crashI
             ...state,
             data: {
               ...state.data,
-              agentLinks: evidence,
+              harnessLinks: evidence,
               projects: [
                 {
                   gitCommonDirectory: `${canonicalRoot}/.git`,
@@ -349,27 +349,33 @@ type MixedVariant = {
   readonly name: string;
   readonly crashPoint?: string;
   readonly journaled: number;
-  readonly agentOnDisk: number;
+  readonly harnessOnDisk: number;
   readonly docsOnDisk: number;
   readonly ledgerLinks: number;
 };
 
 const mixedVariants: ReadonlyArray<MixedVariant> = [
-  { name: "control", journaled: 0, agentOnDisk: count, docsOnDisk: count, ledgerLinks: 2 * count },
+  {
+    name: "control",
+    journaled: 0,
+    harnessOnDisk: count,
+    docsOnDisk: count,
+    ledgerLinks: 2 * count,
+  },
   {
     name: "after-prepare",
     crashPoint: "after-prepare",
     journaled: 2 * count,
-    agentOnDisk: 0,
+    harnessOnDisk: 0,
     docsOnDisk: 0,
     ledgerLinks: 0,
   },
-  // The agent links come first, so killing after count + 1 links leaves every agent link and one mount.
+  // The harness links come first, so killing after count + 1 links leaves every harness link and one mount.
   ...[1, count, count + 1, 2 * count].map((k): MixedVariant => ({
     name: `after-actions:${k}`,
     crashPoint: `after-actions:${k}`,
     journaled: 2 * count,
-    agentOnDisk: Math.min(k, count),
+    harnessOnDisk: Math.min(k, count),
     docsOnDisk: Math.max(k - count, 0),
     ledgerLinks: 0,
   })),
@@ -377,7 +383,7 @@ const mixedVariants: ReadonlyArray<MixedVariant> = [
     name: "after-settle",
     crashPoint: "after-settle",
     journaled: 0,
-    agentOnDisk: count,
+    harnessOnDisk: count,
     docsOnDisk: count,
     ledgerLinks: 2 * count,
   },
@@ -449,8 +455,8 @@ it.layer(LiveTestLayer)(
             expect(left.data.journal?.length ?? 0, `${variant.name} journal`).toBe(
               variant.journaled,
             );
-            expect((yield* listed(skills)).length, `${variant.name} agent links`).toBe(
-              variant.agentOnDisk,
+            expect((yield* listed(skills)).length, `${variant.name} harness links`).toBe(
+              variant.harnessOnDisk,
             );
             expect((yield* listed(docsDirectory)).length, `${variant.name} docs mounts`).toBe(
               variant.docsOnDisk,
@@ -463,7 +469,7 @@ it.layer(LiveTestLayer)(
               Effect.gen(function* () {
                 const state = writer.current();
                 const plan = yield* planReconciliation({
-                  adapters: [agentAdapterDescriptor("cursor")],
+                  adapters: [adapterDescriptor("cursor")],
                   catalogEntries: entries,
                   managedLinks: managedLinksOf(state.data.links),
                   namespaces: reconciliationNamespaces(
@@ -502,7 +508,7 @@ it.layer(LiveTestLayer)(
             );
 
             const settled = yield* readState(options);
-            const agentNames = yield* fileSystem.readDirectory(skills);
+            const harnessLinkNames = yield* fileSystem.readDirectory(skills);
             const docsNames = yield* fileSystem.readDirectory(docsDirectory);
             expect(settled.data.journal, `${variant.name} journal after`).toBeUndefined();
             // No link is foreign and none is missing: the ledger and the disk name the same links.
@@ -510,7 +516,7 @@ it.layer(LiveTestLayer)(
               managedLinksOf(settled.data.links)
                 .map((link) => path.basename(managedLinkDestinationPath(link)))
                 .toSorted(),
-            ).toEqual(agentNames.toSorted());
+            ).toEqual(harnessLinkNames.toSorted());
             expect(
               managedMountsOf(settled.data.links)
                 .map((link) => path.basename(link.destinationPath))
@@ -519,7 +525,10 @@ it.layer(LiveTestLayer)(
             expect(docsNames).toHaveLength(count);
             results.set(variant.name, {
               state: normalized(settled, path.join(world, variant.name)),
-              disk: { agentNames: agentNames.toSorted(), docsNames: docsNames.toSorted() },
+              disk: {
+                harnessLinkNames: harnessLinkNames.toSorted(),
+                docsNames: docsNames.toSorted(),
+              },
             });
           }
 

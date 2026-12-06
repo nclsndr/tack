@@ -4,7 +4,7 @@ import { Effect, FileSystem, Path } from "effect";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { mutateStateFixture, stateOptionsAt } from "#test/support/state-fixture.ts";
 import type { Namespace } from "../../domain/choices/choice-schema.ts";
-import { enableAdapters } from "../../features/reconciliation/agent.test-support.ts";
+import { enableAdapters } from "../../features/reconciliation/adapter.test-support.ts";
 import { registerSource } from "../../features/sources/source.ts";
 import { SourceLive } from "../../features/sources/source-live.ts";
 import { InvocationSnapshot, makeSnapshotCell } from "../../features/snapshot/command-snapshot.ts";
@@ -426,7 +426,7 @@ it.layer(LiveTestLayer)("explorer editor", (test) => {
     }).pipe(Effect.provideService(Git, fakeGit("/tmp", []))),
   );
 
-  test.effect("previews an agent directory blocked by a file as a conflict without a path", () =>
+  test.effect("previews a harness directory blocked by a file as a conflict without a path", () =>
     Effect.gen(function* () {
       const { fs, path, root, editorFor } = yield* workspace();
       yield* fs.makeDirectory(path.join(root, ".claude"), { recursive: true });

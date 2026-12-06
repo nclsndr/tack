@@ -165,7 +165,7 @@ describe("release-owned picks", () => {
     const repository = join(root, "demo");
     mkdirSync(repository);
     await git(repository, ["init", "--quiet"]);
-    // No agent is enabled, so the sync of the project links nothing and the run is partial.
+    // No adapter is enabled, so the sync of the project links nothing and the run is partial.
     expect(
       (await run(["project", "add", "demo", "--repository-cwd", repository, "--apply"])).exitCode,
     ).toBe(1);

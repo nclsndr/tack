@@ -10,8 +10,8 @@ import { type PublicEnvelope } from "../src/cli/envelope/public-outcome.ts";
 import { runHost } from "#test/support/host-runner.ts";
 import { decodeEnvelope } from "#test/support/envelope.ts";
 import { stateOptionsAt } from "#test/support/state-fixture.ts";
-import type { AgentAdapterId } from "../src/domain/agents/agent-adapter-schema.ts";
-import { enableAdapters } from "../src/features/reconciliation/agent.test-support.ts";
+import type { AdapterId } from "../src/domain/adapters/adapter-schema.ts";
+import { enableAdapters } from "../src/features/reconciliation/adapter.test-support.ts";
 
 /** A registered source and one registered project whose root is `projectRoot`. */
 const fixture = Effect.gen(function* () {
@@ -51,7 +51,7 @@ const fixture = Effect.gen(function* () {
   yield* tack(["source", "add", source, "--apply"]);
   yield* tack(["project", "add", "workspace", "--repository-cwd", projectRoot, "--apply"]);
   /** Records adapters as enabled without linking, so a later sync plans their links. */
-  const enable = (adapters: ReadonlyArray<AgentAdapterId>) =>
+  const enable = (adapters: ReadonlyArray<AdapterId>) =>
     enableAdapters(stateOptionsAt(stateDirectory, root), adapters);
   return { enable, fileSystem, human, path, projectRoot, root, source, tack };
 });

@@ -91,7 +91,7 @@ describe("sync plan view", () => {
     expect(flatText).toContain(`· ${root}/.claude/commands is shared with codex`);
   });
 
-  it("previews a replaced link and a blocked agent directory", () => {
+  it("previews a replaced link and a blocked harness directory", () => {
     const { plan } = planOf("plan-before");
     const [unit, ...otherUnits] = plan.units;
     if (unit === undefined) throw new Error("The fixture has no unit.");
@@ -129,7 +129,7 @@ describe("sync plan view", () => {
     expect(hints).toContain("tack sync --project demo --apply");
   });
 
-  it("says which agents a selected command reaches, and why", () => {
+  it("says which adapters a selected command reaches, and why", () => {
     const { plan } = planOf("reconcile-preview");
     const [unit] = plan.units;
     const [resolution] = plan.namespaceResolutions;

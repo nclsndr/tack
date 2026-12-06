@@ -7,7 +7,7 @@ import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { declare, skillText, write } from "#test/support/source-tree.ts";
 import { decodeEnvelope } from "#test/support/envelope.ts";
 import { projectSourcesSkillName } from "../src/domain/generated/sources-skill.ts";
-import { enableAdapters } from "../src/features/reconciliation/agent.test-support.ts";
+import { enableAdapters } from "../src/features/reconciliation/adapter.test-support.ts";
 import { stateOptionsAt } from "#test/support/state-fixture.ts";
 
 const pipe: TerminalContextShape = {

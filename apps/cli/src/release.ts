@@ -126,7 +126,7 @@ export const builtInsRoot = (
 const completeMarker = ".tack-complete";
 
 /**
- * Copies the shipped built-ins into `<root>/<version>` once, so agent links never point into a
+ * Copies the shipped built-ins into `<root>/<version>` once, so harness links never point into a
  * package manager's cache that may be cleared. The copy is staged, marked complete, then renamed into
  * place; a copy without the marker is an interrupted one and is replaced. A complete copy is read as
  * it is, so an edit of it stays.
@@ -184,7 +184,7 @@ const linkTargets = (path: string): ReadonlyArray<string> => {
 
 /**
  * The built-ins versions under `root` that a symbolic link in one of `folders` points into, such as
- * the agents' skill folders of the user home and every registered project root. A link counts
+ * the harnesses' skill folders of the user home and every registered project root. A link counts
  * whether it names the root by its real path or through another link.
  */
 export const linkedBuiltIns = (

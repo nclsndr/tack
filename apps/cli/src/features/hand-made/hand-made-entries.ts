@@ -1,15 +1,18 @@
 import { Effect, FileSystem, Path } from "effect";
-import type { HandMadeEntry } from "../../domain/agents/hand-made-entry.ts";
-import { resourceDirectory, type AgentLayoutTarget } from "../../domain/agents/agent-layout.ts";
+import type { HandMadeEntry } from "../../domain/adapters/hand-made-entry.ts";
+import {
+  resourceDirectory,
+  type AdapterLayoutTarget,
+} from "../../domain/adapters/adapter-layout.ts";
 import { compareCodeUnits } from "@tackup/definitions";
-import type { AgentAdapterId } from "../../domain/agents/agent-adapter-schema.ts";
+import type { AdapterId } from "../../domain/adapters/adapter-schema.ts";
 import type { LinkRecord } from "../../domain/links/link-record-schema.ts";
 import type { DestinationObservation } from "../../domain/reconciliation/destination-observation-schema.ts";
 import type { State } from "../../domain/state/state-schema.ts";
 import { observeDestination } from "../../services/destination.ts";
 
 /** The folders an adapter links into at one target, each with the kind it receives. */
-const agentFolders = (adapter: AgentAdapterId, target: AgentLayoutTarget) =>
+const harnessFolders = (adapter: AdapterId, target: AdapterLayoutTarget) =>
   (["skill", "command"] as const).flatMap((kind) => {
     const folder = resourceDirectory(adapter, target, kind);
     return folder === undefined ? [] : [{ adapter, kind, folder }];
@@ -47,13 +50,13 @@ const entryTypeOf = (observation: DestinationObservation): HandMadeEntry["entry"
  */
 export const observeHandMadeEntries = Effect.fnUntraced(function* (
   links: ReadonlyArray<LinkRecord>,
-  target: AgentLayoutTarget,
-  adapters: ReadonlyArray<AgentAdapterId>,
+  target: AdapterLayoutTarget,
+  adapters: ReadonlyArray<AdapterId>,
 ) {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const recorded = new Set(links.map((link) => link.destinationPath));
-  const folders = adapters.flatMap((adapter) => agentFolders(adapter, target));
+  const folders = adapters.flatMap((adapter) => harnessFolders(adapter, target));
   const entries = yield* Effect.forEach(folders, ({ adapter, kind, folder }) =>
     fileSystem.readDirectory(folder).pipe(
       Effect.catch(() => Effect.succeed([] satisfies ReadonlyArray<string>)),

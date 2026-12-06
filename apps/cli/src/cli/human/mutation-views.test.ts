@@ -294,7 +294,7 @@ describe("source add", () => {
     }),
   );
 
-  it("shows what a registration linked, leaving out each agent that had nothing to do", () => {
+  it("shows what a registration linked, leaving out each adapter that had nothing to do", () => {
     const envelope = sourceAdded(
       false,
       [],
@@ -394,7 +394,7 @@ describe("source add", () => {
     expect(view(preview(undefined), 120)).toContain(`skill ${provisional}:review`);
     expect(output).not.toContain("Two sources want review.");
     expect(output).toContain("A removal is still owed.");
-    // A delivery without an agent-link plan links nothing.
+    // A delivery without a harness-link plan links nothing.
     expect(lines(view(preview("skills", null), 120))).toContain(
       "Nothing to link: no enabled agent or registered project takes a resource of this source.",
     );
@@ -609,7 +609,7 @@ describe("project add", () => {
     expect(hintsIn(output)).toEqual([]);
   });
 
-  it("lists the hand-made entries in the agent folders and keeps the same hints", () => {
+  it("lists the hand-made entries in the harness folders and keeps the same hints", () => {
     const output = view(
       demoProject(false, [
         {

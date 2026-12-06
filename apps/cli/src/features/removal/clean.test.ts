@@ -15,7 +15,7 @@ import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
 
 import { cleanManagedLinks, retrySelectedPendingRemovals } from "./selected-removal.ts";
-import { managedLinkDestinationPath } from "../../domain/agents/agent-layout.ts";
+import { managedLinkDestinationPath } from "../../domain/adapters/adapter-layout.ts";
 import { TargetSelectionError } from "../projects/project.ts";
 import { readState } from "../../services/state-store.ts";
 
@@ -120,7 +120,7 @@ it.layer(LiveTestLayer)("clean managed links", (cleanIt) => {
               ...state.data,
               choices,
               enabledAdapters: ["codex"],
-              agentLinks: [firstEvidence, disabledAdapterEvidence, blockedEvidence, userEvidence],
+              harnessLinks: [firstEvidence, disabledAdapterEvidence, blockedEvidence, userEvidence],
               projects: [project],
               sources,
             },
@@ -219,7 +219,7 @@ it.layer(LiveTestLayer)("clean managed links", (cleanIt) => {
           ...state,
           data: {
             ...state.data,
-            agentLinks: [projectEvidence, userEvidence],
+            harnessLinks: [projectEvidence, userEvidence],
             projects: [project],
           },
         }));
@@ -280,7 +280,7 @@ it.layer(LiveTestLayer)("clean managed links", (cleanIt) => {
           ...state,
           data: {
             ...state.data,
-            agentLinks: [projectEvidence, userEvidence, otherEvidence],
+            harnessLinks: [projectEvidence, userEvidence, otherEvidence],
             projects: [project, other],
           },
         }));
@@ -359,7 +359,7 @@ it.layer(LiveTestLayer)("clean managed links", (cleanIt) => {
             data: {
               ...state.data,
               choices,
-              agentLinks: [evidence],
+              harnessLinks: [evidence],
               pendingRemovals: [{ cause: "project-removal" as const, evidence }],
               projects: [removingProject],
             },
@@ -407,7 +407,7 @@ it.layer(LiveTestLayer)("clean managed links", (cleanIt) => {
           ...state,
           data: {
             ...state.data,
-            agentLinks: [evidence],
+            harnessLinks: [evidence],
             pendingRemovals: [{ cause: "adapter-disable" as const, evidence }],
           },
         }));

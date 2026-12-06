@@ -4,7 +4,7 @@ import {
   OwedRemovalsSchema,
   MountRemovalActionsSchema,
 } from "../links/mount-schema.ts";
-import { AgentAdapterIdSchema } from "../agents/agent-adapter-schema.ts";
+import { AdapterIdSchema } from "../adapters/adapter-schema.ts";
 import {
   ManagedLinkEvidenceSchema,
   ManagedLinkEvidenceCollectionSchema,
@@ -18,7 +18,7 @@ import {
   ReportedPendingRemovalCollectionSchema,
   type PendingRemovalCause,
 } from "../links/pending-removal-schema.ts";
-import { managedLinkDestinationPath } from "../agents/agent-layout.ts";
+import { managedLinkDestinationPath } from "../adapters/adapter-layout.ts";
 import { ProjectNameSchema, ReportedProjectRecordSchema } from "../projects/project-schema.ts";
 import { SourceRegistrationIdSchema } from "@tackup/definitions";
 import { DestinationObservationSchema } from "./destination-observation-schema.ts";
@@ -40,7 +40,7 @@ export const RemovalScopeSchema = Schema.Union([
   Schema.TaggedStruct("project", { projectName: ProjectNameSchema }),
   Schema.TaggedStruct("selected-targets", { targets: SelectedRemovalTargetsSchema }),
   Schema.TaggedStruct("retry-targets", { targets: SelectedRemovalTargetsSchema }),
-  Schema.TaggedStruct("adapter", { adapter: AgentAdapterIdSchema }),
+  Schema.TaggedStruct("adapter", { adapter: AdapterIdSchema }),
   /** Every link and mount that delivers a resource of one source, wherever it is. */
   Schema.TaggedStruct("source", { sourceRegistrationId: SourceRegistrationIdSchema }),
   Schema.TaggedStruct("maintenance", {}),
@@ -58,7 +58,7 @@ const RemovalActionSchema = Schema.Union([
      * Other adapters whose directories resolve through an operator's alias to the physical
      * directory of this link. Removing the link with Tack's authority also removes it for them.
      */
-    alsoReachedBy: Schema.optionalKey(Schema.NonEmptyArray(AgentAdapterIdSchema)),
+    alsoReachedBy: Schema.optionalKey(Schema.NonEmptyArray(AdapterIdSchema)),
     destinationPath: CanonicalPathSchema,
     evidence: ManagedLinkEvidenceSchema,
   }),
@@ -153,7 +153,7 @@ export const RemovalResultSchema = Schema.Struct({
   mountActions: Schema.optionalKey(Schema.Array(MountOutcomeSchema)),
   finalizedProject: Schema.Boolean,
   kind: Schema.Literal("managed-removal-application"),
-  /** The removals still owed, agent links and mounts alike. */
+  /** The removals still owed, harness links and mounts alike. */
   pendingRemovals: OwedRemovalsSchema,
   version: Schema.Literal(1),
 });

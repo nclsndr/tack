@@ -6,15 +6,12 @@ import {
 } from "@tackup/definitions";
 import { Effect, Option, Schema } from "effect";
 import { Argument, Flag } from "effect/cli";
-import {
-  AgentAdapterIdSchema,
-  type AgentAdapterId,
-} from "../../domain/agents/agent-adapter-schema.ts";
+import { AdapterIdSchema, type AdapterId } from "../../domain/adapters/adapter-schema.ts";
 import {
   AdapterEnablementApplicationSchema,
   AdapterEnablementPlanSchema,
 } from "../../features/reconciliation/adapter-enablement.ts";
-import { AdapterListPayloadSchema } from "../../features/reconciliation/agent.ts";
+import { AdapterListPayloadSchema } from "../../features/reconciliation/adapter.ts";
 import {
   AdapterDisablementPlanSchema,
   AdapterDisablementResultSchema,
@@ -23,9 +20,9 @@ import { cleanupDetailsFlag } from "./flag-utils.ts";
 import { registeredListRow } from "./help-rows.ts";
 
 /** Decodes, deduplicates, and canonically orders adapter arguments. */
-export const decodeAdapters = (adapters: ReadonlyArray<AgentAdapterId>) =>
+export const decodeAdapters = (adapters: ReadonlyArray<AdapterId>) =>
   Schema.decodeUnknownEffect(
-    Schema.Array(AgentAdapterIdSchema).check(
+    Schema.Array(AdapterIdSchema).check(
       Schema.makeFilter((values) =>
         new Set(values).size === values.length ? [] : ["Adapter IDs must be unique."],
       ),
@@ -36,16 +33,16 @@ export const decodeAdapters = (adapters: ReadonlyArray<AgentAdapterId>) =>
       () =>
         new InvocationIssue({
           code: "invalid-flag",
-          message: `Adapters must be unique IDs from: ${AgentAdapterIdSchema.literals.join(", ")}.`,
+          message: `Adapters must be unique IDs from: ${AdapterIdSchema.literals.join(", ")}.`,
         }),
     ),
   );
 
-const adapterArgument = Argument.Literals("adapter", AgentAdapterIdSchema.literals).pipe(
-  Argument.withDescription(`Adapter ID: ${AgentAdapterIdSchema.literals.join(", ")}`),
+const adapterArgument = Argument.Literals("adapter", AdapterIdSchema.literals).pipe(
+  Argument.withDescription(`Adapter ID: ${AdapterIdSchema.literals.join(", ")}`),
 );
 
-/** `tack adapter`: the enabled coding-agent adapters. */
+/** `tack adapter`: the enabled adapters. */
 export const adapterList = defineCommand({
   tag: "adapter-list",
   owner: "core",
@@ -114,7 +111,7 @@ export const adapterDisable = defineCommand({
 /** A repeatable `--adapter ID` flag, documented as optional, that yields the IDs it was given. */
 export const repeatableAdapterFlag = (description: string) =>
   // `Flag.optional` keeps the repeatable flag documented as optional.
-  Flag.optional(Flag.Literals("adapter", AgentAdapterIdSchema.literals).pipe(Flag.atLeast(0))).pipe(
+  Flag.optional(Flag.Literals("adapter", AdapterIdSchema.literals).pipe(Flag.atLeast(0))).pipe(
     // Coverage skip: Flag.atLeast(0) always yields a list, so the empty fallback never runs.
     /* v8 ignore next -- @preserve */
     Flag.map((values) => Option.getOrElse(values, () => [])),

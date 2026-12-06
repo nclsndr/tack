@@ -1,5 +1,5 @@
 import { Effect, Path } from "effect";
-import { managedLinkRelativeTarget } from "../../domain/agents/agent-layout.ts";
+import { managedLinkRelativeTarget } from "../../domain/adapters/adapter-layout.ts";
 import { resolveLinkDirectory } from "../../services/destination.ts";
 import { type DestinationObservation } from "../../domain/reconciliation/destination-observation-schema.ts";
 import type { ManagedLinkEvidence } from "../../domain/links/managed-link-schema.ts";

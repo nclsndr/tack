@@ -1,7 +1,7 @@
 import { expect, it } from "@effect/vitest";
 import { stallAt } from "#test/support/faults.ts";
 import { Deferred, Effect, Fiber, FileSystem, Path, PlatformError } from "effect";
-import { managedLinkDestinationPath } from "../../domain/agents/agent-layout.ts";
+import { managedLinkDestinationPath } from "../../domain/adapters/adapter-layout.ts";
 import {
   initializeState,
   readState,
@@ -98,7 +98,7 @@ const withLinks = <A, E, R>(count: number, use: (world: World) => Effect.Effect<
       data: {
         ...state.data,
         enabledAdapters: ["codex"],
-        agentLinks: evidence,
+        harnessLinks: evidence,
         projects: [
           { gitCommonDirectory: `${canonicalRoot}/.git`, name: "project", roots: [canonicalRoot] },
         ],

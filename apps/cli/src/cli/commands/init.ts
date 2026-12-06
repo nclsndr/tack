@@ -1,13 +1,13 @@
 import { defineCommand } from "@tackup/definitions";
 import { Effect } from "effect";
 import { InitApplicationSchema, InitPlanSchema } from "../../domain/setup/machine-init-schema.ts";
-import type { AgentAdapterId } from "../../domain/agents/agent-adapter-schema.ts";
+import type { AdapterId } from "../../domain/adapters/adapter-schema.ts";
 import { decodeAdapters, repeatableAdapterFlag } from "./adapter.ts";
 
 /** What `init` receives: the adapters `--adapter` named, with no detection; absent when none was. */
-type InitRequest = { readonly adapters?: ReadonlyArray<AgentAdapterId> };
+type InitRequest = { readonly adapters?: ReadonlyArray<AdapterId> };
 
-/** `tack init`: one repeatable machine setup, written at once: state, agents and their user links. */
+/** `tack init`: one repeatable machine setup, written at once: state, adapters and their user links. */
 export const init = defineCommand({
   tag: "init",
   owner: "core",

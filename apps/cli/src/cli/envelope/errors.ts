@@ -28,8 +28,8 @@ import type {
 import type { ProjectRefreshEvidenceError } from "../../features/refresh/project-refresh.ts";
 import type {
   AdapterNotEnabledError,
-  AgentDisablementRequiredError,
-} from "../../features/reconciliation/agent.ts";
+  AdapterDisablementRequiredError,
+} from "../../features/reconciliation/adapter.ts";
 import type {
   RemovalProjectNotFoundError,
   RemovalRootNotFoundError,
@@ -85,7 +85,7 @@ export type HostFailure =
   | FixedProfileError
   | AdapterDisablementValidationError
   | AdapterNotEnabledError
-  | AgentDisablementRequiredError
+  | AdapterDisablementRequiredError
   | ChoiceProjectNotFoundError
   | ChoiceProjectRemovingError
   | ChoiceUserLinkedError
@@ -223,7 +223,7 @@ export const errorRegistry: ErrorRegistry = {
     message: (error) => adapterNotEnabledMessage(error.adapters),
     next: (error) => [enableAdapters(error.adapters)],
   },
-  AgentDisablementRequiredError: { classification: "domain" },
+  AdapterDisablementRequiredError: { classification: "domain" },
   ChoiceProjectNotFoundError: projectNotFound,
   FixedProfileError: { classification: "domain" },
   BundleError: {

@@ -1,8 +1,8 @@
 import { ExtensionIdSchema, compareCodeUnits } from "@tackup/definitions";
 import { Schema } from "effect";
 import { isStrictlyInside } from "../identity/path-containment.ts";
-import { agentAdapterDescriptor } from "../agents/agent-adapter.ts";
-import { deliversKind, managedLinkDestinationPath } from "../agents/agent-layout.ts";
+import { adapterDescriptor } from "../adapters/adapter.ts";
+import { deliversKind, managedLinkDestinationPath } from "../adapters/adapter-layout.ts";
 import {
   CommandAddressSchema,
   DocsAddressSchema,
@@ -10,7 +10,7 @@ import {
   isLinkableAddress,
   resourceAddressIdentity,
 } from "../sources/catalog-schema.ts";
-import { AgentAdapterIdSchema } from "../agents/agent-adapter-schema.ts";
+import { AdapterIdSchema } from "../adapters/adapter-schema.ts";
 import { CanonicalPathSchema } from "../identity/identity-schema.ts";
 import {
   ManagedLinkTargetSchema,
@@ -41,11 +41,11 @@ const LinkRemovalSchema = Schema.Struct({
 
 /**
  * How a link delivers its resource. It decides where the destination comes from, which parent
- * policy applies and which ownership proof is used: an agent resource through an adapter, or a
+ * policy applies and which ownership proof is used: a harness resource through an adapter, or a
  * mount of a kind its owner delivers into a project's folder.
  */
 const LinkDeliverySchema = Schema.Union([
-  Schema.TaggedStruct("agent", { adapter: AgentAdapterIdSchema }),
+  Schema.TaggedStruct("agent", { adapter: AdapterIdSchema }),
   Schema.TaggedStruct("mount", {}),
 ]);
 
@@ -64,7 +64,7 @@ const linkEvidenceFields = {
   delivery: LinkDeliverySchema,
   /**
    * The extension whose sync asked for the link. Absent, the core's selection owns it, as every
-   * agent link. The core proves, recovers and removes a link whatever its owner.
+   * harness link. The core proves, recovers and removes a link whatever its owner.
    */
   owner: Schema.optionalKey(ExtensionIdSchema),
 } as const;
@@ -86,8 +86,7 @@ const deliveryIssues = (link: LinkShape): string[] => {
   if (link.owner !== undefined) return ["An agent link is owned by the core."];
   if (
     isMounted(resource) ||
-    deliversKind(agentAdapterDescriptor(link.delivery.adapter), link.target, resource.kind) ===
-      false
+    deliversKind(adapterDescriptor(link.delivery.adapter), link.target, resource.kind) === false
   )
     return ["Managed-link evidence requires an adapter destination for its resource kind."];
   return link.destinationPath ===
@@ -103,7 +102,7 @@ const deliveryIssues = (link: LinkShape): string[] => {
 /**
  * Durable evidence for one link Tack created: where it is, what it points at, which exact resource
  * it delivers, which target it belongs to, how it was delivered and which extension asked for it.
- * Agent links and mounts share this one shape.
+ * Harness links and mounts share this one shape.
  */
 export const LinkEvidenceSchema = Schema.Struct(linkEvidenceFields).check(
   Schema.makeFilter(deliveryIssues),
@@ -148,8 +147,8 @@ export const linkEvidenceEqual = (left: LinkEvidence, right: LinkEvidence): bool
   (left.delivery._tag !== "agent" ||
     (right.delivery._tag === "agent" && left.delivery.adapter === right.delivery.adapter));
 
-/** Records the evidence of an agent link, where its adapter places it. */
-export const agentLink = (evidence: ManagedLinkEvidence): LinkEvidence => ({
+/** Records the evidence of a harness link, where its adapter places it. */
+export const harnessLink = (evidence: ManagedLinkEvidence): LinkEvidence => ({
   destinationPath: managedLinkDestinationPath(evidence),
   sourceDirectoryPath: evidence.sourceDirectoryPath,
   resource: evidence.address,
@@ -157,8 +156,8 @@ export const agentLink = (evidence: ManagedLinkEvidence): LinkEvidence => ({
   delivery: { _tag: "agent", adapter: evidence.adapter },
 });
 
-/** The agent evidence a link holds, or absence for a link of another delivery kind. */
-export const managedAgentEvidence = (link: LinkEvidence): ManagedLinkEvidence | undefined =>
+/** The harness-link evidence a link holds, or absence for a link of another delivery kind. */
+export const managedHarnessEvidence = (link: LinkEvidence): ManagedLinkEvidence | undefined =>
   link.delivery._tag === "agent" && isLinkableAddress(link.resource)
     ? {
         adapter: link.delivery.adapter,
@@ -190,18 +189,18 @@ export const LinkRecordsSchema = Schema.Array(LinkRecordSchema).check(
   }),
 );
 
-/** Agent evidence that Tack still manages, in record order. */
+/** Harness-link evidence that Tack still manages, in record order. */
 export const managedLinksOf = (records: ReadonlyArray<LinkRecord>): ManagedLinkEvidence[] =>
   records.flatMap((record) => {
-    const evidence = record.pendingOnly === true ? undefined : managedAgentEvidence(record);
+    const evidence = record.pendingOnly === true ? undefined : managedHarnessEvidence(record);
     return evidence === undefined ? [] : [evidence];
   });
 
-/** Owed agent-link removals in canonical destination order, as every report requires. */
+/** Owed harness-link removals in canonical destination order, as every report requires. */
 export const pendingRemovalsOf = (records: ReadonlyArray<LinkRecord>): PendingRemoval[] =>
   records
     .flatMap((record) => {
-      const evidence = managedAgentEvidence(record);
+      const evidence = managedHarnessEvidence(record);
       return record.removal === undefined || evidence === undefined
         ? []
         : [{ pending: { ...record.removal, evidence }, destination: record.destinationPath }];

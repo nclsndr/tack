@@ -13,7 +13,7 @@ import { LiveTestLayer, provideTestFileSystem } from "#test/support/live-test-la
 import { expect, it } from "@effect/vitest";
 import { Deferred, Effect, Exit, FileSystem, Fiber, Path, PlatformError, Schema } from "effect";
 
-import { managedLinkDestinationPath } from "../../domain/agents/agent-layout.ts";
+import { managedLinkDestinationPath } from "../../domain/adapters/adapter-layout.ts";
 import { RemovalPlanSchema } from "../../domain/reconciliation/removal-schema.ts";
 import {
   cleanManagedLinks,
@@ -115,7 +115,7 @@ it.layer(LiveTestLayer)("reset and pending-removal retry", (resetIt) => {
                 },
               ],
               enabledAdapters: ["codex", "cursor"],
-              agentLinks: [projectEvidence, userEvidence],
+              harnessLinks: [projectEvidence, userEvidence],
               projects: [
                 {
                   gitCommonDirectory: path.join(projectRoot, ".git"),
@@ -212,7 +212,7 @@ it.layer(LiveTestLayer)("reset and pending-removal retry", (resetIt) => {
                 },
               ],
               enabledAdapters: ["codex", "cursor"],
-              agentLinks: [matching, blocked],
+              harnessLinks: [matching, blocked],
               projects: [
                 {
                   gitCommonDirectory: path.join(projectRoot, ".git"),
@@ -664,7 +664,7 @@ it.layer(LiveTestLayer)("reset and pending-removal retry", (resetIt) => {
         );
         yield* mutateStateFixture(options, (state) => ({
           ...state,
-          data: { ...state.data, agentLinks: [evidence] },
+          data: { ...state.data, harnessLinks: [evidence] },
         }));
         const deletion = yield* stallAt("remove", statePath);
         const fiber = yield* provideTestFileSystem(
@@ -727,7 +727,7 @@ it.layer(LiveTestLayer)("reset and pending-removal retry", (resetIt) => {
           data: {
             ...state.data,
             enabledAdapters: ["codex"],
-            agentLinks: [evidence],
+            harnessLinks: [evidence],
           },
         }));
         const failingFileSystem = FileSystem.makeNoop({
@@ -841,7 +841,7 @@ it.layer(LiveTestLayer)("reset and pending-removal retry", (resetIt) => {
     ),
   );
 
-  // C1 regression: clean recovered only the agent journal before planning, so the docs
+  // C1 regression: clean recovered only the harness-link journal before planning, so the docs
   // evidence it planned was stale once removal recovered the docs journal.
   resetIt.effect.each([
     {

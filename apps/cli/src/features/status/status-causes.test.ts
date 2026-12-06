@@ -7,7 +7,7 @@ import {
   type StatusProject,
   type StatusReport,
 } from "../../domain/status/status-schema.ts";
-import { managedLinkDestinationPath } from "../../domain/agents/agent-layout.ts";
+import { managedLinkDestinationPath } from "../../domain/adapters/adapter-layout.ts";
 import { statusPartialCauses } from "./status.ts";
 
 /** A complete status report of a project with drifted links and quarantined candidates. */

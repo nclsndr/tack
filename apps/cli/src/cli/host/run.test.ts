@@ -71,7 +71,7 @@ const world = Effect.gen(function* () {
       );
       return decodeEnvelope(yield* Ref.get(stdout));
     });
-    // `extension enable` links in the home's agent folders, so the run names a throwaway one.
+    // `extension enable` links in the home's harness folders, so the run names a throwaway one.
     return stateDirectory ? withEnvironment({ HOME: root }, run) : run;
   };
   const setUp = Effect.gen(function* () {
@@ -325,7 +325,7 @@ it.layer(LiveTestLayer)("CLI host environment", (test) => {
     }),
   );
 
-  test.effect("enables the agents found in the home when it initializes the default state", () =>
+  test.effect("enables the harnesses found in the home when it initializes the default state", () =>
     Effect.gen(function* () {
       const { fs, path, root, source, tack } = yield* world;
       const home = path.join(root, "home");

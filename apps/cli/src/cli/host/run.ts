@@ -1,5 +1,5 @@
 import { Context, Effect, Exit, FileSystem, Path, Predicate, Schema, Stdio, Stream } from "effect";
-import { agentsFoundIn } from "../../features/setup/machine-init.ts";
+import { harnessesFoundIn } from "../../features/setup/machine-init.ts";
 import { commandLine } from "../envelope/command-line.ts";
 import {
   commandNameOf,
@@ -88,17 +88,17 @@ const resolveStateOptions = Effect.fnUntraced(function* (
   const home = options.homeDirectory;
   if (home === undefined || stateAutoInitializes(options) === false)
     return { ...options, observer } satisfies StateOptions;
-  // A state the first mutation initializes enables the agents found in the home, as init does.
+  // A state the first mutation initializes enables the harnesses found in the home, as init does.
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const initialAdapters = agentsFoundIn(home).pipe(
+  const initialAdapters = harnessesFoundIn(home).pipe(
     Effect.provideService(FileSystem.FileSystem, fileSystem),
     Effect.provideService(Path.Path, path),
   );
   return { ...options, observer, initialAdapters } satisfies StateOptions;
 });
 
-/** The notice of a state this invocation initialized, naming the agents it enabled. */
+/** The notice of a state this invocation initialized, naming the adapters it enabled. */
 const stateInitializedNotice = ({
   stateDirectory,
   enabledAdapters,

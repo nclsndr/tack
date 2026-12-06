@@ -6,7 +6,7 @@ import { ProfileLayersSchema } from "../choices/profile-layer-schema.ts";
 import { ProjectPathSchema, ProjectRecordSchema } from "../projects/project-schema.ts";
 import { SelectableAddressSchema } from "../sources/catalog-schema.ts";
 import { SourceRegistrationSchema } from "../sources/source-schema.ts";
-import { EnabledAdaptersSchema } from "../agents/agent-adapter-schema.ts";
+import { EnabledAdaptersSchema } from "../adapters/adapter-schema.ts";
 import {
   LinkEvidenceSchema,
   LinkRecordsSchema,
@@ -112,7 +112,7 @@ const JournalSchema = Schema.Array(JournalEntrySchema).check(
 
 /**
  * The central validated feature-data contract for Tack state. Every collection is always present,
- * except the journal that exists only while an action is prepared. Every link destination, agent
+ * except the journal that exists only while an action is prepared. Every link destination, harness
  * link or docs mount, has exactly one link record.
  */
 /** The extensions enabled on this machine, sorted and unique; absent means none. */

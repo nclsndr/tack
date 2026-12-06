@@ -21,9 +21,9 @@ import type { SourcesSkillReport } from "../../domain/generated/sources-skill-sc
 import type { SourceInspection } from "../../domain/sources/source-inspection.ts";
 import type { State } from "../../domain/state/state-schema.ts";
 import { compareCodeUnits } from "@tackup/definitions";
-import type { AgentAdapterId } from "../../domain/agents/agent-adapter-schema.ts";
-import { agentAdapterDescriptor } from "../../domain/agents/agent-adapter.ts";
-import { deliversKind } from "../../domain/agents/agent-layout.ts";
+import type { AdapterId } from "../../domain/adapters/adapter-schema.ts";
+import { adapterDescriptor } from "../../domain/adapters/adapter.ts";
+import { deliversKind } from "../../domain/adapters/adapter-layout.ts";
 import { StateStorageError } from "../../services/state-store.ts";
 import { fileAccessFailure } from "../file-access.ts";
 import { filledSlots } from "../slots/extension-slots.ts";
@@ -64,7 +64,7 @@ const skillFolder = (path: Path.Path, stateDirectory: string, namespace: Namespa
 
 /** What decides which sources one namespace links. */
 type LinkedSourcesInput = {
-  readonly adapters: ReadonlyArray<AgentAdapterId>;
+  readonly adapters: ReadonlyArray<AdapterId>;
   readonly state: State;
   readonly userLinks: ReadonlyArray<UserLink>;
   /** Each enabled extension's folders of one project, by the project's name. */
@@ -211,7 +211,7 @@ export type PlannedSourcesSkills = {
  */
 export const sourcesSkillsFor = Effect.fnUntraced(function* (input: {
   /** The adapters the command links through; a namespace none of them links skills for gets none. */
-  readonly adapters: ReadonlyArray<AgentAdapterId>;
+  readonly adapters: ReadonlyArray<AdapterId>;
   readonly state: State;
   readonly layers: ReadonlyArray<ResolvedProfileLayer>;
   /** What a user sync links, which a project leaves to the user's link. */
@@ -245,7 +245,7 @@ export const sourcesSkillsFor = Effect.fnUntraced(function* (input: {
       selections: input.selections.filter(({ namespace }) =>
         input.adapters.some((adapter) =>
           deliversKind(
-            agentAdapterDescriptor(adapter),
+            adapterDescriptor(adapter),
             { _tag: namespace._tag === "project" ? "project-root" : "user" },
             "skill",
           ),

@@ -10,7 +10,7 @@ export type ResourceKind = typeof ResourceKindSchema.Type;
 type ResourceKindTraits = {
   /** A namespace can include or exclude it, so it takes part in selection. */
   readonly selectable: boolean;
-  /** An agent adapter delivers it as a managed symbolic link. */
+  /** An adapter delivers it as a managed symbolic link. */
   readonly linkable: boolean;
   /** A skill or command can name it as a dependency. */
   readonly dependencyTarget: boolean;

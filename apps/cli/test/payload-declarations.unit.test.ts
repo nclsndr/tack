@@ -5,10 +5,10 @@ import { undeclaredPayloads } from "#test/support/declared-payloads.ts";
 const fixtureDirectory = new URL("./fixtures/human/", import.meta.url);
 
 /**
- * The `sync` fixtures captured before sync also planned mounts: each slot holds the agent-link
+ * The `sync` fixtures captured before sync also planned mounts: each slot holds the harness-link
  * part alone, which the sync view still renders. They are checked as that part of a sync payload.
  */
-const agentLinkOnlySyncFixtures = new Set([
+const harnessLinkOnlySyncFixtures = new Set([
   "plan-after.json",
   "plan-before.json",
   "plan-remove.json",
@@ -18,10 +18,10 @@ const agentLinkOnlySyncFixtures = new Set([
   "reconcile-trouble.json",
 ]);
 
-/** A captured envelope, with an agent-link-only sync payload wrapped as the sync payload's part. */
+/** A captured envelope, with a harness-link-only sync payload wrapped as the sync payload's part. */
 const capturedEnvelope = (name: string): Readonly<Record<string, unknown>> => {
   const envelope = JSON.parse(readFileSync(new URL(name, fixtureDirectory), "utf8"));
-  if (agentLinkOnlySyncFixtures.has(name) === false) return envelope;
+  if (harnessLinkOnlySyncFixtures.has(name) === false) return envelope;
   const asPartOf = (kind: string, part: unknown) =>
     part === null ? null : { kind, resources: part, mounts: [] };
   return {
@@ -39,7 +39,7 @@ describe("declared payload schemas", () => {
   });
 
   it("names the agent-link-only sync fixtures by what they hold", () => {
-    for (const name of agentLinkOnlySyncFixtures) {
+    for (const name of harnessLinkOnlySyncFixtures) {
       const envelope = JSON.parse(readFileSync(new URL(name, fixtureDirectory), "utf8"));
       expect(envelope.command, name).toBe("sync");
       expect(envelope.plan.kind, name).toBe("skill-reconciliation-plan");

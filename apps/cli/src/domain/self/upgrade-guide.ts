@@ -24,7 +24,7 @@ export const UpgradeGuideSchema = Schema.Struct({
 });
 export type UpgradeGuide = typeof UpgradeGuideSchema.Type;
 
-/** The step after a package upgrade: the agents' built-in skills still point at the old version. */
+/** The step after a package upgrade: the harnesses' built-in skills still point at the old version. */
 const relink = "tack init to point the built-in skills at the new version";
 
 /** The package manager that owns a package install's upgrades, as the message names it. */

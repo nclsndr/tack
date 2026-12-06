@@ -4,40 +4,40 @@ import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path, Schema } from "effect";
 import {
-  AgentAdapterIdSchema,
-  AgentAdapterDescriptorSchema,
+  AdapterIdSchema,
+  AdapterDescriptorSchema,
   EnabledAdaptersSchema,
-} from "../../domain/agents/agent-adapter-schema.ts";
+} from "../../domain/adapters/adapter-schema.ts";
 import {
-  agentAdapterDescriptor,
-  agentAdapterDescriptors,
-  agentAdapterIds,
-} from "../../domain/agents/agent-adapter.ts";
+  adapterDescriptor,
+  adapterDescriptors,
+  adapterIds,
+} from "../../domain/adapters/adapter.ts";
 import { compareCodeUnits } from "@tackup/definitions";
 import { disableAdapter } from "../removal/adapter-disablement.ts";
 import {
   AdapterNotEnabledError,
-  AgentDisablementRequiredError,
+  AdapterDisablementRequiredError,
   listEnabledAdapters,
   resolveEffectiveAdapters,
-} from "./agent.ts";
-import { enableAdapters } from "./agent.test-support.ts";
-import { managedLinkDestinationPath } from "../../domain/agents/agent-layout.ts";
+} from "./adapter.ts";
+import { enableAdapters } from "./adapter.test-support.ts";
+import { managedLinkDestinationPath } from "../../domain/adapters/adapter-layout.ts";
 import { readState } from "../../services/state-store.ts";
 import { emptyState, StateSchema } from "../../domain/state/state-schema.ts";
 
 it("advertises strict schema-derived adapter IDs", () => {
-  expect(Schema.encodeSync(AgentAdapterIdSchema)("claude")).toBe("claude");
-  expect(Schema.encodeSync(AgentAdapterIdSchema)("cursor")).toBe("cursor");
-  expect(
-    Schema.encodeSync(Schema.Array(AgentAdapterDescriptorSchema))(agentAdapterDescriptors),
-  ).toEqual(agentAdapterDescriptors);
+  expect(Schema.encodeSync(AdapterIdSchema)("claude")).toBe("claude");
+  expect(Schema.encodeSync(AdapterIdSchema)("cursor")).toBe("cursor");
+  expect(Schema.encodeSync(Schema.Array(AdapterDescriptorSchema))(adapterDescriptors)).toEqual(
+    adapterDescriptors,
+  );
   // The table lists each adapter once, in canonical code-unit order.
-  expect(agentAdapterIds).toEqual([...agentAdapterIds].sort(compareCodeUnits));
+  expect(adapterIds).toEqual([...adapterIds].sort(compareCodeUnits));
 });
 
 it("rejects malformed or excess adapter descriptor fields", () => {
-  const decode = Schema.decodeUnknownSync(AgentAdapterDescriptorSchema, {
+  const decode = Schema.decodeUnknownSync(AdapterDescriptorSchema, {
     onExcessProperty: "error",
   });
 
@@ -61,10 +61,10 @@ it("rejects malformed or excess adapter descriptor fields", () => {
 });
 
 it("returns a total descriptor for every closed adapter ID", () => {
-  for (const id of AgentAdapterIdSchema.literals) {
-    expect(agentAdapterDescriptor(id).id).toBe(id);
+  for (const id of AdapterIdSchema.literals) {
+    expect(adapterDescriptor(id).id).toBe(id);
   }
-  expect(agentAdapterDescriptor("claude")).toEqual({
+  expect(adapterDescriptor("claude")).toEqual({
     id: "claude",
     projectSkillDirectory: [".claude", "skills"],
     userSkillDirectory: [".claude", "skills"],
@@ -83,8 +83,8 @@ it("rejects invalid persisted adapter ordering and retains initial state compati
   expect(decode(emptyState())).toEqual(emptyState());
 });
 
-it.layer(LiveTestLayer)("agent selection", (agentIt) => {
-  agentIt.effect("lists an empty initial set and persists canonical unique enablement", () =>
+it.layer(LiveTestLayer)("adapter selection", (adapterIt) => {
+  adapterIt.effect("lists an empty initial set and persists canonical unique enablement", () =>
     withStateFixture(({ options }) =>
       Effect.gen(function* () {
         expect(yield* listEnabledAdapters(options)).toEqual([]);
@@ -100,7 +100,7 @@ it.layer(LiveTestLayer)("agent selection", (agentIt) => {
     ),
   );
 
-  agentIt.effect("makes equivalent enablement mutation a byte-preserving no-op", () =>
+  adapterIt.effect("makes equivalent enablement mutation a byte-preserving no-op", () =>
     withStateFixture(({ options, statePath }) =>
       Effect.gen(function* () {
         const fileSystem = yield* FileSystem.FileSystem;
@@ -118,7 +118,7 @@ it.layer(LiveTestLayer)("agent selection", (agentIt) => {
     ),
   );
 
-  agentIt.effect("preserves initial state compatibility and schema round trips", () =>
+  adapterIt.effect("preserves initial state compatibility and schema round trips", () =>
     withStateFixture(({ options }) =>
       Effect.gen(function* () {
         const state = yield* readState(options);
@@ -129,7 +129,7 @@ it.layer(LiveTestLayer)("agent selection", (agentIt) => {
     ),
   );
 
-  agentIt.effect(
+  adapterIt.effect(
     "rejects re-enablement while an adapter-disable retry can remove the desired link",
     () =>
       withStateFixture(({ options, root }) =>
@@ -161,7 +161,7 @@ it.layer(LiveTestLayer)("agent selection", (agentIt) => {
             data: {
               ...state.data,
               enabledAdapters: ["cursor"],
-              agentLinks: [evidence],
+              harnessLinks: [evidence],
             },
           }));
 
@@ -176,7 +176,7 @@ it.layer(LiveTestLayer)("agent selection", (agentIt) => {
 
           const error = yield* Effect.flip(enableAdapters(options, ["cursor"]));
 
-          expect(error).toBeInstanceOf(AgentDisablementRequiredError);
+          expect(error).toBeInstanceOf(AdapterDisablementRequiredError);
           expect(error).toMatchObject({
             adapters: ["cursor"],
             code: "adapter-reenablement-blocked",

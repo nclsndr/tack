@@ -1,6 +1,6 @@
 import { syncFlagEntries, type SyncFlags } from "@tackup/definitions";
 import { Effect } from "effect";
-import { agentLinkFolders } from "../../domain/agents/agent-layout.ts";
+import { harnessLinkFolders } from "../../domain/adapters/adapter-layout.ts";
 import { readInvocationSnapshot } from "../../features/snapshot/command-snapshot.ts";
 import { Installation } from "../../services/installation.ts";
 import type { SyncOptions } from "../../domain/reconciliation/sync-schema.ts";
@@ -46,7 +46,7 @@ const pruneUnlinkedBuiltIns = (
       return home === undefined
         ? Effect.void
         : prune(
-            agentLinkFolders([
+            harnessLinkFolders([
               { _tag: "user", canonicalPath: home },
               ...state.data.projects.flatMap((project) =>
                 project.roots.map((path) => ({

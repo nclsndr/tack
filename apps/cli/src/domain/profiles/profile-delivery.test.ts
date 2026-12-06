@@ -1,6 +1,6 @@
 import { extensionIds } from "@tackup/definitions";
 import { expect, it } from "vitest";
-import type { AgentAdapterId } from "../agents/agent-adapter-schema.ts";
+import type { AdapterId } from "../adapters/adapter-schema.ts";
 import type { ProfileApplication } from "../state/profile-application-schema.ts";
 import { profileDelivery } from "./profile-delivery.ts";
 
@@ -19,7 +19,7 @@ const application = (
 });
 
 /** A machine with these adapters and every extension enabled. */
-const on = (enabledAdapters: ReadonlyArray<AgentAdapterId>) => ({
+const on = (enabledAdapters: ReadonlyArray<AdapterId>) => ({
   enabledAdapters,
   enabledExtensions: extensionIds,
 });
@@ -58,7 +58,7 @@ it("marks docs in a user profile as blocked because docs need a project", () => 
   });
 });
 
-it("skips a member for an agent that cannot take its kind, without making delivery incomplete", () => {
+it("skips a member for an adapter that cannot take its kind, without making delivery incomplete", () => {
   const skill = { kind: "skill", name: "review", sourceRegistrationId: source } as const;
   const command = { kind: "command", name: "ship", sourceRegistrationId: source } as const;
   const delivery = profileDelivery(
@@ -70,7 +70,7 @@ it("skips a member for an agent that cannot take its kind, without making delive
   );
 
   expect(delivery).toMatchObject({ issues: [], incomplete: false });
-  // One skip per member and agent, however many targets the application has.
+  // One skip per member and adapter, however many targets the application has.
   expect(delivery.skipped).toEqual([
     {
       member: `command ${source}:ship`,

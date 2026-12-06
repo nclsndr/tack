@@ -70,7 +70,7 @@ const interruptResetAt = Effect.fnUntraced(function* (
   const evidence = yield* interruptionEvidence(fixture);
   yield* mutateStateFixture(fixture.options, (state) => ({
     ...state,
-    data: { ...state.data, agentLinks: evidence },
+    data: { ...state.data, harnessLinks: evidence },
   }));
 
   const process = yield* ChildProcess.make(

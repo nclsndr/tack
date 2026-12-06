@@ -18,7 +18,7 @@ export class Installation extends Context.Service<
     readonly payloadPackage: (packageName: string) => Effect.Effect<PayloadPackage>;
     /**
      * After a run applies a sync, removes the built-ins copies that neither this version nor a link
-     * in the agent link folders needs. Absent when this run keeps no built-ins copies.
+     * in the harness link folders needs. Absent when this run keeps no built-ins copies.
      */
     readonly pruneBuiltIns?: (folders: ReadonlyArray<string>) => Effect.Effect<void>;
     /** Ends the process at a named import step when a crash-recovery test asks for it. */

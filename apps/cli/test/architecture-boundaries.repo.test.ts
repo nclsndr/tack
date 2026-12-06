@@ -357,7 +357,7 @@ describe("CLI architecture boundaries", () => {
     const allowed = {
       // Invariants: managed-link evidence names a delivered kind, and a link record that owes a
       // removal refuses different evidence.
-      "domain/agents/agent-layout.ts": 1,
+      "domain/adapters/adapter-layout.ts": 1,
       "domain/links/link-record-schema.ts": 1,
       // The build constants and the built-in copy are checked before the Effect runtime starts.
       "release.ts": 1,

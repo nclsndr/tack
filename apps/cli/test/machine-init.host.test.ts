@@ -24,7 +24,7 @@ const builtIns = [
   "use-tack",
 ];
 
-/** What `init` links for each agent: the built-in skills and the user's sources skill. */
+/** What `init` links for each adapter: the built-in skills and the user's sources skill. */
 const linkedPerAdapter = builtIns.length + 1;
 
 const planOf = (envelope: PublicEnvelope) =>
@@ -140,7 +140,7 @@ it.layer(LiveTestLayer)("tack init", (initIt) => {
         user: { kind: "sync-application" },
       });
       const plan = planOf(envelope);
-      // The user part is the plan `sync --user` makes once the agents are enabled.
+      // The user part is the plan `sync --user` makes once the adapters are enabled.
       expect(
         plan.user.resources?.units.map(({ adapter, summary }) => [adapter, summary.create]),
       ).toEqual([
@@ -207,7 +207,7 @@ it.layer(LiveTestLayer)("tack init", (initIt) => {
       );
       expect(output).not.toContain("found");
       expect(output).not.toContain(at(".claude"));
-      // The agent found beside the requested ones stays off: the machine is set up.
+      // The harness found beside the requested ones stays off: the machine is set up.
       expect(planOf(yield* json(["init"])).adapters).toMatchObject({
         enabled: ["codex", "cursor"],
         toEnable: [],

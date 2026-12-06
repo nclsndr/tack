@@ -154,7 +154,7 @@ export const stateInitView = mutationView<"state-init">((applied, style) => {
     confirmation: applied.alreadyInitialized
       ? `Tack was already initialized in ${directory}; the existing state was kept.`
       : `Initialized Tack state in ${directory}.`,
-    // State alone links nothing: init sets up the agents and their built-in skills.
+    // State alone links nothing: init sets up the adapters and their built-in skills.
     hints: [commandLine("init")],
   };
 });

@@ -1,7 +1,7 @@
 import { profileDelivery } from "../../domain/profiles/profile-delivery.ts";
 import { Effect } from "effect";
-import type { AgentAdapterId } from "../../domain/agents/agent-adapter-schema.ts";
-import { resolveEffectiveAdapters } from "./agent.ts";
+import type { AdapterId } from "../../domain/adapters/adapter-schema.ts";
+import { resolveEffectiveAdapters } from "./adapter.ts";
 import { choiceNamespaceIdentity } from "../../domain/choices/choice-schema.ts";
 import { layersIn } from "../../domain/choices/profile-layer.ts";
 import {
@@ -53,7 +53,7 @@ import { managedLinksOf } from "../../domain/links/link-record-schema.ts";
 
 /** Invocation-scoped inputs for one complete Phase 2 reconciliation command. */
 export type ReconcileCommandOptions = {
-  readonly adapterOverride?: ReadonlyArray<AgentAdapterId>;
+  readonly adapterOverride?: ReadonlyArray<AdapterId>;
   readonly apply: boolean;
   readonly cwd: string;
   readonly selector: Selector;

@@ -106,7 +106,7 @@ export const sourceFigure = {
 
 /**
  * One skill folder and the links one sync makes from it in a project, and its commands, by the
- * project folders of the CLI's adapters (`apps/cli/src/domain/agents/agent-adapter.ts`).
+ * project folders of the CLI's adapters (`apps/cli/src/domain/adapters/adapter.ts`).
  */
 export const agentsFigure = {
   source: "~/agent-setup/skills/review",

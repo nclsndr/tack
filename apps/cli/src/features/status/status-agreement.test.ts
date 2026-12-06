@@ -6,9 +6,9 @@ import { Effect, FileSystem, Path } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { initializeState, type StateOptions } from "../../services/state-store.ts";
-import { managedLinkDestinationPath } from "../../domain/agents/agent-layout.ts";
+import { managedLinkDestinationPath } from "../../domain/adapters/adapter-layout.ts";
 import type { Selector } from "../../domain/projects/project-schema.ts";
-import { enableAdapters } from "../reconciliation/agent.test-support.ts";
+import { enableAdapters } from "../reconciliation/adapter.test-support.ts";
 import { syncResources } from "#test/support/reconciliation.ts";
 import { makeSourceService, registerSource, Source } from "../sources/source.ts";
 import { sortAndDedupeBy } from "../../domain/identity/ordering.ts";
@@ -239,7 +239,7 @@ it.layer(LiveTestLayer)("status agrees with the reconciliation planner", (agreem
           ...state,
           data: {
             ...state.data,
-            agentLinks: [
+            harnessLinks: [
               ...current,
               {
                 ...oldEvidence,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import { agentLink } from "../links/link-record-schema.ts";
+import { harnessLink } from "../links/link-record-schema.ts";
 import type { ProfileApplication } from "./profile-application-schema.ts";
 import { emptyState, type State, type StateProject } from "./state-schema.ts";
 import {
@@ -39,9 +39,9 @@ const userApplication = application({ _tag: "user" });
 const demoApplication = application({ _tag: "project", projectName: "demo" });
 const otherApplication = application({ _tag: "project", projectName: "other" });
 
-/** An agent link held under one project root. */
+/** A harness link held under one project root. */
 const linkAt = (projectName: string, canonicalPath: string) =>
-  agentLink({
+  harnessLink({
     adapter: "codex",
     address: {
       kind: "skill",
@@ -231,7 +231,7 @@ describe("finalizeRoot", () => {
 });
 
 describe("finalizeHandoffs", () => {
-  it("forgets handoff roots that hold no agent link and keeps the others", () => {
+  it("forgets handoff roots that hold no harness link and keeps the others", () => {
     const state = stateWith([project("demo", ["/a"], ["/b", "/c"])], {
       links: [linkAt("demo", "/c")],
     });
@@ -239,7 +239,7 @@ describe("finalizeHandoffs", () => {
     expect(projectsOf(finalizeHandoffs(state))).toEqual([project("demo", ["/a"], ["/c"])]);
   });
 
-  it("removes a removing project with no agent link left, and its fixed profile application", () => {
+  it("removes a removing project with no harness link left, and its fixed profile application", () => {
     const state = stateWith([project("demo", [], ["/b"], "project"), project("other", ["/o"])], {
       profileApplications: [userApplication, demoApplication, otherApplication],
     });

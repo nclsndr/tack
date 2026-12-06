@@ -6,7 +6,7 @@ import type { Destination } from "../../services/destination.ts";
 import { sortAndDedupeBy } from "../../domain/identity/ordering.ts";
 import { isInside } from "../../domain/identity/path-containment.ts";
 import { NextCommandsSchema } from "../../domain/hints/next-commands.ts";
-import { HandMadeEntrySchema } from "../../domain/agents/hand-made-entry.ts";
+import { HandMadeEntrySchema } from "../../domain/adapters/hand-made-entry.ts";
 import { SyncApplicationSchema, SyncPlanSchema } from "../../domain/reconciliation/sync-schema.ts";
 import { observeRootHandMadeEntries } from "../hand-made/hand-made-entries.ts";
 import {
@@ -171,7 +171,7 @@ export type RegisterProjectOptions = {
 
 /**
  * The `project add` payload: the project's registration, whether it already existed, and the
- * hand-made entries in its worktrees' agent folders.
+ * hand-made entries in its worktrees' harness folders.
  */
 export const ProjectRegistrationPayloadSchema = Schema.Struct({
   kind: Schema.Literal("project-registration"),
@@ -265,7 +265,7 @@ const notInRepository = (name: string, repositoryCwd: string) =>
 
 /**
  * Registers a project in `state` from Git's current reachable non-bare worktrees, and reports the
- * hand-made entries in their agent folders without touching them. It confirms a project registered
+ * hand-made entries in their harness folders without touching them. It confirms a project registered
  * with the same anchor and roots, and refuses one registered differently or a root another project
  * holds. `project add` previews on it and registers with it.
  */
@@ -756,7 +756,7 @@ const pendingTargets = (
       pending,
     }));
 
-/** The targets of every owed removal, agent link or docs mount, one derivation for both. */
+/** The targets of every owed removal, harness link or docs mount, one derivation for both. */
 const pendingTargetsFromState = (state: State): ReadonlyArray<PendingRemoval> =>
   state.data.links.flatMap((record): ReadonlyArray<PendingRemoval> =>
     record.removal === undefined

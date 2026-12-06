@@ -152,7 +152,7 @@ export const runDoctor = Effect.fn("doctor.runDoctor")(function* (
             ),
           ),
         ];
-        // A member an enabled agent cannot take is a note, not a failure.
+        // A member an enabled adapter cannot take is a note, not a failure.
         const skipped = [
           ...new Set(
             status.namespaces.flatMap((entry) =>

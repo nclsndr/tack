@@ -180,7 +180,7 @@ const quarantineOrder = (left: CatalogQuarantine, right: CatalogQuarantine) =>
 
 /**
  * Quarantines a source skill named like a skill Tack generates: its link would take the place of
- * the generated one in every agent's skills folder.
+ * the generated one in every harness's skills folder.
  */
 const reserveGeneratedNames = (
   candidate: ResourceCandidate,

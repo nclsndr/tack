@@ -34,8 +34,8 @@ import {
 import { ProjectRefreshEvidenceError } from "../src/features/refresh/project-refresh.ts";
 import {
   AdapterNotEnabledError,
-  AgentDisablementRequiredError,
-} from "../src/features/reconciliation/agent.ts";
+  AdapterDisablementRequiredError,
+} from "../src/features/reconciliation/adapter.ts";
 import {
   RemovalProjectNotFoundError,
   RemovalRootNotFoundError,
@@ -199,7 +199,7 @@ const cases: ReadonlyArray<Case> = [
     ],
   },
   {
-    error: new AgentDisablementRequiredError({
+    error: new AdapterDisablementRequiredError({
       adapters: ["claude", "cursor"],
       code: "adapter-reenablement-blocked",
       message: "Adapters cannot be enabled until their pending disablement cleanup settles.",

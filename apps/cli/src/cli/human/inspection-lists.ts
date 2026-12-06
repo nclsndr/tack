@@ -1,5 +1,5 @@
 import { choiceNamespaceIdentity, type Choice } from "../../domain/choices/choice-schema.ts";
-import { AgentAdapterIdSchema } from "../../domain/agents/agent-adapter-schema.ts";
+import { AdapterIdSchema } from "../../domain/adapters/adapter-schema.ts";
 import { cell, paragraph, table } from "./text.ts";
 import { factRows, headingLines, namespaceText, plural, profileText } from "./view.ts";
 import { entryLines, indented, resultView } from "./inspection-support.ts";
@@ -68,7 +68,7 @@ export const choiceListView = resultView<"pick-list">((payload, _envelope, style
 /** Shows `tack adapter`: the enabled adapters and the ones not enabled. */
 export const adapterListView = resultView<"adapter-list">(
   ({ enabledAdapters: enabled }, _envelope, style) => {
-    const known = AgentAdapterIdSchema.literals;
+    const known = AdapterIdSchema.literals;
     const disabled = known.filter((adapter) => !enabled.includes(adapter));
     return {
       scope: `${enabled.length} of ${known.length} enabled`,

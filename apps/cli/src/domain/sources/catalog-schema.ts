@@ -116,7 +116,7 @@ const SkillCompatibilitySchema = Schema.String.check(Schema.isMinLength(1)).chec
 );
 
 /**
- * The frontmatter carrier keeps unknown agent-specific fields while validating
+ * The frontmatter carrier keeps unknown harness-specific fields while validating
  * the common Agent Skills fields Tack needs for discovery.
  */
 export const SkillFrontmatterSchema = Schema.StructWithRest(

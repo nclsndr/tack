@@ -15,7 +15,7 @@ import type { SourcesSkillReport } from "../../domain/generated/sources-skill-sc
 
 /**
  * The docs sections of a sync. A lone part stands as it is; among several parts, or beside the
- * agent-link plan, each part is headed by its project, and parts with nothing to show are left out
+ * harness-link plan, each part is headed by its project, and parts with nothing to show are left out
  * unless every part is empty, which is said once.
  */
 const docsSections = (
@@ -83,7 +83,7 @@ const deliveryWords = {
 } as const;
 
 /**
- * The delivery that `source add` or `project add` previews or applied, under one heading: each agent
+ * The delivery that `source add` or `project add` previews or applied, under one heading: each adapter
  * and target with a change or something that needs attention, the sources skills it writes and the
  * docs mounts it changes. A delivery with none of them says that it links nothing.
  */
@@ -149,7 +149,7 @@ const docsRowCodes = (
 /** Shows both parts of a sync in one frame, with every docs mount action named. */
 export const renderSync: HumanView<"sync"> = (envelope, payloads, style) => {
   const plan = Option.getOrUndefined(payloads.plan);
-  // A plan of another shape, such as the agent links alone, is read as a reconciliation plan.
+  // A plan of another shape, such as the harness links alone, is read as a reconciliation plan.
   if (plan === undefined) return renderPlan(envelope, style);
   const applied = Option.getOrUndefined(payloads.applied);
   const flags = syncFlagWords(plan);

@@ -1,5 +1,5 @@
 import { expect, it } from "@effect/vitest";
-import { agentLink, type LinkChange } from "../../domain/links/link-record-schema.ts";
+import { harnessLink, type LinkChange } from "../../domain/links/link-record-schema.ts";
 import type { ManagedLinkEvidence } from "../../domain/links/managed-link-schema.ts";
 import { mountLink } from "../../domain/links/mount-schema.ts";
 import type { JournalEntry } from "../../domain/state/state-schema.ts";
@@ -17,16 +17,16 @@ const evidence = (name: string, sourceDirectoryPath = `/sources/${name}`): Manag
 });
 
 const created = evidence("guide");
-const destinationPath = agentLink(created).destinationPath;
+const destinationPath = harnessLink(created).destinationPath;
 
 const entries = {
-  create: { _tag: "create", link: agentLink(created) },
+  create: { _tag: "create", link: harnessLink(created) },
   replace: {
     _tag: "replace",
-    link: agentLink(created),
-    previous: agentLink(evidence("guide", "/sources/old-guide")),
+    link: harnessLink(created),
+    previous: harnessLink(evidence("guide", "/sources/old-guide")),
   },
-  remove: { _tag: "remove", link: agentLink(created) },
+  remove: { _tag: "remove", link: harnessLink(created) },
 } satisfies Record<string, JournalEntry>;
 
 const observations = {
@@ -157,7 +157,7 @@ const mountObservations = {
 
 it("decides every docs entry kind by what its destination shows, with the docs proof", () => {
   // The docs proof accepts a dangling link with the derived text, as recovery of a created mount
-  // whose source vanished must; the agent proof records only a link that resolves.
+  // whose source vanished must; the harness-link proof records only a link that resolves.
   const docsDecisions: ReadonlyArray<Row> = decisions.map(([kind, observed, settlement]) =>
     observed === "a dangling link" && kind !== "remove"
       ? [kind, observed, "record"]

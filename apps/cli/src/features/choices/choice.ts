@@ -47,7 +47,7 @@ export class ChoiceProjectRemovingError extends Schema.TaggedError<ChoiceProject
 
 /**
  * Refuses a project exclude of a resource that the user namespace links: the user's link stays in
- * front of every agent in the project, so the exclude would hide nothing. `next` is the user
+ * front of every harness in the project, so the exclude would hide nothing. `next` is the user
  * exclude that turns the resource off everywhere.
  */
 export class ChoiceUserLinkedError extends Schema.TaggedError<ChoiceUserLinkedError>()(

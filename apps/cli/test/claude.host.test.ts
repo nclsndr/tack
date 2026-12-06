@@ -8,7 +8,7 @@ import { StatusPayloadSchema } from "../src/domain/status/status-schema.ts";
 import { expectPartial, expectSuccess } from "#test/support/envelope.ts";
 import { hostTack, withTackWorld } from "#test/support/tack-world.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
-import { enableAdapters } from "../src/features/reconciliation/agent.test-support.ts";
+import { enableAdapters } from "../src/features/reconciliation/adapter.test-support.ts";
 
 const reconciliationPlan = (payload: unknown) => {
   const combined = Schema.decodeUnknownSync(SyncPlanSchema)(payload);

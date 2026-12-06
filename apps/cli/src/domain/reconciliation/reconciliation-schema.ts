@@ -1,6 +1,6 @@
 import { CollisionLayersSchema } from "../choices/selection.ts";
 import { Schema } from "effect";
-import { AgentAdapterIdSchema } from "../agents/agent-adapter-schema.ts";
+import { AdapterIdSchema } from "../adapters/adapter-schema.ts";
 import { NamespaceSchema } from "../choices/choice-schema.ts";
 import {
   DependencyResolutionSchema,
@@ -147,13 +147,13 @@ const ReconciliationUnitDeliverySchema = Schema.Struct({
 });
 
 /**
- * An operator's in-root alias between agent resource directories, such as `.claude/skills`
+ * An operator's in-root alias between harness resource directories, such as `.claude/skills`
  * pointing at `.agents/skills`. Every listed adapter reaches the one physical directory, and its
  * links are written once.
  */
 const ReconciliationDirectoryAliasSchema = Schema.Struct({
   /** The other enabled adapters that reach the same physical directory. */
-  alsoReachedBy: Schema.Array(AgentAdapterIdSchema),
+  alsoReachedBy: Schema.Array(AdapterIdSchema),
   /** This unit's resource directory, which resolves through the alias. */
   directory: CanonicalPathSchema,
   kind: Schema.Literals(linkableKinds),
@@ -168,7 +168,7 @@ const ReconciliationDirectoryAliasSchema = Schema.Struct({
  */
 export const DestinationSharingSchema = Schema.Struct({
   /** The adapters, this one included, whose directories resolve to the physical directory. */
-  adapters: Schema.Array(AgentAdapterIdSchema),
+  adapters: Schema.Array(AdapterIdSchema),
   /** This adapter's own resource directory, which may be the alias. */
   directory: CanonicalPathSchema,
   /** The real directory that holds the link. */
@@ -176,14 +176,14 @@ export const DestinationSharingSchema = Schema.Struct({
   role: Schema.Literals(["shared", "writer"]),
   /** For a non-writer: whether the observed link is exactly the one the writer is expected to hold. */
   state: Schema.optionalKey(Schema.Literals(["absent", "matching", "other"])),
-  writer: AgentAdapterIdSchema,
+  writer: AdapterIdSchema,
 });
 export type DestinationSharing = typeof DestinationSharingSchema.Type;
 
 /** One independently actionable target-and-adapter planning unit. */
 const ReconciliationUnitPlanSchema = Schema.Struct({
   actions: Schema.Array(ReconciliationActionSchema),
-  adapter: AgentAdapterIdSchema,
+  adapter: AdapterIdSchema,
   collisions: Schema.Array(SkillNameCollisionSchema),
   conflicts: Schema.Array(ReconciliationConflictSchema),
   /** Present only when a resource directory of this unit is an alias or is reached by one. */

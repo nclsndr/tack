@@ -1,5 +1,5 @@
 import {
-  agentLink,
+  harnessLink,
   applyLinkChanges,
   linkEvidenceEqual,
   linkEvidenceOf,
@@ -344,7 +344,7 @@ const projectRefreshStateProjection = (
       const canonicalPath = evidence.target.canonicalPath;
       const removal = entry.removals.find((candidate) => candidate.canonicalRoot === canonicalPath);
       return removal?.action === "handoff"
-        ? [{ _tag: "owe", link: agentLink(evidence), cause: "root-removal" }]
+        ? [{ _tag: "owe", link: harnessLink(evidence), cause: "root-removal" }]
         : [];
     }),
   );

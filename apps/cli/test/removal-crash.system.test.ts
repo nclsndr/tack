@@ -7,10 +7,10 @@ import { Effect, FileSystem, Path } from "effect";
 import { ChildProcess } from "effect/process";
 import { stateManagedLinks, statePendingRemovals } from "../src/features/removal/removal-plan.ts";
 import { readState } from "../src/services/state-store.ts";
-import { managedLinkDestinationPath } from "../src/domain/agents/agent-layout.ts";
+import { managedLinkDestinationPath } from "../src/domain/adapters/adapter-layout.ts";
 import { projectSourcesSkillName } from "../src/domain/generated/sources-skill.ts";
 import { spawnTack, withTackWorld } from "#test/support/tack-world.ts";
-import { enableAdapters } from "../src/features/reconciliation/agent.test-support.ts";
+import { enableAdapters } from "../src/features/reconciliation/adapter.test-support.ts";
 
 /** Real SIGKILL during a removal, then journal recovery, then retry: the record rows of one destination. */
 it.layer(LiveTestLayer)("a killed removal recovers and retries", (crashIt) => {

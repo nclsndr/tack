@@ -2,18 +2,18 @@ import { pendingRemovalsOf } from "../../domain/links/link-record-schema.ts";
 import { Effect, Schema } from "effect";
 
 import {
-  AgentAdapterIdSchema,
+  AdapterIdSchema,
   EnabledAdaptersSchema,
-  type AgentAdapterId,
-} from "../../domain/agents/agent-adapter-schema.ts";
+  type AdapterId,
+} from "../../domain/adapters/adapter-schema.ts";
 import { compareCodeUnits } from "@tackup/definitions";
 import type { StateMutation, StateOptions } from "../../services/state-store.ts";
 import { type State } from "../../domain/state/state-schema.ts";
 import { readInvocationSnapshot } from "../snapshot/command-snapshot.ts";
 
 /** Reports `adapter enable` changes that conflict with cleanup-aware disablement. */
-export class AgentDisablementRequiredError extends Schema.TaggedError<AgentDisablementRequiredError>()(
-  "AgentDisablementRequiredError",
+export class AdapterDisablementRequiredError extends Schema.TaggedError<AdapterDisablementRequiredError>()(
+  "AdapterDisablementRequiredError",
   {
     adapters: EnabledAdaptersSchema,
     code: Schema.Literal("adapter-reenablement-blocked"),
@@ -36,34 +36,33 @@ export class AdapterNotEnabledError extends Schema.TaggedError<AdapterNotEnabled
 /** What enabling adapters in a state changes: the enabled adapters after it and whether they changed. */
 export type SetEnabledAdaptersResult = {
   readonly changed: boolean;
-  readonly enabledAdapters: ReadonlyArray<AgentAdapterId>;
+  readonly enabledAdapters: ReadonlyArray<AdapterId>;
 };
 
 /** The `adapter` payload: the adapters enabled in state. */
 export const AdapterListPayloadSchema = Schema.Struct({
   kind: Schema.Literal("adapters"),
-  enabledAdapters: Schema.Array(AgentAdapterIdSchema),
+  enabledAdapters: Schema.Array(AdapterIdSchema),
 });
 
 /** Invocation-only adapter selection options. */
-export type AgentInvocationOptions = {
+export type AdapterInvocationOptions = {
   /** An explicitly supplied empty array selects no adapters for this invocation. */
-  readonly adapterOverride?: ReadonlyArray<AgentAdapterId>;
+  readonly adapterOverride?: ReadonlyArray<AdapterId>;
 };
 
-const enabledAdaptersFrom = (state: State): ReadonlyArray<AgentAdapterId> =>
-  state.data.enabledAdapters;
+const enabledAdaptersFrom = (state: State): ReadonlyArray<AdapterId> => state.data.enabledAdapters;
 
-const sameAdapters = (left: ReadonlyArray<AgentAdapterId>, right: ReadonlyArray<AgentAdapterId>) =>
+const sameAdapters = (left: ReadonlyArray<AdapterId>, right: ReadonlyArray<AdapterId>) =>
   left.length === right.length && left.every((adapter, index) => adapter === right[index]);
 
-const canonicalizeAdapters = (adapters: ReadonlyArray<AgentAdapterId>) =>
+const canonicalizeAdapters = (adapters: ReadonlyArray<AdapterId>) =>
   [...adapters].sort(compareCodeUnits);
 
 const pendingDisablementsFor = (
   state: State,
-  requested: ReadonlyArray<AgentAdapterId>,
-): ReadonlyArray<AgentAdapterId> => {
+  requested: ReadonlyArray<AdapterId>,
+): ReadonlyArray<AdapterId> => {
   const requestedAdapters = new Set(requested);
   return canonicalizeAdapters([
     ...new Set(
@@ -82,14 +81,14 @@ const pendingDisablementsFor = (
  */
 export const enableAdaptersIn = (
   state: State,
-  adapters: ReadonlyArray<AgentAdapterId>,
-): Effect.Effect<StateMutation<SetEnabledAdaptersResult>, AgentDisablementRequiredError> => {
+  adapters: ReadonlyArray<AdapterId>,
+): Effect.Effect<StateMutation<SetEnabledAdaptersResult>, AdapterDisablementRequiredError> => {
   const existing = enabledAdaptersFrom(state);
   const enabled = canonicalizeAdapters([...new Set([...existing, ...adapters])]);
   const pendingDisablements = pendingDisablementsFor(state, enabled);
   if (pendingDisablements.length > 0)
     return Effect.fail(
-      new AgentDisablementRequiredError({
+      new AdapterDisablementRequiredError({
         adapters: pendingDisablements,
         code: "adapter-reenablement-blocked",
         message: "Adapters cannot be enabled until their pending disablement cleanup settles.",
@@ -117,9 +116,9 @@ export const listEnabledAdapters = Effect.fn("reconciliation.listEnabledAdapters
  * would maintain the links it delivers.
  */
 export const resolveEffectiveAdapters = (
-  persisted: ReadonlyArray<AgentAdapterId>,
-  options: AgentInvocationOptions = {},
-): Effect.Effect<ReadonlyArray<AgentAdapterId>, AdapterNotEnabledError> => {
+  persisted: ReadonlyArray<AdapterId>,
+  options: AdapterInvocationOptions = {},
+): Effect.Effect<ReadonlyArray<AdapterId>, AdapterNotEnabledError> => {
   if (options.adapterOverride === undefined) return Effect.succeed(canonicalizeAdapters(persisted));
   const requested = canonicalizeAdapters(options.adapterOverride);
   const notEnabled = requested.filter((adapter) => persisted.includes(adapter) === false);

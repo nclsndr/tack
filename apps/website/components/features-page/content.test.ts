@@ -1,4 +1,4 @@
-import { agentAdapterDescriptors } from "@tackup/cli/core";
+import { adapterDescriptors } from "@tackup/cli/core";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { makeDemoSession, shellWords } from "../../demo/demo-shell.ts";
@@ -75,13 +75,13 @@ const folder = (path: string) => path.split("/").slice(0, -1).join("/");
 describe("features page agents", () => {
   it("draws a skill link for every adapter, in its project skills folder", () => {
     expect(agentsFigure.links.map((link) => folder(link.path)).toSorted()).toEqual(
-      agentAdapterDescriptors.map((adapter) => adapter.projectSkillDirectory.join("/")).toSorted(),
+      adapterDescriptors.map((adapter) => adapter.projectSkillDirectory.join("/")).toSorted(),
     );
   });
 
   it("draws a command link for exactly the adapters that take commands", () => {
     expect(agentsFigure.commands.map((link) => folder(link.path)).toSorted()).toEqual(
-      agentAdapterDescriptors
+      adapterDescriptors
         .flatMap((adapter) =>
           "projectCommandDirectory" in adapter && adapter.projectCommandDirectory !== undefined
             ? [adapter.projectCommandDirectory.join("/")]

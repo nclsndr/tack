@@ -257,14 +257,14 @@ const docsWarnings = (
 const pendingField = (plan: SyncPlan) =>
   plan.pendingRemovals.length === 0 ? {} : { pendingRemovals: plan.pendingRemovals };
 
-/** What applying a sync did to agent links and mounts, as its payload publishes it. */
+/** What applying a sync did to harness links and mounts, as its payload publishes it. */
 const applicationOf = (applied: SyncApplication) => ({
   resources: applied.resources === undefined ? null : validApplyResult(applied.resources),
   mounts: applied.mounts.map((mounts) => validMountApplication(mounts)),
 });
 
 /**
- * The warnings of a sync preview or application: one per agent-link cause, docs issue or conflict,
+ * The warnings of a sync preview or application: one per harness-link cause, docs issue or conflict,
  * and owed docs removal. `source add` reports the same warnings for the delivery of its source.
  */
 export const syncWarnings = ({
@@ -293,7 +293,7 @@ export const syncWarnings = ({
 };
 
 /**
- * The public payload of a sync preview: the agent-link part with the selection it was planned for,
+ * The public payload of a sync preview: the harness-link part with the selection it was planned for,
  * one mount plan per owner and project, and the owed mount removals.
  */
 export const syncPlanPayload = (plan: SyncPlan, options: SyncOptions | undefined) =>
@@ -356,7 +356,7 @@ export const syncOutcome = (
 /**
  * Presents a fixed profile application of `profile apply` or `bundle apply`. It is a domain
  * outcome when it refused before mutation. It is partial when its delivery is incomplete, its sync
- * plan meets a conflict, a blocked member or an incomplete docs mount, or applying left an agent
+ * plan meets a conflict, a blocked member or an incomplete docs mount, or applying left a harness
  * link or docs action unapplied.
  */
 export const profileApplyOutcome = ({
@@ -525,7 +525,7 @@ export const withOutsidePendingDiagnostic = (
       : selection.selector._tag === "project"
         ? selection.selector.projectName
         : undefined;
-  // Every owed removal counts, whether it is an agent link's or a docs mount's.
+  // Every owed removal counts, whether it is a harness link's or a docs mount's.
   const outside = state.data.links.filter((record) => {
     const target = record.target;
     return (

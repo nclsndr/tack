@@ -12,7 +12,7 @@ import type { Choice } from "../../src/domain/choices/choice-schema.ts";
 import { mountLink, type MountLink } from "../../src/domain/links/mount-schema.ts";
 import { projectRecordView } from "../../src/domain/projects/project-schema.ts";
 import {
-  agentLink,
+  harnessLink,
   linkEvidenceEqual,
   managedLinksOf,
   pendingRemovalsOf,
@@ -22,8 +22,8 @@ import type {
   ManagedLinkEvidence,
   ManagedLinkTarget,
 } from "../../src/domain/links/managed-link-schema.ts";
-import type { AgentAdapterId } from "../../src/domain/agents/agent-adapter-schema.ts";
-import { managedLinkDestinationPath } from "../../src/domain/agents/agent-layout.ts";
+import type { AdapterId } from "../../src/domain/adapters/adapter-schema.ts";
+import { managedLinkDestinationPath } from "../../src/domain/adapters/adapter-layout.ts";
 import type { PendingRemoval } from "../../src/domain/links/pending-removal-schema.ts";
 
 /** Orders records the way a state file lists them: by destination. */
@@ -34,8 +34,8 @@ type FixtureProject = Omit<StateProject, "removingRoots"> & {
   readonly removingRoots?: ReadonlyArray<string>;
 };
 
-/** The journal entry a fixture authored in the shape of the one prepared agent action. */
-type PreparedAgentAction =
+/** The journal entry a fixture authored in the shape of the one prepared harness action. */
+type PreparedHarnessAction =
   | { readonly action: ReconciliationAction }
   | {
       readonly action:
@@ -50,16 +50,16 @@ type PreparedAgentAction =
 /** The data of a flat fixture: runtime collections, optional, plus the parallel lists and flat intent. */
 export type FixtureData = Partial<Omit<State["data"], "projects" | "journal">> & {
   readonly projects?: ReadonlyArray<FixtureProject>;
-  /** Agent links of the ledger, with nothing owed unless `pendingRemovals` also names them. */
-  readonly agentLinks?: ReadonlyArray<ManagedLinkEvidence>;
+  /** Harness links of the ledger, with nothing owed unless `pendingRemovals` also names them. */
+  readonly harnessLinks?: ReadonlyArray<ManagedLinkEvidence>;
   /** Owed removals, which merge into the link record of the same destination. */
   readonly pendingRemovals?: ReadonlyArray<PendingRemoval>;
-  /** Docs mounts, recorded in the same ledger as agent links. */
+  /** Docs mounts, recorded in the same ledger as harness links. */
   readonly docsLinks?: ReadonlyArray<MountLink>;
   readonly choices?: ReadonlyArray<Choice>;
   readonly docsProjects?: ReadonlyArray<DocsProject>;
-  /** An agent action prepared in the journal. */
-  readonly preparedAgentAction?: PreparedAgentAction;
+  /** A harness action prepared in the journal. */
+  readonly preparedHarnessAction?: PreparedHarnessAction;
   /** A docs mount action prepared in the journal. */
   readonly preparedDocsAction?: {
     readonly action: "create" | "remove";
@@ -81,10 +81,10 @@ const linkRecordsFrom = (
   managed: ReadonlyArray<ManagedLinkEvidence>,
   pending: ReadonlyArray<PendingRemoval>,
 ): LinkRecord[] => {
-  const records: LinkRecord[] = managed.map((evidence) => agentLink(evidence));
+  const records: LinkRecord[] = managed.map((evidence) => harnessLink(evidence));
   for (const item of pending) {
     const { evidence, ...removal } = item;
-    const link = agentLink(evidence);
+    const link = harnessLink(evidence);
     const index = records.findIndex((record) => linkEvidenceEqual(record, link));
     const existing = records[index];
     if (existing === undefined) records.push({ ...link, removal, pendingOnly: true });
@@ -95,19 +95,19 @@ const linkRecordsFrom = (
 
 const journalFrom = (fixture: FixtureData): ReadonlyArray<JournalEntry> | undefined => {
   const entries: JournalEntry[] = [...(fixture.journal ?? [])];
-  const action = fixture.preparedAgentAction?.action;
+  const action = fixture.preparedHarnessAction?.action;
   if (action?._tag === "link-create")
     entries.push(
       action.previousEvidence === undefined
-        ? { _tag: "create", link: agentLink(action.evidence) }
+        ? { _tag: "create", link: harnessLink(action.evidence) }
         : {
             _tag: "replace",
-            link: agentLink(action.evidence),
-            previous: agentLink(action.previousEvidence),
+            link: harnessLink(action.evidence),
+            previous: harnessLink(action.previousEvidence),
           },
     );
   if (action?._tag === "link-remove")
-    entries.push({ _tag: "remove", link: agentLink(action.evidence) });
+    entries.push({ _tag: "remove", link: harnessLink(action.evidence) });
   if (fixture.preparedDocsAction !== undefined)
     entries.push({
       _tag: fixture.preparedDocsAction.action,
@@ -125,10 +125,10 @@ export const runtimeFixture = (fixture: FlatFixture): State => {
     docsProjects,
     journal: _journal,
     links,
-    agentLinks,
+    harnessLinks,
     pendingRemovals,
     projects: authoredProjects,
-    preparedAgentAction: _preparedAgentAction,
+    preparedHarnessAction: _preparedHarnessAction,
     ...data
   } = fixture.data;
   const projects = (authoredProjects ?? []).map((project) => {
@@ -170,13 +170,13 @@ export const runtimeFixture = (fixture: FlatFixture): State => {
     .filter((choice) => choice.namespace._tag === "user")
     .map(({ address, decision }) => ({ address, decision }));
   const journal = journalFrom(fixture.data);
-  // Parallel agent lists replace the agent records only: docs mounts in `links` stay.
-  const agentRecords =
-    agentLinks === undefined && pendingRemovals === undefined
+  // Parallel harness-link lists replace the harness-link records only: docs mounts in `links` stay.
+  const harnessLinkRecords =
+    harnessLinks === undefined && pendingRemovals === undefined
       ? (links ?? [])
       : [
           ...linkRecordsFrom(
-            agentLinks ?? managedLinksOf(links ?? []),
+            harnessLinks ?? managedLinksOf(links ?? []),
             pendingRemovals ?? pendingRemovalsOf(links ?? []),
           ),
           ...(links ?? []).filter((record) => record.delivery._tag === "mount"),
@@ -191,7 +191,7 @@ export const runtimeFixture = (fixture: FlatFixture): State => {
       userChoices: data.userChoices ?? userChoices,
       ...(journal === undefined ? {} : { journal }),
       links: canonicalLinkOrder([
-        ...agentRecords,
+        ...harnessLinkRecords,
         ...(docsLinks ?? []).map((evidence) => mountLink(evidence)),
       ]),
     },
@@ -295,7 +295,7 @@ export const targetUser = (canonicalPath: string) =>
 
 /** Evidence of one managed link to the resource `name` of the fixture source. */
 export const evidenceFor = (
-  adapter: AgentAdapterId,
+  adapter: AdapterId,
   target: ManagedLinkTarget,
   sourceDirectoryPath: string,
   name: string,

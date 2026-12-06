@@ -82,7 +82,7 @@ export type ProfileApplyPlan = typeof ProfileApplyPlanSchema.Type & { readonly s
 
 /**
  * The sync a profile application applied, as its payload publishes it. A profile always plans its
- * agent links, since it never narrows them away as `sync --no-adapters` does.
+ * harness links, since it never narrows them away as `sync --no-adapters` does.
  */
 export const ProfileDeliveryApplicationSchema = Schema.Struct({
   resources: ReconciliationApplyResultSchema,

@@ -4,7 +4,7 @@ import { LiveTestLayer, provideTestFileSystem } from "#test/support/live-test-la
 import { applyReconciliationPlan } from "#test/support/reconciliation.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
-import { agentAdapterDescriptor } from "../../domain/agents/agent-adapter.ts";
+import { adapterDescriptor } from "../../domain/adapters/adapter.ts";
 import type { ManagedLinkEvidence } from "../../domain/links/managed-link-schema.ts";
 import type { SkillCatalogEntry } from "../../domain/sources/catalog-schema.ts";
 import {
@@ -53,7 +53,7 @@ const staleWorld = Effect.gen(function* () {
   } satisfies ManagedLinkEvidence;
   const plan = (selected: boolean, managedLinks: ReadonlyArray<ManagedLinkEvidence> = []) =>
     planReconciliation({
-      adapters: [agentAdapterDescriptor("cursor")],
+      adapters: [adapterDescriptor("cursor")],
       catalogEntries: [entry],
       managedLinks,
       namespaces: reconciliationNamespaces(
@@ -224,7 +224,7 @@ it.layer(LiveTestLayer)("applying a plan the disk moved past", (test) => {
         ...state,
         data: {
           ...state.data,
-          preparedAgentAction: { action: { _tag: "link-create", evidence } },
+          preparedHarnessAction: { action: { _tag: "link-create", evidence } },
         },
       }));
       // Applying without recovering first: the prepared destination is left for recovery.

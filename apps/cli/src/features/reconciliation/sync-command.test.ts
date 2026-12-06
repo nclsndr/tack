@@ -5,7 +5,7 @@ import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { mutateStateFixture, stateOptionsAt } from "#test/support/state-fixture.ts";
 import { initializeState, type StateOptions } from "../../services/state-store.ts";
 import { attachDocs } from "@tackup/extension-docs/docs";
-import { enableAdapters } from "./agent.test-support.ts";
+import { enableAdapters } from "./adapter.test-support.ts";
 import { registerSource } from "../sources/source.ts";
 import { runSyncCommand } from "./sync-command.ts";
 import { projectSourcesSkillName } from "../../domain/generated/sources-skill.ts";
@@ -192,7 +192,7 @@ it.layer(LiveTestLayer)("combined sync", (test) => {
       const causes = (plan: Effect.Success<ReturnType<typeof runSyncCommand>>["plan"]) =>
         plan.resources?.causes.map((cause) => cause.code);
 
-      // With no agent enabled, a source whose resources the project selects is not delivered.
+      // With no adapter enabled, a source whose resources the project selects is not delivered.
       for (const [source, missing] of [
         ["first", ["no-adapters-enabled"]],
         ["idle", []],

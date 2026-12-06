@@ -1,4 +1,4 @@
-import type { HandMadeEntry } from "../../domain/agents/hand-made-entry.ts";
+import type { HandMadeEntry } from "../../domain/adapters/hand-made-entry.ts";
 import type { Style } from "./style.ts";
 import { cell, table } from "./text.ts";
 
@@ -11,8 +11,8 @@ const entryWords: Readonly<Record<HandMadeEntry["entry"], string>> = {
 };
 
 /**
- * The entries Tack did not make in an agent folder, under one heading, each with its path, what it
- * is and the agent folder it was found in. Tack leaves them where they are; nothing when there are
+ * The entries Tack did not make in a harness folder, under one heading, each with its path, what it
+ * is and the harness folder it was found in. Tack leaves them where they are; nothing when there are
  * none.
  */
 export const handMadeLines = (entries: ReadonlyArray<HandMadeEntry>, style: Style) =>

@@ -211,7 +211,7 @@ describe("profile apply view", () => {
     );
   });
 
-  it("lists each member an enabled agent cannot take under that agent, with the reason", () => {
+  it("lists each member an enabled adapter cannot take under that adapter, with the reason", () => {
     const skip = (adapter: string) => ({
       member: `command ${sourceId}:ship`,
       adapter,
@@ -399,7 +399,7 @@ describe("profile apply view", () => {
       row: "✓ applied create ~/project/docs/guide",
     },
   ])(
-    "lists the docs links a profile delivers beside its agent links, $state",
+    "lists the docs links a profile delivers beside its harness links, $state",
     ({ applied, row }) => {
       const text = renderDedicated(
         envelopeOf({

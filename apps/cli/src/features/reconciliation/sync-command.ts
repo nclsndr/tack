@@ -42,7 +42,7 @@ export type SyncPlan = {
   readonly pendingRemovals: ReadonlyArray<MountPendingRemoval>;
 };
 
-/** What applying a sync plan did to agent links and to each project's docs mounts. */
+/** What applying a sync plan did to harness links and to each project's docs mounts. */
 export type SyncApplication = {
   readonly resources: ReconciliationApplyResult | undefined;
   readonly mounts: ReadonlyArray<MountApplication>;
@@ -141,7 +141,7 @@ export const runSyncCommand = Effect.fn("reconciliation.runSyncCommand")(functio
   return yield* previewOrApply(stateOptions, {
     apply: options.apply,
     plan: (snapshot) => planSync(stateOptions, options, snapshot),
-    // Agent links first, then docs, as one prepared batch: one write to prepare it and one to settle it.
+    // Harness links first, then docs, as one prepared batch: one write to prepare it and one to settle it.
     applyPlan: applySyncPlan,
   });
 });

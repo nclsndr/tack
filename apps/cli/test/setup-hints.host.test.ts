@@ -237,30 +237,30 @@ it.layer(LiveTestLayer)("setup hints", (hintIt) => {
       expect((yield* json(["source", "add", at("source"), "--apply"], "loose")).next).toEqual([
         "tack project add NAME --repository-cwd PATH",
       ]);
-      // No agent is enabled, so the sync of the project links nothing and says so.
-      const noAgents = { status: "partial", diagnostics: [{ code: "no-adapters-enabled" }] };
+      // No adapter is enabled, so the sync of the project links nothing and says so.
+      const noAdapters = { status: "partial", diagnostics: [{ code: "no-adapters-enabled" }] };
       expect(yield* json(["project", "add", "app", "--repository-cwd", at("app")])).toMatchObject({
-        ...noAgents,
+        ...noAdapters,
         applied: null,
       });
       expect(
         yield* json(["project", "add", "app", "--repository-cwd", at("app"), "--apply"]),
-      ).toMatchObject(noAgents);
-      // Its delivery covers every registered project, so no sync is left to name: only the agent to
+      ).toMatchObject(noAdapters);
+      // Its delivery covers every registered project, so no sync is left to name: only the adapter to
       // turn on.
-      const enableAgent = "tack adapter enable claude";
+      const enableAdapter = "tack adapter enable claude";
       expect((yield* json(["source", "add", at("source"), "--apply"], "loose")).next).toEqual([
-        enableAgent,
+        enableAdapter,
       ]);
       expect((yield* json(["source", "add", at("source"), "--apply"], "other")).next).toEqual([
-        enableAgent,
+        enableAdapter,
         "tack project add other",
       ]);
       expect(
         yield* json(["project", "add", "second", "--repository-cwd", at("other"), "--apply"]),
-      ).toMatchObject(noAgents);
+      ).toMatchObject(noAdapters);
       expect((yield* json(["source", "add", at("source"), "--apply"], "other")).next).toEqual([
-        enableAgent,
+        enableAdapter,
       ]);
     }),
   );

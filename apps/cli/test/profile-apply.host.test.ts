@@ -1,7 +1,7 @@
 import { skillText } from "#test/support/source-tree.ts";
 import { profileFixture as fixture } from "#test/support/profile-fixture.ts";
 import { runManagedRemoval } from "../src/features/removal/removal.ts";
-import { agentLink } from "../src/domain/links/link-record-schema.ts";
+import { harnessLink } from "../src/domain/links/link-record-schema.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, PlatformError } from "effect";
 import { SecureRandom } from "effect/crypto";
@@ -80,7 +80,7 @@ it.layer(LiveTestLayer)("exact profile application", (test) => {
       };
       yield* mutateStateFixture(options, (state) => ({
         ...state,
-        data: { ...state.data, journal: [{ _tag: "create", link: agentLink(evidence) }] },
+        data: { ...state.data, journal: [{ _tag: "create", link: harnessLink(evidence) }] },
       }));
       expect((yield* run(runProfileApply(options, request))).plan.existing).toContain(
         "target recovery journal",
@@ -91,7 +91,7 @@ it.layer(LiveTestLayer)("exact profile application", (test) => {
   test.effect("recovers a pending journal only after the preflight passes", () =>
     Effect.gen(function* () {
       const { options, sourceId, path, project } = yield* fixture;
-      const link = agentLink({
+      const link = harnessLink({
         adapter: "codex",
         address: { kind: "skill", name: "review", sourceRegistrationId: sourceId },
         sourceRegistrationId: sourceId,

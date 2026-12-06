@@ -9,7 +9,7 @@ import {
   type StateOptions,
 } from "../../services/state-store.ts";
 import {
-  agentLink,
+  harnessLink,
   managedLinksOf,
   type LinkEvidence,
 } from "../../domain/links/link-record-schema.ts";
@@ -33,7 +33,7 @@ import {
 import { recoverLinkJournal } from "./link-settlement.ts";
 
 /*
- * Agent links and docs mounts go through one engine. Given the same observed destination they get
+ * Harness links and docs mounts go through one engine. Given the same observed destination they get
  * the same outcome; the delivery-kind parameters (parent policy and proofs) are the only
  * differences, and each is exercised for both kinds below.
  */
@@ -70,7 +70,7 @@ const withWorld = <A, E, R>(use: (world: World) => Effect.Effect<A, E, R>) =>
     yield* initializeState(options);
     const link = (kind: Kind): LinkEvidence =>
       kind === "agent"
-        ? agentLink({
+        ? harnessLink({
             adapter: "cursor",
             address: { kind: "skill", name: "guide", sourceRegistrationId: registrationId },
             sourceDirectoryPath: source,
@@ -384,7 +384,7 @@ it.layer(LiveTestLayer)("one link engine for both delivery kinds", (engine) => {
           }));
           yield* withStateCheckpointWriter(world.options, recoverLinkJournal);
           const state = yield* readState(world.options);
-          // The agent entry settled; the blocked docs entry is the only one left.
+          // The harness-link entry settled; the blocked docs entry is the only one left.
           expect(state.data.journal?.map((entry) => entry.link.delivery._tag)).toEqual(["mount"]);
           expect(managedLinksOf(state.data.links)).toHaveLength(1);
           expect(managedMountsOf(state.data.links)).toEqual([]);
@@ -498,7 +498,7 @@ it.layer(LiveTestLayer)("one link engine for both delivery kinds", (engine) => {
     ),
   );
 
-  engine.effect("never mounts docs for a user target and never owns an agent docs link", () =>
+  engine.effect("never mounts docs for a user target and never owns a harness docs link", () =>
     withWorld((world) =>
       Effect.gen(function* () {
         const docs = world.link("docs");
@@ -510,10 +510,13 @@ it.layer(LiveTestLayer)("one link engine for both delivery kinds", (engine) => {
           _tag: "unsafe",
           code: "docs-destination-escape",
         });
-        // An agent delivery can only hold a skill or a command; anything else is never Tack's.
-        const agentDocs: LinkEvidence = { ...docs, delivery: { _tag: "agent", adapter: "cursor" } };
-        const observation = yield* observeDestination(agentDocs.destinationPath);
-        expect(yield* deliveryKindOf(agentDocs).owns(observation, agentDocs)).toBe(false);
+        // A harness link can only hold a skill or a command; anything else is never Tack's.
+        const harnessDocs: LinkEvidence = {
+          ...docs,
+          delivery: { _tag: "agent", adapter: "cursor" },
+        };
+        const observation = yield* observeDestination(harnessDocs.destinationPath);
+        expect(yield* deliveryKindOf(harnessDocs).owns(observation, harnessDocs)).toBe(false);
       }),
     ),
   );

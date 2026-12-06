@@ -11,7 +11,7 @@ import { runTackInProcess } from "#test/support/host-runner.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { GitLive } from "../src/platform/git/git.ts";
 import { hostTack, withTackWorld, type TackWorld } from "#test/support/tack-world.ts";
-import { enableAdapters } from "../src/features/reconciliation/agent.test-support.ts";
+import { enableAdapters } from "../src/features/reconciliation/adapter.test-support.ts";
 
 const outcomeOf = (report: DoctorReport, id: string) =>
   report.checks.find((check) => check.id === id);

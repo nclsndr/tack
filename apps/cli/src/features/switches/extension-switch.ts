@@ -1,6 +1,6 @@
 import { builtinSourceIdOf, type ExtensionId, compareCodeUnits } from "@tackup/definitions";
 import { Array as Arr, Effect, FileSystem, Option, Predicate } from "effect";
-import { agentAdapterDescriptor } from "../../domain/agents/agent-adapter.ts";
+import { adapterDescriptor } from "../../domain/adapters/adapter.ts";
 import { managedLinksOf } from "../../domain/links/link-record-schema.ts";
 import type { ManagedLinkTarget } from "../../domain/links/managed-link-schema.ts";
 import { managedMountsOf, ownerOf } from "../../domain/links/mount-schema.ts";
@@ -24,7 +24,7 @@ import {
   type ExtensionChange,
 } from "../extensions/extensions.ts";
 import { linkTargetsOf, selectTargets } from "../projects/project.ts";
-import { resolveEffectiveAdapters } from "../reconciliation/agent.ts";
+import { resolveEffectiveAdapters } from "../reconciliation/adapter.ts";
 import { runPreparedBatch } from "../links/link-engine.ts";
 import {
   applyReconciliationUnits,
@@ -127,9 +127,7 @@ const planBuiltinSkills = Effect.fnUntraced(function* (
     sources.has(entry.sourceRegistrationId),
   );
   return yield* planReconciliation({
-    adapters: (yield* resolveEffectiveAdapters(state.data.enabledAdapters)).map(
-      agentAdapterDescriptor,
-    ),
+    adapters: (yield* resolveEffectiveAdapters(state.data.enabledAdapters)).map(adapterDescriptor),
     catalogEntries: entries,
     managedLinks: own,
     namespaces: [
