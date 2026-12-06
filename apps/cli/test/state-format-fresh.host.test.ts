@@ -70,7 +70,7 @@ it("starts from an empty directory and writes one format 1 file that status read
     (record: { delivery: { _tag: string } }) => record.delivery._tag,
   );
   // The pdf skill, the project's sources skill and the docs mount.
-  expect(deliveries.toSorted()).toEqual(["agent", "agent", "mount"]);
+  expect(deliveries.toSorted()).toEqual(["harness", "harness", "mount"]);
   for (const record of document.data.links) {
     expect(record.resource.sourceRegistrationId).toMatch(/^[0-9a-f-]{36}$/);
     expect(await lstat(record.destinationPath).then((entry) => entry.isSymbolicLink())).toBe(true);

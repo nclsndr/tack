@@ -325,7 +325,7 @@ const projectRefreshStateProjection = (
   // owed, and a record that was only pending then has nothing left to record.
   const kept = state.data.links.flatMap((record): LinkRecord[] => {
     // Docs mounts of a removed root retire with the removal plan, which needs their records.
-    if (record.delivery._tag !== "agent") return [record];
+    if (record.delivery._tag !== "harness") return [record];
     const key = targetKey(record.target);
     if (key !== undefined && directRemovalKeys.has(key)) return [];
     if (

@@ -498,11 +498,11 @@ it.layer(LiveTestLayer)("state", (stateIt) => {
             encoded.data.links.map(
               (record: { delivery: { _tag: string } }) => record.delivery._tag,
             ),
-          ).toEqual(["agent", "mount"]);
+          ).toEqual(["harness", "mount"]);
           expect(encoded.data.links[0]).toMatchObject({
             destinationPath: harnessLink(evidence).destinationPath,
             resource: address,
-            delivery: { _tag: "agent", adapter: "codex" },
+            delivery: { _tag: "harness", adapter: "codex" },
             removal: { cause: "reset" },
           });
           expect(encoded.data.journal[0]).toMatchObject({ _tag: "remove" });

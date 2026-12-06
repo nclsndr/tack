@@ -334,6 +334,20 @@ it.effect("pins the format 1 bytes of every fixture and their hash list", () =>
   }),
 );
 
+it.effect("reads a harness link that an earlier release stored as delivery agent", () =>
+  Effect.gen(function* () {
+    // Releases before the harness rename wrote the same format 1 with the tag `agent`.
+    for (const name of ["harnessLinks", "linkJournal"] as const) {
+      const current = readFileSync(`${goldenDirectory}${name}.state`, "utf8");
+      const earlier = current.replaceAll('"_tag": "harness"', '"_tag": "agent"');
+      expect(earlier, name).not.toBe(current);
+      const decoded = yield* decodePersistedState(JSON.parse(earlier));
+      expect(decoded, name).toEqual(fixture(name));
+      expect(fileText(yield* encodePersistedState(decoded)), name).toBe(current);
+    }
+  }),
+);
+
 it.effect("keeps every fixture canonical: decode(encode(state)) is the same state", () =>
   Effect.gen(function* () {
     for (const name of fixtureNames) {

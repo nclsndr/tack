@@ -257,7 +257,7 @@ type RetainedEvidence = {
   readonly claim: DestinationClaim;
 };
 
-/** Asks the `agent` delivery kind what an observed destination is to retained evidence. */
+/** Asks the `harness` delivery kind what an observed destination is to retained evidence. */
 const retain = (observation: DestinationObservation, evidence: ManagedLinkEvidence) =>
   classifyDestination(observation, harnessLink(evidence)).pipe(
     Effect.map((claim): RetainedEvidence => ({ claim, evidence })),

@@ -76,7 +76,7 @@ it.layer(LiveTestLayer)("Claude Code adapter", (claudeIt) => {
           expect(data.enabledAdapters).toEqual(allAdapters);
           // A user sync also delivers the built-in skills; this test follows its own skill.
           expect(data.links.filter((link) => link.sourceDirectoryPath === source)).toMatchObject([
-            { delivery: { _tag: "agent", adapter: "claude" }, sourceDirectoryPath: source },
+            { delivery: { _tag: "harness", adapter: "claude" }, sourceDirectoryPath: source },
           ]);
           for (const destination of destinations.slice(1)) {
             expect(yield* fileSystem.exists(path.dirname(destination))).toBe(false);

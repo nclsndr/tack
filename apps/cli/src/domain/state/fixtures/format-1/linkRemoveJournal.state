@@ -20,7 +20,7 @@
           "projectName": "alpha"
         },
         "delivery": {
-          "_tag": "agent",
+          "_tag": "harness",
           "adapter": "codex"
         }
       }
@@ -42,7 +42,7 @@
             "projectName": "alpha"
           },
           "delivery": {
-            "_tag": "agent",
+            "_tag": "harness",
             "adapter": "codex"
           }
         }

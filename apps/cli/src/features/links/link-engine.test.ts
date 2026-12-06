@@ -39,7 +39,7 @@ import { recoverLinkJournal } from "./link-settlement.ts";
  */
 
 const registrationId = "00000000-0000-4000-8000-000000000001";
-const kinds = ["agent", "docs"] as const;
+const kinds = ["harness", "docs"] as const;
 type Kind = (typeof kinds)[number];
 
 type World = {
@@ -69,7 +69,7 @@ const withWorld = <A, E, R>(use: (world: World) => Effect.Effect<A, E, R>) =>
     const options = stateOptionsAt(path.join(base, "state"), base);
     yield* initializeState(options);
     const link = (kind: Kind): LinkEvidence =>
-      kind === "agent"
+      kind === "harness"
         ? harnessLink({
             adapter: "cursor",
             address: { kind: "skill", name: "guide", sourceRegistrationId: registrationId },
@@ -311,12 +311,12 @@ it.layer(LiveTestLayer)("one link engine for both delivery kinds", (engine) => {
       ),
   );
 
-  engine.effect("agent: a directory alias is resolved, not refused", () =>
+  engine.effect("harness: a directory alias is resolved, not refused", () =>
     withWorld((world) =>
       Effect.gen(function* () {
         const fileSystem = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
-        const link = world.link("agent");
+        const link = world.link("harness");
         yield* fileSystem.makeDirectory(path.join(world.other, "skills"), { recursive: true });
         yield* fileSystem.makeDirectory(path.dirname(path.dirname(link.destinationPath)), {
           recursive: true,
@@ -365,7 +365,7 @@ it.layer(LiveTestLayer)("one link engine for both delivery kinds", (engine) => {
           const fileSystem = yield* FileSystem.FileSystem;
           const path = yield* Path.Path;
           const docs = world.link("docs");
-          const agent = world.link("agent");
+          const agent = world.link("harness");
           yield* withParent(agent);
           yield* fileSystem.symlink(world.textOf(agent), agent.destinationPath);
           yield* fileSystem.makeDirectory(path.join(world.other, "docs", registrationId), {
@@ -485,7 +485,7 @@ it.layer(LiveTestLayer)("one link engine for both delivery kinds", (engine) => {
     withWorld((world) =>
       Effect.gen(function* () {
         const fileSystem = yield* FileSystem.FileSystem;
-        const refusal = yield* refuseSource(world.link("agent")).pipe(
+        const refusal = yield* refuseSource(world.link("harness")).pipe(
           Effect.provideService(FileSystem.FileSystem, {
             ...fileSystem,
             realPath: () =>
@@ -493,7 +493,7 @@ it.layer(LiveTestLayer)("one link engine for both delivery kinds", (engine) => {
           }),
         );
         expect(refusal?._tag).toBe("unreadable");
-        expect(yield* refuseSource(world.link("agent"))).toBeUndefined();
+        expect(yield* refuseSource(world.link("harness"))).toBeUndefined();
       }),
     ),
   );
@@ -513,7 +513,7 @@ it.layer(LiveTestLayer)("one link engine for both delivery kinds", (engine) => {
         // A harness link can only hold a skill or a command; anything else is never Tack's.
         const harnessDocs: LinkEvidence = {
           ...docs,
-          delivery: { _tag: "agent", adapter: "cursor" },
+          delivery: { _tag: "harness", adapter: "cursor" },
         };
         const observation = yield* observeDestination(harnessDocs.destinationPath);
         expect(yield* deliveryKindOf(harnessDocs).owns(observation, harnessDocs)).toBe(false);
