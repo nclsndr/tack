@@ -38,6 +38,7 @@ const pathBaseline: ReadonlyArray<string> = [
   "scripts/generate/figure-reference.command.ts -> packages/docs/src/figures/reference.ts",
   "scripts/generate/icon-catalog.command.ts -> packages/docs/src/icons/catalog-builder.ts",
   "scripts/generate/icon-catalog.command.ts -> packages/docs/src/icons/curated.ts",
+  "scripts/generate/shared-helpers.command.ts -> apps/cli/test/support/function-scan.ts",
   "scripts/package/cli-package.ts -> apps/cli/src/domain/execution/script-api-declarations.ts",
   "scripts/package/cli-package.ts -> apps/cli/src/platform/git/import-remote.ts",
   "scripts/package/cli-package.ts -> apps/cli/src/services/installation.ts",
