@@ -1,6 +1,6 @@
 ---
 name: manage-tack-sources
-description: Author Tack sources, folders of skills and commands. Use before editing any file inside a source, to check its maintainers first, and to create or register a source, declare resources in tack.yaml, set dependencies, resolve name clashes or fix catalog issues.
+description: Author Tack sources, folders of skills, commands and agents. Use before editing any file inside a source, to check its maintainers first, and to create or register a source, declare resources in tack.yaml, set dependencies, resolve name clashes or fix catalog issues.
 metadata:
   tack: |
     version: 1
@@ -35,16 +35,17 @@ skills:
     exclude: ["**/_*/**"]
 ```
 
-`version: 1` is the only version. Every key but `version` and `name` is optional. `name` is the label others write, as in `quality-tools:review`: up to 64 lowercase letters, digits and single hyphens, never taken from the folder. `description`, `guidance`, `maintainers` and `depends-on` describe the source; `skills` and `commands` declare resources; each extension adds keys its own skill teaches (`tack extension` lists them). Read [references/tack-yaml.md](references/tack-yaml.md) before writing an entry: paths, overlap, patterns, the leaf rule and the `imports` section Tack writes (never edit it). For a complete source with patterns, dependencies and name clashes, follow [the worked example](references/worked-source.md).
+`version: 1` is the only version. Every key but `version` and `name` is optional. `name` is the label others write, as in `quality-tools:review`: up to 64 lowercase letters, digits and single hyphens, never taken from the folder. `description`, `guidance`, `maintainers` and `depends-on` describe the source; `skills`, `commands` and `agents` declare resources; each extension adds keys its own skill teaches (`tack extension` lists them). Read [references/tack-yaml.md](references/tack-yaml.md) before writing an entry: paths, overlap, patterns, the leaf rule and the `imports` section Tack writes (never edit it). For a complete source with patterns, dependencies and name clashes, follow [the worked example](references/worked-source.md).
 
 | Kind    | Name                                                                                         |
 | ------- | -------------------------------------------------------------------------------------------- |
 | skill   | Its folder name, which must match `name` in `SKILL.md`; the file also needs a `description`. |
 | command | File name without `.md`.                                                                     |
+| agent   | File name without `.md`, equal to `name` in its frontmatter; it also needs a `description`.  |
 
 Names use lowercase letters, digits and single hyphens. Two resources of one kind and name in one source are both quarantined.
 
-Skills and commands may carry Tack metadata in the `metadata.tack` YAML string of their frontmatter: `activation`, `user-activation`, `projects` and `dependencies`. `depends-on` in `tack.yaml` is the allow list a dependency on another source needs. Read [references/metadata.md](references/metadata.md) before writing either.
+Skills, commands and agents may carry Tack metadata in the `metadata.tack` YAML string of their frontmatter: `activation`, `user-activation`, `projects` and `dependencies`. `depends-on` in `tack.yaml` is the allow list a dependency on another source needs. Read [references/metadata.md](references/metadata.md) before writing either.
 
 ## Create and register a source
 

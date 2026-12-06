@@ -91,7 +91,8 @@ describe("catalog resources", () => {
 
   it("dispatches on the resource kind without inspecting its address", () => {
     const kindFact = (resource: CatalogResource): string => {
-      if (resource.kind === "skill" || resource.kind === "command") return resource.activation;
+      if (resource.kind === "skill" || resource.kind === "command" || resource.kind === "agent")
+        return resource.activation;
       if (resource.kind === "script") return resource.declaredPath;
       return resource.readerConfig.path;
     };

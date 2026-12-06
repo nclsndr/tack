@@ -141,7 +141,7 @@ describe("sync plan view", () => {
     const cursor = {
       ...unit,
       adapter: "cursor",
-      delivery: { command: "delivered", skill: "delivered" },
+      delivery: { agent: "unsupported", command: "delivered", skill: "delivered" },
     };
     expect(render({ plan: { ...plan, units: [...plan.units, cursor] } }).flatText).toContain(
       "Commands reach cursor only: Tack does not link commands for claude, codex.",
@@ -171,6 +171,38 @@ describe("sync plan view", () => {
       ],
     };
     expect(render({ plan: onlySkill }).flatText).not.toContain("Commands reach");
+  });
+
+  it("says which adapters a selected agent reaches, and names none when all take it", () => {
+    const { plan } = planOf("reconcile-preview");
+    const [resolution] = plan.namespaceResolutions;
+    if (resolution === undefined) throw new Error("The fixture is empty.");
+    const reviewer = {
+      kind: "agent",
+      name: "reviewer",
+      sourceRegistrationId: "0d5b3402-2162-4620-ae41-ddc81538eb23",
+    } as const;
+    const withAgent = {
+      ...plan,
+      namespaceResolutions: [
+        {
+          ...resolution,
+          resolution: {
+            ...resolution.resolution,
+            groups: [{ _tag: "selected", members: [reviewer] }],
+          },
+        },
+      ],
+    };
+    // The fixture plans for claude, which links agents, and codex, which does not.
+    expect(render({ plan: withAgent }).flatText).toContain(
+      "Agents reach claude only: Tack does not link agents for codex.",
+    );
+    const claudeOnly = {
+      ...withAgent,
+      units: withAgent.units.filter((unit) => unit.adapter === "claude"),
+    };
+    expect(render({ plan: claudeOnly }).flatText).not.toContain("Agents reach");
   });
 
   it("names what a project unit leaves to the user's link", () => {

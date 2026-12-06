@@ -247,7 +247,7 @@ it.layer(LiveTestLayer)("skill catalog", (sourceIt) => {
           catalog.quarantined.find(
             (entry) => entry.code === "skill-metadata-dependency-kind-unsupported",
           )?.message,
-        ).toBe("Only skill and command dependency kinds are supported.");
+        ).toBe("Only skill, command, and agent dependency kinds are supported.");
         expect(catalog.quarantined.map((entry) => entry.code)).toEqual([
           "skill-metadata-activation-invalid",
           "skill-metadata-dependency-invalid",

@@ -2,7 +2,7 @@ import type { ExtensionId } from "@tackup/definitions";
 import { Schema } from "effect";
 
 /** The resource kinds observable in the unified catalog. */
-export const ResourceKindSchema = Schema.Literals(["skill", "command", "script", "docs"]);
+export const ResourceKindSchema = Schema.Literals(["skill", "command", "agent", "script", "docs"]);
 /** A resource kind observable in the unified catalog. */
 export type ResourceKind = typeof ResourceKindSchema.Type;
 
@@ -12,7 +12,7 @@ type ResourceKindTraits = {
   readonly selectable: boolean;
   /** An adapter delivers it as a managed symbolic link. */
   readonly linkable: boolean;
-  /** A skill or command can name it as a dependency. */
+  /** A skill, command or agent can name it as a dependency. */
   readonly dependencyTarget: boolean;
   /** `tack import` can copy it from an upstream repository. */
   readonly importable: boolean;
@@ -55,6 +55,17 @@ export const resourceKinds = {
     owner: "core",
     mounts: false,
   },
+  agent: {
+    selectable: true,
+    linkable: true,
+    dependencyTarget: true,
+    importable: false,
+    activation: true,
+    declarationKey: "agents",
+    entryType: "file",
+    owner: "core",
+    mounts: false,
+  },
   script: {
     selectable: false,
     linkable: false,
@@ -92,11 +103,11 @@ type KindsWhere<Flag extends ResourceKindFlag> = {
   [Kind in ResourceKind]: (typeof resourceKinds)[Kind][Flag] extends true ? Kind : never;
 }[ResourceKind];
 
-/** A kind that takes part in namespace selection: skill or command. */
+/** A kind that takes part in namespace selection: skill, command or agent. */
 export type SelectableKind = KindsWhere<"selectable">;
-/** A kind that adapters deliver as a managed link: skill or command. */
+/** A kind that adapters deliver as a managed link: skill, command or agent. */
 export type LinkableKind = KindsWhere<"linkable">;
-/** A kind whose Tack metadata sets an activation: skill or command. */
+/** A kind whose Tack metadata sets an activation: skill, command or agent. */
 export type ActivationKind = KindsWhere<"activation">;
 
 /** Lists the kinds whose row sets one flag, in catalog order. */

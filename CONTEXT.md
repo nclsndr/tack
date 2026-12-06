@@ -126,7 +126,7 @@ text, and never a global skill, even though `sync --user` links it at user level
 _Avoid_: mandatory skill, always-loaded skill, global skill
 
 **Kind**:
-The category of a resource: skill, command, script, or docs. Each kind has its own
+The category of a resource: skill, command, agent, script, or docs. Each kind has its own
 identity, selection, and delivery rules.
 _Avoid_: source
 
@@ -150,7 +150,7 @@ _Avoid_: reference (the text an operator types), qualified name, path
 **Resource reference**:
 The text an operator or agent types to name one resource. `tack pick` reads only
 `source:kind:name`, exactly three parts read by position: the source part is a source
-label or a source registration ID, and the kind is `skill` or `command`. Every pick
+label or a source registration ID, and the kind is `skill`, `command` or `agent`. Every pick
 command Tack prints, each row of `tack pick` and the reference column of `tack catalog` use that
 form, and an unhealthy source keeps the name the views show for it. A built-in skill's reference is
 printed too, but the skill stays locked. `tack script run`
@@ -284,13 +284,21 @@ An agent-facing Markdown instruction resource whose identity uses its filename w
 extension. Its containing folders do not qualify its name.
 _Avoid_: Tack CLI command, shell command, script entrypoint
 
+**Agent**:
+A resource of kind `agent`: one Markdown file that defines a subagent, which the agent working in
+a harness can hand work to, in Claude Code's format, with frontmatter that holds its `name` and
+`description`. Its identity is its filename without the extension, and its `name` must equal it.
+Tack links it untranslated, so only an adapter with an agent folder delivers it. Where a sentence
+could mean the AI that works in a session, say "agent definition".
+_Avoid_: subagent, persona, mode
+
 **Activation**:
-A skill or command's default selection policy for one namespace. Project and user activation are
+A skill, command or agent's default selection policy for one namespace. Project and user activation are
 independent, and explicit choices and enabled profiles can override them.
 _Avoid_: loading, invocation, installed state
 
 **Project compatibility**:
-A skill or command's declared restriction on default selection in project namespaces. An explicit
+A skill, command or agent's declared restriction on default selection in project namespaces. An explicit
 positive choice or an enabled profile can force selection outside that restriction.
 _Avoid_: activation, harness compatibility, run-target applicability
 
@@ -306,7 +314,7 @@ each. A pick and a choice are the same record.
 _Avoid_: install, pin, selection
 
 **Resource dependency**:
-An edge from a skill or command to another skill or command, naming a kind and a name. It resolves
+An edge from a skill, command or agent to another one, naming a kind and a name. It resolves
 inside the requester's source or a source the requester's source declares. Every dependency is
 required: it extends selection, and one that cannot resolve blocks its requester.
 _Avoid_: package dependency, name-only dependency, optional dependency, capability requirement

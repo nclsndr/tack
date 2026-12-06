@@ -1,7 +1,7 @@
 import { Effect, FileSystem, Path } from "effect";
 
 /** The folder names a source root uses for each resource kind by convention. */
-const kindFolders = ["skills", "commands", "scripts"] as const;
+const kindFolders = ["skills", "commands", "agents", "scripts"] as const;
 type KindFolder = (typeof kindFolders)[number];
 
 /**

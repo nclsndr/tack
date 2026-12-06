@@ -142,6 +142,7 @@ const KindDeliverySchema = Schema.Literals(["delivered", "unsupported"]);
  * not linked for this adapter; `status` lists it as undelivered.
  */
 const ReconciliationUnitDeliverySchema = Schema.Struct({
+  agent: KindDeliverySchema,
   command: KindDeliverySchema,
   skill: KindDeliverySchema,
 });

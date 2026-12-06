@@ -15,8 +15,8 @@ namespace a command acts on.
 
 A choice names one resource by a reference of three parts, all required: `source:kind:name`, such
 as `quality-tools:skill:review`. The source is a label or a registration ID, and the kind is
-`skill` or `command`. Each part is read by its position, and a reference has exactly three: no label
-or name holds a `:`. `tack catalog` prints each skill and command in this form, and `tack pick`
+`skill`, `command` or `agent`. Each part is read by its position, and a reference has exactly three: no label
+or name holds a `:`. `tack catalog` prints each skill, command and agent in this form, and `tack pick`
 lists each pick in it. A built-in skill's reference is printed too, but the skill stays locked.
 Any other form, such as a bare `review` or the older `quality-tools:review`, fails with
 `resource-reference-invalid` and changes nothing; its `details.candidates` lists the references it
@@ -87,7 +87,7 @@ directory stay a collision. Cleanup and `tack adapter disable` remove a link onl
 and a removal preview names the other adapters that reach the directory in `alsoReachedBy`; the
 next sync restores any link that is still selected.
 
-A project does not link a skill or command that the same adapter links for the user: agent
+A project does not link a skill, command or agent that the same adapter links for the user: agent
 harnesses in the project load it from the user's folder, so they list it once. The plan unit names
 such resources in `linkedForUser`, and the text view shows each as `skip … linked for the user`. A
 project link made before the user pick is removed with the reason `linked-for-user`, and
@@ -101,13 +101,13 @@ Each sync also writes a skill that tells agents which sources stand behind the l
 edit them. A project gets `tack-sources`; the user's own links get `tack-user-sources`. Tack writes
 each one in its state directory, under `generated/`, never in a source or a project, and links it
 into every enabled adapter's skills folder like a selected skill. A namespace gets one once it links
-at least one skill, command or docs resource of a healthy source, and an enabled adapter links
-skills there. A project's skill leaves out a skill or command that the project leaves to the user's
+at least one skill, command, agent or docs resource of a healthy source, and an enabled adapter links
+skills there. A project's skill leaves out a skill, command or agent that the project leaves to the user's
 link ([How links are written](#how-links-are-written)), so a source linked only for the user is
 listed in `tack-user-sources` alone, unless the project also mounts its docs.
 
 Each skill has its own fixed description. Both ask an agent to load both skills, whichever exist,
-before it reads, follows, edits or adds a linked skill or command. The project's one also covers the
+before it reads, follows, edits or adds a linked skill, command or agent. The project's one also covers the
 docs in `.tack/docs`, and says that its mounts are symbolic links that `find -type f`, `grep -r` and
 `git ls-files` do not enter. The body lists each source with a linked resource, by name:
 
