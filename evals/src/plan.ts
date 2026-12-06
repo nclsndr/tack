@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { posix } from "node:path";
-import { evalPrompts } from "@tackup/harness/prompts/evals";
+import { evalPrompts } from "@tackup/agent-kit/prompts/evals";
 import { drivers } from "./drivers.ts";
 import { isWorldPath } from "./machine.ts";
 import type {
@@ -27,7 +27,7 @@ export type PlannedTrial = {
   /** The campaign arm this trial runs: the overrides it applies to the baseline. */
   arm: string;
   seed: number;
-  /** The first user message's template: the arm's override, else the task's harness prompt. */
+  /** The first user message's template: the arm's override, else the task's base prompt. */
   prompt: AgentText;
   /** The bundle of a Tack profile whose skills the agent reads instead of the built-in ones. */
   profileBundle?: BoundPath;
@@ -178,12 +178,12 @@ const placeholders = ["{{request}}", "{{cwd}}"];
 /** Fill a prompt template's `{{request}}` and `{{cwd}}` with the prepared task's values. */
 export const renderPrompt = (template: string, values: { request: string; cwd: string }) =>
   template.replaceAll(/\{\{(request|cwd)\}\}/g, (_match, key: "request" | "cwd") => values[key]);
-/** A harness prompt by name, or replacement text that uses only the known placeholders. */
+/** A base prompt by name, or replacement text that uses only the known placeholders. */
 const promptOverride = (value: unknown): AgentText => {
   const input = record(value);
-  if (input["harness"] !== undefined) {
-    onlyKeys(input, ["harness"], "prompt");
-    return harnessPrompt(input["harness"]);
+  if (input["base"] !== undefined) {
+    onlyKeys(input, ["base"], "prompt");
+    return basePrompt(input["base"]);
   }
   const prompt = suppliedText(input);
   const unknown = prompt.text
@@ -192,10 +192,10 @@ const promptOverride = (value: unknown): AgentText => {
   if (unknown !== undefined) throw new Error(`Unknown prompt placeholder ${unknown}`);
   return prompt;
 };
-const harnessPrompt = (name: unknown): AgentText => {
+const basePrompt = (name: unknown): AgentText => {
   const entry = Object.entries(evalPrompts).find(([candidate]) => candidate === name);
-  if (entry === undefined) throw new Error(`Unknown harness prompt ${String(name)}`);
-  return textOf(entry[1], `harness:${entry[0]}`);
+  if (entry === undefined) throw new Error(`Unknown base prompt ${String(name)}`);
+  return textOf(entry[1], `base:${entry[0]}`);
 };
 /** Read the `{ path, sha256 }` that a campaign file's `{ file }` or `{ folder }` is resolved to. */
 const boundPath = (value: unknown, what: string): BoundPath => {
@@ -369,7 +369,7 @@ export function planCampaign(
         .flatMap((task) => {
           validateTask(task);
           const limits = findFamily(effectiveFamilies, task.family).limits;
-          const baseline = harnessPrompt(task.prompt ?? "task");
+          const baseline = basePrompt(task.prompt ?? "task");
           const followUps = task.followUps?.length ?? 0;
           return (taskProfiles.get(task.taskId) ?? current.profiles ?? defaultProfiles).flatMap(
             (profile) => {

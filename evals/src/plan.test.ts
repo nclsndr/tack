@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { evalPrompts } from "@tackup/harness/prompts/evals";
+import { evalPrompts } from "@tackup/agent-kit/prompts/evals";
 import { digest, planCampaign, plannedTrial, renderPrompt, scoreGrade } from "./plan.ts";
 import type { EvalTask, TaskSuite } from "./contract.ts";
 
@@ -43,7 +43,7 @@ const campaign = { seed: 1, profiles: [claude] };
 const bundle = { path: "/tmp/arm.tar.gz", sha256: digest("bundle") };
 
 describe("campaign planning", () => {
-  it("runs every task once on each profile from its harness prompt and family limits by default", () => {
+  it("runs every task once on each profile from its base prompt and family limits by default", () => {
     const plan = planCampaign(campaign, suite);
 
     expect(plan.trials).toEqual([
@@ -55,7 +55,7 @@ describe("campaign planning", () => {
         arm: "baseline",
         seed: 1,
         prompt: {
-          source: "harness:task",
+          source: "base:task",
           text: evalPrompts.task,
           sha256: digest(evalPrompts.task),
         },
@@ -64,7 +64,7 @@ describe("campaign planning", () => {
       },
       expect.objectContaining({
         taskId: "task-b",
-        prompt: expect.objectContaining({ source: "harness:getting-started" }),
+        prompt: expect.objectContaining({ source: "base:getting-started" }),
         followUps: 2,
         limits: expect.objectContaining({ maxTurns: 40, budgetUsd: 1 }),
       }),
@@ -96,7 +96,7 @@ describe("campaign planning", () => {
       {
         ...campaign,
         repetitions: 2,
-        arms: [{ id: "baseline" }, { id: "candidate", prompt: { harness: "task" } }],
+        arms: [{ id: "baseline" }, { id: "candidate", prompt: { base: "task" } }],
         stages: [
           { id: "smoke", tags: ["smoke"], arms: ["baseline"], repetitions: 1, profiles: [codex] },
           { id: "full", taskIds: ["task-b"] },
@@ -274,9 +274,9 @@ describe("campaign planning", () => {
     ["duplicate arms", { arms: [{ id: "a" }, { id: "a" }] }, "Duplicate selection"],
     ["an unknown arm field", { arms: [{ id: "a", text: "x" }] }, "Unknown arm field text"],
     [
-      "an unknown harness prompt",
-      { arms: [{ id: "a", prompt: { harness: "x" } }] },
-      "Unknown harness prompt x",
+      "an unknown base prompt",
+      { arms: [{ id: "a", prompt: { base: "x" } }] },
+      "Unknown base prompt x",
     ],
     [
       "a prompt with an unknown placeholder",

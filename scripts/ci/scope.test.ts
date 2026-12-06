@@ -24,7 +24,7 @@ const fullRun = [
   { label: "a guide change with a CLI change", paths: ["AGENTS.md", "apps/cli/src/main.ts"] },
   { label: "a CLI readme change", paths: ["apps/cli/README.md"] },
   { label: "a built-in skill change", paths: ["apps/cli/src/builtins/skills/use-tack/SKILL.md"] },
-  { label: "a harness change the website uses", paths: ["packages/harness/src/index.ts"] },
+  { label: "an agent-kit change the website uses", paths: ["packages/agent-kit/src/index.ts"] },
   {
     label: "a lockfile change beside the website",
     paths: ["apps/website/package.json", "bun.lock"],

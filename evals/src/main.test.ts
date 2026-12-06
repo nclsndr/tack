@@ -403,7 +403,7 @@ it("refuses doctor for a suite without tasks", async () => {
   await expect(runCli(["doctor", "--suite", empty])).rejects.toThrow("No tasks");
 });
 
-it("lists the checkout's own suite, its families and the harness prompts when no suite is named", async () => {
+it("lists the checkout's own suite, its families and the base prompts when no suite is named", async () => {
   await runCli(["list"]);
 
   expect(JSON.parse(String(output.mock.calls.at(-1)?.[0]))).toMatchObject({
@@ -437,7 +437,7 @@ it("prints a readable dry run of every trial, its limits and the estimate", asyn
 
   const printed = String(output.mock.calls.at(-1)?.[0]);
   expect(printed).toContain("Campaign plan: 1 trials (smoke 1). Nothing has run.");
-  expect(printed).toContain("| task-a | codex | test | low | baseline | 1 | harness:task ");
+  expect(printed).toContain("| task-a | codex | test | low | baseline | 1 | base:task ");
   expect(printed).toContain("| none | 1 | 120 | 12 | none | none |");
   expect(printed).toContain(
     "Estimate: 1 user turns, 30k–150k input tokens (uncalibrated: 30k–150k per user turn). Per-trial budgets sum to none; the campaign budget is none.",

@@ -1,4 +1,4 @@
-import { agentPrompt } from "@tackup/harness/prompts/landing";
+import { agentPrompt } from "@tackup/agent-kit/prompts/landing";
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Terminal } from "../terminal.tsx";
 import { repositoryUrl } from "../site.ts";

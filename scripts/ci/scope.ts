@@ -6,7 +6,7 @@
  *   documents.
  * - A pull request that changes only `evals/`, `apps/website/` and guidance documents skips the
  *   runtime and package gates: none of them is part of the CLI or its package.
- * - Anything else runs every job, including a change to `packages/harness`, which the website and
+ * - Anything else runs every job, including a change to `packages/agent-kit`, which the website and
  *   the evals use, `LICENSE`, which the package ships, and anything under `.github/workflows/`.
  */
 import { execFileSync } from "node:child_process";

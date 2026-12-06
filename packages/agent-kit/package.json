@@ -1,7 +1,7 @@
 {
-  "name": "@tackup/harness",
+  "name": "@tackup/agent-kit",
   "private": true,
-  "description": "Agent harness shared by Tack's website and evals, starting with the agent prompts.",
+  "description": "What Tack hands to agents, starting with the prompts, shared by Tack's website and evals.",
   "license": "MIT",
   "type": "module",
   "exports": {

@@ -51,8 +51,8 @@
         "@fontsource-variable/jetbrains-mono": "5.3.0",
         "@fontsource-variable/manrope": "5.3.0",
         "@rspress/core": "2.1.3",
+        "@tackup/agent-kit": "workspace:*",
         "@tackup/cli": "workspace:*",
-        "@tackup/harness": "workspace:*",
         "effect": "catalog:",
         "motion": "14.14.0",
         "react": "^19.2.0",
@@ -68,11 +68,14 @@
     "evals": {
       "name": "@tackup/evals",
       "dependencies": {
-        "@tackup/harness": "workspace:*",
+        "@tackup/agent-kit": "workspace:*",
       },
       "devDependencies": {
         "@tackup/cli": "workspace:*",
       },
+    },
+    "packages/agent-kit": {
+      "name": "@tackup/agent-kit",
     },
     "packages/core": {
       "name": "@tackup/core",
@@ -146,9 +149,6 @@
       "devDependencies": {
         "@types/picomatch": "4.0.2",
       },
-    },
-    "packages/harness": {
-      "name": "@tackup/harness",
     },
     "scripts": {
       "name": "@tackup/scripts",
@@ -560,6 +560,8 @@
 
     "@swc/helpers": ["@swc/helpers@0.5.24", "", {}, "sha512-6tcXo4kA8HgGO7AVmawB57RYi/piBPYVHVcO6dXjX+SZw8GoHmi262sp4v2Ha2kNP9Cx84qei27yT+fjS1lxgg=="],
 
+    "@tackup/agent-kit": ["@tackup/agent-kit@workspace:packages/agent-kit"],
+
     "@tackup/cli": ["@tackup/cli@workspace:apps/cli"],
 
     "@tackup/core": ["@tackup/core@workspace:packages/core"],
@@ -573,8 +575,6 @@
     "@tackup/extension-docs": ["@tackup/extension-docs@workspace:packages/extension-docs"],
 
     "@tackup/extension-scripts": ["@tackup/extension-scripts@workspace:packages/extension-scripts"],
-
-    "@tackup/harness": ["@tackup/harness@workspace:packages/harness"],
 
     "@tackup/scripts": ["@tackup/scripts@workspace:scripts"],
 

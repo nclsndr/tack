@@ -1,4 +1,4 @@
-import { agentPrompt } from "@tackup/harness/prompts/landing";
+import { agentPrompt } from "@tackup/agent-kit/prompts/landing";
 import { describe, expect, it } from "vitest";
 import {
   agentCalls,
