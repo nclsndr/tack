@@ -22,12 +22,13 @@ type Entry = {
 /** The sections of `llms.txt`, in order; a page goes to the first whose prefix its route has. */
 const sections = [
   { title: "Guides", prefix: "/docs/guides/" },
+  { title: "Commands", prefix: "/docs/reference/commands/" },
   { title: "Reference", prefix: "/docs/reference/" },
   { title: "Start here", prefix: "/" },
 ] as const;
 
 /** The order the sections print in. */
-const sectionOrder = ["Start here", "Guides", "Reference"] as const;
+const sectionOrder = ["Start here", "Guides", "Commands", "Reference"] as const;
 
 const line = (entry: Entry) =>
   `- [${entry.title}](${entry.link})${entry.description === undefined ? "" : `: ${entry.description}`}`;

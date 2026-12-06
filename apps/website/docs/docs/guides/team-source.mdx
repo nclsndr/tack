@@ -4,6 +4,7 @@ description: Pull a team source after a teammate adds a skill, see what changed 
 ---
 
 import { Terminal } from "../../../components/terminal.tsx";
+import { GuideVideo } from "../../../components/guide-video.tsx";
 
 export const statusOutput = [
   "tack status · project app · ! partial",
@@ -109,6 +110,8 @@ export const linksOutput = [
 A team source is a Git repository that each teammate clones and registers once, as in
 [Add a source](./add-a-source). Tack never pulls for you: it links what is on disk. So a change from
 a teammate reaches you in two steps, `git pull` and, for a new skill, `tack sync`.
+
+<GuideVideo name="team-source" title="Get a teammate's new skill" />
 
 This guide uses the team source `acme` at `~/code/acme-agent-skills`, registered on this machine,
 and the project `app`. A teammate has pushed a new skill, `release-notes`.

@@ -23,5 +23,8 @@ Thumbs.db
 
 /.tack/
 
+# The guides' terminal recordings stay out of the repository; a local build may copy them here.
+/apps/website/docs/public/videos/
+
 # Project documentation lives in its registered source; docs may be a local compatibility link.
 /docs

@@ -4,6 +4,7 @@ description: Declare a folder of docs in a source, attach it to a project, mount
 ---
 
 import { Terminal } from "../../../components/terminal.tsx";
+import { GuideVideo } from "../../../components/guide-video.tsx";
 
 export const attachOutput = [
   "tack docs attach · app · ✓ success",
@@ -98,6 +99,8 @@ export const serveOutput = [
 Docs live in a source, like skills. Attach them to a project and every worktree of the project gets
 a link to them under `.tack/docs`, so your agents read and search the same files you edit. You read
 them in a local reader.
+
+<GuideVideo name="link-docs" title="Link docs into a project" />
 
 This guide links the `handbook` folder of `~/agent-setup` into the project `app`.
 
@@ -196,4 +199,5 @@ Tack keeps in its state directory.
 - [Add a document](./write-a-document) through the mount.
 - [Review a page](../reference/docs#review-a-page) in the reader and hand the review to its agent.
 - The `write-reader-figures` skill, linked while docs is on, teaches your agent to draw figures in docs.
-- [Docs and the reader](../reference/docs) for every `tack docs` command and the reader settings.
+- [tack docs](../reference/commands/docs) for every `tack docs` command, and
+  [Docs resources and the reader](../reference/docs) for the reader settings.

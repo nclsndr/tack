@@ -4,6 +4,7 @@ description: Copy chosen skills from a GitHub repository into a source you own, 
 ---
 
 import { Terminal } from "../../../components/terminal.tsx";
+import { GuideVideo } from "../../../components/guide-video.tsx";
 
 export const listOutput = [
   "tack import add · preview · ✓ success",
@@ -94,6 +95,8 @@ on the copy is an ordinary skill of that source: you edit it, commit it and sync
 Tack records where it came from in the source's `tack.yaml`, so it can tell later whether you
 changed it. It is the only Tack command that reaches the network.
 
+<GuideVideo name="import-skills" title="Import skills from GitHub" />
+
 This guide imports the `pdf` skill from the public repository `anthropics/skills` into
 `~/agent-setup`.
 
@@ -158,4 +161,4 @@ sync removes its links.
 - [Write a skill](./write-a-skill) of your own.
 - [Choose what each project gets](./choose-skills), since an imported skill follows its source's
   defaults.
-- [Skill imports](../reference/import) for every location, refusal and record.
+- [tack import](../reference/commands/import) for every location, refusal and record.

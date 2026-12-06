@@ -4,6 +4,7 @@ description: Declare a TypeScript script in a source, give it editor types, run 
 ---
 
 import { Terminal } from "../../../components/terminal.tsx";
+import { GuideVideo } from "../../../components/guide-video.tsx";
 
 export const typesOutput = [
   "tack script types · ✓ success",
@@ -128,6 +129,8 @@ export const historyOutput = [
 A script is a TypeScript file in a source that you, or your agent, run by name in any registered
 project. Each run gets a fresh worker, only the secrets the script declares, and a record in the
 history. Scripts are never linked into agent folders, so they need no sync.
+
+<GuideVideo name="run-a-script" title="Run a script" />
 
 This guide adds the script `todo-report` to `~/agent-setup` and runs it in the project `app`.
 Scripts is an extension, so turn it on once for the machine first; it writes at once and links its
@@ -259,4 +262,4 @@ deleting the records, and `--apply` deletes them.
 - The `author-tack-scripts` skill, linked while scripts is on, holds the full script reference: every
   argument type, `exec`, `fs` and outcome.
 - [Share a fixed set with a profile](./profiles), which can carry scripts to another machine.
-- [Scripts](../reference/scripts) for targets, arguments, secrets, outcomes and history.
+- [tack script](../reference/commands/script) for targets, arguments, secrets, outcomes and history.

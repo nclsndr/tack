@@ -1,0 +1,314 @@
+---
+title: tack script
+description: The tack script command group - run a declared script against one target with its arguments and secrets, show a script without running it, write the editor types into a source, and read or clear the run history.
+---
+
+# tack script
+
+Tack runs trusted local scripts declared by a registered source. Each declared `.ts` file
+default-exports a `defineScript` definition imported from `@tackup/cli`, which the running Tack
+provides: a source never installs it. A source needs a root `package.json` only for the packages its
+scripts import; Tack checks they are installed and never installs them. Listing scripts never
+imports them. [Run a script](../../guides/run-a-script) is the step-by-step version, and the
+`author-tack-scripts` skill, linked while scripts is on, holds the script API for authors.
+
+Scripts is an [extension](../setup#extensions): run `tack extension enable scripts` once per
+machine. While it is off, the `tack script` commands, `tack script types` included, are left out of
+help and fail with `extension-disabled`.
+
+A script is named by the `name` its source declares in the `scripts` list of its `tack.yaml`,
+written `source:name` when another source declares the same one. Quarantined, duplicate and
+undeclared scripts cannot run. `tack catalog --kind script` lists the declared scripts.
+
+```sh
+tack catalog --kind script
+tack script show report
+tack script run report --project demo -- --name Ada --times 2
+tack script run report --project demo --input '{"name":"Ada"}'
+tack script run nested-report --cwd /path/to/registered/worktree --input - < input.json
+tack script run quality-tools:report --user --input - --timeout 30 --quiet < input.json
+```
+
+## tack script run
+
+{/* Generated from the CLI grammar: run `bun run commands:reference` after changing tack script run. */}
+
+Run one declared script against exactly one target: `--user`, `--project`, or the deepest registered root containing `--cwd` or the current directory. Give its input as arguments after --, or as one JSON value with `--input`, where - reads standard input.
+
+```text
+tack script run [flags] <reference> [<arguments...>]
+```
+
+**Mode** `(run)` executes a declared script.
+
+| Argument           | Description                                                    |
+| ------------------ | -------------------------------------------------------------- |
+| `<reference>`      | Declared script name, optionally qualified by source.          |
+| `[<arguments>...]` | The script's own arguments, after --, such as -- `--name` Ada. |
+
+| Flag                  | Description                                                      |
+| --------------------- | ---------------------------------------------------------------- |
+| `--cwd <string>`      | Resolve the target from this directory.                          |
+| `--project <name>`    | Select a registered project by name; inside it, leave this out.  |
+| `--user`              | Select the user namespace.                                       |
+| `--input <string>`    | The run input as JSON text, or - to read it from standard input. |
+| `--quiet`             | Capture logs without mirroring them to standard error.           |
+| `--timeout <integer>` | Interrupt the run after this many seconds.                       |
+
+**Output** A text view for people. With `--json`, the [envelope](../automation#the-envelope) fills `result`. The payload has no stable schema.
+
+**Exit codes** `0` success, `1` a partial result or a domain failure, `2` an invalid invocation or configuration, `3` a persistence or internal failure, `130` interrupted: see [Exit codes](../commands#exit-codes).
+
+**Examples**
+
+```sh
+tack script run report --user --input '{"limit":5}' --timeout 30
+tack script run report --project demo -- --limit 5
+```
+
+{/* End of the generated part. */}
+
+### Target
+
+A run has exactly one target:
+
+- `--user` runs in your home directory.
+- `--project NAME` needs that project to have exactly one active registered root.
+
+The two flags exclude each other. Without them, the current directory must be inside an active
+registered root, and the deepest such root is used, even when it is also the home directory.
+`--cwd PATH` changes the directory looked up. This differs from the project scope of a bare
+`tack sync` or `tack status`. The target is the working directory of the script and of its shell
+commands.
+
+Run outcome codes use snake_case, unlike the kebab-case codes of other diagnostics. A target that
+cannot be resolved names the input to change, and the outcome `details` carry it:
+
+| Code                         | Cause                                                               | Details                |
+| ---------------------------- | ------------------------------------------------------------------- | ---------------------- |
+| `state_not_initialized`      | The state directory has no state; run `tack state init` first.      | `stateDirectory`       |
+| `run_project_not_registered` | `--project NAME` names no registered project.                       | `projectName`          |
+| `run_cwd_not_registered`     | The current directory or `--cwd` is outside every active root.      | `cwd`                  |
+| `run_cwd_unavailable`        | The current directory or `--cwd` is not an accessible directory.    | `cwd`                  |
+| `run_target_not_unique`      | The project has several active roots; choose one with `--cwd PATH`. | `projectName`, `roots` |
+| `run_target_unavailable`     | The project has no active registered root.                          | `projectName`          |
+
+### Arguments
+
+Pass the script's arguments after `--`: `--name value`, `--name=value`, a boolean as `--flag` or
+`--no-flag`, a list argument repeated. A camel-case name also answers to its kebab spelling. Words
+before `--` that Tack does not know are refused. Or give one JSON input: `--input JSON`, or
+`--input -` to read it from standard input (a file is `--input - < FILE`), never together with words.
+With none, Tack passes `{}`. Every argument problem is reported at once as `invalid_args`, one per
+line. History keeps the words as `originalWords`, or the JSON as `originalInput`.
+
+`--timeout` is a whole number of seconds, 1 to 86400. The first signal or timeout aborts the script's
+`signal` and waits for its cleanup; a second signal, or the end of the grace period, can force the
+worker to stop. The result keeps the reason and whether cleanup completed.
+
+### Secrets
+
+Each run gets a fresh worker and only the secrets the script declares. Put a declared secret's value
+under `TACK_NAME`, such as `TACK_API_TOKEN`, in the state directory's `.env` or in the environment
+of the command. An environment value wins, including an empty one, which makes the secret missing.
+Secret values travel as private data, never as worker environment variables, and Tack replaces each
+value with `<redacted>` in logs, results and messages. A value a script writes to a file or passes to
+a command is its author's responsibility. `exec` takes an executable and an argument list without
+shell parsing, and throws on a non-zero exit unless the script passes `allowFailure`.
+
+### Output
+
+Standard output holds one JSON envelope. The script's captured output, logs and `exec` output are
+mirrored to standard error in the order they came, within bounds. `--quiet` stops the mirroring and
+keeps the logs, and any truncation, in the result and history. Outcomes name their stage and code:
+arguments, expected failures, secrets, cleanup, timeout, worker or history. A script's thrown error
+shows its message with secrets removed; other defects are sanitized. A result, or `fail` details,
+over 1 MiB of JSON ends the run with `boundary_too_large`. A cleanup failure keeps the primary
+result and makes the run unsuccessful.
+
+## tack script show
+
+{/* Generated from the CLI grammar: run `bun run commands:reference` after changing tack script show. */}
+
+Show a declared script's description, file, arguments and secrets; Tack loads it but never runs it.
+
+```text
+tack script show [flags] <reference>
+```
+
+**Mode** `(read)` changes nothing.
+
+| Argument      | Description                                           |
+| ------------- | ----------------------------------------------------- |
+| `<reference>` | Declared script name, optionally qualified by source. |
+
+**Output** A text view for people. With `--json`, the [envelope](../automation#the-envelope) fills `result`. The payload has no stable schema.
+
+**Exit codes** `0` success, `1` a partial result or a domain failure, `2` an invalid invocation or configuration, `3` a persistence or internal failure, `130` interrupted: see [Exit codes](../commands#exit-codes).
+
+**Examples**
+
+```sh
+tack script show report
+```
+
+{/* End of the generated part. */}
+
+`tack script show REFERENCE` loads the script in a fresh worker, without running it, and prints its
+description, file, arguments with their types, defaults, choices and descriptions, and its secrets.
+A module that is no script fails with the code a run would report.
+
+## tack script types
+
+{/* Generated from the CLI grammar: run `bun run commands:reference` after changing tack script types. */}
+
+Preview writing tack-env.d.ts, the script API types of this Tack, and a tsconfig.json when the source has none; `--apply` writes them. Commit both; rerun after upgrading Tack.
+
+```text
+tack script types [flags] [<target>]
+```
+
+**Mode** `(plan)` previews; add `--apply` to write.
+
+| Argument     | Description                                                                            |
+| ------------ | -------------------------------------------------------------------------------------- |
+| `[<target>]` | The source: its folder path, registration ID or label; defaults to the current folder. |
+
+| Flag      | Description                |
+| --------- | -------------------------- |
+| `--apply` | Apply the planned changes. |
+
+**Output** A text view for people. With `--json`, the [envelope](../automation#the-envelope) fills `plan`; with `--apply`, `plan` and `applied`. The payload has no stable schema.
+
+**Exit codes** `0` success, `1` a partial result or a domain failure, `2` an invalid invocation or configuration, `3` a persistence or internal failure, `130` interrupted: see [Exit codes](../commands#exit-codes).
+
+**Examples**
+
+```sh
+tack script types tools
+tack script types --apply
+```
+
+{/* End of the generated part. */}
+
+`tack script types [SOURCE] --apply` writes `tack-env.d.ts` into a source folder, the current one by
+default; name another source by its folder, its registration ID or its label, as
+[Name a source](../commands#name-a-source) says. The file holds the script API's types as an ambient
+`@tackup/cli` module, from the running Tack. It also writes a `tsconfig.json` when the folder has
+none, and otherwise warns with `types-stub-out-of-scope` when the existing one does not include the
+file. Without `--apply` it previews. A folder without `tack.yaml` is refused with
+`types-not-a-source`.
+
+## tack script history
+
+{/* Generated from the CLI grammar: run `bun run commands:reference` after changing tack script history. */}
+
+Inspect and clear retained script run history.
+
+```text
+tack script history <subcommand> [flags]
+```
+
+**Mode** `(read)` changes nothing.
+
+| Flag                 | Description                                                        |
+| -------------------- | ------------------------------------------------------------------ |
+| `--limit <integer>`  | Return at most this many newest runs; defaults to 20, at most 100. |
+| `--offset <integer>` | Skip this many newest runs; defaults to 0.                         |
+
+**Output** A text view for people. With `--json`, the [envelope](../automation#the-envelope) fills `result`. The payload has no stable schema.
+
+**Exit codes** `0` success, `1` a partial result or a domain failure, `2` an invalid invocation or configuration, `3` a persistence or internal failure, `130` interrupted: see [Exit codes](../commands#exit-codes).
+
+**Examples**
+
+```sh
+tack script history --limit 50 --offset 20
+```
+
+{/* End of the generated part. */}
+
+```sh
+tack script history
+tack script history show RUN_ID
+tack script history clear
+tack script history clear --apply
+```
+
+Tack reads the state before it writes history, so a run against a directory without state returns
+`state_not_initialized` and creates no file. Otherwise every run creates a pending history record
+before it resolves the target and the script, reads input or imports the module. If that first write
+fails, the script does not run. If the final write fails, the pending record stays visibly
+incomplete and the run reports the failure beside its outcome. History stores the original input
+within bounds, the encoded values when available, logs, the outcome and its cleanup. It lives in the
+scripts extension's folder of the state directory, `extensions/scripts/history`. Records name the
+source registration and the script name. With `--json`, `tack script history` returns
+`kind: "run-history"` with its `runs`, `total`, `offset`, `limit`, `truncated` and `issues`.
+
+## tack script history show
+
+{/* Generated from the CLI grammar: run `bun run commands:reference` after changing tack script history show. */}
+
+Show one retained run record, including pending records.
+
+```text
+tack script history show [flags] <run-id>
+```
+
+**Mode** `(read)` changes nothing.
+
+| Argument   | Description                               |
+| ---------- | ----------------------------------------- |
+| `<run-id>` | Run ID from script run or script history. |
+
+**Output** A text view for people. With `--json`, the [envelope](../automation#the-envelope) fills `result`. The payload has no stable schema.
+
+**Exit codes** `0` success, `1` a partial result or a domain failure, `2` an invalid invocation or configuration, `3` a persistence or internal failure, `130` interrupted: see [Exit codes](../commands#exit-codes).
+
+**Examples**
+
+```sh
+tack script history show 00000000-0000-4000-8000-000000000001
+```
+
+{/* End of the generated part. */}
+
+`tack script history show RUN_ID` shows one retained run record in full, pending ones included. It
+returns the kept record without a `kind`.
+
+## tack script history clear
+
+{/* Generated from the CLI grammar: run `bun run commands:reference` after changing tack script history clear. */}
+
+Preview how many retained run records would be deleted; `--apply` deletes them.
+
+```text
+tack script history clear [flags]
+```
+
+**Mode** `(plan)` previews; add `--apply` to write.
+
+| Flag      | Description                |
+| --------- | -------------------------- |
+| `--apply` | Apply the planned changes. |
+
+**Output** A text view for people. With `--json`, the [envelope](../automation#the-envelope) fills `plan`; with `--apply`, `plan` and `applied`. The payload has no stable schema.
+
+**Exit codes** `0` success, `1` a partial result or a domain failure, `2` an invalid invocation or configuration, `3` a persistence or internal failure, `130` interrupted: see [Exit codes](../commands#exit-codes).
+
+**Examples**
+
+```sh
+tack script history clear
+tack script history clear --apply
+```
+
+{/* End of the generated part. */}
+
+Records stay until `tack script history clear --apply`, which the preview counts, or a completed
+`tack state reset`.
+
+## Next
+
+- [Run a script](../../guides/run-a-script): write, declare and run one.
+- [Source format](../tack-yaml): the `scripts` key.

@@ -1,0 +1,139 @@
+---
+title: tack adapter
+description: The tack adapter command group - list the enabled coding agents, enable agents and link them on every target, and remove an agent's links before disabling it.
+---
+
+# tack adapter
+
+An adapter links into one coding agent's folders: `claude`, `cline`, `codex`, `copilot`, `cursor`,
+`gemini`, `opencode` and `pi`. Turn adapters on and off independently. Each half does its whole job,
+so both preview: `tack adapter enable` plans the setting and the links of the named adapters on
+every target, and `tack adapter disable` plans the removal of the adapter's links.
+[Agent support](../../agent-support) lists the folders each adapter links into, and
+[Add or turn off an agent](../../guides/agents) is the step-by-step version.
+
+```sh
+tack adapter enable claude codex cursor           # preview the setting and the links
+tack adapter enable claude codex cursor --apply
+tack adapter
+tack adapter disable cursor                       # preview cleanup and disablement
+tack adapter disable cursor --apply
+```
+
+## tack adapter
+
+{/* Generated from the CLI grammar: run `bun run commands:reference` after changing tack adapter. */}
+
+Enable and disable the coding-agent adapters that receive links; bare, list the enabled ones.
+
+```text
+tack adapter <subcommand> [flags]
+```
+
+**Mode** `(read)` changes nothing.
+
+**Output** A text view for people. With `--json`, the [envelope](../automation#the-envelope) fills `result`. The payload has no stable schema.
+
+**Exit codes** `0` success, `1` a partial result or a domain failure, `2` an invalid invocation or configuration, `3` a persistence or internal failure, `130` interrupted: see [Exit codes](../commands#exit-codes).
+
+**Examples**
+
+```sh
+tack adapter
+```
+
+{/* End of the generated part. */}
+
+`tack adapter` lists the enabled adapters, not every known one.
+
+## tack adapter enable
+
+{/* Generated from the CLI grammar: run `bun run commands:reference` after changing tack adapter enable. */}
+
+Enable adapters beside the enabled ones and link them on every target; `--apply` enables, then links.
+
+```text
+tack adapter enable [flags] [<adapter...>]
+```
+
+**Mode** `(plan)` previews; add `--apply` to write.
+
+| Argument         | Description                                                              |
+| ---------------- | ------------------------------------------------------------------------ |
+| `[<adapter>...]` | Adapter ID: claude, cline, codex, copilot, cursor, gemini, opencode, pi. |
+
+| Flag      | Description                |
+| --------- | -------------------------- |
+| `--apply` | Apply the planned changes. |
+
+**Output** A text view for people. With `--json`, the [envelope](../automation#the-envelope) fills `plan`; with `--apply`, `plan` and `applied`. The payload has no stable schema.
+
+**Exit codes** `0` success, `1` a partial result or a domain failure, `2` an invalid invocation or configuration, `3` a persistence or internal failure, `130` interrupted: see [Exit codes](../commands#exit-codes).
+
+**Examples**
+
+```sh
+tack adapter enable claude codex cursor
+tack adapter enable cursor --apply
+```
+
+{/* End of the generated part. */}
+
+An adapter is machine-wide, so the preview covers every project and the user target. It counts the
+links per adapter and target, as `tack sync --all` does; a hand-made entry in the way stays a
+`foreign-destination` conflict, the rest links, and the setting is recorded. `tack adapter enable`
+never removes an adapter. On a machine without state, `tack adapter enable --apply` enables only the
+adapters it names.
+
+`tack sync --adapter claude --user --apply` limits one sync to an enabled adapter; sync refuses an
+adapter that is not enabled and names `tack adapter enable`.
+
+## tack adapter disable
+
+{/* Generated from the CLI grammar: run `bun run commands:reference` after changing tack adapter disable. */}
+
+Remove an adapter's managed links on every target; `--apply` cleans up, then disables it.
+
+```text
+tack adapter disable [flags] <adapter>
+```
+
+**Mode** `(plan)` previews; add `--apply` to write.
+
+| Argument    | Description                                                              |
+| ----------- | ------------------------------------------------------------------------ |
+| `<adapter>` | Adapter ID: claude, cline, codex, copilot, cursor, gemini, opencode, pi. |
+
+| Flag        | Description                                         |
+| ----------- | --------------------------------------------------- |
+| `--apply`   | Apply the planned changes.                          |
+| `--details` | List every cleanup action, not only the first ones. |
+
+**Output** A text view for people. With `--json`, the [envelope](../automation#the-envelope) fills `plan`; with `--apply`, `plan` and `applied`. The payload has no stable schema.
+
+**Exit codes** `0` success, `1` a partial result or a domain failure, `2` an invalid invocation or configuration, `3` a persistence or internal failure, `130` interrupted: see [Exit codes](../commands#exit-codes).
+
+**Examples**
+
+```sh
+tack adapter disable cursor
+tack adapter disable cursor --apply
+```
+
+{/* End of the generated part. */}
+
+Like every cleanup view (`tack state clean`, `tack state reset`, `tack source remove`,
+`tack project remove`, `tack project refresh`), the disable preview counts the actions per adapter
+and target, such as `cursor → user · 5 to remove` and `cursor → app (3 roots) · 36 to remove`, then
+lists the first 10 actions; `--details` lists them all. After a settled `--apply`, its `Next` is
+`tack status --all`.
+
+Cleanup removes a link only with a record. When several adapters reach one physical directory, the
+removal preview names the other adapters that reach it in `alsoReachedBy`, and the next sync
+restores any link that is still selected, as
+[How links are written](../selection#how-links-are-written) says.
+
+## Next
+
+- [tack sync](./sync#tack-sync): link the agents you enabled.
+- [tack extension](./extension): switch the docs and scripts extensions on and off.

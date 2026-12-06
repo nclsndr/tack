@@ -49,6 +49,7 @@
         "rspress.config.ts",
         "docs/**/*.tsx",
         "components/audience.tsx",
+        "components/guide-video.tsx",
         "functions/**/*.ts"
       ],
       "project": [

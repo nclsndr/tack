@@ -1,6 +1,15 @@
 import { agentAdapterDescriptors } from "@tackup/cli/core";
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { commandGroups } from "./components/command-groups.ts";
+import {
+  executableCommands,
+  generatedSections,
+  headingSlug,
+  loadCommandTree,
+  regenerateOverview,
+  regeneratePage,
+} from "./components/command-reference.ts";
 import { groundRules, lenses, sharedAgents } from "./components/features-page/content.ts";
 import { makeDemoSession, shellWords } from "./demo/demo-shell.ts";
 import config from "./rspress.config.ts";
@@ -72,7 +81,8 @@ describe("docs page commands", () => {
   });
 
   it.each(commands)("%s is a real command with real flags", async (command) => {
-    const words = tackWords(command);
+    // `--json` is a root flag every command takes; its help would print JSON, not the text view.
+    const words = tackWords(command).filter((word) => word !== "--json");
     const session = await sessionWithExtensions();
     const help = plain((await session.run([...words, "--help"].join(" "), 100)).output);
     const header = /^tack help · (.+) · ✓ success$/mu.exec(help);
@@ -99,17 +109,89 @@ describe("docs navigation", () => {
     expect(links?.toSorted()).toEqual(pages.map((page) => page.route).toSorted());
   });
 
-  it("links every relative page link to a page that exists", () => {
+  it("links every relative page link to a page that exists, and to a heading it has", () => {
     for (const page of pages) {
-      for (const match of page.text.matchAll(/\]\((\.{1,2}\/[^)#]*)(#[^)]*)?\)/gu)) {
+      for (const match of page.text.matchAll(/\]\((\.{1,2}\/[^)#]*|)(#[^)]*)?\)/gu)) {
         const base = page.route.endsWith("/") ? page.route : page.route.replace(/[^/]*$/u, "");
-        const target = new URL(match[1] ?? "", `https://tack.test${base}`).pathname;
+        const target =
+          match[1] === ""
+            ? page.route
+            : new URL(match[1] ?? "", `https://tack.test${base}`).pathname;
         expect(
           pages.map((candidate) => candidate.route),
           `${page.route} links ${match[1]}`,
         ).toContain(target);
+        const anchor = match[2]?.slice(1);
+        if (anchor !== undefined)
+          expect(anchorsOf(pageText(target)), `${page.route} links ${match[0]}`).toContain(anchor);
       }
     }
+  });
+
+  it("redirects every moved page to a page that exists", () => {
+    const redirects = readFileSync(new URL("./docs/public/_redirects", import.meta.url), "utf8")
+      .split("\n")
+      .filter((line) => line.startsWith("/"))
+      .map((line) => line.split(" "));
+    const routes = pages.map((page) => page.route);
+    expect(redirects.length).toBeGreaterThan(0);
+    for (const [from, to] of redirects) {
+      const page = (to ?? "").replace(/\.md$/u, "").replace(/\/index$/u, "/");
+      expect(routes, `${from} redirects to ${to}`).toContain(page);
+      expect(routes).not.toContain((from ?? "").replace(/\.md$/u, ""));
+    }
+  });
+});
+
+/** The anchors a page's headings get, as the docs site writes them. */
+const anchorsOf = (page: string) =>
+  [...page.replaceAll(/```[\s\S]*?```/gu, "").matchAll(/^#{2,4} (.+)$/gmu)].map((match) =>
+    headingSlug((match[1] ?? "").replaceAll(/\[([^\]]*)\]\([^)]*\)/gu, "$1").replaceAll("`", "")),
+  );
+
+describe("command reference", async () => {
+  const tree = await loadCommandTree();
+  const commandPage = (slug: string) => pageText(`/docs/reference/commands/${slug}`);
+
+  it("places every executable command on exactly one group page", () => {
+    const placed = commandGroups.flatMap((group) => group.commands).toSorted();
+    expect(placed).toEqual(
+      executableCommands(tree)
+        .map((node) => node.grammar.commandPath.join(" "))
+        .toSorted(),
+    );
+  });
+
+  it.each(commandGroups)("documents each command of $slug in a section, in order", (group) => {
+    expect(generatedSections(commandPage(group.slug)).map((section) => section.command)).toEqual(
+      group.commands,
+    );
+  });
+
+  it.each(commandGroups)(
+    "keeps the generated parts of $slug as the grammar writes them",
+    (group) => {
+      // Run `bun run commands:reference` to rewrite them.
+      const page = commandPage(group.slug);
+      expect(page).toBe(regeneratePage(page, tree));
+    },
+  );
+
+  it("keeps the overview's command tables as the grammar writes them", () => {
+    const page = pageText("/docs/reference/commands");
+    expect(page).toBe(regenerateOverview(page, tree));
+    for (const group of commandGroups) expect(page).toContain(`](./commands/${group.slug})`);
+  });
+});
+
+describe("guides", () => {
+  const guides = pages.filter((page) => page.route.startsWith("/docs/guides/"));
+
+  it.each(guides)("$route shows its own recording once", ({ route, text }) => {
+    const name = route.slice("/docs/guides/".length);
+    expect([...text.matchAll(/<GuideVideo name="([^"]+)"/gu)].map((match) => match[1])).toEqual([
+      name,
+    ]);
   });
 });
 

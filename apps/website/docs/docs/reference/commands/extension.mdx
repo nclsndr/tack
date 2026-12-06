@@ -1,0 +1,132 @@
+---
+title: tack extension
+description: The tack extension command group - list the docs and scripts extensions, switch them on for this machine and link their skills, and unlink their skills before switching them off.
+---
+
+# tack extension
+
+An extension adds one tool to Tack on a machine: `docs` attaches, mounts, searches and serves
+documentation, and `scripts` runs the scripts sources declare. Each machine switches them on and
+off. [Extensions](../setup#extensions) says what changes while one is off and which package each
+needs.
+
+```sh
+tack extension                  # list the extensions
+tack extension enable docs      # switch docs on for this machine and link its skills
+tack extension disable docs     # unlink its skills, then switch it off; its mounts and data stay
+tack extension enable scripts   # switch scripts on and link its skill
+```
+
+## tack extension
+
+{/* Generated from the CLI grammar: run `bun run commands:reference` after changing tack extension. */}
+
+Switch the docs and scripts extensions on and off for this machine; bare, list them with the package each needs, the sources that need it, and its commands and skills.
+
+```text
+tack extension <subcommand> [flags]
+```
+
+**Mode** `(read)` changes nothing.
+
+**Output** A text view for people. With `--json`, the [envelope](../automation#the-envelope) fills `result`. The payload has no stable schema.
+
+**Exit codes** `0` success, `1` a partial result or a domain failure, `2` an invalid invocation or configuration, `3` a persistence or internal failure, `130` interrupted: see [Exit codes](../commands#exit-codes).
+
+**Examples**
+
+```sh
+tack extension
+```
+
+{/* End of the generated part. */}
+
+`tack extension` lists both extensions: which are on, the package each needs, the registered
+sources that need it, and the commands and skills it brings.
+
+## tack extension enable
+
+{/* Generated from the CLI grammar: run `bun run commands:reference` after changing tack extension enable. */}
+
+Switch extensions on for this machine and link their built-in skills; no other link changes. When a package one needs is not installed beside Tack, it switches none and names the install command.
+
+```text
+tack extension enable [flags] <extension...>
+```
+
+**Mode** `(now)` saves at once.
+
+| Argument         | Description                              |
+| ---------------- | ---------------------------------------- |
+| `<extension>...` | Extension ID: docs, scripts; repeatable. |
+
+**Output** A text view for people. With `--json`, the [envelope](../automation#the-envelope) fills `applied`. The payload has no stable schema.
+
+**Exit codes** `0` success, `1` a partial result or a domain failure, `2` an invalid invocation or configuration, `3` a persistence or internal failure, `130` interrupted: see [Exit codes](../commands#exit-codes).
+
+**Examples**
+
+```sh
+tack extension enable docs scripts
+```
+
+{/* End of the generated part. */}
+
+`tack extension enable ID...` switches each extension on, then links its skills in the user folder
+of every enabled agent and lists the new links under `linked`. Several IDs switch together or not at
+all. It applies nothing else a sync would change.
+
+The docs reader is the package `@tackup/docs`, which installs apart from Tack. Until it is there,
+`tack extension enable docs` refuses with `extension-package-missing`, or
+`extension-package-version-mismatch` when it is at another version, and names the install command,
+as [Extensions](../setup#extensions) lists.
+
+A link it cannot make is listed under `failures` with the warning `extension-skill-not-linked`, and
+the run is partial (exit 1), with the extension on: run the command again to retry. A
+[fixed profile](../profiles) of the user never holds an extension's skills, so the switch links them
+whatever the profile holds; a link the profile made is left, and reported with
+`extension-skill-not-linked`.
+
+A switch also rewrites the sources skills it would otherwise leave stale, of each project, unless
+another pending change outdated them already. When a project still needs a sync, such as to make its
+mounts, `projects` names it and `next` the sync.
+
+## tack extension disable
+
+{/* Generated from the CLI grammar: run `bun run commands:reference` after changing tack extension disable. */}
+
+Unlink the built-in skills of extensions, then switch them off for this machine; no other link changes. Their data and other links stay for when they are on again.
+
+```text
+tack extension disable [flags] <extension...>
+```
+
+**Mode** `(now)` saves at once.
+
+| Argument         | Description                              |
+| ---------------- | ---------------------------------------- |
+| `<extension>...` | Extension ID: docs, scripts; repeatable. |
+
+**Output** A text view for people. With `--json`, the [envelope](../automation#the-envelope) fills `applied`. The payload has no stable schema.
+
+**Exit codes** `0` success, `1` a partial result or a domain failure, `2` an invalid invocation or configuration, `3` a persistence or internal failure, `130` interrupted: see [Exit codes](../commands#exit-codes).
+
+**Examples**
+
+```sh
+tack extension disable docs
+```
+
+{/* End of the generated part. */}
+
+`tack extension disable ID...` removes their links, then switches the extension off; it lists the
+removed links under `unlinked` and the mounts it keeps under `kept`. Several IDs switch together or
+not at all. A link it cannot remove is listed under `failures` with the warning
+`extension-skill-not-unlinked`, and the run is partial (exit 1), which leaves the extension on: run
+the command again to retry. The switch also rewrites the sources skills of each project and of the
+user. An off extension keeps what it made, as [Extensions](../setup#extensions) says.
+
+## Next
+
+- [tack docs](./docs): attach, search and serve docs.
+- [tack script](./script): run the scripts sources declare.
