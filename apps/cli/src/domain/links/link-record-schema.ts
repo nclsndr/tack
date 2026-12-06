@@ -39,13 +39,26 @@ const LinkRemovalSchema = Schema.Struct({
   lastResult: Schema.optionalKey(PendingRemovalLastResultSchema),
 });
 
+/** A harness link's delivery: the adapter whose destinations place it. */
+const HarnessDeliverySchema = Schema.TaggedStruct("harness", { adapter: AdapterIdSchema });
+
+/**
+ * A harness link's delivery as a state of format 1 wrote it before the kind was named `harness`.
+ * It decodes to the harness delivery, and the state is written back with the new tag.
+ */
+const LegacyAgentDeliverySchema = Schema.Struct({
+  _tag: Schema.Literal("agent").transform("harness"),
+  adapter: AdapterIdSchema,
+});
+
 /**
  * How a link delivers its resource. It decides where the destination comes from, which parent
  * policy applies and which ownership proof is used: a harness resource through an adapter, or a
  * mount of a kind its owner delivers into a project's folder.
  */
 const LinkDeliverySchema = Schema.Union([
-  Schema.TaggedStruct("agent", { adapter: AdapterIdSchema }),
+  HarnessDeliverySchema,
+  LegacyAgentDeliverySchema,
   Schema.TaggedStruct("mount", {}),
 ]);
 
@@ -144,8 +157,8 @@ export const linkEvidenceEqual = (left: LinkEvidence, right: LinkEvidence): bool
   managedLinkTargetIdentity(left.target) === managedLinkTargetIdentity(right.target) &&
   left.delivery._tag === right.delivery._tag &&
   left.owner === right.owner &&
-  (left.delivery._tag !== "agent" ||
-    (right.delivery._tag === "agent" && left.delivery.adapter === right.delivery.adapter));
+  (left.delivery._tag !== "harness" ||
+    (right.delivery._tag === "harness" && left.delivery.adapter === right.delivery.adapter));
 
 /** Records the evidence of a harness link, where its adapter places it. */
 export const harnessLink = (evidence: ManagedLinkEvidence): LinkEvidence => ({
@@ -153,12 +166,12 @@ export const harnessLink = (evidence: ManagedLinkEvidence): LinkEvidence => ({
   sourceDirectoryPath: evidence.sourceDirectoryPath,
   resource: evidence.address,
   target: evidence.target,
-  delivery: { _tag: "agent", adapter: evidence.adapter },
+  delivery: { _tag: "harness", adapter: evidence.adapter },
 });
 
 /** The harness-link evidence a link holds, or absence for a link of another delivery kind. */
 export const managedHarnessEvidence = (link: LinkEvidence): ManagedLinkEvidence | undefined =>
-  link.delivery._tag === "agent" && isLinkableAddress(link.resource)
+  link.delivery._tag === "harness" && isLinkableAddress(link.resource)
     ? {
         adapter: link.delivery.adapter,
         address: link.resource,

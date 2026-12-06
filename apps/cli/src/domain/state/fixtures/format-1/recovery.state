@@ -20,7 +20,7 @@
           "projectName": "omega"
         },
         "delivery": {
-          "_tag": "agent",
+          "_tag": "harness",
           "adapter": "codex"
         },
         "removal": {

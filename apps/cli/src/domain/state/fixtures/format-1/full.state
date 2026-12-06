@@ -124,7 +124,7 @@
           "canonicalPath": "/home/me"
         },
         "delivery": {
-          "_tag": "agent",
+          "_tag": "harness",
           "adapter": "claude"
         }
       },
@@ -141,7 +141,7 @@
           "canonicalPath": "/home/me"
         },
         "delivery": {
-          "_tag": "agent",
+          "_tag": "harness",
           "adapter": "cursor"
         }
       },
@@ -159,7 +159,7 @@
           "projectName": "alpha"
         },
         "delivery": {
-          "_tag": "agent",
+          "_tag": "harness",
           "adapter": "codex"
         },
         "removal": {
@@ -184,7 +184,7 @@
           "projectName": "alpha"
         },
         "delivery": {
-          "_tag": "agent",
+          "_tag": "harness",
           "adapter": "codex"
         }
       },
@@ -238,7 +238,7 @@
           "projectName": "omega"
         },
         "delivery": {
-          "_tag": "agent",
+          "_tag": "harness",
           "adapter": "codex"
         },
         "removal": {
@@ -263,7 +263,7 @@
           "canonicalPath": "C:/Users/ada"
         },
         "delivery": {
-          "_tag": "agent",
+          "_tag": "harness",
           "adapter": "codex"
         },
         "removal": {
@@ -288,7 +288,7 @@
             "projectName": "alpha"
           },
           "delivery": {
-            "_tag": "agent",
+            "_tag": "harness",
             "adapter": "codex"
           }
         },
@@ -306,7 +306,7 @@
             "projectName": "alpha"
           },
           "delivery": {
-            "_tag": "agent",
+            "_tag": "harness",
             "adapter": "codex"
           }
         }

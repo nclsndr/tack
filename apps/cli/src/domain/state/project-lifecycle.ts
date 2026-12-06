@@ -149,7 +149,7 @@ export const finalizeRoot = (state: State, projectName: string, root: string): S
 const holdsHarnessLinks = (state: State, projectName: string, root?: string) =>
   state.data.links.some(
     (record) =>
-      record.delivery._tag === "agent" &&
+      record.delivery._tag === "harness" &&
       record.target._tag === "project-root" &&
       record.target.projectName === projectName &&
       (root === undefined || record.target.canonicalPath === root),

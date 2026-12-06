@@ -123,7 +123,7 @@ it.layer(LiveTestLayer)("a mixed sync of agent links and docs mounts", (mixedIt)
           expect(state.data.journal).toBeUndefined();
           expect(state.data.links.filter((link) => link.delivery._tag === "mount")).toHaveLength(1);
           expect(
-            state.data.links.filter((link) => link.delivery._tag === "agent").length,
+            state.data.links.filter((link) => link.delivery._tag === "harness").length,
           ).toBeGreaterThanOrEqual(20);
 
           const second = yield* tack(["sync", "--all", "--apply"], homeDirectory);

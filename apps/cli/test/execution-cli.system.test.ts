@@ -785,7 +785,7 @@ it("round-trips normalized ownership across CLI restarts, roots, adapters, docs,
     const harnessLinks = (links: typeof installed.data.links) =>
       links.filter(
         (link) =>
-          link.delivery._tag === "agent" &&
+          link.delivery._tag === "harness" &&
           link.resource.sourceRegistrationId !== generatedSkillRegistrationId,
       );
     const sourcesSkillLinks = (links: typeof installed.data.links) =>
@@ -800,7 +800,7 @@ it("round-trips normalized ownership across CLI restarts, roots, adapters, docs,
     expect(harnessLinks(installed.data.links)).toMatchObject(
       roots.flatMap((root) =>
         ["codex", "cursor"].map((adapter) => ({
-          delivery: { _tag: "agent", adapter },
+          delivery: { _tag: "harness", adapter },
           target: { _tag: "project-root", projectName: "demo", canonicalPath: root },
           resource: { kind: "skill", name: "review", sourceRegistrationId: source.id },
           sourceDirectoryPath: join(f.source, "skills", "review"),

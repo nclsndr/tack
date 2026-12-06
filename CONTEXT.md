@@ -447,7 +447,7 @@ The one record for a physical managed-link destination, of either delivery kind,
 _Avoid_: managed-link entry, membership
 
 **Delivery kind**:
-How a link delivers its resource: `agent`, a harness link that puts a resource in a harness's folders through an adapter, or `mount`, a resource of a kind its owner mounts into a project's folder, such as a docs mount. Both kinds share one way to apply, recover and prove a link. The kind decides only the parent policy (harness links resolve through directory aliases; a mount needs ordinary, unredirected parents), the ownership proof and where the destination comes from. It is not who asked for the link: the owner is.
+How a link delivers its resource: `harness`, a harness link that puts a resource in a harness's folders through an adapter, or `mount`, a resource of a kind its owner mounts into a project's folder, such as a docs mount. Both kinds share one way to apply, recover and prove a link. The kind decides only the parent policy (harness links resolve through directory aliases; a mount needs ordinary, unredirected parents), the ownership proof and where the destination comes from. It is not who asked for the link: the owner is. States written before the rename store `agent` for `harness`; Tack still reads them and writes `harness` back.
 _Avoid_: link type, engine, adapter
 
 **Owner**:

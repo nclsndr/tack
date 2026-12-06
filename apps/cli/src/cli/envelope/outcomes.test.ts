@@ -30,7 +30,7 @@ const pending = (owner: string, name: string): LinkRecord => ({
     owner === "user"
       ? { _tag: "user", canonicalPath: "/work/user" }
       : { _tag: "project-root", canonicalPath: `/work/${owner}`, projectName: owner },
-  delivery: { _tag: "agent", adapter: "codex" },
+  delivery: { _tag: "harness", adapter: "codex" },
   removal: { cause: "clean" },
 });
 

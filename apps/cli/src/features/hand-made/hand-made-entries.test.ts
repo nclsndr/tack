@@ -22,7 +22,7 @@ it.layer(LiveTestLayer)("hand-made entries", (handMadeIt) => {
     sourceDirectoryPath: "/sources/skills/review",
     resource: { kind: "skill", name: "review", sourceRegistrationId: "source" },
     target: { _tag: "user", canonicalPath: root },
-    delivery: { _tag: "agent", adapter: "claude" },
+    delivery: { _tag: "harness", adapter: "claude" },
   });
 
   handMadeIt.effect(

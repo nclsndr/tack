@@ -147,7 +147,7 @@ it.layer(LiveTestLayer)("project reset and retry", (resetIt) => {
             data: {
               links: [
                 {
-                  delivery: { _tag: "agent", adapter: "codex" },
+                  delivery: { _tag: "harness", adapter: "codex" },
                   destinationPath: projectDestination,
                   target: {
                     _tag: "project-root",
