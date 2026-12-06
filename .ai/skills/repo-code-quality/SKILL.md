@@ -48,6 +48,7 @@ JSDoc documents intent; the signature owns the types. Document every exported fu
 - CI's `static` job also runs `bun run deadcode` (`knip`, configured in `knip.json`), which `check` does not: run it after deleting or moving files or exports, or changing dependencies. It fails on a file nothing imports, an unused or unlisted dependency, an unresolved import, and an export or exported type no other file imports.
 - Export only what another file imports. A helper only tests need lives in a `*.test-support.ts` file beside the module it serves (`route.test-support.ts`); coverage skips those files.
 - Suppress a lint rule only with `// oxlint-disable-next-line <rule> -- <reason>`; a suppression without a reason is a bug.
+- `apps/cli/test/banned-patterns.repo.test.ts` holds a table of rules a helper owns: a pattern, the files it covers and the helper to use instead, which its failure prints. Each row's list of files that still write the pattern may only shrink. When a fix removes a pattern that could return, add a row. An import-shaped rule goes to `eslint/no-restricted-imports` in `.oxlintrc.json`, with a `message`; oxlint has no `no-restricted-syntax`.
 
 ## Test-first loop
 
