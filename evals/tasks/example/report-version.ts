@@ -21,7 +21,7 @@ const installedVersion = async (context: TaskContext): Promise<string> => {
 };
 
 /**
- * A neutral example that exercises the harness end to end, not a Tack behaviour under study: the
+ * A neutral example that exercises the eval runner end to end, not a Tack behaviour under study: the
  * agent reports the installed Tack version, from the onboarding world's project. One short user
  * turn, a handful of commands.
  */

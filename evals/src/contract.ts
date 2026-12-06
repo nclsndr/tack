@@ -1,4 +1,4 @@
-import type { evalPrompts } from "@tackup/harness/prompts/evals";
+import type { evalPrompts } from "@tackup/prompts/evals";
 
 /** Provider-independent task/grader contract. Trusted code runs on the host; agent commands run only in Docker. */
 export type CommandRequest = {
@@ -96,7 +96,7 @@ export type EvalTask = {
   tags: readonly string[];
   /** The id of the suite family whose limits this task runs under. */
   family: string;
-  /** The harness prompt a trial starts from unless its arm overrides it. Defaults to `task`. */
+  /** The base prompt a trial starts from unless its arm overrides it. Defaults to `task`. */
   prompt?: keyof typeof evalPrompts;
   /**
    * The user's later messages, sent in order, each after the agent ends its previous turn. They

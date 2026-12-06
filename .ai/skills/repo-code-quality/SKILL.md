@@ -77,7 +77,7 @@ Each rule is asserted once per test level. A second test of the same rule at the
 2. A store failure mode (busy lock, corrupt file, nothing mutated) is asserted in `platform/state/state.test.ts` and `services/exclusive-lock.test.ts`. A feature keeps at most one wiring test that the failure reaches its outcome.
 3. A caller's test uses one representative input of the callee's matrix and asserts what the caller adds: selector resolution, classification, rendering.
 4. Two tests that differ by one literal or one fixture slot are one `it.each` table.
-5. Fixtures and fakes come from the shared support modules. A new local `withFixture`, skill-text builder, `evidenceFor`, process spawner or host harness is a review rejection.
+5. Fixtures and fakes come from the shared support modules. A new local `withFixture`, skill-text builder, `evidenceFor`, process spawner or host test setup is a review rejection.
 6. A test enters through the function production calls. A function only tests call is deleted, not tested.
 
 ### Test support

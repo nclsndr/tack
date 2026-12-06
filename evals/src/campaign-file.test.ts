@@ -24,7 +24,7 @@ it("inlines each arm's prompt file, resolved against the campaign's folder", asy
         id: "short",
         prompt: { file: "overrides/prompt.md" },
       },
-      { id: "harness", prompt: { harness: "getting-started" } },
+      { id: "base", prompt: { base: "getting-started" } },
     ],
   }));
 
@@ -39,7 +39,7 @@ it("inlines each arm's prompt file, resolved against the campaign's folder", asy
           source: `file:${join(directory, "overrides/prompt.md")}`,
         },
       },
-      { id: "harness", prompt: { harness: "getting-started" } },
+      { id: "base", prompt: { base: "getting-started" } },
     ],
   });
 });

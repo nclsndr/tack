@@ -47,7 +47,7 @@ export type AgentDriver = {
   authStatus: readonly string[];
   capabilities: DriverCapabilities;
   /**
-   * Plan one launch. `system` is the harness environment frame; `messages` are the user's
+   * Plan one launch. `system` is the eval environment frame; `messages` are the user's
    * messages in order, the first one sent at start.
    */
   invocation: (request: {

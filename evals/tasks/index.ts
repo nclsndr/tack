@@ -13,7 +13,7 @@ import { sourceGuidanceTasks } from "./source-guidance/tasks.ts";
 
 /**
  * The checkout's own suite, which the runner loads when no `--suite` is named: a neutral example
- * task that exercises the harness, the tasks of the extension system, the selection tasks, the
+ * task that exercises the eval runner, the tasks of the extension system, the selection tasks, the
  * source-guidance tasks, the day-two tasks and the onboarding scenarios.
  */
 export const suite: TaskSuite = {

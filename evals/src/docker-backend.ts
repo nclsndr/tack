@@ -2,7 +2,7 @@ import { existsSync, lstatSync } from "node:fs";
 import { appendFile, cp, mkdir, writeFile, readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { randomUUID, createHash } from "node:crypto";
-import { environmentPrompt } from "@tackup/harness/prompts/evals";
+import { environmentPrompt } from "@tackup/prompts/evals";
 import type { CampaignBackend, Fixture, TrialResult } from "./campaign.ts";
 import type { CommandRequest, EvalTask, TaskContext } from "./contract.ts";
 import { commandEvidence } from "./command-evidence.ts";

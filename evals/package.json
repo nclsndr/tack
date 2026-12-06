@@ -8,7 +8,7 @@
     "typecheck": "tsc --project tsconfig.json"
   },
   "dependencies": {
-    "@tackup/harness": "workspace:*"
+    "@tackup/prompts": "workspace:*"
   },
   "devDependencies": {
     "@tackup/cli": "workspace:*"

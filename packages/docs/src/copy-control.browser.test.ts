@@ -16,7 +16,7 @@ afterEach(() => {
 });
 
 /** Owns the copy settings the way the reader does, reporting each change to the spies. */
-function Harness({ selectedBlocks }: { selectedBlocks: number }) {
+function ControlledCopyControl({ selectedBlocks }: { selectedBlocks: number }) {
   const [mode, setMode] = useState<CopyMode>("readable");
   const [include, setInclude] = useState(false);
   return createElement(CopyControl, {
@@ -36,7 +36,7 @@ function Harness({ selectedBlocks }: { selectedBlocks: number }) {
 }
 
 async function mount(selectedBlocks = 0) {
-  await ui.render(createElement(Harness, { selectedBlocks }));
+  await ui.render(createElement(ControlledCopyControl, { selectedBlocks }));
 }
 
 function parts() {
