@@ -1,7 +1,7 @@
 # Tack
 
-Tack manages source-owned resources for coding agents, project documentation, and trusted local
-programs. Resource identity, selection, delivery, and execution are distinct concepts.
+Tack manages source-owned resources for agent harnesses, such as Claude Code, Codex or Cursor,
+project documentation, and trusted local programs. Resource identity, selection, delivery, and execution are distinct concepts.
 
 ## Language
 
@@ -292,7 +292,7 @@ _Avoid_: loading, invocation, installed state
 **Project compatibility**:
 A skill or command's declared restriction on default selection in project namespaces. An explicit
 positive choice or an enabled profile can force selection outside that restriction.
-_Avoid_: activation, agent compatibility, run-target applicability
+_Avoid_: activation, harness compatibility, run-target applicability
 
 **Choice**:
 A persisted include or exclude decision for one exact resource in one namespace. Every choice
@@ -344,13 +344,21 @@ A request to use a skill or command, or to execute a Tack script. Availability a
 do not constitute an invocation.
 _Avoid_: activation, delivery
 
-### Agent delivery and maintenance
+### Harness delivery and maintenance
 
-**Agent adapter**:
-Tack's known mapping between resource kinds and one coding agent's preferred destinations.
-What it delivers follows from those destinations: a kind it has no directory for is not delivered.
-Enabling an adapter is an operator decision, independent of installed-product detection.
-_Avoid_: detected agent, agent installation
+**Harness**:
+An agent harness: the program that runs agents and reads skills and commands from its folders,
+such as Claude Code, Codex or Cursor. Tack reaches a harness through the adapter whose
+destinations it reads, so one adapter can serve several harnesses: every harness that reads
+`.agents/skills` gets what the `codex` adapter links there.
+_Avoid_: agent (the AI that works in a session), coding agent, host, client
+
+**Adapter**:
+Tack's known mapping between resource kinds and the destinations one harness prefers, which other
+harnesses may read too. What it delivers follows from those destinations: a kind it has no
+directory for is not delivered. Enabling an adapter is an operator decision, independent of
+installed-harness detection.
+_Avoid_: agent adapter, detected harness, harness installation
 
 **Extension**:
 One first-party tool that Tack knows when it is built, `docs` or `scripts`, switched on or off per machine with `tack extension enable` and `disable`. While it is off, its commands and flags are absent from help and refused with `extension-disabled`, and a registered source that declares what it handles makes it needed: Tack warns with `extension-needed`. Its state slice stays whatever the switch.
@@ -386,7 +394,7 @@ destination. Removal requires agreement between that evidence and the observed t
 _Avoid_: copied resource, arbitrary symlink, ownership of source content
 
 **Reconciliation unit**:
-One project root or user-level target paired with one enabled agent. Each unit is planned and
+One project root or user-level target paired with one enabled adapter. Each unit is planned and
 applied independently.
 _Avoid_: whole run, project, script run target
 
@@ -439,11 +447,11 @@ The one record for a physical managed-link destination, of either delivery kind,
 _Avoid_: managed-link entry, membership
 
 **Delivery kind**:
-How a link delivers its resource: `agent`, an agent resource through an adapter, or `mount`, a resource of a kind its owner mounts into a project's folder, such as a docs mount. Both kinds share one way to apply, recover and prove a link. The kind decides only the parent policy (agent links resolve through directory aliases; a mount needs ordinary, unredirected parents), the ownership proof and where the destination comes from. It is not who asked for the link: the owner is.
+How a link delivers its resource: `agent`, a harness link that puts a resource in a harness's folders through an adapter, or `mount`, a resource of a kind its owner mounts into a project's folder, such as a docs mount. Both kinds share one way to apply, recover and prove a link. The kind decides only the parent policy (harness links resolve through directory aliases; a mount needs ordinary, unredirected parents), the ownership proof and where the destination comes from. It is not who asked for the link: the owner is.
 _Avoid_: link type, engine, adapter
 
 **Owner**:
-The extension whose sync asked for a link, stored on its link record and in the recovery journal, such as `docs` on a docs mount. A link without an owner is the core selection's, as every agent link is. The core proves, recovers and removes a link whatever its owner.
+The extension whose sync asked for a link, stored on its link record and in the recovery journal, such as `docs` on a docs mount. A link without an owner is the core selection's, as every harness link is. The core proves, recovers and removes a link whatever its owner.
 _Avoid_: delivery kind, source owner
 
 **Recovery journal**:
@@ -559,7 +567,7 @@ _Avoid_: resource choice, copied documentation, source registration
 **Docs mount**:
 The managed link, of the mount delivery kind and owned by docs, that makes one attached docs resource readable in
 every active root of a project, at `SOURCE_ID/NAME` under the project's docs destination
-(`.tack/docs` unless `docs configure --destination` changes it). `sync` plans and applies it with agent links; `--no-docs` and `--no-adapters` narrow
+(`.tack/docs` unless `docs configure --destination` changes it). `sync` plans and applies it with harness links; `--no-docs` and `--no-adapters` narrow
 that.
 _Avoid_: docs copy, attachment (the persisted intent)
 
@@ -610,7 +618,7 @@ _Avoid_: installed script package, Effect contract
 
 **Capability requirement**:
 A secret name that a script declares it needs for execution. A run gets only the secrets its
-script declares. It is separate from the kinds an agent adapter delivers.
+script declares. It is separate from the kinds an adapter delivers.
 _Avoid_: ambient dependency, hidden service, adapter capability
 
 **Expected failure**:

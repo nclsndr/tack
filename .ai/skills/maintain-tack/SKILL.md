@@ -21,7 +21,7 @@ The core's skills are in `apps/cli/src/builtins/skills`, those of the extensions
 | `use-tack/references/output.md` | The JSON envelope, the stable payloads, exit codes and `internal-error`. |
 | `use-tack/references/explore.md` | `tack explore` modes, rows and keys, for an agent to explain to the operator. |
 | `use-tack/references/onboarding*.md` | The setup that `tack guide onboarding`, `onboarding-2` and `onboarding-3` print. Printed guides take no relative links (name `tack guide TOPIC`); each prints in under 8,000 characters and ends with the command for the next part. |
-| `use-tack/references/day-two.md` | The commands for a new project, worktree, clone, source, skill, script or docs after setup, and for turning an agent or a profile on or off. |
+| `use-tack/references/day-two.md` | The commands for a new project, worktree, clone, source, skill, script or docs after setup, and for turning an adapter or a profile on or off. |
 | `use-tack/references/agent-instructions.md` | The Tack section for a project's `AGENTS.md`: when to offer it, which file gets it, its exact text. |
 | `manage-tack-sources/SKILL.md` | The source `tack.yaml`, resource names and metadata, dependencies, name clashes, catalog issue fixes. |
 | `manage-tack-sources/references/catalog-issues.md` | Reading `source` and `catalog`, file faults, the fix for each catalog issue, bundle-provided sources. |
@@ -95,7 +95,7 @@ Run these against your change and read the code, not the skill, to decide what i
 - `guidance-commands.repo.test.ts` fails when a built-in skill, a reference page, `AGENTS.md`, `CONTRIBUTING.md` or a golden path names a command, flag or diagnostic code the executable no longer has, when the stable-JSON set or the adapter table drifts, or when the source skill misses a declaration key or quarantine code. It decodes fenced `version: 1` declarations and worked frontmatter and metadata examples with the real decoders: keep examples fenced as `yaml` or `markdown`, and keep the worked-source reference's three declarations.
 - `guidance-drift.repo.test.ts` fails on a resource tier Tack removed, the retired folder-based layout, and retired resource groupings and source labels.
 - `builtin-skill-guidance.repo.test.ts` fails when the `use-tack` skills leave a command of the tree undocumented or lose a sentence it pins, and checks the shape of `manage-tack-sources`, `prepare-tack-checkout` and the printed guides. `builtin-skill-size.repo.test.ts` enforces the budgets below.
-- None catches a wrong sentence. "Requires `--project`", "plans only docs mounts", "commands reach every agent" are behavior claims: read the handler and run the command.
+- None catches a wrong sentence. "Requires `--project`", "plans only docs mounts", "commands reach every harness" are behavior claims: read the handler and run the command.
 
 ## Writing rules for the skills
 

@@ -20,7 +20,7 @@ The current shape and its design questions are recorded in [pull request #65](ht
 | Idea | Why not |
 | --- | --- |
 | The state location as an Effect service | It is read at render time, in the error handler and by `docs serve` after the route returns. A forgotten provide would replace an argument that cannot be forgotten. `StateOptions` carries one directory value instead. |
-| One plan type for agent links and docs mounts | Partly done: a docs mount is a `mount` link owned by docs, the core plans every mount, and every payload reports one `pendingRemovals` list and owner-tagged `mounts`, so the core names no extension. Agent units and mount plans stay apart: a mount has no adapter, and `keep` has no agent counterpart. |
+| One plan type for harness links and docs mounts | Partly done: a docs mount is a `mount` link owned by docs, the core plans every mount, and every payload reports one `pendingRemovals` list and owner-tagged `mounts`, so the core names no extension. Reconciliation units and mount plans stay apart: a mount has no adapter, and `keep` has no harness-link counterpart. |
 | One list of every diagnostic code | It adds a large module and a runtime failure for a code built from a template. Worth doing as its own change before a stable release. |
 | One shared YAML parser for the CLI and the docs reader (`packages/docs`) | It needs an exception to the layer rule or a new package; `test/yaml-parsers-agree.unit.test.ts` holds the two copies to one verdict. |
 
