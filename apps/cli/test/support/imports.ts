@@ -11,6 +11,7 @@ type SyntaxNode = {
   readonly callee?: unknown;
   readonly arguments?: unknown;
   readonly name?: unknown;
+  readonly expression?: unknown;
   readonly expressions?: unknown;
   readonly quasis?: unknown;
 };
@@ -47,6 +48,8 @@ const specifierOf = (node: SyntaxNode) => {
     case "ImportExpression":
     case "TSImportType":
       return literalText(node.source) ?? literalText(node.argument);
+    case "TSExternalModuleReference":
+      return literalText(node.expression);
     case "CallExpression":
       return loadsModule(node.callee) === true && Array.isArray(node.arguments) === true
         ? literalText(node.arguments[0])
@@ -86,10 +89,11 @@ const cache = new Map<string, ReadonlyArray<string>>();
 
 /**
  * Every module specifier one TypeScript file names: static imports and re-exports, type-only ones
- * included, `import("...")` and `require("...")` calls and `import("...")` types. Text that only looks like an import,
- * inside a string or a comment, is not one.
+ * included, `import("...")` and `require("...")` calls, `import x = require("...")` and
+ * `import("...")` types. Text that only looks like an import, inside a string or a comment, is not
+ * one.
  *
- * @param path An absolute path to a `.ts`, `.tsx` or `.mts` file; each file is parsed once.
+ * @param path An absolute path to a `.ts`, `.tsx`, `.mts` or `.mjs` file; each file is parsed once.
  */
 export const importsOf = (path: string) => {
   const known = cache.get(path);
