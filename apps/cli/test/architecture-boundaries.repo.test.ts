@@ -1,5 +1,5 @@
 import { readFileSync, readdirSync } from "node:fs";
-import { dirname, join, relative, resolve, sep } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { importsOf, sourceFilesUnder } from "#test/support/imports.ts";
 
@@ -187,53 +187,6 @@ describe("CLI architecture boundaries", () => {
       ),
     );
 
-    expect(violations).toEqual([]);
-  });
-
-  it("keeps @tackup/definitions free of the repository: it imports effect and its own modules", () => {
-    const definitionsRoot = resolve(import.meta.dirname, "../../../packages/definitions/src");
-    const modules = sourceFilesUnder(definitionsRoot).filter((path) => !path.endsWith(".test.ts"));
-    const violations = modules.flatMap((path) =>
-      importsOf(path)
-        .filter(
-          (specifier) =>
-            specifier !== "effect" &&
-            !specifier.startsWith("effect/") &&
-            !(
-              specifier.startsWith(".") &&
-              resolve(dirname(path), specifier).startsWith(`${definitionsRoot}${sep}`)
-            ),
-        )
-        .map((specifier) => `${relative(definitionsRoot, path)} -> ${specifier}`),
-    );
-
-    expect(violations).toEqual([]);
-  });
-
-  // An extension imports effect, the definitions and its own modules; the docs extension also the
-  // reader, and the scripts extension the script API, Node, the glob matcher its editor types read a
-  // tsconfig.json with, and Sucrase.
-  it.each([
-    ["extension-docs", ["@tackup/docs/"]],
-    ["extension-scripts", ["@tackup/core", "node:", "picomatch", "sucrase"]],
-  ])("keeps @tackup/%s free of the core", (workspace, allowed: ReadonlyArray<string>) => {
-    const root = resolve(import.meta.dirname, `../../../packages/${workspace}/src`);
-    const modules = sourceFilesUnder(root).filter((path) => !path.endsWith(".test.ts"));
-    const violations = modules.flatMap((path) =>
-      importsOf(path)
-        .filter(
-          (specifier) =>
-            specifier !== "effect" &&
-            !specifier.startsWith("effect/") &&
-            !/^@tackup\/definitions(?:\/|$)/.test(specifier) &&
-            !allowed.some((prefix) => specifier.startsWith(prefix)) &&
-            !specifier.startsWith("./") &&
-            !specifier.startsWith("../"),
-        )
-        .map((specifier) => `${relative(root, path)} -> ${specifier}`),
-    );
-
-    expect(modules.length).toBeGreaterThan(0);
     expect(violations).toEqual([]);
   });
 

@@ -10,8 +10,7 @@ The rules live in `apps/cli/test/architecture-boundaries.repo.test.ts`: `layerIm
 | An import points down the layer list or stays in its layer | `imports only downward` |
 | `@effect/platform-*` is imported only in `bootstrap` | `keeps Effect platform imports inside bootstrap` |
 | Only `bootstrap` imports an extension package; the core never imports the reader or the script API | `imports an extension package only from bootstrap, …` |
-| An extension package imports no module of the core | `keeps @tackup/%s free of the core` |
-| `@tackup/definitions` imports only `effect`; every layer may read it | `keeps @tackup/definitions free of the repository …` |
+| An extension package and `@tackup/definitions` keep to their own layers and packages | `package-layers.repo.test.ts`, described in [packages.md](packages.md) |
 | The folders of `domain` and of `features` form no cycle | `keeps the %s folders a directed acyclic graph` |
 | `cli` folders import only the folders before them | `orders the cli folders` |
 | No text view imports `cli/human/render.ts`, the registry of views | `keeps the text views below their registry …` |

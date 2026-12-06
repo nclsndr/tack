@@ -85,6 +85,16 @@ export const sourceFilesUnder = (directory: string): ReadonlyArray<string> =>
     return /\.(?:ts|tsx|mts|mjs)$/.test(entry.name) === true ? [path] : [];
   });
 
+/** Whether a path is a production module: TypeScript, and no declaration file, test or test support. */
+const isProductionModule = (path: string) =>
+  /\.tsx?$/.test(path) === true &&
+  path.endsWith(".d.ts") === false &&
+  /\.test(?:-support)?\.tsx?$/.test(path) === false;
+
+/** The production modules under a folder, at any depth: tests and test support left out. */
+export const productionModulesUnder = (directory: string) =>
+  sourceFilesUnder(directory).filter(isProductionModule);
+
 const cache = new Map<string, ReadonlyArray<string>>();
 
 /**
