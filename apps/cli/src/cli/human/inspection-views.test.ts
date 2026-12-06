@@ -375,7 +375,9 @@ describe("project", () => {
     expect(
       lines.some((line) => line.includes("! missing") && line.includes(`${captured.root}/project`)),
     ).toBe(true);
-    expect(output).toContain("root-missing: The registered project path is missing.");
+    expect(output).toContain(
+      "        The registered project path is missing.\n        root-missing\n",
+    );
     expect(output).toContain("Warnings");
     expect(hintsIn(output)).toEqual(["tack project refresh --project workspace"]);
   });
@@ -416,8 +418,10 @@ describe("project", () => {
     expect(output).toContain("! removing");
     expect(output).toContain("removal requested");
     expect(output).toContain("/repo/old-worktree");
-    expect(output).toContain("anchor-missing: The registered project path is missing.");
-    expect(output).toContain("root-access-failed: Permission denied.");
+    expect(output).toContain(
+      "        The registered project path is missing.\n        anchor-missing\n",
+    );
+    expect(output).toContain("        Permission denied.\n        root-access-failed\n");
     expect(output).toContain("0 healthy · 2 need attention");
     expect(hintsIn(output)).toEqual(["tack project refresh --project demo"]);
   });
@@ -735,6 +739,48 @@ describe("docs", () => {
     );
     expect(hintsIn(output)).toEqual([]);
     expectViewContract(envelope, { views });
+  });
+
+  // Node's errors quote a path, and a cause may put one in parentheses: each prints shortened, as
+  // the diagnostics block prints the same message.
+  it("shortens a path a cause quotes, then names the code of each failure under it", () => {
+    const resource = { name: "team", sourceRegistrationId: "00000000-0000-4000-8000-000000000001" };
+    const sourcePath = "/home/me/team";
+    const payload = {
+      complete: false,
+      documents: 1,
+      issues: [
+        {
+          code: "resource-load",
+          message: "ENOENT: no such file or directory, open '/home/me/team/tack.docs.yaml'",
+          resource,
+          sourcePath,
+        },
+        {
+          code: "document-load",
+          message: "Cannot read the docs folder (/home/me/team/notes/drafts).",
+          path: "/home/me/team/notes/drafts/a.md",
+          resource,
+          sourcePath,
+        },
+      ],
+      mounts: [],
+      project: { name: "demo", root: "/home/me/demo" },
+      resources: [{ ...resource, sourcePath, directoryPath: `${sourcePath}/notes` }],
+      settings: {},
+    };
+    const envelope = createPublicEnvelope(
+      "docs",
+      docsListOutcome(outcomeBuildersOf(docsList.payloads), payload),
+    );
+    const output = renderView(envelope, { width: wide, views, homeDirectory: "/home/me" });
+    expect(output).toContain(
+      "    Does not load: ENOENT: no such file or directory, open '~/team/tack.docs.yaml'\n    resource-load\n",
+    );
+    expect(output).toContain(
+      "    Cannot read the docs folder (~/team/notes/drafts).\n    document-load\n",
+    );
+    expect(output).not.toContain("/home/me/");
   });
 
   it("shows a custom destination and reader config", () => {

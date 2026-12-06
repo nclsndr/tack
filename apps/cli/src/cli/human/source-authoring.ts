@@ -4,18 +4,33 @@ import type { SourceRegistrationPlanSchema } from "../../features/sources/source
 import { repeatedByRows } from "./plan.ts";
 import { deliverySections } from "./sync.ts";
 import type { PublicEnvelope } from "../envelope/public-outcome.ts";
-import { diagnosticLines, headerLines, hintLines, kindPlurals, sections, plural } from "./view.ts";
+import {
+  diagnosticLines,
+  headerLines,
+  hintLines,
+  issueLines,
+  kindPlurals,
+  sections,
+  plural,
+} from "./view.ts";
 import { ResourceKindSchema, resourceKinds } from "../../domain/resources/kinds.ts";
 import type { Style } from "./style.ts";
 import { paragraph } from "./text.ts";
 
-/** One finding: its severity, code and message, then the file and field it concerns. */
-const findingLines = (finding: SourceFinding, style: Style): ReadonlyArray<string> => [
-  `${finding.severity}: ${finding.code}: ${finding.message}`,
-  `  ${style.path(finding.file)}${finding.field === undefined ? "" : ` · ${finding.field}`}`,
+/** One finding at `indent`: its message, severity and code, then the file and field it concerns. */
+const findingLines = (
+  finding: SourceFinding,
+  indent: number,
+  style: Style,
+): ReadonlyArray<string> => [
+  ...issueLines(finding, indent, style),
+  ...paragraph(
+    `${style.path(finding.file)}${finding.field === undefined ? "" : ` · ${finding.field}`}`,
+    { width: style.width, indent: indent + 2 },
+  ),
   ...(finding.candidatePath === undefined || finding.candidatePath === finding.file
     ? []
-    : [`  ${style.path(finding.candidatePath)}`]),
+    : paragraph(style.path(finding.candidatePath), { width: style.width, indent: indent + 2 })),
 ];
 
 /** Counts and reported findings shared by check and registration. */
@@ -26,7 +41,7 @@ export const sourceCheckLines = (
   ResourceKindSchema.literals
     .map((kind) => plural(report.counts[kind], kind, kindPlurals[kind]))
     .join(" · "),
-  ...report.findings.flatMap((finding) => findingLines(finding, style)),
+  ...report.findings.flatMap((finding) => findingLines(finding, 0, style)),
 ];
 
 /**
@@ -98,11 +113,7 @@ export const renderSourceScaffold = (
   const warningLines = (findings: ReadonlyArray<SourceFinding>, indent: number) =>
     findings
       .filter((finding) => finding.severity === "warning")
-      .flatMap((finding) =>
-        findingLines(finding, style).flatMap((line, index) =>
-          index === 0 ? wrap(line, indent) : wrap(line.trimStart(), indent + 2),
-        ),
-      );
+      .flatMap((finding) => findingLines(finding, indent, style));
   return sections(
     headerLines(envelope, undefined, style),
     [

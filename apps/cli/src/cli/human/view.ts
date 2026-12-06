@@ -5,7 +5,7 @@ import { argvLine } from "../../domain/hints/next-commands.ts";
 import type { PublicEnvelope } from "../envelope/public-outcome.ts";
 import { dependencyBlockerSentences } from "./dependency-blockers.ts";
 import type { ReferenceAddress, Style } from "./style.ts";
-import { cell, displayWidth, flow, paragraph, wrapText, type Cell } from "./text.ts";
+import { cell, displayWidth, flow, paragraph, pathsIn, wrapText, type Cell } from "./text.ts";
 
 type Diagnostic = PublicEnvelope["diagnostics"][number];
 
@@ -224,9 +224,47 @@ const severityMark = (severity: Diagnostic["severity"], style: Style): Cell =>
 const severityWord = (severity: Diagnostic["severity"]) =>
   severity === "error" ? "error" : severity === "warning" ? "warning" : "info";
 
+/** One problem a view lists: its message, its code and, when known, its severity. */
+export type Issue = {
+  readonly code: string;
+  readonly message: string;
+  readonly severity?: Diagnostic["severity"] | undefined;
+};
+
 /**
- * The diagnostics block: each diagnostic's message, then its code and subject. The mark is never the
- * only carrier of severity: the second line names it.
+ * A message wrapped to `width` with its paths shortened. A message that lists several problems keeps
+ * one line per problem, and a line keeps its own indent, as a snippet to write needs.
+ */
+const messageLines = (message: string, width: number, style: Style) =>
+  pathsIn(message, style)
+    .split("\n")
+    .flatMap((line) => {
+      const lead = " ".repeat(line.length - line.trimStart().length);
+      return wrapText(line, width - lead.length).map((piece) => `${lead}${piece}`);
+    });
+
+/** The dim line under a message: severity, code and anything else that names the problem. */
+const codeLines = (detail: string, indent: number, style: Style) =>
+  paragraph(pathsIn(detail, style), { width: style.width, indent, paint: style.dim });
+
+/**
+ * One issue in the layout of the diagnostics block: its message at `indent`, then its severity and
+ * code on a dim line below.
+ */
+export const issueLines = (issue: Issue, indent: number, style: Style): ReadonlyArray<string> => [
+  ...messageLines(issue.message, style.width - indent, style).map(
+    (line) => `${" ".repeat(indent)}${line}`,
+  ),
+  ...codeLines(
+    issue.severity === undefined ? issue.code : `${severityWord(issue.severity)} ${issue.code}`,
+    indent,
+    style,
+  ),
+];
+
+/**
+ * The diagnostics block: each diagnostic's message, then its code and subject, in the layout of
+ * {@link issueLines}. The mark is never the only carrier of severity: the second line names it.
  */
 export const diagnosticLines = (
   diagnostics: ReadonlyArray<Diagnostic>,
@@ -245,10 +283,7 @@ export const diagnosticLines = (
         return paragraph(diagnostic.message, { width: style.width, indent: 2, paint: style.dim });
       }
       const mark = severityMark(diagnostic.severity, style);
-      // A message that lists several problems keeps one line per problem.
-      const message = diagnostic.message
-        .split("\n")
-        .flatMap((line) => wrapText(line, style.width - 4));
+      const message = messageLines(diagnostic.message, style.width - 4, style);
       const subject = subjectText(diagnostic, style);
       const detail = `${severityWord(diagnostic.severity)} ${diagnostic.code}${subject === undefined ? "" : ` · ${subject}`}`;
       const blockers =
@@ -262,7 +297,7 @@ export const diagnosticLines = (
         ...blockers.flatMap((sentence) =>
           wrapText(sentence, style.width - 4).map((line) => `    ${line}`),
         ),
-        ...paragraph(detail, { width: style.width, indent: 4, paint: style.dim }),
+        ...codeLines(detail, 4, style),
       ];
     }),
   ];

@@ -86,7 +86,9 @@ export const ciCheckOutput = [
   "  script: 0",
   "  docs: 0",
   "",
-  "~/app/.ai/skills/app-conventions/SKILL.md:1: error skill-name-mismatch: The SKILL.md name must match its directory basename.",
+  "~/app/.ai/skills/app-conventions/SKILL.md:1",
+  "  The SKILL.md name must match its directory basename.",
+  "  error skill-name-mismatch",
   "",
   "Fix the files, run tack source check again, and repeat until clean.",
 ].join("\n");

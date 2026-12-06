@@ -544,11 +544,14 @@ it.layer(LiveTestLayer)("local source authoring", (test) => {
       const checked = yield* run(root, state, ["source", "check", flat]);
       expect(checked).toContain(
         [
-          `${path.join(flat, "tack.yaml")}:3: error declaration-schema-invalid: A tack.yaml takes no kind key: a "." entry declares the folder that holds it. Write instead:`,
-          "  version: 1",
-          "  name: flat",
-          "  skills:",
-          "    - path: .",
+          `${path.join(flat, "tack.yaml")}:3`,
+          '  A tack.yaml takes no kind key: a "." entry declares the folder that holds it.',
+          "  Write instead:",
+          "    version: 1",
+          "    name: flat",
+          "    skills:",
+          "      - path: .",
+          "  error declaration-schema-invalid",
         ].join("\n"),
       );
     }),
@@ -561,7 +564,7 @@ it.layer(LiveTestLayer)("local source authoring", (test) => {
         .split(/\s+/)
         .join(" ");
       expect(text).toContain("Would register source flat");
-      expect(text).toContain("warning: source-declares-no-resources:");
+      expect(text).toContain("warning source-declares-no-resources");
     }),
   );
   test.effect(
@@ -718,7 +721,7 @@ it.layer(LiveTestLayer)("source declaration output", (test) => {
         sources: [{ status: "healthy", warnings: [{ code: "source-declares-no-resources" }] }],
       });
       expect(yield* run(root, state, ["source"])).toContain(
-        "source-declares-no-resources: This source declares no resources",
+        "    This source declares no resources",
       );
       expect(yield* run(root, state, ["status", "--user"])).toContain(
         "1 source, all healthy; 1 declare no resources",
@@ -939,7 +942,7 @@ it.layer(LiveTestLayer)("source declaration output", (test) => {
         expect(human).toMatch(/skills\s+skills\s+1 resource\s+exclude \*\*\/_\*\/\*\*/);
         expect(human).toMatch(/skills\s+vendor\/skills\s+1 resource/);
         expect(human).toMatch(/skills\s+nowhere\s+0 resources/);
-        expect(human).toContain("! declaration-path-missing");
+        expect(human).toMatch(/does not exist\.\n {8}declaration-path-missing\n/);
         expect(human).toMatch(/scripts\s+tools\/report.ts\s+1 resource\s+name report/);
 
         const catalog = yield* json(root, state, ["catalog", "--details"]);

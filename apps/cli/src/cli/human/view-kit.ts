@@ -16,8 +16,8 @@ import {
   valueLines,
   withoutPayload,
 } from "./run-text.ts";
-import { cell, flow, paragraph, table, truncate, wrapText } from "./text.ts";
-import { addressText, factRows, headingLines, plural } from "./view.ts";
+import { cell, flow, paragraph, pathsIn, table, truncate, wrapText } from "./text.ts";
+import { addressText, factRows, headingLines, issueLines, plural } from "./view.ts";
 
 /** The core's view helpers, as the text views of an extension receive them. */
 export const viewKit: ViewKit = {
@@ -25,6 +25,8 @@ export const viewKit: ViewKit = {
   flow,
   paragraph,
   truncate,
+  pathsIn,
+  issueLines,
   wrapText,
   table,
   factRows,

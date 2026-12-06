@@ -22,11 +22,12 @@ import { collisionExcludeCommands, userExcludeCommands } from "../envelope/colli
 import { commandLine } from "../envelope/command-line.ts";
 import type { PublicEnvelope } from "../envelope/public-outcome.ts";
 import type { Style } from "./style.ts";
-import { cell, flow, table, wrapText, type Cell } from "./text.ts";
+import { cell, flow, pathFrom, tableRows, wrapText, type Cell } from "./text.ts";
 import {
   addressText,
   diagnosticLines,
   headerLines,
+  issueLines,
   hintLines,
   linkAddressText,
   needAttention,
@@ -68,12 +69,6 @@ const projectsWithSeveralRoots = (units: ReadonlyArray<ReconciliationUnitPlan>) 
   );
 };
 
-/** A destination relative to its target (`.claude/skills/review`), or with `~` outside it. */
-const relativeTo = (target: ManagedLinkTarget, path: string, style: Style) =>
-  path.startsWith(`${target.canonicalPath}/`)
-    ? path.slice(target.canonicalPath.length + 1)
-    : style.path(path);
-
 const blockerText = (
   blockers: NonNullable<Extract<ReconciliationAction, { _tag: "link-remove" }>["blockers"]>,
   style: Style,
@@ -94,7 +89,7 @@ const actionCells = (
   if (action._tag === "directory-create")
     return [
       cell("create", style.green),
-      cell(`${relativeTo(target, action.directoryPath, style)}/`),
+      cell(`${pathFrom(target.canonicalPath, action.directoryPath, style)}/`),
       cell("directory", style.dim),
     ];
   if (action._tag === "link-create")
@@ -102,14 +97,14 @@ const actionCells = (
       action.previousEvidence === undefined
         ? cell("create", style.green)
         : cell("replace", style.yellow),
-      cell(relativeTo(target, action.destinationPath, style)),
+      cell(pathFrom(target.canonicalPath, action.destinationPath, style)),
       cell(linkAddressText(action.evidence.address, style), style.dim),
     ];
   // An adopted link is already on disk, exactly as Tack would write it; only its record is new.
   if (action._tag === "link-adopt")
     return [
       cell("adopt", style.green),
-      cell(relativeTo(target, action.destinationPath, style)),
+      cell(pathFrom(target.canonicalPath, action.destinationPath, style)),
       cell(
         `${linkAddressText(action.evidence.address, style)} · already linked, record only`,
         style.dim,
@@ -118,7 +113,7 @@ const actionCells = (
   if (action._tag === "link-remove")
     return [
       cell("remove", style.red),
-      cell(relativeTo(target, action.destinationPath, style)),
+      cell(pathFrom(target.canonicalPath, action.destinationPath, style)),
       cell(
         `${linkAddressText(action.evidence.address, style)} · ${action.reason}${
           action.blockers === undefined ? "" : `: needs ${blockerText(action.blockers, style)}`
@@ -130,7 +125,7 @@ const actionCells = (
   return action.reason === "released"
     ? [
         cell("release", style.yellow),
-        cell(relativeTo(target, action.destinationPath, style)),
+        cell(pathFrom(target.canonicalPath, action.destinationPath, style)),
         cell(
           `${linkAddressText(action.evidence.address, style)} · changed outside Tack, no longer managed`,
           style.dim,
@@ -138,7 +133,7 @@ const actionCells = (
       ]
     : [
         cell("forget", style.dim),
-        cell(relativeTo(target, action.destinationPath, style)),
+        cell(pathFrom(target.canonicalPath, action.destinationPath, style)),
         cell(`${linkAddressText(action.evidence.address, style)} · record only`, style.dim),
       ];
 };
@@ -151,12 +146,7 @@ const outcomeCells = (
   const [action, path, detail] = actionCells(outcome.action, target, style);
   if (outcome._tag === "applied") return [cell("applied", style.green), action, path, detail];
   if (outcome._tag === "failed")
-    return [
-      cell("failed", style.red),
-      action,
-      path,
-      cell(`${detail.text} · ${outcome.code}: ${outcome.message}`, style.red),
-    ];
+    return [cell("failed", style.red), action, path, cell(detail.text, style.red)];
   return [
     cell("skipped", style.yellow),
     action,
@@ -208,7 +198,7 @@ const conflictCells = (
       : conflict.destinationPath;
   return [
     cell("conflict", style.red),
-    cell(relativeTo(target, path, style)),
+    cell(pathFrom(target.canonicalPath, path, style)),
     cell(
       conflict._tag === "foreign-destination"
         ? foreignText(conflict)
@@ -337,7 +327,17 @@ const unitLines = (
       ? row
       : [...Array.from({ length: longest - row.length }, () => cell("")), ...row],
   );
-  return [...heading, ...table(padded, { width: style.width })];
+  // Outcome rows come first; a failed one keeps its columns and lists its issue below.
+  const failures = (outcomes ?? []).map((action) =>
+    action._tag === "failed" ? action : undefined,
+  );
+  return [
+    ...heading,
+    ...tableRows(padded, { width: style.width }).flatMap((row, index) => {
+      const failure = failures[index];
+      return failure === undefined ? row : [...row, ...issueLines(failure, 4, style)];
+    }),
+  ];
 };
 
 /**
