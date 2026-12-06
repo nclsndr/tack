@@ -5,10 +5,10 @@ description: Install and set up Tack (@tackup/cli, tackup.dev), the CLI that lin
 
 # Set up Tack
 
-Tack is an open-source CLI that combines the agent skills, commands, docs and scripts in the folders and Git repositories you and your team own into one setup, links it into every coding agent, project and Git worktree, and shows what it will link before it does.
+Tack is an open-source CLI that combines the agent skills, commands, docs and scripts in the folders and Git repositories you and your team own into one setup, links it into every agent harness, project and Git worktree, and shows what it will link before it does.
 
 1. Run `tack --version`. When `tack` is missing, install it with `npm install --global @tackup/cli`. It needs Node 22.23 or later, or Bun.
 2. Run `tack guide onboarding` and follow the guide it prints. It is written for the installed version, so it, not this skill, decides each later step.
 3. Show the person each preview, and add `--apply` only after they agree.
 
-Once `tack init` has run, every enabled agent has Tack's own skills, `use-tack` among them, for daily use. The docs are at https://tackup.dev/docs/.
+Once `tack init` has run, every enabled harness has Tack's own skills, `use-tack` among them, for daily use. The docs are at https://tackup.dev/docs/.

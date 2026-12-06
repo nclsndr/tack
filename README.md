@@ -12,10 +12,10 @@
   <a href="https://github.com/nclsndr/tack/actions/workflows/ci.yml?query=branch%3Amain"><img src="https://github.com/nclsndr/tack/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status on main"></a>
 </p>
 
-<p align="center"><strong>One setup. Every agent, project and worktree.</strong></p>
+<p align="center"><strong>One setup. Every harness, project and worktree.</strong></p>
 
 <p align="center">
-  Combine your team's skills and docs with your own. Tack links them into every coding agent you use.
+  Combine your team's skills and docs with your own. Tack links them into every agent harness you use.
 </p>
 
 <p align="center">
@@ -36,13 +36,13 @@ the CI runner. Working alone, you copy the same skills into each project and eac
 write a link script that covers one folder. You fix one copy and the others drift.
 
 Tack combines your own sources with your team's into one setup. It keeps one copy of each skill,
-where you maintain it, and links it where it is needed: into the agent each teammate uses, into every
+where you maintain it, and links it where it is needed: into the harness each teammate uses, into every
 project and worktree you register, and onto a CI runner or a remote agent from one bundle file.
 
-| You write | What your agents get                                                                                                            |
+| You write | What your harnesses get                                                                                                         |
 | --------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| Skills    | A link in each agent's skills folder, for you across every project or for one project.                                          |
-| Commands  | A link in the commands folder of the agents that have one: Cline, Cursor, OpenCode and Pi.                                      |
+| Skills    | A link in each harness's skills folder, for you across every project or for one project.                                        |
+| Commands  | A link in the commands folder of the harnesses that have one: Cline, Cursor, OpenCode and Pi.                                   |
 | Docs      | A mount at `.tack/docs` in every worktree, a local browser reader and `tack docs search`.                                       |
 | Scripts   | `tack script run NAME` in any registered project, with only the secrets the script declares and a run history.                  |
 | Profiles  | A reviewed set to turn on beside your own picks, or to fix a project to exactly, carried to another machine in one bundle file. |
@@ -63,7 +63,7 @@ npm install --global @tackup/cli
 Tack runs on macOS and Linux, with Node 22.23 or later or with Bun. The docs reader installs apart,
 as `@tackup/docs`; `tack extension enable docs` names its install command. Then follow
 [Get started](https://tackup.dev/docs/getting-started) to register your setup and link it into a
-project, step by step or with one prompt to your coding agent.
+project, step by step or with one prompt to your agent.
 
 Not sure what to do next? Run `tack doctor`. It checks your setup and ends with the commands to run.
 
@@ -73,7 +73,7 @@ The documentation lives on [tackup.dev](https://tackup.dev/docs/):
 
 - [Get started](https://tackup.dev/docs/getting-started): install Tack and link your setup into a
   project.
-- [Agent support](https://tackup.dev/docs/agent-support): the folders each agent reads, and what it
+- [Harness support](https://tackup.dev/docs/harness-support): the folders each harness reads, and what it
   gets.
 - Guides for each task, such as [adding a source](https://tackup.dev/docs/guides/add-a-source),
   [onboarding a team](https://tackup.dev/docs/guides/team-onboarding),
@@ -105,6 +105,6 @@ checkout, run the checks and open a pull request. Report security issues private
 MIT, see [LICENSE](LICENSE).
 
 <p align="center">
-  <strong>Change agents. Keep your setup.</strong><br>
-  Tack up any agent.
+  <strong>Change harnesses. Keep your setup.</strong><br>
+  Tack up any harness.
 </p>

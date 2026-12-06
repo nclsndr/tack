@@ -1,6 +1,6 @@
 ---
 title: Features
-description: Everything Tack does, in the six parts of the features page - sources, agents, projects, docs, scripts and profiles - with the command for each and every agent harness Tack reaches.
+description: Everything Tack does, in the six parts of the features page - sources, harnesses, projects, docs, scripts and profiles - with the command for each and every agent harness Tack reaches.
 ---
 
 # Features
@@ -76,7 +76,7 @@ links. `tack sync --all` previews the changes for every project and for you befo
 
 Guides: [Choose what each project gets](./guides/choose-skills), [Add a worktree or clone](./guides/worktrees).
 
-## Agents
+## Harnesses
 
 **One skill, in every harness's folder.** Each harness looks for skills in its own folder. Tack
 links one skill folder into each of them, so an edit reaches every harness at once.
@@ -115,7 +115,7 @@ in those harnesses. An open agent session can need a restart, or `/reload` in Pi
 | For you or for a project | A pick with `--user` reaches every project through your home folders; a pick with `--project` reaches one project.           | `tack pick include team:skill:review --user` |
 | Your agent runs Tack     | Every enabled adapter links the built-in skills, `use-tack` among them. The onboarding guide gives an agent the setup steps. | `tack guide onboarding`                      |
 
-### More agents, through folders they share
+### More harnesses, through folders they share
 
 These harnesses have no adapter of their own, but their own docs or source say they read skills
 from a folder an adapter already fills: `.agents/skills`, from the Codex adapter, or
@@ -225,7 +225,7 @@ Guides: [Check health](./guides/check-health), [Remove a source, a project or Ta
 
 ## What Tack does not do yet
 
-- **Commands for every agent.** Commands reach Cline, Cursor, OpenCode and Pi. Claude Code, Codex,
+- **Commands for every harness.** Commands reach Cline, Cursor, OpenCode and Pi. Claude Code, Codex,
   GitHub Copilot CLI and Gemini CLI get skills only.
 - **Write MCP server definitions.** Tack links files. It does not yet write a harness's MCP server
   entries into its configuration.
