@@ -1,0 +1,53 @@
+name: Bug report
+description: Tack did something wrong or failed.
+labels: [bug, needs-triage]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. Do not report a security vulnerability here: follow [SECURITY.md](https://github.com/nclsndr/tack/blob/main/SECURITY.md).
+        Before you paste output, replace private paths, user names and tokens.
+  - type: input
+    id: version
+    attributes:
+      label: Tack version
+      description: The output of `tack --version`.
+      placeholder: "0.2.0"
+    validations:
+      required: true
+  - type: input
+    id: harnesses
+    attributes:
+      label: Harnesses
+      description: The harnesses involved, such as Claude Code, Codex or Cursor, and your operating system.
+      placeholder: Claude Code and Codex on macOS
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: Command
+      description: The command you ran, with its flags.
+      render: shell
+      placeholder: tack sync --project app --apply
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened
+      description: What Tack printed or did. Paste the output.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: tack doctor
+      description: The output of `tack doctor`.
+      render: text

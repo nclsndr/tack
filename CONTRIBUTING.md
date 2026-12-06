@@ -157,6 +157,11 @@ deploys. `main` deploys to production on each push.
 | `CONTEXT.md`                           | The domain glossary.                                                                        |
 | `AGENTS.md`                            | The project instructions every agent session loads.                                         |
 
+## Code of conduct
+
+People and their agents are welcome here, and the human who runs an agent answers for what it posts.
+Read the [code of conduct](CODE_OF_CONDUCT.md).
+
 ## Security
 
 Do not report a vulnerability in a public issue or pull request. Follow [SECURITY.md](SECURITY.md).
