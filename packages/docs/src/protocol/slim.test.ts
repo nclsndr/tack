@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { ReaderBoot } from "../runtime.tsx";
 import type { ReaderDocument } from "../types.ts";
+import type { ReaderBoot } from "./boot.ts";
 import { searchTexts, slimBoot, viewBoot } from "./slim.ts";
 
 const document = (path: string): ReaderDocument => ({

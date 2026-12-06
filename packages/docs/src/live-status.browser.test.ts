@@ -5,7 +5,7 @@ import { generatedCorpus } from "./generated-corpus.test-support.ts";
 import { loadProjectCorpus } from "./project-corpus.ts";
 import { readerRoutes } from "./routes.ts";
 import { readerLayout } from "./runtime.test-support.ts";
-import type { ReaderBoot } from "./runtime.tsx";
+import type { ReaderBoot } from "./protocol/boot.ts";
 import type { ReaderProjectCorpus } from "./types.ts";
 import { testRoot } from "./react.test-support.ts";
 

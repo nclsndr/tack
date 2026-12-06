@@ -32,13 +32,13 @@ import { isolateReaderStylesheet } from "./postcss.ts";
 import { loadProjectCorpus } from "./project-corpus.ts";
 import { readerFile } from "./reader-files.ts";
 import { answeredCount } from "./review-store.ts";
-import { readerEndpoints } from "./reader-endpoints.ts";
+import { readerEndpoints } from "./protocol/endpoints.ts";
 import { acceptsOrigin, fromThisMachine, readerRoutes } from "./routes.ts";
-import type { ReaderBoot } from "./runtime.tsx";
+import type { ReaderBoot } from "./protocol/boot.ts";
 import { readerMarkdown } from "./markdown.ts";
 import type { ReaderDocument, ReaderProjectCorpus, ReaderProjectInput } from "./types.ts";
 import { appearanceScript } from "./app/appearance.ts";
-import { bootDelta, largeDelta, settingsGeneration } from "./app/delta.ts";
+import { bootDelta, largeDelta, settingsGeneration } from "./protocol/delta.ts";
 
 // The docs package build names its prebuilt browser copy of Effect, relative to the reader's files.
 // oxlint-disable-next-line eslint/no-underscore-dangle -- The package build injects this constant by its reserved name.

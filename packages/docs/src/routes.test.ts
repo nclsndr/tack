@@ -4,9 +4,9 @@ import { join } from "node:path";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { generatedCorpus } from "./generated-corpus.test-support.ts";
 import { loadProjectCorpus } from "./project-corpus.ts";
-import { slimBoot } from "./app/slim.ts";
+import { slimBoot } from "./protocol/slim.ts";
 import { readerBoot } from "./boot.ts";
-import { readerEndpoints } from "./reader-endpoints.ts";
+import { readerEndpoints } from "./protocol/endpoints.ts";
 import { acceptsOrigin, fromThisMachine, readerRoutes } from "./routes.ts";
 import type { ReaderCheckout, ReaderProjectCorpus, ReaderProjectInput } from "./types.ts";
 

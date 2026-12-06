@@ -3,7 +3,7 @@ import { checkDocumentComponents, type ComponentFinding } from "./authoring/chec
 import { corpusIconIssues, type DocumentIconIssue } from "./icons/collect.ts";
 import { resourceIdentity } from "./resource.ts";
 import { readerRevision } from "./routes.ts";
-import type { ReaderBoot } from "./runtime.tsx";
+import type { ReaderBoot } from "./protocol/boot.ts";
 import type { ReaderCheckout, ReaderProjectCorpus, ReaderProjectInput } from "./types.ts";
 
 /** The checks of each document path, with the source they ran on. */

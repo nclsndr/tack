@@ -10,7 +10,8 @@ vi.mock("./app/router.tsx", () => ({
   NavigationType: { Pop: "POP", Push: "PUSH", Replace: "REPLACE" },
   pathnameToRouteService: () => undefined,
 }));
-import { SourceBlock, type ReaderBoot } from "./runtime.tsx";
+import type { ReaderBoot } from "./protocol/boot.ts";
+import { SourceBlock } from "./runtime.tsx";
 import { readerLayout } from "./runtime.test-support.ts";
 const document = {
   id: "/repo/page.mdx",

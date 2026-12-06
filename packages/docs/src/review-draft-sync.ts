@@ -6,6 +6,7 @@ import {
   type ReviewDrafts,
   ReviewDraftsSchema,
 } from "./review-drafts.ts";
+import { readerEndpoints, type ReaderAction } from "./protocol/endpoints.ts";
 
 const decodeResponse = Schema.decodeUnknownSync(
   Schema.Struct({
@@ -34,9 +35,9 @@ const keepaliveLimit = 60_000;
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-const post = async (action: string, token: string, input: object) => {
+const post = async (action: ReaderAction, token: string, input: object) => {
   const body = JSON.stringify(input);
-  const response = await fetch(`/__tack/${action}`, {
+  const response = await fetch(action, {
     method: "POST",
     headers: { "Content-Type": "application/json", "X-Tack-Token": token },
     keepalive: new TextEncoder().encode(body).byteLength < keepaliveLimit,
@@ -120,7 +121,10 @@ export function draftSync(page: string, token: string, show: (state: DraftState)
   };
   const save = async (attempts: number): Promise<void> => {
     const drafts = state.drafts;
-    const output = await post("review/drafts", token, { page, save: { revision, drafts } });
+    const output = await post(readerEndpoints.reviewDrafts, token, {
+      page,
+      save: { revision, drafts },
+    });
     if (output.saved !== true) {
       takeTheirs(output.drafts ?? emptyDrafts, output.revision ?? "");
       if (attempts === 1) throw new Error("another tab keeps changing this review");
@@ -156,7 +160,7 @@ export function draftSync(page: string, token: string, show: (state: DraftState)
   return {
     load: async () => {
       try {
-        const output = await post("review/drafts", token, { page });
+        const output = await post(readerEndpoints.reviewDrafts, token, { page });
         base = output.drafts ?? emptyDrafts;
         revision = output.revision ?? "";
         update({ status: "ready", drafts: base });
@@ -181,7 +185,7 @@ export function draftSync(page: string, token: string, show: (state: DraftState)
       update({ status: "sending" });
       try {
         if ((await flush()) === false) return "failed";
-        const output = await post("review", token, {
+        const output = await post(readerEndpoints.review, token, {
           page,
           url: window.location.href,
           revision,
