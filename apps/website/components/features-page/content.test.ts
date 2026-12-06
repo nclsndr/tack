@@ -149,10 +149,10 @@ describe("features page limits", () => {
 
 describe("features page shared agents", () => {
   const docsPage = readFileSync(
-    new URL("../../docs/docs/agent-support.mdx", import.meta.url),
+    new URL("../../docs/docs/harness-support.mdx", import.meta.url),
     "utf8",
   );
-  const section = docsPage.slice(docsPage.indexOf("## Agents reached through a shared folder"));
+  const section = docsPage.slice(docsPage.indexOf("## Harnesses reached through a shared folder"));
   /** The table rows of the docs section, as agent, link, project folder, user folder and notes. */
   const tableRows = section
     .split("\n")

@@ -126,7 +126,7 @@ checks the config again, creates the file without overwriting, and registers the
 - When every entry has a problem and finds no resource, the preview is partial with
   `declaration-loads-nothing` and offers no `--apply`, and `--apply` fails with that code.
 
-With no agent enabled, the source is registered and nothing is linked: `--apply` succeeds (exit 0)
+With no adapter enabled, the source is registered and nothing is linked: `--apply` succeeds (exit 0)
 with the warning `no-adapters-enabled`, and its `Next` names `tack adapter enable`. The preview is
 partial with the same warning, as `tack sync` is. On a machine without state, `tack source add` sets
 the state up first, as [Where the state lives](../setup#where-the-state-lives) says. A healthy source
@@ -282,10 +282,10 @@ tack source remove 00000000-0000-4000-8000-000000000001 --apply
 
 `tack source remove` names the source by its label, its registration ID or its folder; a source
 whose folder is gone has no label, so use its ID from `tack source` or the folder it was registered
-at. The preview lists every agent link and docs mount Tack made for the source's resources, in every
-project and for the user, the picks and docs attachments that name the source, the enabled profiles
-it declares, the fixed profile applications it affects, and the registered sources that still refer
-to it.
+at. The preview lists every harness link and docs mount Tack made for the source's resources, in
+every project and for the user, the picks and docs attachments that name the source, the enabled
+profiles it declares, the fixed profile applications it affects, and the registered sources that
+still refer to it.
 
 ```sh
 tack source remove brain             # preview

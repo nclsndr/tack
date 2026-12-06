@@ -217,7 +217,7 @@ An opt-in skill reaches a project only once you include it or enable a profile t
 ## Use a skill everywhere
 
 A skill you want in every repository belongs in your user folders, such as `~/.claude/skills`.
-Every agent loads it in every project, registered or not:
+Every agent harness loads it in every project, registered or not:
 
 <Terminal
   commands={["tack pick include acme:skill:commit-message --user"]}
@@ -225,8 +225,8 @@ Every agent loads it in every project, registered or not:
 />
 
 `tack sync --all` previews your user folders and every project together. A project does not keep a
-link of its own to a skill your user folders already hold, so each agent lists it once: the preview
-removes those project links with the reason `linked-for-user`.
+link of its own to a skill your user folders already hold, so each harness lists it once: the
+preview removes those project links with the reason `linked-for-user`.
 
 <Terminal commands={["tack sync --all"]} output={userSyncOutput} />
 
@@ -234,12 +234,12 @@ Apply it with `tack sync --all --apply`. To undo it, run `tack pick remove acme:
 the next `tack sync --all` removes the user links and links the skill back into each project that
 selects it.
 
-Some agents read only project folders, or only user folders, so a user pick does not reach every
-agent; [Agent support](../agent-support#agents-reached-through-a-shared-folder) marks them.
+Some harnesses read only project folders, or only user folders, so a user pick does not reach every
+harness; [Harness support](../harness-support#harnesses-reached-through-a-shared-folder) marks them.
 
 ## See what a project gets
 
-`tack status --details` lists every link, what each agent gets and why, and the lines for
+`tack status --details` lists every link, what each harness gets and why, and the lines for
 `.gitignore` when the project ignores its links:
 
 <Terminal commands={["tack status --project app --details"]} output={statusOutput} />

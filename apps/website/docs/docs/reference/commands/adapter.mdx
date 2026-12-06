@@ -1,16 +1,16 @@
 ---
 title: tack adapter
-description: The tack adapter command group - list the enabled coding agents, enable agents and link them on every target, and remove an agent's links before disabling it.
+description: The tack adapter command group - list the enabled adapters of the agent harnesses, enable adapters and link them on every target, and remove an adapter's links before disabling it.
 ---
 
 # tack adapter
 
-An adapter links into one coding agent's folders: `claude`, `cline`, `codex`, `copilot`, `cursor`,
+An adapter links into one agent harness's folders: `claude`, `cline`, `codex`, `copilot`, `cursor`,
 `gemini`, `opencode` and `pi`. Turn adapters on and off independently. Each half does its whole job,
 so both preview: `tack adapter enable` plans the setting and the links of the named adapters on
 every target, and `tack adapter disable` plans the removal of the adapter's links.
-[Agent support](../../agent-support) lists the folders each adapter links into, and
-[Add or turn off an agent](../../guides/agents) is the step-by-step version.
+[Harness support](../../harness-support) lists the folders each adapter links into, and
+[Add or turn off a harness](../../guides/harnesses) is the step-by-step version.
 
 ```sh
 tack adapter enable claude codex cursor           # preview the setting and the links
@@ -135,5 +135,5 @@ restores any link that is still selected, as
 
 ## Next
 
-- [tack sync](./sync#tack-sync): link the agents you enabled.
+- [tack sync](./sync#tack-sync): link the adapters you enabled.
 - [tack extension](./extension): switch the docs and scripts extensions on and off.

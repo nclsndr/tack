@@ -79,12 +79,13 @@ tack project
 `tack project add` previews and writes nothing: the registration it would make, with its anchor
 and roots, and under `Delivery` the links and docs mounts its `--apply` makes, as
 `tack sync --project tack` plans them. `--apply` registers the project, then syncs it as
-`tack sync --project NAME --apply` does. With no agent enabled the result is partial with
+`tack sync --project NAME --apply` does. With no adapter enabled the result is partial with
 `no-adapters-enabled`, as `tack sync` is. On a project registered already, the preview shows what is
 left to link. `tack project remove` undoes both.
 
-It also lists the hand-made entries in the project's agent folders: the files, folders and links in
-the skill and command folders of the enabled agents, in every worktree, that Tack has no record of.
+It also lists the hand-made entries in the project's agent harness folders: the files, folders and
+links in the skill and command folders of the enabled adapters, in every worktree, that Tack has no
+record of.
 They are information only. Tack leaves them where they are, and one named like a skill Tack links
 shows up as `hand-made` in `tack status` after a sync. `tack project refresh` lists them for the
 worktrees it adds or brings back. In JSON both are under `handMade`.
@@ -175,12 +176,12 @@ tack project remove demo --apply
 
 {/* End of the generated part. */}
 
-Retire a whole project with `tack project remove`. The preview lists every agent link and docs mount
-in the project's roots, its picks, its docs attachments, its enabled profiles and its fixed profile
-application. `--apply` removes the links and docs mounts, then the project with all of its intent.
-When a link cannot be removed safely, the project stays as `removal requested` until a second
-`tack project remove --apply` or `tack state clean --pending --project NAME --apply` settles it. The
-worktrees are never touched. A single worktree that went away leaves through
+Retire a whole project with `tack project remove`. The preview lists every harness link and docs
+mount in the project's roots, its picks, its docs attachments, its enabled profiles and its fixed
+profile application. `--apply` removes the links and docs mounts, then the project with all of its
+intent. When a link cannot be removed safely, the project stays as `removal requested` until a
+second `tack project remove --apply` or `tack state clean --pending --project NAME --apply` settles
+it. The worktrees are never touched. A single worktree that went away leaves through
 `tack project refresh --apply`.
 
 ```sh

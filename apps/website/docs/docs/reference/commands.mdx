@@ -62,8 +62,8 @@ The commands that read or change links act on a target, which these flags choose
 
 - `--project NAME` selects a registered project by the name `tack project add` gave it. It takes a
   name, never a path.
-- `--user` selects your user folders, such as `~/.claude/skills`, which the agents also read in
-  every project.
+- `--user` selects your user folders, such as `~/.claude/skills`, which every agent harness also
+  reads in every project.
 - `--all` selects every project and the user target.
 - Without them, the command selects the registered project that contains the current directory, or
   the directory that `--cwd PATH` names. Outside the root of a registered project, it fails. `--cwd`

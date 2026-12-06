@@ -123,12 +123,12 @@ cd ~/code/acme-agent-skills
 git pull
 ```
 
-An edit to a skill you already have is now live in every agent: each link points at the folder you
-just pulled, so there is nothing more to do.
+An edit to a skill you already have is now live in every agent harness: each link points at the
+folder you just pulled, so there is nothing more to do.
 
 ## 2. See what is missing
 
-A new skill has no link yet. `tack status` names it for each agent of the project:
+A new skill has no link yet. `tack status` names it for each harness of the project:
 
 <Terminal commands={["tack status --project app"]} output={statusOutput} />
 
@@ -145,7 +145,7 @@ The preview shows only what changes. Apply it:
 
 <Terminal commands={["tack sync --all --apply"]} output={applyOutput} />
 
-Each agent's folder in the project now holds a link back to the team repository:
+Each harness's folder in the project now holds a link back to the team repository:
 
 <Terminal commands={["ls -l ~/code/app/.claude/skills"]} output={linksOutput} />
 

@@ -331,8 +331,8 @@ reader shows every attached resource of the project in one view, with a separate
 one shared search, as [The reader](../docs#the-reader) describes.
 
 The command stays in the foreground until Ctrl+C. A browser opens by default only at an interactive
-terminal: stdin and stdout are terminals, `TERM` is set and not `dumb`, `CI` is unset, and no coding
-agent is detected. `--no-open` keeps it closed everywhere. `--port` picks the port, and `0` asks for
+terminal: stdin and stdout are terminals, `TERM` is set and not `dumb`, `CI` is unset, and no agent
+harness is detected. `--no-open` keeps it closed everywhere. `--port` picks the port, and `0` asks for
 a free one. A successful start prints one envelope with
 `result: { kind: "reader-session", url, project: { name, root } }`.
 

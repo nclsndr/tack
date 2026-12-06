@@ -1,6 +1,6 @@
 ---
 title: Move an existing setup into Tack
-description: Turn the skills and commands you keep in ~/.claude, ~/.cursor or a repository's .claude folder into a Tack source, and let Tack link them back for every agent.
+description: Turn the skills and commands you keep in ~/.claude, ~/.cursor or a repository's .claude folder into a Tack source, and let Tack link them back for every agent harness.
 ---
 
 import { Terminal } from "../../../components/terminal.tsx";
@@ -187,9 +187,9 @@ export const repoSourceOutput = [
 # Move an existing setup into Tack
 
 You may already keep skills in `~/.claude/skills`, commands in `~/.cursor/commands`, or a skill in a
-repository's own `.claude/skills`. Each one then serves one agent, and a copy for another agent
-drifts. Moving them into a Tack source keeps one copy of each, and Tack links it back into every
-agent's folder.
+repository's own `.claude/skills`. Each one then serves one agent harness, and a copy for another
+harness drifts. Moving them into a Tack source keeps one copy of each, and Tack links it back into
+every harness's folder.
 
 <GuideVideo name="migrate" title="Move an existing setup into Tack" />
 
@@ -206,14 +206,14 @@ longer reach it. Turn one into a skill if you want Tack to manage it.
 
 ## 1. See what you have
 
-`tack init` sets up Tack and lists what it found in the agents' user folders. It leaves those
+`tack init` sets up Tack and lists what it found in the harnesses' user folders. It leaves those
 entries where they are:
 
 <Terminal commands={["tack init"]} output={initOutput} />
 
 ## 2. Move your files into a source
 
-A skill that sits in two agents' folders, such as `~/.claude/skills/pr-review` and
+A skill that sits in two harnesses' folders, such as `~/.claude/skills/pr-review` and
 `~/.cursor/skills/pr-review`, moves once. Before you move it, compare the copies, keep the one you
 trust and delete the other:
 
@@ -276,7 +276,7 @@ your user folders, so the preview skips them:
 
 Run the same command with `--apply` to register the project and make those links.
 
-Make the repository a source of its own. Move the skill to a folder no agent reads, such as
+Make the repository a source of its own. Move the skill to a folder no harness reads, such as
 `.ai/skills`, with Git so its history follows:
 
 ```sh
@@ -326,7 +326,7 @@ repository, keeps working: a teammate's sync adopts it as Tack's own. Any other 
 tack doctor
 ```
 
-A skill left behind in an agent's folder under the same name as one you moved is reported as
+A skill left behind in a harness's folder under the same name as one you moved is reported as
 `hand-made`: Tack keeps it and does not link over it. Delete the old copy and sync again.
 
 ## Next

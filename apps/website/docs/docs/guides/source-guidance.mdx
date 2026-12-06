@@ -249,7 +249,7 @@ Preview the rewrite with `tack sync --project app`, then apply it:
 ## Where Tack writes them
 
 - Tack writes both skills in its state directory, never in a source or a project, and links them
-  into every enabled agent's skills folder.
+  into the skills folder of every enabled adapter.
 - A namespace gets its skill once it links at least one skill, command or docs resource.
 - The names `tack-sources` and `tack-user-sources` are reserved: a source skill with either name is
   quarantined.

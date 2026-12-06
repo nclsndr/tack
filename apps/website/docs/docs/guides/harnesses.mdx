@@ -1,6 +1,6 @@
 ---
-title: Add or turn off an agent
-description: Enable another coding agent so it gets every skill you already use, or disable one and remove only the links Tack made for it.
+title: Add or turn off a harness
+description: Enable another agent harness so it gets every skill you already use, or disable one and remove only the links Tack made for it.
 ---
 
 import { Terminal } from "../../../components/terminal.tsx";
@@ -108,15 +108,16 @@ export const disableOutput = [
   "  tack adapter disable opencode --apply",
 ].join("\n");
 
-# Add or turn off an agent
+# Add or turn off a harness
 
-Tack links your skills into each agent it has an adapter for: Claude Code (`claude`), Cline
+Tack links your skills into each agent harness it has an adapter for: Claude Code (`claude`), Cline
 (`cline`), Codex (`codex`), GitHub Copilot CLI (`copilot`), Cursor (`cursor`), Gemini CLI
-(`gemini`), OpenCode (`opencode`) and Pi (`pi`). `tack init --adapter ID` enables the ones you name;
-without `--adapter`, a first `tack init` enables the ones whose folder it finds in your home. Turn one on or off at any time; the [features reference](../features#agents) lists
-each adapter's folders.
+(`gemini`), OpenCode (`opencode`) and Pi (`pi`). `tack init --adapter ID` enables the adapters you
+name; without `--adapter`, a first `tack init` enables the adapters of the harnesses whose folder it
+finds in your home. Turn one on or off at any time; the [features reference](../features#agents)
+lists each adapter's folders.
 
-<GuideVideo name="agents" title="Add or turn off an agent" />
+<GuideVideo name="harnesses" title="Add or turn off a harness" />
 
 This guide uses a machine where Claude Code and Codex are enabled, with the project `app`.
 
@@ -124,27 +125,27 @@ This guide uses a machine where Claude Code and Codex are enabled, with the proj
 
 <Terminal commands={["tack adapter"]} output={listOutput} />
 
-## Add an agent
+## Add a harness
 
-Enabling an adapter previews the setting and every link the new agent needs: the project's skills
-and commands, and in your user folders Tack's built-in skills and your user picks. The agents you
+Enabling an adapter previews the setting and every link the new harness needs: the project's skills
+and commands, and in your user folders Tack's built-in skills and your user picks. The harnesses you
 already had are not touched.
 
 <Terminal commands={["tack adapter enable opencode"]} output={enableOutput} />
 
 Apply it with `tack adapter enable opencode --apply`: it enables OpenCode, then links. OpenCode
-takes commands, so it also gets `ship`. A hand-made entry in the agent's folder stays, as a
+takes commands, so it also gets `ship`. A hand-made entry in the harness's folder stays, as a
 `foreign-destination` conflict; the rest links and OpenCode is enabled.
 
 Name several adapters at once, such as `tack adapter enable opencode pi`. To sync only some of the
-enabled agents, name them: `tack sync --adapter claude --user --apply`.
+enabled adapters, name them: `tack sync --adapter claude --user --apply`.
 
-`--adapter` only narrows a sync to enabled agents. A sync with `--adapter` for an agent that is not
-enabled writes nothing and names the command to enable it, such as
-`tack adapter enable opencode`. To try an agent, enable it with `--apply`, and disable it with
-`--apply` to remove its links again.
+`--adapter` only narrows a sync to enabled adapters. A sync with `--adapter` for an adapter that is
+not enabled writes nothing and names the command to enable it, such as
+`tack adapter enable opencode`. To try a harness, enable its adapter with `--apply`, and disable it
+with `--apply` to remove its links again.
 
-## Turn an agent off
+## Turn a harness off
 
 Disabling an adapter previews removing every link Tack made for it, at user level and in every
 project:
@@ -152,20 +153,20 @@ project:
 <Terminal commands={["tack adapter disable opencode"]} output={disableOutput} />
 
 Apply it with `tack adapter disable opencode --apply`. Tack removes only links it made: a skill you
-put in the agent's folder by hand stays. An agent can still see a skill through another agent's
-folder, such as OpenCode reading `.claude/skills`.
+put in the harness's folder by hand stays. A harness can still see a skill through another
+harness's folder, such as OpenCode reading `.claude/skills`.
 
-The folders Tack created for the agent stay too, empty, such as `~/.config/opencode/skills`. A
+The folders Tack created for the harness stay too, empty, such as `~/.config/opencode/skills`. A
 later `tack init` finds `~/.config/opencode` and leaves OpenCode off: it lists it as not enabled and
 names `tack adapter enable opencode`.
 
-An agent is on or off for the whole machine: Tack has no setting that turns one off for a single
+An adapter is on or off for the whole machine: Tack has no setting that turns one off for a single
 project. Removing one project's links by hand does not last, because the next sync links them again,
 and the links in your user folders still reach that project.
 
-## Agents without an adapter
+## Harnesses without an adapter
 
-Many agents read `.agents/skills`, which the Codex adapter fills, or `.claude/skills`, which the
+Many harnesses read `.agents/skills`, which the Codex adapter fills, or `.claude/skills`, which the
 Claude Code adapter fills. Enable that adapter and they get your skills, but not your commands. The
 [features reference](../features#more-agents-through-folders-they-share) lists them, with the ones
 that read only a project's folder or only your home's.
@@ -173,5 +174,5 @@ that read only a project's folder or only your home's.
 ## Next
 
 - [Choose what each project gets](./choose-skills).
-- [Check health](./check-health) after a change of agents.
+- [Check health](./check-health) after a change of adapters.
 - [tack adapter](../reference/commands/adapter) in the reference.

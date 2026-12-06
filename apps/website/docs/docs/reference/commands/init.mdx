@@ -37,38 +37,38 @@ tack init
 
 {/* End of the generated part. */}
 
-`tack init` writes at once and has no `--apply`. Name the agents you use; plain `tack init` is the
-fallback that looks for them. It plans the whole setup, then applies it:
+`tack init` writes at once and has no `--apply`. Name the adapters of the agent harnesses you use;
+plain `tack init` is the fallback that looks for them. It plans the whole setup, then applies it:
 
 1. **State.** It creates the state and its `.env` when they are absent and keeps them otherwise. A
    state this release cannot read fails the command before anything is planned.
-2. **Agents.** `--adapter ID`, repeatable, names the agents to enable, and `tack init` then looks
-   for no other. Without it, `tack init` looks for each agent's home folder: `claude` from
+2. **Adapters.** `--adapter ID`, repeatable, names the adapters to enable, and `tack init` then
+   looks for no other. Without it, `tack init` looks for each harness's home folder: `claude` from
    `~/.claude`, `cline` from `~/.cline` or `~/Documents/Cline`, `codex` from `~/.codex` or
    `~/.agents`, `copilot` from `~/.copilot`, `cursor` from `~/.cursor`, `gemini` from `~/.gemini`,
    `opencode` from `~/.config/opencode`, `pi` from `~/.pi`. It enables the ones it finds only on a
-   first setup, while no adapter is enabled. Once one is, it enables none it finds, so a rerun
-   never undoes `tack adapter disable`. It lists them as `not enabled` with the info
-   `agent-found-not-enabled`, and `Next` names `tack adapter enable ID`, which previews their
-   links on every target. The output names each agent it enabled on its own line, with the links it
-   made for it, then the ones not enabled and the ones not found. It only adds adapters and never
+   first setup, while no adapter is enabled. Once one is, it enables none it finds, so a rerun never
+   undoes `tack adapter disable`. It lists them as `not enabled` with the info
+   `agent-found-not-enabled`, and `Next` names `tack adapter enable ID`, which previews their links
+   on every target. The output names each adapter it enabled on its own line, with the links it made
+   for it, then the ones not enabled and the ones not found. It only adds adapters and never
    disables one.
-3. **User links.** It applies the plan `tack sync --user` makes once those agents are enabled. On a
-   new machine that links the built-in skills; after an upgrade it points them at the new version.
-4. **Hand-made entries.** It lists the files, folders and links in those agents' user skill and
+3. **User links.** It applies the plan `tack sync --user` makes once those adapters are enabled. On
+   a new machine that links the built-in skills; after an upgrade it points them at the new version.
+4. **Hand-made entries.** It lists the files, folders and links in those adapters' user skill and
    command folders that Tack has no record of, and leaves them untouched. One at a built-in skill's
    path is that link's `foreign-destination` conflict; everything else still applies.
 
-It creates the state when absent, then, under one writer lock, enables the agents and applies the
+It creates the state when absent, then, under one writer lock, enables the adapters and applies the
 user sync. It prints what it created, enabled, linked and removed, with every link action. It never
 touches sources, projects or picks. On a machine that is set up it writes nothing and says so, so
-`tack init` is also the one step after an upgrade. With no agent home found and no `--adapter`, it
+`tack init` is also the one step after an upgrade. With no harness home found and no `--adapter`, it
 sets up the state only and is partial with `agent-home-not-found`. Its `Next` names what to run; on
 a first run, `tack guide onboarding` comes first.
 
 `tack init` lists each extension a registered source needs, while it is off, under
 `extensionsNeeded` in its plan and its application, and its enable command under Next. Init never
-turns one on. [Agent support](../../agent-support) lists the folders each adapter links into.
+turns one on. [Harness support](../../harness-support) lists the folders each adapter links into.
 
 ## tack guide
 
@@ -106,9 +106,9 @@ the version, with the sections of the extensions that are on.
 
 `tack guide` lists every guide: `onboarding`, `onboarding-2` and `onboarding-3`,
 `agent-instructions` (the Tack section for a project's `AGENTS.md`), `day-two` (what to run for a
-new project, worktree, source or skill, or to turn an agent or a profile on or off), `tack-yaml` (the
-keys a `tack.yaml` takes) and `tack-yaml-schema` (its JSON Schema). Each guide prints in under 8,000
-characters, the length at which some agent tools start to cut a result, so a longer one comes in
+new project, worktree, source or skill, or to turn an adapter or a profile on or off), `tack-yaml`
+(the keys a `tack.yaml` takes) and `tack-yaml-schema` (its JSON Schema). Each guide prints in under
+8,000 characters, the length at which some harnesses start to cut a result, so a longer one comes in
 parts: each part ends with the command for the next, and its JSON `next` names it. It needs no state
 and writes nothing, so it works before `tack init`. An unknown topic fails with
 `guide-topic-unknown` and the list of guides.

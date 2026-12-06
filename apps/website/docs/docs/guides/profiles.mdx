@@ -362,10 +362,10 @@ tack profile apply agent-setup:reviewer --project ci --target-root ~/ci/app --fo
 
 ### When an agent cannot take a member
 
-A member an enabled agent cannot take is skipped for that agent, not failed. Here Claude Code and
-Codex cannot take the command `ship`: the apply lists it under `Skipped for claude` and
+A member an enabled adapter cannot take is skipped for that adapter, not failed. Here Claude
+Code and Codex cannot take the command `ship`: the apply lists it under `Skipped for claude` and
 `Skipped for codex`, links it for Cursor, and exits `0`. `tack doctor` passes its `profiles` check
-and names the skipped member in a note. A CI runner whose only agent takes no commands can hold
+and names the skipped member in a note. A CI runner whose only harness takes no commands can hold
 the same profile.
 
 ## 3. Carry it to another machine
@@ -401,7 +401,7 @@ tack bundle check reviewer.tar.gz
 
 Then set Tack up, register the repository and apply the bundle. No source is registered and
 nothing is fetched: Tack keeps the bundle's files in its state and links them. A runner usually has
-no agent folder for `tack init` to find, so name the agent; a bare `tack init` there stops with
+no harness folder for `tack init` to find, so name the adapter; a bare `tack init` there stops with
 `agent-home-not-found`.
 
 ```sh

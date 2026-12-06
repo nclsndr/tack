@@ -19,14 +19,14 @@ support a home directory shared across machines.
 [tack state init](./commands/state#tack-state-init) creates the state directory, a `state.json`
 file and an operator-owned `.env` file, and nothing else; `tack init` runs it first.
 
-On a machine without state, the first command that registers something, such as `tack source add`
-or `tack project add`, initializes the default state itself and enables the agents it finds in the
-home, as a first `tack init` does. Its `state-initialized` note names them. `tack source add` links
-only the source's own resources and `tack project add` only the project's, so run `tack init` to link
-the built-in skills. A `tack source add` or `tack project add` preview writes nothing and says what
-its `--apply` initializes. `tack adapter enable --apply` enables only the adapters it names. With
-`--state-dir` or `TACK_STATE_DIR`, absent state is refused with `state-not-initialized`, so a
-mistyped directory is never created.
+On a machine without state, the first command that registers something, such as `tack source add` or
+`tack project add`, initializes the default state itself and enables the adapters of the agent
+harnesses it finds in the home, as a first `tack init` does. Its `state-initialized` note names
+them. `tack source add` links only the source's own resources and `tack project add` only the
+project's, so run `tack init` to link the built-in skills. A `tack source add` or `tack project add`
+preview writes nothing and says what its `--apply` initializes. `tack adapter enable --apply`
+enables only the adapters it names. With `--state-dir` or `TACK_STATE_DIR`, absent state is refused
+with `state-not-initialized`, so a mistyped directory is never created.
 
 ## State format
 
@@ -65,9 +65,9 @@ on: `tack-docs` for docs and `tack-scripts` for scripts.
 resources from other registered sources have `origin: "registered"`.
 
 The source belongs to the running Tack. An npm package copies it once per version into
-`~/.tack/builtins/VERSION/`, so agent links never point into npm's folder, which npm may replace.
+`~/.tack/builtins/VERSION/`, so harness links never point into npm's folder, which npm may replace.
 `TACK_BUILTINS_DIR` moves that folder; `--state-dir` and `TACK_STATE_DIR` never do, so several
-states share the copies. Agent folders hold symbolic links to those files.
+states share the copies. Harness folders hold symbolic links to those files.
 
 A source run reads the files of its checkout, unless `TACK_BUILTINS_DIR` names a folder: it then
 uses one copy there, `VERSION+dev`, like a package. Tack reads a complete copy as it is, so you can

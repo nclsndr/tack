@@ -20,7 +20,7 @@ const sidebar = [
       { text: "Overview", link: "/docs/" },
       { text: "Get started", link: "/docs/getting-started" },
       { text: "Features", link: "/docs/features" },
-      { text: "Agent support", link: "/docs/agent-support" },
+      { text: "Harness support", link: "/docs/harness-support" },
       { text: "Compare", link: "/docs/compare" },
     ],
   },
@@ -31,11 +31,11 @@ const sidebar = [
         text: "Set up",
         collapsible: true,
         items: [
-          { text: "Share skills between agents", link: "/docs/guides/share-across-agents" },
+          { text: "Share skills between harnesses", link: "/docs/guides/share-across-harnesses" },
           { text: "Add a source", link: "/docs/guides/add-a-source" },
           { text: "Tell agents how to use a source", link: "/docs/guides/source-guidance" },
           { text: "Move an existing setup into Tack", link: "/docs/guides/migrate" },
-          { text: "Add or turn off an agent", link: "/docs/guides/agents" },
+          { text: "Add or turn off a harness", link: "/docs/guides/harnesses" },
         ],
       },
       {

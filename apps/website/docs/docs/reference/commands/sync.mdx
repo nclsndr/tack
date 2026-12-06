@@ -238,7 +238,7 @@ never prompts, fetches or repairs, and changes no file. It runs one check per ar
   entry: a file or folder that was at a destination before Tack linked there, which `tack status`
   tags `hand-made` (`destination-hand-made`). Tack keeps it and links everything else. The warning
   names `tack pick exclude SOURCE:KIND:NAME --project NAME` to keep yours on purpose, which
-  unlinks Tack's resource for every agent of that project.
+  unlinks Tack's resource for every agent harness of that project.
 
 Each check has an outcome of `ok`, `warning`, `failed` or `skipped`, a message and, when a cause is
 known, the exact command that addresses it, as a preview unless the operation is immediate. It never
@@ -259,4 +259,4 @@ report it, and [tack state clean](./state#tack-state-clean) `--pending` retries 
 
 - [Selection and links](../selection): what a sync delivers, and why it removes a link.
 - [Automation](../automation): the JSON envelope, diagnostic codes and exit codes.
-- [tack adapter](./adapter): turn the agents a sync links into on and off.
+- [tack adapter](./adapter): turn on and off the adapters a sync links for.

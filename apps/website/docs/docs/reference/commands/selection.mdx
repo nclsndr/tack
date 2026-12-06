@@ -139,7 +139,7 @@ A new choice stores the exact resource: namespace, source registration, kind, na
 never stores the label, so renaming a source breaks no choice. `tack pick include`,
 `tack pick exclude` and `tack pick remove` accept registered resources only and need exactly one
 namespace: `--project NAME` or `--user`. Selections are independent for each project and for the
-user; the user namespace links into your own agent folders.
+user; the user namespace links into your own agent harness folders.
 
 Each of the three takes one or more [references](../selection#references), from any sources, and
 changes them all or none. Tack resolves every reference before it writes: when one fails, it writes
@@ -193,7 +193,7 @@ tack pick exclude audit-tools:skill:review --user
 
 An exclude keeps a resource out of one namespace, also a member of an enabled profile. A project
 exclude of a resource the user namespace links is refused with `project-exclude-refused`: every
-project's agent also loads the user's resources. Its Next names the user exclude, such as
+project's harness also loads the user's resources. Its Next names the user exclude, such as
 `tack pick exclude quality-tools:skill:review --user`.
 
 Only an exclude takes the source part `generated`, which names the skills Tack generates:
@@ -305,7 +305,7 @@ whether that destination gets the resource and why:
 | `● attached`, `○ detached` | Docs.                                             |
 
 A project row ends with `· via user` when the user scope delivers the resource: every project's
-agent also loads the user's resources, and sync does not link one the project selects too. A row
+harness also loads the user's resources, and sync does not link one the project selects too. A row
 shows what `tack sync` would deliver, not the links on disk. A staged change follows the state, such
 as `● default → include`; an include of an active resource saves an explicit pick and changes no
 link.
