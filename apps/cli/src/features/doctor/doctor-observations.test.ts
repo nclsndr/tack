@@ -82,7 +82,7 @@ it("warns without adapters and fails when a destination could not be observed", 
     id: "adapters",
     outcome: "warning",
     message:
-      "No agent adapter is enabled, so nothing is delivered. tack init enables the agents it finds in your home.",
+      "No adapter is enabled, so nothing is delivered. tack init enables the adapters of the harnesses it finds in your home.",
     next: ["tack", "init"],
   });
   expect(adaptersCheck(trouble, next)).toEqual({

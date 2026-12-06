@@ -132,7 +132,7 @@ export const computeReach = (input: {
     // A fixed profile that retains this very address delivers it once the import restores it.
     if (item.application !== undefined)
       return noAdapters
-        ? { receives: false, reason: "no agent adapter is enabled" }
+        ? { receives: false, reason: "no adapter is enabled" }
         : { receives: true, reason: undefined };
     if (own === undefined) return { receives: false, reason: "not selected" };
     if (own._tag === "not-selected")
@@ -145,7 +145,7 @@ export const computeReach = (input: {
         ),
       };
     return noAdapters
-      ? { receives: false, reason: "no agent adapter is enabled" }
+      ? { receives: false, reason: "no adapter is enabled" }
       : { receives: true, reason: undefined };
   };
   const user = decided.find((item) => item.namespace._tag === "user");

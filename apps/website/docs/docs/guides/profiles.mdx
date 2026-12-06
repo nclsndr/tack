@@ -402,7 +402,7 @@ tack bundle check reviewer.tar.gz
 Then set Tack up, register the repository and apply the bundle. No source is registered and
 nothing is fetched: Tack keeps the bundle's files in its state and links them. A runner usually has
 no harness folder for `tack init` to find, so name the adapter; a bare `tack init` there stops with
-`agent-home-not-found`.
+`harness-home-not-found`.
 
 ```sh
 tack init --adapter claude

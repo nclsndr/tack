@@ -345,7 +345,7 @@ it.layer(LiveTestLayer)("explorer editor", (test) => {
         { kind: "choice", address: review, decision: "exclude" },
       ];
       const refusal =
-        "Project demo cannot hide skill review: the user namespace links it, so every agent in the project would still see it. Nothing was recorded. Run `tack pick exclude source:skill:review --user` to turn it off everywhere.";
+        "Project demo cannot hide skill review: the user namespace links it, so every harness in the project would still see it. Nothing was recorded. Run `tack pick exclude source:skill:review --user` to turn it off everywhere.";
       expect(yield* editor.preview(batch)).toEqual([`Cannot preview these changes: ${refusal}`]);
       const before = yield* readState(options);
       const applied = yield* editor.apply(batch);

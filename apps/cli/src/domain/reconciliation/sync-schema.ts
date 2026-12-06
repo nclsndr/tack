@@ -29,7 +29,7 @@ export type SyncOptions = typeof SyncOptionsSchema.Type;
 export const SyncPlanSchema = Schema.Struct({
   kind: Schema.Literal("sync-plan"),
   resources: Schema.NullOr(ReconciliationCommandPlanSchema).annotate({
-    description: "The agent-link plan; null when --no-adapters left it out.",
+    description: "The harness-link plan; null when --no-adapters left it out.",
   }),
   mounts: Schema.Array(MountPlanSchema).annotate({
     description:
@@ -50,7 +50,7 @@ export const SyncPlanSchema = Schema.Struct({
 export const SyncApplicationSchema = Schema.Struct({
   kind: Schema.Literal("sync-application"),
   resources: Schema.NullOr(ReconciliationApplyResultSchema).annotate({
-    description: "What applying changed among agent links; null when --no-adapters left it out.",
+    description: "What applying changed among harness links; null when --no-adapters left it out.",
   }),
   mounts: Schema.Array(MountApplicationSchema),
   /** The mounts of the synced projects whose removal is still owed; absent when none is. */

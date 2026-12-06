@@ -8,7 +8,7 @@
   "result": {
     "arguments": [],
     "commandPath": [],
-    "description": "Manage source-owned resources, such as skills and commands. Register sources and select resources for coding agents; extensions add more, and tack extension lists them.",
+    "description": "Manage source-owned resources, such as skills and commands. Register sources and select resources for agent harnesses, such as Claude Code or Codex; extensions add more, and tack extension lists them.",
     "examples": [],
     "executable": false,
     "flags": [
@@ -64,7 +64,7 @@
         "name": "project"
       },
       {
-        "description": "Enable and disable the coding-agent adapters that receive links; bare `adapter` lists the enabled ones",
+        "description": "Enable and disable the adapters that link resources into harnesses; bare `adapter` lists the enabled ones",
         "executable": true,
         "name": "adapter"
       },

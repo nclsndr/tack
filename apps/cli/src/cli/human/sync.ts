@@ -71,12 +71,12 @@ const sourcesSkillsSection = (
 const deliveryWords = {
   source: {
     nothing:
-      "Nothing to link: no enabled agent or registered project takes a resource of this source.",
+      "Nothing to link: no enabled adapter or registered project takes a resource of this source.",
     planned: "What --apply links for this source in every project and for the user:",
     made: "Linked for this source in every project and for the user:",
   },
   project: {
-    nothing: "Nothing to link: no enabled agent takes a selected resource in this project.",
+    nothing: "Nothing to link: no enabled adapter takes a selected resource in this project.",
     planned: "What --apply links in this project:",
     made: "Linked in this project:",
   },

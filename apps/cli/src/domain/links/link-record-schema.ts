@@ -96,7 +96,7 @@ const deliveryIssues = (link: LinkShape): string[] => {
       ? []
       : ["A mount must keep its destination inside its root."];
   }
-  if (link.owner !== undefined) return ["An agent link is owned by the core."];
+  if (link.owner !== undefined) return ["A harness link is owned by the core."];
   if (
     isMounted(resource) ||
     deliversKind(adapterDescriptor(link.delivery.adapter), link.target, resource.kind) === false
@@ -109,7 +109,7 @@ const deliveryIssues = (link: LinkShape): string[] => {
       target: link.target,
     })
     ? []
-    : ["An agent link's destination must be where its adapter places the resource."];
+    : ["A harness link's destination must be where its adapter places the resource."];
 };
 
 /**

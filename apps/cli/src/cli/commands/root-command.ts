@@ -8,6 +8,6 @@ const stateDirectoryFlag = optionalStringFlag("state-dir", "Override the Tack st
 export const rootCommand = Command.make("tack").pipe(
   Command.withSharedFlags({ json: jsonFlag, stateDirectory: stateDirectoryFlag }),
   Command.withDescription(
-    "Manage source-owned resources, such as skills and commands. Register sources and select resources for coding agents; extensions add more, and tack extension lists them.",
+    "Manage source-owned resources, such as skills and commands. Register sources and select resources for agent harnesses, such as Claude Code or Codex; extensions add more, and tack extension lists them.",
   ),
 );

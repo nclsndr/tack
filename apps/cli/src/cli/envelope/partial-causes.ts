@@ -23,7 +23,7 @@ export const partialCauseRegistry: { readonly [K in PartialCauseCode]: string } 
   "dependency-blocked":
     "Selected resources are blocked by required dependencies that cannot be selected.",
   "destination-directory-conflict":
-    "An agent resource directory is occupied by an entry Tack cannot use.",
+    "A harness resource directory is occupied by an entry Tack cannot use.",
   "destination-drift": "A managed destination differs from its recorded or desired link.",
   "destination-evidence-absent": "A recorded managed link is absent and no longer desired.",
   "destination-evidence-changed":
@@ -47,7 +47,7 @@ export const partialCauseRegistry: { readonly [K in PartialCauseCode]: string } 
   "imports-invalid": "A source's imports section cannot be read.",
   "link-action-failed": "A planned link change failed.",
   "managed-link-drift": "A managed link changed after Tack recorded it.",
-  "no-adapters-enabled": `No agent adapter is enabled, so nothing is delivered. Run \`${commandLine("init")}\` to enable the agents found in this home, or \`${commandLine("adapter-enable")} <adapter>\` to enable one.`,
+  "no-adapters-enabled": `No adapter is enabled, so nothing is delivered. Run \`${commandLine("init")}\` to enable the adapters of the harnesses found in this home, or \`${commandLine("adapter-enable")} <adapter>\` to enable one.`,
   "pending-removal": "A cleanup obligation is pending.",
   "project-anchor-unhealthy": "A project's repository anchor cannot be observed.",
   "project-removing":
@@ -60,7 +60,7 @@ export const partialCauseRegistry: { readonly [K in PartialCauseCode]: string } 
   "root-missing": "A registered project root is missing, so Tack cannot deliver to it.",
   "root-removing": "A project root is being removed and keeps cleanup obligations.",
   "project-exclude-linked-for-user":
-    "A project exclude cannot hide a resource that the user namespace links, so every agent in the project still sees it. Exclude it for the user to turn it off everywhere.",
+    "A project exclude cannot hide a resource that the user namespace links, so every harness in the project still sees it. Exclude it for the user to turn it off everywhere.",
   "root-unhealthy": "A registered project root cannot be used.",
   "selection-collision": "Two or more selected resources need the same destination name.",
   "source-unhealthy": "A registered source is unhealthy, so its resources are unavailable.",

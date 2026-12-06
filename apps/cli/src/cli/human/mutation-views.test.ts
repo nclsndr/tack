@@ -396,7 +396,7 @@ describe("source add", () => {
     expect(output).toContain("A removal is still owed.");
     // A delivery without a harness-link plan links nothing.
     expect(lines(view(preview("skills", null), 120))).toContain(
-      "Nothing to link: no enabled agent or registered project takes a resource of this source.",
+      "Nothing to link: no enabled adapter or registered project takes a resource of this source.",
     );
   });
 

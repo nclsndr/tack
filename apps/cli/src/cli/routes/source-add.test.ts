@@ -68,7 +68,7 @@ it.layer(LiveTestLayer)("source add route", (test) => {
           {
             code: "state-initialization-planned",
             severity: "info",
-            message: `Tack state does not exist yet: --apply initializes it at ${stateDirectory}; no agent folder was found in this home, so no agent is enabled.`,
+            message: `Tack state does not exist yet: --apply initializes it at ${stateDirectory}; no harness folder was found in this home, so no adapter is enabled.`,
             details: { stateDirectory, enabledAdapters: [] },
           },
         ]);

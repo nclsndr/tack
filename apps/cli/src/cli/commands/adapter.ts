@@ -52,7 +52,7 @@ export const adapterList = defineCommand({
   help: {
     row: registeredListRow,
     description:
-      "Enable and disable the coding-agent adapters that receive links; bare, list the enabled ones",
+      "Enable and disable the adapters that link resources into harnesses; bare, list the enabled ones",
     examples: [{ command: "tack adapter" }],
   },
 });
@@ -73,7 +73,7 @@ export const adapterEnable = defineCommand({
     row: {
       group: "set-up",
       usage: "adapter enable [<adapter>...]",
-      summary: "choose the agents that receive links, and link them",
+      summary: "choose the adapters that receive links, and link them",
     },
     description:
       "Enable adapters beside the enabled ones and link them on every target; --apply enables, then links",

@@ -318,7 +318,7 @@ it.layer(LiveTestLayer)("CLI host environment", (test) => {
       expect(first.diagnostics).toContainEqual({
         code: "state-initialized",
         severity: "info",
-        message: `Initialized Tack state at ${stateDirectory}. No agent folder was found in this home, so no agent is enabled: run \`tack init --adapter <adapter>\` to enable one.`,
+        message: `Initialized Tack state at ${stateDirectory}. No harness folder was found in this home, so no adapter is enabled: run \`tack init --adapter <adapter>\` to enable one.`,
         details: { stateDirectory, enabledAdapters: [] },
       });
       expect(yield* fs.exists(path.join(stateDirectory, "state.json"))).toBe(true);
@@ -335,7 +335,7 @@ it.layer(LiveTestLayer)("CLI host environment", (test) => {
       expect(first.diagnostics).toContainEqual({
         code: "state-initialized",
         severity: "info",
-        message: `Initialized Tack state at ${stateDirectory} and enabled the agents found in this home: claude. \`tack init\` also links the built-in skills.`,
+        message: `Initialized Tack state at ${stateDirectory} and enabled the adapters of the harnesses found in this home: claude. \`tack init\` also links the built-in skills.`,
         details: { stateDirectory, enabledAdapters: ["claude"] },
       });
       const adapters = yield* inHome(home, tack(["adapter", "list"], false));
@@ -380,7 +380,7 @@ it.layer(LiveTestLayer)("CLI host environment", (test) => {
         {
           code: "state-initialization-planned",
           severity: "info",
-          message: `Tack state does not exist yet: --apply initializes it at ${stateDirectory} and enables the agents found in this home: claude.`,
+          message: `Tack state does not exist yet: --apply initializes it at ${stateDirectory} and enables the adapters of the harnesses found in this home: claude.`,
           details: { stateDirectory, enabledAdapters: ["claude"] },
         },
       ]);

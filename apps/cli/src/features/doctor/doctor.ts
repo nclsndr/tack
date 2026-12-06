@@ -87,7 +87,7 @@ const stateCheck = Effect.fnUntraced(function* (stateOptions: StateOptions) {
         probe(stateDirectory, false, {
           id: "state",
           outcome: "warning",
-          message: `No Tack state exists at ${stateDirectory}. tack init sets up this machine: the state, your agents and the built-in skills.`,
+          message: `No Tack state exists at ${stateDirectory}. tack init sets up this machine: the state, the adapters and the built-in skills.`,
           next: withStateDirectory(stateOptions, ["tack", "init"]),
         }),
       ),
@@ -169,7 +169,7 @@ export const runDoctor = Effect.fn("doctor.runDoctor")(function* (
                 ? profiles.join(" ")
                 : skipped.length === 0
                   ? "Enabled profiles and retained profile inventories are resolved."
-                  : `Enabled profiles and retained profile inventories are resolved. Skipped where an agent cannot take them: ${skipped.join("; ")}.`,
+                  : `Enabled profiles and retained profile inventories are resolved. Skipped where an adapter cannot take them: ${skipped.join("; ")}.`,
             ...(brokenLayerSources.length === 0
               ? {}
               : { next: ["tack", "profile", "check", ...brokenLayerSources] }),

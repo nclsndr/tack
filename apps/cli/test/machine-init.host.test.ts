@@ -228,7 +228,7 @@ it.layer(LiveTestLayer)("tack init", (initIt) => {
         classification: "success",
         diagnostics: [
           {
-            code: "agent-found-not-enabled",
+            code: "harness-found-not-enabled",
             severity: "info",
             details: {
               adapters: ["cursor", "pi"],
@@ -315,7 +315,7 @@ it.layer(LiveTestLayer)("tack init", (initIt) => {
       expect(envelope).toMatchObject({
         status: "partial",
         next: ["tack guide onboarding", "tack init --adapter claude"],
-        diagnostics: [{ code: "agent-home-not-found", severity: "warning" }],
+        diagnostics: [{ code: "harness-home-not-found", severity: "warning" }],
       });
       expect(envelope.diagnostics[0]?.message).toContain(
         "it looks for .claude, .cline, Documents/Cline, .codex, .agents, .copilot, .cursor, .gemini, .config/opencode, .pi",

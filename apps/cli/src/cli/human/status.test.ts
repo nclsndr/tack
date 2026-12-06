@@ -76,9 +76,9 @@ describe("status view", () => {
       },
       true,
     );
-    expect(text).toContain("\nAgent directories 1 shared directory\n");
+    expect(text).toContain("\nHarness directories 1 shared directory\n");
     expect(flatText).toContain(
-      "Agent directories 1 shared directory codex /fx/リポジトリ/.agents/skills (physical) claude /fx/リポジトリ/.claude/skills → /fx/リポジトリ/.agents/skills For .gitignore",
+      "Harness directories 1 shared directory codex /fx/リポジトリ/.agents/skills (physical) claude /fx/リポジトリ/.claude/skills → /fx/リポジトリ/.agents/skills For .gitignore",
     );
   });
 
@@ -187,7 +187,7 @@ describe("status view", () => {
   });
 
   it("shows no harness directories when no destination is shared", () => {
-    expect(render({}, true).text).not.toContain("Agent directories");
+    expect(render({}, true).text).not.toContain("Harness directories");
   });
 
   it("shows a fixed profile's issues and a removing namespace with nothing selected", () => {
