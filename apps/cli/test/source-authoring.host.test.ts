@@ -364,7 +364,7 @@ it.layer(LiveTestLayer)("local source authoring", (test) => {
         expect(applied.applied).toMatchObject({
           scaffolded: declaration,
           name: "source",
-          inspection: { counts: { skill: 1, command: 1, script: 0, docs: 1 } },
+          inspection: { counts: { skill: 1, command: 1, agent: 0, script: 0, docs: 1 } },
         });
         const content = yield* fs.readFileString(declaration);
         expect(preview.plan).toMatchObject({ content });

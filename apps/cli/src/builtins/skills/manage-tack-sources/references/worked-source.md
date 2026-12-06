@@ -19,6 +19,7 @@ quality-tools/
   commands/release.md
   commands/generated/changelog.md
   prompts/review.md
+  agents/reviewer.md
 ```
 
 Write `quality-tools/tack.yaml`:
@@ -39,6 +40,8 @@ commands:
     include: ["**/*.md"]
     exclude: ["generated/**"]
   - path: prompts/review.md
+agents:
+  - path: agents
 ```
 
 The skill names are `review`, `git`, `format` and `one-off`. `delivery` is a group folder; it never prefixes `review`. Every skill's frontmatter name must match its folder. `references/checklist.md` is content delivered with `review`. A skill is a leaf: another `SKILL.md` inside `review` would remain content, not become a second skill.
@@ -46,6 +49,25 @@ The skill names are `review`, `git`, `format` and `one-off`. `delivery` is a gro
 Patterns match paths relative to each declared folder. Under `skills`, `delivery/review` matches `delivery/**`; `delivery/_drafts/` matches the exclude and is not entered. `git` is included explicitly. Under `commands`, `release.md` loads and `generated/changelog.md` does not. The single-skill entry `labs/one-off` takes no patterns. The three skills paths are disjoint: do not also declare `skills/delivery`, because it overlaps `skills`, whose walk enters `delivery`. Only an `exclude` that prunes `delivery` on the `skills` entry would end that overlap; an `include` does not.
 
 The command `review` and skill `review` coexist because they have different kinds.
+
+`agents/reviewer.md` is the agent `reviewer`, a Claude Code subagent file linked as written. Its `name` must equal its filename, and its edge brings the skill it preloads:
+
+```markdown
+---
+name: reviewer
+description: Reviews a change against the team checklist.
+tools: Read, Grep, Glob
+skills: [review]
+metadata:
+  tack: |
+    version: 1
+    dependencies:
+      - kind: skill
+        name: review
+---
+
+You review the change you are given against the checklist of the review skill.
+```
 
 ## Pair source dependencies with skill metadata
 

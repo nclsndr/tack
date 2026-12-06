@@ -126,7 +126,7 @@ const syncOf = (
           actions,
           collisions: [],
           conflicts: [],
-          delivery: { command: "unsupported", skill: "delivered" },
+          delivery: { agent: "delivered", command: "unsupported", skill: "delivered" },
           summary: {
             adopt: 0,
             blocked: 0,

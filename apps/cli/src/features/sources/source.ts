@@ -219,7 +219,7 @@ type ValidatedSource = Omit<SourceRegistration, "id"> & {
 const noResourcesWarning: SourceWarning = {
   code: "source-declares-no-resources",
   message:
-    "This source declares no resources, so nothing from it is cataloged. Use the manage-tack-sources skill, or add skills, commands, scripts or docs entries to its tack.yaml.",
+    "This source declares no resources, so nothing from it is cataloged. Use the manage-tack-sources skill, or add skills, commands, agents, scripts or docs entries to its tack.yaml.",
 };
 
 /** How many declarations a resource key holds; a value that is not a list counts as declared. */
@@ -422,7 +422,7 @@ export const validateDeclaration = Effect.fnUntraced(function* (
       sourcePath: canonicalPath,
     });
 
-  const hasResourceKey = (["skills", "commands", "scripts"] as const).some(
+  const hasResourceKey = (["skills", "commands", "agents", "scripts"] as const).some(
     (key) => declaration[key] !== undefined,
   );
   const declaresNothing = declarationResourceKeys.every(

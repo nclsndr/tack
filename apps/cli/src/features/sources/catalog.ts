@@ -1,5 +1,9 @@
 import { Effect, FileSystem, Path } from "effect";
-import { parseSkillDocument, parseCommandDocument } from "./resource-frontmatter.ts";
+import {
+  parseAgentDocument,
+  parseSkillDocument,
+  parseCommandDocument,
+} from "./resource-frontmatter.ts";
 import { discoverSource, catalogQuarantine, type ResourceCandidate } from "./catalog-discovery.ts";
 import {
   declarationFacts,
@@ -48,11 +52,11 @@ type CandidateParser<Candidate extends ResourceCandidate> = (
 ) => Effect.Effect<CatalogEntry | CatalogQuarantine, never, FileSystem.FileSystem | Path.Path>;
 
 /**
- * Reads a skill or command document and parses it, or quarantines the candidate under the given
- * code when the document cannot be read.
+ * Reads a skill, command or agent document and parses it, or quarantines the candidate under the
+ * given code when the document cannot be read.
  */
 const parseDocument = Effect.fnUntraced(function* (
-  candidate: CandidateOf<"skill"> | CandidateOf<"command">,
+  candidate: CandidateOf<"skill"> | CandidateOf<"command"> | CandidateOf<"agent">,
   common: EntryCommon,
   unreadable: CatalogQuarantine["code"],
   parse: (encoded: string) => Effect.Effect<CatalogEntry | CatalogQuarantine>,
@@ -142,6 +146,43 @@ const candidateParsers: {
                 ),
               ),
             ),
+          ),
+    );
+  },
+  agent: (candidate, common) => {
+    const { source, filePath, address } = candidate;
+    const quarantine = (error: {
+      readonly code: CatalogQuarantine["code"];
+      readonly message: string;
+      readonly field?: string;
+    }) => ({
+      ...catalogQuarantine(
+        source,
+        common.directoryPath,
+        error.code,
+        error.message,
+        address,
+        filePath,
+        "agent",
+      ),
+      ...(error.field === undefined ? {} : { field: error.field }),
+    });
+    return parseDocument(candidate, common, "resource-unreadable", (encoded) =>
+      address === undefined
+        ? Effect.succeed(
+            quarantine({
+              code: "agent-name-invalid",
+              message: "An agent filename must have a valid portable name.",
+            }),
+          )
+        : parseAgentDocument({ fileStem: address.name, encoded }).pipe(
+            Effect.map(({ name, ...metadata }): CatalogEntry => ({
+              ...common,
+              ...metadata,
+              address: { kind: "agent", name, sourceRegistrationId: source.id },
+              filePath,
+            })),
+            Effect.catch((error) => Effect.succeed(quarantine(error))),
           ),
     );
   },

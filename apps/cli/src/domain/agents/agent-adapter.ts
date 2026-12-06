@@ -11,9 +11,12 @@ import type {
  * adapter ID in canonical code-unit order. Its keys are the closed set of adapter IDs.
  */
 const agentAdapterTable = {
+  // Claude Code reads agent definitions, its subagents, as Markdown files in `agents`.
   claude: {
     projectSkillDirectory: [".claude", "skills"],
     userSkillDirectory: [".claude", "skills"],
+    projectAgentDirectory: [".claude", "agents"],
+    userAgentDirectory: [".claude", "agents"],
   },
   // Cline calls commands workflows. Its extension and CLI both read these two workflow folders.
   cline: {

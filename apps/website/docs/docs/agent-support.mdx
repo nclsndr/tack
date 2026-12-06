@@ -1,12 +1,13 @@
 ---
 title: Agent support
-description: Every coding agent Tack reaches, the folders it links into for a project and for you, whether it gets skills and commands, and how tack init finds it.
+description: Every coding agent Tack reaches, the folders it links into for a project and for you, whether it gets skills, commands and agent definitions, and how tack init finds it.
 ---
 
 # Agent support
 
 Tack reaches an agent in one of two ways. Eight agents have an adapter of their own: Tack links
-into their folders, and four of them also get commands. Nineteen more read skills from a folder an
+into their folders, four of them also get commands, and Claude Code also gets agent definitions.
+Nineteen more read skills from a folder an
 adapter already fills, `.agents/skills` from the Codex adapter or `.claude/skills` from the Claude
 Code adapter, so they get skills once that adapter is enabled.
 
@@ -38,6 +39,12 @@ Four adapters also link commands, as the same Markdown file:
 | OpenCode | `opencode` | `.opencode/commands`    | `~/.config/opencode/commands` | commands             |
 | Pi       | `pi`       | `.pi/prompts`           | `~/.pi/agent/prompts`         | prompt templates     |
 
+One adapter also links agent definitions, the `agent` kind, as the same Markdown file:
+
+| Agent       | Adapter  | Agent definitions, project | Agent definitions, user | The agent calls them |
+| ----------- | -------- | -------------------------- | ----------------------- | -------------------- |
+| Claude Code | `claude` | `.claude/agents`           | `~/.claude/agents`      | subagents            |
+
 `tack init --adapter ID` enables the adapters you name, one `--adapter` per agent, and looks for no
 other. Without `--adapter`, the first `tack init` enables an adapter when the agent's home folder
 exists: `~/.claude`, `~/.cline` or `~/Documents/Cline`, `~/.codex` or `~/.agents`, `~/.cursor`,
@@ -47,9 +54,14 @@ only lists the other agents it finds. `tack adapter enable` previews adding one 
 
 What to know about each:
 
-- **Claude Code, Codex, Gemini CLI and GitHub Copilot CLI get skills only.** Copilot CLI reads
+- **Claude Code, Codex, Gemini CLI and GitHub Copilot CLI get no commands.** Copilot CLI reads
   Markdown commands only from Claude Code's `.claude/commands`, and Gemini CLI reads commands only
   as TOML files. The `tack sync` preview names the agents a selected command does not reach.
+- **Only Claude Code gets agent definitions.** An agent definition is a Claude Code subagent file,
+  and Tack links it as written: Codex reads TOML, Gemini CLI, Cline and OpenCode read other fields
+  or file names and skip linked files or Claude Code's tool names, and Pi has no subagents. The
+  `tack sync` preview names the agents a selected agent definition does not reach, and
+  `tack status` lists it as undelivered there.
 - **Cline** calls commands workflows and runs a linked one as `/NAME.md`, extension included.
 - **Pi** calls commands prompt templates. It reads a project's `.pi` folders from the folder it
   starts in, so start it at the project root, and it loads project resources only after you trust

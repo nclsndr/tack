@@ -11,8 +11,9 @@ it.layer(BunServices.layer)("undeclared kind folders", (test) => {
       const root = yield* fs.makeTempDirectoryScoped({ prefix: "tack-undeclared-" });
       yield* fs.makeDirectory(path.join(root, "skills"));
       yield* fs.makeDirectory(path.join(root, "scripts"));
+      yield* fs.makeDirectory(path.join(root, "agents"));
       yield* fs.writeFileString(path.join(root, "commands"), "a file named like a kind folder\n");
-      expect(yield* kindFoldersAt(root)).toEqual(["skills", "scripts"]);
+      expect(yield* kindFoldersAt(root)).toEqual(["skills", "agents", "scripts"]);
     }),
   );
 });

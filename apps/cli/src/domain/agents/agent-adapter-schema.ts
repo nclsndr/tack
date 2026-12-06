@@ -18,7 +18,7 @@ const AdapterDirectorySchema = Schema.NonEmptyArray(AdapterDirectorySegmentSchem
 
 /**
  * One adapter's destinations: a row of the adapter table. What the adapter delivers derives from
- * them; one without command directories links no command.
+ * them; one without command directories links no command, one without agent directories no agent.
  */
 const AgentAdapterDestinationsSchema = Schema.Struct({
   projectSkillDirectory: AdapterDirectorySchema,
@@ -27,6 +27,8 @@ const AgentAdapterDestinationsSchema = Schema.Struct({
   userCommandDirectory: Schema.optionalKey(AdapterDirectorySchema),
   /** How the agent handles a linked command differently from its author's intent, as a clause. */
   commandLimit: Schema.optionalKey(Schema.String.check(Schema.isMinLength(1))),
+  projectAgentDirectory: Schema.optionalKey(AdapterDirectorySchema),
+  userAgentDirectory: Schema.optionalKey(AdapterDirectorySchema),
 });
 
 /** The strict, code-owned description of one adapter's destinations. */

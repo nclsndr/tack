@@ -46,10 +46,10 @@ arrive with their own `git pull`.
 | Draft a `tack.yaml`        | Write it as JSON, inline or on standard input. Tack previews the `tack.yaml` it would write; `--apply` writes it and registers the source.                                               | `tack source add ~/agent-setup --config '{"name":"agent-setup","skills":[{"path":"skills"}]}'` |
 | The source folder          | A folder of skill folders, of commands or of docs declares itself with the path `.`.                                                                                                     | `tack source add ~/skills --config '{"name":"skills","skills":[{"path":"."}]}'`                |
 | Import from GitHub         | Copies the skills you choose into a source you own and records where they came from. The only command that reaches the network.                                                          | `tack import add github:org/repo --skill pdf --into agent-setup`                               |
-| Dependencies               | A skill can declare the skills and commands it needs, in its own source or in a source its source depends on. Selecting it brings them along.                                            |                                                                                                |
+| Dependencies               | A skill can declare the skills, commands and agent definitions it needs, in its own source or in a source its source depends on. Selecting it brings them along.                         |                                                                                                |
 | Check before use           | Reads a source with its profiles and docs, a profile or a bundle, without state, network or running your code, and reports each problem by file and line.                                | `tack source check ~/agent-setup`                                                              |
 | Move the folder            | Points a registered source at its new folder. Every pick stays, and the next sync points the links at the new folder.                                                                    | `tack source relocate SOURCE PATH`                                                             |
-| See what the sources offer | Lists every skill, command, script and docs resource, with its source.                                                                                                                   | `tack catalog`                                                                                 |
+| See what the sources offer | Lists every skill, command, agent definition, script and docs resource, with its source.                                                                                                 | `tack catalog`                                                                                 |
 | Tell agents whose it is    | Each sync writes a skill that names the source behind every link, its maintainers and the guidance its authors wrote for agents.                                                         |                                                                                                |
 
 Guides: [Add a source](./guides/add-a-source), [Get a teammate's new skill](./guides/team-source),
@@ -85,8 +85,9 @@ Tack has an adapter for eight agents. `tack init --adapter ID` enables the ones 
 `--adapter`, a first `tack init` enables each one whose folder exists in your home.
 `tack adapter enable` adds one later. Every adapter links skills. Cline, Cursor, OpenCode and
 Pi also link commands, as the same Markdown file: Cline calls them workflows and runs one as
-`/NAME.md`, and Pi calls them prompt templates. Claude Code, Codex, GitHub Copilot CLI and Gemini
-CLI get skills only.
+`/NAME.md`, and Pi calls them prompt templates. Claude Code also links agent definitions, its
+subagent files, into `.claude/agents` and `~/.claude/agents`; no other agent gets them. Codex,
+GitHub Copilot CLI and Gemini CLI get skills only.
 
 | Agent (adapter)                | Project skills     | User skills                 | Project commands        | User commands                 |
 | ------------------------------ | ------------------ | --------------------------- | ----------------------- | ----------------------------- |

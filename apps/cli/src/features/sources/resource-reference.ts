@@ -177,7 +177,7 @@ export const listedReference = (
 
 const disjunction = new Intl.ListFormat("en", { type: "disjunction" });
 
-/** The kinds a pick reference may name, as a reader says them: `skill or command`. */
+/** The kinds a pick reference may name, as a reader says them: `skill, command, or agent`. */
 export const selectableKindChoice = disjunction.format(selectableKinds);
 
 /** The three parts of a pick reference, each read by its position. */
@@ -185,7 +185,7 @@ type PickReference = Pick<SelectableAddress, "kind" | "name"> & { readonly sourc
 
 /**
  * Splits `source:kind:name` into exactly three parts. The source is a label or a registration ID,
- * the kind is `skill` or `command`, and the name is a portable name. Neither a label nor a name may
+ * the kind is a selectable kind, and the name is a portable name. Neither a label nor a name may
  * hold a `:`, so a reference with another part names nothing and is refused here.
  */
 const pickReferenceParts = (reference: string): PickReference | undefined => {

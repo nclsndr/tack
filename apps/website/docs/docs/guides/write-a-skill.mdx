@@ -141,12 +141,12 @@ metadata:
 Search for a duplicate first. Then label the issue and ask for what is missing to reproduce it.
 ```
 
-| Setting           | Applies to                                         | When omitted  |
-| ----------------- | -------------------------------------------------- | ------------- |
-| `activation`      | Every project                                      | `default`     |
-| `user-activation` | Your user folders                                  | `opt-in`      |
-| `projects`        | Limits `activation: default` to the named projects | every project |
-| `dependencies`    | Skills or commands it needs, selected with it      | none          |
+| Setting           | Applies to                                            | When omitted  |
+| ----------------- | ----------------------------------------------------- | ------------- |
+| `activation`      | Every project                                         | `default`     |
+| `user-activation` | Your user folders                                     | `opt-in`      |
+| `projects`        | Limits `activation: default` to the named projects    | every project |
+| `dependencies`    | Skills, commands or agents it needs, selected with it | none          |
 
 A dependency names a `kind` and a `name`. Here `triage-issue` needs `pr-review` from the same
 source, so including `triage-issue` in a project selects `pr-review` too:
