@@ -8,6 +8,8 @@
   <a href="https://www.npmjs.com/package/@tackup/cli"><img src="https://img.shields.io/npm/v/@tackup/cli" alt="npm version"></a>
   <img src="https://img.shields.io/badge/Effect-4.1-000000" alt="Effect 4.1">
   <img src="https://img.shields.io/badge/TypeScript-strict-3178C6" alt="TypeScript strict">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
+  <a href="https://github.com/nclsndr/tack/actions/workflows/ci.yml?query=branch%3Amain"><img src="https://github.com/nclsndr/tack/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status on main"></a>
 </p>
 
 <p align="center"><strong>One setup. Every agent, project and worktree.</strong></p>
