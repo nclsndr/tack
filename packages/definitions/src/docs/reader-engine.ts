@@ -1,9 +1,14 @@
-import { Schema } from "effect";
+import { Schema, Struct } from "effect";
 import { Rpc, RpcGroup } from "effect/rpc";
+import { ReaderProjectSchema, ReaderResourceIssueSchema } from "./payloads.ts";
 import { ReviewSavedSchema } from "./review.ts";
 
-/** One docs resource, named by the source that declares it and its name there. */
-const DocsResourceReferenceSchema = Schema.Struct({
+/**
+ * One docs resource, named by the source that declares it and its name there. Unlike
+ * `DocsResourceReferenceSchema`, it does not check the id and the name: the reader also serves the
+ * example docs set and test corpora, whose sources have readable ids.
+ */
+const ReaderResourceReferenceSchema = Schema.Struct({
   sourceRegistrationId: Schema.String,
   name: Schema.String,
 });
@@ -13,11 +18,11 @@ const DocsResourceReferenceSchema = Schema.Struct({
  * issues found while resolving them, and the resource new pages go to by default.
  */
 export const ReaderProjectInputSchema = Schema.Struct({
-  project: Schema.Struct({ name: Schema.String, root: Schema.String }),
+  project: ReaderProjectSchema,
   resources: Schema.mutable(
     Schema.Array(
       Schema.Struct({
-        ...DocsResourceReferenceSchema.fields,
+        ...ReaderResourceReferenceSchema.fields,
         sourcePath: Schema.String,
         directoryPath: Schema.String,
         readerConfig: Schema.optional(
@@ -28,16 +33,12 @@ export const ReaderProjectInputSchema = Schema.Struct({
   ),
   issues: Schema.mutable(
     Schema.Array(
-      Schema.Struct({
-        resource: DocsResourceReferenceSchema,
-        sourcePath: Schema.String,
-        code: Schema.String,
-        message: Schema.String,
-        path: Schema.optional(Schema.String),
-      }),
+      ReaderResourceIssueSchema.mapFields(
+        Struct.assign({ resource: ReaderResourceReferenceSchema }),
+      ),
     ),
   ),
-  defaultWritingResource: Schema.optional(DocsResourceReferenceSchema),
+  defaultWritingResource: Schema.optional(ReaderResourceReferenceSchema),
 });
 
 /**

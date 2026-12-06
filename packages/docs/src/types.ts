@@ -1,3 +1,4 @@
+import type { ReaderProjectInputSchema } from "@tackup/definitions";
 import type { PageQuestion } from "./authoring/questions.ts";
 
 /** A physical range in a saved, authored file. Lines are one-based and inclusive. */
@@ -33,33 +34,23 @@ export type DocumentImport = {
   source: SourceReference;
 };
 
-/** Identifies the registered source that declared a docs resource. */
-export type DocsResourceReference = {
-  sourceRegistrationId: string;
-  name: string;
-};
+/**
+ * All docs resources selected for one project reader session: the contract of the engine's `Start`
+ * call, so the reader is typed by what it decodes.
+ */
+export type ReaderProjectInput = typeof ReaderProjectInputSchema.Type;
 
 /** A readable docs directory inside a registered source checkout. */
-export type ReaderResource = DocsResourceReference & {
-  sourcePath: string;
-  directoryPath: string;
-  /** Source declarations are re-read so saved inline settings and YAML links reload together. */
-  readerConfig?: { kind: "source"; path: string } | undefined;
-};
+export type ReaderResource = ReaderProjectInput["resources"][number];
 
 /**
  * A docs resource, or one selected document inside it, that could not join an otherwise usable
  * project corpus. A document issue carries the document's `path`; a resource issue omits it.
  */
-export type ReaderResourceIssue = {
-  resource: DocsResourceReference;
-  sourcePath: string;
-  code: string;
-  message: string;
-  path?: string | undefined;
-  /** The settings to edit, when the resource's reader settings themselves fail validation. */
-  invalidSettings?: { file: string; keys: ReadonlyArray<string> } | undefined;
-};
+export type ReaderResourceIssue = ReaderProjectInput["issues"][number];
+
+/** Identifies the registered source that declared a docs resource. */
+export type DocsResourceReference = ReaderResourceIssue["resource"];
 
 /**
  * What a project root has checked out: a named branch, or a detached commit abbreviated to seven
@@ -68,14 +59,6 @@ export type ReaderResourceIssue = {
 export type ReaderCheckout =
   | { kind: "branch"; name: string }
   | { kind: "detached"; commit: string };
-
-/** All docs resources selected for one project reader session. */
-export type ReaderProjectInput = {
-  project: { name: string; root: string };
-  resources: ReaderResource[];
-  issues: ReaderResourceIssue[];
-  defaultWritingResource?: DocsResourceReference | undefined;
-};
 
 /** Provenance retained on every document, copied selection, and search result. */
 export type ReaderDocumentResource = DocsResourceReference & { sourcePath: string };

@@ -22,5 +22,5 @@ export type ReaderCorpusService = {
 
 /** Saved project documents load independently from the browser lifecycle. */
 export class ReaderCorpus extends Context.Service<ReaderCorpus, ReaderCorpusService>()(
-  "tack/cli/services/reader-corpus/ReaderCorpus",
+  "tack/extension-docs/services/reader-corpus/ReaderCorpus",
 ) {}
