@@ -1,6 +1,6 @@
 ---
 name: use-tack
-description: Operate Tack, which manages cross-agent skills and commands. Use for any `tack` command - discover resources, pick and sync them into Claude Code, Codex, Cursor, GitHub Copilot CLI, Gemini CLI, Cline, OpenCode or Pi, check health and upgrades. To create or edit a source, use the `manage-tack-sources` skill.
+description: Operate Tack, which links skills and commands into agent harnesses. Use for any `tack` command - discover resources, pick and sync into Claude Code, Codex, Cursor, GitHub Copilot CLI, Gemini CLI, Cline, OpenCode or Pi, check health and upgrades. To create or edit a source, use the `manage-tack-sources` skill.
 metadata:
   tack: |
     version: 1
@@ -10,15 +10,15 @@ metadata:
 
 # Use Tack
 
-Tack links skills and commands from registered sources into supported agents. Source files stay where they are. Extensions add tools; `tack extension` lists them, and each one that is on brings its own skill.
+Tack links skills and commands from registered sources into enabled agent harnesses. Source files stay where they are. Extensions add tools; `tack extension` lists them, and each one that is on brings its own skill.
 
 - First-time setup, or a request to set up Tack: run `tack guide onboarding` and follow it, through the part each part names last.
-- A new project, worktree, clone, source or skill after setup, or an agent or a profile turned on or off: `tack guide day-two`.
+- A new project, worktree, clone, source or skill after setup, or an adapter or a profile turned on or off: `tack guide day-two`.
 - Start of work in a repository that uses Tack: the `prepare-tack-checkout` skill.
 - Creating or changing a source: `manage-tack-sources`. Profiles and bundles: `author-tack-profiles`.
 - Before you read or follow a linked skill: read `tack-sources` and `tack-user-sources`, whichever exist, for source guidance.
 
-Read the reference for the topic of the task:
+Read the reference for the task:
 
 - [setup](references/setup.md): `init`, built-in skills, extensions, sources and projects, upgrade, state.
 - [selection](references/selection.md): defaults, picks, profiles on and off, `sync`, adapters and delivery paths.
@@ -33,11 +33,11 @@ The text view's first line names the command and its status (`✓ success`, `! p
 
 Add `--json` after `tack` only for exact state fields or a structured answer. Only `status`, `sync`, `init`, `doctor`, `upgrade` and `--version` carry a stable payload, and so does a docs command its own skill names; every other command's JSON has no schema ([JSON output](references/output.md#json-output)).
 
-Each command's help marks its mode: `(read)` changes nothing, `(now)` saves at once, `(plan)` previews and `--apply` writes, `(conditional)` may save at once, `(run)` runs a script. Replace uppercase arguments in examples with values from inspection.
+Each command's help marks its mode: `(read)` changes nothing, `(now)` saves at once, `(plan)` previews and `--apply` writes, `(conditional)` may save at once, `(run)` runs a script. Replace uppercase arguments with values from inspection.
 
 ## Stay in scope
 
-Do only what was asked: pick or sync nothing beyond the request; preview before any change. Use `--help` only for the command the task needs, and skip broad inventory sweeps of `catalog`, `source`, `project`, `adapter` and `doctor`, except during onboarding.
+Do only what was asked: pick or sync nothing beyond the request; preview before any change. Use `--help` only for the command the task needs, and skip inventory sweeps of `catalog`, `source`, `project`, `adapter` and `doctor`, except during onboarding.
 
 ## Executable, state and selectors
 
@@ -51,7 +51,7 @@ Without a selector, `sync`, `status`, `state clean` and `project refresh` select
 
 A source is named by its folder path, its registration ID or its label, and `label:name` names what it holds ([naming a source](references/maintenance.md#naming-a-source)).
 
-An adapter is machine-wide: `adapter enable` and `adapter disable` change the user target and every project, and nothing (`sync --adapter`, `state clean`, `pick exclude`) limits one to a project. State that scope before you apply, and ask first when the request names one project.
+An agent harness adapter is machine-wide: `adapter enable` and `adapter disable` change the user target and every project, and nothing (`sync --adapter`, `state clean`, `pick exclude`) limits one to a project. State that scope before you apply, and ask first when the request names one project.
 
 Built-in skills ship with Tack and are always delivered; `pick` refuses them with `builtin-skill-locked`.
 

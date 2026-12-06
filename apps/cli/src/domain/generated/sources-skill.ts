@@ -46,8 +46,8 @@ export const sourcesSkillAddress = (namespace: Namespace) =>
 export const sourcesSkillDescription = (namespace: Namespace, withoutMounts = false) =>
   namespace._tag === "project"
     ? withoutMounts
-      ? "Read this skill and tack-user-sources before you read, follow, edit or add any skill or command, and read both alongside that skill: each in this project's agent folders (such as .claude/skills or .agents/skills) or the user's is a link into a Tack source whose guidance can change how to apply it, such as which source wins when two disagree. Lists the Tack sources this project links - what each holds, where it lives, who maintains it and its guidance."
-      : "Read this skill and tack-user-sources before you read, follow, edit or add any skill, command or doc, and read both alongside that skill: each in this project's agent folders (such as .claude/skills or .agents/skills), the user's or .tack/docs is a link into a Tack source whose guidance can change how to apply it, such as which source wins when two disagree. Lists the Tack sources this project links - what each holds, where it lives, who maintains it and its guidance. The docs in .tack/docs are symbolic links that find -type f, grep -r and git ls-files do not enter; this skill names each one."
+      ? "Read this skill and tack-user-sources before you read, follow, edit or add any skill or command, and read both alongside that skill: each in this project's agent harness folders (such as .claude/skills or .agents/skills) or the user's is a link into a Tack source whose guidance can change how to apply it, such as which source wins when two disagree. Lists the Tack sources this project links - what each holds, where it lives, who maintains it and its guidance."
+      : "Read this skill and tack-user-sources before you read, follow, edit or add any skill, command or doc, and read both alongside that skill: each in this project's agent harness folders (such as .claude/skills or .agents/skills), the user's or .tack/docs is a link into a Tack source whose guidance can change how to apply it, such as which source wins when two disagree. Lists the Tack sources this project links - what each holds, where it lives, who maintains it and its guidance. The docs in .tack/docs are symbolic links that find -type f, grep -r and git ls-files do not enter; this skill names each one."
     : "Read this skill and, when the project has one, tack-sources before you read, follow, edit or add any skill, command or personal preference, and read both alongside that skill: each linked for the user (such as in ~/.claude/skills or ~/.agents/skills) or the project is a link into a Tack source whose guidance can change how to apply it, such as which source wins when two disagree. Lists the Tack sources linked for the user in every project - what each holds, where it lives, who maintains it and its guidance.";
 
 /** The UTF-8 bytes the body of a sources skill keeps to, past which it shows less of each source. */
@@ -178,7 +178,7 @@ const steps = [
 ];
 
 const projectIntro = [
-  "The skills and commands in this project's agent folders and its docs mounts are links into these sources. Editing a file through a link changes the source, not this repository, and reaches everyone who links that source. Before you read, use, edit or add a skill, command or doc:",
+  "The skills and commands in this project's agent harness folders and its docs mounts are links into these sources. Editing a file through a link changes the source, not this repository, and reaches everyone who links that source. Before you read, use, edit or add a skill, command or doc:",
   "",
   ...steps,
   "",
@@ -188,7 +188,7 @@ const projectIntro = [
 ];
 
 const projectIntroWithoutMounts = [
-  "The skills and commands in this project's agent folders are links into these sources. Editing a file through a link changes the source, not this repository, and reaches everyone who links that source. Before you read, use, edit or add a skill or command:",
+  "The skills and commands in this project's agent harness folders are links into these sources. Editing a file through a link changes the source, not this repository, and reaches everyone who links that source. Before you read, use, edit or add a skill or command:",
   "",
   ...steps,
   "",
@@ -196,7 +196,7 @@ const projectIntroWithoutMounts = [
 ];
 
 const userIntro = [
-  "The skills and commands in the user's agent folders are links into these sources, and reach every project. Editing a file through a link changes the source and reaches everyone who links that source. Before you read, use, edit or add a skill or command:",
+  "The skills and commands in the user's agent harness folders are links into these sources, and reach every project. Editing a file through a link changes the source and reaches everyone who links that source. Before you read, use, edit or add a skill or command:",
   "",
   ...steps,
 ];

@@ -12,7 +12,7 @@ One Markdown file per intent family, `evals/golden-paths/<id>.md`, with this fro
 id: adapter-toggle
 version: 1
 status: guide-backed # draft | guide-backed | eval-backed
-guide: day-two#turn-an-agent-on-or-off
+guide: day-two#turn-an-adapter-on-or-off
 captured: 2026-11-20 · Claude Code · 9 tool calls for the task
 tags: [golden:adapter-toggle]
 ```

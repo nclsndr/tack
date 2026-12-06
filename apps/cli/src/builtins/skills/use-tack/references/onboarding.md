@@ -30,21 +30,21 @@ Depth, chosen after step 1:
 ## Always
 
 - Never move, copy, rename or delete a skill, a source file or a hand-made entry. During setup, never run `tack state reset`, `--force`, `rm` or `mv` on the person's folders. Never edit `.gitignore` unless the person asks you to in step 6.
-- A hand-made entry (a file or folder in an agent's folder that Tack did not make) never stops setup: report it, leave it, continue.
+- A hand-made entry (a file or folder in an agent harness's folder that Tack did not make) never stops setup: report it, leave it, continue.
 - A `! partial` result means the command ran and one item needs attention: report the item and go on.
 
 ## 1. Machine
 
 Why: Tack keeps a record of what it links, and gives your agents the skills to run Tack.
 
-`tack init` writes at once and has no preview. Prefer `tack init --adapter ID`, one `--adapter` per agent the person uses (claude, cline, codex, copilot, cursor, gemini, opencode, pi); plain `tack init` enables every agent whose folder it finds. Say what it does: it creates Tack's record in `~/.tack`, enables those agents, links Tack's own skills into them and lists the hand-made entries it leaves alone. On yes (a request that says to run `tack init` is that yes), run it and report the agents, the links and the hand-made entries. Keep that hand-made list for steps 3 and 7. To add or drop an agent later, use `tack adapter enable ID` or `tack adapter disable ID`, which preview every target. Then ask quick or full.
+`tack init` writes at once and has no preview. Prefer `tack init --adapter ID`, one `--adapter`, an agent harness adapter, per agent harness the person uses (claude, cline, codex, copilot, cursor, gemini, opencode, pi); plain `tack init` enables the adapter of every harness whose folder it finds. Say what it does: it creates Tack's record in `~/.tack`, enables those adapters, links Tack's own skills into their harnesses and lists the hand-made entries it leaves alone. On yes (a request that says to run `tack init` is that yes), run it and report the adapters, the links and the hand-made entries. Keep that hand-made list for steps 3 and 7. To add or drop a harness later, use `tack adapter enable ID` or `tack adapter disable ID`, which preview every target. Then ask quick or full.
 
 ## 2. The model (full only)
 
 Why: these terms explain every later question.
 
 - A source is a folder you keep that holds skills or commands; its `tack.yaml` says what it holds.
-- A project is a Git repository whose agents get links, in every worktree.
+- A project is a Git repository whose agent harnesses get links, in every worktree.
 - User scope means every project on this machine; project scope, one repository.
 - Tack writes links that point back to your files, previews each change, and removes only links it made.
 

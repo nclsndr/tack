@@ -43,7 +43,7 @@ Run `tack sync`, read its targets, then `tack sync --apply`. It reconciles every
 
 Run `tack status`. The first line must read `✓ success`; report anything else.
 
-Skills linked during this session may not load until the next session. Read one by path in your agent's folder, such as `.claude/skills/NAME/SKILL.md`, when needed now.
+Skills linked during this session may not load until the next session. Read one by path in your agent harness's folder, such as `.claude/skills/NAME/SKILL.md`, when needed now.
 
 ## Approval
 

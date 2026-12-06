@@ -35,7 +35,7 @@ Leave foreign files and drifted links in place: Tack's ownership evidence decide
 - `evidence-changed`: a recorded link changed outside Tack and no longer selected. `sync --apply` forgets the record and keeps the link.
 - `unrecorded`: exactly the link Tack would write, such as one a clone checks out. `sync --apply` adopts it.
 - `foreign-destination`: any other entry in the way. `git rm` it when the repository commits it, or move it away, and ignore Tack's links in `.gitignore`.
-- `hand-made`: a file or folder that was there before Tack linked. Tack keeps it, links everything else, and `doctor` warns. Ask the operator whether to keep theirs with the `tack pick exclude` that `doctor` names, which unlinks Tack's resource for every agent of that project, or to move theirs away and sync.
+- `hand-made`: a file or folder that was there before Tack linked. Tack keeps it, links everything else, and `doctor` warns. Ask the operator whether to keep theirs with the `tack pick exclude` that `doctor` names, which unlinks Tack's resource for every agent harness of that project, or to move theirs away and sync.
 
 ## Check authored files
 

@@ -1,6 +1,6 @@
 # Select and deliver resources
 
-Selection defaults, picks, profiles on and off, `sync` and the adapters that deliver each kind.
+Selection defaults, picks, profiles on and off, `sync` and the agent harness adapters that deliver each kind.
 
 ## Catalog and selection defaults
 
@@ -64,7 +64,7 @@ Each sync also writes, in Tack's state, a sources skill: `tack-sources` per proj
 | `opencode` | `~/.config/opencode/skills` | `~/.config/opencode/commands/NAME.md` | `.opencode/skills` | `.opencode/commands/NAME.md`    |
 | `pi`       | `~/.pi/agent/skills`        | `~/.pi/agent/prompts/NAME.md`         | `.pi/skills`       | `.pi/prompts/NAME.md`           |
 
-Project paths are relative to each project root. Tack links the same Markdown file for a command and translates nothing: Pi calls it a prompt template, Cline a workflow, run as `/NAME.md`. Copilot CLI and Gemini CLI get no commands. Tack uses only these folders and ignores `XDG_CONFIG_HOME`, `OPENCODE_CONFIG_DIR`, `PI_CODING_AGENT_DIR`, `COPILOT_HOME`, `GEMINI_CLI_HOME` and `CLINE_DIR`. Start Pi at the project root; it loads `.pi` only once the project is trusted. Cursor and OpenCode also read `.claude/skills` and `.agents/skills`; Pi, Gemini CLI and Copilot CLI read `.agents/skills`; Copilot CLI and Cline also read `.claude/skills`; Zed, Goose and Amp read `.agents/skills`, so the `codex` adapter reaches them. Gemini CLI warns of a conflict when the `codex` and `gemini` adapters both link a skill. An open session may need a restart, or `/reload` in Pi, to see new links. The sync view says which agents a selected command does not reach, and `status` reports it as undelivered there.
+Project paths are relative to each project root. Tack links the same Markdown file for a command and translates nothing: Pi calls it a prompt template, Cline a workflow, run as `/NAME.md`. Copilot CLI and Gemini CLI get no commands. Tack uses only these folders and ignores `XDG_CONFIG_HOME`, `OPENCODE_CONFIG_DIR`, `PI_CODING_AGENT_DIR`, `COPILOT_HOME`, `GEMINI_CLI_HOME` and `CLINE_DIR`. Start Pi at the project root; it loads `.pi` only once the project is trusted. Cursor and OpenCode also read `.claude/skills` and `.agents/skills`; Pi, Gemini CLI and Copilot CLI read `.agents/skills`; Copilot CLI and Cline also read `.claude/skills`; Zed, Goose and Amp read `.agents/skills`, so the `codex` adapter reaches them. Gemini CLI warns of a conflict when the `codex` and `gemini` adapters both link a skill. An open session may need a restart, or `/reload` in Pi, to see new links. The sync view says which agent harnesses a selected command does not reach, and `status` reports it as undelivered there.
 
 `status --project PROJECT --details` prints the project's `.gitignore` lines: one per link Tack keeps, from the repository root, without a trailing `/`.
 
