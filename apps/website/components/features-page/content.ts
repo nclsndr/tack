@@ -463,7 +463,7 @@ export const lenses = [
         command: "tack guide onboarding",
       },
       {
-        title: "Turn a harness off cleanly.",
+        title: "Turn an agent harness off cleanly.",
         text: "Disabling its adapter previews removing its links. Tack removes only the links it made.",
         command: "tack adapter disable cursor",
       },

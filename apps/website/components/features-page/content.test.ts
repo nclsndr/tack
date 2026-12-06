@@ -147,7 +147,7 @@ describe("features page limits", () => {
   });
 });
 
-describe("features page shared agents", () => {
+describe("features page shared agent harnesses", () => {
   const docsPage = readFileSync(
     new URL("../../docs/docs/harness-support.mdx", import.meta.url),
     "utf8",
@@ -155,7 +155,7 @@ describe("features page shared agents", () => {
   const section = docsPage.slice(
     docsPage.indexOf("## Agent harnesses reached through a shared folder"),
   );
-  /** The table rows of the docs section, as agent, link, project folder, user folder and notes. */
+  /** The table rows of the docs section, as agent harness, link, project folder, user folder and notes. */
   const tableRows = section
     .split("\n")
     .filter((line) => line.startsWith("| ["))
