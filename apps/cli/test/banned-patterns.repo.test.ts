@@ -1,0 +1,175 @@
+import { globSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { compareCodeUnits } from "@tackup/definitions";
+import { describe, expect, it } from "vitest";
+import { repositoryRoot } from "#test/support/paths.ts";
+
+/**
+ * A way of writing a rule by hand that a helper owns, or should. A production file under `files`
+ * that writes `pattern` fails with `useInstead`, unless it is the helper's `home` or `allowed` lets it.
+ *
+ * `allowed` counts the sites each file had when the row was added. It may only shrink: the test
+ * fails when a file writes the pattern more often than its count, and when it writes it less often,
+ * until the count is lowered, so a fixed site cannot come back. Never raise a count or add a file;
+ * when a fix removes a pattern for good, add a row.
+ */
+type BannedPattern = {
+  /** What the pattern writes by hand, as the failure names it. */
+  readonly writes: string;
+  /** A global pattern; it may span lines, as the formatter wraps long calls. */
+  readonly pattern: RegExp;
+  /** Repository-relative globs of the files the row covers; tests and test support are left out. */
+  readonly files: ReadonlyArray<string>;
+  /** The helper's own module, which may write the pattern. */
+  readonly home?: string;
+  readonly allowed: Readonly<Record<string, number>>;
+  readonly useInstead: string;
+};
+
+const production = ["apps/cli/src/**/*.{ts,tsx}", "packages/*/src/**/*.{ts,tsx}"];
+
+const bannedPatterns: ReadonlyArray<BannedPattern> = [
+  {
+    writes: "an error's text by hand (`error instanceof Error ? error.message : String(error)`)",
+    pattern: /instanceof Error\s*\?\s*(\w+)\.message\s*:\s*String\(\1\)/g,
+    files: production,
+    home: "packages/docs/src/server.ts",
+    allowed: {
+      "packages/docs/src/app/shell.tsx": 2,
+      "packages/docs/src/engine-process.ts": 1,
+      "packages/docs/src/engine.ts": 1,
+      "packages/docs/src/figures/engine-layout.ts": 1,
+      "packages/docs/src/figures/static-props.ts": 1,
+      "packages/docs/src/project-corpus.ts": 1,
+      "packages/docs/src/review-draft-sync.ts": 1,
+      "packages/docs/src/routes.ts": 1,
+      "packages/docs/src/runtime.tsx": 2,
+      "packages/docs/src/source.ts": 2,
+      "packages/docs/src/watcher.ts": 1,
+    },
+    useInstead:
+      "Keep the failure typed and let the view word it. For text from an unknown thrown value, " +
+      "reuse `messageOf` of `packages/docs/src/server.ts`, which is module-local today: move it " +
+      "down to a module both files may import and use it from there.",
+  },
+  {
+    writes: "a failure flattened to its message (`mapError((cause) => … cause.message …)`)",
+    pattern:
+      /\bmapError\(\s*(?:[^()]*?,\s*)?\(?(\w+)\)?(?:\s*:\s*[\w.<>]+)?\s*=>[^;]{0,160}?\b\1\.message\b/g,
+    files: production,
+    allowed: {
+      "apps/cli/src/cli/commands/command-builder.ts": 1,
+      "apps/cli/src/cli/host/docs-host.ts": 1,
+      "apps/cli/src/features/guides/guides.ts": 1,
+      "apps/cli/src/features/profiles/bundle-export.ts": 1,
+      "apps/cli/src/features/projects/project.ts": 1,
+      "apps/cli/src/features/removal/adapter-disablement.ts": 1,
+      "apps/cli/src/features/sources/profile-files.ts": 1,
+      "apps/cli/src/features/sources/resource-frontmatter.ts": 5,
+      "apps/cli/src/features/sources/source-scaffold.ts": 3,
+      "apps/cli/src/platform/state/state.ts": 4,
+      "packages/extension-docs/src/docs-selection.ts": 2,
+      "packages/extension-docs/src/docs.ts": 4,
+    },
+    useInstead:
+      "Keep what the failure knows. A schema failure keeps its issues and their paths " +
+      "(`SchemaIssue`), as `apps/cli/src/domain/sources/source-schema.ts` formats them; a " +
+      "filesystem failure in `features` goes through `fileAccessFailure` of " +
+      "`apps/cli/src/features/file-access.ts`.",
+  },
+  {
+    writes: 'a plural by hand (`count === 1 ? "" : "s"`, `count === 1 ? "doc" : "docs"`)',
+    pattern: /=== 1\s*\?\s*"(\w*)"\s*:\s*"\1e?s"/g,
+    files: production,
+    home: "packages/definitions/src/extension/doctor-checks.ts",
+    allowed: {
+      "apps/cli/src/cli/envelope/outcomes.ts": 1,
+      "apps/cli/src/cli/explorer/folder.ts": 2,
+      "apps/cli/src/cli/human/extension-views.ts": 1,
+      "apps/cli/src/domain/extensions/extension-need.ts": 1,
+      "packages/docs/src/figures/authored-model.ts": 1,
+      "packages/docs/src/figures/check.ts": 1,
+      "packages/docs/src/figures/frame.tsx": 1,
+      "packages/docs/src/figures/schema-model.ts": 2,
+      "packages/docs/src/project-header.tsx": 1,
+      "packages/docs/src/project-summary.ts": 2,
+      "packages/docs/src/review.tsx": 1,
+      "packages/docs/src/runtime.tsx": 1,
+    },
+    useInstead:
+      "Use `plural` of `apps/cli/src/cli/human/view.ts` in the CLI's views, which also takes an " +
+      "irregular plural, or `plural` of `@tackup/definitions` in a workspace that depends on it.",
+  },
+  {
+    writes: "a locale-dependent comparison (`.localeCompare(`)",
+    pattern: /\.localeCompare\(/g,
+    files: production,
+    home: "packages/docs/src/navigation.ts",
+    allowed: {
+      "packages/docs/src/icons/catalog-builder.ts": 1,
+      "packages/docs/src/search.ts": 1,
+      "packages/docs/src/source.ts": 1,
+    },
+    useInstead:
+      "Use `compareCodeUnits` of `@tackup/definitions`, which orders the same way on every " +
+      "machine. Only the reader's navigation sorts titles for people, by locale.",
+  },
+  {
+    writes: "padding by code units (`.padEnd(`) in terminal output",
+    pattern: /\.padEnd\(/g,
+    // The CLI folders that may import `human`; `commands` and `envelope` sit below it.
+    files: ["apps/cli/src/cli/{human,explorer,routes,host}/**/*.ts"],
+    allowed: {
+      "apps/cli/src/cli/explorer/destination.ts": 1,
+      "apps/cli/src/cli/explorer/editor.ts": 2,
+      "apps/cli/src/cli/explorer/entries.ts": 2,
+      "apps/cli/src/cli/explorer/profile-menu.ts": 1,
+    },
+    useInstead:
+      "Use `padEnd` of `apps/cli/src/cli/human/text.ts`, which counts terminal columns, so wide " +
+      "characters and color escapes keep a column straight.",
+  },
+];
+
+const isProduction = (path: string) => /\.(?:test|test-support|d)\.tsx?$/.test(path) === false;
+
+/** The line of each site where a row's pattern appears, by repository-relative file. */
+const sitesOf = (row: BannedPattern): ReadonlyMap<string, ReadonlyArray<number>> =>
+  new Map(
+    globSync([...row.files], { cwd: repositoryRoot })
+      .map((path) => path.replaceAll("\\", "/"))
+      .filter(isProduction)
+      .toSorted(compareCodeUnits)
+      .flatMap((path) => {
+        const text = readFileSync(join(repositoryRoot, path), "utf8");
+        const lines = [...text.matchAll(row.pattern)].map(
+          (match) => text.slice(0, match.index).split("\n").length,
+        );
+        return lines.length === 0 ? [] : [[path, lines] as const];
+      }),
+  );
+
+describe.each(bannedPatterns)("a rule a helper owns: $writes", (row) => {
+  const sites = sitesOf(row);
+  const countOf = (path: string) => sites.get(path)?.length ?? 0;
+
+  it("is written by hand at no new site", () => {
+    expect(
+      [...sites]
+        .filter(([path, lines]) => path !== row.home && lines.length > (row.allowed[path] ?? 0))
+        .map(
+          ([path, lines]) =>
+            `${path}:${lines.join(",")} writes ${row.writes}: ${lines.length} sites, ` +
+            `${row.allowed[path] ?? 0} allowed. ${row.useInstead}`,
+        ),
+    ).toEqual([]);
+  });
+
+  it("allows no more sites than remain, so the counts shrink", () => {
+    expect(
+      Object.entries(row.allowed)
+        .filter(([path, count]) => countOf(path) < count)
+        .map(([path, count]) => `${path}: lower its count from ${count} to ${countOf(path)}`),
+    ).toEqual([]);
+  });
+});

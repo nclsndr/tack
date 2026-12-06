@@ -57,6 +57,7 @@ JSDoc documents intent; the signature owns the types. Document every exported fu
 - `apps/cli/test/duplicate-functions.repo.test.ts` fails on a function whose body another production file already has, and on a module-local function named like a shared helper; its message names the existing one. Its baseline lists the copies that existed when it was added and may only shrink: remove an entry when you fix it, never add one.
 - Export only what another file imports. A helper only tests need lives in a `*.test-support.ts` file beside the module it serves (`route.test-support.ts`); coverage skips those files.
 - Suppress a lint rule only with `// oxlint-disable-next-line <rule> -- <reason>`; a suppression without a reason is a bug.
+- `apps/cli/test/banned-patterns.repo.test.ts` holds a table of rules a helper owns: a pattern, the files it covers and the helper to use instead, which its failure prints. Each row counts the sites each file still has, and the counts may only shrink. When a fix removes a pattern that could return, add a row. An import-shaped rule goes to `eslint/no-restricted-imports` in `.oxlintrc.json`, with a `message`; oxlint has no `no-restricted-syntax`.
 
 ## Test-first loop
 

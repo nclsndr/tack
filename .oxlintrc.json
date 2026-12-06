@@ -11,5 +11,23 @@
   "rules": {
     "typescript/no-unnecessary-boolean-literal-compare": "off",
     "eslint/no-underscore-dangle": ["error", { "allow": ["_tag"] }]
-  }
+  },
+  "overrides": [
+    {
+      "files": ["apps/cli/**"],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "^(\\.\\./)+test/",
+                "message": "Import the test kit through the #test/* alias of apps/cli/package.json (#test/support/...), never a relative path."
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
 }
