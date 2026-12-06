@@ -54,6 +54,7 @@ JSDoc documents intent; the signature owns the types. Document every exported fu
 
 - `oxlint` and `oxfmt` are configured in `.oxlintrc.json` and `.oxfmtrc.json`: correctness and suspicious findings are errors, with type-aware linting. Run the relevant `package.json` script (`format`, `lint`, `typecheck`) before committing, and `bun run check` when a change touches more than one gate.
 - CI's `static` job also runs `bun run deadcode` (`knip`, configured in `knip.json`), which `check` does not: run it after deleting or moving files or exports, or changing dependencies. It fails on a file nothing imports, an unused or unlisted dependency, an unresolved import, and an export or exported type no other file imports.
+- `apps/cli/test/duplicate-functions.repo.test.ts` fails on a function whose body another production file already has, and on a module-local function named like a shared helper; its message names the existing one. Its baseline lists the copies that existed when it was added and may only shrink: remove an entry when you fix it, never add one.
 - Export only what another file imports. A helper only tests need lives in a `*.test-support.ts` file beside the module it serves (`route.test-support.ts`); coverage skips those files.
 - Suppress a lint rule only with `// oxlint-disable-next-line <rule> -- <reason>`; a suppression without a reason is a bug.
 
