@@ -88,7 +88,7 @@ it.layer(LiveTestLayer)("a project exclude of a user-linked resource", (excludeI
               reference: "source:skill:user-wide",
             },
           },
-          message: `Project workspace cannot hide skill user-wide: the user namespace links it, so every harness in the project would still see it. Nothing was recorded. Run \`${userExclude}\` to turn it off everywhere.`,
+          message: `Project workspace cannot hide skill user-wide: the user namespace links it, so every agent harness in the project would still see it. Nothing was recorded. Run \`${userExclude}\` to turn it off everywhere.`,
           severity: "error",
         },
       ]);
@@ -148,7 +148,7 @@ it.layer(LiveTestLayer)("a project exclude of a user-linked resource", (excludeI
           },
         },
         message:
-          "A project exclude cannot hide a resource that the user namespace links, so every harness in the project still sees it. Exclude it for the user to turn it off everywhere.",
+          "A project exclude cannot hide a resource that the user namespace links, so every agent harness in the project still sees it. Exclude it for the user to turn it off everywhere.",
         severity: "warning",
       };
 

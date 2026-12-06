@@ -124,7 +124,7 @@ describe("sync plan view", () => {
     expect(text.split("\n")[0]).toBe("tack sync · project demo · ✓ success");
     expect(flatText).toContain("replace .claude/skills/localized");
     expect(flatText).toContain(
-      "conflict .claude/skills destination-directory-conflict: an entry Tack cannot use occupies the harness directory",
+      "conflict .claude/skills destination-directory-conflict: an entry Tack cannot use occupies the agent harness directory",
     );
     expect(hints).toContain("tack sync --project demo --apply");
   });
@@ -136,7 +136,7 @@ describe("sync plan view", () => {
     if (unit === undefined || resolution === undefined) throw new Error("The fixture is empty.");
     // The fixture selects a command for claude and codex, which take none.
     expect(render({ plan }).flatText).toContain(
-      "Commands reach no harness here: Tack does not link commands for claude, codex.",
+      "Commands reach no agent harness here: Tack does not link commands for claude, codex.",
     );
     const cursor = {
       ...unit,

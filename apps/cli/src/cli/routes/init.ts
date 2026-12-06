@@ -44,7 +44,7 @@ const agentFoundNotEnabled = (plan: MachineInitExecution["plan"]) => {
     {
       code: "harness-found-not-enabled",
       details: { adapters: [...adapters], next },
-      message: `Found ${new Intl.ListFormat("en").format(adapters)} in this home and left ${one ? "it" : "them"} off: init enables the adapters of the harnesses it finds only when none is enabled yet. Run \`${argvLine(next)}\` to preview linking ${one ? "it" : "them"} on every target, then add --apply.`,
+      message: `Found ${new Intl.ListFormat("en").format(adapters)} in this home and left ${one ? "it" : "them"} off: init enables the adapters of the agent harnesses it finds only when none is enabled yet. Run \`${argvLine(next)}\` to preview linking ${one ? "it" : "them"} on every target, then add --apply.`,
       severity: "info" as const,
     },
   ];
@@ -68,7 +68,7 @@ const machineInitOutcome = (
       ? [
           {
             code: harnessHomeNotFound,
-            message: `No harness folder was found in ${plan.home} (it looks for ${Object.values(harnessHomes).flat().join(", ")}), so Tack has no harness to link into. Name yours with --adapter ${adapterChoices}.`,
+            message: `No agent harness folder was found in ${plan.home} (it looks for ${Object.values(harnessHomes).flat().join(", ")}), so Tack has no harness to link into. Name yours with --adapter ${adapterChoices}.`,
             severity: "warning" as const,
           },
         ]

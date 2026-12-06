@@ -180,7 +180,7 @@ const obstaclesOf = (plan: ReconciliationPlan, sources: BuiltinSources) =>
         return [
           {
             path: conflict.observation.destinationPath,
-            message: "An entry Tack cannot use is where the harness's folder belongs.",
+            message: "An entry Tack cannot use is where the folder of an agent harness belongs.",
           },
         ];
       return addressesOf(conflict).some((address) => sources.has(address.sourceRegistrationId))

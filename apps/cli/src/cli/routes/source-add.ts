@@ -104,8 +104,8 @@ export const initializationNotice = (initialization: PlannedInitialization | und
   const { stateDirectory, enabledAdapters } = initialization;
   const enables =
     enabledAdapters.length === 0
-      ? "; no harness folder was found in this home, so no adapter is enabled"
-      : ` and enables the adapters of the harnesses found in this home: ${enabledAdapters.join(", ")}`;
+      ? "; no agent harness folder was found in this home, so no adapter is enabled"
+      : ` and enables the adapters of the agent harnesses found in this home: ${enabledAdapters.join(", ")}`;
   return [
     {
       code: "state-initialization-planned",

@@ -19,7 +19,7 @@
   "diagnostics": [
     {
       "code": "harness-home-not-found",
-      "message": "No harness folder was found in /fx/home (it looks for .claude, .codex, .agents, .cursor, .config/opencode, .pi), so Tack has no harness to link into. Name yours with --adapter claude, codex, cursor, opencode or pi.",
+      "message": "No agent harness folder was found in /fx/home (it looks for .claude, .codex, .agents, .cursor, .config/opencode, .pi), so Tack has no harness to link into. Name yours with --adapter claude, codex, cursor, opencode or pi.",
       "severity": "warning"
     }
   ],

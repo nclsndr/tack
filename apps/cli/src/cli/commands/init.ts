@@ -13,7 +13,7 @@ export const init = defineCommand({
   owner: "core",
   grammar: {
     adapters: repeatableAdapterFlag(
-      "Enable this adapter; repeatable. Init then looks for no harness and disables none",
+      "Enable this adapter; repeatable. Init then looks for no other agent harness and disables none",
     ),
   },
   decode: ({ adapters }) =>
@@ -35,7 +35,7 @@ export const init = defineCommand({
         "set up this machine: state, adapters and the built-in skills; rerun after an upgrade",
     },
     description:
-      "Set up the state, the adapters and their user links (the built-in skills), and report what was written. Without --adapter, a first setup enables the adapter of each harness whose home folder exists, such as ~/.claude; later runs only report new ones and name tack adapter enable. Hand-made entries are left alone. Safe to repeat; the one step after an upgrade",
+      "Set up the state, the adapters and their user links (the built-in skills), and report what was written. Without --adapter, a first setup enables the adapter of each agent harness whose home folder exists, such as ~/.claude; later runs only report new ones and name tack adapter enable. Hand-made entries are left alone. Safe to repeat; the one step after an upgrade",
     examples: [
       { command: "tack init --adapter claude --adapter cursor" },
       { command: "tack init" },

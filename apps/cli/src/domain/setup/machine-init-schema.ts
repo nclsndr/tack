@@ -32,14 +32,14 @@ export const InitPlanSchema = Schema.Struct({
       description: "The adapters init enables in addition to the enabled ones.",
     }),
     notEnabled: Schema.Array(AdapterIdSchema).annotate({
-      description: "The harnesses found and left off, since an adapter was already enabled.",
+      description: "The agent harnesses found and left off, since an adapter was already enabled.",
     }),
     detection: Schema.Array(HarnessDetectionSchema).annotate({
       description: "Every adapter's home folder and whether it exists; empty under --adapter.",
     }),
     source: Schema.Literals(["detected", "requested"]).annotate({
       description:
-        "detected: init enables the adapters of the harnesses found only when none was enabled; requested: --adapter named them and nothing was looked for.",
+        "detected: init enables the adapters of the agent harnesses found only when none was enabled; requested: --adapter named them and nothing was looked for.",
     }),
   }),
   user: SyncPlanSchema.annotate({
@@ -48,7 +48,7 @@ export const InitPlanSchema = Schema.Struct({
   }),
   handMade: Schema.Array(HandMadeEntrySchema).annotate({
     description:
-      "Entries in the harnesses' user skill and command folders that Tack has no record of. Init leaves them untouched.",
+      "Entries in the agent harnesses' user skill and command folders that Tack has no record of. Init leaves them untouched.",
   }),
   extensionsNeeded: Schema.Array(ExtensionNeededSchema).annotate({
     description:
