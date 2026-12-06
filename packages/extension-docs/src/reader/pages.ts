@@ -1,5 +1,5 @@
 import { Effect, FileSystem } from "effect";
-import type { ReaderProjectInput } from "@tackup/docs/search-core";
+import { documentRoute, type ReaderProjectInput } from "@tackup/docs/search-core";
 import { DocsError } from "../docs-error.ts";
 import { ReaderCorpus } from "../services/reader-corpus.ts";
 import { posixPath } from "./posix-path.ts";
@@ -24,9 +24,7 @@ export const pagesOf = Effect.fnUntraced(function* (input: ReaderProjectInput) {
           )
           .map((declared) => ({
             path,
-            route: `/docs/${resource.sourceRegistrationId}/${resource.name}/${posixPath
-              .relative(declared.directoryPath, path)
-              .replace(/\.mdx?$/, "")}`,
+            route: documentRoute(resource, posixPath.relative(declared.directoryPath, path)),
           })),
   );
   return [...documents.map(({ path, route }) => ({ path, route })), ...skipped];

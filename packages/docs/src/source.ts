@@ -7,6 +7,7 @@ import { Result, Schema } from "effect";
 import { ReaderConfigurationError } from "./config.ts";
 import { globMatcher } from "./host.ts";
 import { pageQuestions } from "./authoring/questions.ts";
+import { documentRoute } from "./model/document-route.ts";
 import { physicalSlice } from "./source-lines.ts";
 import { sourceVersion } from "./source-version.ts";
 import { authoredTree } from "./parsed-source.ts";
@@ -668,9 +669,10 @@ function validateVocabulary(document: ReaderDocument, config: ReaderConfig) {
 
 export type CorpusLoadOptions = {
   extensions?: readonly string[];
-  relativeRoot?: string;
-  routePrefix?: string;
-  resource?: ReaderDocumentResource;
+  /** The resource's directory: a document's relative path, and so its route, start there. */
+  relativeRoot: string;
+  /** The resource the documents belong to: each carries it, and its route names it. */
+  resource: ReaderDocumentResource;
   requireTitle?: boolean;
   validateMetadata?: boolean;
 };
@@ -718,17 +720,14 @@ async function loadDocument(
   });
   if (options.validateMetadata !== false) validateVocabulary(document, config);
   const contributions = await contributorsFor(path, source, config.worktree, new Set([path]));
-  const relativePath = relative(options.relativeRoot ?? config.worktree, path)
-    .split(sep)
-    .join("/");
-  const routePath = relativePath.replace(/\.(?:md|mdx)$/, "");
+  const relativePath = relative(options.relativeRoot, path).split(sep).join("/");
   return {
     ...document,
     relativePath,
-    route: `${options.routePrefix ?? ""}/${routePath}`,
+    route: documentRoute(options.resource, relativePath),
     blocks: [...contributions.blocks, ...contributions.fragments],
     searchText: [document.searchText, contributions.readable].join("\n"),
-    ...(options.resource === undefined ? {} : { resource: options.resource }),
+    resource: options.resource,
   };
 }
 
@@ -739,7 +738,7 @@ async function loadDocument(
  */
 export async function loadCorpusReport(
   config: ReaderConfig,
-  options: CorpusLoadOptions = {},
+  options: CorpusLoadOptions,
 ): Promise<CorpusLoadReport> {
   const paths = await selectedFiles(config, options.extensions ?? [".mdx"]);
   const results = await Promise.all(

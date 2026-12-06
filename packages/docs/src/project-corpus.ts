@@ -238,7 +238,6 @@ async function loadResourceCorpus(
   const { documents, failures } = await loadCorpusReport(config, {
     extensions: [".md", ".mdx"],
     relativeRoot: directoryPath,
-    routePrefix: `/docs/${loaded.sourceRegistrationId}/${loaded.name}`,
     resource: { ...resourceReference(loaded), sourcePath: sourceRoot },
     requireTitle: false,
     validateMetadata,

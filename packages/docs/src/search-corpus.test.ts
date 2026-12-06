@@ -35,7 +35,7 @@ describe("reader search corpus entry", () => {
     expect(first.hits[0]!.document).toMatchObject({
       path: page,
       relativePath: "reader/page.mdx",
-      route: "/reader/page",
+      route: "/docs/source/docs/reader/page",
     });
     const match = first.hits[0]!.matches.find((entry) => entry.source.path === fragment);
     expect(match).toMatchObject({
