@@ -1,6 +1,6 @@
 ---
 name: repo-code-quality
-description: Code and test rules for this repo - test-first loop, explicit comparisons, strict types, deriving facts instead of recomputing them, reusing helpers before writing one, a guard with every fix, JSDoc, test files and support, near-100% coverage, package names. Use when writing, reviewing or editing TypeScript or tests here, when fixing a test warning or naming a new package, and when one value or label is computed in two places, and before writing a helper.
+description: Code and test rules for this repo - test-first loop, explicit comparisons, strict types, deriving facts instead of recomputing them, reusing helpers before writing one and the shared-helper index, a guard with every fix and the duplicate and banned-pattern checks, the questions to answer before a change is ready, JSDoc, test files and support, near-100% coverage. Use when writing, reviewing or editing TypeScript or tests here, before writing a helper, when fixing a bug or a test warning, when one value or label is computed in two places, and before calling a change ready. Where code goes is the tack-cli-architecture skill.
 ---
 
 # Code quality
@@ -40,11 +40,28 @@ Mandatory in `apps/` and `packages/`. A script keeps one source of truth for eac
 
 ## Reuse first
 
-Before you write a helper, search the code for the behaviour, not for the name you would give it: the helper that turns an error into text, pluralises a noun or sorts names may exist under another name. Look first in `packages/definitions/src/shared/`, which every workspace may import, then in the view helpers of `apps/cli/src/cli/human/` (`text.ts`, `view-kit.ts`). When a helper exists, use it or extend it, and export it when another file needs it. When two layers or two packages need a new one, put it in the lowest module both may import, never a copy on each side. List every helper you add in the pull request description: its name, its home, and why no existing one fits.
+Before you write a helper, read [references/shared-helpers.md](references/shared-helpers.md): one line per exported function of `packages/definitions/src/shared/` and of the modules the view kit (`apps/cli/src/cli/human/view-kit.ts`) takes helpers from, with its module and the first sentence of its JSDoc. Then search the code for the behaviour, not for the name you would give it: the helper that turns an error into text, pluralises a noun or sorts names may exist under another name. When a helper exists, use it or extend it, and export it when another file needs it. When two layers or two packages need a new one, it goes in one place, never a copy on each side: the `tack-cli-architecture` skill's packages reference names that place. List every helper you add in the pull request description: its name, its home, and why no existing one fits.
+
+- `bun run helpers:reference` regenerates the index, and a repo test fails when it is stale.
+- `apps/cli/test/duplicate-functions.repo.test.ts` fails on a function whose body another production file already has, and on a module-local function named like a shared helper; its message names the existing one. Its baseline lists the copies that existed when it was added and may only shrink: remove an entry when you fix it, never add one.
 
 ## Ship a guard with every fix
 
 A fix for a defect that could return ships with a guard: a test, a lint rule or a row in a check table that fails when the same defect is written again. When no guard is possible, the pull request says why. This matters most after a review or a sweep of one defect class: fixing the sites found leaves nothing that stops the next copy.
+
+- `apps/cli/test/banned-patterns.repo.test.ts` holds a table of rules a helper owns: a pattern, the files it covers and the helper to use instead, which its failure prints. Each row counts the sites each file still has, and the counts may only shrink. When a fix removes a pattern that could return, add a row.
+- An import-shaped rule goes to `eslint/no-restricted-imports` in `.oxlintrc.json`, with a `message`; oxlint has no `no-restricted-syntax`.
+- A rule about which module or workspace may import which goes to the layer and charter tests of the `tack-cli-architecture` skill.
+
+## Before a change is ready
+
+Answer these five questions about the diff, each with a file and line, or "nothing found". For a change over about 400 changed source lines, or one that adds a module, a reviewer who did not write it answers them from the diff, and the pull request says what it found and what was fixed.
+
+1. Does a new function repeat one that exists?
+2. Is one fact now computed or worded in two places?
+3. Is each new module in the layer and the workspace its content belongs to?
+4. Do new names use the words of the glossary, `CONTEXT.md`, and none it says to avoid?
+5. Does the change include its guard?
 
 ## JSDoc
 
@@ -54,11 +71,8 @@ JSDoc documents intent; the signature owns the types. Document every exported fu
 
 - `oxlint` and `oxfmt` are configured in `.oxlintrc.json` and `.oxfmtrc.json`: correctness and suspicious findings are errors, with type-aware linting. Run the relevant `package.json` script (`format`, `lint`, `typecheck`) before committing, and `bun run check` when a change touches more than one gate.
 - CI's `static` job also runs `bun run deadcode` (`knip`, configured in `knip.json`), which `check` does not: run it after deleting or moving files or exports, or changing dependencies. It fails on a file nothing imports, an unused or unlisted dependency, an unresolved import, and an export or exported type no other file imports.
-- `apps/cli/test/duplicate-functions.repo.test.ts` fails on a function whose body another production file already has, and on a module-local function named like a shared helper; its message names the existing one. Its baseline lists the copies that existed when it was added and may only shrink: remove an entry when you fix it, never add one.
-- [references/shared-helpers.md](references/shared-helpers.md) lists every exported function of `packages/definitions/src/shared/` and of the CLI's view helper modules, one line each with its module and the first sentence of its JSDoc: read it before writing a helper. `bun run helpers:reference` regenerates it, and a repo test fails when it is stale.
 - Export only what another file imports. A helper only tests need lives in a `*.test-support.ts` file beside the module it serves (`route.test-support.ts`); coverage skips those files.
 - Suppress a lint rule only with `// oxlint-disable-next-line <rule> -- <reason>`; a suppression without a reason is a bug.
-- `apps/cli/test/banned-patterns.repo.test.ts` holds a table of rules a helper owns: a pattern, the files it covers and the helper to use instead, which its failure prints. Each row counts the sites each file still has, and the counts may only shrink. When a fix removes a pattern that could return, add a row. An import-shaped rule goes to `eslint/no-restricted-imports` in `.oxlintrc.json`, with a `message`; oxlint has no `no-restricted-syntax`.
 
 ## Test-first loop
 
@@ -99,6 +113,7 @@ Shared test code lives only in `apps/cli/test/support/` and in `*.test-support.t
 - Runners: `tack-process.ts` spawns an isolated Tack (`runTack`, `tackEnvironment`), `host-runner.ts` runs it in process (`runHost`, `runTackInProcess`), `process.ts` runs any other process. `envelope.ts` decodes the envelope; its `expectSuccess` and `expectPartial` assert the exit status, an empty stderr and the run's classification.
 - Git: `git.ts` is the fixture Git runner, which refuses a push, remote or clone outside the temporary folder; `fake-git.ts`, `git-remote-fixture.ts`, and `git-shim.ts` (a logging, failing or slow `git` on a spawned Tack's `PATH`).
 - Layers and fakes: `live-test-layer.ts`, `faults.ts` (file-system faults and stalls), `forge-provider.ts`, `file-system-contract.ts`.
+- Repository scans, for `.repo.test.ts` files: `imports.ts` (`importsOf`, `sourceFilesUnder`, `productionModulesUnder`) and `function-scan.ts` (function bodies and the shared-helper index).
 - Builders and worlds: `source-tree.ts` (`write`, `skillText`, `seedSource`), `state-fixture.ts` (`withStateFixture`, `evidenceFor`), `profile-fixture.ts`, `bundle-fixture.ts`, and the worlds that seed through `seedSource`: `tack-world.ts` (`withTackWorld`), `docs-world.ts`, `import-world.ts`, `builtin-world.ts`.
 
 ### Coverage
@@ -116,7 +131,3 @@ process.exitCode = 1;
 ```
 
 The v8 provider reads only directives that start with `v8`, `c8`, `istanbul` or `node:coverage`; keep `-- @preserve` so the transform does not strip the comment.
-
-## Package names
-
-Every package uses the npm organization `@tackup`, published or private: name a new one `@tackup/<name>`. `@tackup/cli` and `@tackup/docs` publish, built from `apps/cli` and `packages/docs` by `scripts/package/build.command.ts`; the other workspaces are private.

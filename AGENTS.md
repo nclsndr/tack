@@ -6,12 +6,12 @@ Tack manages explicitly declared, versioned sources of skills, commands, scripts
 
 Read the Vision in [STRATEGY.md](STRATEGY.md) before any product or design decision.
 
-- `apps/cli` contains the `tack` executable and CLI-owned behavior.
-- `packages/core` contains the script API that script authors write against.
-- `packages/extension-docs` contains the docs extension: its commands, use cases, views and slots.
-- `packages/extension-scripts` contains the scripts extension, laid out the same way.
-- `packages/docs` contains the docs reader and search that `tack docs serve` runs.
-- `evals` contains internal Docker-only agent evals; it is a private workspace that releases never include.
+Two skills in `.ai/skills` hold the rules for code. Read the one that fits before you change code:
+
+- `tack-cli-architecture`: where code goes, from the CLI's layers to the workspaces and what each
+  may depend on.
+- `repo-code-quality`: code and test rules, reusing helpers, guards, and the questions to answer
+  before a change is ready.
 
 ## Install Tack and deliver this repository's skills
 
