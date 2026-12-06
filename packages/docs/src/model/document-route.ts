@@ -1,3 +1,14 @@
+import type { DocsResourceReference } from "../types.ts";
+
+/**
+ * The route the reader serves a page at: `/docs/`, its resource's source registration and name, and
+ * its path inside the resource's directory without the `.md` or `.mdx` extension. `tack docs serve
+ * --page` and `docs review wait` name a page that fails to load by the same route.
+ * @param relativePath - The page's path from its resource's directory, with `/` separators.
+ */
+export const documentRoute = (resource: DocsResourceReference, relativePath: string): string =>
+  `/docs/${resource.sourceRegistrationId}/${resource.name}/${relativePath.replace(/\.mdx?$/, "")}`;
+
 /** A route without a trailing `/index` or `/`: the reader serves `a/index` at `a/`, as Rspress does. */
 const folded = (path: string): string => path.replace(/\/index$/, "").replace(/\/$/, "");
 

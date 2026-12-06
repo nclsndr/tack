@@ -16,7 +16,7 @@ import {
 } from "react";
 import { createRoot } from "react-dom/client";
 import { Schema } from "effect";
-import { documentAt } from "../document-route.ts";
+import { documentAt } from "../model/document-route.ts";
 import {
   BootDeltaSchema,
   ReaderBootSchema,

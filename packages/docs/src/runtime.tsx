@@ -36,7 +36,7 @@ import { fileName as lastSegment, parseFailure } from "./failure.ts";
 import { authoringComponents, PageQuestions } from "./authoring/components.tsx";
 import { CommentBlockButton, ReviewProvider } from "./review.tsx";
 import { pageVersion } from "./source-version.ts";
-import { documentAt } from "./document-route.ts";
+import { documentAt } from "./model/document-route.ts";
 import { DocsIconSet, Icon } from "./icons/docs-icon.tsx";
 import {
   clampSidebarWidth,

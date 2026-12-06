@@ -19,14 +19,19 @@ const browserPackages = {
 };
 
 const layers: Readonly<Record<string, Layer>> = {
+  /** The domain model the engine and the browser share: pure functions over pages and routes. */
+  "model/": {
+    modules: ["model/"],
+    packages: { rule: "none", allows: () => false },
+  },
   /** The engine-browser wire format: endpoints, payload Schemas, the slim and delta codecs. */
   "protocol/": {
-    modules: ["protocol/", "source-version.ts", "authoring/kinds.ts"],
+    modules: ["protocol/", "model/", "source-version.ts", "authoring/kinds.ts"],
     packages: { rule: "effect only", allows: (name) => name === "effect" },
   },
   /** The browser app: shell, router and page registry. */
   "app/": {
-    modules: ["app/", "protocol/", "runtime.tsx", "document-route.ts"],
+    modules: ["app/", "protocol/", "model/", "runtime.tsx"],
     packages: browserPackages,
   },
 };

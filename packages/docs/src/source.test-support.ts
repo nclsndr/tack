@@ -23,12 +23,27 @@ export function readerConfigFor(
   );
 }
 
-/** Loads every selected document, or rejects with the first document's original error. */
+/** The resource a test's documents belong to: the source at the config's root, named `docs`. */
+const testResource = (config: ReaderConfig) => ({
+  sourceRegistrationId: "source",
+  name: "docs",
+  sourcePath: config.worktree,
+});
+
+/**
+ * Loads every selected document, or rejects with the first document's original error. The documents
+ * belong to `testResource`, and their paths are relative to the config's root, unless `options`
+ * says otherwise.
+ */
 export async function loadDocuments(
   config: ReaderConfig,
-  options: CorpusLoadOptions = {},
+  options: Partial<CorpusLoadOptions> = {},
 ): Promise<ReaderDocument[]> {
-  const report = await loadCorpusReport(config, options);
+  const report = await loadCorpusReport(config, {
+    relativeRoot: config.worktree,
+    resource: testResource(config),
+    ...options,
+  });
   const [first] = report.failures;
   if (first !== undefined) throw first.cause;
   return report.documents;

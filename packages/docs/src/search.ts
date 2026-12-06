@@ -1,4 +1,5 @@
 import type { ReaderDocument, SourceBlock } from "./types.ts";
+export { documentRoute } from "./model/document-route.ts";
 export { resourceIdentity } from "./resource.ts";
 
 export type {

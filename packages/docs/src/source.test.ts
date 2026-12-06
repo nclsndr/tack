@@ -449,7 +449,7 @@ describe("authored source provenance", () => {
     const content = { root: join(directory, "reader"), include: ["**/*.mdx"], exclude: [] };
     const corpus = await loadDocuments({ ...config, content: [content, content] });
     expect(corpus.map((page) => page.title)).toEqual(["Earlier", "Later"]);
-    expect(corpus[0]?.route).toBe("/reader/nested/first");
+    expect(corpus[0]?.route).toBe("/docs/source/docs/reader/nested/first");
   });
 
   it("passes over dot, underscore and node_modules entries and the folders of another source", async () => {

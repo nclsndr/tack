@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { documentAt } from "./document-route.ts";
+import { documentAt, documentRoute } from "./document-route.ts";
 
 const documents = [
   { route: "/docs/personal-brain/tack/guide" },
@@ -22,5 +22,24 @@ describe("documentAt", () => {
   it("opens the first document at the root, and none at an unknown path", () => {
     expect(documentAt(documents, "/")).toBe(documents[0]);
     expect(documentAt(documents, "/docs/personal-brain/tack/missing")).toBeUndefined();
+  });
+});
+
+describe("documentRoute", () => {
+  const resource = { sourceRegistrationId: "personal-brain", name: "tack" };
+
+  it.each([
+    ["a Markdown page", "guide.md", "/docs/personal-brain/tack/guide"],
+    ["an MDX page in a folder", "specs/reader.mdx", "/docs/personal-brain/tack/specs/reader"],
+    ["an index page", "specs/index.md", "/docs/personal-brain/tack/specs/index"],
+    ["a name with a dot", "notes/v1.2.md", "/docs/personal-brain/tack/notes/v1.2"],
+  ])("routes %s under its resource", (_case, relativePath, route) => {
+    expect(documentRoute(resource, relativePath)).toBe(route);
+  });
+
+  it("gives the route that documentAt finds the page by", () => {
+    const page = { route: documentRoute(resource, "specs/index.mdx") };
+
+    expect(documentAt([page], "/docs/personal-brain/tack/specs/")).toBe(page);
   });
 });
