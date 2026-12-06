@@ -1,4 +1,4 @@
-import { evalPrompts } from "@tackup/prompts/evals";
+import { evalPrompts } from "@tackup/agent-kit/prompts/evals";
 import { digest, type PlannedTrial } from "./plan.ts";
 
 /** One planned trial as `planCampaign` would write it, for tests that save, report or launch it. */

@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { posix } from "node:path";
-import { evalPrompts } from "@tackup/prompts/evals";
+import { evalPrompts } from "@tackup/agent-kit/prompts/evals";
 import { drivers } from "./drivers.ts";
 import { isWorldPath } from "./machine.ts";
 import type {

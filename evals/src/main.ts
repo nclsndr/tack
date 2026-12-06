@@ -5,7 +5,7 @@ import { basename, isAbsolute, join, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { createInterface } from "node:readline/promises";
-import { evalPrompts } from "@tackup/prompts/evals";
+import { evalPrompts } from "@tackup/agent-kit/prompts/evals";
 import type { TaskSuite } from "./contract.ts";
 import {
   digest,

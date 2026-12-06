@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { evalPrompts } from "@tackup/prompts/evals";
+import { evalPrompts } from "@tackup/agent-kit/prompts/evals";
 import { digest, planCampaign, plannedTrial, renderPrompt, scoreGrade } from "./plan.ts";
 import type { EvalTask, TaskSuite } from "./contract.ts";
 

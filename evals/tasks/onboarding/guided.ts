@@ -1,4 +1,4 @@
-import { agentPrompt } from "@tackup/prompts/landing";
+import { agentPrompt } from "@tackup/agent-kit/prompts/landing";
 import type { EvalTask } from "../../src/contract.ts";
 import { resumedRequest, type HistoryEntry } from "./history.ts";
 import { tackProcesses } from "../../src/trajectory.ts";

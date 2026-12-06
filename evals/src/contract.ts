@@ -1,4 +1,4 @@
-import type { evalPrompts } from "@tackup/prompts/evals";
+import type { evalPrompts } from "@tackup/agent-kit/prompts/evals";
 
 /** Provider-independent task/grader contract. Trusted code runs on the host; agent commands run only in Docker. */
 export type CommandRequest = {

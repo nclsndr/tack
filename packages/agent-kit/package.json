@@ -1,0 +1,14 @@
+{
+  "name": "@tackup/agent-kit",
+  "private": true,
+  "description": "What Tack hands to agents, starting with the prompts, shared by Tack's website and evals.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    "./prompts/evals": "./src/prompts/evals.ts",
+    "./prompts/landing": "./src/prompts/landing.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --project tsconfig.json"
+  }
+}

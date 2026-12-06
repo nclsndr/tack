@@ -1,4 +1,4 @@
-import { agentPrompt } from "@tackup/prompts/landing";
+import { agentPrompt } from "@tackup/agent-kit/prompts/landing";
 import type { DemoSession, ShellResult } from "./demo-shell.ts";
 import { demoWalkthrough, sourceDocs, sourceSkills } from "./demo-walkthrough.ts";
 

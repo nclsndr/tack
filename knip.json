@@ -10,7 +10,7 @@
       "entry": ["src/**/*.test.ts", "test/**/*.test.ts", "test/fixtures/*.ts"],
       "project": ["src/**/*.ts", "test/**/*.ts"]
     },
-    "packages/prompts": {
+    "packages/agent-kit": {
       "entry": ["src/**/*.test.ts"],
       "project": ["src/**/*.ts"]
     },

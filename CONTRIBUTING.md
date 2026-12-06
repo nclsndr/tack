@@ -17,7 +17,7 @@ docs), `packages/core` (the script API), `packages/definitions` (the command spe
 contracts that the CLI's core and its extensions share), `packages/extension-docs` (the docs
 extension: its commands, use cases, views and slots), `packages/extension-scripts` (the scripts
 extension, laid out the same way), `packages/docs` (the docs reader and
-search), `packages/prompts` (the agent prompts the website and evals share), `scripts` (build, release and
+search), `packages/agent-kit` (what Tack hands to agents, starting with the prompts, shared by the website and evals), `scripts` (build, release and
 maintenance scripts) and `evals` (Docker-only agent evals, a private workspace that releases never
 include).
 

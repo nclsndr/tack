@@ -1,5 +1,5 @@
 import { fileURLToPath } from "node:url";
-import { agentPrompt } from "@tackup/prompts/landing";
+import { agentPrompt } from "@tackup/agent-kit/prompts/landing";
 import { expect, it } from "vitest";
 import { loadCampaign } from "../../src/campaign-file.ts";
 import { planCampaign } from "../../src/plan.ts";
