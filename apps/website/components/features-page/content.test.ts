@@ -11,6 +11,7 @@ import {
   lenses,
   previewFigure,
   profileFigure,
+  recordings,
   sharedAgents,
   sourceFigure,
 } from "./content.ts";
@@ -188,5 +189,26 @@ describe("features page shared agents", () => {
   it("names no agent that has an adapter of its own", () => {
     const adapterAgents = agentsFigure.links.map((link) => link.agent);
     for (const row of sharedAgents.rows) expect(adapterAgents).not.toContain(row.agent);
+  });
+});
+
+describe("features page recordings", () => {
+  const kit = new URL("../../../../scripts/videos/", import.meta.url);
+  const record = readFileSync(new URL("record.sh", kit), "utf8");
+  /** The value `record.sh` echoes for one case of its `case` blocks. */
+  const caseOf = (name: string) =>
+    record.match(new RegExp(`^ +${name}\\) echo "([^"]+)"`, "mu"))?.[1];
+
+  it.each(Object.values(recordings))("$name has a tape and its preset's size", (recording) => {
+    expect(readFileSync(new URL(`${recording.name}.tape`, kit), "utf8")).toContain(
+      "@NAME@-poster.png",
+    );
+    const preset = caseOf(recording.name)?.split(" ")[0];
+    expect(preset).toBeDefined();
+    expect(
+      caseOf(preset ?? "")
+        ?.split(" ")
+        .slice(0, 2),
+    ).toEqual([String(recording.width), String(recording.height)]);
   });
 });
