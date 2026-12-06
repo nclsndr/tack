@@ -1,5 +1,5 @@
 import { Effect, Exit, Scope } from "effect";
-import { readerEndpoints } from "./reader-endpoints.ts";
+import { readerEndpoints } from "./protocol/endpoints.ts";
 import { startReader, type ReaderOptions } from "./server.ts";
 
 /**

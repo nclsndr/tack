@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ReaderLink } from "./link.tsx";
 import { readerLayout } from "./runtime.test-support.ts";
-import type { ReaderBoot } from "./runtime.tsx";
+import type { ReaderBoot } from "./protocol/boot.ts";
 import type { ReaderDocument } from "./types.ts";
 import { testRoot } from "./react.test-support.ts";
 

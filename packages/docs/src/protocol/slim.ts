@@ -3,8 +3,8 @@
  * text, which are two thirds of the corpus and more. The open document's details and, once the
  * search box is used, every document's search text come on their own.
  */
-import type { ReaderBoot } from "../runtime.tsx";
 import type { ReaderDocument } from "../types.ts";
+import type { ReaderBoot } from "./boot.ts";
 
 /** A document as the index needs it: no blocks, source or search text. */
 export function slimDocument(document: ReaderDocument): ReaderDocument {

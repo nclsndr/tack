@@ -15,12 +15,19 @@ import {
   useSyncExternalStore,
 } from "react";
 import { createRoot } from "react-dom/client";
+import { Schema } from "effect";
 import { documentAt } from "../document-route.ts";
-import { readerEndpoints } from "../reader-endpoints.ts";
-import { ReaderLayout, type ReaderBoot, type ReaderCustomization } from "../runtime.tsx";
+import {
+  BootDeltaSchema,
+  ReaderBootSchema,
+  ReaderDocumentSchema,
+  type ReaderBoot,
+} from "../protocol/boot.ts";
+import { applyDelta } from "../protocol/delta.ts";
+import { readerEndpoints } from "../protocol/endpoints.ts";
+import { slimDocument, viewBoot } from "../protocol/slim.ts";
+import { ReaderLayout, type ReaderCustomization } from "../runtime.tsx";
 import type { ReaderDocument } from "../types.ts";
-import { applyDelta, isDelta } from "./delta.ts";
-import { slimDocument, viewBoot } from "./slim.ts";
 import { mark } from "./marks.ts";
 import { currentRegistry, subscribe, type PageModule } from "./registry.ts";
 import {
@@ -35,17 +42,14 @@ import {
 // Coverage skip: this module runs only in the browser, in the reader app the engine serves.
 /* v8 ignore start -- @preserve */
 
-/** Whether a decoded body has the shape of a boot payload: a revision and documents. */
-function isBoot(value: unknown): value is ReaderBoot {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "revision" in value &&
-    typeof value.revision === "string" &&
-    "documents" in value &&
-    Array.isArray(value.documents)
-  );
-}
+/** Whether a parsed body is a boot payload, checked as a whole, documents included. */
+const isBoot = Schema.is(ReaderBootSchema);
+
+/** Whether a parsed body is a whole document. */
+const isDocument = Schema.is(ReaderDocumentSchema);
+
+/** Whether a parsed event is a boot delta, as the engine's `bootDelta` builds it. */
+const isDelta = Schema.is(BootDeltaSchema);
 
 async function fetchBoot(): Promise<ReaderBoot> {
   const response = await fetch(readerEndpoints.boot, { cache: "no-store" });
@@ -58,18 +62,6 @@ async function fetchBoot(): Promise<ReaderBoot> {
 
 /** The details loaded so far, by document path: each document whole, as the corpus holds it. */
 const details = new Map<string, ReaderDocument>();
-
-/** Whether a decoded body is a whole document. */
-function isDocument(value: unknown): value is ReaderDocument {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "path" in value &&
-    typeof value.path === "string" &&
-    "blocks" in value &&
-    Array.isArray(value.blocks)
-  );
-}
 
 /**
  * Documents whose details did not load: their page renders from the slim document, without

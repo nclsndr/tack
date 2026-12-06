@@ -33,8 +33,6 @@ import { ReaderTooltip } from "./tooltip.tsx";
 import { IssueNotice, ProjectHeader } from "./project-header.tsx";
 import { issueLabel } from "./project-summary.ts";
 import { fileName as lastSegment, parseFailure } from "./failure.ts";
-import type { DocumentIconIssue } from "./icons/collect.ts";
-import type { ComponentFinding } from "./authoring/check.ts";
 import { authoringComponents, PageQuestions } from "./authoring/components.tsx";
 import { CommentBlockButton, ReviewProvider } from "./review.tsx";
 import { pageVersion } from "./source-version.ts";
@@ -50,41 +48,16 @@ import {
 } from "./sidebar.ts";
 import { standardFigures } from "./visuals.tsx";
 import { resourceIdentity, resourceLabel } from "./resource.ts";
-import type { AttachedResource } from "./project-summary.ts";
+import type { ReaderBoot } from "./protocol/boot.ts";
+import { readerEndpoints, type ReaderAction } from "./protocol/endpoints.ts";
+import { ReaderStatusSchema } from "./protocol/status.ts";
 import type {
-  ReaderCheckout,
   ReaderDocument,
-  ReaderResourceIssue,
   CopyMode,
   SourceBlock as AuthoredBlock,
   SourceReference,
 } from "./types.ts";
 
-export type ReaderBoot = {
-  /** The project root this reader serves. */
-  worktree: string;
-  project: { name: string };
-  /** Every attached docs resource, including one that could not load. */
-  resources: AttachedResource[];
-  /** What the project root had checked out at compile time; `null` outside git. */
-  checkout: ReaderCheckout | null;
-  /** The Tack release stamp the CLI passed, absent when none was passed. */
-  version?: string | undefined;
-  documents: ReaderDocument[];
-  revision: string;
-  token: string;
-  /** Whether this session takes reviews. */
-  reviews?: boolean | undefined;
-  metadata: { types: string[]; statuses: string[]; tags: string[] };
-  /** Worktree-relative folders whose documents sit on the archive shelf. */
-  archive: string[];
-  issues?: ReaderResourceIssue[];
-  /** `<Icon>` uses of served documents the reader cannot draw; they join the issue popover. */
-  iconIssues?: DocumentIconIssue[];
-  /** Author components of served documents used so they cannot work; they join the popover. */
-  componentIssues?: ComponentFinding[];
-  complete?: boolean;
-};
 export type ReaderCustomization = {
   pendingResources?: readonly string[];
   resourceErrors?: Readonly<Record<string, string>>;
@@ -249,19 +222,7 @@ const decodeResponse = Schema.decodeUnknownSync(
     error: Schema.optional(Schema.String),
   }),
 );
-const checkoutSchema = Schema.Union([
-  Schema.Struct({ kind: Schema.Literal("branch"), name: Schema.String }),
-  Schema.Struct({ kind: Schema.Literal("detached"), commit: Schema.String }),
-]);
-const decodeLive = Schema.decodeUnknownSync(
-  Schema.Struct({
-    revision: Schema.String,
-    error: Schema.optional(Schema.String),
-    checkout: Schema.optional(Schema.NullOr(checkoutSchema)),
-  }),
-);
-/** The small status the reader checks for saved changes; the corpus itself is never refetched. */
-const statusPath = "/__tack/status";
+const decodeLive = Schema.decodeUnknownSync(ReaderStatusSchema);
 
 /** Gives each authored semantic block a copy control and physical source identity. */
 export function SourceBlock({
@@ -574,7 +535,7 @@ export function ReaderLayout({
     let timer: ReturnType<typeof setTimeout> | undefined;
     const check = async () => {
       try {
-        const response = await fetch(statusPath, {
+        const response = await fetch(readerEndpoints.status, {
           cache: "no-store",
           signal,
           headers: validator === null ? {} : { "If-None-Match": validator },
@@ -655,8 +616,8 @@ export function ReaderLayout({
   const activeFilters = [filters.type, filters.status, filters.tag].filter(
     (value) => value !== "",
   ).length;
-  const api = async (action: string, input: unknown) => {
-    const response = await fetch(`/__tack/${action}`, {
+  const api = async (action: ReaderAction, input: unknown) => {
+    const response = await fetch(action, {
       method: "POST",
       headers: { "Content-Type": "application/json", "X-Tack-Token": boot.token },
       body: JSON.stringify(input),
@@ -672,7 +633,7 @@ export function ReaderLayout({
     state: Record<string, unknown>,
   ): Promise<boolean> => {
     try {
-      const result = await api("copy", {
+      const result = await api(readerEndpoints.copy, {
         blocks: refs.map(({ id, version }) => ({ id, version })),
         ...(readable.length === 0 ? {} : { readable }),
         state: { ...state, url: window.location.href },

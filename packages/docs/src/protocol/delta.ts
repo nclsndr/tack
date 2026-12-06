@@ -2,9 +2,9 @@
  * What changed between two boot payloads, so a saved change sends the browser the documents that
  * changed instead of the whole corpus.
  */
-import type { ReaderBoot } from "../runtime.tsx";
 import { sourceVersion } from "../source-version.ts";
 import type { ReaderDocument, ReaderProjectCorpus } from "../types.ts";
+import type { BootDelta, ReaderBoot } from "./boot.ts";
 
 /** Above this many changed documents, readers fetch the slim corpus instead of a delta. */
 export const largeDelta = 50;
@@ -22,38 +22,6 @@ export function settingsGeneration(session: string, corpus: ReaderProjectCorpus)
     corpus.documents.map((document) => document.blocks.map((block) => block.implementations)),
   ]);
   return `${session}-${sourceVersion(settings)}`;
-}
-
-/**
- * The change from the boot at revision `since` to the boot at `revision`: every field but the
- * documents, the documents that are new or changed, and the order of the documents by path when
- * it changed. A save of one document leaves the order out, so the event does not carry the path of
- * every document.
- */
-export type BootDelta = {
-  readonly since: string;
-  readonly revision: string;
-  readonly boot: Omit<ReaderBoot, "documents">;
-  readonly order?: readonly string[];
-  readonly documents: readonly ReaderDocument[];
-};
-
-/** Whether a decoded event has the shape of a boot delta, as `bootDelta` builds it. */
-export function isDelta(value: unknown): value is BootDelta {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "since" in value &&
-    typeof value.since === "string" &&
-    "revision" in value &&
-    typeof value.revision === "string" &&
-    ("order" in value === false || Array.isArray(value.order)) &&
-    "documents" in value &&
-    Array.isArray(value.documents) &&
-    "boot" in value &&
-    typeof value.boot === "object" &&
-    value.boot !== null
-  );
 }
 
 /**

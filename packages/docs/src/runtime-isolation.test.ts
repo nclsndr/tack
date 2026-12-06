@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { createElement } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { ReaderBoot, ReaderCustomization } from "./runtime.tsx";
+import type { ReaderBoot } from "./protocol/boot.ts";
+import type { ReaderCustomization } from "./runtime.tsx";
 import { readerLayout } from "./runtime.test-support.ts";
 import { testRoot } from "./react.test-support.ts";
 const route = vi.hoisted(() => ({ pathname: "/broken", failContent: false }));

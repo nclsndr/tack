@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { ReaderBoot } from "../runtime.tsx";
 import type { ReaderDocument, ReaderProjectCorpus, SourceReference } from "../types.ts";
-import { applyDelta, bootDelta, isDelta, settingsGeneration } from "./delta.ts";
+import type { ReaderBoot } from "./boot.ts";
+import { applyDelta, bootDelta, settingsGeneration } from "./delta.ts";
 
 const document = (path: string, source: string, title = path): ReaderDocument => ({
   id: path,
@@ -210,21 +210,5 @@ describe("applyDelta", () => {
     const after = boot("r2", [document("a.md", "A2")]);
 
     expect(applyDelta(boot("r0", []), bootDelta(before, after))).toBeUndefined();
-  });
-});
-
-describe("isDelta", () => {
-  const delta = { since: "r1", revision: "r2", boot: {}, documents: [] };
-
-  it.each([
-    ["accepts a delta without an order", true, delta],
-    ["accepts a delta with an order", true, { ...delta, order: ["a.md"] }],
-    ["refuses an order that is not a list", false, { ...delta, order: "a.md" }],
-    ["refuses a delta without documents", false, { ...delta, documents: undefined }],
-    ["refuses a delta without a boot", false, { ...delta, boot: null }],
-    ["refuses a revision that is not text", false, { ...delta, revision: 2 }],
-    ["refuses a value that is no object", false, "delta"],
-  ])("%s", (_case, expected, value) => {
-    expect(isDelta(value)).toBe(expected);
   });
 });

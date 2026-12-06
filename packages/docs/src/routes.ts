@@ -3,11 +3,12 @@ import { Schema } from "effect";
 import type { ReviewBatch } from "@tackup/definitions";
 import { copyFromCorpus, corpusRevision, editorUrl } from "./api.ts";
 import { draftsRequest, sendDrafts } from "./review-draft-store.ts";
-import { readerEndpoints } from "./reader-endpoints.ts";
 import { answeredCount, saveReviewBatch } from "./review-store.ts";
-import type { ReaderBoot } from "./runtime.tsx";
+import type { ReaderBoot } from "./protocol/boot.ts";
+import { readerEndpoints } from "./protocol/endpoints.ts";
+import { searchTexts, slimBoot } from "./protocol/slim.ts";
+import type { ReaderStatus } from "./protocol/status.ts";
 import type { ReaderCheckout, ReaderProjectCorpus } from "./types.ts";
-import { searchTexts, slimBoot } from "./app/slim.ts";
 
 /** The endpoints that answer from the published boot. */
 const corpusPaths = new Set<string>([
@@ -70,7 +71,7 @@ export function readerRevision(
 type Status = { body: string; validator: string };
 
 function statusOf(revision: string, error: string, checkout: ReaderCheckout | null): Status {
-  const body = JSON.stringify({ revision, error, checkout });
+  const body = JSON.stringify({ revision, error, checkout } satisfies ReaderStatus);
   return { body, validator: `"${createHash("sha256").update(body).digest("base64url")}"` };
 }
 
@@ -146,7 +147,7 @@ export function readerRoutes(options: {
       const document = boot.documents.find((item) => item.path === path);
       return document === undefined ? json({ error: "No such document." }, 404) : json(document);
     }
-    if (pathname === "/__tack/status") {
+    if (pathname === readerEndpoints.status) {
       if (current === undefined) return json({ error: "The reader is still compiling." }, 503);
       const status = statusOf(current.revision, current.error, await checkout());
       const headers = {
@@ -158,7 +159,7 @@ export function readerRoutes(options: {
         ? new Response(null, { status: 304, headers })
         : new Response(status.body, { headers });
     }
-    if (pathname === "/__tack/corpus") {
+    if (pathname === readerEndpoints.corpus) {
       const corpus = await options.load();
       return json({
         documents: corpus.documents,
@@ -171,13 +172,13 @@ export function readerRoutes(options: {
     }
     if (request.method !== "POST" || request.headers.get("x-tack-token") !== options.token)
       return json({ error: "A reader session token is required." }, 403);
-    if (pathname === "/__tack/review/drafts") {
+    if (pathname === readerEndpoints.reviewDrafts) {
       const reviews = options.reviews;
       if (reviews === undefined)
         return json({ error: "This reader session takes no reviews." }, 404);
       return json(await draftsRequest(reviews.directory, await readBody(request, reviewLimit)));
     }
-    if (pathname === "/__tack/review") {
+    if (pathname === readerEndpoints.review) {
       const reviews = options.reviews;
       if (reviews === undefined)
         return json({ error: "This reader session takes no reviews." }, 404);
@@ -199,12 +200,12 @@ export function readerRoutes(options: {
     }
     const input = await readBody(request);
     const corpus = await options.load();
-    if (pathname === "/__tack/copy")
+    if (pathname === readerEndpoints.copy)
       return json({
         text: await copyFromCorpus(corpus.documents, input),
         revision: revisionOf(corpus),
       });
-    if (pathname === "/__tack/editor") {
+    if (pathname === readerEndpoints.editor) {
       const target = decodeEditorTarget(input);
       return json({ url: editorUrl(corpus.documents, target.path, target.line) });
     }

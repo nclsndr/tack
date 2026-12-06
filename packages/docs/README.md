@@ -40,7 +40,8 @@ issues and every figure free of issues.
 | `src/review*.ts(x)`                             | Review mode: comments, answers, drafts and sent reviews                                                    |
 | `src/engine.ts`, `src/routes.ts`                | The engine process, and its live routes, such as `/__tack/status`, `/__tack/corpus` and `/__tack/review`   |
 | `src/engine-*.ts`                               | The engine's page map, page stamps and process helpers                                                     |
-| `src/app/`                                      | The browser app: shell, History API router, slim corpus and the deltas that keep it current                |
+| `src/protocol/`                                 | The engine-browser wire format: every `/__tack/` path, the payload Schemas, the slim corpus and deltas     |
+| `src/app/`                                      | The browser app: shell, History API router and page registry                                               |
 | `src/failure.ts`                                | A failed compile told by file, saved line and cause, as the engine writes it and the reader shows it       |
 | `src/host.ts`                                   | What the reader asks of its runtime, so the same code runs under Node and Bun                              |
 | `examples/`                                     | The Atlas example and its test                                                                             |
@@ -54,6 +55,9 @@ issues and every figure free of issues.
   strings: each reader generation bundles only the icons its documents name.
 - The browser compiles the review modules from the published package, which ships no workspace
   package: they import other workspace packages for types only.
+- `src/architecture.test.ts` holds each layer folder to the modules and packages it may load:
+  `protocol/` loads no Node built-in and no React, so the engine and the browser share it, and only
+  the modules the test lists load `app/`.
 - The engine is one [Rsbuild](https://rsbuild.rs) app for the whole session: pages compile with
   Rspress's MDX loader and `src/markdown.ts`, each when first opened, and saved changes arrive as
   hot updates and server-sent events, so nothing reloads the window. While one opened page does not
