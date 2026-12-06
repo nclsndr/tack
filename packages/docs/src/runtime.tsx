@@ -36,7 +36,7 @@ import { fileName as lastSegment, parseFailure } from "./failure.ts";
 import { authoringComponents, PageQuestions } from "./authoring/components.tsx";
 import { CommentBlockButton, ReviewProvider } from "./review.tsx";
 import { pageVersion } from "./source-version.ts";
-import { documentAt } from "./model/document-route.ts";
+import { documentAt, servesRoute } from "./model/document-route.ts";
 import { DocsIconSet, Icon } from "./icons/docs-icon.tsx";
 import {
   clampSidebarWidth,
@@ -377,6 +377,7 @@ export function ReaderLayout({
   const { pathname } = useLocation();
   const navigationType = useNavigationType();
   const current = documentAt(boot.documents, pathname);
+  const found = servesRoute(boot.documents, pathname);
   const article = useRef<HTMLElement>(null);
   const readerRoot = useRef<HTMLDivElement>(null);
   const sheet = useRef<HTMLDivElement>(null);
@@ -1040,7 +1041,11 @@ export function ReaderLayout({
                   title={current?.path}
                 >
                   {current === undefined ? (
-                    "Choose a document"
+                    found === true ? (
+                      "Choose a document"
+                    ) : (
+                      "Page not found"
+                    )
                   ) : (
                     <>
                       {folderPath === "" ? null : (
@@ -1111,13 +1116,16 @@ export function ReaderLayout({
                 >
                   {failure === "" ? null : <PausedNotice failure={failure} />}
                   {current === undefined ? (
-                    <h1 className="ml-(--tack-gutter)">
-                      {boot.documents.length === 0
-                        ? "No declared documents"
-                        : pathname.startsWith("/docs/")
-                          ? "Docs route not found. Open a current document from the list."
-                          : "Choose an available document"}
-                    </h1>
+                    found === true || boot.documents.length === 0 ? (
+                      <h1 className="ml-(--tack-gutter)">No declared documents</h1>
+                    ) : (
+                      <div className="ml-(--tack-gutter)">
+                        <h1>Page not found</h1>
+                        <p>
+                          No document has the route <code>{pathname}</code>. Open one from the list.
+                        </p>
+                      </div>
+                    )
                   ) : (
                     <>
                       <dl

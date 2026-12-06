@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { documentAt, documentRoute } from "./document-route.ts";
+import { documentAt, documentRoute, servesRoute } from "./document-route.ts";
 
 const documents = [
   { route: "/docs/personal-brain/tack/guide" },
@@ -41,5 +41,15 @@ describe("documentRoute", () => {
     const page = { route: documentRoute(resource, "specs/index.mdx") };
 
     expect(documentAt([page], "/docs/personal-brain/tack/specs/")).toBe(page);
+  });
+});
+
+describe("servesRoute", () => {
+  it("serves the root and every route a document resolves at, and no other", () => {
+    expect(servesRoute(documents, "/")).toBe(true);
+    expect(servesRoute([], "/")).toBe(true);
+    expect(servesRoute(documents, "/docs/personal-brain/tack/specs/")).toBe(true);
+    expect(servesRoute(documents, "/docs/personal-brain/tack/missing")).toBe(false);
+    expect(servesRoute(documents, "/handbook/oncall")).toBe(false);
   });
 });

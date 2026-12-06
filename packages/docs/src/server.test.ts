@@ -894,6 +894,42 @@ describe("reader render changes", () => {
       await server.close();
     }
   }, 20000);
+  it("answers 404 with the reader shell at a route no document has, and 200 at every page", async () => {
+    const root = await fixture();
+    const server = await startReader({
+      worktree: root,
+      port: 0,
+      open: false,
+      diagnostic: () => undefined,
+    });
+    try {
+      const boot: { documents: { route: string }[] } = await (
+        await fetch(server.url + "/__tack/boot")
+      ).json();
+      const route = boot.documents[0]?.route ?? "";
+      expect(route).toBe("/docs/reader-fixture/docs/pages/index");
+      const shell = async (path: string, init?: RequestInit) => {
+        const response = await fetch(server.url + path, init);
+        return {
+          status: response.status,
+          root: (await response.text()).includes('<div id="root">'),
+        };
+      };
+      for (const path of ["/", route, "/docs/reader-fixture/docs/pages/"])
+        expect(await shell(path)).toEqual({ status: 200, root: true });
+      for (const path of ["/handbook/oncall", "/docs/reader-fixture/docs/pages/missing"])
+        expect(await shell(path)).toEqual({ status: 404, root: true });
+      // A browser's navigation asks for HTML; a HEAD probe gets the same status.
+      expect(await shell("/handbook/oncall", { headers: { Accept: "text/html" } })).toEqual({
+        status: 404,
+        root: true,
+      });
+      expect((await fetch(server.url + "/handbook/oncall", { method: "HEAD" })).status).toBe(404);
+      expect((await fetch(server.url + "/static/js/index.js")).status).toBe(200);
+    } finally {
+      await server.close();
+    }
+  }, 20000);
   it("renders a reader route for a valid empty corpus", async () => {
     const root = await fixture();
     await rm(join(root, "pages", "index.mdx"));
@@ -904,9 +940,12 @@ describe("reader render changes", () => {
       diagnostic: () => undefined,
     });
     try {
-      expect(await (await fetch(server.url + "/docs/any/page")).text()).toContain(
-        '<div id="root">',
-      );
+      const index = await fetch(server.url);
+      expect(index.status).toBe(200);
+      expect(await index.text()).toContain('<div id="root">');
+      const missing = await fetch(server.url + "/docs/any/page");
+      expect(missing.status).toBe(404);
+      expect(await missing.text()).toContain('<div id="root">');
       expect((await (await fetch(server.url + "/__tack/boot")).json()).documents).toEqual([]);
       expect((await (await fetch(server.url + "/__tack/corpus")).json()).documents).toEqual([]);
     } finally {

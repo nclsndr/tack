@@ -818,10 +818,10 @@ describe("reader views and live saved files", () => {
     expect(ui.container.textContent).toContain("Alpha authored prose.");
     expect(ui.container.textContent).not.toContain("Page module failed");
   });
-  it("asks for an available document when a live source disappears from the current route", async () => {
+  it("says the page was not found when a live source disappears from the current route", async () => {
     route.pathname = "/removed";
     await mount();
-    expect(ui.container.textContent).toContain("Choose an available document");
+    expect(ui.container.textContent).toContain("Page not found");
     expect(ui.container.textContent).not.toContain("No declared documents");
   });
   it("discards a delayed live response after the reader unmounts", async () => {
