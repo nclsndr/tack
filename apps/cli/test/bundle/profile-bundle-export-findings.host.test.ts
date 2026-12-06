@@ -141,6 +141,37 @@ it.layer(LiveTestLayer)("bundle export findings", (test) => {
       }),
   );
 
+  test.effect("an agent exports with its file and an agents entry of its own", () =>
+    Effect.gen(function* () {
+      const f = yield* profileFixture;
+      yield* f.write(
+        "source/tack.yaml",
+        "version: 1\nname: tools\nagents: [{path: agents}]\nprofiles: [{name: ci, path: ci.yaml}]\n",
+      );
+      yield* f.write(
+        "source/ci.yaml",
+        "version: 1\nname: ci\nmembers: [{kind: agent, name: reviewer}]\n",
+      );
+      yield* f.write(
+        "source/agents/reviewer.md",
+        "---\nname: reviewer\ndescription: Reviews a change\n---\nYou review changes.\n",
+      );
+      const exported = yield* exportCi(f, "agent");
+      expect(exported).toMatchObject({ exported: true, written: true, findings: [] });
+      const archive = yield* inspectBundle(exported.output);
+      expect(
+        archive.manifest.sources[0]?.resources.map((resource) => [resource.kind, resource.name]),
+      ).toEqual([["agent", "reviewer"]]);
+      const declaration = archive.entries.find(
+        (entry) => entry.path === "sources/source-0/tack.yaml",
+      );
+      expect(new TextDecoder().decode(declaration?.bytes)).toContain("agents:");
+      expect(archive.manifest.files.map((file) => file.path)).toContain(
+        "sources/source-0/agents/reviewer.md",
+      );
+    }),
+  );
+
   test.effect(
     "a docs entry at . exports with its folder, without tool state or nested sources",
     () =>
