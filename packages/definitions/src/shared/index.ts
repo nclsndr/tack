@@ -1,4 +1,4 @@
-// Belongs here: pure helpers and schemas that two or more workspaces need, such as an ordering.
+// Belongs here: pure helpers, schemas and constants that two or more workspaces need.
 // Not here: anything that does I/O, or that one package alone uses; it stays in that package.
 // A helper that two layers or packages need lives in the lowest module both may import.
 export {

@@ -7,7 +7,7 @@ import {
   functionsOf,
   productionModules,
   type ScannedFunction,
-  sharedHelperModules,
+  sharedHelpers,
 } from "#test/support/function-scan.ts";
 
 /**
@@ -56,7 +56,7 @@ describe("the function scan", () => {
   const folder = mkdtempSync(join(tmpdir(), "function-scan-"));
   afterAll(() => rmSync(folder, { recursive: true, force: true }));
 
-  it("names each function, whether the module exports it, and its body without parameter names or comments", () => {
+  it("names each function, whether the module exports it, its JSDoc summary, and its body without parameter names or comments", () => {
     const path = join(folder, "sample.ts");
     writeFileSync(
       path,
@@ -64,6 +64,7 @@ describe("the function scan", () => {
         "/** Shouts. Loudly: the second sentence is left out.",
         " * @param text what to shout */",
         "export const shout = (text: string) => text.toUpperCase();",
+        "/* A plain comment, not JSDoc. */",
         "export function count(items: ReadonlyArray<string>) { return items.length; }",
         "const listed = (value: number) => value + 1;",
         "const local = (other: number) => {",
@@ -87,20 +88,20 @@ describe("the function scan", () => {
       })),
     ).toEqual([
       { name: "shout", line: 3, exported: true, body: "$P0.toUpperCase()", summary: "Shouts." },
-      { name: "count", line: 4, exported: true, body: "{return$P0.length;}", summary: undefined },
-      { name: "listed", line: 5, exported: true, body: "$P0+1", summary: undefined },
+      { name: "count", line: 5, exported: true, body: "{return$P0.length;}", summary: undefined },
+      { name: "listed", line: 6, exported: true, body: "$P0+1", summary: undefined },
       {
         name: "local",
-        line: 6,
+        line: 7,
         exported: false,
         body: "{constinner=()=>$P0;return$P0+1;}",
         summary: undefined,
       },
-      { name: "inner", line: 8, exported: false, body: "other", summary: undefined },
-      { name: "nameOf", line: 12, exported: false, body: "$P0.name", summary: undefined },
+      { name: "inner", line: 9, exported: false, body: "other", summary: undefined },
+      { name: "nameOf", line: 13, exported: false, body: "$P0.name", summary: undefined },
       {
         name: "load",
-        line: 13,
+        line: 14,
         exported: false,
         body: "{returnyield*read($P0);}",
         summary: undefined,
@@ -111,9 +112,7 @@ describe("the function scan", () => {
 
 describe("duplicate functions", () => {
   const functions = productionModules().flatMap(functionsOf);
-  const shared = sharedHelperModules()
-    .flatMap(functionsOf)
-    .filter((fn) => fn.exported === true);
+  const shared = sharedHelpers();
   const groups = identicalGroups(functions);
   const copies = sharedNameCopies(functions, shared);
   const known = new Set(baseline.identical.map((group) => group.join(" ")));
