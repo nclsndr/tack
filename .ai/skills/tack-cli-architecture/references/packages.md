@@ -1,7 +1,6 @@
 # Workspaces and what each may depend on
 
-The root `package.json` lists the workspaces. The charter below gives each one row. `apps/cli/test/workspace-charter.repo.test.ts` reads its "May depend on" column, so this table is
-the rule: edit it and the test follows.
+The root `package.json` lists the workspaces. The charter below gives each one row. `apps/cli/test/workspace-charter.repo.test.ts` reads its "May depend on" column, so this table is the rule: edit it and the test follows.
 
 ## The charter
 
@@ -29,6 +28,10 @@ the rule: edit it and the test follows.
   `src/architecture.test.ts` decides. Inside `definitions`, `extension-docs` and
   `extension-scripts`, the layer tables of `apps/cli/test/package-layers.repo.test.ts` decide: each
   layer's members, the layers below it may import, and the npm packages it may load.
+- A Tack script (`*.script.ts`) imports the script API as `@tackup/cli`, the name Tack provides it
+  by when the script runs; the exports rule skips it.
+- `scripts` reads a few dependency-free modules of other workspaces by path: `release` jobs install
+  no dependency. The charter test lists each such import; a new one needs its reason there.
 
 ## Layers inside a package
 
@@ -42,10 +45,6 @@ When a layer test fails:
 - **A package a layer may not load**, such as Node in a view, means the code belongs in the layer
   that may load it: `platform/` for Node and the script API.
 - The `baseline` lists upward imports still to fix. It only shrinks: a fix deletes its line.
-- A Tack script (`*.script.ts`) imports the script API as `@tackup/cli`, the name Tack provides it
-  by when the script runs; the exports rule skips it.
-- `scripts` reads a few dependency-free modules of other workspaces by path: `release` jobs install
-  no dependency. The charter test lists each such import; a new one needs its reason there.
 
 ## Where a shared helper goes
 
