@@ -4,7 +4,7 @@ Part 3 of 3, after `tack guide onboarding-2`: the mode, approvals and rules of `
 
 ## 6. Link
 
-Why: each pick reaches the agents' folders as links back to the source files, and Git knows what to do with them.
+Why: each pick reaches the agent harnesses' folders as links back to the source files, and Git knows what to do with them.
 
 Step 5's `--apply` linked each project. Preview `tack sync --user` when step 4 added user picks, and `tack sync --project NAME` for a project whose picks changed after its `--apply`, such as a `pick exclude` from step 5. Show them together: per target, the agents, the link count and any conflict line. On yes, rerun each with `--apply`. "Except skill X" is a pick: show it and the new preview first.
 
@@ -20,7 +20,7 @@ For each project, offer the Tack section of its agent instructions: run `tack gu
 
 Run `tack doctor`, then `tack status --project NAME` for each project and `tack status --user`. Close with a summary:
 
-- What is linked where, counts first: per project and for the user, the skills and the agents.
+- What is linked where, counts first: per project and for the user, the skills and the agent harnesses.
 - What was left untouched and why: hand-made entries, folders not registered.
 - What is still open: skipped steps, unanswered questions, and in quick mode what full setup adds (scope picks, more projects, team repositories).
 - New worktrees and clones get their links when an agent follows the `prepare-tack-checkout` skill.

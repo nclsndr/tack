@@ -2,7 +2,7 @@
 id: adapter-toggle
 version: 2
 status: guide-backed
-guide: day-two#turn-an-agent-on-or-off
+guide: day-two#turn-an-adapter-on-or-off
 captured: 2026-11-20 · Claude Code · 9 tool calls for the task
 tags: [golden:adapter-toggle]
 ---
@@ -83,7 +83,7 @@ A fixed follow-up "Then turn it off everywhere" continues as S1 × I1 from step 
 ## Gaps
 
 - Shipped: the `adapter disable` preview prints its scope and one count per target, its apply names `tack status --all` next, and `tack sync --adapter` refuses an adapter that is not enabled.
-- Shipped: the `use-tack` skill states the adapter scope, and `tack guide day-two` has "Turn an agent on or off".
+- Shipped: the `use-tack` skill states the adapter scope, and `tack guide day-two` has "Turn an adapter on or off".
 - Shipped: `adapter enable` previews the setting and the links of every target, and its `--apply` links them, so turning an adapter on takes one preview and one apply, as turning it off does.
 - Not planned: a warning in the `adapter disable` preview when a resource loses every adapter. The agent names the loss from the preview's command rows.
 - Not before the first release: a per-project adapter setting. Without it, I2 and I4 have no lasting path, and even with it the user target's links still reach every project.

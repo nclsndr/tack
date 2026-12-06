@@ -7,20 +7,20 @@ A person reads a page in `tack docs serve`, answers its questions and sends one 
 1. Write the page as `.mdx` in the docs source. Ask for each decision with `<Question>` beside the text it is about; the `write-reader-figures` skill shows how. Run `tack source check PAGE` until clean.
 2. Run one reader per project and reuse it for every page and round: when none runs, start `tack docs serve --project PROJECT --page PAGE --no-open --port 0` in the background, record its PID and read the URLs it prints. PAGE is the page's path in its source, docs folder included, such as `knowledge/oncall.md`: pass that full path, not only its end. The reader serves all the project's attached docs and rebuilds on each save.
 3. Give the person the page's own URL, the one printed under Page. For another page of a reader already running, append `/docs/SOURCE-ID/NAME/PATH` to its URL: SOURCE-ID is the source's `id` in `tack source`, NAME the docs resource, PATH the page's path in it without `.mdx` or `.md`. A wrong one opens the index without an error. A browser opens, on that page, only in an interactive terminal, unless `--no-open` is given. Say how to review: select text and press Comment, or use the comment control beside a block or on a figure; answer the questions in place; then open Review at the bottom right and press Send to the agent.
-4. Wait with one `tack docs review wait --project PROJECT --page PAGE --timeout SECONDS` per page, as the next section says for each agent. `--page` takes the page's file, or the end of its path when that names one page. Always name it: a wait without `--page` takes the review of any page of the project, also one another agent wrote.
+4. Wait with one `tack docs review wait --project PROJECT --page PAGE --timeout SECONDS` per page, as the next section says for each agent harness. `--page` takes the page's file, or the end of its path when that names one page. Always name it: a wait without `--page` takes the review of any page of the project, also one another agent wrote.
 5. `timed-out` is a success and loses nothing: run the same command again, as Next gives it. Stop when the person says the review is over.
 6. Leave the page unchanged while it is reviewed: after a change the person must delete the comments made before it. Once the review arrives, change the page from it, run `tack source check PAGE`, say what you changed and what you did not, and wait again when the person wants another round.
-7. After the last review, stop the reader you started. Tack has no stop command: stop that background command through the agent, or run `kill PID` with the PID you recorded. Never kill by name or pattern (`pkill`, `killall`): it can end another agent's reader.
+7. After the last review, stop the reader you started. Tack has no stop command: stop that background command through the agent harness, or run `kill PID` with the PID you recorded. Never kill by name or pattern (`pkill`, `killall`): it can end another agent's reader.
 
 A review is handed out once: the wait marks it received once its output is written, so act on what it prints. When the command is interrupted or its output fails, the review stays pending for the next wait. A received review stays in `extensions/docs/reviews/PROJECT/received/` in the state directory for at least 30 days.
 
-## Wait in each agent
+## Wait in each agent harness
 
 `--timeout` is in seconds, 1 to 86400; without it the wait has no end.
 
 - **Claude Code**: run each wait as a background command with `--timeout 3600`; the session is told when it exits. A foreground command ends after 10 minutes, so there use `--timeout 540`.
 - **Codex**: run it in the foreground with `--timeout` and again on `timed-out`; a finished background command may not wake the session.
-- **Cursor, Copilot CLI, Gemini CLI, Cline, OpenCode and Pi**: run it in the foreground with a `--timeout` below the agent's command limit, and again on `timed-out`.
+- **Cursor, Copilot CLI, Gemini CLI, Cline, OpenCode and Pi**: run it in the foreground with a `--timeout` below the agent harness's command limit, and again on `timed-out`.
 
 ## Read a review
 
