@@ -202,11 +202,15 @@ describe("foreground reader server", () => {
       writeFile(path, stringify({ version: 1, docs: [{ name: "docs", path: "pages", reader }] }));
     await save({ content: [{ root: "pages", exclude: ["hidden.md"] }] });
     await writeFile(join(root, "pages", "hidden.md"), "# Hidden\n");
-    const input = readerInput(root);
-    const resource = input.resources[0];
-    if (resource === undefined) throw new Error("Expected the fixture docs resource");
-    resource.directoryPath = join(root, "pages");
-    resource.readerConfig = { kind: "source", path };
+    const fixtureInput = readerInput(root);
+    const input = {
+      ...fixtureInput,
+      resources: fixtureInput.resources.map((resource) => ({
+        ...resource,
+        directoryPath: join(root, "pages"),
+        readerConfig: { kind: "source" as const, path },
+      })),
+    };
     const server = await startProjectReader({
       input,
       port: 0,
