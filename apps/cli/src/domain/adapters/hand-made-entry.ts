@@ -22,7 +22,7 @@ const HandMadeEntryTypeSchema = Schema.Literals([
 export const HandMadeEntrySchema = Schema.Struct({
   adapter: AdapterIdSchema,
   kind: Schema.Literals(linkableKinds).annotate({
-    description: "The folder it was found in: the adapter's skill, command or agent folder.",
+    description: "The folder it was found in: the adapter's folder for skills, commands or agents.",
   }),
   path: Schema.String.annotate({ description: "The absolute path of the entry." }),
   entry: HandMadeEntryTypeSchema,

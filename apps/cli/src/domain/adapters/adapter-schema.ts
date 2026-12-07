@@ -18,7 +18,7 @@ const AdapterDirectorySchema = Schema.NonEmptyArray(AdapterDirectorySegmentSchem
 
 /**
  * One adapter's destinations: a row of the adapter table. What the adapter delivers derives from
- * them; one without command directories links no command, one without agent directories no agent.
+ * them; one without command directories links no command, one without directories for agents no agent.
  */
 const AdapterDestinationsSchema = Schema.Struct({
   projectSkillDirectory: AdapterDirectorySchema,

@@ -48,7 +48,7 @@ export const InitPlanSchema = Schema.Struct({
   }),
   handMade: Schema.Array(HandMadeEntrySchema).annotate({
     description:
-      "Entries in the agent harnesses' user skill, command and agent folders that Tack has no record of. Init leaves them untouched.",
+      "Entries in the agent harnesses' user folders for skills, commands and agents that Tack has no record of. Init leaves them untouched.",
   }),
   extensionsNeeded: Schema.Array(ExtensionNeededSchema).annotate({
     description:

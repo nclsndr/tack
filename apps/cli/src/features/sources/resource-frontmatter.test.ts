@@ -88,6 +88,19 @@ it.effect.each([
   }),
 );
 
+it.effect.each([
+  ["---\ndescription: Reviews\n---", "name"],
+  ["---\nname: [reviewer]\ndescription: Reviews\n---", "name"],
+  ["---\nname: reviewer\ndescription: ''\n---", "description"],
+  ["---\nname: reviewer\ndescription: Reviews\nmetadata: invalid\n---", "metadata"],
+] as const)("names the field the agent %j gets wrong", ([encoded, field]) =>
+  Effect.gen(function* () {
+    expect(yield* Effect.flip(parseAgentDocument({ fileStem: "reviewer", encoded }))).toMatchObject(
+      { field },
+    );
+  }),
+);
+
 it.effect("reads an independent global activation policy without changing project activation", () =>
   Effect.gen(function* () {
     const parsed = yield* parseSkillDocument({

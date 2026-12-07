@@ -180,7 +180,7 @@ export const ProjectRegistrationPayloadSchema = Schema.Struct({
   project: ProjectRecordSchema,
   handMade: Schema.Array(HandMadeEntrySchema).annotate({
     description:
-      "Entries in the skill, command and agent folders of the enabled adapters, in every root of the project, that Tack has no record of. project add leaves them untouched.",
+      "Entries in the folders for skills, commands and agents of the enabled adapters, in every root of the project, that Tack has no record of. project add leaves them untouched.",
   }),
   delivery: SyncPlanSchema.annotate({
     description:
