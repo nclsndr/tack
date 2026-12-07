@@ -143,7 +143,7 @@ it.layer(LiveTestLayer)("project reset and retry", (resetIt) => {
           const persistedRecovery = JSON.parse(yield* fileSystem.readFileString(statePath));
           const recovery = yield* decodeState(persistedRecovery);
           expect(persistedRecovery).toMatchObject({
-            format: 1,
+            format: 2,
             data: {
               links: [
                 {

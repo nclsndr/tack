@@ -31,6 +31,7 @@ import {
 import { initializeState, readState } from "../src/services/state-store.ts";
 import { type State } from "../src/domain/state/state-schema.ts";
 import { makeExplorerDestinations } from "../src/cli/explorer/profile-editor.ts";
+import { stateFormat } from "../src/domain/state/state-format.ts";
 
 const user: Namespace = { _tag: "user" };
 
@@ -312,7 +313,7 @@ it.layer(LiveTestLayer)("browse destinations", (test) => {
 });
 
 const emptyState = (): State => ({
-  format: 1,
+  format: stateFormat,
   data: {
     enabledAdapters: [],
     userChoices: [],

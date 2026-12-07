@@ -75,7 +75,7 @@ describe("current version", () => {
       commit: null,
       stamp: `${tackVersion}+dev`,
       sourceRun: true,
-      stateFormat: 1,
+      stateFormat: 2,
     });
     expect(Object.keys(report)).toEqual([
       "kind",
@@ -164,7 +164,7 @@ describe("human version view", () => {
     expect(text).toContain("tack version");
     expect(text).toContain(`${tackVersion}+dev`);
     expect(text).toContain("source run");
-    expect(text).toMatch(/^\s*State format\s+1$/m);
+    expect(text).toMatch(/^\s*State format\s+2$/m);
     expect(text).not.toContain("Readable");
     // A stamped build is a package that npm or Bun installed; `upgrade` tells those apart, so the
     // kind of run names no install.
@@ -175,7 +175,7 @@ describe("human version view", () => {
         commit: "fec4c8e",
         stamp: "0.1.0+gfec4c8e",
         sourceRun: false,
-        stateFormat: 1,
+        stateFormat: 2,
       }),
     ).toMatch(/Commit\s+fec4c8e[\s\S]*Run\s+release build$/m);
   });

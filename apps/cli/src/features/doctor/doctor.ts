@@ -5,7 +5,7 @@ import { skipNote } from "../../domain/profiles/profile-delivery.ts";
 import { Effect, Path } from "effect";
 import { runStatus } from "../status/status.ts";
 import { currentVersionReport } from "../../version.ts";
-import { stateFormat } from "../../domain/state/state-format.ts";
+import { readableStateFormatsText } from "../../domain/state/state-format.ts";
 import { ImportRemote } from "../../services/import-remote.ts";
 import { resolveStateDirectory, type StateOptions } from "../../services/state-store.ts";
 import { readInvocationSnapshot } from "../snapshot/command-snapshot.ts";
@@ -79,7 +79,7 @@ const stateCheck = Effect.fnUntraced(function* (stateOptions: StateOptions) {
       probe(stateDirectory, true, {
         id: "state",
         outcome: "ok",
-        message: `State format ${stateFormat} at ${stateDirectory} is readable.`,
+        message: `State at ${stateDirectory} is readable: this release reads ${readableStateFormatsText}.`,
       }),
     ),
     Effect.catchTag("StateNotInitializedError", () =>
@@ -97,7 +97,7 @@ const stateCheck = Effect.fnUntraced(function* (stateOptions: StateOptions) {
         probe(stateDirectory, false, {
           id: "state",
           outcome: "failed",
-          message: `State format ${foundFormat} at ${statePath} was written by a newer Tack; this release reads format ${stateFormat}.`,
+          message: `State format ${foundFormat} at ${statePath} was written by a newer Tack; this release reads ${readableStateFormatsText}.`,
           next: ["tack", "upgrade"],
         }),
       ),

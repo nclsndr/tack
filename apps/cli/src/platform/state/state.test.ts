@@ -483,7 +483,7 @@ it.layer(LiveTestLayer)("state", (stateIt) => {
           yield* mutateStateFixture(options, () => expected);
           const encoded = JSON.parse(yield* fileSystem.readFileString(statePath));
           expect(Object.keys(encoded)).toEqual(["format", "data"]);
-          expect(encoded.format).toBe(1);
+          expect(encoded.format).toBe(2);
           expect(yield* decodeState(encoded)).toEqual(expected);
           expect(Object.keys(encoded.data)).toEqual([
             "enabledAdapters",
@@ -559,7 +559,7 @@ it.layer(LiveTestLayer)("state", (stateIt) => {
           target: { _tag: "project-root", projectName: "stale", canonicalPath: "/repo" },
         } as const;
         const invalid: State = {
-          format: 1,
+          format: stateFormat,
           data: {
             ...emptyState().data,
             links: [harnessLink(retained)],

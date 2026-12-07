@@ -86,7 +86,9 @@ skills in the same pull request. The `maintain-tack` skill in
 Every package shares one plain SemVer `0.y.z` version. Below 1.0, `z` is a non-breaking release and
 `y` a breaking one. The release workflow sets the version; `bun run version:set <0.y.z | patch |
 minor>` sets it by hand, in the manifests and `bun.lock`. A new commit needs no bump. `bun run check`
-fails when a manifest or the lock disagrees.
+fails when a manifest or the lock disagrees. A new state format takes a milestone in
+`scripts/version/state-format.ts`, the next minor version: a branch may write it while its version
+is one minor below.
 
 ## Releases
 
@@ -95,7 +97,7 @@ Two packages go to npm, `@tackup/cli` and `@tackup/docs`, always at the same ver
 
 1. In the Actions tab, run **Release** on the branch to release, with the bump: `patch`
    (non-breaking) or `minor` (breaking). It refuses a patch when a commit since the last tag is
-   breaking, and any release while another one is open.
+   breaking or the branch writes a new state format, and any release while another one is open.
 2. It opens a pull request `chore(release): vX.Y.Z`. Press **Approve workflows to run** on it, wait
    for `coverage` and squash-merge it.
 3. The merged commit gets the tag, and **Publish** starts at that tag. It publishes both packages

@@ -477,9 +477,9 @@ it.layer(LiveTestLayer)("exact profile application", (test) => {
           "style",
           projectSourcesSkillName,
         ]);
-        // The fixed application is read back from the one state format.
+        // The fixed application is read back from the state format this release writes.
         const applied = yield* readState(options);
-        expect(applied.format).toBe(1);
+        expect(applied.format).toBe(2);
         expect(applied.data.profileApplications).toHaveLength(1);
         expect((yield* run(runProfileApply(options, request))).plan.refused).toBe(true);
       }),

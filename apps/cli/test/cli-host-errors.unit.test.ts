@@ -692,7 +692,7 @@ const cases: ReadonlyArray<Case> = [
     classification: "persistence",
     code: "state-format-unsupported",
     message:
-      "State format 5 at /state/s.json was written by a newer tack. This release reads format 1. Run `tack upgrade`.",
+      "State format 5 at /state/s.json was written by a newer tack. This release reads formats 1 and 2. Run `tack upgrade`.",
     details: { foundFormat: 5, statePath: "/state/s.json" },
     next: [["tack", "upgrade"]],
   },

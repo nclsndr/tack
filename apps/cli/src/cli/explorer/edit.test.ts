@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { State } from "../../domain/state/state-schema.ts";
 import { allExtensions } from "#test/support/views.ts";
 import { destinationText, stagedState } from "./edit.ts";
+import { stateFormat } from "../../domain/state/state-format.ts";
 
 const sourceRegistrationId = "00000000-0000-4000-8000-000000000001";
 const skill = (name: string) => ({ kind: "skill", name, sourceRegistrationId }) as const;
@@ -13,7 +14,7 @@ const slots = allExtensions.flatMap(({ id, slots: { explorer } }) =>
 );
 
 const state = (overrides: Partial<State["data"]> = {}): State => ({
-  format: 1,
+  format: stateFormat,
   data: {
     enabledAdapters: [],
     userChoices: [],

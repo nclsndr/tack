@@ -1,6 +1,7 @@
 import { expect, it } from "@effect/vitest";
 import { Schema } from "effect";
 import { emptyState, StateSchema } from "./state-schema.ts";
+import { stateFormat } from "./state-format.ts";
 
 const source = "21380456-fa78-4ed4-95ae-110da2a6d41c";
 const other = "7d3f1c2a-9b4e-4f6a-8c1d-2e5b6a7c8d9e";
@@ -11,7 +12,7 @@ const project = (name: string, root = `/work/${name}`) => ({
   roots: [root],
   removingRoots: [],
 });
-const withData = (data: Record<string, unknown>, format = 1) => ({
+const withData = (data: Record<string, unknown>, format: number = stateFormat) => ({
   format,
   data: { ...emptyState().data, ...data },
 });
@@ -101,9 +102,9 @@ it("accepts a bundle-provided source", () => {
     },
   };
 
-  expect(decode(withData({ sources: [bundled] }))).toMatchObject({ format: 1 });
+  expect(decode(withData({ sources: [bundled] }))).toMatchObject({ format: stateFormat });
 });
 
-it.each([0, 2, 3])("refuses state format %i: the model holds format 1 only", (format) => {
+it.each([0, 1, 3])("refuses state format %i: the model holds format 2 only", (format) => {
   expect(() => decode(withData({}, format))).toThrow();
 });

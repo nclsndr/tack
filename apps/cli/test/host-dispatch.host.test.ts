@@ -130,7 +130,7 @@ it.layer(LiveTestLayer)("CLI host dispatch", (hostIt) => {
         expect(sourceHuman).toContain("platform team, ada");
         expect(catalogHuman).toContain("review  personal-brain");
         expect(catalogHuman.match(/maintainers/g)).toHaveLength(1);
-        expect((yield* readState(stateOptionsAt(stateDirectory, root))).format).toBe(1);
+        expect((yield* readState(stateOptionsAt(stateDirectory, root))).format).toBe(2);
       }),
   );
 

@@ -48,7 +48,7 @@ it.layer(LiveTestLayer)("unified source catalog", (test) => {
         Effect.gen(function* () {
           const result = yield* registerSource(options, { sourcePath: root });
           expect(Object.keys(result.registration).sort()).toEqual(["canonicalPath", "id"]);
-          expect((yield* readState(options)).format).toBe(1);
+          expect((yield* readState(options)).format).toBe(2);
           expect(yield* resolveCatalogAt(options)).toMatchObject({
             entries: [],
             quarantined: [],

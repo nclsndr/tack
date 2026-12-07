@@ -430,8 +430,8 @@ _Avoid_: database, config, persisted model
 
 **State format**:
 The number that names the state document layout. It is independent of the Tack release version. It
-is written under the envelope key `format`, which is the document's first field. Tack reads and
-writes one format, 1.
+is written under the envelope key `format`, which is the document's first field. Tack writes
+format 2 and reads formats 1 and 2: format 1 is the same layout without the `agent` kind.
 _Avoid_: schema version, state version
 
 **State writer lock**:

@@ -12,6 +12,7 @@ import {
   type StateOptions,
 } from "../../services/state-store.ts";
 import { applyRemovalWithWriter } from "./removal-apply.ts";
+import { stateFormat } from "../../domain/state/state-format.ts";
 
 const sourceId = "00000000-0000-4000-8000-000000000001";
 
@@ -118,7 +119,7 @@ it.layer(LiveTestLayer)("removal against state that moved on", (test) => {
         roots: [path.join(root, "other")],
       };
       yield* mutateStateFixture(options, (state) => ({
-        format: 1,
+        format: stateFormat,
         data: {
           ...state.data,
           harnessLinks: [],

@@ -8,6 +8,7 @@ import { refuse, required, setOutputs } from "../shared/actions.ts";
 import { checkout } from "../shared/checkout.ts";
 import { nextVersion } from "../version/bump.ts";
 import { lockstepProblems, statedVersion } from "../version/lockstep.ts";
+import { stateFormatReleaseProblems } from "../version/state-format.ts";
 import { isPublishing, openReleaseBranches } from "./github.ts";
 import { headCommit, releaseTags, titlesSinceLastTag } from "./history.ts";
 import { readBump, releaseProblems } from "./problems.ts";
@@ -20,6 +21,7 @@ const target = nextVersion(current, bump);
 const published = await Promise.all(publishedPackages.map((name) => publishedVersions(name)));
 refuse([
   ...lockstepProblems(checkout),
+  ...stateFormatReleaseProblems(target),
   ...releaseProblems({
     bump,
     current,

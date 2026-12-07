@@ -4,6 +4,7 @@ import { selectTargetsAt } from "#test/support/snapshot-helpers.ts";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
 import { initializeState } from "../../services/state-store.ts";
+import { stateFormat } from "../../domain/state/state-format.ts";
 
 it.layer(LiveTestLayer)("user target selection", (test) => {
   test.effect("resolves the home of a user profile, and keeps a missing home as spelled", () =>
@@ -18,7 +19,7 @@ it.layer(LiveTestLayer)("user target selection", (test) => {
       const options = stateOptionsAt(path.join(root, "state"));
       yield* initializeState(options);
       yield* mutateStateFixture(options, (state) => ({
-        format: 1,
+        format: stateFormat,
         data: {
           ...state.data,
           profileApplications: [

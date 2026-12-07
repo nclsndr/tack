@@ -20,6 +20,7 @@ import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { mutateStateFixture, stateOptionsAt } from "#test/support/state-fixture.ts";
 import { decodeEnvelope } from "#test/support/envelope.ts";
 import { write } from "#test/support/source-tree.ts";
+import { stateFormat } from "../src/domain/state/state-format.ts";
 
 const registrationOf = Schema.decodeUnknownSync(SourceRegistrationPayloadSchema);
 const sourcePlanOf = Schema.decodeUnknownSync(SourceRemovalPlanSchema);
@@ -266,7 +267,7 @@ it.layer(LiveTestLayer)("source and project removal", (removalIt) => {
           };
           const bundleId = "00000000-0000-4000-8000-0000000000b1";
           yield* mutateStateFixture(options, (state) => ({
-            format: 1,
+            format: stateFormat,
             data: {
               ...state.data,
               sources: [
@@ -414,7 +415,7 @@ it.layer(LiveTestLayer)("source and project removal", (removalIt) => {
             sourceRegistrationId: brainId,
           };
           yield* mutateStateFixture(options, (state) => ({
-            format: 1,
+            format: stateFormat,
             data: {
               ...state.data,
               profileApplications: [

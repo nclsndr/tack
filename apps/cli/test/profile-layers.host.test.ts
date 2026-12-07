@@ -8,6 +8,7 @@ import { bareSkillText, seedSource, profileSourceFiles } from "#test/support/sou
 import { mutateStateFixture } from "#test/support/state-fixture.ts";
 import { registerSource } from "../src/features/sources/source.ts";
 import { ProfileLayerChangeSchema } from "../src/features/profiles/profile-layer.ts";
+import { stateFormat } from "../src/domain/state/state-format.ts";
 
 /**
  * One project `ci` on the `codex` adapter. Its source `tools` declares profile `ci` with the opt-in
@@ -313,7 +314,7 @@ it.layer(LiveTestLayer)("profile layers", (test) => {
 
       // A member of an extension that is off waits in the profile, and no mount is planned for it.
       yield* mutateStateFixture(f.options, ({ data: { enabledExtensions: _all, ...data } }) => ({
-        format: 1,
+        format: stateFormat,
         data,
       }));
       const off = yield* f.json("profile", "enable", "tools:ci", "--project", "ci");
@@ -645,7 +646,7 @@ it.layer(LiveTestLayer)("profile layers", (test) => {
       });
       expect(yield* f.tack("docs", "--project", "ci")).not.toContain("docs attach");
       yield* mutateStateFixture(f.options, ({ data: { enabledExtensions: _all, ...data } }) => ({
-        format: 1,
+        format: stateFormat,
         data,
       }));
       const none = yield* docsText;

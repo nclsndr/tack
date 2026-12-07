@@ -8,6 +8,7 @@ import type { MountLink } from "../links/mount-schema.ts";
 import type { ManagedLinkEvidence } from "../links/managed-link-schema.ts";
 import { managedLinkDestinationPath } from "../adapters/adapter-layout.ts";
 import type { State } from "./state-schema.ts";
+import { stateFormat } from "./state-format.ts";
 import { runtimeFixture, type FixtureData } from "#test/support/state-fixture.ts";
 import {
   decodeState as decodePersistedState,
@@ -284,7 +285,7 @@ const fixtures: Record<(typeof fixtureNames)[number], Data> = {
 };
 
 const fixture = (name: (typeof fixtureNames)[number]): State =>
-  runtimeFixture({ format: 1, data: fixtures[name] });
+  runtimeFixture({ format: stateFormat, data: fixtures[name] });
 
 /** A deterministic shuffle: orders values by a seeded linear-congruential key. */
 const shuffle = <A>(values: ReadonlyArray<A>, seed: number): A[] =>
@@ -327,11 +328,13 @@ const permute = (state: State, seed: number): State => {
 
 /** The bytes the state store writes for one document. */
 const fileText = (document: unknown) => JSON.stringify(document, null, 2);
-const goldenDirectory = fileURLToPath(new URL("./fixtures/format-1/", import.meta.url));
+const goldenDirectory = fileURLToPath(new URL("./fixtures/format-2/", import.meta.url));
+/** The format 1 files an earlier release wrote, kept as they were: this release only reads them. */
+const formatOneDirectory = fileURLToPath(new URL("./fixtures/format-1/", import.meta.url));
 /** The real-sized fixture is covered by the round trip only: its bytes would be a 400 KB file. */
 const goldenNames = fixtureNames.filter((name) => name !== "realSized");
 
-it.effect("pins the format 1 bytes of every fixture and their hash list", () =>
+it.effect("pins the format 2 bytes of every fixture and their hash list", () =>
   Effect.gen(function* () {
     const hashes: string[] = [];
     for (const name of goldenNames) {
@@ -355,16 +358,36 @@ it.effect("pins the format 1 bytes of every fixture and their hash list", () =>
   }),
 );
 
+it.effect("reads every format 1 file as its state, and writes it back as format 2", () =>
+  Effect.gen(function* () {
+    const hashes: string[] = [];
+    for (const name of goldenNames) {
+      const earlier = readFileSync(`${formatOneDirectory}${name}.state`, "utf8");
+      hashes.push(`${createHash("sha256").update(earlier).digest("hex")}  ${name}.state`);
+      expect(JSON.parse(earlier), name).toMatchObject({ format: 1 });
+      const decoded = yield* decodePersistedState(JSON.parse(earlier));
+      expect(decoded, name).toEqual(fixture(name));
+      expect(fileText(yield* encodePersistedState(decoded)), name).toBe(
+        readFileSync(`${goldenDirectory}${name}.state`, "utf8"),
+      );
+    }
+    // The format 1 files stay as they were written: their hash list was pinned with them.
+    expect(readFileSync(`${formatOneDirectory}SHA256SUMS`, "utf8")).toBe(`${hashes.join("\n")}\n`);
+  }),
+);
+
 it.effect("reads a harness link that an earlier release stored as delivery agent", () =>
   Effect.gen(function* () {
-    // Releases before the harness rename wrote the same format 1 with the tag `agent`.
+    // Releases before the harness rename wrote format 1 with the tag `agent`.
     for (const name of ["harnessLinks", "linkJournal"] as const) {
-      const current = readFileSync(`${goldenDirectory}${name}.state`, "utf8");
+      const current = readFileSync(`${formatOneDirectory}${name}.state`, "utf8");
       const earlier = current.replaceAll('"_tag": "harness"', '"_tag": "agent"');
       expect(earlier, name).not.toBe(current);
       const decoded = yield* decodePersistedState(JSON.parse(earlier));
       expect(decoded, name).toEqual(fixture(name));
-      expect(fileText(yield* encodePersistedState(decoded)), name).toBe(current);
+      expect(fileText(yield* encodePersistedState(decoded)), name).toBe(
+        readFileSync(`${goldenDirectory}${name}.state`, "utf8"),
+      );
     }
   }),
 );
@@ -379,7 +402,7 @@ it.effect("keeps every fixture canonical: decode(encode(state)) is the same stat
   }),
 );
 
-it.effect("keeps format 1 bytes when runtime docs property order changes", () =>
+it.effect("keeps format 2 bytes when runtime docs property order changes", () =>
   Effect.gen(function* () {
     const state = fixture("docsSettings");
     const reordered: State = {

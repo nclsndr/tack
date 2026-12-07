@@ -30,16 +30,16 @@ with `state-not-initialized`, so a mistyped directory is never created.
 
 ## State format
 
-State is written as format 1, under the key `format` as the file's first field. This release reads
-and writes format 1 only. A format above 1 fails with `state-format-unsupported`; anything else
+State is written as format 2, under the key `format` as the file's first field. This release reads
+formats 1 and 2 and writes format 2: format 2 is format 1 with the `agent` kind, so the next write
+stores a format 1 file as format 2. A format above 2 fails with `state-format-unsupported`; anything else
 fails with `state-corrupt`. When the only fault is fields this release does not know, the message
 says a newer Tack most likely wrote the file and asks you to upgrade. Every pick names its source
 registration: there is no pick without a source. `tack source relocate` changes the registration at
 once, while existing links keep their recorded source until the next sync replaces them. If a
 release rejects valid state because it cannot read its format or does not support a recorded
-adapter or resource kind, use a compatible release. A release older than the `agent` kind reports a
-state that records an agent as `state-corrupt` and suggests moving the file aside: upgrade that
-machine instead. Do not reset valid state or remove ownership evidence to make an older release
+adapter or resource kind, use a compatible release. Tack 0.2 and earlier read format 1 only, so they
+ask for an upgrade on state that a newer Tack wrote: upgrade that machine. Do not reset valid state or remove ownership evidence to make an older release
 accept it.
 
 ## Built-in skills

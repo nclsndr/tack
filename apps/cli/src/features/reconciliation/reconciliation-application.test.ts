@@ -912,7 +912,7 @@ it.layer(LiveTestLayer)("safe reconciliation application", (applyIt) => {
           yield* fileSystem.readFileString(path.join(stateDirectory, "state.json")),
         );
         expect(persisted).toMatchObject({
-          format: 1,
+          format: 2,
           data: { journal: [{ _tag: "create" }] },
         });
         expect(persisted.data.links).toEqual([]);
@@ -969,7 +969,7 @@ it.layer(LiveTestLayer)("safe reconciliation application", (applyIt) => {
           yield* fileSystem.readFileString(path.join(stateDirectory, "state.json")),
         );
         expect(persisted).toMatchObject({
-          format: 1,
+          format: 2,
           data: { journal: [{ _tag: "remove" }] },
         });
         // The evidence stays recorded until the removal settles.

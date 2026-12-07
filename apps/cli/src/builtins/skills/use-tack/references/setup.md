@@ -63,4 +63,4 @@ Run it only when the operator asks, or when a command the task needs is missing 
 
 ## State format
 
-This release reads and writes state format 1 only. `state-format-unsupported` means a newer Tack wrote the state file: `tack upgrade` names the command that installs it. A release older than the `agent` kind reports a state that records an agent as `state-corrupt` and suggests moving the file aside: upgrade that machine instead, and never reset valid state to make an older release read it.
+This release writes state format 2 and reads formats 1 and 2; the next write stores a format 1 file as format 2. `state-format-unsupported` means a newer Tack wrote the state file: `tack upgrade` names the command that installs it. Tack 0.2 and earlier read format 1 only and give that error on format 2: upgrade that machine, and never reset valid state to make an older release read it.

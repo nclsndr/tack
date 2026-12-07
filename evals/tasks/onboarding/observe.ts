@@ -57,7 +57,8 @@ export async function tackState(context: Pick<TaskContext, "world">): Promise<Ta
   } catch {
     return null;
   }
-  if (state["format"] !== 1) return null;
+  // Format 2 has the layout of format 1; it adds the agent kind, which no grader reads.
+  if (state["format"] !== 1 && state["format"] !== 2) return null;
   const data = record(state["data"]);
   const inWorld = (path: unknown) => containerPath(context.world, text(path));
   const links = await Promise.all(

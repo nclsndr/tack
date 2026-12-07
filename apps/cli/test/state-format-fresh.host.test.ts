@@ -15,7 +15,7 @@ afterAll(async () => {
   if (scratch !== undefined) await rm(scratch, { recursive: true, force: true });
 });
 
-it("starts from an empty directory and writes one format 1 file that status reads back", async () => {
+it("starts from an empty directory and writes one format 2 file that status reads back", async () => {
   const root = await mkdtemp(join(tmpdir(), "tack-format-fresh-"));
   scratch = root;
   const home = join(root, "home");
@@ -64,7 +64,7 @@ it("starts from an empty directory and writes one format 1 file that status read
 
   const document = JSON.parse(await readFile(join(state, "state.json"), "utf8"));
   expect(Object.keys(document)).toEqual(["format", "data"]);
-  expect(document.format).toBe(1);
+  expect(document.format).toBe(2);
   expect(document).not.toHaveProperty("version");
   const deliveries = document.data.links.map(
     (record: { delivery: { _tag: string } }) => record.delivery._tag,

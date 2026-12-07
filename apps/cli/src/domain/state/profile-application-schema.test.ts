@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 import { Schema } from "effect";
 import { ProfileApplicationSchema } from "./profile-application-schema.ts";
 import { StateSchema, emptyState } from "./state-schema.ts";
+import { stateFormat } from "./state-format.ts";
 
 const address = {
   kind: "skill",
@@ -20,7 +21,7 @@ it("retains profile intent in state", () => {
   expect(
     Schema.is(StateSchema)({
       ...emptyState(),
-      format: 1,
+      format: stateFormat,
       data: { ...emptyState().data, profileApplications: [application] },
     }),
   ).toBe(true);
@@ -33,7 +34,7 @@ it("refuses two retained applications for the same context", () =>
   expect(
     Schema.is(StateSchema)({
       ...emptyState(),
-      format: 1,
+      format: stateFormat,
       data: { ...emptyState().data, profileApplications: [application, application] },
     }),
   ).toBe(false));

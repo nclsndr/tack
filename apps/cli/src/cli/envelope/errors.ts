@@ -4,7 +4,7 @@ import { BundleError } from "../../domain/bundles/bundle-error.ts";
 import type { FixedProfileError } from "../../domain/profiles/profile-application.ts";
 import { Predicate, Schema } from "effect";
 import { posixPath } from "../../domain/identity/portable.ts";
-import { stateFormat } from "../../domain/state/state-format.ts";
+import { readableStateFormatsText } from "../../domain/state/state-format.ts";
 import type { InvocationError } from "../commands/index.ts";
 import type {
   ChoiceProjectNotFoundError,
@@ -395,7 +395,7 @@ export const errorRegistry: ErrorRegistry = {
     classification: "persistence",
     code: "state-format-unsupported",
     message: (error) =>
-      `State format ${error.foundFormat} at ${error.statePath} was written by a newer tack. This release reads format ${stateFormat}. Run \`${argvLine(update)}\`.`,
+      `State format ${error.foundFormat} at ${error.statePath} was written by a newer tack. This release reads ${readableStateFormatsText}. Run \`${argvLine(update)}\`.`,
     next: () => [update],
   },
   StateMutationError: {

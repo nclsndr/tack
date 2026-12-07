@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { routeStateDocument, stateFormat } from "./state-format.ts";
+import { readableStateFormats, routeStateDocument, stateFormat } from "./state-format.ts";
 
 describe("state format numbers", () => {
-  it("reads and writes format 1 only", () => {
-    expect(stateFormat).toBe(1);
+  it("writes format 2 and reads formats 1 and 2", () => {
+    expect(stateFormat).toBe(2);
+    expect(readableStateFormats).toEqual([1, 2]);
   });
 });
 

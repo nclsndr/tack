@@ -15,7 +15,7 @@ import { ProjectFolderTakenError, ProjectNameTakenError, renameProject } from ".
 
 /** A state of every collection, whose project `alpha` has picks, docs settings and links. */
 const fullState = fileURLToPath(
-  new URL("../../domain/state/fixtures/format-1/full.state", import.meta.url),
+  new URL("../../domain/state/fixtures/format-2/full.state", import.meta.url),
 );
 
 /** Every path in a JSON value whose string is exactly `value`. */

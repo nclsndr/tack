@@ -9,6 +9,7 @@ import {
 } from "../links/link-record-schema.ts";
 import { compareCodeUnits } from "@tackup/definitions";
 import { StateSchema, type State } from "./state-schema.ts";
+import { asCurrentStateFormat } from "./state-format.ts";
 
 const byKey = <A>(values: ReadonlyArray<A>, key: (value: A) => string): A[] =>
   [...values].sort((left, right) => compareCodeUnits(key(left), key(right)));
@@ -70,14 +71,14 @@ const holdsEarlierFields = Schema.is(
  * this release knows is valid, and none of the rest is one an earlier release wrote.
  */
 export const likelyWrittenByNewer = (input: unknown): Effect.Effect<boolean> =>
-  validateKnownFields(input).pipe(
+  validateKnownFields(asCurrentStateFormat(input)).pipe(
     Effect.map(() => holdsEarlierFields(input) === false),
     Effect.orElseSucceed(() => false),
   );
 
-/** Decodes the state document of the current format. */
+/** Decodes a state document of a format this release reads, as the current format. */
 export const decodeState = (input: unknown): Effect.Effect<State, Schema.SchemaError> =>
-  validatePersistableState(input);
+  validatePersistableState(asCurrentStateFormat(input));
 
 /** The link record as the document spells it, with the identity fields before the obligation. */
 const linkRecordOf = (record: LinkRecord): LinkRecord => ({

@@ -6,6 +6,7 @@ import { harnessLink } from "../links/link-record-schema.ts";
 import type { ManagedLinkEvidence } from "../links/managed-link-schema.ts";
 import { decodeState, encodeState } from "./state-codec.ts";
 import { emptyState, type State } from "./state-schema.ts";
+import { stateFormat } from "./state-format.ts";
 
 const source = "21380456-fa78-4ed4-95ae-110da2a6d41c";
 const other = "7d3f1c2a-9b4e-4f6a-8c1d-2e5b6a7c8d9e";
@@ -44,45 +45,54 @@ it.effect("writes format as the first field of the document", () =>
     const document = yield* encodeState(emptyState());
     expect(Object.keys(document)).toEqual(["format", "data"]);
     expect(document).toEqual({
-      format: 1,
+      format: 2,
       data: { enabledAdapters: [], sources: [], projects: [], userChoices: [], links: [] },
     });
     expect(yield* decodeState(JSON.parse(JSON.stringify(document)))).toEqual(emptyState());
   }),
 );
 
-it.effect("keeps a fixed profile application and a bundle-provided source in format 1", () =>
+it.effect("reads a format 1 document as the same state in format 2", () =>
   Effect.gen(function* () {
-    const address = { kind: "skill", name: "review", sourceRegistrationId: source } as const;
-    const state = withData({
-      sources: [
-        {
-          id: source,
-          canonicalPath: "/sources/a",
-          bundle: {
-            identity: "a".repeat(64),
-            sourceKey: "shared",
-            bindings: {},
-            sourceKeys: {},
-            files: [],
-          },
-        },
-      ],
-      profileApplications: [
-        {
-          namespace: { _tag: "user" },
-          profileName: "ci",
-          sourceRegistrationId: source,
-          direct: [address],
-          inventory: [address],
-          targets: ["/home/ci"],
-        },
-      ],
-    });
-    const document = yield* encodeState(state);
-    expect(document.format).toBe(1);
-    expect(yield* decodeState(JSON.parse(JSON.stringify(document)))).toEqual(state);
+    const { data } = yield* encodeState(emptyState());
+    expect(yield* decodeState({ format: 1, data })).toEqual(emptyState());
   }),
+);
+
+it.effect(
+  "keeps a fixed profile application and a bundle-provided source in the format it writes",
+  () =>
+    Effect.gen(function* () {
+      const address = { kind: "skill", name: "review", sourceRegistrationId: source } as const;
+      const state = withData({
+        sources: [
+          {
+            id: source,
+            canonicalPath: "/sources/a",
+            bundle: {
+              identity: "a".repeat(64),
+              sourceKey: "shared",
+              bindings: {},
+              sourceKeys: {},
+              files: [],
+            },
+          },
+        ],
+        profileApplications: [
+          {
+            namespace: { _tag: "user" },
+            profileName: "ci",
+            sourceRegistrationId: source,
+            direct: [address],
+            inventory: [address],
+            targets: ["/home/ci"],
+          },
+        ],
+      });
+      const document = yield* encodeState(state);
+      expect(document.format).toBe(stateFormat);
+      expect(yield* decodeState(JSON.parse(JSON.stringify(document)))).toEqual(state);
+    }),
 );
 
 it.effect("orders every collection canonically whatever order it arrives in", () =>
@@ -148,7 +158,7 @@ const layer = (profileName: string, sourceRegistrationId = source) => ({
   profileName,
 });
 
-it.effect("keeps the profile layers of the user and of a project in format 1", () =>
+it.effect("keeps the profile layers of the user and of a project in the format it writes", () =>
   Effect.gen(function* () {
     const base = runtimeFixture({
       data: { projects: [{ name: "app", gitCommonDirectory: "/app/.git", roots: ["/app"] }] },
@@ -165,7 +175,7 @@ it.effect("keeps the profile layers of the user and of a project in format 1", (
       },
     };
     const document = yield* encodeState(state);
-    expect(document.format).toBe(1);
+    expect(document.format).toBe(stateFormat);
     expect(document.data.userProfileLayers).toEqual([layer("toolbox")]);
     expect(yield* decodeState(JSON.parse(JSON.stringify(document)))).toEqual(state);
   }),

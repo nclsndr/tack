@@ -73,7 +73,7 @@ it("reports the running version before init, with no state, home or network", ()
     commit: null,
     stamp: `${tackVersion}+dev`,
     sourceRun: true,
-    stateFormat: 1,
+    stateFormat: 2,
   });
   for (const report of results) expect(report).toEqual(results[0]);
   expect(existsSync(stateDirectory)).toBe(false);
@@ -112,7 +112,7 @@ it("turns a release build's injected constant into the release stamp", () => {
     commit: "fec4c8e",
     stamp: `${tackVersion}+gfec4c8e.ahead.2`,
     sourceRun: false,
-    stateFormat: 1,
+    stateFormat: 2,
   });
 
   expect(build('{"commit":"fec4c8e","ahead":0}', "synced.js").status).toBe(0);
