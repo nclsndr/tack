@@ -1,5 +1,5 @@
 import { Yaml } from "../../domain/runtime-neutral.ts";
-import { Effect, Predicate, Result, Schema } from "effect";
+import { Effect, Predicate, Result, Schema, SchemaIssue } from "effect";
 import { checkDeclarationVersion } from "./declaration-file.ts";
 import {
   SkillFrontmatterSchema,
@@ -22,6 +22,10 @@ type YamlMappingErrorCodes =
   | {
       readonly malformed: "skill-metadata-yaml-malformed";
       readonly root: "skill-metadata-root-not-mapping";
+    }
+  | {
+      readonly malformed: "agent-frontmatter-invalid";
+      readonly root: "agent-frontmatter-invalid";
     };
 
 /** A stable parse failure for one discovered skill candidate. */
@@ -355,6 +359,31 @@ const decodeAgentFrontmatter = Schema.decodeUnknownEffect(AgentFrontmatterSchema
   errors: "all",
 });
 
+const formatAgentFrontmatterIssues = SchemaIssue.makeFormatterStandardSchemaV1();
+
+/**
+ * The first way an agent's frontmatter fails its schema, with the key it concerns as the field:
+ * a missing `name`, or a `description` that is empty.
+ */
+const agentFrontmatterError = (issue: SchemaIssue.Issue) => {
+  const [first] = formatAgentFrontmatterIssues(issue).issues;
+  // Coverage skip: a failed decode reports an issue, at a key of the frontmatter's top level.
+  /* v8 ignore next -- @preserve */
+  const segment = first?.path?.[0] ?? "";
+  // Coverage skip: Standard Schema allows a `{ key }` segment; Effect's formatter emits keys.
+  /* v8 ignore next -- @preserve */
+  const field = String(typeof segment === "object" ? segment.key : segment);
+  return candidateError(
+    "agent-frontmatter-invalid",
+    `An agent's frontmatter needs a name and a non-empty description. ${field}: ${first?.message}`,
+    field,
+  );
+};
+
+/** The same failure under the code of the kind that met it: its message and field stay. */
+const recodedAs = (code: CatalogCandidateError["code"]) => (error: CatalogCandidateError) =>
+  candidateError(code, error.message, error.field);
+
 /** The inputs needed to parse one agent file. */
 type ParseAgentDocumentInput = {
   /** The filename without `.md`: the agent's identity, which its `name` must repeat. */
@@ -380,19 +409,11 @@ export const parseAgentDocument = Effect.fnUntraced(function* ({
   );
   const parsed = yield* parseYamlMapping(
     frontmatterEncoded,
-    {
-      malformed: "skill-frontmatter-yaml-malformed",
-      root: "skill-frontmatter-root-not-mapping",
-    },
+    { malformed: "agent-frontmatter-invalid", root: "agent-frontmatter-invalid" },
     frontmatterFirstLine,
-  ).pipe(Effect.mapError((error) => candidateError("agent-frontmatter-invalid", error.message)));
+  );
   const frontmatter = yield* decodeAgentFrontmatter(parsed).pipe(
-    Effect.mapError((cause) =>
-      candidateError(
-        "agent-frontmatter-invalid",
-        `An agent's frontmatter needs a name and a non-empty description. ${cause.message}`,
-      ),
-    ),
+    Effect.mapError((error) => agentFrontmatterError(error.issue)),
   );
   if (frontmatter.name !== fileStem) {
     return yield* candidateError(
@@ -402,9 +423,7 @@ export const parseAgentDocument = Effect.fnUntraced(function* ({
     );
   }
   const metadata = yield* parseResourceMetadata(frontmatter).pipe(
-    Effect.mapError((error) =>
-      candidateError("agent-metadata-invalid", error.message, error.field),
-    ),
+    Effect.mapError(recodedAs("agent-metadata-invalid")),
   );
   return {
     ...metadata,

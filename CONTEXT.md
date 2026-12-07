@@ -288,7 +288,7 @@ _Avoid_: Tack CLI command, shell command, script entrypoint
 A resource of kind `agent`: one Markdown file that defines a subagent, which the agent working in
 a harness can hand work to, in Claude Code's format, with frontmatter that holds its `name` and
 `description`. Its identity is its filename without the extension, and its `name` must equal it.
-Tack links it untranslated, so only an adapter with an agent folder delivers it. Where a sentence
+Tack links it untranslated, so only an adapter with a folder for agents delivers it. Where a sentence
 could mean the AI that works in a session, say "agent definition".
 _Avoid_: subagent, persona, mode
 

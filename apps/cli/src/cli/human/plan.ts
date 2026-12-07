@@ -367,10 +367,7 @@ export const unitSections = (
   );
 };
 
-/**
- * What a sentence about links calls one and several resources of each linkable kind. "Agent
- * definition" keeps the kind apart from the agents that receive it.
- */
+/** What a sentence about links calls one and several resources of each linkable kind. */
 export const linkedNouns = {
   skill: ["skill", "skills"],
   command: ["command", "commands"],

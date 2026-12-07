@@ -45,7 +45,7 @@ const entryTypeOf = (observation: DestinationObservation): HandMadeEntry["entry"
 };
 
 /**
- * The entries in the skill, command and agent folders of `adapters` at `target` that no link record of
+ * The entries in the folders for skills, commands and agents of `adapters` at `target` that no link record of
  * `links` names: the operator or another tool made them. Hidden entries, such as `.DS_Store`, are
  * left out, and a folder that is missing or cannot be listed holds none. It only reads.
  */
@@ -89,7 +89,7 @@ export const observeHandMadeEntries = Effect.fnUntraced(function* (
 });
 
 /**
- * The hand-made entries in the project skill, command and agent folders of every root in `roots`, for the
+ * The hand-made entries in the project folders for skills, commands and agents of every root in `roots`, for the
  * adapters `state` enables, against the link records `state` holds. It only reads.
  */
 export const observeRootHandMadeEntries = Effect.fnUntraced(function* (
