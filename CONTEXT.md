@@ -49,7 +49,7 @@ it resolves inside the source.
 _Avoid_: root (a project worktree), location (a remote import location), target
 
 **Declared folder**:
-A folder named by a skills or commands declaration. Tack finds that kind's resources
+A folder named by a skills, commands or agents declaration. Tack finds that kind's resources
 anywhere inside it, narrowed by the declaration's patterns, except inside a folder of another
 source.
 _Avoid_: kind folder, root, area, scope

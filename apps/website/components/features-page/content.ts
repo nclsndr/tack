@@ -455,7 +455,7 @@ export const lenses = [
       },
       {
         title: "Commands where harnesses read them.",
-        text: "Cline, Cursor, OpenCode and Pi also get your commands, as the same Markdown file; Cline calls them workflows and Pi prompt templates. Claude Code, Codex, Copilot CLI and Gemini CLI get skills only.",
+        text: "Cline, Cursor, OpenCode and Pi also get your commands, as the same Markdown file; Cline calls them workflows and Pi prompt templates. Claude Code gets skills and agents; Codex, Copilot CLI and Gemini CLI get skills only.",
       },
       {
         title: "Your agent can run Tack.",
@@ -659,7 +659,7 @@ export const groundRules = {
   notYet: [
     {
       title: "Commands for every agent harness.",
-      text: "Commands reach Cline, Cursor, OpenCode and Pi. Claude Code, Codex, GitHub Copilot CLI and Gemini CLI get skills only.",
+      text: "Commands reach Cline, Cursor, OpenCode and Pi. Claude Code gets skills and agents; Codex, GitHub Copilot CLI and Gemini CLI get skills only.",
     },
     {
       title: "Write MCP server definitions.",

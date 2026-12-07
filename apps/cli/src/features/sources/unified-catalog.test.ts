@@ -34,7 +34,6 @@ const identities = (catalog: {
   }>;
 }) => catalog.entries.map(({ address }) => `shared/${address.kind}/${address.name}`).sort();
 
-/** An agent file whose frontmatter names it `name`. */
 const all = [
   "skills:\n  - path: skills",
   "commands:\n  - path: commands",

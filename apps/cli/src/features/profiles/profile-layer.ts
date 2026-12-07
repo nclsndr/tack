@@ -135,7 +135,7 @@ export type ProfileLayerRequest = {
   readonly expected?: ProfileLayer;
 };
 
-/** The groups of selected skills, and of selected commands, that share one name. */
+/** The groups of selected resources of one linkable kind that share one name. */
 const collisionsOf = (addresses: ReadonlyArray<SelectableAddress>) =>
   [...Map.groupBy(addresses, kindAndNameKey).values()].flatMap(([first, ...rest]) =>
     first === undefined || rest.length === 0 || isLinkableAddress(first) === false

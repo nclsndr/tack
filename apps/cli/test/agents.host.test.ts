@@ -6,7 +6,6 @@ import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { agentText, seedSource } from "#test/support/source-tree.ts";
 import { hostTack, withTackWorld, type TackWorld } from "#test/support/tack-world.ts";
 
-/** An agent file whose frontmatter names it `name`. */
 /** A reviewer agent named `name`, with a key that belongs to Claude Code. */
 const reviewerText = (name: string) =>
   agentText(name, {
