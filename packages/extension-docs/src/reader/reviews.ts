@@ -1,6 +1,6 @@
 import {
   DocsHost,
-  extensionDirectory,
+  extensionProjectFolder,
   type ReviewBatch,
   ReviewBatchSchema,
   type StateHandle,
@@ -25,10 +25,11 @@ import { posixPath } from "./posix-path.ts";
 /**
  * Where the reader saves a project's reviews, inside the docs extension's folder of the state directory: `pending/` until an
  * agent receives a batch, `received/` after. It is keyed by the project's name, not by checkout,
- * so an agent in another worktree of the project receives the reviews too.
+ * so an agent in another worktree of the project receives the reviews too; the manifest declares
+ * the folder, so `project rename` moves it with the project.
  */
 export const reviewDirectory = (stateDirectory: string, projectName: string) =>
-  posixPath.join(extensionDirectory(stateDirectory, "docs"), "reviews", projectName);
+  extensionProjectFolder(stateDirectory, "docs", "reviews", projectName);
 
 /** What a wait asks for: the project, and optionally one page and a deadline. */
 type ReviewWaitRequest = DocsSelector & {

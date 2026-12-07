@@ -27,6 +27,10 @@ import type {
 } from "../../features/projects/project-observation.ts";
 import type { ProjectRefreshEvidenceError } from "../../features/refresh/project-refresh.ts";
 import type {
+  ProjectFolderTakenError,
+  ProjectNameTakenError,
+} from "../../features/registration/project-rename.ts";
+import type {
   AdapterNotEnabledError,
   AdapterDisablementRequiredError,
 } from "../../features/reconciliation/adapter.ts";
@@ -102,6 +106,8 @@ export type HostFailure =
   | ProjectNotFoundError
   | ProjectRefreshEvidenceError
   | ProjectRegistrationConflictError
+  | ProjectFolderTakenError
+  | ProjectNameTakenError
   | ProjectRootOwnershipError
   | ProjectStorageError
   | ProjectValidationError
@@ -301,6 +307,18 @@ export const errorRegistry: ErrorRegistry = {
         : `Project "${error.projectName}" is already registered for a different repository (${error.existingAnchor}). Choose another project name.`,
     next: (error) =>
       error.existingAnchor === error.observedAnchor ? [refreshRegistration(error.projectName)] : [],
+  },
+  // A folder left under the new name, such as the reviews of a removed project, is the operator's.
+  ProjectFolderTakenError: {
+    classification: "domain",
+    message: (error) =>
+      `The folder ${error.path} already holds files of a project named "${error.newName}", so project "${error.projectName}" keeps its name. Move that folder away, then rename again.`,
+  },
+  ProjectNameTakenError: {
+    classification: "domain",
+    message: (error) =>
+      `Project "${error.newName}" is already registered. Choose another name, or remove that project first.`,
+    next: () => [listProjects],
   },
   ProjectRootOwnershipError: {
     classification: "domain",

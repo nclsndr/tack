@@ -13,6 +13,10 @@ import {
   ProjectRegistrationPlanSchema,
 } from "../../features/projects/project.ts";
 import {
+  ProjectRenamePayloadSchema,
+  ProjectRenamePlanSchema,
+} from "../../features/registration/project-rename.ts";
+import {
   ProjectRefreshCommandPlanSchema,
   ProjectRefreshCommandResultSchema,
 } from "../../features/refresh/project-refresh-schema.ts";
@@ -39,7 +43,7 @@ export const projectList = defineCommand({
   help: {
     row: registeredListRow,
     description:
-      "Register, refresh and remove Git projects; bare, list every registered project with its roots and health",
+      "Register, rename, refresh and remove Git projects; bare, list every registered project with its roots and health",
     examples: [{ command: "tack project" }],
   },
 });
@@ -119,6 +123,35 @@ export const projectRefresh = defineCommand({
     examples: [
       { command: "tack project refresh" },
       { command: "tack project refresh --project demo --apply" },
+    ],
+  },
+});
+
+/** `tack project rename`: preview giving a registered project another name, keeping all it was given. */
+export const projectRename = defineCommand({
+  tag: "project-rename",
+  owner: "core",
+  grammar: {
+    name: Argument.String("name").pipe(Argument.withDescription("Registered project name")),
+    newName: Argument.String("new-name").pipe(
+      Argument.withDescription("Project name used by --project selectors from now on"),
+    ),
+    ...previewApply,
+  },
+  operands: { name: "projects", "new-name": "free" },
+  writes: "files",
+  payloads: { plan: ProjectRenamePlanSchema, applied: ProjectRenamePayloadSchema },
+  help: {
+    row: {
+      group: "maintain",
+      usage: "project rename <name> <new-name>",
+      summary: "give a project another name, keeping its picks and links",
+    },
+    description:
+      "Preview renaming a registered project, keeping its roots, picks, profiles, extension settings and links; --apply renames it, then syncs it under the new name. Its worktrees are never touched",
+    examples: [
+      { command: "tack project rename demo app" },
+      { command: "tack project rename demo app --apply" },
     ],
   },
 });

@@ -35,7 +35,7 @@ export const commandGroups: ReadonlyArray<CommandGroup> = [
   {
     slug: "project",
     title: "tack project",
-    commands: ["project", "project add", "project refresh", "project remove"],
+    commands: ["project", "project add", "project rename", "project refresh", "project remove"],
   },
   {
     slug: "selection",

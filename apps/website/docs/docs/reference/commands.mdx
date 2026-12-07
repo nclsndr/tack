@@ -183,8 +183,9 @@ The `docs` and `script` groups belong to extensions: run `tack extension enable 
 
 | Command                                                           | Mode     | What it does                                                                                                                      |
 | ----------------------------------------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| [`tack project`](./commands/project#tack-project)                 | `(read)` | Register, refresh and remove Git projects.                                                                                        |
+| [`tack project`](./commands/project#tack-project)                 | `(read)` | Register, rename, refresh and remove Git projects.                                                                                |
 | [`tack project add`](./commands/project#tack-project-add)         | `(plan)` | Preview registering the Git repository at the current directory, with every non-bare worktree root, and the links its sync makes. |
+| [`tack project rename`](./commands/project#tack-project-rename)   | `(plan)` | Preview renaming a registered project, keeping its roots, picks, profiles, extension settings and links.                          |
 | [`tack project refresh`](./commands/project#tack-project-refresh) | `(plan)` | Preview a project's worktree root changes and the links they change.                                                              |
 | [`tack project remove`](./commands/project#tack-project-remove)   | `(plan)` | Preview removing a project's links, picks, extension settings and fixed profile application.                                      |
 

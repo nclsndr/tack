@@ -12,7 +12,7 @@ A person reads a page in `tack docs serve`, answers its questions and sends one 
 6. Leave the page unchanged while it is reviewed: after a change the person must delete the comments made before it. Once the review arrives, change the page from it, run `tack source check PAGE`, say what you changed and what you did not, and wait again when the person wants another round.
 7. After the last review, stop the reader you started. Tack has no stop command: stop that background command through the agent harness, or run `kill PID` with the PID you recorded. Never kill by name or pattern (`pkill`, `killall`): it can end another agent's reader.
 
-A review is handed out once: the wait marks it received once its output is written, so act on what it prints. When the command is interrupted or its output fails, the review stays pending for the next wait. A received review stays in `extensions/docs/reviews/PROJECT/received/` in the state directory for at least 30 days.
+A review is handed out once: the wait marks it received once its output is written, so act on what it prints. When the command is interrupted or its output fails, the review stays pending for the next wait. A received review stays in `extensions/docs/reviews/PROJECT/received/` in the state directory for at least 30 days. `tack project rename` moves the project's reviews folder to the new name; stop a reader of the project before renaming it, since it keeps saving under the old name.
 
 ## Wait in each agent harness
 

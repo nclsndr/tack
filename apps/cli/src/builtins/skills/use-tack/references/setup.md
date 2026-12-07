@@ -47,6 +47,8 @@ Projects are Git repositories: registration records the repository and its reach
 
 Move a registered source with `tack source relocate SOURCE /absolute/path/to/new/location`: it keeps its registration identity. Reconcile affected links afterward.
 
+Rename a project with `tack project rename PROJECT NEW_NAME`, never by removing and adding it again, which drops its picks and settings. The preview shows the new name, the extension folders that move, such as its docs reviews, and the sync its `--apply` runs; `--apply` keeps its roots, picks, profiles, docs settings and the links Tack made, then syncs it under the new name. `--project` takes the new name from then on. It refuses a name another project has (`project-name-taken`) and a folder the new name already holds (`project-folder-taken`), changing nothing.
+
 Retire a source with `tack source remove SOURCE` (a source whose directory is gone has no label: use its ID or folder) or a project with `tack project remove PROJECT`, only when the operator asks. Both preview the links, picks, enabled profiles and fixed profile applications that go; the source preview also names other sources' profiles left incomplete and the sources whose `depends-on` still names it. `--apply` removes them and the registration, never the source directory or the worktrees. Built-in and bundle-provided sources cannot be removed.
 
 ## Upgrade Tack

@@ -240,6 +240,59 @@ export const projectAddView: HumanView<"project-add"> = (envelope, payloads, sty
   });
 };
 
+/**
+ * What a `project rename` shows of the project: the roots it keeps and the folders that move, or
+ * moved once `applied`.
+ */
+const renameFacts = (
+  renaming: {
+    readonly project: { readonly roots: ReadonlyArray<string> };
+    readonly movedFolders: ReadonlyArray<{ readonly to: string }>;
+  },
+  style: Style,
+  applied: boolean,
+): ReadonlyArray<Fact> => [
+  ["roots", renaming.project.roots.map((root) => style.path(root))],
+  [applied ? "moved" : "moves", renaming.movedFolders.map((folder) => style.path(folder.to))],
+];
+
+/**
+ * `tack project rename`: the project's new name, the roots it keeps, the extension folders that
+ * move with it and the sync of the project under its new name. A preview names its `--apply`; an
+ * application names the status of the project, whose selectors take the new name from now on.
+ */
+export const projectRenameView: HumanView<"project-rename"> = (envelope, payloads, style) => {
+  if (envelope.status === "failure") return failureView(envelope, style);
+  const applied = Option.getOrUndefined(payloads.applied);
+  if (applied !== undefined) {
+    const name = applied.project.name;
+    return compose(envelope, style, {
+      scope: `project ${name}`,
+      confirmation: applied.renamed
+        ? `Renamed project ${applied.previousName} to ${name}; its picks, settings and links stay.`
+        : `Project ${name} already has that name.`,
+      facts: renameFacts(applied, style, true),
+      body: deliverySections(applied.delivery, applied.delivered, style, "project"),
+      hints: [commandLine("status", "--project", name)],
+    });
+  }
+  return Option.match(payloads.plan, {
+    onNone: () => undefined,
+    onSome: (plan) =>
+      compose(envelope, style, {
+        scope: `project ${plan.project.name}`,
+        confirmation: `${
+          plan.renamed
+            ? `Would rename project ${plan.previousName} to ${plan.project.name}; its picks, settings and links stay.`
+            : `Project ${plan.project.name} already has that name.`
+        } No files or state changed.`,
+        facts: renameFacts(plan, style, false),
+        body: deliverySections(plan.delivery, undefined, style, "project"),
+        hints: envelope.next,
+      }),
+  });
+};
+
 /** Each `choice-address-not-in-catalog` warning's address and candidate addresses, in order. */
 const warnedCandidates = (envelope: PublicEnvelope) =>
   envelope.diagnostics

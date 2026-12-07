@@ -99,8 +99,10 @@ export {
   type ExtensionManifest,
   extensionManifests,
   extensionOfBuiltinSource,
+  extensionProjectFolder,
   fillsSlot,
   type PayloadRefusal,
+  projectFoldersIn,
 } from "./extension/manifests.ts";
 export {
   MachineSlicesSchema,

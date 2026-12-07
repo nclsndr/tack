@@ -20,17 +20,42 @@ import type { PublicOutcome } from "../envelope/public-outcome.ts";
 import type { OutcomeBuilders } from "@tackup/definitions";
 import { initializationNotice } from "./source-add.ts";
 import { afterSync } from "./sync.ts";
-import { projectAdd, projectList, projectRefresh, projectRemove } from "../commands/projects.ts";
-import { projectAddView } from "../human/mutation-views.ts";
+import {
+  type ProjectRenameExecution,
+  renameProject,
+} from "../../features/registration/project-rename.ts";
+import {
+  projectAdd,
+  projectList,
+  projectRefresh,
+  projectRemove,
+  projectRename,
+} from "../commands/projects.ts";
+import { projectAddView, projectRenameView } from "../human/mutation-views.ts";
 import { projectInspectView } from "../human/inspection-sources.ts";
 import { projectRefreshView, projectRemoveView } from "../human/removal-views.ts";
 import { cwdOrCurrent, implement } from "./route.ts";
 
 const encodeRegistrationPlan = Schema.encodeSync(ProjectRegistrationPlanSchema);
 
-/** The warnings of a project's sync, as `sync --project` reports them. */
-const warningsOf = (warnings: ReturnType<typeof syncWarnings>) =>
-  warnings.map((warning) => ({ ...warning, severity: "warning" as const }));
+/**
+ * The classification and diagnostics of a command that syncs one project after changing it, as
+ * `project add` and `project rename` do: the sync's warnings, as `sync --project` reports them,
+ * then `notices`; partial when that sync meets something in the way.
+ */
+const syncedProjectNotes = (
+  delivery: Parameters<typeof syncWarnings>[0],
+  notices: ReturnType<typeof initializationNotice> = [],
+) => {
+  const warnings = syncWarnings(delivery).map((warning) => ({
+    ...warning,
+    severity: "warning" as const,
+  }));
+  return {
+    classification: warnings.length === 0 ? ("success" as const) : ("partial" as const),
+    diagnostics: [...warnings, ...notices],
+  };
+};
 
 /**
  * Presents what `project add` previewed or applied: the registration and the sync of the project,
@@ -43,10 +68,11 @@ const projectAddOutcome = (
   invocation: { readonly name: string; readonly repositoryCwd?: string },
 ): PublicOutcome => {
   if (addition._tag === "preview") {
-    const warnings = warningsOf(syncWarnings({ plan: addition.delivery }));
     return {
-      classification: warnings.length === 0 ? "success" : "partial",
-      diagnostics: [...warnings, ...initializationNotice(addition.initialization)],
+      ...syncedProjectNotes(
+        { plan: addition.delivery },
+        initializationNotice(addition.initialization),
+      ),
       next:
         addition.writes === false
           ? []
@@ -72,19 +98,50 @@ const projectAddOutcome = (
     };
   }
   const { plan, applied } = addition.delivery;
-  const warnings = warningsOf(syncWarnings(addition.delivery));
   return {
     ...outcome.applied({
       ...addition.registration,
       delivery: syncPlanPayload(plan, undefined),
       delivered: syncApplicationPayload(plan, applied),
     }),
-    classification: warnings.length === 0 ? "success" : "partial",
-    diagnostics: warnings,
+    ...syncedProjectNotes(addition.delivery),
   };
 };
 
-/** Project registration, inspection, refresh and removal. */
+/**
+ * Presents what `project rename` previewed or applied: the rename and the sync of the project under
+ * its new name, partial when that sync meets something in the way. A preview that would change
+ * anything names its `--apply`.
+ */
+const projectRenameOutcome = (
+  outcome: OutcomeBuilders<typeof projectRename.payloads, PublicOutcome>,
+  execution: ProjectRenameExecution,
+  invocation: { readonly name: string; readonly newName: string },
+): PublicOutcome => {
+  if (execution._tag === "preview") {
+    return {
+      ...outcome.plan({
+        ...execution.renaming,
+        delivery: syncPlanPayload(execution.delivery, undefined),
+      }),
+      ...syncedProjectNotes({ plan: execution.delivery }),
+      next: execution.writes
+        ? [["tack", "project", "rename", invocation.name, invocation.newName, "--apply"]]
+        : [],
+    };
+  }
+  const { plan, applied } = execution.delivery;
+  return {
+    ...outcome.applied({
+      ...execution.renaming,
+      delivery: syncPlanPayload(plan, undefined),
+      delivered: syncApplicationPayload(plan, applied),
+    }),
+    ...syncedProjectNotes(execution.delivery),
+  };
+};
+
+/** Project registration, inspection, renaming, refresh and removal. */
 export const projectCommands = [
   implement(projectList, {
     view: projectInspectView,
@@ -106,6 +163,15 @@ export const projectCommands = [
         });
         yield* afterSync(stateOptions, addition._tag === "registered");
         return projectAddOutcome(outcome, addition, invocation);
+      }),
+  }),
+  implement(projectRename, {
+    view: projectRenameView,
+    run: (invocation, { stateOptions, outcome }) =>
+      Effect.gen(function* () {
+        const execution = yield* renameProject(stateOptions, invocation);
+        yield* afterSync(stateOptions, execution._tag === "renamed");
+        return projectRenameOutcome(outcome, execution, invocation);
       }),
   }),
   implement(projectRefresh, {

@@ -38,14 +38,14 @@ export type ProjectAddition =
     };
 
 /** The sync that delivers one project: its links and docs mounts, as `sync --project` plans them. */
-const deliveryOf = (cwd: string, projectName: string) => ({
+export const deliveryOf = (cwd: string, projectName: string) => ({
   apply: false,
   cwd,
   selector: { _tag: "project", projectName } as const,
 });
 
 /** Whether applying a sync plan would change a link, a docs mount or a sources skill. */
-const changes = (plan: SyncPlan) =>
+export const changes = (plan: SyncPlan) =>
   (plan.resources?.plan.units ?? []).some((unit) => unit.actions.length > 0) ||
   plan.mounts.some((mount) => mount.actions.length > 0) ||
   plan.sourcesSkills.some((report) => report.state !== "current") ||

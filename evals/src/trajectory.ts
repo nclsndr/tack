@@ -42,6 +42,7 @@ export const writingCommands = {
   "project add": "preview-apply",
   "project refresh": "preview-apply",
   "project remove": "preview-apply",
+  "project rename": "preview-apply",
   "script history clear": "preview-apply",
   "script types": "preview-apply",
   "source add": "preview-apply",
