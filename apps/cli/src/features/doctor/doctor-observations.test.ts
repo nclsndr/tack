@@ -20,6 +20,7 @@ import {
   sourcesCheck,
 } from "./doctor-observations.ts";
 import type { CheckoutObservation } from "../projects/checkout.ts";
+import { declarationResourceKeys } from "../../domain/sources/source-schema.ts";
 
 /** A complete status report of a project with drifted links and quarantined candidates. */
 const trouble = Schema.decodeUnknownSync(StatusReportSchema)(
@@ -182,6 +183,7 @@ it("warns about sources that declare nothing, one or several, and about no sourc
   );
   expect(one).toMatchObject({ outcome: "warning", subjects: ["/fx/empty"] });
   expect(one.message).toContain("1 registered source declares no resources, so nothing from it");
+  for (const key of declarationResourceKeys) expect(one.message).toContain(key);
   expect("next" in one).toBe(false);
   const two = sourcesCheck(
     report({

@@ -37,8 +37,10 @@ says a newer Tack most likely wrote the file and asks you to upgrade. Every pick
 registration: there is no pick without a source. `tack source relocate` changes the registration at
 once, while existing links keep their recorded source until the next sync replaces them. If a
 release rejects valid state because it cannot read its format or does not support a recorded
-adapter, use a compatible release. Do not reset valid state or remove ownership evidence to make an
-older release accept it.
+adapter or resource kind, use a compatible release. A release older than the `agent` kind reports a
+state that records an agent as `state-corrupt` and suggests moving the file aside: upgrade that
+machine instead. Do not reset valid state or remove ownership evidence to make an older release
+accept it.
 
 ## Built-in skills
 

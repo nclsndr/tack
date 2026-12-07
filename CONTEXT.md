@@ -290,7 +290,7 @@ a harness can hand work to, in Claude Code's format, with frontmatter that holds
 `description`. Its identity is its filename without the extension, and its `name` must equal it.
 Tack links it untranslated, so only an adapter with a folder for agents delivers it. Where a sentence
 could mean the AI that works in a session, say "agent definition".
-_Avoid_: subagent, persona, mode
+_Avoid_: subagent as the kind's name (it is Claude Code's word for what the file defines), persona, mode
 
 **Activation**:
 A skill, command or agent's default selection policy for one namespace. Project and user activation are

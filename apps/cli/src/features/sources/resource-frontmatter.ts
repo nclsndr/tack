@@ -1,4 +1,4 @@
-import { Yaml } from "../../domain/runtime-neutral.ts";
+import { RepeatedYamlKeyError, Yaml, type YamlFailure } from "../../domain/runtime-neutral.ts";
 import { Effect, Predicate, Result, Schema, SchemaIssue } from "effect";
 import { checkDeclarationVersion } from "./declaration-file.ts";
 import {
@@ -66,6 +66,16 @@ const candidateError = (code: CatalogCandidateError["code"], message: string, fi
 const frontmatterFirstLine = 2;
 
 /**
+ * Why YAML did not parse. For an agent's frontmatter, a parser error also says how to fix its usual
+ * cause: a long description that holds `: ` without quotes.
+ */
+const malformedYamlMessage = (codes: YamlMappingErrorCodes, failure: YamlFailure) =>
+  codes.malformed === "agent-frontmatter-invalid" &&
+  failure instanceof RepeatedYamlKeyError === false
+    ? `The frontmatter is not valid YAML: ${failure.message.replace(/:?\n[\s\S]*$/, "")}. Quote a value that holds ": ", or write it as a block scalar.`
+    : Yaml.failure(failure);
+
+/**
  * Parses YAML that must hold a mapping. `firstLine` is the file line the text starts at, so a
  * repeated key names its lines in the file; Tack metadata, a block inside the frontmatter, counts
  * from its own first line.
@@ -77,7 +87,7 @@ const parseYamlMapping = Effect.fnUntraced(function* (
 ) {
   const parsed = yield* Effect.fromResult(
     Result.mapError(Yaml.read(encoded, firstLine), (failure) =>
-      candidateError(codes.malformed, Yaml.failure(failure)),
+      candidateError(codes.malformed, malformedYamlMessage(codes, failure)),
     ),
   );
 
@@ -278,7 +288,7 @@ export const parseResourceMetadata = Effect.fnUntraced(function* (
     if (Predicate.isObject(rawMetadata) === false) {
       return yield* candidateError(
         "skill-metadata-not-mapping",
-        "SKILL.md metadata must be a mapping.",
+        "The frontmatter's `metadata` must be a mapping.",
         "metadata",
       );
     }
@@ -289,7 +299,7 @@ export const parseResourceMetadata = Effect.fnUntraced(function* (
     ) {
       return yield* candidateError(
         "skill-metadata-not-string",
-        "SKILL.md metadata.tack must be a string.",
+        "The frontmatter's `metadata.tack` must be a string.",
         "metadata.tack",
       );
     }
@@ -448,13 +458,11 @@ export const parseCommandDocument = Effect.fnUntraced(function* (encoded: string
               frontmatterFirstLine,
             ),
           ),
-          Effect.mapError((error) => candidateError("command-frontmatter-invalid", error.message)),
+          Effect.mapError(recodedAs("command-frontmatter-invalid")),
         )
       : {};
   const metadata = yield* parseResourceMetadata(frontmatter).pipe(
-    Effect.mapError((error) =>
-      candidateError("command-metadata-invalid", error.message, error.field),
-    ),
+    Effect.mapError(recodedAs("command-metadata-invalid")),
   );
   return { ...metadata, frontmatter };
 });

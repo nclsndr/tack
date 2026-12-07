@@ -26,6 +26,7 @@ import {
   SourceStorageErrorCodeSchema,
   SourceValidationErrorCodeSchema,
   SourceRegistrationSchema,
+  declarationResourceKeyChoice,
   declarationResourceKeys,
   keysAtSourceFolder,
   type DeclarationFormat,
@@ -218,8 +219,7 @@ type ValidatedSource = Omit<SourceRegistration, "id"> & {
 
 const noResourcesWarning: SourceWarning = {
   code: "source-declares-no-resources",
-  message:
-    "This source declares no resources, so nothing from it is cataloged. Use the manage-tack-sources skill, or add skills, commands, agents, scripts or docs entries to its tack.yaml.",
+  message: `This source declares no resources, so nothing from it is cataloged. Use the manage-tack-sources skill, or add ${declarationResourceKeyChoice} entries to its tack.yaml.`,
 };
 
 /** How many declarations a resource key holds; a value that is not a list counts as declared. */

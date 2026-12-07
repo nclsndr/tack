@@ -77,6 +77,11 @@ export const SourceGuidanceSchema = Schema.Array(GuidanceEntrySchema).check(
  */
 export const declarationResourceKeys = ["skills", "commands", "agents", "scripts", "docs"] as const;
 
+/** The resource keys as a sentence offers them: `skills, commands, agents, scripts or docs`. */
+export const declarationResourceKeyChoice = new Intl.ListFormat("en-GB", {
+  type: "disjunction",
+}).format(declarationResourceKeys);
+
 /** The declared path that names the source folder itself, the one that holds the `tack.yaml`. */
 export const sourceFolderPath = ".";
 

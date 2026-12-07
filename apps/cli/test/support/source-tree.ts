@@ -32,6 +32,13 @@ export const skillText = (name: string, options: SkillTextOptions = {}) =>
 export const bareSkillText = (name: string, options: SkillTextOptions = {}) =>
   skillText(name, { description: name, body: "", ...options });
 
+/**
+ * The text of a valid agent file named `name`: frontmatter with its name and a description, then
+ * the agent's instructions.
+ */
+export const agentText = (name: string, options: SkillTextOptions = {}) =>
+  skillText(name, { description: `The ${name} agent`, body: `You are ${name}.\n`, ...options });
+
 /** A version-1 declaration of the source `name`, followed by the given lines. */
 export const declare = (name: string, ...lines: ReadonlyArray<string>) =>
   ["version: 1", `name: ${name}`, ...lines, ""].join("\n");

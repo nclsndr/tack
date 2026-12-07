@@ -12,7 +12,7 @@ import { commandLine } from "../envelope/command-line.ts";
 import type { HumanView } from "./human-view.ts";
 import { handMadeLines } from "./hand-made.ts";
 import { linkableKinds } from "../../domain/resources/kinds.ts";
-import { attentionOf, linkedNouns, repeatedByRows, unitSections, workOf } from "./plan.ts";
+import { attentionOf, repeatedByRows, unitSections, workOf } from "./plan.ts";
 import type { Style } from "./style.ts";
 import { cell, wrapText } from "./text.ts";
 import {
@@ -21,6 +21,7 @@ import {
   type FactRow,
   headerLines,
   hintLines,
+  kindPlurals,
   needAttention,
   plural,
   sections,
@@ -115,8 +116,7 @@ const linkedText = (applied: ReconciliationApplyResult | null) => {
       (outcome) =>
         outcome.action._tag === "link-create" && outcome.action.evidence.address.kind === kind,
     ).length;
-    const [singular, pluralForm] = linkedNouns[kind];
-    return count === 0 ? [] : [plural(count, singular, pluralForm)];
+    return count === 0 ? [] : [plural(count, kind, kindPlurals[kind])];
   });
   const removed = appliedLinks(applied, "link-remove").length;
   const failed = outcomes.filter((outcome) => outcome._tag === "failed").length;

@@ -30,6 +30,8 @@ import {
   headerLines,
   issueLines,
   hintLines,
+  kindHeading,
+  kindPlurals,
   linkAddressText,
   needAttention,
   plural,
@@ -367,13 +369,6 @@ export const unitSections = (
   );
 };
 
-/** What a sentence about links calls one and several resources of each linkable kind. */
-export const linkedNouns = {
-  skill: ["skill", "skills"],
-  command: ["command", "commands"],
-  agent: ["agent", "agents"],
-} as const satisfies Record<LinkableKind, readonly [singular: string, pluralForm: string]>;
-
 /**
  * Why a selected command or agent is missing from a harness's folder, or arrives
  * degraded: only some adapters link each kind, and some harnesses run a linked command differently.
@@ -398,11 +393,10 @@ export const reachLines = (
     .flatMap((kind) => {
       const without = adapters(kind, "unsupported");
       const reach = adapters(kind, "delivered");
-      const [, noun] = linkedNouns[kind];
       return [
         ...(without.length > 0
           ? [
-              `${noun.charAt(0).toUpperCase()}${noun.slice(1)} reach ${reach.length === 0 ? "no agent harness here" : `${reach.join(", ")} only`}: Tack does not link ${noun} for ${without.join(", ")}.`,
+              `${kindHeading(kind)} reach ${reach.length === 0 ? "no agent harness here" : `${reach.join(", ")} only`}: Tack does not link ${kindPlurals[kind]} for ${without.join(", ")}.`,
             ]
           : []),
         ...(kind === "command"
