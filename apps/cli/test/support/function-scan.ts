@@ -2,6 +2,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { parse } from "@babel/parser";
 import { compareCodeUnits } from "@tackup/definitions";
+import { productionModulesUnder } from "./imports.ts";
 import { repositoryRoot } from "./paths.ts";
 
 /**
@@ -262,25 +263,9 @@ const productionFolders = (): ReadonlyArray<string> => [
     .filter((folder) => existsSync(folder) === true),
 ];
 
-const isProductionModule = (name: string) =>
-  /\.tsx?$/.test(name) === true &&
-  name.endsWith(".d.ts") === false &&
-  /\.test(?:-support)?\.tsx?$/.test(name) === false;
-
-const modulesUnder = (folder: string): ReadonlyArray<string> =>
-  readdirSync(folder, { withFileTypes: true }).flatMap((entry) =>
-    entry.isDirectory() === true
-      ? entry.name === "node_modules"
-        ? []
-        : modulesUnder(join(folder, entry.name))
-      : isProductionModule(entry.name) === true
-        ? [join(folder, entry.name)]
-        : [],
-  );
-
 /** Every production module of {@link productionFolders}, tests and test support left out. */
 export const productionModules = (): ReadonlyArray<string> =>
-  productionFolders().flatMap(modulesUnder);
+  productionFolders().flatMap(productionModulesUnder);
 
 const sharedFolder = join(repositoryRoot, "packages/definitions/src/shared");
 const definitionsFolder = join(repositoryRoot, "packages/definitions/src");
@@ -307,7 +292,7 @@ const viewKitImports = (): ReadonlyArray<{
  * function the view kit takes from a package.
  */
 export const sharedHelpers = (): ReadonlyArray<ScannedFunction> => {
-  const definitions = modulesUnder(definitionsFolder);
+  const definitions = productionModulesUnder(definitionsFolder);
   const kit = viewKitImports().flatMap(({ names, from }) => {
     const modules =
       from.startsWith(".") === true ? [resolve(dirname(viewKitModule), from)] : definitions;
@@ -320,7 +305,7 @@ export const sharedHelpers = (): ReadonlyArray<ScannedFunction> => {
       );
   });
   return [
-    ...modulesUnder(sharedFolder)
+    ...productionModulesUnder(sharedFolder)
       .flatMap(functionsOf)
       .filter((fn) => fn.exported === true),
     ...kit,
