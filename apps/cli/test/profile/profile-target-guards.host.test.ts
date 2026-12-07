@@ -113,6 +113,30 @@ it.layer(LiveTestLayer)("profile target guards", (test) => {
     }),
   );
 
+  test.effect("refuses an agents folder that resolves outside the project, even with force", () =>
+    Effect.gen(function* () {
+      const { fs, path, root, project, options, request, run } = yield* profileFixture;
+      yield* mutateStateFixture(options, (state) => ({
+        ...state,
+        data: { ...state.data, enabledAdapters: ["claude"] },
+      }));
+      const outside = path.join(root, "outside-agents");
+      yield* fs.makeDirectory(outside);
+      yield* fs.makeDirectory(path.join(project, ".claude"));
+      yield* fs.symlink(outside, path.join(project, ".claude/agents"));
+      const before = yield* readState(options);
+      const refused = yield* run(runProfileApply(options, { ...request, force: true }));
+      expect(refused.plan.refused).toBe(true);
+      expect(refused.plan.findings).toContainEqual(
+        expect.objectContaining({
+          code: "profile-target-boundary",
+          message: expect.stringContaining(path.join(project, ".claude/agents")),
+        }),
+      );
+      expect(yield* readState(options)).toEqual(before);
+    }),
+  );
+
   test.effect("a user profile without --target-home is refused at the boundary", () =>
     Effect.gen(function* () {
       const { options, request, run } = yield* profileFixture;

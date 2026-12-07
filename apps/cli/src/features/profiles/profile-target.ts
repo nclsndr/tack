@@ -2,7 +2,11 @@ import { type ExtensionId, extensionIds, profileParts } from "@tackup/definition
 import { generatedSkillRegistrationId } from "../../domain/generated/sources-skill.ts";
 import { Source } from "../sources/source.ts";
 import { Effect, FileSystem, Path } from "effect";
-import { adapterDescriptor } from "../../domain/adapters/adapter.ts";
+import {
+  resourceDirectory,
+  type AdapterLayoutTarget,
+} from "../../domain/adapters/adapter-layout.ts";
+import { linkableKinds } from "../../domain/resources/kinds.ts";
 import { choiceNamespaceIdentity, type Namespace } from "../../domain/choices/choice-schema.ts";
 import { profileApplicationFor } from "../../domain/profiles/profile-application.ts";
 import type { ProfileApplication } from "../../domain/state/profile-application-schema.ts";
@@ -136,14 +140,12 @@ const observeProfileTarget = Effect.fnUntraced(function* (
         "Prepared recovery belongs to another context. Settle that recovery before applying a profile here.",
     });
   for (const root of targets) {
-    const descriptors = state.data.enabledAdapters.map((id) => adapterDescriptor(id));
-    const directories = descriptors.flatMap((adapter) =>
-      [
-        namespace._tag === "user" ? adapter.userSkillDirectory : adapter.projectSkillDirectory,
-        namespace._tag === "user" ? adapter.userCommandDirectory : adapter.projectCommandDirectory,
-      ]
-        .filter((entry) => entry !== undefined)
-        .map((entry) => path.join(root, ...entry)),
+    const layoutTarget: AdapterLayoutTarget = {
+      _tag: namespace._tag === "user" ? "user" : "project-root",
+      canonicalPath: root,
+    };
+    const directories = state.data.enabledAdapters.flatMap((adapter) =>
+      linkableKinds.flatMap((kind) => resourceDirectory(adapter, layoutTarget, kind) ?? []),
     );
     directories.push(
       ...[...relevantLinks, ...relevantJournal.map((entry) => entry.link)]

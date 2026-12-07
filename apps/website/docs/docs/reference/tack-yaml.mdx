@@ -272,8 +272,9 @@ quarantined:
 Tack links the file as written, and translates nothing. Only the Claude Code adapter has folders
 for agents: `.claude/agents/NAME.md` in a project and `~/.claude/agents/NAME.md` for you. Every other
 adapter gets no agents; the `tack sync` preview names those adapters, and `tack status`
-lists the agent as undelivered there with `capability-unsupported`. A name an agent
-shares with a skill or a command is no clash: the kinds differ, and so do the folders.
+lists the agent as undelivered there with `capability-unsupported`. An agent may share its name
+with a skill or a command, as the kinds and their folders differ. A profile member then names its
+`kind`: a bare name that matches both is refused as `profile-member-ambiguous`.
 [Agent harness support](../harness-support) lists what each agent harness receives.
 
 A Tack release older than the `agents` key refuses the whole source with

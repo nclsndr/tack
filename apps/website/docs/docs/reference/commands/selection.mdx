@@ -49,7 +49,7 @@ adapter delivers as undelivered. Scripts are run by reference, not selected: see
 [tack docs attach](./docs#tack-docs-attach).
 
 `tack catalog` returns `resources`, `issues` and `complete`. Each resource carries its `kind`, and
-a skill or command carries its description. `--details` adds the complete authored frontmatter and
+a skill, command or agent carries its description. `--details` adds the complete authored frontmatter and
 each resource's `declaredPath`, the path of the `tack.yaml` entry that put it in the catalog. Each
 issue names its `subject`: a rejected candidate, with its address when one is known, or an
 unavailable source. `complete` is false whenever an issue kept something out, so an empty incomplete
