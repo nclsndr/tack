@@ -171,7 +171,9 @@ its picks, its enabled profiles and its docs attachments:
 <Terminal commands={["tack project remove app --apply"]} output={projectApplyOutput} />
 
 The repository and its worktrees stay as they are. A single worktree you deleted leaves through
-`tack project refresh --apply` instead.
+`tack project refresh --apply` instead. To give a project another name, do not remove it and add it
+again, which drops its picks and settings:
+[`tack project rename`](../reference/commands/project#tack-project-rename) keeps them.
 
 ## Stop using an agent harness
 

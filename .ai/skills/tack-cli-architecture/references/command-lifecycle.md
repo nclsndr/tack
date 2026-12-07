@@ -18,6 +18,10 @@ The `Invocation` member, the declaration, the route and the view registry entry 
 
 An extension's spec is in `@tackup/definitions` (`docs/commands.ts`, `scripts/commands.ts`), so the grammar, help and completion know it while the extension is off and refuse it with `extension-disabled`. Its implementation is in the extension's package (`packages/extension-docs/src/commands.ts`), built with `implementFor<ExtensionHost<Services>>()`: the run reads Tack state through the extension's host (`DocsHost`, `ScriptsHost`), and its view uses the core's view kit. The package's default export (`src/index.ts`) lists its commands and slots. Only `bootstrap/extension-modules.ts` imports a package, and a run loads only the packages of the extensions enabled on the machine.
 
+## Files an extension keeps under a project's name
+
+A folder of the extension's state folder that holds one folder per project, named after the project, such as the docs reviews, is declared in the extension's manifest as `projectFolders` (`packages/definitions/src/extension/manifests.ts`). Build its path with `extensionProjectFolder`, never by joining the name yourself. `project rename` moves each declared folder to the new name under the state lock, whether the extension is on or off: the manifest is read without loading the extension, which a slot would need, and a slot is called only while its extension is on.
+
 ## What fails when a step is missing
 
 | Missing or wrong | Caught by |

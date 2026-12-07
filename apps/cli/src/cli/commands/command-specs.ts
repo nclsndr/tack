@@ -8,7 +8,13 @@ import { extensionDisable, extensionEnable, extensionList } from "./extension.ts
 import { guide } from "./guide.ts";
 import { importAdd, importList, importRemove } from "./imports.ts";
 import { pickExclude, pickInclude, pickList, pickRemove } from "./pick.ts";
-import { projectAdd, projectList, projectRefresh, projectRemove } from "./projects.ts";
+import {
+  projectAdd,
+  projectList,
+  projectRefresh,
+  projectRemove,
+  projectRename,
+} from "./projects.ts";
 import { sourceAdd, sourceList, sourceRelocate, sourceRemove } from "./sources.ts";
 import { stateClean, stateInit, stateReset } from "./state.ts";
 import {
@@ -66,6 +72,7 @@ export const commandSpecs = [
   importAdd,
   importRemove,
   sourceRelocate,
+  projectRename,
   projectRefresh,
   sourceRemove,
   projectRemove,

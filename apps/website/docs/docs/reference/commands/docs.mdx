@@ -414,7 +414,9 @@ is a `docs-review-delivery` with `status` `received` and the `batch`, or `timed-
 [Review batches](../docs#review-batches) lists what a batch holds.
 
 A received batch moves to `extensions/docs/reviews/<project>/received/` in the state directory; one
-received over 30 days ago is removed when the next review of the project is saved. A
+received over 30 days ago is removed when the next review of the project is saved.
+[`tack project rename`](./project#tack-project-rename) moves the project's reviews folder to the new
+name. A
 `docs-review-unreadable` warning names a pending file this Tack cannot read, such as one a newer
 Tack wrote, and the wait goes past it. `docs-review-folder` means the folder cannot be used.
 

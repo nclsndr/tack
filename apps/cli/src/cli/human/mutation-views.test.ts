@@ -12,6 +12,10 @@ import {
 import { DocsError } from "@tackup/extension-docs/docs-error";
 import { ProjectRegistrationConflictError } from "../../features/projects/project.ts";
 import {
+  ProjectFolderTakenError,
+  ProjectNameTakenError,
+} from "../../features/registration/project-rename.ts";
+import {
   SourcePathConflictError,
   SourceRegistrationNotFoundError,
   SourceValidationError,
@@ -574,6 +578,114 @@ describe("source relocate", () => {
   });
 });
 
+describe("project rename", () => {
+  const reviews = `${testHome}/.tack/extensions/docs/reviews`;
+  const renaming = (isRenamed: boolean) => ({
+    previousName: "demo",
+    renamed: isRenamed,
+    project: {
+      name: isRenamed ? "app" : "demo",
+      gitCommonDirectory: `${testHome}/code/demo/.git`,
+      roots: [`${testHome}/code/demo`, `${testHome}/code/demo-wt`],
+    },
+    movedFolders: isRenamed ? [{ from: `${reviews}/demo`, to: `${reviews}/app` }] : [],
+  });
+  const renamed = (isRenamed: boolean) =>
+    applied("project-rename", { ...renaming(isRenamed), ...deliveryOf({}) });
+
+  it.effect("confirms the new name, the roots it keeps and the folders that moved", () =>
+    Effect.gen(function* () {
+      const envelope = renamed(true);
+      const output = view(envelope);
+      expect(lines(output)[0]).toBe("tack project rename · project app · ✓ success");
+      expect(lines(output)).toContain(
+        "Renamed project demo to app; its picks, settings and links stay.",
+      );
+      expect(lines(output)).toContain("  roots  ~/code/demo");
+      expect(lines(output)).toContain("         ~/code/demo-wt");
+      expect(lines(output)).toContain("  moved  ~/.tack/extensions/docs/reviews/app");
+      expect(yield* parseHintsIn(output)).toEqual(["status"]);
+      expectViewContract(envelope, terminal);
+    }),
+  );
+
+  it("says the name is unchanged when it is the same", () => {
+    const output = view(renamed(false));
+    expect(lines(output)).toContain("Project demo already has that name.");
+    expect(output).not.toContain("moved");
+  });
+
+  it.effect("previews the rename and the sync of the project, and names the --apply", () =>
+    Effect.gen(function* () {
+      const envelope = createPublicEnvelope("project rename", {
+        classification: "success",
+        diagnostics: [],
+        next: [["tack", "project", "rename", "demo", "app", "--apply"]],
+        plan: {
+          kind: "project-rename-plan",
+          ...renaming(true),
+          delivery: deliveryOf({ codex: [reviewLink("codex")] }).delivery,
+        },
+      });
+      const output = view(envelope);
+      expect(flat(output)).toContain(
+        "Would rename project demo to app; its picks, settings and links stay. No files or state changed.",
+      );
+      expect(lines(output)).toContain("  moves  ~/.tack/extensions/docs/reviews/app");
+      expect(yield* parseHintsIn(output)).toEqual(["project rename"]);
+      expectViewContract(envelope, terminal);
+      const unchanged = view(
+        createPublicEnvelope("project rename", {
+          classification: "success",
+          diagnostics: [],
+          next: [],
+          plan: {
+            kind: "project-rename-plan",
+            ...renaming(false),
+            delivery: deliveryOf({}).delivery,
+          },
+        }),
+      );
+      expect(flat(unchanged)).toContain(
+        "Project demo already has that name. No files or state changed.",
+      );
+    }),
+  );
+
+  it.effect("a taken name names the project list; a taken folder names the folder", () =>
+    Effect.gen(function* () {
+      const name = view(
+        failed(
+          "project rename",
+          new ProjectNameTakenError({
+            code: "project-name-taken",
+            projectName: "demo",
+            newName: "app",
+          }),
+        ),
+      );
+      expect(lines(name)[0]).toBe("tack project rename · ✗ domain");
+      expect(flat(name)).toContain('Project "app" is already registered.');
+      expect(yield* parseHintsIn(name)).toEqual(["project"]);
+      const folder = view(
+        failed(
+          "project rename",
+          new ProjectFolderTakenError({
+            code: "project-folder-taken",
+            projectName: "demo",
+            newName: "app",
+            path: `${reviews}/app`,
+          }),
+        ),
+      );
+      expect(flat(folder)).toContain(
+        "The folder ~/.tack/extensions/docs/reviews/app already holds files",
+      );
+      expect(hintsIn(folder)).toEqual([]);
+    }),
+  );
+});
+
 describe("project add", () => {
   it.effect(
     "confirms the project, shows anchor, roots and what it linked, and hints at the catalog",
@@ -1117,6 +1229,7 @@ describe("undecodable payloads", () => {
       "project-add",
       "source-add",
       "source-relocate",
+      "project-rename",
       "pick-include",
       "pick-exclude",
       "pick-remove",

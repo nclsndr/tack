@@ -19,6 +19,7 @@ package. Read it before writing a helper.
 - `mutationView` in `apps/cli/src/cli/human/mutation-views.ts`: {@link mutationViewOf} for one invocation, its payload typed by the invocation's declaration.
 - `mutationViewOf` in `apps/cli/src/cli/human/mutation-views.ts`: Builds one mutation view: failures keep header and diagnostics; successes read the decoded `applied` payload, and leave a payload of another shape to the generic view.
 - `projectAddView` in `apps/cli/src/cli/human/mutation-views.ts`: `tack project add`: the project it would register or registered, with its anchor and roots, the links its sync plans or made, and the hand-made entries in its roots.
+- `projectRenameView` in `apps/cli/src/cli/human/mutation-views.ts`: `tack project rename`: the project's new name, the roots it keeps, the extension folders that move with it and the sync of the project under its new name.
 - `sourceAddView` in `apps/cli/src/cli/human/mutation-views.ts`: `tack source add`: the registration or `tack.yaml` planned or written.
 - `cleanupDocsRows` in `apps/cli/src/cli/human/removal-rows.ts`: Docs rows for the links a cleanup removes: the plan's evidence, or the application's actions.
 - `docsChanges` in `apps/cli/src/cli/human/removal-rows.ts`: The number of docs links a docs report would create or remove.

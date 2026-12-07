@@ -149,7 +149,8 @@ const directoryChecks: Record<DirectoryKind, DirectoryCheck> = {
 const canonicalExistingDirectory = (candidate: string, kind: DirectoryKind) =>
   observeDirectory(candidate).pipe(Effect.flatMap(directoryChecks[kind]));
 
-const validateProjectName = Effect.fnUntraced(function* (name: string) {
+/** Decodes a name a project could be registered under, or refuses it as `project-name-invalid`. */
+export const validateProjectName = Effect.fnUntraced(function* (name: string) {
   const decoded = yield* Schema.decodeUnknownEffect(ProjectNameSchema)(name).pipe(
     Effect.mapError(
       () =>

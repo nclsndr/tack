@@ -1,3 +1,4 @@
+import { extensionDirectory } from "./folders.ts";
 import { type ExtensionId, extensionIds } from "./ids.ts";
 import type { SlotName } from "./slots.ts";
 
@@ -25,6 +26,13 @@ export type ExtensionManifest = {
   readonly skills: ReadonlyArray<string>;
   /** The name that source declares, its label; reserved for it whether the extension is on or off. */
   readonly builtinSourceName: string;
+  /**
+   * The folders of the extension's state folder that hold one folder per project, named after the
+   * project, such as the docs reviews. `project rename` moves a project's folder in each to its new
+   * name, whether the extension is on or off. Absent when the extension keys nothing by a project's
+   * name.
+   */
+  readonly projectFolders?: ReadonlyArray<string>;
 };
 
 /**
@@ -58,6 +66,7 @@ export const extensionManifests = {
     ],
     skills: ["use-tack-docs", "write-reader-figures"],
     builtinSourceName: "tack-docs",
+    projectFolders: ["reviews"],
   },
   scripts: {
     id: "scripts",
@@ -76,6 +85,42 @@ const manifests: { readonly [Id in ExtensionId]: ExtensionManifest } = extension
 /** Whether an extension's implementation fills a slot, known without loading it. */
 export const fillsSlot = (id: ExtensionId, slot: SlotName): boolean =>
   manifests[id].fills.includes(slot);
+
+/** The folders an extension declares in its manifest's `projectFolders`. */
+type ProjectFolderOf<Id extends ExtensionId> = (typeof extensionManifests)[Id] extends {
+  readonly projectFolders: ReadonlyArray<infer Folder extends string>;
+}
+  ? Folder
+  : never;
+
+const projectFolderPath = (
+  stateDirectory: string,
+  id: ExtensionId,
+  folder: string,
+  projectName: string,
+) => `${extensionDirectory(stateDirectory, id)}/${folder}/${projectName}`;
+
+/** The folder in which an extension keeps one project's files, inside one of its `projectFolders`. */
+export const extensionProjectFolder = <Id extends ExtensionId>(
+  stateDirectory: string,
+  id: Id,
+  folder: ProjectFolderOf<Id>,
+  projectName: string,
+) => projectFolderPath(stateDirectory, id, folder, projectName);
+
+/**
+ * Every folder an extension keeps a project's files in, whatever the switches: one function per
+ * declared folder, from a project name to its path.
+ */
+export const projectFoldersIn = (
+  stateDirectory: string,
+): ReadonlyArray<(projectName: string) => string> =>
+  extensionIds.flatMap((id) =>
+    (manifests[id].projectFolders ?? []).map(
+      (folder) => (projectName: string) =>
+        projectFolderPath(stateDirectory, id, folder, projectName),
+    ),
+  );
 
 /** The registration ID of an extension's built-in source. */
 export const builtinSourceIdOf = (id: ExtensionId): string => manifests[id].builtinSourceId;

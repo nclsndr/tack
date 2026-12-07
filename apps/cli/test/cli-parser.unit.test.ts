@@ -521,6 +521,14 @@ const projectRows: Rows = [
     { _tag: "project-refresh", apply: false, details: false, selector: { _tag: "bare" } },
   ],
   [
+    ["project", "rename", "demo", "app"],
+    { _tag: "project-rename", name: "demo", newName: "app", apply: false },
+  ],
+  [
+    ["project", "rename", "demo", "app", "--apply"],
+    { _tag: "project-rename", name: "demo", newName: "app", apply: true },
+  ],
+  [
     ["project", "remove", "demo"],
     { _tag: "project-remove", name: "demo", apply: false, details: false },
   ],
@@ -1218,6 +1226,7 @@ it.effect("keeps every public command path in agreement with the declared comman
       "project-add": ["workspace"],
       "project-list": [],
       "project-refresh": [],
+      "project-rename": ["demo", "app"],
       "project-remove": ["demo"],
       catalog: [],
       "pick-include": ["tools:skill:alpha", "--user"],

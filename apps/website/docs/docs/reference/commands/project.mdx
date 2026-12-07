@@ -1,6 +1,6 @@
 ---
 title: tack project
-description: The tack project command group - list the registered projects, register a Git project and link it, refresh its worktree roots, and remove it with its links and picks.
+description: The tack project command group - list the registered projects, register a Git project and link it, rename it, refresh its worktree roots, and remove it with its links and picks.
 ---
 
 # tack project
@@ -14,7 +14,7 @@ step-by-step version.
 
 {/* Generated from the CLI grammar: run `bun run commands:reference` after changing tack project. */}
 
-Register, refresh and remove Git projects; bare, list every registered project with its roots and health.
+Register, rename, refresh and remove Git projects; bare, list every registered project with its roots and health.
 
 ```text
 tack project <subcommand> [flags]
@@ -93,6 +93,61 @@ worktrees it adds or brings back. In JSON both are under `handMade`.
 Pass `--repository-cwd PATH` to register a repository from another directory. On a machine without
 state, `tack project add` sets the state up first, as
 [Where the state lives](../setup#where-the-state-lives) says.
+
+## tack project rename
+
+{/* Generated from the CLI grammar: run `bun run commands:reference` after changing tack project rename. */}
+
+Preview renaming a registered project, keeping its roots, picks, profiles, extension settings and links; `--apply` renames it, then syncs it under the new name. Its worktrees are never touched.
+
+```text
+tack project rename [flags] <name> <new-name>
+```
+
+**Mode** `(plan)` previews; add `--apply` to write.
+
+| Argument     | Description                                             |
+| ------------ | ------------------------------------------------------- |
+| `<name>`     | Registered project name.                                |
+| `<new-name>` | Project name used by `--project` selectors from now on. |
+
+| Flag      | Description                |
+| --------- | -------------------------- |
+| `--apply` | Apply the planned changes. |
+
+**Output** A text view for people. With `--json`, the [envelope](../automation#the-envelope) fills `plan`; with `--apply`, `plan` and `applied`. The payload has no stable schema.
+
+**Exit codes** `0` success, `1` a partial result or a domain failure, `2` an invalid invocation or configuration, `3` a persistence or internal failure, `130` interrupted: see [Exit codes](../commands#exit-codes).
+
+**Examples**
+
+```sh
+tack project rename demo app
+tack project rename demo app --apply
+```
+
+{/* End of the generated part. */}
+
+Give a registered project another name without removing it:
+
+```sh
+tack project rename demo app           # preview
+tack project rename demo app --apply
+```
+
+The project keeps its worktree roots, picks, enabled profiles, fixed profile application, docs
+settings, and docs reviews that no agent has received, and Tack keeps owning the links in its roots: the
+links on disk do not hold the name, so none changes. `--apply` renames the project, then syncs it
+under the new name, as `tack project add` does: that rewrites its `tack-sources` skill, whose title
+names the project. From then on `--project` selectors take the new name.
+
+A name another project has is refused with `project-name-taken`, and a name that is not a safe
+identifier with `project-name-invalid`. Folders that an extension keeps under a project's name, such
+as the docs reviews, move with the project. When the new name already holds one of those folders,
+for example the reviews a removed project left behind, the rename is refused with
+`project-folder-taken` and names the folder: move it away, then rename again. A refusal changes
+nothing. Stop a running `tack docs serve` of the project first: it keeps saving reviews under the old
+name.
 
 ## tack project refresh
 

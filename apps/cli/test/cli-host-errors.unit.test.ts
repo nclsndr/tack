@@ -33,6 +33,10 @@ import {
 } from "../src/features/projects/project-observation.ts";
 import { ProjectRefreshEvidenceError } from "../src/features/refresh/project-refresh.ts";
 import {
+  ProjectFolderTakenError,
+  ProjectNameTakenError,
+} from "../src/features/registration/project-rename.ts";
+import {
   AdapterNotEnabledError,
   AdapterDisablementRequiredError,
 } from "../src/features/reconciliation/adapter.ts";
@@ -406,6 +410,32 @@ const cases: ReadonlyArray<Case> = [
     message: notRegistered("nope"),
     details: { projectName: "nope" },
     next: [["tack", "project"]],
+  },
+  {
+    error: new ProjectNameTakenError({
+      code: "project-name-taken",
+      projectName: "demo",
+      newName: "app",
+    }),
+    classification: "domain",
+    code: "project-name-taken",
+    message:
+      'Project "app" is already registered. Choose another name, or remove that project first.',
+    details: { projectName: "demo", newName: "app" },
+    next: [["tack", "project"]],
+  },
+  {
+    error: new ProjectFolderTakenError({
+      code: "project-folder-taken",
+      projectName: "demo",
+      newName: "app",
+      path: "/state/extensions/docs/reviews/app",
+    }),
+    classification: "domain",
+    code: "project-folder-taken",
+    message:
+      'The folder /state/extensions/docs/reviews/app already holds files of a project named "app", so project "demo" keeps its name. Move that folder away, then rename again.',
+    details: { projectName: "demo", newName: "app", path: "/state/extensions/docs/reviews/app" },
   },
   {
     error: new ProjectRefreshEvidenceError({
