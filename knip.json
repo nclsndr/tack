@@ -2,6 +2,10 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "ignoreBinaries": ["mkfifo"],
   "workspaces": {
+    ".": {
+      "entry": ["test/**/*.test.ts"],
+      "project": ["test/**/*.ts"]
+    },
     "evals": {
       "entry": ["src/**/*.test.ts", "container/**/*.test.ts", "tasks/**/*.ts", "test/**/*.ts"],
       "project": ["**/*.ts"]

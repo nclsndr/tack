@@ -1,8 +1,8 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { importsOf, productionModulesUnder } from "#test/support/imports.ts";
-import { repositoryRoot } from "#test/support/paths.ts";
+import { importsOf, productionModulesUnder } from "../support/imports.ts";
+import { repositoryRoot } from "../support/paths.ts";
 
 /** Whether a layer may load the package a bare specifier names. */
 type PackageRule = (specifier: string) => boolean;

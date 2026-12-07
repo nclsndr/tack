@@ -13,7 +13,7 @@ import { execFileSync } from "node:child_process";
 
 /**
  * The documents only contributors and agents read. In CI, only `format:check` and the repository
- * tests (`test:repo`, `apps/cli/test/*.repo.test.ts`) read them; no build, package, website or
+ * tests (`test:repo`, every `*.repo.test.ts` file) read them; no build, package, website or
  * workflow does. GitHub never runs `.github/workflows/README.md`, since it is not YAML.
  */
 const guidanceFiles = [

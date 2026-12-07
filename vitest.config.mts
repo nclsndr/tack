@@ -15,10 +15,11 @@ export default defineConfig({
       "evals/src/**/*.test.ts",
       "evals/tasks/**/*.test.ts",
       "scripts/**/*.test.ts",
+      "test/**/*.test.ts",
     ],
-    globalSetup: ["./apps/cli/test/support/setup/build-cli.ts"],
+    globalSetup: ["./test/setup/build-cli.ts"],
     // Drops inherited GIT_* variables in every worker, so no test runs Git against this clone.
-    setupFiles: ["./apps/cli/test/support/setup/git-isolation.ts"],
+    setupFiles: ["./test/setup/git-isolation.ts"],
     // No test reads or fills the built-ins folder the caller's shell configures.
     env: { TACK_BUILTINS_DIR: "" },
     testTimeout: 20_000,

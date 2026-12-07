@@ -1,6 +1,8 @@
 # Workspaces and what each may depend on
 
-The root `package.json` lists the workspaces. The charter below gives each one row. `apps/cli/test/workspace-charter.repo.test.ts` reads its "May depend on" column, so this table is the rule: edit it and the test follows.
+The root `package.json` lists the workspaces. The charter below gives each one row. `test/repo/workspace-charter.repo.test.ts` reads its "May depend on" column, so this table is the rule: edit it and the test follows.
+
+The root `test/` folder is not a workspace and has no row: its checks of the whole repository read any workspace's files and import its modules by path, and the packages they import are dependencies of the root `package.json`. The `repo-code-quality` skill says what it holds.
 
 ## The charter
 
@@ -24,7 +26,7 @@ The root `package.json` lists the workspaces. The charter below gives each one r
 ## What may import what
 
 - A workspace imports another only through a dependency its `package.json` declares, and only through a path the target's `exports` names: `@tackup/docs/server`, never `../../packages/docs/src/server.ts` and never a `tsconfig.json` alias into its files.
-- Inside `apps/cli`, the six layers of the skill's `SKILL.md` decide; [layers.md](layers.md) lists the tests that enforce them. Inside `packages/docs`, its `src/architecture.test.ts` decides. Inside `definitions`, `extension-docs` and `extension-scripts`, the layer tables of `apps/cli/test/package-layers.repo.test.ts` decide: each layer's members, the layers below it may import, and the npm packages it may load.
+- Inside `apps/cli`, the six layers of the skill's `SKILL.md` decide; [layers.md](layers.md) lists the tests that enforce them. Inside `packages/docs`, its `src/architecture.test.ts` decides. Inside `definitions`, `extension-docs` and `extension-scripts`, the layer tables of `test/repo/package-layers.repo.test.ts` decide: each layer's members, the layers below it may import, and the npm packages it may load.
 - A Tack script (`*.script.ts`) imports the script API as `@tackup/cli`, the name Tack provides it by when the script runs; the exports rule skips it.
 - `scripts` reads a few dependency-free modules of other workspaces by path: `release` jobs install no dependency. The charter test lists each such import; a new one needs its reason there.
 

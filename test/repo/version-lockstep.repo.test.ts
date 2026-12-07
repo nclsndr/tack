@@ -1,13 +1,12 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { Schema } from "effect";
 import { describe, expect, it } from "vitest";
-import { lockstepProblems, manifestPaths } from "../../../scripts/version/lockstep.ts";
-import { stateFormatVersionProblems } from "../../../scripts/version/state-format.ts";
+import { lockstepProblems, manifestPaths } from "../../scripts/version/lockstep.ts";
+import { stateFormatVersionProblems } from "../../scripts/version/state-format.ts";
 import { publishedPackageName } from "@tackup/definitions";
-import { stateFormat } from "../src/domain/state/state-format.ts";
-
-const repositoryRoot = resolve(import.meta.dirname, "../../..");
+import { stateFormat } from "../../apps/cli/src/domain/state/state-format.ts";
+import { repositoryRoot } from "../support/paths.ts";
 const decodeManifest = Schema.decodeUnknownSync(
   Schema.Struct({ version: Schema.String, private: Schema.Boolean }),
 );

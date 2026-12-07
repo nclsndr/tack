@@ -1,9 +1,10 @@
 import { readFileSync } from "node:fs";
-import { relative, resolve } from "node:path";
+import { join, relative, resolve } from "node:path";
 import { expect, it } from "vitest";
-import { sourceFilesUnder } from "#test/support/imports.ts";
+import { sourceFilesUnder } from "../support/imports.ts";
+import { repositoryRoot } from "../support/paths.ts";
 
-const sourceRoot = resolve(import.meta.dirname, "../src");
+const sourceRoot = join(repositoryRoot, "apps/cli/src");
 
 /**
  * Code that names GitHub for a reason that is not an import provider: Tack's own releases and CI

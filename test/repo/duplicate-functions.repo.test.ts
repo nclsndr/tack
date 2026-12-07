@@ -8,7 +8,7 @@ import {
   productionModules,
   type ScannedFunction,
   sharedHelpers,
-} from "#test/support/function-scan.ts";
+} from "../support/function-scan.ts";
 
 /**
  * The duplicates that existed when this test was added. The lists may only shrink: a fix removes its

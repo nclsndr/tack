@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { resolve } from "node:path";
+import { repositoryRoot } from "../support/paths.ts";
 import { dropInheritedGitVariables } from "./git-isolation.ts";
 
 /**
@@ -10,7 +10,7 @@ export default function buildCli() {
   // The build stamps the commit with Git, and the workers start from this environment.
   dropInheritedGitVariables();
   const result = spawnSync("bun", ["run", "--filter", "@tackup/cli", "build"], {
-    cwd: resolve(import.meta.dirname, "../../../../.."),
+    cwd: repositoryRoot,
     encoding: "utf8",
   });
   if (result.status !== 0)

@@ -1,6 +1,6 @@
 # Layers and import order
 
-The rules live in `apps/cli/test/architecture-boundaries.repo.test.ts`: `layerImports` and `cliFolders` hold the order, and the comments above them give each layer's purpose. Read them there; this page says which test guards what, and how to read a failure.
+The rules live in `test/repo/architecture-boundaries.repo.test.ts`: `layerImports` and `cliFolders` hold the order, and the comments above them give each layer's purpose. Read them there; this page says which test guards what, and how to read a failure.
 
 ## What each test asserts
 
