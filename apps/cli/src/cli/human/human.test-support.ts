@@ -150,7 +150,7 @@ export const humanFixtureNames: ReadonlyArray<string> = readdirSync(fixtureDirec
   .map((file) => file.slice(0, -".json".length))
   .toSorted();
 
-/** A real envelope captured from the built CLI, shared with `apps/cli/test/human-views.unit.test.ts`. */
+/** A real envelope captured from the built CLI, shared with `apps/cli/test/human/human-views.unit.test.ts`. */
 export const humanFixture = (name: string): PublicEnvelope =>
   Schema.decodeUnknownSync(PublicEnvelopeSchema)(
     JSON.parse(readFileSync(new URL(`${name}.json`, fixtureDirectory), "utf8")),
