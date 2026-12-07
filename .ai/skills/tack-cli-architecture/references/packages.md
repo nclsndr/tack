@@ -63,6 +63,6 @@ A new workspace needs a row in the charter and a bullet in [decisions.md](decisi
 | A declared `@tackup/*` dependency is one its row allows | `declares only the workspace dependencies its row allows` |
 | An imported `@tackup/*` package is a declared dependency | `imports only the workspace packages it declares` |
 | An import of a workspace package names a path its `exports` lists | `imports a workspace package only through a path its exports name` |
-| No relative import or `tsconfig.json` alias reaches into another workspace | `reaches no other workspace's files by path` |
+| No relative import or `tsconfig.json` alias reaches into another workspace or the root `test/` folder | `reaches no other workspace's files by path` |
 
 The last test holds two lists. `allowedPaths` are the imports by path that stay, each with its reason. `pathBaseline` are the ones still to fix: a new one fails the test, and so does a listed one that no longer exists, so a fix deletes its line and the list only shrinks.

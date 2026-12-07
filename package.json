@@ -12,6 +12,7 @@
       "evals"
     ],
     "catalog": {
+      "@babel/parser": "7.29.9",
       "@effect/platform-bun": "4.1.5",
       "@effect/platform-node-shared": "4.1.5",
       "@effect/vitest": "4.1.5",
@@ -51,7 +52,7 @@
     "test:eval": "bun test evals/container"
   },
   "devDependencies": {
-    "@babel/parser": "7.29.9",
+    "@babel/parser": "catalog:",
     "@effect/vitest": "catalog:",
     "@tackup/definitions": "workspace:*",
     "@tackup/docs": "workspace:*",

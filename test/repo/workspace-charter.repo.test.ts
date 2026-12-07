@@ -35,6 +35,7 @@ const pathBaseline: ReadonlyArray<string> = [
   "scripts/generate/figure-reference.command.ts -> packages/docs/src/figures/reference.ts",
   "scripts/generate/icon-catalog.command.ts -> packages/docs/src/icons/catalog-builder.ts",
   "scripts/generate/icon-catalog.command.ts -> packages/docs/src/icons/curated.ts",
+  "scripts/generate/shared-helpers.command.ts -> test/support/function-scan.ts",
   "scripts/package/cli-package.ts -> apps/cli/src/domain/execution/script-api-declarations.ts",
   "scripts/package/cli-package.ts -> apps/cli/src/platform/git/import-remote.ts",
   "scripts/package/cli-package.ts -> apps/cli/src/services/installation.ts",
@@ -226,7 +227,9 @@ describe("the workspace charter", () => {
       ),
       ...aliasTargets,
     ].flatMap(({ path, workspace, target }) => {
-      const owner = workspaceOf(target);
+      // The root test folder is no workspace, but a workspace reaching into it still reaches out.
+      const owner =
+        workspaceOf(target) ?? (target.startsWith("test/") === true ? "test" : undefined);
       return owner === undefined || owner === workspace ? [] : [`${path} -> ${target}`];
     });
 
