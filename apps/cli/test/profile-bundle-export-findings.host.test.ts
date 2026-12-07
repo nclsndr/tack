@@ -4,6 +4,7 @@ import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { profileFixture } from "#test/support/profile-fixture.ts";
 import { inspectBundle, runBundleExport } from "../src/features/profiles/bundle-export.ts";
 import { registerSource } from "../src/features/sources/source.ts";
+import { agentText } from "#test/support/source-tree.ts";
 
 /** Exports tools:ci to a fresh file and reports whether it was written and the findings. */
 const exportCi = (f: Effect.Success<typeof profileFixture>, name: string) =>
@@ -152,10 +153,7 @@ it.layer(LiveTestLayer)("bundle export findings", (test) => {
         "source/ci.yaml",
         "version: 1\nname: ci\nmembers: [{kind: agent, name: reviewer}]\n",
       );
-      yield* f.write(
-        "source/agents/reviewer.md",
-        "---\nname: reviewer\ndescription: Reviews a change\n---\nYou review changes.\n",
-      );
+      yield* f.write("source/agents/reviewer.md", agentText("reviewer"));
       const exported = yield* exportCi(f, "agent");
       expect(exported).toMatchObject({ exported: true, written: true, findings: [] });
       const archive = yield* inspectBundle(exported.output);

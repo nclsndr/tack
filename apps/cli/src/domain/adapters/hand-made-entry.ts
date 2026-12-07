@@ -15,7 +15,7 @@ const HandMadeEntryTypeSchema = Schema.Literals([
 ]);
 
 /**
- * One entry in a harness's skill or command folder that Tack holds no record of: the operator or
+ * One entry in a harness's folder for skills, commands or agents that Tack holds no record of: the operator or
  * another tool made it. Tack reports it and leaves it untouched; it never moves, adopts or blocks
  * on it.
  */

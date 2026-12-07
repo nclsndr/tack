@@ -65,7 +65,7 @@ const bannedPatterns: ReadonlyArray<BannedPattern> = [
       "apps/cli/src/features/projects/project.ts": 1,
       "apps/cli/src/features/removal/adapter-disablement.ts": 1,
       "apps/cli/src/features/sources/profile-files.ts": 1,
-      "apps/cli/src/features/sources/resource-frontmatter.ts": 5,
+      "apps/cli/src/features/sources/resource-frontmatter.ts": 3,
       "apps/cli/src/features/sources/source-scaffold.ts": 3,
       "apps/cli/src/platform/state/state.ts": 4,
       "packages/extension-docs/src/docs-selection.ts": 2,
@@ -99,6 +99,16 @@ const bannedPatterns: ReadonlyArray<BannedPattern> = [
     useInstead:
       "Use `plural` of `apps/cli/src/cli/human/view.ts` in the CLI's views, which also takes an " +
       "irregular plural, or `plural` of `@tackup/definitions` in a workspace that depends on it.",
+  },
+  {
+    writes: "a word capitalised by hand (`.charAt(0).toUpperCase()`) in the CLI",
+    pattern: /\.charAt\(0\)\.toUpperCase\(\)/g,
+    files: ["apps/cli/src/**/*.ts"],
+    home: "apps/cli/src/cli/human/view.ts",
+    allowed: {},
+    useInstead:
+      "Use `kindHeading` of `apps/cli/src/cli/human/view.ts` for a kind at the start of a " +
+      "sentence or heading, and `kindPlurals` for its plural: a kind's nouns live there once.",
   },
   {
     writes: "a locale-dependent comparison (`.localeCompare(`)",

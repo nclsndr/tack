@@ -69,6 +69,7 @@ it.effect.each([
   ["Plain markdown", "agent-frontmatter-missing"],
   ["---\nname: reviewer\ndescription: Reviews", "agent-frontmatter-missing"],
   ["---\n[broken\n---", "agent-frontmatter-invalid"],
+  ["---\nname: reviewer\nname: critic\ndescription: Reviews\n---", "agent-frontmatter-invalid"],
   ["---\n- scalar\n---", "agent-frontmatter-invalid"],
   ["---\ndescription: Reviews\n---", "agent-frontmatter-invalid"],
   ["---\nname: reviewer\n---", "agent-frontmatter-invalid"],
@@ -84,6 +85,35 @@ it.effect.each([
   Effect.gen(function* () {
     expect(yield* Effect.flip(parseAgentDocument({ fileStem: "reviewer", encoded }))).toMatchObject(
       { code },
+    );
+  }),
+);
+
+it.effect.each([
+  ["metadata: invalid", "The frontmatter's `metadata` must be a mapping."],
+  ["metadata:\n  tack: 3", "The frontmatter's `metadata.tack` must be a string."],
+] as const)(
+  "names the frontmatter, not SKILL.md, when an agent's %j is wrong",
+  ([lines, message]) =>
+    Effect.gen(function* () {
+      const encoded = `---\nname: reviewer\ndescription: Reviews\n${lines}\n---`;
+      expect(
+        yield* Effect.flip(parseAgentDocument({ fileStem: "reviewer", encoded })),
+      ).toMatchObject({
+        code: "agent-metadata-invalid",
+        message,
+      });
+    }),
+);
+
+it.effect("tells how to fix an agent description that holds an unquoted colon", () =>
+  Effect.gen(function* () {
+    const encoded =
+      '---\nname: reviewer\ndescription: Use it for reviews. Examples: user: "Review this"\n---';
+    const error = yield* Effect.flip(parseAgentDocument({ fileStem: "reviewer", encoded }));
+    expect(error.code).toBe("agent-frontmatter-invalid");
+    expect(error.message).toMatch(
+      /^The frontmatter is not valid YAML: .+\. Quote a value that holds ": ", or write it as a block scalar\.$/,
     );
   }),
 );

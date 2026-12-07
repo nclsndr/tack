@@ -257,22 +257,29 @@ You review the change you are given against the checklist of the review skill.
 Its identity is its file name without `.md`, and the frontmatter `name` must equal it, so the name
 Tack links and the name the harness loads are the same. Tack checks only `name`, `description` and
 `metadata.tack`: every other key, such as `tools`, `model` or `permissionMode`, belongs to the
-harness and passes through. A file that breaks a rule is quarantined:
+harness and passes through. The frontmatter must still be valid YAML: quote a `description` that
+holds `: `, or write it as a block scalar such as `description: >-`. A file that breaks a rule is
+quarantined:
 
-| Code                        | Cause                                                                     |
-| --------------------------- | ------------------------------------------------------------------------- |
-| `agent-name-invalid`        | The file name is not a valid name: lowercase letters, digits and hyphens. |
-| `agent-frontmatter-missing` | The file does not open with frontmatter between two `---` lines.          |
-| `agent-frontmatter-invalid` | The frontmatter is not a mapping, or lacks `name` or `description`.       |
-| `agent-name-mismatch`       | The frontmatter `name` differs from the file name.                        |
-| `agent-metadata-invalid`    | `metadata.tack` is not valid [skill metadata](#skill-metadata).           |
+| Code                        | Cause                                                                                            |
+| --------------------------- | ------------------------------------------------------------------------------------------------ |
+| `agent-name-invalid`        | The file name is not a valid name: lowercase letters, digits and hyphens.                        |
+| `agent-frontmatter-missing` | The file does not open with frontmatter between two `---` lines.                                 |
+| `agent-frontmatter-invalid` | The frontmatter is not valid YAML or not a mapping, lacks `name`, or has an empty `description`. |
+| `agent-name-mismatch`       | The frontmatter `name` differs from the file name.                                               |
+| `agent-metadata-invalid`    | `metadata` is not a mapping, or `metadata.tack` is not valid [skill metadata](#skill-metadata).  |
 
-Tack links the file as written, and translates nothing. Only the Claude Code adapter has agent
-folders: `.claude/agents/NAME.md` in a project and `~/.claude/agents/NAME.md` for you. Every other
+Tack links the file as written, and translates nothing. Only the Claude Code adapter has folders
+for agents: `.claude/agents/NAME.md` in a project and `~/.claude/agents/NAME.md` for you. Every other
 adapter gets no agents; the `tack sync` preview names those adapters, and `tack status`
 lists the agent as undelivered there with `capability-unsupported`. A name an agent
 shares with a skill or a command is no clash: the kinds differ, and so do the folders.
 [Agent harness support](../harness-support) lists what each agent harness receives.
+
+A Tack release older than the `agents` key refuses the whole source with
+`declaration-schema-invalid`, and its next applied `tack sync` removes the links it made from that
+source. Upgrade every machine that links the source before you add the key. The same holds for a
+profile with a `kind: agent` member.
 
 ## Skill metadata
 

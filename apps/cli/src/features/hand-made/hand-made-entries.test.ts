@@ -32,10 +32,12 @@ it.layer(LiveTestLayer)("hand-made entries", (handMadeIt) => {
         const { fileSystem, at, root } = yield* home();
         yield* fileSystem.makeDirectory(at(".claude", "skills", "my-own"), { recursive: true });
         yield* fileSystem.makeDirectory(at(".cursor", "commands"), { recursive: true });
+        yield* fileSystem.makeDirectory(at(".claude", "agents"), { recursive: true });
         yield* fileSystem.makeDirectory(at("elsewhere"), { recursive: true });
         yield* fileSystem.writeFileString(at(".claude", "skills", "notes.md"), "mine\n");
         yield* fileSystem.writeFileString(at(".claude", "skills", ".DS_Store"), "");
         yield* fileSystem.writeFileString(at(".cursor", "commands", "ship.md"), "ship\n");
+        yield* fileSystem.writeFileString(at(".claude", "agents", "mine.md"), "mine\n");
         yield* fileSystem.symlink(at("elsewhere"), at(".claude", "skills", "linked"));
         yield* fileSystem.symlink("../../elsewhere", at(".claude", "skills", "relative"));
         yield* fileSystem.symlink(at("elsewhere"), at(".claude", "skills", "review"));
@@ -48,6 +50,12 @@ it.layer(LiveTestLayer)("hand-made entries", (handMadeIt) => {
 
         // Codex's folder does not exist, and Tack's own link at `review` is not hand-made.
         expect(entries).toEqual([
+          {
+            adapter: "claude",
+            kind: "agent",
+            path: at(".claude", "agents", "mine.md"),
+            entry: "file",
+          },
           {
             adapter: "claude",
             kind: "skill",

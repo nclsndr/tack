@@ -135,6 +135,11 @@ const commandLink = link("review", {
   sourceDirectoryPath: "/sources/a/commands/review.md",
   target: { _tag: "user", canonicalPath: home },
 });
+const agentLink = link("reviewer", {
+  adapter: "claude",
+  address: { kind: "agent", name: "reviewer", sourceRegistrationId: sourceA },
+  sourceDirectoryPath: "/sources/a/agents/reviewer.md",
+});
 const windowsLink = link("tone", {
   target: { _tag: "user", canonicalPath: "C:/Users/ada" },
 });
@@ -169,6 +174,20 @@ const linkJournal: Data = {
       )}`,
     },
   },
+};
+
+/** An agent picked for a project and linked into it. */
+const agents: Data = {
+  ...registrations,
+  projects,
+  choices: [
+    {
+      address: { kind: "agent", name: "reviewer", sourceRegistrationId: sourceA },
+      decision: "include",
+      namespace: { _tag: "project", projectName: "alpha" },
+    },
+  ],
+  harnessLinks: [agentLink],
 };
 
 const docsLinks: Data = {
@@ -237,6 +256,7 @@ const fixtureNames = [
   "removalMatrix",
   "linkRemoveJournal",
   "realSized",
+  "agents",
 ] as const;
 
 /** One representative runtime state per persisted section, plus one combining every section. */
@@ -252,6 +272,7 @@ const fixtures: Record<(typeof fixtureNames)[number], Data> = {
   removalMatrix,
   linkRemoveJournal,
   realSized,
+  agents,
   full: {
     ...registrations,
     ...choices,

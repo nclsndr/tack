@@ -1,4 +1,4 @@
-import { bareSkillText, declare, writeUnder } from "#test/support/source-tree.ts";
+import { agentText, bareSkillText, declare, writeUnder } from "#test/support/source-tree.ts";
 import { resolveCatalogAt, setChoice } from "#test/support/snapshot-helpers.ts";
 
 import { compareCodeUnits } from "@tackup/definitions";
@@ -35,9 +35,6 @@ const identities = (catalog: {
 }) => catalog.entries.map(({ address }) => `shared/${address.kind}/${address.name}`).sort();
 
 /** An agent file whose frontmatter names it `name`. */
-const agentText = (name: string) =>
-  `---\nname: ${name}\ndescription: The ${name} agent\n---\nYou are ${name}.\n`;
-
 const all = [
   "skills:\n  - path: skills",
   "commands:\n  - path: commands",
