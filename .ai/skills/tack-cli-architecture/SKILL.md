@@ -1,13 +1,15 @@
 ---
 name: tack-cli-architecture
-description: Where code goes in Tack - the CLI's layers, the path of one command, the domain language, which workspace may depend on which, where a shared helper goes, and the decisions behind them. Use before adding a command, feature or domain concept to `apps/cli`, moving code between layers or workspaces, writing a helper two modules need, or adding a workspace or a dependency between workspaces.
+description: Where code goes in Tack - the CLI's layers, the layers inside the larger packages, the path of one command, the domain language, which workspace may depend on which, where a helper two layers or packages share lives, and the decisions behind them. Use before adding a command, feature or domain concept to `apps/cli`, adding a module or folder to a package, moving code between layers or workspaces, placing a shared helper, or adding a workspace or a dependency between workspaces. Code and test rules are the repo-code-quality skill.
 ---
 
-# Tack CLI architecture
+# Where code goes in Tack
+
+The repository's workspaces and what each may depend on are in [references/packages.md](references/packages.md), with the layers inside `definitions`, `extension-docs` and `extension-scripts`. This page places code inside `apps/cli`.
 
 The public contract (modes, the envelope, payload kinds, the stable set, exit codes, selectors and diagnostic codes) is defined in `apps/website/docs/docs/reference/automation.mdx`, `commands.mdx`, `commands/sync.mdx` and `selection.mdx`; this skill places the code that keeps it.
 
-`apps/cli/src` is six layers, lowest first. A module imports only its own layer and the layers its row allows; `apps/cli/test/architecture-boundaries.repo.test.ts` enforces every rule here.
+`apps/cli/src` is six layers, lowest first. A module imports only its own layer and the layers its row allows; `apps/cli/test/architecture-boundaries.repo.test.ts` enforces this table and the rules below it.
 
 | Layer       | Holds                                                                                | May import                       |
 | ----------- | ------------------------------------------------------------------------------------ | -------------------------------- |
@@ -28,7 +30,7 @@ The public contract (modes, the envelope, payload kinds, the stable set, exit co
 - **A schema**: in `domain` when the state file stores it or two features share it, otherwise beside the feature that produces it.
 - **A capability a test must replace**: a small service in `services`, its live layer in `platform`, supplied once by `bootstrap`. Pure policy stays a plain function in `domain`.
 - **A move between layers or folders**: run the boundary test after each move; it names the import or the cycle that breaks the order.
-- **A helper two modules need, a dependency between workspaces, or a new workspace**: read [references/packages.md](references/packages.md). It holds the workspace charter, which `apps/cli/test/workspace-charter.repo.test.ts` enforces, and the lowest home for a shared helper.
+- **A helper two layers or packages need, a module in a package, a dependency between workspaces, or a new workspace**: read [references/packages.md](references/packages.md). It holds the workspace charter, which `workspace-charter.repo.test.ts` enforces, the package layer tables of `package-layers.repo.test.ts`, and the lowest home for a shared helper.
 
 ## Before you restructure
 

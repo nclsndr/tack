@@ -19,50 +19,39 @@ The root `package.json` lists the workspaces. The charter below gives each one r
 | `evals` | The Docker-only agent evals | `@tackup/agent-kit`, `@tackup/cli` | anything a release ships | no |
 | `scripts` | Build, gates, release, versioning and generated files | nothing | product behaviour | no |
 
+`scripts/package/build.command.ts` builds the two published packages.
+
 ## What may import what
 
-- A workspace imports another only through a dependency its `package.json` declares, and only
-  through a path the target's `exports` names: `@tackup/docs/server`, never
-  `../../packages/docs/src/server.ts` and never a `tsconfig.json` alias into its files.
-- Inside `apps/cli`, the six layers of [layers.md](layers.md) decide. Inside `packages/docs`, its
-  `src/architecture.test.ts` decides. Inside `definitions`, `extension-docs` and
-  `extension-scripts`, the layer tables of `apps/cli/test/package-layers.repo.test.ts` decide: each
-  layer's members, the layers below it may import, and the npm packages it may load.
-- A Tack script (`*.script.ts`) imports the script API as `@tackup/cli`, the name Tack provides it
-  by when the script runs; the exports rule skips it.
-- `scripts` reads a few dependency-free modules of other workspaces by path: `release` jobs install
-  no dependency. The charter test lists each such import; a new one needs its reason there.
+- A workspace imports another only through a dependency its `package.json` declares, and only through a path the target's `exports` names: `@tackup/docs/server`, never `../../packages/docs/src/server.ts` and never a `tsconfig.json` alias into its files.
+- Inside `apps/cli`, the six layers of the skill's `SKILL.md` decide; [layers.md](layers.md) lists the tests that enforce them. Inside `packages/docs`, its `src/architecture.test.ts` decides. Inside `definitions`, `extension-docs` and `extension-scripts`, the layer tables of `apps/cli/test/package-layers.repo.test.ts` decide: each layer's members, the layers below it may import, and the npm packages it may load.
+- A Tack script (`*.script.ts`) imports the script API as `@tackup/cli`, the name Tack provides it by when the script runs; the exports rule skips it.
+- `scripts` reads a few dependency-free modules of other workspaces by path: `release` jobs install no dependency. The charter test lists each such import; a new one needs its reason there.
 
 ## Layers inside a package
 
-A package over about 2,000 lines of source gets a layer table, lowest layer first, and the test
-fails on a large package without one. The tables and the reason for each layer sit in the test.
-When a layer test fails:
+A package over about 2,000 lines of source gets a layer table, lowest layer first, and the test fails on a large package without one. The tables and the reason for each layer sit in the test. When a layer test fails:
 
-- **An upward import** means the module belongs higher, or what it imports belongs lower. Move the
-  shared piece down, as `extension/ids.ts` sits with `shared/`, rather than allowing the edge.
+- **An upward import** means the module belongs higher, or what it imports belongs lower. Move the shared piece down, as `extension/ids.ts` sits with `shared/`, rather than allowing the edge.
 - **A module in no layer** is a new file or folder: add it to the layer its content belongs to.
-- **A package a layer may not load**, such as Node in a view, means the code belongs in the layer
-  that may load it: `platform/` for Node and the script API.
+- **A package a layer may not load**, such as Node in a view, means the code belongs in the layer that may load it: `platform/` for Node and the script API.
 - The `baseline` lists upward imports still to fix. It only shrinks: a fix deletes its line.
 
 ## Where a shared helper goes
 
-In the lowest module both callers may already import, never in a new package for one helper:
+In the lowest module both callers may already import, never in a new package for one helper. Look for an existing one first, as the `repo-code-quality` skill says.
 
 | Callers | Home |
 | --- | --- |
 | Two CLI layers | The lower layer; pure code goes to `domain` |
-| The CLI and an extension, or the two extensions | `@tackup/definitions`, folder `shared/`: pure, `effect` only |
+| The CLI and an extension, or the two extensions | `@tackup/definitions`, folder `shared/`, whose `index.ts` says what belongs there |
 | The docs extension and the reader | A module that `@tackup/docs` exports |
 | The website and the evals | `@tackup/agent-kit` |
 | A `release` script and a workspace | A dependency-free module of that workspace, listed in the charter test |
 
 ## A new workspace
 
-A new workspace needs a row in the charter and a bullet in [decisions.md](decisions.md) under
-"Decisions to keep" that says why a folder in an existing package is not enough. The charter test
-fails on a workspace with no row, and on a row with no workspace.
+A new workspace needs a row in the charter and a bullet in [decisions.md](decisions.md) under "Decisions to keep" that says why a folder in an existing package is not enough. Name its package `@tackup/<name>`, published or private. The charter test fails on a workspace with no row, and on a row with no workspace.
 
 ## What the charter test asserts
 
@@ -74,6 +63,4 @@ fails on a workspace with no row, and on a row with no workspace.
 | An import of a workspace package names a path its `exports` lists | `imports a workspace package only through a path its exports name` |
 | No relative import or `tsconfig.json` alias reaches into another workspace | `reaches no other workspace's files by path` |
 
-The last test holds two lists. `allowedPaths` are the imports by path that stay, each with its
-reason. `pathBaseline` are the ones still to fix: a new one fails the test, and so does a listed one
-that no longer exists, so a fix deletes its line and the list only shrinks.
+The last test holds two lists. `allowedPaths` are the imports by path that stay, each with its reason. `pathBaseline` are the ones still to fix: a new one fails the test, and so does a listed one that no longer exists, so a fix deletes its line and the list only shrinks.

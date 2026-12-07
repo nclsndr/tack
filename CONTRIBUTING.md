@@ -12,14 +12,9 @@ Tack is a Bun and Effect monorepo. Use the Bun version that `packageManager` dec
 bun install --frozen-lockfile
 ```
 
-The workspaces are `apps/cli` (the `tack` executable), `apps/website` (the landing page and public
-docs), `packages/core` (the script API), `packages/definitions` (the command specs and
-contracts that the CLI's core and its extensions share), `packages/extension-docs` (the docs
-extension: its commands, use cases, views and slots), `packages/extension-scripts` (the scripts
-extension, laid out the same way), `packages/docs` (the docs reader and
-search), `packages/agent-kit` (what Tack hands to agents, starting with the prompts, shared by the website and evals), `scripts` (build, release and
-maintenance scripts) and `evals` (Docker-only agent evals, a private workspace that releases never
-include).
+The root `package.json` lists the workspaces. The charter in
+[.ai/skills/tack-cli-architecture/references/packages.md](.ai/skills/tack-cli-architecture/references/packages.md)
+says what each one owns, which others it may depend on and whether it publishes.
 
 The repository's own agent skills live in `.ai/skills`. The root `tack.yaml` declares them, and
 Tack delivers them into your agents' folders: [AGENTS.md](AGENTS.md) gives the steps.
