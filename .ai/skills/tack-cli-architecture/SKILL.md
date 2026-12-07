@@ -1,6 +1,6 @@
 ---
 name: tack-cli-architecture
-description: Where code goes in the CLI app, `apps/cli` - its layers, the path of one command, the domain language and the decisions behind them. Use before adding a command, feature or domain concept to `apps/cli`, or moving code between its layers. Not for `packages/*`.
+description: Where code goes in Tack - the CLI's layers, the path of one command, the domain language, which workspace may depend on which, where a shared helper goes, and the decisions behind them. Use before adding a command, feature or domain concept to `apps/cli`, moving code between layers or workspaces, writing a helper two modules need, or adding a workspace or a dependency between workspaces.
 ---
 
 # Tack CLI architecture
@@ -28,6 +28,7 @@ The public contract (modes, the envelope, payload kinds, the stable set, exit co
 - **A schema**: in `domain` when the state file stores it or two features share it, otherwise beside the feature that produces it.
 - **A capability a test must replace**: a small service in `services`, its live layer in `platform`, supplied once by `bootstrap`. Pure policy stays a plain function in `domain`.
 - **A move between layers or folders**: run the boundary test after each move; it names the import or the cycle that breaks the order.
+- **A helper two modules need, a dependency between workspaces, or a new workspace**: read [references/packages.md](references/packages.md). It holds the workspace charter, which `apps/cli/test/workspace-charter.repo.test.ts` enforces, and the lowest home for a shared helper.
 
 ## Before you restructure
 

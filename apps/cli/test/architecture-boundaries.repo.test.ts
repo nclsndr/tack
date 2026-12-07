@@ -1,20 +1,9 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { describe, expect, it } from "vitest";
+import { importsOf, sourceFilesUnder } from "#test/support/imports.ts";
 
 const sourceRoot = resolve(import.meta.dirname, "../src");
-
-const sourceFiles = (directory: string): ReadonlyArray<string> =>
-  readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
-    const path = resolve(directory, entry.name);
-    return entry.isDirectory() ? sourceFiles(path) : entry.name.endsWith(".ts") ? [path] : [];
-  });
-
-/** Every module specifier a file names: static imports and exports, and inline `import("...")` types. */
-const importsOf = (path: string) =>
-  [...readFileSync(path, "utf8").matchAll(/(?:from\s+|\bimport\(\s*)["']([^"']+)["']/g)].map(
-    (match) => match[1] ?? "",
-  );
 
 /** How often each file throws, by its path under `root`, comments left out. */
 const throwsIn = (paths: ReadonlyArray<string>, root: string) =>
@@ -37,7 +26,7 @@ const localImportsOf = (path: string) =>
     .map((specifier) => modulePath(resolve(dirname(path), specifier)));
 
 const productionSourceFiles = () =>
-  sourceFiles(sourceRoot).filter((path) => !path.endsWith(".test.ts"));
+  sourceFilesUnder(sourceRoot).filter((path) => !path.endsWith(".test.ts"));
 
 /**
  * The layers, lowest first, and the layers each may import. An import points down this list or stays
@@ -96,7 +85,7 @@ const cliFolders: ReadonlyArray<string> = [
  * `@tackup/core` belong to the extensions, so no module of the core imports them.
  */
 const isWorkspacePackage = (specifier: string) =>
-  /^@tackup\/(?:reader|core|extension-docs|extension-scripts)(?:\/|$)/.test(specifier);
+  /^@tackup\/(?:docs|core|extension-docs|extension-scripts)(?:\/|$)/.test(specifier);
 
 /** Root modules every layer may read; each is a leaf that imports at most `domain`. */
 const rootModules: ReadonlyArray<string> = ["release.ts", "version.ts"];
@@ -203,7 +192,7 @@ describe("CLI architecture boundaries", () => {
 
   it("keeps @tackup/definitions free of the repository: it imports effect and its own modules", () => {
     const definitionsRoot = resolve(import.meta.dirname, "../../../packages/definitions/src");
-    const modules = sourceFiles(definitionsRoot).filter((path) => !path.endsWith(".test.ts"));
+    const modules = sourceFilesUnder(definitionsRoot).filter((path) => !path.endsWith(".test.ts"));
     const violations = modules.flatMap((path) =>
       importsOf(path)
         .filter(
@@ -223,13 +212,13 @@ describe("CLI architecture boundaries", () => {
 
   // An extension imports effect, the definitions and its own modules; the docs extension also the
   // reader, and the scripts extension the script API, Node, the glob matcher its editor types read a
-  // tsconfig.json with, and Sucrase. It names `@tackup/cli` only in the text of an error.
+  // tsconfig.json with, and Sucrase.
   it.each([
     ["extension-docs", ["@tackup/docs/"]],
-    ["extension-scripts", ["@tackup/core", "node:", "picomatch", "sucrase", "@tackup/cli"]],
+    ["extension-scripts", ["@tackup/core", "node:", "picomatch", "sucrase"]],
   ])("keeps @tackup/%s free of the core", (workspace, allowed: ReadonlyArray<string>) => {
     const root = resolve(import.meta.dirname, `../../../packages/${workspace}/src`);
-    const modules = sourceFiles(root).filter((path) => !path.endsWith(".test.ts"));
+    const modules = sourceFilesUnder(root).filter((path) => !path.endsWith(".test.ts"));
     const violations = modules.flatMap((path) =>
       importsOf(path)
         .filter(
@@ -296,7 +285,7 @@ describe("CLI architecture boundaries", () => {
   });
 
   it("keeps CLI command declarations independent from platform adapters", () => {
-    const violations = sourceFiles(resolve(sourceRoot, "cli/commands")).flatMap((path) =>
+    const violations = sourceFilesUnder(resolve(sourceRoot, "cli/commands")).flatMap((path) =>
       importsOf(path).some((specifier) => specifier.includes("/platform/"))
         ? [modulePath(path)]
         : [],
@@ -368,7 +357,7 @@ describe("CLI architecture boundaries", () => {
 
   it("adds no throw to the scripts extension outside its worker and its adapters", () => {
     const root = resolve(import.meta.dirname, "../../../packages/extension-scripts/src");
-    const modules = sourceFiles(root).filter((path) => !path.endsWith(".test.ts"));
+    const modules = sourceFilesUnder(root).filter((path) => !path.endsWith(".test.ts"));
     expect(throwsIn(modules, root)).toEqual({
       // The script worker and its protocol run outside Effect: each throw is local control flow
       // that a frame decoder or a process callback catches a few lines up.
