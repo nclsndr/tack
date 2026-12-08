@@ -28,6 +28,7 @@ import {
   SourceRegistrationSchema,
   declarationResourceKeyChoice,
   declarationResourceKeys,
+  kindFolderKeys,
   keysAtSourceFolder,
   type DeclarationFormat,
   declarationIssues,
@@ -422,9 +423,7 @@ export const validateDeclaration = Effect.fnUntraced(function* (
       sourcePath: canonicalPath,
     });
 
-  const hasResourceKey = (["skills", "commands", "agents", "scripts"] as const).some(
-    (key) => declaration[key] !== undefined,
-  );
+  const hasResourceKey = kindFolderKeys.some((key) => declaration[key] !== undefined);
   const declaresNothing = declarationResourceKeys.every(
     (key) => declaredCount(declaration[key]) === 0,
   );

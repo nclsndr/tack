@@ -65,45 +65,84 @@ it.effect("reads an agent's name, description, other keys and Tack metadata", ()
   }),
 );
 
-it.effect.each([
-  ["Plain markdown", "agent-frontmatter-missing"],
-  ["---\nname: reviewer\ndescription: Reviews", "agent-frontmatter-missing"],
-  ["---\n[broken\n---", "agent-frontmatter-invalid"],
-  ["---\nname: reviewer\nname: critic\ndescription: Reviews\n---", "agent-frontmatter-invalid"],
-  ["---\n- scalar\n---", "agent-frontmatter-invalid"],
-  ["---\ndescription: Reviews\n---", "agent-frontmatter-invalid"],
-  ["---\nname: reviewer\n---", "agent-frontmatter-invalid"],
-  ["---\nname: reviewer\ndescription: ''\n---", "agent-frontmatter-invalid"],
-  ["---\nname: [reviewer]\ndescription: Reviews\n---", "agent-frontmatter-invalid"],
-  ["---\nname: critic\ndescription: Reviews\n---", "agent-name-mismatch"],
-  ["---\nname: reviewer\ndescription: Reviews\nmetadata: invalid\n---", "agent-metadata-invalid"],
-  [
-    "---\nname: reviewer\ndescription: Reviews\nmetadata:\n  tack: |\n    version: 99\n---",
-    "agent-metadata-invalid",
-  ],
-] as const)("quarantines the agent %j", ([encoded, code]) =>
+/** One way an agent file is refused, and what the refusal says: a row leaves out what it does not assert. */
+type AgentRefusal = {
+  readonly encoded: string;
+  readonly code: string;
+  readonly field?: string;
+  readonly message?: string;
+};
+
+/** The frontmatter of the agent `reviewer`, with these lines after its name. */
+const reviewer = (lines: string) => `---\nname: reviewer\n${lines}\n---`;
+
+it.effect.each<AgentRefusal>([
+  { encoded: "Plain markdown", code: "agent-frontmatter-missing" },
+  { encoded: "---\nname: reviewer\ndescription: Reviews", code: "agent-frontmatter-missing" },
+  { encoded: "---\n[broken\n---", code: "agent-frontmatter-invalid" },
+  { encoded: reviewer("name: critic\ndescription: Reviews"), code: "agent-frontmatter-invalid" },
+  { encoded: "---\n- scalar\n---", code: "agent-frontmatter-invalid" },
+  {
+    encoded: "---\ndescription: Reviews\n---",
+    code: "agent-frontmatter-invalid",
+    field: "name",
+  },
+  {
+    encoded: "---\nname: 42\ndescription: Reviews\n---",
+    code: "agent-frontmatter-invalid",
+    field: "name",
+    message: expect.stringMatching(/Quote a name made of digits\.$/),
+  },
+  { encoded: reviewer(""), code: "agent-frontmatter-invalid", field: "description" },
+  {
+    encoded: reviewer("description: ''"),
+    code: "agent-frontmatter-invalid",
+    field: "description",
+  },
+  {
+    encoded: reviewer("description: '   '"),
+    code: "agent-frontmatter-invalid",
+    field: "description",
+  },
+  {
+    encoded: "---\nname: [reviewer]\ndescription: Reviews\n---",
+    code: "agent-frontmatter-invalid",
+    field: "name",
+  },
+  {
+    encoded: "---\nname: critic\ndescription: Reviews\n---",
+    code: "agent-name-mismatch",
+    field: "name",
+    message:
+      "The agent name must match its filename: rename the file to critic.md or set name: reviewer.",
+  },
+  {
+    encoded: "---\nname: Code Critic\ndescription: Reviews\n---",
+    code: "agent-name-mismatch",
+    message: "The agent name must match its filename: set name: reviewer.",
+  },
+  {
+    encoded: reviewer("description: Reviews\nmetadata: invalid"),
+    code: "agent-metadata-invalid",
+    field: "metadata",
+    message: "The frontmatter's `metadata` must be a mapping.",
+  },
+  {
+    encoded: reviewer("description: Reviews\nmetadata:\n  tack: 3"),
+    code: "agent-metadata-invalid",
+    message: "The frontmatter's `metadata.tack` must be a string.",
+  },
+  {
+    encoded: reviewer("description: Reviews\nmetadata:\n  tack: |\n    version: 99"),
+    code: "agent-metadata-invalid",
+  },
+])("quarantines the agent $encoded as $code", (refusal) =>
   Effect.gen(function* () {
+    const { encoded, ...expected } = refusal;
     expect(yield* Effect.flip(parseAgentDocument({ fileStem: "reviewer", encoded }))).toMatchObject(
-      { code },
+      expected,
     );
   }),
-);
-
-it.effect.each([
-  ["metadata: invalid", "The frontmatter's `metadata` must be a mapping."],
-  ["metadata:\n  tack: 3", "The frontmatter's `metadata.tack` must be a string."],
-] as const)(
-  "names the frontmatter, not SKILL.md, when an agent's %j is wrong",
-  ([lines, message]) =>
-    Effect.gen(function* () {
-      const encoded = `---\nname: reviewer\ndescription: Reviews\n${lines}\n---`;
-      expect(
-        yield* Effect.flip(parseAgentDocument({ fileStem: "reviewer", encoded })),
-      ).toMatchObject({
-        code: "agent-metadata-invalid",
-        message,
-      });
-    }),
 );
 
 it.effect("tells how to fix an agent description that holds an unquoted colon", () =>
@@ -112,21 +151,9 @@ it.effect("tells how to fix an agent description that holds an unquoted colon", 
       '---\nname: reviewer\ndescription: Use it for reviews. Examples: user: "Review this"\n---';
     const error = yield* Effect.flip(parseAgentDocument({ fileStem: "reviewer", encoded }));
     expect(error.code).toBe("agent-frontmatter-invalid");
+    // The colon is on line 3 of the file, the second line of the frontmatter.
     expect(error.message).toMatch(
-      /^The frontmatter is not valid YAML: .+\. Quote a value that holds ": ", or write it as a block scalar\.$/,
-    );
-  }),
-);
-
-it.effect.each([
-  ["---\ndescription: Reviews\n---", "name"],
-  ["---\nname: [reviewer]\ndescription: Reviews\n---", "name"],
-  ["---\nname: reviewer\ndescription: ''\n---", "description"],
-  ["---\nname: reviewer\ndescription: Reviews\nmetadata: invalid\n---", "metadata"],
-] as const)("names the field the agent %j gets wrong", ([encoded, field]) =>
-  Effect.gen(function* () {
-    expect(yield* Effect.flip(parseAgentDocument({ fileStem: "reviewer", encoded }))).toMatchObject(
-      { field },
+      /^The frontmatter is not valid YAML: .+ at line 3, column \d+\. A usual cause is a value that holds ": " without quotes: quote it, or write it as a block scalar\.$/,
     );
   }),
 );

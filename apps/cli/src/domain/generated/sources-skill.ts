@@ -63,10 +63,7 @@ export type SourcesSkillSource = {
   readonly maintainers: ReadonlyArray<string>;
   readonly guidance?: Guidance;
   /** The docs mounts of the source in a project: each name, and its path from the project root. */
-  readonly docs?: ReadonlyArray<{
-    readonly name: string;
-    readonly path: string;
-  }>;
+  readonly docs?: ReadonlyArray<{ readonly name: string; readonly path: string }>;
 };
 
 /** Everything a sources skill is rendered from: one namespace and the sources it links. */
@@ -234,17 +231,11 @@ const bodyOf = (inputs: SourcesSkillInputs, shown: ReadonlyArray<Shown>) =>
  */
 const fittingBody = (inputs: SourcesSkillInputs) => {
   const fits = (body: string) => byteLength(body) <= sourcesSkillBodyLimit;
-  let shown: ReadonlyArray<Shown> = inputs.sources.map((source) => ({
-    source,
-    detail: "full",
-  }));
+  let shown: ReadonlyArray<Shown> = inputs.sources.map((source) => ({ source, detail: "full" }));
   let body = bodyOf(inputs, shown);
   for (const detail of details.slice(1)) {
     const largestFirst = shown
-      .map((entry, index) => ({
-        index,
-        size: byteLength(sourceSection(entry).join("\n")),
-      }))
+      .map((entry, index) => ({ index, size: byteLength(sourceSection(entry).join("\n")) }))
       .sort((left, right) => right.size - left.size || right.index - left.index);
     for (const { index } of largestFirst) {
       if (fits(body)) return body;

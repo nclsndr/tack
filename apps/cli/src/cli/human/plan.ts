@@ -158,9 +158,7 @@ const outcomeCells = (
   ];
 };
 
-const conflictDescriptions: {
-  readonly [K in ReconciliationConflict["_tag"]]: string;
-} = {
+const conflictDescriptions: { readonly [K in ReconciliationConflict["_tag"]]: string } = {
   "destination-directory-conflict": "an entry Tack cannot use occupies the agent harness directory",
   "foreign-destination": "an entry Tack does not own is in the way",
   "managed-link-drift": "the managed link changed after Tack recorded it",

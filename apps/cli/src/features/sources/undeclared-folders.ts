@@ -1,7 +1,6 @@
 import { Effect, FileSystem, Path } from "effect";
+import { kindFolderKeys as kindFolders } from "../../domain/sources/source-schema.ts";
 
-/** The folder names a source root uses for each resource kind by convention. */
-const kindFolders = ["skills", "commands", "agents", "scripts"] as const;
 type KindFolder = (typeof kindFolders)[number];
 
 /**

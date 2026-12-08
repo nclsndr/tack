@@ -62,7 +62,8 @@ What to know about each:
   written: Codex reads TOML, Gemini CLI, Cline and OpenCode read other fields or file names and skip
   linked files or Claude Code's tool names, and Pi has no subagents. The `tack sync` preview names
   the agent harnesses a selected agent does not reach, and `tack status` lists it as undelivered
-  there.
+  there. Cursor and GitHub Copilot CLI also read Claude Code agent files; Tack does not link agents
+  for them yet.
 - **Cline** calls commands workflows and runs a linked one as `/NAME.md`, extension included.
 - **Pi** calls commands prompt templates. It reads a project's `.pi` folders from the folder it
   starts in, so start it at the project root, and it loads project resources only after you trust

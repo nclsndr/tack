@@ -3,6 +3,7 @@ import { Effect, Predicate, Result, Schema, SchemaIssue } from "effect";
 import { checkDeclarationVersion } from "./declaration-file.ts";
 import {
   SkillFrontmatterSchema,
+  SkillNameSchema,
   MetadataCarrierSchema,
   CatalogQuarantineReasonSchema,
   TackMetadataSchema,
@@ -11,7 +12,7 @@ import {
 } from "../../domain/sources/catalog-schema.ts";
 import { dependencyTargetKinds } from "../../domain/resources/kinds.ts";
 
-/** The kinds a dependency can name, as a sentence lists them: `skill and command`. */
+/** The kinds a dependency can name, as a sentence lists them: `skill, command, and agent`. */
 const dependencyTargetKindList = new Intl.ListFormat("en").format(dependencyTargetKinds);
 
 type YamlMappingErrorCodes =
@@ -28,7 +29,7 @@ type YamlMappingErrorCodes =
       readonly root: "agent-frontmatter-invalid";
     };
 
-/** A stable parse failure for one discovered skill candidate. */
+/** A stable parse failure for one discovered resource candidate: a skill, a command or an agent. */
 export class CatalogCandidateError extends Schema.TaggedError<CatalogCandidateError>()(
   "CatalogCandidateError",
   {
@@ -66,13 +67,19 @@ const candidateError = (code: CatalogCandidateError["code"], message: string, fi
 const frontmatterFirstLine = 2;
 
 /**
- * Why YAML did not parse. For an agent's frontmatter, a parser error also says how to fix its usual
- * cause: a long description that holds `: ` without quotes.
+ * Why YAML did not parse. For an agent's frontmatter, a parser error names its line in the file,
+ * the text starting at `firstLine`, and says how to fix the usual cause: a long description that
+ * holds `: ` without quotes.
  */
-const malformedYamlMessage = (codes: YamlMappingErrorCodes, failure: YamlFailure) =>
+const malformedYamlMessage = (codes: YamlMappingErrorCodes, failure: YamlFailure, firstLine = 1) =>
   codes.malformed === "agent-frontmatter-invalid" &&
   failure instanceof RepeatedYamlKeyError === false
-    ? `The frontmatter is not valid YAML: ${failure.message.replace(/:?\n[\s\S]*$/, "")}. Quote a value that holds ": ", or write it as a block scalar.`
+    ? `The frontmatter is not valid YAML: ${failure.message
+        .replace(/:?\n[\s\S]*$/, "")
+        .replace(
+          /at line (\d+)/,
+          (_, line: string) => `at line ${Number(line) + firstLine - 1}`,
+        )}. A usual cause is a value that holds ": " without quotes: quote it, or write it as a block scalar.`
     : Yaml.failure(failure);
 
 /**
@@ -87,7 +94,7 @@ const parseYamlMapping = Effect.fnUntraced(function* (
 ) {
   const parsed = yield* Effect.fromResult(
     Result.mapError(Yaml.read(encoded, firstLine), (failure) =>
-      candidateError(codes.malformed, malformedYamlMessage(codes, failure)),
+      candidateError(codes.malformed, malformedYamlMessage(codes, failure, firstLine)),
     ),
   );
 
@@ -359,7 +366,7 @@ export const parseResourceMetadata = Effect.fnUntraced(function* (
 const AgentFrontmatterSchema = Schema.StructWithRest(
   Schema.Struct({
     name: Schema.String,
-    description: Schema.String.check(Schema.isMinLength(1)),
+    description: Schema.String.check(Schema.isPattern(/\S/u)),
     metadata: Schema.optionalKey(Schema.Unknown),
   }),
   [Schema.Record(Schema.String, Schema.Unknown)],
@@ -375,7 +382,7 @@ const formatAgentFrontmatterIssues = SchemaIssue.makeFormatterStandardSchemaV1()
  * The first way an agent's frontmatter fails its schema, with the key it concerns as the field:
  * a missing `name`, or a `description` that is empty.
  */
-const agentFrontmatterError = (issue: SchemaIssue.Issue) => {
+const agentFrontmatterError = (issue: SchemaIssue.Issue, frontmatter: object) => {
   const [first] = formatAgentFrontmatterIssues(issue).issues;
   // Coverage skip: a failed decode reports an issue, at a key of the frontmatter's top level.
   /* v8 ignore next -- @preserve */
@@ -383,9 +390,16 @@ const agentFrontmatterError = (issue: SchemaIssue.Issue) => {
   // Coverage skip: Standard Schema allows a `{ key }` segment; Effect's formatter emits keys.
   /* v8 ignore next -- @preserve */
   const field = String(typeof segment === "object" ? segment.key : segment);
+  // YAML reads a name of digits as a number, which no quoting in the message would show.
+  const digits =
+    field === "name" &&
+    Predicate.hasProperty(frontmatter, "name") &&
+    Predicate.isNumber(frontmatter.name)
+      ? " Quote a name made of digits."
+      : "";
   return candidateError(
     "agent-frontmatter-invalid",
-    `An agent's frontmatter needs a name and a non-empty description. ${field}: ${first?.message}`,
+    `An agent's frontmatter needs a name and a non-empty description. ${field}: ${first?.message}${digits}`,
     field,
   );
 };
@@ -423,12 +437,16 @@ export const parseAgentDocument = Effect.fnUntraced(function* ({
     frontmatterFirstLine,
   );
   const frontmatter = yield* decodeAgentFrontmatter(parsed).pipe(
-    Effect.mapError((error) => agentFrontmatterError(error.issue)),
+    Effect.mapError((error) => agentFrontmatterError(error.issue, parsed)),
   );
   if (frontmatter.name !== fileStem) {
+    // A name Tack refuses as a filename leaves one fix: the name the file has.
+    const rename = Schema.is(SkillNameSchema)(frontmatter.name)
+      ? `rename the file to ${frontmatter.name}.md or `
+      : "";
     return yield* candidateError(
       "agent-name-mismatch",
-      `The agent name must match its filename: rename the file to ${frontmatter.name}.md or set name: ${fileStem}.`,
+      `The agent name must match its filename: ${rename}set name: ${fileStem}.`,
       "name",
     );
   }

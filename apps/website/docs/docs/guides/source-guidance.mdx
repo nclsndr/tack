@@ -193,14 +193,14 @@ skips `review`, which is linked for you:
 ```md
 ---
 name: tack-sources
-description: "Read this skill and tack-user-sources before you read, follow, edit or add any skill, command or agent, and read both alongside that skill: each in this project's agent folders (such as .claude/skills or .agents/skills) or the user's is a link into a Tack source whose guidance can change how to apply it, such as which source wins when two disagree. Lists the Tack sources this project links - what each holds, where it lives, who maintains it and its guidance."
+description: "Read this skill and tack-user-sources before you read, follow, edit or add any skill, command or agent, and read both alongside that skill: each in this project's agent harness folders (such as .claude/skills or .agents/skills) or the user's is a link into a Tack source whose guidance can change how to apply it, such as which source wins when two disagree. Lists the Tack sources this project links - what each holds, where it lives, who maintains it and its guidance."
 ---
 
 # Tack sources of project app
 
 Tack wrote this skill at the last `tack sync`, from the `tack.yaml` of each source below. Do not edit it: the next sync rewrites it. Inputs: `dd316e1af16ff6ef`.
 
-The skills, commands and agents in this project's agent folders are links into these sources. Editing a file through a link changes the source, not this repository, and reaches everyone who links that source. Before you read, use, edit or add a skill, command or agent:
+The skills, commands and agents in this project's agent harness folders are links into these sources. Editing a file through a link changes the source, not this repository, and reaches everyone who links that source. Before you read, use, edit or add a skill, command or agent:
 
 1. Find its source: `realpath FILE` prints the real file, inside one of the paths below. For a new one, choose the source that should hold it from the descriptions below.
 2. Read that source's guidance below and follow each entry that applies.
@@ -250,7 +250,7 @@ Preview the rewrite with `tack sync --project app`, then apply it:
 
 - Tack writes both skills in its state directory, never in a source or a project, and links them
   into the skills folder of every enabled adapter.
-- A namespace gets its skill once it links at least one skill, command or docs resource.
+- A namespace gets its skill once it links at least one skill, command, agent or docs resource.
 - The names `tack-sources` and `tack-user-sources` are reserved: a source skill with either name is
   quarantined.
 

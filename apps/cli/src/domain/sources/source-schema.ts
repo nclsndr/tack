@@ -72,13 +72,19 @@ export const SourceGuidanceSchema = Schema.Array(GuidanceEntrySchema).check(
 );
 
 /**
+ * The resource keys whose resources sit in a folder named after the key by convention: every key
+ * but `docs`. A declaration without any of them has its root checked for those folders.
+ */
+export const kindFolderKeys = ["skills", "commands", "agents", "scripts"] as const;
+
+/**
  * The resource keys of a declaration. `docs` is a resource key, but a source that declares only
  * `docs` still has its resource folders checked.
  */
-export const declarationResourceKeys = ["skills", "commands", "agents", "scripts", "docs"] as const;
+export const declarationResourceKeys = [...kindFolderKeys, "docs"] as const;
 
-/** The resource keys as a sentence offers them: `skills, commands, agents, scripts or docs`. */
-export const declarationResourceKeyChoice = new Intl.ListFormat("en-GB", {
+/** The resource keys as a sentence offers them: `skills, commands, agents, scripts, or docs`. */
+export const declarationResourceKeyChoice = new Intl.ListFormat("en", {
   type: "disjunction",
 }).format(declarationResourceKeys);
 
