@@ -23,7 +23,8 @@ export type LocalChange =
       readonly special: ReadonlyArray<string>;
     };
 
-type Observed = {
+/** The files of a folder by path, and the entries in it that are not regular files. */
+export type Observed = {
   readonly files: ReadonlyMap<string, { readonly sha256: string; readonly executable: boolean }>;
   readonly special: ReadonlyArray<string>;
 };
@@ -83,53 +84,61 @@ const observe = Effect.fnUntraced(function* (folder: string) {
   return { files, special } satisfies Observed;
 });
 
+/**
+ * Compares a set of files with the files a record lists: by path, SHA-256 digest and executable
+ * bit. The files can be a folder on disk or an upstream folder at another revision.
+ */
+export const compareFilesToRecord = (
+  observed: Observed,
+  record: Pick<ImportRecord, "files">,
+): Exclude<LocalChange, { readonly state: "missing" }> => {
+  const recorded = new Map(record.files.map((file) => [file.path, file]));
+  const special = new Set(observed.special);
+  const sorted = (values: ReadonlyArray<string>) => [...values].sort(compareCodeUnits);
+  const added = sorted([...observed.files.keys()].filter((path) => recorded.has(path) === false));
+  const removed = sorted(
+    [...recorded.keys()].filter(
+      (path) => observed.files.has(path) === false && special.has(path) === false,
+    ),
+  );
+  const present = [...observed.files].flatMap(([path, found]) => {
+    const expected = recorded.get(path);
+    return expected === undefined ? [] : [{ path, found, expected }];
+  });
+  const changed = sorted(
+    present
+      .filter((entry) => entry.found.sha256 !== entry.expected.sha256)
+      .map((entry) => entry.path),
+  );
+  const executable = sorted(
+    present
+      .filter(
+        (entry) =>
+          entry.found.sha256 === entry.expected.sha256 &&
+          entry.found.executable !== entry.expected.executable,
+      )
+      .map((entry) => entry.path),
+  );
+  const result = {
+    state: "changed" as const,
+    added,
+    removed,
+    changed,
+    executable,
+    special: sorted(observed.special),
+  };
+  return localChangeCount(result) === 0 ? { state: "unchanged" } : result;
+};
+
 /** Compares an imported skill folder with its record, offline and without version control. */
 export const compareFolderToRecord = (
   folder: string,
   record: ImportRecord,
 ): Effect.Effect<LocalChange, never, FileSystem.FileSystem> =>
   observe(folder).pipe(
-    Effect.map((observed): LocalChange => {
-      if (observed === undefined) return { state: "missing" };
-      const recorded = new Map(record.files.map((file) => [file.path, file]));
-      const special = new Set(observed.special);
-      const sorted = (values: ReadonlyArray<string>) => [...values].sort(compareCodeUnits);
-      const added = sorted(
-        [...observed.files.keys()].filter((path) => recorded.has(path) === false),
-      );
-      const removed = sorted(
-        [...recorded.keys()].filter(
-          (path) => observed.files.has(path) === false && special.has(path) === false,
-        ),
-      );
-      const present = [...observed.files].flatMap(([path, found]) => {
-        const expected = recorded.get(path);
-        return expected === undefined ? [] : [{ path, found, expected }];
-      });
-      const changed = sorted(
-        present
-          .filter((entry) => entry.found.sha256 !== entry.expected.sha256)
-          .map((entry) => entry.path),
-      );
-      const executable = sorted(
-        present
-          .filter(
-            (entry) =>
-              entry.found.sha256 === entry.expected.sha256 &&
-              entry.found.executable !== entry.expected.executable,
-          )
-          .map((entry) => entry.path),
-      );
-      const result = {
-        state: "changed" as const,
-        added,
-        removed,
-        changed,
-        executable,
-        special: sorted(observed.special),
-      };
-      return localChangeCount(result) === 0 ? { state: "unchanged" } : result;
-    }),
+    Effect.map((observed): LocalChange =>
+      observed === undefined ? { state: "missing" } : compareFilesToRecord(observed, record),
+    ),
   );
 
 /** The number of paths that differ from the record; zero for unchanged and missing folders. */

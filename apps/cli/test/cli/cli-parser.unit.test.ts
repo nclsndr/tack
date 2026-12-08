@@ -1222,6 +1222,7 @@ it.effect("keeps every public command path in agreement with the declared comman
       "import-add": ["owner/repo"],
       "import-list": [],
       "import-remove": ["pdf"],
+      "import-check": ["pdf"],
       "source-list": [],
       "project-add": ["workspace"],
       "project-list": [],

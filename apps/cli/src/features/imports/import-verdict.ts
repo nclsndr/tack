@@ -28,12 +28,16 @@ export type ImportOrigin = {
 
 const shortRevision = (revision: string) => revision.slice(0, 12);
 
-/** Removing the earlier import of a skill, which an import of it from another revision needs first. */
-const removeImport = (source: string, name: string) => [
+/**
+ * Removing the earlier import of a skill, which an import of it from another revision needs first.
+ * A locally changed folder needs `force`.
+ */
+export const removeImportCommand = (reference: string, force = false): ReadonlyArray<string> => [
   "tack",
   "import",
   "remove",
-  `${source}:${name}`,
+  reference,
+  ...(force ? ["--force"] : []),
   "--apply",
 ];
 
@@ -100,8 +104,8 @@ export const destinationVerdict = Effect.fnUntraced(function* (input: {
         }
       : {
           code: "import-already-imported",
-          message: `${target} is already imported from ${record.location} at ${shortRevision(record.revision)}. Import never moves an existing import; run \`${removeImport(destination.name, name).join(" ")}\` first to import it again.`,
-          next: [removeImport(destination.name, name)],
+          message: `${target} is already imported from ${record.location} at ${shortRevision(record.revision)}. Import never moves an existing import; run \`${removeImportCommand(`${destination.name}:${name}`).join(" ")}\` first to import it again.`,
+          next: [removeImportCommand(`${destination.name}:${name}`)],
         };
   }
   if (record !== undefined)

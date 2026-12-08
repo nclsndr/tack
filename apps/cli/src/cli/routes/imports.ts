@@ -7,8 +7,15 @@ import { readInvocationSnapshot } from "../../features/snapshot/command-snapshot
 import { resultOutcome, toJson } from "../envelope/outcomes.ts";
 import type { PublicOutcome } from "../envelope/public-outcome.ts";
 import { implement } from "./route.ts";
-import { importAdd, importList, importRemove } from "../commands/imports.ts";
-import { importAddView, importListView, importRemoveView } from "../human/import-views.ts";
+import { checkImports } from "../../features/imports/import-check.ts";
+import { importAdd, importCheck, importList, importRemove } from "../commands/imports.ts";
+import {
+  importAddView,
+  importCheckView,
+  importListView,
+  importRemoveView,
+  upstreamUnreachableCode,
+} from "../human/import-views.ts";
 
 const planDiagnostics = (plan: ImportPlan): PublicOutcome["diagnostics"] => [
   ...(plan.outcome === "needs-selection"
@@ -94,6 +101,28 @@ export const importCommands = [
               plan: toJson(plan),
             })),
           ),
+  }),
+  implement(importCheck, {
+    view: importCheckView,
+    run: (invocation, { stateOptions, outcome }) =>
+      checkImports(stateOptions, invocation).pipe(
+        Effect.map(({ kind: _kind, ...check }) =>
+          outcome.result(check, {
+            // An upstream that cannot be read leaves the others checked, so the run is partial.
+            warnings: check.imports.flatMap((entry) =>
+              entry.upstream.state === "unreachable"
+                ? [
+                    {
+                      code: upstreamUnreachableCode,
+                      message: `${entry.reference}: ${entry.upstream.message}`,
+                      details: { reference: entry.reference, reason: entry.upstream.code },
+                    },
+                  ]
+                : [],
+            ),
+          }),
+        ),
+      ),
   }),
   implement(importRemove, {
     view: importRemoveView,
