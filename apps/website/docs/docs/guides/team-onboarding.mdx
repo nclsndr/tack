@@ -107,6 +107,33 @@ export const collisionOutput = [
   "  tack pick exclude acme:skill:review --project app",
 ].join("\n");
 
+export const profileTwinOutput = [
+  "tack profile enable · project app · ✓ success",
+  "",
+  "Enabled profile acme/reviewer for project app.",
+  "",
+  "  +  skill acme:review  from acme/reviewer",
+  "",
+  "Your picks are unchanged: 0 includes, 0 excludes.",
+  "",
+  "Next",
+  "  tack sync --project app",
+  "",
+  "tack sync · project app · ✓ success",
+  "",
+  "Nothing was written. 2 changes planned.",
+  "",
+  "claude → app · 1 to link, 1 to remove",
+  "  remove   .claude/skills/review  skill ada:review · replace",
+  "  replace  .claude/skills/review  skill acme:review",
+  "",
+  "Sources skills",
+  "  write  tack-sources · project app · stale",
+  "",
+  "Next",
+  "  tack sync --project app --apply",
+].join("\n");
+
 export const ciMemberCheckOutput = [
   "tack source check · ✓ success",
   "",
@@ -295,7 +322,9 @@ metadata:
 ```
 
 `activation: opt-in` keeps it out of projects, and `user-activation: default` links it into the
-owner's user folders, which every project's agent harness also loads. To keep one skill out of one
+owner's user folders, which every project's agent harness also loads. Activation is set per
+resource: `tack.yaml` has no setting that makes a whole source opt-in, so each skill that should stay
+out of projects carries this metadata. To keep one skill out of one
 project, exclude it there, such as `tack pick exclude ada:skill:ada-notes --project app`. A
 `guidance` entry in the team's `tack.yaml` can tell agents which folders are personal and who edits
 them: see [Tell agents how to use a source](./source-guidance).
@@ -320,9 +349,35 @@ tack sync --project app --apply
 
 `tack pick include` on the one you want settles it too.
 
+**Prefer the team's with a profile.** A member of an enabled profile wins over a skill of its name
+that is only on by default, so a team profile can settle the name without an exclude. The team
+declares a profile that lists its `review`, in `profiles/reviewer.yaml` and under `profiles:` in its
+`tack.yaml`, as [Share a fixed set with a profile](./profiles) shows:
+
+```yaml
+version: 1
+name: reviewer
+members:
+  - kind: skill
+    name: review
+```
+
+Turn it on in the project and preview: the team's `review` replaces yours.
+
+<Terminal
+  commands={["tack profile enable acme:reviewer --project app", "tack sync --project app"]}
+  output={profileTwinOutput}
+/>
+
+Then run `tack sync --project app --apply`. `tack status --project app` lists
+`acme:review (acme/reviewer)` as the selected skill. A skill that a member only requires as a
+dependency does not win: it collides with a twin that is on by default, as above. An include of your
+own `review` wins over the member.
+
 **In your user folders and a project.** When one is linked into your user folders and the other
 into the project, Tack links both and reports nothing: the agent harness sees two skills named
-`review`, and which one it uses is up to the harness. Keep one of them. Exclude the project's from
+`review`, and which one it uses is up to the harness. A profile enabled for the project does not
+change this. Keep one of them. Exclude the project's from
 the project, such as `tack pick exclude acme:skill:review --project app`, or yours from your user
 folders, such as `tack pick exclude ada:skill:review --user`. A project exclude of a skill your user
 folders link is refused with `project-exclude-refused`, since every project's agent harness also
