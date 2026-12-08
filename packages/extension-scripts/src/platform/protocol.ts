@@ -26,6 +26,8 @@ export type Frame = typeof FrameSchema.Type;
 export const StartPayloadSchema = Schema.Struct({
   entrypoint: Schema.String,
   cwd: Schema.String,
+  /** The source folder of the script, which its error reports are relative to. */
+  sourcePath: Schema.String,
   input: Schema.Json,
   words: Schema.optionalKey(Schema.Array(Schema.String)),
   /** Load the script and report what it declares instead of running it. */

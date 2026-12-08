@@ -184,7 +184,7 @@ describe("the adapted script's program", () => {
   const adapted = (options: Parameters<typeof defineScript>[0], args: unknown = {}, cwd = "/") => {
     const recognized = recognizeScript(defineScript(options));
     if (recognized === undefined) throw new Error("The definition was not recognized.");
-    return adaptScript(recognized, args, cwd);
+    return adaptScript(recognized, args, { cwd, sourcePath: cwd });
   };
   const run = async (
     script: ReturnType<typeof adaptScript>,
@@ -265,8 +265,13 @@ describe("the adapted script's program", () => {
     expect(thrown.outcome.primary).toMatchObject({
       code: "executed_defect",
       message: "refused <redacted>",
+      error: { name: "Error", message: "refused <redacted>" },
     });
-    expect(odd.outcome.primary).toMatchObject({ message: "The script threw 42." });
+    expect(odd.outcome.primary).toMatchObject({
+      message:
+        "The script threw 42, not an Error. Throw an Error, or call fail(message, details) to return data.",
+      error: { name: "number" },
+    });
     expect(date.outcome.primary).toMatchObject({
       message: "result is a Date (use .toISOString()); return JSON data.",
     });
@@ -376,8 +381,10 @@ describe("preparing a module's default export", () => {
   it("adapts a defineScript definition once its arguments check out", () => {
     const script = defineScript({ args: { name: { type: "string" } }, run: () => null });
 
-    expect(prepareScript(script, { name: "Ada" }, "/")).toMatchObject({ ok: true });
-    expect(prepareScript(script, {}, "/")).toEqual({
+    expect(prepareScript(script, { name: "Ada" }, { cwd: "/", sourcePath: "/" })).toMatchObject({
+      ok: true,
+    });
+    expect(prepareScript(script, {}, { cwd: "/", sourcePath: "/" })).toEqual({
       ok: false,
       code: "invalid_args",
       message: "Missing --name (string).",
@@ -387,12 +394,12 @@ describe("preparing a module's default export", () => {
   it("refuses an Effect contract definition and anything else that defineScript did not return", () => {
     const contract = { contract: 1, secrets: [], services: [], run: () => Effect.succeed("done") };
 
-    expect(prepareScript(contract, {}, "/")).toMatchObject({
+    expect(prepareScript(contract, {}, { cwd: "/", sourcePath: "/" })).toMatchObject({
       ok: false,
       code: "invalid_definition",
       message: expect.stringContaining("defineScript({ run: async (context) => { ... } })"),
     });
-    expect(prepareScript({ run: () => null }, {}, "/")).toMatchObject({
+    expect(prepareScript({ run: () => null }, {}, { cwd: "/", sourcePath: "/" })).toMatchObject({
       ok: false,
       code: "invalid_definition",
     });
@@ -407,7 +414,12 @@ describe("arguments from command-line words", () => {
     labels: { type: "string", multiple: true, optional: true },
   } as const;
   const run = (words: ReadonlyArray<string>) =>
-    prepareScript(defineScript({ args: specs, run: () => null }), {}, "/", words);
+    prepareScript(
+      defineScript({ args: specs, run: () => null }),
+      {},
+      { cwd: "/", sourcePath: "/" },
+      words,
+    );
 
   it("reads values, inline values, kebab and negated booleans and repeated lists", () => {
     expect(

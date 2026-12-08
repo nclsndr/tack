@@ -125,6 +125,7 @@ export { profileParts } from "./profiles/parts.ts";
 
 export * from "./scripts/commands.ts";
 export * from "./scripts/declaration.ts";
+export * from "./scripts/error-report.ts";
 export * from "./scripts/history.ts";
 export { ScriptsHost, type ScriptEntryView } from "./scripts/host.ts";
 export * from "./scripts/run.ts";

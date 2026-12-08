@@ -1,5 +1,5 @@
 import { Schema } from "effect";
-import { executionLimits } from "@tackup/definitions";
+import { executionLimits, ScriptErrorReportSchema } from "@tackup/definitions";
 
 const byteLength = (value: string) => Buffer.byteLength(value);
 /** JSON data within the value byte limit: a script's result or its expected failure. */
@@ -30,6 +30,8 @@ const PrimaryFailure = Schema.Struct({
   code: FailureCode,
   message: Message,
   diagnostics: Schema.optionalKey(Diagnostics),
+  /** Where a script's defect was thrown, when the script threw it. */
+  error: Schema.optionalKey(ScriptErrorReportSchema),
   encoded: Schema.optionalKey(BoundedJson),
   encodedFailures: Schema.optionalKey(Schema.Array(BoundedJson)),
 }).check(

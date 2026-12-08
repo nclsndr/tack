@@ -52,6 +52,8 @@ export type WorkerRequest = {
   readonly runId: string;
   readonly entrypoint: string;
   readonly cwd: string;
+  /** The source folder of the script, which its error reports are relative to. */
+  readonly sourcePath: string;
   readonly input: Schema.Json;
   /** The command-line words after `--`, which the worker reads against the script's arguments. */
   readonly words?: ReadonlyArray<string>;

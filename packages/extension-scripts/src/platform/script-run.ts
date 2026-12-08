@@ -1,5 +1,5 @@
 import { Cause, Effect, Exit, Logger, type Schema, Scope } from "effect";
-import { executionLimits } from "@tackup/definitions";
+import { executionLimits, type ScriptErrorReport } from "@tackup/definitions";
 import { truncationLimits, type ScriptOutcome } from "./script-outcome.ts";
 
 /** What a script reports through `fail`: its message and JSON details. */
@@ -9,10 +9,16 @@ export type ScriptProgram = Effect.Effect<Schema.Json, ExpectedFailure, Scope.Sc
 
 /**
  * An error a script threw, already stripped of its secret values. Its message becomes the run's
- * message, so the author can read why the script stopped.
+ * message, so the author can read why the script stopped, and its report, when it has one, says
+ * where.
  */
 export class ScriptError extends Error {
   override readonly name = "ScriptError";
+  readonly report: ScriptErrorReport | undefined;
+  constructor(message: string, report?: ScriptErrorReport) {
+    super(message);
+    this.report = report;
+  }
 }
 
 type Primary = ScriptOutcome["primary"];
@@ -64,13 +70,18 @@ const classify = (exit: Exit.Exit<Schema.Json, ExpectedFailure>): Primary => {
       : { status: "success", stage: "output", code: "success", encoded: exit.value };
   const cause = exit.cause;
   const defect = cause.reasons.find((reason) => Cause.isDieReason(reason));
-  if (defect !== undefined)
-    return failure(
-      "execution",
-      "executed_defect",
-      defect.defect instanceof ScriptError ? defect.defect.message : "Program execution defect.",
-      cause,
-    );
+  if (defect !== undefined) {
+    const thrown = defect.defect instanceof ScriptError ? defect.defect : undefined;
+    return {
+      ...failure(
+        "execution",
+        "executed_defect",
+        thrown?.message ?? "Program execution defect.",
+        cause,
+      ),
+      ...(thrown?.report === undefined ? {} : { error: thrown.report }),
+    };
+  }
   if (cause.reasons.some((reason) => Cause.isInterruptReason(reason)))
     return failure("execution", "interrupted", "Program execution interrupted.", cause);
   const failures = cause.reasons.filter(Cause.isFailReason).map((reason) => reason.error);

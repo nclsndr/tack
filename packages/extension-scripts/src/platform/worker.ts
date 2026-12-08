@@ -116,7 +116,12 @@ const execute = async (frame: Frame) => {
       });
     return;
   }
-  const prepared = prepareScript(exported, start.input, start.cwd, start.words);
+  const prepared = prepareScript(
+    exported,
+    start.input,
+    { cwd: start.cwd, sourcePath: start.sourcePath },
+    start.words,
+  );
   if (prepared.ok === false) {
     await failure("preflight", prepared.code, prepared.message);
     return;

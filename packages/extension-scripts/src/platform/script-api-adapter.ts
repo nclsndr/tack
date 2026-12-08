@@ -2,6 +2,7 @@ import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises"
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import picomatch from "picomatch";
 import { Effect, Schema } from "effect";
+import { describeError } from "./error-report.ts";
 import { ScriptError, type ScriptProgram } from "./script-run.ts";
 import type { ShellService } from "./shell.ts";
 import { expectedArgumentValue, recognizeScript } from "@tackup/core/script-api";
@@ -263,9 +264,8 @@ export const makeExec =
 const logText = (parts: ReadonlyArray<unknown>) =>
   parts.map((part) => (typeof part === "string" ? part : JSON.stringify(part))).join(" ");
 
-/** The message a run shows for what a script threw. */
-const thrownMessage = (error: unknown) =>
-  error instanceof Error ? error.message : `The script threw ${String(error)}.`;
+/** Where a run happens: the run target it works in, and the source folder its script lives in. */
+type RunPlace = { readonly cwd: string; readonly sourcePath: string };
 
 /**
  * What the worker supplies to a run: the declared secrets' values, the live Shell, and the first
@@ -287,12 +287,12 @@ export type AdaptedScript = {
  * Turns a script-API definition into one Effect program. The author's function gets plain values
  * and promises: the declared secrets as strings, `exec` over the live Shell, `fs`, `log`, `fail`,
  * and the run's cancellation signal. Every message that leaves the run has the secret values
- * replaced.
+ * replaced, and what the script throws is reported against its source folder.
  */
 export const adaptScript = (
   options: RecognizedScriptOptions,
   args: unknown,
-  cwd: string,
+  { cwd, sourcePath }: RunPlace,
 ): AdaptedScript => {
   const names = options.secrets ?? [];
   const program = ({ secrets: supplied, shell, uncaught }: ScriptCapabilities) =>
@@ -304,6 +304,10 @@ export const adaptScript = (
         }),
       );
       const scrub = (text: string) => scrubSecrets(text, Object.values(secrets));
+      const defect = (error: unknown) => {
+        const report = describeError(error, { sourcePath, scrub });
+        return new ScriptError(report.message, report);
+      };
       const context = yield* Effect.context();
       const runSync = Effect.runSyncWith(context);
       const write =
@@ -359,7 +363,7 @@ export const adaptScript = (
             Effect.promise(() => running),
             (result) =>
               result.ok === false && result.error !== controller.signal.reason
-                ? Effect.die(new ScriptError(scrub(thrownMessage(result.error))))
+                ? Effect.die(defect(result.error))
                 : Effect.void,
           );
         },
@@ -383,7 +387,7 @@ export const adaptScript = (
             JSON.parse(scrub(JSON.stringify(outcome.error.details) ?? "null")),
           ),
         });
-      return yield* Effect.die(new ScriptError(scrub(thrownMessage(outcome.error))));
+      return yield* Effect.die(defect(outcome.error));
     });
   return { secrets: names, program };
 };
@@ -428,7 +432,7 @@ export const declarationsOf = (
 export const prepareScript = (
   exported: unknown,
   input: unknown,
-  cwd: string,
+  place: RunPlace,
   words?: ReadonlyArray<string>,
 ): { readonly ok: true; readonly script: AdaptedScript } | ScriptRefusal => {
   const options = recognizeScript(exported);
@@ -438,6 +442,6 @@ export const prepareScript = (
   const parsed = parseArguments(specs, spelled.input);
   const problems = [...spelled.problems, ...(parsed.ok === true ? [] : parsed.problems)];
   return parsed.ok === true && problems.length === 0
-    ? { ok: true, script: adaptScript(options, parsed.args, cwd) }
+    ? { ok: true, script: adaptScript(options, parsed.args, place) }
     : { ok: false, code: "invalid_args", message: problems.join("\n") };
 };

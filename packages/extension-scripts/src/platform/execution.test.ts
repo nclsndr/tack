@@ -437,6 +437,14 @@ describe("fresh supervised workers", () => {
         code: "executed_defect",
         message,
         classification: "internal",
+        details: {
+          error: expect.objectContaining({
+            name: "Error",
+            message,
+            location: expect.objectContaining({ file: "script.ts", line: 1 }),
+            source: expect.stringContaining(message),
+          }),
+        },
       });
       expect(failed.result.finalization).toBe("complete");
     }),
@@ -660,6 +668,36 @@ describe("worker failure and termination evidence", () => {
           encoded: JSON.stringify({ value: "<redacted>", ambient: null, undeclared: null }),
         },
       });
+    }));
+  it("redacts every Tack value from a thrown error's message and report, declared or not", () =>
+    fixture(async (directory) => {
+      const entrypoint = join(directory, "leak.ts");
+      // The script learned the undeclared value some other way, such as from a file.
+      await writeFile(
+        entrypoint,
+        definition('throw new Error("refused undeclared-canary", { cause: "undeclared-canary" });'),
+      );
+      const result = await superviseWorker({
+        signal: unused,
+        runId: crypto.randomUUID(),
+        entrypoint,
+        cwd: directory,
+        input: {},
+        stateDirectory: directory,
+        quiet: true,
+        environment: { PATH: process.env["PATH"], TACK_UNDECLARED: "undeclared-canary" },
+      });
+      expect(result.result.outcome).toMatchObject({
+        code: "executed_defect",
+        message: "refused [REDACTED]",
+        details: {
+          error: {
+            message: "refused [REDACTED]",
+            causes: [{ name: "string", message: '"[REDACTED]"' }],
+          },
+        },
+      });
+      expect(JSON.stringify(result.result)).not.toContain("undeclared-canary");
     }));
   it("terminates a Shell command tree when its Effect is interrupted", () =>
     fixture(async (directory) => {

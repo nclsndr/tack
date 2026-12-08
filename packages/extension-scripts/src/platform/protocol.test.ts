@@ -140,8 +140,12 @@ describe("worker frame admission", () => {
 describe("worker terminal vocabulary", () => {
   it("accepts every code a script is refused with as a preflight failure", () => {
     const refusals = [
-      prepareScript(42, {}, "/"),
-      prepareScript(defineScript({ args: { name: { type: "string" } }, run: () => null }), {}, "/"),
+      prepareScript(42, {}, { cwd: "/", sourcePath: "/" }),
+      prepareScript(
+        defineScript({ args: { name: { type: "string" } }, run: () => null }),
+        {},
+        { cwd: "/", sourcePath: "/" },
+      ),
     ].flatMap((prepared) => (prepared.ok === false ? [prepared.code] : []));
 
     expect(refusals).toEqual(["invalid_definition", "invalid_args"]);
