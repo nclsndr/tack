@@ -302,7 +302,7 @@ export const CollisionLayersSchema = Schema.Array(
 export type CollisionLayers = typeof CollisionLayersSchema.Type;
 
 /** The candidates among `addresses` that enabled layers bring to a selection, with those layers. */
-export const collisionLayers = (
+const collisionLayers = (
   selection: InitialSelection,
   addresses: ReadonlyArray<ResourceAddress>,
 ): CollisionLayers => {
@@ -314,6 +314,48 @@ export const collisionLayers = (
       ? [{ address: decision.address, profiles: decision.profiles }]
       : [],
   );
+};
+
+/**
+ * The candidates among `addresses` that no choice, layer or default selects: only the dependency
+ * closure brings them, because a selected resource requires each. An exclude of one would block
+ * that requester, so the fix is an include of it, which wins over a default-selected twin.
+ */
+const requiredCandidates = <Address extends ResourceAddress>(
+  selection: InitialSelection,
+  addresses: ReadonlyArray<Address>,
+): ReadonlyArray<Address> => {
+  const selected = new Set(
+    selection.decisions.flatMap((decision) =>
+      decision._tag === "selected" ? [resourceAddressIdentity(decision.address)] : [],
+    ),
+  );
+  return addresses.filter((address) => selected.has(resourceAddressIdentity(address)) === false);
+};
+
+/**
+ * What made each candidate of a collision in `namespace` selected, read from that namespace's
+ * selection among `namespaces`: the enabled layers that bring some, and those a selected
+ * resource requires.
+ */
+export const collisionReasons = <Address extends ResourceAddress>(
+  namespaces: ReadonlyArray<{ readonly selection: InitialSelection }>,
+  collision: { readonly namespace: Namespace; readonly addresses: ReadonlyArray<Address> },
+): {
+  readonly layers?: CollisionLayers;
+  readonly required?: ReadonlyArray<Address>;
+} => {
+  const { addresses } = collision;
+  const namespace = choiceNamespaceIdentity(collision.namespace);
+  const selections = namespaces
+    .map(({ selection }) => selection)
+    .filter((selection) => choiceNamespaceIdentity(selection.namespace) === namespace);
+  const layers = selections.flatMap((selection) => collisionLayers(selection, addresses));
+  const required = selections.flatMap((selection) => requiredCandidates(selection, addresses));
+  return {
+    ...(layers.length === 0 ? {} : { layers }),
+    ...(required.length === 0 ? {} : { required }),
+  };
 };
 
 /** A resource a layer would bring that your exclude keeps out, with the layers that name it. */

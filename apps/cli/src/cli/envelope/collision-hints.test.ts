@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { collisionExcludeCommands } from "./collision-hints.ts";
+import { collisionCommands } from "./collision-hints.ts";
 import { styleOf } from "../human/human.test-support.ts";
 import { partialCauseDiagnostic } from "./partial-causes.ts";
 
@@ -26,20 +26,36 @@ const labelled = styleOf({
 });
 
 it("names one exclude command per collision candidate, in the colliding namespace", () => {
-  expect(collisionExcludeCommands({ target: project, addresses }, labelled.source)).toEqual([
+  expect(collisionCommands({ target: project, addresses }, labelled.source)).toEqual([
     "tack pick exclude me:skill:review --project demo",
     "tack pick exclude team:skill:review --project demo",
   ]);
-  expect(collisionExcludeCommands({ target: user, addresses }, labelled.source)).toEqual([
+  expect(collisionCommands({ target: user, addresses }, labelled.source)).toEqual([
     "tack pick exclude me:skill:review --user",
     "tack pick exclude team:skill:review --user",
   ]);
   expect(
-    collisionExcludeCommands(
+    collisionCommands(
       { target: { ...project, projectName: "my project" }, addresses },
       labelled.source,
     )[0],
   ).toBe("tack pick exclude me:skill:review --project 'my project'");
+});
+
+it("names an include, never an exclude, for a candidate that a selected resource requires", () => {
+  const required = [addresses[1]];
+  expect(collisionCommands({ target: project, addresses, required }, labelled.source)).toEqual([
+    "tack pick exclude me:skill:review --project demo",
+    "tack pick include team:skill:review --project demo",
+  ]);
+  expect(
+    partialCauseDiagnostic({
+      code: "selection-collision",
+      subject: { adapter: "claude", target: project, addresses, required, name: "review" },
+    }).message,
+  ).toBe(
+    `Two or more selected resources need the same destination name. Exclude all but one, or include the one a selected resource requires: tack pick exclude ${me}:skill:review --project demo or tack pick include ${team}:skill:review --project demo.`,
+  );
 });
 
 it("puts the same commands in the cause message, by registration ID so the diagnostic stays stable", () => {

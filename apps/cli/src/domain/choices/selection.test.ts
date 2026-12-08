@@ -1,6 +1,7 @@
 import { expect, it } from "@effect/vitest";
 import { Schema } from "effect";
 import {
+  collisionReasons,
   InitialSelectionSchema,
   resolveInitialSelection,
   unmatchedProjectEntries,
@@ -400,4 +401,33 @@ it("names a registered source's resource whose projects match none, and never a 
   expect(
     unmatchedProjectEntries({ entries: [scoped, bundled, matched] }, new Set(["project"])),
   ).toEqual([{ address: scoped.address, projects: ["another-project"] }]);
+});
+
+it("names what selected each candidate of a collision, from its target's namespace only", () => {
+  const optIn = entry("opt-in", true, "private", "review");
+  const selection = resolveInitialSelection({
+    choices: [],
+    entries: [shared, optIn],
+    layers: [dev],
+    namespace: projectNamespace,
+  });
+  const userSelection = resolveInitialSelection({
+    choices: [],
+    entries: [shared, optIn],
+    namespace: userNamespace,
+  });
+  const addresses = [shared.address, optIn.address];
+  // The opt-in twin is selected only because a selected resource requires it.
+  expect(
+    collisionReasons([{ selection: userSelection }, { selection }], {
+      namespace: projectNamespace,
+      addresses,
+    }),
+  ).toEqual({
+    layers: [{ address: shared.address, profiles: [devLayer] }],
+    required: [optIn.address],
+  });
+  expect(
+    collisionReasons([{ selection: userSelection }], { namespace: projectNamespace, addresses }),
+  ).toEqual({});
 });

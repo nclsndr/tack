@@ -2,7 +2,6 @@ import { Yaml } from "../../domain/runtime-neutral.ts";
 import { membershipEntries } from "./membership-entries.ts";
 import { builtinProfileSourceIds } from "../../domain/profiles/profile-policy.ts";
 import { profileHasErrors } from "../../domain/profiles/profile-policy.ts";
-import { profileDeliveryCollisions } from "../../domain/profiles/inventory-collisions.ts";
 import { Effect, FileSystem, Result, type Context } from "effect";
 import type { Profile, ProfileMember } from "../../domain/profiles/profile-schema.ts";
 import { portableProfile } from "../../domain/profiles/portable-profile.ts";
@@ -185,28 +184,12 @@ export const makeExplorerDestinations = Effect.fnUntraced(function* (options: De
     const file = loaded?.file ?? `${sourcePath}/profiles/${destination.profileName}.yaml`;
     const report = (value: Profile) => {
       const inventory = resolveProfile(value, current.registration.id, current.catalog, file);
-      const findings = [
-        ...inventory.findings,
-        ...(destination.seed === undefined
-          ? []
-          : profileDeliveryCollisions([...inventory.direct, ...inventory.required]).map((name) => ({
-              code: "profile-copy-collision",
-              category: "linkage" as const,
-              severity: "error" as const,
-              file,
-              message: `${name} has several owning sources.`,
-              remedy: "Narrow membership explicitly before saving; no winner is chosen.",
-            }))),
-      ];
       return {
         kind: "profile-check" as const,
         sourcePath,
         profileName: value.name,
         structural: "valid" as const,
         ...inventory,
-        findings,
-        linkage:
-          profileHasErrors(findings) === true ? ("incomplete" as const) : ("complete" as const),
       };
     };
     const builtinSources = builtinProfileSourceIds(current.catalog);

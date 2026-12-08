@@ -36,6 +36,8 @@ const SkillNameCollisionSchema = Schema.Struct({
   /** The candidates that enabled profile layers bring, with those layers. */
   layers: Schema.optionalKey(CollisionLayersSchema),
   name: SkillNameSchema,
+  /** The candidates only a selected resource's requirement brings: an include settles them. */
+  required: Schema.optionalKey(Schema.Array(LinkableAddressSchema)),
 });
 
 /** One read-only filesystem or evidence conflict that prevents a path operation. */

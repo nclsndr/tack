@@ -230,8 +230,16 @@ it.layer(LiveTestLayer)("unified read-only path checks", (test) => {
           }),
         );
         expect(report.summary.errors).toBe(0);
+        // Each resource is named by the reference `tack pick` reads.
         expect(report.checks).toContainEqual(
-          expect.objectContaining({ kind: "bundle", path: file }),
+          expect.objectContaining({
+            kind: "bundle",
+            path: file,
+            details: expect.arrayContaining([
+              "direct tools:skill:review",
+              "required tools:skill:style",
+            ]),
+          }),
         );
       }),
   );

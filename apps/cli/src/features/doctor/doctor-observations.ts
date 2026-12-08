@@ -1,4 +1,4 @@
-import { pickReferenceFor } from "../sources/resource-reference.ts";
+import { pickReferenceFor } from "../../domain/references/resource-reference.ts";
 import type { ImportsDisplay } from "../imports/import-display.ts";
 import { compareCodeUnits, plural, skippedCheck, sorted } from "@tackup/definitions";
 import type { StatusDestination, StatusReport } from "../../domain/status/status-schema.ts";

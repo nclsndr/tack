@@ -3,7 +3,7 @@ import type {
   PartialCause,
   PartialCauseCode,
 } from "../../features/reconciliation/partial-cause.ts";
-import { collisionExcludeCommands } from "./collision-hints.ts";
+import { collisionCommands } from "./collision-hints.ts";
 import { commandLine } from "./command-line.ts";
 import type { PublicDiagnosticSchema } from "./public-outcome.ts";
 import { selectorFlags } from "@tackup/definitions";
@@ -71,7 +71,7 @@ export const partialCauseRegistry: { readonly [K in PartialCauseCode]: string } 
 const toJson = Schema.decodeUnknownSync(Schema.Json);
 
 /**
- * The public message of one cause. A selection collision also names the fix: one exclude command per
+ * The public message of one cause. A selection collision also names the fix: one pick command per
  * candidate, by registration ID because the diagnostic is a stable identifier, not a view. A profile
  * layer names what does not resolve and the check of its source.
  */
@@ -87,7 +87,11 @@ const messageOf = (cause: PartialCause): string => {
         ),
       ),
     ];
-    return `${partialCauseRegistry[cause.code]} Exclude all but one: ${collisionExcludeCommands(
+    const fix =
+      cause.subject.required === undefined
+        ? "Exclude all but one"
+        : "Exclude all but one, or include the one a selected resource requires";
+    return `${partialCauseRegistry[cause.code]} ${fix}: ${collisionCommands(
       cause.subject,
       (sourceRegistrationId) => sourceRegistrationId,
     ).join(" or ")}.${

@@ -12,7 +12,7 @@ import type {
 } from "../../domain/sources/catalog-report.ts";
 import { isSelectableAddress, type ResourceAddress } from "../../domain/sources/catalog-schema.ts";
 import { hasActivation, ResourceKindSchema, resourceKinds } from "../../domain/resources/kinds.ts";
-import { sourceQualifier } from "../../features/sources/resource-reference.ts";
+import { sourceQualifier } from "../../domain/references/resource-reference.ts";
 import { kindHeading } from "../human/view.ts";
 import {
   activityIn,

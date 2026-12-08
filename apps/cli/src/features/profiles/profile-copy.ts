@@ -191,7 +191,7 @@ export const collectProfileInput = Effect.fnUntraced(function* (
   }
   findings.push(
     ...profileDeliveryCollisions([...members.values()].map((member) => member.address)).map(
-      (name) => ({
+      ({ name }) => ({
         code: "profile-copy-collision",
         message: `${name} has conflicting owning sources in the chosen levels. Explicitly narrow membership; no winner is chosen.`,
       }),

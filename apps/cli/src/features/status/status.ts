@@ -33,7 +33,7 @@ import type {
   ReconciliationAction,
   ReconciliationConflict,
 } from "../../domain/reconciliation/reconciliation-schema.ts";
-import { collisionLayers } from "../../domain/choices/selection.ts";
+import { collisionReasons } from "../../domain/choices/selection.ts";
 import {
   managedLinkEvidenceEqual,
   managedLinkTargetNamespace,
@@ -533,17 +533,16 @@ const destinationCauses = (
         destination.desired.map(({ address }) => address),
         resourceAddressIdentity,
       );
-      const target = choiceNamespaceIdentity(managedLinkTargetNamespace(destination.target));
-      const layers = namespaces
-        .filter(({ namespace }) => choiceNamespaceIdentity(namespace) === target)
-        .flatMap(({ selection }) => collisionLayers(selection, addresses));
       return [
         {
           code: "selection-collision",
           subject: {
             adapter: destination.adapter,
             addresses,
-            ...(layers.length === 0 ? {} : { layers }),
+            ...collisionReasons(namespaces, {
+              namespace: managedLinkTargetNamespace(destination.target),
+              addresses,
+            }),
             name: addresses[0]?.name ?? "",
             target: destination.target,
           },

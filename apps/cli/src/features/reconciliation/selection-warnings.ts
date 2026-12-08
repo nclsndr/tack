@@ -11,7 +11,7 @@ import type {
   SelectableAddress,
 } from "../../domain/sources/catalog-schema.ts";
 import type { State } from "../../domain/state/state-schema.ts";
-import { pickReferenceFor } from "../sources/resource-reference.ts";
+import { pickReferenceFor } from "../../domain/references/resource-reference.ts";
 import { shadowedResources, type UserLink } from "./linked-for-user.ts";
 
 /**

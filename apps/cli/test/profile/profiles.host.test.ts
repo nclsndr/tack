@@ -377,8 +377,8 @@ it.layer(LiveTestLayer)("fixed profile authoring", (test) => {
         expect(result.checks.flatMap((item) => item.details)).toEqual(
           expect.arrayContaining([
             "Direct members (2)",
-            "docs owner:guide",
-            "script owner:danger",
+            "owner:docs:guide",
+            "owner:script:danger",
             "Required dependencies (0)",
           ]),
         );
@@ -466,9 +466,9 @@ it.layer(LiveTestLayer)("fixed profile authoring", (test) => {
         expect(report.checks.flatMap((item) => item.details)).toEqual(
           expect.arrayContaining([
             "Direct members (1)",
-            "skill owner:review",
+            "owner:skill:review",
             "Required dependencies (1)",
-            "command owner:lint",
+            "owner:command:lint",
           ]),
         );
         expect(yield* fs.exists(options.stateDirectory)).toBe(false);
@@ -484,7 +484,7 @@ it.layer(LiveTestLayer)("fixed profile authoring", (test) => {
       yield* registerSource(options, { sourcePath: path.join(root, "owner") });
       const before = yield* readState(options);
       expect((yield* check()).checks.flatMap((item) => item.details)).toContain(
-        "skill owner:review",
+        "owner:skill:review",
       );
       yield* fs.rename(
         path.join(root, "owner/skills/review/SKILL.md"),

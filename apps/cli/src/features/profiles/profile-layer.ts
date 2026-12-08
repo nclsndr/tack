@@ -20,19 +20,18 @@ import {
   resolveContextSelection,
 } from "../../domain/profiles/profile-application.ts";
 import {
-  isLinkableAddress,
   ResourceAddressSchema,
   resourceAddressIdentity,
   SelectableAddressSchema,
   type Catalog,
   type ResourceAddress,
-  type SelectableAddress,
 } from "../../domain/sources/catalog-schema.ts";
 import type { DeclaredSourceInspection } from "../../domain/sources/source-inspection.ts";
 import { allChoices, profileLayersOf, withProfileLayers } from "../../domain/state/state-intent.ts";
 import { isBuiltinSkill } from "../../domain/choices/builtin.ts";
 import { kindIsOn } from "../../domain/extensions/extension-need.ts";
 import { heldMembers } from "../../domain/profiles/profile-parts.ts";
+import { profileDeliveryCollisions } from "../../domain/profiles/inventory-collisions.ts";
 import { resourceKinds } from "../../domain/resources/kinds.ts";
 import { profileParts, selectorFlags } from "@tackup/definitions";
 import type { State } from "../../domain/state/state-schema.ts";
@@ -135,14 +134,6 @@ export type ProfileLayerRequest = {
   readonly expected?: ProfileLayer;
 };
 
-/** The groups of selected resources of one linkable kind that share one name. */
-const collisionsOf = (addresses: ReadonlyArray<SelectableAddress>) =>
-  [...Map.groupBy(addresses, kindAndNameKey).values()].flatMap(([first, ...rest]) =>
-    first === undefined || rest.length === 0 || isLinkableAddress(first) === false
-      ? []
-      : [[first, ...rest] as const],
-  );
-
 /** What each member of a layer gains from it, by selecting the namespace with and without it. */
 const layerMembers = (
   state: State,
@@ -155,7 +146,7 @@ const layerMembers = (
   const select = (layers: ReadonlyArray<ResolvedProfileLayer>) => {
     const { selection, resolution } = resolveContextSelection(state, catalog, layers, namespace);
     const selected = selectedDependencyAddresses(resolution);
-    const collisions = collisionsOf(selected);
+    const collisions = profileDeliveryCollisions(selected).map(({ addresses }) => addresses);
     return {
       collisions,
       colliding: new Set(collisions.flat().map(resourceAddressIdentity)),

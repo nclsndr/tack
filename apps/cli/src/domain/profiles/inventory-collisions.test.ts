@@ -22,7 +22,12 @@ it("finds competing linked deliveries without treating exact duplicates or inspe
       address("agent", "one"),
       address("agent", "two"),
     ]),
-  ).toEqual(["skill:review", "command:review", "agent:review"]);
+  ).toEqual(
+    (["skill", "command", "agent"] as const).map((kind) => ({
+      name: `${kind}:review`,
+      addresses: [address(kind, "one"), address(kind, "two")],
+    })),
+  );
   expect(
     profileDeliveryCollisions([
       address("docs", "one"),

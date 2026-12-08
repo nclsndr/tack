@@ -17,7 +17,7 @@ import {
   type CommandSnapshot,
 } from "../snapshot/command-snapshot.ts";
 import { previewBase, type PlannedInitialization } from "./preview-base.ts";
-import { sourceQualifier } from "../sources/resource-reference.ts";
+import { sourceQualifier } from "../../domain/references/resource-reference.ts";
 import { checkSource } from "../sources/source-check.ts";
 import {
   planSourceScaffold,

@@ -11,14 +11,16 @@ import {
 import type { State } from "../../domain/state/state-schema.ts";
 import { userLinkedExcludes, userLinksOf } from "../reconciliation/linked-for-user.ts";
 import {
-  pickReferenceFor,
   readPickReference,
   resolvePickReference,
   ResourceReferenceError,
   withNamedSources,
   type NamedSource,
-  type ReferenceSource,
 } from "../sources/resource-reference.ts";
+import {
+  pickReferenceFor,
+  type ReferenceSource,
+} from "../../domain/references/resource-reference.ts";
 import { requireMutableChoice } from "./builtin-choice.ts";
 import { ChoiceUserLinkedError } from "./choice.ts";
 

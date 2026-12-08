@@ -342,7 +342,7 @@ it.layer(LiveTestLayer)("exact profile application", (test) => {
       expect(yield* fs.exists(path.join(otherHome, ".agents"))).toBe(false);
     }),
   );
-  test.effect("refuses missing linkage and delivery-name collisions before replacing intent", () =>
+  test.effect("refuses missing linkage and inventory name collisions before replacing intent", () =>
     Effect.gen(function* () {
       const { root, path, options, request, run, write } = yield* fixture;
       const before = yield* readState(options);
@@ -365,11 +365,20 @@ it.layer(LiveTestLayer)("exact profile application", (test) => {
         "version: 1\nname: ci\ndepends-on: [team]\nmembers: [review, {name: review, source: team, kind: skill}]\n",
       );
       const registered = yield* readState(options);
-      const collision = yield* run(runProfileApply(options, request));
-      expect(collision.plan.findings).toEqual(
-        expect.arrayContaining([expect.objectContaining({ code: "profile-delivery-collision" })]),
+      const inventory = yield* run(runProfileApply(options, request));
+      expect(inventory.plan.findings).toEqual(
+        expect.arrayContaining([expect.objectContaining({ code: "profile-inventory-collision" })]),
       );
       expect(yield* readState(options)).toEqual(registered);
+      // The application selects only its inventory, so a default twin outside it never collides.
+      yield* write("source/ci.yaml", "version: 1\nname: ci\nmembers: [review]\n");
+      yield* write(
+        "team/skills/notes/SKILL.md",
+        skillText("notes", { description: "Team", body: "" }),
+      );
+      const applied = yield* run(runProfileApply(options, { ...request, force: true }));
+      expect(applied.plan.findings).toEqual([]);
+      expect(applied.plan.refused).toBe(false);
     }),
   );
   test.effect(
