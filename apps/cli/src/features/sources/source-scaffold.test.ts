@@ -91,7 +91,7 @@ it.layer(LiveTestLayer)("source declaration creation", (test) => {
         yield* fs.writeFileString(path.join(root, "tack.yaml"), plan?.content ?? "");
         const report = yield* checkSource(root);
         expect(report.findings).toEqual([]);
-        expect(report.counts).toEqual({ skill: 2, command: 1, script: 1, docs: 1 });
+        expect(report.counts).toEqual({ skill: 2, command: 1, agent: 0, script: 1, docs: 1 });
       }),
   );
   test.effect("writes the one version Tack reads into the tack.yaml of a config without one", () =>
@@ -376,16 +376,17 @@ it.layer(LiveTestLayer)("source declaration creation", (test) => {
       suggests: '{"name":"source","skills":[{"path":"."}]}.',
     },
     {
-      layout: "skill folders at its top beside skills, commands and docs folders",
+      layout: "skill folders at its top beside skills, commands, agents and docs folders",
       files: {
         "review/SKILL.md": skillText("review"),
+        "agents/critic.md": "Critic",
         "commands/ship.md": "Ship it",
         "skills/lint/SKILL.md": skillText("lint"),
         "docs/index.md": "# Docs",
       },
       // The skills entry "." holds skills/.
       suggests:
-        '{"name":"source","skills":[{"path":"."}]}, {"name":"commands","commands":[{"path":"."}]} for ROOT/commands as a source of its own, and {"name":"docs","docs":[{"name":"docs","path":"."}]} for ROOT/docs as a source of its own.',
+        '{"name":"source","skills":[{"path":"."}]}, {"name":"agents","agents":[{"path":"."}]} for ROOT/agents as a source of its own, {"name":"commands","commands":[{"path":"."}]} for ROOT/commands as a source of its own, and {"name":"docs","docs":[{"name":"docs","path":"."}]} for ROOT/docs as a source of its own.',
     },
     {
       layout: "folders named after the kinds they hold",

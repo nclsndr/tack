@@ -20,7 +20,7 @@ export type UserLink = {
 };
 
 /**
- * What a user sync links: each skill or command the user namespace selects, for every enabled
+ * What a user sync links: each skill, command or agent the user namespace selects, for every enabled
  * adapter that delivers its kind into the user's folders. It is decided from the selection, not
  * from the links on disk, so a removed user pick gives a project its own link back on the next
  * sync.

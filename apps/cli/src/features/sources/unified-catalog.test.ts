@@ -1,6 +1,7 @@
-import { bareSkillText, declare, writeUnder } from "#test/support/source-tree.ts";
+import { agentText, bareSkillText, declare, writeUnder } from "#test/support/source-tree.ts";
 import { resolveCatalogAt, setChoice } from "#test/support/snapshot-helpers.ts";
 
+import { compareCodeUnits } from "@tackup/definitions";
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path, PlatformError, Schema } from "effect";
 import { CatalogQuarantineSchema } from "../../domain/sources/catalog-schema.ts";
@@ -182,6 +183,36 @@ it.layer(LiveTestLayer)("unified source catalog", (test) => {
           expect(
             first.quarantined.filter((entry) => entry.code === "command-name-invalid"),
           ).toHaveLength(1);
+        }),
+      ),
+  );
+  test.effect(
+    "catalogs agent files by filename and quarantines one whose name or filename is wrong",
+    () =>
+      withSource(({ root, options }) =>
+        Effect.gen(function* () {
+          yield* write(
+            root,
+            "tack.yaml",
+            declare("shared", "agents:", "  - path: agents", "  - path: solo/planner.md"),
+          );
+          yield* write(root, "agents/reviewer.md", agentText("reviewer"));
+          yield* write(root, "agents/critic.md", agentText("reviewer"));
+          yield* write(root, "agents/Loud.md", agentText("Loud"));
+          yield* write(root, "agents/notes.txt", "not an agent");
+          yield* write(root, "solo/planner.md", agentText("planner"));
+          yield* registerSource(options, { sourcePath: root });
+          const catalog = yield* resolveCatalogAt(options);
+          expect(identities(catalog)).toEqual(["shared/agent/planner", "shared/agent/reviewer"]);
+          expect(catalog.entries.find(({ address }) => address.name === "reviewer")).toMatchObject({
+            description: "The reviewer agent",
+            declaredPath: "agents",
+          });
+          expect(
+            catalog.quarantined
+              .map(({ code, candidateKind }) => `${code} ${candidateKind}`)
+              .toSorted(compareCodeUnits),
+          ).toEqual(["agent-name-invalid agent", "agent-name-mismatch agent"]);
         }),
       ),
   );

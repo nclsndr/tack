@@ -23,10 +23,10 @@ tack catalog [flags]
 
 **Mode** `(read)` changes nothing.
 
-| Flag              | Description                                                                                            |
-| ----------------- | ------------------------------------------------------------------------------------------------------ |
-| `--details`       | Add each resource's authored frontmatter and declaration path.                                         |
-| `--kind <choice>` | Report only this kind and the issues that can concern it. One of `skill`, `command`, `script`, `docs`. |
+| Flag              | Description                                                                                                     |
+| ----------------- | --------------------------------------------------------------------------------------------------------------- |
+| `--details`       | Add each resource's authored frontmatter and declaration path.                                                  |
+| `--kind <choice>` | Report only this kind and the issues that can concern it. One of `skill`, `command`, `agent`, `script`, `docs`. |
 
 **Output** A text view for people. With `--json`, the [envelope](../automation#the-envelope) fills `result`. The payload has no stable schema.
 
@@ -49,7 +49,7 @@ adapter delivers as undelivered. Scripts are run by reference, not selected: see
 [tack docs attach](./docs#tack-docs-attach).
 
 `tack catalog` returns `resources`, `issues` and `complete`. Each resource carries its `kind`, and
-a skill or command carries its description. `--details` adds the complete authored frontmatter and
+a skill, command or agent carries its description. `--details` adds the complete authored frontmatter and
 each resource's `declaredPath`, the path of the `tack.yaml` entry that put it in the catalog. Each
 issue names its `subject`: a rejected candidate, with its address when one is known, or an
 unavailable source. `complete` is false whenever an issue kept something out, so an empty incomplete
@@ -108,9 +108,9 @@ tack pick include [flags] <reference...>
 
 **Mode** `(now)` saves at once.
 
-| Argument         | Description                                                                                                   |
-| ---------------- | ------------------------------------------------------------------------------------------------------------- |
-| `<reference>...` | Resource as source:kind:name, where kind is skill or command; tack catalog prints each reference; repeatable. |
+| Argument         | Description                                                                                                           |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `<reference>...` | Resource as source:kind:name, where kind is skill, command, or agent; tack catalog prints each reference; repeatable. |
 
 | Flag               | Description                                                     |
 | ------------------ | --------------------------------------------------------------- |
@@ -166,9 +166,9 @@ tack pick exclude [flags] <reference...>
 
 **Mode** `(now)` saves at once.
 
-| Argument         | Description                                                                                                   |
-| ---------------- | ------------------------------------------------------------------------------------------------------------- |
-| `<reference>...` | Resource as source:kind:name, where kind is skill or command; tack catalog prints each reference; repeatable. |
+| Argument         | Description                                                                                                           |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `<reference>...` | Resource as source:kind:name, where kind is skill, command, or agent; tack catalog prints each reference; repeatable. |
 
 | Flag               | Description                                                     |
 | ------------------ | --------------------------------------------------------------- |
@@ -212,9 +212,9 @@ tack pick remove [flags] <reference...>
 
 **Mode** `(now)` saves at once.
 
-| Argument         | Description                                                                                                   |
-| ---------------- | ------------------------------------------------------------------------------------------------------------- |
-| `<reference>...` | Resource as source:kind:name, where kind is skill or command; tack catalog prints each reference; repeatable. |
+| Argument         | Description                                                                                                           |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `<reference>...` | Resource as source:kind:name, where kind is skill, command, or agent; tack catalog prints each reference; repeatable. |
 
 | Flag               | Description                                                     |
 | ------------------ | --------------------------------------------------------------- |

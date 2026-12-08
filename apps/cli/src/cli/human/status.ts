@@ -220,7 +220,7 @@ const ignoreLines = (report: StatusPayload, style: Style): ReadonlyArray<Readonl
     .map(([projectName, paths]) => [
       style.bold(`For .gitignore in project ${projectName}`),
       ...wrapText(
-        `One line per link Tack keeps in this repository. A link is a file to Git, so a line has no trailing /. A new skill needs its own line.${folderNote(withDocs.has(projectName), paths)}`,
+        `One line per link Tack keeps in this repository. A link is a file to Git, so a line has no trailing /. A new link needs its own line.${folderNote(withDocs.has(projectName), paths)}`,
         style.width - 2,
       ).map((line) => `  ${style.dim(line)}`),
       ...[...paths].toSorted(),

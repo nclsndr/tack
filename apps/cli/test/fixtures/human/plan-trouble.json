@@ -214,6 +214,7 @@
           }
         ],
         "delivery": {
+          "agent": "delivered",
           "command": "unsupported",
           "skill": "delivered"
         },
@@ -266,6 +267,7 @@
           }
         ],
         "delivery": {
+          "agent": "unsupported",
           "command": "unsupported",
           "skill": "delivered"
         },

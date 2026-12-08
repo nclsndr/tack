@@ -9,6 +9,7 @@ import {
   decodeSourceDeclaration,
 } from "../../src/domain/sources/source-schema.ts";
 import {
+  parseAgentDocument,
   parseResourceMetadata,
   parseSkillDocument,
 } from "../../src/features/sources/resource-frontmatter.ts";
@@ -106,6 +107,9 @@ it("keeps every diagnostic code a skill, reference page or golden path names def
   expect(
     scanCodes("skill.md", "Fix `declaration-path-gone` and `declaration-path-missing`.", known),
   ).toEqual([{ file: "skill.md", line: 1, text: "declaration-path-gone", rule: "code-unknown" }]);
+  expect(scanCodes("skill.md", "Fix `agent-name-gone` and `agent-name-mismatch`.", known)).toEqual([
+    { file: "skill.md", line: 1, text: "agent-name-gone", rule: "code-unknown" },
+  ]);
   expect(scanCodes("skill.md", "Use `opt-in` and `user-activation`.", known)).toEqual([]);
 });
 
@@ -146,14 +150,16 @@ it("documents the adapter table in the selection reference row for row", () => {
     );
   const directory = (segments: ReadonlyArray<string>, prefix: string) =>
     `\`${prefix}${segments.join("/")}\``;
-  const commands = (segments: ReadonlyArray<string> | undefined, prefix: string) =>
+  const files = (segments: ReadonlyArray<string> | undefined, prefix: string) =>
     segments === undefined ? "not delivered" : `\`${prefix}${segments.join("/")}/NAME.md\``;
   const coded = adapterDescriptors.map((adapter) => [
     `\`${adapter.id}\``,
     directory(adapter.userSkillDirectory, "~/"),
-    commands(adapter.userCommandDirectory, "~/"),
+    files(adapter.userCommandDirectory, "~/"),
+    files(adapter.userAgentDirectory, "~/"),
     directory(adapter.projectSkillDirectory, ""),
-    commands(adapter.projectCommandDirectory, ""),
+    files(adapter.projectCommandDirectory, ""),
+    files(adapter.projectAgentDirectory, ""),
   ]);
   expect(documented).toEqual(coded);
 });
@@ -276,7 +282,7 @@ it("keeps every tack.yaml example in the guidance a valid declaration", () => {
   expect("error" in Effect.runSync(decodeEntry("skill", { path: "skills", glob: "*" }))).toBe(true);
 });
 
-it("decodes every worked skill frontmatter example through the resource parser", () => {
+it("decodes every worked skill and agent frontmatter example through its kind's parser", () => {
   const files = [...referencePages, ...skills];
   const examples = files.flatMap((file) =>
     [...read(file).matchAll(/```(?:markdown|yaml)\n(---\n[\s\S]*?)```/g)].map((match) => ({
@@ -285,16 +291,25 @@ it("decodes every worked skill frontmatter example through the resource parser",
     })),
   );
   expect(examples.length).toBeGreaterThanOrEqual(2);
-  for (const { file, encoded } of examples) {
+  const agentExamples = examples.filter(({ file, encoded }) => {
     const closing = encoded.indexOf("\n---", 4);
-    const frontmatter = Schema.decodeUnknownSync(Schema.Struct({ name: Schema.String }))(
-      Bun.YAML.parse(encoded.slice(4, closing)),
-    );
+    const frontmatter = Schema.decodeUnknownSync(
+      Schema.Struct({ name: Schema.String, tools: Schema.optionalKey(Schema.Unknown) }),
+    )(Bun.YAML.parse(encoded.slice(4, closing)));
+    // An agent example names the tools Claude Code gives it, a key no skill example has.
+    const agent = frontmatter.tools !== undefined;
     expect(
-      () => Effect.runSync(parseSkillDocument({ directoryName: frontmatter.name, encoded })),
+      () =>
+        Effect.runSync(
+          agent
+            ? parseAgentDocument({ fileStem: frontmatter.name, encoded })
+            : parseSkillDocument({ directoryName: frontmatter.name, encoded }),
+        ),
       file,
     ).not.toThrow();
-  }
+    return agent;
+  });
+  expect(agentExamples.length).toBeGreaterThanOrEqual(1);
 });
 
 it("decodes standalone metadata examples through the resource parser", () => {

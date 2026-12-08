@@ -334,7 +334,7 @@ const dependencyLookup = (
     : found;
 };
 
-/** One dependency edge of a skill or command that names no single catalog resource. */
+/** One dependency edge of a skill, command or agent that names no single catalog resource. */
 export type UnresolvedDependencyEdge = {
   readonly requester: Extract<SelectableCatalogEntry, { readonly dependencies: unknown }>;
   readonly dependency: typeof ResourceDependencySchema.Type;

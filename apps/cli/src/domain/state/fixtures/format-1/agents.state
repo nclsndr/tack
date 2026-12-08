@@ -1,0 +1,81 @@
+{
+  "format": 1,
+  "data": {
+    "enabledAdapters": [
+      "claude",
+      "codex",
+      "cursor"
+    ],
+    "sources": [
+      {
+        "canonicalPath": "/sources/a",
+        "id": "21380456-fa78-4ed4-95ae-110da2a6d41c"
+      },
+      {
+        "canonicalPath": "/sources/b",
+        "id": "7d3f1c2a-9b4e-4f6a-8c1d-2e5b6a7c8d9e"
+      }
+    ],
+    "projects": [
+      {
+        "name": "alpha",
+        "gitCommonDirectory": "/work/alpha/.git",
+        "roots": [
+          "/work/alpha",
+          "/work/alpha-wt"
+        ],
+        "removingRoots": [
+          "/work/alpha-old"
+        ],
+        "choices": [
+          {
+            "address": {
+              "kind": "agent",
+              "name": "reviewer",
+              "sourceRegistrationId": "21380456-fa78-4ed4-95ae-110da2a6d41c"
+            },
+            "decision": "include"
+          }
+        ]
+      },
+      {
+        "name": "omega",
+        "gitCommonDirectory": "/work/omega/.git",
+        "roots": [],
+        "removingRoots": [
+          "/work/omega"
+        ],
+        "removalIntent": "project"
+      },
+      {
+        "name": "zeta",
+        "gitCommonDirectory": "/work/zeta/.git",
+        "roots": [],
+        "removingRoots": [
+          "/work/zeta"
+        ]
+      }
+    ],
+    "userChoices": [],
+    "links": [
+      {
+        "destinationPath": "/work/alpha/.claude/agents/reviewer.md",
+        "sourceDirectoryPath": "/sources/a/agents/reviewer.md",
+        "resource": {
+          "kind": "agent",
+          "name": "reviewer",
+          "sourceRegistrationId": "21380456-fa78-4ed4-95ae-110da2a6d41c"
+        },
+        "target": {
+          "_tag": "project-root",
+          "canonicalPath": "/work/alpha",
+          "projectName": "alpha"
+        },
+        "delivery": {
+          "_tag": "harness",
+          "adapter": "claude"
+        }
+      }
+    ]
+  }
+}

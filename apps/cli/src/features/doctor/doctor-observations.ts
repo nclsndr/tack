@@ -6,6 +6,7 @@ import { splitOwedRemovals } from "../../domain/links/mount-schema.ts";
 import { destinationPlace } from "../../domain/status/destination-place.ts";
 import type { DoctorCheck } from "../../domain/doctor/doctor-schema.ts";
 import type { CheckoutObservation } from "../projects/checkout.ts";
+import { declarationResourceKeyChoice } from "../../domain/sources/source-schema.ts";
 
 /** Builds the argv of a suggested command, carrying the operator's state directory. */
 type NextCommand = (argv: ReadonlyArray<string>) => ReadonlyArray<string>;
@@ -101,7 +102,7 @@ export const sourcesCheck = (
     return {
       id: "sources",
       outcome: "warning",
-      message: `${plural(declaringNothing.length, "registered source")} declare${declaringNothing.length === 1 ? "s" : ""} no resources, so nothing from ${declaringNothing.length === 1 ? "it" : "them"} is cataloged. Use the manage-tack-sources skill, or add skills, commands, scripts or docs entries to the tack.yaml.`,
+      message: `${plural(declaringNothing.length, "registered source")} declare${declaringNothing.length === 1 ? "s" : ""} no resources, so nothing from ${declaringNothing.length === 1 ? "it" : "them"} is cataloged. Use the manage-tack-sources skill, or add ${declarationResourceKeyChoice} entries to the tack.yaml.`,
       subjects: sorted(declaringNothing.map(({ registration }) => registration.canonicalPath)),
     };
   return sources.length === 0

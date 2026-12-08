@@ -2,10 +2,9 @@ import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path, Schema } from "effect";
 import { compareCodeUnits } from "@tackup/definitions";
 import { decodeEnvelope, expectSuccess } from "#test/support/envelope.ts";
-import { runTackInProcess } from "#test/support/host-runner.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { seedSource, skillText } from "#test/support/source-tree.ts";
-import { hostTack, withTackWorld, type TackWorld } from "#test/support/tack-world.ts";
+import { hostTack, humanTack, withTackWorld, type TackWorld } from "#test/support/tack-world.ts";
 
 const decodeChoices = Schema.decodeUnknownSync(
   Schema.Struct({
@@ -38,14 +37,6 @@ const twoSources = Effect.fnUntraced(function* (world: TackWorld) {
   return more;
 });
 
-/** Runs Tack in process for its human output. */
-const human = (world: TackWorld, args: ReadonlyArray<string>) =>
-  runTackInProcess(args, {
-    cwd: world.primaryRoot,
-    home: world.homeDirectory,
-    state: world.stateDirectory,
-  }).pipe(Effect.map(({ stdout }) => stdout));
-
 /** The reference of each row `tack pick` prints. */
 const listedPicks = (output: string) =>
   [...output.matchAll(/^ {2}[+−] (?:include|exclude) +(\S+)$/gmu)].map(([, ref]) => ref ?? "");
@@ -65,7 +56,7 @@ it.layer(LiveTestLayer)("kind-qualified picks", (picksIt) => {
     withTackWorld((world) =>
       Effect.gen(function* () {
         yield* twoSources(world);
-        const catalog = yield* human(world, ["catalog"]);
+        const catalog = yield* humanTack(world, ["catalog"]);
         const references = [
           ...catalog.matchAll(/^ {2}((?:tools|more):(?:skill|command):\S+) /gmu),
         ].map(([, reference]) => reference ?? "");
@@ -83,7 +74,7 @@ it.layer(LiveTestLayer)("kind-qualified picks", (picksIt) => {
 
         for (const reference of references)
           expectSuccess(yield* hostTack(world, ["pick", "include", reference, "--user"]));
-        const listed = listedPicks(yield* human(world, ["pick", "--user"]));
+        const listed = listedPicks(yield* humanTack(world, ["pick", "--user"]));
         expect(listed.toSorted(compareCodeUnits)).toEqual(references.toSorted(compareCodeUnits));
         for (const reference of listed)
           expectSuccess(yield* hostTack(world, ["pick", "remove", reference, "--user"]));
@@ -126,7 +117,7 @@ it.layer(LiveTestLayer)("kind-qualified picks", (picksIt) => {
         for (const reference of ["tools:skill:review", "more:skill:review"])
           expectSuccess(yield* hostTack(world, ["pick", "include", reference, "--user"]));
         yield* fileSystem.remove(more, { recursive: true });
-        const listed = listedPicks(yield* human(world, ["pick", "--user"]));
+        const listed = listedPicks(yield* humanTack(world, ["pick", "--user"]));
         expect(listed.toSorted(compareCodeUnits)).toEqual([
           "more:skill:review",
           "tools:skill:review",
@@ -140,7 +131,7 @@ it.layer(LiveTestLayer)("kind-qualified picks", (picksIt) => {
   picksIt.effect("teaches the reference in the help of pick, which has no --kind flag", () =>
     withTackWorld((world) =>
       Effect.gen(function* () {
-        const help = yield* human(world, ["pick", "include", "--help"]);
+        const help = yield* humanTack(world, ["pick", "include", "--help"]);
         expect(help).not.toContain("--kind");
         expect(help).toContain("source:kind:name");
       }),

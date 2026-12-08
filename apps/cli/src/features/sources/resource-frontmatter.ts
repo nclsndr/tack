@@ -1,8 +1,9 @@
-import { Yaml } from "../../domain/runtime-neutral.ts";
-import { Effect, Predicate, Result, Schema } from "effect";
+import { RepeatedYamlKeyError, Yaml, type YamlFailure } from "../../domain/runtime-neutral.ts";
+import { Effect, Predicate, Result, Schema, SchemaIssue } from "effect";
 import { checkDeclarationVersion } from "./declaration-file.ts";
 import {
   SkillFrontmatterSchema,
+  SkillNameSchema,
   MetadataCarrierSchema,
   CatalogQuarantineReasonSchema,
   TackMetadataSchema,
@@ -11,7 +12,7 @@ import {
 } from "../../domain/sources/catalog-schema.ts";
 import { dependencyTargetKinds } from "../../domain/resources/kinds.ts";
 
-/** The kinds a dependency can name, as a sentence lists them: `skill and command`. */
+/** The kinds a dependency can name, as a sentence lists them: `skill, command, and agent`. */
 const dependencyTargetKindList = new Intl.ListFormat("en").format(dependencyTargetKinds);
 
 type YamlMappingErrorCodes =
@@ -22,9 +23,13 @@ type YamlMappingErrorCodes =
   | {
       readonly malformed: "skill-metadata-yaml-malformed";
       readonly root: "skill-metadata-root-not-mapping";
+    }
+  | {
+      readonly malformed: "agent-frontmatter-invalid";
+      readonly root: "agent-frontmatter-invalid";
     };
 
-/** A stable parse failure for one discovered skill candidate. */
+/** A stable parse failure for one discovered resource candidate: a skill, a command or an agent. */
 export class CatalogCandidateError extends Schema.TaggedError<CatalogCandidateError>()(
   "CatalogCandidateError",
   {
@@ -62,6 +67,22 @@ const candidateError = (code: CatalogCandidateError["code"], message: string, fi
 const frontmatterFirstLine = 2;
 
 /**
+ * Why YAML did not parse. For an agent's frontmatter, a parser error names its line in the file,
+ * the text starting at `firstLine`, and says how to fix the usual cause: a long description that
+ * holds `: ` without quotes.
+ */
+const malformedYamlMessage = (codes: YamlMappingErrorCodes, failure: YamlFailure, firstLine = 1) =>
+  codes.malformed === "agent-frontmatter-invalid" &&
+  failure instanceof RepeatedYamlKeyError === false
+    ? `The frontmatter is not valid YAML: ${failure.message
+        .replace(/:?\n[\s\S]*$/, "")
+        .replace(
+          /at line (\d+)/,
+          (_, line: string) => `at line ${Number(line) + firstLine - 1}`,
+        )}. A usual cause is a value that holds ": " without quotes: quote it, or write it as a block scalar.`
+    : Yaml.failure(failure);
+
+/**
  * Parses YAML that must hold a mapping. `firstLine` is the file line the text starts at, so a
  * repeated key names its lines in the file; Tack metadata, a block inside the frontmatter, counts
  * from its own first line.
@@ -73,7 +94,7 @@ const parseYamlMapping = Effect.fnUntraced(function* (
 ) {
   const parsed = yield* Effect.fromResult(
     Result.mapError(Yaml.read(encoded, firstLine), (failure) =>
-      candidateError(codes.malformed, Yaml.failure(failure)),
+      candidateError(codes.malformed, malformedYamlMessage(codes, failure, firstLine)),
     ),
   );
 
@@ -264,7 +285,7 @@ export const parseSkillDocument = Effect.fnUntraced(function* ({
   };
 });
 
-/** Parses the shared metadata carrier used by skills and commands. */
+/** Parses the shared metadata carrier used by skills, commands and agents. */
 export const parseResourceMetadata = Effect.fnUntraced(function* (
   frontmatter: Record<string, unknown>,
 ) {
@@ -274,7 +295,7 @@ export const parseResourceMetadata = Effect.fnUntraced(function* (
     if (Predicate.isObject(rawMetadata) === false) {
       return yield* candidateError(
         "skill-metadata-not-mapping",
-        "SKILL.md metadata must be a mapping.",
+        "The frontmatter's `metadata` must be a mapping.",
         "metadata",
       );
     }
@@ -285,7 +306,7 @@ export const parseResourceMetadata = Effect.fnUntraced(function* (
     ) {
       return yield* candidateError(
         "skill-metadata-not-string",
-        "SKILL.md metadata.tack must be a string.",
+        "The frontmatter's `metadata.tack` must be a string.",
         "metadata.tack",
       );
     }
@@ -338,6 +359,108 @@ export const parseResourceMetadata = Effect.fnUntraced(function* (
   };
 });
 
+/**
+ * The frontmatter an agent needs: the name and description every harness that reads it requires.
+ * Every other key belongs to the harness that reads the file and passes through unvalidated.
+ */
+const AgentFrontmatterSchema = Schema.StructWithRest(
+  Schema.Struct({
+    name: Schema.String,
+    description: Schema.String.check(Schema.isPattern(/\S/u)),
+    metadata: Schema.optionalKey(Schema.Unknown),
+  }),
+  [Schema.Record(Schema.String, Schema.Unknown)],
+);
+
+const decodeAgentFrontmatter = Schema.decodeUnknownEffect(AgentFrontmatterSchema, {
+  errors: "all",
+});
+
+const formatAgentFrontmatterIssues = SchemaIssue.makeFormatterStandardSchemaV1();
+
+/**
+ * The first way an agent's frontmatter fails its schema, with the key it concerns as the field:
+ * a missing `name`, or a `description` that is empty.
+ */
+const agentFrontmatterError = (issue: SchemaIssue.Issue, frontmatter: object) => {
+  const [first] = formatAgentFrontmatterIssues(issue).issues;
+  // Coverage skip: a failed decode reports an issue, at a key of the frontmatter's top level.
+  /* v8 ignore next -- @preserve */
+  const segment = first?.path?.[0] ?? "";
+  // Coverage skip: Standard Schema allows a `{ key }` segment; Effect's formatter emits keys.
+  /* v8 ignore next -- @preserve */
+  const field = String(typeof segment === "object" ? segment.key : segment);
+  // YAML reads a name of digits as a number, which no quoting in the message would show.
+  const digits =
+    field === "name" &&
+    Predicate.hasProperty(frontmatter, "name") &&
+    Predicate.isNumber(frontmatter.name)
+      ? " Quote a name made of digits."
+      : "";
+  return candidateError(
+    "agent-frontmatter-invalid",
+    `An agent's frontmatter needs a name and a non-empty description. ${field}: ${first?.message}${digits}`,
+    field,
+  );
+};
+
+/** The same failure under the code of the kind that met it: its message and field stay. */
+const recodedAs = (code: CatalogCandidateError["code"]) => (error: CatalogCandidateError) =>
+  candidateError(code, error.message, error.field);
+
+/** The inputs needed to parse one agent file. */
+type ParseAgentDocumentInput = {
+  /** The filename without `.md`: the agent's identity, which its `name` must repeat. */
+  readonly fileStem: string;
+  readonly encoded: string;
+};
+
+/**
+ * Parses an agent: frontmatter that opens the file, a `name` equal to the filename and
+ * a description, as the harnesses that read these files require, then the shared Tack metadata.
+ */
+export const parseAgentDocument = Effect.fnUntraced(function* ({
+  fileStem,
+  encoded,
+}: ParseAgentDocumentInput) {
+  const frontmatterEncoded = yield* extractFrontmatter(encoded).pipe(
+    Effect.mapError(() =>
+      candidateError(
+        "agent-frontmatter-missing",
+        "An agent file must begin with YAML frontmatter between two --- lines.",
+      ),
+    ),
+  );
+  const parsed = yield* parseYamlMapping(
+    frontmatterEncoded,
+    { malformed: "agent-frontmatter-invalid", root: "agent-frontmatter-invalid" },
+    frontmatterFirstLine,
+  );
+  const frontmatter = yield* decodeAgentFrontmatter(parsed).pipe(
+    Effect.mapError((error) => agentFrontmatterError(error.issue, parsed)),
+  );
+  if (frontmatter.name !== fileStem) {
+    // A name Tack refuses as a filename leaves one fix: the name the file has.
+    const rename = Schema.is(SkillNameSchema)(frontmatter.name)
+      ? `rename the file to ${frontmatter.name}.md or `
+      : "";
+    return yield* candidateError(
+      "agent-name-mismatch",
+      `The agent name must match its filename: ${rename}set name: ${fileStem}.`,
+      "name",
+    );
+  }
+  const metadata = yield* parseResourceMetadata(frontmatter).pipe(
+    Effect.mapError(recodedAs("agent-metadata-invalid")),
+  );
+  return {
+    ...metadata,
+    description: frontmatter.description,
+    frontmatter,
+    name: frontmatter.name,
+  };
+});
+
 /** Reads optional command frontmatter without requiring skill-specific fields. */
 export const parseCommandDocument = Effect.fnUntraced(function* (encoded: string) {
   const frontmatter =
@@ -353,13 +476,11 @@ export const parseCommandDocument = Effect.fnUntraced(function* (encoded: string
               frontmatterFirstLine,
             ),
           ),
-          Effect.mapError((error) => candidateError("command-frontmatter-invalid", error.message)),
+          Effect.mapError(recodedAs("command-frontmatter-invalid")),
         )
       : {};
   const metadata = yield* parseResourceMetadata(frontmatter).pipe(
-    Effect.mapError((error) =>
-      candidateError("command-metadata-invalid", error.message, error.field),
-    ),
+    Effect.mapError(recodedAs("command-metadata-invalid")),
   );
   return { ...metadata, frontmatter };
 });

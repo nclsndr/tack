@@ -132,7 +132,7 @@ describe("status view", () => {
       "/.claude/skills/writer",
     ]);
     expect(flat(section)).toContain("no trailing /");
-    expect(flat(section)).toContain("A new skill needs its own line");
+    expect(flat(section)).toContain("A new link needs its own line");
     expect(render({ destinations }).text).not.toContain("For .gitignore");
   });
 

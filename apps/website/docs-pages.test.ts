@@ -274,21 +274,22 @@ describe("agent support", () => {
   const code = (path: string) => `\`${path}\``;
 
   it.each(adapterDescriptors)("lists the $id adapter's folders", (adapter) => {
-    const [skills, commandRow] = rows(names[adapter.id] ?? adapter.id);
-    expect(skills?.slice(1, 4)).toEqual([
-      code(adapter.id),
-      code(adapter.projectSkillDirectory.join("/")),
-      code(`~/${adapter.userSkillDirectory.join("/")}`),
+    const [skills, ...others] = rows(names[adapter.id] ?? adapter.id);
+    const folders = (
+      project: ReadonlyArray<string> | undefined,
+      user: ReadonlyArray<string> | undefined,
+    ) =>
+      project === undefined || user === undefined
+        ? []
+        : [[code(adapter.id), code(project.join("/")), code(`~/${user.join("/")}`)]];
+    expect(skills?.slice(1, 4)).toEqual(
+      folders(adapter.projectSkillDirectory, adapter.userSkillDirectory)[0],
+    );
+    // The commands table, then the agents table, each when the adapter links that kind.
+    expect(others.map((cells) => cells.slice(1, 4))).toEqual([
+      ...folders(adapter.projectCommandDirectory, adapter.userCommandDirectory),
+      ...folders(adapter.projectAgentDirectory, adapter.userAgentDirectory),
     ]);
-    if ("projectCommandDirectory" in adapter && adapter.projectCommandDirectory !== undefined) {
-      expect(commandRow?.slice(1, 4)).toEqual([
-        code(adapter.id),
-        code(adapter.projectCommandDirectory.join("/")),
-        code(`~/${adapter.userCommandDirectory?.join("/")}`),
-      ]);
-    } else {
-      expect(commandRow).toBeUndefined();
-    }
   });
 
   it.each(sharedAgents.rows)("lists $agent with its folder and scope", (shared) => {

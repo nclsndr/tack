@@ -310,6 +310,7 @@
               }
             ],
             "delivery": {
+              "agent": "unsupported",
               "command": "delivered",
               "skill": "delivered"
             },

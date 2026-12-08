@@ -1,14 +1,15 @@
 ---
 title: Agent harness support
-description: Every agent harness Tack reaches, the folders it links into for a project and for you, whether it gets skills and commands, and how tack init finds it.
+description: Every agent harness Tack reaches, the folders it links into for a project and for you, whether it gets skills, commands and agents, and how tack init finds it.
 ---
 
 # Agent harness support
 
 Tack reaches an agent harness in one of two ways. Eight harnesses have an adapter of their own: Tack
-links into their folders, and four of them also get commands. Nineteen more read skills from a
-folder an adapter already fills, `.agents/skills` from the Codex adapter or `.claude/skills` from
-the Claude Code adapter, so they get skills once that adapter is enabled.
+links into their folders, four of them also get commands, and Claude Code also gets agents.
+Nineteen more read skills from a folder an adapter already fills, `.agents/skills` from the Codex
+adapter or `.claude/skills` from the Claude Code adapter, so they get skills once that adapter is
+enabled.
 
 A project folder sits at the root of every worktree of a registered project, and Tack fills it with
 `tack sync --project NAME`. A user folder sits in your home, every project's agent harness loads
@@ -38,6 +39,12 @@ Four adapters also link commands, as the same Markdown file:
 | OpenCode      | `opencode` | `.opencode/commands`    | `~/.config/opencode/commands` | commands               |
 | Pi            | `pi`       | `.pi/prompts`           | `~/.pi/agent/prompts`         | prompt templates       |
 
+One adapter also links agents, the `agent` kind, as the same Markdown file:
+
+| Harness     | Adapter  | Agents, project  | Agents, user       | The harness calls them |
+| ----------- | -------- | ---------------- | ------------------ | ---------------------- |
+| Claude Code | `claude` | `.claude/agents` | `~/.claude/agents` | subagents              |
+
 `tack init --adapter ID` enables the adapters you name, one `--adapter` for each, and looks for no
 other. Without `--adapter`, the first `tack init` enables an adapter when its agent harness's home
 folder exists: `~/.claude`, `~/.cline` or `~/Documents/Cline`, `~/.codex` or `~/.agents`,
@@ -47,10 +54,16 @@ its `--apply` enables it and links it on every target.
 
 What to know about each:
 
-- **Claude Code, Codex, Gemini CLI and GitHub Copilot CLI get skills only.** Copilot CLI reads
+- **Claude Code, Codex, Gemini CLI and GitHub Copilot CLI get no commands.** Copilot CLI reads
   Markdown commands only from Claude Code's `.claude/commands`, and Gemini CLI reads commands only
   as TOML files. The `tack sync` preview names the agent harnesses a selected command does not
   reach.
+- **Only Claude Code gets agents.** An agent is a Claude Code subagent file, and Tack links it as
+  written: Codex reads TOML, Gemini CLI, Cline and OpenCode read other fields or file names and skip
+  linked files or Claude Code's tool names, and Pi has no subagents. The `tack sync` preview names
+  the agent harnesses a selected agent does not reach, and `tack status` lists it as undelivered
+  there. Cursor and GitHub Copilot CLI also read Claude Code agent files; Tack does not link agents
+  for them yet.
 - **Cline** calls commands workflows and runs a linked one as `/NAME.md`, extension included.
 - **Pi** calls commands prompt templates. It reads a project's `.pi` folders from the folder it
   starts in, so start it at the project root, and it loads project resources only after you trust

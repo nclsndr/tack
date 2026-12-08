@@ -616,6 +616,7 @@
         "collisions": [],
         "conflicts": [],
         "delivery": {
+          "agent": "delivered",
           "command": "unsupported",
           "skill": "delivered"
         },
@@ -772,6 +773,7 @@
         "collisions": [],
         "conflicts": [],
         "delivery": {
+          "agent": "unsupported",
           "command": "unsupported",
           "skill": "delivered"
         },

@@ -153,8 +153,8 @@ const keyNamedBy = (name: string) =>
 
 /**
  * The declarations a folder without tack.yaml suggests, read from the folders at its top. Skill
- * folders there make it a folder of skills, declared as the skills entry `.`, and each commands
- * or docs folder beside them a source of its own, declared the same way; otherwise each folder
+ * folders there make it a folder of skills, declared as the skills entry `.`, and each commands,
+ * agents or docs folder beside them a source of its own, declared the same way; otherwise each folder
  * named after a kind gets an entry. A placeholder folder remains when neither is found. Each is
  * named after its folder, or `NAME` when the folder suggests no name.
  */
@@ -183,11 +183,11 @@ const layoutDeclarations = Effect.fnUntraced(function* (root: string) {
       { folder: root, declaration: { ...head(root), skills: [{ path: sourceFolderPath }] } },
       ...named.flatMap(({ key, name }): ReadonlyArray<{ folder: string; declaration: object }> => {
         const own = head(name);
-        return key === "commands"
+        return key === "commands" || key === "agents"
           ? [
               {
                 folder: path.join(root, name),
-                declaration: { ...own, commands: [{ path: sourceFolderPath }] },
+                declaration: { ...own, [key]: [{ path: sourceFolderPath }] },
               },
             ]
           : key === "docs"

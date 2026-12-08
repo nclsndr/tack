@@ -1,6 +1,6 @@
 import { decodeEnvelope, expectPartial, expectSuccess } from "#test/support/envelope.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
-import { hostTack, withTackWorld } from "#test/support/tack-world.ts";
+import { addAgentSource, hostTack, withTackWorld } from "#test/support/tack-world.ts";
 import { expect, it } from "@effect/vitest";
 import { extensionProjectFolder } from "@tackup/definitions";
 import { Effect, FileSystem, Path, Schema } from "effect";
@@ -81,6 +81,56 @@ it.layer(LiveTestLayer)("project rename", (renameIt) => {
         // The bare selector still finds the project from inside its root.
         const status = expectSuccess(yield* hostTack(fixture, ["status"]));
         expect(JSON.stringify(status.result)).toContain('"projectName":"app"');
+      }),
+    ),
+  );
+
+  renameIt.effect("keeps an agent pick and its Claude Code link under the new name", () =>
+    withTackWorld((fixture) =>
+      Effect.gen(function* () {
+        const fileSystem = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        yield* addAgentSource(fixture);
+        expectSuccess(
+          yield* hostTack(fixture, [
+            "pick",
+            "include",
+            "team:agent:reviewer",
+            "--project",
+            "workspace",
+          ]),
+        );
+        expectSuccess(yield* hostTack(fixture, ["adapter", "enable", "claude", "--apply"]));
+        const link = path.join(fixture.primaryRoot, ".claude", "agents", "reviewer.md");
+        const target = yield* fileSystem.readLink(link);
+
+        const renamed = expectSuccess(
+          yield* hostTack(fixture, ["project", "rename", "workspace", "app", "--apply"]),
+        );
+
+        // The rename's own sync leaves the agent alone: its record moved, so nothing is adopted.
+        expect(
+          linkActions(
+            Schema.decodeUnknownSync(Schema.Struct({ delivery: Schema.Unknown }))(renamed.applied)
+              .delivery,
+          ).filter((action) => "destinationPath" in action && action.destinationPath === link),
+        ).toEqual([]);
+        expect(yield* fileSystem.readLink(link)).toBe(target);
+        const state = yield* readState(fixture.options);
+        expect(
+          state.data.projects.find((project) => project.name === "app")?.choices,
+        ).toContainEqual(
+          expect.objectContaining({
+            address: expect.objectContaining({ kind: "agent", name: "reviewer" }),
+            decision: "include",
+          }),
+        );
+        expect(state.data.links.filter((record) => record.resource.kind === "agent")).toEqual([
+          expect.objectContaining({
+            destinationPath: link,
+            target: expect.objectContaining({ _tag: "project-root", projectName: "app" }),
+          }),
+        ]);
       }),
     ),
   );
