@@ -235,4 +235,19 @@ describe("the workspace charter", () => {
 
     expect([...new Set(reaches)].toSorted()).toEqual([...allowedPaths, ...pathBaseline].toSorted());
   });
+
+  it("keeps the root test folder off every workspace's test folder", () => {
+    // The root test folder serves every workspace, so it takes nothing from one workspace's tests.
+    expect(
+      sourceFilesUnder(join(repositoryRoot, "test")).flatMap((path) =>
+        importsOf(path)
+          .filter((specifier) => specifier.startsWith(".") === true)
+          .map((specifier) => fromRoot(resolve(dirname(path), specifier)))
+          .filter((target) =>
+            workspaceFolders.some((folder) => target.startsWith(`${folder}/test/`) === true),
+          )
+          .map((target) => `${fromRoot(path)} -> ${target}`),
+      ),
+    ).toEqual([]);
+  });
 });
