@@ -123,8 +123,8 @@ export const importCheck = defineCommand({
     description:
       "Preview: fetch the upstream of each imported skill, or of the named one, and report whether it changed since the import, with the commands that take the new version. Never writes and never runs by itself",
     examples: [
-      { command: "tack import check" },
       { command: "tack import check my-skills:pdf --diff" },
+      { command: "tack import check", description: "Check every imported skill" },
     ],
   },
 });
