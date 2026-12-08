@@ -180,8 +180,8 @@ it.layer(LiveTestLayer)("shortest references in human output", (referencesIt) =>
       const { tack } = yield* fixture;
       const sync = ["sync", "--project", "workspace", "--no-adapters"];
       yield* tack(["docs", "attach", "handbook", "--project", "workspace"]);
-      // A long path wraps the row, so it is read with its lines joined.
-      const flat = (text: string) => text.replaceAll(/\n +/g, " ");
+      // How a row wraps depends on the path's length, so it is read with its spacing collapsed.
+      const flat = (text: string) => text.replaceAll(/\s+/g, " ");
       expect(flat(yield* tack(sync))).toMatch(/ \+ write \S*\/\.tack\/\.gitignore · /);
       expect(flat(yield* tack([...sync, "--apply"]))).toMatch(/ ✓ wrote \S*\/\.tack\/\.gitignore /);
       // Written once: the next preview has nothing to write.
