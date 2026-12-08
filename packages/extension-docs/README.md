@@ -25,5 +25,5 @@ nothing from the CLI. The user docs are on [tackup.dev](https://tackup.dev/docs/
 ## Test
 
 ```sh
-bun --bun vitest run packages/extension-docs apps/cli/test/docs-
+bun --bun vitest run packages/extension-docs apps/cli/test/docs/
 ```

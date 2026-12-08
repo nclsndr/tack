@@ -2,7 +2,7 @@
 
 A golden path is the ideal way for an agent to carry out one user intent with Tack: from each starting state that changes the answer, the ordered tool calls, what the agent says or asks before any write, the call budget and the end state a grader can observe. Each record here specifies the eval tasks that will verify it, and names the guide section that teaches it to agents.
 
-Agents never read these records. They read the shipped `use-tack` skill and the guide the record names, and the CLI's preview and `Next` lines carry the path at run time. The guidance test (`apps/cli/test/guidance-commands.repo.test.ts`) reads every record, so a path cannot name a command or flag the executable no longer has.
+Agents never read these records. They read the shipped `use-tack` skill and the guide the record names, and the CLI's preview and `Next` lines carry the path at run time. The guidance test (`apps/cli/test/repo/guidance-commands.repo.test.ts`) reads every record, so a path cannot name a command or flag the executable no longer has.
 
 ## Record format
 

@@ -87,7 +87,7 @@ Run these against your change and read the code, not the skill, to decide what i
 1. List what the change makes true, false or new for an agent or an author, removed behavior included: deleted flags, renamed codes, retired layouts.
 2. Search for every name involved: `grep -rn "NAME" apps/cli/src/builtins packages/extension-*/builtin .ai/skills apps/website/docs/docs CONTEXT.md`, and the READMEs. Fix each hit, and add what is new where the skill that owns the topic teaches it.
 3. Exercise the claim, do not trust the prose: run the command the skill tells an agent to run, on a source built from the skill's own example, with a throwaway `HOME` and an explicit `--state-dir` under `mktemp -d`. Never use the real `~/.tack`.
-4. Run `bun --bun vitest run apps/cli/test/guidance-commands.repo.test.ts apps/cli/test/guidance-drift.repo.test.ts apps/cli/test/builtin-skill-size.repo.test.ts apps/cli/test/builtin-skill-guidance.repo.test.ts`. A new adapter, declaration key or code is picked up automatically; a new family of codes needs its prefix in `scripts/guidance/drift.ts`.
+4. Run `bun --bun vitest run apps/cli/test/repo/guidance-commands.repo.test.ts apps/cli/test/repo/guidance-drift.repo.test.ts apps/cli/test/repo/builtin-skill-size.repo.test.ts apps/cli/test/repo/builtin-skill-guidance.repo.test.ts`. A new adapter, declaration key or code is picked up automatically; a new family of codes needs its prefix in `scripts/guidance/drift.ts`.
 5. Run `bun run check`, then re-read the diff of the skills as an agent who has only that text.
 
 ## What the tests catch, and what they do not

@@ -17,7 +17,7 @@ const allowedPaths: ReadonlyArray<string> = [
   "scripts/release/registry.ts -> packages/definitions/src/extension/manifests.ts",
   "scripts/release/registry.ts -> packages/definitions/src/shared/published-name.ts",
   // The CLI and the reader keep one YAML parser each; this test holds them to one verdict.
-  "apps/cli/test/yaml-parsers-agree.unit.test.ts -> packages/docs/src/config.ts",
+  "apps/cli/test/source/yaml-parsers-agree.unit.test.ts -> packages/docs/src/config.ts",
   // The evals' Tack scripts typecheck against the script API under the name Tack provides it by.
   "evals/tsconfig.json -> packages/core/src/script-api.ts",
 ];
@@ -27,9 +27,9 @@ const allowedPaths: ReadonlyArray<string> = [
  * deletes its line, and the test fails on a line that no longer matches an import.
  */
 const pathBaseline: ReadonlyArray<string> = [
-  "apps/cli/test/guidance-commands.repo.test.ts -> scripts/guidance/drift.ts",
-  "apps/cli/test/guidance-drift.repo.test.ts -> scripts/guidance/drift.ts",
-  "apps/cli/test/scripts-types.unit.test.ts -> scripts/generate/script-api-declarations.ts",
+  "apps/cli/test/repo/guidance-commands.repo.test.ts -> scripts/guidance/drift.ts",
+  "apps/cli/test/repo/guidance-drift.repo.test.ts -> scripts/guidance/drift.ts",
+  "apps/cli/test/script/scripts-types.unit.test.ts -> scripts/generate/script-api-declarations.ts",
   "scripts/generate/command-reference.command.ts -> apps/website/components/command-groups.ts",
   "scripts/generate/command-reference.command.ts -> apps/website/components/command-reference.ts",
   "scripts/generate/figure-reference.command.ts -> packages/docs/src/figures/reference.ts",

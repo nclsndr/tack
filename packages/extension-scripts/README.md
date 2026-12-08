@@ -36,5 +36,5 @@ supervisor checks that shape before it records the run.
 ## Test
 
 ```sh
-bun --bun vitest run packages/extension-scripts apps/cli/test/scripts- apps/cli/src/cli/routes/script.test.ts
+bun --bun vitest run packages/extension-scripts apps/cli/test/script/ apps/cli/src/cli/routes/script.test.ts
 ```

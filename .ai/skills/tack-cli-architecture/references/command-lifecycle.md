@@ -12,7 +12,7 @@ Every command is built with the command builder in two halves. The `adapter` gro
 4. **Implementation.** In the family file of `cli/routes`, `implement(spec, { run, view })`: `run` receives the decoded request and a context with `stateOptions` and `outcome`, one builder per declared slot and `report` for several slots at once, each led by the slot's `kind`; a builder's notes add warnings, and a warning makes the run partial unless `partial: false`. `view` is a `HumanView` from `cli/human`. Add the command to `coreCommands` in `cli/routes/index.ts`. A new failure gets its public code in `cli/envelope/errors.ts`.
 5. **Guidance.** Update the section that owns the command on its group page in `apps/website/docs/docs/reference/commands`, run `bun run commands:reference`, and update the built-in skills, as the `maintain-tack` skill says.
 
-The `Invocation` member, the declaration, the route and the view registry entry derive from the pair; `test/command-builder.unit.test.ts` checks the rest. No module names a tag outside its spec, its implementation and their tests: a route fills its payloads through the context's `outcome`, never through the tag.
+The `Invocation` member, the declaration, the route and the view registry entry derive from the pair; `apps/cli/test/cli/command-builder.unit.test.ts` checks the rest. No module names a tag outside its spec, its implementation and their tests: a route fills its payloads through the context's `outcome`, never through the tag.
 
 ## A command of an extension
 
@@ -27,15 +27,15 @@ A folder of the extension's state folder that holds one folder per project, name
 | Missing or wrong | Caught by |
 | --- | --- |
 | A spec left out of `commandSpecs` or an extension's specs | Compiler: `commandDeclarations` `satisfies` a record over every tag of `Invocation` |
-| Route or view | `test/cli-host-routes.unit.test.ts`, over the routes and views of the core and every extension |
+| Route or view | `apps/cli/test/cli/cli-host-routes.unit.test.ts`, over the routes and views of the core and every extension |
 | An extension package left out of the loader | Compiler: the table in `bootstrap/extension-modules.ts` is typed over every extension ID |
 | A view reading the wrong payload type | Compiler: `HumanView<Tag>` receives `DeclaredPayload<Tag, Slot>` |
-| The tag's path does not parse to the tag | `test/cli-parser.unit.test.ts`, whose operand table is itself checked over every tag |
-| Manifest and declarations disagree | `test/cli-discovery.unit.test.ts` |
-| Help map mode differs from the declared one | `test/help-map.unit.test.ts` |
-| A payload its schema does not decode | `test/payload-declarations.unit.test.ts` over the captured envelopes, and every `--json` run in the in-process host runner (`test/support/declared-payloads.ts`) |
+| The tag's path does not parse to the tag | `apps/cli/test/cli/cli-parser.unit.test.ts`, whose operand table is itself checked over every tag |
+| Manifest and declarations disagree | `apps/cli/test/cli/cli-discovery.unit.test.ts` |
+| Help map mode differs from the declared one | `apps/cli/test/cli/help-map.unit.test.ts` |
+| A payload its schema does not decode | `apps/cli/test/cli/payload-declarations.unit.test.ts` over the captured envelopes, and every `--json` run in the in-process host runner (`apps/cli/test/support/declared-payloads.ts`) |
 | A view that overflows 40, 80 or 120 columns or leaks ANSI | `cli/human/render.test.ts` |
-| A skill that names a removed command or flag | `test/guidance-commands.repo.test.ts` |
+| A skill that names a removed command or flag | `apps/cli/test/repo/guidance-commands.repo.test.ts` |
 
 Subprocess runs are not decoded against the declarations, and no test catches a wrong sentence in a help text or a skill: run the command.
 
