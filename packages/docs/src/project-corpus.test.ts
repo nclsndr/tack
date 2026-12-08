@@ -202,7 +202,7 @@ describe("project reader corpus", () => {
     expect(served.issues[0]?.code).toBe("resource-load");
   });
 
-  it("keeps explicit configuration content inside its declared docs resource", async () => {
+  it("keeps the content of explicit reader settings inside its docs resource", async () => {
     const entry = await resource("bounded");
     await mkdir(join(entry.sourcePath, "outside"));
     const configPath = join(entry.sourcePath, "tack.yaml");
@@ -227,7 +227,7 @@ describe("project reader corpus", () => {
     });
 
     expect(corpus.documents).toEqual([]);
-    expect(corpus.issues[0]?.message).toMatch(/inside declared docs resource/i);
+    expect(corpus.issues[0]?.message).toMatch(/inside the docs resource/i);
   });
 
   it("loads a resource whose configured content roots and archive folders are absent", async () => {
@@ -554,7 +554,7 @@ describe("project reader corpus", () => {
     ]);
   });
 
-  it("rejects a component import that a link resolves outside the source checkout", async () => {
+  it("rejects a component import that a link resolves outside the registered source", async () => {
     const source = await resource("linked-import");
     const outside = await resource("linked-import-target");
     await writeFile(join(outside.directoryPath, "helper.ts"), "export const helper = 1;\n");
@@ -580,12 +580,12 @@ describe("project reader corpus", () => {
     expect(corpus.issues).toMatchObject([
       {
         code: "resource-load",
-        message: `${join(source.directoryPath, "card.tsx")}: imported source ./helper.ts resolves outside the registered source checkout.`,
+        message: `${join(source.directoryPath, "card.tsx")}: imported source ./helper.ts resolves outside the registered source.`,
       },
     ]);
   });
 
-  it("rejects a docs directory that a link resolves outside the source checkout", async () => {
+  it("rejects a docs directory that a link resolves outside the registered source", async () => {
     const source = await resource("linked-docs");
     const outside = await resource("linked-docs-target");
     const linked = join(source.sourcePath, "linked-docs");
@@ -607,12 +607,12 @@ describe("project reader corpus", () => {
     expect(corpus.issues).toMatchObject([
       {
         code: "resource-load",
-        message: "docs: docs directory must stay inside the registered source checkout.",
+        message: "docs: docs directory must stay inside the registered source.",
       },
     ]);
   });
 
-  it("keeps configured archive folders inside the declared docs resource", async () => {
+  it("keeps the archive folders of reader settings inside the docs resource", async () => {
     const entry = await resource("archive-bounds");
     await mkdir(join(entry.sourcePath, "outside"));
     const configPath = join(entry.sourcePath, "tack.yaml");
@@ -637,7 +637,7 @@ describe("project reader corpus", () => {
 
     expect(corpus.documents).toEqual([]);
     expect(corpus.issues[0]?.message).toBe(
-      `docs-a: reader configuration archive folders must stay inside declared docs resource ${entry.directoryPath}.`,
+      `docs-a: reader settings archive folders must stay inside the docs resource ${entry.directoryPath}.`,
     );
   });
 });

@@ -51,7 +51,7 @@ function readerSession(delay = 0, failures = new Set<number>()) {
   const load = vi.fn(async () => corpus);
   const routes = readerRoutes({ token: "session", load });
   const unpublished: ReaderBoot = {
-    worktree: corpus.documents[0]?.path ?? "/",
+    projectRoot: corpus.documents[0]?.path ?? "/",
     project: { name: "Generated notes" },
     resources: [],
     checkout: null,
@@ -102,7 +102,7 @@ async function idle(milliseconds: number): Promise<void> {
 describe("idle reader status checks", () => {
   it("transfer only a small status body, revalidate, and rebuild no corpus after readiness", async () => {
     const session = readerSession();
-    await ui.render(readerLayout({ boot: session.boot, customization: {} }));
+    await ui.render(readerLayout({ boot: session.boot, sourceModules: {} }));
     await idle(idleChecks * 1000);
 
     // Freshness stays at about one check per second.
@@ -122,7 +122,7 @@ describe("idle reader status checks", () => {
 
   it("restores the live state when an unchanged check follows a failed one", async () => {
     const session = readerSession(0, new Set([2]));
-    await ui.render(readerLayout({ boot: session.boot, customization: {} }));
+    await ui.render(readerLayout({ boot: session.boot, sourceModules: {} }));
     await idle(2000);
     expect(ui.container.querySelector(".tack-live")?.textContent).toBe("Reconnecting");
     await idle(1000);
@@ -133,7 +133,7 @@ describe("idle reader status checks", () => {
 
   it("never stacks a slow check on top of the one still in flight", async () => {
     const session = readerSession(2500);
-    await ui.render(readerLayout({ boot: session.boot, customization: {} }));
+    await ui.render(readerLayout({ boot: session.boot, sourceModules: {} }));
     await idle(10_000);
 
     expect(session.checks.length).toBeGreaterThanOrEqual(2);
@@ -142,7 +142,7 @@ describe("idle reader status checks", () => {
 
   it("cancels the outstanding check when the reader goes away", async () => {
     const session = readerSession(60_000);
-    await ui.render(readerLayout({ boot: session.boot, customization: {} }));
+    await ui.render(readerLayout({ boot: session.boot, sourceModules: {} }));
     await idle(1000);
     await ui.unmount();
 

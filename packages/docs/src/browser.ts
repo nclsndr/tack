@@ -30,7 +30,7 @@ export function collectSelection(
     blocks: leaves.map((element) => ({
       id: element.dataset["sourceId"] ?? "",
       file: element.dataset["sourceFile"] ?? "",
-      version: element.dataset["sourceVersion"] ?? "",
+      version: element.dataset["contentVersion"] ?? "",
     })),
   };
 }

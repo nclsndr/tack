@@ -4,12 +4,12 @@ export { resourceIdentity } from "./resource.ts";
 
 export type {
   DocsResourceReference,
-  ReaderConfig,
   ReaderDocument,
   ReaderDocumentResource,
   ReaderProjectInput,
   ReaderResource,
   ReaderResourceIssue,
+  ReaderSettings,
 } from "./types.ts";
 
 // The payload's reader compiles this file from source, so it keeps its own copy of the limits the

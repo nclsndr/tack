@@ -137,7 +137,7 @@ const ComponentFindingSchema = Schema.Struct({
 /** Every field of the boot but its documents, which a delta carries apart. */
 const bootFields = {
   /** The project root this reader serves. */
-  worktree: Schema.String,
+  projectRoot: Schema.String,
   project: Schema.Struct({ name: Schema.String }),
   /** Every attached docs resource, including one that could not load. */
   resources: List(AttachedResourceSchema),
@@ -154,7 +154,7 @@ const bootFields = {
     statuses: List(Schema.String),
     tags: List(Schema.String),
   }),
-  /** Worktree-relative folders whose documents sit on the archive shelf. */
+  /** Archive-shelf folders, each as its resource's identity and its path inside the resource. */
   archive: List(Schema.String),
   issues: Schema.optionalKey(List(ResourceIssueSchema)),
   /** `<Icon>` uses of served documents the reader cannot draw; they join the issue popover. */

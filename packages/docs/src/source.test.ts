@@ -3,8 +3,8 @@ import { mkdtemp, mkdir, realpath, rm, symlink, writeFile } from "node:fs/promis
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { analyzeDocument, formatCopy, linkTargets, remarkSourceBlocks } from "./source.ts";
-import { sourceVersion } from "./source-version.ts";
-import { loadDocuments, readerConfigFor } from "./source.test-support.ts";
+import { contentVersion } from "./content-version.ts";
+import { loadDocuments, readerSettingsFor } from "./source.test-support.ts";
 import { unified } from "unified";
 import type { Root, RootContent } from "mdast";
 import remarkParse from "remark-parse";
@@ -26,7 +26,7 @@ async function corpusFixture(files: Record<string, string>) {
   );
   return {
     directory,
-    config: await readerConfigFor(directory, {
+    config: await readerSettingsFor(directory, {
       content: [{ root: "reader", include: ["page.mdx"], exclude: [] }],
     }),
   };
@@ -36,7 +36,7 @@ afterEach(async () => {
   await Promise.all(temporary.splice(0).map((path) => rm(path, { recursive: true, force: true })));
 });
 
-describe("sourceVersion", () => {
+describe("contentVersion", () => {
   // Pinned values: how the hash is computed may change, the version of a block may not.
   it.each([
     ["", "ztntfp"],
@@ -45,7 +45,7 @@ describe("sourceVersion", () => {
     ["Saved content.\n", "1m4m759"],
     ["emoji 🧭 and é", "1t0ug4c"],
   ])("hashes %j to %s", (text, version) => {
-    expect(sourceVersion(text)).toBe(version);
+    expect(contentVersion(text)).toBe(version);
   });
 });
 
@@ -125,9 +125,9 @@ describe("authored source provenance", () => {
     expect(serialized).toContain(analyzeDocument(path, document).blocks[0]?.id);
     expect(serialized).toContain("data-source-file");
     expect(serialized).toContain(
-      sourceVersion(analyzeDocument(path, document).blocks[0]?.raw ?? ""),
+      contentVersion(analyzeDocument(path, document).blocks[0]?.raw ?? ""),
     );
-    expect(sourceVersion("before")).not.toBe(sourceVersion("after"));
+    expect(contentVersion("before")).not.toBe(contentVersion("after"));
     await expect(
       remarkSourceBlocks()(
         { type: "root", children: [{ type: "paragraph", children: [] }] },
@@ -417,7 +417,7 @@ describe("authored source provenance", () => {
     expect((await loadDocuments(config))[0]?.metadata.tags).toEqual(["cli", "automation"]);
   });
 
-  it("reports missing relative imports and imported symlinks escaping the selected worktree", async () => {
+  it("reports missing relative imports and imported symlinks escaping the registered source", async () => {
     const { directory, config } = await corpusFixture({
       "page.mdx":
         '---\ntitle: Missing import\n---\n\nimport { data } from "./missing.ts"\n\n<Chart data={data} />\n',
@@ -427,7 +427,9 @@ describe("authored source provenance", () => {
       "data.ts": 'export const data = [{ label: "Outside" }];',
     });
     await symlink(join(outside.directory, "reader/data.ts"), join(directory, "reader/missing.ts"));
-    await expect(loadDocuments(config)).rejects.toThrow(/resolves outside the selected worktree/);
+    await expect(loadDocuments(config)).rejects.toThrow(
+      `${join(directory, "reader/page.mdx")}: imported source ./missing.ts resolves outside the registered source.`,
+    );
   });
 
   it("keeps unsupported external component imports discoverable by their host page", async () => {
@@ -512,7 +514,7 @@ describe("authored source provenance", () => {
       .use(remarkParse)
       .use(remarkMdx)
       .use(remarkFrontmatter)
-      .use(remarkSourceBlocks, { worktree: directory });
+      .use(remarkSourceBlocks, { sourceRoot: directory });
     expect(
       JSON.stringify(await processor.run(processor.parse({ path, value }), { path, value })),
     ).toContain(leaf?.version);
@@ -521,7 +523,7 @@ describe("authored source provenance", () => {
       .use(remarkMdx)
       .use(remarkFrontmatter)
       .use(remarkSourceBlocks, {
-        worktree: (file: string) => (file === path ? directory : "/elsewhere"),
+        sourceRoot: (file: string) => (file === path ? directory : "/elsewhere"),
       });
     expect(
       JSON.stringify(await resolved.run(resolved.parse({ path, value }), { path, value })),
@@ -548,7 +550,7 @@ describe("authored source provenance", () => {
       join(directory, "reader/custom.tsx"),
       "export default () => <div>Unintegrated generated content</div>;\n",
     );
-    const config = await readerConfigFor(directory, {
+    const config = await readerSettingsFor(directory, {
       content: [{ root: "reader", include: ["page.mdx"], exclude: [] }],
     });
     const corpus = await loadDocuments(config);
@@ -595,7 +597,7 @@ describe("authored source provenance", () => {
       .use(remarkParse)
       .use(remarkMdx)
       .use(remarkFrontmatter)
-      .use(remarkSourceBlocks, { worktree: directory });
+      .use(remarkSourceBlocks, { sourceRoot: directory });
     const value =
       '## Imported heading\n\nReadable imported paragraph.\n\nimport { data } from "./data.ts"\n\n<Chart data={data} />\n';
     const path = join(directory, "reader/fragment.mdx");
@@ -618,7 +620,7 @@ describe("authored source provenance", () => {
       join(directory, "reader/custom.tsx"),
       "export default function Custom() { return <div>Opaque custom</div>; }\n",
     );
-    const config = await readerConfigFor(directory, {
+    const config = await readerSettingsFor(directory, {
       content: [{ root: "reader", include: ["**/*.mdx"], exclude: ["fragment.mdx"] }],
     });
     const first = await loadDocuments(config);
@@ -650,7 +652,7 @@ describe("authored source provenance", () => {
       .use(remarkParse)
       .use(remarkMdx)
       .use(remarkFrontmatter)
-      .use(remarkSourceBlocks, { worktree: directory });
+      .use(remarkSourceBlocks, { sourceRoot: directory });
     const current = document.replace("# Physical heading", "\n\n# Edited heading");
     const compiled = await processor.run(
       processor.parse({ path: second[0]?.path, value: current }),

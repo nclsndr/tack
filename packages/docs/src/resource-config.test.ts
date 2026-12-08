@@ -43,7 +43,7 @@ async function fixture(reader: unknown) {
 
 const selection = { content: [{ root: "docs", exclude: ["hidden.md"] }] };
 
-describe("source-owned YAML reader configuration", () => {
+describe("source-owned YAML reader settings", () => {
   it("reads a docs entry and its settings from a declaration that also holds resource keys", async () => {
     const { input, path } = await fixture(selection);
     await writeFile(
@@ -120,7 +120,7 @@ describe("source-owned YAML reader configuration", () => {
       const loaded = await loadProjectCorpus(input);
       expect(loaded.complete).toBe(true);
       expect(loaded.documents.map((doc) => doc.title)).toEqual(["Guide"]);
-      expect(loaded.resources[0]?.config?.configPath).toBe(path);
+      expect(loaded.resources[0]?.settings?.settingsPath).toBe(path);
       await writeFile(path, "content:\n  - root: docs\n    exclude: [guide.md]\n");
       expect((await loadProjectCorpus(input)).documents.map((doc) => doc.title)).toEqual([
         "Hidden",
@@ -198,11 +198,13 @@ describe("source-owned YAML reader configuration", () => {
     expect((await loadProjectCorpus(input)).complete).toBe(true);
   });
 
-  it("rejects a linked YAML symlink outside the source checkout", async () => {
+  it("rejects a linked YAML symlink outside the registered source", async () => {
     const { input, sourcePath } = await fixture("reader.yaml");
     const outside = await fixture({});
     await symlink(outside.path, join(sourcePath, "reader.yaml"));
-    expect((await loadProjectCorpus(input)).issues[0]?.message).toMatch(/outside.*source/);
+    expect((await loadProjectCorpus(input)).issues[0]?.message).toBe(
+      "reader.yaml resolves outside the registered source.",
+    );
   });
 
   it("rejects a direct JSON file reference", async () => {
@@ -285,7 +287,9 @@ describe("source-owned YAML reader configuration", () => {
     await writeFile(join(sourcePath, "docs", "guide.md"), "---\ntags: [first]\n---\n# Guide\n");
     const corpus = await loadProjectCorpus(input);
     expect(corpus.complete).toBe(true);
-    expect(corpus.resources[0]?.config?.components.module).toBe(join(sourcePath, "components.tsx"));
+    expect(corpus.resources[0]?.settings?.components.module).toBe(
+      join(sourcePath, "components.tsx"),
+    );
     await writeFile(
       join(sourcePath, "docs", "guide.md"),
       "---\ntags: [undeclared]\n---\n# Guide\n",

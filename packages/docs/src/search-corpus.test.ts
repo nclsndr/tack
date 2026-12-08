@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { searchDocuments } from "@tackup/docs/search";
-import { loadDocuments, readerConfigFor } from "./source.test-support.ts";
+import { loadDocuments, readerSettingsFor } from "./source.test-support.ts";
 
 const temporary: string[] = [];
 
@@ -27,7 +27,7 @@ describe("reader search corpus entry", () => {
       writeFile(fragment, 'import { steps } from "./data.ts"\n\n<Walkthrough steps={steps} />\n'),
       writeFile(data, 'export const steps = [{ title: "Hidden needle" }];\n'),
     ]);
-    const config = await readerConfigFor(root, {
+    const config = await readerSettingsFor(root, {
       content: [{ root: "reader", include: ["*.mdx"], exclude: ["fragment.mdx"] }],
     });
     const first = searchDocuments(await loadDocuments(config), { query: "hidden needle" });

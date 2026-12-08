@@ -37,7 +37,7 @@ export function ProjectHeader({
   attention,
 }: {
   boot: {
-    worktree: string;
+    projectRoot: string;
     project: { name: string };
     resources: readonly AttachedResource[];
     documents: readonly ReaderDocument[];
@@ -49,7 +49,7 @@ export function ProjectHeader({
 }): ReactNode {
   const place =
     checkout === null
-      ? { text: rootName(boot.worktree), title: boot.worktree }
+      ? { text: rootName(boot.projectRoot), title: boot.projectRoot }
       : checkout.kind === "branch"
         ? { text: checkout.name, title: `Branch ${checkout.name}` }
         : { text: checkout.commit, title: `Detached at ${checkout.commit}` };
@@ -111,8 +111,8 @@ export function ProjectHeader({
           </>
         )}
         <dt className="font-semibold tracking-widest text-print uppercase">Root</dt>
-        <dd className="truncate font-mono text-ink" title={boot.worktree}>
-          {rootLabel(boot.worktree)}
+        <dd className="truncate font-mono text-ink" title={boot.projectRoot}>
+          {rootLabel(boot.projectRoot)}
         </dd>
       </dl>
       <section aria-label="Attached docs" className="grid gap-2 border-t border-rule pt-3">

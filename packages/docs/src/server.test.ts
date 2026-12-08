@@ -105,7 +105,7 @@ function published(url: string): Promise<{ corpus: Corpus; status: { error: stri
   );
 }
 /**
- * The compiled code of every page and customization module the reader serves. Each compiles when
+ * The compiled code of every page and source module the reader serves. Each compiles when
  * the browser first opens it, so this opens them all as the browser does: it posts each one's
  * lazy-compilation key to Rspack's trigger, waits until the entry lists its own chunk, and reads
  * those chunks.
@@ -152,13 +152,13 @@ async function compiledPages(url: string): Promise<string> {
   );
 }
 function startReader(options: {
-  worktree: string;
+  projectRoot: string;
   port?: number;
   open?: boolean;
   diagnostic?: (message: string) => void;
 }) {
-  const { worktree, ...rest } = options;
-  return startProjectReader({ input: readerInput(worktree), ...rest });
+  const { projectRoot, ...rest } = options;
+  return startProjectReader({ input: readerInput(projectRoot), ...rest });
 }
 describe("foreground reader server", () => {
   it("reports a real occupied port with a recovery hint and no vendor stack", async () => {
@@ -175,7 +175,7 @@ describe("foreground reader server", () => {
       const diagnostics: string[] = [];
       await expect(
         startReader({
-          worktree: root,
+          projectRoot: root,
           port: address.port,
           open: false,
           diagnostic: (text) => diagnostics.push(text),
@@ -250,7 +250,7 @@ describe("foreground reader server", () => {
   it("reloads for each save made as soon as the previous reload is served", async () => {
     const root = await fixture();
     const server = await startReader({
-      worktree: root,
+      projectRoot: root,
       port: 0,
       open: false,
       diagnostic: () => undefined,
@@ -272,7 +272,7 @@ describe("foreground reader server", () => {
   it("sends an open reader its revision, then the documents each save changed", async () => {
     const root = await fixture();
     const server = await startReader({
-      worktree: root,
+      projectRoot: root,
       port: 0,
       open: false,
       diagnostic: () => undefined,
@@ -309,7 +309,7 @@ describe("foreground reader server", () => {
   it("serves live updates to 32 open readers and refuses the next one", async () => {
     const root = await fixture();
     const server = await startReader({
-      worktree: root,
+      projectRoot: root,
       port: 0,
       open: false,
       diagnostic: () => undefined,
@@ -335,7 +335,7 @@ describe("foreground reader server", () => {
       '---\ntitle: Imported data\n---\nimport { data } from "./data.ts";\n\n<Chart id="chart" title="Data" data={data} />\n',
     );
     let server = await startReader({
-      worktree: root,
+      projectRoot: root,
       port: 0,
       open: false,
       diagnostic: () => undefined,
@@ -349,7 +349,7 @@ describe("foreground reader server", () => {
       await server.close();
       await writeFile(dataPath, 'export const data = [{ label: "After", value: 2 }];\n');
       server = await startReader({
-        worktree: root,
+        projectRoot: root,
         port: 0,
         open: false,
         diagnostic: () => undefined,
@@ -381,7 +381,7 @@ describe("foreground reader server", () => {
       "---\ntitle: Invalid MDX\n---\n\n<Unclosed>\n",
     );
     const server = await startReader({
-      worktree: root,
+      projectRoot: root,
       port: 0,
       open: false,
       diagnostic: () => undefined,
@@ -404,7 +404,7 @@ describe("foreground reader server", () => {
       ),
     ]);
     const server = await startReader({
-      worktree: root,
+      projectRoot: root,
       port: 0,
       open: false,
       diagnostic: () => undefined,
@@ -494,7 +494,7 @@ describe("foreground reader server", () => {
         '---\ntitle: Icon document\n---\nimport State from "./state.tsx"\n\n<State />\n',
       ),
     ]);
-    const server = await startReader({ worktree: root, port: 0, open: false });
+    const server = await startReader({ projectRoot: root, port: 0, open: false });
     try {
       const compiled = await compiledPages(server.url);
       expect(compiled).toContain("data-source-state");
@@ -586,7 +586,7 @@ describe("foreground reader server", () => {
     }
   }, 30000);
 
-  it("reports a missing repository customization dependency as a resource issue", async () => {
+  it("reports a missing dependency of a source module as a resource issue", async () => {
     const root = await fixture();
     await writeFile(
       join(root, "custom.tsx"),
@@ -594,7 +594,7 @@ describe("foreground reader server", () => {
     );
     await declare(root, { ...configuration, components: { module: "custom.tsx" } });
     const server = await startReader({
-      worktree: root,
+      projectRoot: root,
       port: 0,
       open: false,
       diagnostic: () => undefined,
@@ -607,7 +607,7 @@ describe("foreground reader server", () => {
     }
   }, 30000);
 
-  it("starts the healthy project shell when a source customization throws during browser initialization", async () => {
+  it("starts the healthy project shell when a source module throws during browser initialization", async () => {
     const root = await fixture();
     await Promise.all([
       writeFile(
@@ -617,7 +617,7 @@ describe("foreground reader server", () => {
       declare(root, { ...configuration, components: { module: "custom.tsx" } }),
     ]);
     const server = await startReader({
-      worktree: root,
+      projectRoot: root,
       port: 0,
       open: false,
       diagnostic: () => undefined,
@@ -626,7 +626,7 @@ describe("foreground reader server", () => {
       const corpus = await (await fetch(server.url + "/__tack/corpus")).json();
       expect(corpus.documents).toHaveLength(1);
       expect(corpus.issues).toEqual([]);
-      // The customization is its own lazy module: the shell and the corpus load without it.
+      // The source module is lazy-loaded on its own: the shell and the corpus load without it.
       const boot = await (await fetch(server.url + "/__tack/boot")).json();
       expect(boot.documents).toHaveLength(1);
       expect(await compiledPages(server.url)).toContain("Source module initialization failed");
@@ -638,7 +638,7 @@ describe("foreground reader server", () => {
   it("rejects unknown actions, invalid copy requests, stale blocks and undeclared editor paths", async () => {
     const root = await fixture();
     const server = await startReader({
-      worktree: root,
+      projectRoot: root,
       port: 0,
       open: false,
       diagnostic: () => undefined,
@@ -672,7 +672,7 @@ describe("foreground reader server", () => {
   it("reports invalid saved metadata and restores the resource after repair", async () => {
     const root = await fixture();
     const server = await startReader({
-      worktree: root,
+      projectRoot: root,
       port: 0,
       open: false,
       diagnostic: () => undefined,
@@ -748,14 +748,14 @@ describe("foreground reader server", () => {
     );
     try {
       await vi.waitFor(
-        async () => expect(await readFile(join(cache, "theme", "index.tsx"))).toBeDefined(),
+        async () => expect(await readFile(join(cache, "generated", "index.tsx"))).toBeDefined(),
         {
           timeout: 20000,
           interval: 50,
         },
       );
       await Effect.runPromise(Fiber.interrupt(fiber));
-      await expect(readFile(join(cache, "theme", "index.tsx"))).rejects.toMatchObject({
+      await expect(readFile(join(cache, "generated", "index.tsx"))).rejects.toMatchObject({
         code: "ENOENT",
       });
     } finally {
@@ -765,7 +765,7 @@ describe("foreground reader server", () => {
   it("waits for complete shutdown on every concurrent close call", async () => {
     const root = await fixture();
     const server = await startReader({
-      worktree: root,
+      projectRoot: root,
       port: 0,
       open: false,
       diagnostic: () => undefined,
@@ -786,7 +786,7 @@ describe("foreground reader server", () => {
   it("reports a missing source configuration without rejecting healthy server startup", async () => {
     const root = await mkdtemp(join(tmpdir(), "tack-reader-missing-"));
     fixtures.push(root);
-    const server = await startReader({ worktree: root, port: 0, open: false });
+    const server = await startReader({ projectRoot: root, port: 0, open: false });
     try {
       expect((await (await fetch(server.url + "/__tack/corpus")).json()).error).toContain(
         "tack.yaml",
@@ -799,7 +799,7 @@ describe("foreground reader server", () => {
     const root = await fixture();
     const diagnostics: string[] = [];
     const server = await startReader({
-      worktree: root,
+      projectRoot: root,
       port: 0,
       open: false,
       diagnostic: (message) => diagnostics.push(message),
@@ -872,7 +872,7 @@ describe("reader render changes", () => {
     );
     await declare(root, { ...configuration, layouts: { module: "custom.tsx" } });
     const server = await startReader({
-      worktree: root,
+      projectRoot: root,
       port: 0,
       open: false,
       diagnostic: () => undefined,
@@ -897,7 +897,7 @@ describe("reader render changes", () => {
   it("answers 404 with the reader shell at a route no document has, and 200 at every page", async () => {
     const root = await fixture();
     const server = await startReader({
-      worktree: root,
+      projectRoot: root,
       port: 0,
       open: false,
       diagnostic: () => undefined,
@@ -934,7 +934,7 @@ describe("reader render changes", () => {
     const root = await fixture();
     await rm(join(root, "pages", "index.mdx"));
     const server = await startReader({
-      worktree: root,
+      projectRoot: root,
       port: 0,
       open: false,
       diagnostic: () => undefined,

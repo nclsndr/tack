@@ -26,7 +26,7 @@ const document = {
   source: "",
 };
 const boot: ReaderBoot = {
-  worktree: "/repo",
+  projectRoot: "/repo",
   project: { name: "repo" },
   resources: [],
   checkout: null,
@@ -44,7 +44,7 @@ afterEach(() => {
 });
 describe("reader layout", () => {
   it("renders folder navigation, outline, search filters and source copy controls", () => {
-    const html = renderToStaticMarkup(readerLayout({ boot, customization: {} }));
+    const html = renderToStaticMarkup(readerLayout({ boot, sourceModules: {} }));
     expect(html).toContain("First reader");
     expect(html).toContain("Search documents");
     expect(html).toContain("Contents");
@@ -58,7 +58,7 @@ describe("reader layout", () => {
           ...boot,
           documents: [{ ...document, metadata: { ...document.metadata, layout: "focus" } }],
         },
-        customization: {
+        sourceModules: {
           Navigation: ({ children }) => createElement("nav", { "data-repo": "nav" }, children),
           layouts: {
             focus: ({ children }) => createElement("section", { "data-repo": "layout" }, children),
@@ -69,7 +69,7 @@ describe("reader layout", () => {
     expect(html).toContain('data-repo="nav"');
     expect(html).toContain('data-repo="layout"');
   });
-  it("keeps source-qualified resources distinct and selects only the current source customization", () => {
+  it("keeps source-qualified resources distinct and selects only the current source's modules", () => {
     route.pathname = "/alpha";
     const alpha = {
       ...document,
@@ -92,8 +92,8 @@ describe("reader layout", () => {
     const html = renderToStaticMarkup(
       readerLayout({
         boot: { ...boot, documents: [alpha, beta] },
-        customization: {
-          customizations: {
+        sourceModules: {
+          resources: {
             "alpha:docs": {
               Navigation: ({ children }) =>
                 createElement("div", { "data-alpha-nav": true }, children),
@@ -125,7 +125,7 @@ describe("reader layout", () => {
             },
           ],
         },
-        customization: {},
+        sourceModules: {},
       }),
     );
     expect(html).not.toContain("Some documentation is unavailable.");
@@ -141,39 +141,39 @@ describe("reader layout", () => {
           "Authored text",
         ),
       ),
-    ).toContain('data-source-version="v"');
+    ).toContain('data-content-version="v"');
   });
   it("opens the first declared page at the root route and handles missing routes", () => {
     route.pathname = "/";
-    const root = renderToStaticMarkup(readerLayout({ boot, customization: {} }));
+    const root = renderToStaticMarkup(readerLayout({ boot, sourceModules: {} }));
     expect(root).toContain("MDX content");
     expect(root).not.toContain("No declared documents");
     route.pathname = "/missing";
-    const missing = renderToStaticMarkup(readerLayout({ boot, customization: {} }));
+    const missing = renderToStaticMarkup(readerLayout({ boot, sourceModules: {} }));
     expect(missing).toContain("Page not found");
     expect(missing).toContain("No document has the route <code>/missing</code>");
     expect(missing).not.toContain("Choose a document");
     route.pathname = "/docs/00000000-0000-4000-8000-000000000000/shared/handbook/page";
-    expect(renderToStaticMarkup(readerLayout({ boot, customization: {} }))).toContain(
+    expect(renderToStaticMarkup(readerLayout({ boot, sourceModules: {} }))).toContain(
       "Page not found",
     );
     route.pathname = "/";
     expect(
-      renderToStaticMarkup(readerLayout({ boot: { ...boot, documents: [] }, customization: {} })),
+      renderToStaticMarkup(readerLayout({ boot: { ...boot, documents: [] }, sourceModules: {} })),
     ).toMatch(/class="tack-file-count[^"]*">0<\/span>/);
     expect(
-      renderToStaticMarkup(readerLayout({ boot: { ...boot, documents: [] }, customization: {} })),
+      renderToStaticMarkup(readerLayout({ boot: { ...boot, documents: [] }, sourceModules: {} })),
     ).toContain("No declared documents");
     route.pathname = "/missing";
     expect(
-      renderToStaticMarkup(readerLayout({ boot: { ...boot, documents: [] }, customization: {} })),
+      renderToStaticMarkup(readerLayout({ boot: { ...boot, documents: [] }, sourceModules: {} })),
     ).toContain("No declared documents");
   });
   it("hands the folder navigation to a repository navigation module", () => {
     const html = renderToStaticMarkup(
       readerLayout({
         boot,
-        customization: {
+        sourceModules: {
           Navigation: ({ children }) => createElement("div", { "data-module-nav": true }, children),
         },
       }),
@@ -184,7 +184,7 @@ describe("reader layout", () => {
     const html = renderToStaticMarkup(
       readerLayout({
         boot,
-        customization: {
+        sourceModules: {
           layouts: {
             default: ({ children }) =>
               createElement("section", { "data-default-layout": true }, children),

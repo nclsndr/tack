@@ -41,7 +41,7 @@ import { readerMarkdown } from "./markdown.ts";
 import { servesRoute } from "./model/document-route.ts";
 import type { ReaderDocument, ReaderProjectCorpus, ReaderProjectInput } from "./types.ts";
 import { appearanceScript } from "./app/appearance.ts";
-import { bootDelta, largeDelta, settingsGeneration } from "./protocol/delta.ts";
+import { bootDelta, largeDelta, sessionGeneration } from "./protocol/delta.ts";
 
 // The docs package build names its prebuilt browser copy of Effect, relative to the reader's files.
 // oxlint-disable-next-line eslint/no-underscore-dangle -- The package build injects this constant by its reserved name.
@@ -83,7 +83,7 @@ void startReader();
 
 type SiteOptions = {
   readonly input: ReaderProjectInput;
-  readonly theme: string;
+  readonly generated: string;
   readonly buildCache: string;
   readonly version?: string;
   readonly reviews?: string;
@@ -100,7 +100,7 @@ function readerConfig(
   server: RsbuildConfig["server"],
 ): RsbuildConfig {
   const sourceOptions = {
-    worktree: (path: string) =>
+    sourceRoot: (path: string) =>
       state.documents.find((document) => document.path === path)?.resource?.sourcePath ??
       options.input.resources.find((resource) => {
         const withinSource = relative(resource.sourcePath, path);
@@ -114,7 +114,7 @@ function readerConfig(
   };
   return {
     // The project is the root, as for Rspress: its tsconfig and PostCSS configuration apply to the
-    // modules its sources import. Everything Rsbuild writes goes to the theme and the build cache.
+    // modules its sources import. Everything Rsbuild writes goes to the generated folder and the build cache.
     root: options.input.project.root,
     mode: "development",
     plugins: [
@@ -122,7 +122,7 @@ function readerConfig(
       stampPlugin(options.buildCache),
     ],
     source: {
-      entry: { index: join(options.theme, "index.tsx") },
+      entry: { index: join(options.generated, "index.tsx") },
       define: {
         // React's production build also in the dev server: hot updates are Rspack's and do not
         // need React's development build, which renders a large page several times slower.
@@ -141,7 +141,7 @@ function readerConfig(
         },
       ],
     },
-    output: { distPath: { root: join(options.theme, "dist") }, cleanDistPath: true },
+    output: { distPath: { root: join(options.generated, "dist") }, cleanDistPath: true },
     resolve: {
       alias: {
         "@rspress/core/theme": readerFile("app/theme.ts"),
@@ -172,7 +172,7 @@ function readerConfig(
       },
       // As Rspress compiles pages: type-only imports in authored modules are not kept.
       swc: { jsc: { transform: { verbatimModuleSyntax: false } } },
-      // Tailwind compiles reader.css alone; every other stylesheet keeps the worktree's PostCSS.
+      // Tailwind compiles reader.css alone; every other stylesheet keeps the project's PostCSS.
       postcss: (loaderOptions) => {
         loaderOptions.postcssOptions = isolateReaderStylesheet(
           loaderOptions.postcssOptions,
@@ -232,7 +232,7 @@ function startSite(
   reviewed: (saved: ReviewSaved) => void,
 ) {
   const token = randomUUID();
-  const generation = randomUUID();
+  const session = randomUUID();
   const checkout = () => readCheckout(options.input.project.root);
   const routes = readerRoutes({
     token,
@@ -309,10 +309,10 @@ function startSite(
     // Stamps first: a page `pages.ts` adds is compiled with its stamp in place.
     await writeStamps(options.buildCache, corpus.documents, stamps);
     const icons = iconModuleSource(await corpusIconNames(corpus), lucideIconsDirectory());
-    await writeChanged(join(options.theme, "icons.tsx"), icons);
-    await writeChanged(join(options.theme, "pages.ts"), pagesModule(corpus));
+    await writeChanged(join(options.generated, "icons.tsx"), icons);
+    await writeChanged(join(options.generated, "pages.ts"), pagesModule(corpus));
     const previous = boot;
-    published = settingsGeneration(generation, corpus);
+    published = sessionGeneration(session, corpus);
     boot = readerBoot({
       input: options.input,
       corpus,
@@ -340,16 +340,16 @@ function startSite(
     const cacheKey = readerCacheKey();
     await claimBuildCache(options.buildCache, cacheKey);
     const corpus = await loadProjectCorpus(options.input);
-    await mkdir(options.theme, { recursive: true });
+    await mkdir(options.generated, { recursive: true });
     await writeFile(
-      join(options.theme, "base.css"),
+      join(options.generated, "base.css"),
       `@import ${JSON.stringify(rspressPreflight)} layer(rp-base);\n`,
     );
-    await writeChanged(join(options.theme, "index.tsx"), indexModule);
+    await writeChanged(join(options.generated, "index.tsx"), indexModule);
     await serve(corpus);
     const compiled = Promise.withResolvers<void>();
     const rsbuild = await createRsbuild({
-      cwd: options.theme,
+      cwd: options.generated,
       config: readerConfig(options, state, cacheKey, {
         host: "127.0.0.1",
         port,
@@ -529,7 +529,7 @@ const handlers = ReaderEngineRpcs.toLayer(
                 request.input.project.root,
                 ...request.input.resources.map((resource) => resource.sourcePath),
               ],
-              join(request.theme, "watching"),
+              join(request.generated, "watching"),
               changes,
               log,
             );

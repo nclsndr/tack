@@ -2,18 +2,19 @@ import { realpath } from "node:fs/promises";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import { Result, Schema } from "effect";
 import {
-  defaultReaderConfig,
+  defaultReaderSettings,
   invalidSettingsOf,
+  outsideSource,
   readReaderYaml,
   ReaderConfigurationError,
-  resolveReaderConfig,
+  resolveReaderSettings,
   settingProblems,
 } from "./config.ts";
 import type { ReaderResource } from "./types.ts";
 
 const names = Schema.Array(Schema.String);
 /** Settings that complete the defaults; every object is strict, and every problem is reported. */
-const decodePartialConfig = Schema.decodeUnknownResult(
+const decodePartialSettings = Schema.decodeUnknownResult(
   Schema.Struct({
     content: Schema.optional(
       Schema.Array(
@@ -71,7 +72,7 @@ async function sourcePath(source: string, path: string) {
     difference.startsWith(`..${sep}`) === true ||
     isAbsolute(difference) === true
   ) {
-    throw new ReaderConfigurationError(`${path} resolves outside the registered source checkout.`);
+    throw new ReaderConfigurationError(outsideSource(path));
   }
   return actual;
 }
@@ -94,7 +95,7 @@ async function readSettings(resource: ReaderResource, source: string) {
   // Check the declared extension before resolving symlinks as well as the final target.
   if (/\.ya?ml$/.test(reference.path) === false) {
     throw new ReaderConfigurationError(
-      `${reference.path}: reader configuration must use a .yaml or .yml file.`,
+      `${reference.path}: reader settings must use a .yaml or .yml file.`,
     );
   }
   const path = await sourcePath(source, reference.path);
@@ -117,23 +118,23 @@ async function readSettings(resource: ReaderResource, source: string) {
 }
 
 /** Resolves inline or linked YAML settings with defaults for one docs resource. */
-export async function loadResourceConfig(
+export async function loadResourceSettings(
   resource: ReaderResource,
   source: string,
   directory: string,
 ) {
-  const defaults = defaultReaderConfig(source, directory);
-  const settings = await readSettings(resource, source);
-  if (settings === undefined) return { config: defaults, validateMetadata: false };
-  const parsed = decodePartialConfig(settings.value);
+  const defaults = defaultReaderSettings(source, directory);
+  const declared = await readSettings(resource, source);
+  if (declared === undefined) return { settings: defaults, validateMetadata: false };
+  const parsed = decodePartialSettings(declared.value);
   if (Result.isFailure(parsed) === true) {
     throw new ReaderConfigurationError(
-      `${settings.path}: ${parsed.failure.message}`,
-      invalidSettingsOf(settings.path, settings.keyPrefix, settingProblems(parsed.failure.issue)),
+      `${declared.path}: ${parsed.failure.message}`,
+      invalidSettingsOf(declared.path, declared.keyPrefix, settingProblems(parsed.failure.issue)),
     );
   }
   const custom = parsed.success;
-  const config = await resolveReaderConfig(
+  const settings = await resolveReaderSettings(
     source,
     {
       content:
@@ -151,11 +152,11 @@ export async function loadResourceConfig(
         statuses: custom.metadata?.statuses ?? defaults.metadata.statuses,
       },
     },
-    settings.path,
-    settings.keyPrefix,
+    declared.path,
+    declared.keyPrefix,
   );
   return {
-    config,
+    settings,
     validateMetadata:
       custom.metadata?.preset !== undefined ||
       custom.metadata?.types !== undefined ||

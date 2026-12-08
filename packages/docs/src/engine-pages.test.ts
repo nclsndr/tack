@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 import { pagesModule, readerServes } from "./engine-pages.ts";
 import { resourceIdentity } from "./resource.ts";
 import type {
-  ReaderConfig,
   ReaderDocument,
   ReaderProjectCorpus,
   ReaderProjectInput,
   ReaderResource,
+  ReaderSettings,
 } from "./types.ts";
 
 const resource = (name: string, sourcePath: string): ReaderResource => ({
@@ -59,9 +59,9 @@ const document = (
     source: "x",
   }) satisfies ReaderDocument;
 
-const config = (navigation: string): ReaderConfig => ({
-  worktree: handbook.sourcePath,
-  configPath: `${handbook.sourcePath}/tack.yaml`,
+const settings = (navigation: string): ReaderSettings => ({
+  sourceRoot: handbook.sourcePath,
+  settingsPath: `${handbook.sourcePath}/tack.yaml`,
   content: [],
   navigation: { module: navigation },
   layouts: {},
@@ -77,7 +77,7 @@ describe("pagesModule", () => {
         resource: handbook,
         documents: [],
         issues: [],
-        config: config("/Users/ada/handbook/navigation.tsx"),
+        settings: settings("/Users/ada/handbook/navigation.tsx"),
       },
       { resource: notes, documents: [], issues: [] },
     ],
@@ -95,7 +95,7 @@ describe("pagesModule", () => {
     );
   });
 
-  it("loads the customization modules of a resource that declares them, and of no other", () => {
+  it("loads the source modules of a resource that declares them, and of no other", () => {
     expect(source).toContain(
       `${JSON.stringify(resourceIdentity(handbook))}: async () => { const [navigation, layouts, components] = await Promise.all([import("/Users/ada/handbook/navigation.tsx"), Promise.resolve({}), Promise.resolve({})]);`,
     );

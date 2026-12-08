@@ -1,13 +1,13 @@
 import { readFile, realpath } from "node:fs/promises";
 import { dirname, extname, isAbsolute, relative, resolve, sep } from "node:path";
-import { ReaderConfigurationError } from "./config.ts";
+import { outsideSource, ReaderConfigurationError } from "./config.ts";
 import { checkBrowserBuild, resolveModule, scanImports } from "./host.ts";
 import { keepTreesUsedBy } from "./parsed-source.ts";
-import { loadResourceConfig } from "./resource-config.ts";
+import { loadResourceSettings } from "./resource-config.ts";
 import { loadCorpusReport, type CorpusDocumentFailure } from "./source.ts";
 import type {
   DocsResourceReference,
-  ReaderConfig,
+  ReaderSettings,
   ReaderDocument,
   ReaderProjectCorpus,
   ReaderProjectInput,
@@ -38,7 +38,7 @@ const assetExtensions = [".css", ".svg", ".png", ".jpg", ".jpeg", ".gif", ".webp
 async function resolveLocalModule(path: string, specifier: string, sourceRoot: string) {
   if (isAbsolute(specifier) === true || specifier.startsWith("file:") === true)
     throw new ReaderConfigurationError(
-      `${path}: imported source ${specifier} must stay relative to the registered source checkout.`,
+      `${path}: imported source ${specifier} must stay relative to the registered source.`,
     );
   if (specifier.startsWith(".") === false) return undefined;
   const candidate = resolve(dirname(path), specifier);
@@ -55,9 +55,7 @@ async function resolveLocalModule(path: string, specifier: string, sourceRoot: s
     try {
       const actual = await realpath(possibility);
       if (inside(sourceRoot, actual) === false) {
-        throw new ReaderConfigurationError(
-          `${path}: imported source ${specifier} resolves outside the registered source checkout.`,
-        );
+        throw new ReaderConfigurationError(outsideSource(`${path}: imported source ${specifier}`));
       }
       return actual;
     } catch (error) {
@@ -123,13 +121,13 @@ const providedExternals = providedPackages.flatMap((name) => [name, `${name}/*`]
 
 async function preflightCustomModules(
   sourceRoot: string,
-  config: ReaderConfig,
+  settings: ReaderSettings,
   documents: ReaderDocument[],
 ) {
   const configured = [
-    config.navigation.module,
-    config.layouts.module,
-    config.components.module,
+    settings.navigation.module,
+    settings.layouts.module,
+    settings.components.module,
   ].flatMap((path) => (path === undefined ? [] : [path]));
   const documentImports = await Promise.all(
     documents.flatMap((document) =>
@@ -160,7 +158,7 @@ async function preflightCustomModules(
             return await resolveModule(specifier, document.path);
           } catch {
             throw new ReaderConfigurationError(
-              `${document.path}: imported package ${specifier} cannot be resolved from its source checkout.`,
+              `${document.path}: imported package ${specifier} cannot be resolved from its source.`,
             );
           }
         }),
@@ -214,40 +212,41 @@ async function loadResourceCorpus(
   const directoryPath = await realpath(resource.directoryPath);
   if (inside(sourceRoot, directoryPath) === false) {
     throw new ReaderConfigurationError(
-      `${resource.name}: docs directory must stay inside the registered source checkout.`,
+      `${resource.name}: docs directory must stay inside the registered source.`,
     );
   }
-  const { config, validateMetadata } = await loadResourceConfig(
+  const { settings, validateMetadata } = await loadResourceSettings(
     resource,
     sourceRoot,
     directoryPath,
   );
-  if (config.content.some((entry) => inside(directoryPath, entry.root) === false)) {
+  if (settings.content.some((entry) => inside(directoryPath, entry.root) === false)) {
     throw new ReaderConfigurationError(
-      `${resource.name}: reader configuration content must stay inside declared docs resource ${directoryPath}.`,
+      `${resource.name}: reader settings content must stay inside the docs resource ${directoryPath}.`,
     );
   }
   if (
-    config.navigation.archive?.some((folder) => inside(directoryPath, folder) === false) === true
+    settings.navigation.archive?.some((folder) => inside(directoryPath, folder) === false) === true
   ) {
     throw new ReaderConfigurationError(
-      `${resource.name}: reader configuration archive folders must stay inside declared docs resource ${directoryPath}.`,
+      `${resource.name}: reader settings archive folders must stay inside the docs resource ${directoryPath}.`,
     );
   }
   const loaded = { ...resource, sourcePath: sourceRoot, directoryPath };
-  const { documents, failures } = await loadCorpusReport(config, {
+  const { documents, failures } = await loadCorpusReport(settings, {
     extensions: [".md", ".mdx"],
     relativeRoot: directoryPath,
     resource: { ...resourceReference(loaded), sourcePath: sourceRoot },
     requireTitle: false,
     validateMetadata,
   });
-  if (options.renderModules !== "skip") await preflightCustomModules(sourceRoot, config, documents);
+  if (options.renderModules !== "skip")
+    await preflightCustomModules(sourceRoot, settings, documents);
   return {
     resource: loaded,
     documents,
     issues: failures.map((failure) => documentIssue(loaded, sourceRoot, failure)),
-    config,
+    settings,
   };
 }
 

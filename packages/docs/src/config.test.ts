@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { mkdtemp, mkdir, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { readReaderYaml, ReaderConfigurationError, resolveReaderConfig } from "./config.ts";
+import { readReaderYaml, ReaderConfigurationError, resolveReaderSettings } from "./config.ts";
 
 const temporary: string[] = [];
 const valid = {
@@ -25,14 +25,14 @@ async function fixture(value: unknown = valid) {
 /** Reads a linked settings file and resolves it, as a docs entry's `reader` link does. */
 async function load(directory: string) {
   const path = join(directory, "reader.yaml");
-  return resolveReaderConfig(directory, await readReaderYaml(path), path);
+  return resolveReaderSettings(directory, await readReaderYaml(path), path);
 }
 
 afterEach(async () => {
   await Promise.all(temporary.splice(0).map((path) => rm(path, { recursive: true, force: true })));
 });
 
-describe("reader configuration", () => {
+describe("reader settings", () => {
   it("rejects a JSON file", async () => {
     const directory = await fixture();
     await writeFile(join(directory, "reader.json"), JSON.stringify(valid));
@@ -49,7 +49,7 @@ describe("reader configuration", () => {
     const config = await load(directory);
     expect(config.content[0]?.root).toBe(join(directory, "working"));
     expect(config.metadata.types).toContain("walkthrough");
-    expect(config.worktree).toBe(directory);
+    expect(config.sourceRoot).toBe(directory);
   });
 
   it.each([
@@ -195,7 +195,7 @@ describe("reader configuration", () => {
     );
   });
 
-  it("rejects a content file, a customization directory, and symlink escapes", async () => {
+  it("rejects a content file, a source module directory, and symlink escapes", async () => {
     const directory = await fixture();
     const outside = await fixture();
     await writeFile(join(directory, "file.mdx"), "title");
@@ -220,10 +220,12 @@ describe("reader configuration", () => {
         content: [{ root: "outside", include: ["**/*.mdx"], exclude: [] }],
       }),
     );
-    await expect(load(directory)).rejects.toThrow(/resolves outside/);
+    await expect(load(directory)).rejects.toThrow(
+      "Reader path outside resolves outside the registered source.",
+    );
   });
 
-  it("resolves explicitly declared in-worktree symlinks to the physical source location", async () => {
+  it("resolves explicitly declared in-source symlinks to the physical source location", async () => {
     const directory = await fixture();
     await symlink(join(directory, "working"), join(directory, "linked"));
     await writeFile(

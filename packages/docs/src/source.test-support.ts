@@ -1,16 +1,16 @@
 import { join } from "node:path";
-import { resolveReaderConfig } from "./config.ts";
+import { resolveReaderSettings } from "./config.ts";
 import { loadCorpusReport, type CorpusLoadOptions } from "./source.ts";
-import type { ReaderConfig, ReaderDocument } from "./types.ts";
+import type { ReaderDocument, ReaderSettings } from "./types.ts";
 
-/** The complete reader contract a docs entry resolves to, with each part's settings given. */
-export function readerConfigFor(
+/** The complete reader settings a docs entry resolves to, with each part's settings given. */
+export function readerSettingsFor(
   directory: string,
   settings: Partial<Record<"navigation" | "layouts" | "components" | "metadata", unknown>> & {
     content: unknown;
   },
-): Promise<ReaderConfig> {
-  return resolveReaderConfig(
+): Promise<ReaderSettings> {
+  return resolveReaderSettings(
     directory,
     {
       navigation: {},
@@ -23,25 +23,25 @@ export function readerConfigFor(
   );
 }
 
-/** The resource a test's documents belong to: the source at the config's root, named `docs`. */
-export const testResource = (config: ReaderConfig) => ({
+/** The resource a test's documents belong to: the source at the settings' root, named `docs`. */
+export const testResource = (settings: ReaderSettings) => ({
   sourceRegistrationId: "source",
   name: "docs",
-  sourcePath: config.worktree,
+  sourcePath: settings.sourceRoot,
 });
 
 /**
  * Loads every selected document, or rejects with the first document's original error. The documents
- * belong to `testResource`, and their paths are relative to the config's root, unless `options`
+ * belong to `testResource`, and their paths are relative to the source root, unless `options`
  * says otherwise.
  */
 export async function loadDocuments(
-  config: ReaderConfig,
+  settings: ReaderSettings,
   options: Partial<CorpusLoadOptions> = {},
 ): Promise<ReaderDocument[]> {
-  const report = await loadCorpusReport(config, {
-    relativeRoot: config.worktree,
-    resource: testResource(config),
+  const report = await loadCorpusReport(settings, {
+    relativeRoot: settings.sourceRoot,
+    resource: testResource(settings),
     ...options,
   });
   const [first] = report.failures;

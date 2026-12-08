@@ -23,7 +23,7 @@ describe("the Atlas example docs set", () => {
     expect(
       corpus.resources.map((resource) => [
         resource.resource.name,
-        resource.config?.navigation.archive,
+        resource.settings?.navigation.archive,
       ]),
     ).toEqual([
       ["specs", [join(exampleRoot, "docs/archive")]],

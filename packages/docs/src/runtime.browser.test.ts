@@ -8,8 +8,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SourceBlock } from "./runtime.tsx";
 import { readerLayout } from "./runtime.test-support.ts";
 import type { ReaderBoot } from "./protocol/boot.ts";
-import type { ReaderCustomization } from "./runtime.tsx";
-import { pageVersion } from "./source-version.ts";
+import type { SourceModules } from "./runtime.tsx";
+import { pageContentVersion } from "./content-version.ts";
 import type { ReaderDocument } from "./types.ts";
 import { testRoot } from "./react.test-support.ts";
 
@@ -122,7 +122,7 @@ const secondPage: ReaderDocument = {
   searchText: "chart setup",
 };
 const boot: ReaderBoot = {
-  worktree: "/repo",
+  projectRoot: "/repo",
   project: { name: "tack" },
   resources: [],
   checkout: { kind: "branch", name: "main" },
@@ -173,11 +173,11 @@ afterEach(() => {
 });
 
 async function mount(
-  customization: ReaderCustomization = {},
+  sourceModules: SourceModules = {},
   selectedBoot: ReaderBoot = boot,
   icons: Readonly<Record<string, LucideIcon>> = {},
 ): Promise<void> {
-  await ui.render(readerLayout({ boot: selectedBoot, customization, icons }));
+  await ui.render(readerLayout({ boot: selectedBoot, sourceModules, icons }));
 }
 
 // oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- DOM selectors do not encode their concrete control type, so test callers supply it.
@@ -296,7 +296,7 @@ describe("review mode", () => {
     copyResponse = {
       drafts: {
         comments: [
-          { ...comment, id: "now", page: pageVersion(page) },
+          { ...comment, id: "now", page: pageContentVersion(page) },
           { ...comment, id: "before", page: "older" },
         ],
         answers: [],
@@ -798,7 +798,7 @@ describe("reader views and live saved files", () => {
   it("hands a changed revision to onRevision", async () => {
     vi.useFakeTimers();
     const onRevision = vi.fn();
-    await ui.render(readerLayout({ boot, customization: {}, onRevision }));
+    await ui.render(readerLayout({ boot, sourceModules: {}, onRevision }));
     liveResponse = { revision: "revision-two", error: "Beta source module cannot be resolved" };
     await act(async () => {
       await vi.advanceTimersByTimeAsync(1000);
@@ -807,8 +807,8 @@ describe("reader views and live saved files", () => {
   });
   it("renders a page again in place once a new page revision replaces one that failed", async () => {
     route.failing = true;
-    const render = (pageRevision: string) =>
-      ui.render(readerLayout({ boot, customization: {}, pageRevision }));
+    const render = (pageGeneration: string) =>
+      ui.render(readerLayout({ boot, sourceModules: {}, pageGeneration }));
     await render("/repo/page.mdx:1");
     expect(ui.container.textContent).toContain("Page module failed");
     route.failing = false;
@@ -835,7 +835,7 @@ describe("reader views and live saved files", () => {
       }),
     );
     const onRevision = vi.fn();
-    await ui.render(readerLayout({ boot, customization: {}, onRevision }));
+    await ui.render(readerLayout({ boot, sourceModules: {}, onRevision }));
     await act(async () => {
       await vi.advanceTimersByTimeAsync(1000);
     });

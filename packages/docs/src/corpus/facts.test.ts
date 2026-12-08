@@ -4,7 +4,7 @@ import { dirname, extname, join, relative } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { exampleRoot } from "../../examples/example.ts";
 import { analyzeCorpusDocument, type CorpusLoadOptions } from "../source.ts";
-import { readerConfigFor, testResource } from "../source.test-support.ts";
+import { readerSettingsFor, testResource } from "../source.test-support.ts";
 import { rebuildDocument } from "./facts.ts";
 
 /** Pages that use every part of the analysis, and the files they import from `parts/`. */
@@ -92,7 +92,7 @@ async function analyzedPages(
   pages: readonly string[],
   options: Partial<CorpusLoadOptions> = {},
 ) {
-  const config = await readerConfigFor(root, {
+  const config = await readerSettingsFor(root, {
     content: [{ root: ".", include: ["**/*.md", "**/*.mdx"], exclude: [] }],
   });
   const settled = await Promise.allSettled(

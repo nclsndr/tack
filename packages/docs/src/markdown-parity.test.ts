@@ -81,7 +81,7 @@ describe("reader and website Markdown", () => {
     for (const page of pages) {
       const asWebsite = await compiled(page, websiteMarkdown);
       // The website package is the pages' checkout: they import its components.
-      const asReader = await compiled(page, readerMarkdown({ worktree: website, pages: [] }));
+      const asReader = await compiled(page, readerMarkdown({ sourceRoot: website, pages: [] }));
       if (JSON.stringify(asWebsite) !== JSON.stringify(asReader))
         different.push(relative(websiteDocs, page));
     }

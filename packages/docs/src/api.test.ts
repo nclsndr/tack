@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { analyzeDocument } from "./source.ts";
 import { copyFromCorpus, corpusRevision, editorUrl } from "./api.ts";
+import type { ReaderDocument, ReaderResourceIssue } from "./types.ts";
 const document = analyzeDocument(
   "/repo/page.mdx",
   "---\ntitle: Reader\n---\n# First\n\nSaved paragraph.\n",
@@ -75,12 +76,18 @@ describe("copy API", () => {
     expect(output).toContain("docs (shared-source)");
     expect(output).not.toContain("docs (private-source)");
   });
-  it("changes revision for metadata, source ranges, and contributed raw data", () => {
-    expect(corpusRevision([document])).not.toBe(
-      corpusRevision([{ ...document, source: document.source + "\n" }]),
+  it("changes revision for metadata, source ranges, contributed raw data and the generation", () => {
+    const revision = (
+      documents: ReaderDocument[],
+      issues: ReaderResourceIssue[] = [],
+      generation = "g",
+    ) => corpusRevision({ documents, issues }, generation);
+    expect(revision([document])).not.toBe(revision([document], [], "other"));
+    expect(revision([document])).not.toBe(
+      revision([{ ...document, source: document.source + "\n" }]),
     );
-    expect(corpusRevision([document])).not.toBe(
-      corpusRevision([
+    expect(revision([document])).not.toBe(
+      revision([
         { ...document, blocks: document.blocks.map((block) => ({ ...block, version: "changed" })) },
       ]),
     );
@@ -90,9 +97,9 @@ describe("copy API", () => {
       code: "attachment-missing",
       message: "The attached docs resource is unavailable.",
     };
-    expect(corpusRevision([document], [unavailable])).not.toBe(corpusRevision([document]));
-    expect(corpusRevision([document], [unavailable])).not.toBe(
-      corpusRevision(
+    expect(revision([document], [unavailable])).not.toBe(revision([document]));
+    expect(revision([document], [unavailable])).not.toBe(
+      revision(
         [document],
         [
           {
@@ -102,8 +109,8 @@ describe("copy API", () => {
         ],
       ),
     );
-    expect(corpusRevision([document], [unavailable])).not.toBe(
-      corpusRevision([document], [{ ...unavailable, message: "The source moved." }]),
+    expect(revision([document], [unavailable])).not.toBe(
+      revision([document], [{ ...unavailable, message: "The source moved." }]),
     );
   });
   it("builds an encoded editor URL only for a corpus document", () => {

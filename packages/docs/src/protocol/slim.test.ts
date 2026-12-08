@@ -27,7 +27,7 @@ const document = (path: string): ReaderDocument => ({
 });
 
 const boot: ReaderBoot = {
-  worktree: "/Users/ada/app",
+  projectRoot: "/Users/ada/app",
   project: { name: "app" },
   resources: [],
   checkout: null,

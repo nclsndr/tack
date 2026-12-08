@@ -68,7 +68,7 @@ const cost: ReaderDocument = {
   metadata: { title: "Cost notes", tags: [] },
 };
 const boot: ReaderBoot = {
-  worktree: "/repo",
+  projectRoot: "/repo",
   project: { name: "repo" },
   resources: [],
   checkout: null,
@@ -90,7 +90,7 @@ beforeEach(async () => {
   router.navigate.mockReset();
   router.type = "POP";
   window.history.replaceState(null, "", "/page?q=reader");
-  await ui.render(readerLayout({ boot, customization: {} }));
+  await ui.render(readerLayout({ boot, sourceModules: {} }));
 });
 
 function anchor(selector: string): HTMLAnchorElement {
@@ -187,7 +187,7 @@ describe("client-routed page scroll", () => {
     router.pathname = pathname;
     router.type = type;
     window.history.replaceState(null, "", address);
-    await ui.render(readerLayout({ boot, customization: {} }));
+    await ui.render(readerLayout({ boot, sourceModules: {} }));
   }
 
   it("opens a pushed page at its top", async () => {

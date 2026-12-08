@@ -6,7 +6,7 @@ import type { ReaderDocument } from "./types.ts";
 describe("rendered source selection", () => {
   it("collects only contributing leaf blocks across multiple files", () => {
     const dom = new JSDOM(
-      '<main><div data-source-id="invoke"><div data-source-id="a" data-source-file="/a.mdx" data-source-version="one"><p>Alpha text</p></div><div data-source-id="b" data-source-file="/fragment.mdx" data-source-version="two"><p>Beta text</p></div></div><div data-source-id="c"><p>Outside</p></div></main>',
+      '<main><div data-source-id="invoke"><div data-source-id="a" data-source-file="/a.mdx" data-content-version="one"><p>Alpha text</p></div><div data-source-id="b" data-source-file="/fragment.mdx" data-content-version="two"><p>Beta text</p></div></div><div data-source-id="c"><p>Outside</p></div></main>',
     );
     const doc = dom.window.document;
     const range = doc.createRange();

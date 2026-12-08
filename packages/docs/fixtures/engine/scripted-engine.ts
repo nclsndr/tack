@@ -37,14 +37,14 @@ const handlers = ReaderEngineRpcs.toLayer({
       comments: 2,
       answers: 1,
     }),
-  Start: ({ port, theme, reviews }) => {
+  Start: ({ port, generated, reviews }) => {
     switch (script.start) {
       case "ready": {
         const exitAfter = script.exitAfterReady;
         if (exitAfter !== undefined)
           setTimeout(() => process.exit(exitAfter.code), exitAfter.after);
         return Effect.succeed({
-          url: `http://127.0.0.1:${port}/?theme=${encodeURIComponent(theme)}${reviews === undefined ? "" : `&reviews=${encodeURIComponent(reviews)}`}`,
+          url: `http://127.0.0.1:${port}/?generated=${encodeURIComponent(generated)}${reviews === undefined ? "" : `&reviews=${encodeURIComponent(reviews)}`}`,
         });
       }
       case "exit":

@@ -1,7 +1,7 @@
 import { extname } from "node:path";
 import type { Root, RootContent } from "mdast";
 import { authoredTree } from "../parsed-source.ts";
-import { sourceVersion } from "../source-version.ts";
+import { contentVersion } from "../content-version.ts";
 import { flag, isComment, isElement, literal, type Element } from "./elements.ts";
 
 /** One choice of a declared question, as the page states it. */
@@ -180,7 +180,7 @@ const questionsIn = (
         number,
         ...asked,
         line: element.position?.start.line ?? 0,
-        version: sourceVersion(JSON.stringify(asked)),
+        version: contentVersion(JSON.stringify(asked)),
       },
       ...questionsIn(source, element, `${number}.`),
     ];

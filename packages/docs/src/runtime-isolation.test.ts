@@ -2,7 +2,7 @@
 import { createElement } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ReaderBoot } from "./protocol/boot.ts";
-import type { ReaderCustomization } from "./runtime.tsx";
+import type { SourceModules } from "./runtime.tsx";
 import { readerLayout } from "./runtime.test-support.ts";
 import { testRoot } from "./react.test-support.ts";
 const route = vi.hoisted(() => ({ pathname: "/broken", failContent: false }));
@@ -18,7 +18,7 @@ vi.mock("./app/router.tsx", () => ({
   pathnameToRouteService: () => undefined,
 }));
 const boot: ReaderBoot = {
-  worktree: "/project",
+  projectRoot: "/project",
   project: { name: "project" },
   resources: [],
   checkout: null,
@@ -58,28 +58,28 @@ beforeEach(() => {
 afterEach(() => {
   vi.restoreAllMocks();
 });
-const render = async (customization: ReaderCustomization = {}, revision = "one") => {
-  await ui.render(readerLayout({ boot: { ...boot, revision }, customization }));
+const render = async (sourceModules: SourceModules = {}, revision = "one") => {
+  await ui.render(readerLayout({ boot: { ...boot, revision }, sourceModules }));
 };
 const fail = () => {
   throw new Error("Source presentation failed");
 };
 it("falls back to project navigation after a source navigation render throws", async () => {
-  await render({ customizations: { "broken:docs": { Navigation: fail } } });
+  await render({ resources: { "broken:docs": { Navigation: fail } } });
   expect(ui.container.querySelector('nav[aria-label="Folders"] a[href="/healthy"]')).not.toBeNull();
   expect(ui.container.textContent).toContain("Source presentation failed");
   expect(ui.container.textContent).toContain("Rendered document");
 });
 it("keeps the shell after layout failure and recovers on healthy resource selection", async () => {
-  const customization = {
-    customizations: { "broken:docs": { layouts: { default: fail } } },
+  const sourceModules = {
+    resources: { "broken:docs": { layouts: { default: fail } } },
   };
-  await render(customization);
+  await render(sourceModules);
   expect(ui.container.textContent).toContain("broken / docs");
   expect(ui.container.querySelector('[aria-label="Search documents"]')).not.toBeNull();
   expect(ui.container.textContent).toContain("Source presentation failed");
   route.pathname = "/healthy";
-  await render(customization);
+  await render(sourceModules);
   expect(ui.container.textContent).toContain("Rendered document");
   expect(ui.container.textContent).not.toContain("Source presentation failed");
 });
@@ -107,7 +107,7 @@ it("keeps pending and rejected source modules out of the document render", async
 });
 it("names a thrown non-error value from a source layout in the presentation error", async () => {
   await render({
-    customizations: {
+    resources: {
       "broken:docs": {
         layouts: {
           default: () => {

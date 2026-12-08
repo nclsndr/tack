@@ -26,7 +26,7 @@ import {
 import { applyDelta } from "../protocol/delta.ts";
 import { readerEndpoints } from "../protocol/endpoints.ts";
 import { slimDocument, viewBoot } from "../protocol/slim.ts";
-import { ReaderLayout, type ReaderCustomization } from "../runtime.tsx";
+import { ReaderLayout, type SourceModules } from "../runtime.tsx";
 import type { ReaderDocument } from "../types.ts";
 import { mark } from "./marks.ts";
 import { currentRegistry, subscribe, type PageModule } from "./registry.ts";
@@ -153,26 +153,26 @@ function StablePage() {
   return render === null ? null : render({});
 }
 
-/** Loads every source customization the registry names, as today's theme does at boot. */
-function useCustomization(): ReaderCustomization {
+/** Loads every resource's source modules the registry names. */
+function useSourceModules(): SourceModules {
   const registry = useSyncExternalStore(subscribe, currentRegistry);
-  const [customization, setCustomization] = useState<ReaderCustomization>({
-    customizations: {},
-    pendingResources: Object.keys(registry.customizations),
+  const [sourceModules, setSourceModules] = useState<SourceModules>({
+    resources: {},
+    pendingResources: Object.keys(registry.sourceModules),
     resourceErrors: {},
   });
-  // Every hot update runs the loaders again, since one may have changed a customization module.
+  // Every hot update runs the loaders again, since one may have changed a source module.
   // A resource shown once is never pending again, and an unchanged result keeps its identity, so
   // the open page is neither replaced by a loading notice nor rendered again for nothing.
   useEffect(() => {
     let mounted = true;
     void Promise.all(
-      Object.entries(registry.customizations).map(async ([resource, load]) => {
+      Object.entries(registry.sourceModules).map(async ([resource, load]) => {
         try {
           const value = await load();
           if (mounted === false) return;
-          setCustomization((previous) => {
-            const shown = previous.customizations?.[resource];
+          setSourceModules((previous) => {
+            const shown = previous.resources?.[resource];
             const same =
               shown !== undefined &&
               shown.Navigation === value.Navigation &&
@@ -180,10 +180,10 @@ function useCustomization(): ReaderCustomization {
               shown.components === value.components;
             return {
               ...previous,
-              customizations:
-                same === true && previous.customizations !== undefined
-                  ? previous.customizations
-                  : { ...previous.customizations, [resource]: value },
+              resources:
+                same === true && previous.resources !== undefined
+                  ? previous.resources
+                  : { ...previous.resources, [resource]: value },
               pendingResources: (previous.pendingResources ?? []).filter((key) => key !== resource),
               resourceErrors: Object.fromEntries(
                 Object.entries(previous.resourceErrors ?? {}).filter(([key]) => key !== resource),
@@ -192,7 +192,7 @@ function useCustomization(): ReaderCustomization {
           });
         } catch (error) {
           if (mounted === false) return;
-          setCustomization((previous) => ({
+          setSourceModules((previous) => ({
             ...previous,
             pendingResources: (previous.pendingResources ?? []).filter((key) => key !== resource),
             resourceErrors: {
@@ -207,14 +207,14 @@ function useCustomization(): ReaderCustomization {
       mounted = false;
     };
   }, [registry]);
-  return customization;
+  return sourceModules;
 }
 
-/** A loaded page: its content function, and a number that changes with each new version. */
-type LoadedPage = { readonly render: PageModule["default"]; readonly version: number };
+/** A loaded page: its content function, and a generation that changes with each new module. */
+type LoadedPage = { readonly render: PageModule["default"]; readonly generation: number };
 /** The pages loaded so far, by document path. */
 const loadedPages = new Map<string, LoadedPage>();
-let pageVersions = 0;
+let pageGenerations = 0;
 
 /**
  * Loads a page from the current registry. A page that fails to load renders as that failure, so
@@ -235,7 +235,7 @@ async function loadPage(path: string): Promise<LoadedPage | undefined> {
   }
   const known = loadedPages.get(path);
   if (known?.render === render) return known;
-  const page = { render, version: ++pageVersions };
+  const page = { render, generation: ++pageGenerations };
   loadedPages.set(path, page);
   return page;
 }
@@ -267,7 +267,7 @@ function Reader({ latest }: { latest: LatestBoot }) {
   // too late.
   const [boot, setBoot] = useState(latest.current);
   const registry = useSyncExternalStore(subscribe, currentRegistry);
-  const customization = useCustomization();
+  const sourceModules = useSourceModules();
   const location = useLocation();
   const { pathname } = location;
   const navigationType = useNavigationType();
@@ -480,9 +480,9 @@ function Reader({ latest }: { latest: LatestBoot }) {
       <PageFunction.Provider value={render}>
         <ReaderLayout
           boot={view}
-          customization={customization}
+          sourceModules={sourceModules}
           icons={registry.icons}
-          pageRevision={`${current?.path ?? ""}:${page?.version ?? 0}`}
+          pageGeneration={`${current?.path ?? ""}:${page?.generation ?? 0}`}
           // The event stream normally brings the revision first; the status check only catches
           // a reader that is still behind a second later.
           onRevision={(revision: string) => {

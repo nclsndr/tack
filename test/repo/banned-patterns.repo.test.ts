@@ -139,6 +139,16 @@ const bannedPatterns: ReadonlyArray<BannedPattern> = [
       "Use `padEnd` of `apps/cli/src/cli/human/text.ts`, which counts terminal columns, so wide " +
       "characters and color escapes keep a column straight.",
   },
+  {
+    writes: "the reader's error for a path outside its source by hand (`resolves outside the`)",
+    pattern: /resolves outside the\b/g,
+    files: ["packages/docs/src/**/*.{ts,tsx}"],
+    home: "packages/docs/src/config.ts",
+    allowed: {},
+    useInstead:
+      "Word it with `outsideSource` of `packages/docs/src/config.ts`, so every path that leaves " +
+      "its source says the same thing: it resolves outside the registered source.",
+  },
 ];
 
 const isProduction = (path: string) => /\.(?:test|test-support|d)\.tsx?$/.test(path) === false;

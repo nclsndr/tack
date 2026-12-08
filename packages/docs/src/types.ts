@@ -14,6 +14,7 @@ export type SourceBlock = {
   kind: string;
   readable: string;
   raw: string;
+  /** The block's content version, which changes with its authored contents and its contributors'. */
   version: string;
   source: SourceReference;
   contributors: SourceReference[];
@@ -40,7 +41,7 @@ export type DocumentImport = {
  */
 export type ReaderProjectInput = typeof ReaderProjectInputSchema.Type;
 
-/** A readable docs directory inside a registered source checkout. */
+/** A readable docs directory inside a registered source. */
 export type ReaderResource = ReaderProjectInput["resources"][number];
 
 /**
@@ -84,7 +85,7 @@ export type ReaderResourceLoadResult = {
   resource: ReaderResource;
   documents: ReaderDocument[];
   issues: ReaderResourceIssue[];
-  config?: ReaderConfig;
+  settings?: ReaderSettings;
 };
 
 /** The browser and agent loader's shared, fault-tolerant project corpus. */
@@ -95,17 +96,19 @@ export type ReaderProjectCorpus = {
   complete: boolean;
 };
 
-/** A resource's own module for one part of the reader; absent keeps the built-in one. */
-type Customization = { module?: string };
+/** A resource's own source module for one part of the reader; absent keeps the built-in one. */
+type SourceModuleSetting = { module?: string };
 
-export type ReaderConfig = {
-  worktree: string;
-  configPath: string;
+/** A docs resource's reader settings, with every declared path resolved inside its source. */
+export type ReaderSettings = {
+  sourceRoot: string;
+  /** The file that holds the settings, or the docs directory's `(reader defaults)` pseudo-path. */
+  settingsPath: string;
   content: { root: string; include: string[]; exclude: string[] }[];
   /** `archive` holds absolute folders whose documents leave the main index for its archive shelf. */
-  navigation: Customization & { archive?: string[] };
-  layouts: Customization;
-  components: Customization;
+  navigation: SourceModuleSetting & { archive?: string[] };
+  layouts: SourceModuleSetting;
+  components: SourceModuleSetting;
   metadata: {
     preset?: "working-docs";
     types: string[];
