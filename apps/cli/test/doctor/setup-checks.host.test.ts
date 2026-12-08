@@ -63,12 +63,13 @@ it.layer(LiveTestLayer)("the setup checks of doctor", (doctorIt) => {
             "resource-shadowed": "ok",
             "resource-name-clash": ["warning", "tack", "catalog", ...stateDirectory],
             "projects-unmatched": "ok",
+            // By path, as doctor may run from any folder.
             "root-source-unregistered": [
               "warning",
               "tack",
               "source",
               "add",
-              ".",
+              fixture.primaryRoot,
               ...stateDirectory,
             ],
             "link-not-ignored": "warning",

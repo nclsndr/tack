@@ -2,7 +2,17 @@ import { plural } from "@tackup/definitions";
 import { adapterDescriptor } from "../adapters/adapter.ts";
 import type { AdapterId, SameNameRule } from "../adapters/adapter-schema.ts";
 import type { LinkableAddress, SelectableAddress } from "../sources/catalog-schema.ts";
+import { andList, orList } from "../word-lists.ts";
 import { argvLine } from "./next-commands.ts";
+
+/** The code of each setup warning, which is also the ID of its doctor check. */
+export const setupWarningCodes = [
+  "resource-shadowed",
+  "resource-name-clash",
+  "projects-unmatched",
+  "root-source-unregistered",
+  "link-not-ignored",
+] as const;
 
 /**
  * A setup warning: something about how sources, projects and links are set up that costs a
@@ -11,12 +21,7 @@ import { argvLine } from "./next-commands.ts";
  * command or the lines that settle it. Each code has one builder here, which owns its wording.
  */
 export type SetupWarning = {
-  readonly code:
-    | "resource-shadowed"
-    | "resource-name-clash"
-    | "projects-unmatched"
-    | "root-source-unregistered"
-    | "link-not-ignored";
+  readonly code: (typeof setupWarningCodes)[number];
   readonly message: string;
   /** The command that settles it, as argv; absent when the fix is an edit the message names. */
   readonly next?: ReadonlyArray<string>;
@@ -26,10 +31,6 @@ export type SetupWarning = {
 
 /** Names a resource as `tack pick` reads it, `source:kind:name`. */
 type Reference = (address: SelectableAddress) => string;
-
-const and = (words: ReadonlyArray<string>) => new Intl.ListFormat("en").format(words);
-const or = (words: ReadonlyArray<string>) =>
-  new Intl.ListFormat("en", { type: "disjunction" }).format(words);
 
 /**
  * Two different resources of one kind and name that the same adapters link, one into the user's
@@ -48,7 +49,10 @@ const ruleWords = {
   both: "lists both",
 } as const satisfies Record<SameNameRule, string>;
 
-/** What one adapter's harness does with the pair, by its documented rule, or that none is documented. */
+/**
+ * What the harness an adapter is named for does with the pair, by that harness's documentation, or
+ * undefined when it documents none. Other harnesses that read the same folder may differ.
+ */
 const sameNameRule = (adapter: AdapterId, kind: LinkableAddress["kind"]) =>
   adapterDescriptor(adapter).sameName?.[kind];
 
@@ -64,7 +68,7 @@ export const shadowedWarning = (shadow: ShadowedResource, reference: Reference):
   });
   return {
     code: "resource-shadowed",
-    message: `Two different ${project.kind}s named ${project.name} reach ${and(adapters)}: ${reference(user)} from the user's folder and ${reference(project)} from project ${projectName}. By its harness's documentation, ${and(rules)}. Run ${argvLine(exclude)} to keep only the user's.`,
+    message: `Two different ${project.kind}s named ${project.name} reach the folders of ${andList(adapters)}: ${reference(user)} from the user's folder and ${reference(project)} from project ${projectName}. By the documentation of the harness each adapter is named for, ${andList(rules)}. Run ${argvLine(exclude)} to keep only the user's.`,
     next: exclude,
     subject: {
       addresses: [user, project],
@@ -87,7 +91,7 @@ export const nameClashWarning = (
   const name = first?.name ?? "";
   return {
     code: "resource-name-clash",
-    message: `${addresses.length} sources hold ${kind === "agent" ? "an" : "a"} ${kind} named ${name}: ${and(addresses.map(reference))}. Name the one you mean by its source in a pick, and keep both out of one folder: in one namespace they collide, across the user and a project they shadow each other. tack catalog lists each reference.`,
+    message: `${addresses.length} sources hold ${kind === "agent" ? "an" : "a"} ${kind} named ${name}: ${andList(addresses.map(reference))}. Name the one you mean by its source in a pick, and keep both out of one folder: in one namespace they collide, across the user and a project they shadow each other. tack catalog lists each reference.`,
     next: ["tack", "catalog"],
     subject: { addresses: [...addresses], kind, name },
   };
@@ -99,10 +103,12 @@ export const unmatchedProjectsWarning = (
   projects: ReadonlyArray<string>,
   reference: Reference,
 ): SetupWarning => {
-  const add = ["tack", "project", "add", projects[0] ?? "NAME"];
+  const name = projects[0] ?? "NAME";
+  // Run from anywhere, the command names the repository; its own folder needs no flag.
+  const add = ["tack", "project", "add", name, "--repository-cwd", "PATH"];
   return {
     code: "projects-unmatched",
-    message: `${reference(address)} has projects: [${projects.join(", ")}] in its metadata, and no registered project is named ${or(projects)}, so no project selects it by default. Register the project from its repository with ${argvLine(add)}, or correct the name in its metadata.`,
+    message: `${reference(address)} has projects: [${projects.join(", ")}] in its metadata, and no registered project is named ${orList(projects)}, so no project selects it by default. Register the project from its repository with tack project add ${name}, or correct the name in its metadata.`,
     next: add,
     subject: { address, projects: [...projects] },
   };
@@ -112,12 +118,16 @@ export const unmatchedProjectsWarning = (
  * Warns that a project root holds a `tack.yaml` that no registered source reads, so the project
  * gets none of what it declares.
  */
-export const rootSourceWarning = (root: string, projectName: string): SetupWarning => ({
-  code: "root-source-unregistered",
-  message: `Project ${projectName}'s root ${root} holds a tack.yaml that no registered source reads, so none of its resources are linked. Register it from that folder with tack source add .`,
-  next: ["tack", "source", "add", "."],
-  subject: { projectName, root },
-});
+export const rootSourceWarning = (root: string, projectName: string): SetupWarning => {
+  // The root by path, so the command registers it from any folder; from the root it is `.`.
+  const add = ["tack", "source", "add", root];
+  return {
+    code: "root-source-unregistered",
+    message: `Project ${projectName}'s root ${root} holds a tack.yaml that no registered source reads, so none of its resources are linked. Register it with tack source add . from that folder, or ${argvLine(add)} from anywhere.`,
+    next: add,
+    subject: { projectName, root },
+  };
+};
 
 /**
  * Warns that Git does not ignore links Tack keeps in a project, so they show as untracked files a

@@ -3,6 +3,12 @@ import type { ManagedLinkTarget } from "../links/managed-link-schema.ts";
 type Placed = { readonly destinationPath: string; readonly target: ManagedLinkTarget };
 
 /**
+ * The destination tags whose path holds, or will hold once synced, a link Tack keeps: the links
+ * that need a `.gitignore` line.
+ */
+export const keptLinkTags: ReadonlySet<string> = new Set(["matching", "drift", "expected-absent"]);
+
+/**
  * The `.gitignore` line for a link in a project root: its path from the root, with a leading `/`
  * and no trailing one, since a link is a file to Git, such as `/.claude/skills/review`.
  *

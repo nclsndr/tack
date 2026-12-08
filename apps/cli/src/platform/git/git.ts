@@ -121,7 +121,8 @@ export const makeGitService = (
       return yield* parseGitWorktreeList(output.stdout);
     }),
   // `--no-index` asks the ignore rules alone, so a committed link reads as not ignored only when
-  // no rule names it. Git exits 1 when it matches none of the paths.
+  // no rule names it. Git exits 1 when it matches none. It prints each path as given; it would
+  // quote only characters a harness folder or a portable resource name never holds.
   ignoredPaths: (cwd, paths) =>
     paths.length === 0
       ? Effect.succeed([])

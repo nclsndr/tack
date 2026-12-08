@@ -1,4 +1,5 @@
 import { Option } from "effect";
+import { andList } from "../../domain/word-lists.ts";
 import type { ReconciliationApplyResult } from "../../domain/reconciliation/reconciliation-application-schema.ts";
 import type { ReconciliationUnitPlan } from "../../domain/reconciliation/reconciliation-schema.ts";
 import type {
@@ -121,9 +122,7 @@ const linkedText = (applied: ReconciliationApplyResult | null) => {
   const removed = appliedLinks(applied, "link-remove").length;
   const failed = outcomes.filter((outcome) => outcome._tag === "failed").length;
   return [
-    ...(created.length === 0
-      ? []
-      : [`Linked ${new Intl.ListFormat("en").format(linked)} at user scope.`]),
+    ...(created.length === 0 ? [] : [`Linked ${andList(linked)} at user scope.`]),
     ...(removed === 0 ? [] : [`Removed ${plural(removed, "link")}.`]),
     ...(failed === 0 ? [] : [`${plural(failed, "link")} failed.`]),
   ];

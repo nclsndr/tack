@@ -46,7 +46,8 @@ These warnings keep `✓ success` and exit 0; each names its fix. Report them to
 - `projects-unmatched` (`sync`, `status`, `project add`, `doctor`): a resource's `projects` metadata names no registered project. Register it with the `tack project add NAME` it names, or fix the name in the source.
 - `root-source-unregistered` (`project add`, `doctor`): the project's root has a `tack.yaml` no registered source reads, so its resources are not linked. `tack source add .` from that root registers it; it needs the operator.
 - `link-not-ignored` (`status`, `doctor`): Git does not ignore some of a project's links. The message lists the `.gitignore` lines to add; Tack never edits `.gitignore`.
-- `nested-source-not-read` (`source check`): a folder below the source has its own `tack.yaml`. The check it names reads both.
+
+`source check` has a warning of its own in its report, `nested-source-not-read`: a folder below the source has its own `tack.yaml`, which the check skips. The check it names reads both.
 
 ## Check authored files
 

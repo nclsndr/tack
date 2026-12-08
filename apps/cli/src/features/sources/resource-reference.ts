@@ -1,4 +1,5 @@
 import { Effect, Schema } from "effect";
+import { orList } from "../../domain/word-lists.ts";
 import {
   isSelectableKind,
   selectableKinds,
@@ -175,10 +176,8 @@ export const listedReference = (
 ): string =>
   isSelectableKind(address.kind) ? pickReferenceFor(index, address) : referenceFor(index, address);
 
-const disjunction = new Intl.ListFormat("en", { type: "disjunction" });
-
 /** The kinds a pick reference may name, as a reader says them: `skill, command, or agent`. */
-export const selectableKindChoice = disjunction.format(selectableKinds);
+export const selectableKindChoice = orList(selectableKinds);
 
 /** The three parts of a pick reference, each read by its position. */
 type PickReference = Pick<SelectableAddress, "kind" | "name"> & { readonly source: string };
@@ -206,7 +205,7 @@ const pickReferenceParts = (reference: string): PickReference | undefined => {
 const invalidReference = (reference: string, meant: ReadonlyArray<string>) =>
   new ResourceReferenceError({
     code: "resource-reference-invalid",
-    message: `${reference} is not a resource reference. Write source:kind:name, where kind is ${selectableKindChoice}, such as tools:skill:review.${meant.length === 0 ? "" : ` Did you mean ${disjunction.format(meant)}?`} Run ${inspectCatalog.join(" ")} to list each resource's reference.`,
+    message: `${reference} is not a resource reference. Write source:kind:name, where kind is ${selectableKindChoice}, such as tools:skill:review.${meant.length === 0 ? "" : ` Did you mean ${orList(meant)}?`} Run ${inspectCatalog.join(" ")} to list each resource's reference.`,
     candidates: meant,
     next: [inspectCatalog],
   });

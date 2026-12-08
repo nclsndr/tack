@@ -21,7 +21,9 @@ it.layer(LiveTestLayer)("the setup warnings of a sync", (syncIt) => {
             expect.objectContaining({
               code: "projects-unmatched",
               severity: "warning",
-              details: expect.objectContaining({ next: ["tack", "project", "add", "acme"] }),
+              details: expect.objectContaining({
+                next: ["tack", "project", "add", "acme", "--repository-cwd", "PATH"],
+              }),
             }),
             expect.objectContaining({
               code: "resource-shadowed",

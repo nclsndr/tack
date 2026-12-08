@@ -1,4 +1,5 @@
 import { Yaml } from "../../domain/runtime-neutral.ts";
+import { andList } from "../../domain/word-lists.ts";
 import { Effect, FileSystem, Path, Predicate, Schema } from "effect";
 import { ResourceKindSchema, resourceKinds } from "../../domain/resources/kinds.ts";
 import { SourceFindingSchema, type SourceFinding } from "../../domain/sources/source-check.ts";
@@ -234,7 +235,7 @@ export const declarationAdvice = Effect.fnUntraced(function* (root: string) {
       : `${JSON.stringify(declaration)} for ${folder} as a source of its own`,
   );
   return {
-    advice: `Write its tack.yaml as JSON and preview it with tack source add ${root} --config 'JSON', or --config - to read it from standard input; tack guide tack-yaml lists every key. Its layout suggests ${new Intl.ListFormat("en").format(suggestions)}.`,
+    advice: `Write its tack.yaml as JSON and preview it with tack source add ${root} --config 'JSON', or --config - to read it from standard input; tack guide tack-yaml lists every key. Its layout suggests ${andList(suggestions)}.`,
     next: [tackYamlGuide],
   };
 });

@@ -10,7 +10,11 @@ import {
   resourceAddressIdentity,
   type SelectableAddress,
 } from "../../domain/sources/catalog-schema.ts";
-import { destinationPlace, ignoreLineOf } from "../../domain/status/destination-place.ts";
+import {
+  destinationPlace,
+  ignoreLineOf,
+  keptLinkTags,
+} from "../../domain/status/destination-place.ts";
 import { compareCodeUnits, selectorFlags } from "@tackup/definitions";
 import { collisionExcludeCommands, userExcludeCommands } from "../envelope/collision-hints.ts";
 import { commandLine } from "../envelope/command-line.ts";
@@ -156,13 +160,6 @@ const aliasLines = (report: StatusPayload, style: Style): ReadonlyArray<string> 
     ),
   ];
 };
-
-/** The destinations whose path holds, or will hold once synced, a link Tack keeps. */
-const keptLinkTags: ReadonlySet<StatusPayloadDestination["_tag"]> = new Set([
-  "matching",
-  "drift",
-  "expected-absent",
-]);
 
 /**
  * The `.gitignore` line for a project's docs mounts: the whole `.tack/` folder for a destination

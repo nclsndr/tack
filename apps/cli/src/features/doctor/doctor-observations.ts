@@ -7,10 +7,13 @@ import { destinationPlace } from "../../domain/status/destination-place.ts";
 import type { DoctorCheck } from "../../domain/doctor/doctor-schema.ts";
 import type { CheckoutObservation } from "../projects/checkout.ts";
 import { declarationResourceKeyChoice } from "../../domain/sources/source-schema.ts";
-import { keys } from "effect/Record";
 import { kindAndNameKey } from "../../domain/choices/choice-schema.ts";
 import { generatedSkillRegistrationId } from "../../domain/generated/sources-skill.ts";
-import { nameClashWarning, type SetupWarning } from "../../domain/hints/setup-warnings.ts";
+import {
+  nameClashWarning,
+  setupWarningCodes,
+  type SetupWarning,
+} from "../../domain/hints/setup-warnings.ts";
 import { catalogSelectableEntries, type Catalog } from "../../domain/sources/catalog-schema.ts";
 
 /** Builds the argv of a suggested command, carrying the operator's state directory. */
@@ -28,9 +31,6 @@ const setupCheckOk = {
   "link-not-ignored": "Git ignores every link Tack keeps in a project.",
 } as const satisfies Record<SetupWarning["code"], string>;
 
-/** The doctor check of each setup warning code, which shares the code as its ID. */
-export const setupCheckIds = keys(setupCheckOk);
-
 /**
  * One check per setup warning code: `ok` when none was found, otherwise a warning with the first
  * one's message and command, and how many more there are.
@@ -39,7 +39,7 @@ export const setupChecks = (
   warnings: ReadonlyArray<SetupWarning>,
   next: NextCommand,
 ): ReadonlyArray<DoctorCheck> =>
-  setupCheckIds.map((id) => {
+  setupWarningCodes.map((id) => {
     const [first, ...more] = warnings.filter(({ code }) => code === id);
     if (first === undefined) return { id, outcome: "ok", message: setupCheckOk[id] };
     return {

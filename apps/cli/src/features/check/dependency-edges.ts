@@ -3,11 +3,10 @@ import type { CheckFinding } from "../../domain/check/check-schema.ts";
 import type { UnresolvedDependencyEdge } from "../../domain/choices/dependency-resolution.ts";
 import { catalogEntryPath } from "../../domain/sources/catalog-schema.ts";
 import { dependencyLine } from "./finding-location.ts";
+import { andList, orList } from "../../domain/word-lists.ts";
 
-const unique = (names: ReadonlyArray<string>) => [...new Set(names)];
-const and = (names: ReadonlyArray<string>) => new Intl.ListFormat("en").format(unique(names));
-const or = (names: ReadonlyArray<string>) =>
-  new Intl.ListFormat("en", { type: "disjunction" }).format(unique(names));
+const and = (names: ReadonlyArray<string>) => andList(new Set(names));
+const or = (names: ReadonlyArray<string>) => orList(new Set(names));
 
 /** The finding code of each reason a dependency edge names no single resource. */
 const findingCodes = {
@@ -70,7 +69,9 @@ const explanation = (
       remedy: `Fix the findings of ${and(unhealthySources)}, or add the folder of ${and(labels)} as another target of the same source check.`,
     })),
     Match.when({ reason: "ambiguous" }, ({ providers }) => {
-      const shared = unique(providers.filter((name, index) => providers.indexOf(name) !== index));
+      const shared = [
+        ...new Set(providers.filter((name, index) => providers.indexOf(name) !== index)),
+      ];
       return shared.length > 0
         ? {
             why: `which several sources named ${and(shared)} provide`,

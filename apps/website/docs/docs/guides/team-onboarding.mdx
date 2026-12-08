@@ -371,8 +371,8 @@ own `review` wins over the member.
 **In your user folders and a project.** When one is linked into your user folders and the other
 into the project, Tack links both: the agent harness sees two skills named `review`. `tack sync`,
 `tack status` and `tack doctor` warn with `resource-shadowed`, still exit with code `0`, and say what
-each harness does by its own documentation: Claude Code uses your user skill, Codex lists both, and
-for some harnesses it is not documented. A profile enabled for the project does not change this.
+each harness does with the pair by its own documentation, or that its documentation does not say.
+A profile enabled for the project does not change this.
 Keep one of them. Exclude the project's from
 the project, such as `tack pick exclude acme:skill:review --project app`, or yours from your user
 folders, such as `tack pick exclude ada:skill:review --user`. A project exclude of a skill your user

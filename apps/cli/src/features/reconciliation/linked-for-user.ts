@@ -41,6 +41,12 @@ export const userLinksOf = (
   );
 };
 
+/** Whether two resources are different ones of one kind and name, which one folder cannot hold. */
+const isNamesake = (left: LinkableAddress, right: LinkableAddress) =>
+  left.kind === right.kind &&
+  left.name === right.name &&
+  resourceAddressIdentity(left) !== resourceAddressIdentity(right);
+
 /**
  * The resources among a project's `selected` ones that `adapter` leaves to the user's link: the
  * ones the same adapter links for the user. A harness would list such a resource twice, once from
@@ -58,12 +64,7 @@ export const linkedForUser = (
     ),
   );
   const sharesName = (address: LinkableAddress) =>
-    selected.some(
-      (other) =>
-        other.kind === address.kind &&
-        other.name === address.name &&
-        resourceAddressIdentity(other) !== resourceAddressIdentity(address),
-    );
+    selected.some((other) => isNamesake(other, address));
   return selected.filter(
     (address) => linked.has(resourceAddressIdentity(address)) && sharesName(address) === false,
   );
@@ -87,9 +88,7 @@ export const shadowedResources = (
       const pairs = Map.groupBy(
         userLinks.filter(
           ({ adapter, address }) =>
-            address.kind === project.kind &&
-            address.name === project.name &&
-            resourceAddressIdentity(address) !== resourceAddressIdentity(project) &&
+            isNamesake(address, project) &&
             deliversKind(adapterDescriptor(adapter), { _tag: "project-root" }, project.kind),
         ),
         ({ address }) => resourceAddressIdentity(address),

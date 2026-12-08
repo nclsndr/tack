@@ -19,11 +19,11 @@ import {
   linksCheck,
   nameClashWarnings,
   projectsCheck,
-  setupCheckIds,
   setupChecks,
   sourcesCheck,
 } from "./doctor-observations.ts";
 import { statusWarnings } from "../status/status-warnings.ts";
+import { setupWarningCodes } from "../../domain/hints/setup-warnings.ts";
 import { rootSourceWarnings } from "../projects/root-source.ts";
 import { projectLifecycle } from "../../domain/projects/project-schema.ts";
 import type { DoctorCheck, DoctorReport } from "../../domain/doctor/doctor-schema.ts";
@@ -220,7 +220,7 @@ export const runDoctor = Effect.fn("doctor.runDoctor")(function* (
         skippedCheck("unregistered-dependency-source", unreadable),
         skippedCheck("projects", unreadable),
         skippedCheck("links", unreadable),
-        ...setupCheckIds.map((id) => skippedCheck(id, unreadable)),
+        ...setupWarningCodes.map((id) => skippedCheck(id, unreadable)),
         skippedCheck("extensions", unreadable),
       ];
   const checks = [release, state.check, ...rest];

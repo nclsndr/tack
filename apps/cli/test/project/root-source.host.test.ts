@@ -33,7 +33,7 @@ it.layer(LiveTestLayer)("a project root that declares a source", (projectIt) => 
               severity: "warning",
               details: {
                 subject: { projectName: "workspace", root: fixture.primaryRoot },
-                next: ["tack", "source", "add", "."],
+                next: ["tack", "source", "add", fixture.primaryRoot],
               },
             }),
           ]);

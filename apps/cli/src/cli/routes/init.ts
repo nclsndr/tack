@@ -1,4 +1,5 @@
 import { Effect, Schema } from "effect";
+import { andList } from "../../domain/word-lists.ts";
 import { adapterIds } from "../../domain/adapters/adapter.ts";
 import { InitApplicationSchema, InitPlanSchema } from "../../domain/setup/machine-init-schema.ts";
 import {
@@ -44,7 +45,7 @@ const harnessesFoundNotEnabled = (plan: MachineInitExecution["plan"]) => {
     {
       code: "harness-found-not-enabled",
       details: { adapters: [...adapters], next },
-      message: `Found ${new Intl.ListFormat("en").format(adapters)} in this home and left ${one ? "it" : "them"} off: init enables the adapters of the agent harnesses it finds only when none is enabled yet. Run \`${argvLine(next)}\` to preview linking ${one ? "it" : "them"} on every target, then add --apply.`,
+      message: `Found ${andList(adapters)} in this home and left ${one ? "it" : "them"} off: init enables the adapters of the agent harnesses it finds only when none is enabled yet. Run \`${argvLine(next)}\` to preview linking ${one ? "it" : "them"} on every target, then add --apply.`,
       severity: "info" as const,
     },
   ];
