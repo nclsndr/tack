@@ -1,5 +1,6 @@
 import { decodeEnvelope, expectPartial, expectSuccess } from "#test/support/envelope.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
+import { agentText, seedSource } from "#test/support/source-tree.ts";
 import { hostTack, withTackWorld } from "#test/support/tack-world.ts";
 import { expect, it } from "@effect/vitest";
 import { extensionProjectFolder } from "@tackup/definitions";
@@ -81,6 +82,57 @@ it.layer(LiveTestLayer)("project rename", (renameIt) => {
         // The bare selector still finds the project from inside its root.
         const status = expectSuccess(yield* hostTack(fixture, ["status"]));
         expect(JSON.stringify(status.result)).toContain('"projectName":"app"');
+      }),
+    ),
+  );
+
+  renameIt.effect("keeps an agent pick and its Claude Code link under the new name", () =>
+    withTackWorld((fixture) =>
+      Effect.gen(function* () {
+        const fileSystem = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const team = yield* seedSource(path.join(path.dirname(fixture.sourceDirectory), "team"), {
+          "tack.yaml": "version: 1\nname: team\nagents: [{path: agents}]\n",
+          "agents/reviewer.md": agentText("reviewer"),
+        });
+        expectSuccess(yield* hostTack(fixture, ["source", "add", team, "--apply"]));
+        expectSuccess(
+          yield* hostTack(fixture, [
+            "pick",
+            "include",
+            "team:agent:reviewer",
+            "--project",
+            "workspace",
+          ]),
+        );
+        expectSuccess(yield* hostTack(fixture, ["adapter", "enable", "claude", "--apply"]));
+        const link = path.join(fixture.primaryRoot, ".claude", "agents", "reviewer.md");
+        const target = yield* fileSystem.readLink(link);
+
+        expectSuccess(
+          yield* hostTack(fixture, ["project", "rename", "workspace", "app", "--apply"]),
+        );
+
+        expect(yield* fileSystem.readLink(link)).toBe(target);
+        const state = yield* readState(fixture.options);
+        expect(JSON.stringify(state)).not.toContain('"workspace"');
+        expect(
+          state.data.projects.find((project) => project.name === "app")?.choices,
+        ).toContainEqual(
+          expect.objectContaining({
+            address: expect.objectContaining({ kind: "agent", name: "reviewer" }),
+            decision: "include",
+          }),
+        );
+        expect(state.data.links.filter((record) => record.resource.kind === "agent")).toEqual([
+          expect.objectContaining({
+            destinationPath: link,
+            target: expect.objectContaining({ _tag: "project-root", projectName: "app" }),
+          }),
+        ]);
+        // The agent's link is in place under the new name, so a sync of it has nothing to do.
+        const sync = expectSuccess(yield* hostTack(fixture, ["sync", "--project", "app"]));
+        expect(linkActions(sync.plan)).toEqual([]);
       }),
     ),
   );
