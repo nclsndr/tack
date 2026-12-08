@@ -93,6 +93,37 @@ export const ciCheckOutput = [
   "Fix the files, run tack source check again, and repeat until clean.",
 ].join("\n");
 
+export const collisionOutput = [
+  "tack sync · project app · ! partial",
+  "",
+  "Nothing was written. No change is planned. 1 item needs attention.",
+  "",
+  "claude → app · 1 collision",
+  "  collision  review  needed by skill ada:review, skill acme:review",
+  "",
+  "Next",
+  "  tack pick exclude ada:skill:review --project app",
+  "  tack pick exclude acme:skill:review --project app",
+].join("\n");
+
+export const ciMemberCheckOutput = [
+  "tack source check · ✓ success",
+  "",
+  "Checks 2 · errors 0 · warnings 0",
+  "",
+  "source ~/acme-agent-skills",
+  "  skill: 2",
+  "  command: 0",
+  "  script: 0",
+  "  docs: 0",
+  "",
+  "source ~/acme-agent-skills/personal/ada",
+  "  skill: 1",
+  "  command: 0",
+  "  script: 0",
+  "  docs: 0",
+].join("\n");
+
 export const ciProjectAddOutput = [
   "tack project add · app · ✓ success",
   "",
@@ -235,6 +266,67 @@ Picks and enabled profiles are local to each machine, and both come off again: s
 [Turn a profile on and off](./profiles#turn-a-profile-on-and-off). When every teammate and every CI runner must get exactly the same
 set, declare a profile: see [Share a fixed set with a profile](./profiles).
 
+## Personal sources
+
+A teammate can keep their own skills in a source of their own, next to the team's: a repository of
+their own, or a folder of the team repository with its own `tack.yaml`, such as
+`personal/ada`. Such a folder is a separate source: registering the team source does not read it, so
+its owner registers it on their machine:
+
+```sh
+tack source add ~/code/acme-agent-skills/personal/ada --apply
+```
+
+A personal source behaves like any other on that machine. A skill without Tack metadata is on by
+default in every project its owner registers, and only in their own agent folders when its metadata
+says so:
+
+```markdown
+---
+name: scratchpad
+description: Keep working notes for the current task.
+metadata:
+  tack: |
+    version: 1
+    activation: opt-in
+    user-activation: default
+---
+```
+
+`activation: opt-in` keeps it out of projects, and `user-activation: default` links it into the
+owner's user folders, which every project's agent harness also loads. To keep one skill out of one
+project, exclude it there, such as `tack pick exclude ada:skill:ada-notes --project app`. A
+`guidance` entry in the team's `tack.yaml` can tell agents which folders are personal and who edits
+them: see [Tell agents how to use a source](./source-guidance).
+
+## Two skills with one name
+
+Two sources can each hold a skill with the same name, such as the team's `review` and a teammate's
+own. Tack tells them apart by their reference, `acme:skill:review` and `ada:skill:review`, and
+`tack catalog` prints both.
+
+**In one project.** When both are on by default in the same project, Tack links neither. `tack sync`
+and `tack status` report the collision, exit with code `1`, and name the exclude for each one:
+
+<Terminal commands={["tack sync --project app"]} output={collisionOutput} />
+
+Exclude the one you do not want, then sync:
+
+```sh
+tack pick exclude ada:skill:review --project app
+tack sync --project app --apply
+```
+
+`tack pick include` on the one you want settles it too.
+
+**In your user folders and a project.** When one is linked into your user folders and the other
+into the project, Tack links both and reports nothing: the agent harness sees two skills named
+`review`, and which one it uses is up to the harness. Keep one of them. Exclude the project's from
+the project, such as `tack pick exclude acme:skill:review --project app`, or yours from your user
+folders, such as `tack pick exclude ada:skill:review --user`. A project exclude of a skill your user
+folders link is refused with `project-exclude-refused`, since every project's agent harness also
+loads your user folders.
+
 ## Check the skills in CI
 
 Two checks catch a broken skill before it reaches a teammate, and both use only Tack's own commands.
@@ -246,6 +338,11 @@ network or running any code, and exits with code `1` on an error. On a healthy r
 folder:
 
 <Terminal commands={["tack source check ."]} output={ciCheckOutput} />
+
+`tack source check .` checks one source. It skips every member source below it, a folder with its
+own `tack.yaml` such as `personal/ada`, without a word. Name each one:
+
+<Terminal commands={["tack source check . personal/*/"]} output={ciMemberCheckOutput} />
 
 **Link them on a clean machine.** Registering the project on a fresh runner syncs it, which proves
 that every skill the project selects loads and links. Name the adapter with `--adapter`, since a
@@ -286,6 +383,9 @@ jobs:
       - run: tack project add app --apply
       - run: tack doctor
 ```
+
+In a repository with member sources, the check step names them too:
+`tack source check . personal/*/`.
 
 ## Next
 
