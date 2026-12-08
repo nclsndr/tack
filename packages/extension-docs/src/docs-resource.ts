@@ -2,10 +2,11 @@ import {
   type DocsCatalogView,
   type DocsEntryView,
   type DocsProject,
+  type SourceLabel,
   SourceRegistrationIdSchema,
   type SourceResource,
 } from "@tackup/definitions";
-import { Effect, type Path, Schema } from "effect";
+import { Effect, Schema } from "effect";
 import { DocsError, sameDocsResource } from "./docs-error.ts";
 
 /** The project-relative directory that holds docs mounts when none is configured. */
@@ -18,13 +19,72 @@ export const inspectCatalog = ["tack", "catalog"];
 export const docsMountDirectory = (settings: Pick<DocsProject, "destination">) =>
   settings.destination ?? defaultDocsDestination;
 
-/** Derives the single mount path of one source-qualified docs resource under a project root. */
-export const docsDestinationPath = (
-  path: Path.Path,
-  root: string,
-  settings: Pick<DocsProject, "destination">,
+/**
+ * Where one attached docs resource mounts, as path segments from the project root, or why it has
+ * no mount path: its source has no label, or another attached resource takes the same path.
+ */
+export type DocsMountPath = { readonly resource: SourceResource } & (
+  | { readonly _tag: "mount"; readonly segments: ReadonlyArray<string> }
+  | { readonly _tag: "unlabeled" }
+  | {
+      readonly _tag: "clash";
+      readonly segments: ReadonlyArray<string>;
+      /** The other attached resources at the same path. */
+      readonly others: ReadonlyArray<SourceResource>;
+    }
+);
+
+/**
+ * The mount path of each of a project's attached docs resources: its source label and its name
+ * under the docs destination, the same on every machine. Two resources whose labels and names
+ * match would share a path, so each of them is a clash rather than either taking it.
+ */
+export const docsMountPaths = (
+  settings: Pick<DocsProject, "destination" | "attachments">,
+  labels: ReadonlyArray<SourceLabel>,
+): ReadonlyArray<DocsMountPath> =>
+  settings.attachments.map((resource) => docsMountPathOf(settings, labels, resource));
+
+/**
+ * The mount path of one docs resource among a project's attachments, whether it is attached yet
+ * or not: a clash with any attached resource at the same path.
+ */
+export const docsMountPathOf = (
+  settings: Pick<DocsProject, "destination" | "attachments">,
+  labels: ReadonlyArray<SourceLabel>,
   resource: SourceResource,
-) => path.join(root, docsMountDirectory(settings), resource.sourceRegistrationId, resource.name);
+): DocsMountPath => {
+  const labelOf = (of: SourceResource) =>
+    labels.find((entry) => entry.sourceRegistrationId === of.sourceRegistrationId)?.label;
+  const label = labelOf(resource);
+  if (label === undefined) return { _tag: "unlabeled", resource };
+  const segments = [docsMountDirectory(settings), label, resource.name];
+  const others = settings.attachments.filter(
+    (other) =>
+      other.name === resource.name &&
+      labelOf(other) === label &&
+      sameDocsResource(other, resource) === false,
+  );
+  return others.length === 0
+    ? { _tag: "mount", resource, segments }
+    : { _tag: "clash", resource, segments, others };
+};
+
+/** Why one attached docs resource has no mount path, as the docs error that refuses it. */
+export const unmountableDocs = (mount: Exclude<DocsMountPath, { readonly _tag: "mount" }>) =>
+  mount._tag === "clash"
+    ? new DocsError({
+        code: "docs-mount-path-clash",
+        message: `Docs resource ${mount.resource.name} of the sources ${[mount.resource, ...mount.others].map((resource) => resource.sourceRegistrationId).join(" and ")} would mount at the same path, ${mount.segments.join("/")}, as their sources share a label. Remove a duplicate source with tack source remove, or give one source another name in its tack.yaml.`,
+        details: { resource: mount.resource, others: mount.others, path: mount.segments.join("/") },
+        next: [["tack", "source"]],
+      })
+    : new DocsError({
+        code: "docs-source-unlabeled",
+        message: `The source of docs resource ${mount.resource.name} has no usable label, so the resource has no mount path. Give the source another name in its tack.yaml; tack source says why its label is refused.`,
+        details: { resource: mount.resource },
+        next: [["tack", "source"]],
+      });
 
 /** Finds the healthy catalog entry for one source-qualified docs identity. */
 export const findDocsEntry = (

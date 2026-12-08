@@ -1,3 +1,4 @@
+import type { SourceLabel } from "@tackup/definitions";
 import { Schema } from "effect";
 import {
   SourceIssueSchema,
@@ -93,3 +94,16 @@ export const sourceTargetOf = (source: {
   source.label === undefined || source.labelOrigin === "clashing"
     ? source.registration.canonicalPath
     : source.label;
+
+/** The label of each source that has one, by its registration ID, as docs mount paths read it. */
+export const sourceLabelsOf = (
+  sources: ReadonlyArray<{
+    readonly label?: string;
+    readonly registration: { readonly id: string };
+  }>,
+): ReadonlyArray<SourceLabel> =>
+  sources.flatMap((source) =>
+    source.label === undefined
+      ? []
+      : [{ label: source.label, sourceRegistrationId: source.registration.id }],
+  );

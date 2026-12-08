@@ -68,8 +68,8 @@ _Avoid_: namespace, category, nested skill, scope
 **Source label**:
 The short name by which operators and other sources refer to a source. It is the `name` in the
 source's own declaration, which every `tack.yaml` must carry. It never comes from the folder, so
-it is the same on every machine. It is never stored in state, picks, docs mount paths, reader routes
-or history.
+it is the same on every machine. It names a source's folder in docs mount paths, so a mount path is
+the same for every teammate. It is never stored in state, picks, reader routes or history.
 _Avoid_: source ID, registration ID
 
 **Maintainers**:
@@ -574,8 +574,11 @@ _Avoid_: resource choice, copied documentation, source registration
 
 **Docs mount**:
 The managed link, of the mount delivery kind and owned by docs, that makes one attached docs resource readable in
-every active root of a project, at `SOURCE_ID/NAME` under the project's docs destination
-(`.tack/docs` unless `docs configure --destination` changes it). `sync` plans and applies it with harness links; `--no-docs` and `--no-adapters` narrow
+every active root of a project, at `SOURCE_LABEL/NAME` under the project's docs destination
+(`.tack/docs` unless `docs configure --destination` changes it). Two attached resources whose
+source labels and names match would share a path, so Tack mounts neither and refuses to attach the
+second. When a label changes, the next `sync` moves the mount, and removing a source's last mount
+removes its emptied folder. `sync` plans and applies it with harness links; `--no-docs` and `--no-adapters` narrow
 that.
 _Avoid_: docs copy, attachment (the persisted intent)
 

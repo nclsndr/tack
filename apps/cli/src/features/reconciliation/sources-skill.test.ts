@@ -245,7 +245,7 @@ it.layer(LiveTestLayer)("the sources skill", (test) => {
         expect(text).not.toContain("team-handbook");
         expect(yield* f.fs.readFileString(f.userSkillFile)).toContain("### team-handbook");
 
-        const attached = yield* attachDocs(
+        yield* attachDocs(
           f.options,
           { projectName: "shop" },
           { reference: "team-handbook:runbooks" },
@@ -254,7 +254,7 @@ it.layer(LiveTestLayer)("the sources skill", (test) => {
         const mounted = yield* f.fs.readFileString(f.skillFile);
         expect(mounted).toContain("### team-handbook");
         expect(mounted).toContain(
-          `- Docs mounts: \`runbooks\` at \`.tack/docs/${attached.attachments[0]?.sourceRegistrationId}/runbooks\``,
+          "- Docs mounts: `runbooks` at `.tack/docs/team-handbook/runbooks`",
         );
         expect((yield* f.status()).sourcesSkills).toMatchObject([{ state: "current" }]);
       }).pipe(Effect.scoped),

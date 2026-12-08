@@ -10,7 +10,7 @@ metadata:
 
 # Use Tack docs
 
-Docs are folders of Markdown a source declares. Attach them to a project and every worktree of the project gets a link to them under `.tack/docs`, so agents read and search the same files people edit. The `use-tack` output and preview rules hold here. Of the docs commands, only `docs review wait` has a stable JSON payload.
+Docs are folders of Markdown a source declares. Attach them to a project and every worktree of the project gets a link to them at `.tack/docs/SOURCE_LABEL/NAME`, the same path on every machine, so agents read and search the same files people edit. The `use-tack` output and preview rules hold here. Of the docs commands, only `docs review wait` has a stable JSON payload.
 
 Docs is an extension, off until `tack extension enable docs` turns it on for the machine. While it is off, every `docs` command and `sync --no-docs` fail with `extension-disabled`.
 

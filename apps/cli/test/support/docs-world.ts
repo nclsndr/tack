@@ -15,6 +15,8 @@ export type DocsWorld = {
   readonly options: StateOptions;
   readonly root: string;
   readonly sourceId: string;
+  /** The source's label, which names its folder under each project's docs destination. */
+  readonly sourceLabel: string;
   readonly source: string;
   readonly roots: string[];
 };
@@ -42,14 +44,22 @@ export const withDocsWorld = <A, E, R>(use: (world: DocsWorld) => Effect.Effect<
       },
     }));
     const source = path.join(root, "source");
+    const sourceLabel = "source";
     yield* fs.makeDirectory(path.join(source, "knowledge"), { recursive: true });
     yield* fs.writeFileString(
       path.join(source, "tack.yaml"),
-      "version: 1\nname: source\ndocs:\n  - name: handbook\n    path: knowledge\n",
+      `version: 1\nname: ${sourceLabel}\ndocs:\n  - name: handbook\n    path: knowledge\n`,
     );
     yield* fs.writeFileString(path.join(source, "knowledge", "hello.md"), "# Hello\n");
     const registered = yield* registerSource(options, { sourcePath: source });
-    return yield* use({ options, root, sourceId: registered.registration.id, source, roots });
+    return yield* use({
+      options,
+      root,
+      sourceId: registered.registration.id,
+      sourceLabel,
+      source,
+      roots,
+    });
   });
 
 /** Names a known docs reference the way an operator passes it, with its source registration ID. */

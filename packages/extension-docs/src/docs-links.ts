@@ -1,14 +1,13 @@
 import {
   docsSettingsOf,
-  type KindEntry,
   type MountRequest,
+  type MountRequestInput,
   type MountRequestIssue,
   type MountRequests,
   type MountScope,
-  type SlotProject,
   type SourceResource,
 } from "@tackup/definitions";
-import { docsMountDirectory } from "./docs-resource.ts";
+import { docsMountPaths, unmountableDocs } from "./docs-resource.ts";
 
 /** Whether a docs resource is of the scope's source, when the scope names one. */
 const ofScopeSource = (scope: MountScope, resource: SourceResource) =>
@@ -20,50 +19,63 @@ const sameResource = (left: SourceResource, right: SourceResource) =>
 
 /**
  * The mounts each project's attached docs want, one per resource and root, from the catalog's
- * healthy docs entries. An attached resource the catalog lacks is an issue, and its recorded mounts
- * are retained; the core plans the rest against the mounts it recorded.
+ * healthy docs entries, each at its source label and name. An attached resource the catalog lacks,
+ * or one without a mount path of its own, is an issue, and its recorded mounts are retained; the
+ * core plans the rest against the mounts it recorded.
  */
-export const docsMountRequests = (input: {
-  readonly projects: ReadonlyArray<SlotProject<"docs">>;
-  readonly entries: ReadonlyArray<KindEntry>;
-  readonly scope: MountScope;
-}): MountRequests => {
+export const docsMountRequests = (input: MountRequestInput<"docs">): MountRequests => {
   const { scope } = input;
   const wanted = input.projects.flatMap((project) => {
     const settings = docsSettingsOf(project.name, project.slice, project.fixed, project.layered);
     if (settings === undefined) return [];
     if (scope.projectName !== undefined && project.name !== scope.projectName) return [];
-    return settings.attachments
-      .filter((attachment) => ofScopeSource(scope, attachment))
-      .map((resource) => ({
-        resource,
-        rooted: project.roots.length > 0,
-        entry: input.entries.find((entry) => sameResource(entry, resource)),
-        requests: (directoryPath: string) =>
-          project.roots.map((root): MountRequest => ({
-            projectName: project.name,
-            root,
-            resource,
-            destination: [
-              docsMountDirectory(settings),
-              resource.sourceRegistrationId,
-              resource.name,
-            ],
-            sourceDirectoryPath: directoryPath,
-          })),
+    return docsMountPaths(settings, input.labels)
+      .filter((mount) => ofScopeSource(scope, mount.resource))
+      .map((mount) => ({
+        project,
+        mount,
+        entry: input.entries.find((entry) => sameResource(entry, mount.resource)),
       }));
   });
-  const unavailable = wanted.filter(({ entry }) => entry === undefined);
-  return {
-    requests: wanted.flatMap(({ entry, requests }) =>
-      entry === undefined ? [] : requests(entry.directoryPath),
-    ),
-    issues: unavailable.map(({ resource }): MountRequestIssue => ({
-      code: "docs-resource-unavailable",
-      message: `${resource.sourceRegistrationId}/${resource.name} is unavailable; its existing links are retained.`,
+  const blocked = wanted.flatMap(({ project, mount, entry }) => {
+    const { resource } = mount;
+    const issue = (code: string, message: string): MountRequestIssue => ({
+      code,
+      message,
       subject: { resource },
-    })),
+    });
+    if (entry === undefined)
+      return [
+        {
+          project,
+          issue: issue(
+            "docs-resource-unavailable",
+            `${resource.sourceRegistrationId}/${resource.name} is unavailable; its existing links are retained.`,
+          ),
+        },
+      ];
+    if (mount._tag === "mount") return [];
+    const error = unmountableDocs(mount);
+    return [
+      { project, issue: issue(error.code, `${error.message} Its existing links are retained.`) },
+    ];
+  });
+  return {
+    requests: wanted.flatMap(({ project, mount, entry }) =>
+      entry === undefined || mount._tag !== "mount"
+        ? []
+        : project.roots.map((root): MountRequest => ({
+            projectName: project.name,
+            root,
+            resource: mount.resource,
+            destination: mount.segments,
+            sourceDirectoryPath: entry.directoryPath,
+          })),
+    ),
+    issues: blocked.map(({ issue }) => issue),
     // A project without roots retains nothing, as no mount of it could be planned.
-    retained: unavailable.flatMap(({ resource, rooted }) => (rooted ? [resource] : [])),
+    retained: blocked.flatMap(({ project, issue }) =>
+      project.roots.length > 0 ? [issue.subject.resource] : [],
+    ),
   };
 };

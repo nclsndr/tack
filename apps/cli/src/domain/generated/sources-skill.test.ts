@@ -105,7 +105,7 @@ it("names each docs mount of a project source, and how to reach the files behind
     "- Docs mounts: `runbooks` at `.tack/docs/0b7e4c1a/runbooks`, `guides` at `.tack/docs/0b7e4c1a/guides`",
   );
   expect(body).toContain(
-    "Each docs mount is a symbolic link to a folder of its source, in a folder named after the source's registration ID: `find -type f`, `grep -r` and `git ls-files` do not enter it.",
+    "Each docs mount is a symbolic link to a folder of its source, in a folder named after the source's label: `find -type f`, `grep -r` and `git ls-files` do not enter it.",
   );
   expect(body).toContain("`tack-user-sources`");
   const { body: userBody } = partsOf(textOf({ namespace: user, sources: [handbook] }));

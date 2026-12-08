@@ -63,7 +63,9 @@ A bare `tack source add` on a folder without `tack.yaml` suggests a declaration 
 
 ## Name clashes
 
-Two sources may each declare docs named `handbook`. A bare `handbook` is then ambiguous: choose one with `tack docs attach quality-tools:handbook --project PROJECT`, the source by its label or registration ID. Both can be attached and mounted side by side.
+Two sources may each declare docs named `handbook`. A bare `handbook` is then ambiguous: choose one with `tack docs attach quality-tools:handbook --project PROJECT`, the source by its label or registration ID. Both can be attached and mounted side by side, at `.tack/docs/LABEL/handbook` each.
+
+Two sources with the same label, such as two checkouts of one source, would mount the same name at one path. `tack docs attach` refuses the second with `docs-mount-path-clash`, and a sync that meets such a pair mounts neither and keeps their existing links: remove the duplicate with `tack source remove`, or change one source's `name`. A source whose label is reserved has no mount path (`docs-source-unlabeled`).
 
 ## The sources skill
 

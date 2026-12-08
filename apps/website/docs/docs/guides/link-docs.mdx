@@ -23,8 +23,8 @@ export const syncOutput = [
   "Preview only: nothing was written. 1 docs link to create.",
   "",
   "Docs links",
-  "  + create  ~/code/app/.tack/docs/e71e644c-e9f8-42ac-b638-3b7504635ced/handbook",
-  "    docs handbook · project app",
+  "  + create  ~/code/app/.tack/docs/agent-setup/handbook  docs handbook · project",
+  "                                                        app",
   "",
   "Next",
   "  tack sync --project app --no-adapters --apply",
@@ -36,8 +36,7 @@ export const applyOutput = [
   "Applied: 1 docs link created.",
   "",
   "Docs links",
-  "  ✓ applied  create",
-  "    ~/code/app/.tack/docs/e71e644c-e9f8-42ac-b638-3b7504635ced/handbook",
+  "  ✓ applied  create  ~/code/app/.tack/docs/agent-setup/handbook",
   "    docs handbook · project app",
 ].join("\n");
 
@@ -59,7 +58,7 @@ export const docsOutput = [
   "",
   "Mounts managed writing links",
   "  ✓ mounted  handbook",
-  "    path  ~/code/app/.tack/docs/e71e644c-e9f8-42ac-b638-3b7504635ced/handbook",
+  "    path  ~/code/app/.tack/docs/agent-setup/handbook",
   "",
   "Next",
   "  tack docs target --project app",
@@ -150,9 +149,11 @@ Attach the docs to the project. Like a pick, this saves at once and links nothin
 <Terminal commands={["tack sync --project app --no-adapters --apply"]} output={applyOutput} />
 
 A plain `tack sync --project app` plans the docs mounts and the adapter links together. The path
-holds the source's registration ID, so two sources can each have a `handbook`.
+holds the source's label, so two sources can each have a `handbook`, and every teammate who keeps the
+default destination gets the same path: `.tack/docs/agent-setup/handbook` can be named in a shared
+file such as `AGENTS.md`.
 
-The mount is a link to a folder on your machine, and its path differs on every machine, so Git shows
+The mount is a link to a folder on your machine, and where it points differs on every machine, so Git shows
 `.tack/` as untracked. Ignore it in the repository's `.gitignore`.
 `tack status --project app --details` prints this line under "For .gitignore in project app",
 beside the lines for adapter links:

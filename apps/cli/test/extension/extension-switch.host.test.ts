@@ -3,7 +3,6 @@ import {
   chmodSync,
   existsSync,
   mkdirSync,
-  readdirSync,
   readFileSync,
   realpathSync,
   rmSync,
@@ -45,11 +44,8 @@ const mountedWorld = async (declared = "skills:\n  - path: skills\n") => {
   await run(["extension", "enable", "docs"]);
   await run(["docs", "attach", "handbook", "--project", "app"]);
   await run(["sync", "--all", "--apply"]);
-  // The mount lies in a folder named by the source's registration ID, the only one there.
-  const [folder = ""] = readdirSync(join(app, ".tack/docs")).filter((name) =>
-    /^[0-9a-f-]{36}$/.test(name),
-  );
-  return { ...world, app, source, mount: join(app, ".tack/docs", folder, "handbook") };
+  // The mount lies in the folder named by the source's label.
+  return { ...world, app, source, mount: join(app, ".tack/docs", "source", "handbook") };
 };
 
 it("unlinks only the extension's skills, and applies no other pending change", async () => {

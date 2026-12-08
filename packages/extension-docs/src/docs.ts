@@ -26,10 +26,11 @@ import {
   type DocsSelector,
 } from "./docs-selection.ts";
 import {
-  docsDestinationPath,
+  docsMountPathOf,
   findDocsEntry,
   inspectCatalog,
   resolveDocsResource,
+  unmountableDocs,
 } from "./docs-resource.ts";
 import { docsMountRequests } from "./docs-links.ts";
 import { ReaderCorpus } from "./services/reader-corpus.ts";
@@ -99,9 +100,14 @@ export const attachDocs = Effect.fn("docs.attachDocs")(function* (
           details: { resource },
           next: [inspectCatalog],
         });
-      return isAttached(settings, resource) === true
-        ? settings
-        : { ...settings, attachments: [...settings.attachments, resource] };
+      if (isAttached(settings, resource) === true) return settings;
+      const mount = docsMountPathOf(
+        settingsFor(reader, settings.projectName),
+        catalog.labels,
+        resource,
+      );
+      if (mount._tag !== "mount") return yield* unmountableDocs(mount);
+      return { ...settings, attachments: [...settings.attachments, resource] };
     }),
   );
 });
@@ -325,7 +331,9 @@ export const resolveDocsTarget = Effect.fn("docs.resolveDocsTarget")(function* (
       message: "The selected writing resource is not attached to this project.",
       details: { resource },
     });
-  const destinationPath = docsDestinationPath(yield* Path.Path, root, settings, resource);
+  const mount = docsMountPathOf(settings, catalog.labels, resource);
+  if (mount._tag !== "mount") return yield* unmountableDocs(mount);
+  const destinationPath = (yield* Path.Path).join(root, ...mount.segments);
   const evidence = reader.mounts.find(
     (entry) =>
       entry.destinationPath === destinationPath && sameDocsResource(entry.resource, resource),

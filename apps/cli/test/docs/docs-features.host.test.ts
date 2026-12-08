@@ -112,7 +112,7 @@ it.layer(LiveTestLayer)("registered docs", (test) => {
   test.effect(
     "persists intent, previews, shares writes across roots, and cleans detached links",
     () =>
-      withDocsWorld(({ options, sourceId, source, roots }) =>
+      withDocsWorld(({ options, sourceId, sourceLabel, source, roots }) =>
         Effect.gen(function* () {
           const fs = yield* FileSystem.FileSystem;
           const path = yield* Path.Path;
@@ -127,7 +127,7 @@ it.layer(LiveTestLayer)("registered docs", (test) => {
             { projectName: "demo" },
             { defaultWritingResource: docsRequest(resource) },
           );
-          const mount = path.join(roots[0] ?? "", ".tack/docs", sourceId, "handbook");
+          const mount = path.join(roots[0] ?? "", ".tack/docs", sourceLabel, "handbook");
           expect(yield* fs.exists(mount)).toBe(false);
           const preview = yield* syncDocsReport(options, { projectName: "demo", apply: false });
           expect(preview.actions.filter((action) => action.action === "create")).toHaveLength(2);
@@ -147,7 +147,7 @@ it.layer(LiveTestLayer)("registered docs", (test) => {
           );
           expect(
             yield* fs.readFileString(
-              path.join(roots[1] ?? "", ".tack/docs", sourceId, "handbook/shared.md"),
+              path.join(roots[1] ?? "", ".tack/docs", sourceLabel, "handbook/shared.md"),
             ),
           ).toBe("# Shared write\n");
           expect(
@@ -166,7 +166,7 @@ it.layer(LiveTestLayer)("registered docs", (test) => {
   test.effect(
     "applies the other links and reports the failed one after a read-only destination",
     () =>
-      withDocsWorld(({ options, root, roots, sourceId }) =>
+      withDocsWorld(({ options, root, roots, sourceId, sourceLabel }) =>
         Effect.gen(function* () {
           const fs = yield* FileSystem.FileSystem;
           const path = yield* Path.Path;
@@ -187,7 +187,7 @@ it.layer(LiveTestLayer)("registered docs", (test) => {
             { projectName: "demo" },
             docsRequest({ sourceRegistrationId: sourceId, name: "handbook" }),
           );
-          const protectedParent = path.join(roots[1] ?? "", ".tack/docs", sourceId);
+          const protectedParent = path.join(roots[1] ?? "", ".tack/docs", sourceLabel);
           yield* fs.makeDirectory(protectedParent, { recursive: true });
           chmodSync(protectedParent, 0o555);
           const execution = yield* syncDocs(options, {
@@ -216,7 +216,7 @@ it.layer(LiveTestLayer)("registered docs", (test) => {
       ),
   );
   test.effect("refuses unmanaged matching links and preserves changed owned destinations", () =>
-    withDocsWorld(({ options, sourceId, source, roots }) =>
+    withDocsWorld(({ options, sourceId, sourceLabel, source, roots }) =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
@@ -226,7 +226,7 @@ it.layer(LiveTestLayer)("registered docs", (test) => {
           name: "handbook",
         };
         yield* attachDocs(options, { projectName: "demo" }, docsRequest(resource));
-        const mount = path.join(roots[0] ?? "", ".tack/docs", sourceId, "handbook");
+        const mount = path.join(roots[0] ?? "", ".tack/docs", sourceLabel, "handbook");
         yield* fs.makeDirectory(path.dirname(mount), { recursive: true });
         yield* fs.symlink(
           path.relative(path.dirname(mount), path.join(source, "knowledge")),
@@ -247,7 +247,7 @@ it.layer(LiveTestLayer)("registered docs", (test) => {
     ),
   );
   test.effect("moves the destination and preserves content when a detached source disappears", () =>
-    withDocsWorld(({ options, sourceId, source, roots }) =>
+    withDocsWorld(({ options, sourceId, sourceLabel, source, roots }) =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
@@ -258,12 +258,15 @@ it.layer(LiveTestLayer)("registered docs", (test) => {
         };
         yield* attachDocs(options, { projectName: "demo" }, docsRequest(resource));
         yield* syncDocsReport(options, { projectName: "demo", apply: true });
-        const previous = path.join(roots[0] ?? "", ".tack/docs", sourceId, "handbook");
+        const previous = path.join(roots[0] ?? "", ".tack/docs", sourceLabel, "handbook");
         yield* configureDocs(options, { projectName: "demo" }, { destination: "knowledge" });
         const applied = yield* syncDocsReport(options, { projectName: "demo", apply: true });
         expect(applied.complete).toBe(true);
         expect(yield* fs.exists(previous)).toBe(false);
-        const next = path.join(roots[0] ?? "", "knowledge", sourceId, "handbook");
+        // The emptied source folder goes with its last mount; the destination above it stays.
+        expect(yield* fs.exists(path.dirname(previous))).toBe(false);
+        expect(yield* fs.exists(path.join(roots[0] ?? "", ".tack/docs"))).toBe(true);
+        const next = path.join(roots[0] ?? "", "knowledge", sourceLabel, "handbook");
         expect(yield* fs.realPath(next)).toBe(path.join(source, "knowledge"));
         yield* detachDocs(options, { projectName: "demo" }, docsRequest(resource));
         yield* fs.remove(source, { recursive: true });
@@ -303,13 +306,13 @@ it.layer(LiveTestLayer)("registered docs", (test) => {
     ),
   );
   test.effect("gives each planned docs conflict its own stable reason code", () =>
-    withDocsWorld(({ options, sourceId, roots }) =>
+    withDocsWorld(({ options, sourceId, sourceLabel, roots }) =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
         const resource = { sourceRegistrationId: sourceId, name: "handbook" };
         const [rootA = "", rootB = ""] = roots;
-        const mountOf = (root: string) => path.join(root, ".tack/docs", sourceId, "handbook");
+        const mountOf = (root: string) => path.join(root, ".tack/docs", sourceLabel, "handbook");
         const conflictsOf = (report: {
           readonly actions: ReadonlyArray<{
             readonly action: string;
@@ -804,7 +807,7 @@ it.layer(LiveTestLayer)("registered docs", (test) => {
       ),
   );
   test.effect("retains an old mount while its declaration is quarantined, then moves it", () =>
-    withDocsWorld(({ options, source, sourceId, roots }) =>
+    withDocsWorld(({ options, source, sourceId, sourceLabel, roots }) =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
@@ -818,8 +821,8 @@ it.layer(LiveTestLayer)("registered docs", (test) => {
         );
         yield* syncDocsReport(options, { projectName: "demo", apply: true });
         const root = roots[0] ?? "";
-        const current = path.join(root, ".tack/docs", sourceId, "handbook");
-        const old = path.join(root, ".tack/docs", sourceId, "shared", "handbook");
+        const current = path.join(root, ".tack/docs", sourceLabel, "handbook");
+        const old = path.join(root, ".tack/docs", sourceLabel, "shared", "handbook");
         yield* fs.remove(current);
         yield* fs.makeDirectory(path.dirname(old), { recursive: true });
         yield* fs.symlink(path.relative(path.dirname(old), path.join(source, "knowledge")), old);
@@ -852,6 +855,144 @@ it.layer(LiveTestLayer)("registered docs", (test) => {
         yield* syncDocs(options, { projectName: "demo", apply: true });
         const settled = yield* syncDocs(options, { projectName: "demo", apply: false });
         expect(settled.plan.actions.every((action) => action.action === "keep")).toBe(true);
+      }),
+    ),
+  );
+  test.effect(
+    "moves a mount recorded under its registration ID to its source label through a sync preview",
+    () =>
+      withDocsWorld(({ options, sourceId, sourceLabel, roots }) =>
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          yield* attachDocs(
+            options,
+            { projectName: "demo" },
+            docsRequest({ sourceRegistrationId: sourceId, name: "handbook" }),
+          );
+          yield* syncDocsReport(options, { projectName: "demo", apply: true });
+          const labelled = (root: string) => path.join(root, ".tack/docs", sourceLabel, "handbook");
+          const byId = (root: string) => path.join(root, ".tack/docs", sourceId, "handbook");
+          // An earlier release mounted each resource under its source's registration ID.
+          const recorded = docsEvidence(yield* readState(options));
+          for (const link of recorded) {
+            const old = { ...link, destinationPath: byId(link.root) };
+            yield* fs.remove(link.destinationPath);
+            yield* fs.makeDirectory(path.dirname(old.destinationPath), { recursive: true });
+            yield* fs.symlink(mountRelativeTarget(old), old.destinationPath);
+          }
+          yield* mutateStateFixture(options, (state) => ({
+            ...state,
+            data: {
+              ...state.data,
+              links: replaceDocsLinks(
+                state,
+                docsEvidence(state).map((link) => ({ ...link, destinationPath: byId(link.root) })),
+              ),
+            },
+          }));
+
+          const preview = yield* syncDocs(options, { projectName: "demo", apply: false });
+          expect(
+            preview.plan.actions.map((action) => [action.action, action.evidence.destinationPath]),
+          ).toEqual(
+            expect.arrayContaining(
+              roots.flatMap((root) => [
+                ["remove", byId(root)],
+                ["create", labelled(root)],
+              ]),
+            ),
+          );
+          expect(preview.plan.actions).toHaveLength(roots.length * 2);
+          expect(
+            (yield* syncDocs(options, { projectName: "demo", apply: true })).applied,
+          ).toMatchObject({
+            complete: true,
+          });
+          for (const root of roots) {
+            expect(yield* fs.exists(labelled(root))).toBe(true);
+            // The registration ID folder goes with its last mount.
+            expect(yield* fs.exists(path.dirname(byId(root)))).toBe(false);
+          }
+        }),
+      ),
+  );
+  test.effect(
+    "refuses to attach, and mounts neither of, two docs resources whose labels and names match",
+    () =>
+      withDocsWorld(({ options, sourceId, sourceLabel, root, roots }) =>
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          const demo = { projectName: "demo" };
+          const first = { sourceRegistrationId: sourceId, name: "handbook" };
+          yield* attachDocs(options, demo, docsRequest(first));
+          yield* syncDocsReport(options, { projectName: "demo", apply: true });
+          const mounted = path.join(roots[0] ?? "", ".tack/docs", sourceLabel, "handbook");
+          // A second checkout of the same source declares the same label and docs name.
+          const copy = path.join(root, "copy");
+          yield* fs.makeDirectory(path.join(copy, "notes"), { recursive: true });
+          yield* fs.writeFileString(
+            path.join(copy, "tack.yaml"),
+            `version: 1\nname: ${sourceLabel}\ndocs:\n  - name: handbook\n    path: notes\n`,
+          );
+          const second = {
+            sourceRegistrationId: (yield* registerSource(options, { sourcePath: copy }))
+              .registration.id,
+            name: "handbook",
+          };
+          const clash = {
+            code: "docs-mount-path-clash",
+            details: { path: `.tack/docs/${sourceLabel}/handbook` },
+          };
+          expect(yield* Effect.flip(attachDocs(options, demo, docsRequest(second)))).toMatchObject({
+            ...clash,
+            details: { ...clash.details, resource: second, others: [first] },
+          });
+          expect(docsSettingsIn(yield* readState(options))[0]?.attachments).toEqual([first]);
+
+          // A clash that reaches the state another way mounts neither, and keeps the old mount.
+          yield* mutateStateFixture(options, (state) => ({
+            ...state,
+            data: {
+              ...state.data,
+              projects: state.data.projects.map((project) => ({
+                ...project,
+                extensions: { ...project.extensions, docs: { attachments: [first, second] } },
+              })),
+            },
+          }));
+          const plan = (yield* syncDocs(options, { projectName: "demo", apply: false })).plan;
+          expect(plan.issues.map((issue) => issue.code)).toEqual([clash.code, clash.code]);
+          expect(plan.actions.every((action) => action.action === "keep")).toBe(true);
+          expect(yield* fs.exists(mounted)).toBe(true);
+          expect(
+            yield* Effect.flip(
+              resolveDocsTarget(options, { cwd: roots[0] ?? "", resource: docsRequest(first) }),
+            ),
+          ).toMatchObject(clash);
+        }),
+      ),
+  );
+  test.effect("refuses to attach docs of a source whose label is reserved", () =>
+    withDocsWorld(({ options, root }) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const reserved = path.join(root, "reserved");
+        yield* fs.makeDirectory(path.join(reserved, "notes"), { recursive: true });
+        yield* fs.writeFileString(
+          path.join(reserved, "tack.yaml"),
+          "version: 1\nname: tack\ndocs:\n  - name: notes\n    path: notes\n",
+        );
+        const resource = {
+          sourceRegistrationId: (yield* registerSource(options, { sourcePath: reserved }))
+            .registration.id,
+          name: "notes",
+        };
+        expect(
+          yield* Effect.flip(attachDocs(options, { projectName: "demo" }, docsRequest(resource))),
+        ).toMatchObject({ code: "docs-source-unlabeled", details: { resource } });
       }),
     ),
   );

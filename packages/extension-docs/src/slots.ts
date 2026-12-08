@@ -7,7 +7,7 @@ import { docsMountRequests } from "./docs-links.ts";
 import { figureDetector } from "./reader/page-rules.ts";
 import { docsExplorer } from "./explorer.ts";
 import { docsCheck } from "./docs-doctor.ts";
-import { docsMountDirectory } from "./docs-resource.ts";
+import { docsMountDirectory, docsMountPaths } from "./docs-resource.ts";
 
 /**
  * What docs puts in the core's slots: the mounts of each project's attached docs, their folders in
@@ -20,15 +20,21 @@ export const docsSlots: ExtensionSlots<
 > = {
   id: "docs",
   mountRequests: docsMountRequests,
-  sourceMounts: (project) => {
+  sourceMounts: (project, labels) => {
     const settings = docsSettingsOf(project.name, project.slice, project.fixed, project.layered);
     return settings === undefined
       ? []
-      : settings.attachments.map((attachment) => ({
-          sourceRegistrationId: attachment.sourceRegistrationId,
-          name: attachment.name,
-          path: `${docsMountDirectory(settings)}/${attachment.sourceRegistrationId}/${attachment.name}`,
-        }));
+      : docsMountPaths(settings, labels).flatMap(({ resource, ...mount }) =>
+          mount._tag === "mount"
+            ? [
+                {
+                  sourceRegistrationId: resource.sourceRegistrationId,
+                  name: resource.name,
+                  path: mount.segments.join("/"),
+                },
+              ]
+            : [],
+        );
   },
   statusProject: ({ slice, layered }) =>
     (slice?.attachments ?? []).length + layered.length === 0
