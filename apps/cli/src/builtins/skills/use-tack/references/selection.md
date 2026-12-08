@@ -30,7 +30,7 @@ The same kind and name in two sources is a name clash, not an error: both load, 
 
 Project choices cannot suppress a global skill, one the user namespace links. `pick exclude --project` refuses it with `project-exclude-refused`, and its Next names `pick exclude SOURCE:KIND:NAME --user`, which turns it off everywhere. An older project exclude of such a resource warns `project-exclude-linked-for-user`. Inspect `status --user` when that explains unexpected availability.
 
-`tack status` has a `Skills` line per enabled adapter: the distinct skills it links in the scope and the characters their descriptions add up to. A harness reads the description of every skill it lists, so these figures show what a selection costs it; in JSON they are `skillDescriptions`.
+`tack status` has a `Listed` line per enabled adapter: the distinct skills and agents it links in the scope that its harness lists to the model, and the characters their descriptions add up to. A harness reads the description of every skill and agent it lists, so these figures show what a selection costs it. A skill with `disable-model-invocation: true` is left out for claude, cursor, opencode and pi, whose harnesses hide it from the model. In JSON they are `descriptions`.
 
 ## Profiles on and off
 

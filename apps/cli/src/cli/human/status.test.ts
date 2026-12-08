@@ -271,22 +271,22 @@ describe("status view", () => {
     ]);
   });
 
-  it("shows one line per enabled adapter with its linked skills and their description characters", () => {
+  it("shows one line per enabled adapter with what its harness lists and the description characters", () => {
     const { text } = render({
-      skillDescriptions: [
-        { adapter: "claude", skills: 1, characters: 1 },
-        { adapter: "codex", skills: 12, characters: 4210 },
+      descriptions: [
+        { adapter: "claude", agents: 2, skills: 1, characters: 1 },
+        { adapter: "codex", agents: 0, skills: 12, characters: 4210 },
       ],
     });
     expect(text).toContain(
       [
         "  Adapters  claude, codex",
-        "  Skills    claude: 1 linked skill, 1 description character",
-        "            codex: 12 linked skills, 4210 description characters",
+        "  Listed    claude: 1 skill, 2 agents, 1 description character",
+        "            codex: 12 skills, 4210 description characters",
         "  Sources ",
       ].join("\n"),
     );
-    expect(render({ enabledAdapters: [], skillDescriptions: [] }).text).not.toContain("Skills");
+    expect(render({ enabledAdapters: [], descriptions: [] }).text).not.toContain("Listed");
   });
 
   it("counts imports without local changes or problems", () => {

@@ -40,8 +40,9 @@ import { sourceLabelFacts } from "../sources/source-inspection.ts";
 import {
   SelectableAddressSchema,
   resourceAddressIdentity,
-  type SkillCatalogEntry,
+  type CatalogEntryOf,
 } from "../sources/catalog-schema.ts";
+import { adapterDescriptor } from "../adapters/adapter.ts";
 import {
   SourceIssueCodeSchema,
   SourceRegistrationSchema,
@@ -294,14 +295,19 @@ const KeptMountSchema = Schema.Struct({
 });
 
 /**
- * The skills one enabled adapter links in the reported scope and the size of their descriptions,
- * which a harness reads for every skill it lists.
+ * The skills and agents whose descriptions one enabled adapter's harness lists to the model in the
+ * reported scope, and the size of those descriptions, which take room in the agent's context.
  */
-const StatusSkillDescriptionsSchema = Schema.Struct({
+const StatusDescriptionsSchema = Schema.Struct({
   adapter: AdapterIdSchema,
-  /** Distinct skills with a `matching` link through this adapter, each counted once. */
+  /**
+   * Distinct skills with a `matching` link through this adapter, each counted once, without those
+   * the harness keeps from the model.
+   */
   skills: Schema.Number,
-  /** The characters of those skills' descriptions, added up. */
+  /** Distinct agents with a `matching` link through this adapter, each counted once. */
+  agents: Schema.Number,
+  /** The characters of those skills' and agents' descriptions, added up. */
   characters: Schema.Number,
 });
 
@@ -309,6 +315,8 @@ const StatusSkillDescriptionsSchema = Schema.Struct({
 export const StatusReportSchema = Schema.Struct({
   /** The concise catalog report `catalog` returns for the same sources. */
   catalog: CatalogReportSchema,
+  /** One entry per enabled adapter, in the order of `enabledAdapters`. */
+  descriptions: Schema.Array(StatusDescriptionsSchema),
   destinations: Schema.Array(StatusDestinationSchema).check(
     sortedUnique(
       (destination) => destination.destinationPath,
@@ -333,8 +341,6 @@ export const StatusReportSchema = Schema.Struct({
   projects: Schema.Array(StatusProjectSchema),
   selection: ReconciliationSelectionSchema,
   scope: StatusScopeSchema,
-  /** One entry per enabled adapter, in the order of `enabledAdapters`. */
-  skillDescriptions: Schema.Array(StatusSkillDescriptionsSchema),
   sources: Schema.Array(StatusSourceSchema),
   /**
    * The sources skill of each reported namespace that links a source, and whether its copy is the
@@ -460,35 +466,55 @@ export type StatusPayloadDestination = typeof StatusPayloadDestinationSchema.Typ
 const destinationAddress = (destination: StatusDestination) =>
   (destination.desired[0] ?? destination.evidence)?.address;
 
+/** A catalog skill or agent, whose description its harness lists to the model. */
+type DescribedEntry = Pick<
+  CatalogEntryOf<"skill"> | CatalogEntryOf<"agent">,
+  "address" | "description" | "frontmatter"
+>;
+
+/** Whether a skill's frontmatter asks its harness to keep it from the model. */
+const disablesModelInvocation = (entry: DescribedEntry) =>
+  entry.address.kind === "skill" && entry.frontmatter["disable-model-invocation"] === true;
+
 /**
- * Per enabled adapter, the distinct skills linked through it and their description characters. A
- * skill linked in several roots or targets counts once; a link that is not `matching` does not
- * count, since the harness does not read it as it is.
+ * Per enabled adapter, the distinct skills and agents its harness lists to the model and their
+ * description characters. A resource linked in several roots or targets counts once; a link that
+ * is not `matching` does not count, since the harness does not read it as it is; a skill that
+ * disables model invocation does not count for an adapter whose harness hides it.
  */
-export const skillDescriptionsOf = (
+export const descriptionsOf = (
   adapters: ReadonlyArray<AdapterId>,
   destinations: ReadonlyArray<StatusDestination>,
-  skills: ReadonlyArray<Pick<SkillCatalogEntry, "address" | "description">>,
-): StatusReport["skillDescriptions"] => {
-  const descriptions = new Map(
-    skills.map((skill) => [resourceAddressIdentity(skill.address), skill.description]),
+  entries: ReadonlyArray<DescribedEntry>,
+): StatusReport["descriptions"] => {
+  const described = new Map(
+    entries.map((entry) => [resourceAddressIdentity(entry.address), entry]),
   );
   return adapters.map((adapter) => {
-    const linked = new Set(
+    const hidesModelDisabled = adapterDescriptor(adapter).hidesModelDisabledSkills === true;
+    const listed = new Map(
       destinations.flatMap((destination) => {
         const address = destinationAddress(destination);
-        return destination._tag === "matching" &&
-          destination.adapter === adapter &&
-          address?.kind === "skill"
-          ? [resourceAddressIdentity(address)]
-          : [];
+        if (
+          destination._tag !== "matching" ||
+          destination.adapter !== adapter ||
+          (address?.kind !== "skill" && address?.kind !== "agent")
+        )
+          return [];
+        const identity = resourceAddressIdentity(address);
+        const entry = described.get(identity);
+        return hidesModelDisabled && entry !== undefined && disablesModelInvocation(entry)
+          ? []
+          : [[identity, { characters: entry?.description.length ?? 0, kind: address.kind }]];
       }),
     );
-    const characters = [...linked].reduce(
-      (total, identity) => total + (descriptions.get(identity)?.length ?? 0),
-      0,
-    );
-    return { adapter, characters, skills: linked.size };
+    const counted = [...listed.values()];
+    return {
+      adapter,
+      agents: counted.filter(({ kind }) => kind === "agent").length,
+      characters: counted.reduce((total, { characters }) => total + characters, 0),
+      skills: counted.filter(({ kind }) => kind === "skill").length,
+    };
   });
 };
 
