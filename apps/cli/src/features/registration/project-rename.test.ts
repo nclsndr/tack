@@ -13,10 +13,12 @@ import {
 } from "../projects/project.ts";
 import { ProjectFolderTakenError, ProjectNameTakenError, renameProject } from "./project-rename.ts";
 
+/** A state fixture of format 1, by name. */
+const stateFixture = (name: string) =>
+  fileURLToPath(new URL(`../../domain/state/fixtures/format-1/${name}.state`, import.meta.url));
+
 /** A state of every collection, whose project `alpha` has picks, docs settings and links. */
-const fullState = fileURLToPath(
-  new URL("../../domain/state/fixtures/format-1/full.state", import.meta.url),
-);
+const fullState = stateFixture("full");
 
 /** Every path in a JSON value whose string is exactly `value`. */
 const pathsHolding = (json: unknown, value: string, at = "$"): ReadonlyArray<string> =>
@@ -31,12 +33,16 @@ const pathsHolding = (json: unknown, value: string, at = "$"): ReadonlyArray<str
         : [];
 
 /**
- * Seeds the full state, with a fixed profile application on `alpha`, and a reviews folder of
- * `alpha` in every folder the extensions key by project name.
+ * Seeds a state, the full one unless another is given, with a fixed profile application on
+ * `alpha`, and a reviews folder of `alpha` in every folder the extensions key by project name.
  */
-const seed = Effect.fnUntraced(function* (statePath: string, stateDirectory: string) {
+const seed = Effect.fnUntraced(function* (
+  statePath: string,
+  stateDirectory: string,
+  state: string = fullState,
+) {
   const fileSystem = yield* FileSystem.FileSystem;
-  const document = JSON.parse(yield* fileSystem.readFileString(fullState));
+  const document = JSON.parse(yield* fileSystem.readFileString(state));
   // The writer settles prepared actions before any command, so the rename meets none.
   delete document.data.journal;
   document.data.profileApplications = [
@@ -100,12 +106,18 @@ it.layer(LiveTestLayer)("project rename", (renameIt) => {
     ),
   );
 
-  renameIt.effect.each(["alpha", "omega", "zeta"])(
-    "leaves no record under the old name of project %s",
-    (name) =>
+  renameIt.effect.each([
+    { name: "alpha", state: "full" },
+    { name: "omega", state: "full" },
+    { name: "zeta", state: "full" },
+    // An agent pick and its link record, which a sync would otherwise rebuild unnoticed.
+    { name: "alpha", state: "agents" },
+  ])(
+    "leaves no record under the old name of project $name in the $state state",
+    ({ name, state }) =>
       withStateFixture(({ options, stateDirectory, statePath }) =>
         Effect.gen(function* () {
-          yield* seed(statePath, stateDirectory);
+          yield* seed(statePath, stateDirectory, stateFixture(state));
           const before = yield* readState(options);
 
           yield* renameProject(options, { name, newName: "renamed", apply: true });

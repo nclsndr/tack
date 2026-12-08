@@ -7,7 +7,7 @@ import { expectRegisteredWithoutAdapters, expectSuccess } from "./envelope.ts";
 import { repositoryRoot, sourceEntrypoint } from "./paths.ts";
 import { runGit } from "./git.ts";
 import { tackProcess } from "./tack-process.ts";
-import { declare, seedSource, skillText } from "./source-tree.ts";
+import { agentText, declare, seedSource, skillText } from "./source-tree.ts";
 import { stateOptionsAt } from "./state-fixture.ts";
 
 export type TackWorld = {
@@ -48,6 +48,32 @@ export const hostTack = (
     home: fixture.homeDirectory,
     state: fixture.stateDirectory,
   });
+
+/** {@link hostTack} without `--json`: the human text Tack prints, for a test that asserts a view. */
+export const humanTack = (fixture: TackWorld, arguments_: ReadonlyArray<string>) =>
+  runTackInProcess(arguments_, {
+    cwd: fixture.primaryRoot,
+    home: fixture.homeDirectory,
+    state: fixture.stateDirectory,
+  }).pipe(Effect.map(({ stdout }) => stdout));
+
+/**
+ * Registers a `team` source beside the world's own, declaring the folder `agents` that holds
+ * `reviewer.md`, with any files given added or put in its place, and returns its folder.
+ */
+export const addAgentSource = Effect.fnUntraced(function* (
+  fixture: TackWorld,
+  files: Readonly<Record<string, string>> = {},
+) {
+  const path = yield* Path.Path;
+  const team = yield* seedSource(path.join(path.dirname(fixture.sourceDirectory), "team"), {
+    "tack.yaml": declare("team", "agents: [{path: agents}]"),
+    "agents/reviewer.md": agentText("reviewer"),
+    ...files,
+  });
+  expectSuccess(yield* hostTack(fixture, ["source", "add", team, "--apply"]));
+  return team;
+});
 
 /**
  * The Git half of a world, made once per test file: a bare `remote.git` and its clone `primary`,
