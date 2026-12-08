@@ -224,6 +224,11 @@ Any difference between an imported skill folder now and the files its import rec
 added, removed, or changed in bytes or executable bit.
 _Avoid_: drift (used for links), modification, dirty (used for git)
 
+**Upstream change**:
+Any difference between the files an import record lists and the upstream folder at the revision
+its ref request names now, found by `import check` on request. Tack reports it and never applies it.
+_Avoid_: update, drift (used for links), outdated, sync (used for delivery)
+
 ### Namespaces and selection
 
 **Namespace**:
