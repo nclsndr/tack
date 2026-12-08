@@ -1,8 +1,8 @@
 import { readFile } from "node:fs/promises";
 import { Schema } from "effect";
 import { formatCopy } from "./source.ts";
-import { sourceVersion } from "./source-version.ts";
-import type { ReaderDocument, ReaderDocumentResource, ReaderResourceIssue } from "./types.ts";
+import { contentVersion } from "./content-version.ts";
+import type { ReaderDocument, ReaderDocumentResource, ReaderProjectCorpus } from "./types.ts";
 
 const resource = Schema.Struct({
   sourceRegistrationId: Schema.String,
@@ -96,12 +96,16 @@ export async function copyFromCorpus(documents: ReaderDocument[], input: unknown
   });
 }
 
-/** Identifies all saved source and contributor revisions used to render a corpus. */
+/**
+ * The revision a browser boots with, and the one status checks compare it against: it changes with
+ * each saved source and contributor of the corpus, with its issues, and with the generation the
+ * session serves it under.
+ */
 export function corpusRevision(
-  documents: ReaderDocument[],
-  issues: ReaderResourceIssue[] = [],
+  { documents, issues }: Pick<ReaderProjectCorpus, "documents" | "issues">,
+  generation: string,
 ): string {
-  return sourceVersion(
+  const content = contentVersion(
     JSON.stringify({
       documents: documents.map((document) => ({
         path: document.path,
@@ -112,6 +116,7 @@ export function corpusRevision(
       issues,
     }),
   );
+  return `${content}:${generation}`;
 }
 
 /** Opens a physical line in VS Code through its registered URL handler. */

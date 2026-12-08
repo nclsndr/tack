@@ -8,7 +8,7 @@ web
 
 ## Users
 
-Developers working across registered source checkouts who read the documentation resources attached to one Tack project while building. Their recurring job is to understand a document, then hand precise, source-referenced context to a coding agent.
+Developers working across registered sources who read the documentation resources attached to one Tack project while building. Their recurring job is to understand a document, then hand precise, source-referenced context to a coding agent.
 
 ## Product Purpose
 
@@ -20,16 +20,16 @@ Every rendered block knows its physical source range, source resource, and versi
 
 ## Operating Context
 
-Runs beside an editor and a coding agent on the same machine, often for long sessions, in light or dark system appearance. Documents are authored in registered source checkouts; the browser only changes viewing state. Saved edits in every attached source update the open reader in place, without reloading the window or losing the reading position. "Open in editor" offers Zed, Cursor, and VSCode in that order and remembers the last selection in the browser.
+Runs beside an editor and a coding agent on the same machine, often for long sessions, in light or dark system appearance. Pages are authored in registered sources; the browser only changes viewing state. Saved edits in every attached source update the open reader in place, without reloading the window or losing the reading position. "Open in editor" offers Zed, Cursor, and VSCode in that order and remembers the last selection in the browser.
 
 ## Capabilities and Constraints
 
 - Tack's own Rsbuild app serves the reader: pages compile with Rspress's MDX loader and the website's Markdown configuration, and the reader routes them itself; Tack supplies separate source-qualified navigation roots, shared search, metadata filters, outline, copy controls, and the figure catalog.
 - Copy formats: readable + sources, raw source, references only; optional component implementation context.
-- Source-local customization modules may supply Navigation, layouts and components for their own resource. The reader provides React, React DOM and `@tackup/docs` to them, so a source component can use a portal without a second copy of React.
+- Source modules may supply Navigation, layouts and components for their own resource. The reader provides React, React DOM and `@tackup/docs` to them, so a source component can use a portal without a second copy of React.
 - Static source-load failures show an explicit diagnostic while healthy resources remain readable and searchable. A source module that only throws during browser evaluation is isolated in its presentation slot and does not change the static corpus or search results.
 - Metadata vocabularies (working-docs preset): types walkthrough, explanation, reference, decision, spec, note; statuses draft, review, accepted, active, complete, superseded.
-- No network dependencies at runtime beyond localhost. Frontend dependencies are fixed: `@base-ui/react` supplies the interactive parts (popovers, the editor and copy format menus, the figure Expand dialog, the narrow-viewport documents drawer, tooltips), imported per component and styled with the reader's Tailwind tokens; `lucide-react` supplies interface glyphs, imported by name and drawn through the reader's `Glyph` wrapper, and the curated docs icon set documents draw with `<Icon name>`, bundled per generation from the names they use; figures may add only `elkjs`, to compute box positions for `System` and `Schema` and loaded only on a page that has one. Simple toggles, buttons and selects stay native. `acorn` is a server-side dependency of the figure check, never shipped to the browser.
+- No network dependencies at runtime beyond localhost. Frontend dependencies are fixed: `@base-ui/react` supplies the interactive parts (popovers, the editor and copy format menus, the figure Expand dialog, the narrow-viewport documents drawer, tooltips), imported per component and styled with the reader's Tailwind tokens; `lucide-react` supplies interface glyphs, imported by name and drawn through the reader's `Glyph` wrapper, and the curated docs icon set documents draw with `<Icon name>`, bundled for each published corpus from the names they use; figures may add only `elkjs`, to compute box positions for `System` and `Schema` and loaded only on a page that has one. Simple toggles, buttons and selects stay native. `acorn` is a server-side dependency of the figure check, never shipped to the browser.
 
 ## Figures
 
@@ -42,7 +42,7 @@ Runs beside an editor and a coding agent on the same machine, often for long ses
 
 ## Evidence on Hand
 
-Registered project docs resources may live in different source checkouts and can contain overlapping names and folders. The reader preserves physical provenance and source-qualified routes.
+Registered project docs resources may live in different sources and can contain overlapping names and folders. The reader preserves physical provenance and source-qualified routes.
 
 ## Product Principles
 

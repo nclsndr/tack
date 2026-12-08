@@ -76,7 +76,7 @@ const issue = {
 
 /** A boot with every field the type allows. */
 const boot = {
-  worktree: "/Users/ada/app",
+  projectRoot: "/Users/ada/app",
   project: { name: "app" },
   resources: [
     {

@@ -2,7 +2,7 @@
  * What changed between two boot payloads, so a saved change sends the browser the documents that
  * changed instead of the whole corpus.
  */
-import { sourceVersion } from "../source-version.ts";
+import { contentVersion } from "../content-version.ts";
 import type { ReaderDocument, ReaderProjectCorpus } from "../types.ts";
 import type { BootDelta, ReaderBoot } from "./boot.ts";
 
@@ -10,18 +10,18 @@ import type { BootDelta, ReaderBoot } from "./boot.ts";
 export const largeDelta = 50;
 
 /**
- * The generation a corpus is served under: the session's, with a digest of what the revision does
- * not cover - each source's settings (archive folders, modules) and the kit sources blocks cite.
- * A change to those alone then still gives the browser a new revision.
+ * The session generation a corpus is served under: the session's id, with a digest of what the
+ * revision does not cover - each source's reader settings (archive folders, source modules) and
+ * the kit sources blocks cite. A change to those alone then still gives the browser a new revision.
  */
-export function settingsGeneration(session: string, corpus: ReaderProjectCorpus): string {
+export function sessionGeneration(session: string, corpus: ReaderProjectCorpus): string {
   // Each resource's identity and settings only: a load result also holds its documents, whose
   // text the revision covers already, and which would make this digest the size of the corpus.
-  const settings = JSON.stringify([
-    corpus.resources.map(({ resource, config }) => [resource, config ?? null]),
+  const uncovered = JSON.stringify([
+    corpus.resources.map(({ resource, settings }) => [resource, settings ?? null]),
     corpus.documents.map((document) => document.blocks.map((block) => block.implementations)),
   ]);
-  return `${session}-${sourceVersion(settings)}`;
+  return `${session}-${contentVersion(uncovered)}`;
 }
 
 /**

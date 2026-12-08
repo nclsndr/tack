@@ -34,7 +34,7 @@ describe("readerBoot", () => {
     const sourcePath = await realpath(input.project.root);
 
     expect(boot).toMatchObject({
-      worktree: input.project.root,
+      projectRoot: input.project.root,
       project: { name: "Generated notes" },
       checkout: { kind: "branch", name: "feat/billing-export" },
       version: "0.1.0+dev",
@@ -136,14 +136,14 @@ describe("readerBoot", () => {
 
   it("names each archive folder by its resource and its path inside the docs directory", () => {
     const resources = corpus.resources.map((entry) =>
-      entry.config === undefined
+      entry.settings === undefined
         ? entry
         : {
             ...entry,
-            config: {
-              ...entry.config,
+            settings: {
+              ...entry.settings,
               navigation: {
-                ...entry.config.navigation,
+                ...entry.settings.navigation,
                 archive: [join(entry.resource.directoryPath, "old", "2024")],
               },
             },

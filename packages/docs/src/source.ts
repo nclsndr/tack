@@ -4,13 +4,13 @@ import type { Root, RootContent } from "mdast";
 import type { MdxJsxFlowElement } from "mdast-util-mdx-jsx";
 import { parse as parseYaml } from "yaml";
 import { Result, Schema } from "effect";
-import { ReaderConfigurationError } from "./config.ts";
+import { outsideSource, ReaderConfigurationError } from "./config.ts";
 import { factsOf, rebuildDocument } from "./corpus/facts.ts";
 import { globMatcher } from "./host.ts";
 import { pageQuestions } from "./authoring/questions.ts";
 import { documentRoute } from "./model/document-route.ts";
 import { blockId, physicalSlice } from "./source-lines.ts";
-import { sourceVersion } from "./source-version.ts";
+import { contentVersion } from "./content-version.ts";
 import { authoredTree } from "./parsed-source.ts";
 import { readerFile } from "./reader-files.ts";
 import { docsWalkSkips, marksSourceEdge } from "@tackup/definitions/source-edges";
@@ -19,7 +19,7 @@ import type {
   CopyInput,
   DocumentImport,
   DocumentMetadata,
-  ReaderConfig,
+  ReaderSettings,
   ReaderDocument,
   ReaderDocumentResource,
   SourceBlock,
@@ -72,7 +72,7 @@ function sourceReference(path: string, node: RootContent): SourceReference {
 }
 
 function contributingVersion(raw: string, contents: string[]) {
-  return sourceVersion(contents.length === 0 ? raw : [raw, ...contents].join("\u0000"));
+  return contentVersion(contents.length === 0 ? raw : [raw, ...contents].join("\u0000"));
 }
 
 function literalText(text: string) {
@@ -159,7 +159,7 @@ function parsedBlocks(path: string, text: string, tree: Root): SourceBlock[] {
         kind: node.type,
         readable: readableNode(node),
         raw,
-        version: sourceVersion(raw),
+        version: contentVersion(raw),
         source,
         contributors: [],
       };
@@ -323,7 +323,7 @@ function resolveDocumentLinks(
 /** Wraps physical source blocks and resolves authored page links against the declared corpus routes. */
 export function remarkSourceBlocks(
   options: {
-    worktree?: string | ((path: string) => string);
+    sourceRoot?: string | ((path: string) => string);
     pages?: readonly Pick<ReaderDocument, "path" | "route">[];
   } = {},
 ) {
@@ -338,11 +338,11 @@ export function remarkSourceBlocks(
           : new TextDecoder().decode(file.value),
     );
     const root =
-      options.worktree === undefined
+      options.sourceRoot === undefined
         ? dirname(path)
-        : typeof options.worktree === "string"
-          ? options.worktree
-          : options.worktree(path);
+        : typeof options.sourceRoot === "string"
+          ? options.sourceRoot
+          : options.sourceRoot(path);
     const analyzed = await contributorsFor(path, contents, root, new Set([path]));
     resolveDocumentLinks(tree, path, routes);
     treeFences(tree);
@@ -352,7 +352,7 @@ export function remarkSourceBlocks(
       const reference = sourceReference(path, node);
       const version =
         analyzed.blocks.find((block) => block.id === blockId(reference))?.version ??
-        sourceVersion(physicalSlice(contents, reference));
+        contentVersion(physicalSlice(contents, reference));
       const occurrence = occurrences.get(version) ?? 0;
       occurrences.set(version, occurrence + 1);
       const id = blockId(reference);
@@ -417,7 +417,7 @@ function wholeFile(
   };
 }
 
-async function localImport(path: string, specifier: string, worktree: string) {
+async function localImport(path: string, specifier: string, sourceRoot: string) {
   if (specifier === "@tackup/docs") {
     const implementation = readerFile("visuals.tsx");
     return {
@@ -443,15 +443,13 @@ async function localImport(path: string, specifier: string, worktree: string) {
   for (const possibility of possibilities) {
     try {
       const actual = await realpath(possibility);
-      const difference = relative(worktree, actual);
+      const difference = relative(sourceRoot, actual);
       if (
         difference === ".." ||
         difference.startsWith(`..${sep}`) === true ||
         isAbsolute(difference) === true
       ) {
-        throw new ReaderConfigurationError(
-          `${path}: imported source ${specifier} resolves outside the selected worktree.`,
-        );
+        throw new ReaderConfigurationError(outsideSource(`${path}: imported source ${specifier}`));
       }
       return { path: actual, source: await readFile(actual, "utf8"), implementationOnly: false };
     } catch (error) {
@@ -499,7 +497,7 @@ function customReadable(path: string, source: string) {
 
 async function dataSources(
   imported: DataSource,
-  worktree: string,
+  sourceRoot: string,
   seen: Set<string>,
 ): Promise<DataSource[]> {
   if (seen.has(imported.path) === true) return [];
@@ -511,10 +509,10 @@ async function dataSources(
   ].map((match) => match[1] ?? "");
   const dependencies = await Promise.all(
     specifiers.map(async (specifier) => {
-      const source = await localImport(imported.path, specifier, worktree);
+      const source = await localImport(imported.path, specifier, sourceRoot);
       return source === undefined || source.implementationOnly === true
         ? []
-        : dataSources(source, worktree, visited);
+        : dataSources(source, sourceRoot, visited);
     }),
   );
   const sources = [imported, ...dependencies.flat()];
@@ -526,7 +524,7 @@ async function dataSources(
 async function contributorsFor(
   path: string,
   source: string,
-  worktree: string,
+  sourceRoot: string,
   seen: Set<string>,
 ): Promise<{
   blocks: SourceBlock[];
@@ -539,7 +537,7 @@ async function contributorsFor(
   const dependencies = await Promise.all(
     parsed.imports.map(async (entry) => ({
       entry,
-      imported: await localImport(path, entry.specifier, worktree),
+      imported: await localImport(path, entry.specifier, sourceRoot),
     })),
   );
   const resolved = await Promise.all(
@@ -550,7 +548,7 @@ async function contributorsFor(
         ? await contributorsFor(
             imported.path,
             imported.source,
-            worktree,
+            sourceRoot,
             new Set([...seen, imported.path]),
           )
         : undefined;
@@ -560,7 +558,7 @@ async function contributorsFor(
         parsed.blocks.some(
           (block) => entry.identifiers.some((identifier) => usedAsData(block, identifier)) === true,
         ) === true
-          ? await dataSources(imported, worktree, seen)
+          ? await dataSources(imported, sourceRoot, seen)
           : [];
       return {
         entry,
@@ -661,20 +659,20 @@ async function contributorsFor(
   };
 }
 
-function validateVocabulary(document: ReaderDocument, config: ReaderConfig) {
+function validateVocabulary(document: ReaderDocument, settings: ReaderSettings) {
   const invalid = [
     ...(document.metadata.type !== undefined &&
-    config.metadata.types.includes(document.metadata.type) === false
+    settings.metadata.types.includes(document.metadata.type) === false
       ? [`type '${document.metadata.type}'`]
       : []),
     ...(document.metadata.status !== undefined &&
-    config.metadata.statuses.includes(document.metadata.status) === false
+    settings.metadata.statuses.includes(document.metadata.status) === false
       ? [`status '${document.metadata.status}'`]
       : []),
   ];
   if (invalid.length > 0)
     throw new ReaderConfigurationError(
-      `${document.path}: undeclared metadata ${invalid.join(", ")}. Extend the metadata vocabularies in ${config.configPath}.`,
+      `${document.path}: undeclared metadata ${invalid.join(", ")}. Extend the metadata vocabularies in ${settings.settingsPath}.`,
     );
 }
 
@@ -697,10 +695,10 @@ export type CorpusLoadReport = {
   failures: CorpusDocumentFailure[];
 };
 
-async function selectedFiles(config: ReaderConfig, extensions: readonly string[]) {
+async function selectedFiles(settings: ReaderSettings, extensions: readonly string[]) {
   const selections = (
     await Promise.all(
-      config.content.map(async (entry) => {
+      settings.content.map(async (entry) => {
         const files = await filesUnder(entry.root);
         const includes = entry.include.map(globMatcher);
         const excludes = entry.exclude.map(globMatcher);
@@ -725,7 +723,7 @@ async function selectedFiles(config: ReaderConfig, extensions: readonly string[]
  * from and where it sits. Rebuilding the document from the other three gives the document.
  */
 export async function analyzeCorpusDocument(
-  config: ReaderConfig,
+  settings: ReaderSettings,
   options: CorpusLoadOptions,
   selected: string,
 ) {
@@ -735,8 +733,8 @@ export async function analyzeCorpusDocument(
   const analyzed = analyzeDocument(path, source, {
     ...(options.requireTitle === undefined ? {} : { requireTitle: options.requireTitle }),
   });
-  if (options.validateMetadata !== false) validateVocabulary(analyzed, config);
-  const contributions = await contributorsFor(path, source, config.worktree, new Set([path]));
+  if (options.validateMetadata !== false) validateVocabulary(analyzed, settings);
+  const contributions = await contributorsFor(path, source, settings.sourceRoot, new Set([path]));
   const relativePath = relative(options.relativeRoot, path).split(sep).join("/");
   const document: ReaderDocument = {
     ...analyzed,
@@ -759,11 +757,11 @@ export async function analyzeCorpusDocument(
 
 /** One selected document, rebuilt from its facts as the reader cache rebuilds it. */
 async function loadDocument(
-  config: ReaderConfig,
+  settings: ReaderSettings,
   options: CorpusLoadOptions,
   path: string,
 ): Promise<ReaderDocument> {
-  const { facts, texts, place } = await analyzeCorpusDocument(config, options, path);
+  const { facts, texts, place } = await analyzeCorpusDocument(settings, options, path);
   return rebuildDocument(facts, texts, place);
 }
 
@@ -773,14 +771,14 @@ async function loadDocument(
  * its healthy siblings.
  */
 export async function loadCorpusReport(
-  config: ReaderConfig,
+  settings: ReaderSettings,
   options: CorpusLoadOptions,
 ): Promise<CorpusLoadReport> {
-  const paths = await selectedFiles(config, options.extensions ?? [".mdx"]);
+  const paths = await selectedFiles(settings, options.extensions ?? [".mdx"]);
   const results = await Promise.all(
     paths.map(async (path) => {
       try {
-        return { path, document: await loadDocument(config, options, path) };
+        return { path, document: await loadDocument(settings, options, path) };
       } catch (cause) {
         return { path, cause };
       }

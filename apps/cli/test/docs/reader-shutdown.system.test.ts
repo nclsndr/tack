@@ -105,7 +105,7 @@ it.each<Stop>([
   // A crashed engine runs none of its own cleanup.
   { signal: "SIGKILL", target: "engine", edit: false, exitCode: 1 },
 ])(
-  "$signal to the $target releases the real reader, its theme and its cache (saved edit: $edit)",
+  "$signal to the $target releases the real reader, its generated folder and its cache (saved edit: $edit)",
   async ({ signal, target, edit, exitCode }) => {
     // Keep failures inspectable; every CLI and compiler write stays in this disposable fixture.
     const root = await realpath(await mkdtemp(join(tmpdir(), "tack-reader-shutdown-")));
@@ -216,9 +216,9 @@ it.each<Stop>([
         }, "saved-edit compilation");
         children = [...new Set([...children, ...descendants(child.pid)])];
       }
-      // The session builds in the project's cache, which it holds, not in a private theme.
+      // The session builds in the project's cache, which it holds, not in a private folder.
       expect(await readerFiles(state, temporary)).toEqual({
-        cache: expect.arrayContaining(["session.lock", "theme"]),
+        cache: expect.arrayContaining(["session.lock", "generated"]),
         temporary: [],
       });
       if (target === "cli") child.kill(signal);
@@ -240,7 +240,7 @@ it.each<Stop>([
       expect(await listening(port)).toBe(false);
       expect(await reservePort(port)).toBe(port);
       expect(stdout + stderr).not.toContain("ObjectRef is not unref");
-      // The theme and the lock go; only the build cache stays, for the next session.
+      // The generated folder and the lock go; only the build cache stays, for the next session.
       const left = await readerFiles(state, temporary);
       expect(left.cache.filter((entry) => entry !== "build")).toEqual([]);
       expect(left.temporary).toEqual([]);

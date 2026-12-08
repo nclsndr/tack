@@ -1,13 +1,13 @@
 import { lstat, readFile, realpath, stat } from "node:fs/promises";
 import { dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
 import { Result, Schema, SchemaIssue } from "effect";
-import type { ReaderConfig } from "./types.ts";
+import type { ReaderSettings } from "./types.ts";
 import { parseYaml, RepeatedYamlKeyError } from "./yaml.ts";
 
 const filled = Schema.String.check(Schema.isMinLength(1));
 const names = Schema.mutable(Schema.Array(Schema.Trim.check(Schema.isMinLength(1))));
 const someNames = names.check(Schema.isMinLength(1));
-const customization = Schema.Struct({ module: Schema.optional(filled) });
+const sourceModule = Schema.Struct({ module: Schema.optional(filled) });
 const metadata = Schema.Struct({
   preset: Schema.optional(Schema.Literal("working-docs")),
   types: Schema.optional(names),
@@ -24,19 +24,19 @@ const navigation = Schema.Struct({
   archive: Schema.optional(someNames),
 });
 /** Every object of the contract is strict, and every problem is reported at once. */
-const decodeConfig = Schema.decodeUnknownResult(
+const decodeSettings = Schema.decodeUnknownResult(
   Schema.Struct({
     content: Schema.mutable(
       Schema.Array(Schema.Struct({ root: filled, include: someNames, exclude: names })),
     ).check(Schema.isMinLength(1)),
     navigation,
-    layouts: customization,
-    components: customization,
+    layouts: sourceModule,
+    components: sourceModule,
     metadata,
   }),
   { errors: "all", onExcessProperty: "error" },
 );
-const configIssues = SchemaIssue.makeFormatterStandardSchemaV1();
+const settingIssues = SchemaIssue.makeFormatterStandardSchemaV1();
 
 const workingDocs = {
   types: ["walkthrough", "explanation", "reference", "decision", "spec", "note"],
@@ -70,7 +70,7 @@ export class ReaderConfigurationError extends Error {
  * object that was decoded.
  */
 export const settingProblems = (issue: SchemaIssue.Issue) =>
-  configIssues(issue).issues.map((problem) => ({
+  settingIssues(issue).issues.map((problem) => ({
     key: (problem.path ?? [])
       .map((segment) =>
         // Coverage skip: Standard Schema allows a `{ key }` segment; Effect's formatter emits keys.
@@ -91,8 +91,12 @@ export const invalidSettingsOf = (
   keys: [...new Set(problems.map(({ key }) => `${keyPrefix}${key}`))],
 });
 
-function inside(worktree: string, path: string) {
-  const difference = relative(worktree, path);
+/** The one wording for a path that leaves the registered source its docs resource belongs to. */
+export const outsideSource = (subject: string) =>
+  `${subject} resolves outside the registered source.`;
+
+function inside(root: string, path: string) {
+  const difference = relative(root, path);
   return (
     difference !== ".." &&
     difference.startsWith("../") === false &&
@@ -106,7 +110,7 @@ function absent(error: unknown) {
 
 /**
  * Resolves a path that may not exist yet below its nearest existing ancestor, so a later-created
- * directory is still checked against the worktree boundary. Returns undefined when the path itself
+ * directory is still checked against the source boundary. Returns undefined when the path itself
  * exists, a dangling link, or a non-directory ancestor must be reported instead.
  */
 async function absentLocation(
@@ -135,23 +139,24 @@ async function absentLocation(
 }
 
 /**
- * Resolves one declared location inside the worktree. An `optional` directory that does not exist
- * yet resolves to where it will appear; a path that exists but has the wrong kind, a dangling link,
- * an unreadable path and any escape from the worktree still fail.
+ * Resolves one declared location inside the source root. An `optional` directory that does not
+ * exist yet resolves to where it will appear; a path that exists but has the wrong kind, a dangling
+ * link, an unreadable path and any escape from the source still fail.
  */
-async function declaredPath(worktree: string, path: string, directory: boolean, optional = false) {
-  const absolute = resolve(worktree, path);
-  if (inside(worktree, absolute) === false) {
-    throw new ReaderConfigurationError(
-      `Reader path ${path} must stay inside the selected worktree ${worktree}.`,
-    );
+async function declaredPath(
+  sourceRoot: string,
+  path: string,
+  directory: boolean,
+  optional = false,
+) {
+  const absolute = resolve(sourceRoot, path);
+  if (inside(sourceRoot, absolute) === false) {
+    throw new ReaderConfigurationError(outsideSource(`Reader path ${path}`));
   }
   try {
     const actual = await realpath(absolute);
-    if (inside(worktree, actual) === false) {
-      throw new ReaderConfigurationError(
-        `Reader path ${path} resolves outside the selected worktree.`,
-      );
+    if (inside(sourceRoot, actual) === false) {
+      throw new ReaderConfigurationError(outsideSource(`Reader path ${path}`));
     }
     const status = await stat(actual);
     if (directory === true ? status.isDirectory() === false : status.isFile() === false) {
@@ -165,67 +170,66 @@ async function declaredPath(worktree: string, path: string, directory: boolean, 
     if (optional === true && absent(error) === true) {
       const pending = await absentLocation(absolute);
       if (pending !== undefined) {
-        if (inside(worktree, pending.ancestor) === false) {
-          throw new ReaderConfigurationError(
-            `Reader path ${path} resolves outside the selected worktree.`,
-          );
+        if (inside(sourceRoot, pending.ancestor) === false) {
+          throw new ReaderConfigurationError(outsideSource(`Reader path ${path}`));
         }
         return pending.location;
       }
     }
     throw new ReaderConfigurationError(
-      `Reader path ${path} does not exist or cannot be read. Declare an existing ${directory === true ? "content directory" : "customization module"}.`,
+      `Reader path ${path} does not exist or cannot be read. Declare an existing ${directory === true ? "content directory" : "source module"}.`,
     );
   }
 }
 
-/** Reads YAML configuration; a file with another extension is refused. */
-export async function readReaderYaml(configPath: string): Promise<unknown> {
-  if ([".yaml", ".yml"].includes(extname(configPath)) === false) {
-    throw new ReaderConfigurationError(
-      `${configPath}: reader configuration must use a .yaml or .yml file.`,
-    );
+/** The one wording for reader settings named in a file that is not YAML. */
+export const yamlOnly = (path: string) => `${path}: reader settings must use a .yaml or .yml file.`;
+
+/** Reads the YAML file of reader settings; a file with another extension is refused. */
+export async function readReaderYaml(settingsPath: string): Promise<unknown> {
+  if ([".yaml", ".yml"].includes(extname(settingsPath)) === false) {
+    throw new ReaderConfigurationError(yamlOnly(settingsPath));
   }
   let source: string;
   try {
-    source = await readFile(configPath, "utf8");
+    source = await readFile(settingsPath, "utf8");
   } catch {
-    throw new ReaderConfigurationError(`${configPath} is required and must be readable.`);
+    throw new ReaderConfigurationError(`${settingsPath} is required and must be readable.`);
   }
   try {
     return parseYaml(source);
   } catch (error) {
     throw new ReaderConfigurationError(
       error instanceof RepeatedYamlKeyError
-        ? `${configPath}: ${error.message}`
-        : `${configPath} must contain valid YAML.`,
+        ? `${settingsPath}: ${error.message}`
+        : `${settingsPath} must contain valid YAML.`,
     );
   }
 }
 
 /** Validates settings and resolves all declared locations against the owning source. */
-export async function resolveReaderConfig(
-  worktree: string,
+export async function resolveReaderSettings(
+  sourceRoot: string,
   input: unknown,
-  configPath: string,
-  /** What precedes a settings key in `configPath`: `reader.` when the settings sit inline there. */
+  settingsPath: string,
+  /** What precedes a settings key in `settingsPath`: `reader.` when the settings sit inline there. */
   keyPrefix = "",
-): Promise<ReaderConfig> {
-  const root = await realpath(resolve(worktree));
-  const parsed = decodeConfig(input);
+): Promise<ReaderSettings> {
+  const root = await realpath(resolve(sourceRoot));
+  const parsed = decodeSettings(input);
   if (Result.isFailure(parsed) === true) {
     const problems = settingProblems(parsed.failure.issue);
     throw new ReaderConfigurationError(
-      `${configPath}: ${problems.map(({ key, message }) => `${key}: ${message}`).join("; ")}`,
-      invalidSettingsOf(configPath, keyPrefix, problems),
+      `${settingsPath}: ${problems.map(({ key, message }) => `${key}: ${message}`).join("; ")}`,
+      invalidSettingsOf(settingsPath, keyPrefix, problems),
     );
   }
   const value = parsed.success;
-  const resolveCustomization = async (entry: { module?: string | undefined }) =>
+  const resolveSourceModule = async (entry: { module?: string | undefined }) =>
     entry.module === undefined ? {} : { module: await declaredPath(root, entry.module, false) };
   return {
-    worktree: root,
-    configPath,
+    sourceRoot: root,
+    settingsPath,
     content: await Promise.all(
       value.content.map(async (entry) => ({
         ...entry,
@@ -233,7 +237,7 @@ export async function resolveReaderConfig(
       })),
     ),
     navigation: {
-      ...(await resolveCustomization(value.navigation)),
+      ...(await resolveSourceModule(value.navigation)),
       ...(value.navigation.archive === undefined
         ? {}
         : {
@@ -242,8 +246,8 @@ export async function resolveReaderConfig(
             ),
           }),
     },
-    layouts: await resolveCustomization(value.layouts),
-    components: await resolveCustomization(value.components),
+    layouts: await resolveSourceModule(value.layouts),
+    components: await resolveSourceModule(value.components),
     metadata: {
       ...(value.metadata.preset === undefined ? {} : { preset: value.metadata.preset }),
       types: [
@@ -263,10 +267,10 @@ export async function resolveReaderConfig(
 }
 
 /** Supplies ordinary Markdown defaults for one registered docs directory. */
-export function defaultReaderConfig(worktree: string, directory: string): ReaderConfig {
+export function defaultReaderSettings(sourceRoot: string, directory: string): ReaderSettings {
   return {
-    worktree,
-    configPath: `${directory}/(reader defaults)`,
+    sourceRoot,
+    settingsPath: `${directory}/(reader defaults)`,
     content: [{ root: directory, include: ["*.md", "*.mdx", "**/*.md", "**/*.mdx"], exclude: [] }],
     navigation: {},
     layouts: {},

@@ -3,11 +3,11 @@ export { loadCorpusReport } from "./source.ts";
 export { loadProjectCorpus, type ProjectCorpusOptions } from "./project-corpus.ts";
 export type {
   DocsResourceReference,
-  ReaderConfig,
   ReaderDocument,
   ReaderProjectCorpus,
   ReaderProjectInput,
   ReaderResource,
   ReaderResourceIssue,
   ReaderResourceLoadResult,
+  ReaderSettings,
 } from "./types.ts";

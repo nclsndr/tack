@@ -27,10 +27,11 @@ export type ReaderOptions = {
   readonly version?: string;
   /**
    * A directory this session holds alone, such as one its caller locked for the project. The engine
-   * builds its theme in `theme`, removed once the engine has ended, and keeps Rspack's store and the
-   * page stamps in `build`, so the next session at the same path reuses them while the key holds
-   * (see `claimBuildCache`). Rspack keys its store on absolute paths, so only a stable directory lets
-   * it hit. Without one, the session builds in a private temporary theme, from a cold cache.
+   * writes its generated modules in `generated`, removed once the engine has ended, and keeps
+   * Rspack's store and the page stamps in `build`, so the next session at the same path reuses them
+   * while the key holds (see `claimBuildCache`). Rspack keys its store on absolute paths, so only a
+   * stable directory lets it hit. Without one, the session builds in a private temporary folder,
+   * from a cold cache.
    */
   readonly cacheDirectory?: string;
   /** The project's review folder, where the reader saves the reviews it is sent; absent, none. */
@@ -47,7 +48,7 @@ export type ReaderOptions = {
 
 /**
  * A started reader: its URL, and an effect that fails once the engine stops on its own. Closing the
- * scope the session was started in ends the engine, then removes its theme.
+ * scope the session was started in ends the engine, then removes its generated folder.
  */
 export type ReaderSession = {
   readonly url: string;
@@ -56,16 +57,19 @@ export type ReaderSession = {
   readonly reviews: Stream.Stream<ReviewSaved>;
 };
 
-/** Where one session builds: its theme, removed once the engine has ended, and its build folder. */
-type BuildDirectories = { readonly theme: string; readonly buildCache: string };
+/**
+ * Where one session builds: its generated folder, removed once the engine has ended, and its build
+ * folder.
+ */
+type BuildDirectories = { readonly generated: string; readonly buildCache: string };
 
 const engineFailure = (message: string) => new ReaderEngineStartError({ kind: "engine", message });
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /**
- * Prepares an empty theme in the session's cache directory, or a private temporary one that also
- * holds its build cache, and removes the theme when the scope closes.
+ * Prepares an empty generated folder in the session's cache directory, or a private temporary one
+ * that also holds its build cache, and removes the generated folder when the scope closes.
  */
 const buildDirectories = (
   cacheDirectory: string | undefined,
@@ -75,21 +79,24 @@ const buildDirectories = (
     Effect.tryPromise({
       try: async (): Promise<BuildDirectories> => {
         if (cacheDirectory === undefined) {
-          const theme = await mkdtemp(join(tmpdir(), "tack-reader-theme-"));
-          return { theme, buildCache: join(theme, "build") };
+          const generated = await mkdtemp(join(tmpdir(), "tack-reader-generated-"));
+          return { generated, buildCache: join(generated, "build") };
         }
-        const theme = join(cacheDirectory, "theme");
-        // A session that could not clean up leaves its theme, whose generated modules are stale.
-        await rm(theme, { recursive: true, force: true });
-        await mkdir(theme, { recursive: true });
-        return { theme, buildCache: join(cacheDirectory, "build") };
+        const generated = join(cacheDirectory, "generated");
+        // A session that could not clean up leaves its generated folder, whose modules are stale.
+        await rm(generated, { recursive: true, force: true });
+        await mkdir(generated, { recursive: true });
+        return { generated, buildCache: join(cacheDirectory, "build") };
       },
-      catch: (error) => engineFailure(`Could not prepare the reader theme: ${messageOf(error)}`),
+      catch: (error) =>
+        engineFailure(`Could not prepare the reader's generated folder: ${messageOf(error)}`),
     }),
-    ({ theme }) =>
+    ({ generated }) =>
       Effect.promise(() =>
-        rm(theme, { recursive: true, force: true }).catch((error: unknown) => {
-          diagnostic(`Could not remove the reader theme ${theme}: ${messageOf(error)}\n`);
+        rm(generated, { recursive: true, force: true }).catch((error: unknown) => {
+          diagnostic(
+            `Could not remove the reader's generated folder ${generated}: ${messageOf(error)}\n`,
+          );
         }),
       ),
   );
@@ -170,12 +177,12 @@ const openBrowser = (url: string, diagnostic: (message: string) => void) =>
  * Starts one isolated reader engine process with logs separated from Tack's public stdout, and asks
  * it through `ReaderEngineRpcs` to serve the project. The engine loads the corpus itself and
  * reports a corpus it cannot serve as `ReaderEngineStartError`. Closing the scope ends the engine,
- * then removes its theme.
+ * then removes its generated folder.
  */
 export const startReader = Effect.fn("reader.startReader")(function* (options: ReaderOptions) {
   const diagnostic = options.diagnostic ?? ((message) => process.stderr.write(message));
-  // The theme is released after the engine: the engine can stop without its own cleanup (a crash,
-  // or Rsbuild's forced exit on a signal), so the theme goes once the engine has exited.
+  // The generated folder is released after the engine: the engine can stop without its own cleanup
+  // (a crash, or Rsbuild's forced exit on a signal), so the folder goes once the engine has exited.
   const directories = yield* buildDirectories(options.cacheDirectory, diagnostic);
   const { child } = yield* engineProcess(options, directories, diagnostic);
   const stopped = yield* Deferred.make<number>();

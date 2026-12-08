@@ -42,8 +42,8 @@ export const ReaderProjectInputSchema = Schema.Struct({
 });
 
 /**
- * Why the docs reader engine could not start: the project's reader configuration is invalid, the
- * port is taken, or the engine failed in another way.
+ * Why the docs reader engine could not start: the project's docs need a fix (`configuration`, such
+ * as invalid reader settings), the port is taken, or the engine failed in another way.
  */
 export class ReaderEngineStartError extends Schema.TaggedError<ReaderEngineStartError>()(
   "ReaderEngineStartError",
@@ -60,8 +60,8 @@ export const ReaderEngineStartSchema = Schema.Struct({
   input: ReaderProjectInputSchema,
   /** The port to serve on; 0 lets the engine choose a free one. */
   port: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 65_535 })),
-  /** The generated theme folder; the caller creates it and removes it once the engine has ended. */
-  theme: Schema.String,
+  /** The session's generated folder; the caller creates it and removes it once the engine has ended. */
+  generated: Schema.String,
   /** Rspack's persistent build cache, outside the project so its repository stays clean. */
   buildCache: Schema.String,
   /** The Tack release stamp the reader shows. */

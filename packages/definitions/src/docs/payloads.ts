@@ -30,7 +30,7 @@ export type DocsSetupGap = typeof DocsSetupGapSchema.Type;
 /** How one attached resource is mounted in the project, as `docs` reports it. */
 export const DocsMountStateSchema = Schema.Literals(["mounted", "unmounted", "conflict", "stale"]);
 
-/** An attached resource the reader can load, with its source checkout and reader config. */
+/** An attached resource the reader can load, with its source and the file of its reader settings. */
 const ReaderResourceSchema = Schema.Struct({
   ...DocsResourceReferenceSchema.fields,
   sourcePath: Schema.String,

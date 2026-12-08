@@ -44,7 +44,7 @@ export function DocumentIndex({
   visible,
   current,
   archive,
-  worktree,
+  projectRoot,
   filterKey,
   onNavigate,
 }: {
@@ -52,14 +52,15 @@ export function DocumentIndex({
   documents: ReaderDocument[];
   visible: ReaderDocument[];
   current: ReaderDocument | undefined;
-  /** Worktree-relative archive folders. */
+  /** Archive-shelf folders, as the boot payload names them. */
   archive: string[];
-  worktree: string;
+  /** The project root the reader serves; it keys the shelf choices kept in the browser. */
+  projectRoot: string;
   /** Identifies the active search and filters; `""` when none applies. */
   filterKey: string;
   onNavigate: () => void;
 }): ReactNode {
-  const storageKey = `tack-reader:navigation:${worktree}`;
+  const storageKey = `tack-reader:navigation:${projectRoot}`;
   const archiveFor = (document: ReaderDocument) => {
     const prefix =
       document.resource === undefined ? "local:" : `${resourceIdentity(document.resource)}:`;

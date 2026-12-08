@@ -16,7 +16,7 @@ import { Schema } from "effect";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { saveReviewBatch } from "./review-store.ts";
 import { analyzeDocument } from "./source.ts";
-import { pageVersion } from "./source-version.ts";
+import { pageContentVersion } from "./content-version.ts";
 import type { ReaderDocument } from "./types.ts";
 
 const path = "/Users/ada/plans/docs/plan.mdx";
@@ -216,7 +216,7 @@ describe("saveReviewBatch", () => {
             id: "c1",
             target: "text",
             body: " Say how long a batch is kept. ",
-            page: pageVersion(document),
+            page: pageContentVersion(document),
             block: blockOf(document, "The agent may start"),
             quote,
           },
@@ -252,7 +252,7 @@ describe("saveReviewBatch", () => {
               id: "c1",
               target: "block",
               body: "Split this.",
-              page: pageVersion(document),
+              page: pageContentVersion(document),
               block: blockOf(document, "The agent may start"),
             },
           ],
@@ -272,7 +272,13 @@ describe("saveReviewBatch", () => {
         corpusOf(document),
         request({
           comments: [
-            { id: "c1", target: "block", body: "?", page: pageVersion(document), block: "gone" },
+            {
+              id: "c1",
+              target: "block",
+              body: "?",
+              page: pageContentVersion(document),
+              block: "gone",
+            },
           ],
         }),
         now,
@@ -297,7 +303,7 @@ describe("saveReviewBatch", () => {
             id: "f1",
             target: "figure",
             body: "Record who received a batch.",
-            page: pageVersion(document),
+            page: pageContentVersion(document),
             block: blockOf(document, "A batch reaches the agent"),
             figure: {
               id: "flow",

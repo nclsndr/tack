@@ -2,7 +2,7 @@ import type { ReaderDocument } from "./types.ts";
 
 type FolderNode = {
   kind: "folder";
-  /** Worktree-relative folder path; it identifies the folder's open state. */
+  /** The folder's path inside its docs resource; it identifies the folder's open state. */
   path: string;
   label: string;
   /** Documents anywhere below this folder. */
@@ -14,12 +14,12 @@ export type NavigationNode = { kind: "document"; document: ReaderDocument } | Fo
 const stampPattern = /^\d{4}-\d{2}-\d{2}(?:-\d{2}:\d{2})?/;
 const dayInMilliseconds = 86_400_000;
 
-/** The worktree-relative folder that contains a document. */
+/** The folder that contains a document, as a path inside its docs resource. */
 export function folderOf(document: ReaderDocument): string {
   return document.relativePath.split("/").slice(0, -1).join("/");
 }
 
-/** Finds the deepest folder that every path shares, or `""` for the worktree root. */
+/** Finds the deepest folder that every path shares, or `""` for the resource's own folder. */
 export function sharedFolder(folders: string[]): string {
   const [first, ...rest] = folders.map((folder) => folder.split("/"));
   if (first === undefined) return "";

@@ -18,13 +18,13 @@ export function corpusIconIssues(documents: readonly ReaderDocument[]): Document
 
 /**
  * The docs icons the reader must bundle for a corpus: every valid name the documents pass to `<Icon>`,
- * and every one written in the modules that render them (the customization modules and the
- * components their blocks are implemented by). A module that cannot be read adds nothing.
+ * and every one written in the modules that render them (the source modules and the components
+ * their blocks are implemented by). A module that cannot be read adds nothing.
  */
 export async function corpusIconNames(corpus: ReaderProjectCorpus): Promise<DocsIconName[]> {
   const modules = new Set([
-    ...corpus.resources.flatMap(({ config }) =>
-      [config?.navigation.module, config?.layouts.module, config?.components.module].flatMap(
+    ...corpus.resources.flatMap(({ settings }) =>
+      [settings?.navigation.module, settings?.layouts.module, settings?.components.module].flatMap(
         (path) => path ?? [],
       ),
     ),

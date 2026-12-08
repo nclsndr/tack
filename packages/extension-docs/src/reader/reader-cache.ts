@@ -2,13 +2,13 @@ import { Effect, FileSystem, Option } from "effect";
 import { DocsHost, sha256 } from "@tackup/definitions";
 import { posixPath } from "./posix-path.ts";
 
-/** The project checkout one reader session serves. */
+/** The project root one reader session serves. */
 type ReaderCacheProject = { readonly name: string; readonly root: string };
 
 /**
- * Locates the reader's build cache for one project checkout inside the state directory, so Tack
- * owns it and the checkout stays clean. Each root gets its own directory: Rspack keys the cache on
- * absolute paths, and two worktrees of a project can serve their docs at the same time.
+ * Locates the reader's build cache for one project root inside the state directory, so Tack owns
+ * it and the root stays clean. Each root gets its own directory: Rspack keys the cache on absolute
+ * paths, and two roots of a project can serve their docs at the same time.
  */
 export const readerCacheDirectory = (stateDirectory: string, project: ReaderCacheProject) =>
   posixPath.join(

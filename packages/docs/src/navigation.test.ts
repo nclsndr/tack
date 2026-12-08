@@ -63,7 +63,7 @@ describe("folder navigation tree", () => {
     expect(specs?.kind === "folder" ? specs.path : undefined).toBe("docs/specs");
   });
 
-  it("builds from the worktree root when documents share no folder", () => {
+  it("builds from the resource's own folder when documents share no folder", () => {
     expect(outline(navigationTree([doc("a/one.mdx", "One"), doc("two.mdx", "Two")], ""))).toEqual([
       "Two",
       { "a (1)": ["One"] },

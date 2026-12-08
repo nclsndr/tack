@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ReaderDocument, ReaderProjectCorpus, SourceReference } from "../types.ts";
 import type { ReaderBoot } from "./boot.ts";
-import { applyDelta, bootDelta, settingsGeneration } from "./delta.ts";
+import { applyDelta, bootDelta, sessionGeneration } from "./delta.ts";
 
 const document = (path: string, source: string, title = path): ReaderDocument => ({
   id: path,
@@ -17,7 +17,7 @@ const document = (path: string, source: string, title = path): ReaderDocument =>
 });
 
 const boot = (revision: string, documents: ReaderDocument[]): ReaderBoot => ({
-  worktree: "/Users/ada/app",
+  projectRoot: "/Users/ada/app",
   project: { name: "app" },
   resources: [],
   checkout: null,
@@ -93,7 +93,7 @@ describe("bootDelta", () => {
   });
 });
 
-describe("settingsGeneration", () => {
+describe("sessionGeneration", () => {
   const corpus = (implementations?: SourceReference[]): ReaderProjectCorpus => ({
     documents: [
       {
@@ -132,9 +132,9 @@ describe("settingsGeneration", () => {
           },
           documents: [page],
           issues: [],
-          config: {
-            worktree: "/source",
-            configPath: "/source/tack.yaml",
+          settings: {
+            sourceRoot: "/source",
+            settingsPath: "/source/tack.yaml",
             content: [{ root: "/source/docs", include: ["**/*.md"], exclude: [] }],
             navigation: { archive },
             layouts: {},
@@ -149,22 +149,22 @@ describe("settingsGeneration", () => {
   };
 
   it("leaves out the documents a resource holds: their text is the revision's", () => {
-    expect(settingsGeneration("s", loaded("Before", []))).toBe(
-      settingsGeneration("s", loaded("After", [])),
+    expect(sessionGeneration("s", loaded("Before", []))).toBe(
+      sessionGeneration("s", loaded("After", [])),
     );
   });
 
   it("changes when a source's settings change", () => {
-    expect(settingsGeneration("s", loaded("Same", ["/source/docs/old"]))).not.toBe(
-      settingsGeneration("s", loaded("Same", [])),
+    expect(sessionGeneration("s", loaded("Same", ["/source/docs/old"]))).not.toBe(
+      sessionGeneration("s", loaded("Same", [])),
     );
   });
 
   it("stays the same for the same settings and changes with the sources blocks cite", () => {
-    expect(settingsGeneration("s", corpus())).toBe(settingsGeneration("s", corpus()));
+    expect(sessionGeneration("s", corpus())).toBe(sessionGeneration("s", corpus()));
     expect(
-      settingsGeneration("s", corpus([{ path: "kit/a.tsx", startLine: 1, endLine: 9 }])),
-    ).not.toBe(settingsGeneration("s", corpus()));
+      sessionGeneration("s", corpus([{ path: "kit/a.tsx", startLine: 1, endLine: 9 }])),
+    ).not.toBe(sessionGeneration("s", corpus()));
   });
 });
 

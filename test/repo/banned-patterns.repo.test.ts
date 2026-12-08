@@ -139,6 +139,40 @@ const bannedPatterns: ReadonlyArray<BannedPattern> = [
       "Use `padEnd` of `apps/cli/src/cli/human/text.ts`, which counts terminal columns, so wide " +
       "characters and color escapes keep a column straight.",
   },
+  {
+    writes: "the reader's error for a path outside its source by hand (`resolves outside the`)",
+    pattern: /resolves outside the\b|inside the registered source\b/g,
+    files: ["packages/docs/src/**/*.{ts,tsx}"],
+    home: "packages/docs/src/config.ts",
+    allowed: {},
+    useInstead:
+      "Word it with `outsideSource` of `packages/docs/src/config.ts`, so every path that leaves " +
+      "its source says the same thing: it resolves outside the registered source.",
+  },
+  {
+    writes: "a name of the reader that `CONTEXT.md` retired (`worktree`, `customization`, …)",
+    pattern:
+      /\b(?:worktrees?|customizations?|ReaderCustomization|ReaderConfig|sourceVersion|pageVersion|pageRevision|readerRevision|settingsGeneration)\b|\b[Rr]eader config(?:uration)?\b/g,
+    files: ["packages/docs/src/**/*.{ts,tsx}", "packages/definitions/src/docs/**/*.ts"],
+    allowed: {
+      // A Git worktree in Git's own sense, which the glossary keeps.
+      "packages/docs/src/checkout.ts": 1,
+    },
+    useInstead:
+      "Use the glossary's words: `projectRoot` or `sourceRoot` for a root, `ReaderSettings`, " +
+      "source modules, and the three version names `contentVersion`, `corpusRevision` and " +
+      "`sessionGeneration`.",
+  },
+  {
+    writes: "`theme` for the folder a reader session generates",
+    // Rspress's `@rspress/core/theme` and the reader's `app/theme.ts` keep the word: it is theirs.
+    pattern:
+      /\b(?:the|its|a|private|temporary|reader|generated|stale) theme\b|\btheme\b\s*[:,}=)]|[.{]\s*theme\b|tack-reader-theme/g,
+    files: ["packages/docs/src/**/*.{ts,tsx}", "packages/definitions/src/docs/**/*.ts"],
+    allowed: {},
+    useInstead:
+      "Call it the session's generated folder, `generated`, as `CONTEXT.md`'s Reader cache does.",
+  },
 ];
 
 const isProduction = (path: string) => /\.(?:test|test-support|d)\.tsx?$/.test(path) === false;

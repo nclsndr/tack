@@ -53,7 +53,7 @@ issues and every figure free of issues.
 
 - A test fails until `src/icons/catalog.generated.ts` matches `curated.ts` and `lucide-react`, so a
   Lucide upgrade that renames a curated icon fails until the list is fixed. Icon names must be plain
-  strings: each reader generation bundles only the icons its documents name.
+  strings: each published corpus bundles only the icons its documents name.
 - The browser compiles the review modules from the published package, which ships no workspace
   package: they import other workspace packages for types only.
 - `src/architecture.test.ts` holds each layer folder to the modules and packages it may load:

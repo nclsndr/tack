@@ -21,7 +21,7 @@ export type RecordedMount = {
   readonly sourceDirectoryPath: string;
 };
 
-/** One healthy docs entry of the catalog, with its source checkout and its reader settings. */
+/** One healthy docs entry of the catalog, with its source and the file of its reader settings. */
 export type DocsEntryView = SourceResource & {
   readonly sourcePath: string;
   readonly directoryPath: string;

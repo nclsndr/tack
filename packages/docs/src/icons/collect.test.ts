@@ -2,7 +2,7 @@ import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { defaultReaderConfig } from "../config.ts";
+import { defaultReaderSettings } from "../config.ts";
 import type { ReaderDocument, ReaderProjectCorpus } from "../types.ts";
 import { corpusIconIssues, corpusIconNames, iconModuleSource } from "./collect.ts";
 
@@ -78,8 +78,8 @@ describe("corpusIconNames", () => {
           },
           documents: [],
           issues: [],
-          config: {
-            ...defaultReaderConfig(directory, directory),
+          settings: {
+            ...defaultReaderSettings(directory, directory),
             navigation: { module: navigation },
           },
         },

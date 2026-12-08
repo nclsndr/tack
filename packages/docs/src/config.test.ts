@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { mkdtemp, mkdir, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { readReaderYaml, ReaderConfigurationError, resolveReaderConfig } from "./config.ts";
+import { readReaderYaml, ReaderConfigurationError, resolveReaderSettings } from "./config.ts";
 
 const temporary: string[] = [];
 const valid = {
@@ -25,18 +25,20 @@ async function fixture(value: unknown = valid) {
 /** Reads a linked settings file and resolves it, as a docs entry's `reader` link does. */
 async function load(directory: string) {
   const path = join(directory, "reader.yaml");
-  return resolveReaderConfig(directory, await readReaderYaml(path), path);
+  return resolveReaderSettings(directory, await readReaderYaml(path), path);
 }
 
 afterEach(async () => {
   await Promise.all(temporary.splice(0).map((path) => rm(path, { recursive: true, force: true })));
 });
 
-describe("reader configuration", () => {
+describe("reader settings", () => {
   it("rejects a JSON file", async () => {
     const directory = await fixture();
     await writeFile(join(directory, "reader.json"), JSON.stringify(valid));
-    await expect(readReaderYaml(join(directory, "reader.json"))).rejects.toThrow(/\.yaml or \.yml/);
+    await expect(readReaderYaml(join(directory, "reader.json"))).rejects.toThrow(
+      `${join(directory, "reader.json")}: reader settings must use a .yaml or .yml file.`,
+    );
   });
   it("requires the linked YAML file", async () => {
     const directory = await fixture();
@@ -49,7 +51,7 @@ describe("reader configuration", () => {
     const config = await load(directory);
     expect(config.content[0]?.root).toBe(join(directory, "working"));
     expect(config.metadata.types).toContain("walkthrough");
-    expect(config.worktree).toBe(directory);
+    expect(config.sourceRoot).toBe(directory);
   });
 
   it.each([
@@ -195,7 +197,14 @@ describe("reader configuration", () => {
     );
   });
 
-  it("rejects a content file, a customization directory, and symlink escapes", async () => {
+  it("names a missing source module as the module to declare", async () => {
+    const directory = await fixture({ ...valid, components: { module: "missing.tsx" } });
+    await expect(load(directory)).rejects.toThrow(
+      "Reader path missing.tsx does not exist or cannot be read. Declare an existing source module.",
+    );
+  });
+
+  it("rejects a content file, a source module directory, and symlink escapes", async () => {
     const directory = await fixture();
     const outside = await fixture();
     await writeFile(join(directory, "file.mdx"), "title");
@@ -220,10 +229,12 @@ describe("reader configuration", () => {
         content: [{ root: "outside", include: ["**/*.mdx"], exclude: [] }],
       }),
     );
-    await expect(load(directory)).rejects.toThrow(/resolves outside/);
+    await expect(load(directory)).rejects.toThrow(
+      "Reader path outside resolves outside the registered source.",
+    );
   });
 
-  it("resolves explicitly declared in-worktree symlinks to the physical source location", async () => {
+  it("resolves explicitly declared in-source symlinks to the physical source location", async () => {
     const directory = await fixture();
     await symlink(join(directory, "working"), join(directory, "linked"));
     await writeFile(

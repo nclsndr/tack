@@ -35,7 +35,7 @@ const page = (resource: typeof specs, id: string): ReaderDocument => ({
 });
 const header = {
   boot: {
-    worktree: "/Users/ada/work/atlas",
+    projectRoot: "/Users/ada/work/atlas",
     project: { name: "atlas" },
     resources: [specs, handbook],
     documents: [page(specs, "a"), page(specs, "b"), page(handbook, "c")],
@@ -128,7 +128,7 @@ describe("ProjectHeader", () => {
     await render(
       createElement(ProjectHeader, {
         ...header,
-        boot: { ...header.boot, worktree: "/private/var/tmp.yDlOZzjyVi/notes" },
+        boot: { ...header.boot, projectRoot: "/private/var/tmp.yDlOZzjyVi/notes" },
         checkout: null,
       }),
     );

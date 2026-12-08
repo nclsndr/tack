@@ -34,6 +34,6 @@ it.effect("starts the reader through its engine contract, and ends it with the s
         return session.url;
       }),
     ).pipe(Effect.provide(readerLayer("0.0.0")));
-    expect(url).toMatch(/^http:\/\/127\.0\.0\.1:0\/\?theme=/);
+    expect(url).toMatch(/^http:\/\/127\.0\.0\.1:0\/\?generated=/);
   }).pipe(Effect.scoped),
 );

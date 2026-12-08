@@ -35,7 +35,7 @@ import { issueLabel } from "./project-summary.ts";
 import { fileName as lastSegment, parseFailure } from "./failure.ts";
 import { authoringComponents, PageQuestions } from "./authoring/components.tsx";
 import { CommentBlockButton, ReviewProvider } from "./review.tsx";
-import { pageVersion } from "./source-version.ts";
+import { pageContentVersion } from "./content-version.ts";
 import { documentAt, servesRoute } from "./model/document-route.ts";
 import { DocsIconSet, Icon } from "./icons/docs-icon.tsx";
 import {
@@ -58,7 +58,11 @@ import type {
   SourceReference,
 } from "./types.ts";
 
-export type ReaderCustomization = {
+/**
+ * The Navigation, layouts and components that source modules supply: one resource's, or the
+ * reader's whole set, with each resource's under `resources` and those still loading or failed.
+ */
+export type SourceModules = {
   pendingResources?: readonly string[];
   resourceErrors?: Readonly<Record<string, string>>;
   Navigation?: ComponentType<{
@@ -68,7 +72,7 @@ export type ReaderCustomization = {
   }>;
   layouts?: Record<string, ComponentType<{ document: ReaderDocument; children: ReactNode }>>;
   components?: Record<string, ComponentType<Record<string, unknown>>>;
-  customizations?: Record<string, ReaderCustomization>;
+  resources?: Record<string, SourceModules>;
 };
 type PresentationBoundaryProps = {
   children: ReactNode;
@@ -285,7 +289,7 @@ export function SourceBlock({
       className="tack-source"
       data-source-id={id}
       data-source-file={file}
-      data-source-version={version}
+      data-content-version={version}
       data-copied={copied}
     >
       <div className="tack-block-tools" data-reader-controls="true">
@@ -332,7 +336,7 @@ function renderedRefs(root: Element, ids: string[]): RenderedBlock[] {
           {
             id,
             file: element.dataset["sourceFile"] ?? "",
-            version: element.dataset["sourceVersion"] ?? "",
+            version: element.dataset["contentVersion"] ?? "",
           },
         ];
   });
@@ -354,25 +358,25 @@ function readableBlock(element: Element, authored: AuthoredBlock | undefined): s
   return clone.textContent?.trim() ?? "";
 }
 
-/** Renders the configured worktree reader around the page the shell compiled and routed. */
+/** Renders the project's reader around the page the shell compiled and routed. */
 export function ReaderLayout({
   boot,
-  customization,
+  sourceModules,
   icons = {},
   onRevision,
-  pageRevision,
+  pageBuild,
 }: {
   boot: ReaderBoot;
-  customization: ReaderCustomization;
+  sourceModules: SourceModules;
   /** The docs icons the served pages use, by name, for the MDX `Icon`. */
   icons?: Readonly<Record<string, LucideIcon>>;
   /** Called when the status reports a revision other than the boot's: the shell catches up. */
   onRevision: (revision: string) => void;
   /**
-   * Changes with each new version of the open page. With the corpus revision it resets the page's
-   * presentation boundary, which a live corpus update does not mount again.
+   * Changes with each new build of the open page's compiled module. With the corpus revision it
+   * resets the page's presentation boundary, which a live corpus update does not mount again.
    */
-  pageRevision: string;
+  pageBuild: string;
 }) {
   const { pathname } = useLocation();
   const navigationType = useNavigationType();
@@ -727,7 +731,7 @@ export function ReaderLayout({
       visible={visible}
       current={current}
       archive={boot.archive}
-      worktree={boot.worktree}
+      projectRoot={boot.projectRoot}
       filterKey={filterKey}
       onNavigate={() => setNavigationOpen(false)}
     />
@@ -753,27 +757,27 @@ export function ReaderLayout({
           ? "live"
           : "error";
   const message = liveNotice === refreshingNotice ? liveNotice : notice;
-  const resourceCustomization =
+  const resourceModules =
     current?.resource === undefined
       ? undefined
-      : customization.customizations?.[resourceIdentity(current.resource)];
+      : sourceModules.resources?.[resourceIdentity(current.resource)];
   const resourceKey =
     current?.resource === undefined ? "project" : resourceIdentity(current.resource);
   const presentationLabel =
     currentResourceLabel === "" ? "Project documentation" : currentResourceLabel;
-  const pendingPresentation = customization.pendingResources?.includes(resourceKey) ?? false;
-  const presentationError = customization.resourceErrors?.[resourceKey];
-  const activeCustomization =
+  const pendingPresentation = sourceModules.pendingResources?.includes(resourceKey) ?? false;
+  const presentationError = sourceModules.resourceErrors?.[resourceKey];
+  const activeModules =
     pendingPresentation === true || presentationError !== undefined
       ? {}
-      : (resourceCustomization ?? customization);
-  const Navigation = activeCustomization.Navigation;
+      : (resourceModules ?? sourceModules);
+  const Navigation = activeModules.Navigation;
   const components = {
     a: ReaderLink,
     Icon,
     ...authoringComponents,
     ...standardFigures,
-    ...activeCustomization.components,
+    ...activeModules.components,
     SourceBlock,
   };
   const content = (
@@ -785,8 +789,8 @@ export function ReaderLayout({
   );
   const PageLayout =
     current?.metadata.layout === undefined
-      ? activeCustomization.layouts?.["default"]
-      : activeCustomization.layouts?.[current.metadata.layout];
+      ? activeModules.layouts?.["default"]
+      : activeModules.layouts?.[current.metadata.layout];
   const page =
     PageLayout === undefined || current === undefined ? (
       content
@@ -1202,13 +1206,13 @@ export function ReaderLayout({
                           <PresentationBoundary
                             key={resourceKey}
                             label={presentationLabel}
-                            reset={`${pageRevision}:${boot.revision}`}
+                            reset={`${pageBuild}:${boot.revision}`}
                           >
                             {boot.reviews === true ? (
                               <ReviewProvider
                                 key={current.path}
                                 page={current.path}
-                                version={pageVersion(current)}
+                                version={pageContentVersion(current)}
                                 questions={current.questions ?? []}
                                 token={boot.token}
                                 sheet={sheet}

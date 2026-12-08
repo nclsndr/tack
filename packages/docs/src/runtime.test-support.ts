@@ -5,9 +5,9 @@ type LayoutProps = ComponentProps<typeof ReaderLayout>;
 
 /**
  * `ReaderLayout` as the shell renders it, with a revision handler that does nothing and a fixed
- * page revision unless the test passes its own.
+ * page build unless the test passes its own.
  */
 export const readerLayout = (
-  props: Omit<LayoutProps, "onRevision" | "pageRevision"> &
-    Partial<Pick<LayoutProps, "onRevision" | "pageRevision">>,
-) => createElement(ReaderLayout, { onRevision: () => undefined, pageRevision: "page", ...props });
+  props: Omit<LayoutProps, "onRevision" | "pageBuild"> &
+    Partial<Pick<LayoutProps, "onRevision" | "pageBuild">>,
+) => createElement(ReaderLayout, { onRevision: () => undefined, pageBuild: "page", ...props });

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { RsbuildPlugin } from "@rsbuild/core";
 import { stampPath, stampPlugin, writeChanged, writeStamps } from "./engine-stamps.ts";
-import { loadDocuments, readerConfigFor } from "./source.test-support.ts";
+import { loadDocuments, readerSettingsFor } from "./source.test-support.ts";
 
 const temporary: string[] = [];
 /** A page's text with the title its frontmatter needs. */
@@ -32,7 +32,7 @@ async function site() {
     "parts/fragment.mdx": "Fragment text.\n",
   };
   await Promise.all(Object.entries(files).map(([name, text]) => writeFile(join(root, name), text)));
-  const config = await readerConfigFor(root, {
+  const config = await readerSettingsFor(root, {
     content: [{ root: "pages", include: ["*.mdx"], exclude: [] }],
   });
   const written = new Map<string, string>();
@@ -112,7 +112,7 @@ describe("a cited file removed before the stamps are written", () => {
     );
     await writeFile(join(root, "pages", "fragment.mdx"), "Fragment text.\n");
     const documents = await loadDocuments(
-      await readerConfigFor(root, {
+      await readerSettingsFor(root, {
         content: [{ root: "pages", include: ["a.mdx"], exclude: [] }],
       }),
     );

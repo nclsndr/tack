@@ -37,7 +37,7 @@ export function ProjectHeader({
   attention,
 }: {
   boot: {
-    worktree: string;
+    projectRoot: string;
     project: { name: string };
     resources: readonly AttachedResource[];
     documents: readonly ReaderDocument[];
@@ -49,7 +49,7 @@ export function ProjectHeader({
 }): ReactNode {
   const place =
     checkout === null
-      ? { text: rootName(boot.worktree), title: boot.worktree }
+      ? { text: rootName(boot.projectRoot), title: boot.projectRoot }
       : checkout.kind === "branch"
         ? { text: checkout.name, title: `Branch ${checkout.name}` }
         : { text: checkout.commit, title: `Detached at ${checkout.commit}` };
@@ -111,8 +111,8 @@ export function ProjectHeader({
           </>
         )}
         <dt className="font-semibold tracking-widest text-print uppercase">Root</dt>
-        <dd className="truncate font-mono text-ink" title={boot.worktree}>
-          {rootLabel(boot.worktree)}
+        <dd className="truncate font-mono text-ink" title={boot.projectRoot}>
+          {rootLabel(boot.projectRoot)}
         </dd>
       </dl>
       <section aria-label="Attached docs" className="grid gap-2 border-t border-rule pt-3">
@@ -171,7 +171,7 @@ function failureEntry(failure: string): IssueEntry {
 /**
  * The one home of reader issues, in the bottom-right corner: a red count that opens a list of the
  * skipped documents and unavailable resources, each by file or resource and the first clause of its
- * cause, with the full message on hover. A failed rebuild of the served generation joins the list.
+ * cause, with the full message on hover. A failed rebuild of the served corpus joins the list.
  *
  * @param failure - The status route's rebuild failure, `""` when the last rebuild succeeded.
  * @param icons - `<Icon>` uses of served documents the reader cannot draw, each by file and line.

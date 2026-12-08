@@ -58,7 +58,7 @@ _Avoid_: kind folder, root, area, scope
 Glob patterns of a declaration with a declared folder, matched against paths relative to that
 folder. They narrow which resources the declaration contributes. A folder whose path matches an
 exclude pattern is not entered, so an archive folder is excluded with `**/_*/**`.
-_Avoid_: filters, ignore list, reader content patterns (those choose documents inside one docs resource)
+_Avoid_: filters, ignore list, reader content patterns (those choose pages inside one docs resource)
 
 **Group folder**:
 A folder inside a declared folder that is not a resource. It organizes resources and never changes a
@@ -563,13 +563,13 @@ _Avoid_: dev mode, local binary
 ### Documentation
 
 **Docs resource**:
-An explicitly declared, named document directory inside a source. It is attached to projects as a
+An explicitly declared, named directory of pages inside a source. It is attached to projects as a
 whole directory.
 _Avoid_: implicit project docs folder, merged corpus
 
 **Attachment**:
 A project's persisted association with one exact docs resource. It applies to the project's roots
-without selecting a revision or transferring ownership of the documents.
+without pinning a commit of the source or transferring ownership of the pages.
 _Avoid_: resource choice, copied documentation, source registration
 
 **Docs mount**:
@@ -580,21 +580,56 @@ that.
 _Avoid_: docs copy, attachment (the persisted intent)
 
 **Default writing resource**:
-The attached docs resource a project selects as its default destination for authored documents.
+The attached docs resource a project selects as its default destination for authored pages.
 _Avoid_: reader corpus, implicit project folder
 
 **Corpus**:
-The saved documents selected from a project's attached docs resources for reading and search.
+The saved pages selected from a project's attached docs resources for reading and search.
 Resource issues can leave a corpus explicitly incomplete.
 _Avoid_: entire source tree, current working directory, copied documentation
 
+**Page**:
+One saved Markdown or MDX file of a corpus, as the reader shows it at its route
+`/docs/SOURCE_ID/NAME/PATH` and as search cites it. Text an operator reads says page.
+_Avoid_: document
+
+**Block**:
+One top-level part of a page, such as a paragraph, a heading, a list or a figure, with the lines of
+the files it comes from. Comments, copies and citations name blocks.
+_Avoid_: section, node, chunk
+
+**Reader settings**:
+A docs resource's options for the reader: which files are its pages, its archive folders, its source
+modules and its metadata vocabulary. They sit inline under `reader` on the docs entry or in a YAML
+file of the source it links, and every path they name stays inside the registered source.
+_Avoid_: reader configuration, reader config
+
+**Source module**:
+A module of a docs resource's own source that supplies the reader's Navigation, layouts or components
+for that resource's pages only. Reader settings name it.
+_Avoid_: customization, theme, plugin
+
+**Reader session**:
+One run of `docs serve` on one project root: its engine process, its URL, the corpus it serves and
+the reader cache it holds until it stops.
+_Avoid_: server, site
+
+**Revision**:
+The name of one state of the corpus a reader session serves. It changes with each saved page,
+contributor or resource issue, and with the session's generation, which changes with each session
+and with each change of reader settings or kit sources. A block's or a page's content version
+changes with its own text only. Content version, revision and generation are the reader's version
+names; the build number of a compiled page module stays inside the browser shell.
+_Avoid_: page version, source version, reader revision, settings generation
+
 **Reader cache**:
 The reader's build cache for one project root, at `cache/reader/<project>-<root hash>` in the state
-directory. One `docs serve` session holds it at a time and keeps its compiled pages for the next
+directory. One reader session holds it at a time and keeps its compiled pages for the next
 launch; a second session on the same root starts from a private, cold cache instead. Everything in
 its `build/` folder is versioned by one key, the digest of the reader code, which `build/cache.json`
-names; a session started under another key empties `build/` first.
-_Avoid_: theme (the files one session generates there and removes when it stops), project cache
+names; a session started under another key empties `build/` first. The modules a session generates
+sit in its `generated` folder, which it removes when it stops.
+_Avoid_: theme, project cache
 
 **Review batch**:
 What a reader sends from one page to the agent that wrote it, in one go: comments on the lines of

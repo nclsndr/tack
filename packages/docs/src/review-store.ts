@@ -10,7 +10,7 @@ import type { ReviewBatch } from "@tackup/definitions";
 import { Result, Schema } from "effect";
 import type { PageQuestion } from "./authoring/questions.ts";
 import { type DraftComment, type ReviewDrafts, ReviewDraftsSchema } from "./review-drafts.ts";
-import { pageVersion } from "./source-version.ts";
+import { pageContentVersion } from "./content-version.ts";
 import type { ReaderDocument, ReaderProjectCorpus } from "./types.ts";
 import { writeWhole } from "./write-whole.ts";
 
@@ -37,7 +37,7 @@ function commentOf(
   { id, target, body, page, block: blockId, quote, figure }: DraftComment,
 ): ReviewBatch["comments"][number] {
   const block = document.blocks.find((candidate) => candidate.id === blockId);
-  if (block === undefined || page !== pageVersion(document))
+  if (block === undefined || page !== pageContentVersion(document))
     throw new Error(
       "The page changed after some comments were made. Delete them from the review, then send again.",
     );

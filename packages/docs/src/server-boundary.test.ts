@@ -41,8 +41,8 @@ const scripted = (script: object = { start: "ready" }) => {
   vi.stubEnv("TACK_SCRIPTED_ENGINE", JSON.stringify(script));
 };
 
-/** The theme the engine was asked to build in, which the scripted engine puts in its URL. */
-const themeOf = (url: string) => new URL(url).searchParams.get("theme") ?? "";
+/** The generated folder the engine was asked to build in, which the scripted engine puts in its URL. */
+const generatedOf = (url: string) => new URL(url).searchParams.get("generated") ?? "";
 
 const exists = (path: string) =>
   stat(path).then(
@@ -75,7 +75,7 @@ describe("reader engine boundary", () => {
       diagnostic: (message) => messages.push(message),
     });
     try {
-      expect(server.url).toMatch(/^http:\/\/127\.0\.0\.1:0\/\?theme=/);
+      expect(server.url).toMatch(/^http:\/\/127\.0\.0\.1:0\/\?generated=/);
       await vi.waitFor(() =>
         expect(messages.join("")).toMatch(
           /(?=[\s\S]*engine output\n)(?=[\s\S]*engine diagnostic\n)(?=[\s\S]*engine log line\n)/,
@@ -126,7 +126,7 @@ describe("reader engine boundary", () => {
     ).rejects.toMatchObject({ _tag: "ReaderEngineStartError", ...error });
   });
 
-  it("fails when the engine exits before it is ready, and removes its theme", async () => {
+  it("fails when the engine exits before it is ready, and removes its generated folder", async () => {
     scripted({ start: "exit" });
     const cache = await folder("tack-reader-cache-");
     await expect(
@@ -141,7 +141,7 @@ describe("reader engine boundary", () => {
       kind: "engine",
       message: expect.stringContaining("Reader engine stopped (exit 3)."),
     });
-    expect(await exists(join(cache, "theme"))).toBe(false);
+    expect(await exists(join(cache, "generated"))).toBe(false);
   });
 
   it("fails when the engine cannot run at all", async () => {
@@ -167,10 +167,10 @@ describe("reader engine boundary", () => {
       kind: "engine",
       message: "Reader engine did not become ready within 0.5 seconds.",
     });
-    expect(await exists(join(cache, "theme"))).toBe(false);
+    expect(await exists(join(cache, "generated"))).toBe(false);
   });
 
-  it("ends the engine and removes its theme when the start is interrupted", async () => {
+  it("ends the engine and removes its generated folder when the start is interrupted", async () => {
     scripted({ start: "hang" });
     const cache = await folder("tack-reader-cache-");
     const fiber = Effect.runFork(
@@ -183,12 +183,12 @@ describe("reader engine boundary", () => {
         }),
       ),
     );
-    await vi.waitFor(async () => expect(await exists(join(cache, "theme"))).toBe(true));
+    await vi.waitFor(async () => expect(await exists(join(cache, "generated"))).toBe(true));
     await Effect.runPromise(Fiber.interrupt(fiber));
-    expect(await exists(join(cache, "theme"))).toBe(false);
+    expect(await exists(join(cache, "generated"))).toBe(false);
   });
 
-  it("reports an engine that stops on its own after it is ready, then removes its theme", async () => {
+  it("reports an engine that stops on its own after it is ready, then removes its generated folder", async () => {
     scripted({ start: "ready", exitAfterReady: { code: 4, after: 100 } });
     const root = await folder("tack-reader-boundary-");
     const server = await runReader({
@@ -201,7 +201,7 @@ describe("reader engine boundary", () => {
       message: "Reader engine stopped (exit 4).",
     });
     await server.close();
-    expect(await exists(themeOf(server.url))).toBe(false);
+    expect(await exists(generatedOf(server.url))).toBe(false);
   });
 
   it("ignores frames that are not the engine's messages", async () => {
@@ -227,7 +227,7 @@ describe("reader engine boundary", () => {
     const started = Date.now();
     await server.close();
     expect(Date.now() - started).toBeGreaterThanOrEqual(4_900);
-    expect(await exists(themeOf(server.url))).toBe(false);
+    expect(await exists(generatedOf(server.url))).toBe(false);
   }, 20_000);
 
   it("closes once however often it is closed, and only after the engine has ended", async () => {
@@ -238,11 +238,11 @@ describe("reader engine boundary", () => {
       open: false,
       diagnostic: () => undefined,
     });
-    const theme = themeOf(server.url);
-    expect(await exists(theme)).toBe(true);
+    const generated = generatedOf(server.url);
+    expect(await exists(generated)).toBe(true);
     await Promise.all([server.close(), server.close()]);
     await server.closed;
-    expect(await exists(theme)).toBe(false);
+    expect(await exists(generated)).toBe(false);
   });
 
   it.each(["darwin", "win32", "linux"] as const)(
@@ -290,8 +290,8 @@ describe("reader engine boundary", () => {
   );
 });
 
-describe("reader theme directory", () => {
-  it("without a cache directory, builds in a private theme in TMPDIR and removes it on close", async () => {
+describe("reader generated folder", () => {
+  it("without a cache directory, builds in a private folder in TMPDIR and removes it on close", async () => {
     scripted();
     const root = await folder("tack-reader-boundary-");
     const temporary = await folder("tack-reader-tmp-");
@@ -301,16 +301,18 @@ describe("reader theme directory", () => {
       open: false,
       diagnostic: () => undefined,
     });
-    expect(themeOf(server.url).startsWith(join(temporary, "tack-reader-theme-"))).toBe(true);
+    expect(generatedOf(server.url).startsWith(join(temporary, "tack-reader-generated-"))).toBe(
+      true,
+    );
     await server.close();
     expect(await readdir(temporary)).toEqual([]);
   });
 
-  it("builds in the cache directory, replaces a stale theme and keeps the build cache on close", async () => {
+  it("builds in the cache directory, replaces a stale generated folder and keeps the build cache on close", async () => {
     scripted();
     const cache = await folder("tack-reader-cache-");
-    await mkdir(join(cache, "theme", "pages"), { recursive: true });
-    await writeFile(join(cache, "theme", "pages", "stale.tsx"), "");
+    await mkdir(join(cache, "generated", "pages"), { recursive: true });
+    await writeFile(join(cache, "generated", "pages", "stale.tsx"), "");
     await mkdir(join(cache, "build"));
     const server = await runReader({
       input: input(cache),
@@ -318,13 +320,13 @@ describe("reader theme directory", () => {
       open: false,
       diagnostic: () => undefined,
     });
-    expect(themeOf(server.url)).toBe(join(cache, "theme"));
-    expect(await readdir(join(cache, "theme"))).toEqual([]);
+    expect(generatedOf(server.url)).toBe(join(cache, "generated"));
+    expect(await readdir(join(cache, "generated"))).toEqual([]);
     await server.close();
     expect(await readdir(cache)).toEqual(["build"]);
   });
 
-  it("reports a theme it could not remove", async () => {
+  it("reports a generated folder it could not remove", async () => {
     scripted();
     const cache = await folder("tack-reader-cache-");
     const diagnostics: string[] = [];
@@ -334,29 +336,31 @@ describe("reader theme directory", () => {
       open: false,
       diagnostic: (message) => diagnostics.push(message),
     });
-    const theme = join(cache, "theme");
-    // A read-only theme keeps a file in it, so its removal fails.
-    await writeFile(join(theme, "index.tsx"), "");
-    await chmod(theme, 0o500);
+    const generated = join(cache, "generated");
+    // A read-only folder keeps a file in it, so its removal fails.
+    await writeFile(join(generated, "index.tsx"), "");
+    await chmod(generated, 0o500);
     try {
       await server.close();
-      expect(diagnostics.join("")).toContain(`Could not remove the reader theme ${theme}:`);
+      expect(diagnostics.join("")).toContain(
+        `Could not remove the reader's generated folder ${generated}:`,
+      );
     } finally {
-      await chmod(theme, 0o700);
+      await chmod(generated, 0o700);
     }
   });
 
-  it("fails before starting an engine when the theme cannot be prepared", async () => {
+  it("fails before starting an engine when the generated folder cannot be prepared", async () => {
     scripted();
     const cache = await folder("tack-reader-cache-");
-    await writeFile(join(cache, "theme"), "");
+    await writeFile(join(cache, "generated"), "");
     await chmod(cache, 0o500);
     try {
       await expect(
         runReader({ input: input(cache), cacheDirectory: cache, open: false }),
       ).rejects.toMatchObject({
         kind: "engine",
-        message: expect.stringContaining("Could not prepare the reader theme:"),
+        message: expect.stringContaining("Could not prepare the reader's generated folder:"),
       });
     } finally {
       await chmod(cache, 0o700);
@@ -373,7 +377,7 @@ it("scopes a session: closing its scope ends the engine", async () => {
       Scope.provide(scope),
     ),
   );
-  const theme = themeOf(session.url);
+  const generated = generatedOf(session.url);
   await Effect.runPromise(Scope.close(scope, Exit.void));
-  expect(await exists(theme)).toBe(false);
+  expect(await exists(generated)).toBe(false);
 });

@@ -8,7 +8,7 @@ import { createHash } from "node:crypto";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import type { RsbuildPlugin } from "@rsbuild/core";
-import { sourceVersion } from "./source-version.ts";
+import { contentVersion } from "./content-version.ts";
 import { linkTargets } from "./source.ts";
 import type { ReaderDocument } from "./types.ts";
 
@@ -66,7 +66,7 @@ export async function writeStamps(
   const version = (path: string) => {
     const known = versions.get(path);
     if (known !== undefined) return known;
-    const read = readFile(path, "utf8").then(sourceVersion, () => sourceVersion(""));
+    const read = readFile(path, "utf8").then(contentVersion, () => contentVersion(""));
     versions.set(path, read);
     return read;
   };

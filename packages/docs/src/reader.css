@@ -144,7 +144,7 @@
     --tack-gutter: 76px;
     --tack-ease: cubic-bezier(0.16, 1, 0.3, 1);
 
-    /* Names supported for repository customizations and the shared visual kit. */
+    /* Names supported for source modules and the shared visual kit. */
     --tack-bg: var(--tack-paper);
     --tack-surface: var(--tack-sheet);
     --tack-subtle: var(--tack-plate);
@@ -190,7 +190,7 @@
 }
 
 /*
- * Element defaults inside the reader, including repository customizations and authored MDX.
+ * Element defaults inside the reader, including source modules and authored MDX.
  * Utilities override any of these without specificity tricks because they sit in a later layer.
  */
 @layer base {

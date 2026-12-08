@@ -11,18 +11,18 @@ import type { ReaderDocument, ReaderProjectCorpus, ReaderProjectInput } from "./
 const ignoredFolders = new Set(["node_modules", ".git", ".cache", ".effect-source"]);
 
 /**
- * The generated module that publishes the pages, icons and customizations to the shell. Each
+ * The generated module that publishes the pages, icons and source modules to the shell. Each
  * document of the corpus is one lazy import, so the corpus alone decides what is a page; an added
  * or removed document rewrites this module, and Rspack compiles that one page.
  */
 export function pagesModule(corpus: ReaderProjectCorpus): string {
   const module = (path: string | undefined) =>
     path === undefined ? "Promise.resolve({})" : `import(${JSON.stringify(path)})`;
-  const customizations = corpus.resources
-    .filter((resource) => resource.config !== undefined)
+  const sourceModules = corpus.resources
+    .filter((resource) => resource.settings !== undefined)
     .map(
       (resource) =>
-        `${JSON.stringify(resourceIdentity(resource.resource))}: async () => { const [navigation, layouts, components] = await Promise.all([${module(resource.config?.navigation.module)}, ${module(resource.config?.layouts.module)}, ${module(resource.config?.components.module)}]); return { Navigation: navigation.Navigation ?? navigation.default, layouts: layouts.layouts ?? layouts.default, components: components.components ?? components.default }; }`,
+        `${JSON.stringify(resourceIdentity(resource.resource))}: async () => { const [navigation, layouts, components] = await Promise.all([${module(resource.settings?.navigation.module)}, ${module(resource.settings?.layouts.module)}, ${module(resource.settings?.components.module)}]); return { Navigation: navigation.Navigation ?? navigation.default, layouts: layouts.layouts ?? layouts.default, components: components.components ?? components.default }; }`,
     )
     .join(",\n  ");
   return `import { publish } from ${JSON.stringify(readerFile("app/registry.ts"))};
@@ -34,8 +34,8 @@ const pages = {
 publish({
   pages,
   icons,
-  customizations: {
-  ${customizations}
+  sourceModules: {
+  ${sourceModules}
   },
 });
 // A page added, removed or changed updates this module: it runs again and publishes anew.

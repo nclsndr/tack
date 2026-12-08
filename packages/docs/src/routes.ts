@@ -45,7 +45,7 @@ const decodeEditorTarget = Schema.decodeUnknownSync(
 /** The reader's `/__tack/` API, kept apart from the dev server so it can be driven in process. */
 export type ReaderRoutes = {
   /**
-   * Makes the boot of a loaded corpus, under the session's settings generation, the one
+   * Makes the boot of a loaded corpus, under the session generation, the one
    * `/__tack/status` reports and the corpus endpoints serve.
    * @returns The revision the browser boots with for that corpus.
    */
@@ -58,14 +58,6 @@ export type ReaderRoutes = {
   /** Answers one `/__tack/` request. */
   handle: (request: Request) => Promise<Response>;
 };
-
-/** The revision a browser boots with, and the one status checks compare it against. */
-export function readerRevision(
-  corpus: Pick<ReaderProjectCorpus, "documents" | "issues">,
-  generation: string,
-): string {
-  return `${corpusRevision(corpus.documents, corpus.issues)}:${generation}`;
-}
 
 /** The small answer to every idle status check, with its HTTP validator. */
 type Status = { body: string; validator: string };
@@ -130,7 +122,7 @@ export function readerRoutes(options: {
   /** The boot of the served corpus, or `undefined` before the first corpus is published. */
   let boot: ReaderBoot | undefined;
   const revisionOf = (corpus: Pick<ReaderProjectCorpus, "documents" | "issues">) =>
-    readerRevision(corpus, generation);
+    corpusRevision(corpus, generation);
   const route = async (request: Request): Promise<Response> => {
     const host = request.headers.get("host");
     if (host !== null && fromThisMachine(host) === false)

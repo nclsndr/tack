@@ -27,7 +27,7 @@ const layers: Readonly<Record<string, Layer>> = {
   },
   /** The engine-browser wire format: endpoints, payload Schemas, the slim and delta codecs. */
   "protocol/": {
-    modules: ["protocol/", "model/", "source-version.ts", "authoring/kinds.ts"],
+    modules: ["protocol/", "model/", "content-version.ts", "authoring/kinds.ts"],
     packages: { rule: "effect only", allows: (name) => name === "effect" },
   },
   /** The reader cache: the key of its `build/` folder, and what that folder keeps. */

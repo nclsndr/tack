@@ -2,7 +2,7 @@ import { relative } from "node:path";
 import { checkDocumentComponents, type ComponentFinding } from "./authoring/check.ts";
 import { corpusIconIssues, type DocumentIconIssue } from "./icons/collect.ts";
 import { resourceIdentity } from "./resource.ts";
-import { readerRevision } from "./routes.ts";
+import { corpusRevision } from "./api.ts";
 import type { ReaderBoot } from "./protocol/boot.ts";
 import type { ReaderCheckout, ReaderProjectCorpus, ReaderProjectInput } from "./types.ts";
 
@@ -31,7 +31,7 @@ function documentChecks(document: ReaderProjectCorpus["documents"][number]) {
 /**
  * Builds the payload the reader boots with in the browser for one served corpus.
  * @param options.generation - The session's generation with its settings digest (see
- * `settingsGeneration`); with the corpus it fixes the revision the status route reports once the
+ * `sessionGeneration`); with the corpus it fixes the revision the status route reports once the
  * corpus is published.
  * @param options.checkout - What the project root had checked out when the corpus loaded. The
  * status route keeps it fresh afterwards.
@@ -54,7 +54,7 @@ export function readerBoot(options: {
     .filter((path) => served.has(path) === false)
     .forEach((path) => checked.delete(path));
   return {
-    worktree: input.project.root,
+    projectRoot: input.project.root,
     project: { name: input.project.name },
     resources: corpus.resources.map(({ resource }) => ({
       sourceRegistrationId: resource.sourceRegistrationId,
@@ -75,10 +75,10 @@ export function readerBoot(options: {
     iconIssues: documents.flatMap((document) => documentChecks(document).icons),
     componentIssues: documents.flatMap((document) => documentChecks(document).components),
     complete: corpus.complete,
-    revision: readerRevision(corpus, options.generation),
+    revision: corpusRevision(corpus, options.generation),
     token: options.token,
-    archive: corpus.resources.flatMap(({ resource, config }) =>
-      (config?.navigation.archive ?? []).map(
+    archive: corpus.resources.flatMap(({ resource, settings }) =>
+      (settings?.navigation.archive ?? []).map(
         (folder) => `${resourceIdentity(resource)}:${relative(resource.directoryPath, folder)}`,
       ),
     ),
