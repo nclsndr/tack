@@ -927,17 +927,34 @@ export const planDestinations = Effect.fnUntraced(function* (
 /**
  * Decides a retained destination that no planned unit covers, such as evidence for a disabled
  * adapter or a removing project, or a pending removal: the planner's decision with nothing desired.
+ *
+ * @param kept - Whether an enabled adapter's harness reads the folder of a disabled adapter's link,
+ *   which keeps it: a kept link that still resolves to its source is wanted as it is.
  */
 export const planRetainedDestination = Effect.fnUntraced(function* (
   evidence: ManagedLinkEvidence,
+  kept: boolean,
 ): Effect.fn.Return<PlannedDestination, never, Destination | Path.Path> {
   const destinationPath = managedLinkDestinationPath(evidence);
   const observation = yield* observeDestination(destinationPath);
+  const retained = yield* retain(observation, evidence);
+  if (kept === true && retained.claim === "linked") {
+    return {
+      actions: [],
+      adapter: evidence.adapter,
+      conflicts: [],
+      desired: [evidence],
+      destinationPath,
+      evidence,
+      observation,
+      target: evidence.target,
+    };
+  }
   const planned = planDestination(
     observation,
     destinationPath,
     [],
-    yield* retain(observation, evidence),
+    retained,
     // No sync plans this destination, so nothing would release a changed link here.
     "drift",
   );

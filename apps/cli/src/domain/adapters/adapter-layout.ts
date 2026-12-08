@@ -156,6 +156,14 @@ export const adaptersKeepingLink = (
     : readers.filter((reader) => remaining.includes(reader));
 };
 
+/** Whether a link of a disabled adapter lives on, because an enabled adapter's harness reads its folder. */
+export const isKeptLink = (
+  link: Parameters<typeof adaptersKeepingLink>[0],
+  enabled: ReadonlyArray<AdapterId>,
+): boolean =>
+  enabled.includes(link.adapter) === false &&
+  (adaptersKeepingLink(link, link.adapter, enabled) ?? []).length > 0;
+
 /** Every folder where an adapter may hold managed links for these targets, in every linkable kind. */
 export const harnessLinkFolders = (
   targets: ReadonlyArray<AdapterLayoutTarget>,

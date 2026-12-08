@@ -9,7 +9,11 @@ import { pendingRemovalsOf } from "../../domain/links/link-record-schema.ts";
 import { allChoices } from "../../domain/state/state-intent.ts";
 import { Effect, FileSystem, Path, PlatformError, Schema } from "effect";
 import { adapterDescriptor } from "../../domain/adapters/adapter.ts";
-import { deliversKind, managedLinkDestinationPath } from "../../domain/adapters/adapter-layout.ts";
+import {
+  deliversKind,
+  isKeptLink,
+  managedLinkDestinationPath,
+} from "../../domain/adapters/adapter-layout.ts";
 import { choiceNamespaceIdentity, type Namespace } from "../../domain/choices/choice-schema.ts";
 import { selectedDependencyAddresses } from "../../domain/choices/dependency-resolution.ts";
 import { Destination, observeDestination } from "../../services/destination.ts";
@@ -432,7 +436,11 @@ const statusDestinations = Effect.fnUntraced(function* (
   for (const evidence of retained) {
     const destinationPath = managedLinkDestinationPath(evidence);
     if (!decisions.has(destinationPath)) {
-      decisions.set(destinationPath, yield* planRetainedDestination(evidence));
+      // A removal owed is owed even in a folder an enabled adapter's harness reads.
+      const kept =
+        pendingByPath.has(destinationPath) === false &&
+        isKeptLink(evidence, state.data.enabledAdapters);
+      decisions.set(destinationPath, yield* planRetainedDestination(evidence, kept));
     }
   }
 

@@ -32,13 +32,14 @@ it.layer(LiveTestLayer)("Claude Code adapter", (claudeIt) => {
             path.join(fixture.sourceDirectory, "skills", "valid"),
           );
           const statePath = path.join(fixture.stateDirectory, "state.json");
-          const allAdapters = ["claude", "codex", "cursor"];
-          const destinations = [".claude", ".agents", ".cursor"].map((directory) =>
+          // No other adapter here reads `.claude/skills`, so disabling Claude Code removes its link.
+          const allAdapters = ["claude", "codex", "gemini"];
+          const destinations = [".claude", ".agents", ".gemini"].map((directory) =>
             path.join(root, directory, "skills", "valid"),
           );
 
-          yield* enableAdapters(fixture.options, ["codex", "cursor"]);
-          yield* enableAdapters(fixture.options, ["cursor", "claude", "codex"]);
+          yield* enableAdapters(fixture.options, ["codex", "gemini"]);
+          yield* enableAdapters(fixture.options, ["gemini", "claude", "codex"]);
           expect(expectSuccess(yield* hostTack(fixture, ["adapter", "list"])).result).toEqual({
             kind: "adapters",
             enabledAdapters: allAdapters,
@@ -130,7 +131,7 @@ it.layer(LiveTestLayer)("Claude Code adapter", (claudeIt) => {
           }
           expect(expectSuccess(yield* hostTack(fixture, ["adapter", "list"])).result).toEqual({
             kind: "adapters",
-            enabledAdapters: ["codex", "cursor"],
+            enabledAdapters: ["codex", "gemini"],
           });
           expect(yield* fileSystem.readFileString(sentinel)).toBe("operator-owned\n");
           expect(yield* fileSystem.exists(path.join(source, "SKILL.md"))).toBe(true);

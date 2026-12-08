@@ -4,6 +4,7 @@ import {
   adaptersKeepingLink,
   folderReaders,
   harnessLinkFolders,
+  isKeptLink,
   deliversKind,
   managedLinkDestinationPath,
   resourceDirectory,
@@ -199,4 +200,12 @@ it.each([
   },
 ] as const)("on disable, $case", ({ link, disabled, enabled, kept }) => {
   expect(adaptersKeepingLink(link, disabled, enabled)).toEqual(kept);
+});
+
+it.each([
+  { case: "its adapter is off and another reads its folder", enabled: ["cursor"], kept: true },
+  { case: "its adapter is off and no other reads its folder", enabled: ["claude"], kept: false },
+  { case: "its own adapter is on", enabled: ["codex", "cursor"], kept: false },
+] as const)("a link is kept when $case", ({ enabled, kept }) => {
+  expect(isKeptLink(codexSkill, enabled)).toBe(kept);
 });
