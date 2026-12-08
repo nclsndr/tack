@@ -32,7 +32,7 @@ const layers: Readonly<Record<string, Layer>> = {
   },
   /** The reader cache: the key of its `build/` folder, and what that folder keeps. */
   "corpus/": {
-    modules: ["corpus/", "write-whole.ts"],
+    modules: ["corpus/", "model/", "source-lines.ts", "write-whole.ts"],
     packages: {
       rule: "node:*, effect and @tackup/definitions",
       allows: (name) =>

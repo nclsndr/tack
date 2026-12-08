@@ -24,7 +24,7 @@ export function readerConfigFor(
 }
 
 /** The resource a test's documents belong to: the source at the config's root, named `docs`. */
-const testResource = (config: ReaderConfig) => ({
+export const testResource = (config: ReaderConfig) => ({
   sourceRegistrationId: "source",
   name: "docs",
   sourcePath: config.worktree,

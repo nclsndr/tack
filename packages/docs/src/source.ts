@@ -5,10 +5,11 @@ import type { MdxJsxFlowElement } from "mdast-util-mdx-jsx";
 import { parse as parseYaml } from "yaml";
 import { Result, Schema } from "effect";
 import { ReaderConfigurationError } from "./config.ts";
+import { factsOf, rebuildDocument } from "./corpus/facts.ts";
 import { globMatcher } from "./host.ts";
 import { pageQuestions } from "./authoring/questions.ts";
 import { documentRoute } from "./model/document-route.ts";
-import { physicalSlice } from "./source-lines.ts";
+import { blockId, physicalSlice } from "./source-lines.ts";
 import { sourceVersion } from "./source-version.ts";
 import { authoredTree } from "./parsed-source.ts";
 import { readerFile } from "./reader-files.ts";
@@ -68,10 +69,6 @@ function sourceReference(path: string, node: RootContent): SourceReference {
   if (node.position === undefined)
     throw new ReaderConfigurationError(`${path}: authored block has no physical source position.`);
   return { path, startLine: node.position.start.line, endLine: node.position.end.line };
-}
-
-function blockId(reference: SourceReference) {
-  return `${reference.path}:${reference.startLine}:${reference.endLine}`;
 }
 
 function contributingVersion(raw: string, contents: string[]) {
@@ -531,7 +528,13 @@ async function contributorsFor(
   source: string,
   worktree: string,
   seen: Set<string>,
-): Promise<{ blocks: SourceBlock[]; fragments: SourceBlock[]; readable: string }> {
+): Promise<{
+  blocks: SourceBlock[];
+  fragments: SourceBlock[];
+  readable: string;
+  /** The text of each file the blocks were cut from: this one and each fragment it includes. */
+  texts: ReadonlyMap<string, string>;
+}> {
   const parsed = parseSource(path, source);
   const dependencies = await Promise.all(
     parsed.imports.map(async (entry) => ({
@@ -647,7 +650,15 @@ async function contributorsFor(
       contributors: [...block.contributors, ...invocations],
     }));
   });
-  return { blocks, fragments, readable: blocks.map((block) => block.readable).join("\n") };
+  return {
+    blocks,
+    fragments,
+    readable: blocks.map((block) => block.readable).join("\n"),
+    texts: new Map([
+      [path, source],
+      ...resolved.flatMap(({ fragment }) => (fragment === undefined ? [] : [...fragment.texts])),
+    ]),
+  };
 }
 
 function validateVocabulary(document: ReaderDocument, config: ReaderConfig) {
@@ -709,26 +720,51 @@ async function selectedFiles(config: ReaderConfig, extensions: readonly string[]
     .sort((left, right) => left.localeCompare(right));
 }
 
+/**
+ * Analyzes one selected document in full: the document, its facts, the texts its blocks were cut
+ * from and where it sits. Rebuilding the document from the other three gives the document.
+ */
+export async function analyzeCorpusDocument(
+  config: ReaderConfig,
+  options: CorpusLoadOptions,
+  selected: string,
+) {
+  // One spelling of the path: the document's own and the one its blocks and texts are keyed by.
+  const path = resolve(selected);
+  const source = await readFile(path, "utf8");
+  const analyzed = analyzeDocument(path, source, {
+    ...(options.requireTitle === undefined ? {} : { requireTitle: options.requireTitle }),
+  });
+  if (options.validateMetadata !== false) validateVocabulary(analyzed, config);
+  const contributions = await contributorsFor(path, source, config.worktree, new Set([path]));
+  const relativePath = relative(options.relativeRoot, path).split(sep).join("/");
+  const document: ReaderDocument = {
+    ...analyzed,
+    relativePath,
+    route: documentRoute(options.resource, relativePath),
+    blocks: [...contributions.blocks, ...contributions.fragments],
+    searchText: [analyzed.searchText, contributions.readable].join("\n"),
+    resource: options.resource,
+  };
+  return {
+    document,
+    facts: factsOf(
+      document,
+      analyzed.blocks.map((block) => block.readable.length),
+    ),
+    texts: contributions.texts,
+    place: { path: document.path, relativePath, resource: options.resource },
+  };
+}
+
+/** One selected document, rebuilt from its facts as the reader cache rebuilds it. */
 async function loadDocument(
   config: ReaderConfig,
   options: CorpusLoadOptions,
   path: string,
 ): Promise<ReaderDocument> {
-  const source = await readFile(path, "utf8");
-  const document = analyzeDocument(path, source, {
-    ...(options.requireTitle === undefined ? {} : { requireTitle: options.requireTitle }),
-  });
-  if (options.validateMetadata !== false) validateVocabulary(document, config);
-  const contributions = await contributorsFor(path, source, config.worktree, new Set([path]));
-  const relativePath = relative(options.relativeRoot, path).split(sep).join("/");
-  return {
-    ...document,
-    relativePath,
-    route: documentRoute(options.resource, relativePath),
-    blocks: [...contributions.blocks, ...contributions.fragments],
-    searchText: [document.searchText, contributions.readable].join("\n"),
-    resource: options.resource,
-  };
+  const { facts, texts, place } = await analyzeCorpusDocument(config, options, path);
+  return rebuildDocument(facts, texts, place);
 }
 
 /**

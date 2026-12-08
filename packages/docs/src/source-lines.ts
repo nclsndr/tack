@@ -13,6 +13,10 @@ function linesOf(text: string): readonly string[] {
   return last.lines;
 }
 
+/** A block's id: the physical range it was cut from. */
+export const blockId = (reference: SourceReference): string =>
+  `${reference.path}:${reference.startLine}:${reference.endLine}`;
+
 /** The lines a reference names in a text, joined with `\n`, as saved but for line endings. */
 export function physicalSlice(text: string, reference: SourceReference): string {
   return linesOf(text)
