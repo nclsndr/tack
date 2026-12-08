@@ -1,6 +1,6 @@
 import { extname } from "node:path";
 import type { Root, RootContent } from "mdast";
-import { authoredTree } from "../parsed-source.ts";
+import { authoredTree, type ParsedTrees } from "../parsed-source.ts";
 import { iconNameFinding } from "./catalog.ts";
 
 /** One `<Icon>` of a document: its line, and its name when written as a plain string. */
@@ -48,13 +48,17 @@ function iconElements(node: Root | RootContent): readonly IconUse[] {
 
 /**
  * Every `<Icon>` of a document, in order. Only MDX renders components, so a `.md` document has
- * none; code blocks are text, so an `<Icon>` shown in one is not counted. It reads the document's
- * shared tree, so a document the corpus already loaded is not parsed again.
+ * none; code blocks are text, so an `<Icon>` shown in one is not counted. With a load's trees, a
+ * document the load already parsed is not parsed again.
  *
  * @param path - The document's path; its extension says whether it is MDX.
  */
-export function documentIconUses(source: string, path: string): readonly IconUse[] {
-  return extname(path) === ".mdx" ? iconElements(authoredTree(path, source)) : [];
+export function documentIconUses(
+  source: string,
+  path: string,
+  trees?: ParsedTrees,
+): readonly IconUse[] {
+  return extname(path) === ".mdx" ? iconElements(authoredTree(path, source, trees)) : [];
 }
 
 /** The uses whose name is not in the docs icon set, or not a plain string the reader can bundle. */
@@ -79,8 +83,12 @@ export function iconIssues(uses: readonly IconUse[]): readonly IconIssue[] {
  *
  * @param path - The document's path; its extension says whether it is MDX.
  */
-export function checkDocumentIcons(source: string, path: string): readonly IconFinding[] {
-  return iconIssues(documentIconUses(source, path)).map((issue) => ({ path, ...issue }));
+export function checkDocumentIcons(
+  source: string,
+  path: string,
+  trees?: ParsedTrees,
+): readonly IconFinding[] {
+  return iconIssues(documentIconUses(source, path, trees)).map((issue) => ({ path, ...issue }));
 }
 
 /**

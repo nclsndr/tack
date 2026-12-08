@@ -35,6 +35,7 @@ export async function writeChanged(path: string, text: string): Promise<boolean>
  */
 async function stampOf(
   document: ReaderDocument,
+  links: readonly string[],
   routes: ReadonlyMap<string, string>,
   version: (path: string) => Promise<string>,
 ): Promise<string> {
@@ -47,18 +48,21 @@ async function stampOf(
     ),
   ].sort();
   const contents = await Promise.all(files.map(async (path) => [path, await version(path)]));
-  return JSON.stringify({ links: linkTargets(document, routes), files: contents });
+  return JSON.stringify({ links: linkTargets(document.path, links, routes), files: contents });
 }
 
 /**
  * Writes the stamp of each document whose stamp changed since `written`, which it updates, and
  * forgets each page the documents no longer hold.
+ * @param linksOf - The authored link URLs of a document, as its facts keep them: stamping parses
+ *   nothing.
  * @returns The paths of the documents whose stamps it wrote.
  */
 export async function writeStamps(
   buildCache: string,
   documents: readonly ReaderDocument[],
   written: Map<string, string>,
+  linksOf: (document: ReaderDocument) => readonly string[],
 ): Promise<string[]> {
   const pageRoutes = new Map(documents.map(({ path, route }) => [resolve(path), route]));
   // A fragment many pages cite is read once per pass, not once per page.
@@ -73,7 +77,7 @@ export async function writeStamps(
   await mkdir(join(buildCache, "stamps"), { recursive: true });
   const changed = await Promise.all(
     documents.map(async (document) => {
-      const stamp = await stampOf(document, pageRoutes, version);
+      const stamp = await stampOf(document, linksOf(document), pageRoutes, version);
       if (written.get(document.path) === stamp) return [];
       written.set(document.path, stamp);
       await writeChanged(stampPath(buildCache, document.path), stamp);

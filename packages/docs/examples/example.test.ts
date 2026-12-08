@@ -1,7 +1,8 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { checkFigures } from "../src/figures/check.ts";
-import { corpusIconIssues, corpusIconNames } from "../src/icons/collect.ts";
+import { createCorpusLoader } from "../src/corpus/loader.ts";
+import { corpusIconNames } from "../src/icons/collect.ts";
 import { loadProjectCorpus } from "../src/project-corpus.ts";
 import { exampleInput, examplePort, exampleRoot } from "./example.ts";
 
@@ -82,9 +83,10 @@ describe("examplePort", () => {
 
 describe("the Atlas example icons", () => {
   it("bundles the icons its pages and its component name, and reports its one deliberate old name", async () => {
-    const corpus = await loadProjectCorpus(exampleInput());
+    const loader = createCorpusLoader();
+    const corpus = await loadProjectCorpus(exampleInput(), { loader });
 
-    expect(await corpusIconNames(corpus)).toEqual([
+    expect(await corpusIconNames(corpus, (document) => loader.factsFor(document).icons)).toEqual([
       "circle-check",
       "circle-x",
       "cloud",
@@ -93,7 +95,7 @@ describe("the Atlas example icons", () => {
       "hourglass",
       "triangle-alert",
     ]);
-    expect(corpusIconIssues(corpus.documents)).toEqual([
+    expect(corpus.documents.flatMap((document) => loader.factsFor(document).checks.icons)).toEqual([
       {
         path: join(exampleRoot, "docs/guides/icons.mdx"),
         line: 29,

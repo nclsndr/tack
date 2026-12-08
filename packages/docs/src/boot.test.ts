@@ -1,3 +1,4 @@
+import { checksOf } from "./source.test-support.ts";
 import { realpath } from "node:fs/promises";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -24,6 +25,7 @@ beforeAll(async () => {
 describe("readerBoot", () => {
   it("names the project and lists every attached resource, loaded or not", async () => {
     const boot = readerBoot({
+      checksOf,
       input,
       corpus,
       generation: "generation-one",
@@ -61,6 +63,7 @@ describe("readerBoot", () => {
 
   it("boots with the revision the status route reports for the same generation", () => {
     const boot = readerBoot({
+      checksOf,
       input,
       corpus,
       generation: "generation-one",
@@ -74,7 +77,14 @@ describe("readerBoot", () => {
   });
 
   it("keeps a project outside git without a checkout, and a reader without a version", () => {
-    const boot = readerBoot({ input, corpus, generation: "one", token: "session", checkout: null });
+    const boot = readerBoot({
+      checksOf,
+      input,
+      corpus,
+      generation: "one",
+      token: "session",
+      checkout: null,
+    });
 
     expect(boot.checkout).toBeNull();
     expect("version" in boot).toBe(false);
@@ -86,6 +96,7 @@ describe("readerBoot", () => {
     [undefined, undefined],
   ])("says whether the session takes reviews (%s)", (reviews, expected) => {
     const boot = readerBoot({
+      checksOf,
       input,
       corpus,
       generation: "one",
@@ -105,6 +116,7 @@ describe("readerBoot", () => {
       source: '# Icons\n\n<Icon name="home" />\n\n<Term>bare</Term>\n',
     };
     const boot = readerBoot({
+      checksOf,
       input,
       corpus: { ...corpus, documents: [withIcon, ...rest] },
       generation: "one",
@@ -130,7 +142,8 @@ describe("readerBoot", () => {
       },
     ]);
     expect(
-      readerBoot({ input, corpus, generation: "one", token: "s", checkout: null }).iconIssues,
+      readerBoot({ checksOf, input, corpus, generation: "one", token: "s", checkout: null })
+        .iconIssues,
     ).toEqual([]);
   });
 
@@ -150,6 +163,7 @@ describe("readerBoot", () => {
           },
     );
     const boot = readerBoot({
+      checksOf,
       input,
       corpus: { ...corpus, resources },
       generation: "one",

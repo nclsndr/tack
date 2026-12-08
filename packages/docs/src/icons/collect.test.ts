@@ -4,7 +4,8 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { defaultReaderSettings } from "../config.ts";
 import type { ReaderDocument, ReaderProjectCorpus } from "../types.ts";
-import { corpusIconIssues, corpusIconNames, iconModuleSource } from "./collect.ts";
+import { servedFactsOf } from "../source.test-support.ts";
+import { corpusIconNames, iconModuleSource } from "./collect.ts";
 
 const document = (
   path: string,
@@ -32,25 +33,6 @@ const document = (
   imports: [],
   searchText: "",
   source,
-});
-
-describe("corpusIconIssues", () => {
-  it("lists each unusable Icon of every MDX document by path and line", () => {
-    expect(
-      corpusIconIssues([
-        document("/docs/a.mdx", '# A\n\n<Icon name="house" /> <Icon name="home" />\n'),
-        document("/docs/b.md", '<Icon name="home" />\n'),
-      ]),
-    ).toEqual([
-      {
-        path: "/docs/a.mdx",
-        line: 3,
-        name: "home",
-        message: 'unknown icon "home": Lucide renamed it "house"',
-        suggestions: ["house"],
-      },
-    ]);
-  });
 });
 
 describe("corpusIconNames", () => {
@@ -88,7 +70,11 @@ describe("corpusIconNames", () => {
       complete: true,
     };
 
-    expect(await corpusIconNames(corpus)).toEqual(["folder", "house", "rocket"]);
+    expect(await corpusIconNames(corpus, (entry) => servedFactsOf(entry).icons)).toEqual([
+      "folder",
+      "house",
+      "rocket",
+    ]);
   });
 });
 

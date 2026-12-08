@@ -1,6 +1,6 @@
 import { extname } from "node:path";
 import type { Paragraph, Root, RootContent } from "mdast";
-import { authoredTree } from "../parsed-source.ts";
+import { authoredTree, type ParsedTrees } from "../parsed-source.ts";
 import {
   hasSpread,
   isElement,
@@ -130,14 +130,19 @@ const tabsOf = (tabs: Element): readonly Element[] =>
  * The component check of one document: every `Callout`, `Tabs`, `Tab`, `Term`, `Question` and
  * `Option` of its MDX, and each one used so the reader cannot show it as meant, and each import
  * from Rspress's theme or runtime the reader does not provide. It reads nothing from disk, and
- * reads the document's shared tree, so a document the corpus already loaded is not parsed again.
- * A `.md` document renders no components.
+ * parses the document once, or not at all when the load's trees hold it. A `.md` document renders
+ * no components.
  *
  * @param path - The document's path; its extension says whether it is MDX.
+ * @param trees - The trees of the load the document belongs to.
  */
-export function checkDocumentComponents(source: string, path: string): ComponentCheck {
+export function checkDocumentComponents(
+  source: string,
+  path: string,
+  trees: ParsedTrees = new Map(),
+): ComponentCheck {
   if (extname(path) !== ".mdx") return { components: 0, findings: [] };
-  const tree = authoredTree(path, source);
+  const tree = authoredTree(path, source, trees);
   const found = elements(tree, false);
   const findings = found.flatMap(([element, inTabs]): readonly ComponentFinding[] => {
     const line = element.position?.start.line ?? 0;
@@ -195,7 +200,7 @@ export function checkDocumentComponents(source: string, path: string): Component
       ...rspressImports(path, tree),
       ...findings,
       ...duplicates,
-      ...questionFindings(source, path, found),
+      ...questionFindings(source, path, found, tree, trees),
     ].toSorted((left, right) => left.line - right.line),
   };
 }
@@ -227,11 +232,12 @@ function questionFindings(
   source: string,
   path: string,
   found: readonly (readonly [Element, boolean])[],
+  tree: Root,
+  trees: ParsedTrees,
 ): readonly ComponentFinding[] {
   const finding = (line: number, component: AuthorComponentName, message: string) => [
     { path, line, component, message },
   ];
-  const tree = authoredTree(path, source);
   const asked = found.flatMap(([element]) => (element.name === "Question" ? [element] : []));
   const owned = new Set(asked.flatMap(partsOf));
   const inside = new Set(asked.flatMap((question) => question.children.flatMap(partsUnder)));
@@ -295,7 +301,7 @@ function questionFindings(
         : []),
     ];
   });
-  const questions = pageQuestions(source, path);
+  const questions = pageQuestions(source, path, trees);
   const misused = questions.flatMap((question, index) => {
     const { line } = question;
     const values = question.options.map((option) => option.value);

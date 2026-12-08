@@ -4,9 +4,12 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { RsbuildPlugin } from "@rsbuild/core";
 import { stampPath, stampPlugin, writeChanged, writeStamps } from "./engine-stamps.ts";
-import { loadDocuments, readerSettingsFor } from "./source.test-support.ts";
+import { loadDocuments, readerSettingsFor, servedFactsOf } from "./source.test-support.ts";
+import type { ReaderDocument } from "./types.ts";
 
 const temporary: string[] = [];
+/** A document's authored links, as an analysis keeps them. */
+const linksOf = (document: ReaderDocument) => servedFactsOf(document).links;
 /** A page's text with the title its frontmatter needs. */
 const titled = (title: string, body: string) => `---\ntitle: ${title}\n---\n\n${body}`;
 afterEach(async () => {
@@ -44,7 +47,7 @@ async function site() {
     cache,
     /** Loads the documents again and writes their stamps, as the engine does after a save. */
     stamp: async () =>
-      (await writeStamps(cache, await loadDocuments(config), written))
+      (await writeStamps(cache, await loadDocuments(config), written, linksOf))
         .map((path) => path.slice(root.length + "/pages/".length))
         .sort(),
   };
@@ -117,10 +120,10 @@ describe("a cited file removed before the stamps are written", () => {
       }),
     );
     const written = new Map<string, string>();
-    await writeStamps(join(root, ".cache"), documents, written);
+    await writeStamps(join(root, ".cache"), documents, written, linksOf);
     await rm(join(root, "pages", "fragment.mdx"));
 
-    expect(await writeStamps(join(root, ".cache"), documents, written)).toEqual([
+    expect(await writeStamps(join(root, ".cache"), documents, written, linksOf)).toEqual([
       join(root, "pages", "a.mdx"),
     ]);
   });

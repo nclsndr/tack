@@ -2,7 +2,7 @@ import { readFile, realpath } from "node:fs/promises";
 import { dirname, extname, isAbsolute, relative, resolve, sep } from "node:path";
 import { outsideSource, ReaderConfigurationError } from "./config.ts";
 import { checkBrowserBuild, resolveModule, scanImports } from "./host.ts";
-import { keepTreesUsedBy } from "./parsed-source.ts";
+import { createCorpusLoader, type CorpusLoad, type CorpusLoader } from "./corpus/loader.ts";
 import { loadResourceSettings } from "./resource-config.ts";
 import { loadCorpusReport, type CorpusDocumentFailure } from "./source.ts";
 import type {
@@ -184,6 +184,8 @@ export type ProjectCorpusOptions = {
    * needs them; search reads plain Markdown and does not, so a broken component never hides a hit.
    */
   readonly renderModules?: "check" | "skip";
+  /** The loader of the session the load belongs to; without one, every document is analyzed. */
+  readonly loader?: CorpusLoader;
 };
 
 const causeMessage = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause));
@@ -207,6 +209,7 @@ function documentIssue(
 async function loadResourceCorpus(
   resource: ReaderResource,
   options: ProjectCorpusOptions,
+  load: CorpusLoad,
 ): Promise<ReaderResourceLoadResult> {
   const sourceRoot = await realpath(resource.sourcePath);
   const directoryPath = await realpath(resource.directoryPath);
@@ -229,13 +232,17 @@ async function loadResourceCorpus(
     throw new ReaderConfigurationError(outsideResource("archive folders"));
   }
   const loaded = { ...resource, sourcePath: sourceRoot, directoryPath };
-  const { documents, failures } = await loadCorpusReport(settings, {
-    extensions: [".md", ".mdx"],
-    relativeRoot: directoryPath,
-    resource: { ...resourceReference(loaded), sourcePath: sourceRoot },
-    requireTitle: false,
-    validateMetadata,
-  });
+  const { documents, failures } = await loadCorpusReport(
+    settings,
+    {
+      extensions: [".md", ".mdx"],
+      relativeRoot: directoryPath,
+      resource: { ...resourceReference(loaded), sourcePath: sourceRoot },
+      requireTitle: false,
+      validateMetadata,
+    },
+    load,
+  );
   if (options.renderModules !== "skip")
     await preflightRenderModules(sourceRoot, settings, documents);
   return {
@@ -249,18 +256,19 @@ async function loadResourceCorpus(
 /**
  * Loads every selected docs resource independently so one saved-source error leaves healthy docs
  * usable. Inside a resource each selected document is also independent: a bad document yields its
- * own issue, and a bad resource-level configuration makes only that resource unavailable. A
- * document parsed by an earlier load is parsed again only when its saved text changed.
+ * own issue, and a bad resource-level configuration makes only that resource unavailable. With the
+ * session's `loader`, a document an earlier load analyzed is analyzed again only when a file it
+ * was analyzed from changed.
  */
 export async function loadProjectCorpus(
   input: ReaderProjectInput,
   options: ProjectCorpusOptions = {},
 ): Promise<ReaderProjectCorpus> {
-  const resources = await keepTreesUsedBy(() =>
+  const resources = await (options.loader ?? createCorpusLoader()).load((load) =>
     Promise.all(
       input.resources.map(async (resource): Promise<ReaderResourceLoadResult> => {
         try {
-          return await loadResourceCorpus(resource, options);
+          return await loadResourceCorpus(resource, options, load);
         } catch (error) {
           const issue: ReaderResourceIssue = {
             resource: resourceReference(resource),

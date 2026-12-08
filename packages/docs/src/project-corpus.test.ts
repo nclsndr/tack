@@ -5,9 +5,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { unified } from "unified";
 import { readerBoot } from "./boot.ts";
+import { createCorpusLoader, type CorpusLoader } from "./corpus/loader.ts";
+import { writeStamps } from "./engine-stamps.ts";
 import { corpusIconNames } from "./icons/collect.ts";
 import { loadProjectCorpus } from "./project-corpus.ts";
-import type { ReaderProjectInput } from "./types.ts";
+import type { ReaderDocument, ReaderProjectCorpus, ReaderProjectInput } from "./types.ts";
 
 const temporary: string[] = [];
 
@@ -701,12 +703,34 @@ describe("parsing a project corpus", () => {
     vi.restoreAllMocks();
   });
 
-  it("parses each document once from its load through the icon and component checks", async () => {
-    const { input, parses } = await parsedCorpus();
+  /** What serving a corpus builds from it: the icons to bundle, the boot and the page stamps. */
+  async function serve(
+    corpus: ReaderProjectCorpus,
+    loader: CorpusLoader,
+    input: ReaderProjectInput,
+  ) {
+    const facts = (document: ReaderDocument) => loader.factsFor(document);
+    const names = await corpusIconNames(corpus, (document) => facts(document).icons);
+    const boot = readerBoot({
+      checksOf: (document) => facts(document).checks,
+      input,
+      corpus,
+      generation: "one",
+      token: "session",
+      checkout: null,
+    });
+    const cache = await realpath(await mkdtemp(join(tmpdir(), "tack-reader-stamps-")));
+    temporary.push(cache);
+    await writeStamps(cache, corpus.documents, new Map(), (document) => facts(document).links);
+    return { names, boot };
+  }
 
-    const corpus = await loadProjectCorpus(input);
-    const names = await corpusIconNames(corpus);
-    const boot = readerBoot({ input, corpus, generation: "one", token: "session", checkout: null });
+  it("parses each document once from its load through the icons, the checks and the stamps", async () => {
+    const { input, parses } = await parsedCorpus();
+    const loader = createCorpusLoader();
+
+    const corpus = await loadProjectCorpus(input, { loader });
+    const { names, boot } = await serve(corpus, loader, input);
 
     expect(corpus.documents.map((document) => document.relativePath)).toEqual(Object.keys(texts));
     expect(names).toEqual(["house", "rocket"]);
@@ -715,18 +739,30 @@ describe("parsing a project corpus", () => {
     expect(parses()).toEqual({ "guide.md": 1, "icons.mdx": 1, "shared.mdx": 1 });
   });
 
-  it("reloads without parsing again, and forgets a document the corpus no longer holds", async () => {
+  it("reloads and serves without parsing again, but a document that came back", async () => {
     const { docs, input, parse, parses } = await parsedCorpus();
     const guide = join(docs.directoryPath, "guide.md");
-    await loadProjectCorpus(input);
+    const loader = createCorpusLoader();
+    await loadProjectCorpus(input, { loader });
     await rm(guide);
-    await loadProjectCorpus(input);
+    await loadProjectCorpus(input, { loader });
     await writeFile(guide, texts["guide.md"]);
     parse.mockClear();
 
-    const corpus = await loadProjectCorpus(input);
+    const corpus = await loadProjectCorpus(input, { loader });
+    await serve(corpus, loader, input);
 
     expect(corpus.documents).toHaveLength(3);
     expect(parses()).toEqual({ "guide.md": 1, "icons.mdx": 0, "shared.mdx": 0 });
+  });
+
+  it("parses every document on each load without a loader", async () => {
+    const { input, parse, parses } = await parsedCorpus();
+    await loadProjectCorpus(input);
+    parse.mockClear();
+
+    await loadProjectCorpus(input);
+
+    expect(parses()).toEqual({ "guide.md": 1, "icons.mdx": 1, "shared.mdx": 1 });
   });
 });

@@ -1,7 +1,18 @@
 import { join } from "node:path";
 import { resolveReaderSettings } from "./config.ts";
-import { loadCorpusReport, type CorpusLoadOptions } from "./source.ts";
+import { loadCorpusReport, servedFacts, type CorpusLoadOptions } from "./source.ts";
 import type { ReaderDocument, ReaderSettings } from "./types.ts";
+
+/**
+ * The served facts of a document a test built or loaded without a loader, computed from its text as
+ * an analysis computes them: for a boot, stamps or icons the test makes by hand.
+ */
+export const servedFactsOf = (document: Pick<ReaderDocument, "path" | "source">) =>
+  servedFacts(document.path, document.source);
+
+/** A document's findings, for a boot a test makes by hand. */
+export const checksOf = (document: Pick<ReaderDocument, "path" | "source">) =>
+  servedFactsOf(document).checks;
 
 /** The complete reader settings a docs entry resolves to, with each part's settings given. */
 export function readerSettingsFor(

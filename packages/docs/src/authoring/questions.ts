@@ -1,6 +1,6 @@
 import { extname } from "node:path";
 import type { Root, RootContent } from "mdast";
-import { authoredTree } from "../parsed-source.ts";
+import { authoredTree, type ParsedTrees } from "../parsed-source.ts";
 import { contentVersion } from "../content-version.ts";
 import { flag, isComment, isElement, literal, type Element } from "./elements.ts";
 
@@ -187,13 +187,16 @@ const questionsIn = (
   });
 
 /**
- * The questions a document asks, in page order. It reads the document's shared tree, so a
- * document already parsed is not parsed again. A `.md` document renders no components, so it
- * asks none.
+ * The questions a document asks, in page order. With a load's trees, a document the load already
+ * parsed is not parsed again. A `.md` document renders no components, so it asks none.
  *
  * @param path - The document's path; its extension says whether it is MDX.
  */
-export function pageQuestions(source: string, path: string): readonly PageQuestion[] {
+export function pageQuestions(
+  source: string,
+  path: string,
+  trees?: ParsedTrees,
+): readonly PageQuestion[] {
   if (extname(path) !== ".mdx") return [];
-  return questionsIn(source, authoredTree(path, source), "");
+  return questionsIn(source, authoredTree(path, source, trees), "");
 }

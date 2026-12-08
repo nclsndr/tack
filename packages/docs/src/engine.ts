@@ -31,6 +31,7 @@ import { apiRequest, guardUpgrades, portFor, startError, watchRoots } from "./en
 import { lucideIconsDirectory } from "./icons/catalog-builder.ts";
 import { corpusIconNames, iconModuleSource } from "./icons/collect.ts";
 import { isolateReaderStylesheet } from "./postcss.ts";
+import { createCorpusLoader } from "./corpus/loader.ts";
 import { loadProjectCorpus } from "./project-corpus.ts";
 import { readerFile } from "./reader-files.ts";
 import { answeredCount } from "./review-store.ts";
@@ -233,10 +234,15 @@ function startSite(
 ) {
   const token = randomUUID();
   const session = randomUUID();
+  // One loader for the session: start, each refresh and each API load reuse what is unchanged.
+  const loader = createCorpusLoader(
+    process.env["TACK_READER_VERIFY"] === "1" ? { verify: (message) => log(message) } : {},
+  );
+  const loadCorpus = () => loadProjectCorpus(options.input, { loader });
   const checkout = () => readCheckout(options.input.project.root);
   const routes = readerRoutes({
     token,
-    load: () => loadProjectCorpus(options.input),
+    load: loadCorpus,
     checkout,
     ...(options.reviews === undefined
       ? {}
@@ -307,8 +313,16 @@ function startSite(
       ...corpus.documents.map(({ path, route }) => ({ path, route })),
     );
     // Stamps first: a page `pages.ts` adds is compiled with its stamp in place.
-    await writeStamps(options.buildCache, corpus.documents, stamps);
-    const icons = iconModuleSource(await corpusIconNames(corpus), lucideIconsDirectory());
+    await writeStamps(
+      options.buildCache,
+      corpus.documents,
+      stamps,
+      (document) => loader.factsFor(document).links,
+    );
+    const icons = iconModuleSource(
+      await corpusIconNames(corpus, (document) => loader.factsFor(document).icons),
+      lucideIconsDirectory(),
+    );
     await writeChanged(join(options.generated, "icons.tsx"), icons);
     await writeChanged(join(options.generated, "pages.ts"), pagesModule(corpus));
     const previous = boot;
@@ -321,6 +335,7 @@ function startSite(
       checkout: await checkout(),
       version: options.version,
       reviews: options.reviews !== undefined,
+      checksOf: (document) => loader.factsFor(document).checks,
     });
     routes.publish(boot, published);
     if (previous === undefined || previous.revision === boot.revision) return;
@@ -339,7 +354,7 @@ function startSite(
     // Before the stamps and Rspack's store are read: a cache another reader code wrote goes whole.
     const cacheKey = readerCacheKey();
     await claimBuildCache(options.buildCache, cacheKey);
-    const corpus = await loadProjectCorpus(options.input);
+    const corpus = await loadCorpus();
     await mkdir(options.generated, { recursive: true });
     await writeFile(
       join(options.generated, "base.css"),
@@ -475,7 +490,7 @@ function startSite(
   /** Reloads the corpus after a save; the dev server and the open pages stay. */
   async function refresh() {
     try {
-      const corpus = await loadProjectCorpus(options.input);
+      const corpus = await loadCorpus();
       corpusFailed = false;
       await serve(corpus);
     } catch (error) {
