@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readdir, realpath, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, realpath, writeFile } from "node:fs/promises";
 import { createConnection, createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -244,6 +244,14 @@ it.each<Stop>([
       const left = await readerFiles(state, temporary);
       expect(left.cache.filter((entry) => entry !== "build")).toEqual([]);
       expect(left.temporary).toEqual([]);
+      // What the build folder keeps is versioned by the one key its manifest names.
+      const [cached = ""] = await readdir(join(state, "cache", "reader"));
+      const build = join(state, "cache", "reader", cached, "build");
+      expect(JSON.parse(await readFile(join(build, "cache.json"), "utf8"))).toEqual({
+        key: expect.stringMatching(/^[0-9a-f]{32}$/),
+        written: expect.any(String),
+      });
+      expect(await readdir(build)).toEqual(expect.arrayContaining(["reader", "stamps"]));
     } finally {
       if (child.exitCode === null) child.kill("SIGINT");
       await until(() => child.exitCode !== null, "cleanup CLI exit");

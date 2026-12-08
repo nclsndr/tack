@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isShippedFile } from "./workspaces.ts";
+import { isShippedFile } from "./shipped-file.ts";
 
 describe("isShippedFile", () => {
   it("leaves tests and test helpers behind", () => {

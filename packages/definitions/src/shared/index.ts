@@ -10,3 +10,4 @@ export {
 export { compareCodeUnits } from "./ordering.ts";
 export { publishedPackageName } from "./published-name.ts";
 export { sha256 } from "./sha256.ts";
+export { isShippedFile } from "./shipped-file.ts";

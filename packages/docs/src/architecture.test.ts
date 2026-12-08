@@ -1,5 +1,6 @@
 import { readdir, readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { isShippedFile } from "@tackup/definitions";
 import { beforeAll, describe, expect, it } from "vitest";
 
 /**
@@ -29,6 +30,15 @@ const layers: Readonly<Record<string, Layer>> = {
     modules: ["protocol/", "model/", "source-version.ts", "authoring/kinds.ts"],
     packages: { rule: "effect only", allows: (name) => name === "effect" },
   },
+  /** The reader cache: the key of its `build/` folder, and what that folder keeps. */
+  "corpus/": {
+    modules: ["corpus/", "write-whole.ts"],
+    packages: {
+      rule: "node:*, effect and @tackup/definitions",
+      allows: (name) =>
+        name.startsWith("node:") === true || name === "effect" || name === "@tackup/definitions",
+    },
+  },
   /** The browser app: shell, router and page registry. */
   "app/": {
     modules: ["app/", "protocol/", "model/", "runtime.tsx"],
@@ -54,7 +64,7 @@ let graph: ReadonlyMap<string, readonly string[]>;
 
 beforeAll(async () => {
   const files = (await readdir(src, { recursive: true })).filter(
-    (path) => /\.tsx?$/.test(path) === true && /\.test(-support)?\.tsx?$/.test(path) === false,
+    (path) => /\.tsx?$/.test(path) === true && isShippedFile(path) === true,
   );
   graph = new Map(
     await Promise.all(

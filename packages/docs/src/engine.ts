@@ -23,6 +23,8 @@ import { readerBoot } from "./boot.ts";
 import { readCheckout } from "./checkout.ts";
 import { engineRunnerPlatform } from "./engine-channel.ts";
 import { pagesModule, readerServes } from "./engine-pages.ts";
+import { readerCacheKey } from "./corpus/cache-key.ts";
+import { claimBuildCache } from "./corpus/store.ts";
 import { compileFailure, failureText } from "./failure.ts";
 import { stampPlugin, writeChanged, writeStamps } from "./engine-stamps.ts";
 import { apiRequest, guardUpgrades, portFor, startError, watchRoots } from "./engine-process.ts";
@@ -87,10 +89,14 @@ type SiteOptions = {
   readonly reviews?: string;
 };
 
-/** The Rsbuild configuration of the reader's dev server. */
+/**
+ * The Rsbuild configuration of the reader's dev server.
+ * @param cacheKey - The reader cache's key, `readerCacheKey()`, which the build cache was claimed under.
+ */
 function readerConfig(
   options: SiteOptions,
   state: { documents: ReaderDocument[]; pages: { path: string; route: string }[] },
+  cacheKey: string,
   server: RsbuildConfig["server"],
 ): RsbuildConfig {
   const sourceOptions = {
@@ -150,16 +156,13 @@ function readerConfig(
           : {}),
       },
     },
-    // No digest of the page list: each page depends on its own stamp (see `stampOf`), so an added
-    // or removed page compiles the pages it changes and the cache keeps every other one.
+    // The reader cache's one key versions Rspack's store too. No digest of the page list: each page
+    // depends on its own stamp (see `stampOf`), so an added or removed page compiles the pages it
+    // changes and the cache keeps every other one.
     performance: {
       buildCache: {
         cacheDirectory: join(options.buildCache, "reader"),
-        buildDependencies: [
-          fileURLToPath(import.meta.url),
-          readerFile("source.ts"),
-          readerFile("markdown.ts"),
-        ],
+        cacheDigest: [cacheKey],
       },
     },
     tools: {
@@ -333,6 +336,9 @@ function startSite(
   }
 
   async function start() {
+    // Before the stamps and Rspack's store are read: a cache another reader code wrote goes whole.
+    const cacheKey = readerCacheKey();
+    await claimBuildCache(options.buildCache, cacheKey);
     const corpus = await loadProjectCorpus(options.input);
     await mkdir(options.theme, { recursive: true });
     await writeFile(
@@ -344,7 +350,7 @@ function startSite(
     const compiled = Promise.withResolvers<void>();
     const rsbuild = await createRsbuild({
       cwd: options.theme,
-      config: readerConfig(options, state, {
+      config: readerConfig(options, state, cacheKey, {
         host: "127.0.0.1",
         port,
         strictPort: true,

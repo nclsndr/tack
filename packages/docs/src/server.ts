@@ -27,10 +27,10 @@ export type ReaderOptions = {
   readonly version?: string;
   /**
    * A directory this session holds alone, such as one its caller locked for the project. The engine
-   * builds its theme in `theme`, removed once the engine has ended, and keeps Rspack's build cache
-   * in `build`, so the next session at the same path reuses it. Rspack keys that cache on absolute
-   * paths, so only a stable directory lets it hit. Without one, the session builds in a private
-   * temporary theme, from a cold cache.
+   * builds its theme in `theme`, removed once the engine has ended, and keeps Rspack's store and the
+   * page stamps in `build`, so the next session at the same path reuses them while the key holds
+   * (see `claimBuildCache`). Rspack keys its store on absolute paths, so only a stable directory lets
+   * it hit. Without one, the session builds in a private temporary theme, from a cold cache.
    */
   readonly cacheDirectory?: string;
   /** The project's review folder, where the reader saves the reviews it is sent; absent, none. */
@@ -56,7 +56,7 @@ export type ReaderSession = {
   readonly reviews: Stream.Stream<ReviewSaved>;
 };
 
-/** Where one session builds: its theme, removed once the engine has ended, and Rspack's build cache. */
+/** Where one session builds: its theme, removed once the engine has ended, and its build folder. */
 type BuildDirectories = { readonly theme: string; readonly buildCache: string };
 
 const engineFailure = (message: string) => new ReaderEngineStartError({ kind: "engine", message });
