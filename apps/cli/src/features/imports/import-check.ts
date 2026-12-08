@@ -1,11 +1,9 @@
 import { Effect, Result } from "effect";
-import { ImportRemote, type FetchSession } from "../../services/import-remote.ts";
+import { ImportRemote } from "../../services/import-remote.ts";
 import type { StateOptions } from "../../services/state-store.ts";
 import { readInvocationSnapshot } from "../snapshot/command-snapshot.ts";
 import { resolveCatalog } from "../sources/catalog.ts";
 import { inspectSources } from "../sources/source.ts";
-import { splitLocation, type ImportProvider } from "../../domain/imports/providers/provider.ts";
-import { providerNamed } from "../../domain/imports/providers/registry.ts";
 import type { ImportRecord } from "../../domain/imports/import-record.ts";
 import type {
   ImportCheck,
@@ -14,7 +12,7 @@ import type {
   UpstreamChange,
 } from "../../domain/imports/import-schema.ts";
 import type { NextCommands } from "../../domain/hints/next-commands.ts";
-import { analyzeCandidates, loadSkillFiles } from "./import-candidates.ts";
+import { analyzeCandidates, listFolders, loadSkillFiles } from "./import-candidates.ts";
 import { isTextBytes, recordFilesOf, type SkillFile } from "./import-files.ts";
 import {
   observeImports,
@@ -22,7 +20,11 @@ import {
   summarizeImport,
   type SourceImport,
 } from "./import-inspect.ts";
-import { canonicalLocationText } from "./import-location.ts";
+import {
+  canonicalLocationText,
+  parseImportLocation,
+  type ParsedImportLocation,
+} from "./import-location.ts";
 import { resolveRef } from "./import-resolve.ts";
 import { removeImportCommand } from "./import-verdict.ts";
 import { importAddCommand } from "./import.ts";
@@ -36,14 +38,6 @@ export type ImportCheckRequest = {
   /** Whether to add the line changes of each changed file. */
   readonly diff: boolean;
 };
-
-/** Reads the regular files of one folder of a fetched revision. */
-const readFolder = Effect.fnUntraced(function* (session: FetchSession, folder: string) {
-  // A skill at the repository root needs the whole tree, which an empty pathspec list asks for.
-  const tree = yield* session.list(folder.length === 0 ? [] : [folder]);
-  yield* session.prefetch([folder]);
-  return yield* loadSkillFiles(session, folder, tree);
-});
 
 /** The line changes of each changed, added or removed file, old revision against new. */
 const fileDiffs = (
@@ -66,44 +60,73 @@ const fileDiffs = (
 };
 
 /**
- * The `import add` location that takes the skill's upstream folder at its recorded ref: the
- * shorthand of the record's provider, scoped to the folder.
+ * The record's location as `import add` parses it: its provider's text and recorded ref, reached
+ * over the transport the record names.
  */
-const addLocation = (record: ImportRecord, provider: ImportProvider) =>
-  canonicalLocationText({
-    provider,
-    repository: splitLocation(record.location).text,
-    ...(record["upstream-path"].length === 0 ? {} : { scope: record["upstream-path"] }),
-    ...(record.ref === undefined ? {} : { ref: record.ref }),
-  });
+const recordLocation = (record: ImportRecord) =>
+  Result.map(
+    parseImportLocation(
+      record.ref === undefined ? record.location : `${record.location}#${record.ref}`,
+    ),
+    (parsed): ParsedImportLocation => ({ ...parsed, transport: record.transport }),
+  );
 
 /** The commands that replace the copy with the new version: remove it, then import it again. */
 const takeNewVersion = (
   summary: ImportSummary,
   record: ImportRecord,
-  provider: ImportProvider,
+  location: ParsedImportLocation,
 ): NextCommands => {
   const folder = record.path.split("/").slice(0, -1).join("/");
+  const upstream = record["upstream-path"];
+  const text = canonicalLocationText({
+    ...location,
+    ...(upstream.length === 0 ? {} : { scope: upstream }),
+  });
   return [
     removeImportCommand(summary.reference, summary.local.state === "changed"),
     importAddCommand(
       {
-        location: addLocation(record, provider),
+        location: text,
         into: folder.length === 0 ? summary.source : `${summary.source}:${folder}`,
         skills: [summary.name],
         all: false,
         fullDepth: false,
       },
-      addLocation(record, provider),
+      text,
       "apply",
     ),
   ];
 };
 
-const unreachable = (code: string, message: string): UpstreamChange => ({
-  state: "unreachable",
-  code,
-  message,
+/**
+ * Why the printed commands could not take the new version, when they could not: a skill renamed
+ * upstream, or an import reached over a transport the printed shorthand does not use.
+ */
+const commandBlocker = (
+  summary: ImportSummary,
+  upstreamName: string,
+  location: ParsedImportLocation,
+) => {
+  if (upstreamName !== summary.name)
+    return {
+      code: "import-skill-renamed",
+      message: `The upstream skill is now named ${upstreamName}. Import it under that name, then remove ${summary.reference}.`,
+    };
+  const shorthand = parseImportLocation(`${location.provider.name}:${location.repository}`);
+  return Result.isSuccess(shorthand) && shorthand.success.transport !== location.transport
+    ? {
+        code: "import-transport-differs",
+        message: `${summary.reference} was imported over ${location.transport}, which the printed shorthand does not use. Remove it and import it again in the form you used.`,
+      }
+    : undefined;
+};
+
+const noCommands: NextCommands = [];
+
+const notChecked = (code: string, message: string) => ({
+  upstream: { state: "not-checked", code, message } satisfies UpstreamChange,
+  next: noCommands,
 });
 
 /**
@@ -116,90 +139,87 @@ const checkOne = Effect.fnUntraced(function* (
   diff: boolean,
 ) {
   const { record } = item;
-  const provider = providerNamed(splitLocation(record.location).provider);
-  if (provider === undefined)
-    return {
-      upstream: unreachable(
-        "import-provider-unknown",
-        `This Tack has no import provider for ${record.location}.`,
-      ),
-      next: [],
-    };
-  const parsed = provider.parseText(splitLocation(record.location).text);
-  if (Result.isFailure(parsed))
-    return { upstream: unreachable(parsed.failure.code, parsed.failure.message), next: [] };
-  const location = {
-    ...parsed.success,
-    provider,
-    transport: record.transport,
-    ...(record.ref === undefined ? {} : { ref: record.ref }),
-  };
+  const parsed = recordLocation(record);
+  if (Result.isFailure(parsed)) return notChecked(parsed.failure.code, parsed.failure.message);
+  const location = parsed.success;
   const remote = yield* ImportRemote;
-  const target = provider.remote(location);
-  const refs = yield* remote.listRefs(target);
-  const resolved = resolveRef(location, refs);
+  const target = location.provider.remote(location);
+  const resolved = resolveRef(location, yield* remote.listRefs(target));
   if (Result.isFailure(resolved)) return yield* resolved.failure;
   const revision = resolved.success.commit;
-  if (revision === record.revision)
-    return { upstream: { state: "unchanged", revision } satisfies UpstreamChange, next: [] };
+  const unchanged = {
+    upstream: { state: "unchanged", revision } satisfies UpstreamChange,
+    next: [],
+  };
+  if (revision === record.revision) return unchanged;
   const folder = record["upstream-path"];
   const session = yield* remote.open(target, revision);
   const tree = (yield* session.treeIds([folder])).get(folder);
   if (tree === undefined)
     return { upstream: { state: "folder-gone", revision } satisfies UpstreamChange, next: [] };
-  if (tree === record["upstream-tree"])
-    return { upstream: { state: "unchanged", revision } satisfies UpstreamChange, next: [] };
+  if (tree === record["upstream-tree"]) return unchanged;
   const analysis = yield* analyzeCandidates({
     session,
     folders: [{ path: folder, place: folder }],
     limits: remote.limits,
   });
-  const verdict = analysis.candidates[0]?.verdict;
+  const [candidate] = analysis.candidates;
+  // Coverage skip: analysis returns one candidate for each folder it is given.
+  /* v8 ignore next -- @preserve */
+  if (candidate === undefined) return unchanged;
+  const noFiles = { added: [], removed: [], changed: [], executable: [] };
+  // A refused folder is not read: a limit refusal means its files may be too large to load.
+  if (candidate.verdict.importable === false)
+    return {
+      upstream: {
+        state: "changed",
+        revision,
+        ...noFiles,
+        refusal: { code: candidate.verdict.code, message: candidate.verdict.message },
+      } satisfies UpstreamChange,
+      next: [],
+    };
   const files = yield* loadSkillFiles(session, folder, analysis.tree);
-  const upstreamFiles = recordFilesOf(files).files;
   const change = compareFilesToRecord(
-    {
-      files: new Map(upstreamFiles.map((file) => [file.path, file])),
-      special: [],
-    },
+    { files: new Map(recordFilesOf(files).files.map((file) => [file.path, file])), special: [] },
     record,
   );
-  // The tree differs, so some file does; an unchanged comparison would mean a broken record.
-  const changes =
-    change.state === "changed" ? change : { added: [], removed: [], changed: [], executable: [] };
-  const before = diff ? yield* readFolder(yield* remote.open(target, record.revision), folder) : [];
-  const refusal =
-    verdict === undefined || verdict.importable
-      ? undefined
-      : { code: verdict.code, message: verdict.message };
-  const upstream: UpstreamChange = {
-    state: "changed",
-    revision,
-    added: changes.added,
-    removed: changes.removed,
-    changed: changes.changed,
-    executable: changes.executable,
-    ...(refusal === undefined ? {} : { refusal }),
-    ...(diff
-      ? {
-          diff: fileDiffs(before, files, [
-            ...changes.changed,
-            ...changes.added,
-            ...changes.removed,
-          ]),
-        }
-      : {}),
-  };
+  // The tree also changes for a link or a submodule, which import never copies.
+  if (change.state === "unchanged") return unchanged;
+  const { added, removed, changed, executable } = change;
+  // A recorded revision that can no longer be fetched leaves the change without its lines.
+  const before = diff
+    ? yield* remote.open(target, record.revision).pipe(
+        Effect.flatMap((old) =>
+          listFolders(old, [folder]).pipe(
+            Effect.flatMap((entries) => loadSkillFiles(old, folder, entries)),
+          ),
+        ),
+        Effect.option,
+      )
+    : undefined;
+  const refusal = commandBlocker(summary, candidate.name, location);
   return {
-    upstream,
-    next: refusal === undefined ? takeNewVersion(summary, record, provider) : [],
+    upstream: {
+      state: "changed",
+      revision,
+      added,
+      removed,
+      changed,
+      executable,
+      ...(refusal === undefined ? {} : { refusal }),
+      ...(before === undefined || before._tag === "None"
+        ? {}
+        : { diff: fileDiffs(before.value, files, [...changed, ...added, ...removed]) }),
+    } satisfies UpstreamChange,
+    next: refusal === undefined ? takeNewVersion(summary, record, location) : [],
   };
 });
 
 /**
  * `import check`: fetches the upstream of each imported skill, or of the named one, and reports
  * whether it changed since the import. It never writes the copy, the record or state, and an
- * upstream that cannot be read is reported on its skill without failing the others.
+ * upstream that cannot be compared is reported on its skill without failing the others.
  */
 export const checkImports = Effect.fn("imports.checkImports")(function* (
   stateOptions: StateOptions,
@@ -218,10 +238,8 @@ export const checkImports = Effect.fn("imports.checkImports")(function* (
       const summary = yield* summarizeImport(item, catalog);
       const checked = yield* Effect.scoped(checkOne(item, summary, request.diff)).pipe(
         Effect.catchTags({
-          ImportFetchError: (error) =>
-            Effect.succeed({ upstream: unreachable(error.code, error.message), next: [] }),
-          ImportError: (error) =>
-            Effect.succeed({ upstream: unreachable(error.code, error.message), next: [] }),
+          ImportFetchError: (error) => Effect.succeed(notChecked(error.code, error.message)),
+          ImportError: (error) => Effect.succeed(notChecked(error.code, error.message)),
         }),
       );
       return { ...summary, ...checked } satisfies ImportCheckEntry;

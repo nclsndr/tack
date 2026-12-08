@@ -515,8 +515,8 @@ const problemLines = (problems: ReadonlyArray<ImportProblem>, style: Style) =>
         ),
       ];
 
-/** The diagnostic of an upstream that cannot be read; the check view states it on its skill. */
-export const upstreamUnreachableCode = "import-upstream-unreachable";
+/** The diagnostic of an upstream that was not compared; the check view states it on its skill. */
+export const upstreamNotCheckedCode = "import-upstream-not-checked";
 
 /**
  * One unified diff line under its file, kept whole so its leading space, `-` or `+` reads; a line
@@ -545,13 +545,14 @@ const upstreamLines = (entry: ImportCheckEntry, style: Style) => {
         style,
         4,
       );
-    case "unreachable":
+    case "not-checked":
       return marked(cell("!", style.yellow), `upstream not checked: ${upstream.message}`, style, 4);
-    case "changed":
+    case "changed": {
+      const files = localChangeSummary({ ...upstream, state: "changed", special: [] });
       return [
         ...marked(
           cell("~", style.yellow),
-          `upstream changed at ${shortRevision(upstream.revision)}: ${localChangeSummary({ ...upstream, special: [] })}`,
+          `upstream changed at ${shortRevision(upstream.revision)}${files.length === 0 ? "" : `: ${files}`}`,
           style,
           4,
         ),
@@ -559,17 +560,25 @@ const upstreamLines = (entry: ImportCheckEntry, style: Style) => {
           ? []
           : marked(
               cell("!", style.yellow),
-              `import add would refuse it: ${upstream.refusal.message} (${upstream.refusal.code})`,
+              `no commands to take it: ${upstream.refusal.message} (${upstream.refusal.code})`,
               style,
               6,
             )),
         ...(upstream.diff ?? []).flatMap((file) => [
           style.bold(`      ${file.path}`),
-          ...(file.text
-            ? file.lines.map((line) => diffLine(line, style))
-            : indented("not text; no line changes shown", style, style.dim, 6)),
+          ...(file.text === false
+            ? indented("not text; no line changes shown", style, style.dim, 6)
+            : file.lines.length === 0
+              ? indented(
+                  "no line changes: line endings or the final newline differ",
+                  style,
+                  style.dim,
+                  6,
+                )
+              : file.lines.map((line) => diffLine(line, style))),
         ]),
       ];
+    }
     default: {
       const exhaustive: never = upstream;
       return exhaustive;
@@ -582,29 +591,20 @@ export const importCheckView = withFailure<"import-check">((envelope, { result }
   Option.match(result, {
     onNone: () => undefined,
     onSome: (check) =>
-      frameView(
-        {
-          ...envelope,
-          diagnostics: envelope.diagnostics.filter(
-            (diagnostic) => diagnostic.code !== upstreamUnreachableCode,
-          ),
-        },
-        style,
-        {
-          scope: plural(check.imports.length, "imported skill"),
-          body: [
-            check.imports.length === 0
-              ? ["No skills have been imported."]
-              : check.imports.flatMap((entry, index) => [
-                  ...(index > 0 ? [""] : []),
-                  ...summaryLines(entry, style),
-                  ...upstreamLines(entry, style),
-                ]),
-            problemLines(check.problems, style),
-          ],
-          hints: uniqueHints(check.imports.flatMap((entry) => entry.next.map(argvLine))),
-        },
-      ),
+      frameView(withoutBodyDiagnostics(envelope, upstreamNotCheckedCode), style, {
+        scope: plural(check.imports.length, "imported skill"),
+        body: [
+          check.imports.length === 0
+            ? ["No skills have been imported."]
+            : check.imports.flatMap((entry, index) => [
+                ...(index > 0 ? [""] : []),
+                ...summaryLines(entry, style),
+                ...upstreamLines(entry, style),
+              ]),
+          problemLines(check.problems, style),
+        ],
+        hints: uniqueHints(check.imports.flatMap((entry) => entry.next.map(argvLine))),
+      }),
   }),
 );
 

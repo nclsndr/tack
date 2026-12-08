@@ -14,6 +14,7 @@ describe("unifiedDiff", () => {
       ["@@ -1,3 +1,3 @@", " a", "-b", "+B", " c"],
     ],
     ["a new file", "", "x\n", ["@@ -0,0 +1 @@", "+x"]],
+    ["a final newline alone, which it does not show", "a\n", "a", []],
     ["a removed file", "x\n", "", ["@@ -1 +0,0 @@", "-x"]],
     [
       "two changes far apart, as two hunks",
