@@ -60,7 +60,11 @@ export const commandGroups: ReadonlyArray<CommandGroup> = [
     title: "tack bundle",
     commands: ["bundle export", "bundle inspect", "bundle check", "bundle apply"],
   },
-  { slug: "import", title: "tack import", commands: ["import", "import add", "import remove"] },
+  {
+    slug: "import",
+    title: "tack import",
+    commands: ["import", "import add", "import remove", "import check"],
+  },
   {
     slug: "docs",
     title: "tack docs",

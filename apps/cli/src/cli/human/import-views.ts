@@ -2,7 +2,9 @@ import { Option, Predicate } from "effect";
 import type {
   ImportApplication,
   ImportCandidate,
+  ImportCheckEntry,
   ImportPlan,
+  ImportProblem,
   ImportReach,
   ImportState,
   ImportSummary,
@@ -15,9 +17,20 @@ import { frameView } from "./frame.ts";
 import type { HumanView } from "./human-view.ts";
 import { uniqueHints } from "./removal-hints.ts";
 import type { Style } from "./style.ts";
-import { cell, flow, paragraph, table, tableRows, type Cell, type Paint } from "./text.ts";
+import {
+  cell,
+  flow,
+  paragraph,
+  sanitize,
+  table,
+  tableRows,
+  truncate,
+  type Cell,
+  type Paint,
+} from "./text.ts";
 import { factRows, issueLines, plural } from "./view.ts";
 import { declarationFileName } from "../../features/sources/declaration-file.ts";
+import { localChangeSummary } from "../../features/imports/local-change.ts";
 
 /** The diagnostics the views state in the body instead, so no fact appears twice. */
 const bodyDiagnosticCodes: ReadonlySet<string> = new Set([
@@ -491,6 +504,102 @@ const summaryLines = (summary: ImportSummary, style: Style) => [
     : []),
 ];
 
+/** The sources whose imports cannot be read, or nothing when every source reads. */
+const problemLines = (problems: ReadonlyArray<ImportProblem>, style: Style) =>
+  problems.length === 0
+    ? undefined
+    : [
+        style.bold(`Problems (${problems.length})`),
+        ...problems.flatMap((problem) =>
+          marked(cell("!", style.yellow), `${problem.source}: ${problem.message}`, style, 2),
+        ),
+      ];
+
+/** The diagnostic of an upstream that was not compared; the check view states it on its skill. */
+export const upstreamNotCheckedCode = "import-upstream-not-checked";
+
+/**
+ * One unified diff line under its file, kept whole so its leading space, `-` or `+` reads; a line
+ * wider than the terminal is cut. Upstream text is sanitized before it reaches the terminal.
+ */
+const diffLine = (line: string, style: Style) => {
+  const paint = line.startsWith("+") ? style.green : line.startsWith("-") ? style.red : style.dim;
+  return `      ${paint(truncate(sanitize(line), Math.max(1, style.width - 6)))}`;
+};
+
+/** What the upstream folder holds now, against the record, in one marked sentence. */
+const upstreamLines = (entry: ImportCheckEntry, style: Style) => {
+  const { upstream } = entry;
+  if (upstream.state === "unchanged")
+    return marked(
+      cell("✓", style.green),
+      `upstream unchanged at ${shortRevision(upstream.revision)}`,
+      style,
+      4,
+    );
+  if (upstream.state === "folder-gone")
+    return marked(
+      cell("!", style.yellow),
+      `upstream ${entry.upstreamPath.length === 0 ? "(root)" : entry.upstreamPath} is gone at ${shortRevision(upstream.revision)}`,
+      style,
+      4,
+    );
+  if (upstream.state === "not-checked")
+    return marked(cell("!", style.yellow), `upstream not checked: ${upstream.message}`, style, 4);
+  const files = localChangeSummary({ ...upstream, special: [] });
+  return [
+    ...marked(
+      cell("~", style.yellow),
+      `upstream changed at ${shortRevision(upstream.revision)}${files.length === 0 ? "" : `: ${files}`}`,
+      style,
+      4,
+    ),
+    ...(upstream.refusal === undefined
+      ? []
+      : marked(
+          cell("!", style.yellow),
+          `no commands to take it: ${upstream.refusal.message} (${upstream.refusal.code})`,
+          style,
+          6,
+        )),
+    ...(upstream.diff ?? []).flatMap((file) => [
+      style.bold(`      ${file.path}`),
+      ...(file.text === false
+        ? indented("not text; no line changes shown", style, style.dim, 6)
+        : file.lines.length === 0
+          ? indented(
+              "no line changes: line endings or the final newline differ",
+              style,
+              style.dim,
+              6,
+            )
+          : file.lines.map((line) => diffLine(line, style))),
+    ]),
+  ];
+};
+
+/** `tack import check`: each imported skill against its upstream, read-only. */
+export const importCheckView = withFailure<"import-check">((envelope, { result }, style) =>
+  Option.match(result, {
+    onNone: () => undefined,
+    onSome: (check) =>
+      frameView(withoutBodyDiagnostics(envelope, upstreamNotCheckedCode), style, {
+        scope: plural(check.imports.length, "imported skill"),
+        body: [
+          check.imports.length === 0
+            ? ["No skills have been imported."]
+            : check.imports.flatMap((entry, index) => [
+                ...(index > 0 ? [""] : []),
+                ...summaryLines(entry, style),
+                ...upstreamLines(entry, style),
+              ]),
+          problemLines(check.problems, style),
+        ],
+        hints: uniqueHints(check.imports.flatMap((entry) => entry.next.map(argvLine))),
+      }),
+  }),
+);
+
 /** `tack import`: the imported skills of every registered source. */
 export const importListView = withFailure<"import-list">((envelope, { result }, style) =>
   Option.match(result, {
@@ -505,19 +614,7 @@ export const importListView = withFailure<"import-list">((envelope, { result }, 
                 ...(index > 0 ? [""] : []),
                 ...summaryLines(summary, style),
               ]),
-          list.problems.length === 0
-            ? undefined
-            : [
-                style.bold(`Problems (${list.problems.length})`),
-                ...list.problems.flatMap((problem) =>
-                  marked(
-                    cell("!", style.yellow),
-                    `${problem.source}: ${problem.message}`,
-                    style,
-                    2,
-                  ),
-                ),
-              ],
+          problemLines(list.problems, style),
         ],
         hints:
           list.imports.length === 0

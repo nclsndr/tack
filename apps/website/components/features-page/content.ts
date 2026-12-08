@@ -667,7 +667,7 @@ export const groundRules = {
     },
     {
       title: "Watch an imported skill upstream.",
-      text: "Tack records the revision it copied and tells you, offline, when your copy was edited. It does not check the repository it came from for a newer version.",
+      text: "Tack records the revision it copied and tells you, offline, when your copy was edited. `tack import check`, experimental, compares a copy with its upstream when you run it; Tack never checks by itself and never applies an upstream change.",
     },
     {
       title: "Deliver without symbolic links.",

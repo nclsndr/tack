@@ -224,6 +224,11 @@ Any difference between an imported skill folder now and the files its import rec
 added, removed, or changed in bytes or executable bit.
 _Avoid_: drift (used for links), modification, dirty (used for git)
 
+**Upstream change**:
+Any difference between the files an import record lists and the upstream folder at the revision
+its ref request names now, found by `import check` on request. Tack reports it and never applies it.
+_Avoid_: update, drift (used for links), outdated, sync (used for delivery)
+
 ### Namespaces and selection
 
 **Namespace**:
@@ -478,7 +483,8 @@ _Avoid_: namespace (one registered project or the user), noun, subcommand
 **Check**:
 The read-only authoring loop of one command group: it reads files on disk, never writes, never runs
 authored code, and reports file:line findings; errors exit 1. A check whose every target is a path
-reads no state, so it runs in CI before any registration.
+reads no state, so it runs in CI before any registration. `import check` is not one: it compares
+imported skills with their upstream online and reports an upstream change.
 _Avoid_: lint, validate, doctor check (the machine-wide health of `doctor`)
 
 **Plan and apply**:

@@ -13,6 +13,7 @@ import type {
   ImportState,
   ImportSummary,
 } from "../../domain/imports/import-schema.ts";
+import { importFailure } from "./import-error.ts";
 import { hasLeftoverStaging } from "./import-write.ts";
 import { readImportsSection } from "./imports-section.ts";
 import { compareFolderToRecord, localChangeSummary, type LocalChange } from "./local-change.ts";
@@ -107,6 +108,44 @@ export const observeImports = Effect.fnUntraced(function* (
     problems: observed.flatMap((entry) => entry.problems),
   } satisfies ImportsObservation;
 });
+
+/** The command that lists imported skills. */
+const listImports = ["tack", "import"];
+
+/** Finds the imported skill a `name` or `source:name` reference names, without guessing. */
+export const resolveImport = (imports: ReadonlyArray<SourceImport>, reference: string) => {
+  const colon = reference.indexOf(":");
+  const qualified = imports.filter(
+    (item) =>
+      item.reference === reference ||
+      (colon >= 0 &&
+        item.inspection.registration.id === reference.slice(0, colon) &&
+        item.name === reference.slice(colon + 1)),
+  );
+  const matches =
+    qualified.length > 0 ? qualified : imports.filter((item) => item.name === reference);
+  const [only] = matches;
+  if (only !== undefined && matches.length === 1) return Effect.succeed(only);
+  const known = imports.map((item) => item.reference);
+  return Effect.fail(
+    matches.length === 0
+      ? importFailure(
+          "import-not-found",
+          `No imported skill matches ${JSON.stringify(reference.slice(0, 80))}. ${
+            known.length === 0
+              ? `Nothing has been imported; \`${listImports.join(" ")}\` lists imported skills.`
+              : `Imported skills: ${known.join(", ")}.`
+          }`,
+          { imported: known },
+          known.length === 0 ? [listImports] : undefined,
+        )
+      : importFailure(
+          "import-not-found",
+          `${reference} matches several imported skills. Use ${matches.map((item) => item.reference).join(" or ")}.`,
+          { candidates: matches.map((item) => item.reference) },
+        ),
+  );
+};
 
 /** Whether the catalog holds a skill at exactly this folder of the source. */
 const cataloged = (catalog: Pick<Catalog, "entries">, sourceId: string, folder: string) =>

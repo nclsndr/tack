@@ -207,7 +207,7 @@ export const getStarted = {
     { title: "Free and open source", text: "MIT license, no account." },
     {
       title: "No telemetry",
-      text: "It calls no model. Only `tack import add` reaches the network.",
+      text: "It calls no model. Only `tack import add` and `tack import check` reach the network.",
     },
     {
       title: "Preview before it links",

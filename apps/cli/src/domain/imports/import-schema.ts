@@ -1,5 +1,6 @@
 import { Schema } from "effect";
 import { dependencyTargetKinds } from "../resources/kinds.ts";
+import { NextCommandsSchema } from "../hints/next-commands.ts";
 import {
   RegisteredProviderSchema as RegisteredProvider,
   TransportSchema as Transport,
@@ -206,13 +207,18 @@ export const ImportApplicationSchema = Schema.Struct({
 
 export type ImportApplication = typeof ImportApplicationSchema.Type;
 
-/** How an imported skill folder compares with its record. */
-const ImportStateSchema = Schema.Struct({
-  state: Schema.Literals(["unchanged", "changed", "missing"]),
+/** The files that differ from a record: by path, by bytes, or by executable bit only. */
+const FileChangesFields = {
   added: Schema.Array(Schema.String),
   removed: Schema.Array(Schema.String),
   changed: Schema.Array(Schema.String),
   executable: Schema.Array(Schema.String),
+};
+
+/** How an imported skill folder compares with its record. */
+const ImportStateSchema = Schema.Struct({
+  state: Schema.Literals(["unchanged", "changed", "missing"]),
+  ...FileChangesFields,
   special: Schema.Array(Schema.String),
 });
 
@@ -266,6 +272,63 @@ export const ImportListSchema = Schema.Struct({
 });
 
 export type ImportList = typeof ImportListSchema.Type;
+
+/** One upstream file's change as unified diff lines, or a note that it is not text. */
+const UpstreamFileDiffSchema = Schema.Struct({
+  path: Schema.String,
+  /** `@@` headers, then lines led by a space, `-` or `+`; empty for a file that is not text. */
+  lines: Schema.Array(Schema.String),
+  text: Schema.Boolean,
+});
+
+/**
+ * How an imported skill's upstream folder, at the revision its ref names now, compares with the
+ * files its import record lists. A tag or commit ref is pinned, so only a moved tag changes.
+ */
+const UpstreamChangeSchema = Schema.Union([
+  Schema.Struct({ state: Schema.Literal("unchanged"), revision: Schema.String }),
+  Schema.Struct({
+    state: Schema.Literal("changed"),
+    revision: Schema.String,
+    /** Empty when a refusal stopped the files from being read. */
+    ...FileChangesFields,
+    /**
+     * Why Tack prints no command to take the new version: `import add` would refuse it, or the
+     * printed commands could not reach it as it was imported.
+     */
+    refusal: Schema.optionalKey(Schema.Struct({ code: Schema.String, message: Schema.String })),
+    /** Present with `--diff` when the recorded revision can still be fetched. */
+    diff: Schema.optionalKey(Schema.Array(UpstreamFileDiffSchema)),
+  }),
+  Schema.Struct({ state: Schema.Literal("folder-gone"), revision: Schema.String }),
+  /** The upstream was not compared: offline, no access, the ref is gone, or a fetch limit. */
+  Schema.Struct({
+    state: Schema.Literal("not-checked"),
+    code: Schema.String,
+    message: Schema.String,
+  }),
+]);
+
+export type UpstreamChange = typeof UpstreamChangeSchema.Type;
+
+/** One imported skill, as `import` shows it, with its upstream change. */
+const ImportCheckEntrySchema = Schema.Struct({
+  ...ImportSummarySchema.fields,
+  upstream: UpstreamChangeSchema,
+  /** The commands that take the new version, in order; empty when there is nothing to take. */
+  next: NextCommandsSchema,
+});
+
+export type ImportCheckEntry = typeof ImportCheckEntrySchema.Type;
+
+/** The `import check` result: each imported skill against its upstream, read-only. */
+export const ImportCheckSchema = Schema.Struct({
+  kind: Schema.Literal("import-check"),
+  imports: Schema.Array(ImportCheckEntrySchema),
+  problems: Schema.Array(ImportProblemSchema),
+});
+
+export type ImportCheck = typeof ImportCheckSchema.Type;
 
 const PickSchema = Schema.Struct({ namespace: Schema.String, address: Schema.String });
 

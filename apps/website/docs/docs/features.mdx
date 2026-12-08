@@ -231,7 +231,8 @@ Guides: [Check health](./guides/check-health), [Remove a source, a project or Ta
 - **Write MCP server definitions.** Tack links files. It does not yet write a harness's MCP server
   entries into its configuration.
 - **Watch an imported skill upstream.** Tack records the revision it copied and tells you, offline,
-  when your copy was edited. It does not check the repository it came from for a newer version.
+  when your copy was edited. `tack import check`, experimental, compares a copy with its upstream when
+  you run it; Tack never checks by itself and never applies an upstream change.
 - **Deliver without symbolic links.** Every delivery is a symbolic link, with no copy as a fallback.
   Windows is untested.
 

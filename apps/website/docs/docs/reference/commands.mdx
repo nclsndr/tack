@@ -230,11 +230,12 @@ The `docs` and `script` groups belong to extensions: run `tack extension enable 
 
 ### [tack import](./commands/import)
 
-| Command                                                      | Mode     | What it does                                                                                        |
-| ------------------------------------------------------------ | -------- | --------------------------------------------------------------------------------------------------- |
-| [`tack import`](./commands/import#tack-import)               | `(read)` | Copy skills from a remote location into a source you own.                                           |
-| [`tack import add`](./commands/import#tack-import-add)       | `(plan)` | Preview a remote location and copy chosen skills into a declared skills folder of a source you own. |
-| [`tack import remove`](./commands/import#tack-import-remove) | `(plan)` | Preview deleting an imported skill's folder and its imports record.                                 |
+| Command                                                      | Mode     | What it does                                                                                                                                                               |
+| ------------------------------------------------------------ | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`tack import`](./commands/import#tack-import)               | `(read)` | Copy skills from a remote location into a source you own.                                                                                                                  |
+| [`tack import add`](./commands/import#tack-import-add)       | `(plan)` | Preview a remote location and copy chosen skills into a declared skills folder of a source you own.                                                                        |
+| [`tack import remove`](./commands/import#tack-import-remove) | `(plan)` | Preview deleting an imported skill's folder and its imports record.                                                                                                        |
+| [`tack import check`](./commands/import#tack-import-check)   | `(read)` | Experimental: fetch the upstream of each imported skill, or of the named one, and report whether it changed since the import, with the commands that take the new version. |
 
 ### [tack docs](./commands/docs)
 

@@ -8,7 +8,12 @@ import { allChoices } from "../../domain/state/state-intent.ts";
 import { inspectSources } from "../sources/source.ts";
 import { sourceDisplayName } from "./import-destination.ts";
 import { importFailure, importFileFailure } from "./import-error.ts";
-import { importStateOf, observeImports, type SourceImport } from "./import-inspect.ts";
+import {
+  importStateOf,
+  observeImports,
+  resolveImport,
+  type SourceImport,
+} from "./import-inspect.ts";
 import type {
   ImportRemovalApplication,
   ImportRemovalPlan,
@@ -16,44 +21,6 @@ import type {
 import { recoverStaging, removeImports } from "./import-write.ts";
 import { compareFolderToRecord, localChangeSummary, type LocalChange } from "./local-change.ts";
 import { declarationFileName } from "../sources/declaration-file.ts";
-
-/** The command that lists imported skills. */
-const listImports = ["tack", "import"];
-
-/** Finds the imported skill a `name` or `source:name` reference names, without guessing. */
-const resolveImport = (imports: ReadonlyArray<SourceImport>, reference: string) => {
-  const colon = reference.indexOf(":");
-  const qualified = imports.filter(
-    (item) =>
-      item.reference === reference ||
-      (colon >= 0 &&
-        item.inspection.registration.id === reference.slice(0, colon) &&
-        item.name === reference.slice(colon + 1)),
-  );
-  const matches =
-    qualified.length > 0 ? qualified : imports.filter((item) => item.name === reference);
-  const [only] = matches;
-  if (only !== undefined && matches.length === 1) return Effect.succeed(only);
-  const known = imports.map((item) => item.reference);
-  return Effect.fail(
-    matches.length === 0
-      ? importFailure(
-          "import-not-found",
-          `No imported skill matches ${JSON.stringify(reference.slice(0, 80))}. ${
-            known.length === 0
-              ? `Nothing has been imported; \`${listImports.join(" ")}\` lists imported skills.`
-              : `Imported skills: ${known.join(", ")}.`
-          }`,
-          { imported: known },
-          known.length === 0 ? [listImports] : undefined,
-        )
-      : importFailure(
-          "import-not-found",
-          `${reference} matches several imported skills. Use ${matches.map((item) => item.reference).join(" or ")}.`,
-          { candidates: matches.map((item) => item.reference) },
-        ),
-  );
-};
 
 const namespaceText = (namespace: { readonly _tag: string; readonly projectName?: string }) =>
   namespace._tag === "user" ? "user" : `project ${namespace.projectName ?? ""}`;

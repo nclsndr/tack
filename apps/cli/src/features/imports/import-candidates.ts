@@ -158,6 +158,17 @@ export const loadSkillFiles = Effect.fnUntraced(function* (
   }));
 });
 
+/** Lists the tree under folders of a fetched revision and fetches their contents in one batch. */
+export const listFolders = Effect.fnUntraced(function* (
+  session: FetchSession,
+  folders: ReadonlyArray<string>,
+) {
+  // A skill at the repository root needs the whole tree, which an empty pathspec list asks for.
+  const tree = yield* session.list(folders.some((folder) => folder.length === 0) ? [] : folders);
+  yield* session.prefetch(folders);
+  return tree;
+});
+
 export type AnalysisInput = {
   readonly session: FetchSession;
   readonly folders: ReadonlyArray<DiscoveredSkillFolder>;
@@ -179,11 +190,10 @@ export const analyzeCandidates = Effect.fnUntraced(function* (
 ): Effect.fn.Return<Analysis, ImportFetchError, FileSystem.FileSystem | Path.Path> {
   const { session, folders, limits } = input;
   if (folders.length === 0) return { candidates: [], tree: [] };
-  // A skill at the repository root needs the whole tree, which an empty pathspec list asks for.
-  const tree = yield* session.list(
-    folders.some((folder) => folder.path.length === 0) ? [] : folders.map((folder) => folder.path),
+  const tree = yield* listFolders(
+    session,
+    folders.map((folder) => folder.path),
   );
-  yield* session.prefetch(folders.map((folder) => folder.path));
   const candidates: Array<ImportCandidate> = [];
   for (const folder of folders) {
     const contents = contentsOf(tree, folder.path);
