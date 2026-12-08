@@ -974,6 +974,23 @@ it.layer(LiveTestLayer)("registered docs", (test) => {
         }),
       ),
   );
+  test.effect(
+    "names the sync, not the label, for a writing target whose source is unreadable",
+    () =>
+      withDocsWorld(({ options, sourceId, source, roots }) =>
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          const resource = docsRequest({ sourceRegistrationId: sourceId, name: "handbook" });
+          yield* attachDocs(options, { projectName: "demo" }, resource);
+          yield* syncDocsReport(options, { projectName: "demo", apply: true });
+          yield* fs.remove(path.join(source, "tack.yaml"));
+          expect(
+            yield* Effect.flip(resolveDocsTarget(options, { cwd: roots[0] ?? "", resource })),
+          ).toMatchObject({ code: "docs-mount-unavailable" });
+        }),
+      ),
+  );
   test.effect("refuses to attach docs of a source whose label is reserved", () =>
     withDocsWorld(({ options, root }) =>
       Effect.gen(function* () {
@@ -993,6 +1010,20 @@ it.layer(LiveTestLayer)("registered docs", (test) => {
         expect(
           yield* Effect.flip(attachDocs(options, { projectName: "demo" }, docsRequest(resource))),
         ).toMatchObject({ code: "docs-source-unlabeled", details: { resource } });
+        // Attached another way, a sync plans no mount for it and says why.
+        yield* mutateStateFixture(options, (state) => ({
+          ...state,
+          data: {
+            ...state.data,
+            projects: state.data.projects.map((project) => ({
+              ...project,
+              extensions: { ...project.extensions, docs: { attachments: [resource] } },
+            })),
+          },
+        }));
+        const plan = (yield* syncDocs(options, { projectName: "demo", apply: false })).plan;
+        expect(plan.issues.map((issue) => issue.code)).toEqual(["docs-source-unlabeled"]);
+        expect(plan.actions).toEqual([]);
       }),
     ),
   );

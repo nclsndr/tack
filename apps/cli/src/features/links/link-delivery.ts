@@ -183,13 +183,14 @@ const harnessKind: LinkDeliveryKind = {
 };
 
 /**
- * A mount sits at `<docs destination>/<source folder>/<name>`, so its source folder holds only
- * mounts: once the last one is gone, the empty folder goes too. The destination above it stays.
+ * A mount sits at `<base>/<label folder>/<name>`, as `MountRequest` requires, so its label folder
+ * (a registration ID folder for a mount an earlier release made) holds only mounts: once the last
+ * one is gone, the empty folder goes too. The base above it stays.
  */
 const pruneMountFolder = Effect.fnUntraced(function* (link: LinkEvidence) {
   const path = yield* Path.Path;
-  const sourceFolder = path.dirname(link.destinationPath);
-  yield* removeEmptyFolders(path.dirname(sourceFolder), [path.basename(sourceFolder)]);
+  const labelFolder = path.dirname(link.destinationPath);
+  yield* removeEmptyFolders(path.dirname(labelFolder), [path.basename(labelFolder)]);
 });
 
 /**

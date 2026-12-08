@@ -30,8 +30,8 @@ export type KindEntry = SourceResource & {
   readonly directoryPath: string;
 };
 
-/** The label of one registered source, which names its folder in a project's mounts. */
-export type SourceLabel = { readonly label: string; readonly sourceRegistrationId: string };
+/** A registered source with its label, which names the source's folder in a project's mounts. */
+export type LabelledSource = { readonly label: string; readonly sourceRegistrationId: string };
 
 /** Limits planned mounts to one project, one source, or both; omitted, every one is planned. */
 export type MountScope = {
@@ -45,7 +45,7 @@ export type MountRequestInput<Id extends ExtensionId> = {
   readonly projects: ReadonlyArray<SlotProject<Id>>;
   readonly entries: ReadonlyArray<KindEntry>;
   /** The labels of the healthy sources that have one. */
-  readonly labels: ReadonlyArray<SourceLabel>;
+  readonly labels: ReadonlyArray<LabelledSource>;
   readonly scope: MountScope;
 };
 
@@ -54,7 +54,11 @@ export type MountRequest = {
   readonly projectName: string;
   readonly root: string;
   readonly resource: SourceResource;
-  /** Where the mount goes under the root, as path segments. */
+  /**
+   * Where the mount goes under the root, as path segments: the extension's base folder, then a
+   * folder that holds only mounts, then the mount. Removing the last mount of that folder removes
+   * it too, so it must never be the base itself.
+   */
   readonly destination: ReadonlyArray<string>;
   readonly sourceDirectoryPath: string;
 };
@@ -179,7 +183,7 @@ export type ExtensionSlots<Id extends ExtensionId = ExtensionId, R = never> = {
   sourceMounts?(
     this: void,
     project: SlotProject<Id>,
-    labels: ReadonlyArray<SourceLabel>,
+    labels: ReadonlyArray<LabelledSource>,
   ): ReadonlyArray<SourceMount>;
   /** Status: the fields the extension adds to one project of the report. */
   statusProject?(this: void, project: SlotProject<Id>): { readonly docsDestination?: string };

@@ -1,4 +1,4 @@
-import type { SourceLabel } from "@tackup/definitions";
+import type { LabelledSource } from "@tackup/definitions";
 import { Schema } from "effect";
 import {
   SourceIssueSchema,
@@ -101,7 +101,7 @@ export const sourceLabelsOf = (
     readonly label?: string;
     readonly registration: { readonly id: string };
   }>,
-): ReadonlyArray<SourceLabel> =>
+): ReadonlyArray<LabelledSource> =>
   sources.flatMap((source) =>
     source.label === undefined
       ? []

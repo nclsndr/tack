@@ -331,15 +331,17 @@ export const resolveDocsTarget = Effect.fn("docs.resolveDocsTarget")(function* (
       message: "The selected writing resource is not attached to this project.",
       details: { resource },
     });
+  const input = projectDocsInput(reader, catalog, project.name, root);
+  const current = input.resources.find((entry) => sameDocsResource(entry, resource));
+  // A source Tack cannot read has no label either; its mount is unavailable, not unlabeled.
   const mount = docsMountPathOf(settings, catalog.labels, resource);
-  if (mount._tag !== "mount") return yield* unmountableDocs(mount);
-  const destinationPath = (yield* Path.Path).join(root, ...mount.segments);
+  if (current !== undefined && mount._tag !== "mount") return yield* unmountableDocs(mount);
+  const destinationPath =
+    mount._tag === "mount" ? (yield* Path.Path).join(root, ...mount.segments) : undefined;
   const evidence = reader.mounts.find(
     (entry) =>
       entry.destinationPath === destinationPath && sameDocsResource(entry.resource, resource),
   );
-  const input = projectDocsInput(reader, catalog, project.name, root);
-  const current = input.resources.find((entry) => sameDocsResource(entry, resource));
   if (evidence !== undefined)
     yield* reader
       .mountParents(evidence)
@@ -364,7 +366,7 @@ export const resolveDocsTarget = Effect.fn("docs.resolveDocsTarget")(function* (
     root,
     resource,
     sourceDirectoryPath: evidence.sourceDirectoryPath,
-    destinationPath,
+    destinationPath: evidence.destinationPath,
   };
   return target;
 });

@@ -6,7 +6,7 @@ import type {
   MountRequestInput,
   MountRequests,
   SlotProject,
-  SourceLabel,
+  LabelledSource,
 } from "../extension/slots.ts";
 import type { SourceResource } from "../sources/resource.ts";
 
@@ -43,7 +43,7 @@ export type DocsCatalogView = {
   /** The registrations whose source could not be read. */
   readonly unhealthySourceIds: ReadonlyArray<string>;
   /** The sources that have a label, by label. */
-  readonly labels: ReadonlyArray<SourceLabel>;
+  readonly labels: ReadonlyArray<LabelledSource>;
   /** The shortest unambiguous reference to a docs resource: `guide`, or `tools:guide`. */
   reference(this: void, resource: SourceResource): string;
   /** The label that names a source unambiguously, otherwise its registration ID. */

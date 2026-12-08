@@ -2,7 +2,7 @@ import {
   type DocsCatalogView,
   type DocsEntryView,
   type DocsProject,
-  type SourceLabel,
+  type LabelledSource,
   SourceRegistrationIdSchema,
   type SourceResource,
 } from "@tackup/definitions";
@@ -41,7 +41,7 @@ export type DocsMountPath = { readonly resource: SourceResource } & (
  */
 export const docsMountPaths = (
   settings: Pick<DocsProject, "destination" | "attachments">,
-  labels: ReadonlyArray<SourceLabel>,
+  labels: ReadonlyArray<LabelledSource>,
 ): ReadonlyArray<DocsMountPath> =>
   settings.attachments.map((resource) => docsMountPathOf(settings, labels, resource));
 
@@ -51,7 +51,7 @@ export const docsMountPaths = (
  */
 export const docsMountPathOf = (
   settings: Pick<DocsProject, "destination" | "attachments">,
-  labels: ReadonlyArray<SourceLabel>,
+  labels: ReadonlyArray<LabelledSource>,
   resource: SourceResource,
 ): DocsMountPath => {
   const labelOf = (of: SourceResource) =>
