@@ -530,60 +530,52 @@ const diffLine = (line: string, style: Style) => {
 /** What the upstream folder holds now, against the record, in one marked sentence. */
 const upstreamLines = (entry: ImportCheckEntry, style: Style) => {
   const { upstream } = entry;
-  switch (upstream.state) {
-    case "unchanged":
-      return marked(
-        cell("✓", style.green),
-        `upstream unchanged at ${shortRevision(upstream.revision)}`,
-        style,
-        4,
-      );
-    case "folder-gone":
-      return marked(
-        cell("!", style.yellow),
-        `upstream ${entry.upstreamPath.length === 0 ? "(root)" : entry.upstreamPath} is gone at ${shortRevision(upstream.revision)}`,
-        style,
-        4,
-      );
-    case "not-checked":
-      return marked(cell("!", style.yellow), `upstream not checked: ${upstream.message}`, style, 4);
-    case "changed": {
-      const files = localChangeSummary({ ...upstream, state: "changed", special: [] });
-      return [
-        ...marked(
-          cell("~", style.yellow),
-          `upstream changed at ${shortRevision(upstream.revision)}${files.length === 0 ? "" : `: ${files}`}`,
+  if (upstream.state === "unchanged")
+    return marked(
+      cell("✓", style.green),
+      `upstream unchanged at ${shortRevision(upstream.revision)}`,
+      style,
+      4,
+    );
+  if (upstream.state === "folder-gone")
+    return marked(
+      cell("!", style.yellow),
+      `upstream ${entry.upstreamPath.length === 0 ? "(root)" : entry.upstreamPath} is gone at ${shortRevision(upstream.revision)}`,
+      style,
+      4,
+    );
+  if (upstream.state === "not-checked")
+    return marked(cell("!", style.yellow), `upstream not checked: ${upstream.message}`, style, 4);
+  const files = localChangeSummary({ ...upstream, special: [] });
+  return [
+    ...marked(
+      cell("~", style.yellow),
+      `upstream changed at ${shortRevision(upstream.revision)}${files.length === 0 ? "" : `: ${files}`}`,
+      style,
+      4,
+    ),
+    ...(upstream.refusal === undefined
+      ? []
+      : marked(
+          cell("!", style.yellow),
+          `no commands to take it: ${upstream.refusal.message} (${upstream.refusal.code})`,
           style,
-          4,
-        ),
-        ...(upstream.refusal === undefined
-          ? []
-          : marked(
-              cell("!", style.yellow),
-              `no commands to take it: ${upstream.refusal.message} (${upstream.refusal.code})`,
+          6,
+        )),
+    ...(upstream.diff ?? []).flatMap((file) => [
+      style.bold(`      ${file.path}`),
+      ...(file.text === false
+        ? indented("not text; no line changes shown", style, style.dim, 6)
+        : file.lines.length === 0
+          ? indented(
+              "no line changes: line endings or the final newline differ",
               style,
+              style.dim,
               6,
-            )),
-        ...(upstream.diff ?? []).flatMap((file) => [
-          style.bold(`      ${file.path}`),
-          ...(file.text === false
-            ? indented("not text; no line changes shown", style, style.dim, 6)
-            : file.lines.length === 0
-              ? indented(
-                  "no line changes: line endings or the final newline differ",
-                  style,
-                  style.dim,
-                  6,
-                )
-              : file.lines.map((line) => diffLine(line, style))),
-        ]),
-      ];
-    }
-    default: {
-      const exhaustive: never = upstream;
-      return exhaustive;
-    }
-  }
+            )
+          : file.lines.map((line) => diffLine(line, style))),
+    ]),
+  ];
 };
 
 /** `tack import check`: each imported skill against its upstream, read-only. */
