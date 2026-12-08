@@ -207,13 +207,18 @@ export const ImportApplicationSchema = Schema.Struct({
 
 export type ImportApplication = typeof ImportApplicationSchema.Type;
 
-/** How an imported skill folder compares with its record. */
-const ImportStateSchema = Schema.Struct({
-  state: Schema.Literals(["unchanged", "changed", "missing"]),
+/** The files that differ from a record: by path, by bytes, or by executable bit only. */
+const FileChangesFields = {
   added: Schema.Array(Schema.String),
   removed: Schema.Array(Schema.String),
   changed: Schema.Array(Schema.String),
   executable: Schema.Array(Schema.String),
+};
+
+/** How an imported skill folder compares with its record. */
+const ImportStateSchema = Schema.Struct({
+  state: Schema.Literals(["unchanged", "changed", "missing"]),
+  ...FileChangesFields,
   special: Schema.Array(Schema.String),
 });
 
@@ -285,19 +290,20 @@ const UpstreamChangeSchema = Schema.Union([
   Schema.Struct({
     state: Schema.Literal("changed"),
     revision: Schema.String,
-    added: Schema.Array(Schema.String),
-    removed: Schema.Array(Schema.String),
-    changed: Schema.Array(Schema.String),
-    executable: Schema.Array(Schema.String),
-    /** Why `import add` would refuse the new version, when it would. */
+    /** Empty when a refusal stopped the files from being read. */
+    ...FileChangesFields,
+    /**
+     * Why Tack prints no command to take the new version: `import add` would refuse it, or the
+     * printed commands could not reach it as it was imported.
+     */
     refusal: Schema.optionalKey(Schema.Struct({ code: Schema.String, message: Schema.String })),
-    /** Present with `--diff`: the changes against the recorded revision. */
+    /** Present with `--diff` when the recorded revision can still be fetched. */
     diff: Schema.optionalKey(Schema.Array(UpstreamFileDiffSchema)),
   }),
   Schema.Struct({ state: Schema.Literal("folder-gone"), revision: Schema.String }),
-  /** The upstream could not be read: offline, no access, or the ref is gone. */
+  /** The upstream was not compared: offline, no access, the ref is gone, or a fetch limit. */
   Schema.Struct({
-    state: Schema.Literal("unreachable"),
+    state: Schema.Literal("not-checked"),
     code: Schema.String,
     message: Schema.String,
   }),

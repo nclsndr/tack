@@ -14,7 +14,7 @@ import {
   importCheckView,
   importListView,
   importRemoveView,
-  upstreamUnreachableCode,
+  upstreamNotCheckedCode,
 } from "../human/import-views.ts";
 
 const planDiagnostics = (plan: ImportPlan): PublicOutcome["diagnostics"] => [
@@ -108,12 +108,12 @@ export const importCommands = [
       checkImports(stateOptions, invocation).pipe(
         Effect.map(({ kind: _kind, ...check }) =>
           outcome.result(check, {
-            // An upstream that cannot be read leaves the others checked, so the run is partial.
+            // An upstream that was not compared leaves the others checked, so the run is partial.
             warnings: check.imports.flatMap((entry) =>
-              entry.upstream.state === "unreachable"
+              entry.upstream.state === "not-checked"
                 ? [
                     {
-                      code: upstreamUnreachableCode,
+                      code: upstreamNotCheckedCode,
                       message: `${entry.reference}: ${entry.upstream.message}`,
                       details: { reference: entry.reference, reason: entry.upstream.code },
                     },

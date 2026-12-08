@@ -498,6 +498,7 @@ const cases: ReadonlyArray<readonly [string, PublicEnvelope]> = [
                   lines: ["@@ -1,2 +1,2 @@", " # pdf", "-Old line.", "+New line."],
                 },
                 { path: "logo.png", text: false, lines: [] },
+                { path: "notes.md", text: true, lines: [] },
               ],
             },
             next: [
@@ -522,7 +523,7 @@ const cases: ReadonlyArray<readonly [string, PublicEnvelope]> = [
               revision: newRevision,
               added: [],
               removed: [],
-              changed: ["SKILL.md"],
+              changed: [],
               executable: [],
               refusal: {
                 code: "skill-frontmatter-schema-invalid",
@@ -544,7 +545,7 @@ const cases: ReadonlyArray<readonly [string, PublicEnvelope]> = [
           {
             ...summary({ reference: "team-notes:csv", name: "csv", path: "skills/csv" }),
             upstream: {
-              state: "unreachable",
+              state: "not-checked",
               code: "import-network-failed",
               message: "git could not reach github.com.",
             },
@@ -555,7 +556,7 @@ const cases: ReadonlyArray<readonly [string, PublicEnvelope]> = [
       },
       [
         {
-          code: "import-upstream-unreachable",
+          code: "import-upstream-not-checked",
           message: "team-notes:csv: git could not reach github.com.",
           severity: "warning",
         },

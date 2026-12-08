@@ -206,7 +206,7 @@ removes the links.
 
 {/* Generated from the CLI grammar: run `bun run commands:reference` after changing tack import check. */}
 
-Preview: fetch the upstream of each imported skill, or of the named one, and report whether it changed since the import, with the commands that take the new version. Never writes and never runs by itself.
+Experimental: fetch the upstream of each imported skill, or of the named one, and report whether it changed since the import, with the commands that take the new version. Never writes and never runs by itself.
 
 ```text
 tack import check [flags] [<reference>]
@@ -235,21 +235,24 @@ tack import check   # Check every imported skill
 
 {/* End of the generated part. */}
 
-Preview: this command may change before it is stable.
+Experimental: this command may change before it is stable.
 
 `tack import check [SOURCE:]NAME`, or bare for every imported skill, fetches each upstream at the
 revision its recorded ref names now and compares the upstream folder with the record. Each skill
 reads `unchanged`, `changed` with the files added, removed and changed, `folder-gone` when the
-upstream folder no longer exists, or `unreachable` with the reason when the remote cannot be read.
-An unreachable upstream does not stop the others: the run is partial and each one carries an
-`import-upstream-unreachable` warning. A ref pinned to a tag or a commit only changes when the tag
-moves.
+upstream folder no longer exists, or `not-checked` with the reason when the remote cannot be read,
+the ref is gone or a fetch limit is hit. A skill that was not checked does not stop the others: the
+run is partial and each one carries an `import-upstream-not-checked` warning. A ref pinned to a tag
+or a commit only changes when the tag moves. A change to a link or a submodule alone is
+`unchanged`, since import never copies them.
 
-`--diff` adds the line changes of each changed file, against the recorded revision. For a changed
-skill, `Next` prints the two commands that take the new version: `tack import remove`, with
-`--force` when you edited the copy, then `tack import add` for the same folder and ref. Run them
-yourself after reading the change; the check never writes the copy, its record or the state, and
-nothing runs it for you.
+`--diff` adds the line changes of each changed file, against the recorded revision, when that
+revision can still be fetched. For a changed skill, `Next` prints the two commands that take the
+new version: `tack import remove`, with `--force` when you edited the copy, then `tack import add`
+for the same folder and ref. Run them yourself after reading the change; the check never writes the
+copy, its record or the state, and nothing runs it for you. It prints no commands, and says why,
+when `import add` would refuse the new version, when the skill was renamed upstream, or when it was
+imported over SSH.
 
 ## Next
 

@@ -19,12 +19,14 @@ team-notes:pdf  skills/pdf
       +New line.
       logo.png
       not text; no line changes shown
+      notes.md
+      no line changes: line endings or the final newline differ
 
 team-notes:xlsx  skills/xlsx
     github:anthropics/skills · tracking the default branch · 1a2c79d4e6c4 ·
     imported 2026-11-11 · unchanged
-    ~ upstream changed at 9f8e7d6c5b4a: SKILL.md changed
-      ! import add would refuse it: name must use lowercase letters, digits and
+    ~ upstream changed at 9f8e7d6c5b4a
+      ! no commands to take it: name must use lowercase letters, digits and
         single hyphens (skill-frontmatter-schema-invalid)
 
 team-notes:pptx  skills/pptx

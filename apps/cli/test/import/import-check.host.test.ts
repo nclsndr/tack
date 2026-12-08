@@ -98,7 +98,7 @@ describe("import check", () => {
     ]);
   }, 60_000);
 
-  it("names --force for a locally changed copy, and reports an unreachable upstream without failing the others", async () => {
+  it("names --force for a locally changed copy, and reports an upstream it cannot reach without failing the others", async () => {
     const world = await makeSystemWorld({ inProcess: true, commits: [first, second] });
     const [, next] = world.revisions;
     expect((await world.json([...importAll, "--apply"])).envelope.classification).toBe("success");
@@ -123,12 +123,12 @@ describe("import check", () => {
     const run = await world.run(["--json", "import", "check"]);
     const offline = { envelope: expectPartial(run) };
     expect(entriesOf(offline.envelope.result).map((entry) => entry.upstream.state)).toEqual([
-      "unreachable",
-      "unreachable",
+      "not-checked",
+      "not-checked",
     ]);
     expect(offline.envelope.diagnostics).toMatchObject([
-      { code: "import-upstream-unreachable", severity: "warning" },
-      { code: "import-upstream-unreachable", severity: "warning" },
+      { code: "import-upstream-not-checked", severity: "warning" },
+      { code: "import-upstream-not-checked", severity: "warning" },
     ]);
     const text = await world.run(["import", "check"]);
     expect(text.stdout).toContain("upstream not checked:");
