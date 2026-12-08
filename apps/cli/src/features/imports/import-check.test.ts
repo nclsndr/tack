@@ -220,6 +220,42 @@ it.layer(LiveTestLayer)("import check", (test) => {
     ),
   );
 
+  test.effect("names a file removed upstream in the diff", () =>
+    withImportWorld(
+      {
+        declaration,
+        files,
+        commits: [first, { branch: "next", files: { "skills/pdf/logo.bin": null } }],
+      },
+      (world) =>
+        Effect.gen(function* () {
+          yield* importThenMove(world);
+          expect(yield* upstreamOf(world, true)).toMatchObject({
+            state: "changed",
+            removed: ["logo.bin"],
+            diff: [{ path: "logo.bin", text: false, lines: [] }],
+          });
+        }),
+    ),
+  );
+
+  test.effect("names the source alone for a source whose skills entry is its top", () =>
+    withImportWorld(
+      {
+        declaration: declare("personal-brain", "skills: [{ path: . }]"),
+        files: { "a/SKILL.md": skillText("a") },
+        commits: [first, second],
+      },
+      (world) =>
+        Effect.gen(function* () {
+          yield* importThenMove(world);
+          const check = yield* checkImports(world.options, { diff: false });
+          expect(check.imports[0]?.next[1]).toContain("personal-brain");
+          expect(check.imports[0]?.next[1]).not.toContain("personal-brain:");
+        }),
+    ),
+  );
+
   test.effect("takes a skill at the repository root with an unscoped location", () =>
     withImportWorld(
       {

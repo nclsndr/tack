@@ -26,12 +26,17 @@ const align = (
   const width = after.length + 1;
   // lengths[i * width + j] is the common subsequence length of before[i..] and after[j..].
   const lengths = new Uint32Array((before.length + 1) * width);
+  const lengthAt = (i: number, j: number) => {
+    // Coverage skip: every index the table is read at lies inside it.
+    /* v8 ignore next -- @preserve */
+    return lengths[i * width + j] ?? 0;
+  };
   for (let i = before.length - 1; i >= 0; i -= 1)
     for (let j = after.length - 1; j >= 0; j -= 1)
       lengths[i * width + j] =
         before[i] === after[j]
-          ? (lengths[(i + 1) * width + j + 1] ?? 0) + 1
-          : Math.max(lengths[(i + 1) * width + j] ?? 0, lengths[i * width + j + 1] ?? 0);
+          ? lengthAt(i + 1, j + 1) + 1
+          : Math.max(lengthAt(i + 1, j), lengthAt(i, j + 1));
   const lines: Array<DiffLine> = [];
   let i = 0;
   let j = 0;
@@ -43,14 +48,15 @@ const align = (
       i += 1;
       j += 1;
     } else if (
-      next === undefined ||
-      (old !== undefined &&
-        (lengths[(i + 1) * width + j] ?? 0) >= (lengths[i * width + j + 1] ?? 0))
+      old !== undefined &&
+      (next === undefined || lengthAt(i + 1, j) >= lengthAt(i, j + 1))
     ) {
-      lines.push({ kind: "-", text: old ?? "" });
+      lines.push({ kind: "-", text: old });
       i += 1;
     } else {
-      lines.push({ kind: "+", text: next });
+      // Coverage skip: the loop runs while either text has lines, so `next` is set when `old` is not.
+      /* v8 ignore next -- @preserve */
+      lines.push({ kind: "+", text: next ?? "" });
       j += 1;
     }
   }
