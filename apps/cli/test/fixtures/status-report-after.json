@@ -1154,6 +1154,10 @@
     },
     "targets": []
   },
+  "skillDescriptions": [
+    { "adapter": "claude", "skills": 6, "characters": 235 },
+    { "adapter": "codex", "skills": 6, "characters": 235 }
+  ],
   "sources": [
     {
       "registration": {

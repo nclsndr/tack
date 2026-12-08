@@ -69,6 +69,7 @@ import { readInvocationSnapshot, type CommandSnapshot } from "../snapshot/comman
 import { catalogReport } from "../../domain/sources/catalog-report.ts";
 import { sortAndDedupeBy } from "../../domain/identity/ordering.ts";
 import {
+  isEntryOfKind,
   isLinkableAddress,
   resourceAddressIdentity,
   type Catalog,
@@ -94,6 +95,7 @@ import {
 } from "../../services/state-store.ts";
 import { type State } from "../../domain/state/state-schema.ts";
 import {
+  skillDescriptionsOf,
   statusReportVersion,
   StatusReportSchema,
   type StatusDestination,
@@ -803,6 +805,11 @@ export const statusFromSnapshot = Effect.fn("status.statusFromSnapshot")(functio
     ...(sourcesSkillReports.length === 0 ? {} : { sourcesSkills: sourcesSkillReports }),
     selection: selectionEcho(selected),
     scope,
+    // The sources skills are linked like catalog skills, so their descriptions count too.
+    skillDescriptions: skillDescriptionsOf(state.data.enabledAdapters, destinations, [
+      ...catalog.entries.filter((entry) => isEntryOfKind(entry, "skill")),
+      ...sourcesSkills.skills.map(({ entry }) => entry),
+    ]),
     sources: sourceStatuses(sourceInspections),
     stateDirectory,
     version: statusReportVersion,

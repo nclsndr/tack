@@ -246,6 +246,10 @@ it.layer(LiveTestLayer)("read-only status", (statusIt) => {
             "evidence-absent",
             "drift",
           ]);
+          // Each skill's description is its name; only the matching link, beta, counts.
+          expect(report.skillDescriptions).toEqual([
+            { adapter: "codex", characters: "beta".length, skills: 1 },
+          ]);
           expect(report.pendingRemovals).toMatchObject([
             {
               cause: "clean",

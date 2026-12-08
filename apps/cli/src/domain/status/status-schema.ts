@@ -4,7 +4,11 @@ import { ResolvedProfileLayerSchema } from "../choices/profile-layer.ts";
 import { ProfileDeliverySchema } from "../profiles/profile-delivery.ts";
 import { ProfileApplicationSchema } from "../state/profile-application-schema.ts";
 import { Schema, Struct } from "effect";
-import { AdapterIdSchema, EnabledAdaptersSchema } from "../adapters/adapter-schema.ts";
+import {
+  AdapterIdSchema,
+  EnabledAdaptersSchema,
+  type AdapterId,
+} from "../adapters/adapter-schema.ts";
 import {
   NamespaceSchema,
   ChoiceSchema,
@@ -33,7 +37,11 @@ import {
 import { InitialSelectionSchema } from "../choices/selection.ts";
 import { CatalogReportSchema } from "../sources/catalog-report.ts";
 import { sourceLabelFacts } from "../sources/source-inspection.ts";
-import { SelectableAddressSchema, resourceAddressIdentity } from "../sources/catalog-schema.ts";
+import {
+  SelectableAddressSchema,
+  resourceAddressIdentity,
+  type SkillCatalogEntry,
+} from "../sources/catalog-schema.ts";
 import {
   SourceIssueCodeSchema,
   SourceRegistrationSchema,
@@ -285,6 +293,18 @@ const KeptMountSchema = Schema.Struct({
   }),
 });
 
+/**
+ * The skills one enabled adapter links in the reported scope and the size of their descriptions,
+ * which a harness reads for every skill it lists.
+ */
+const StatusSkillDescriptionsSchema = Schema.Struct({
+  adapter: AdapterIdSchema,
+  /** Distinct skills with a `matching` link through this adapter, each counted once. */
+  skills: Schema.Number,
+  /** The characters of those skills' descriptions, added up. */
+  characters: Schema.Number,
+});
+
 /** A deterministic, versioned snapshot that never changes persisted or observed state. */
 export const StatusReportSchema = Schema.Struct({
   /** The concise catalog report `catalog` returns for the same sources. */
@@ -313,6 +333,8 @@ export const StatusReportSchema = Schema.Struct({
   projects: Schema.Array(StatusProjectSchema),
   selection: ReconciliationSelectionSchema,
   scope: StatusScopeSchema,
+  /** One entry per enabled adapter, in the order of `enabledAdapters`. */
+  skillDescriptions: Schema.Array(StatusSkillDescriptionsSchema),
   sources: Schema.Array(StatusSourceSchema),
   /**
    * The sources skill of each reported namespace that links a source, and whether its copy is the
@@ -434,8 +456,44 @@ export type StatusPayload = typeof StatusPayloadSchema.Type;
 /** One destination of the published status payload. */
 export type StatusPayloadDestination = typeof StatusPayloadDestinationSchema.Type;
 
+/** The resource a destination serves: the selected one, else the one Tack last recorded. */
+const destinationAddress = (destination: StatusDestination) =>
+  (destination.desired[0] ?? destination.evidence)?.address;
+
+/**
+ * Per enabled adapter, the distinct skills linked through it and their description characters. A
+ * skill linked in several roots or targets counts once; a link that is not `matching` does not
+ * count, since the harness does not read it as it is.
+ */
+export const skillDescriptionsOf = (
+  adapters: ReadonlyArray<AdapterId>,
+  destinations: ReadonlyArray<StatusDestination>,
+  skills: ReadonlyArray<Pick<SkillCatalogEntry, "address" | "description">>,
+): StatusReport["skillDescriptions"] => {
+  const descriptions = new Map(
+    skills.map((skill) => [resourceAddressIdentity(skill.address), skill.description]),
+  );
+  return adapters.map((adapter) => {
+    const linked = new Set(
+      destinations.flatMap((destination) => {
+        const address = destinationAddress(destination);
+        return destination._tag === "matching" &&
+          destination.adapter === adapter &&
+          address?.kind === "skill"
+          ? [resourceAddressIdentity(address)]
+          : [];
+      }),
+    );
+    const characters = [...linked].reduce(
+      (total, identity) => total + (descriptions.get(identity)?.length ?? 0),
+      0,
+    );
+    return { adapter, characters, skills: linked.size };
+  });
+};
+
 const payloadDestination = (destination: StatusDestination): StatusPayloadDestination => {
-  const address = (destination.desired[0] ?? destination.evidence)?.address;
+  const address = destinationAddress(destination);
   const { _tag, adapter, destinationPath, pendingRemoval, sharing, target, targetHealth } =
     destination;
   const observation = destination.observation;
