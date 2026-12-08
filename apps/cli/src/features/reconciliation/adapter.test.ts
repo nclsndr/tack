@@ -65,6 +65,7 @@ it("returns a total descriptor for every closed adapter ID", () => {
     expect(adapterDescriptor(id).id).toBe(id);
   }
   expect(adapterDescriptor("claude")).toEqual({
+    hidesModelDisabledSkills: true,
     id: "claude",
     projectSkillDirectory: [".claude", "skills"],
     userSkillDirectory: [".claude", "skills"],
