@@ -136,11 +136,24 @@ describe("status view", () => {
     expect(render({ destinations }).text).not.toContain("For .gitignore");
   });
 
-  it.each([
-    [".tack/docs", "/.tack/"],
-    ["vendor/docs", "/vendor/docs/"],
-  ])("prints the folder of docs mounted under %s among the .gitignore lines", (folder, line) => {
-    const projects = payload.projects.map((project) => ({ ...project, docsDestination: folder }));
+  it("prints no .gitignore line for docs mounted in .tack, which ignores itself", () => {
+    const projects = payload.projects.map((project) => ({
+      ...project,
+      docsDestination: ".tack/docs",
+    }));
+    const text = render({ destinations: payload.destinations, projects }, true).text;
+    expect(text).toContain("For .gitignore in project demo");
+    expect(text).not.toContain("/.tack");
+    expect(flat(text)).not.toContain("The docs mounts are in a folder");
+    expect(render({ destinations: [], projects }, true).text).not.toContain("For .gitignore");
+  });
+
+  it("prints the folder of docs mounted outside .tack among the .gitignore lines", () => {
+    const line = "/vendor/docs/";
+    const projects = payload.projects.map((project) => ({
+      ...project,
+      docsDestination: "vendor/docs",
+    }));
     const ignored = (destinations: StatusPayload["destinations"]) =>
       render({ destinations, projects }, true)
         .text.split("\nFor .gitignore in project demo\n")[1]
@@ -172,12 +185,10 @@ describe("status view", () => {
     const section = render({ destinations: [], keptMounts }, true)
       .text.split("\nFor .gitignore in project demo\n")[1]
       ?.split("\n\n")[0];
-    // A mount outside .tack/, which Tack owns, is a link of its own.
+    // A mount outside .tack/ is a link of its own; .tack/ holds its own .gitignore.
     expect(section?.split("\n").filter((line) => line.startsWith("/"))).toEqual([
-      "/.tack/",
       "/vendor/docs/handbook",
     ]);
-    expect(flat(section)).toContain("The folder .tack holds mounts, so its line ends with /.");
   });
 
   it("prints no .gitignore lines for the user's links", () => {

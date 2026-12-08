@@ -322,7 +322,7 @@ it("stays on when a skill cannot be unlinked, and unlinks it when run again", as
 });
 
 it("names the mounts it keeps, and leaves the project's status as it was, off and on again", async () => {
-  const { root, run, text, mount } = await mountedWorld();
+  const { app, root, run, text, mount } = await mountedWorld();
   await run(["status", "--project", "app"]);
   const skills = ["projects/app/tack-sources", "user/tack-user-sources"].map((skill) =>
     join(root, "state", "generated", skill, "SKILL.md"),
@@ -338,7 +338,9 @@ it("names the mounts it keeps, and leaves the project's status as it was, off an
   });
   expect((await run(["status", "--user"])).result).not.toHaveProperty("keptMounts");
   const { stdout } = await text(["status", "--details", "--project", "app"]);
-  expect(stdout).toMatch(/^For \.gitignore in project app\n(?:.*\n)*\/\.tack\/$/m);
+  // The first docs mount wrote .tack/.gitignore, so Git ignores the mounts and no line is asked for.
+  expect(stdout).not.toMatch(/^\/\.tack\/$/m);
+  expect(await git(app, ["status", "--porcelain", "--untracked-files=all"])).not.toContain(".tack");
 
   expect((await run(["extension", "enable", "docs"])).applied).not.toHaveProperty("projects");
   await run(["status", "--project", "app"]);

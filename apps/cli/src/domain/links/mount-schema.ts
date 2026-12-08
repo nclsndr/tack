@@ -49,6 +49,20 @@ export type MountLink = typeof MountLinkSchema.Type;
 export const ownerOf = (mount: Pick<MountLink, "resource">) =>
   resourceKinds[mount.resource.kind].owner;
 
+/** The text of the `.gitignore` Tack writes in its own `.tack` folder: ignore all it holds. */
+export const tackIgnoreText = "# Written by Tack: its links differ on every machine.\n*\n";
+
+/**
+ * The `.gitignore` of the `.tack` folder at a mount's root when the mount lies inside that folder,
+ * which is Tack's own, or undefined for a mount configured elsewhere, whose folder Tack leaves alone.
+ */
+export const tackIgnorePathOf = (mount: Pick<MountLink, "destinationPath" | "root">) => {
+  const folder = path.join(mount.root, ".tack");
+  return isStrictlyInside(folder, mount.destinationPath)
+    ? path.join(folder, ".gitignore")
+    : undefined;
+};
+
 /** Computes the one canonical raw target for a mount. */
 export const mountRelativeTarget = (
   evidence: Pick<MountLink, "destinationPath" | "sourceDirectoryPath">,
@@ -256,6 +270,8 @@ export const MountPlanSchema = Schema.Struct({
   actions: Schema.Array(MountActionSchema),
   complete: Schema.Boolean,
   issues: Schema.Array(MountIssueSchema),
+  /** The `.tack/.gitignore` files that are absent and that apply writes beside the wanted mounts. */
+  ignoreFiles: Schema.optionalKey(Schema.Array(CanonicalPathSchema)),
   kind: Schema.Literal("mount-plan"),
   owner: ExtensionIdSchema,
 });
@@ -286,6 +302,8 @@ export const MountApplicationSchema = Schema.Struct({
   actions: Schema.Array(MountOutcomeSchema),
   complete: Schema.Boolean,
   issues: Schema.Array(MountIssueSchema),
+  /** The `.tack/.gitignore` files this apply wrote. */
+  ignoreFiles: Schema.optionalKey(Schema.Array(CanonicalPathSchema)),
   kind: Schema.Literal("mount-application"),
   owner: ExtensionIdSchema,
 });

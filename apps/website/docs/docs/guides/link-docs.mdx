@@ -26,6 +26,9 @@ export const syncOutput = [
   "  + create  ~/code/app/.tack/docs/e71e644c-e9f8-42ac-b638-3b7504635ced/handbook",
   "    docs handbook · project app",
   "",
+  "Ignore file",
+  "  + write  ~/code/app/.tack/.gitignore  · Git ignores what .tack holds",
+  "",
   "Next",
   "  tack sync --project app --no-adapters --apply",
 ].join("\n");
@@ -39,6 +42,9 @@ export const applyOutput = [
   "  ✓ applied  create",
   "    ~/code/app/.tack/docs/e71e644c-e9f8-42ac-b638-3b7504635ced/handbook",
   "    docs handbook · project app",
+  "",
+  "Ignore file",
+  "  ✓ wrote  ~/code/app/.tack/.gitignore  · Git ignores what .tack holds",
 ].join("\n");
 
 export const docsOutput = [
@@ -152,14 +158,12 @@ Attach the docs to the project. Like a pick, this saves at once and links nothin
 A plain `tack sync --project app` plans the docs mounts and the adapter links together. The path
 holds the source's registration ID, so two sources can each have a `handbook`.
 
-The mount is a link to a folder on your machine, and its path differs on every machine, so Git shows
-`.tack/` as untracked. Ignore it in the repository's `.gitignore`.
-`tack status --project app --details` prints this line under "For .gitignore in project app",
-beside the lines for adapter links:
-
-```text
-/.tack/
-```
+The mount is a link to a folder on your machine, and its path differs on every machine, so it does
+not belong in Git. The first docs sync also writes `.tack/.gitignore`, which ignores everything in
+`.tack/`, so the repository's own `.gitignore` needs no line for it. Tack writes that file only when
+it is absent and never rewrites one that is there. A mount folder configured outside `.tack/` with
+`tack docs configure --destination` gets no such file: `tack status --project app --details` prints
+its line under "For .gitignore in project app".
 
 ## 3. See what is attached
 

@@ -2,11 +2,12 @@ import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
 import { LiveTestLayer, provideTestFileSystem } from "#test/support/live-test-layer.ts";
 import { makeLinkLedger } from "./link-engine.ts";
-import { applyMountActions, removeMounts } from "./mount-links.ts";
+import { applyMountActions, planIgnoreFiles, removeMounts } from "./mount-links.ts";
 import {
   mountLink,
   mountRelativeTarget,
   reportMountLink,
+  tackIgnoreText,
   type MountAction,
   type MountLink,
 } from "../../domain/links/mount-schema.ts";
@@ -48,7 +49,7 @@ const withWorld = <A, E, R>(use: (world: World) => Effect.Effect<A, E, R>) =>
     return yield* use({ mount, other, source, text: mountRelativeTarget(mount) });
   });
 
-const actionOf = (action: "create" | "remove", mount: MountLink): MountAction => ({
+const actionOf = (action: "create" | "remove" | "keep", mount: MountLink): MountAction => ({
   action,
   evidence: reportMountLink(mount),
 });
@@ -98,6 +99,76 @@ it.layer(LiveTestLayer)("docs outcomes of the one link engine", (docs) => {
           _tag: "failed",
           code: "docs-parent-not-directory",
         });
+      }),
+    ),
+  );
+
+  docs.effect("plans the .tack/.gitignore of a mount in .tack only while it is absent", () =>
+    withWorld(({ mount }) =>
+      Effect.gen(function* () {
+        const fileSystem = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const ignoreFile = path.join(mount.root, ".tack", ".gitignore");
+        const elsewhere = { ...mount, destinationPath: path.join(mount.root, "vendor", "docs") };
+        expect(
+          yield* planIgnoreFiles([actionOf("create", mount), actionOf("keep", mount)]),
+        ).toEqual([ignoreFile]);
+        // A removal, a conflict or a mount outside .tack wants no ignore file.
+        expect(
+          yield* planIgnoreFiles([
+            actionOf("remove", mount),
+            {
+              action: "conflict",
+              evidence: reportMountLink(mount),
+              code: "docs-destination-occupied",
+              message: "taken",
+            },
+            actionOf("create", elsewhere),
+          ]),
+        ).toEqual([]);
+        // A present file, whoever wrote it, is never planned again.
+        yield* fileSystem.makeDirectory(path.dirname(ignoreFile), { recursive: true });
+        yield* fileSystem.writeFileString(ignoreFile, "mine\n");
+        expect(yield* planIgnoreFiles([actionOf("create", mount)])).toEqual([]);
+      }),
+    ),
+  );
+
+  docs.effect("writes the planned .tack/.gitignore and never replaces one", () =>
+    withWorld(({ mount }) =>
+      Effect.gen(function* () {
+        const fileSystem = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const ignoreFile = path.join(mount.root, ".tack", ".gitignore");
+        const applyWithIgnore = (action: MountAction) =>
+          applyMountActions(makeLinkLedger(), {
+            owner: "docs" as const,
+            actions: [action],
+            issues: [],
+            ignoreFiles: [ignoreFile],
+          });
+
+        const created = yield* applyWithIgnore(actionOf("create", mount));
+        expect(created).toMatchObject({ complete: true, ignoreFiles: [ignoreFile] });
+        expect(yield* fileSystem.readFileString(ignoreFile)).toBe(tackIgnoreText);
+
+        // A file that appeared after planning is kept as it is, and the apply says so.
+        yield* fileSystem.writeFileString(ignoreFile, "mine\n");
+        const kept = yield* applyWithIgnore(actionOf("keep", mount));
+        expect(kept.ignoreFiles).toBeUndefined();
+        expect(kept).toMatchObject({
+          complete: false,
+          issues: [
+            { code: "tack-ignore-file-not-written", subject: { destinationPath: ignoreFile } },
+          ],
+        });
+        expect(yield* fileSystem.readFileString(ignoreFile)).toBe("mine\n");
+
+        // No mount was made in .tack, so nothing is written there.
+        yield* fileSystem.remove(ignoreFile);
+        const removed = yield* applyWithIgnore(actionOf("remove", mount));
+        expect(removed.ignoreFiles).toBeUndefined();
+        expect(yield* fileSystem.exists(ignoreFile)).toBe(false);
       }),
     ),
   );

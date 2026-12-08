@@ -20,7 +20,7 @@ In a checkout that the `prepare-tack-checkout` skill linked, when the task write
 
 Apply a preview with the flags that made it: `--apply` alone widens a `--no-adapters` or `--no-docs` preview to everything.
 
-`status --project PROJECT --details` prints the project's `.gitignore` lines; when docs are attached, they include the docs mount folder (`/.tack/` by default), which ends with `/`, unlike the line of each link.
+The first docs sync writes `.tack/.gitignore`, which ignores what `.tack/` holds; Tack never rewrites a `.gitignore` that is there. `status --project PROJECT --details` prints the project's `.gitignore` lines; a mount folder configured outside `.tack/` is among them, and its line ends with `/`, unlike the line of each link.
 
 ## Removal and cleanup
 

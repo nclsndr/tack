@@ -190,13 +190,13 @@ it("ships the guides `tack guide` prints, and points agents at the command, not 
   expect(flat).toContain("Never edit `.gitignore` unless the person asks you to in step 6.");
   expect(flat).toContain("`tack status --project NAME --details`");
   expect(flat).toContain("its line never ends with `/`");
-  // The docs mount folder's ignore line is the docs extension's section of that step.
-  expect(
-    readFileSync(join(extensionBuiltIn("docs"), "guides/onboarding-3.md"), "utf8").replaceAll(
-      /\s+/g,
-      " ",
-    ),
-  ).toContain("name the docs mount folder, such as `/.tack/`, and that line ends with `/`");
+  // The docs extension's section of that step: .tack ignores itself, another folder gets a line.
+  const docsStep = readFileSync(
+    join(extensionBuiltIn("docs"), "guides/onboarding-3.md"),
+    "utf8",
+  ).replaceAll(/\s+/g, " ");
+  expect(docsStep).toContain("The first docs sync writes `.tack/.gitignore`");
+  expect(docsStep).toContain("configured outside `.tack/` gets a line");
   expect(flat).not.toMatch(/\bdocs\b/);
   // A skill picked for everywhere reaches each project through the user's folder.
   expect(flat).toContain("`skip … linked for the user`");

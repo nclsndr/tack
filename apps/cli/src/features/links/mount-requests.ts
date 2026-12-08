@@ -14,7 +14,7 @@ import type { Catalog } from "../../domain/sources/catalog-schema.ts";
 import type { State } from "../../domain/state/state-schema.ts";
 import { projectLifecycle } from "../../domain/projects/project-schema.ts";
 import { kindEntriesOf, slotProjectOf } from "../extensions/slot-input.ts";
-import { planMountActions } from "./mount-links.ts";
+import { planIgnoreFiles, planMountActions } from "./mount-links.ts";
 
 const resourceKey = (resource: SourceResource) =>
   `${resource.sourceRegistrationId}\u0000${resource.name}`;
@@ -89,9 +89,11 @@ export const planRequestedMounts = Effect.fnUntraced(function* <Id extends Exten
       retained.has(resourceKey(evidence.resource)) ||
       (unresolved.has(evidence.projectName) && unreadable(evidence.resource)),
   });
+  const ignoreFiles = yield* planIgnoreFiles(actions);
   return {
     actions,
     issues: wanted.issues,
+    ...(ignoreFiles.length === 0 ? {} : { ignoreFiles }),
     kind: "mount-plan" as const,
     owner,
     complete: wanted.issues.length === 0 && actions.every((action) => action.action !== "conflict"),

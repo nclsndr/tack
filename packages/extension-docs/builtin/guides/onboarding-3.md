@@ -1,3 +1,3 @@
 ## Docs in Git
 
-With docs attached, the lines under "For .gitignore in project NAME" also name the docs mount folder, such as `/.tack/`, and that line ends with `/`.
+The first docs sync writes `.tack/.gitignore`, so Git ignores the docs mounts in `.tack/` and no line is needed for them. Only a mount folder configured outside `.tack/` gets a line under "For .gitignore in project NAME", and that line ends with `/`.

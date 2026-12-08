@@ -175,14 +175,19 @@ it.layer(LiveTestLayer)("shortest references in human output", (referencesIt) =>
     }),
   );
 
-  referencesIt.effect("names the docs mount folder for .gitignore once docs are attached", () =>
+  referencesIt.effect("names the .tack/.gitignore the first docs mount writes, not a line", () =>
     Effect.gen(function* () {
       const { tack } = yield* fixture;
-      const details = ["status", "--project", "workspace", "--details"];
-      expect(yield* tack(details)).not.toMatch(/^\/\.tack\/$/m);
+      const sync = ["sync", "--project", "workspace", "--no-adapters"];
       yield* tack(["docs", "attach", "handbook", "--project", "workspace"]);
-      expect(yield* tack(details)).toMatch(
-        /^For \.gitignore in project workspace\n(?:.*\n)*\/\.tack\/$/m,
+      // A long path wraps the row, so it is read with its lines joined.
+      const flat = (text: string) => text.replaceAll(/\n +/g, " ");
+      expect(flat(yield* tack(sync))).toMatch(/ \+ write \S*\/\.tack\/\.gitignore · /);
+      expect(flat(yield* tack([...sync, "--apply"]))).toMatch(/ ✓ wrote \S*\/\.tack\/\.gitignore /);
+      // Written once: the next preview has nothing to write.
+      expect(yield* tack(sync)).not.toContain(".gitignore");
+      expect(yield* tack(["status", "--project", "workspace", "--details"])).not.toMatch(
+        /^\/\.tack\/$/m,
       );
     }),
   );

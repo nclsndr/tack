@@ -1236,6 +1236,40 @@ describe("sync", () => {
     }),
   );
 
+  it.effect("names the .tack/.gitignore a preview writes and an application wrote", () =>
+    Effect.gen(function* () {
+      const ignoreFile = "/home/me/demo/.tack/.gitignore";
+      const kept = Schema.decodeUnknownSync(MountPlanSchema)({
+        ...docsReport([{ action: "keep", evidence: keep }]),
+        ignoreFiles: [ignoreFile],
+      });
+      const preview = render(createPublicEnvelope("sync", docsSync(kept)));
+      expect(lines(preview)).toContain("Ignore file");
+      expectRow(preview, `+ write ${ignoreFile} · Git ignores what .tack holds`);
+      // Only the ignore file changes, so the preview still offers the apply.
+      expect(hintsIn(preview)).toEqual(["tack sync --project demo --no-adapters --apply"]);
+      expect(yield* parseHintsIn(preview)).toEqual(["sync"]);
+      const applied = render(
+        createPublicEnvelope(
+          "sync",
+          docsSync(
+            kept,
+            Schema.decodeUnknownSync(MountApplicationSchema)({
+              actions: [{ _tag: "applied", action: kept.actions[0] }],
+              complete: true,
+              issues: [],
+              ignoreFiles: [ignoreFile],
+              kind: "mount-application",
+              owner: "docs",
+            }),
+          ),
+        ),
+      );
+      expectRow(applied, `✓ wrote ${ignoreFile} · Git ignores what .tack holds`);
+      expect(render(docsEnvelope(plan))).not.toContain("Ignore file");
+    }),
+  );
+
   it("reports each planned docs conflict under its own reason code in preview and apply", () => {
     const modified = mountLink("demo", "/home/me/demo", "edited");
     const conflicts: ReadonlyArray<MountAction> = [

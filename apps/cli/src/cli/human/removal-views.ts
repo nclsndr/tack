@@ -589,6 +589,31 @@ const docsAppliedSummary = (applied: ReadonlyArray<MountOutcome>): ReadonlyArray
   ];
 };
 
+/**
+ * The `.tack/.gitignore` files of a docs sync: the absent ones a preview will write, or the ones an
+ * application wrote. Tack writes one only in its own `.tack` folder and never rewrites one.
+ */
+const ignoreFileLines = (
+  files: ReadonlyArray<string>,
+  applied: boolean,
+  style: Style,
+): ReadonlyArray<string> =>
+  files.length === 0
+    ? []
+    : [
+        style.bold("Ignore file"),
+        ...files.flatMap((file) =>
+          flow(
+            [
+              cell(applied ? "✓ wrote" : "+ write", style.green),
+              cell(style.path(file)),
+              cell("· Git ignores what .tack holds", style.dim),
+            ],
+            { width: style.width, indent: 2, hang: 4, separator: "  " },
+          ),
+        ),
+      ];
+
 /** One project's docs part of a sync, ready to place in the sync frame. */
 export type DocsSyncPart = {
   /** The project the part's actions name, when they name exactly one. */
@@ -627,13 +652,18 @@ export const docsSyncPart = (
         style,
       ),
       rows.length === 0 ? [] : [style.bold("Docs links"), ...rows],
+      ignoreFileLines(
+        (applied === undefined ? plan.ignoreFiles : applied.ignoreFiles) ?? [],
+        applied !== undefined,
+        style,
+      ),
       docsIssueLines(issues, style),
     ],
     hints:
       project === undefined
         ? []
         : applied === undefined
-          ? docsChanges(plan.actions) > 0
+          ? docsChanges(plan.actions) + (plan.ignoreFiles ?? []).length > 0
             ? [commandLine("sync", "--project", project, ...flags, "--apply")]
             : []
           : hasConflict || unattempted

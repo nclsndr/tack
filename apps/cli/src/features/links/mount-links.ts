@@ -1,3 +1,4 @@
+import { compareCodeUnits } from "@tackup/definitions";
 import { Effect, FileSystem, Path } from "effect";
 import { Destination, observeDestination } from "../../services/destination.ts";
 import { classifyDestination, deliveryKindOf, isOwnedClaim } from "./link-delivery.ts";
@@ -25,6 +26,8 @@ import {
   mountRelativeTarget,
   reportMountLink,
   storedMountLink,
+  tackIgnorePathOf,
+  tackIgnoreText,
   type MountLink,
   type MountAction,
   type MountApplication,
@@ -137,6 +140,70 @@ export const planMountActions = Effect.fnUntraced(function* ({
   return actions;
 });
 
+/**
+ * The `.tack/.gitignore` files a plan's mounts need and that are absent: one per root whose
+ * `.tack` folder the plan creates or keeps a mount in. A present file is never rewritten, whoever
+ * wrote it.
+ */
+export const planIgnoreFiles = Effect.fnUntraced(function* (actions: ReadonlyArray<MountAction>) {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const wanted = new Set(
+    actions.flatMap((action) => {
+      const file = action.action === "conflict" ? undefined : tackIgnorePathOf(action.evidence);
+      return action.action === "remove" || file === undefined ? [] : [file];
+    }),
+  );
+  return yield* Effect.filter([...wanted].toSorted(compareCodeUnits), (file) =>
+    fileSystem.exists(file).pipe(
+      Effect.map((exists) => exists === false),
+      Effect.orElseSucceed(() => false),
+    ),
+  );
+});
+
+/**
+ * Writes each planned `.tack/.gitignore` whose folder now holds an applied mount. The write fails
+ * rather than replace a file that appeared since planning, and a failure is reported as an issue.
+ */
+const writeIgnoreFiles = Effect.fnUntraced(function* (
+  files: ReadonlyArray<string>,
+  outcomes: ReadonlyArray<MountOutcome>,
+) {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const mounted = new Set(
+    outcomes.flatMap((outcome) => {
+      const file =
+        outcome._tag === "applied" && outcome.action.action !== "remove"
+          ? tackIgnorePathOf(outcome.action.evidence)
+          : undefined;
+      return file === undefined ? [] : [file];
+    }),
+  );
+  const results = yield* Effect.forEach(
+    files.filter((file) => mounted.has(file)),
+    (file) =>
+      fileSystem.writeFileString(file, tackIgnoreText, { flag: "wx" }).pipe(
+        Effect.as({ file, written: true }),
+        Effect.orElseSucceed(() => ({ file, written: false })),
+      ),
+  );
+  return {
+    written: results.flatMap(({ file, written }) => (written ? [file] : [])),
+    issues: results.flatMap(({ file, written }) =>
+      written
+        ? []
+        : [
+            {
+              code: "tack-ignore-file-not-written",
+              message:
+                "Tack could not write this .gitignore in its .tack folder; ignore /.tack/ in the repository's .gitignore.",
+              subject: { destinationPath: file },
+            },
+          ],
+    ),
+  };
+});
+
 /** A planned action that changes a mount, as opposed to one that keeps it or reports a conflict. */
 type ChangeAction = {
   readonly action: "create" | "remove";
@@ -222,7 +289,7 @@ const applyMountChange = Effect.fnUntraced(function* (
  */
 export const applyMountActions = Effect.fnUntraced(function* (
   ledger: LinkLedger,
-  plan: Pick<MountPlan, "actions" | "issues" | "owner">,
+  plan: Pick<MountPlan, "actions" | "ignoreFiles" | "issues" | "owner">,
 ): Effect.fn.Return<MountApplication, never, Destination | FileSystem.FileSystem | Path.Path> {
   const actions = yield* Effect.forEach(plan.actions, (action) =>
     Effect.gen(function* (): Effect.fn.Return<
@@ -239,19 +306,22 @@ export const applyMountActions = Effect.fnUntraced(function* (
         : { _tag: "applied", action };
     }),
   );
+  const ignore = yield* writeIgnoreFiles(plan.ignoreFiles ?? [], actions);
+  const issues = [...plan.issues, ...ignore.issues];
   return {
     actions,
-    issues: plan.issues,
+    issues,
+    ...(ignore.written.length === 0 ? {} : { ignoreFiles: ignore.written }),
     kind: "mount-application" as const,
     owner: plan.owner,
-    complete: plan.issues.length === 0 && actions.every((action) => action._tag === "applied"),
+    complete: issues.length === 0 && actions.every((action) => action._tag === "applied"),
   };
 });
 
 /** Applies exact planned mounts as one prepared batch (see `runPreparedBatch`). */
 export const applyMountPlan = Effect.fnUntraced(function* (
   writer: StateCheckpointWriter,
-  plan: Pick<MountPlan, "actions" | "issues" | "owner">,
+  plan: Pick<MountPlan, "actions" | "ignoreFiles" | "issues" | "owner">,
 ) {
   return yield* runPreparedBatch(writer, mountPreparedBatchOf([plan]), (ledger) =>
     applyMountActions(ledger, plan),

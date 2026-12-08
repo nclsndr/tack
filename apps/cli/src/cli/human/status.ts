@@ -165,32 +165,24 @@ const keptLinkTags: ReadonlySet<StatusPayloadDestination["_tag"]> = new Set([
 ]);
 
 /**
- * The `.gitignore` line for a project's docs mounts: the whole `.tack/` folder for a destination
- * inside it, which Tack owns, or the configured folder itself. Docs mounts are folders, so the line
- * ends with `/`.
+ * Whether a project-relative path lies in Tack's `.tack` folder, which holds its own `.gitignore`
+ * once a docs mount is synced there, so the repository's `.gitignore` needs no line for it.
  */
-const docsIgnoreLine = (docsDestination: string) =>
-  sanitize(`/${docsDestination.split("/")[0] === ".tack" ? ".tack" : docsDestination}/`);
-
-/** Why a line ends with `/`, when the docs mounts or the mounts an off extension keeps have one. */
-const folderNote = (hasDocs: boolean, paths: ReadonlySet<string>) => {
-  if (hasDocs) return " The docs mounts are in a folder, so their line ends with /.";
-  return paths.has("/.tack/") ? " The folder .tack holds mounts, so its line ends with /." : "";
-};
+const inTackFolder = (relativePath: string) => relativePath.split("/")[0] === ".tack";
 
 /**
  * Per project, the `.gitignore` lines for the links Tack keeps in it: each path from the
  * repository root, once for all of its worktrees, flush left and unwrapped so a copy works. A link
  * is a file to Git, so a line ends without `/`; a new skill is a new link, so it needs a new line.
- * A project with docs attached adds the line for its docs mounts, and the mounts of an extension
- * that is off keep theirs.
+ * A project whose docs mounts are configured outside `.tack` adds the line for that folder, which
+ * ends with `/`; mounts in `.tack` need none.
  */
 const ignoreLines = (report: StatusPayload, style: Style): ReadonlyArray<ReadonlyArray<string>> => {
   const withDocs = new Map(
     report.projects.flatMap((project) =>
-      project.docsDestination === undefined
+      project.docsDestination === undefined || inTackFolder(project.docsDestination)
         ? []
-        : [[project.name, new Set([docsIgnoreLine(project.docsDestination)])] as const],
+        : [[project.name, new Set([sanitize(`/${project.docsDestination}/`)])] as const],
     ),
   );
   const byProject = report.destinations.reduce((projects, destination) => {
@@ -207,10 +199,10 @@ const ignoreLines = (report: StatusPayload, style: Style): ReadonlyArray<Readonl
       const root = report.projects
         .find(({ name }) => name === projectName)
         ?.roots.find(({ path }) => destinationPath.startsWith(`${path}/`));
-      if (root === undefined) return projects;
-      const line = destinationPath.slice(root.path.length);
+      const line = root === undefined ? undefined : destinationPath.slice(root.path.length + 1);
+      if (line === undefined || inTackFolder(line)) return projects;
       const paths = projects.get(projectName) ?? new Set<string>();
-      paths.add(line.startsWith("/.tack/") ? "/.tack/" : sanitize(line));
+      paths.add(sanitize(`/${line}`));
       return projects.set(projectName, paths);
     },
     byProject,
@@ -220,7 +212,7 @@ const ignoreLines = (report: StatusPayload, style: Style): ReadonlyArray<Readonl
     .map(([projectName, paths]) => [
       style.bold(`For .gitignore in project ${projectName}`),
       ...wrapText(
-        `One line per link Tack keeps in this repository. A link is a file to Git, so a line has no trailing /. A new link needs its own line.${folderNote(withDocs.has(projectName), paths)}`,
+        `One line per link Tack keeps in this repository. A link is a file to Git, so a line has no trailing /. A new link needs its own line.${withDocs.has(projectName) ? " The docs mounts are in a folder, so their line ends with /." : ""}`,
         style.width - 2,
       ).map((line) => `  ${style.dim(line)}`),
       ...[...paths].toSorted(),
