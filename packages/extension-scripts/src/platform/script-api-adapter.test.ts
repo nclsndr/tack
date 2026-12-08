@@ -189,10 +189,15 @@ describe("the adapted script's program", () => {
   const run = async (
     script: ReturnType<typeof adaptScript>,
     signal = new AbortController().signal,
+    uncaught = new Promise<unknown>(() => undefined),
   ) => {
     const logs: string[] = [];
     const outcome = await runProgram(
-      script.program({ secrets: { API_TOKEN: "s3cret", UNDECLARED: "kept out" }, shell }),
+      script.program({
+        secrets: { API_TOKEN: "s3cret", UNDECLARED: "kept out" },
+        shell,
+        uncaught,
+      }),
       { signal, onLog: (content) => logs.push(content) },
     );
     return { outcome, logs };
@@ -294,6 +299,39 @@ describe("the adapted script's program", () => {
 
     expect(cleaned).toBe(true);
     expect(outcome.primary).toMatchObject({ code: "interrupted" });
+  });
+
+  it("ends the run with an error that escapes run as its defect, once run settled", async () => {
+    const started = Promise.withResolvers<void>();
+    const uncaught = Promise.withResolvers<unknown>();
+    let cleaned = false;
+    const pending = run(
+      adapted({
+        secrets: ["API_TOKEN"],
+        run: async ({ signal }) => {
+          try {
+            started.resolve();
+            await new Promise((resolve) => {
+              signal.addEventListener("abort", resolve);
+            });
+          } finally {
+            cleaned = true;
+          }
+        },
+      }),
+      new AbortController().signal,
+      uncaught.promise,
+    );
+    await started.promise;
+    uncaught.resolve(new Error("Channel #deploys refused s3cret."));
+    const { outcome } = await pending;
+
+    expect(cleaned).toBe(true);
+    expect(outcome).toMatchObject({
+      code: "executed_defect",
+      primary: { message: "Channel #deploys refused <redacted>." },
+      finalization: { status: "complete" },
+    });
   });
 
   it("reports an error that cleanup raises after cancellation as a cleanup failure", async () => {

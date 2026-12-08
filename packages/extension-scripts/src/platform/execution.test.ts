@@ -402,6 +402,67 @@ describe("fresh supervised workers", () => {
         message: "thrown-canary",
       });
     }));
+  // Each script waits for the run to abort it, so its cleanup completes.
+  it.each([
+    [
+      "a floating rejection",
+      'void (async () => { await new Promise((r) => setTimeout(r, 5)); throw new Error("floating-canary"); })();',
+      "floating-canary",
+    ],
+    [
+      "a throwing timer callback",
+      'setTimeout(() => { throw new Error("timer-canary"); }, 5);',
+      "timer-canary",
+    ],
+  ])("reports %s while run is pending as the script's defect", (_case, escape, message) =>
+    fixture(async (directory) => {
+      const entrypoint = join(directory, "script.ts");
+      await writeFile(
+        entrypoint,
+        definition(
+          `${escape} await new Promise((r) => context.signal.addEventListener('abort', r)); return "late";`,
+        ),
+      );
+      const failed = await superviseWorker({
+        signal: unused,
+        runId: crypto.randomUUID(),
+        entrypoint,
+        cwd: directory,
+        input: {},
+        stateDirectory: directory,
+        quiet: true,
+      });
+      expect(failed.result.outcome).toEqual({
+        stage: "execution",
+        code: "executed_defect",
+        message,
+        classification: "internal",
+      });
+      expect(failed.result.finalization).toBe("complete");
+    }),
+  );
+  it("names process.exit when the script ends the worker before run returns", () =>
+    fixture(async (directory) => {
+      const entrypoint = join(directory, "script.ts");
+      await writeFile(entrypoint, definition("process.exit(4);"));
+      const exited = await superviseWorker({
+        signal: unused,
+        runId: crypto.randomUUID(),
+        entrypoint,
+        cwd: directory,
+        input: {},
+        stateDirectory: directory,
+        quiet: true,
+      });
+      expect(exited.result.outcome).toEqual({
+        stage: "worker",
+        code: "unexpected_worker_exit",
+        message:
+          "The script ended the worker with exit code 4 before run returned. Return a value, or call fail(), instead of calling process.exit.",
+        classification: "internal",
+        details: { lastStage: "execution", exitCode: 4 },
+      });
+    }));
   it("distinguishes import exit, timeout cleanup, missing secrets, and invalid protocol", () =>
     fixture(async (directory) => {
       const entrypoint = join(directory, "script.ts");

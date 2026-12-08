@@ -267,10 +267,14 @@ const logText = (parts: ReadonlyArray<unknown>) =>
 const thrownMessage = (error: unknown) =>
   error instanceof Error ? error.message : `The script threw ${String(error)}.`;
 
-/** What the supervisor supplies to a run: the declared secrets' values and the live Shell. */
+/**
+ * What the worker supplies to a run: the declared secrets' values, the live Shell, and the first
+ * error the script lets escape while `run` is pending, which ends the run as its defect.
+ */
 type ScriptCapabilities = {
   readonly secrets: Readonly<Record<string, string>>;
   readonly shell: ShellService;
+  readonly uncaught: Promise<unknown>;
 };
 
 /** A script ready to run: the secrets it declares, and its program once they are supplied. */
@@ -291,7 +295,7 @@ export const adaptScript = (
   cwd: string,
 ): AdaptedScript => {
   const names = options.secrets ?? [];
-  const program = ({ secrets: supplied, shell }: ScriptCapabilities) =>
+  const program = ({ secrets: supplied, shell, uncaught }: ScriptCapabilities) =>
     Effect.gen(function* () {
       const secrets: Readonly<Record<string, string>> = Object.fromEntries(
         names.flatMap((name) => {
@@ -360,7 +364,11 @@ export const adaptScript = (
           );
         },
       );
-      const outcome = yield* Effect.promise(() => settled);
+      // An error that escapes `run` ends the run as if `run` threw it; closing the scope then
+      // aborts the signal and waits for `run` to settle.
+      const outcome = yield* Effect.promise(() =>
+        Promise.race([settled, uncaught.then((error) => ({ ok: false as const, error }))]),
+      );
       if (outcome.ok === true) {
         const problem = jsonProblem(outcome.value);
         if (problem !== undefined) return yield* Effect.die(new ScriptError(problem));

@@ -1,6 +1,7 @@
 // Coverage skip: this worker entrypoint runs only in the supervised child, invisible to parent coverage.
 /* v8 ignore start -- @preserve */
 import { createReadStream, createWriteStream } from "node:fs";
+import { Socket } from "node:net";
 import { pathToFileURL } from "node:url";
 import { Schema } from "effect";
 import {
@@ -18,11 +19,18 @@ import { publishedPackageName } from "@tackup/definitions";
 import { declarationsOf, prepareScript } from "./script-api-adapter.ts";
 import { runProgram } from "./script-run.ts";
 import { installScriptApi, scriptApiUrl } from "./script-api-hooks.ts";
+import { currentRuntime } from "./worker-invocation.ts";
 
 // A script imports the Tack that runs it under the published name; nothing is installed.
 installScriptApi(publishedPackageName, scriptApiUrl);
 
-const input = createReadStream("", { fd: 3, autoClose: true });
+// On Node a socket reads the control pipe: a file stream reads it on a thread-pool thread, which
+// Node joins when the process exits, so a pending read would keep an exiting worker alive forever.
+// Bun's socket never reads the pipe, and its file stream does not block the exit.
+const input =
+  currentRuntime() === "node"
+    ? new Socket({ fd: 3, readable: true, writable: false })
+    : createReadStream("", { fd: 3, autoClose: true });
 const output = createWriteStream("", { fd: 4, autoClose: true });
 const decoder = new FrameDecoder();
 const abort = new AbortController();
@@ -33,8 +41,22 @@ const send = (kind: Frame["kind"], payload: Schema.Json) => {
   if (runId === undefined) throw new ProtocolFailure();
   output.write(encodeFrame({ version: 1, runId, kind, payload }));
 };
+/**
+ * The first error the script lets escape while `run` is pending: an unhandled rejection or an
+ * exception from a callback. The run reports it as the script's defect, where the runtime would
+ * otherwise end the worker without an outcome.
+ */
+const uncaught = Promise.withResolvers<unknown>();
+const hearUncaught = (error: unknown) => uncaught.resolve(error);
+const listenForUncaught = (listening: boolean) => {
+  for (const event of ["uncaughtException", "unhandledRejection"] as const)
+    if (listening === true) process.on(event, hearUncaught);
+    else process.off(event, hearUncaught);
+};
 const terminal = async (payload: Schema.Json) => {
   state = "terminal";
+  // After the terminal report the runtime's own handling of an uncaught error applies again.
+  listenForUncaught(false);
   send("terminal", payload);
   output.end();
   input.destroy();
@@ -106,9 +128,11 @@ const execute = async (frame: Frame) => {
   send("requirements", { secrets: [...prepared.script.secrets], services: ["Shell"] });
   const supplied = decodePayload(CapabilitiesPayloadSchema, (await received).payload);
   state = "running";
+  listenForUncaught(true);
   send("stage", { stage: "execution" });
   const program = prepared.script.program({
     secrets: supplied.secrets,
+    uncaught: uncaught.promise,
     shell: makeLiveShell({
       cwd: start.cwd,
       environment: process.env,

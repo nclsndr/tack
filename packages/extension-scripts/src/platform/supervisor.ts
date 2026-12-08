@@ -191,6 +191,7 @@ export const superviseWorker = async (options: {
     let terminalWatchdog: ReturnType<typeof setTimeout> | undefined;
     let drainDeadline: ReturnType<typeof setTimeout> | undefined;
     let orphanedActivity = false;
+    let exit: { code: number | null; signal: NodeJS.Signals | null } | undefined;
     const groups = new Set<number>();
     const decoder = new FrameDecoder();
     let child: ReturnType<typeof spawn>;
@@ -233,6 +234,7 @@ export const superviseWorker = async (options: {
         termination,
         orphanedActivity,
         lastStage,
+        exit,
       });
       // Admission takes a description only as the one terminal report of a worker still loading.
       const described = options.describe === true ? terminal?.described : undefined;
@@ -346,7 +348,8 @@ export const superviseWorker = async (options: {
     child.once("error", () => {
       failure = runFailure("worker", "worker_spawn_failed", "The worker could not start.");
     });
-    child.once("exit", () => {
+    child.once("exit", (code, signal) => {
+      exit = { code, signal };
       if (child.pid !== undefined) {
         try {
           process.kill(-child.pid, 0);
