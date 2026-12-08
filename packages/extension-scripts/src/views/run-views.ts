@@ -6,6 +6,9 @@ import {
   type OperatorRunResult,
   type RunFailure,
   RunFailureSchema,
+  type ErrorLocation,
+  type NestedError,
+  ScriptErrorReportSchema,
   type scriptRun,
   type ViewKit,
   type ViewStyle,
@@ -136,6 +139,100 @@ export const scriptRunViews = (kit: ViewKit) => {
     );
   };
 
+  const decodeErrorReport = Schema.decodeUnknownOption(
+    Schema.Struct({ error: ScriptErrorReportSchema }),
+  );
+
+  /** The names a report gives a thrown value that is no `Error`: its `typeof`. */
+  const valueTypes: ReadonlySet<string> = new Set([
+    "string",
+    "number",
+    "bigint",
+    "boolean",
+    "symbol",
+    "undefined",
+    "object",
+    "function",
+  ]);
+
+  /** `TypeError: message`, or the message alone for a thrown value that is no `Error`. */
+  const errorTitle = (error: NestedError) =>
+    valueTypes.has(error.name) === true ? error.message : `${error.name}: ${error.message}`;
+
+  /** `scripts/lib/manifest.ts:10:20`. */
+  const placeText = (location: ErrorLocation) =>
+    `${location.file}:${location.line}${location.column === undefined ? "" : `:${location.column}`}`;
+
+  /** `at ownerTeams (scripts/lib/manifest.ts:10:20)`, as a runtime prints a frame. */
+  const frameText = (location: ErrorLocation) =>
+    location.function === undefined
+      ? `at ${placeText(location)}`
+      : `at ${location.function} (${placeText(location)})`;
+
+  /** How many of the script's frames the run view lists; `--json` keeps the rest. */
+  const shownFrameCount = 5;
+
+  /**
+   * The source line at a location under a line-number gutter, without its indentation, and a caret
+   * under its column when the column falls inside the line.
+   */
+  const codeLines = (
+    location: ErrorLocation,
+    source: string,
+    indent: number,
+    style: ViewStyle,
+  ): ReadonlyArray<string> => {
+    const code = source.trimStart();
+    const gutter = `${" ".repeat(indent)}${location.line} | `;
+    const blank = `${" ".repeat(gutter.length - 2)}| `;
+    const caret =
+      location.column === undefined ? -1 : location.column - 1 - (source.length - code.length);
+    const room = Math.max(10, style.width - gutter.length);
+    return [
+      `${style.dim(gutter)}${truncate(code, room)}`,
+      ...(caret >= 0 && caret < Math.min(code.length, room)
+        ? [`${style.dim(blank)}${" ".repeat(caret)}${style.red("^")}`]
+        : []),
+    ];
+  };
+
+  /**
+   * Where a script's defect was thrown: its title, the script's own frames with the code line under
+   * the first, then one line per cause and per aggregated error. `undefined` without a report.
+   */
+  const errorBlock = (outcome: RunFailure, style: ViewStyle) => {
+    const error = Option.getOrUndefined(decodeErrorReport(outcome.details))?.error;
+    if (error === undefined) return undefined;
+    const frames = error.frames ?? (error.location === undefined ? [] : [error.location]);
+    const hidden = frames.length - shownFrameCount + (error.omittedFrames ?? 0);
+    const nestedLine = (label: string, nested: NestedError) =>
+      paragraph(
+        `${label} ${errorTitle(nested)}${nested.location === undefined ? "" : ` (${placeText(nested.location)})`}`,
+        { width: style.width, indent: 4, hang: 6 },
+      );
+    return [
+      style.bold("Error"),
+      ...paragraph(errorTitle(error), { width: style.width, indent: 2, hang: 4 }),
+      ...frames
+        .slice(0, shownFrameCount)
+        .flatMap((frame, index) => [
+          ...paragraph(frameText(frame), { width: style.width, indent: 4, hang: 6 }),
+          ...(index === 0 && error.source !== undefined
+            ? codeLines(frame, error.source, 6, style)
+            : []),
+        ]),
+      ...(hidden > 0
+        ? paragraph(`${plural(hidden, "more frame")}; --json lists them.`, {
+            width: style.width,
+            indent: 4,
+            paint: style.dim,
+          })
+        : []),
+      ...(error.causes ?? []).flatMap((cause) => nestedLine("Caused by:", cause)),
+      ...(error.errors ?? []).flatMap((item) => nestedLine("Includes:", item)),
+    ];
+  };
+
   /** What the envelope says about the run's retained record. */
   const historyStatus = (result: OperatorRunResult, style: ViewStyle): FactRow => {
     const { outcome } = result;
@@ -168,6 +265,7 @@ export const scriptRunViews = (kit: ViewKit) => {
     const before = runOutcomeBeforeHistory(result);
     const saved = outcome.stage !== "history" && outcome.code !== "state_not_initialized";
     const value = primaryValueBlock(result.core, style);
+    const error = errorBlock(outcome, style);
 
     return frameView(envelope, style, {
       body: [
@@ -196,6 +294,7 @@ export const scriptRunViews = (kit: ViewKit) => {
           ],
           style,
         ),
+        error,
         value === undefined
           ? undefined
           : [
@@ -232,6 +331,7 @@ export const scriptRunViews = (kit: ViewKit) => {
     logSummary,
     valueBlock,
     primaryValueBlock,
+    errorBlock,
     scriptRunView,
     shownLogCount,
     logLines,

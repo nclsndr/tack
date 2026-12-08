@@ -252,13 +252,15 @@ describe("supervised run outcome priority", () => {
       "incomplete",
     ],
     [
-      "names process.exit when the worker exits with a code during execution",
+      "reports a worker exit code during execution as the script's process.exit defect",
       { ...quiet, exit: { code: 1, signal: null } },
       {
-        ...unexpectedExit("execution"),
+        stage: "execution",
+        code: "executed_defect",
         message:
           "The script ended the worker with exit code 1 before run returned. Return a value, or call fail(), instead of calling process.exit.",
-        details: { lastStage: "execution", exitCode: 1 },
+        classification: "domain",
+        details: { exitCode: 1 },
       },
       "incomplete",
     ],

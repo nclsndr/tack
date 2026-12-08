@@ -49,9 +49,13 @@ export const RunFailureSchema = Schema.Struct({
 export type RunFailure = typeof RunFailureSchema.Type;
 type RunStage = RunFailure["stage"];
 type RunClassification = RunFailure["classification"];
-/** Script, cleanup, timeout, and lock outcomes that are domain results rather than faults. */
+/**
+ * Script, cleanup, timeout, and lock outcomes that are domain results rather than faults. A
+ * script's own defect is the author's to fix, not Tack's, so it is one of them.
+ */
 const domainCodes: ReadonlySet<string> = new Set([
   "expected_failure",
+  "executed_defect",
   "cleanup_failed",
   "boundary_too_large",
   "timeout",

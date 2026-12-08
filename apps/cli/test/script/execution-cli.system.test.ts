@@ -509,12 +509,16 @@ it(
         definition('throw new Error("private defect message");'),
       );
       const defect = await f.run(["script", "run", "run", "--user"]);
-      expect(defect.code).toBe(3);
+      // The script's own defect is the author's to fix: a domain failure, not Tack's.
+      expect(defect.code).toBe(1);
       // A script's own thrown message is shown, so its author can fix the script.
       expect(decodeRun(defect.envelope.result).outcome).toMatchObject({
         code: "executed_defect",
         message: "private defect message",
+        classification: "domain",
       });
+      // A rerun with TACK_DEBUG prints nothing about a script's defect, so none is suggested.
+      expect(defect.envelope.next.some((command) => command.includes("TACK_DEBUG"))).toBe(false);
       await rm(historyDirectory(f.state), { recursive: true, force: true });
       await mkdir(dirname(historyDirectory(f.state)), { recursive: true });
       await writeFile(historyDirectory(f.state), "blocked history");

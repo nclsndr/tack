@@ -419,6 +419,100 @@ it.effect("names the outcome code and stage of a timed out run", () =>
   }),
 );
 
+/** A run that ended with the script's defect and the report the worker made of it. */
+const defectResult = (error: Schema.Json) =>
+  runResult({
+    outcome: {
+      stage: "execution",
+      code: "executed_defect",
+      message: "Cannot read properties of undefined (reading 'map')",
+      classification: "domain",
+      details: { error },
+    },
+  });
+const manifestFrame = (line: number, column: number, name?: string) => ({
+  ...(name === undefined ? {} : { function: name }),
+  file: "scripts/lib/manifest.ts",
+  line,
+  column,
+});
+
+it("shows where a script's defect was thrown: frames, the code line and its causes", () => {
+  const frames = [
+    manifestFrame(10, 20, "ownerTeams"),
+    manifestFrame(14, 17, "summarize"),
+    manifestFrame(20, 3),
+    manifestFrame(30, 3),
+    manifestFrame(40, 3),
+    manifestFrame(50, 3),
+  ];
+  const envelope = runEnvelope(
+    defectResult({
+      name: "TypeError",
+      message: "Cannot read properties of undefined (reading 'map')",
+      location: frames[0] ?? null,
+      source: "    manifest.owners!.map((owner) => owner.team);",
+      frames,
+      omittedFrames: 2,
+      causes: [
+        {
+          name: "Error",
+          message: "connect ECONNREFUSED",
+          location: { file: "scripts/lib/deploy.ts", line: 2, column: 9 },
+        },
+      ],
+      errors: [{ name: "Error", message: "second check failed" }],
+    }),
+  );
+  const output = render(envelope, 100);
+
+  expect(lines(output)[0]).toBe("tack script run · ✗ domain");
+  expect(output).toContain(
+    [
+      "Error",
+      "  TypeError: Cannot read properties of undefined (reading 'map')",
+      "    at ownerTeams (scripts/lib/manifest.ts:10:20)",
+      "      10 | manifest.owners!.map((owner) => owner.team);",
+      "         |                ^",
+      "    at summarize (scripts/lib/manifest.ts:14:17)",
+      "    at scripts/lib/manifest.ts:20:3",
+      "    at scripts/lib/manifest.ts:30:3",
+      "    at scripts/lib/manifest.ts:40:3",
+      "    3 more frames; --json lists them.",
+      "    Caused by: Error: connect ECONNREFUSED (scripts/lib/deploy.ts:2:9)",
+      "    Includes: Error: second check failed",
+    ].join("\n"),
+  );
+  // The Problems block names the defect once; the report is the Error block's alone.
+  expect(output).toContain(
+    "  ✗ Cannot read properties of undefined (reading 'map')\n    error executed_defect · stage execution\n",
+  );
+  // A script's defect is the author's to fix: no rerun that prints Tack's own cause.
+  expect(hintsIn(output)).toEqual([`tack script history show ${runId}`]);
+  expectViewContract(envelope, terminal);
+});
+
+it.each([
+  [
+    "a thrown value that is no Error by its message alone",
+    { name: "object", message: "The script threw an object with keys status, not an Error." },
+    "  The script threw an object with keys status, not an Error.",
+  ],
+  [
+    "no caret for a column outside the shown line",
+    {
+      name: "Error",
+      message: "Gone.",
+      location: manifestFrame(3, 99),
+      source: "short();",
+      frames: [manifestFrame(3, 99)],
+    },
+    "      3 | short();\n\nLogs",
+  ],
+])("shows %s", (_case, error, expected) => {
+  expect(render(runEnvelope(defectResult(error)), 100)).toContain(expected);
+});
+
 it("states when the history write failed and shows the run outcome before it", () => {
   const output = render(
     runEnvelope(
