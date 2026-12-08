@@ -23,6 +23,10 @@
               {
                 "regex": "^(\\.\\./)+test/",
                 "message": "Import the test kit through the #test/* alias of apps/cli/package.json (#test/support/...), never a relative path."
+              },
+              {
+                "regex": "^(\\.\\./)+support/",
+                "message": "Import the test kit through the #test/* alias of apps/cli/package.json (#test/support/...), never a relative path."
               }
             ]
           }

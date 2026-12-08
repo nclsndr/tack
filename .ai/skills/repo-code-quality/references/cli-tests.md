@@ -26,7 +26,7 @@ The suffix names the level, and the level says what the test may touch:
 | `.system.test.ts` | spawns the CLI |
 | `.repo.test.ts` | checks repository files |
 
-The guard fails on a `.unit` test that reaches anything in `beyondUnit`, directly or through the test support it imports (the kit and `*.test-support.ts` files). A test that needs one of those is a `.host` test.
+The guard fails on a `.unit` test that reaches anything in `beyondUnit`. That includes reaching it through the test code the test imports, meaning any module of `apps/cli/test` or a `*.test-support.ts` file, with or without the `.ts` extension. It also includes Bun's process calls, which need no import. The guard does not follow production modules in `src`, whose imports reach the live layers by design. A test that needs one of those is a `.host` test.
 
 ## Running one area
 

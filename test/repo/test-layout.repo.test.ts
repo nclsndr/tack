@@ -1,5 +1,6 @@
-import { existsSync, readdirSync } from "node:fs";
-import { basename, dirname, join, relative, resolve } from "node:path";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { Schema } from "effect";
 import { describe, expect, it } from "vitest";
 import { importsOf, sourceFilesUnder } from "../support/imports.ts";
 import { repositoryRoot } from "../support/paths.ts";
@@ -58,11 +59,19 @@ const beyondUnit = {
   /** The CLI's live layers, which the kit's runners and the live test layer assemble. */
   source: ["apps/cli/src/bootstrap/", "apps/cli/src/platform/"],
   packages: ["node:child_process", "child_process"],
+  /** Bun's process calls, which need no import. */
+  calls: /\bBun\.(?:spawn|spawnSync|\$)/,
 };
 
-const cliTestRoot = join(repositoryRoot, "apps/cli/test");
+const cliPackage = join(repositoryRoot, "apps/cli");
+const cliTestRoot = join(cliPackage, "test");
 const cliKit = join(cliTestRoot, "support");
 const rootTestRoot = join(repositoryRoot, "test");
+
+/** The CLI package's `exports`, which name two kit modules too, such as `./test/tack-process`. */
+const cliExports = Schema.decodeUnknownSync(
+  Schema.Struct({ exports: Schema.Record(Schema.String, Schema.String) }),
+)(JSON.parse(readFileSync(join(cliPackage, "package.json"), "utf8"))).exports;
 
 /** Every test file under a folder, as a path from it with forward slashes. */
 const testsUnder = (folder: string) =>
@@ -77,34 +86,52 @@ const rootTests = testsUnder(rootTestRoot);
 const levelOf = (path: string) => /\.(unit|host|system|repo)\.test\.ts$/.exec(path)?.[1];
 
 /**
- * What one file of CLI test code imports: an absolute path for the `#test/*` alias and a relative
- * import, the specifier itself for a package.
+ * Where one import of a CLI test file leads: an absolute path for the `#test/*` alias, a relative
+ * import or a `@tackup/cli` export, with `.ts` added when the import leaves it out; the specifier
+ * itself for any other package.
  */
-const resolvedImportsOf = (path: string) =>
-  importsOf(path).map((specifier) =>
+const resolveImport = (from: string, specifier: string) => {
+  const exported =
+    specifier.startsWith("@tackup/cli/") === true
+      ? cliExports[`./${specifier.slice("@tackup/cli/".length)}`]
+      : undefined;
+  const target =
     specifier.startsWith("#test/") === true
       ? join(cliTestRoot, specifier.slice("#test/".length))
       : specifier.startsWith(".") === true
-        ? resolve(dirname(path), specifier)
-        : specifier,
-  );
+        ? resolve(dirname(from), specifier)
+        : exported === undefined
+          ? undefined
+          : join(cliPackage, exported);
+  if (target === undefined) return specifier;
+  return existsSync(target) === false && existsSync(`${target}.ts`) === true
+    ? `${target}.ts`
+    : target;
+};
 
-/** Whether an import is test support a test reaches through: the CLI kit or a `.test-support.ts`. */
-const isTestSupport = (target: string) =>
-  (target.startsWith(`${cliKit}/`) === true || target.endsWith(".test-support.ts") === true) &&
+/** Every import of one file, resolved. */
+const resolvedImportsOf = (path: string) =>
+  importsOf(path).map((specifier) => resolveImport(path, specifier));
+
+/** Whether an import leads to test code a test reaches through: a module of `apps/cli/test`, or a `.test-support.ts`. */
+const isTestCode = (target: string) =>
+  (target.startsWith(`${cliTestRoot}${sep}`) === true ||
+    target.endsWith(".test-support.ts") === true) &&
+  /\.tsx?$/.test(target) === true &&
   existsSync(target) === true;
 
-/** Every import these files make, and those of the test support they reach, resolved. */
-const reachedFrom = (
+/** These files and the test code they reach through their imports, at any depth. */
+const testCodeFrom = (
   files: ReadonlyArray<string>,
   seen: ReadonlySet<string> = new Set(),
 ): ReadonlySet<string> => {
-  const fresh = [...new Set(files.flatMap(resolvedImportsOf))].filter(
-    (target) => seen.has(target) === false,
-  );
-  const reached = new Set([...seen, ...fresh]);
-  const support = fresh.filter(isTestSupport);
-  return support.length === 0 ? reached : reachedFrom(support, reached);
+  const fresh = [...new Set(files)].filter((file) => seen.has(file) === false);
+  return fresh.length === 0
+    ? seen
+    : testCodeFrom(
+        fresh.flatMap(resolvedImportsOf).filter(isTestCode),
+        new Set([...seen, ...fresh]),
+      );
 };
 
 /** Whether a resolved import is one a `.unit` test may not reach. */
@@ -112,6 +139,10 @@ const isBeyondUnit = (target: string) =>
   beyondUnit.kit.some((module) => target === join(cliKit, module)) ||
   beyondUnit.source.some((folder) => target.startsWith(join(repositoryRoot, folder)) === true) ||
   beyondUnit.packages.includes(target);
+
+/** A resolved import as a report names it: from the repository root, or the package itself. */
+const shown = (target: string) =>
+  isAbsolute(target) === true ? relative(repositoryRoot, target).replaceAll(sep, "/") : target;
 
 describe("the test layout", () => {
   it("keeps every CLI test in the folder of its command", () => {
@@ -157,11 +188,32 @@ describe("the test layout", () => {
     expect(
       cliTests
         .filter((path) => levelOf(path) === "unit")
-        .flatMap((path) =>
-          [...reachedFrom([join(cliTestRoot, path)])]
-            .filter(isBeyondUnit)
-            .map((target) => `${path} -> ${target.replace(`${repositoryRoot}/`, "")}`),
-        ),
+        .flatMap((path) => {
+          const code = [...testCodeFrom([join(cliTestRoot, path)])];
+          return [
+            ...new Set(code.flatMap(resolvedImportsOf).filter(isBeyondUnit).map(shown)),
+            ...code
+              .filter((file) => beyondUnit.calls.test(readFileSync(file, "utf8")) === true)
+              .map((file) => `a Bun process call in ${shown(file)}`),
+          ].map((target) => `${path} -> ${target}`);
+        }),
     ).toEqual([]);
+  });
+
+  // The resolution the check above stands on: an import reaches the same module with or without its
+  // extension, through the alias, a relative path or the package's exports.
+  it.each([
+    ["#test/support/tack-world.ts", true],
+    ["#test/support/tack-world", true],
+    ["../support/tack-process", true],
+    ["@tackup/cli/test/tack-process", true],
+    ["../../src/bootstrap/application-layer", true],
+    ["node:child_process", true],
+    ["#test/support/views", false],
+    ["../../src/cli/human/text.ts", false],
+  ])("finds whether %s is beyond a unit test", (specifier, beyond) => {
+    expect(
+      isBeyondUnit(resolveImport(join(cliTestRoot, "guide/any.unit.test.ts"), specifier)),
+    ).toBe(beyond);
   });
 });
