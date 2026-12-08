@@ -63,10 +63,11 @@ Run `deadcode` after you delete or move files or exports, or change dependencies
 Write the test first, watch it fail, then make it pass. The `repo-code-quality` skill in
 [.ai/skills](.ai/skills/repo-code-quality/SKILL.md) holds the full rules for code and tests.
 
-- Name a test file in `apps/cli/test` after the behavior it tests and its level:
-  `.system.test.ts` spawns the CLI, `.host.test.ts` runs the host or a feature in-process,
-  `.unit.test.ts` touches neither, and `.repo.test.ts` checks repository files. A test beside its
-  module in `src` keeps the plain `.test.ts`.
+- A test file in `apps/cli/test` sits in the folder of the command it tests and is named
+  after the behavior and its level: `.unit`, `.host`, `.system` or `.repo`. The skill's
+  [cli-tests reference](.ai/skills/repo-code-quality/references/cli-tests.md) gives the folders and
+  what each level may touch, and a repo test enforces both. A test beside its module in `src`
+  keeps the plain `.test.ts`.
 - Shared test helpers live in `apps/cli/test/support/`, or in a `*.test-support.ts` file beside the
   module they serve. A test imports them through the `#test/*` alias, as
   `#test/support/live-test-layer.ts`, from any folder. Production code never imports `#test/`.

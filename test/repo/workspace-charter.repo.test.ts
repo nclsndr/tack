@@ -29,7 +29,7 @@ const allowedPaths: ReadonlyArray<string> = [
 const pathBaseline: ReadonlyArray<string> = [
   "apps/cli/test/repo/guidance-commands.repo.test.ts -> scripts/guidance/drift.ts",
   "apps/cli/test/repo/guidance-drift.repo.test.ts -> scripts/guidance/drift.ts",
-  "apps/cli/test/script/scripts-types.unit.test.ts -> scripts/generate/script-api-declarations.ts",
+  "apps/cli/test/script/scripts-types.host.test.ts -> scripts/generate/script-api-declarations.ts",
   "scripts/generate/command-reference.command.ts -> apps/website/components/command-groups.ts",
   "scripts/generate/command-reference.command.ts -> apps/website/components/command-reference.ts",
   "scripts/generate/figure-reference.command.ts -> packages/docs/src/figures/reference.ts",
