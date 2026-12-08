@@ -807,8 +807,8 @@ describe("reader views and live saved files", () => {
   });
   it("renders a page again in place once a new page revision replaces one that failed", async () => {
     route.failing = true;
-    const render = (pageGeneration: string) =>
-      ui.render(readerLayout({ boot, sourceModules: {}, pageGeneration }));
+    const render = (pageBuild: string) =>
+      ui.render(readerLayout({ boot, sourceModules: {}, pageBuild }));
     await render("/repo/page.mdx:1");
     expect(ui.container.textContent).toContain("Page module failed");
     route.failing = false;

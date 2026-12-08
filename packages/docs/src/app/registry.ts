@@ -15,7 +15,7 @@ import { mark } from "./marks.ts";
 /** A compiled page module: MDX's content function, a function component, as its default export. */
 export type PageModule = { default: (props: Record<string, never>) => ReactNode };
 
-/** The compiled pages, icons and source modules of one generation of `pages.ts`. */
+/** The compiled pages, icons and source modules of one run of `pages.ts`. */
 export type PageRegistry = {
   /** Increments with each published registry. */
   readonly version: number;
@@ -30,7 +30,7 @@ let registry: PageRegistry = { version: 0, pages: {}, icons: {}, sourceModules: 
 const listeners = new Set<() => void>();
 
 /**
- * Makes a new generation of `pages.ts` the one the shell reads. The engine generates the only
+ * Makes the registry of a new run of `pages.ts` the one the shell reads. The engine generates the only
  * caller, `pages.ts`.
  * @public
  */

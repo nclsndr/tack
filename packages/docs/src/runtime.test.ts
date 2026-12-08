@@ -121,7 +121,7 @@ describe("reader layout", () => {
               resource: { sourceRegistrationId: "broken", name: "notes" },
               sourcePath: "/sources/broken",
               code: "resource-load",
-              message: "Reader configuration failed.",
+              message: "Reader settings failed.",
             },
           ],
         },

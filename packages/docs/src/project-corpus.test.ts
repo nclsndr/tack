@@ -121,7 +121,7 @@ describe("project reader corpus", () => {
     expect(corpus.complete).toBe(false);
   });
 
-  it("leaves one resource unavailable for a broken reader config without hiding another resource", async () => {
+  it("leaves one resource unavailable for broken reader settings without hiding another resource", async () => {
     const broken = await resource("broken-config");
     const healthy = await resource("healthy-config");
     const configPath = join(broken.sourcePath, "reader.yaml");
@@ -607,7 +607,7 @@ describe("project reader corpus", () => {
     expect(corpus.issues).toMatchObject([
       {
         code: "resource-load",
-        message: "docs: docs directory must stay inside the registered source.",
+        message: "docs: docs directory resolves outside the registered source.",
       },
     ]);
   });

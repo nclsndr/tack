@@ -192,7 +192,7 @@ describe("reader views", () => {
       filterDocuments(documents, { ...filters, query: "docs/guides/walkthrough.mdx missing" }),
     ).toEqual([]);
   });
-  it("distinguishes identical filenames by their folder and absolute worktree path", () => {
+  it("distinguishes identical filenames by their folder and absolute path", () => {
     const archived = {
       ...documents[0]!,
       id: "archived",

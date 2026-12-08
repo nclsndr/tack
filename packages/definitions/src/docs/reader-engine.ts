@@ -42,8 +42,8 @@ export const ReaderProjectInputSchema = Schema.Struct({
 });
 
 /**
- * Why the docs reader engine could not start: the project's reader configuration is invalid, the
- * port is taken, or the engine failed in another way.
+ * Why the docs reader engine could not start: the project's docs need a fix (`configuration`, such
+ * as invalid reader settings), the port is taken, or the engine failed in another way.
  */
 export class ReaderEngineStartError extends Schema.TaggedError<ReaderEngineStartError>()(
   "ReaderEngineStartError",

@@ -151,9 +151,7 @@ async function declaredPath(
 ) {
   const absolute = resolve(sourceRoot, path);
   if (inside(sourceRoot, absolute) === false) {
-    throw new ReaderConfigurationError(
-      `Reader path ${path} must stay inside the registered source ${sourceRoot}.`,
-    );
+    throw new ReaderConfigurationError(outsideSource(`Reader path ${path}`));
   }
   try {
     const actual = await realpath(absolute);

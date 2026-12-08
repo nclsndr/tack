@@ -732,7 +732,7 @@ describe("foreground reader server", () => {
       await server.close();
     }
   }, 30000);
-  it("ends the engine and removes its theme when the start is interrupted", async () => {
+  it("ends the engine and removes its generated folder when the start is interrupted", async () => {
     const root = await fixture();
     const cache = await mkdtemp(join(tmpdir(), "tack-reader-cache-"));
     const fiber = Effect.runFork(

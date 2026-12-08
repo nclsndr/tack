@@ -364,7 +364,7 @@ export function ReaderLayout({
   sourceModules,
   icons = {},
   onRevision,
-  pageGeneration,
+  pageBuild,
 }: {
   boot: ReaderBoot;
   sourceModules: SourceModules;
@@ -373,10 +373,10 @@ export function ReaderLayout({
   /** Called when the status reports a revision other than the boot's: the shell catches up. */
   onRevision: (revision: string) => void;
   /**
-   * Changes with each new generation of the open page's compiled module. With the corpus revision
-   * it resets the page's presentation boundary, which a live corpus update does not mount again.
+   * Changes with each new build of the open page's compiled module. With the corpus revision it
+   * resets the page's presentation boundary, which a live corpus update does not mount again.
    */
-  pageGeneration: string;
+  pageBuild: string;
 }) {
   const { pathname } = useLocation();
   const navigationType = useNavigationType();
@@ -1206,7 +1206,7 @@ export function ReaderLayout({
                           <PresentationBoundary
                             key={resourceKey}
                             label={presentationLabel}
-                            reset={`${pageGeneration}:${boot.revision}`}
+                            reset={`${pageBuild}:${boot.revision}`}
                           >
                             {boot.reviews === true ? (
                               <ReviewProvider

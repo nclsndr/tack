@@ -210,11 +210,11 @@ function useSourceModules(): SourceModules {
   return sourceModules;
 }
 
-/** A loaded page: its content function, and a generation that changes with each new module. */
-type LoadedPage = { readonly render: PageModule["default"]; readonly generation: number };
+/** A loaded page: its content function, and a build number that changes with each new module. */
+type LoadedPage = { readonly render: PageModule["default"]; readonly build: number };
 /** The pages loaded so far, by document path. */
 const loadedPages = new Map<string, LoadedPage>();
-let pageGenerations = 0;
+let pageBuilds = 0;
 
 /**
  * Loads a page from the current registry. A page that fails to load renders as that failure, so
@@ -235,7 +235,7 @@ async function loadPage(path: string): Promise<LoadedPage | undefined> {
   }
   const known = loadedPages.get(path);
   if (known?.render === render) return known;
-  const page = { render, generation: ++pageGenerations };
+  const page = { render, build: ++pageBuilds };
   loadedPages.set(path, page);
   return page;
 }
@@ -482,7 +482,7 @@ function Reader({ latest }: { latest: LatestBoot }) {
           boot={view}
           sourceModules={sourceModules}
           icons={registry.icons}
-          pageGeneration={`${current?.path ?? ""}:${page?.generation ?? 0}`}
+          pageBuild={`${current?.path ?? ""}:${page?.build ?? 0}`}
           // The event stream normally brings the revision first; the status check only catches
           // a reader that is still behind a second later.
           onRevision={(revision: string) => {

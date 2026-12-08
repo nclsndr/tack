@@ -119,7 +119,7 @@ async function moduleTree(path: string, sourceRoot: string, seen: Set<string>): 
 const providedPackages = ["react", "react-dom", "@tackup/docs", "@rspress/core"] as const;
 const providedExternals = providedPackages.flatMap((name) => [name, `${name}/*`]);
 
-async function preflightCustomModules(
+async function preflightRenderModules(
   sourceRoot: string,
   settings: ReaderSettings,
   documents: ReaderDocument[],
@@ -211,9 +211,7 @@ async function loadResourceCorpus(
   const sourceRoot = await realpath(resource.sourcePath);
   const directoryPath = await realpath(resource.directoryPath);
   if (inside(sourceRoot, directoryPath) === false) {
-    throw new ReaderConfigurationError(
-      `${resource.name}: docs directory must stay inside the registered source.`,
-    );
+    throw new ReaderConfigurationError(outsideSource(`${resource.name}: docs directory`));
   }
   const { settings, validateMetadata } = await loadResourceSettings(
     resource,
@@ -241,7 +239,7 @@ async function loadResourceCorpus(
     validateMetadata,
   });
   if (options.renderModules !== "skip")
-    await preflightCustomModules(sourceRoot, settings, documents);
+    await preflightRenderModules(sourceRoot, settings, documents);
   return {
     resource: loaded,
     documents,
