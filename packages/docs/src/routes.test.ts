@@ -1,3 +1,4 @@
+import { checksOf } from "./source.test-support.ts";
 import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -35,7 +36,7 @@ function session(
 
 /** The boot the engine publishes for a corpus under a generation. */
 const served = (loaded: ReaderProjectCorpus, generation: string) =>
-  readerBoot({ input, corpus: loaded, generation, token: "session", checkout: null });
+  readerBoot({ checksOf, input, corpus: loaded, generation, token: "session", checkout: null });
 
 function request(path: string, init: RequestInit = {}): Request {
   return new Request(new URL(path, "http://127.0.0.1:4173"), init);

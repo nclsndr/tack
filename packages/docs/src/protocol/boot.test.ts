@@ -1,3 +1,4 @@
+import { checksOf } from "../source.test-support.ts";
 import { join } from "node:path";
 import { Schema } from "effect";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -134,7 +135,14 @@ describe("the reader payload Schemas", () => {
           { ...input.resources[0]!, name: "gone", directoryPath: join(input.project.root, "gone") },
         ],
       });
-      served = readerBoot({ input, corpus, generation: "g1", token: "session", checkout: null });
+      served = readerBoot({
+        checksOf,
+        input,
+        corpus,
+        generation: "g1",
+        token: "session",
+        checkout: null,
+      });
     });
 
     it("accepts the boot, its slim form, one document and a delta", () => {

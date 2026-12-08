@@ -2,7 +2,13 @@ import { afterEach, describe, expect, it } from "vitest";
 import { mkdtemp, mkdir, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { analyzeDocument, formatCopy, linkTargets, remarkSourceBlocks } from "./source.ts";
+import {
+  analyzeDocument,
+  formatCopy,
+  linkTargets,
+  remarkSourceBlocks,
+  servedFacts,
+} from "./source.ts";
 import { contentVersion } from "./content-version.ts";
 import { loadDocuments, readerSettingsFor } from "./source.test-support.ts";
 import { unified } from "unified";
@@ -195,13 +201,15 @@ describe("authored source provenance", () => {
     };
     const before = new Map([["/project/docs/c.md", "/c"]]);
     const after = new Map([...before, ["/project/docs/specs/b.md", "/specs/b"]]);
-    expect(linkTargets(page, before)).toEqual([
+    const { links } = servedFacts(page.path, page.source);
+    expect(links).toEqual(["./b.md#part", "https://example.com", "#local", "../c.md"]);
+    expect(linkTargets(page.path, links, before)).toEqual([
       "./b.md#part",
       "https://example.com",
       "#local",
       "/c",
     ]);
-    expect(linkTargets(page, after)).toEqual([
+    expect(linkTargets(page.path, links, after)).toEqual([
       "/specs/b#part",
       "https://example.com",
       "#local",

@@ -1,27 +1,21 @@
 import { readFile } from "node:fs/promises";
 import type { ReaderDocument, ReaderProjectCorpus } from "../types.ts";
 import { isDocsIconName, type DocsIconName } from "./catalog.ts";
-import {
-  checkDocumentIcons,
-  documentIconUses,
-  moduleIconNames,
-  type IconFinding,
-} from "./usage.ts";
+import { moduleIconNames, type IconFinding } from "./usage.ts";
 
 /** An `<Icon>` of a served document that the reader cannot draw, for the issue popover. */
 export type DocumentIconIssue = IconFinding;
-
-/** Every unusable `<Icon>` of the corpus's documents, by path and line, in document order. */
-export function corpusIconIssues(documents: readonly ReaderDocument[]): DocumentIconIssue[] {
-  return documents.flatMap((document) => checkDocumentIcons(document.source, document.path));
-}
 
 /**
  * The docs icons the reader must bundle for a corpus: every valid name the documents pass to `<Icon>`,
  * and every one written in the modules that render them (the source modules and the components
  * their blocks are implemented by). A module that cannot be read adds nothing.
+ * @param iconsOf - The names a document passes to `<Icon>`, as its facts keep them.
  */
-export async function corpusIconNames(corpus: ReaderProjectCorpus): Promise<DocsIconName[]> {
+export async function corpusIconNames(
+  corpus: ReaderProjectCorpus,
+  iconsOf: (document: ReaderDocument) => readonly string[],
+): Promise<DocsIconName[]> {
   const modules = new Set([
     ...corpus.resources.flatMap(({ settings }) =>
       [settings?.navigation.module, settings?.layouts.module, settings?.components.module].flatMap(
@@ -37,12 +31,7 @@ export async function corpusIconNames(corpus: ReaderProjectCorpus): Promise<Docs
       readFile(path, "utf8").then(moduleIconNames, (): readonly string[] => []),
     ),
   );
-  const names = [
-    ...corpus.documents.flatMap((document) =>
-      documentIconUses(document.source, document.path).flatMap(({ name }) => name ?? []),
-    ),
-    ...moduleNames.flat(),
-  ];
+  const names = [...corpus.documents.flatMap(iconsOf), ...moduleNames.flat()];
   return [...new Set(names.filter(isDocsIconName))].toSorted();
 }
 

@@ -23,6 +23,7 @@ import { type AuthoredElement, kitElements, type KitElementName } from "./author
 import { issueLine } from "./issues.ts";
 import { checkDocumentIcons, documentIconUses, type IconIssue } from "../icons/usage.ts";
 import { checkDocumentComponents, type ComponentFinding } from "../authoring/check.ts";
+import type { ParsedTrees } from "../parsed-source.ts";
 import {
   documentScope,
   type ModuleGraph,
@@ -253,12 +254,16 @@ export async function checkDocument(path: string): Promise<FigureCheckDocument> 
     }),
   );
   const source = await readFile(absolute, "utf8");
-  const componentCheck = checkDocumentComponents(source, absolute);
+  // One parse for the component and icon checks of the page.
+  const trees: ParsedTrees = new Map();
+  const componentCheck = checkDocumentComponents(source, absolute, trees);
   return {
     path: absolute,
     figures,
-    icons: documentIconUses(source, absolute).length,
-    iconIssues: checkDocumentIcons(source, absolute).map(({ path: _path, ...issue }) => issue),
+    icons: documentIconUses(source, absolute, trees).length,
+    iconIssues: checkDocumentIcons(source, absolute, trees).map(
+      ({ path: _path, ...issue }) => issue,
+    ),
     components: componentCheck.components,
     componentIssues: componentCheck.findings.map(({ path: _path, ...finding }) => finding),
   };

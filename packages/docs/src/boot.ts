@@ -1,32 +1,14 @@
 import { relative } from "node:path";
-import { checkDocumentComponents, type ComponentFinding } from "./authoring/check.ts";
-import { corpusIconIssues, type DocumentIconIssue } from "./icons/collect.ts";
+import type { ServedFacts } from "./corpus/facts.ts";
 import { resourceIdentity } from "./resource.ts";
 import { corpusRevision } from "./api.ts";
 import type { ReaderBoot } from "./protocol/boot.ts";
-import type { ReaderCheckout, ReaderProjectCorpus, ReaderProjectInput } from "./types.ts";
-
-/** The checks of each document path, with the source they ran on. */
-const checked = new Map<
-  string,
-  { source: string; icons: DocumentIconIssue[]; components: readonly ComponentFinding[] }
->();
-
-/**
- * A document's icon and component findings, run again only when its source changed: a live
- * reader builds a boot on every save, and most documents did not change.
- */
-function documentChecks(document: ReaderProjectCorpus["documents"][number]) {
-  const known = checked.get(document.path);
-  if (known?.source === document.source) return known;
-  const result = {
-    source: document.source,
-    icons: corpusIconIssues([document]),
-    components: checkDocumentComponents(document.source, document.path).findings,
-  };
-  checked.set(document.path, result);
-  return result;
-}
+import type {
+  ReaderCheckout,
+  ReaderDocument,
+  ReaderProjectCorpus,
+  ReaderProjectInput,
+} from "./types.ts";
 
 /**
  * Builds the payload the reader boots with in the browser for one served corpus.
@@ -37,6 +19,8 @@ function documentChecks(document: ReaderProjectCorpus["documents"][number]) {
  * status route keeps it fresh afterwards.
  * @param options.version - The Tack release stamp the CLI passed, left out when none was passed.
  * @param options.reviews - Whether the session takes reviews.
+ * @param options.checksOf - A document's icon and component findings, as its facts keep them: a
+ *   boot is built on every save and checks nothing again.
  */
 export function readerBoot(options: {
   input: ReaderProjectInput;
@@ -46,13 +30,10 @@ export function readerBoot(options: {
   checkout: ReaderCheckout | null;
   version?: string | undefined;
   reviews?: boolean | undefined;
+  checksOf: (document: ReaderDocument) => ServedFacts["checks"];
 }): ReaderBoot {
-  const { input, corpus } = options;
+  const { input, corpus, checksOf } = options;
   const { documents } = corpus;
-  const served = new Set(documents.map((document) => document.path));
-  [...checked.keys()]
-    .filter((path) => served.has(path) === false)
-    .forEach((path) => checked.delete(path));
   return {
     projectRoot: input.project.root,
     project: { name: input.project.name },
@@ -72,8 +53,8 @@ export function readerBoot(options: {
     },
     documents,
     issues: corpus.issues,
-    iconIssues: documents.flatMap((document) => documentChecks(document).icons),
-    componentIssues: documents.flatMap((document) => documentChecks(document).components),
+    iconIssues: documents.flatMap((document) => checksOf(document).icons),
+    componentIssues: documents.flatMap((document) => checksOf(document).components),
     complete: corpus.complete,
     revision: corpusRevision(corpus, options.generation),
     token: options.token,

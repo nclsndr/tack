@@ -6,6 +6,8 @@
 import { Struct } from "effect";
 import { documentRoute } from "../model/document-route.ts";
 import { blockId, physicalSlice } from "../source-lines.ts";
+import type { ComponentFinding } from "../authoring/check.ts";
+import type { IconFinding } from "../icons/usage.ts";
 import type { ReaderDocument, ReaderDocumentResource, SourceBlock } from "../types.ts";
 
 /** The document fields a rebuild derives: from the texts, from where it sits, or from other facts. */
@@ -31,10 +33,31 @@ type BlockFacts = Omit<SourceBlock, (typeof rebuiltOfBlock)[number]> & {
   readonly ownReadable?: number;
 };
 
-/** One document's facts: every field of `ReaderDocument` but those a rebuild derives. */
-export type DocumentFacts = Omit<ReaderDocument, (typeof rebuilt)[number] | "blocks"> & {
-  readonly blocks: readonly BlockFacts[];
+/**
+ * What serving a document needs from its parse beyond the document itself, so serving it parses
+ * nothing again.
+ */
+export type ServedFacts = {
+  /** The URL of each link and link definition of the document's own text, in order. */
+  readonly links: readonly string[];
+  /** The name of each `<Icon>` of the document, in order, valid or not. */
+  readonly icons: readonly string[];
+  /** The document's findings the reader shows as issues. */
+  readonly checks: {
+    readonly icons: readonly IconFinding[];
+    readonly components: readonly ComponentFinding[];
+  };
 };
+
+/** The fields of `ServedFacts`, which a document leaves out. */
+const served = ["links", "icons", "checks"] as const satisfies ReadonlyArray<keyof ServedFacts>;
+
+/**
+ * One document's facts: every field of `ReaderDocument` but those a rebuild derives, and what
+ * serving it needs.
+ */
+export type DocumentFacts = Omit<ReaderDocument, (typeof rebuilt)[number] | "blocks"> &
+  ServedFacts & { readonly blocks: readonly BlockFacts[] };
 
 /** Where a document sits: its absolute path, its path within its resource, and the resource. */
 export type DocumentPlace = {
@@ -51,8 +74,10 @@ export type DocumentPlace = {
 export const factsOf = (
   document: ReaderDocument,
   ownReadable: readonly number[],
+  servedFacts: ServedFacts,
 ): DocumentFacts => ({
   ...Struct.omit(document, [...rebuilt, "blocks"]),
+  ...servedFacts,
   blocks: document.blocks.map((block, index) => ({
     ...Struct.omit(block, rebuiltOfBlock),
     ...(index < ownReadable.length ? { ownReadable: ownReadable[index] } : {}),
@@ -78,7 +103,7 @@ export function rebuildDocument(
     block.ownReadable === undefined ? [] : [{ ...block, ownReadable: block.ownReadable }],
   );
   return {
-    ...Struct.omit(facts, ["blocks"]),
+    ...Struct.omit(facts, [...served, "blocks"]),
     id: place.path,
     path: place.path,
     relativePath: place.relativePath,

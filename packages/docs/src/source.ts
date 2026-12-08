@@ -1,17 +1,25 @@
-import { readFile, realpath, readdir } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
 import { basename, dirname, extname, isAbsolute, relative, resolve, sep } from "node:path";
 import type { Root, RootContent } from "mdast";
 import type { MdxJsxFlowElement } from "mdast-util-mdx-jsx";
 import { parse as parseYaml } from "yaml";
 import { Result, Schema } from "effect";
+import { checkDocumentComponents } from "./authoring/check.ts";
 import { outsideSource, ReaderConfigurationError } from "./config.ts";
-import { factsOf, rebuildDocument } from "./corpus/facts.ts";
+import { factsOf, rebuildDocument, type ServedFacts } from "./corpus/facts.ts";
+import {
+  createCorpusLoader,
+  directReads,
+  type AnalysisReads,
+  type CorpusLoad,
+} from "./corpus/loader.ts";
 import { globMatcher } from "./host.ts";
+import { checkDocumentIcons, documentIconUses } from "./icons/usage.ts";
 import { pageQuestions } from "./authoring/questions.ts";
 import { documentRoute } from "./model/document-route.ts";
 import { blockId, physicalSlice } from "./source-lines.ts";
 import { contentVersion } from "./content-version.ts";
-import { authoredTree } from "./parsed-source.ts";
+import { authoredTree, type ParsedTrees } from "./parsed-source.ts";
 import { readerFile } from "./reader-files.ts";
 import { docsWalkSkips, marksSourceEdge } from "@tackup/definitions/source-edges";
 import { treeFences } from "./figures/tree-fences.ts";
@@ -182,11 +190,21 @@ function parsedBlocks(path: string, text: string, tree: Root): SourceBlock[] {
 
 type ParsedSource = { tree: Root; blocks: SourceBlock[]; imports: DocumentImport[] };
 
+/**
+ * What one analysis reads with: the source root its imports must stay in, how it reads them, and the
+ * trees of its load, or of one page compile.
+ */
+type AnalysisContext = {
+  readonly sourceRoot: string;
+  readonly reads: AnalysisReads;
+  readonly trees: ParsedTrees;
+};
+
 /** The blocks and imports read from each shared tree, so a tree parsed once is analyzed once. */
 const analyses = new WeakMap<Root, ParsedSource>();
 
-function analyzedSource(path: string, text: string): ParsedSource {
-  const tree = authoredTree(path, text);
+function analyzedSource(path: string, text: string, trees?: ParsedTrees): ParsedSource {
+  const tree = authoredTree(path, text, trees);
   const known = analyses.get(tree);
   if (known !== undefined) return known;
   const parsed = {
@@ -199,12 +217,13 @@ function analyzedSource(path: string, text: string): ParsedSource {
 }
 
 /**
- * Parses one authored document, reusing the result for a path and text parsed before: analysis and
- * contributor resolution of the same saved document share one parse.
+ * Parses one authored document. With a load's trees, it reuses the result for a path and text the
+ * load parsed before: analysis and contributor resolution of the same saved document share one
+ * parse.
  */
-function parseSource(path: string, text: string): ParsedSource {
+function parseSource(path: string, text: string, trees?: ParsedTrees): ParsedSource {
   try {
-    return analyzedSource(path, text);
+    return analyzedSource(path, text, trees);
   } catch (error) {
     throw new ReaderConfigurationError(
       // Coverage skip: remark throws Error objects; retain a defensive fallback for foreign throws.
@@ -218,10 +237,10 @@ function parseSource(path: string, text: string): ParsedSource {
 export function analyzeDocument(
   path: string,
   text: string,
-  options: { requireTitle?: boolean } = {},
+  options: { requireTitle?: boolean; trees?: ParsedTrees } = {},
 ): ReaderDocument {
   const absolute = resolve(path);
-  const parsed = parseSource(absolute, text);
+  const parsed = parseSource(absolute, text, options.trees);
   const frontmatter = parsed.tree.children.find((node) => node.type === "yaml");
   let value: unknown;
   try {
@@ -262,7 +281,7 @@ export function analyzeDocument(
     metadata: normalized,
     blocks: parsed.blocks,
     imports: parsed.imports,
-    questions: pageQuestions(text, absolute),
+    questions: pageQuestions(text, absolute, options.trees),
     searchText: [
       normalized.title,
       normalized.type ?? "",
@@ -288,23 +307,29 @@ function documentLink(url: string, path: string, routes: ReadonlyMap<string, str
   }
 }
 
+/** The URL of each link and link definition of a tree, in document order. */
+function authoredLinks(tree: Root): string[] {
+  const urls: string[] = [];
+  const visit = (node: Root | RootContent) => {
+    if (node.type === "link" || node.type === "definition") urls.push(node.url);
+    if ("children" in node) node.children.forEach(visit);
+  };
+  visit(tree);
+  return urls;
+}
+
 /**
  * What each link of a document resolves to against the routes, in document order: what
  * {@link remarkSourceBlocks} writes into the compiled page. A reader that keeps compiled pages
  * compiles a page again when this changes, for example once the page a link names is added.
+ * @param links - The document's authored link URLs, as its facts keep them.
  */
 export function linkTargets(
-  document: Pick<ReaderDocument, "path" | "source">,
+  path: string,
+  links: readonly string[],
   routes: ReadonlyMap<string, string>,
 ): string[] {
-  const targets: string[] = [];
-  const visit = (node: Root | RootContent) => {
-    if (node.type === "link" || node.type === "definition")
-      targets.push(documentLink(node.url, document.path, routes));
-    if ("children" in node) node.children.forEach(visit);
-  };
-  visit(authoredTree(document.path, document.source));
-  return targets;
+  return links.map((url) => documentLink(url, path, routes));
 }
 
 function resolveDocumentLinks(
@@ -343,7 +368,12 @@ export function remarkSourceBlocks(
         : typeof options.sourceRoot === "string"
           ? options.sourceRoot
           : options.sourceRoot(path);
-    const analyzed = await contributorsFor(path, contents, root, new Set([path]));
+    const analyzed = await contributorsFor(path, contents, new Set([path]), {
+      sourceRoot: root,
+      reads: directReads,
+      // One parse of each file this compile reaches.
+      trees: new Map(),
+    });
     resolveDocumentLinks(tree, path, routes);
     treeFences(tree);
     const occurrences = new Map<string, number>();
@@ -417,14 +447,23 @@ function wholeFile(
   };
 }
 
-async function localImport(path: string, specifier: string, sourceRoot: string) {
+/**
+ * The file an import of a document names, read through `reads`: each path it may resolve to is
+ * probed in turn, and the first that exists inside the source root and can be read is the import.
+ */
+async function localImport(
+  path: string,
+  specifier: string,
+  sourceRoot: string,
+  reads: AnalysisReads,
+) {
   if (specifier === "@tackup/docs") {
     const implementation = readerFile("visuals.tsx");
-    return {
-      path: implementation,
-      source: await readFile(implementation, "utf8"),
-      implementationOnly: true,
-    };
+    const found = await reads.probe(implementation);
+    // Coverage skip: the reader's own component module ships with it.
+    /* v8 ignore next -- @preserve */
+    if (found?.text === undefined) throw new Error(`Cannot read ${implementation}.`);
+    return { path: implementation, source: found.text, implementationOnly: true };
   }
   if (specifier.startsWith(".") === false) return undefined;
   const candidate = resolve(dirname(path), specifier);
@@ -441,20 +480,18 @@ async function localImport(path: string, specifier: string, sourceRoot: string) 
         ]
       : [candidate];
   for (const possibility of possibilities) {
-    try {
-      const actual = await realpath(possibility);
-      const difference = relative(sourceRoot, actual);
-      if (
-        difference === ".." ||
-        difference.startsWith(`..${sep}`) === true ||
-        isAbsolute(difference) === true
-      ) {
-        throw new ReaderConfigurationError(outsideSource(`${path}: imported source ${specifier}`));
-      }
-      return { path: actual, source: await readFile(actual, "utf8"), implementationOnly: false };
-    } catch (error) {
-      if (error instanceof ReaderConfigurationError) throw error;
+    const found = await reads.probe(possibility);
+    if (found === undefined) continue;
+    const difference = relative(sourceRoot, found.real);
+    if (
+      difference === ".." ||
+      difference.startsWith(`..${sep}`) === true ||
+      isAbsolute(difference) === true
+    ) {
+      throw new ReaderConfigurationError(outsideSource(`${path}: imported source ${specifier}`));
     }
+    if (found.text !== undefined)
+      return { path: found.real, source: found.text, implementationOnly: false };
   }
   throw new ReaderConfigurationError(
     `${path}: imported source ${specifier} cannot be read. Install dependencies explicitly or fix the relative import.`,
@@ -497,8 +534,8 @@ function customReadable(path: string, source: string) {
 
 async function dataSources(
   imported: DataSource,
-  sourceRoot: string,
   seen: Set<string>,
+  context: AnalysisContext,
 ): Promise<DataSource[]> {
   if (seen.has(imported.path) === true) return [];
   const visited = new Set([...seen, imported.path]);
@@ -509,10 +546,10 @@ async function dataSources(
   ].map((match) => match[1] ?? "");
   const dependencies = await Promise.all(
     specifiers.map(async (specifier) => {
-      const source = await localImport(imported.path, specifier, sourceRoot);
+      const source = await localImport(imported.path, specifier, context.sourceRoot, context.reads);
       return source === undefined || source.implementationOnly === true
         ? []
-        : dataSources(source, sourceRoot, visited);
+        : dataSources(source, visited, context);
     }),
   );
   const sources = [imported, ...dependencies.flat()];
@@ -524,8 +561,8 @@ async function dataSources(
 async function contributorsFor(
   path: string,
   source: string,
-  sourceRoot: string,
   seen: Set<string>,
+  context: AnalysisContext,
 ): Promise<{
   blocks: SourceBlock[];
   fragments: SourceBlock[];
@@ -533,11 +570,11 @@ async function contributorsFor(
   /** The text of each file the blocks were cut from: this one and each fragment it includes. */
   texts: ReadonlyMap<string, string>;
 }> {
-  const parsed = parseSource(path, source);
+  const parsed = parseSource(path, source, context.trees);
   const dependencies = await Promise.all(
     parsed.imports.map(async (entry) => ({
       entry,
-      imported: await localImport(path, entry.specifier, sourceRoot),
+      imported: await localImport(path, entry.specifier, context.sourceRoot, context.reads),
     })),
   );
   const resolved = await Promise.all(
@@ -548,8 +585,8 @@ async function contributorsFor(
         ? await contributorsFor(
             imported.path,
             imported.source,
-            sourceRoot,
             new Set([...seen, imported.path]),
+            context,
           )
         : undefined;
       const dataFiles =
@@ -558,7 +595,7 @@ async function contributorsFor(
         parsed.blocks.some(
           (block) => entry.identifiers.some((identifier) => usedAsData(block, identifier)) === true,
         ) === true
-          ? await dataSources(imported, sourceRoot, seen)
+          ? await dataSources(imported, seen, context)
           : [];
       return {
         entry,
@@ -726,15 +763,22 @@ export async function analyzeCorpusDocument(
   settings: ReaderSettings,
   options: CorpusLoadOptions,
   selected: string,
+  reads: AnalysisReads = directReads,
+  trees: ParsedTrees = new Map(),
 ) {
   // One spelling of the path: the document's own and the one its blocks and texts are keyed by.
   const path = resolve(selected);
   const source = await readFile(path, "utf8");
   const analyzed = analyzeDocument(path, source, {
     ...(options.requireTitle === undefined ? {} : { requireTitle: options.requireTitle }),
+    trees,
   });
   if (options.validateMetadata !== false) validateVocabulary(analyzed, settings);
-  const contributions = await contributorsFor(path, source, settings.sourceRoot, new Set([path]));
+  const contributions = await contributorsFor(path, source, new Set([path]), {
+    sourceRoot: settings.sourceRoot,
+    reads,
+    trees,
+  });
   const relativePath = relative(options.relativeRoot, path).split(sep).join("/");
   const document: ReaderDocument = {
     ...analyzed,
@@ -749,36 +793,81 @@ export async function analyzeCorpusDocument(
     facts: factsOf(
       document,
       analyzed.blocks.map((block) => block.readable.length),
+      servedFacts(path, source, trees),
     ),
+    source,
     texts: contributions.texts,
     place: { path: document.path, relativePath, resource: options.resource },
   };
 }
 
-/** One selected document, rebuilt from its facts as the reader cache rebuilds it. */
-async function loadDocument(
-  settings: ReaderSettings,
-  options: CorpusLoadOptions,
-  path: string,
-): Promise<ReaderDocument> {
-  const { facts, texts, place } = await analyzeCorpusDocument(settings, options, path);
-  return rebuildDocument(facts, texts, place);
+/**
+ * What serving a document needs from its parse: its authored links, its icon names and the
+ * findings the reader shows. With the load's trees, the document's parse is not repeated.
+ */
+export function servedFacts(path: string, source: string, trees?: ParsedTrees): ServedFacts {
+  return {
+    links: authoredLinks(authoredTree(path, source, trees)),
+    icons: documentIconUses(source, path, trees).flatMap(({ name }) => name ?? []),
+    checks: {
+      icons: checkDocumentIcons(source, path, trees),
+      components: checkDocumentComponents(source, path, trees).findings,
+    },
+  };
 }
 
 /**
- * Reads only explicitly included pages and reparses saved pages and local imported data on every
- * call. Each selected document loads on its own, so one bad document is reported without hiding
- * its healthy siblings.
+ * What a document's analysis depends on beyond the files it reads: the resource, where its paths
+ * start, and the settings that decide whether its metadata is accepted.
+ */
+const analysisKey = (settings: ReaderSettings, options: CorpusLoadOptions) =>
+  JSON.stringify([
+    settings.sourceRoot,
+    settings.metadata.types,
+    settings.metadata.statuses,
+    options.relativeRoot,
+    options.resource,
+    options.requireTitle ?? null,
+    options.validateMetadata ?? null,
+  ]);
+
+/** One selected document, rebuilt from its facts as the reader cache rebuilds it. */
+function loadDocument(
+  settings: ReaderSettings,
+  options: CorpusLoadOptions,
+  path: string,
+  load: CorpusLoad,
+): Promise<ReaderDocument> {
+  return load.document(analysisKey(settings, options), resolve(path), async (reads, trees) => {
+    const { facts, texts, place, source } = await analyzeCorpusDocument(
+      settings,
+      options,
+      path,
+      reads,
+      trees,
+    );
+    return { document: rebuildDocument(facts, texts, place), facts, source };
+  });
+}
+
+/**
+ * Reads only explicitly included pages, walking the content roots on every call. Each selected
+ * document loads on its own, so one bad document is reported without hiding its healthy siblings.
+ * @param load - The load of a loader that may reuse a document analyzed before; without one, every
+ *   document is analyzed.
  */
 export async function loadCorpusReport(
   settings: ReaderSettings,
   options: CorpusLoadOptions,
+  load?: CorpusLoad,
 ): Promise<CorpusLoadReport> {
+  if (load === undefined)
+    return createCorpusLoader().load((fresh) => loadCorpusReport(settings, options, fresh));
   const paths = await selectedFiles(settings, options.extensions ?? [".mdx"]);
   const results = await Promise.all(
     paths.map(async (path) => {
       try {
-        return { path, document: await loadDocument(settings, options, path) };
+        return { path, document: await loadDocument(settings, options, path, load) };
       } catch (cause) {
         return { path, cause };
       }
