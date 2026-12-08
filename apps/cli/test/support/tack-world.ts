@@ -76,6 +76,32 @@ export const addAgentSource = Effect.fnUntraced(function* (
 });
 
 /**
+ * Turns on Claude Code and Codex and registers two sources beside the world's own: `ada`, a
+ * personal source whose `review` skill and `reviewer` agent are linked for the user only, and
+ * `team`, whose skill and agent of the same names the project `workspace` selects, with a `scoped`
+ * skill that lists the project `acme`, which no one registered.
+ */
+export const addShadowingSources = Effect.fnUntraced(function* (fixture: TackWorld) {
+  const path = yield* Path.Path;
+  const beside = (name: string) => path.join(path.dirname(fixture.sourceDirectory), name);
+  const personal = ["activation: opt-in", "user-activation: default"];
+  expectSuccess(yield* hostTack(fixture, ["adapter", "enable", "claude", "codex", "--apply"]));
+  const ada = yield* seedSource(beside("ada"), {
+    "tack.yaml": declare("ada", "skills: [{path: skills}]", "agents: [{path: agents}]"),
+    "skills/review/SKILL.md": skillText("review", { tack: personal }),
+    "agents/reviewer.md": agentText("reviewer", { tack: personal }),
+  });
+  const team = yield* seedSource(beside("team"), {
+    "tack.yaml": declare("team", "skills: [{path: skills}]", "agents: [{path: agents}]"),
+    "skills/review/SKILL.md": skillText("review"),
+    "skills/scoped/SKILL.md": skillText("scoped", { tack: ["projects: [acme]"] }),
+    "agents/reviewer.md": agentText("reviewer"),
+  });
+  expectSuccess(yield* hostTack(fixture, ["source", "add", ada, "--apply"]));
+  expectSuccess(yield* hostTack(fixture, ["source", "add", team, "--apply"]));
+});
+
+/**
  * The Git half of a world, made once per test file: a bare `remote.git` and its clone `primary`,
  * with one commit pushed. Each world copies it, so a world starts no Git process.
  */

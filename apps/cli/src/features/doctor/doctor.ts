@@ -17,9 +17,15 @@ import {
   importsCheck,
   type GitProbe,
   linksCheck,
+  nameClashWarnings,
   projectsCheck,
+  setupCheckIds,
+  setupChecks,
   sourcesCheck,
 } from "./doctor-observations.ts";
+import { statusWarnings } from "../status/status-warnings.ts";
+import { rootSourceWarnings } from "../projects/root-source.ts";
+import { projectLifecycle } from "../../domain/projects/project-schema.ts";
 import type { DoctorCheck, DoctorReport } from "../../domain/doctor/doctor-schema.ts";
 import { skippedCheck } from "@tackup/definitions";
 
@@ -160,6 +166,22 @@ export const runDoctor = Effect.fn("doctor.runDoctor")(function* (
             ),
           ),
         ];
+        const inspections = yield* snapshot.sourceInspections;
+        const builtIns = new Set(
+          inspections.flatMap(({ origin, registration }) =>
+            origin === "builtin" ? [registration.id] : [],
+          ),
+        );
+        const setup = [
+          ...(yield* statusWarnings(snapshot, status)),
+          ...nameClashWarnings(yield* snapshot.catalog, builtIns),
+          ...(yield* rootSourceWarnings(
+            snapshot.state.data.projects.filter(
+              (project) => projectLifecycle(project) === "active",
+            ),
+            inspections,
+          )),
+        ];
         return [
           {
             id: "profiles" as const,
@@ -176,19 +198,12 @@ export const runDoctor = Effect.fn("doctor.runDoctor")(function* (
           },
           yield* profileDefinitionsCheck(snapshot),
           adaptersCheck(status, nextWith),
-          sourcesCheck(
-            status,
-            new Set(
-              (yield* snapshot.sourceInspections).flatMap(({ origin, registration }) =>
-                origin === "builtin" ? [registration.id] : [],
-              ),
-            ),
-            nextWith,
-          ),
+          sourcesCheck(status, builtIns, nextWith),
           yield* importsObservation(stateOptions, nextWith),
           ...identityChecks(status, nextWith),
           projectsCheck(status, yield* observeCheckout(snapshot.state, cwd), nextWith),
           linksCheck(status, nextWith),
+          ...setupChecks(setup, nextWith),
           ...(yield* Effect.forEach(
             yield* filledSlots(snapshot.state.data.enabledExtensions, "doctorChecks"),
             ({ fill }) => fill(stateOptions, status, nextWith),
@@ -205,6 +220,7 @@ export const runDoctor = Effect.fn("doctor.runDoctor")(function* (
         skippedCheck("unregistered-dependency-source", unreadable),
         skippedCheck("projects", unreadable),
         skippedCheck("links", unreadable),
+        ...setupCheckIds.map((id) => skippedCheck(id, unreadable)),
         skippedCheck("extensions", unreadable),
       ];
   const checks = [release, state.check, ...rest];

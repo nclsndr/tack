@@ -219,7 +219,9 @@ teammate's sync makes their own links. A link committed before is adopted when i
 Tack writes, such as a link to the repository's own `.ai/skills`; any other committed link is a
 `foreign-destination` conflict, and `git rm` clears it. Run `tack status --project app --details`,
 add the lines it prints under "For .gitignore" to the repository's `.gitignore`, and commit it. When
-the project attaches docs, those lines include `/.tack/`. Tack never edits `.gitignore`.
+the project attaches docs, those lines include `/.tack/`. Tack never edits `.gitignore`. Until Git
+ignores every link, `tack status` and `tack doctor` warn with `link-not-ignored` and print the
+missing lines.
 
 ## A new teammate
 
@@ -367,9 +369,11 @@ dependency does not win: it collides with a twin that is on by default, as above
 own `review` wins over the member.
 
 **In your user folders and a project.** When one is linked into your user folders and the other
-into the project, Tack links both and reports nothing: the agent harness sees two skills named
-`review`, and which one it uses is up to the harness. A profile enabled for the project does not
-change this. Keep one of them. Exclude the project's from
+into the project, Tack links both: the agent harness sees two skills named `review`. `tack sync`,
+`tack status` and `tack doctor` warn with `resource-shadowed`, still exit with code `0`, and say what
+each harness does by its own documentation: Claude Code uses your user skill, Codex lists both, and
+for some harnesses it is not documented. A profile enabled for the project does not change this.
+Keep one of them. Exclude the project's from
 the project, such as `tack pick exclude acme:skill:review --project app`, or yours from your user
 folders, such as `tack pick exclude ada:skill:review --user`. A project exclude of a skill your user
 folders link is refused with `project-exclude-refused`, since every project's agent harness also
@@ -388,7 +392,8 @@ folder:
 <Terminal commands={["tack source check ."]} output={ciCheckOutput} />
 
 `tack source check .` checks one source. It skips every member source below it, a folder with its
-own `tack.yaml` such as `personal/ada`, without a word. Name each one:
+own `tack.yaml` such as `personal/ada`, and warns about each one with `nested-source-not-read`,
+which names the check that reads them all. Name each one:
 
 <Terminal commands={["tack source check . personal/*/"]} output={ciMemberCheckOutput} />
 

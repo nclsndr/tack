@@ -120,6 +120,18 @@ export const makeGitService = (
       });
       return yield* parseGitWorktreeList(output.stdout);
     }),
+  // `--no-index` asks the ignore rules alone, so a committed link reads as not ignored only when
+  // no rule names it. Git exits 1 when it matches none of the paths.
+  ignoredPaths: (cwd, paths) =>
+    paths.length === 0
+      ? Effect.succeed([])
+      : runGitCommand(spawner, { args: ["check-ignore", "--no-index", "--", ...paths], cwd }).pipe(
+          Effect.map(({ stdout }) => stdout.split(/\r?\n/).filter((line) => line !== "")),
+          Effect.catchIf(
+            (error) => error.exitCode === 1,
+            () => Effect.succeed([]),
+          ),
+        ),
 });
 
 /** Provides the process-backed Git service using the platform child-process implementation. */

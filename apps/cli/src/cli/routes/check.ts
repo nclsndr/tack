@@ -5,6 +5,8 @@ import { resourceKinds } from "../../domain/resources/kinds.ts";
 import { runChecks } from "../../features/check/check-paths.ts";
 import { type CheckFallback, resolveCheckTargets } from "../../features/check/check-targets.ts";
 import { bundleCheckInput } from "../../features/check/path-discovery.ts";
+import { withNestedSources } from "../../features/check/nested-sources.ts";
+import { argvLine } from "../../domain/hints/next-commands.ts";
 import { filledSlots } from "../../features/slots/extension-slots.ts";
 import type { StateOptions } from "../../services/state-store.ts";
 import { bundleCheck, profileCheck, sourceCheck } from "../commands/check.ts";
@@ -44,8 +46,14 @@ const reportOutcome = (
 ) => ({
   classification: report.summary.errors > 0 ? ("domain" as const) : ("success" as const),
   diagnostics: [...diagnostics],
-  // The commands each finding's remedy names, such as source add for a folder of skills.
-  next: report.findings.flatMap((finding) => finding.next ?? []),
+  // The commands each finding's remedy names, such as source add for a folder of skills, once each.
+  next: [
+    ...new Map(
+      report.findings
+        .flatMap((finding) => finding.next ?? [])
+        .map((argv) => [argvLine(argv), argv]),
+    ).values(),
+  ],
   result: toJson(report),
 });
 
@@ -59,7 +67,8 @@ const checkTargets = (
     const enabled = [...(yield* EnabledExtensions)];
     const rules = yield* filledSlots(enabled, "checkRules");
     const resolved = yield* resolveCheckTargets(verb, targets, stateOptions);
-    const report = yield* runChecks(resolved.inputs, {
+    const inputs = verb === "source" ? yield* withNestedSources(resolved.inputs) : resolved.inputs;
+    const report = yield* runChecks(inputs, {
       documentationDetectors: rules.flatMap(({ fill }) => fill),
       registrations: resolved.registrations,
     });

@@ -32,10 +32,14 @@ it.layer(LiveTestLayer)("sync routes", (test) => {
       expect(outcome).toMatchObject({
         classification: "partial",
         // The sources skill fails beside the skills of the source.
-        diagnostics: ["notes", "style", projectSourcesSkillName].map((name) => ({
-          code: "link-action-failed",
-          details: { subject: { path: world.path.join(skills, name) } },
-        })),
+        diagnostics: [
+          ...["notes", "style", projectSourcesSkillName].map((name) => ({
+            code: "link-action-failed",
+            details: { subject: { path: world.path.join(skills, name) } },
+          })),
+          // The fixture's review skill lists a project no one registered; it warns, not fails.
+          { code: "projects-unmatched", severity: "warning" },
+        ],
         applied: { resources: { units: [{ status: "failed" }] } },
       });
     }),

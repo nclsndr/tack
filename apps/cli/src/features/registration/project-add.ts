@@ -15,6 +15,8 @@ import {
 import { makeCommandSnapshot } from "../snapshot/command-snapshot.ts";
 import { withCommandWriter } from "../writer/recovered-writer.ts";
 import { previewBase, type PlannedInitialization } from "./preview-base.ts";
+import { rootSourceWarnings } from "../projects/root-source.ts";
+import type { SetupWarning } from "../../domain/hints/setup-warnings.ts";
 
 /**
  * What `project add` did or would do:
@@ -30,11 +32,14 @@ export type ProjectAddition =
       readonly initialization: PlannedInitialization | undefined;
       readonly delivery: SyncPlan;
       readonly writes: boolean;
+      /** A `tack.yaml` at the project's root that no registered source reads. */
+      readonly warnings: ReadonlyArray<SetupWarning>;
     }
   | {
       readonly _tag: "registered";
       readonly registration: RegisterProjectResult;
       readonly delivery: { readonly plan: SyncPlan; readonly applied: SyncApplication };
+      readonly warnings: ReadonlyArray<SetupWarning>;
     };
 
 /** The sync that delivers one project: its links and docs mounts, as `sync --project` plans them. */
@@ -76,21 +81,32 @@ export const addProject = Effect.fnUntraced(function* (
       initialization: base.initialization,
       delivery,
       writes: staged.value.alreadyRegistered === false || changes(delivery),
+      warnings: yield* rootSourceWarnings(
+        [staged.value.project],
+        yield* base.snapshot.sourceInspections,
+      ),
     };
     return preview;
   }
   const registration = yield* registerProject(stateOptions, request);
   // Planned again under the writer from the registered state, as `sync --apply` replans.
-  const delivery = yield* withCommandWriter(stateOptions, (writer, snapshot) =>
+  const { warnings, ...delivery } = yield* withCommandWriter(stateOptions, (writer, snapshot) =>
     Effect.gen(function* () {
       const plan = yield* planSync(
         stateOptions,
         deliveryOf(cwd, registration.project.name),
         snapshot,
       );
-      return { plan, applied: yield* applySyncPlan(writer, plan) };
+      return {
+        plan,
+        applied: yield* applySyncPlan(writer, plan),
+        warnings: yield* rootSourceWarnings(
+          [registration.project],
+          yield* snapshot.sourceInspections,
+        ),
+      };
     }),
   );
-  const registered: ProjectAddition = { _tag: "registered", registration, delivery };
+  const registered: ProjectAddition = { _tag: "registered", registration, delivery, warnings };
   return registered;
 });

@@ -31,6 +31,7 @@ const cliTestFolders = {
   script: "`script` commands and the script API",
   source: "`source` commands, `source check` and the parsing of tack.yaml",
   state: "`state` commands and the state document",
+  status: "`status`, and the setup warnings it reports",
   sync: "`sync`, and the batches a kill interrupts",
   version: "`--version`",
 } as const;

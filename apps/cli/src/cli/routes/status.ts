@@ -7,8 +7,10 @@ import {
   statusOutcome,
   withExtensionNeeds,
   withOutsidePendingDiagnostic,
+  withSetupWarnings,
   withUnregisteredWorktree,
 } from "../envelope/outcomes.ts";
+import { statusWarnings } from "../../features/status/status-warnings.ts";
 import { status } from "../commands/status.ts";
 import { renderStatus } from "../human/status.ts";
 import { cwdOrCurrent, implement } from "./route.ts";
@@ -33,10 +35,13 @@ export const statusCommand = implement(status, {
           ? ({ _tag: "outside-repository" } as const)
           : yield* observeCheckout(snapshot.state, cwd);
       return withExtensionNeeds(
-        withOutsidePendingDiagnostic(
-          withUnregisteredWorktree(statusOutcome(report), checkout, report.scope),
-          snapshot.state,
-          report.selection,
+        withSetupWarnings(
+          withOutsidePendingDiagnostic(
+            withUnregisteredWorktree(statusOutcome(report), checkout, report.scope),
+            snapshot.state,
+            report.selection,
+          ),
+          yield* statusWarnings(snapshot, report),
         ),
         yield* readExtensionNeeds(stateOptions),
       );

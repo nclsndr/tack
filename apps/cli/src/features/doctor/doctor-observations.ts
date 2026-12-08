@@ -7,9 +7,83 @@ import { destinationPlace } from "../../domain/status/destination-place.ts";
 import type { DoctorCheck } from "../../domain/doctor/doctor-schema.ts";
 import type { CheckoutObservation } from "../projects/checkout.ts";
 import { declarationResourceKeyChoice } from "../../domain/sources/source-schema.ts";
+import { keys } from "effect/Record";
+import { kindAndNameKey } from "../../domain/choices/choice-schema.ts";
+import { generatedSkillRegistrationId } from "../../domain/generated/sources-skill.ts";
+import { nameClashWarning, type SetupWarning } from "../../domain/hints/setup-warnings.ts";
+import { catalogSelectableEntries, type Catalog } from "../../domain/sources/catalog-schema.ts";
 
 /** Builds the argv of a suggested command, carrying the operator's state directory. */
 type NextCommand = (argv: ReadonlyArray<string>) => ReadonlyArray<string>;
+
+/** What each setup check says when it finds nothing. */
+const setupCheckOk = {
+  "resource-shadowed":
+    "No harness reaches two different resources of one name from the user's folder and a project's.",
+  "resource-name-clash": "No two registered sources hold a resource of one kind and name.",
+  "projects-unmatched":
+    "Every resource that lists projects in its metadata names a registered project.",
+  "root-source-unregistered":
+    "No registered project holds a tack.yaml at its root that no source reads.",
+  "link-not-ignored": "Git ignores every link Tack keeps in a project.",
+} as const satisfies Record<SetupWarning["code"], string>;
+
+/** The doctor check of each setup warning code, which shares the code as its ID. */
+export const setupCheckIds = keys(setupCheckOk);
+
+/**
+ * One check per setup warning code: `ok` when none was found, otherwise a warning with the first
+ * one's message and command, and how many more there are.
+ */
+export const setupChecks = (
+  warnings: ReadonlyArray<SetupWarning>,
+  next: NextCommand,
+): ReadonlyArray<DoctorCheck> =>
+  setupCheckIds.map((id) => {
+    const [first, ...more] = warnings.filter(({ code }) => code === id);
+    if (first === undefined) return { id, outcome: "ok", message: setupCheckOk[id] };
+    return {
+      id,
+      outcome: "warning",
+      message:
+        more.length === 0
+          ? first.message
+          : `${first.message} And ${plural(more.length, "more warning")} of this kind.`,
+      ...(first.next === undefined ? {} : { next: next(first.next) }),
+    };
+  });
+
+/**
+ * One `resource-name-clash` warning per kind and name that resources of several registered
+ * sources share. The built-in and generated sources take reserved names, so they are left out.
+ *
+ * @param builtIns - The registration IDs of the built-in sources.
+ */
+export const nameClashWarnings = (
+  catalog: Catalog,
+  builtIns: ReadonlySet<string>,
+): ReadonlyArray<SetupWarning> => {
+  const groups = Map.groupBy(
+    catalogSelectableEntries(catalog).filter(
+      ({ sourceRegistrationId }) =>
+        builtIns.has(sourceRegistrationId) === false &&
+        sourceRegistrationId !== generatedSkillRegistrationId,
+    ),
+    ({ address }) => kindAndNameKey(address),
+  );
+  return [...groups]
+    .toSorted(([left], [right]) => compareCodeUnits(left, right))
+    .flatMap(([, entries]) =>
+      new Set(entries.map(({ sourceRegistrationId }) => sourceRegistrationId)).size > 1
+        ? [
+            nameClashWarning(
+              entries.map(({ address }) => address),
+              (address) => pickReferenceFor(catalog, address),
+            ),
+          ]
+        : [],
+    );
+};
 
 const targetSelectorOf = (destination: StatusDestination): ReadonlyArray<string> =>
   destination.target._tag === "user" ? ["--user"] : ["--project", destination.target.projectName];

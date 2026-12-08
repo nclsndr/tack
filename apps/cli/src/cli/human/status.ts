@@ -10,7 +10,7 @@ import {
   resourceAddressIdentity,
   type SelectableAddress,
 } from "../../domain/sources/catalog-schema.ts";
-import { destinationPlace } from "../../domain/status/destination-place.ts";
+import { destinationPlace, ignoreLineOf } from "../../domain/status/destination-place.ts";
 import { compareCodeUnits, selectorFlags } from "@tackup/definitions";
 import { collisionExcludeCommands, userExcludeCommands } from "../envelope/collision-hints.ts";
 import { commandLine } from "../envelope/command-line.ts";
@@ -194,12 +194,13 @@ const ignoreLines = (report: StatusPayload, style: Style): ReadonlyArray<Readonl
     ),
   );
   const byProject = report.destinations.reduce((projects, destination) => {
-    const { destinationPath, target } = destination;
+    const { target } = destination;
+    const line = ignoreLineOf(destination);
     if (target._tag !== "project-root" || keptLinkTags.has(destination._tag) === false)
       return projects;
-    if (destinationPath.startsWith(`${target.canonicalPath}/`) === false) return projects;
+    if (line === undefined) return projects;
     const paths = projects.get(target.projectName) ?? new Set<string>();
-    paths.add(sanitize(destinationPath.slice(target.canonicalPath.length)));
+    paths.add(sanitize(line));
     return projects.set(target.projectName, paths);
   }, new Map(withDocs));
   const withKept = (report.keptMounts ?? []).reduce(

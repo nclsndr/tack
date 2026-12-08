@@ -37,6 +37,17 @@ Leave foreign files and drifted links in place: Tack's ownership evidence decide
 - `foreign-destination`: any other entry in the way. `git rm` it when the repository commits it, or move it away, and ignore Tack's links in `.gitignore`.
 - `hand-made`: a file or folder that was there before Tack linked. Tack keeps it, links everything else, and `doctor` warns. Ask the operator whether to keep theirs with the `tack pick exclude` that `doctor` names, which unlinks Tack's resource for every agent harness of that project, or to move theirs away and sync.
 
+## Setup warnings
+
+These warnings keep `✓ success` and exit 0; each names its fix. Report them to the operator, and run the fix only with their approval.
+
+- `resource-shadowed` (`sync`, `status`, `project add`, `doctor`): a user resource and a different project resource of one kind and name reach one harness. The message says what each harness does by its documentation, or that it is not documented. The fix it names, `tack pick exclude SOURCE:KIND:NAME --project NAME`, keeps the user's; `--user` on the other one keeps the project's.
+- `resource-name-clash` (`doctor`): two registered sources hold a resource of one kind and name. Name each by its `SOURCE:KIND:NAME` reference.
+- `projects-unmatched` (`sync`, `status`, `project add`, `doctor`): a resource's `projects` metadata names no registered project. Register it with the `tack project add NAME` it names, or fix the name in the source.
+- `root-source-unregistered` (`project add`, `doctor`): the project's root has a `tack.yaml` no registered source reads, so its resources are not linked. `tack source add .` from that root registers it; it needs the operator.
+- `link-not-ignored` (`status`, `doctor`): Git does not ignore some of a project's links. The message lists the `.gitignore` lines to add; Tack never edits `.gitignore`.
+- `nested-source-not-read` (`source check`): a folder below the source has its own `tack.yaml`. The check it names reads both.
+
 ## Check authored files
 
 Loop: write files, run the check of their command group, repeat until clean. Each run gives one file:line report; errors exit 1 and warnings exit 0. The JSON report is not stable.

@@ -52,5 +52,30 @@ export const makeMemoryGit = (volume: MemoryVolume): GitService => {
           { path: root, bare: false, detached: false, branch: "refs/heads/main" },
         ]),
       ),
+    // Only the root `.gitignore` is read, and a rule matches the path it names or a folder above
+    // it, as Git does without patterns; a rule ending in `/` names only a folder, never a link.
+    ignoredPaths: (cwd, paths) =>
+      repositoryRoot(cwd, ["check-ignore", "--no-index", "--", ...paths]).pipe(
+        Effect.map((root) => {
+          const file = `${root}/.gitignore`;
+          const rules = volume.exists(file)
+            ? new TextDecoder()
+                .decode(volume.readFile(file))
+                .split("\n")
+                .map((line) => line.trim())
+                .filter((line) => line !== "" && line.startsWith("#") === false)
+                .map((line) => ({
+                  folderOnly: line.endsWith("/"),
+                  name: line.replace(/^\//, "").replace(/\/$/, ""),
+                }))
+            : [];
+          return paths.filter((path) =>
+            rules.some(
+              ({ folderOnly, name }) =>
+                (folderOnly === false && path === name) || path.startsWith(`${name}/`),
+            ),
+          );
+        }),
+      ),
   };
 };

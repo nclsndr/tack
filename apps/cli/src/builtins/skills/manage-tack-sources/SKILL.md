@@ -68,7 +68,7 @@ tack pick include base-skills:skill:lint --project PROJECT
 tack pick exclude audit-tools:skill:lint --project PROJECT
 ```
 
-Within one source, rename one skill's folder and frontmatter `name`, or exclude it. Group folder names never qualify a resource. Two default-activated skills with one name are both withheld until the operator includes one or excludes the other. See [the worked example](references/worked-source.md#resolve-name-clashes).
+Within one source, rename one skill's folder and frontmatter `name`, or exclude it. Group folder names never qualify a resource. Two default-activated skills with one name are both withheld until the operator includes one or excludes the other. `doctor` warns `resource-name-clash`, and `resource-shadowed` when one is the user's and one a project's. See [the worked example](references/worked-source.md#resolve-name-clashes).
 
 ## Fix catalog issues
 

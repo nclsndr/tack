@@ -1,4 +1,4 @@
-import { Effect, Match, Path } from "effect";
+import { Effect, FileSystem, Match, Path } from "effect";
 import { Git } from "../../services/git.ts";
 import { isInside } from "../../domain/identity/path-containment.ts";
 import { projectLifecycle } from "../../domain/projects/project-schema.ts";
@@ -17,7 +17,10 @@ export type CheckoutObservation =
   | {
       readonly _tag: "unregistered-repository";
       readonly root: string;
-      /** A free project name derived from the worktree folder's name. */
+      /**
+       * A free project name: the one the Tack section of its agent instructions gives, else the
+       * worktree folder's name.
+       */
       readonly suggestedName: string;
     }
   | { readonly _tag: "outside-repository" };
@@ -36,6 +39,32 @@ const freeProjectName = (folder: string, taken: ReadonlySet<string>) => {
   while (taken.has(`${name}-${suffix}`) === true) suffix += 1;
   return `${name}-${suffix}`;
 };
+
+/**
+ * The Tack section that `use-tack` writes into a project's agent instructions, from its opening
+ * comment to its closing one, which names the project as (project `NAME`).
+ */
+const tackSectionProject =
+  /<!-- tack-block v\d+ -->[\s\S]*?\(project `([^`\s]+)`\)[\s\S]*?<!-- \/tack-block -->/;
+
+/** The agent instruction files that can hold the Tack section, in the order they are read. */
+const instructionFiles = ["AGENTS.md", "CLAUDE.md"] as const;
+
+/**
+ * The project name the Tack section of the agent instructions at `root` gives, which a clone of
+ * the project should register under; undefined when no file there holds the section.
+ */
+const sectionProjectName = Effect.fnUntraced(function* (root: string) {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const names = yield* Effect.forEach(instructionFiles, (file) =>
+    fileSystem.readFileString(path.join(root, file)).pipe(
+      Effect.map((text) => tackSectionProject.exec(text)?.[1]),
+      Effect.orElseSucceed(() => undefined),
+    ),
+  );
+  return names.find((name) => name !== undefined);
+});
 
 /**
  * Observes where `cwd` sits. A registered root is read from state alone; otherwise Git names the
@@ -79,7 +108,7 @@ export const observeCheckout = Effect.fnUntraced(
           _tag: "unregistered-repository",
           root,
           suggestedName: freeProjectName(
-            path.basename(root),
+            (yield* sectionProjectName(root)) ?? path.basename(root),
             new Set(state.data.projects.map(({ name }) => name)),
           ),
         } satisfies CheckoutObservation)

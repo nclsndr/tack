@@ -12,6 +12,7 @@ import {
   type LinkableAddress,
 } from "../../domain/sources/catalog-schema.ts";
 import type { State } from "../../domain/state/state-schema.ts";
+import type { ShadowedResource } from "../../domain/hints/setup-warnings.ts";
 
 /** A resource that a user sync links for one adapter. */
 export type UserLink = {
@@ -67,6 +68,46 @@ export const linkedForUser = (
     (address) => linked.has(resourceAddressIdentity(address)) && sharesName(address) === false,
   );
 };
+
+/**
+ * The resources each project selects that share their kind and name with a different resource the
+ * user namespace links, grouped by pair with every enabled adapter that links both: the adapter's
+ * harness reaches one from the user's folder and the other from the project's. The same resource
+ * in both is no pair, since the planner leaves it to the user's link.
+ */
+export const shadowedResources = (
+  userLinks: ReadonlyArray<UserLink>,
+  projects: ReadonlyArray<{
+    readonly projectName: string;
+    readonly selected: ReadonlyArray<LinkableAddress>;
+  }>,
+): ReadonlyArray<ShadowedResource> =>
+  projects.flatMap(({ projectName, selected }) =>
+    selected.flatMap((project) => {
+      const pairs = Map.groupBy(
+        userLinks.filter(
+          ({ adapter, address }) =>
+            address.kind === project.kind &&
+            address.name === project.name &&
+            resourceAddressIdentity(address) !== resourceAddressIdentity(project) &&
+            deliversKind(adapterDescriptor(adapter), { _tag: "project-root" }, project.kind),
+        ),
+        ({ address }) => resourceAddressIdentity(address),
+      );
+      return [...pairs.values()].flatMap((links) =>
+        links[0] === undefined
+          ? []
+          : [
+              {
+                adapters: links.map(({ adapter }) => adapter),
+                projectName,
+                project,
+                user: links[0].address,
+              },
+            ],
+      );
+    }),
+  );
 
 /**
  * The project excludes among `choices` whose resource `userLinks` links for the user. The

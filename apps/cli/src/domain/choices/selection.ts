@@ -103,6 +103,20 @@ const compatibilityFor = (
     Match.exhaustive,
   );
 
+/**
+ * The resources whose `projects` metadata names no registered project, with the names each lists:
+ * they are compatible with no project, so no project selects them by default.
+ */
+export const unmatchedProjectEntries = (
+  catalog: Pick<Catalog, "entries">,
+  projectNames: ReadonlySet<string>,
+) =>
+  catalogSelectableEntries(catalog).flatMap((entry) =>
+    entry.projects.length > 0 && entry.projects.every((name) => projectNames.has(name) === false)
+      ? [{ address: entry.address, projects: entry.projects }]
+      : [],
+  );
+
 const decisionFor = (
   namespace: Namespace,
   entry: SelectableCatalogEntry,

@@ -106,6 +106,45 @@ it.layer(LiveTestLayer)("where the current directory sits", (checkoutIt) => {
       }),
   );
 
+  checkoutIt.effect.each([
+    { file: "AGENTS.md", registered: [], suggested: "acme" },
+    { file: "CLAUDE.md", registered: [], suggested: "acme" },
+    { file: "AGENTS.md", registered: ["acme"], suggested: "acme-2" },
+  ])(
+    "suggests $suggested from the Tack section in $file, beside $registered",
+    ({ file, registered, suggested }) =>
+      Effect.gen(function* () {
+        const fileSystem = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const { at, observe } = yield* fixture(
+          ["clone/.git", "clone/src", ...registered.map((name) => `other-${name}/.git`)],
+          registered.map((name) => ({
+            name,
+            anchor: `other-${name}/.git`,
+            roots: [`other-${name}`],
+          })),
+        );
+        // The section exactly as `use-tack` tells an agent to write it, so the two cannot drift.
+        const reference = yield* fileSystem.readFileString(
+          path.join(
+            import.meta.dirname,
+            "../../builtins/skills/use-tack/references/agent-instructions.md",
+          ),
+        );
+        const section = /```md\n([\s\S]*?)```/.exec(reference)?.[1] ?? "";
+        expect(section).toContain("<!-- tack-block v1 -->");
+        yield* fileSystem.writeFileString(
+          at(`clone/${file}`),
+          `# Clone\n\n${section.replaceAll("PROJECT", "acme")}`,
+        );
+        const observation = yield* observe(
+          "clone/src",
+          fakeGit(at("clone/.git"), [{ path: at("clone") }]),
+        );
+        expect(observation).toMatchObject({ suggestedName: suggested });
+      }),
+  );
+
   checkoutIt.effect("takes the deepest worktree that holds the directory", () =>
     Effect.gen(function* () {
       const { at, observe } = yield* fixture(["outer/.git", "outer/inner/src"], []);

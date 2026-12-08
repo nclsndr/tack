@@ -178,8 +178,8 @@ personal source. When both are on by default in a project, the `tack sync --all`
 neither: it shows a `collision` for the name, exits with code `1`, and names a
 `tack pick exclude SOURCE:KIND:NAME --project app` for each one. Run the one for the skill you do
 not want, then sync. When your copy sits in your user folders instead, Tack links the team's into
-the project beside it and reports nothing. [Two skills with one name](./team-onboarding#two-skills-with-one-name)
-says how to keep one.
+the project beside it and warns with `resource-shadowed`, which names the exclude that keeps yours.
+[Two skills with one name](./team-onboarding#two-skills-with-one-name) says how to keep one.
 
 A new folder of the team repository with its own `tack.yaml`, such as a teammate's `personal/ada`,
 is a separate source: the pull brings its files, and nothing links from it until its owner
@@ -189,7 +189,8 @@ registers it with `tack source add`. See [Personal sources](./team-onboarding#pe
 
 A link is a file to Git. When a project ignores its links instead of committing them, each new skill
 needs its own line in `.gitignore`. `tack status --project app --details` prints the lines under
-"For .gitignore in project app"; add the new ones. Tack never edits `.gitignore`.
+"For .gitignore in project app"; add the new ones. Tack never edits `.gitignore`; `tack status`
+warns with `link-not-ignored` and prints each line Git does not ignore yet.
 
 ## Next
 

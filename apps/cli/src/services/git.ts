@@ -45,6 +45,14 @@ export type GitService = {
   readonly listWorktrees: (
     cwd: string,
   ) => Effect.Effect<ReadonlyArray<GitWorktree>, GitCommandError | GitOutputParseError>;
+  /**
+   * The paths among `paths`, relative to the worktree `cwd`, that its ignore rules match, whether
+   * or not Git tracks them.
+   */
+  readonly ignoredPaths: (
+    cwd: string,
+    paths: ReadonlyArray<string>,
+  ) => Effect.Effect<ReadonlyArray<string>, GitCommandError>;
 };
 
 /** Injectable Git capability. */

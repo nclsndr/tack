@@ -232,6 +232,7 @@ it.layer(LiveTestLayer)("project refresh observation", (observationIt) => {
       });
       const commandError = yield* Effect.flip(
         observe(project(anchor, root), {
+          ignoredPaths: (_cwd, paths) => Effect.succeed(paths),
           listWorktrees: () => Effect.succeed([]),
           resolveCommonDirectory: () => Effect.fail(commandFailure),
         }),
@@ -242,6 +243,7 @@ it.layer(LiveTestLayer)("project refresh observation", (observationIt) => {
       });
       const parseError = yield* Effect.flip(
         observe(project(anchor, root), {
+          ignoredPaths: (_cwd, paths) => Effect.succeed(paths),
           listWorktrees: () => Effect.fail(parseFailure),
           resolveCommonDirectory: () => Effect.succeed(anchor),
         }),

@@ -48,6 +48,9 @@ import {
 } from "./sources-skill.ts";
 import type { CommandSnapshot } from "../snapshot/command-snapshot.ts";
 import { userLinkedExcludes, userLinksOf } from "./linked-for-user.ts";
+import { selectionWarnings } from "./selection-warnings.ts";
+import type { SetupWarning } from "../../domain/hints/setup-warnings.ts";
+import { isLinkableAddress } from "../../domain/sources/catalog-schema.ts";
 import { resolveSourceReference } from "../sources/source-reference.ts";
 import { managedLinksOf } from "../../domain/links/link-record-schema.ts";
 
@@ -75,6 +78,8 @@ export type PreparedReconciliation = {
   readonly sourceRegistrationId?: string;
   /** The sources skill of each planned namespace that links a source, which the plan links. */
   readonly sourcesSkills: PlannedSourcesSkills;
+  /** The setup warnings of the planned selection; they never make the plan partial. */
+  readonly warnings: ReadonlyArray<SetupWarning>;
 };
 
 /** Names the enabled profile layers behind the candidates of each collision a plan reports. */
@@ -273,5 +278,21 @@ export const prepareReconciliation = Effect.fnUntraced(function* (
     selection: selectionEcho(selection),
     ...(sourceRegistrationId === undefined ? {} : { sourceRegistrationId }),
     sourcesSkills,
+    warnings: selectionWarnings(
+      state,
+      catalog,
+      userLinks,
+      plannedResolutions.flatMap(({ namespace, resolution }) =>
+        namespace._tag === "project"
+          ? [
+              {
+                projectName: namespace.projectName,
+                selected: selectedDependencyAddresses(resolution).filter(isLinkableAddress),
+              },
+            ]
+          : [],
+      ),
+      sourceRegistrationId,
+    ),
   } satisfies PreparedReconciliation;
 });

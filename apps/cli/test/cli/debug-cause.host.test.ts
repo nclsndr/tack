@@ -7,6 +7,7 @@ import { decodeEnvelope } from "#test/support/envelope.ts";
 
 /** Git discovery that fails with a defect, as a bug in Tack would. */
 const brokenGit = {
+  ignoredPaths: () => Effect.die(new Error("forced defect in ignore rules")),
   listWorktrees: () => Effect.die(new Error("forced defect in worktree discovery")),
   resolveCommonDirectory: () => Effect.die(new Error("forced defect in worktree discovery")),
 } satisfies GitService;

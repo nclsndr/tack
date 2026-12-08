@@ -56,6 +56,7 @@ const machine = Effect.fnUntraced(function* () {
         ? other
         : outsideRepositoryGit;
   const git: GitService = {
+    ignoredPaths: (cwd, paths) => pick(cwd).ignoredPaths(cwd, paths),
     listWorktrees: (cwd) => pick(cwd).listWorktrees(cwd),
     resolveCommonDirectory: (cwd) => pick(cwd).resolveCommonDirectory(cwd),
   };
