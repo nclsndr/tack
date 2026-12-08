@@ -8,7 +8,8 @@ import { declare, seedSource, skillText } from "#test/support/source-tree.ts";
 
 /**
  * A team source with a member's source in `personal/ada`, and a draft source in `_drafts/old` and
- * a link to a source outside it, which every walk of a source folder passes over.
+ * a link to a source outside it, which every walk of a source folder passes over, and a source
+ * four folders down, below the search's depth.
  */
 const teamSource = Effect.fnUntraced(function* () {
   const fileSystem = yield* FileSystem.FileSystem;
@@ -23,6 +24,8 @@ const teamSource = Effect.fnUntraced(function* () {
     "personal/ada/tack.yaml": declare("ada", "skills: [{path: skills}]"),
     "personal/ada/skills/notes/SKILL.md": skillText("notes"),
     "_drafts/old/tack.yaml": declare("old", "skills: []"),
+    // Deeper than the search goes.
+    "vendor/pack/lib/deep/tack.yaml": declare("deep", "skills: []"),
   });
   // A link to a source outside the team's folder is not the team's to report.
   yield* seedSource(path.join(root, "elsewhere"), {

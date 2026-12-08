@@ -1,6 +1,6 @@
 import { compareCodeUnits } from "@tackup/definitions";
 import { docsWalkSkips, marksSourceEdge } from "@tackup/definitions/source-edges";
-import { Effect, FileSystem, Option, Path } from "effect";
+import { Effect, FileSystem, Path } from "effect";
 import type { CheckFinding } from "../../domain/check/check-schema.ts";
 import { argvLine } from "../../domain/hints/next-commands.ts";
 import { declarationFileName } from "../sources/declaration-file.ts";
@@ -15,8 +15,8 @@ const nestedSourceDepth = 3;
 
 /**
  * The folders below `root` that hold their own `tack.yaml`, and so are other sources. The search
- * passes over dot, underscore and `node_modules` names as a docs walk does, and links, stops at each source
- * it finds, and skips a folder it cannot read.
+ * passes over dot, underscore and `node_modules` names as a docs walk does, and links, stops at
+ * each source it finds, and finds nothing in a file or a folder it cannot read.
  */
 const nestedSourcesBelow = (root: string) =>
   Effect.gen(function* () {
@@ -27,23 +27,17 @@ const nestedSourcesBelow = (root: string) =>
         const names = yield* fs.readDirectory(folder);
         if (folder !== root && marksSourceEdge(names)) return [folder];
         if (depth === nestedSourceDepth) return [];
-        const folders = yield* Effect.filter(
+        // A link is passed over: what it reaches may lie outside the source.
+        const entries = yield* Effect.filter(
           names
             .filter((name) => docsWalkSkips(name) === false)
             .map((name) => path.join(folder, name)),
-          // A link is passed over: what it reaches may lie outside the source.
           (child) =>
-            fs.readLink(child).pipe(
-              Effect.option,
-              Effect.flatMap((link) =>
-                Option.isSome(link)
-                  ? Effect.succeed(false)
-                  : fs.stat(child).pipe(Effect.map(({ type }) => type === "Directory")),
-              ),
-              Effect.orElseSucceed(() => false),
-            ),
+            fs
+              .readLink(child)
+              .pipe(Effect.match({ onFailure: () => true, onSuccess: () => false })),
         );
-        return (yield* Effect.forEach(folders, (child) => below(child, depth + 1))).flat();
+        return (yield* Effect.forEach(entries, (child) => below(child, depth + 1))).flat();
       }).pipe(Effect.orElseSucceed(() => []));
     return yield* below(root, 0);
   });

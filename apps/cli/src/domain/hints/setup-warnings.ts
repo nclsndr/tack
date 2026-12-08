@@ -60,50 +60,47 @@ const sameNameRule = (adapter: AdapterId, kind: LinkableAddress["kind"]) =>
 export const shadowedWarning = (shadow: ShadowedResource, reference: Reference): SetupWarning => {
   const { adapters, project, projectName, user } = shadow;
   const exclude = ["tack", "pick", "exclude", reference(project), "--project", projectName];
-  const rules = adapters.map((adapter) => {
-    const rule = sameNameRule(adapter, project.kind);
-    return rule === undefined
+  const rules = adapters.map((adapter) => ({
+    adapter,
+    rule: sameNameRule(adapter, project.kind) ?? ("not-documented" as const),
+  }));
+  const ruleText = ({ adapter, rule }: (typeof rules)[number]) =>
+    rule === "not-documented"
       ? `which one ${adapter} uses is not documented`
       : `${adapter} ${ruleWords[rule]}`;
-  });
   return {
     code: "resource-shadowed",
-    message: `Two different ${project.kind}s named ${project.name} reach the folders of ${andList(adapters)}: ${reference(user)} from the user's folder and ${reference(project)} from project ${projectName}. By the documentation of the harness each adapter is named for, ${andList(rules)}. Run ${argvLine(exclude)} to keep only the user's.`,
+    message: `Two different ${project.kind}s named ${project.name} reach the folders of ${andList(adapters)}: ${reference(user)} from the user's folder and ${reference(project)} from project ${projectName}. By the documentation of the harness each adapter is named for, ${andList(rules.map(ruleText))}. Run ${argvLine(exclude)} to keep only the user's.`,
     next: exclude,
-    subject: {
-      addresses: [user, project],
-      projectName,
-      rules: adapters.map((adapter) => ({
-        adapter,
-        rule: sameNameRule(adapter, project.kind) ?? "not-documented",
-      })),
-    },
+    subject: { addresses: [user, project], projectName, rules },
   };
+};
+
+/** Resources of one kind and name that several registered sources hold. */
+export type NameClash = {
+  readonly kind: SelectableAddress["kind"];
+  readonly name: string;
+  readonly addresses: ReadonlyArray<SelectableAddress>;
 };
 
 /** Warns that registered sources hold resources of one kind under one name. */
 export const nameClashWarning = (
-  addresses: ReadonlyArray<SelectableAddress>,
+  { addresses, kind, name }: NameClash,
   reference: Reference,
-): SetupWarning => {
-  const [first] = addresses;
-  const kind = first?.kind ?? "resource";
-  const name = first?.name ?? "";
-  return {
-    code: "resource-name-clash",
-    message: `${addresses.length} sources hold ${kind === "agent" ? "an" : "a"} ${kind} named ${name}: ${andList(addresses.map(reference))}. Name the one you mean by its source in a pick, and keep both out of one folder: in one namespace they collide, across the user and a project they shadow each other. tack catalog lists each reference.`,
-    next: ["tack", "catalog"],
-    subject: { addresses: [...addresses], kind, name },
-  };
-};
+): SetupWarning => ({
+  code: "resource-name-clash",
+  message: `${addresses.length} sources hold the ${kind} ${name}: ${andList(addresses.map(reference))}. Name the one you mean by its source in a pick, and keep both out of one folder: in one namespace they collide, across the user and a project they shadow each other. tack catalog lists each reference.`,
+  next: ["tack", "catalog"],
+  subject: { addresses: [...addresses], kind, name },
+});
 
 /** Warns that a resource lists only projects that no registered project is named. */
 export const unmatchedProjectsWarning = (
   address: SelectableAddress,
-  projects: ReadonlyArray<string>,
+  projects: readonly [string, ...string[]],
   reference: Reference,
 ): SetupWarning => {
-  const name = projects[0] ?? "NAME";
+  const [name] = projects;
   // Run from anywhere, the command names the repository; its own folder needs no flag.
   const add = ["tack", "project", "add", name, "--repository-cwd", "PATH"];
   return {

@@ -85,26 +85,18 @@ export const shadowedResources = (
 ): ReadonlyArray<ShadowedResource> =>
   projects.flatMap(({ projectName, selected }) =>
     selected.flatMap((project) => {
-      const pairs = Map.groupBy(
-        userLinks.filter(
+      const pairs = userLinks
+        .filter(
           ({ adapter, address }) =>
             isNamesake(address, project) &&
             deliversKind(adapterDescriptor(adapter), { _tag: "project-root" }, project.kind),
-        ),
-        ({ address }) => resourceAddressIdentity(address),
-      );
-      return [...pairs.values()].flatMap((links) =>
-        links[0] === undefined
-          ? []
-          : [
-              {
-                adapters: links.map(({ adapter }) => adapter),
-                projectName,
-                project,
-                user: links[0].address,
-              },
-            ],
-      );
+        )
+        .reduce((byUser, { adapter, address }) => {
+          const identity = resourceAddressIdentity(address);
+          const adapters = [...(byUser.get(identity)?.adapters ?? []), adapter];
+          return byUser.set(identity, { adapters, projectName, project, user: address });
+        }, new Map<string, ShadowedResource>());
+      return [...pairs.values()];
     }),
   );
 

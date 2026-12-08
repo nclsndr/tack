@@ -76,7 +76,7 @@ export const addAgentSource = Effect.fnUntraced(function* (
 });
 
 /**
- * Turns on Claude Code and Codex and registers two sources beside the world's own: `ada`, a
+ * Turns on Claude Code, Codex and Cursor, whose docs state no same-name rule, and registers two sources beside the world's own: `ada`, a
  * personal source whose `review` skill and `reviewer` agent are linked for the user only, and
  * `team`, whose skill and agent of the same names the project `workspace` selects, with a `scoped`
  * skill that lists the project `acme`, which no one registered.
@@ -85,7 +85,9 @@ export const addShadowingSources = Effect.fnUntraced(function* (fixture: TackWor
   const path = yield* Path.Path;
   const beside = (name: string) => path.join(path.dirname(fixture.sourceDirectory), name);
   const personal = ["activation: opt-in", "user-activation: default"];
-  expectSuccess(yield* hostTack(fixture, ["adapter", "enable", "claude", "codex", "--apply"]));
+  expectSuccess(
+    yield* hostTack(fixture, ["adapter", "enable", "claude", "codex", "cursor", "--apply"]),
+  );
   const ada = yield* seedSource(beside("ada"), {
     "tack.yaml": declare("ada", "skills: [{path: skills}]", "agents: [{path: agents}]"),
     "skills/review/SKILL.md": skillText("review", { tack: personal }),

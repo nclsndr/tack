@@ -23,6 +23,10 @@ it.layer(LiveTestLayer)("a project root that declares a source", (projectIt) => 
           expectSuccess(yield* hostTack(fixture, ["adapter", "enable", "claude", "--apply"]));
           expect(yield* rootWarnings(fixture)).toEqual([]);
 
+          // A tack.yaml that is not a valid source still warns: registering it names what to fix.
+          yield* seedSource(fixture.primaryRoot, { "tack.yaml": "version: 1\nname: [app\n" });
+          expect(yield* rootWarnings(fixture)).toHaveLength(1);
+
           const files = {
             "tack.yaml": declare("app", "skills: [{path: skills}]"),
             "skills/app-skill/SKILL.md": skillText("app-skill"),

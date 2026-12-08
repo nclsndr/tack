@@ -11,6 +11,7 @@ import { kindAndNameKey } from "../../domain/choices/choice-schema.ts";
 import { generatedSkillRegistrationId } from "../../domain/generated/sources-skill.ts";
 import {
   nameClashWarning,
+  type NameClash,
   setupWarningCodes,
   type SetupWarning,
 } from "../../domain/hints/setup-warnings.ts";
@@ -63,24 +64,22 @@ export const nameClashWarnings = (
   catalog: Catalog,
   builtIns: ReadonlySet<string>,
 ): ReadonlyArray<SetupWarning> => {
-  const groups = Map.groupBy(
-    catalogSelectableEntries(catalog).filter(
+  const groups = catalogSelectableEntries(catalog)
+    .filter(
       ({ sourceRegistrationId }) =>
         builtIns.has(sourceRegistrationId) === false &&
         sourceRegistrationId !== generatedSkillRegistrationId,
-    ),
-    ({ address }) => kindAndNameKey(address),
-  );
+    )
+    .reduce((byName, { address }) => {
+      const key = kindAndNameKey(address);
+      const addresses = [...(byName.get(key)?.addresses ?? []), address];
+      return byName.set(key, { kind: address.kind, name: address.name, addresses });
+    }, new Map<string, NameClash>());
   return [...groups]
     .toSorted(([left], [right]) => compareCodeUnits(left, right))
-    .flatMap(([, entries]) =>
-      new Set(entries.map(({ sourceRegistrationId }) => sourceRegistrationId)).size > 1
-        ? [
-            nameClashWarning(
-              entries.map(({ address }) => address),
-              (address) => pickReferenceFor(catalog, address),
-            ),
-          ]
+    .flatMap(([, clash]) =>
+      new Set(clash.addresses.map(({ sourceRegistrationId }) => sourceRegistrationId)).size > 1
+        ? [nameClashWarning(clash, (address) => pickReferenceFor(catalog, address))]
         : [],
     );
 };

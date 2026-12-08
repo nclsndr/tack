@@ -1,7 +1,7 @@
-import { Effect, FileSystem, Path } from "effect";
+import { Effect, Option } from "effect";
 import { rootSourceWarning } from "../../domain/hints/setup-warnings.ts";
 import type { DeclaredSourceInspection } from "../../domain/sources/source-inspection.ts";
-import { declarationFileName } from "../sources/declaration-file.ts";
+import { readDeclarationText } from "../sources/declaration-file.ts";
 import { Source } from "../sources/source.ts";
 
 /**
@@ -16,8 +16,6 @@ export const rootSourceWarnings = Effect.fnUntraced(function* (
   projects: ReadonlyArray<{ readonly name: string; readonly roots: ReadonlyArray<string> }>,
   sources: ReadonlyArray<DeclaredSourceInspection>,
 ) {
-  const fileSystem = yield* FileSystem.FileSystem;
-  const path = yield* Path.Path;
   const source = yield* Source;
   const registered = new Set(sources.map(({ registration }) => registration.canonicalPath));
   const names = new Set(
@@ -25,19 +23,20 @@ export const rootSourceWarnings = Effect.fnUntraced(function* (
       inspection.status === "healthy" ? [inspection.declaration.name] : [],
     ),
   );
-  const warnings = yield* Effect.forEach(projects, ({ name, roots }) =>
+  // A project with a registered root is read; otherwise its first root is the one to register.
+  const unread = projects.flatMap(({ name, roots }) =>
+    roots.some((candidate) => registered.has(candidate))
+      ? []
+      : roots.slice(0, 1).map((root) => ({ name, root })),
+  );
+  const warnings = yield* Effect.forEach(unread, ({ name, root }) =>
     Effect.gen(function* () {
-      const [root] = roots;
-      if (root === undefined || roots.some((candidate) => registered.has(candidate))) return [];
-      const declares = yield* fileSystem
-        .exists(path.join(root, declarationFileName))
-        .pipe(Effect.orElseSucceed(() => false));
-      if (declares === false) return [];
-      const declared = yield* source.validate(root).pipe(
-        Effect.map(({ declaration }) => declaration.name),
-        Effect.orElseSucceed(() => undefined),
-      );
-      return declared !== undefined && names.has(declared) ? [] : [rootSourceWarning(root, name)];
+      // A root whose tack.yaml cannot be read holds none.
+      if (Option.isNone(yield* Effect.option(readDeclarationText(root)))) return [];
+      const validated = yield* Effect.option(source.validate(root));
+      return Option.isSome(validated) && names.has(validated.value.declaration.name)
+        ? []
+        : [rootSourceWarning(root, name)];
     }),
   );
   return warnings.flat();

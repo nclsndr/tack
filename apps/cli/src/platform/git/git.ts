@@ -124,15 +124,13 @@ export const makeGitService = (
   // no rule names it. Git exits 1 when it matches none. It prints each path as given; it would
   // quote only characters a harness folder or a portable resource name never holds.
   ignoredPaths: (cwd, paths) =>
-    paths.length === 0
-      ? Effect.succeed([])
-      : runGitCommand(spawner, { args: ["check-ignore", "--no-index", "--", ...paths], cwd }).pipe(
-          Effect.map(({ stdout }) => stdout.split(/\r?\n/).filter((line) => line !== "")),
-          Effect.catchIf(
-            (error) => error.exitCode === 1,
-            () => Effect.succeed([]),
-          ),
-        ),
+    runGitCommand(spawner, { args: ["check-ignore", "--no-index", "--", ...paths], cwd }).pipe(
+      Effect.map(({ stdout }) => stdout.split(/\r?\n/).filter((line) => line !== "")),
+      Effect.catchIf(
+        (error) => error.exitCode === 1,
+        () => Effect.succeed([]),
+      ),
+    ),
 });
 
 /** Provides the process-backed Git service using the platform child-process implementation. */

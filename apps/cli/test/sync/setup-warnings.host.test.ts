@@ -36,12 +36,33 @@ it.layer(LiveTestLayer)("the setup warnings of a sync", (syncIt) => {
             }),
             expect.objectContaining({
               code: "resource-shadowed",
-              message: expect.stringContaining("claude uses the user's and codex lists both"),
+              message: expect.stringContaining(
+                "claude uses the user's, codex lists both, and which one cursor uses is not documented",
+              ),
               details: expect.objectContaining({
                 next: ["tack", "pick", "exclude", "team:skill:review", "--project", "workspace"],
+                subject: expect.objectContaining({
+                  rules: [
+                    { adapter: "claude", rule: "user" },
+                    { adapter: "codex", rule: "both" },
+                    { adapter: "cursor", rule: "not-documented" },
+                  ],
+                }),
               }),
             }),
           ]);
+
+          // A sync of one source reports only the warnings about its own resources.
+          const shadowsOf = (source: string) =>
+            hostTack(fixture, ["sync", "--project", "workspace", "--source", source]).pipe(
+              Effect.map(
+                (run) =>
+                  expectSuccess(run).diagnostics.filter(({ code }) => code === "resource-shadowed")
+                    .length,
+              ),
+            );
+          expect(yield* shadowsOf("ada")).toBe(2);
+          expect(yield* shadowsOf("source")).toBe(0);
 
           // The command each warning names settles it.
           expectSuccess(

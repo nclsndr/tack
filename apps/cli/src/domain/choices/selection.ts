@@ -111,11 +111,12 @@ export const unmatchedProjectEntries = (
   catalog: Pick<Catalog, "entries">,
   projectNames: ReadonlySet<string>,
 ) =>
-  catalogSelectableEntries(catalog).flatMap((entry) =>
-    entry.projects.length > 0 && entry.projects.every((name) => projectNames.has(name) === false)
-      ? [{ address: entry.address, projects: entry.projects }]
-      : [],
-  );
+  catalogSelectableEntries(catalog).flatMap((entry) => {
+    const [first, ...rest] = entry.projects;
+    return first !== undefined && entry.projects.every((name) => projectNames.has(name) === false)
+      ? [{ address: entry.address, projects: [first, ...rest] as const }]
+      : [];
+  });
 
 const decisionFor = (
   namespace: Namespace,

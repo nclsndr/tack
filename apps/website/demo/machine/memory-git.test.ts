@@ -50,6 +50,10 @@ describe("memory git", () => {
             ".agents/skills/x",
           ]),
         ).toEqual([".claude/skills/review", ".cursor/skills/review"]);
+        // A repository without a .gitignore ignores nothing.
+        expect(
+          yield* world().ignoredPaths("/home/you/code/app", [".claude/skills/review"]),
+        ).toEqual([]);
         // Outside a repository it fails as every other question does.
         volume.mkdir("/home/you/notes", { recursive: true });
         expect(yield* Effect.flip(git.ignoredPaths("/home/you/notes", ["a"]))).toMatchObject({

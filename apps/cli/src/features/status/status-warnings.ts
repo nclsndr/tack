@@ -37,14 +37,17 @@ const unignoredLinkWarnings = Effect.fnUntraced(function* (report: StatusReport)
           Effect.orElseSucceed(() => []),
         ),
   );
-  return [...Map.groupBy(missing.flat(), ({ projectName }) => projectName)]
-    .toSorted(([left], [right]) => compareCodeUnits(left, right))
-    .map(([projectName, held]) =>
-      unignoredLinksWarning(
-        projectName,
-        [...new Set(held.map(({ line }) => line))].toSorted(compareCodeUnits),
-      ),
-    );
+  // Grouped in project order: a group keeps the order of its first line.
+  const byProject = Map.groupBy(
+    missing.flat().toSorted((left, right) => compareCodeUnits(left.projectName, right.projectName)),
+    ({ projectName }) => projectName,
+  );
+  return [...byProject].map(([projectName, held]) =>
+    unignoredLinksWarning(
+      projectName,
+      [...new Set(held.map(({ line }) => line))].toSorted(compareCodeUnits),
+    ),
+  );
 });
 
 /**

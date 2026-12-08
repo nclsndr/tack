@@ -1,6 +1,9 @@
 import { expect, it } from "@effect/vitest";
 import { Effect, FileSystem, Path, Schema } from "effect";
-import { expectSuccess } from "#test/support/envelope.ts";
+import { decodeEnvelope, expectSuccess } from "#test/support/envelope.ts";
+import { fakeGit, notARepositoryError } from "#test/support/fake-git.ts";
+import { runHost } from "#test/support/host-runner.ts";
+import type { GitService } from "../../src/services/git.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { addShadowingSources, hostTack, withTackWorld } from "#test/support/tack-world.ts";
 
@@ -13,6 +16,35 @@ const statusWarnings = (fixture: Parameters<typeof hostTack>[0]) =>
   );
 
 it.layer(LiveTestLayer)("the setup warnings of status", (statusIt) => {
+  statusIt.effect("warns about no link when Git cannot read the root's ignore rules", () =>
+    withTackWorld((fixture) =>
+      Effect.gen(function* () {
+        expectSuccess(yield* hostTack(fixture, ["adapter", "enable", "claude", "--apply"]));
+        expectSuccess(yield* hostTack(fixture, ["sync", "--all", "--apply"]));
+        const git = {
+          ...fakeGit(`${fixture.primaryRoot}/.git`, [{ path: fixture.primaryRoot }]),
+          ignoredPaths: (cwd: string, paths: ReadonlyArray<string>) =>
+            Effect.fail(notARepositoryError(cwd, ["check-ignore", "--no-index", "--", ...paths])),
+        } satisfies GitService;
+        const { stdout } = yield* runHost({
+          args: [
+            "--json",
+            "--state-dir",
+            fixture.stateDirectory,
+            "status",
+            "--project",
+            "workspace",
+          ],
+          git,
+          env: { HOME: fixture.homeDirectory },
+        });
+        const envelope = decodeEnvelope(stdout);
+        expect(envelope.classification).toBe("success");
+        expect(envelope.diagnostics.map(({ code }) => code)).not.toContain("link-not-ignored");
+      }),
+    ),
+  );
+
   statusIt.effect(
     "names shadowed resources, unmatched projects and links Git does not ignore",
     () =>
