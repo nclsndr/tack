@@ -1,12 +1,10 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { expect, it } from "vitest";
 import { figureReference } from "@tackup/docs/figure-reference";
+import { repositoryRoot } from "../support/paths.ts";
 
-const skill = resolve(
-  import.meta.dirname,
-  "../../../packages/extension-docs/builtin/skills/write-reader-figures",
-);
+const skill = join(repositoryRoot, "packages/extension-docs/builtin/skills/write-reader-figures");
 
 it("ships the component reference generated from the reader's contracts", () => {
   // Run `bun run figures:reference` after changing a contract in packages/docs.

@@ -22,7 +22,7 @@
     "typecheck": "tsc --project tsconfig.json"
   },
   "dependencies": {
-    "@babel/parser": "7.29.9",
+    "@babel/parser": "catalog:",
     "@effect/platform-node-shared": "catalog:",
     "@tackup/definitions": "workspace:*",
     "@tackup/docs": "workspace:*",

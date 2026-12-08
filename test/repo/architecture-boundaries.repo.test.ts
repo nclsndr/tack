@@ -1,9 +1,10 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { importsOf, sourceFilesUnder } from "#test/support/imports.ts";
+import { importsOf, sourceFilesUnder } from "../support/imports.ts";
+import { repositoryRoot } from "../support/paths.ts";
 
-const sourceRoot = resolve(import.meta.dirname, "../src");
+const sourceRoot = join(repositoryRoot, "apps/cli/src");
 
 /** How often each file throws, by its path under `root`, comments left out. */
 const throwsIn = (paths: ReadonlyArray<string>, root: string) =>
@@ -309,7 +310,7 @@ describe("CLI architecture boundaries", () => {
   });
 
   it("adds no throw to the scripts extension outside its worker and its adapters", () => {
-    const root = resolve(import.meta.dirname, "../../../packages/extension-scripts/src");
+    const root = join(repositoryRoot, "packages/extension-scripts/src");
     const modules = sourceFilesUnder(root).filter((path) => !path.endsWith(".test.ts"));
     expect(throwsIn(modules, root)).toEqual({
       // The script worker and its protocol run outside Effect: each throw is local control flow
@@ -350,7 +351,7 @@ describe("CLI architecture boundaries", () => {
 });
 
 it("declares no hidden flags or unlisted commands, which help would omit", () => {
-  const directory = join(import.meta.dirname, "../src/cli/commands");
+  const directory = join(sourceRoot, "cli/commands");
   for (const file of readdirSync(directory)) {
     const text = readFileSync(join(directory, file), "utf8");
     expect(text, file).not.toMatch(/withHidden|unlisted/);

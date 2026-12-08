@@ -43,13 +43,13 @@ Mandatory in `apps/` and `packages/`. A script keeps one source of truth for eac
 Before you write a helper, read [references/shared-helpers.md](references/shared-helpers.md): one line per exported function of `packages/definitions/src/shared/` and of the modules the view kit (`apps/cli/src/cli/human/view-kit.ts`) takes helpers from, with its module and the first sentence of its JSDoc. Then search the code for the behaviour, not for the name you would give it: the helper that turns an error into text, pluralises a noun or sorts names may exist under another name. When a helper exists, use it or extend it, and export it when another file needs it. When two layers or two packages need a new one, it goes in one place, never a copy on each side: the `tack-cli-architecture` skill's packages reference names that place. List every helper you add in the pull request description: its name, its home, and why no existing one fits.
 
 - `bun run helpers:reference` regenerates the index, and a repo test fails when it is stale.
-- `apps/cli/test/duplicate-functions.repo.test.ts` fails on a function whose body another production file already has, and on a module-local function named like a shared helper; its message names the existing one. Its baseline lists the copies that existed when it was added and may only shrink: remove an entry when you fix it, never add one.
+- `test/repo/duplicate-functions.repo.test.ts` fails on a function whose body another production file already has, and on a module-local function named like a shared helper; its message names the existing one. Its baseline lists the copies that existed when it was added and may only shrink: remove an entry when you fix it, never add one.
 
 ## Ship a guard with every fix
 
 A fix for a defect that could return ships with a guard: a test, a lint rule or a row in a check table that fails when the same defect is written again. When no guard is possible, the pull request says why. This matters most after a review or a sweep of one defect class: fixing the sites found leaves nothing that stops the next copy.
 
-- `apps/cli/test/banned-patterns.repo.test.ts` holds a table of rules a helper owns: a pattern, the files it covers and the helper to use instead, which its failure prints. Each row counts the sites each file still has, and the counts may only shrink. When a fix removes a pattern that could return, add a row.
+- `test/repo/banned-patterns.repo.test.ts` holds a table of rules a helper owns: a pattern, the files it covers and the helper to use instead, which its failure prints. Each row counts the sites each file still has, and the counts may only shrink. When a fix removes a pattern that could return, add a row.
 - An import-shaped rule goes to `eslint/no-restricted-imports` in `.oxlintrc.json`, with a `message`; oxlint has no `no-restricted-syntax`.
 - A rule about which module or workspace may import which goes to the layer and charter tests of the `tack-cli-architecture` skill.
 
@@ -107,13 +107,15 @@ Each rule is asserted once per test level. A second test of the same rule at the
 
 ### Test support
 
-Shared test code lives only in `apps/cli/test/support/` and in `*.test-support.ts` files beside one module. Extend the module that owns a helper instead of copying it. Tests in `src` and `test` import the kit through the `#test/*` alias of `apps/cli/package.json` (`#test/support/live-test-layer.ts`) at any depth, never a relative `../../test/` path; production code never imports it. Each module has one job; `ls` the folder before writing a helper. The main ones:
+Shared test code lives only in `apps/cli/test/support/`, in the root `test/` folder, and in `*.test-support.ts` files beside one module. Extend the module that owns a helper instead of copying it. Tests in `src` and `test` import the CLI kit through the `#test/*` alias of `apps/cli/package.json` (`#test/support/live-test-layer.ts`) at any depth, never a relative `../../test/` path; production code never imports it. Each module has one job; `ls` the folder before writing a helper.
 
-- `setup/`, run before any test: `build-cli.ts` builds `apps/cli/dist` once; `git-isolation.ts` drops inherited `GIT_*` variables and decides where fixture Git may push, add a remote or clone.
+The root `test/` folder holds what is not the CLI's: `setup/`, which Vitest runs before any test of any workspace (`build-cli.ts` builds `apps/cli/dist` once; `git-isolation.ts` drops inherited `GIT_*` variables), and `repo/`, the checks of the whole repository with the scan kit in `support/`: `imports.ts` (`importsOf`, `sourceFilesUnder`, `productionModulesUnder`) and `function-scan.ts` (function bodies and the shared-helper index). Its files import one another by relative path.
+
+The main modules of the CLI kit:
+
 - Runners: `tack-process.ts` spawns an isolated Tack (`runTack`, `tackEnvironment`), `host-runner.ts` runs it in process (`runHost`, `runTackInProcess`), `process.ts` runs any other process. `envelope.ts` decodes the envelope; its `expectSuccess` and `expectPartial` assert the exit status, an empty stderr and the run's classification.
 - Git: `git.ts` is the fixture Git runner, which refuses a push, remote or clone outside the temporary folder; `fake-git.ts`, `git-remote-fixture.ts`, and `git-shim.ts` (a logging, failing or slow `git` on a spawned Tack's `PATH`).
 - Layers and fakes: `live-test-layer.ts`, `faults.ts` (file-system faults and stalls), `forge-provider.ts`, `file-system-contract.ts`.
-- Repository scans, for `.repo.test.ts` files: `imports.ts` (`importsOf`, `sourceFilesUnder`, `productionModulesUnder`) and `function-scan.ts` (function bodies and the shared-helper index).
 - Builders and worlds: `source-tree.ts` (`write`, `skillText`, `seedSource`), `state-fixture.ts` (`withStateFixture`, `evidenceFor`), `profile-fixture.ts`, `bundle-fixture.ts`, and the worlds that seed through `seedSource`: `tack-world.ts` (`withTackWorld`), `docs-world.ts`, `import-world.ts`, `builtin-world.ts`.
 
 ### Coverage

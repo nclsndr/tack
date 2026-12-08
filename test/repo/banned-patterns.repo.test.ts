@@ -2,7 +2,7 @@ import { globSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { compareCodeUnits } from "@tackup/definitions";
 import { describe, expect, it } from "vitest";
-import { repositoryRoot } from "#test/support/paths.ts";
+import { repositoryRoot } from "../support/paths.ts";
 
 /**
  * A way of writing a rule by hand that a helper owns, or should. A production file under `files`

@@ -9,7 +9,7 @@ The repository's workspaces and what each may depend on are in [references/packa
 
 The public contract (modes, the envelope, payload kinds, the stable set, exit codes, selectors and diagnostic codes) is defined in `apps/website/docs/docs/reference/automation.mdx`, `commands.mdx`, `commands/sync.mdx` and `selection.mdx`; this skill places the code that keeps it.
 
-`apps/cli/src` is six layers, lowest first. A module imports only its own layer and the layers its row allows; `apps/cli/test/architecture-boundaries.repo.test.ts` enforces this table and the rules below it.
+`apps/cli/src` is six layers, lowest first. A module imports only its own layer and the layers its row allows; `test/repo/architecture-boundaries.repo.test.ts` enforces this table and the rules below it.
 
 | Layer       | Holds                                                                                | May import                       |
 | ----------- | ------------------------------------------------------------------------------------ | -------------------------------- |

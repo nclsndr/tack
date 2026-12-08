@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vitest";
-import { packageIds, packageLinks } from "../../../scripts/package/manifest.ts";
-import { repositoryRoot } from "#test/support/paths.ts";
+import { packageIds, packageLinks } from "../../scripts/package/manifest.ts";
+import { repositoryRoot } from "../support/paths.ts";
 
 const read = (path: string) => readFileSync(join(repositoryRoot, path), "utf8");
 

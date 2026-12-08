@@ -39,7 +39,7 @@ The guidance documents are `AGENTS.md`, `CONTRIBUTING.md`, `CONTEXT.md`, `README
 `STRATEGY.md`, `.github/pull_request_template.md`, this file and everything under `.ai/`. A path matches
 only at that exact place: `apps/cli/README.md` or `packages/core/AGENTS.md` runs everything.
 
-They do not skip every check: `test:repo` (the `apps/cli/test/*.repo.test.ts` files) checks that
+They do not skip every check: `test:repo` (every `*.repo.test.ts` file) checks that
 the guides and skills name only real commands and flags and use current wording. That is why a
 guidance-only pull request still runs it in `static`.
 

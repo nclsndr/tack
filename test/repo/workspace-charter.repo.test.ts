@@ -2,8 +2,8 @@ import { Schema } from "effect";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { importsOf, sourceFilesUnder } from "#test/support/imports.ts";
-import { repositoryRoot } from "#test/support/paths.ts";
+import { importsOf, sourceFilesUnder } from "../support/imports.ts";
+import { repositoryRoot } from "../support/paths.ts";
 
 /** The charter: one row per workspace, read from the architecture skill's reference. */
 const charterFile = ".ai/skills/tack-cli-architecture/references/packages.md";
@@ -29,16 +29,13 @@ const allowedPaths: ReadonlyArray<string> = [
 const pathBaseline: ReadonlyArray<string> = [
   "apps/cli/test/guidance-commands.repo.test.ts -> scripts/guidance/drift.ts",
   "apps/cli/test/guidance-drift.repo.test.ts -> scripts/guidance/drift.ts",
-  "apps/cli/test/readme-badges.repo.test.ts -> scripts/package/manifest.ts",
   "apps/cli/test/scripts-types.unit.test.ts -> scripts/generate/script-api-declarations.ts",
-  "apps/cli/test/version-lockstep.repo.test.ts -> scripts/version/lockstep.ts",
-  "apps/cli/test/version-lockstep.repo.test.ts -> scripts/version/state-format.ts",
   "scripts/generate/command-reference.command.ts -> apps/website/components/command-groups.ts",
   "scripts/generate/command-reference.command.ts -> apps/website/components/command-reference.ts",
   "scripts/generate/figure-reference.command.ts -> packages/docs/src/figures/reference.ts",
   "scripts/generate/icon-catalog.command.ts -> packages/docs/src/icons/catalog-builder.ts",
   "scripts/generate/icon-catalog.command.ts -> packages/docs/src/icons/curated.ts",
-  "scripts/generate/shared-helpers.command.ts -> apps/cli/test/support/function-scan.ts",
+  "scripts/generate/shared-helpers.command.ts -> test/support/function-scan.ts",
   "scripts/package/cli-package.ts -> apps/cli/src/domain/execution/script-api-declarations.ts",
   "scripts/package/cli-package.ts -> apps/cli/src/platform/git/import-remote.ts",
   "scripts/package/cli-package.ts -> apps/cli/src/services/installation.ts",
@@ -230,10 +227,27 @@ describe("the workspace charter", () => {
       ),
       ...aliasTargets,
     ].flatMap(({ path, workspace, target }) => {
-      const owner = workspaceOf(target);
+      // The root test folder is no workspace, but a workspace reaching into it still reaches out.
+      const owner =
+        workspaceOf(target) ?? (target.startsWith("test/") === true ? "test" : undefined);
       return owner === undefined || owner === workspace ? [] : [`${path} -> ${target}`];
     });
 
     expect([...new Set(reaches)].toSorted()).toEqual([...allowedPaths, ...pathBaseline].toSorted());
+  });
+
+  it("keeps the root test folder off every workspace's test folder", () => {
+    // The root test folder serves every workspace, so it takes nothing from one workspace's tests.
+    expect(
+      sourceFilesUnder(join(repositoryRoot, "test")).flatMap((path) =>
+        importsOf(path)
+          .filter((specifier) => specifier.startsWith(".") === true)
+          .map((specifier) => fromRoot(resolve(dirname(path), specifier)))
+          .filter((target) =>
+            workspaceFolders.some((folder) => target.startsWith(`${folder}/test/`) === true),
+          )
+          .map((target) => `${fromRoot(path)} -> ${target}`),
+      ),
+    ).toEqual([]);
   });
 });
