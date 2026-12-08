@@ -5,6 +5,9 @@ import {
   EnabledAdaptersSchema,
   type AdapterId,
 } from "../../domain/adapters/adapter-schema.ts";
+import { adaptersKeepingLink } from "../../domain/adapters/adapter-layout.ts";
+import { managedLinksOf } from "../../domain/links/link-record-schema.ts";
+import { ManagedLinkEvidenceSchema } from "../../domain/links/managed-link-schema.ts";
 import { applyRemovalWithWriter } from "./removal-apply.ts";
 import { planRemoval } from "./removal-plan.ts";
 import {
@@ -15,11 +18,20 @@ import { previewOrApply } from "../writer/recovered-writer.ts";
 import type { State } from "../../domain/state/state-schema.ts";
 import type { StateCheckpointWriter, StateOptions } from "../../services/state-store.ts";
 
+/** A link the disable leaves in place, because other enabled adapters' harnesses read its folder. */
+const KeptLinkSchema = Schema.Struct({
+  evidence: ManagedLinkEvidenceSchema,
+  /** The enabled adapters whose harness reads the link's folder, in canonical order. */
+  keptBy: Schema.NonEmptyArray(AdapterIdSchema),
+});
+
 /** A deterministic adapter setting transition paired with its exact cleanup proof. */
 export const AdapterDisablementPlanSchema = Schema.Struct({
   adapter: AdapterIdSchema,
   enabledAdapters: EnabledAdaptersSchema,
   expectedEnabledAdapters: EnabledAdaptersSchema,
+  /** The links of the adapter, or kept for it, that stay; absent when none does. */
+  kept: Schema.optionalKey(Schema.NonEmptyArray(KeptLinkSchema)),
   kind: Schema.Literal("adapter-disablement-plan"),
   removal: RemovalPlanSchema,
   version: Schema.Literal(1),
@@ -57,10 +69,16 @@ const planFromState = Effect.fnUntraced(function* (state: State, adapter: Adapte
     cause: "adapter-disable",
     scope: { _tag: "adapter", adapter },
   });
+  const [first, ...rest] = managedLinksOf(state.data.links).flatMap((evidence) => {
+    const [keeper, ...keepers] =
+      adaptersKeepingLink(evidence, adapter, expectedEnabledAdapters) ?? [];
+    return keeper === undefined ? [] : [{ evidence, keptBy: [keeper, ...keepers] as const }];
+  });
   return {
     adapter,
     enabledAdapters: expectedEnabledAdapters.filter((candidate) => candidate !== adapter),
     expectedEnabledAdapters,
+    ...(first === undefined ? {} : { kept: [first, ...rest] as const }),
     kind: "adapter-disablement-plan",
     removal,
     version: 1,

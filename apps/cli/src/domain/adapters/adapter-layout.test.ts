@@ -1,6 +1,8 @@
 import { expect, it } from "vitest";
 import { adapterDescriptors } from "./adapter.ts";
 import {
+  adaptersKeepingLink,
+  folderReaders,
   harnessLinkFolders,
   deliversKind,
   managedLinkDestinationPath,
@@ -119,4 +121,82 @@ it("lists every folder that may hold managed links for the user and each project
     "/work/demo/.opencode/skills",
     "/work/demo/.pi/skills",
   ]);
+});
+
+it("names the adapters whose harness reads a folder another adapter links into", () => {
+  expect(folderReaders("codex", "skill")).toEqual([
+    "codex",
+    "copilot",
+    "cursor",
+    "gemini",
+    "opencode",
+    "pi",
+  ]);
+  expect(folderReaders("claude", "skill")).toEqual([
+    "claude",
+    "cline",
+    "copilot",
+    "cursor",
+    "opencode",
+  ]);
+  expect(folderReaders("cursor", "skill")).toEqual(["cursor"]);
+  expect(folderReaders("claude", "agent")).toEqual(["claude"]);
+  expect(folderReaders("cursor", "command")).toEqual(["cursor"]);
+});
+
+const codexSkill = { adapter: "codex", address: { kind: "skill" } } as const;
+const cursorCommand = { adapter: "cursor", address: { kind: "command" } } as const;
+
+it.each([
+  {
+    case: "other enabled adapters read its folder, which keep it",
+    link: codexSkill,
+    disabled: "codex",
+    enabled: ["codex", "cursor", "pi"],
+    kept: ["cursor", "pi"],
+  },
+  {
+    case: "no other enabled adapter reads its folder, so it goes",
+    link: codexSkill,
+    disabled: "codex",
+    enabled: ["claude", "codex"],
+    kept: [],
+  },
+  {
+    case: "only its own adapter reads a folder of that kind, so it goes",
+    link: cursorCommand,
+    disabled: "cursor",
+    enabled: ["cursor", "opencode"],
+    kept: [],
+  },
+  {
+    case: "a link already kept stays while another reader remains",
+    link: codexSkill,
+    disabled: "cursor",
+    enabled: ["cursor", "opencode"],
+    kept: ["opencode"],
+  },
+  {
+    case: "a link already kept goes with its last reader",
+    link: codexSkill,
+    disabled: "cursor",
+    enabled: ["cursor"],
+    kept: [],
+  },
+  {
+    case: "the disabled adapter does not read its folder, so it is untouched",
+    link: codexSkill,
+    disabled: "claude",
+    enabled: ["claude"],
+    kept: undefined,
+  },
+  {
+    case: "the adapter that placed it stays enabled, so it is untouched",
+    link: codexSkill,
+    disabled: "cursor",
+    enabled: ["codex", "cursor"],
+    kept: undefined,
+  },
+] as const)("on disable, $case", ({ link, disabled, enabled, kept }) => {
+  expect(adaptersKeepingLink(link, disabled, enabled)).toEqual(kept);
 });

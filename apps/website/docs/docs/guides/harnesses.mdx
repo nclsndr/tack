@@ -154,6 +154,11 @@ Apply it with `tack adapter disable opencode --apply`. Tack removes only links i
 put in the agent harness's folder by hand stays. A harness can still see a skill through another
 harness's folder, such as OpenCode reading `.claude/skills`.
 
+A link stays while another enabled adapter's agent harness reads its folder. Disabling Codex while
+Cursor is enabled keeps the links in `.agents/skills`, which Cursor reads: the preview lists them
+under `Kept` with the adapters that read them, and they go when you disable the last of those
+adapters. Tack adds no new link to a kept folder: it links each agent harness into its own folders.
+
 The folders Tack created for the agent harness stay too, empty, such as
 `~/.config/opencode/skills`. A later `tack init` finds `~/.config/opencode` and leaves OpenCode off:
 it lists it as not enabled and names `tack adapter enable opencode`.

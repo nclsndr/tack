@@ -288,32 +288,72 @@ export const targetSummaryLines = (
   plan: RemovalPlan,
   applied: RemovalResult | undefined,
   style: Style,
+): ReadonlyArray<string> =>
+  applied === undefined
+    ? tallyLines(
+        plan.actions,
+        (action) => action.evidence,
+        tallyKey,
+        (actions) => actionPhrases(actions).join(", "),
+        style,
+      )
+    : tallyLines(
+        applied.actions,
+        (outcome) => outcome.action.evidence,
+        tallyKey,
+        (outcomes) => outcomePhrases(outcomes).join(", "),
+        style,
+      );
+
+/**
+ * One line per adapter, target and readers for the links an adapter disable keeps, in the words of
+ * {@link targetSummaryLines}: `codex → app · 12 kept, read by cursor, opencode`.
+ */
+export const keptSummaryLines = (
+  kept: ReadonlyArray<{
+    readonly evidence: ManagedLinkEvidence;
+    readonly keptBy: ReadonlyArray<string>;
+  }>,
+  style: Style,
+): ReadonlyArray<string> =>
+  tallyLines(
+    kept,
+    (item) => item.evidence,
+    (evidence, item) => `${tallyKey(evidence)}\u0000${item.keptBy.join(",")}`,
+    (members, one) => `${members.length} kept, read by ${one.keptBy.join(", ")}`,
+    style,
+  );
+
+/**
+ * Groups items by a key that extends the adapter and target, and writes one line per group: its
+ * label, then the phrase of its members. The user target comes before the projects of each adapter.
+ */
+const tallyLines = <Item>(
+  items: ReadonlyArray<Item>,
+  evidenceOf: (item: Item) => ManagedLinkEvidence,
+  keyOf: (evidence: ManagedLinkEvidence, item: Item) => string,
+  phraseOf: (members: ReadonlyArray<Item>, one: Item) => string,
+  style: Style,
 ): ReadonlyArray<string> => {
-  const evidence =
-    applied === undefined
-      ? plan.actions.map((action) => action.evidence)
-      : applied.actions.map((outcome) => outcome.action.evidence);
-  const phrasesOf = (key: string) =>
-    applied === undefined
-      ? actionPhrases(plan.actions.filter((action) => tallyKey(action.evidence) === key))
-      : outcomePhrases(
-          applied.actions.filter((outcome) => tallyKey(outcome.action.evidence) === key),
-        );
-  // One link stands for each group: all its links share the adapter and the user or project.
-  const groups = new Map(evidence.map((item) => [tallyKey(item), item] as const));
+  const keyed = items.map((item) => {
+    const evidence = evidenceOf(item);
+    return { item, evidence, key: keyOf(evidence, item) };
+  });
+  // One item stands for each group: all its items share the adapter, the target and the key.
+  const groups = new Map(keyed.map((entry) => [entry.key, entry] as const));
   return [...groups]
     .sort(([left], [right]) => compareCodeUnits(left, right))
     .flatMap(([key, one]) => {
-      const summary = phrasesOf(key);
-      const roots = new Set(
-        evidence.flatMap((item) => (tallyKey(item) === key ? [item.target.canonicalPath] : [])),
-      ).size;
+      const members = keyed.filter((entry) => entry.key === key);
+      const roots = new Set(members.map((entry) => entry.evidence.target.canonicalPath)).size;
       return flow(
         [
-          cell(tallyLabel(one, roots), style.bold),
+          cell(tallyLabel(one.evidence, roots), style.bold),
           cell("·", style.dim),
-          ...summary
-            .join(", ")
+          ...phraseOf(
+            members.map((entry) => entry.item),
+            one.item,
+          )
             .split(" ")
             .map((word) => cell(word)),
         ],

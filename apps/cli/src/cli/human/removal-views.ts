@@ -31,6 +31,7 @@ import {
   docsChanges,
   docsRows,
   docsSummary,
+  keptSummaryLines,
   labelLines,
   pendingRows,
   removalAppliedSummary,
@@ -244,12 +245,16 @@ export const adapterDisableView = removalView<"adapter-disable">(
           ? `${enabledText(plan.expectedEnabledAdapters)} → ${enabledText(plan.enabledAdapters)}`
           : `${enabledText(plan.expectedEnabledAdapters)} (${plan.adapter} is not enabled)`;
     const settingChanges = plan.enabledAdapters.length !== plan.expectedEnabledAdapters.length;
+    const kept = plan.kept ?? [];
     return frameView(envelope, style, {
       scope: `adapter ${plan.adapter}`,
       body: [
         statementLines(
           applied !== undefined,
-          cleanupSummary(plan.removal, removal),
+          [
+            ...cleanupSummary(plan.removal, removal),
+            ...(kept.length === 0 ? [] : [`${kept.length} kept`]),
+          ],
           "Nothing to remove.",
           style,
         ),
@@ -258,6 +263,7 @@ export const adapterDisableView = removalView<"adapter-disable">(
           ...labelLines("Enabled adapters", enabledValue, style),
         ],
         ...cleanupBlocks(plan.removal, removal, style, spansTargets([plan.removal]), details),
+        kept.length === 0 ? [] : [style.bold("Kept"), ...keptSummaryLines(kept, style)],
       ],
       hints: uniqueHints(
         removal === undefined

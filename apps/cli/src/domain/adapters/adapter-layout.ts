@@ -103,6 +103,59 @@ export const managedLinkRelativeTarget = (
     : relativeTarget;
 };
 
+/**
+ * The other adapters whose skills folder each harness also reads, as the harness's own docs say.
+ * Cursor reads Claude Code's folder only with its third-party setting on, which Tack cannot see.
+ */
+const alsoReadsSkillsOf: Partial<Record<AdapterId, ReadonlyArray<AdapterId>>> = {
+  cline: ["claude"],
+  copilot: ["claude", "codex"],
+  cursor: ["claude", "codex"],
+  gemini: ["codex"],
+  opencode: ["claude", "codex"],
+  pi: ["codex"],
+};
+
+/**
+ * The adapters whose harness reads the folder where one adapter links a kind: that adapter first,
+ * then every other in canonical order. Only skills folders are read by other harnesses.
+ */
+export const folderReaders = (
+  owner: AdapterId,
+  kind: AdapterLayoutKind,
+): ReadonlyArray<AdapterId> => [
+  owner,
+  ...(kind === "skill"
+    ? adapterIds.filter(
+        (reader) => reader !== owner && (alsoReadsSkillsOf[reader] ?? []).includes(owner),
+      )
+    : []),
+];
+
+/**
+ * What disabling one adapter does to a link: a link lives while an enabled adapter's harness reads
+ * its folder.
+ *
+ * @param enabled - The enabled adapters before the disable.
+ * @returns Absence when the disable leaves the link alone: the disabled adapter's harness does not
+ *   read its folder, or the adapter that placed it stays enabled. Otherwise the other enabled
+ *   adapters whose harness reads its folder, which keep it; none when it goes.
+ */
+export const adaptersKeepingLink = (
+  link: {
+    readonly adapter: AdapterId;
+    readonly address: { readonly kind: AdapterLayoutKind };
+  },
+  disabled: AdapterId,
+  enabled: ReadonlyArray<AdapterId>,
+): ReadonlyArray<AdapterId> | undefined => {
+  const readers = folderReaders(link.adapter, link.address.kind);
+  const remaining = enabled.filter((adapter) => adapter !== disabled);
+  return readers.includes(disabled) === false || remaining.includes(link.adapter) === true
+    ? undefined
+    : readers.filter((reader) => remaining.includes(reader));
+};
+
 /** Every folder where an adapter may hold managed links for these targets, in every linkable kind. */
 export const harnessLinkFolders = (
   targets: ReadonlyArray<AdapterLayoutTarget>,

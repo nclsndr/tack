@@ -238,6 +238,67 @@ it.layer(LiveTestLayer)("adapter disablement", (adapterIt) => {
     ),
   );
 
+  adapterIt.effect(
+    "keeps a link while another enabled adapter's harness reads its folder, and removes it with the last",
+    () =>
+      withStateFixture(({ options, root }) =>
+        Effect.gen(function* () {
+          const fileSystem = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          const projectRootPath = path.join(root, "project");
+          const sourcePath = path.join(root, "source");
+          yield* fileSystem.makeDirectory(projectRootPath, { recursive: true });
+          yield* fileSystem.makeDirectory(sourcePath, { recursive: true });
+          const target = {
+            _tag: "project-root" as const,
+            canonicalPath: yield* fileSystem.realPath(projectRootPath),
+            projectName: "project",
+          };
+          const source = yield* fileSystem.realPath(sourcePath);
+          const codex = evidenceFor("codex", target, source, "alpha");
+          const cursor = evidenceFor("cursor", target, source, "alpha");
+          const codexDestination = yield* setupLink(codex);
+          const cursorDestination = yield* setupLink(cursor);
+          yield* mutateStateFixture(options, (state) => ({
+            ...state,
+            data: {
+              ...state.data,
+              enabledAdapters: ["codex", "cursor"],
+              harnessLinks: [codex, cursor],
+              projects: [project(target.canonicalPath)],
+            },
+          }));
+
+          // Cursor reads `.agents/skills`, so the Codex link stays and names who keeps it.
+          const keep = yield* disableAdapter(options, "codex", { apply: true });
+          expect(keep.plan.removal.actions).toEqual([]);
+          expect(keep.plan.kept).toEqual([{ evidence: codex, keptBy: ["cursor"] }]);
+          expect(Schema.decodeUnknownSync(AdapterDisablementPlanSchema)(keep.plan)).toEqual(
+            keep.plan,
+          );
+          const kept = yield* readState(options);
+          expect(kept.data.enabledAdapters).toEqual(["cursor"]);
+          expect(managedLinksOf(kept.data.links)).toEqual([codex, cursor]);
+          expect(yield* fileSystem.readLink(codexDestination)).toBe(
+            path.relative(path.dirname(codexDestination), source),
+          );
+
+          // Cursor was the last reader of `.agents/skills`: its own link and the Codex one go.
+          const last = yield* disableAdapter(options, "cursor", { apply: true });
+          expect(last.plan.kept).toBeUndefined();
+          expect(last.plan.removal.actions.map((action) => action.destinationPath)).toEqual([
+            codexDestination,
+            cursorDestination,
+          ]);
+          const after = yield* readState(options);
+          expect(after.data.enabledAdapters).toEqual([]);
+          expect(managedLinksOf(after.data.links)).toEqual([]);
+          expect(yield* fileSystem.exists(codexDestination)).toBe(false);
+          expect(yield* fileSystem.exists(cursorDestination)).toBe(false);
+        }),
+      ),
+  );
+
   adapterIt.effect("keeps an already-disabled adapter retryable and idempotent", () =>
     withStateFixture(({ options, root, statePath }) =>
       Effect.gen(function* () {

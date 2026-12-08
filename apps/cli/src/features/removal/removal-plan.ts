@@ -2,6 +2,7 @@ import { Effect, FileSystem, Path } from "effect";
 import type { AdapterId } from "../../domain/adapters/adapter-schema.ts";
 import { adapterDescriptors } from "../../domain/adapters/adapter.ts";
 import {
+  adaptersKeepingLink,
   managedLinkDestinationPath,
   resourceDirectory,
 } from "../../domain/adapters/adapter-layout.ts";
@@ -54,6 +55,7 @@ type RemovalProject = ProjectRecord & { readonly removingRoots: ReadonlyArray<st
  */
 export type RemovalFacts = {
   readonly data: {
+    readonly enabledAdapters: ReadonlyArray<AdapterId>;
     readonly links: ReadonlyArray<LinkRecord>;
     readonly projects: ReadonlyArray<RemovalProject>;
   };
@@ -87,7 +89,8 @@ const targetInRemovalScope = (
   }
   if (scope._tag === "reset") return true;
   if (scope._tag === "adapter") {
-    return evidence.adapter === scope.adapter;
+    // A link goes once no enabled adapter's harness reads its folder any more.
+    return adaptersKeepingLink(evidence, scope.adapter, state.data.enabledAdapters)?.length === 0;
   }
   if (scope._tag === "source") {
     return evidence.address.sourceRegistrationId === scope.sourceRegistrationId;
@@ -121,6 +124,8 @@ export const pendingInRemovalScope = (
     return true;
   }
   if (scope._tag === "retry-targets") return targetMatches(pending.evidence, scope.targets);
+  // A removal owed is owed whoever reads its folder: the adapter that placed the link retries it.
+  if (scope._tag === "adapter") return pending.evidence.adapter === scope.adapter;
   return targetInRemovalScope(state, pending.evidence, scope);
 };
 
