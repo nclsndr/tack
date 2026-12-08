@@ -6,7 +6,7 @@ import { bundleCheck, profileCheck, sourceCheck } from "./check.ts";
 import { doctor } from "./doctor.ts";
 import { extensionDisable, extensionEnable, extensionList } from "./extension.ts";
 import { guide } from "./guide.ts";
-import { importAdd, importList, importRemove } from "./imports.ts";
+import { importAdd, importCheck, importList, importRemove } from "./imports.ts";
 import { pickExclude, pickInclude, pickList, pickRemove } from "./pick.ts";
 import {
   projectAdd,
@@ -71,6 +71,7 @@ export const commandSpecs = [
   ...extensionSpecs.scripts,
   importAdd,
   importRemove,
+  importCheck,
   sourceRelocate,
   projectRename,
   projectRefresh,

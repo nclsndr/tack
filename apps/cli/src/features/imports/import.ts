@@ -47,10 +47,10 @@ export type ImportRequest = {
 };
 
 /**
- * The command to run instead of a refused one: the corrected location with every other flag the
- * operator typed, as the words of a `tack` command line.
+ * The `import add` command for a request at a location, as the words of a `tack` command line:
+ * the retype of a refused one, or the import of a new upstream version.
  */
-const retypedCommand = (
+export const importAddCommand = (
   request: ImportRequest,
   location: string,
   mode: "preview" | "apply",
@@ -188,7 +188,7 @@ const run = Effect.fnUntraced(function* (
           ? {}
           : {
               suggestion: parsed.failure.suggestion,
-              next: retypedCommand(request, parsed.failure.suggestion, mode),
+              next: importAddCommand(request, parsed.failure.suggestion, mode),
             }),
       },
       parsed.failure.next,

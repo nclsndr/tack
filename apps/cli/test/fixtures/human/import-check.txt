@@ -1,0 +1,43 @@
+tack import check · 5 imported skills · ! partial
+
+team-notes:docx  skills/docx
+    github:anthropics/skills · tracking the default branch · 1a2c79d4e6c4 ·
+    imported 2026-11-11 · unchanged
+    ✓ upstream unchanged at 1a2c79d4e6c4
+
+team-notes:pdf  skills/pdf
+    github:anthropics/skills · tracking the default branch · 1a2c79d4e6c4 ·
+    imported 2026-11-11 · locally changed (3 files)
+      SKILL.md changed
+      notes.md added
+      scripts/old.py removed
+    ~ upstream changed at 9f8e7d6c5b4a: SKILL.md changed · notes.md added
+      SKILL.md
+      @@ -1,2 +1,2 @@
+       # pdf
+      -Old line.
+      +New line.
+      logo.png
+      not text; no line changes shown
+
+team-notes:xlsx  skills/xlsx
+    github:anthropics/skills · tracking the default branch · 1a2c79d4e6c4 ·
+    imported 2026-11-11 · unchanged
+    ~ upstream changed at 9f8e7d6c5b4a: SKILL.md changed
+      ! import add would refuse it: name must use lowercase letters, digits and
+        single hyphens (skill-frontmatter-schema-invalid)
+
+team-notes:pptx  skills/pptx
+    github:anthropics/skills · tracking the default branch · 1a2c79d4e6c4 ·
+    imported 2026-11-11 · unchanged
+    ! upstream skills/pptx is gone at 9f8e7d6c5b4a
+
+team-notes:csv  skills/csv
+    github:anthropics/skills · tracking the default branch · 1a2c79d4e6c4 ·
+    imported 2026-11-11 · unchanged
+    ! upstream not checked: git could not reach github.com.
+
+Next
+  tack import remove team-notes:pdf --force --apply
+  tack import add github:anthropics/skills/skills/pdf --skill pdf --into \
+    team-notes:skills --apply

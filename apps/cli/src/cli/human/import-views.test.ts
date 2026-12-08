@@ -17,6 +17,7 @@ import { ImportError } from "../../features/imports/import-error.ts";
 import type {
   ImportApplication,
   ImportCandidate,
+  ImportCheck,
   ImportList,
   ImportPlan,
   ImportReach,
@@ -205,6 +206,18 @@ const listed = (list: Omit<ImportList, "kind">) =>
     classification: "success",
     diagnostics: [],
     result: toJson({ kind: "import-list", ...list }),
+  });
+
+const newRevision = "9f8e7d6c5b4a39281706f5e4d3c2b1a098765432";
+
+const checked = (
+  check: Omit<ImportCheck, "kind">,
+  diagnostics: PublicEnvelope["diagnostics"] = [],
+) =>
+  createPublicEnvelope("import check", {
+    classification: diagnostics.length === 0 ? "success" : "partial",
+    diagnostics,
+    result: toJson({ kind: "import-check", ...check }),
   });
 
 const removalPlan: ImportRemovalPlan = {
@@ -457,6 +470,97 @@ const cases: ReadonlyArray<readonly [string, PublicEnvelope]> = [
       recovered: ["Rolled back the interrupted import of skills/old."],
       ref: { kind: "tag", request: "v1.4.0", tracking: false },
     }),
+  ],
+  ["check-empty", checked({ imports: [], problems: [] })],
+  [
+    "check",
+    checked(
+      {
+        imports: [
+          {
+            ...summary({ reference: "team-notes:docx", name: "docx", path: "skills/docx" }),
+            upstream: { state: "unchanged", revision },
+            next: [],
+          },
+          {
+            ...summary({ local: changedState }),
+            upstream: {
+              state: "changed",
+              revision: newRevision,
+              added: ["notes.md"],
+              removed: [],
+              changed: ["SKILL.md"],
+              executable: [],
+              diff: [
+                {
+                  path: "SKILL.md",
+                  text: true,
+                  lines: ["@@ -1,2 +1,2 @@", " # pdf", "-Old line.", "+New line."],
+                },
+                { path: "logo.png", text: false, lines: [] },
+              ],
+            },
+            next: [
+              ["tack", "import", "remove", "team-notes:pdf", "--force", "--apply"],
+              [
+                "tack",
+                "import",
+                "add",
+                "github:anthropics/skills/skills/pdf",
+                "--skill",
+                "pdf",
+                "--into",
+                "team-notes:skills",
+                "--apply",
+              ],
+            ],
+          },
+          {
+            ...summary({ reference: "team-notes:xlsx", name: "xlsx", path: "skills/xlsx" }),
+            upstream: {
+              state: "changed",
+              revision: newRevision,
+              added: [],
+              removed: [],
+              changed: ["SKILL.md"],
+              executable: [],
+              refusal: {
+                code: "skill-frontmatter-schema-invalid",
+                message: "name must use lowercase letters, digits and single hyphens",
+              },
+            },
+            next: [],
+          },
+          {
+            ...summary({
+              reference: "team-notes:pptx",
+              name: "pptx",
+              path: "skills/pptx",
+              upstreamPath: "skills/pptx",
+            }),
+            upstream: { state: "folder-gone", revision: newRevision },
+            next: [],
+          },
+          {
+            ...summary({ reference: "team-notes:csv", name: "csv", path: "skills/csv" }),
+            upstream: {
+              state: "unreachable",
+              code: "import-network-failed",
+              message: "git could not reach github.com.",
+            },
+            next: [],
+          },
+        ],
+        problems: [],
+      },
+      [
+        {
+          code: "import-upstream-unreachable",
+          message: "team-notes:csv: git could not reach github.com.",
+          severity: "warning",
+        },
+      ],
+    ),
   ],
   ["list-empty", listed({ imports: [], problems: [] })],
   [
