@@ -95,6 +95,9 @@ runs scripts beside the skills.
   follow the repository's `AGENTS.md`, as [Onboard a team](./guides/team-onboarding) shows.
 - **You use one agent harness, or harnesses that all read one folder, in one repository.** A
   committed folder is enough.
+- **Your company's admin locks down where agent skills come from.** Claude Code's managed setting
+  `strictPluginOnlyCustomization` blocks skills from user and project sources, so the skills Tack
+  links into `.claude/skills` do not load. In a managed company, Tack needs the admin's agreement.
 - **You want a catalog to find skills in.** Tack runs no registry. Find a skill where you like, then
   `tack import add` keeps your own copy.
 
