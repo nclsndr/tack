@@ -7,8 +7,8 @@ import type { ReaderProjectCorpus, ReaderProjectInput } from "./types.ts";
 
 /**
  * Loads a project's saved docs for search. Search reads plain Markdown, so a broken render module
- * must not hide a hit. An invalid reader configuration fails as `configuration`, any other failure
- * as `read`.
+ * must not hide a hit. Invalid reader settings, or another fault the project must fix, fail as
+ * `configuration`, any other failure as `read`.
  */
 export const loadProjectForSearch = (
   input: ReaderProjectInput,

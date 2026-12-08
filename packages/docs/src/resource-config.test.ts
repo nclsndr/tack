@@ -211,7 +211,9 @@ describe("source-owned YAML reader settings", () => {
     const { input, entry } = await fixture({});
     entry.readerConfig.path = "reader.json";
     const corpus = await loadProjectCorpus(input);
-    expect(corpus.issues[0]?.message).toMatch(/\.yaml or \.yml/);
+    expect(corpus.issues[0]?.message).toBe(
+      "reader.json: reader settings must use a .yaml or .yml file.",
+    );
   });
 
   it("selects inline configuration by name within a source", async () => {

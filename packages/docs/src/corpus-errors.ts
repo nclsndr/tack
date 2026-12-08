@@ -1,6 +1,6 @@
 import { Schema } from "effect";
 
-/** The project's reader configuration is invalid (`configuration`), or a saved source could not be read (`read`). */
+/** The project's docs need a fix first, such as invalid reader settings (`configuration`), or a saved source could not be read (`read`). */
 export class ReaderSearchError extends Schema.TaggedError<ReaderSearchError>()(
   "ReaderSearchError",
   {

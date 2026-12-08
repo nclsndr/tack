@@ -218,17 +218,15 @@ async function loadResourceCorpus(
     sourceRoot,
     directoryPath,
   );
+  const outsideResource = (setting: string) =>
+    `${resource.name}: reader settings ${setting} must stay inside the docs resource ${directoryPath}.`;
   if (settings.content.some((entry) => inside(directoryPath, entry.root) === false)) {
-    throw new ReaderConfigurationError(
-      `${resource.name}: reader settings content must stay inside the docs resource ${directoryPath}.`,
-    );
+    throw new ReaderConfigurationError(outsideResource("content"));
   }
   if (
     settings.navigation.archive?.some((folder) => inside(directoryPath, folder) === false) === true
   ) {
-    throw new ReaderConfigurationError(
-      `${resource.name}: reader settings archive folders must stay inside the docs resource ${directoryPath}.`,
-    );
+    throw new ReaderConfigurationError(outsideResource("archive folders"));
   }
   const loaded = { ...resource, sourcePath: sourceRoot, directoryPath };
   const { documents, failures } = await loadCorpusReport(settings, {

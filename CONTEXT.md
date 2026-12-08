@@ -58,7 +58,7 @@ _Avoid_: kind folder, root, area, scope
 Glob patterns of a declaration with a declared folder, matched against paths relative to that
 folder. They narrow which resources the declaration contributes. A folder whose path matches an
 exclude pattern is not entered, so an archive folder is excluded with `**/_*/**`.
-_Avoid_: filters, ignore list, reader content patterns (those choose documents inside one docs resource)
+_Avoid_: filters, ignore list, reader content patterns (those choose pages inside one docs resource)
 
 **Group folder**:
 A folder inside a declared folder that is not a resource. It organizes resources and never changes a
@@ -569,7 +569,7 @@ _Avoid_: implicit project docs folder, merged corpus
 
 **Attachment**:
 A project's persisted association with one exact docs resource. It applies to the project's roots
-without selecting a revision or transferring ownership of the documents.
+without pinning a commit of the source or transferring ownership of the pages.
 _Avoid_: resource choice, copied documentation, source registration
 
 **Docs mount**:
@@ -618,8 +618,8 @@ _Avoid_: server, site
 The name of one state of the corpus a reader session serves. It changes with each saved page,
 contributor or resource issue, and with the session's generation, which changes with each session
 and with each change of reader settings or kit sources. A block's or a page's content version
-changes with its own text only. Content version, revision and generation are the reader's only
-version names.
+changes with its own text only. Content version, revision and generation are the reader's version
+names; the build number of a compiled page module stays inside the browser shell.
 _Avoid_: page version, source version, reader revision, settings generation
 
 **Reader cache**:

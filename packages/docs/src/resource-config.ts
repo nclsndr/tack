@@ -9,6 +9,7 @@ import {
   ReaderConfigurationError,
   resolveReaderSettings,
   settingProblems,
+  yamlOnly,
 } from "./config.ts";
 import type { ReaderResource } from "./types.ts";
 
@@ -94,9 +95,7 @@ async function readSettings(resource: ReaderResource, source: string) {
   if (reference === undefined) return undefined;
   // Check the declared extension before resolving symlinks as well as the final target.
   if (/\.ya?ml$/.test(reference.path) === false) {
-    throw new ReaderConfigurationError(
-      `${reference.path}: reader settings must use a .yaml or .yml file.`,
-    );
+    throw new ReaderConfigurationError(yamlOnly(reference.path));
   }
   const path = await sourcePath(source, reference.path);
   const entry = docsEntries(await readReaderYaml(path), path).find(

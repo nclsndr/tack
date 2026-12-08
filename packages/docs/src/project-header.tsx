@@ -171,7 +171,7 @@ function failureEntry(failure: string): IssueEntry {
 /**
  * The one home of reader issues, in the bottom-right corner: a red count that opens a list of the
  * skipped documents and unavailable resources, each by file or resource and the first clause of its
- * cause, with the full message on hover. A failed rebuild of the served generation joins the list.
+ * cause, with the full message on hover. A failed rebuild of the served corpus joins the list.
  *
  * @param failure - The status route's rebuild failure, `""` when the last rebuild succeeded.
  * @param icons - `<Icon>` uses of served documents the reader cannot draw, each by file and line.

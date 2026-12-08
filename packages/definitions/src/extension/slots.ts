@@ -110,7 +110,7 @@ export type SlotDoctorCheck<Id extends ExtensionId = ExtensionId> = {
 /** A catalog entry of an extension's kind as an explorer row opens it. */
 export type ExplorerResource = KindEntry & {
   readonly sourcePath: string;
-  /** The reader configuration a docs entry declares. */
+  /** The file that declares a docs entry's reader settings. */
   readonly readerConfig?: { readonly kind: "source"; readonly path: string } | undefined;
 };
 

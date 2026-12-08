@@ -182,12 +182,13 @@ async function declaredPath(
   }
 }
 
+/** The one wording for reader settings named in a file that is not YAML. */
+export const yamlOnly = (path: string) => `${path}: reader settings must use a .yaml or .yml file.`;
+
 /** Reads the YAML file of reader settings; a file with another extension is refused. */
 export async function readReaderYaml(settingsPath: string): Promise<unknown> {
   if ([".yaml", ".yml"].includes(extname(settingsPath)) === false) {
-    throw new ReaderConfigurationError(
-      `${settingsPath}: reader settings must use a .yaml or .yml file.`,
-    );
+    throw new ReaderConfigurationError(yamlOnly(settingsPath));
   }
   let source: string;
   try {

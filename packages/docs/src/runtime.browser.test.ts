@@ -805,7 +805,7 @@ describe("reader views and live saved files", () => {
     });
     expect(onRevision).toHaveBeenCalledWith("revision-two");
   });
-  it("renders a page again in place once a new page revision replaces one that failed", async () => {
+  it("renders a page again in place once a new page build replaces one that failed", async () => {
     route.failing = true;
     const render = (pageBuild: string) =>
       ui.render(readerLayout({ boot, sourceModules: {}, pageBuild }));

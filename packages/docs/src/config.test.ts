@@ -36,7 +36,9 @@ describe("reader settings", () => {
   it("rejects a JSON file", async () => {
     const directory = await fixture();
     await writeFile(join(directory, "reader.json"), JSON.stringify(valid));
-    await expect(readReaderYaml(join(directory, "reader.json"))).rejects.toThrow(/\.yaml or \.yml/);
+    await expect(readReaderYaml(join(directory, "reader.json"))).rejects.toThrow(
+      `${join(directory, "reader.json")}: reader settings must use a .yaml or .yml file.`,
+    );
   });
   it("requires the linked YAML file", async () => {
     const directory = await fixture();
@@ -192,6 +194,13 @@ describe("reader settings", () => {
     await symlink(join(directory, "nowhere"), join(directory, "dangling"));
     await expect(load(directory)).rejects.toThrow(
       "Reader path dangling/later/archive does not exist or cannot be read. Declare an existing content directory.",
+    );
+  });
+
+  it("names a missing source module as the module to declare", async () => {
+    const directory = await fixture({ ...valid, components: { module: "missing.tsx" } });
+    await expect(load(directory)).rejects.toThrow(
+      "Reader path missing.tsx does not exist or cannot be read. Declare an existing source module.",
     );
   });
 

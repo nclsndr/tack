@@ -134,7 +134,7 @@ const ScriptResourceSchema = Schema.Struct({
   filePath: CanonicalPathSchema,
 });
 
-/** A source-declared document directory and its reader configuration. */
+/** A source-declared document directory and the file of its reader settings. */
 const DocsResourceSchema = Schema.Struct({
   kind: Schema.Literal("docs"),
   address: DocsAddressSchema,

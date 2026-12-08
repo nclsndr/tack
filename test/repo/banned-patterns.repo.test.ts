@@ -152,7 +152,7 @@ const bannedPatterns: ReadonlyArray<BannedPattern> = [
   {
     writes: "a name of the reader that `CONTEXT.md` retired (`worktree`, `customization`, …)",
     pattern:
-      /\b(?:worktree|customizations?|ReaderCustomization|ReaderConfig|sourceVersion|pageVersion|readerRevision|settingsGeneration)\b/g,
+      /\b(?:worktrees?|customizations?|ReaderCustomization|ReaderConfig|sourceVersion|pageVersion|pageRevision|readerRevision|settingsGeneration)\b|\b[Rr]eader config(?:uration)?\b/g,
     files: ["packages/docs/src/**/*.{ts,tsx}", "packages/definitions/src/docs/**/*.ts"],
     allowed: {
       // A Git worktree in Git's own sense, which the glossary keeps.
@@ -162,6 +162,16 @@ const bannedPatterns: ReadonlyArray<BannedPattern> = [
       "Use the glossary's words: `projectRoot` or `sourceRoot` for a root, `ReaderSettings`, " +
       "source modules, and the three version names `contentVersion`, `corpusRevision` and " +
       "`sessionGeneration`.",
+  },
+  {
+    writes: "`theme` for the folder a reader session generates",
+    // Rspress's `@rspress/core/theme` and the reader's `app/theme.ts` keep the word: it is theirs.
+    pattern:
+      /\b(?:the|its|a|private|temporary|reader|generated|stale) theme\b|\btheme\b\s*[:,}=)]|[.{]\s*theme\b|tack-reader-theme/g,
+    files: ["packages/docs/src/**/*.{ts,tsx}", "packages/definitions/src/docs/**/*.ts"],
+    allowed: {},
+    useInstead:
+      "Call it the session's generated folder, `generated`, as `CONTEXT.md`'s Reader cache does.",
   },
 ];
 

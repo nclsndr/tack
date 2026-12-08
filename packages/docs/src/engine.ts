@@ -93,7 +93,7 @@ type SiteOptions = {
  * The Rsbuild configuration of the reader's dev server.
  * @param cacheKey - The reader cache's key, `readerCacheKey()`, which the build cache was claimed under.
  */
-function readerConfig(
+function rsbuildConfig(
   options: SiteOptions,
   state: { documents: ReaderDocument[]; pages: { path: string; route: string }[] },
   cacheKey: string,
@@ -350,7 +350,7 @@ function startSite(
     const compiled = Promise.withResolvers<void>();
     const rsbuild = await createRsbuild({
       cwd: options.generated,
-      config: readerConfig(options, state, cacheKey, {
+      config: rsbuildConfig(options, state, cacheKey, {
         host: "127.0.0.1",
         port,
         strictPort: true,

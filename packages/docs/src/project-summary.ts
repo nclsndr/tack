@@ -102,7 +102,7 @@ export function issueCount(issues: readonly ReaderResourceIssue[]): string {
 
 /**
  * States everything the issue popover lists, in one line: the issue count, the unknown icons, then a
- * failed rebuild of the served generation. Empty when there is nothing to report.
+ * failed rebuild of the served corpus. Empty when there is nothing to report.
  * @param failure - The status route's rebuild failure, `""` when the last rebuild succeeded.
  * @param icons - The `<Icon>` uses of served documents that the reader cannot draw.
  * @param components - The author components of served documents used so they cannot work.

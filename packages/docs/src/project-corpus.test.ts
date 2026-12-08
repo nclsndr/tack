@@ -227,7 +227,9 @@ describe("project reader corpus", () => {
     });
 
     expect(corpus.documents).toEqual([]);
-    expect(corpus.issues[0]?.message).toMatch(/inside the docs resource/i);
+    expect(corpus.issues[0]?.message).toBe(
+      `docs-a: reader settings content must stay inside the docs resource ${entry.directoryPath}.`,
+    );
   });
 
   it("loads a resource whose configured content roots and archive folders are absent", async () => {
@@ -583,6 +585,29 @@ describe("project reader corpus", () => {
         message: `${join(source.directoryPath, "card.tsx")}: imported source ./helper.ts resolves outside the registered source.`,
       },
     ]);
+  });
+
+  it.each([
+    {
+      specifier: "/elsewhere/helper.ts",
+      ending: "imported source /elsewhere/helper.ts must stay relative to the registered source.",
+    },
+    {
+      specifier: "tack-missing-package",
+      ending: "imported package tack-missing-package cannot be resolved from its source.",
+    },
+  ])("rejects a page import of $specifier", async ({ specifier, ending }) => {
+    const source = await resource(`import-${specifier.length}`);
+    const page = join(source.directoryPath, "guide.mdx");
+    await writeFile(page, `import { helper } from "${specifier}"\n\n# Guide\n\n{helper}\n`);
+
+    const corpus = await loadProjectCorpus({
+      project: { name: "Tack", root: "/project" },
+      resources: [{ sourceRegistrationId: "imports", name: "docs", ...source }],
+      issues: [],
+    });
+
+    expect(corpus.issues).toMatchObject([{ code: "resource-load", message: `${page}: ${ending}` }]);
   });
 
   it("rejects a docs directory that a link resolves outside the registered source", async () => {

@@ -1,4 +1,4 @@
-/** Lets one reader at a time change a file, also across the readers of several worktrees. */
+/** Lets one reader at a time change a file, also across the reader sessions of several project roots. */
 import { mkdir, open, rm, stat } from "node:fs/promises";
 import { dirname } from "node:path";
 import { setTimeout as pause } from "node:timers/promises";

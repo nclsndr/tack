@@ -291,7 +291,7 @@ const ScriptCatalogEntrySchema = Schema.Struct({
   sourceRegistrationId: SourceRegistrationIdSchema,
 }).check(Schema.makeFilter(entrySourceAgreement));
 
-/** A source-declared document directory and optional reader customization. */
+/** A source-declared document directory and the file of its reader settings. */
 const DocsCatalogEntrySchema = Schema.Struct({
   ...builtinOrigin,
   ...declaredByField,
