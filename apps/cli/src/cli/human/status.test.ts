@@ -271,6 +271,24 @@ describe("status view", () => {
     ]);
   });
 
+  it("shows one line per enabled adapter with its linked skills and their description characters", () => {
+    const { text } = render({
+      skillDescriptions: [
+        { adapter: "claude", skills: 1, characters: 1 },
+        { adapter: "codex", skills: 12, characters: 4210 },
+      ],
+    });
+    expect(text).toContain(
+      [
+        "  Adapters  claude, codex",
+        "  Skills    claude: 1 linked skill, 1 description character",
+        "            codex: 12 linked skills, 4210 description characters",
+        "  Sources ",
+      ].join("\n"),
+    );
+    expect(render({ enabledAdapters: [], skillDescriptions: [] }).text).not.toContain("Skills");
+  });
+
   it("counts imports without local changes or problems", () => {
     const { flatText } = render({ imports: { total: 2, locallyChanged: 0, problems: [] } });
     expect(flatText).toContain("Imports 2 imported skills State");

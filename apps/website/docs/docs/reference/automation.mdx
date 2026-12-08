@@ -86,8 +86,10 @@ that failed, to standard error before the output; the envelope is the same eithe
 `quarantined` and `unavailable` (run `tack catalog` for the resources), and each destination names
 its resource once as `address` (`candidates` for a `selection-conflict`) and carries `observed`, what
 is on disk, only when it is not `matching`. A healthy link has `_tag: "matching"`; every other `_tag`
-needs attention, and `expected-absent` means a link is expected and missing. The payload schemas
-describe each of these values.
+needs attention, and `expected-absent` means a link is expected and missing. `skillDescriptions`
+holds one entry per enabled adapter, in the order of `enabledAdapters`: its `adapter`, the distinct
+skills it links with a `matching` link as `skills`, and their descriptions' total length as
+`characters`. The payload schemas describe each of these values.
 
 ## Diagnostics
 

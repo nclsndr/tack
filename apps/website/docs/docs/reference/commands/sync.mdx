@@ -185,6 +185,11 @@ target with a fixed profile, which sync leaves as they are, are not listed. Stat
 [sources skill](../selection#the-sources-skill) under `sourcesSkills`, and one that is `stale` or
 `missing` makes it partial with `sources-skill-stale`: run `tack sync` to rewrite it.
 
+The `Skills` line gives each enabled adapter the number of distinct skills it links in the scope and
+the characters their descriptions add up to, the text a harness reads for every skill it lists. A
+skill linked in several roots counts once, and only a `matching` link counts. In JSON, each adapter
+has an entry in `skillDescriptions` with its `skills` and `characters`.
+
 `tack status` gives each namespace one line per enabled profile and, where one is on, the origin of
 each selected resource: `yours`, `default`, `dependency` or the profile. In JSON, a namespace carries
 `layers`, a decision of reason `profile` lists its `profiles`, and so does an `exclude` or

@@ -30,6 +30,8 @@ The same kind and name in two sources is a name clash, not an error: both load, 
 
 Project choices cannot suppress a global skill, one the user namespace links. `pick exclude --project` refuses it with `project-exclude-refused`, and its Next names `pick exclude SOURCE:KIND:NAME --user`, which turns it off everywhere. An older project exclude of such a resource warns `project-exclude-linked-for-user`. Inspect `status --user` when that explains unexpected availability.
 
+`tack status` has a `Skills` line per enabled adapter: the distinct skills it links in the scope and the characters their descriptions add up to. A harness reads the description of every skill it lists, so these figures show what a selection costs it; in JSON they are `skillDescriptions`.
+
 ## Profiles on and off
 
 `tack profile` lists the declared profiles by SOURCE:PROFILE, with where each is enabled or applied. `tack profile enable SOURCE:PROFILE --project PROJECT` (or `--user`) turns one on and `tack profile disable` off; both write at once and change no pick, and `tack sync` then previews the links. The `author-tack-profiles` skill owns profile files.

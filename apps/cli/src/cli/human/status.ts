@@ -359,6 +359,23 @@ const keptFacts = (report: StatusPayload) => {
       ];
 };
 
+/**
+ * One line per enabled adapter: how many skills it links and how many characters their
+ * descriptions add up to, the text its harness lists for them.
+ */
+const skillFacts = (report: StatusPayload) =>
+  report.skillDescriptions.map(
+    ({ adapter, characters, skills }, index) =>
+      [
+        index === 0 ? "Skills" : "",
+        [
+          cell(
+            `${adapter}: ${plural(skills, "linked skill")}, ${plural(characters, "description character")}`,
+          ),
+        ],
+      ] as const,
+  );
+
 const overviewLines = (report: StatusPayload, style: Style): ReadonlyArray<string> => {
   const unhealthySources = report.sources.filter(({ status }) => status === "unhealthy").length;
   const declaringNothing = report.sources.filter(
@@ -388,6 +405,7 @@ const overviewLines = (report: StatusPayload, style: Style): ReadonlyArray<strin
             : cell(report.enabledAdapters.join(", ")),
         ],
       ],
+      ...skillFacts(report),
       ["Sources", [sourceCell]],
       [
         "Catalog",
