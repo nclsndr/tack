@@ -591,7 +591,9 @@ _Avoid_: entire source tree, current working directory, copied documentation
 **Reader cache**:
 The reader's build cache for one project root, at `cache/reader/<project>-<root hash>` in the state
 directory. One `docs serve` session holds it at a time and keeps its compiled pages for the next
-launch; a second session on the same root starts from a private, cold cache instead.
+launch; a second session on the same root starts from a private, cold cache instead. Everything in
+its `build/` folder is versioned by one key, the digest of the reader code, which `build/cache.json`
+names; a session started under another key empties `build/` first.
 _Avoid_: theme (the files one session generates there and removes when it stops), project cache
 
 **Review batch**:

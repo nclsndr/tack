@@ -20,6 +20,11 @@ const allowedPaths: ReadonlyArray<string> = [
   "apps/cli/test/source/yaml-parsers-agree.unit.test.ts -> packages/docs/src/config.ts",
   // The evals' Tack scripts typecheck against the script API under the name Tack provides it by.
   "evals/tsconfig.json -> packages/core/src/script-api.ts",
+  // The docs payload's build and a source run must compute the reader cache key, and choose the
+  // files that ship, by one rule each. `scripts` may depend on no workspace package, so no export
+  // can reach it: the build reads the two rules by path.
+  "scripts/package/docs-package.ts -> packages/docs/src/corpus/cache-key.ts",
+  "scripts/package/docs-package.ts -> packages/definitions/src/shared/shipped-file.ts",
 ];
 
 /**
