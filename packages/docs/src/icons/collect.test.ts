@@ -3,15 +3,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { defaultReaderSettings } from "../config.ts";
-import type { ReaderDocument, ReaderProjectCorpus } from "../types.ts";
+import type { ReaderPage, ReaderProjectCorpus } from "../types.ts";
 import { servedFactsOf } from "../source.test-support.ts";
 import { corpusIconNames, iconModuleSource } from "./collect.ts";
 
-const document = (
+const page = (
   path: string,
   source: string,
   implementations: readonly string[] = [],
-): ReaderDocument => ({
+): ReaderPage => ({
   id: path,
   path,
   relativePath: path.split("/").at(-1) ?? path,
@@ -36,19 +36,18 @@ const document = (
 });
 
 describe("corpusIconNames", () => {
-  it("collects the docs icons the documents and their component modules name, once each", async () => {
+  it("collects the docs icons the pages and their component modules name, once each", async () => {
     const directory = await mkdtemp(join(tmpdir(), "tack-icon-names-"));
     const component = join(directory, "callout.tsx");
     const navigation = join(directory, "navigation.tsx");
     await writeFile(component, 'export const Callout = () => <Icon name="rocket" />;\n');
     await writeFile(navigation, 'export const Navigation = () => <Icon name={"folder"} />;\n');
     const corpus: ReaderProjectCorpus = {
-      documents: [
-        document(
-          "/docs/a.mdx",
-          '<Icon name="house" /> <Icon name="home" /> <Icon name="house" />',
-          [component, join(directory, "missing.tsx")],
-        ),
+      pages: [
+        page("/docs/a.mdx", '<Icon name="house" /> <Icon name="home" /> <Icon name="house" />', [
+          component,
+          join(directory, "missing.tsx"),
+        ]),
       ],
       resources: [
         {
@@ -58,7 +57,7 @@ describe("corpusIconNames", () => {
             sourcePath: directory,
             directoryPath: directory,
           },
-          documents: [],
+          pages: [],
           issues: [],
           settings: {
             ...defaultReaderSettings(directory, directory),
@@ -92,7 +91,7 @@ describe("iconModuleSource", () => {
     );
   });
 
-  it("exports an empty map when no document draws an icon", () => {
+  it("exports an empty map when no page draws an icon", () => {
     expect(iconModuleSource([], "/lucide/icons")).toBe(
       [
         "// The docs icons the reader's pages draw, imported one module each.",

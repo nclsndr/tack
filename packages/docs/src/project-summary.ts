@@ -1,6 +1,6 @@
 import { failurePlace, parseFailure } from "./failure.ts";
 import { resourceIdentity, resourceLabel } from "./resource.ts";
-import type { ReaderDocument, ReaderResource, ReaderResourceIssue } from "./types.ts";
+import type { ReaderPage, ReaderResource, ReaderResourceIssue } from "./types.ts";
 
 /** An attached docs resource as the reader's boot payload carries it. */
 export type AttachedResource = Pick<
@@ -17,7 +17,7 @@ export type AttachedDocs = {
   directory: string;
 };
 
-/** One skipped document or unavailable resource as the issue popover lists it. */
+/** One skipped page or unavailable resource as the issue popover lists it. */
 export type IssueEntry = { name: string; summary: string; message: string };
 
 const alphanumeric = /[\p{L}\p{N}]/u;
@@ -89,14 +89,14 @@ const counted = (count: number, singular: string, plural: string, state: string)
   count === 0 ? [] : [`${count} ${count === 1 ? singular : plural} ${state}`];
 
 /**
- * Counts issues the way the reader states them: a document issue skipped one document, a resource
+ * Counts issues the way the reader states them: a page issue skipped one page, a resource
  * issue made a whole resource unavailable. Empty when there is no issue.
  */
 export function issueCount(issues: readonly ReaderResourceIssue[]): string {
-  const documents = issues.filter((issue) => issue.path !== undefined).length;
+  const pages = issues.filter((issue) => issue.path !== undefined).length;
   return [
-    ...counted(documents, "doc", "docs", "skipped"),
-    ...counted(issues.length - documents, "resource", "resources", "unavailable"),
+    ...counted(pages, "doc", "docs", "skipped"),
+    ...counted(issues.length - pages, "resource", "resources", "unavailable"),
   ].join(" · ");
 }
 
@@ -104,8 +104,8 @@ export function issueCount(issues: readonly ReaderResourceIssue[]): string {
  * States everything the issue popover lists, in one line: the issue count, the unknown icons, then a
  * failed rebuild of the served corpus. Empty when there is nothing to report.
  * @param failure - The status route's rebuild failure, `""` when the last rebuild succeeded.
- * @param icons - The `<Icon>` uses of served documents that the reader cannot draw.
- * @param components - The author components of served documents used so they cannot work.
+ * @param icons - The `<Icon>` uses of served pages that the reader cannot draw.
+ * @param components - The author components of served pages used so they cannot work.
  */
 export function issueLabel(
   issues: readonly ReaderResourceIssue[],
@@ -125,10 +125,10 @@ export function issueLabel(
     .join(" · ");
 }
 
-/** Lists attached resources with how many documents each supplied, matched by resource identity. */
+/** Lists attached resources with how many pages each supplied, matched by resource identity. */
 export function attachedDocs(
   resources: readonly AttachedResource[],
-  documents: readonly ReaderDocument[],
+  pages: readonly ReaderPage[],
 ): AttachedDocs[] {
   return resources.map((resource) => {
     const identity = resourceIdentity(resource);
@@ -136,9 +136,8 @@ export function attachedDocs(
     return {
       identity,
       label: resourceLabel(resource),
-      count: documents.filter(
-        (document) =>
-          document.resource !== undefined && resourceIdentity(document.resource) === identity,
+      count: pages.filter(
+        (page) => page.resource !== undefined && resourceIdentity(page.resource) === identity,
       ).length,
       directory:
         resource.directoryPath === resource.sourcePath

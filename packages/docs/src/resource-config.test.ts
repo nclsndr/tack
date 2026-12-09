@@ -57,7 +57,7 @@ describe("source-owned YAML reader settings", () => {
         docs: [{ name: "handbook", path: "docs", reader: selection }],
       }),
     );
-    expect((await loadProjectCorpus(input)).documents.map((doc) => doc.title)).toEqual(["Guide"]);
+    expect((await loadProjectCorpus(input)).pages.map((doc) => doc.title)).toEqual(["Guide"]);
   });
 
   it("reads the reader settings of a docs entry declared at ., which is the whole source folder", async () => {
@@ -69,9 +69,9 @@ describe("source-owned YAML reader settings", () => {
       ...input,
       resources: input.resources.map((resource) => ({ ...resource, directoryPath: sourcePath })),
     };
-    expect((await loadProjectCorpus(whole)).documents.map((doc) => doc.title)).toEqual(["Guide"]);
+    expect((await loadProjectCorpus(whole)).pages.map((doc) => doc.title)).toEqual(["Guide"]);
     await writeFile(path, declaration([{ name: "handbook", path: "." }]));
-    expect((await loadProjectCorpus(whole)).documents.map((doc) => doc.title).sort()).toEqual([
+    expect((await loadProjectCorpus(whole)).pages.map((doc) => doc.title).sort()).toEqual([
       "Guide",
       "Hidden",
       "Top",
@@ -94,16 +94,16 @@ describe("source-owned YAML reader settings", () => {
         docs: [{ name: "handbook", path: "docs", reader: selection }],
       }),
     );
-    expect((await loadProjectCorpus(input)).documents.map((doc) => doc.title)).toEqual(["Guide"]);
+    expect((await loadProjectCorpus(input)).pages.map((doc) => doc.title)).toEqual(["Guide"]);
   });
 
   it("loads inline settings, reloads saved edits, and returns to defaults when removed", async () => {
     const { input, save } = await fixture(selection);
-    expect((await loadProjectCorpus(input)).documents.map((doc) => doc.title)).toEqual(["Guide"]);
+    expect((await loadProjectCorpus(input)).pages.map((doc) => doc.title)).toEqual(["Guide"]);
     await save({ content: [{ root: "docs", exclude: ["guide.md"] }] });
-    expect((await loadProjectCorpus(input)).documents.map((doc) => doc.title)).toEqual(["Hidden"]);
+    expect((await loadProjectCorpus(input)).pages.map((doc) => doc.title)).toEqual(["Hidden"]);
     await save(undefined);
-    expect((await loadProjectCorpus(input)).documents.map((doc) => doc.title)).toEqual([
+    expect((await loadProjectCorpus(input)).pages.map((doc) => doc.title)).toEqual([
       "Guide",
       "Hidden",
     ]);
@@ -119,12 +119,10 @@ describe("source-owned YAML reader settings", () => {
       await save(`reader/handbook.${extension}`);
       const loaded = await loadProjectCorpus(input);
       expect(loaded.complete).toBe(true);
-      expect(loaded.documents.map((doc) => doc.title)).toEqual(["Guide"]);
+      expect(loaded.pages.map((doc) => doc.title)).toEqual(["Guide"]);
       expect(loaded.resources[0]?.settings?.settingsPath).toBe(path);
       await writeFile(path, "content:\n  - root: docs\n    exclude: [guide.md]\n");
-      expect((await loadProjectCorpus(input)).documents.map((doc) => doc.title)).toEqual([
-        "Hidden",
-      ]);
+      expect((await loadProjectCorpus(input)).pages.map((doc) => doc.title)).toEqual(["Hidden"]);
     },
   );
 
@@ -154,7 +152,7 @@ describe("source-owned YAML reader settings", () => {
     expect(corpus.issues).toMatchObject([
       { resource: { name: "handbook" }, code: "resource-load" },
     ]);
-    expect(corpus.documents.map((doc) => doc.title)).toEqual(["Guide", "Hidden"]);
+    expect(corpus.pages.map((doc) => doc.title)).toEqual(["Guide", "Hidden"]);
   });
 
   it.each([
@@ -236,7 +234,7 @@ describe("source-owned YAML reader settings", () => {
     input.resources.push({ ...entry });
     const corpus = await loadProjectCorpus(input);
     expect(corpus.complete).toBe(true);
-    expect(corpus.documents.map((doc) => doc.title)).toEqual(["Guide", "Guide"]);
+    expect(corpus.pages.map((doc) => doc.title)).toEqual(["Guide", "Guide"]);
   });
 
   it("ignores malformed sibling declarations when reading a healthy resource", async () => {
@@ -255,7 +253,7 @@ describe("source-owned YAML reader settings", () => {
     );
     const corpus = await loadProjectCorpus(input);
     expect(corpus.issues).toEqual([]);
-    expect(corpus.documents.map((doc) => doc.title)).toEqual(["Guide"]);
+    expect(corpus.pages.map((doc) => doc.title)).toEqual(["Guide"]);
   });
 
   it("reports a removed resource declaration and malformed source YAML", async () => {
@@ -276,14 +274,14 @@ describe("source-owned YAML reader settings", () => {
     );
     const corpus = await loadProjectCorpus(input);
     expect(corpus.complete).toBe(true);
-    expect(corpus.documents[0]?.metadata).toMatchObject({
+    expect(corpus.pages[0]?.metadata).toMatchObject({
       type: "research",
       status: "exploring",
       tags: ["new-tag"],
     });
   });
 
-  it("resolves inline modules and loads every document tag", async () => {
+  it("resolves inline modules and loads every page tag", async () => {
     const { input, sourcePath } = await fixture({ components: { module: "components.tsx" } });
     await writeFile(join(sourcePath, "components.tsx"), "export const components = {};\n");
     await writeFile(join(sourcePath, "docs", "guide.md"), "---\ntags: [first]\n---\n# Guide\n");
@@ -299,6 +297,6 @@ describe("source-owned YAML reader settings", () => {
     const refreshed = await loadProjectCorpus(input);
     expect(refreshed.complete).toBe(true);
     expect(refreshed.issues).toEqual([]);
-    expect(refreshed.documents[0]?.metadata.tags).toEqual(["undeclared"]);
+    expect(refreshed.pages[0]?.metadata.tags).toEqual(["undeclared"]);
   });
 });

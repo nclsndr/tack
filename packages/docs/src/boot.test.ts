@@ -57,7 +57,7 @@ describe("readerBoot", () => {
         directoryPath: join(input.project.root, "gone"),
       },
     ]);
-    expect(boot.documents).toHaveLength(3);
+    expect(boot.pages).toHaveLength(3);
     expect(boot.issues).toEqual(corpus.issues);
   });
 
@@ -107,8 +107,8 @@ describe("readerBoot", () => {
     expect(boot.reviews).toBe(expected);
   });
 
-  it("lists the unusable Icon names of the served documents for the issue popover", () => {
-    const [first, ...rest] = corpus.documents;
+  it("lists the unusable Icon names of the served pages for the issue popover", () => {
+    const [first, ...rest] = corpus.pages;
     if (first === undefined) throw new Error("Missing document");
     const withIcon = {
       ...first,
@@ -118,7 +118,7 @@ describe("readerBoot", () => {
     const boot = readerBoot({
       checksOf,
       input,
-      corpus: { ...corpus, documents: [withIcon, ...rest] },
+      corpus: { ...corpus, pages: [withIcon, ...rest] },
       generation: "one",
       token: "session",
       checkout: null,

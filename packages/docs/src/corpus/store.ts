@@ -8,7 +8,7 @@ import { readdir, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { Option, Schema } from "effect";
 import { writeWhole } from "../write-whole.ts";
-import type { DocumentFacts } from "./facts.ts";
+import type { PageFacts } from "./facts.ts";
 
 /** The build folder of the reader cache at `cacheDirectory`, the folder its key versions. */
 export const buildCacheOf = (cacheDirectory: string) => join(cacheDirectory, "build");
@@ -48,7 +48,7 @@ export async function claimBuildCache(buildCache: string, key: string): Promise<
  * so only their outline is checked: a rebuild that fails on them analyzes the page again.
  */
 const StoredFacts = Schema.declare(
-  (value: unknown): value is DocumentFacts =>
+  (value: unknown): value is PageFacts =>
     typeof value === "object" &&
     value !== null &&
     "blocks" in value &&

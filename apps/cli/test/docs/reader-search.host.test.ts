@@ -96,7 +96,7 @@ it.effect("searches the registered project corpus without Git discovery or reade
       checkFigures: () => Effect.die("the figure check is not used here"),
       loadProject: (input) => {
         calls.push(input.project.name);
-        return Effect.succeed({ documents: [], resources: [], issues: [], complete: true });
+        return Effect.succeed({ pages: [], resources: [], issues: [], complete: true });
       },
     });
     const { envelope, exit } = yield* runSearch(
@@ -135,7 +135,7 @@ it.effect("loads search and list from the project's reader cache, which only a s
             ? "the project's reader cache"
             : cacheDirectory,
         );
-        return Effect.succeed({ documents: [], resources: [], issues: [], complete: true });
+        return Effect.succeed({ pages: [], resources: [], issues: [], complete: true });
       },
     });
 

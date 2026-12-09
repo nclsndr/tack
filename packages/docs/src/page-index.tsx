@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Result, Schema } from "effect";
 import {
-  documentAge,
-  documentDate,
+  pageAge,
+  pageDate,
   folderAncestors,
   folderOf,
   isArchived,
@@ -10,7 +10,7 @@ import {
   sharedFolder,
   type NavigationNode,
 } from "./navigation.ts";
-import type { ReaderDocument } from "./types.ts";
+import type { ReaderPage } from "./types.ts";
 import { ReaderLink } from "./link.tsx";
 import { resourceIdentity, resourceLabel } from "./resource.ts";
 
@@ -37,10 +37,10 @@ function toggled(items: string[], item: string): string[] {
 
 /**
  * Lists the corpus as a folder tree with declared archive folders on a closed shelf. Folder and
- * shelf choices survive the reloads that follow saved edits; the current document's folders open.
+ * shelf choices survive the reloads that follow saved edits; the current page's folders open.
  */
-export function DocumentIndex({
-  documents,
+export function PageIndex({
+  pages,
   visible,
   current,
   archive,
@@ -49,9 +49,9 @@ export function DocumentIndex({
   onNavigate,
 }: {
   /** The whole corpus, which fixes the tree roots while filters change. */
-  documents: ReaderDocument[];
-  visible: ReaderDocument[];
-  current: ReaderDocument | undefined;
+  pages: ReaderPage[];
+  visible: ReaderPage[];
+  current: ReaderPage | undefined;
   /** Archive-shelf folders, as the boot payload names them. */
   archive: string[];
   /** The project root the reader serves; it keys the shelf choices kept in the browser. */
@@ -61,15 +61,14 @@ export function DocumentIndex({
   onNavigate: () => void;
 }): ReactNode {
   const storageKey = `tack-reader:navigation:${projectRoot}`;
-  const archiveFor = (document: ReaderDocument) => {
-    const prefix =
-      document.resource === undefined ? "local:" : `${resourceIdentity(document.resource)}:`;
+  const archiveFor = (page: ReaderPage) => {
+    const prefix = page.resource === undefined ? "local:" : `${resourceIdentity(page.resource)}:`;
     const scoped = archive.flatMap((entry) =>
       entry.startsWith(prefix) ? [entry.slice(prefix.length)] : [],
     );
     return scoped.length === 0 ? archive : scoped;
   };
-  const root = sharedFolder(documents.map(folderOf));
+  const root = sharedFolder(pages.map(folderOf));
   const archiveRoot = archive.some((entry) => entry.includes(":")) ? "" : sharedFolder(archive);
   const container = useRef<HTMLDivElement>(null);
   const reveal = (state: IndexState): IndexState => {
@@ -104,14 +103,14 @@ export function DocumentIndex({
     container.current
       ?.querySelector<HTMLElement>('[aria-current="page"]')
       ?.scrollIntoView?.({ block: "nearest" });
-    // The current document alone decides which folders to reveal.
+    // The current page alone decides which folders to reveal.
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- `reveal` is rebuilt every render.
   }, [current?.id]);
   useEffect(() => {
     try {
       window.localStorage.setItem(storageKey, JSON.stringify(state));
     } catch {
-      // Storage can be unavailable; folders then reopen from the current document only.
+      // Storage can be unavailable; folders then reopen from the current page only.
     }
   }, [storageKey, state]);
 
@@ -123,33 +122,33 @@ export function DocumentIndex({
       : setState((previous) => ({ ...previous, open: toggled(previous.open, path) }));
   const setShelf = (open: boolean) => setState((previous) => ({ ...previous, archive: open }));
 
-  const href = (document: ReaderDocument) =>
-    `${document.route}${typeof window === "undefined" ? "" : window.location.search}`;
+  const href = (page: ReaderPage) =>
+    `${page.route}${typeof window === "undefined" ? "" : window.location.search}`;
   const today = new Date();
   /** Renders tree rows; archived rows are set in pencil. */
   const renderNodes = (nodes: NavigationNode[], archived: boolean, prefix = ""): ReactNode =>
     nodes.map((node) => {
-      if (node.kind === "document") {
-        const document = node.document;
-        const date = documentDate(document.relativePath);
-        const age = documentAge(document.relativePath, today);
-        const selected = current?.id === document.id;
+      if (node.kind === "page") {
+        const page = node.page;
+        const date = pageDate(page.relativePath);
+        const age = pageAge(page.relativePath, today);
+        const selected = current?.id === page.id;
         return (
-          <li key={document.id}>
+          <li key={page.id}>
             <ReaderLink
               className={`grid grid-cols-[0.5rem_minmax(0,1fr)_auto] items-start gap-2 rounded-sm py-1.5 pr-1.5 pl-2 text-body transition-colors ${
                 selected === true ? "bg-pen-wash" : "hover:bg-hover"
               }`}
               aria-current={selected === true ? "page" : undefined}
-              title={[document.title, document.metadata.type, document.metadata.status, date]
+              title={[page.title, page.metadata.type, page.metadata.status, date]
                 .filter((value) => value !== undefined)
                 .join(" · ")}
               onClick={onNavigate}
-              href={href(document)}
+              href={href(page)}
             >
               <span
                 className="mt-1.5 size-2 shrink-0 rounded-xs border border-ink not-data-[status]:invisible data-[status=accepted]:bg-ink data-[status=active]:bg-ink data-[status=complete]:bg-ink data-[status=draft]:border-dashed data-[status=draft]:border-muted data-[status=review]:border-pen data-[status=superseded]:border-red data-[status=superseded]:bg-struck"
-                data-status={document.metadata.status}
+                data-status={page.metadata.status}
                 aria-hidden="true"
               />
               <span
@@ -161,7 +160,7 @@ export function DocumentIndex({
                       : ""
                 }`}
               >
-                {document.title}
+                {page.title}
               </span>
               {age === undefined ? null : (
                 <time
@@ -203,22 +202,22 @@ export function DocumentIndex({
       );
     });
 
-  const archived = visible.filter((document) => isArchived(document, archiveFor(document)));
-  const active = visible.filter((document) => archived.includes(document) === false);
+  const archived = visible.filter((page) => isArchived(page, archiveFor(page)));
+  const active = visible.filter((page) => archived.includes(page) === false);
   const pointToArchive =
     filtering === true && active.length === 0 && archived.length > 0 && state.archive === false;
   return (
     <div ref={container} className="flex shrink-0 grow flex-col">
       <ul className="tack-tree-active space-y-3">
         {Object.entries(
-          Object.groupBy(active, (document) =>
-            document.resource === undefined ? "local" : resourceIdentity(document.resource),
+          Object.groupBy(active, (page) =>
+            page.resource === undefined ? "local" : resourceIdentity(page.resource),
           ),
         ).map(([identity, group]) => {
           const resource = group?.[0]?.resource;
-          const allGroup = documents.filter(
-            (document) =>
-              (document.resource === undefined ? "local" : resourceIdentity(document.resource)) ===
+          const allGroup = pages.filter(
+            (page) =>
+              (page.resource === undefined ? "local" : resourceIdentity(page.resource)) ===
               identity,
           );
           return (

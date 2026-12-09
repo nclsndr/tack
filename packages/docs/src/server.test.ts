@@ -78,12 +78,12 @@ async function status(url: string): Promise<{ revision: string; error: string }>
   return response.json();
 }
 type Corpus = {
-  documents: { title: string }[];
+  pages: { title: string }[];
   issues: unknown[];
   complete: boolean;
   revision: string;
 };
-const titles = (corpus: Corpus) => corpus.documents.map((doc) => doc.title);
+const titles = (corpus: Corpus) => corpus.pages.map((doc) => doc.title);
 /**
  * Waits for the reader to serve the corpus loaded from the saved files: the status revision it
  * published is the one the corpus, loaded from those files on request, reports. A request can fail,
@@ -269,7 +269,7 @@ describe("foreground reader server", () => {
     }
   }, 60000);
 
-  it("sends an open reader its revision, then the documents each save changed", async () => {
+  it("sends an open reader its revision, then the pages each save changed", async () => {
     const root = await fixture();
     const server = await startReader({
       projectRoot: root,
@@ -291,14 +291,14 @@ describe("foreground reader server", () => {
       // An edit keeps every page in its place: the delta leaves the order out.
       expect(edited).toMatchObject({
         since: hello.data,
-        documents: [{ path: page, title: "Saved again" }],
+        pages: [{ path: page, title: "Saved again" }],
       });
       expect(edited).not.toHaveProperty("order");
 
       const added = join(await realpath(root), "pages", "added.mdx");
       await writeFile(added, "---\ntitle: Added\n---\n# Added\n");
       const addition: unknown = JSON.parse((await events.next()).data);
-      expect(addition).toMatchObject({ documents: [{ path: added, title: "Added" }] });
+      expect(addition).toMatchObject({ pages: [{ path: added, title: "Added" }] });
       expect(addition).toHaveProperty("order", expect.arrayContaining([page, added]));
     } finally {
       events.close();
@@ -344,7 +344,7 @@ describe("foreground reader server", () => {
     const compiledPage = () => compiledPages(server.url);
     try {
       const initial = await corpus();
-      const first = initial.documents[0].blocks[0];
+      const first = initial.pages[0].blocks[0];
       expect(await compiledPage()).toContain(`version: "${first.version}"`);
       await server.close();
       await writeFile(dataPath, 'export const data = [{ label: "After", value: 2 }];\n');
@@ -359,7 +359,7 @@ describe("foreground reader server", () => {
           async () => {
             try {
               const current = await corpus();
-              const block = current.documents[0].blocks[0];
+              const block = current.pages[0].blocks[0];
               if (block.version === first.version) return false;
               return (await compiledPage()).includes(`version: "${block.version}"`);
             } catch {
@@ -374,7 +374,7 @@ describe("foreground reader server", () => {
     }
   }, 30000);
 
-  it("publishes healthy resources when one document has invalid MDX", async () => {
+  it("publishes healthy resources when one page has invalid MDX", async () => {
     const root = await fixture();
     await writeFile(
       join(root, "pages", "index.mdx"),
@@ -388,7 +388,7 @@ describe("foreground reader server", () => {
     });
     try {
       const corpus = await (await fetch(server.url + "/__tack/corpus")).json();
-      expect(corpus.documents).toEqual([]);
+      expect(corpus.pages).toEqual([]);
     } finally {
       await server.close();
     }
@@ -411,8 +411,8 @@ describe("foreground reader server", () => {
     });
     try {
       const corpus = await (await fetch(server.url + "/__tack/corpus")).json();
-      const literal = corpus.documents.find(
-        (document: { relativePath: string }) => document.relativePath === "pages/literal.md",
+      const literal = corpus.pages.find(
+        (page: { relativePath: string }) => page.relativePath === "pages/literal.md",
       );
       expect(literal).toMatchObject({ title: "Literal Markdown", metadata: { tags: [] } });
       const compiled = await compiledPages(server.url);
@@ -470,7 +470,7 @@ describe("foreground reader server", () => {
     });
     try {
       const corpus = await (await fetch(server.url + "/__tack/corpus")).json();
-      expect(corpus.documents).toMatchObject([
+      expect(corpus.pages).toMatchObject([
         { resource: { sourceRegistrationId: "alpha-source", name: "docs" } },
         { resource: { sourceRegistrationId: "beta-source", name: "docs" } },
       ]);
@@ -535,7 +535,7 @@ describe("foreground reader server", () => {
     });
     try {
       const corpus = await (await fetch(server.url + "/__tack/corpus")).json();
-      expect(corpus.documents).toHaveLength(1);
+      expect(corpus.pages).toHaveLength(1);
       expect(corpus.issues).toMatchObject([
         { resource: { sourceRegistrationId: "missing-source", name: "docs" } },
       ]);
@@ -569,7 +569,7 @@ describe("foreground reader server", () => {
     });
     try {
       const corpus = await (await fetch(server.url + "/__tack/corpus")).json();
-      expect(corpus.documents).toHaveLength(1);
+      expect(corpus.pages).toHaveLength(1);
       expect(corpus.complete).toBe(false);
       expect(corpus.issues).toMatchObject([
         {
@@ -624,11 +624,11 @@ describe("foreground reader server", () => {
     });
     try {
       const corpus = await (await fetch(server.url + "/__tack/corpus")).json();
-      expect(corpus.documents).toHaveLength(1);
+      expect(corpus.pages).toHaveLength(1);
       expect(corpus.issues).toEqual([]);
       // The source module is lazy-loaded on its own: the shell and the corpus load without it.
       const boot = await (await fetch(server.url + "/__tack/boot")).json();
-      expect(boot.documents).toHaveLength(1);
+      expect(boot.pages).toHaveLength(1);
       expect(await compiledPages(server.url)).toContain("Source module initialization failed");
     } finally {
       await server.close();
@@ -653,14 +653,14 @@ describe("foreground reader server", () => {
         });
       expect((await post("unknown", {})).status).toBe(404);
       expect((await post("copy", { blocks: [] })).status).toBe(409);
-      const block = initial.documents[0].blocks[1];
+      const block = initial.pages[0].blocks[1];
       const stale = await post("copy", { blocks: [{ id: block.id, version: "outdated" }] });
       expect(stale.status).toBe(409);
       expect(await stale.json()).toMatchObject({
         error: expect.stringContaining("Source changed"),
       });
       expect((await post("editor", { path: "/outside/undeclared.mdx" })).status).toBe(409);
-      const editor = await post("editor", { path: initial.documents[0].path, line: 6 });
+      const editor = await post("editor", { path: initial.pages[0].path, line: 6 });
       expect(await editor.json()).toMatchObject({
         url: expect.stringMatching(/^vscode:\/\/file.*index\.mdx:6$/),
       });
@@ -695,11 +695,11 @@ describe("foreground reader server", () => {
         .poll(
           async () => {
             const value = await corpus();
-            return { issue: value?.issues?.[0]?.message ?? "", documents: value?.documents };
+            return { issue: value?.issues?.[0]?.message ?? "", pages: value?.pages };
           },
           { timeout: 15000, interval: 150 },
         )
-        .toMatchObject({ issue: expect.stringContaining("tags"), documents: [] });
+        .toMatchObject({ issue: expect.stringContaining("tags"), pages: [] });
       await writeFile(
         join(root, "pages", "index.mdx"),
         "---\ntitle: Recovered reader\n---\n# Recovered reader\n",
@@ -708,7 +708,7 @@ describe("foreground reader server", () => {
         .poll(
           async () => {
             const value = await corpus();
-            return value?.error === "" ? value.documents[0].title : undefined;
+            return value?.error === "" ? value.pages[0].title : undefined;
           },
           { timeout: 15000, interval: 150 },
         )
@@ -718,15 +718,14 @@ describe("foreground reader server", () => {
         "---\ntitle: Added page\n---\n# Added page\n",
       );
       await expect
-        .poll(
-          async () =>
-            (await corpus())?.documents.map((document: { route: string }) => document.route),
-          { timeout: 15000, interval: 150 },
-        )
+        .poll(async () => (await corpus())?.pages.map((page: { route: string }) => page.route), {
+          timeout: 15000,
+          interval: 150,
+        })
         .toContain("/docs/reader-fixture/docs/pages/second");
       await rm(join(root, "pages", "second.mdx"));
       await expect
-        .poll(async () => (await corpus())?.documents.length, { timeout: 15000, interval: 150 })
+        .poll(async () => (await corpus())?.pages.length, { timeout: 15000, interval: 150 })
         .toBe(1);
     } finally {
       await server.close();
@@ -808,15 +807,15 @@ describe("foreground reader server", () => {
       const response = await fetch(server.url + "/__tack/corpus");
       expect(response.status).toBe(200);
       const initial = await response.json();
-      expect(initial.documents).toHaveLength(1);
-      expect(initial.documents[0].title).toBe("Local reader");
+      expect(initial.pages).toHaveLength(1);
+      expect(initial.pages[0].title).toBe("Local reader");
       const html = await fetch(server.url);
       expect(await html.text()).toContain('<div id="root">');
       // The hot-update socket refuses another site's page, as the routes do; the reader's own
       // origin reaches Rsbuild, which closes this socket for its missing token.
       expect(await socketUpgrade(server.url, "https://example.com")).toBe(403);
       expect(await socketUpgrade(server.url, new URL(server.url).origin)).toBe("closed");
-      const block = initial.documents[0].blocks[1];
+      const block = initial.pages[0].blocks[1];
       const copied = await fetch(server.url + "/__tack/copy", {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-Tack-Token": initial.token },
@@ -840,7 +839,7 @@ describe("foreground reader server", () => {
           async () => {
             try {
               const live = await fetch(server.url + "/__tack/corpus");
-              return (await live.json()).documents[0].title;
+              return (await live.json()).pages[0].title;
             } catch {
               return "";
             }
@@ -894,7 +893,7 @@ describe("reader render changes", () => {
       await server.close();
     }
   }, 20000);
-  it("answers 404 with the reader shell at a route no document has, and 200 at every page", async () => {
+  it("answers 404 with the reader shell at a route no page has, and 200 at every page", async () => {
     const root = await fixture();
     const server = await startReader({
       projectRoot: root,
@@ -903,10 +902,10 @@ describe("reader render changes", () => {
       diagnostic: () => undefined,
     });
     try {
-      const boot: { documents: { route: string }[] } = await (
+      const boot: { pages: { route: string }[] } = await (
         await fetch(server.url + "/__tack/boot")
       ).json();
-      const route = boot.documents[0]?.route ?? "";
+      const route = boot.pages[0]?.route ?? "";
       expect(route).toBe("/docs/reader-fixture/docs/pages/index");
       const shell = async (path: string, init?: RequestInit) => {
         const response = await fetch(server.url + path, init);
@@ -946,8 +945,8 @@ describe("reader render changes", () => {
       const missing = await fetch(server.url + "/docs/any/page");
       expect(missing.status).toBe(404);
       expect(await missing.text()).toContain('<div id="root">');
-      expect((await (await fetch(server.url + "/__tack/boot")).json()).documents).toEqual([]);
-      expect((await (await fetch(server.url + "/__tack/corpus")).json()).documents).toEqual([]);
+      expect((await (await fetch(server.url + "/__tack/boot")).json()).pages).toEqual([]);
+      expect((await (await fetch(server.url + "/__tack/corpus")).json()).pages).toEqual([]);
     } finally {
       await server.close();
     }

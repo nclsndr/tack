@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { DocumentFacts } from "./facts.ts";
+import type { PageFacts } from "./facts.ts";
 import {
   readOnlyCorpusStore,
   claimBuildCache,
@@ -76,9 +76,9 @@ describe("claimBuildCache", () => {
   });
 });
 
-/** A stored document titled `title`, of no blocks. */
+/** A stored page titled `title`, of no blocks. */
 const storedEntry = (title: string): StoredEntry => {
-  const facts: DocumentFacts = {
+  const facts: PageFacts = {
     title,
     metadata: { title, tags: [] },
     imports: [],

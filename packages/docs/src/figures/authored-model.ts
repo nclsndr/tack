@@ -67,7 +67,7 @@ export type FigureProps = {
   readonly legend?: Readonly<Record<string, string>>;
   readonly children?: ReactNode;
 };
-/** The drawing's width: the document column. */
+/** The drawing's width: the page column. */
 const drawingWidth = 728;
 
 /** The limits an authored figure is checked against. */

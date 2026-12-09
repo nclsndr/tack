@@ -30,7 +30,7 @@ const layers: Readonly<Record<string, Layer>> = {
     modules: ["protocol/", "model/", "content-version.ts", "authoring/kinds.ts"],
     packages: { rule: "effect only", allows: (name) => name === "effect" },
   },
-  /** The analysed corpus a session keeps: each document's facts, the loader, the reader cache's key. */
+  /** The analysed corpus a session keeps: each page's facts, the loader, the reader cache's key. */
   "corpus/": {
     modules: ["corpus/", "model/", "source-lines.ts", "write-whole.ts"],
     packages: {

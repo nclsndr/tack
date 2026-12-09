@@ -21,7 +21,7 @@ function storedEditor() {
 }
 
 /**
- * Opens the current document in the last chosen editor, defaulting to Zed. The editors are a menu
+ * Opens the current page in the last chosen editor, defaulting to Zed. The editors are a menu
  * of radio items: arrow keys move between them, and choosing one closes the menu on its trigger.
  */
 export function EditorControl({ path }: { path: string | undefined }) {

@@ -1,19 +1,19 @@
 /**
- * What the reader engine serves of a corpus: the generated module that makes each document a page,
+ * What the reader engine serves of a corpus: the generated module that makes each page a route,
  * and which saved files concern the reader at all.
  */
 import { isAbsolute, relative, sep } from "node:path";
 import { readerFile } from "./reader-files.ts";
 import { resourceIdentity } from "./resource.ts";
-import type { ReaderDocument, ReaderProjectCorpus, ReaderProjectInput } from "./types.ts";
+import type { ReaderPage, ReaderProjectCorpus, ReaderProjectInput } from "./types.ts";
 
 /** Folders whose saves never concern the reader, wherever they are. */
 const ignoredFolders = new Set(["node_modules", ".git", ".cache", ".effect-source"]);
 
 /**
  * The generated module that publishes the pages, icons and source modules to the shell. Each
- * document of the corpus is one lazy import, so the corpus alone decides what is a page; an added
- * or removed document rewrites this module, and Rspack compiles that one page.
+ * page of the corpus is one lazy import, so the corpus alone decides what is a route; an added
+ * or removed page rewrites this module, and Rspack compiles that one page.
  */
 export function pagesModule(corpus: ReaderProjectCorpus): string {
   const module = (path: string | undefined) =>
@@ -29,7 +29,7 @@ export function pagesModule(corpus: ReaderProjectCorpus): string {
 import { icons } from "./icons.tsx";
 
 const pages = {
-  ${corpus.documents.map((document) => `${JSON.stringify(document.path)}: () => import(${JSON.stringify(document.path)})`).join(",\n  ")}
+  ${corpus.pages.map((page) => `${JSON.stringify(page.path)}: () => import(${JSON.stringify(page.path)})`).join(",\n  ")}
 };
 publish({
   pages,
@@ -45,12 +45,12 @@ if (import.meta.webpackHot) import.meta.webpackHot.accept();
 
 /**
  * Whether a saved path is part of what the reader serves: a file of a resource, or a file a block of
- * the served documents draws on, outside dependency, Git and cache folders.
+ * the served pages draws on, outside dependency, Git and cache folders.
  */
 export function readerServes(
   path: string,
   input: ReaderProjectInput,
-  documents: readonly ReaderDocument[],
+  pages: readonly ReaderPage[],
 ): boolean {
   const relativePath = relative(input.project.root, path).split(sep);
   if (relativePath.some((part) => ignoredFolders.has(part)) === true) return false;
@@ -59,8 +59,8 @@ export function readerServes(
       const rel = relative(resource.sourcePath, path);
       return rel.startsWith("..") === false && isAbsolute(rel) === false;
     }) ||
-    documents.some((document) =>
-      document.blocks.some((block) =>
+    pages.some((page) =>
+      page.blocks.some((block) =>
         [...block.contributors, ...(block.implementations ?? [])].some(
           (reference) => reference.path === path,
         ),

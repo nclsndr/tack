@@ -1,4 +1,4 @@
-export { filterDocuments } from "./search.ts";
+export { filterPages } from "./search.ts";
 
 export type RenderedBlock = { id: string; file: string; version: string };
 export type RenderedSelection = { readable: string; blocks: RenderedBlock[] };

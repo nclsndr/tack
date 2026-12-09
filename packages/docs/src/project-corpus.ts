@@ -4,11 +4,11 @@ import { outsideSource, ReaderConfigurationError } from "./config.ts";
 import { checkBrowserBuild, resolveModule, scanImports } from "./host.ts";
 import { createCorpusLoader, type CorpusLoad, type CorpusLoader } from "./corpus/loader.ts";
 import { loadResourceSettings } from "./resource-config.ts";
-import { loadCorpusReport, type CorpusDocumentFailure } from "./source.ts";
+import { loadCorpusReport, type CorpusPageFailure } from "./source.ts";
 import type {
   DocsResourceReference,
   ReaderSettings,
-  ReaderDocument,
+  ReaderPage,
   ReaderProjectCorpus,
   ReaderProjectInput,
   ReaderResource,
@@ -122,29 +122,27 @@ const providedExternals = providedPackages.flatMap((name) => [name, `${name}/*`]
 async function preflightRenderModules(
   sourceRoot: string,
   settings: ReaderSettings,
-  documents: ReaderDocument[],
+  pages: ReaderPage[],
 ) {
   const configured = [
     settings.navigation.module,
     settings.layouts.module,
     settings.components.module,
   ].flatMap((path) => (path === undefined ? [] : [path]));
-  const documentImports = await Promise.all(
-    documents.flatMap((document) =>
-      document.imports.map((entry) =>
-        resolveLocalModule(document.path, entry.specifier, sourceRoot),
-      ),
+  const pageImports = await Promise.all(
+    pages.flatMap((page) =>
+      page.imports.map((entry) => resolveLocalModule(page.path, entry.specifier, sourceRoot)),
     ),
   );
   const entries = [
     ...configured,
-    ...documentImports.flatMap((entry) => (entry === undefined ? [] : [entry])),
+    ...pageImports.flatMap((entry) => (entry === undefined ? [] : [entry])),
   ].filter((path) => [".md", ".mdx"].includes(extname(path)) === false);
   const roots = entries.filter((entry, index, all) => all.indexOf(entry) === index);
   await Promise.all(roots.map((entry) => moduleTree(entry, sourceRoot, new Set<string>())));
-  const documentPackages = await Promise.all(
-    documents.flatMap((document) =>
-      document.imports
+  const pagePackages = await Promise.all(
+    pages.flatMap((page) =>
+      page.imports
         .map((entry) => entry.specifier)
         .filter(
           (specifier) =>
@@ -155,16 +153,16 @@ async function preflightRenderModules(
         )
         .map(async (specifier) => {
           try {
-            return await resolveModule(specifier, document.path);
+            return await resolveModule(specifier, page.path);
           } catch {
             throw new ReaderConfigurationError(
-              `${document.path}: imported package ${specifier} cannot be resolved from its source.`,
+              `${page.path}: imported package ${specifier} cannot be resolved from its source.`,
             );
           }
         }),
     ),
   );
-  const packageRoots = documentPackages.filter((entry, index, all) => all.indexOf(entry) === index);
+  const packageRoots = pagePackages.filter((entry, index, all) => all.indexOf(entry) === index);
   const results = await Promise.all([
     ...roots.map((entry) => checkBrowserBuild(entry, providedExternals)),
     ...packageRoots.map((entry) => checkBrowserBuild(entry, providedExternals)),
@@ -184,17 +182,17 @@ export type ProjectCorpusOptions = {
    * needs them; search reads plain Markdown and does not, so a broken component never hides a hit.
    */
   readonly renderModules?: "check" | "skip";
-  /** The loader of the session the load belongs to; without one, every document is analyzed. */
+  /** The loader of the session the load belongs to; without one, every page is analyzed. */
   readonly loader?: CorpusLoader;
 };
 
 const causeMessage = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause));
 
-/** Names the document and its cause once, without repeating a path the cause already carries. */
-function documentIssue(
+/** Names the page and its cause once, without repeating a path the cause already carries. */
+function pageIssue(
   resource: ReaderResource,
   sourcePath: string,
-  failure: CorpusDocumentFailure,
+  failure: CorpusPageFailure,
 ): ReaderResourceIssue {
   const message = causeMessage(failure.cause);
   return {
@@ -232,7 +230,7 @@ async function loadResourceCorpus(
     throw new ReaderConfigurationError(outsideResource("archive folders"));
   }
   const loaded = { ...resource, sourcePath: sourceRoot, directoryPath };
-  const { documents, failures } = await loadCorpusReport(
+  const { pages, failures } = await loadCorpusReport(
     settings,
     {
       extensions: [".md", ".mdx"],
@@ -243,21 +241,20 @@ async function loadResourceCorpus(
     },
     load,
   );
-  if (options.renderModules !== "skip")
-    await preflightRenderModules(sourceRoot, settings, documents);
+  if (options.renderModules !== "skip") await preflightRenderModules(sourceRoot, settings, pages);
   return {
     resource: loaded,
-    documents,
-    issues: failures.map((failure) => documentIssue(loaded, sourceRoot, failure)),
+    pages,
+    issues: failures.map((failure) => pageIssue(loaded, sourceRoot, failure)),
     settings,
   };
 }
 
 /**
  * Loads every selected docs resource independently so one saved-source error leaves healthy docs
- * usable. Inside a resource each selected document is also independent: a bad document yields its
+ * usable. Inside a resource each selected page is also independent: a bad page yields its
  * own issue, and a bad resource-level configuration makes only that resource unavailable. With the
- * session's `loader`, a document an earlier load analyzed is analyzed again only when a file it
+ * session's `loader`, a page an earlier load analyzed is analyzed again only when a file it
  * was analyzed from changed.
  */
 export async function loadProjectCorpus(
@@ -279,14 +276,14 @@ export async function loadProjectCorpus(
               ? { invalidSettings: error.invalidSettings }
               : {}),
           };
-          return { resource, documents: [], issues: [issue] };
+          return { resource, pages: [], issues: [issue] };
         }
       }),
     ),
   );
   const issues = [...input.issues, ...resources.flatMap((resource) => resource.issues)];
   return {
-    documents: resources.flatMap((resource) => resource.documents),
+    pages: resources.flatMap((resource) => resource.pages),
     resources,
     issues,
     complete: issues.length === 0,

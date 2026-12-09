@@ -21,7 +21,7 @@ export type SourceBlock = {
   implementations?: SourceReference[];
 };
 
-export type DocumentMetadata = {
+export type PageMetadata = {
   title: string;
   type?: string;
   status?: string;
@@ -29,7 +29,7 @@ export type DocumentMetadata = {
   layout?: string;
 };
 
-export type DocumentImport = {
+export type PageImport = {
   specifier: string;
   identifiers: string[];
   source: SourceReference;
@@ -45,8 +45,8 @@ export type ReaderProjectInput = typeof ReaderProjectInputSchema.Type;
 export type ReaderResource = ReaderProjectInput["resources"][number];
 
 /**
- * A docs resource, or one selected document inside it, that could not join an otherwise usable
- * project corpus. A document issue carries the document's `path`; a resource issue omits it.
+ * A docs resource, or one selected page inside it, that could not join an otherwise usable
+ * project corpus. A page issue carries the page's `path`; a resource issue omits it.
  */
 export type ReaderResourceIssue = ReaderProjectInput["issues"][number];
 
@@ -61,36 +61,36 @@ export type ReaderCheckout =
   | { kind: "branch"; name: string }
   | { kind: "detached"; commit: string };
 
-/** Provenance retained on every document, copied selection, and search result. */
-export type ReaderDocumentResource = DocsResourceReference & { sourcePath: string };
+/** Provenance retained on every page, copied selection, and search result. */
+export type ReaderPageResource = DocsResourceReference & { sourcePath: string };
 
-export type ReaderDocument = {
+export type ReaderPage = {
   id: string;
   path: string;
   relativePath: string;
   route: string;
   title: string;
-  metadata: DocumentMetadata;
+  metadata: PageMetadata;
   blocks: SourceBlock[];
-  imports: DocumentImport[];
-  /** The questions the page asks with `<Question>`; a document built by hand may leave it out. */
+  imports: PageImport[];
+  /** The questions the page asks with `<Question>`; a page built by hand may leave it out. */
   questions?: readonly PageQuestion[];
   searchText: string;
   source: string;
-  resource?: ReaderDocumentResource;
+  resource?: ReaderPageResource;
 };
 
-/** One resource's independently loaded documents and any resource-local failure. */
+/** One resource's independently loaded pages and any resource-local failure. */
 export type ReaderResourceLoadResult = {
   resource: ReaderResource;
-  documents: ReaderDocument[];
+  pages: ReaderPage[];
   issues: ReaderResourceIssue[];
   settings?: ReaderSettings;
 };
 
 /** The browser and agent loader's shared, fault-tolerant project corpus. */
 export type ReaderProjectCorpus = {
-  documents: ReaderDocument[];
+  pages: ReaderPage[];
   resources: ReaderResourceLoadResult[];
   issues: ReaderResourceIssue[];
   complete: boolean;
@@ -105,7 +105,7 @@ export type ReaderSettings = {
   /** The file that holds the settings, or the docs directory's `(reader defaults)` pseudo-path. */
   settingsPath: string;
   content: { root: string; include: string[]; exclude: string[] }[];
-  /** `archive` holds absolute folders whose documents leave the main index for its archive shelf. */
+  /** `archive` holds absolute folders whose pages leave the main index for its archive shelf. */
   navigation: SourceModuleSetting & { archive?: string[] };
   layouts: SourceModuleSetting;
   components: SourceModuleSetting;
@@ -127,5 +127,5 @@ export type CopyInput = {
   /** Saved sources indexed by absolute path, for raw imported-data context. */
   sources?: Record<string, string>;
   /** Docs resources that supplied the selected blocks. */
-  resources?: ReaderDocumentResource[];
+  resources?: ReaderPageResource[];
 };

@@ -62,11 +62,11 @@ export const docsExplorer: ExplorerSlot<"docs", DocsHost | ReaderCorpus> = {
       })
       .pipe(
         Effect.catch((error) =>
-          Effect.succeed({ documents: [], issues: [{ message: error.message }] }),
+          Effect.succeed({ pages: [], issues: [{ message: error.message }] }),
         ),
       );
     const lines = [
-      ...corpus.documents.map((document) => document.relativePath),
+      ...corpus.pages.map((page) => page.relativePath),
       ...corpus.issues.map((issue) => `Cannot load docs: ${issue.message}`),
     ];
     return lines.length === 0 ? ["No Markdown files in the reader corpus."] : lines;

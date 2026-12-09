@@ -109,18 +109,16 @@ export const readerViews = (kit: ViewKit) => {
     const bullet = " ".repeat(digits + 4);
     const lineRoom = Math.max(10, style.width - bullet.length);
     const hitLines = hits.flatMap((hit, index) => {
-      const { document } = hit;
+      const { document: page } = hit;
       const metadata = [
-        document.metadata.type === undefined ? undefined : `type ${document.metadata.type}`,
-        document.metadata.status === undefined ? undefined : `status ${document.metadata.status}`,
-        document.metadata.tags.length === 0
-          ? undefined
-          : `tags ${document.metadata.tags.join(", ")}`,
+        page.metadata.type === undefined ? undefined : `type ${page.metadata.type}`,
+        page.metadata.status === undefined ? undefined : `status ${page.metadata.status}`,
+        page.metadata.tags.length === 0 ? undefined : `tags ${page.metadata.tags.join(", ")}`,
       ].filter((part): part is string => part !== undefined);
       return [
-        `  ${String(index + 1).padStart(digits)}. ${style.bold(truncate(oneLine(document.title), Math.max(10, style.width - digits - 4)))}`,
+        `  ${String(index + 1).padStart(digits)}. ${style.bold(truncate(oneLine(page.title), Math.max(10, style.width - digits - 4)))}`,
         ...wrapText(
-          `${document.relativePath}${document.resource === undefined ? "" : ` · ${resourceText(document.resource, style)}`}`,
+          `${page.relativePath}${page.resource === undefined ? "" : ` · ${resourceText(page.resource, style)}`}`,
           lineRoom,
         ).map((line) => `${bullet}${line}`),
         ...(metadata.length === 0
@@ -131,7 +129,7 @@ export const readerViews = (kit: ViewKit) => {
               paint: style.dim,
             })),
         ...(hit.matches.length === 0
-          ? [`${bullet}${style.dim(`no matching text; whole file ${style.path(document.path)}`)}`]
+          ? [`${bullet}${style.dim(`no matching text; whole file ${style.path(page.path)}`)}`]
           : hit.matches.flatMap((match) => [
               ...paragraph(referenceText(match.source, style), {
                 width: style.width,
@@ -166,7 +164,7 @@ export const readerViews = (kit: ViewKit) => {
           { width: style.width, indent: 2, hang: 4 },
         ),
         ...paragraph(issue.message, { width: style.width, indent: 4 }),
-        // A document issue's message already names its file, so only resource issues add a path.
+        // A page issue's message already names its file, so only resource issues add a path.
         ...(issue.path === undefined
           ? paragraph(style.path(issue.sourcePath), {
               width: style.width,

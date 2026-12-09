@@ -6,7 +6,7 @@ same name. The user docs are [Docs and the reader](https://tackup.dev/docs/refer
 built-in `write-reader-figures` skill teaches the figure and author components.
 
 The CLI resolves the project, its sources and missing attachments, and passes one
-`ReaderProjectInput` to both the browser server and the search loader, so they agree. A document's
+`ReaderProjectInput` to both the browser server and the search loader, so they agree. A page's
 route is `/docs/<sourceRegistrationId>/<name>/<resource-relative-path>`, extension removed.
 
 ## Run, build and test
@@ -26,8 +26,8 @@ including a draft that does not compile and an unavailable resource.
 `examples/example.test.ts` keeps the set healthy: the expected pages, exactly its two deliberate
 issues and every figure free of issues.
 
-A serving session reuses each document whose files did not change since the last load. With
-`TACK_READER_VERIFY=1` in its environment, the engine also analyses each reused document afresh
+A serving session reuses each page whose files did not change since the last load. With
+`TACK_READER_VERIFY=1` in its environment, the engine also analyses each reused page afresh
 and logs any difference: a missed dependency shows there. Each load then costs a full analysis.
 
 ## Layout
@@ -44,8 +44,8 @@ and logs any difference: a missed dependency shows there. Each load then costs a
 | `src/review*.ts(x)`                             | Review mode: comments, answers, drafts and sent reviews                                                    |
 | `src/engine.ts`, `src/routes.ts`                | The engine process, and its live routes, such as `/__tack/status`, `/__tack/corpus` and `/__tack/review`   |
 | `src/engine-*.ts`                               | The engine's page map, page stamps and process helpers                                                     |
-| `src/corpus/`                                   | A session's analysed corpus: document facts, the loader and file store keeping them, the cache key         |
-| `src/model/`                                    | The route rule: `documentRoute` gives a page's route and `documentAt` finds the page at one                |
+| `src/corpus/`                                   | A session's analysed corpus: page facts, the loader and file store keeping them, the cache key             |
+| `src/model/`                                    | The route rule: `pageRoute` gives a page's route and `pageAt` finds the page at one                        |
 | `src/protocol/`                                 | The engine-browser wire format: every `/__tack/` path, the payload Schemas, the slim corpus and deltas     |
 | `src/app/`                                      | The browser app: shell, History API router and page registry                                               |
 | `src/failure.ts`                                | A failed compile told by file, saved line and cause, as the engine writes it and the reader shows it       |
@@ -58,7 +58,7 @@ and logs any difference: a missed dependency shows there. Each load then costs a
 
 - A test fails until `src/icons/catalog.generated.ts` matches `curated.ts` and `lucide-react`, so a
   Lucide upgrade that renames a curated icon fails until the list is fixed. Icon names must be plain
-  strings: each published corpus bundles only the icons its documents name.
+  strings: each published corpus bundles only the icons its pages name.
 - The browser compiles the review modules from the published package, which ships no workspace
   package: they import other workspace packages for types only.
 - `src/architecture.test.ts` holds each layer folder to the modules and packages it may load:

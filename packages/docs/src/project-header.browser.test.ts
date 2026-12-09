@@ -3,7 +3,7 @@ import { act, createElement } from "react";
 import { describe, expect, it } from "vitest";
 import { press, pressKey, settle } from "./popover.test-support.ts";
 import { IssueNotice, ProjectHeader } from "./project-header.tsx";
-import type { ReaderDocument, ReaderResourceIssue } from "./types.ts";
+import type { ReaderPage, ReaderResourceIssue } from "./types.ts";
 import { testRoot } from "./react.test-support.ts";
 
 const ui = testRoot();
@@ -20,7 +20,7 @@ const handbook = {
   sourcePath: "/Users/ada/work/platform-handbook",
   directoryPath: "/Users/ada/work/platform-handbook/handbook",
 };
-const page = (resource: typeof specs, id: string): ReaderDocument => ({
+const page = (resource: typeof specs, id: string): ReaderPage => ({
   id,
   path: id,
   relativePath: "page.md",
@@ -38,7 +38,7 @@ const header = {
     projectRoot: "/Users/ada/work/atlas",
     project: { name: "atlas" },
     resources: [specs, handbook],
-    documents: [page(specs, "a"), page(specs, "b"), page(handbook, "c")],
+    pages: [page(specs, "a"), page(specs, "b"), page(handbook, "c")],
     version: "0.1.0+dev",
   },
   checkout: { kind: "branch", name: "feat/billing-export" } as const,
@@ -50,7 +50,7 @@ async function render(element: ReturnType<typeof createElement>): Promise<void> 
   await ui.render(element);
 }
 
-/** Finds an element in the document: an open panel renders in a portal outside the container. */
+/** Finds an element in the page: an open panel renders in a portal outside the container. */
 function query(selector: string): HTMLElement {
   const found = document.querySelector<HTMLElement>(selector);
   if (found === null) throw new Error(`Missing element: ${selector}`);
@@ -144,7 +144,7 @@ describe("ProjectHeader", () => {
     await render(
       createElement(ProjectHeader, {
         ...header,
-        boot: { ...withoutVersion, project: { name: "a" }, resources: [], documents: [] },
+        boot: { ...withoutVersion, project: { name: "a" }, resources: [], pages: [] },
       }),
     );
     await open();
@@ -183,7 +183,7 @@ const unavailable: ReaderResourceIssue = {
 };
 
 describe("IssueNotice", () => {
-  it("renders nothing while every document is available", async () => {
+  it("renders nothing while every page is available", async () => {
     await render(createElement(IssueNotice, { issues: [], failure: "" }));
 
     expect(ui.container.innerHTML).toBe("");

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkDocumentIcons, documentIconUses, iconIssues, moduleIconNames } from "./usage.ts";
+import { checkPageIcons, pageIconUses, iconIssues, moduleIconNames } from "./usage.ts";
 
 const mdx = [
   "---",
@@ -19,9 +19,9 @@ const mdx = [
   "```",
 ].join("\n");
 
-describe("documentIconUses", () => {
-  it("finds every Icon of an MDX document with its line, and no Icon in code", () => {
-    expect(documentIconUses(mdx, "page.mdx")).toEqual([
+describe("pageIconUses", () => {
+  it("finds every Icon of an MDX page with its line, and no Icon in code", () => {
+    expect(pageIconUses(mdx, "page.mdx")).toEqual([
       { line: 7, name: "database" },
       { line: 7, name: "home" },
       { line: 9, name: undefined },
@@ -31,21 +31,18 @@ describe("documentIconUses", () => {
 
   it("counts a Callout's icon as an Icon, and a Callout without one as none", () => {
     expect(
-      documentIconUses(
-        '<Callout icon="rocket">Go</Callout>\n\n<Callout>Plain</Callout>',
-        "page.mdx",
-      ),
+      pageIconUses('<Callout icon="rocket">Go</Callout>\n\n<Callout>Plain</Callout>', "page.mdx"),
     ).toEqual([{ line: 1, name: "rocket" }]);
   });
 
   it("finds none in plain Markdown, which renders no components", () => {
-    expect(documentIconUses('<Icon name="database" />', "page.md")).toEqual([]);
+    expect(pageIconUses('<Icon name="database" />', "page.md")).toEqual([]);
   });
 });
 
 describe("iconIssues", () => {
   it("reports each unknown or unreadable name with its line and the closest names", () => {
-    expect(iconIssues(documentIconUses(mdx, "page.mdx"))).toEqual([
+    expect(iconIssues(pageIconUses(mdx, "page.mdx"))).toEqual([
       {
         line: 7,
         name: "home",
@@ -70,9 +67,9 @@ describe("iconIssues", () => {
   });
 });
 
-describe("checkDocumentIcons", () => {
-  it("finds every unusable Icon of a document by file and line, with the closest names", () => {
-    expect(checkDocumentIcons(mdx, "/docs/page.mdx")).toEqual([
+describe("checkPageIcons", () => {
+  it("finds every unusable Icon of a page by file and line, with the closest names", () => {
+    expect(checkPageIcons(mdx, "/docs/page.mdx")).toEqual([
       {
         path: "/docs/page.mdx",
         line: 7,
@@ -98,7 +95,7 @@ describe("checkDocumentIcons", () => {
   });
 
   it("offers the closest names of the set for a misspelled name, and checks no Markdown", () => {
-    expect(checkDocumentIcons('<Icon name="chek" />', "/docs/a.mdx")).toEqual([
+    expect(checkPageIcons('<Icon name="chek" />', "/docs/a.mdx")).toEqual([
       {
         path: "/docs/a.mdx",
         line: 1,
@@ -107,7 +104,7 @@ describe("checkDocumentIcons", () => {
         suggestions: ["check"],
       },
     ]);
-    expect(checkDocumentIcons('<Icon name="chek" />', "/docs/a.md")).toEqual([]);
+    expect(checkPageIcons('<Icon name="chek" />', "/docs/a.md")).toEqual([]);
   });
 });
 

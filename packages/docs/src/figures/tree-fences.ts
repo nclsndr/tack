@@ -34,7 +34,7 @@ const attribute = (name: string, value: string): MdxJsxAttribute => ({
 const isTreeFence = (node: RootContent): node is Extract<RootContent, { type: "code" }> =>
   node.type === "code" && node.lang === treeLanguage;
 
-/** Rewrites the tree fences of a document in place. Returns the tree for chaining. */
+/** Rewrites the tree fences of a page in place. Returns the tree for chaining. */
 export function treeFences(tree: Root): Root {
   tree.children = tree.children.map((node): RootContent => {
     if (isTreeFence(node)) {

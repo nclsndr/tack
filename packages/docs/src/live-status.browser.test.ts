@@ -24,7 +24,7 @@ type Check = { path: string; status: number; bytes: number; validator: string | 
 
 /** Idle checks one reader tab makes in thirty seconds at the current one-second freshness. */
 const idleChecks = 30;
-/** Bytes an unchanged idle check may transfer: a status line, never document data. */
+/** Bytes an unchanged idle check may transfer: a status line, never page data. */
 const statusBudget = 256;
 
 let corpus: ReaderProjectCorpus;
@@ -36,7 +36,7 @@ beforeAll(async () => {
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
-  route.pathname = corpus.documents[0]?.route ?? "/";
+  route.pathname = corpus.pages[0]?.route ?? "/";
 });
 
 afterEach(() => {
@@ -51,11 +51,11 @@ function readerSession(delay = 0, failures = new Set<number>()) {
   const load = vi.fn(async () => corpus);
   const routes = readerRoutes({ token: "session", load });
   const unpublished: ReaderBoot = {
-    projectRoot: corpus.documents[0]?.path ?? "/",
+    projectRoot: corpus.pages[0]?.path ?? "/",
     project: { name: "Generated notes" },
     resources: [],
     checkout: null,
-    documents: corpus.documents,
+    pages: corpus.pages,
     issues: corpus.issues,
     revision: "",
     token: "session",
@@ -109,7 +109,7 @@ describe("idle reader status checks", () => {
     expect(session.checks.length).toBeGreaterThanOrEqual(idleChecks - 1);
     // Budget: no corpus rebuild across thirty idle checks once the generation is ready.
     expect(session.load).toHaveBeenCalledTimes(0);
-    // Budget: every check transfers a status line at most, never the document corpus.
+    // Budget: every check transfers a status line at most, never the page corpus.
     expect(
       session.checks.map((check) => check.bytes).filter((bytes) => bytes > statusBudget),
     ).toEqual([]);

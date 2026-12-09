@@ -10,7 +10,7 @@ describe("the Atlas example docs set", () => {
   it("serves every healthy page of both resources, with the archive shelf configured", async () => {
     const corpus = await loadProjectCorpus(exampleInput());
 
-    expect(corpus.documents.map((document) => document.relativePath).toSorted()).toEqual([
+    expect(corpus.pages.map((page) => page.relativePath).toSorted()).toEqual([
       "about.md",
       "architecture/overview.mdx",
       "architecture/request-path.mdx",
@@ -42,14 +42,14 @@ describe("the Atlas example docs set", () => {
   });
 
   it("draws every figure component without a figure issue", async () => {
-    // The broken draft is left out: the check refuses a document it cannot parse.
+    // The broken draft is left out: the check refuses a page it cannot parse.
     const report = await checkFigures(
       ["docs/about.md", "docs/architecture", "docs/data", "docs/guides"].map((path) =>
         join(exampleRoot, path),
       ),
     );
-    const components = report.documents.flatMap((document) =>
-      document.figures.map((figure) => [figure.component, figure.status]),
+    const components = report.pages.flatMap((page) =>
+      page.figures.map((figure) => [figure.component, figure.status]),
     );
 
     expect(report.failing).toBe(0);
@@ -86,7 +86,7 @@ describe("the Atlas example icons", () => {
     const loader = createCorpusLoader();
     const corpus = await loadProjectCorpus(exampleInput(), { loader });
 
-    expect(await corpusIconNames(corpus, (document) => loader.factsFor(document).icons)).toEqual([
+    expect(await corpusIconNames(corpus, (page) => loader.factsFor(page).icons)).toEqual([
       "circle-check",
       "circle-x",
       "cloud",
@@ -95,7 +95,7 @@ describe("the Atlas example icons", () => {
       "hourglass",
       "triangle-alert",
     ]);
-    expect(corpus.documents.flatMap((document) => loader.factsFor(document).checks.icons)).toEqual([
+    expect(corpus.pages.flatMap((page) => loader.factsFor(page).checks.icons)).toEqual([
       {
         path: join(exampleRoot, "docs/guides/icons.mdx"),
         line: 29,

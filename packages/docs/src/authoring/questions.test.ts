@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { analyzeDocument } from "../source.ts";
+import { analyzePage } from "../source.ts";
 import { optionLetter, pageQuestions } from "./questions.ts";
 
 const page = [
@@ -268,16 +268,16 @@ describe("pageQuestions", () => {
     expect(pageQuestions('<Question id="a" title="A?" />', "/docs/plan.md")).toEqual([]);
   });
 
-  it("gives each document its questions, and keeps titles and labels in its search text", () => {
-    const document = analyzeDocument("/docs/plan.mdx", page, { requireTitle: false });
-    expect(document.questions?.map((question) => question.id)).toEqual([
+  it("gives each page its questions, and keeps titles and labels in its search text", () => {
+    const analyzed = analyzePage("/docs/plan.mdx", page, { requireTitle: false });
+    expect(analyzed.questions?.map((question) => question.id)).toEqual([
       "storage",
       "agents",
       "name",
     ]);
-    expect(document.searchText).toContain("Where do batches live?");
-    expect(document.searchText).toContain("Beside the page");
-    const withContext = analyzeDocument(
+    expect(analyzed.searchText).toContain("Where do batches live?");
+    expect(analyzed.searchText).toContain("Beside the page");
+    const withContext = analyzePage(
       "/docs/plan.mdx",
       '<Question id="a" title="A?">\n  Why it **matters** here.\n</Question>',
       { requireTitle: false },

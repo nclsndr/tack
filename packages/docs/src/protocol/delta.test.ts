@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { ReaderDocument, ReaderProjectCorpus, SourceReference } from "../types.ts";
+import type { ReaderPage, ReaderProjectCorpus, SourceReference } from "../types.ts";
 import type { ReaderBoot } from "./boot.ts";
 import { applyDelta, bootDelta, sessionGeneration } from "./delta.ts";
 
-const document = (path: string, source: string, title = path): ReaderDocument => ({
+const readerPage = (path: string, source: string, title = path): ReaderPage => ({
   id: path,
   path,
   relativePath: path,
@@ -16,12 +16,12 @@ const document = (path: string, source: string, title = path): ReaderDocument =>
   source,
 });
 
-const boot = (revision: string, documents: ReaderDocument[]): ReaderBoot => ({
+const boot = (revision: string, pages: ReaderPage[]): ReaderBoot => ({
   projectRoot: "/Users/ada/app",
   project: { name: "app" },
   resources: [],
   checkout: null,
-  documents,
+  pages,
   revision,
   token: "token",
   metadata: { types: [], statuses: [], tags: [] },
@@ -29,53 +29,53 @@ const boot = (revision: string, documents: ReaderDocument[]): ReaderBoot => ({
 });
 
 describe("bootDelta", () => {
-  it("sends only the documents that are new or changed, in the new order", () => {
-    const kept = document("a.md", "A");
-    const before = boot("r1", [kept, document("b.md", "B"), document("c.md", "C")]);
-    const after = boot("r2", [document("d.md", "D"), kept, document("b.md", "B2")]);
+  it("sends only the pages that are new or changed, in the new order", () => {
+    const kept = readerPage("a.md", "A");
+    const before = boot("r1", [kept, readerPage("b.md", "B"), readerPage("c.md", "C")]);
+    const after = boot("r2", [readerPage("d.md", "D"), kept, readerPage("b.md", "B2")]);
 
     const delta = bootDelta(before, after);
 
     expect(delta.since).toBe("r1");
     expect(delta.revision).toBe("r2");
     expect(delta.order).toEqual(["d.md", "a.md", "b.md"]);
-    expect(delta.documents.map((item) => item.path)).toEqual(["d.md", "b.md"]);
+    expect(delta.pages.map((item) => item.path)).toEqual(["d.md", "b.md"]);
   });
 
   it("leaves the order out when every path stays in its place", () => {
-    const before = boot("r1", [document("a.md", "A"), document("b.md", "B")]);
-    const after = boot("r2", [document("a.md", "A"), document("b.md", "B2")]);
+    const before = boot("r1", [readerPage("a.md", "A"), readerPage("b.md", "B")]);
+    const after = boot("r2", [readerPage("a.md", "A"), readerPage("b.md", "B2")]);
 
     const delta = bootDelta(before, after);
 
     expect("order" in delta).toBe(false);
-    expect(delta.documents.map((item) => item.path)).toEqual(["b.md"]);
+    expect(delta.pages.map((item) => item.path)).toEqual(["b.md"]);
   });
 
   it.each([
-    ["a document is added", ["a.md", "b.md", "c.md"]],
-    ["a document is removed", ["a.md"]],
-    ["two documents swap places", ["b.md", "a.md"]],
+    ["a page is added", ["a.md", "b.md", "c.md"]],
+    ["a page is removed", ["a.md"]],
+    ["two pages swap places", ["b.md", "a.md"]],
   ])("sends the order when %s", (_case, paths) => {
-    const before = boot("r1", [document("a.md", "A"), document("b.md", "B")]);
+    const before = boot("r1", [readerPage("a.md", "A"), readerPage("b.md", "B")]);
     const after = boot(
       "r2",
-      paths.map((path) => document(path, path === "c.md" ? "C" : path.charAt(0).toUpperCase())),
+      paths.map((path) => readerPage(path, path === "c.md" ? "C" : path.charAt(0).toUpperCase())),
     );
 
     expect(bootDelta(before, after).order).toEqual(paths);
   });
 
-  it("sends a document again when only its title changed", () => {
-    const before = boot("r1", [document("a.md", "A", "First")]);
-    const after = boot("r2", [document("a.md", "A", "Second")]);
+  it("sends a page again when only its title changed", () => {
+    const before = boot("r1", [readerPage("a.md", "A", "First")]);
+    const after = boot("r2", [readerPage("a.md", "A", "Second")]);
 
-    expect(bootDelta(before, after).documents.map((item) => item.title)).toEqual(["Second"]);
+    expect(bootDelta(before, after).pages.map((item) => item.title)).toEqual(["Second"]);
   });
 
-  it("sends a document again when a cited fragment's lines moved", () => {
-    const cited = (endLine: number): ReaderDocument => ({
-      ...document("a.md", "A"),
+  it("sends a page again when a cited fragment's lines moved", () => {
+    const cited = (endLine: number): ReaderPage => ({
+      ...readerPage("a.md", "A"),
       blocks: [
         {
           id: "a.md:1:1",
@@ -89,15 +89,15 @@ describe("bootDelta", () => {
       ],
     });
 
-    expect(bootDelta(boot("r1", [cited(3)]), boot("r2", [cited(4)])).documents).toHaveLength(1);
+    expect(bootDelta(boot("r1", [cited(3)]), boot("r2", [cited(4)])).pages).toHaveLength(1);
   });
 });
 
 describe("sessionGeneration", () => {
   const corpus = (implementations?: SourceReference[]): ReaderProjectCorpus => ({
-    documents: [
+    pages: [
       {
-        ...document("a.md", "A"),
+        ...readerPage("a.md", "A"),
         blocks: [
           {
             id: "a.md:1:1",
@@ -117,11 +117,11 @@ describe("sessionGeneration", () => {
     complete: true,
   });
 
-  /** A corpus whose one resource holds its document, as a loaded corpus does. */
+  /** A corpus whose one resource holds its page, as a loaded corpus does. */
   const loaded = (text: string, archive: string[]): ReaderProjectCorpus => {
-    const page = document("/source/docs/a.md", text);
+    const page = readerPage("/source/docs/a.md", text);
     return {
-      documents: [page],
+      pages: [page],
       resources: [
         {
           resource: {
@@ -130,7 +130,7 @@ describe("sessionGeneration", () => {
             sourcePath: "/source",
             directoryPath: "/source/docs",
           },
-          documents: [page],
+          pages: [page],
           issues: [],
           settings: {
             sourceRoot: "/source",
@@ -148,7 +148,7 @@ describe("sessionGeneration", () => {
     };
   };
 
-  it("leaves out the documents a resource holds: their text is the revision's", () => {
+  it("leaves out the pages a resource holds: their text is the revision's", () => {
     expect(sessionGeneration("s", loaded("Before", []))).toBe(
       sessionGeneration("s", loaded("After", [])),
     );
@@ -169,45 +169,45 @@ describe("sessionGeneration", () => {
 });
 
 describe("applyDelta", () => {
-  it("rebuilds the next boot and keeps unchanged documents as they were", () => {
-    const kept = document("a.md", "A");
-    const before = boot("r1", [kept, document("b.md", "B")]);
-    const after = boot("r2", [kept, document("c.md", "C")]);
+  it("rebuilds the next boot and keeps unchanged pages as they were", () => {
+    const kept = readerPage("a.md", "A");
+    const before = boot("r1", [kept, readerPage("b.md", "B")]);
+    const after = boot("r2", [kept, readerPage("c.md", "C")]);
 
     const next = applyDelta(before, bootDelta(before, after));
 
     expect(next?.revision).toBe("r2");
-    expect(next?.documents.map((item) => item.path)).toEqual(["a.md", "c.md"]);
-    expect(next?.documents[0]).toBe(kept);
+    expect(next?.pages.map((item) => item.path)).toEqual(["a.md", "c.md"]);
+    expect(next?.pages[0]).toBe(kept);
   });
 
   it("keeps the boot's order for a delta without one", () => {
-    const first = document("a.md", "A");
-    const before = boot("r1", [first, document("b.md", "B")]);
-    const after = boot("r2", [first, document("b.md", "B2")]);
+    const first = readerPage("a.md", "A");
+    const before = boot("r1", [first, readerPage("b.md", "B")]);
+    const after = boot("r2", [first, readerPage("b.md", "B2")]);
 
     const next = applyDelta(before, bootDelta(before, after));
 
-    expect(next?.documents.map((item) => item.source)).toEqual(["A", "B2"]);
-    expect(next?.documents[0]).toBe(first);
+    expect(next?.pages.map((item) => item.source)).toEqual(["A", "B2"]);
+    expect(next?.pages[0]).toBe(first);
   });
 
-  it("refuses a delta without an order that names a document the boot does not hold", () => {
-    const before = boot("r1", [document("a.md", "A")]);
+  it("refuses a delta without an order that names a page the boot does not hold", () => {
+    const before = boot("r1", [readerPage("a.md", "A")]);
 
     expect(
       applyDelta(before, {
         since: "r1",
         revision: "r2",
         boot: before,
-        documents: [document("b.md", "B")],
+        pages: [readerPage("b.md", "B")],
       }),
     ).toBeUndefined();
   });
 
   it("refuses a delta computed from another revision", () => {
-    const before = boot("r1", [document("a.md", "A")]);
-    const after = boot("r2", [document("a.md", "A2")]);
+    const before = boot("r1", [readerPage("a.md", "A")]);
+    const after = boot("r2", [readerPage("a.md", "A2")]);
 
     expect(applyDelta(boot("r0", []), bootDelta(before, after))).toBeUndefined();
   });

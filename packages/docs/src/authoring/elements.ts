@@ -62,7 +62,7 @@ const jsxNames = (value: unknown): readonly string[] => {
 
 /**
  * The JSX elements a node writes in JavaScript: in an expression, an import or export, or an
- * attribute's expression. A document's tree does not hold them as elements.
+ * attribute's expression. A page's tree does not hold them as elements.
  */
 export const namesInExpressions = (node: Root | RootContent): readonly string[] => [
   ...("data" in node ? jsxNames(node.data) : []),

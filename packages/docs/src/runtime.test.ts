@@ -13,7 +13,7 @@ vi.mock("./app/router.tsx", () => ({
 import type { ReaderBoot } from "./protocol/boot.ts";
 import { SourceBlock } from "./runtime.tsx";
 import { readerLayout } from "./runtime.test-support.ts";
-const document = {
+const page = {
   id: "/repo/page.mdx",
   path: "/repo/page.mdx",
   relativePath: "page.mdx",
@@ -30,7 +30,7 @@ const boot: ReaderBoot = {
   project: { name: "repo" },
   resources: [],
   checkout: null,
-  documents: [document],
+  pages: [page],
   revision: "one",
   token: "test",
   metadata: { types: [], statuses: [], tags: [] },
@@ -51,12 +51,12 @@ describe("reader layout", () => {
     expect(html).toContain("Copy selection");
     expect(html).toContain("Open in editor");
   });
-  it("uses repository navigation and document layouts", () => {
+  it("uses repository navigation and page layouts", () => {
     const html = renderToStaticMarkup(
       readerLayout({
         boot: {
           ...boot,
-          documents: [{ ...document, metadata: { ...document.metadata, layout: "focus" } }],
+          pages: [{ ...page, metadata: { ...page.metadata, layout: "focus" } }],
         },
         sourceModules: {
           Navigation: ({ children }) => createElement("nav", { "data-repo": "nav" }, children),
@@ -72,7 +72,7 @@ describe("reader layout", () => {
   it("keeps source-qualified resources distinct and selects only the current source's modules", () => {
     route.pathname = "/alpha";
     const alpha = {
-      ...document,
+      ...page,
       id: "/alpha/readme.md",
       route: "/alpha",
       title: "Readme",
@@ -91,7 +91,7 @@ describe("reader layout", () => {
     };
     const html = renderToStaticMarkup(
       readerLayout({
-        boot: { ...boot, documents: [alpha, beta] },
+        boot: { ...boot, pages: [alpha, beta] },
         sourceModules: {
           resources: {
             "alpha:docs": {
@@ -111,7 +111,7 @@ describe("reader layout", () => {
     expect(html).toContain('data-alpha-nav="true"');
     expect(html).not.toContain('data-beta-nav="true"');
   });
-  it("shows an unavailable resource beside healthy documents", () => {
+  it("shows an unavailable resource beside healthy pages", () => {
     const html = renderToStaticMarkup(
       readerLayout({
         boot: {
@@ -159,14 +159,14 @@ describe("reader layout", () => {
     );
     route.pathname = "/";
     expect(
-      renderToStaticMarkup(readerLayout({ boot: { ...boot, documents: [] }, sourceModules: {} })),
+      renderToStaticMarkup(readerLayout({ boot: { ...boot, pages: [] }, sourceModules: {} })),
     ).toMatch(/class="tack-file-count[^"]*">0<\/span>/);
     expect(
-      renderToStaticMarkup(readerLayout({ boot: { ...boot, documents: [] }, sourceModules: {} })),
+      renderToStaticMarkup(readerLayout({ boot: { ...boot, pages: [] }, sourceModules: {} })),
     ).toContain("No declared documents");
     route.pathname = "/missing";
     expect(
-      renderToStaticMarkup(readerLayout({ boot: { ...boot, documents: [] }, sourceModules: {} })),
+      renderToStaticMarkup(readerLayout({ boot: { ...boot, pages: [] }, sourceModules: {} })),
     ).toContain("No declared documents");
   });
   it("hands the folder navigation to a repository navigation module", () => {
@@ -180,7 +180,7 @@ describe("reader layout", () => {
     );
     expect(html).toMatch(/<div data-module-nav="true">.*href="\/page"/s);
   });
-  it("applies a repository default layout when the document does not name one", () => {
+  it("applies a repository default layout when the page does not name one", () => {
     const html = renderToStaticMarkup(
       readerLayout({
         boot,

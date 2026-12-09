@@ -9,7 +9,7 @@ export class ReaderSearchError extends Schema.TaggedError<ReaderSearchError>()(
   },
 ) {}
 
-/** A path given to the figure check is missing (`path`), or a document could not be read (`read`). */
+/** A path given to the figure check is missing (`path`), or a page could not be read (`read`). */
 export class FigureCheckError extends Schema.TaggedError<FigureCheckError>()("FigureCheckError", {
   kind: Schema.Literals(["path", "read"]),
   message: Schema.String,

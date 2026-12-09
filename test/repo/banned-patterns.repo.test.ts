@@ -164,6 +164,26 @@ const bannedPatterns: ReadonlyArray<BannedPattern> = [
       "`sessionGeneration`.",
   },
   {
+    writes: "`document` for a page of the reader in a name (`ReaderDocument`, `documentRoute`, …)",
+    // The DOM's and the `yaml` package's own names keep the word: they are theirs. A bare
+    // `document` counts only where it cannot be the DOM's: a binding, a parameter or a type.
+    pattern:
+      /\b(?!ownerDocument\b|compareDocumentPosition\b|documentElement\b|parseDocument\b)(?:\w+Documents?\b|\w+Document\w+|Document(?!s?\b)\w+|documents?[A-Z]\w*)|\bdocuments\s*[:=]|\.documents\b|\bdocuments\.\w|\(documents?\)\s*=>|\b(?:const|let) documents?\b|\bdocuments?\??: (?:readonly )?Reader|<Document\b/g,
+    files: ["packages/docs/src/**/*.{ts,tsx}", "packages/extension-docs/src/**/*.ts"],
+    allowed: {
+      // The `documents` and `document` props a source's own Navigation and layouts receive.
+      "packages/docs/src/runtime.tsx": 3,
+      // A YAML document, in the `yaml` package's sense.
+      "packages/docs/src/yaml.ts": 1,
+      // The `documents` count of the `tack docs` JSON payload.
+      "packages/extension-docs/src/docs.ts": 1,
+      "packages/extension-docs/src/views/inspection-views.ts": 1,
+    },
+    useInstead:
+      "Say page, as `CONTEXT.md`'s Page does: `ReaderPage`, `pageRoute`, `pages`. Only a " +
+      "documented contract keeps the old word.",
+  },
+  {
     writes: "`theme` for the folder a reader session generates",
     // Rspress's `@rspress/core/theme` and the reader's `app/theme.ts` keep the word: it is theirs.
     pattern:

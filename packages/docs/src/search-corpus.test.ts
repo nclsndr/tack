@@ -2,8 +2,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { searchDocuments } from "@tackup/docs/search";
-import { loadDocuments, readerSettingsFor } from "./source.test-support.ts";
+import { searchPages } from "@tackup/docs/search";
+import { loadPages, readerSettingsFor } from "./source.test-support.ts";
 
 const temporary: string[] = [];
 
@@ -30,7 +30,7 @@ describe("reader search corpus entry", () => {
     const config = await readerSettingsFor(root, {
       content: [{ root: "reader", include: ["*.mdx"], exclude: ["fragment.mdx"] }],
     });
-    const first = searchDocuments(await loadDocuments(config), { query: "hidden needle" });
+    const first = searchPages(await loadPages(config), { query: "hidden needle" });
     expect(first.total).toBe(1);
     expect(first.hits[0]!.document).toMatchObject({
       path: page,
@@ -48,9 +48,9 @@ describe("reader search corpus entry", () => {
     });
     expect(match!.excerpt).toContain("Hidden needle");
     await writeFile(data, 'export const steps = [{ title: "Updated needle" }];\n');
-    const documents = await loadDocuments(config);
-    expect(searchDocuments(documents, { query: "hidden needle" }).total).toBe(0);
-    const updated = searchDocuments(documents, { query: "updated needle" }).hits[0]!.matches.find(
+    const pages = await loadPages(config);
+    expect(searchPages(pages, { query: "hidden needle" }).total).toBe(0);
+    const updated = searchPages(pages, { query: "updated needle" }).hits[0]!.matches.find(
       (entry) => entry.source.path === fragment,
     );
     expect(updated!.id).toBe(match!.id);

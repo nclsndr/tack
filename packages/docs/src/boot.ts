@@ -5,7 +5,7 @@ import { corpusRevision } from "./api.ts";
 import type { ReaderBoot } from "./protocol/boot.ts";
 import type {
   ReaderCheckout,
-  ReaderDocument,
+  ReaderPage,
   ReaderProjectCorpus,
   ReaderProjectInput,
 } from "./types.ts";
@@ -19,7 +19,7 @@ import type {
  * status route keeps it fresh afterwards.
  * @param options.version - The Tack release stamp the CLI passed, left out when none was passed.
  * @param options.reviews - Whether the session takes reviews.
- * @param options.checksOf - A document's icon and component findings, as its facts keep them: a
+ * @param options.checksOf - A page's icon and component findings, as its facts keep them: a
  *   boot is built on every save and checks nothing again.
  */
 export function readerBoot(options: {
@@ -30,10 +30,10 @@ export function readerBoot(options: {
   checkout: ReaderCheckout | null;
   version?: string | undefined;
   reviews?: boolean | undefined;
-  checksOf: (document: ReaderDocument) => ServedFacts["checks"];
+  checksOf: (page: ReaderPage) => ServedFacts["checks"];
 }): ReaderBoot {
   const { input, corpus, checksOf } = options;
-  const { documents } = corpus;
+  const { pages } = corpus;
   return {
     projectRoot: input.project.root,
     project: { name: input.project.name },
@@ -47,14 +47,14 @@ export function readerBoot(options: {
     ...(options.version === undefined ? {} : { version: options.version }),
     ...(options.reviews === true ? { reviews: true } : {}),
     metadata: {
-      types: [...new Set(documents.flatMap((document) => document.metadata.type ?? []))],
-      statuses: [...new Set(documents.flatMap((document) => document.metadata.status ?? []))],
-      tags: [...new Set(documents.flatMap((document) => document.metadata.tags))],
+      types: [...new Set(pages.flatMap((page) => page.metadata.type ?? []))],
+      statuses: [...new Set(pages.flatMap((page) => page.metadata.status ?? []))],
+      tags: [...new Set(pages.flatMap((page) => page.metadata.tags))],
     },
-    documents,
+    pages,
     issues: corpus.issues,
-    iconIssues: documents.flatMap((document) => checksOf(document).icons),
-    componentIssues: documents.flatMap((document) => checksOf(document).components),
+    iconIssues: pages.flatMap((page) => checksOf(page).icons),
+    componentIssues: pages.flatMap((page) => checksOf(page).components),
     complete: corpus.complete,
     revision: corpusRevision(corpus, options.generation),
     token: options.token,

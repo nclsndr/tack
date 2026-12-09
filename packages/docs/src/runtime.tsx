@@ -16,17 +16,17 @@ import {
 import { Schema } from "effect";
 import {
   collectSelection,
-  filterDocuments,
+  filterPages,
   interactionContext,
   sectionIds,
   type RenderedBlock,
 } from "./browser.ts";
-import { DocumentIndex } from "./document-index.tsx";
+import { PageIndex } from "./page-index.tsx";
 import { EditorControl } from "./editor.tsx";
 import { ReaderLink } from "./link.tsx";
 import { CopyControl } from "./copy-control.tsx";
 import { ReaderPortalContainer } from "./menu.tsx";
-import { documentDate, folderOf } from "./navigation.ts";
+import { pageDate, folderOf } from "./navigation.ts";
 import { AppearanceControl } from "./appearance.tsx";
 import { Glyph } from "./glyph.tsx";
 import { ReaderTooltip } from "./tooltip.tsx";
@@ -36,7 +36,7 @@ import { fileName as lastSegment, parseFailure } from "./failure.ts";
 import { authoringComponents, PageQuestions } from "./authoring/components.tsx";
 import { CommentBlockButton, ReviewProvider } from "./review.tsx";
 import { pageContentVersion } from "./content-version.ts";
-import { documentAt, servesRoute } from "./model/document-route.ts";
+import { pageAt, servesRoute } from "./model/page-route.ts";
 import { DocsIconSet, Icon } from "./icons/docs-icon.tsx";
 import {
   clampSidebarWidth,
@@ -52,7 +52,7 @@ import type { ReaderBoot } from "./protocol/boot.ts";
 import { readerEndpoints, type ReaderAction } from "./protocol/endpoints.ts";
 import { ReaderStatusSchema } from "./protocol/status.ts";
 import type {
-  ReaderDocument,
+  ReaderPage,
   CopyMode,
   SourceBlock as AuthoredBlock,
   SourceReference,
@@ -65,12 +65,13 @@ import type {
 export type SourceModules = {
   pendingResources?: readonly string[];
   resourceErrors?: Readonly<Record<string, string>>;
+  // `documents` and `document` are the props a source's own Navigation and layouts receive.
   Navigation?: ComponentType<{
-    documents: ReaderDocument[];
-    current: ReaderDocument | undefined;
+    documents: ReaderPage[];
+    current: ReaderPage | undefined;
     children: ReactNode;
   }>;
-  layouts?: Record<string, ComponentType<{ document: ReaderDocument; children: ReactNode }>>;
+  layouts?: Record<string, ComponentType<{ document: ReaderPage; children: ReactNode }>>;
   components?: Record<string, ComponentType<Record<string, unknown>>>;
   resources?: Record<string, SourceModules>;
 };
@@ -175,7 +176,7 @@ function PausedNotice({ failure }: { failure: string }): ReactNode {
     </div>
   );
 }
-/** The documents' sheet, shared by the page sidebar and the narrow-viewport drawer. */
+/** The page list's sheet, shared by the sidebar and the narrow-viewport drawer. */
 const sidebarSheet =
   "tack-sidebar flex h-dvh min-h-0 flex-col gap-3 border-r border-rule bg-index px-3.5 pt-4 pb-3";
 const sidebarToggle =
@@ -192,7 +193,7 @@ function heldModifiers(event: KeyboardEvent): string {
     .join("+");
 }
 
-/** The viewport width below which the documents leave the page for a drawer, as Tailwind's `max-md`. */
+/** The viewport width below which the page list moves into a drawer, as Tailwind's `max-md`. */
 const narrowViewport = "(width < 48rem)";
 
 /** Follows whether the viewport is narrow; a page without `matchMedia` counts as wide. */
@@ -380,8 +381,8 @@ export function ReaderLayout({
 }) {
   const { pathname } = useLocation();
   const navigationType = useNavigationType();
-  const current = documentAt(boot.documents, pathname);
-  const found = servesRoute(boot.documents, pathname);
+  const current = pageAt(boot.pages, pathname);
+  const found = servesRoute(boot.pages, pathname);
   const article = useRef<HTMLElement>(null);
   const readerRoot = useRef<HTMLDivElement>(null);
   const sheet = useRef<HTMLDivElement>(null);
@@ -598,7 +599,7 @@ export function ReaderLayout({
   }, [pathname]);
   useEffect(() => {
     // A page opened through the client router starts at its top, or at its fragment, as a loaded
-    // document would; Back and Forward leave scroll restoration to the browser.
+    // page would; Back and Forward leave scroll restoration to the browser.
     if (navigationType !== NavigationType.Push) return;
     const fragment = decodeURIComponent(window.location.hash.slice(1));
     const target = fragment === "" ? null : window.document.getElementById(fragment);
@@ -722,12 +723,12 @@ export function ReaderLayout({
     }, {});
     void doCopy(selection.blocks, selection.readable, state);
   };
-  const visible = filterDocuments(boot.documents, filters);
+  const visible = filterPages(boot.pages, filters);
   const filterKey =
     filters.query === "" && activeFilters === 0 ? "" : new URLSearchParams(filters).toString();
   const navigation = (
-    <DocumentIndex
-      documents={boot.documents}
+    <PageIndex
+      pages={boot.pages}
       visible={visible}
       current={current}
       archive={boot.archive}
@@ -736,7 +737,7 @@ export function ReaderLayout({
       onNavigate={() => setNavigationOpen(false)}
     />
   );
-  const dated = current === undefined ? undefined : documentDate(current.relativePath);
+  const dated = current === undefined ? undefined : pageDate(current.relativePath);
   const sourceLines = current === undefined ? 0 : current.source.trimEnd().split("\n").length;
   const folderPath = current === undefined ? "" : folderOf(current);
   const fileName = current?.relativePath.split("/").at(-1) ?? "";
@@ -797,7 +798,7 @@ export function ReaderLayout({
     ) : (
       <PageLayout document={current}>{content}</PageLayout>
     );
-  /** The documents: in the page's sidebar on a wide viewport, in a drawer on a narrow one. */
+  /** The page list: in the sidebar on a wide viewport, in a drawer on a narrow one. */
   const sidebarContent = (
     <>
       <header className="flex shrink-0 items-center gap-2.5 px-1 pt-0.5 pb-1">
@@ -851,7 +852,7 @@ export function ReaderLayout({
           Index{" "}
           <span className="tack-file-count ml-1 font-medium tracking-normal text-muted tabular-nums">
             {visible.length}
-            {visible.length === boot.documents.length ? "" : ` / ${boot.documents.length}`}
+            {visible.length === boot.pages.length ? "" : ` / ${boot.pages.length}`}
           </span>
         </span>
         <button
@@ -889,7 +890,7 @@ export function ReaderLayout({
                   ? boot.metadata.types
                   : key === "status"
                     ? boot.metadata.statuses
-                    : [...new Set(boot.documents.flatMap((document) => document.metadata.tags))]
+                    : [...new Set(boot.pages.flatMap((item) => item.metadata.tags))]
                 ).map((value) => (
                   <option key={value} value={value}>
                     {value}
@@ -1120,7 +1121,7 @@ export function ReaderLayout({
                 >
                   {failure === "" ? null : <PausedNotice failure={failure} />}
                   {current === undefined ? (
-                    found === true || boot.documents.length === 0 ? (
+                    found === true || boot.pages.length === 0 ? (
                       <h1 className="ml-(--tack-gutter)">No declared documents</h1>
                     ) : (
                       <div className="ml-(--tack-gutter)">

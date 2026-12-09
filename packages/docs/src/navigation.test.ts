@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  documentAge,
+  pageAge,
   folderAncestors,
   folderLabel,
   isArchived,
@@ -8,9 +8,9 @@ import {
   sharedFolder,
   type NavigationNode,
 } from "./navigation.ts";
-import type { ReaderDocument } from "./types.ts";
+import type { ReaderPage } from "./types.ts";
 
-function doc(relativePath: string, title: string): ReaderDocument {
+function doc(relativePath: string, title: string): ReaderPage {
   return {
     id: relativePath,
     path: `/repo/${relativePath}`,
@@ -27,14 +27,14 @@ function doc(relativePath: string, title: string): ReaderDocument {
 
 function outline(nodes: NavigationNode[]): unknown[] {
   return nodes.map((node) =>
-    node.kind === "document"
-      ? node.document.title
+    node.kind === "page"
+      ? node.page.title
       : { [`${node.label} (${node.count})`]: outline(node.children) },
   );
 }
 
 describe("folder navigation tree", () => {
-  it("nests folders below the root, lists documents before folders, and counts every descendant", () => {
+  it("nests folders below the root, lists pages before folders, and counts every descendant", () => {
     const tree = navigationTree(
       [
         doc("docs/specs/2026-09-18-10:11-script-spec/2026-09-18-10:11-overview.mdx", "Feature"),
@@ -63,7 +63,7 @@ describe("folder navigation tree", () => {
     expect(specs?.kind === "folder" ? specs.path : undefined).toBe("docs/specs");
   });
 
-  it("builds from the resource's own folder when documents share no folder", () => {
+  it("builds from the resource's own folder when pages share no folder", () => {
     expect(outline(navigationTree([doc("a/one.mdx", "One"), doc("two.mdx", "Two")], ""))).toEqual([
       "Two",
       { "a (1)": ["One"] },
@@ -77,7 +77,7 @@ describe("folder navigation tree", () => {
     expect(sharedFolder([])).toBe("");
   });
 
-  it("lists the folders that contain a document below the tree root", () => {
+  it("lists the folders that contain a page below the tree root", () => {
     expect(folderAncestors("docs/archive/specs/one/page.mdx", "docs")).toEqual([
       "docs/archive",
       "docs/archive/specs",
@@ -87,7 +87,7 @@ describe("folder navigation tree", () => {
     expect(folderAncestors("a/page.mdx", "")).toEqual(["a"]);
   });
 
-  it("separates documents inside declared archive folders", () => {
+  it("separates pages inside declared archive folders", () => {
     expect(isArchived(doc("docs/archive/one.mdx", "One"), ["docs/archive"])).toBe(true);
     expect(isArchived(doc("docs/archived.mdx", "Other"), ["docs/archive"])).toBe(false);
     expect(isArchived(doc("docs/one.mdx", "One"), [])).toBe(false);
@@ -104,14 +104,14 @@ describe("navigation labels", () => {
     expect(folderLabel("2026-09-18")).toBe("2026-09-18");
   });
 
-  it("states a dated document's age relative to today", () => {
+  it("states a dated page's age relative to today", () => {
     const today = new Date(2026, 9, 19, 23, 50);
-    expect(documentAge("docs/2026-10-19-23:44-index.mdx", today)).toBe("today");
-    expect(documentAge("docs/2026-10-20-future.mdx", today)).toBe("today");
-    expect(documentAge("docs/2026-10-18-qa.mdx", today)).toBe("1d");
-    expect(documentAge("docs/2026-09-16-00:00-spec.mdx", today)).toBe("33d");
-    expect(documentAge("docs/2026-06-01-old.mdx", today)).toBe("4mo");
-    expect(documentAge("docs/2023-10-01-older.mdx", today)).toBe("3y");
-    expect(documentAge("docs/notes.mdx", today)).toBeUndefined();
+    expect(pageAge("docs/2026-10-19-23:44-index.mdx", today)).toBe("today");
+    expect(pageAge("docs/2026-10-20-future.mdx", today)).toBe("today");
+    expect(pageAge("docs/2026-10-18-qa.mdx", today)).toBe("1d");
+    expect(pageAge("docs/2026-09-16-00:00-spec.mdx", today)).toBe("33d");
+    expect(pageAge("docs/2026-06-01-old.mdx", today)).toBe("4mo");
+    expect(pageAge("docs/2023-10-01-older.mdx", today)).toBe("3y");
+    expect(pageAge("docs/notes.mdx", today)).toBeUndefined();
   });
 });

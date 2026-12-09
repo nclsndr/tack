@@ -5,8 +5,8 @@ let last: { text: string; lines: readonly string[] } | undefined;
 
 /**
  * The lines of a text, split once for a run of calls on the same text: the loader slices every
- * block of a document in turn, and splitting the whole document for each block made a load grow
- * with the square of the document size. Only the last text is kept, so nothing accumulates.
+ * block of a page in turn, and splitting the whole page for each block made a load grow
+ * with the square of the page size. Only the last text is kept, so nothing accumulates.
  */
 function linesOf(text: string): readonly string[] {
   if (last?.text !== text) last = { text, lines: text.split(/\r?\n/) };

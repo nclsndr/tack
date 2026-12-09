@@ -1,15 +1,15 @@
 /**
- * The corpus loader: keeps each analyzed document with what it was analyzed from, and reuses it
- * while every file its analysis read is unchanged. Which files are documents is still decided by
+ * The corpus loader: keeps each analyzed page with what it was analyzed from, and reuses it
+ * while every file its analysis read is unchanged. Which files are pages is still decided by
  * the walk on every load; a stale entry costs one analysis and is never served. With a store, the
- * entries outlive the session: a later session rebuilds each unchanged document from its facts.
+ * entries outlive the session: a later session rebuilds each unchanged page from its facts.
  */
 import { createHash } from "node:crypto";
 import { readFile, realpath } from "node:fs/promises";
 import { isDeepStrictEqual } from "node:util";
 import type { ParsedTrees } from "../parsed-source.ts";
-import type { ReaderDocument } from "../types.ts";
-import type { DocumentFacts } from "./facts.ts";
+import type { ReaderPage } from "../types.ts";
+import type { PageFacts } from "./facts.ts";
 import type { CorpusStore, Read, StoredEntries, StoredEntry } from "./store.ts";
 
 /** What a path resolved to: the real file, and its text when it can be read. */
@@ -22,7 +22,7 @@ async function probeFile(path: string): Promise<Probe> {
   return { real, text: await readFile(real, "utf8").catch(() => undefined) };
 }
 
-/** How one analysis reads the files a document imports. */
+/** How one analysis reads the files a page imports. */
 export type AnalysisReads = { readonly probe: (path: string) => Promise<Probe> };
 
 /** Reads every path from disk, recording nothing: for a page compile, which keeps no entry. */
@@ -40,7 +40,7 @@ const readOf = (path: string, found: Probe): Read => [
 ];
 
 /**
- * Probes each path once for one load: a file many documents import is read once per load, and
+ * Probes each path once for one load: a file many pages import is read once per load, and
  * every analysis and check of that load sees the same text.
  */
 function loadProbes() {
@@ -67,63 +67,63 @@ function recordedReads(probe: (path: string) => Promise<Probe>) {
   };
 }
 
-/** What one analysis of a document gives the loader. */
-type AnalyzedDocument = {
-  /** The document as it is served. */
-  readonly document: ReaderDocument;
-  readonly facts: DocumentFacts;
-  /** The document's own text. */
+/** What one analysis of a page gives the loader. */
+type AnalyzedPage = {
+  /** The page as it is served. */
+  readonly page: ReaderPage;
+  readonly facts: PageFacts;
+  /** The page's own text. */
   readonly source: string;
 };
 
-/** Analyzes the document at a path, reading its imports through `reads` and parsing into `trees`. */
-export type Analyze = (reads: AnalysisReads, trees: ParsedTrees) => Promise<AnalyzedDocument>;
+/** Analyzes the page at a path, reading its imports through `reads` and parsing into `trees`. */
+export type Analyze = (reads: AnalysisReads, trees: ParsedTrees) => Promise<AnalyzedPage>;
 
 /**
- * Rebuilds the document at a path from its facts and the text of each file its blocks were cut
+ * Rebuilds the page at a path from its facts and the text of each file its blocks were cut
  * from, by path: what an analysis of the same files gives.
  */
-export type Rebuild = (facts: DocumentFacts, texts: ReadonlyMap<string, string>) => ReaderDocument;
+export type Rebuild = (facts: PageFacts, texts: ReadonlyMap<string, string>) => ReaderPage;
 
-/** A document kept with what it was analyzed from, and the document once built in this session. */
+/** A page kept with what it was analyzed from, and the page once built in this session. */
 type Entry = StoredEntry & {
   readonly key: string;
   readonly path: string;
-  readonly document?: ReaderDocument;
+  readonly page?: ReaderPage;
 };
 
 /** One corpus load through a loader. */
 export type CorpusLoad = {
   /**
-   * The document at `path`, reused when the document and every file its analysis read are unchanged,
+   * The page at `path`, reused when the page and every file its analysis read are unchanged,
    * analyzed otherwise.
    * @param key - Everything beyond the files that the analysis depends on, such as the resource
    *   and its metadata vocabulary: an entry is kept under its key and found only under the same one.
-   * @param rebuild - How a document a store kept is rebuilt once its files are found unchanged.
+   * @param rebuild - How a page a store kept is rebuilt once its files are found unchanged.
    */
-  readonly document: (
+  readonly page: (
     key: string,
     path: string,
     analyze: Analyze,
     rebuild: Rebuild,
-  ) => Promise<ReaderDocument>;
+  ) => Promise<ReaderPage>;
 };
 
 /** A loader one reader session keeps across its corpus loads. */
 export type CorpusLoader = {
   /**
    * Runs one corpus load. Once it ends, the loader forgets every entry neither it nor a load still
-   * running asked for: the documents that were removed, moved, or are now under another key. With
+   * running asked for: the pages that were removed, moved, or are now under another key. With
    * a store that writes, it then hands the store the entries of every key that changed.
    */
   readonly load: <T>(run: (load: CorpusLoad) => Promise<T>) => Promise<T>;
-  /** The facts of a document the loader returned, the very object and not a copy. */
-  readonly factsFor: (document: ReaderDocument) => DocumentFacts;
+  /** The facts of a page the loader returned, the very object and not a copy. */
+  readonly factsFor: (page: ReaderPage) => PageFacts;
 };
 
 /**
  * The text of each file `entry` was analyzed from, by path, when every one still holds what it
- * held, or `undefined` once one does not. The document's own text is read first, so most edits
+ * held, or `undefined` once one does not. The page's own text is read first, so most edits
  * are found without probing its imports.
  */
 async function unchangedTexts(
@@ -155,7 +155,7 @@ async function unchangedTexts(
  * A loader for one session.
  * @param options.store - Where entries are kept between sessions: read on the first use of each
  *   key, and written after each load that changed one, when the store writes.
- * @param options.verify - Called with a message for each reused document that a fresh analysis
+ * @param options.verify - Called with a message for each reused page that a fresh analysis
  *   finds different, or cannot make: the check behind `TACK_READER_VERIFY`. It costs a full
  *   analysis per load.
  */
@@ -163,7 +163,7 @@ export function createCorpusLoader(
   options: { store?: CorpusStore; verify?: (message: string) => void } = {},
 ) {
   const entries = new Map<string, Entry>();
-  const facts = new WeakMap<ReaderDocument, DocumentFacts>();
+  const facts = new WeakMap<ReaderPage, PageFacts>();
   const running = new Set<Set<string>>();
   /** The keys whose stored entries were read, each once a session. */
   const seeded = new Map<string, Promise<void>>();
@@ -173,7 +173,7 @@ export function createCorpusLoader(
   const idOf = (key: string, path: string) => `${key}\u0000${path}`;
 
   /**
-   * Adds the entries the store keeps under `key`, once a session. Every document of the key waits
+   * Adds the entries the store keeps under `key`, once a session. Every page of the key waits
    * for it, so no entry of the key exists yet.
    */
   const seed = (key: string) => {
@@ -187,52 +187,52 @@ export function createCorpusLoader(
     return reading;
   };
 
-  /** Analyzes a document afresh through the load's probes, recording what it read. */
+  /** Analyzes a page afresh through the load's probes, recording what it read. */
   async function analyzed(
     key: string,
     path: string,
     analyze: Analyze,
     trees: ParsedTrees,
     probe: (path: string) => Promise<Probe>,
-  ): Promise<Entry & { readonly document: ReaderDocument }> {
+  ): Promise<Entry & { readonly page: ReaderPage }> {
     const reads = recordedReads(probe);
     const result = await analyze(reads, trees);
-    facts.set(result.document, result.facts);
+    facts.set(result.page, result.facts);
     return {
       key,
       path,
       digest: digestOf(result.source),
       reads: await reads.recorded(),
       facts: result.facts,
-      document: result.document,
+      page: result.page,
     };
   }
 
   /**
-   * The document of an entry whose files are unchanged: the one built before, or rebuilt from its
+   * The page of an entry whose files are unchanged: the one built before, or rebuilt from its
    * facts. Facts that do not rebuild, such as a damaged file's, give `undefined`.
    */
-  function documentOf(entry: Entry, texts: ReadonlyMap<string, string>, rebuild: Rebuild) {
-    if (entry.document !== undefined) return entry.document;
+  function pageOf(entry: Entry, texts: ReadonlyMap<string, string>, rebuild: Rebuild) {
+    if (entry.page !== undefined) return entry.page;
     try {
-      const document = rebuild(entry.facts, texts);
-      facts.set(document, entry.facts);
-      return document;
+      const page = rebuild(entry.facts, texts);
+      facts.set(page, entry.facts);
+      return page;
     } catch (error) {
       options.verify?.(`${entry.path}: the stored facts did not rebuild: ${String(error)}`);
       return undefined;
     }
   }
 
-  /** Analyzes a reused document again and reports any difference to `verify`. */
+  /** Analyzes a reused page again and reports any difference to `verify`. */
   async function verifyReuse(
     verify: (message: string) => void,
     path: string,
-    reused: ReaderDocument,
-    fresh: () => Promise<Entry & { readonly document: ReaderDocument }>,
+    reused: ReaderPage,
+    fresh: () => Promise<Entry & { readonly page: ReaderPage }>,
   ) {
     try {
-      if (isDeepStrictEqual((await fresh()).document, reused) === false)
+      if (isDeepStrictEqual((await fresh()).page, reused) === false)
         verify(`${path}: the reused document differs from a fresh analysis.`);
     } catch (error) {
       verify(`${path}: a fresh analysis of the reused document failed: ${String(error)}`);
@@ -256,7 +256,7 @@ export function createCorpusLoader(
       running.add(used);
       try {
         return await run({
-          document: async (key, path, analyze, rebuild) => {
+          page: async (key, path, analyze, rebuild) => {
             // Asked for before the wait, so a load that ends meanwhile keeps the entry.
             const id = idOf(key, path);
             used.add(id);
@@ -267,9 +267,9 @@ export function createCorpusLoader(
             const reused =
               known === undefined || texts === undefined
                 ? undefined
-                : documentOf(known, texts, rebuild);
+                : pageOf(known, texts, rebuild);
             if (known !== undefined && reused !== undefined) {
-              if (known.document === undefined) entries.set(id, { ...known, document: reused });
+              if (known.page === undefined) entries.set(id, { ...known, page: reused });
               if (options.verify !== undefined)
                 await verifyReuse(options.verify, path, reused, () =>
                   analyzed(key, path, analyze, new Map(), probeFile),
@@ -279,7 +279,7 @@ export function createCorpusLoader(
             const entry = await analyzed(key, path, analyze, trees, probe);
             entries.set(id, entry);
             changed.add(key);
-            return entry.document;
+            return entry.page;
           },
         });
       } finally {
@@ -297,10 +297,10 @@ export function createCorpusLoader(
         }
       }
     },
-    factsFor: (document) => {
-      const known = facts.get(document);
+    factsFor: (page) => {
+      const known = facts.get(page);
       if (known === undefined)
-        throw new Error(`${document.path}: the corpus loader did not load this document.`);
+        throw new Error(`${page.path}: the corpus loader did not load this document.`);
       return known;
     },
   } satisfies CorpusLoader;

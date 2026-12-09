@@ -1,7 +1,7 @@
 /**
  * The reader's shell: it loads the corpus over HTTP, renders `ReaderLayout` around the page of the
  * current location, and applies saved changes in place. Rspack's hot updates replace a changed page
- * module; a server-sent event brings the documents that changed. Nothing reloads the window, so the
+ * module; a server-sent event brings the pages that changed. Nothing reloads the window, so the
  * reading position, the open folders and the sidebar's scroll stay.
  */
 import {
@@ -16,18 +16,18 @@ import {
 } from "react";
 import { createRoot } from "react-dom/client";
 import { Schema } from "effect";
-import { documentAt } from "../model/document-route.ts";
+import { pageAt } from "../model/page-route.ts";
 import {
   BootDeltaSchema,
   ReaderBootSchema,
-  ReaderDocumentSchema,
+  ReaderPageSchema,
   type ReaderBoot,
 } from "../protocol/boot.ts";
 import { applyDelta } from "../protocol/delta.ts";
 import { readerEndpoints } from "../protocol/endpoints.ts";
-import { slimDocument, viewBoot } from "../protocol/slim.ts";
+import { slimPage, viewBoot } from "../protocol/slim.ts";
 import { ReaderLayout, type SourceModules } from "../runtime.tsx";
-import type { ReaderDocument } from "../types.ts";
+import type { ReaderPage } from "../types.ts";
 import { mark } from "./marks.ts";
 import { currentRegistry, subscribe, type PageModule } from "./registry.ts";
 import {
@@ -42,11 +42,11 @@ import {
 // Coverage skip: this module runs only in the browser, in the reader app the engine serves.
 /* v8 ignore start -- @preserve */
 
-/** Whether a parsed body is a boot payload, checked as a whole, documents included. */
+/** Whether a parsed body is a boot payload, checked as a whole, pages included. */
 const isBoot = Schema.is(ReaderBootSchema);
 
-/** Whether a parsed body is a whole document. */
-const isDocument = Schema.is(ReaderDocumentSchema);
+/** Whether a parsed body is a whole page. */
+const isPage = Schema.is(ReaderPageSchema);
 
 /** Whether a parsed event is a boot delta, as the engine's `bootDelta` builds it. */
 const isDelta = Schema.is(BootDeltaSchema);
@@ -60,51 +60,51 @@ async function fetchBoot(): Promise<ReaderBoot> {
   return body;
 }
 
-/** The details loaded so far, by document path: each document whole, as the corpus holds it. */
-const details = new Map<string, ReaderDocument>();
+/** The details loaded so far, by page path: each page whole, as the corpus holds it. */
+const details = new Map<string, ReaderPage>();
 
 /**
- * Documents whose details did not load: their page renders from the slim document, without
- * block data, rather than not at all. Opening the page again retries.
+ * Pages whose details did not load: each renders from its slim form, without block data, rather
+ * than not at all. Opening the page again retries.
  */
 const failedDetails = new Set<string>();
 
 /**
  * Counts each replacement of details by a delta or a whole corpus: a fetch that started before
- * one would bring an older document, and is dropped.
+ * one would bring an older page, and is dropped.
  */
 let detailsEpoch = 0;
 
-/** Fetches one document whole, or `undefined` when it does not load. */
-async function fetchDocument(path: string): Promise<ReaderDocument | undefined> {
+/** Fetches one page whole, or `undefined` when it does not load. */
+async function fetchPage(path: string): Promise<ReaderPage | undefined> {
   try {
-    const response = await fetch(`${readerEndpoints.document}?path=${encodeURIComponent(path)}`, {
+    const response = await fetch(`${readerEndpoints.page}?path=${encodeURIComponent(path)}`, {
       cache: "no-store",
     });
     if (response.ok === false) return undefined;
     const body: unknown = await response.json();
-    return isDocument(body) ? body : undefined;
+    return isPage(body) ? body : undefined;
   } catch {
     return undefined;
   }
 }
 
-/** Loads one document whole, unless it is loaded already. */
+/** Loads one page whole, unless it is loaded already. */
 async function loadDetails(path: string): Promise<void> {
   if (details.has(path)) return;
   const epoch = detailsEpoch;
-  const document = await fetchDocument(path);
+  const page = await fetchPage(path);
   // A newer copy arrived meanwhile, or every copy was dropped: the next render asks again.
   if (epoch !== detailsEpoch || details.has(path)) return;
-  if (document === undefined) {
+  if (page === undefined) {
     failedDetails.add(path);
     return;
   }
   failedDetails.delete(path);
-  details.set(path, document);
+  details.set(path, page);
 }
 
-/** Loads every document's search text, by path. */
+/** Loads every page's search text, by path. */
 async function loadSearchTexts(): Promise<Record<string, string>> {
   const response = await fetch(readerEndpoints.searchText, { cache: "no-store" });
   if (response.ok === false) throw new Error(`The search text did not load (${response.status}).`);
@@ -128,7 +128,7 @@ function visibleBlocks(): { element: Element; top: number }[] {
 }
 
 /** Whether a navigation only moved between anchors of the page already shown. */
-function sameDocumentJump(
+function samePageJump(
   previous: ReturnType<typeof useLocation> | null,
   next: ReturnType<typeof useLocation>,
 ): boolean {
@@ -212,7 +212,7 @@ function useSourceModules(): SourceModules {
 
 /** A loaded page: its content function, and a build number that changes with each new module. */
 type LoadedPage = { readonly render: PageModule["default"]; readonly build: number };
-/** The pages loaded so far, by document path. */
+/** The page modules loaded so far, by page path. */
 const loadedPages = new Map<string, LoadedPage>();
 let pageBuilds = 0;
 
@@ -248,10 +248,10 @@ type LatestBoot = { current: ReaderBoot };
  * reads the boot shown last: the links that ask render before any effect runs.
  */
 function serveRoutes(latest: LatestBoot): void {
-  routes.has = (path) => documentAt(latest.current.documents, path) !== undefined;
+  routes.has = (path) => pageAt(latest.current.pages, path) !== undefined;
   // The router changes the location once the next page and its details are loaded.
   routes.prepare = async (path) => {
-    const target = documentAt(latest.current.documents, path);
+    const target = pageAt(latest.current.pages, path);
     if (target === undefined) return;
     failedDetails.delete(target.path);
     await Promise.all([
@@ -274,9 +274,9 @@ function Reader({ latest }: { latest: LatestBoot }) {
   const [, rendered] = useReducer((count: number) => count + 1, 0);
   const [texts, setTexts] = useState<Record<string, string> | undefined>(undefined);
   // Built on every render, not memoized: the details map fills outside React, also while the
-  // router prepares a page, and the open document must be whole when its page renders.
+  // router prepares a page, and the open page must be whole when its module renders.
   const view = viewBoot(boot, details, texts);
-  const current = documentAt(boot.documents, pathname);
+  const current = pageAt(boot.pages, pathname);
   const module = current === undefined ? undefined : loadedPages.get(current.path);
   // A page renders once its module and its details are both loaded, or its details failed.
   const page =
@@ -284,7 +284,7 @@ function Reader({ latest }: { latest: LatestBoot }) {
       ? module
       : undefined;
 
-  // The open document's details, when it was not opened through the router.
+  // The open page's details, when it was not opened through the router.
   useEffect(() => {
     if (current === undefined || details.has(current.path)) return undefined;
     let live = true;
@@ -341,15 +341,15 @@ function Reader({ latest }: { latest: LatestBoot }) {
   const fetches = useRef(0);
   const refresh = () => {
     const ticket = ++fetches.current;
-    const open = documentAt(latest.current.documents, window.location.pathname)?.path;
+    const open = pageAt(latest.current.pages, window.location.pathname)?.path;
     fetchBoot()
       .then(async (next) => {
         if (ticket !== fetches.current || next.revision === latest.current.revision) return;
-        // The open document is fetched before the corpus is shown, so its page stays rendered
+        // The open page is fetched before the corpus is shown, so it stays rendered
         // and the reader keeps its place; the other details loaded so far may be stale.
         const kept =
-          open !== undefined && next.documents.some((item) => item.path === open)
-            ? await fetchDocument(open)
+          open !== undefined && next.pages.some((item) => item.path === open)
+            ? await fetchPage(open)
             : undefined;
         if (ticket !== fetches.current) return;
         detailsEpoch += 1;
@@ -392,26 +392,24 @@ function Reader({ latest }: { latest: LatestBoot }) {
       // A refresh still in flight now answers with an older corpus.
       fetches.current += 1;
       detailsEpoch += 1;
-      // A delta sends changed documents whole: the open one and those already loaded become the
+      // A delta sends changed pages whole: the open one and those already loaded become the
       // details, the others load when opened; the index keeps them all slim.
-      const open = documentAt(next.documents, window.location.pathname)?.path;
-      const changed = new Set(delta.documents.map((document) => document.path));
-      delta.documents
-        .filter((document) => document.path === open || details.has(document.path))
-        .forEach((document) => details.set(document.path, document));
+      const open = pageAt(next.pages, window.location.pathname)?.path;
+      const changed = new Set(delta.pages.map((item) => item.path));
+      delta.pages
+        .filter((item) => item.path === open || details.has(item.path))
+        .forEach((item) => details.set(item.path, item));
       setTexts((previous) =>
         previous === undefined
           ? previous
           : {
               ...previous,
-              ...Object.fromEntries(delta.documents.map((item) => [item.path, item.searchText])),
+              ...Object.fromEntries(delta.pages.map((item) => [item.path, item.searchText])),
             },
       );
       show({
         ...next,
-        documents: next.documents.map((item) =>
-          changed.has(item.path) ? slimDocument(item) : item,
-        ),
+        pages: next.pages.map((item) => (changed.has(item.path) ? slimPage(item) : item)),
       });
     };
     if (document.hidden === false) connect();
@@ -457,7 +455,7 @@ function Reader({ latest }: { latest: LatestBoot }) {
       document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView();
     // A move between anchors of this page goes to the anchor: after a click the browser is
     // already there; Back and Forward between anchors need it, as scrolling is restored by hand.
-    if (sameDocumentJump(previous, location) === true) {
+    if (samePageJump(previous, location) === true) {
       fragment();
       return;
     }

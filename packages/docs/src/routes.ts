@@ -13,7 +13,7 @@ import type { ReaderCheckout, ReaderProjectCorpus } from "./types.ts";
 /** The endpoints that answer from the published boot. */
 const corpusPaths = new Set<string>([
   readerEndpoints.boot,
-  readerEndpoints.document,
+  readerEndpoints.page,
   readerEndpoints.searchText,
 ]);
 
@@ -67,7 +67,7 @@ function statusOf(revision: string, error: string, checkout: ReaderCheckout | nu
   return { body, validator: `"${createHash("sha256").update(body).digest("base64url")}"` };
 }
 
-/** Joins the corpus's resource and document issues into the notice the reader shows. */
+/** Joins the corpus's resource and page issues into the notice the reader shows. */
 const issueMessage = (corpus: ReaderProjectCorpus) =>
   corpus.issues.map((issue) => issue.message).join("\n");
 
@@ -121,7 +121,7 @@ export function readerRoutes(options: {
   let current: { revision: string; error: string } | undefined;
   /** The boot of the served corpus, or `undefined` before the first corpus is published. */
   let boot: ReaderBoot | undefined;
-  const revisionOf = (corpus: Pick<ReaderProjectCorpus, "documents" | "issues">) =>
+  const revisionOf = (corpus: Pick<ReaderProjectCorpus, "pages" | "issues">) =>
     corpusRevision(corpus, generation);
   const route = async (request: Request): Promise<Response> => {
     const host = request.headers.get("host");
@@ -129,15 +129,15 @@ export function readerRoutes(options: {
       return json({ error: "The reader answers only to this machine." }, 403);
     const url = new URL(request.url);
     const { pathname } = url;
-    // The corpus in three parts: the slim index, one document's details, and every document's
+    // The corpus in three parts: the slim index, one page's details, and every page's
     // search text, each loaded when the reader needs it.
     if (corpusPaths.has(pathname) === true) {
       if (boot === undefined) return json({ error: "The reader is still compiling." }, 503);
       if (pathname === readerEndpoints.boot) return json(slimBoot(boot));
       if (pathname === readerEndpoints.searchText) return json(searchTexts(boot));
       const path = url.searchParams.get("path");
-      const document = boot.documents.find((item) => item.path === path);
-      return document === undefined ? json({ error: "No such document." }, 404) : json(document);
+      const page = boot.pages.find((item) => item.path === path);
+      return page === undefined ? json({ error: "No such document." }, 404) : json(page);
     }
     if (pathname === readerEndpoints.status) {
       if (current === undefined) return json({ error: "The reader is still compiling." }, 503);
@@ -154,7 +154,7 @@ export function readerRoutes(options: {
     if (pathname === readerEndpoints.corpus) {
       const corpus = await options.load();
       return json({
-        documents: corpus.documents,
+        pages: corpus.pages,
         issues: corpus.issues,
         complete: corpus.complete,
         revision: revisionOf(corpus),
@@ -194,12 +194,12 @@ export function readerRoutes(options: {
     const corpus = await options.load();
     if (pathname === readerEndpoints.copy)
       return json({
-        text: await copyFromCorpus(corpus.documents, input),
+        text: await copyFromCorpus(corpus.pages, input),
         revision: revisionOf(corpus),
       });
     if (pathname === readerEndpoints.editor) {
       const target = decodeEditorTarget(input);
-      return json({ url: editorUrl(corpus.documents, target.path, target.line) });
+      return json({ url: editorUrl(corpus.pages, target.path, target.line) });
     }
     return json({ error: "Unknown reader action." }, 404);
   };

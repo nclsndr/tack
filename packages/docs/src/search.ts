@@ -1,11 +1,11 @@
-import type { ReaderDocument, SourceBlock } from "./types.ts";
-export { documentRoute } from "./model/document-route.ts";
+import type { ReaderPage, SourceBlock } from "./types.ts";
+export { pageRoute } from "./model/page-route.ts";
 export { resourceIdentity } from "./resource.ts";
 
 export type {
   DocsResourceReference,
-  ReaderDocument,
-  ReaderDocumentResource,
+  ReaderPage,
+  ReaderPageResource,
   ReaderProjectInput,
   ReaderResource,
   ReaderResourceIssue,
@@ -30,10 +30,7 @@ export type ReaderSearchMatch = Pick<SourceBlock, "id" | "version" | "source" | 
   excerpt: string;
 };
 export type ReaderSearchHit = {
-  document: Pick<
-    ReaderDocument,
-    "path" | "relativePath" | "title" | "route" | "metadata" | "resource"
-  >;
+  document: Pick<ReaderPage, "path" | "relativePath" | "title" | "route" | "metadata" | "resource">;
   score: number;
   matches: ReaderSearchMatch[];
 };
@@ -54,19 +51,16 @@ function searchTerms(query: string) {
 }
 
 /** Searches text and file paths with AND terms, optional ./ prefixes, and exact metadata filters. */
-export function filterDocuments(
-  documents: ReaderDocument[],
-  filters: ViewFilters,
-): ReaderDocument[] {
+export function filterPages(pages: ReaderPage[], filters: ViewFilters): ReaderPage[] {
   const terms = searchTerms(filters.query);
-  return documents.filter((document) => {
+  return pages.filter((page) => {
     const text =
-      `${document.title} ${document.path} ${document.relativePath} ${document.searchText} ${document.metadata.type ?? ""} ${document.metadata.status ?? ""} ${document.metadata.tags.join(" ")} ${document.resource?.sourceRegistrationId ?? ""} ${document.resource?.name ?? ""} ${document.resource?.sourcePath ?? ""}`.toLowerCase();
+      `${page.title} ${page.path} ${page.relativePath} ${page.searchText} ${page.metadata.type ?? ""} ${page.metadata.status ?? ""} ${page.metadata.tags.join(" ")} ${page.resource?.sourceRegistrationId ?? ""} ${page.resource?.name ?? ""} ${page.resource?.sourcePath ?? ""}`.toLowerCase();
     return (
       terms.every((term) => text.includes(term)) &&
-      (filters.type === "" || document.metadata.type === filters.type) &&
-      (filters.status === "" || document.metadata.status === filters.status) &&
-      (filters.tag === "" || document.metadata.tags.includes(filters.tag))
+      (filters.type === "" || page.metadata.type === filters.type) &&
+      (filters.status === "" || page.metadata.status === filters.status) &&
+      (filters.tag === "" || page.metadata.tags.includes(filters.tag))
     );
   });
 }
@@ -103,12 +97,12 @@ function blockScore(block: SourceBlock, terms: string[]) {
   return terms.filter((term) => text.includes(term)).length * (block.kind === "heading" ? 20 : 1);
 }
 
-function documentScore(document: ReaderDocument, terms: string[]) {
-  const title = document.title.toLowerCase();
-  const headings = document.blocks
+function pageScore(page: ReaderPage, terms: string[]) {
+  const title = page.title.toLowerCase();
+  const headings = page.blocks
     .filter((block) => block.kind === "heading")
     .map((block) => block.readable.toLowerCase());
-  const body = document.blocks
+  const body = page.blocks
     .filter((block) => block.kind !== "heading")
     .map((block) => block.readable.toLowerCase());
   return terms.reduce(
@@ -147,18 +141,18 @@ function excerpt(text: string, terms: string[]) {
   return `${start > 0 ? "…" : ""}${text.slice(start, end)}${end < text.length ? "…" : ""}`;
 }
 
-function searchHit(document: ReaderDocument, terms: string[]): ReaderSearchHit {
+function searchHit(page: ReaderPage, terms: string[]): ReaderSearchHit {
   return {
     document: {
-      path: document.path,
-      relativePath: document.relativePath,
-      title: document.title,
-      route: document.route,
-      metadata: document.metadata,
-      ...(document.resource === undefined ? {} : { resource: document.resource }),
+      path: page.path,
+      relativePath: page.relativePath,
+      title: page.title,
+      route: page.route,
+      metadata: page.metadata,
+      ...(page.resource === undefined ? {} : { resource: page.resource }),
     },
-    score: documentScore(document, terms),
-    matches: uniqueBlocks(document.blocks)
+    score: pageScore(page, terms),
+    matches: uniqueBlocks(page.blocks)
       .map((block, index) => ({ block, index, score: blockScore(block, terms) }))
       .filter((entry) => entry.score > 0)
       .sort((left, right) => right.score - left.score || left.index - right.index)
@@ -174,13 +168,10 @@ function searchHit(document: ReaderDocument, terms: string[]): ReaderSearchHit {
 }
 
 /**
- * Ranks matching saved documents by title, heading, then body term presence.
+ * Ranks matching saved pages by title, heading, then body term presence.
  * Returns bounded excerpts with physical citations; metadata-only hits have no block matches.
  */
-export function searchDocuments(
-  documents: ReaderDocument[],
-  request: ReaderSearchQuery,
-): ReaderSearchResult {
+export function searchPages(pages: ReaderPage[], request: ReaderSearchQuery): ReaderSearchResult {
   if (
     typeof request.query !== "string" ||
     request.query.trim().length === 0 ||
@@ -196,13 +187,13 @@ export function searchDocuments(
   }
   const query = request.query.trim();
   const terms = searchTerms(query);
-  const hits = filterDocuments(documents, {
+  const hits = filterPages(pages, {
     query,
     type: request.type ?? "",
     status: request.status ?? "",
     tag: request.tag ?? "",
   })
-    .map((document) => searchHit(document, terms))
+    .map((page) => searchHit(page, terms))
     .sort(
       (left, right) =>
         right.score - left.score ||

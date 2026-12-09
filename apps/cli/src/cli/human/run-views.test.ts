@@ -3,7 +3,7 @@ import { docsSearchOutcome } from "@tackup/extension-docs/commands";
 import { docsSearch, scriptHistoryList, scriptRun } from "@tackup/definitions";
 import { outcomeBuildersOf } from "../envelope/outcomes.ts";
 import { resultAs } from "../envelope/outcomes.test-support.ts";
-import { searchDocuments, type ReaderDocument } from "@tackup/docs/search-core";
+import { searchPages, type ReaderPage } from "@tackup/docs/search-core";
 import { expect, it } from "@effect/vitest";
 import { Effect, Record, type Schema } from "effect";
 import { expectViewContract, flat, lines, renderView, styleOf } from "./human.test-support.ts";
@@ -142,12 +142,12 @@ it("renders a reader startup failure as header and diagnostics", () => {
 
 // ---------------------------------------------------------------- reader search
 
-const documentOf = (
+const pageOf = (
   title: string,
   relativePath: string,
   text: string,
-  extra: Partial<ReaderDocument> = {},
-): ReaderDocument => ({
+  extra: Partial<ReaderPage> = {},
+): ReaderPage => ({
   id: relativePath,
   path: `/Users/ada/Code/demo/docs/${relativePath}`,
   relativePath,
@@ -184,10 +184,10 @@ const documentOf = (
 });
 
 const searchEnvelope = (
-  documents: ReaderDocument[],
+  pages: ReaderPage[],
   options: { query?: string; limit?: number; complete?: boolean } = {},
 ) => {
-  const search = searchDocuments(documents, {
+  const search = searchPages(pages, {
     query: options.query ?? "ownership",
     ...(options.limit === undefined ? {} : { limit: options.limit }),
   });
@@ -220,8 +220,8 @@ const searchEnvelope = (
 it("lists search hits with resource, location, excerpt and the total", () => {
   const output = render(
     searchEnvelope([
-      documentOf("Decisions", "decisions.mdx", "Skill ownership stays with the source."),
-      documentOf("Roadmap", "roadmap.mdx", "No relevant words here."),
+      pageOf("Decisions", "decisions.mdx", "Skill ownership stays with the source."),
+      pageOf("Roadmap", "roadmap.mdx", "No relevant words here."),
     ]),
   );
   expect(lines(output)[0]).toBe("tack docs search · demo · ✓ success");
@@ -238,25 +238,25 @@ it("lists search hits with resource, location, excerpt and the total", () => {
 });
 
 it("says so when nothing matches", () => {
-  const output = render(searchEnvelope([documentOf("Roadmap", "roadmap.mdx", "Nothing.")]));
+  const output = render(searchEnvelope([pageOf("Roadmap", "roadmap.mdx", "Nothing.")]));
   expect(output).toContain("Results   no documents match");
   expect(output).not.toContain("Hits");
 });
 
 it("reports truncated results with the shown and total counts", () => {
-  const documents = Array.from({ length: 12 }, (_, index) =>
-    documentOf(`Doc ${index}`, `doc-${String(index).padStart(2, "0")}.mdx`, "ownership matters"),
+  const pages = Array.from({ length: 12 }, (_, index) =>
+    pageOf(`Doc ${index}`, `doc-${String(index).padStart(2, "0")}.mdx`, "ownership matters"),
   );
-  const output = render(searchEnvelope(documents));
+  const output = render(searchEnvelope(pages));
   expect(output).toContain("10 of 12 hits shown, truncated at the limit of 10");
   expect(output).toContain("Raise --limit (up to 50)");
   expect(output).toContain("10. Doc 9");
   expect(output).toContain(" 1. Doc 0");
 
-  const atMaximum = searchEnvelope(documents, { limit: 50 });
+  const atMaximum = searchEnvelope(pages, { limit: 50 });
   expect(render(atMaximum)).not.toContain("truncated");
   const full = Array.from({ length: 51 }, (_, index) =>
-    documentOf(`Doc ${index}`, `doc-${String(index).padStart(2, "0")}.mdx`, "ownership matters"),
+    pageOf(`Doc ${index}`, `doc-${String(index).padStart(2, "0")}.mdx`, "ownership matters"),
   );
   expect(render(searchEnvelope(full, { limit: 50 }))).toContain(
     "limit is at its maximum of 50; refine the query",
@@ -265,7 +265,7 @@ it("reports truncated results with the shown and total counts", () => {
 
 it.effect("flags an incomplete search and hints at the docs listing", () =>
   Effect.gen(function* () {
-    const envelope = searchEnvelope([documentOf("Decisions", "decisions.mdx", "ownership rules")], {
+    const envelope = searchEnvelope([pageOf("Decisions", "decisions.mdx", "ownership rules")], {
       complete: false,
     });
     const output = render(envelope);
@@ -281,20 +281,20 @@ it.effect("flags an incomplete search and hints at the docs listing", () =>
 );
 
 it("shows a hit without text blocks by its file", () => {
-  const document = documentOf("Ownership", "ownership.mdx", "irrelevant", { blocks: [] });
-  const output = render(searchEnvelope([document]));
+  const page = pageOf("Ownership", "ownership.mdx", "irrelevant", { blocks: [] });
+  const output = render(searchEnvelope([page]));
   expect(output).toContain("no matching text; whole file ~/Code/demo/docs/ownership.mdx");
 });
 
 it("fits search hits with wide characters at every width", () => {
-  const document = documentOf(
+  const page = pageOf(
     "所有権の決定事項と長い見出しの例 for the skills catalog",
     "決定.mdx",
     "スキルの ownership は元のソースに残ります。これは非常に長い説明文で、端末の幅に収まるように切り詰められます。",
   );
-  expectViewContract(searchEnvelope([document]), terminal);
+  expectViewContract(searchEnvelope([page]), terminal);
   for (const width of [40, 80, 120])
-    expect(render(searchEnvelope([document]), width)).toContain("決定.mdx");
+    expect(render(searchEnvelope([page]), width)).toContain("決定.mdx");
 });
 
 it("renders search failures as header and diagnostics", () => {

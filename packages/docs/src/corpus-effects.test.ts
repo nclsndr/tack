@@ -33,7 +33,7 @@ it("loads a project's saved docs for search", async () => {
   const root = await folder();
   await writeFile(join(root, "guide.md"), "# Guide\n\nOwnership.\n");
   const corpus = await Effect.runPromise(loadProjectForSearch(input(root)));
-  expect(corpus.documents.map((document) => document.title)).toEqual(["Guide"]);
+  expect(corpus.pages.map((page) => page.title)).toEqual(["Guide"]);
 });
 
 it("checks figures, and names a missing path apart from a failed read", async () => {

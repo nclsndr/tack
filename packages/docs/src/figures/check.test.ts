@@ -106,7 +106,7 @@ describe("the figure check", () => {
     const components = { ArchitectureMap, Chart, FileTree, Walkthrough } as const;
     const figures = await staticFigures(broken);
     const report = await checkFigures([broken]);
-    const checked = report.documents[0]?.figures ?? [];
+    const checked = report.pages[0]?.figures ?? [];
     figures.forEach((figure, index) => {
       // System and Schema list their layout issues once laid out: their browser tests compare those.
       if (
@@ -269,7 +269,7 @@ describe("the figure check", () => {
     ]);
   });
 
-  it("prints the full document path when it lies outside the folder the report is relative to", async () => {
+  it("prints the full page path when it lies outside the folder the report is relative to", async () => {
     const root = await folder({ "page.mdx": "<Chart id={7} title={make()} />\n" });
     expect(figureReportLines(await checkFigures([root]), join(root, "elsewhere"))).toEqual([
       join(root, "page.mdx"),
@@ -318,11 +318,11 @@ describe("the figure check", () => {
     ]);
   });
 
-  it("leaves out a document whose figures and icons are all fine, but counts its icons", async () => {
+  it("leaves out a page whose figures and icons are all fine, but counts its icons", async () => {
     const root = await folder({ "page.mdx": '# Fine\n\n<Icon name="rocket" />\n' });
     const report = await checkFigures([root]);
     expect(report).toMatchObject({
-      documents: [],
+      pages: [],
       figures: 0,
       icons: 1,
       unknownIcons: 0,

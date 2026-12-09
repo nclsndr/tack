@@ -201,7 +201,7 @@ const mountState = {
 /**
  * Reports the whole docs picture of one project: its attachments, how each is mounted, and the
  * corpus search and serve would read. Coverage is complete only when every attached resource and
- * every selected document loads, so a bad document shows here with its path and cause while its
+ * every selected page loads, so a bad page shows here with its path and cause while its
  * healthy siblings stay counted.
  */
 export const inspectDocs = Effect.fn("docs.inspectDocs")(function* (
@@ -223,7 +223,7 @@ export const inspectDocs = Effect.fn("docs.inspectDocs")(function* (
     project: input.project,
     resources: input.resources,
     issues: corpus.issues,
-    documents: corpus.documents.length,
+    documents: corpus.pages.length,
     mounts: mounts.map((mount) => ({
       // The public payload has always named the kind of each mounted resource.
       resource: { kind: "docs", ...mount.resource },

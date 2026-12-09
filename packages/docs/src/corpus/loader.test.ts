@@ -14,13 +14,13 @@ import { dirname, join } from "node:path";
 import { stringify } from "yaml";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { loadProjectCorpus } from "../project-corpus.ts";
-import type { ReaderDocument, ReaderProjectInput } from "../types.ts";
+import type { ReaderPage, ReaderProjectInput } from "../types.ts";
 import { factsOf } from "./facts.ts";
 import { createCorpusLoader, type Analyze, type CorpusLoader, type Rebuild } from "./loader.ts";
 import { readOnlyCorpusStore, claimBuildCache, fileCorpusStore } from "./store.ts";
 import { folderBytes } from "./store.test-support.ts";
 
-/** A rebuild a session that keeps its documents in memory never needs. */
+/** A rebuild a session that keeps its pages in memory never needs. */
 const inMemory: Rebuild = () => {
   throw new Error("A document kept in memory is never rebuilt.");
 };
@@ -50,7 +50,7 @@ const readerSettings = (changes: Record<string, unknown> = {}) =>
     ],
   });
 
-/** A document with a status, so the status vocabulary decides whether it is accepted. */
+/** A page with a status, so the status vocabulary decides whether it is accepted. */
 const other = "---\ntitle: Other\nstatus: draft\n---\n\nOther text.\n";
 
 const page = [
@@ -133,7 +133,7 @@ const loads = async (loader: CorpusLoader) => ({
 
 /** Each change a saved file can bring to a session's corpus. */
 const mutations: ReadonlyArray<readonly [string, () => Promise<unknown>]> = [
-  ["an edited document", () => put("docs/other.mdx", "---\ntitle: Other\n---\n\nEdited.\n")],
+  ["an edited page", () => put("docs/other.mdx", "---\ntitle: Other\n---\n\nEdited.\n")],
   ["an edited data module", () => put("docs/parts/steps.ts", "export const steps = [];\n")],
   [
     "an edited module a data module imports",
@@ -149,12 +149,9 @@ const mutations: ReadonlyArray<readonly [string, () => Promise<unknown>]> = [
         "export default () => <div />;\n\nexport const readerReadable = `Edited`;\n",
       ),
   ],
-  ["an added document", () => put("docs/added.mdx", "---\ntitle: Added\n---\n\nNew.\n")],
-  ["a deleted document", () => rm(join(root, "docs/other.mdx"))],
-  [
-    "a renamed document",
-    () => rename(join(root, "docs/other.mdx"), join(root, "docs/renamed.mdx")),
-  ],
+  ["an added page", () => put("docs/added.mdx", "---\ntitle: Added\n---\n\nNew.\n")],
+  ["a deleted page", () => rm(join(root, "docs/other.mdx"))],
+  ["a renamed page", () => rename(join(root, "docs/other.mdx"), join(root, "docs/renamed.mdx"))],
   [
     "a file at a path an import probed first",
     () => put("docs/parts/maybe.ts", 'export const choice = [{ label: "From ts" }];\n'),
@@ -182,7 +179,7 @@ const mutations: ReadonlyArray<readonly [string, () => Promise<unknown>]> = [
     },
   ],
   [
-    "a document whose frontmatter breaks",
+    "a page whose frontmatter breaks",
     () => put("docs/other.mdx", "---\ntitle: [Other\n---\n\nOther text.\n"),
   ],
   ["a source nested inside the docs", () => put("docs/nested/tack.yaml", "version: 1\n")],
@@ -245,11 +242,11 @@ describe("a session's corpus loader", () => {
     expect(after.reused).toStrictEqual(after.fresh);
   });
 
-  it("starts a new session from the file, rebuilding every unchanged document", async () => {
+  it("starts a new session from the file, rebuilding every unchanged page", async () => {
     const after = await sessions.file(async () => undefined);
 
     expect(after.reused).toStrictEqual(after.fresh);
-    expect(after.reused.documents).toHaveLength(3);
+    expect(after.reused.pages).toHaveLength(3);
   });
 
   /** Rewrites the one file the store keeps. */
@@ -277,7 +274,7 @@ describe("a session's corpus loader", () => {
     const after = await sessions.file(change);
 
     expect(after.reused).toStrictEqual(after.fresh);
-    expect(after.reused.documents).toHaveLength(3);
+    expect(after.reused.pages).toHaveLength(3);
   });
 
   it("tells verify mode about stored facts that do not rebuild", async () => {
@@ -328,10 +325,10 @@ describe("a session's corpus loader", () => {
     const fixed = await loads(loader);
 
     expect(fixed.reused).toStrictEqual(fixed.fresh);
-    expect(fixed.reused.documents).toHaveLength(3);
+    expect(fixed.reused.pages).toHaveLength(3);
   });
 
-  it("serves a broken document again once it is fixed", async () => {
+  it("serves a broken page again once it is fixed", async () => {
     const loader = createCorpusLoader();
     await loads(loader);
     await put("docs/other.mdx", "---\ntitle: [Other\n---\n\nOther text.\n");
@@ -340,9 +337,9 @@ describe("a session's corpus loader", () => {
 
     const fixed = await loads(loader);
 
-    expect(broken.reused.documents).toHaveLength(2);
+    expect(broken.reused.pages).toHaveLength(2);
     expect(fixed.reused).toStrictEqual(fixed.fresh);
-    expect(fixed.reused.documents).toHaveLength(3);
+    expect(fixed.reused.pages).toHaveLength(3);
   });
 
   it("keeps what a load still running asked for when another load ends first", async () => {
@@ -358,48 +355,46 @@ describe("a session's corpus loader", () => {
       };
     const gate = Promise.withResolvers<void>();
     const running = loader.load(async (load) => {
-      await load.document("key", first, analyze(first), inMemory);
+      await load.page("key", first, analyze(first), inMemory);
       await gate.promise;
     });
 
-    await loader.load((load) => load.document("key", second, analyze(second), inMemory));
+    await loader.load((load) => load.page("key", second, analyze(second), inMemory));
     gate.resolve();
     await running;
-    await loader.load((load) => load.document("key", first, analyze(first), inMemory));
+    await loader.load((load) => load.page("key", first, analyze(first), inMemory));
 
     expect(runs.get(first)).toBe(1);
   });
 
-  it("reuses each document nothing changed for, and analyzes again only the changed one", async () => {
+  it("reuses each page nothing changed for, and analyzes again only the changed one", async () => {
     const loader = createCorpusLoader();
-    const before = (await loads(loader)).reused.documents;
+    const before = (await loads(loader)).reused.pages;
     await put("docs/parts/inner.mdx", "Edited inner.\n");
 
-    const after = (await loads(loader)).reused.documents;
-    const byPath = (documents: readonly ReaderDocument[], name: string) =>
-      documents.find((document) => document.path === join(root, "docs", name));
+    const after = (await loads(loader)).reused.pages;
+    const byPath = (pages: readonly ReaderPage[], name: string) =>
+      pages.find((item) => item.path === join(root, "docs", name));
 
     expect(byPath(after, "other.mdx")).toBe(byPath(before, "other.mdx"));
     expect(byPath(after, "linked.mdx")).toBe(byPath(before, "linked.mdx"));
     expect(byPath(after, "page.mdx")).not.toBe(byPath(before, "page.mdx"));
   });
 
-  it("gives the facts of each document it returned, and refuses any other", async () => {
+  it("gives the facts of each page it returned, and refuses any other", async () => {
     const loader = createCorpusLoader();
     const { reused, fresh } = await loads(loader);
-    const [first] = reused.documents;
+    const [first] = reused.pages;
     if (first === undefined) throw new Error("Expected a document");
 
     expect(loader.factsFor(first).title).toBe(first.title);
-    expect(() => loader.factsFor(fresh.documents[0] ?? first)).toThrow(
-      /did not load this document/,
-    );
+    expect(() => loader.factsFor(fresh.pages[0] ?? first)).toThrow(/did not load this document/);
   });
 });
 
-/** An analysis's result for a document of no blocks at `path`, titled `title`. */
+/** An analysis's result for a page of no blocks at `path`, titled `title`. */
 const analyzedAt = (path: string, title: string, source: string) => {
-  const document: ReaderDocument = {
+  const analyzed: ReaderPage = {
     id: path,
     path,
     relativePath: "page.mdx",
@@ -412,7 +407,7 @@ const analyzedAt = (path: string, title: string, source: string) => {
     source,
   };
   const served = { links: [], icons: [], checks: { icons: [], components: [] } };
-  return { document, facts: factsOf(document, [], served), source };
+  return { page: analyzed, facts: factsOf(analyzed, [], served), source };
 };
 
 describe("one analysis's reads", () => {
@@ -426,7 +421,7 @@ describe("one analysis's reads", () => {
       return analyzedAt(path, "Inner", "");
     };
 
-    await createCorpusLoader().load((load) => load.document("key", path, analyze, inMemory));
+    await createCorpusLoader().load((load) => load.page("key", path, analyze, inMemory));
 
     expect(texts).toEqual(["Inner.\n", "Inner.\n"]);
   });
@@ -434,7 +429,7 @@ describe("one analysis's reads", () => {
 
 describe("the verify option", () => {
   /**
-   * An analysis whose document differs on each run when it drifts, as a missed dependency would
+   * An analysis whose page differs on each run when it drifts, as a missed dependency would
    * make it, and is the same on each run otherwise.
    */
   const analysis = (path: string, drifts: boolean): Analyze => {
@@ -449,7 +444,7 @@ describe("the verify option", () => {
     };
   };
 
-  it("logs a fresh analysis that fails, and still serves the reused document", async () => {
+  it("logs a fresh analysis that fails, and still serves the reused page", async () => {
     const path = join(root, "docs/other.mdx");
     const reported: string[] = [];
     const loader = createCorpusLoader({ verify: (message) => reported.push(message) });
@@ -460,8 +455,8 @@ describe("the verify option", () => {
       return analyzedAt(path, "Other", await readFile(path, "utf8"));
     };
 
-    await loader.load((load) => load.document("key", path, analyze, inMemory));
-    const reused = await loader.load((load) => load.document("key", path, analyze, inMemory));
+    await loader.load((load) => load.page("key", path, analyze, inMemory));
+    const reused = await loader.load((load) => load.page("key", path, analyze, inMemory));
 
     expect(reused).toMatchObject({ title: "Other" });
     expect(reported).toEqual([expect.stringContaining("Analysis failed")]);
@@ -472,7 +467,7 @@ describe("the verify option", () => {
     { verify: true, drifts: false, messages: 0 },
     { verify: false, drifts: true, messages: 0 },
   ])(
-    "reports a reused document only when a fresh analysis differs (verify $verify, drifts $drifts)",
+    "reports a reused page only when a fresh analysis differs (verify $verify, drifts $drifts)",
     async ({ verify, drifts, messages }) => {
       const path = join(root, "docs/other.mdx");
       const reported: string[] = [];
@@ -481,8 +476,8 @@ describe("the verify option", () => {
       );
       const analyze = analysis(path, drifts);
 
-      await loader.load((load) => load.document("key", path, analyze, inMemory));
-      const reused = await loader.load((load) => load.document("key", path, analyze, inMemory));
+      await loader.load((load) => load.page("key", path, analyze, inMemory));
+      const reused = await loader.load((load) => load.page("key", path, analyze, inMemory));
 
       expect(reused).toMatchObject({ title: "Run 1" });
       expect(reported).toEqual(

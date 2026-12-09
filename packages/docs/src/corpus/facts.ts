@@ -1,16 +1,16 @@
 /**
- * The facts of an analyzed document: what only its analysis can tell, which the reader cache keeps.
- * Everything else a `ReaderDocument` holds is rebuilt from the texts of the files it was cut from and
- * from where the document sits, so a document rebuilt from its facts equals the analyzed one.
+ * The facts of an analyzed page: what only its analysis can tell, which the reader cache keeps.
+ * Everything else a `ReaderPage` holds is rebuilt from the texts of the files it was cut from and
+ * from where the page sits, so a page rebuilt from its facts equals the analyzed one.
  */
 import { Struct } from "effect";
-import { documentRoute } from "../model/document-route.ts";
+import { pageRoute } from "../model/page-route.ts";
 import { blockId, physicalSlice } from "../source-lines.ts";
 import type { ComponentFinding } from "../authoring/check.ts";
 import type { IconFinding } from "../icons/usage.ts";
-import type { ReaderDocument, ReaderDocumentResource, SourceBlock } from "../types.ts";
+import type { ReaderPage, ReaderPageResource, SourceBlock } from "../types.ts";
 
-/** The document fields a rebuild derives: from the texts, from where it sits, or from other facts. */
+/** The page fields a rebuild derives: from the texts, from where it sits, or from other facts. */
 const rebuilt = [
   "id",
   "path",
@@ -19,7 +19,7 @@ const rebuilt = [
   "searchText",
   "source",
   "resource",
-] as const satisfies ReadonlyArray<keyof ReaderDocument>;
+] as const satisfies ReadonlyArray<keyof ReaderPage>;
 
 /** The block fields a rebuild derives from the block's source reference and its file's text. */
 const rebuiltOfBlock = ["id", "raw"] as const satisfies ReadonlyArray<keyof SourceBlock>;
@@ -27,73 +27,73 @@ const rebuiltOfBlock = ["id", "raw"] as const satisfies ReadonlyArray<keyof Sour
 /** One block's facts. */
 type BlockFacts = Omit<SourceBlock, (typeof rebuiltOfBlock)[number]> & {
   /**
-   * Set on the blocks of the document's own file: the length of the block's readable text before
-   * what its imports add. The document's search text holds that part once more.
+   * Set on the blocks of the page's own file: the length of the block's readable text before
+   * what its imports add. The page's search text holds that part once more.
    */
   readonly ownReadable?: number;
 };
 
 /**
- * What serving a document needs from its parse beyond the document itself, so serving it parses
+ * What serving a page needs from its parse beyond the page itself, so serving it parses
  * nothing again.
  */
 export type ServedFacts = {
-  /** The URL of each link and link definition of the document's own text, in order. */
+  /** The URL of each link and link definition of the page's own text, in order. */
   readonly links: readonly string[];
-  /** The name of each `<Icon>` of the document, in order, valid or not. */
+  /** The name of each `<Icon>` of the page, in order, valid or not. */
   readonly icons: readonly string[];
-  /** The document's findings the reader shows as issues. */
+  /** The page's findings the reader shows as issues. */
   readonly checks: {
     readonly icons: readonly IconFinding[];
     readonly components: readonly ComponentFinding[];
   };
 };
 
-/** The fields of `ServedFacts`, which a document leaves out. */
+/** The fields of `ServedFacts`, which a page leaves out. */
 const served = ["links", "icons", "checks"] as const satisfies ReadonlyArray<keyof ServedFacts>;
 
 /**
- * One document's facts: every field of `ReaderDocument` but those a rebuild derives, and what
+ * One page's facts: every field of `ReaderPage` but those a rebuild derives, and what
  * serving it needs.
  */
-export type DocumentFacts = Omit<ReaderDocument, (typeof rebuilt)[number] | "blocks"> &
+export type PageFacts = Omit<ReaderPage, (typeof rebuilt)[number] | "blocks"> &
   ServedFacts & { readonly blocks: readonly BlockFacts[] };
 
-/** Where a document sits: its absolute path, its path within its resource, and the resource. */
-export type DocumentPlace = {
+/** Where a page sits: its absolute path, its path within its resource, and the resource. */
+export type PagePlace = {
   readonly path: string;
   readonly relativePath: string;
-  readonly resource: ReaderDocumentResource;
+  readonly resource: ReaderPageResource;
 };
 
 /**
- * The facts of an analyzed document.
- * @param ownReadable - For each block of the document's own file, in order, the length of its
+ * The facts of an analyzed page.
+ * @param ownReadable - For each block of the page's own file, in order, the length of its
  *   readable text before what its imports add. The blocks after them are its fragments'.
  */
 export const factsOf = (
-  document: ReaderDocument,
+  page: ReaderPage,
   ownReadable: readonly number[],
   servedFacts: ServedFacts,
-): DocumentFacts => ({
-  ...Struct.omit(document, [...rebuilt, "blocks"]),
+): PageFacts => ({
+  ...Struct.omit(page, [...rebuilt, "blocks"]),
   ...servedFacts,
-  blocks: document.blocks.map((block, index) => ({
+  blocks: page.blocks.map((block, index) => ({
     ...Struct.omit(block, rebuiltOfBlock),
     ...(index < ownReadable.length ? { ownReadable: ownReadable[index] } : {}),
   })),
 });
 
 /**
- * The document its facts describe.
+ * The page its facts describe.
  * @param texts - The text of each file a block was cut from, by the path its source names: the
- *   document's own file and each fragment it includes.
+ *   page's own file and each fragment it includes.
  */
-export function rebuildDocument(
-  facts: DocumentFacts,
+export function rebuildPage(
+  facts: PageFacts,
   texts: ReadonlyMap<string, string>,
-  place: DocumentPlace,
-): ReaderDocument {
+  place: PagePlace,
+): ReaderPage {
   const textOf = (path: string) => {
     const text = texts.get(path);
     if (text === undefined) throw new Error(`${place.path}: no text of ${path} to rebuild from.`);
@@ -107,7 +107,7 @@ export function rebuildDocument(
     id: place.path,
     path: place.path,
     relativePath: place.relativePath,
-    route: documentRoute(place.resource, place.relativePath),
+    route: pageRoute(place.resource, place.relativePath),
     blocks: facts.blocks.map((block) => ({
       ...Struct.omit(block, ["ownReadable"]),
       id: blockId(block.source),

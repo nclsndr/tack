@@ -15,14 +15,14 @@ export const figureDetector: PageRule<ReaderCorpus | FileSystem.FileSystem | Pat
           `Icons (${report.icons})`,
           `Author components (${report.components})`,
         ],
-        findings: report.documents.flatMap((document) => [
-          ...document.figures.flatMap((figure): ReadonlyArray<SlotFinding> =>
+        findings: report.pages.flatMap((page) => [
+          ...page.figures.flatMap((figure): ReadonlyArray<SlotFinding> =>
             figure.status === "issues"
               ? [
                   {
                     code: "figure-issues",
                     severity: "error",
-                    file: document.path,
+                    file: page.path,
                     line: Math.max(1, figure.line),
                     message: `${figure.id}: ${figure.issues.join("; ")}`,
                   },
@@ -32,7 +32,7 @@ export const figureDetector: PageRule<ReaderCorpus | FileSystem.FileSystem | Pat
                     {
                       code: "figure-not-checked",
                       severity: "warning",
-                      file: document.path,
+                      file: page.path,
                       line: Math.max(1, figure.line),
                       message: `${figure.id}: ${figure.reason}`,
                     },
@@ -40,22 +40,22 @@ export const figureDetector: PageRule<ReaderCorpus | FileSystem.FileSystem | Pat
                 : (figure.unchecked ?? []).map((message) => ({
                     code: "figure-partly-checked",
                     severity: "warning",
-                    file: document.path,
+                    file: page.path,
                     line: Math.max(1, figure.line),
                     message: `${figure.id}: ${message}`,
                   })),
           ),
-          ...document.iconIssues.map((issue): SlotFinding => ({
+          ...page.iconIssues.map((issue): SlotFinding => ({
             code: "icon-unknown",
             severity: "error",
-            file: document.path,
+            file: page.path,
             line: Math.max(1, issue.line),
             message: issue.message,
           })),
-          ...document.componentIssues.map((issue): SlotFinding => ({
+          ...page.componentIssues.map((issue): SlotFinding => ({
             code: "component-issue",
             severity: "error",
-            file: document.path,
+            file: page.path,
             line: Math.max(1, issue.line),
             message: issue.message,
           })),
