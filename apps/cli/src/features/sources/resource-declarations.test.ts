@@ -947,6 +947,31 @@ it.layer(LiveTestLayer)("source resource declarations", (test) => {
       ),
   );
 
+  test.effect.each([
+    ["with guidance", ["guidance:", "  - when: Before any edit.", "    body: Branch first."]],
+    ["without guidance", []],
+  ] as const)(
+    "reserves source-guidance, the name of a source's guidance skill, only for a source %s",
+    ([, guidance]) =>
+      withSource(
+        declare("source", ...guidance, "skills: [{ path: skills }]"),
+        { "skills/source-guidance/SKILL.md": bareSkillText("source-guidance") },
+        (fixture) =>
+          Effect.gen(function* () {
+            const catalog = yield* catalogOf(fixture);
+            if (guidance.length === 0) {
+              expect(resources(catalog)).toEqual(["skill/source-guidance"]);
+              return;
+            }
+            expect(resources(catalog)).toEqual([]);
+            expect(quarantines(catalog)).toEqual(["skill:skill-name-reserved"]);
+            expect(catalog.quarantined[0]?.message).toBe(
+              "Tack reserves the skill name source-guidance for the skill it generates for the guidance of the source source. Rename this skill.",
+            );
+          }),
+      ),
+  );
+
   test.effect("reports a source's description and guidance on its inspection", () =>
     withSource(
       declare(

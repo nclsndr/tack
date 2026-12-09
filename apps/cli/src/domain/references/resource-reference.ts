@@ -1,6 +1,7 @@
 import { Schema } from "effect";
 import { PortableNameSchema, SourceRegistrationIdSchema } from "@tackup/definitions";
 import { generatedSkillRegistrationId } from "../generated/sources-skill.ts";
+import { usableLabelOf } from "../sources/source-inspection.ts";
 
 const registrationIdShape = Schema.is(SourceRegistrationIdSchema);
 
@@ -74,7 +75,7 @@ export const sourceQualifier = (
 ): string => {
   if (sourceId === generatedSkillRegistrationId) return generatedLabel;
   const source = catalog.sources?.find((item) => item.registration.id === sourceId);
-  return source?.labelOrigin === "clashing" ? sourceId : (source?.label ?? sourceId);
+  return (source === undefined ? undefined : usableLabelOf(source)) ?? sourceId;
 };
 
 /**

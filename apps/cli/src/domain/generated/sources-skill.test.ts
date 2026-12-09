@@ -2,10 +2,16 @@ import { expect, it } from "vitest";
 import { parseDocument } from "yaml";
 import { guidanceBodyLimit } from "../sources/source-guidance.ts";
 import {
+  guidanceSkillDescription,
+  guidanceSkillNameOf,
+  renderGuidanceSkill,
   renderSourcesSkill,
+  reservedSkillNames,
+  skillDescriptionLimit,
   sourcesSkillBodyLimit,
   sourcesSkillDescription,
   sourcesSkillName,
+  type GuidedSkillSource,
   type SourcesSkillSource,
 } from "./sources-skill.ts";
 
@@ -286,4 +292,120 @@ it("keeps the body under its limit, showing less of the largest sources first", 
   expect(most).toContain(
     "- **source-000**: `/Users/ada/src/source-0`. Docs mounts: `runbooks` at `.tack/docs/0b7e4c1a/runbooks`, `guides` at `.tack/docs/0b7e4c1a/guides`. Guidance: read `guidance` in its `tack.yaml`.",
   );
+});
+
+const guidedHandbook: GuidedSkillSource = { ...handbook, guidance: handbook.guidance ?? [] };
+
+it("names a guidance skill after a source with guidance whose label names it alone", () => {
+  const guidance = handbook.guidance;
+  expect(guidanceSkillNameOf({ label: "team-handbook", guidance })).toBe("team-handbook-guidance");
+  // No guidance, no label, a label two sources share, or a name past 64 characters: no skill.
+  expect(guidanceSkillNameOf({ label: "vendor-kit" })).toBeUndefined();
+  expect(guidanceSkillNameOf({ guidance })).toBeUndefined();
+  expect(
+    guidanceSkillNameOf({ label: "team-handbook", labelOrigin: "clashing", guidance }),
+  ).toBeUndefined();
+  expect(guidanceSkillNameOf({ label: "a".repeat(56), guidance })).toBeUndefined();
+  expect(guidanceSkillNameOf({ label: "a".repeat(55), guidance })).toBe(
+    `${"a".repeat(55)}-guidance`,
+  );
+});
+
+it("reserves the sources skills' names and each guidance skill's name, with what each is for", () => {
+  expect([
+    ...reservedSkillNames([
+      { label: "team-handbook", guidance: handbook.guidance },
+      { label: "vendor-kit" },
+    ]),
+  ]).toEqual([
+    ["tack-sources", "each project"],
+    ["tack-user-sources", "the user"],
+    ["team-handbook-guidance", "the guidance of the source team-handbook"],
+  ]);
+});
+
+it("describes a guidance skill by its source and each when line, within the 1,024 characters", () => {
+  expect(guidanceSkillDescription(guidedHandbook)).toBe(
+    "Guidance of the Tack source team-handbook, behind the skills, agents and docs linked from it: The team handbook: deploy and review skills, and the runbooks. Load it before you edit any skill or runbook of this source; before you read or use any runbook.",
+  );
+  // A when line that opens with an acronym keeps its case.
+  expect(
+    guidanceSkillDescription({
+      ...vendor,
+      guidance: [{ when: "API changes need a review.", body: "Ask first." }],
+    }),
+  ).toBe(
+    "Guidance of the Tack source vendor-kit, behind the skills, agents and docs linked from it: Load it API changes need a review.",
+  );
+  // Past the limit, the source's description is cut first, and every when line stays.
+  const long = guidanceSkillDescription({
+    ...guidedHandbook,
+    description: "A handbook ".repeat(120),
+  });
+  expect(long).toHaveLength(skillDescriptionLimit);
+  expect(long).toMatch(
+    /^Guidance of the Tack source team-handbook, behind the skills, agents and docs linked from it: A handbook A handbook .+… Load it before you edit any skill or runbook of this source; before you read or use any runbook\.$/u,
+  );
+  // When lines too long on their own leave no room for the description, and lose their end.
+  const whens = guidanceSkillDescription({
+    ...guidedHandbook,
+    guidance: [{ when: "Before you edit a file ".repeat(60), body: "Branch first." }],
+  });
+  expect(whens).toHaveLength(skillDescriptionLimit);
+  // A cut never splits a character in two, wherever it falls.
+  for (const description of ["🧭".repeat(600), `x${"🧭".repeat(600)}`]) {
+    const emoji = guidanceSkillDescription({ ...guidedHandbook, description });
+    expect(emoji.length).toBeLessThanOrEqual(skillDescriptionLimit);
+    expect(emoji).toMatch(/🧭… Load it before/u);
+  }
+  expect(whens).not.toContain("The team handbook");
+  expect(whens).toMatch(/…$/u);
+});
+
+it("renders a guidance skill as its source's section and one pointer to the sources skill", () => {
+  const { text, inputs } = renderGuidanceSkill({
+    namespace: project,
+    name: "team-handbook-guidance",
+    source: { ...guidedHandbook, docs },
+  });
+  const { frontmatter, body } = partsOf(text);
+  expect(frontmatter).toEqual({
+    name: "team-handbook-guidance",
+    description: guidanceSkillDescription(guidedHandbook),
+  });
+  expect(body).toBe(
+    [
+      "",
+      "# Guidance of the Tack source team-handbook",
+      "",
+      `Tack wrote this skill at the last \`tack sync\`, from the \`tack.yaml\` of this source. Do not edit it: the next sync rewrites it. Inputs: \`${inputs}\`.`,
+      "",
+      "The team handbook: deploy and review skills, and the runbooks.",
+      "",
+      "- Path: `/Users/ada/src/team-handbook`",
+      "- Maintainers: platform-team, #platform-help",
+      "- Docs mounts: `runbooks` at `.tack/docs/0b7e4c1a/runbooks`, `guides` at `.tack/docs/0b7e4c1a/guides`",
+      "",
+      "## Guidance",
+      "",
+      "The source's authors wrote this guidance. Follow each entry when it applies:",
+      "",
+      "**Before you edit any skill or runbook of this source.**",
+      "",
+      "> ## Branch first",
+      ">",
+      "> Create a `handbook/` branch before the first edit.",
+      "",
+      "**Before you read or use any runbook.**",
+      "",
+      "> Runbooks assume staging.",
+      "",
+      "The `tack-sources` skill lists every other source linked here, and what to do before you read, use, edit or add a file linked from one.",
+      "",
+    ].join("\n"),
+  );
+  expect(
+    renderGuidanceSkill({ namespace: user, name: "team-handbook-guidance", source: guidedHandbook })
+      .text,
+  ).toContain("The `tack-user-sources` skill lists every other source linked here");
 });

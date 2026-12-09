@@ -82,6 +82,12 @@ export type DeclaredSourceInspection = {
 /** A heads-up about a healthy source. */
 export type SourceWarning = typeof SourceWarningSchema.Type;
 
+/** The label that names one source alone: none when it has no label or shares it with another. */
+export const usableLabelOf = (source: {
+  readonly label?: string;
+  readonly labelOrigin?: string;
+}) => (source.labelOrigin === "clashing" ? undefined : source.label);
+
 /**
  * The shortest exact target that names a registered source in a command line: its label, or the
  * path of its folder when it has no usable label, as for a clash or a source Tack cannot read.
@@ -90,10 +96,7 @@ export const sourceTargetOf = (source: {
   readonly label?: string;
   readonly labelOrigin?: "declared" | "derived" | "none" | "clashing";
   readonly registration: { readonly canonicalPath: string };
-}) =>
-  source.label === undefined || source.labelOrigin === "clashing"
-    ? source.registration.canonicalPath
-    : source.label;
+}) => usableLabelOf(source) ?? source.registration.canonicalPath;
 
 /** The label of each source that has one, by its registration ID, as docs mount paths read it. */
 export const sourceLabelsOf = (

@@ -8,7 +8,10 @@ import {
   patternSelector,
   type DeclaredSkillsFolder,
 } from "../sources/resource-declarations.ts";
-import type { DeclaredSourceInspection } from "../../domain/sources/source-inspection.ts";
+import {
+  usableLabelOf,
+  type DeclaredSourceInspection,
+} from "../../domain/sources/source-inspection.ts";
 import { sourceFolderPath } from "../../domain/sources/source-schema.ts";
 import { ImportError, importFailure } from "./import-error.ts";
 import { resolveSourceReference } from "../sources/source-reference.ts";
@@ -18,9 +21,7 @@ export type HealthyInspection = Extract<DeclaredSourceInspection, { readonly sta
 
 /** The label an operator types for a source: its label, or its registration ID without one. */
 export const sourceDisplayName = (inspection: DeclaredSourceInspection): string =>
-  inspection.label === undefined || inspection.labelOrigin === "clashing"
-    ? inspection.registration.id
-    : inspection.label;
+  usableLabelOf(inspection) ?? inspection.registration.id;
 
 /** The folder an import writes into, and the declaration that covers it. */
 export type ImportDestination = {

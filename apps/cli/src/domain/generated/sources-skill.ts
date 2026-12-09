@@ -1,6 +1,9 @@
+import { Schema } from "effect";
 import type { Namespace } from "../choices/choice-schema.ts";
 import { sha256, compareCodeUnits } from "@tackup/definitions";
+import { SkillNameSchema } from "../sources/catalog-schema.ts";
 import { byteLength, inlinesGuidance, type Guidance } from "../sources/source-guidance.ts";
+import { usableLabelOf } from "../sources/source-inspection.ts";
 
 /**
  * The registration ID of the skills Tack generates. No source has it: it marks the managed links
@@ -14,25 +17,57 @@ export const projectSourcesSkillName = "tack-sources";
 /** The name of the sources skill linked for the user. Tack reserves it too. */
 export const userSourcesSkillName = "tack-user-sources";
 
-/** The names Tack reserves for the skills it generates. */
-export const reservedSkillNames: ReadonlyArray<string> = [
-  ...new Set([projectSourcesSkillName, userSourcesSkillName]),
-];
+/** What decides whether a source gets a guidance skill, and its name. */
+type GuidedSource = {
+  readonly label?: string;
+  readonly labelOrigin?: string;
+  readonly guidance?: Guidance;
+};
+
+/**
+ * The name of the guidance skill Tack generates for one source: `<label>-guidance`. A source gets
+ * one only when it declares guidance, a label names it alone and that name is a valid skill name;
+ * the sources skill still lists every other one.
+ */
+export const guidanceSkillNameOf = (source: GuidedSource) => {
+  const label = usableLabelOf(source);
+  if (source.guidance === undefined || label === undefined) return undefined;
+  const name = `${label}-guidance`;
+  return Schema.is(SkillNameSchema)(name) ? name : undefined;
+};
+
+/**
+ * The names Tack reserves for the skills it generates beside `sources`, each with what Tack
+ * generates it for: the two sources skills, and the guidance skill of each source that gets one.
+ */
+export const reservedSkillNames = (
+  sources: ReadonlyArray<GuidedSource>,
+): ReadonlyMap<string, string> =>
+  new Map([
+    [projectSourcesSkillName, "each project"],
+    [userSourcesSkillName, "the user"],
+    ...sources.flatMap((source) => {
+      const name = guidanceSkillNameOf(source);
+      return name === undefined
+        ? []
+        : [[name, `the guidance of the source ${source.label}`] as const];
+    }),
+  ]);
 
 /** The name of the sources skill a namespace links. */
 export const sourcesSkillName = (namespace: Namespace) =>
   namespace._tag === "project" ? projectSourcesSkillName : userSourcesSkillName;
+
+/** The address of a skill Tack generates, by its name. */
+export const generatedSkillAddress = (name: string) =>
+  ({ kind: "skill", name, sourceRegistrationId: generatedSkillRegistrationId }) as const;
 
 /**
  * The address of a namespace's sources skill. A namespace that holds an exclude of it gets none,
  * which keeps a hand-made folder of that name in its place.
  */
 export const sourcesSkillAddress = (namespace: Namespace) =>
-  ({
-    kind: "skill",
-    name: sourcesSkillName(namespace),
-    sourceRegistrationId: generatedSkillRegistrationId,
-  }) as const;
+  generatedSkillAddress(sourcesSkillName(namespace));
 
 /**
  * The description of a namespace's sources skill. It is fixed, whatever the sources, so it stays
@@ -99,13 +134,16 @@ const quoted = (text: string) =>
  * in declaration order. When the bodies are too long to inline, every `when` stays and the block
  * points to the `tack.yaml` for the bodies.
  */
-const guidanceBlock = (source: SourcesSkillSource, detail: Detail): ReadonlyArray<string> => {
+const guidanceBlock = (
+  source: SourcesSkillSource,
+  detail: Detail,
+  heading: string,
+): ReadonlyArray<string> => {
   const { guidance } = source;
-  if (guidance === undefined)
-    return ["#### Guidance", "", "None: the source declares no guidance.", ""];
+  if (guidance === undefined) return [heading, "", "None: the source declares no guidance.", ""];
   const inline = detail === "full" && inlinesGuidance(guidance);
   return [
-    "#### Guidance",
+    heading,
     "",
     inline
       ? "The source's authors wrote this guidance. Follow each entry when it applies:"
@@ -133,11 +171,16 @@ const headLine = (source: SourcesSkillSource) => {
   return `- **${source.label}**: \`${source.path}\`.${mounts === undefined ? "" : ` Docs mounts: ${mounts}.`}`;
 };
 
-const sectionWithHeading = ({ source, detail }: Shown): ReadonlyArray<string> => {
+/**
+ * What a source's section says below its heading: its description, path, maintainers, docs mounts
+ * and guidance, whose heading is `guidanceHeading`.
+ */
+const sourceDetails = (
+  { source, detail }: Shown,
+  guidanceHeading: string,
+): ReadonlyArray<string> => {
   const mounts = docsMounts(source);
   return [
-    `### ${source.label}`,
-    "",
     source.description === undefined
       ? "No description: read the files at its path to learn what it holds."
       : oneLine(source.description),
@@ -146,9 +189,15 @@ const sectionWithHeading = ({ source, detail }: Shown): ReadonlyArray<string> =>
     `- Maintainers: ${source.maintainers.length === 0 ? "none listed" : source.maintainers.join(", ")}`,
     ...(mounts === undefined ? [] : [`- Docs mounts: ${mounts}`]),
     "",
-    ...guidanceBlock(source, detail),
+    ...guidanceBlock(source, detail, guidanceHeading),
   ];
 };
+
+const sectionWithHeading = (shown: Shown): ReadonlyArray<string> => [
+  `### ${shown.source.label}`,
+  "",
+  ...sourceDetails(shown, "#### Guidance"),
+];
 
 const sections = {
   full: sectionWithHeading,
@@ -167,8 +216,13 @@ const sections = {
 
 const sourceSection = (shown: Shown) => sections[shown.detail](shown);
 
-/** The hash of everything a sources skill is rendered from, as 16 hexadecimal characters. */
-const inputsHash = (inputs: SourcesSkillInputs) => sha256(JSON.stringify(inputs)).slice(0, 16);
+/** The hash of everything a generated skill is rendered from, as 16 hexadecimal characters. */
+const inputsHash = (inputs: SourcesSkillInputs | GuidanceSkillInputs) =>
+  sha256(JSON.stringify(inputs)).slice(0, 16);
+
+/** The line that says Tack wrote a skill from `origin`, and the hash of its inputs. */
+const writtenLine = (origin: string, hash: string) =>
+  `Tack wrote this skill at the last \`tack sync\`, from ${origin}. Do not edit it: the next sync rewrites it. Inputs: \`${hash}\`.`;
 
 /** What an agent does before it reads, uses, edits or adds a linked resource. */
 const steps = [
@@ -207,7 +261,7 @@ const bodyOf = (inputs: SourcesSkillInputs, shown: ReadonlyArray<Shown>) =>
       ? `# Tack sources of project ${inputs.namespace.projectName}`
       : "# Tack sources linked for the user",
     "",
-    `Tack wrote this skill at the last \`tack sync\`, from the \`tack.yaml\` of each source below. Do not edit it: the next sync rewrites it. Inputs: \`${inputsHash(inputs)}\`.`,
+    writtenLine("the `tack.yaml` of each source below", inputsHash(inputs)),
     "",
     ...(inputs.namespace._tag === "user"
       ? userIntro
@@ -265,14 +319,91 @@ export const renderSourcesSkill = (
     ...(inputs.withoutMounts === undefined ? {} : { withoutMounts: inputs.withoutMounts }),
   };
   return {
-    text: [
-      "---",
-      `name: ${sourcesSkillName(inputs.namespace)}`,
-      `description: ${JSON.stringify(sourcesSkillDescription(inputs.namespace, inputs.withoutMounts))}`,
-      "---",
-      "",
+    text: skillFile(
+      sourcesSkillName(inputs.namespace),
+      sourcesSkillDescription(inputs.namespace, inputs.withoutMounts),
       fittingBody(sorted),
-    ].join("\n"),
+    ),
     inputs: inputsHash(sorted),
+  };
+};
+
+/** A `SKILL.md`: its frontmatter, then its body. */
+const skillFile = (name: string, description: string, body: string) =>
+  ["---", `name: ${name}`, `description: ${JSON.stringify(description)}`, "---", "", body].join(
+    "\n",
+  );
+
+/** The characters the Agent Skills format allows in a skill's description. */
+export const skillDescriptionLimit = 1024;
+
+/** A source that gets a guidance skill: one with guidance. */
+export type GuidedSkillSource = SourcesSkillSource & { readonly guidance: Guidance };
+
+/** Everything a guidance skill is rendered from: the namespace it is linked in and its source. */
+export type GuidanceSkillInputs = {
+  readonly namespace: Namespace;
+  readonly name: string;
+  readonly source: GuidedSkillSource;
+};
+
+/** A `when` line as the clause of a sentence: no final period, and a lowercase first word. */
+const whenClause = (when: string) => {
+  const line = oneLine(when).replace(/\.$/u, "");
+  // An acronym such as API keeps its case: only a capital before a lowercase letter goes down.
+  return line.replace(/^\p{Lu}(?=\p{Ll})/u, (first) => first.toLowerCase());
+};
+
+/**
+ * `text` cut to `limit` UTF-16 code units, with an ellipsis in place of what it cuts. Code units
+ * are never fewer than characters, so the result keeps to `limit` however a harness counts. A cut
+ * never splits a character in two.
+ */
+const capped = (text: string, limit: number) =>
+  text.length <= limit
+    ? text
+    : `${text
+        .slice(0, limit - 1)
+        .replace(/[\uD800-\uDBFF]$/u, "")
+        .trimEnd()}…`;
+
+/**
+ * The description of a source's guidance skill: the source by label, its own description, then
+ * each `when` line of its guidance, so an agent loads the skill at the moment the guidance applies.
+ * It keeps to {@link skillDescriptionLimit}: past it, the source's description is cut first, so
+ * the `when` lines stay, and only `when` lines too long on their own lose their end.
+ */
+export const guidanceSkillDescription = (source: GuidedSkillSource) => {
+  const opening = `Guidance of the Tack source ${source.label}, behind the skills, agents and docs linked from it:`;
+  const load = `Load it ${source.guidance.map((entry) => whenClause(entry.when)).join("; ")}.`;
+  // The characters left for the source's description, between two spaces.
+  const room = skillDescriptionLimit - opening.length - load.length - 2;
+  const description =
+    source.description === undefined || room < 1 ? [] : [capped(oneLine(source.description), room)];
+  return capped([opening, ...description, load].join(" "), skillDescriptionLimit);
+};
+
+/**
+ * The `SKILL.md` of a source's guidance skill, and the hash of its inputs: the source's own section
+ * of the sources skill with its guidance in full when it fits, then a pointer to the namespace's
+ * sources skill, which lists every other source and what to do before an agent edits a link.
+ */
+export const renderGuidanceSkill = (
+  inputs: GuidanceSkillInputs,
+): { readonly text: string; readonly inputs: string } => {
+  const hash = inputsHash(inputs);
+  const body = [
+    `# Guidance of the Tack source ${inputs.source.label}`,
+    "",
+    writtenLine("the `tack.yaml` of this source", hash),
+    "",
+    ...sourceDetails({ source: inputs.source, detail: "full" }, "## Guidance"),
+    `The \`${sourcesSkillName(inputs.namespace)}\` skill lists every other source linked here, and what to do before you read, use, edit or add a file linked from one.`,
+  ]
+    .join("\n")
+    .concat("\n");
+  return {
+    text: skillFile(inputs.name, guidanceSkillDescription(inputs.source), body),
+    inputs: hash,
   };
 };
