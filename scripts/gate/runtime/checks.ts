@@ -147,7 +147,7 @@ const userChecks = async ({ settings, world, tack: { succeed }, check }: GateCon
 };
 
 /** Scripts run, with the script API and its editor types. */
-const scriptChecks = async ({ settings, world, tack: { succeed }, check }: GateContext) => {
+const scriptChecks = async ({ settings, world, tack: { run, succeed }, check }: GateContext) => {
   const { source, plain, project } = world;
   await check("source-add", () => {
     succeed(["source", "add", source, "--apply"]);
@@ -167,6 +167,20 @@ const scriptChecks = async ({ settings, world, tack: { succeed }, check }: GateC
     const output = JSON.stringify(succeed(["script", "run", "shell", "--user", "--input", "{}"]));
     if (output.includes("shell-ran") === false) throw new Error(`No Shell output: ${output}`);
   });
+  await check("script-uncaught", () =>
+    // A worker that hangs on its way out reaches the timeout instead of these outcomes.
+    [
+      ["floating", "executed_defect", "floating-ran"],
+      ["exits", "unexpected_worker_exit", "exit code 4"],
+    ].map(([script = "", code, message = ""]) => {
+      const envelope = run(["script", "run", script, "--user", "--timeout", "30"]);
+      const [diagnostic] = Array.isArray(envelope["diagnostics"]) ? envelope["diagnostics"] : [];
+      const reported = record(diagnostic);
+      if (reported["code"] !== code || String(reported["message"]).includes(message) === false)
+        throw new Error(`${script} did not end as ${code}: ${JSON.stringify(envelope)}`);
+      return `${script}:${code}`;
+    }),
+  );
   await check("script-api", () => {
     succeed(["source", "add", plain, "--apply"]);
     const envelope = succeed([

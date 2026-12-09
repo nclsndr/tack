@@ -9,6 +9,9 @@ export const testHost: RunHost = {
   interruptSignals: ["SIGINT", "SIGTERM", "SIGHUP"],
 };
 
-/** {@link superviseWorker} under {@link testHost}. */
-export const superviseInTest = (options: Omit<Parameters<typeof superviseWorker>[0], "host">) =>
-  superviseWorker({ ...options, host: testHost });
+/** {@link superviseWorker} under {@link testHost}, whose script's source is its `cwd` by default. */
+export const superviseInTest = (
+  options: Omit<Parameters<typeof superviseWorker>[0], "host" | "sourcePath"> & {
+    readonly sourcePath?: string;
+  },
+) => superviseWorker({ sourcePath: options.cwd, ...options, host: testHost });

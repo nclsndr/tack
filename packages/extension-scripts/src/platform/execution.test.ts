@@ -402,6 +402,75 @@ describe("fresh supervised workers", () => {
         message: "thrown-canary",
       });
     }));
+  // Each script waits for the run to abort it, so its cleanup completes.
+  it.each([
+    [
+      "a floating rejection",
+      'void (async () => { await new Promise((r) => setTimeout(r, 5)); throw new Error("floating-canary"); })();',
+      "floating-canary",
+    ],
+    [
+      "a throwing timer callback",
+      'setTimeout(() => { throw new Error("timer-canary"); }, 5);',
+      "timer-canary",
+    ],
+  ])("reports %s while run is pending as the script's defect", (_case, escape, message) =>
+    fixture(async (directory) => {
+      const entrypoint = join(directory, "script.ts");
+      await writeFile(
+        entrypoint,
+        definition(
+          `${escape} await new Promise((r) => context.signal.addEventListener('abort', r)); return "late";`,
+        ),
+      );
+      const failed = await superviseWorker({
+        signal: unused,
+        runId: crypto.randomUUID(),
+        entrypoint,
+        cwd: directory,
+        input: {},
+        stateDirectory: directory,
+        quiet: true,
+      });
+      expect(failed.result.outcome).toEqual({
+        stage: "execution",
+        code: "executed_defect",
+        message,
+        classification: "internal",
+        details: {
+          error: expect.objectContaining({
+            name: "Error",
+            message,
+            location: expect.objectContaining({ file: "script.ts", line: 1 }),
+            source: expect.stringContaining(message),
+          }),
+        },
+      });
+      expect(failed.result.finalization).toBe("complete");
+    }),
+  );
+  it("names process.exit when the script ends the worker before run returns", () =>
+    fixture(async (directory) => {
+      const entrypoint = join(directory, "script.ts");
+      await writeFile(entrypoint, definition("process.exit(4);"));
+      const exited = await superviseWorker({
+        signal: unused,
+        runId: crypto.randomUUID(),
+        entrypoint,
+        cwd: directory,
+        input: {},
+        stateDirectory: directory,
+        quiet: true,
+      });
+      expect(exited.result.outcome).toEqual({
+        stage: "worker",
+        code: "unexpected_worker_exit",
+        message:
+          "The script ended the worker with exit code 4 before run returned. Return a value, or call fail(), instead of calling process.exit.",
+        classification: "internal",
+        details: { lastStage: "execution", exitCode: 4 },
+      });
+    }));
   it("distinguishes import exit, timeout cleanup, missing secrets, and invalid protocol", () =>
     fixture(async (directory) => {
       const entrypoint = join(directory, "script.ts");
@@ -599,6 +668,36 @@ describe("worker failure and termination evidence", () => {
           encoded: JSON.stringify({ value: "<redacted>", ambient: null, undeclared: null }),
         },
       });
+    }));
+  it("redacts every Tack value from a thrown error's message and report, declared or not", () =>
+    fixture(async (directory) => {
+      const entrypoint = join(directory, "leak.ts");
+      // The script learned the undeclared value some other way, such as from a file.
+      await writeFile(
+        entrypoint,
+        definition('throw new Error("refused undeclared-canary", { cause: "undeclared-canary" });'),
+      );
+      const result = await superviseWorker({
+        signal: unused,
+        runId: crypto.randomUUID(),
+        entrypoint,
+        cwd: directory,
+        input: {},
+        stateDirectory: directory,
+        quiet: true,
+        environment: { PATH: process.env["PATH"], TACK_UNDECLARED: "undeclared-canary" },
+      });
+      expect(result.result.outcome).toMatchObject({
+        code: "executed_defect",
+        message: "refused [REDACTED]",
+        details: {
+          error: {
+            message: "refused [REDACTED]",
+            causes: [{ name: "string", message: '"[REDACTED]"' }],
+          },
+        },
+      });
+      expect(JSON.stringify(result.result)).not.toContain("undeclared-canary");
     }));
   it("terminates a Shell command tree when its Effect is interrupted", () =>
     fixture(async (directory) => {

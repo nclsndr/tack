@@ -32,6 +32,12 @@ export const writeFixture = (world: GateWorld): void => {
       "  - name: shell",
       "    path: scripts/shell.ts",
       "    description: Prove the Shell capability runs.",
+      "  - name: floating",
+      "    path: scripts/floating.ts",
+      "    description: Prove an error that escapes run ends the run.",
+      "  - name: exits",
+      "    path: scripts/exits.ts",
+      "    description: Prove process.exit ends the run.",
       "docs:",
       "  - name: handbook",
       "    path: handbook",
@@ -56,6 +62,24 @@ export default defineScript({ run: () => "worker-ran:" + ("Bun" in globalThis ? 
     join(source, "scripts/shell.ts"),
     `import { defineScript } from "@tackup/cli";
 export default defineScript({ run: async ({ exec }) => (await exec("echo", ["shell-ran"])).stdout.trim() });
+`,
+  );
+  // A worker that ended this way once hung on Node until the run's timeout.
+  writeFileSync(
+    join(source, "scripts/floating.ts"),
+    `import { defineScript } from "@tackup/cli";
+export default defineScript({
+  run: async ({ signal }) => {
+    void Promise.reject(new Error("floating-ran"));
+    await new Promise((resolve) => signal.addEventListener("abort", resolve));
+  },
+});
+`,
+  );
+  writeFileSync(
+    join(source, "scripts/exits.ts"),
+    `import { defineScript } from "@tackup/cli";
+export default defineScript({ run: () => process.exit(4) });
 `,
   );
   // A script-API source installs nothing; a decoy under the API's name must never load.

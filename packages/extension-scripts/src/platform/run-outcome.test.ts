@@ -251,6 +251,33 @@ describe("supervised run outcome priority", () => {
       unexpectedExit("execution"),
       "incomplete",
     ],
+    [
+      "names process.exit when the worker exits with a code during execution",
+      { ...quiet, exit: { code: 1, signal: null } },
+      {
+        ...unexpectedExit("execution"),
+        message:
+          "The script ended the worker with exit code 1 before run returned. Return a value, or call fail(), instead of calling process.exit.",
+        details: { lastStage: "execution", exitCode: 1 },
+      },
+      "incomplete",
+    ],
+    [
+      "names the signal that stopped the worker during execution",
+      { ...quiet, exit: { code: null, signal: "SIGKILL" } },
+      {
+        ...unexpectedExit("execution"),
+        message: "The worker was stopped by SIGKILL before run returned.",
+        details: { lastStage: "execution", signal: "SIGKILL" },
+      },
+      "incomplete",
+    ],
+    [
+      "keeps the exit code of a worker that exited before execution",
+      { orphanedActivity: false, lastStage: "load", exit: { code: 5, signal: null } },
+      { ...unexpectedExit("load"), details: { lastStage: "load", exitCode: 5 } },
+      "not-started",
+    ],
   ])("%s", (_name, evidence, outcome, finalization) => {
     expect(resolveRunOutcome(evidence)).toEqual({ outcome, finalization });
   });

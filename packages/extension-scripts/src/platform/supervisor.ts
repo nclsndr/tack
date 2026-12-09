@@ -25,6 +25,7 @@ import { resolveRunOutcome } from "./run-outcome.ts";
 import {
   minimalWorkerEnvironment,
   prepareSecretLookup,
+  redactDiagnostic,
   redactOwnedJson,
   SecretFailure,
 } from "./secrets.ts";
@@ -68,7 +69,8 @@ const projectCore = (
           status: core.primary.status,
           stage: core.primary.stage,
           code: core.primary.code,
-          message: core.primary.message,
+          // The worker scrubbed the declared secrets; this pass removes every other Tack value.
+          message: redactDiagnostic(core.primary.message, secretValues),
           ...(core.primary.encoded === undefined ? {} : { encoded: core.primary.encoded }),
           ...(core.primary.encodedFailures === undefined
             ? {}
@@ -103,10 +105,13 @@ const projectCore = (
       message:
         core.code === "success"
           ? "The script completed."
-          : core.primary.status === "failure"
-            ? core.primary.message
+          : safePrimary.status === "failure"
+            ? safePrimary.message
             : "The script did not complete successfully.",
       classification: classifyRunFailure(core.stage, core.code),
+      ...(core.primary.status === "failure" && core.primary.error !== undefined
+        ? { details: { error: redactOwnedJson(core.primary.error, secretValues) } }
+        : {}),
     } satisfies RunFailure,
     finalization:
       core.finalization.status === "not_started" ? ("not-started" as const) : ("complete" as const),
@@ -118,6 +123,8 @@ export const superviseWorker = async (options: {
   readonly runId: string;
   readonly entrypoint: string;
   readonly cwd: string;
+  /** The source folder of the script, which its error reports are relative to. */
+  readonly sourcePath: string;
   readonly input: Schema.Json;
   readonly words?: ReadonlyArray<string>;
   /** Load the script and report what it declares instead of running it. */
@@ -191,6 +198,7 @@ export const superviseWorker = async (options: {
     let terminalWatchdog: ReturnType<typeof setTimeout> | undefined;
     let drainDeadline: ReturnType<typeof setTimeout> | undefined;
     let orphanedActivity = false;
+    let exit: { code: number | null; signal: NodeJS.Signals | null } | undefined;
     const groups = new Set<number>();
     const decoder = new FrameDecoder();
     let child: ReturnType<typeof spawn>;
@@ -233,6 +241,7 @@ export const superviseWorker = async (options: {
         termination,
         orphanedActivity,
         lastStage,
+        exit,
       });
       // Admission takes a description only as the one terminal report of a worker still loading.
       const described = options.describe === true ? terminal?.described : undefined;
@@ -346,7 +355,8 @@ export const superviseWorker = async (options: {
     child.once("error", () => {
       failure = runFailure("worker", "worker_spawn_failed", "The worker could not start.");
     });
-    child.once("exit", () => {
+    child.once("exit", (code, signal) => {
+      exit = { code, signal };
       if (child.pid !== undefined) {
         try {
           process.kill(-child.pid, 0);
@@ -470,6 +480,7 @@ export const superviseWorker = async (options: {
       send("start", {
         entrypoint: options.entrypoint,
         cwd: options.cwd,
+        sourcePath: options.sourcePath,
         input: options.input,
         ...(options.words === undefined ? {} : { words: [...options.words] }),
         ...(options.describe === undefined ? {} : { describe: true }),

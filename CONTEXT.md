@@ -688,6 +688,12 @@ A domain failure a Tack script reports on purpose with `fail`, as a message and 
 thrown error, including a command `exec` could not start, is a defect instead.
 _Avoid_: defect, interruption, cleanup failure
 
+**Error report**:
+What a run outcome says about a defect a Tack script threw, from the script's own source only: the
+message, where it was thrown, that source line, the script's call frames, and the causes it wraps.
+Paths are relative to the source, and secret values are replaced.
+_Avoid_: stack trace, crash dump
+
 **Operator run**:
 A supervised attempt to execute one addressed Tack script against exactly one run target,
 with local history and a public outcome.

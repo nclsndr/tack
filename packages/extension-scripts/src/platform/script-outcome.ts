@@ -1,12 +1,12 @@
 import { Schema } from "effect";
-import { executionLimits } from "@tackup/definitions";
+import { errorReportLimits, executionLimits, ScriptErrorReportSchema } from "@tackup/definitions";
 
 const byteLength = (value: string) => Buffer.byteLength(value);
 /** JSON data within the value byte limit: a script's result or its expected failure. */
 const BoundedJson = Schema.Json.check(
   Schema.makeFilter((value) => byteLength(JSON.stringify(value)) <= executionLimits.valueBytes),
 );
-const Message = Schema.String.check(Schema.isMaxLength(4096));
+const Message = Schema.String.check(Schema.isMaxLength(errorReportLimits.messageLength));
 const Diagnostics = Schema.Array(
   Schema.Struct({ kind: Schema.Literals(["Fail", "Die", "Interrupt"]), message: Message }),
 ).check(Schema.isMaxLength(200));
@@ -30,6 +30,8 @@ const PrimaryFailure = Schema.Struct({
   code: FailureCode,
   message: Message,
   diagnostics: Schema.optionalKey(Diagnostics),
+  /** Where a script's defect was thrown, when the script threw it. */
+  error: Schema.optionalKey(ScriptErrorReportSchema),
   encoded: Schema.optionalKey(BoundedJson),
   encodedFailures: Schema.optionalKey(Schema.Array(BoundedJson)),
 }).check(

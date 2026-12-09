@@ -19,6 +19,32 @@ export type WorkerEvidence = {
   readonly orphanedActivity: boolean;
   /** The last protocol stage the worker entered. */
   readonly lastStage: string;
+  /** How the worker process exited, once it did: its exit code, or the signal that stopped it. */
+  readonly exit?:
+    | { readonly code: number | null; readonly signal: NodeJS.Signals | null }
+    | undefined;
+};
+
+/**
+ * The outcome of a worker that exited without reporting one. During execution only the script's
+ * own code runs, so an exit code there is the script calling `process.exit`.
+ */
+const unexpectedExit = ({ lastStage, exit }: WorkerEvidence): RunFailure => {
+  const code = exit?.code ?? undefined;
+  const signal = exit?.signal ?? undefined;
+  const message =
+    lastStage !== "execution"
+      ? "The worker exited without a terminal outcome."
+      : code !== undefined
+        ? `The script ended the worker with exit code ${code} before run returned. Return a value, or call fail(), instead of calling process.exit.`
+        : signal !== undefined
+          ? `The worker was stopped by ${signal} before run returned.`
+          : "The worker exited without a terminal outcome.";
+  return runFailure("worker", "unexpected_worker_exit", message, {
+    lastStage,
+    ...(code === undefined ? {} : { exitCode: code }),
+    ...(signal === undefined ? {} : { signal }),
+  });
 };
 
 const retainedActivity: RunFailure = runFailure(
@@ -74,16 +100,7 @@ export const resolveRunOutcome = (
     evidence.orphanedActivity === true ||
     (evidence.core === undefined && evidence.lastStage === "execution");
   return {
-    outcome:
-      reported ??
-      runFailure(
-        "worker",
-        "unexpected_worker_exit",
-        "The worker exited without a terminal outcome.",
-        {
-          lastStage: evidence.lastStage,
-        },
-      ),
+    outcome: reported ?? unexpectedExit(evidence),
     finalization:
       incomplete === true ? "incomplete" : (evidence.core?.finalization ?? "not-started"),
   };

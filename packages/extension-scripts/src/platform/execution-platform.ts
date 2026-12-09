@@ -1,5 +1,5 @@
 import { readFile, realpath, stat } from "node:fs/promises";
-import { dirname, join, relative, isAbsolute } from "node:path";
+import { dirname, join } from "node:path";
 import { Effect, Layer } from "effect";
 import {
   ExecutionError,
@@ -18,6 +18,7 @@ import {
   HistoryFailure,
 } from "./history.ts";
 import { readRunInput, InputFailure } from "./input.ts";
+import { pathInside } from "./source-path.ts";
 import { superviseWorker } from "./supervisor.ts";
 import { SecretFailure } from "./secrets.ts";
 import type { RunHost } from "./run-host.ts";
@@ -71,13 +72,7 @@ const inspectPackage = async (sourcePath: string, entrypoint: string): Promise<v
       "The declared entrypoint is unavailable.",
     );
   }
-  const childPath = relative(sourcePath, canonical);
-  if (
-    entrypoint.endsWith(".ts") === false ||
-    childPath === ".." ||
-    childPath.startsWith("../") ||
-    isAbsolute(childPath)
-  )
+  if (entrypoint.endsWith(".ts") === false || pathInside(sourcePath, canonical) === undefined)
     throw executionError(
       "preflight",
       "entrypoint_unsupported",

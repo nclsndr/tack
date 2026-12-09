@@ -96,6 +96,7 @@ const registerScripts = (options: StateOptions, root: string, scripts: string) =
     const registered = yield* registerSource(options, { sourcePath: source });
     return {
       entrypoint: path.join(source, "scripts/run.ts"),
+      source,
       request: {
         ...request,
         address: { ...request.address, sourceRegistrationId: registered.registration.id },
@@ -118,7 +119,11 @@ it.layer(LiveTestLayer)("operator run execution", (test) => {
       fixture((options, root) =>
         Effect.gen(function* () {
           const live = yield* ExecutionWorker;
-          const { request: run, entrypoint } = yield* registerScripts(options, root, runScript);
+          const {
+            request: run,
+            entrypoint,
+            source,
+          } = yield* registerScripts(options, root, runScript);
           const requests: Array<Omit<WorkerRequest, "signal" | "onRepeatSignal">> = [];
           const succeeded = (runId: string): OperatorRunResult => ({
             runId,
@@ -157,6 +162,7 @@ it.layer(LiveTestLayer)("operator run execution", (test) => {
               runId: result.runId,
               entrypoint,
               cwd: options.homeDirectory,
+              sourcePath: source,
               input: { answer: 42 },
               stateDirectory: options.stateDirectory,
               timeoutMs: 5000,
@@ -166,6 +172,7 @@ it.layer(LiveTestLayer)("operator run execution", (test) => {
               runId: second.runId,
               entrypoint,
               cwd: options.homeDirectory,
+              sourcePath: source,
               input: { answer: 42 },
               stateDirectory: options.stateDirectory,
             },
