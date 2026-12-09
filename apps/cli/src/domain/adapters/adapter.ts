@@ -7,8 +7,10 @@ import type { AdapterId, AdapterDescriptor, AdapterDestinations } from "./adapte
  * adapter ID in canonical code-unit order. Its keys are the closed set of adapter IDs.
  */
 const adapterTable = {
-  // Claude Code reads agents, its subagents, as Markdown files in `agents`.
+  // Claude Code reads agents, its subagents, as Markdown files in `agents`. It leaves a skill
+  // with `disable-model-invocation: true` out of the model's list.
   claude: {
+    hidesModelDisabledSkills: true,
     projectSkillDirectory: [".claude", "skills"],
     userSkillDirectory: [".claude", "skills"],
     projectAgentDirectory: [".claude", "agents"],
@@ -31,7 +33,9 @@ const adapterTable = {
     projectSkillDirectory: [".github", "skills"],
     userSkillDirectory: [".copilot", "skills"],
   },
+  // Cursor includes a skill with `disable-model-invocation: true` only when it is invoked by name.
   cursor: {
+    hidesModelDisabledSkills: true,
     projectCommandDirectory: [".cursor", "commands"],
     userCommandDirectory: [".cursor", "commands"],
     projectSkillDirectory: [".cursor", "skills"],
@@ -42,14 +46,18 @@ const adapterTable = {
     projectSkillDirectory: [".gemini", "skills"],
     userSkillDirectory: [".gemini", "skills"],
   },
+  // OpenCode hides a skill with `disable-model-invocation: true` from the model's list.
   opencode: {
+    hidesModelDisabledSkills: true,
     projectCommandDirectory: [".opencode", "commands"],
     userCommandDirectory: [".config", "opencode", "commands"],
     projectSkillDirectory: [".opencode", "skills"],
     userSkillDirectory: [".config", "opencode", "skills"],
   },
-  // Pi calls commands prompt templates and loads only direct `.md` children of `prompts`.
+  // Pi calls commands prompt templates and loads only direct `.md` children of `prompts`. A skill
+  // with `disable-model-invocation: true` is available only through its command.
   pi: {
+    hidesModelDisabledSkills: true,
     projectCommandDirectory: [".pi", "prompts"],
     userCommandDirectory: [".pi", "agent", "prompts"],
     projectSkillDirectory: [".pi", "skills"],

@@ -29,6 +29,11 @@ const AdapterDestinationsSchema = Schema.Struct({
   commandLimit: Schema.optionalKey(Schema.String.check(Schema.isMinLength(1))),
   projectAgentDirectory: Schema.optionalKey(AdapterDirectorySchema),
   userAgentDirectory: Schema.optionalKey(AdapterDirectorySchema),
+  /**
+   * The harness keeps a skill whose frontmatter sets `disable-model-invocation: true` out of the
+   * list it gives the model, so the skill's description takes no room in the agent's context.
+   */
+  hidesModelDisabledSkills: Schema.optionalKey(Schema.Literal(true)),
 });
 
 /** The strict, code-owned description of one adapter's destinations. */

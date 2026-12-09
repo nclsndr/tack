@@ -95,7 +95,7 @@ import {
 } from "../../services/state-store.ts";
 import { type State } from "../../domain/state/state-schema.ts";
 import {
-  skillDescriptionsOf,
+  descriptionsOf,
   statusReportVersion,
   StatusReportSchema,
   type StatusDestination,
@@ -790,6 +790,13 @@ export const statusFromSnapshot = Effect.fn("status.statusFromSnapshot")(functio
       includeSources: false,
       imported: importsDisplay.byDirectory,
     }),
+    // The sources skills are linked like catalog skills, so their descriptions count too.
+    descriptions: descriptionsOf(state.data.enabledAdapters, destinations, [
+      ...catalog.entries.filter(
+        (entry) => isEntryOfKind(entry, "skill") || isEntryOfKind(entry, "agent"),
+      ),
+      ...sourcesSkills.skills.map(({ entry }) => entry),
+    ]),
     destinations,
     enabledAdapters: state.data.enabledAdapters,
     imports: statusImports(importsDisplay),
@@ -805,11 +812,6 @@ export const statusFromSnapshot = Effect.fn("status.statusFromSnapshot")(functio
     ...(sourcesSkillReports.length === 0 ? {} : { sourcesSkills: sourcesSkillReports }),
     selection: selectionEcho(selected),
     scope,
-    // The sources skills are linked like catalog skills, so their descriptions count too.
-    skillDescriptions: skillDescriptionsOf(state.data.enabledAdapters, destinations, [
-      ...catalog.entries.filter((entry) => isEntryOfKind(entry, "skill")),
-      ...sourcesSkills.skills.map(({ entry }) => entry),
-    ]),
     sources: sourceStatuses(sourceInspections),
     stateDirectory,
     version: statusReportVersion,

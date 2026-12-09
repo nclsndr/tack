@@ -938,9 +938,9 @@
     },
     "targets": []
   },
-  "skillDescriptions": [
-    { "adapter": "claude", "skills": 0, "characters": 0 },
-    { "adapter": "codex", "skills": 0, "characters": 0 }
+  "descriptions": [
+    { "adapter": "claude", "agents": 0, "skills": 0, "characters": 0 },
+    { "adapter": "codex", "agents": 0, "skills": 0, "characters": 0 }
   ],
   "sources": [
     {

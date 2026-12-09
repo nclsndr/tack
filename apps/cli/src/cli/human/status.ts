@@ -360,17 +360,21 @@ const keptFacts = (report: StatusPayload) => {
 };
 
 /**
- * One line per enabled adapter: how many skills it links and how many characters their
- * descriptions add up to, the text its harness lists for them.
+ * One line per enabled adapter: how many skills, and agents when it lists any, its harness lists
+ * to the model and how many characters their descriptions add up to.
  */
-const skillFacts = (report: StatusPayload) =>
-  report.skillDescriptions.map(
-    ({ adapter, characters, skills }, index) =>
+const descriptionFacts = (report: StatusPayload) =>
+  report.descriptions.map(
+    ({ adapter, agents, characters, skills }, index) =>
       [
-        index === 0 ? "Skills" : "",
+        index === 0 ? "Listed" : "",
         [
           cell(
-            `${adapter}: ${plural(skills, "linked skill")}, ${plural(characters, "description character")}`,
+            [
+              `${adapter}: ${plural(skills, "skill")}`,
+              ...(agents === 0 ? [] : [plural(agents, "agent")]),
+              plural(characters, "description character"),
+            ].join(", "),
           ),
         ],
       ] as const,
@@ -405,7 +409,7 @@ const overviewLines = (report: StatusPayload, style: Style): ReadonlyArray<strin
             : cell(report.enabledAdapters.join(", ")),
         ],
       ],
-      ...skillFacts(report),
+      ...descriptionFacts(report),
       ["Sources", [sourceCell]],
       [
         "Catalog",
