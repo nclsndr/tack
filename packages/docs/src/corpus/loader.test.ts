@@ -1,6 +1,7 @@
 import {
   mkdir,
   mkdtemp,
+  readdir,
   readFile,
   realpath,
   rename,
@@ -15,7 +16,13 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { loadProjectCorpus } from "../project-corpus.ts";
 import type { ReaderDocument, ReaderProjectInput } from "../types.ts";
 import { factsOf } from "./facts.ts";
-import { createCorpusLoader, type Analyze, type CorpusLoader } from "./loader.ts";
+import { createCorpusLoader, type Analyze, type CorpusLoader, type Rebuild } from "./loader.ts";
+import { fileCorpusStore } from "./store.ts";
+
+/** A rebuild a session that keeps its documents in memory never needs. */
+const inMemory: Rebuild = () => {
+  throw new Error("A document kept in memory is never rebuilt.");
+};
 
 let root: string;
 
@@ -189,15 +196,111 @@ const mutations: ReadonlyArray<readonly [string, () => Promise<unknown>]> = [
   ["broken reader settings", () => put("tack.yaml", "docs: [\n")],
 ];
 
-describe("a session's corpus loader", () => {
-  it.each(mutations)("serves what a fresh load serves after %s", async (_, mutate) => {
+/** The folder a file store keeps the corpus in, beside the docs. */
+const storeFolder = () => join(root, ".store");
+
+/**
+ * Where a session finds what an earlier load kept: the same loader, in memory, or a new session's
+ * loader that starts from the file the first one wrote.
+ */
+const sessions = {
+  memory: async (mutate: () => Promise<unknown>) => {
     const loader = createCorpusLoader();
     await loads(loader);
-
     await mutate();
-    const after = await loads(loader);
+    return loads(loader);
+  },
+  file: async (mutate: () => Promise<unknown>) => {
+    const first = fileCorpusStore(storeFolder());
+    await loads(createCorpusLoader({ store: first }));
+    await first.flush();
+    await mutate();
+    return loads(createCorpusLoader({ store: fileCorpusStore(storeFolder()) }));
+  },
+};
+
+describe("a session's corpus loader", () => {
+  it.each(
+    (["memory", "file"] as const).flatMap((mode) =>
+      mutations.map(([change, mutate]) => [mode, change, mutate] as const),
+    ),
+  )("serves what a fresh load serves (%s) after %s", async (mode, _, mutate) => {
+    const after = await sessions[mode](mutate);
 
     expect(after.reused).toStrictEqual(after.fresh);
+  });
+
+  it("starts a new session from the file, rebuilding every unchanged document", async () => {
+    const after = await sessions.file(async () => undefined);
+
+    expect(after.reused).toStrictEqual(after.fresh);
+    expect(after.reused.documents).toHaveLength(3);
+  });
+
+  /** Rewrites the one file the store keeps. */
+  const damage = (change: (text: string) => string) => async () => {
+    const [file = ""] = await readdir(storeFolder());
+    const path = join(storeFolder(), file);
+    const text = await readFile(path, "utf8");
+    const damaged = change(text);
+    expect(damaged).not.toBe(text);
+    await writeFile(path, damaged);
+  };
+
+  it.each([
+    ["a truncated file", damage((text) => text.slice(0, text.length / 2))],
+    [
+      "facts that no longer rebuild: a block cut from a file no text covers",
+      damage((text) =>
+        text.replaceAll(
+          `"path":${JSON.stringify(join(root, "docs/parts/inner.mdx"))}`,
+          '"path":"/nowhere/inner.mdx"',
+        ),
+      ),
+    ],
+  ])("starts a new session from %s as a fresh load", async (_, change) => {
+    const after = await sessions.file(change);
+
+    expect(after.reused).toStrictEqual(after.fresh);
+    expect(after.reused.documents).toHaveLength(3);
+  });
+
+  it("tells verify mode about stored facts that do not rebuild", async () => {
+    const first = fileCorpusStore(storeFolder());
+    await loads(createCorpusLoader({ store: first }));
+    await first.flush();
+    await damage((text) =>
+      text.replaceAll(
+        `"path":${JSON.stringify(join(root, "docs/parts/inner.mdx"))}`,
+        '"path":"/nowhere/inner.mdx"',
+      ),
+    )();
+    const reported: string[] = [];
+
+    await loads(
+      createCorpusLoader({
+        store: fileCorpusStore(storeFolder()),
+        verify: (message) => reported.push(message),
+      }),
+    );
+
+    expect(reported).toEqual([
+      expect.stringMatching(/page\.mdx: the stored facts did not rebuild/),
+    ]);
+  });
+
+  it("drops the file of a resource whose settings changed", async () => {
+    const store = fileCorpusStore(storeFolder(), { delay: 0 });
+    const loader = createCorpusLoader({ store });
+    await loads(loader);
+    await store.flush();
+    const [before] = await readdir(storeFolder());
+    await put("tack.yaml", readerSettings({ metadata: { types: ["guide"], statuses: ["final"] } }));
+
+    await loads(loader);
+    await store.flush();
+
+    expect(await readdir(storeFolder())).toEqual([expect.not.stringMatching(before ?? "")]);
   });
 
   it("serves the fresh corpus again once broken reader settings are fixed", async () => {
@@ -240,14 +343,14 @@ describe("a session's corpus loader", () => {
       };
     const gate = Promise.withResolvers<void>();
     const running = loader.load(async (load) => {
-      await load.document("key", first, analyze(first));
+      await load.document("key", first, analyze(first), inMemory);
       await gate.promise;
     });
 
-    await loader.load((load) => load.document("key", second, analyze(second)));
+    await loader.load((load) => load.document("key", second, analyze(second), inMemory));
     gate.resolve();
     await running;
-    await loader.load((load) => load.document("key", first, analyze(first)));
+    await loader.load((load) => load.document("key", first, analyze(first), inMemory));
 
     expect(runs.get(first)).toBe(1);
   });
@@ -308,7 +411,7 @@ describe("one analysis's reads", () => {
       return analyzedAt(path, "Inner", "");
     };
 
-    await createCorpusLoader().load((load) => load.document("key", path, analyze));
+    await createCorpusLoader().load((load) => load.document("key", path, analyze, inMemory));
 
     expect(texts).toEqual(["Inner.\n", "Inner.\n"]);
   });
@@ -342,8 +445,8 @@ describe("the verify option", () => {
       return analyzedAt(path, "Other", await readFile(path, "utf8"));
     };
 
-    await loader.load((load) => load.document("key", path, analyze));
-    const reused = await loader.load((load) => load.document("key", path, analyze));
+    await loader.load((load) => load.document("key", path, analyze, inMemory));
+    const reused = await loader.load((load) => load.document("key", path, analyze, inMemory));
 
     expect(reused).toMatchObject({ title: "Other" });
     expect(reported).toEqual([expect.stringContaining("Analysis failed")]);
@@ -363,8 +466,8 @@ describe("the verify option", () => {
       );
       const analyze = analysis(path, drifts);
 
-      await loader.load((load) => load.document("key", path, analyze));
-      const reused = await loader.load((load) => load.document("key", path, analyze));
+      await loader.load((load) => load.document("key", path, analyze, inMemory));
+      const reused = await loader.load((load) => load.document("key", path, analyze, inMemory));
 
       expect(reused).toMatchObject({ title: "Run 1" });
       expect(reported).toEqual(

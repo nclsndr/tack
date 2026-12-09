@@ -251,7 +251,9 @@ it.each<Stop>([
         key: expect.stringMatching(/^[0-9a-f]{32}$/),
         written: expect.any(String),
       });
-      expect(await readdir(build)).toEqual(expect.arrayContaining(["reader", "stamps"]));
+      expect(await readdir(build)).toEqual(expect.arrayContaining(["corpus", "reader", "stamps"]));
+      // Each page's facts, kept for the next session.
+      expect(await readdir(join(build, "corpus"))).toEqual([expect.stringMatching(/\.json$/)]);
     } finally {
       if (child.exitCode === null) child.kill("SIGINT");
       await until(() => child.exitCode !== null, "cleanup CLI exit");

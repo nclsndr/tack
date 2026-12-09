@@ -624,11 +624,12 @@ _Avoid_: page version, source version, reader revision, settings generation
 
 **Reader cache**:
 The reader's build cache for one project root, at `cache/reader/<project>-<root hash>` in the state
-directory. One reader session holds it at a time and keeps its compiled pages for the next
-launch; a second session on the same root starts from a private, cold cache instead. Everything in
-its `build/` folder is versioned by one key, the digest of the reader code, which `build/cache.json`
-names; a session started under another key empties `build/` first. The modules a session generates
-sit in its `generated` folder, which it removes when it stops.
+directory. One reader session holds it at a time and keeps its compiled pages, and each page's
+facts in `build/corpus/`, for the next launch; a second session on the same root starts from a
+private, cold cache instead. Everything in its `build/` folder is versioned by one key, the digest
+of the reader code, which `build/cache.json` names; a session started under another key empties
+`build/` first. The modules a session generates sit in its `generated` folder, which it removes
+when it stops.
 _Avoid_: theme, project cache
 
 **Review batch**:

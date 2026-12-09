@@ -24,7 +24,7 @@ import { readCheckout } from "./checkout.ts";
 import { engineRunnerPlatform } from "./engine-channel.ts";
 import { pagesModule, readerServes } from "./engine-pages.ts";
 import { readerCacheKey } from "./corpus/cache-key.ts";
-import { claimBuildCache } from "./corpus/store.ts";
+import { claimBuildCache, fileCorpusStore } from "./corpus/store.ts";
 import { compileFailure, failureText } from "./failure.ts";
 import { stampPlugin, writeChanged, writeStamps } from "./engine-stamps.ts";
 import { apiRequest, guardUpgrades, portFor, startError, watchRoots } from "./engine-process.ts";
@@ -234,11 +234,18 @@ function startSite(
 ) {
   const token = randomUUID();
   const session = randomUUID();
-  // One loader for the session: start, each refresh and each API load reuse what is unchanged.
-  const loader = createCorpusLoader(
-    process.env["TACK_READER_VERIFY"] === "1" ? { verify: (message) => log(message) } : {},
-  );
+  // One loader for the session: start, each refresh and each API load reuse what is unchanged. Its
+  // store keeps each page's facts in the build cache, so the next session starts from them; the
+  // first load reads it, after `start` has claimed the build cache.
+  const store = fileCorpusStore(join(options.buildCache, "corpus"));
+  const loader = createCorpusLoader({
+    store,
+    ...(process.env["TACK_READER_VERIFY"] === "1" ? { verify: (message) => log(message) } : {}),
+  });
   const loadCorpus = () => loadProjectCorpus(options.input, { loader });
+  /** Writes what the loads changed now; a failed write only costs the next session a full load. */
+  const keepCorpus = () =>
+    store.flush().catch((error: unknown) => log(`Could not keep the corpus: ${String(error)}`));
   const checkout = () => readCheckout(options.input.project.root);
   const routes = readerRoutes({
     token,
@@ -355,6 +362,9 @@ function startSite(
     const cacheKey = readerCacheKey();
     await claimBuildCache(options.buildCache, cacheKey);
     const corpus = await loadCorpus();
+    // The first load's facts are kept at once, not after the quiet delay: a session stopped by a
+    // signal ends without its own cleanup.
+    void keepCorpus();
     await mkdir(options.generated, { recursive: true });
     await writeFile(
       join(options.generated, "base.css"),
@@ -509,6 +519,8 @@ function startSite(
       clearInterval(heartbeat);
       clearTimeout(compileErrors.timer);
       listeners.forEach((response) => response.end());
+      // What the last loads changed, for the next session.
+      await keepCorpus();
       await close?.();
     },
   };
