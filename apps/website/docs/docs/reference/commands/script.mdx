@@ -124,11 +124,14 @@ keeps the logs, and any truncation, in the result and history. Outcomes name the
 arguments, expected failures, secrets, cleanup, timeout, worker or history. A script's thrown error,
 or one that escapes `run` such as a rejected promise nobody awaited, shows its message with secrets
 removed, and the outcome's `details.error` reports where it was thrown: the file and line relative
-to the source, that source line, the script's own call frames and the causes it wraps. Other
-defects are sanitized. A script that calls `process.exit` ends the run with
-`unexpected_worker_exit` and its exit code. A result, or `fail` details,
-over 1 MiB of JSON ends the run with `boundary_too_large`. A cleanup failure keeps the primary
-result and makes the run unsuccessful.
+to the source, that source line, the script's own call frames and the causes it wraps. The text
+view shows it as an Error block: the message, the code line with a caret under the column, up to
+five frames and one line per cause. Other defects are sanitized. A thrown error, an escaped one, a
+result that is not JSON and a call to `process.exit` are all `executed_defect`: the script's own
+failure, classed `domain`, so the run exits `1`. A worker that ends any other way without an
+outcome is `unexpected_worker_exit`, an `internal` failure. A result, or `fail` details, over 1 MiB
+of JSON ends the run with `boundary_too_large`. A cleanup failure keeps the primary result and makes
+the run unsuccessful.
 
 ## tack script show
 

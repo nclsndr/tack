@@ -436,7 +436,7 @@ describe("fresh supervised workers", () => {
         stage: "execution",
         code: "executed_defect",
         message,
-        classification: "internal",
+        classification: "domain",
         details: {
           error: expect.objectContaining({
             name: "Error",
@@ -449,7 +449,7 @@ describe("fresh supervised workers", () => {
       expect(failed.result.finalization).toBe("complete");
     }),
   );
-  it("names process.exit when the script ends the worker before run returns", () =>
+  it("reports process.exit before run returns as the script's defect, naming its exit code", () =>
     fixture(async (directory) => {
       const entrypoint = join(directory, "script.ts");
       await writeFile(entrypoint, definition("process.exit(4);"));
@@ -463,12 +463,12 @@ describe("fresh supervised workers", () => {
         quiet: true,
       });
       expect(exited.result.outcome).toEqual({
-        stage: "worker",
-        code: "unexpected_worker_exit",
+        stage: "execution",
+        code: "executed_defect",
         message:
           "The script ended the worker with exit code 4 before run returned. Return a value, or call fail(), instead of calling process.exit.",
-        classification: "internal",
-        details: { lastStage: "execution", exitCode: 4 },
+        classification: "domain",
+        details: { exitCode: 4 },
       });
     }));
   it("distinguishes import exit, timeout cleanup, missing secrets, and invalid protocol", () =>

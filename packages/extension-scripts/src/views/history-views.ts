@@ -35,6 +35,7 @@ export const historyViews = (kit: ViewKit) => {
     withoutPayload,
   } = kit;
   const {
+    errorBlock,
     finalizationFacts,
     logLines,
     logSummary,
@@ -206,6 +207,7 @@ export const historyViews = (kit: ViewKit) => {
     return frameView(envelope, style, {
       body: [
         factRows(rows, style),
+        result === undefined ? undefined : errorBlock(result.outcome, style),
         input?.lines,
         targetBlock?.lines,
         value?.lines,

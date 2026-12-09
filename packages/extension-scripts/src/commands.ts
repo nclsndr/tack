@@ -57,6 +57,17 @@ const scriptTargetFlags = (request: {
     ...(request.cwd === undefined ? [] : ["--cwd", request.cwd]),
   ].map(shellWord);
 
+/**
+ * The outcome's details for the run's diagnostic, `{ outcome }` beside its stage, without the
+ * error report: the result carries it once, and the run view shows it as its Error block.
+ */
+const diagnosticDetails = (details: OperatorRunResult["outcome"]["details"]) => {
+  if (typeof details !== "object" || details === null || Array.isArray(details))
+    return details === undefined ? {} : { outcome: details };
+  const kept = Object.entries(details).filter(([key]) => key !== "error");
+  return kept.length === 0 ? {} : { outcome: Object.fromEntries(kept) };
+};
+
 /** `tack script run`: the run's result; a run that did not succeed reports its failure beside it. */
 export const scriptRunOutcome = <Built>(
   outcome: OutcomeBuilders<typeof scriptRun.payloads, Built>,
@@ -73,7 +84,7 @@ export const scriptRunOutcome = <Built>(
             message: result.outcome.message,
             details: {
               stage: result.outcome.stage,
-              ...(result.outcome.details === undefined ? {} : { outcome: result.outcome.details }),
+              ...diagnosticDetails(result.outcome.details),
             },
           },
         },

@@ -27,19 +27,22 @@ export type WorkerEvidence = {
 
 /**
  * The outcome of a worker that exited without reporting one. During execution only the script's
- * own code runs, so an exit code there is the script calling `process.exit`.
+ * own code runs, so an exit code there is the script calling `process.exit`: its defect.
  */
 const unexpectedExit = ({ lastStage, exit }: WorkerEvidence): RunFailure => {
   const code = exit?.code ?? undefined;
   const signal = exit?.signal ?? undefined;
+  if (lastStage === "execution" && code !== undefined)
+    return runFailure(
+      "execution",
+      "executed_defect",
+      `The script ended the worker with exit code ${code} before run returned. Return a value, or call fail(), instead of calling process.exit.`,
+      { exitCode: code },
+    );
   const message =
-    lastStage !== "execution"
-      ? "The worker exited without a terminal outcome."
-      : code !== undefined
-        ? `The script ended the worker with exit code ${code} before run returned. Return a value, or call fail(), instead of calling process.exit.`
-        : signal !== undefined
-          ? `The worker was stopped by ${signal} before run returned.`
-          : "The worker exited without a terminal outcome.";
+    lastStage === "execution" && signal !== undefined
+      ? `The worker was stopped by ${signal} before run returned.`
+      : "The worker exited without a terminal outcome.";
   return runFailure("worker", "unexpected_worker_exit", message, {
     lastStage,
     ...(code === undefined ? {} : { exitCode: code }),

@@ -13,7 +13,7 @@ const pins: ReadonlyArray<Pin> = [
   ["execution", "boundary_too_large", "domain"],
   ["output", "boundary_too_large", "domain"],
   ["cleanup", "cleanup_failed", "domain"],
-  ["execution", "executed_defect", "internal"],
+  ["execution", "executed_defect", "domain"],
   // Worker terminal failures, classified by the supervisor.
   ["preflight", "invalid_definition", "invalid-configuration"],
   ["preflight", "invalid_args", "invalid-configuration"],

@@ -171,7 +171,7 @@ const scriptChecks = async ({ settings, world, tack: { run, succeed }, check }: 
     // A worker that hangs on its way out reaches the timeout instead of these outcomes.
     [
       ["floating", "executed_defect", "floating-ran"],
-      ["exits", "unexpected_worker_exit", "exit code 4"],
+      ["exits", "executed_defect", "exit code 4"],
     ].map(([script = "", code, message = ""]) => {
       const envelope = run(["script", "run", script, "--user", "--timeout", "30"]);
       const [diagnostic] = Array.isArray(envelope["diagnostics"]) ? envelope["diagnostics"] : [];
