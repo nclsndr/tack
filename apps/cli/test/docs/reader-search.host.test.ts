@@ -147,6 +147,46 @@ it.effect("loads search and list from the project's reader cache, which only a s
   }),
 );
 
+it.effect("leaves the mount path out of a hit whose resource has none", () =>
+  Effect.gen(function* () {
+    const page = (relativePath: string, resource?: { sourceRegistrationId: string }) => ({
+      id: relativePath,
+      path: `/Users/ada/notes/${relativePath}`,
+      relativePath,
+      route: `/${relativePath}`,
+      title: "Ownership",
+      metadata: { title: "Ownership", tags: [] },
+      blocks: [],
+      imports: [],
+      searchText: "ownership",
+      source: "ownership",
+      ...(resource === undefined
+        ? {}
+        : { resource: { ...resource, name: "docs", sourcePath: "/Users/ada/notes" } }),
+    });
+    const corpus = ReaderCorpus.of({
+      checkFigures: () => Effect.die("the figure check is not used here"),
+      loadProject: () =>
+        Effect.succeed({
+          // One page has no resource, the other a resource whose source has no label.
+          pages: [
+            page("loose.md"),
+            page("unlabeled.md", {
+              sourceRegistrationId: "00000000-0000-4000-8000-000000000002",
+            }),
+          ],
+          resources: [],
+          issues: [],
+          complete: true,
+        }),
+    });
+    const { envelope } = yield* runSearch(["docs", "search", "ownership"], corpus);
+    expect(envelope).toMatchObject({ result: { total: 2 } });
+    const { result } = envelope;
+    expect(JSON.stringify(result)).not.toContain("mountPath");
+  }),
+);
+
 it.effect(
   "classifies search loading failures and rejects invalid invocations before corpus access",
   () =>

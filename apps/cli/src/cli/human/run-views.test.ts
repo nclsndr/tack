@@ -269,6 +269,25 @@ it("cites a hit by its path through the mount, and names its source file once", 
   expect(output).toContain("via ~/Code/demo/docs/_data.ts:1 (data)");
 });
 
+it("keeps the source path of a matching block another file supplies", () => {
+  const fragment = pageOf("Decisions", "decisions.mdx", "Skill ownership stays.");
+  const output = render(
+    searchEnvelope(
+      [
+        {
+          ...fragment,
+          blocks: fragment.blocks.map((block) => ({
+            ...block,
+            source: { ...block.source, path: "/Users/ada/Code/demo/docs/_shared.md" },
+          })),
+        },
+      ],
+      { mount: ".tack/docs/demo/docs" },
+    ),
+  );
+  expect(output).toContain("~/Code/demo/docs/_shared.md:9-11");
+});
+
 it("says so when nothing matches", () => {
   const output = render(searchEnvelope([pageOf("Roadmap", "roadmap.mdx", "Nothing.")]));
   expect(output).toContain("Results   no documents match");
