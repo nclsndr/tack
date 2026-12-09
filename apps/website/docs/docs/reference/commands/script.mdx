@@ -121,7 +121,9 @@ shell parsing, and throws on a non-zero exit unless the script passes `allowFail
 Standard output holds one JSON envelope. The script's captured output, logs and `exec` output are
 mirrored to standard error in the order they came, within bounds. `--quiet` stops the mirroring and
 keeps the logs, and any truncation, in the result and history. Outcomes name their stage and code:
-arguments, expected failures, secrets, cleanup, timeout, worker or history. A script's thrown error,
+arguments, expected failures, secrets, cleanup, timeout, worker or history. `fail(message, details)`
+ends the run as `expected_failure`, with its message as the run's message and its details as the
+failure value. A script's thrown error,
 or one that escapes `run` such as a rejected promise nobody awaited, shows its message with secrets
 removed, and the outcome's `details.error` reports where it was thrown: the file and line relative
 to the source, that source line, the script's own call frames and the causes it wraps. The text
