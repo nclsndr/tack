@@ -1,22 +1,24 @@
 import { Effect, FileSystem, Option } from "effect";
-import { DocsHost, sha256 } from "@tackup/definitions";
+import { DocsHost, type StateHandle } from "@tackup/definitions";
+import type { ReaderProjectInput } from "@tackup/docs/search-core";
+import { readerCacheDirectory, type ReaderCacheProject } from "../docs-reader-cache.ts";
+import { ReaderCorpus } from "../services/reader-corpus.ts";
 import { posixPath } from "./posix-path.ts";
 
-/** The project root one reader session serves. */
-type ReaderCacheProject = { readonly name: string; readonly root: string };
-
 /**
- * Locates the reader's build cache for one project root inside the state directory, so Tack owns
- * it and the root stays clean. Each root gets its own directory: Rspack keys the cache on absolute
- * paths, and two roots of a project can serve their docs at the same time.
+ * Loads a project's saved docs from the facts its reader cache keeps, without holding the cache:
+ * only a reader session writes there, and a load never does. A project never served loads in full.
  */
-export const readerCacheDirectory = (stateDirectory: string, project: ReaderCacheProject) =>
-  posixPath.join(
-    stateDirectory,
-    "cache",
-    "reader",
-    `${project.name}-${sha256(project.root).slice(0, 12)}`,
+export const loadCachedProject = Effect.fnUntraced(function* (
+  state: StateHandle,
+  input: ReaderProjectInput,
+) {
+  const cacheDirectory = readerCacheDirectory(
+    yield* (yield* DocsHost).stateDirectory(state),
+    input.project,
   );
+  return yield* (yield* ReaderCorpus).loadProject(input, cacheDirectory);
+});
 
 /**
  * Holds the project's reader cache for the rest of the scope, returning its directory. It returns

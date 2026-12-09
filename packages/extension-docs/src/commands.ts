@@ -201,7 +201,7 @@ export const docsCommands = (kit: ViewKit) => {
           const route =
             input.page === undefined
               ? undefined
-              : yield* pageRoute(project, input.page, input.cwd ?? ".");
+              : yield* pageRoute(stateOptions, project, input.page, input.cwd ?? ".");
           // Held before the reader starts, so it is released only once the reader has stopped.
           const stateDirectory = yield* host.stateDirectory(stateOptions);
           const cacheDirectory = yield* holdReaderCache(stateDirectory, project.project);

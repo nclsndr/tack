@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { compareCodeUnits, isShippedFile } from "@tackup/definitions";
 import { Schema } from "effect";
 
-// The docs payload's build injects the digest of the checkout it builds from: a bundle has no
+// Each package build injects the digest of the checkout it builds from, the same in both: a bundle has no
 // sources to hash.
 // oxlint-disable-next-line eslint/no-underscore-dangle -- The package build injects this constant by its reserved name.
 declare const __TACK_READER_CACHE_KEY__: string | undefined;

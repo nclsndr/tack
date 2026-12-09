@@ -1,5 +1,5 @@
 import { encodeStateFixture } from "#test/support/state-fixture.ts";
-import { mkdtemp, mkdir, writeFile, rm, realpath } from "node:fs/promises";
+import { mkdtemp, mkdir, readdir, writeFile, rm, realpath } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "@effect/vitest";
@@ -11,6 +11,7 @@ import {
   type ReaderCorpusService,
 } from "@tackup/extension-docs/services/reader-corpus";
 import { ReaderCorpusLive } from "@tackup/extension-docs/platform";
+import { readerCacheDirectory } from "@tackup/extension-docs/docs-reader-cache";
 import { Git } from "../../src/services/git.ts";
 
 import { runHost } from "#test/support/host-runner.ts";
@@ -119,6 +120,29 @@ it.effect("searches the registered project corpus without Git discovery or reade
       },
     });
     expect(calls).toEqual(["demo"]);
+  }),
+);
+
+it.effect("loads search and list from the project's reader cache, which only a session holds", () =>
+  Effect.gen(function* () {
+    const caches: Array<string | undefined> = [];
+    const corpus = ReaderCorpus.of({
+      checkFigures: () => Effect.die("the figure check is not used here"),
+      loadProject: (input, cacheDirectory) => {
+        // The fixture's state folder is the project's root.
+        caches.push(
+          cacheDirectory === readerCacheDirectory(input.project.root, input.project)
+            ? "the project's reader cache"
+            : cacheDirectory,
+        );
+        return Effect.succeed({ documents: [], resources: [], issues: [], complete: true });
+      },
+    });
+
+    yield* runSearch(["docs", "search", "anything"], corpus);
+    yield* runSearch(["docs", "list"], corpus);
+
+    expect(caches).toEqual(["the project's reader cache", "the project's reader cache"]);
   }),
 );
 
@@ -238,6 +262,8 @@ it.effect("searches only configured saved documents and reloads imported contrib
         corpus,
       );
       expect(revised.envelope).toMatchObject({ result: { total: 1 } });
+      // Search only reads the reader cache: a project never served gets none.
+      expect(yield* Effect.promise(() => readdir(root))).not.toContain("cache");
     } finally {
       yield* Effect.promise(() => rm(root, { recursive: true, force: true }));
     }

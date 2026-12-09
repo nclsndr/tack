@@ -1,7 +1,8 @@
+import type { StateHandle } from "@tackup/definitions";
 import { Effect, FileSystem } from "effect";
 import { documentRoute, type ReaderProjectInput } from "@tackup/docs/search-core";
 import { DocsError } from "../docs-error.ts";
-import { ReaderCorpus } from "../services/reader-corpus.ts";
+import { loadCachedProject } from "./reader-cache.ts";
 import { posixPath } from "./posix-path.ts";
 
 /** One page of the project's docs: its file, and its route in the reader. */
@@ -11,8 +12,8 @@ type Page = { readonly path: string; readonly route: string };
  * Every page of the project's docs with its route, also one that cannot be read right now: a page
  * that fails to load keeps the route it gets once it loads.
  */
-export const pagesOf = Effect.fnUntraced(function* (input: ReaderProjectInput) {
-  const { documents, issues } = yield* (yield* ReaderCorpus).loadProject(input);
+export const pagesOf = Effect.fnUntraced(function* (state: StateHandle, input: ReaderProjectInput) {
+  const { documents, issues } = yield* loadCachedProject(state, input);
   const skipped = issues.flatMap(({ path, resource }): Page[] =>
     path === undefined
       ? []
@@ -68,9 +69,10 @@ export const pageNamed = <A extends { readonly path: string }>(
 
 /** The route in the reader of the page `named` names, among the project's docs. */
 export const pageRoute = Effect.fnUntraced(function* (
+  state: StateHandle,
   input: ReaderProjectInput,
   named: string,
   cwd: string,
 ) {
-  return (yield* pageNamed(named, cwd, yield* pagesOf(input))).route;
+  return (yield* pageNamed(named, cwd, yield* pagesOf(state, input))).route;
 });

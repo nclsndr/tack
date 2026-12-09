@@ -244,16 +244,22 @@ const readerChecks = async ({ settings, world, tack: { run, succeed }, check }: 
       return install;
     });
   else {
+    const searchFinds = () => {
+      const result = record(
+        succeed(["docs", "search", "ownership", "--project", "gate", "--limit", "1"])["result"],
+      );
+      if (Array.isArray(result["hits"]) === false || result["hits"].length !== 1)
+        throw new Error(`No search hit: ${JSON.stringify(result)}`);
+    };
     await check("reader-search", () => {
       succeed(["extension", "enable", "docs"]);
       succeed(["docs", "attach", "handbook", "--project", "gate"]);
       succeed(["sync", "--project", "gate", "--apply"]);
-      const hits = record(
-        succeed(["docs", "search", "ownership", "--project", "gate", "--limit", "1"])["result"],
-      )["hits"];
-      if (Array.isArray(hits) === false || hits.length !== 1) throw new Error("No search hit.");
+      searchFinds();
     });
     await check("reader-http", () => readerServesPage(settings, world));
+    // Search still finds the page once a reader session has written the project's reader cache.
+    await check("reader-search-cached", searchFinds);
   }
 };
 

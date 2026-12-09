@@ -11,7 +11,7 @@ import { Reader, type ReaderService } from "@tackup/extension-docs/services/read
 import { TestClock } from "effect/testing";
 import { Git } from "../../src/services/git.ts";
 import { captureStdio } from "#test/support/host-runner.ts";
-import { readerCacheDirectory } from "@tackup/extension-docs/reader/reader-cache";
+import { readerCacheDirectory } from "@tackup/extension-docs/docs-reader-cache";
 import { existsSync } from "node:fs";
 
 const unusedGit = Git.of({

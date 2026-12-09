@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { ReaderEngineRpcs, ReaderEngineStartError, type ReviewSaved } from "@tackup/definitions";
 import { Deferred, Effect, Queue, Stream } from "effect";
 import { RpcClient } from "effect/rpc";
+import { buildCacheOf } from "./corpus/store.ts";
 import { engineClientProtocol } from "./engine-channel.ts";
 import { readerProcesses } from "./host.ts";
 import { readerEntry } from "./reader-files.ts";
@@ -80,13 +81,13 @@ const buildDirectories = (
       try: async (): Promise<BuildDirectories> => {
         if (cacheDirectory === undefined) {
           const generated = await mkdtemp(join(tmpdir(), "tack-reader-generated-"));
-          return { generated, buildCache: join(generated, "build") };
+          return { generated, buildCache: buildCacheOf(generated) };
         }
         const generated = join(cacheDirectory, "generated");
         // A session that could not clean up leaves its generated folder, whose modules are stale.
         await rm(generated, { recursive: true, force: true });
         await mkdir(generated, { recursive: true });
-        return { generated, buildCache: join(cacheDirectory, "build") };
+        return { generated, buildCache: buildCacheOf(cacheDirectory) };
       },
       catch: (error) =>
         engineFailure(`Could not prepare the reader's generated folder: ${messageOf(error)}`),

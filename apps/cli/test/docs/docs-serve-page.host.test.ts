@@ -2,7 +2,9 @@ import { join } from "node:path";
 import { writeFile } from "node:fs/promises";
 import { describe, expect, it } from "@effect/vitest";
 import { Deferred, Effect, Fiber, Ref, Stdio, Stream } from "effect";
+import { readerCacheDirectory } from "@tackup/extension-docs/docs-reader-cache";
 import { Reader, type ReaderService } from "@tackup/extension-docs/services/reader";
+import { ReaderCorpus } from "@tackup/extension-docs/services/reader-corpus";
 import { withDocsWorld } from "#test/support/docs-world.ts";
 import { decodeEnvelope } from "#test/support/envelope.ts";
 import { captureStdio, runHost } from "#test/support/host-runner.ts";
@@ -38,6 +40,16 @@ describe("tack docs serve --page", () => {
         yield* Effect.promise(() =>
           writeFile(join(source, "knowledge", "draft.mdx"), "# Draft\n\n<Note>unclosed\n"),
         );
+        // The live corpus, recording the reader cache each page lookup reads.
+        const live = yield* ReaderCorpus;
+        const caches = yield* Ref.make<ReadonlyArray<string | undefined>>([]);
+        const corpus = ReaderCorpus.of({
+          ...live,
+          loadProject: (input, cacheDirectory) =>
+            Ref.update(caches, (previous) => [...previous, cacheDirectory]).pipe(
+              Effect.andThen(live.loadProject(input, cacheDirectory)),
+            ),
+        });
         const serve = Effect.fnUntraced(function* (page: string) {
           const requests = yield* Ref.make<ReadonlyArray<StartRequest>>([]);
           const ready = yield* Deferred.make<void>();
@@ -58,6 +70,7 @@ describe("tack docs serve --page", () => {
           );
           const fiber = yield* runCli().pipe(
             Effect.provideService(Reader, recordingReader(requests)),
+            Effect.provideService(ReaderCorpus, corpus),
             Effect.provideService(Stdio.Stdio, capture.stdio),
             Effect.provideService(Git, unusedGit),
             Effect.forkChild,
@@ -75,6 +88,11 @@ describe("tack docs serve --page", () => {
           result: { url: "http://127.0.0.1:3000", page: `http://127.0.0.1:3000${route}` },
         });
         expect(full.requests).toMatchObject([{ open: false, openPath: route }]);
+        // The lookup reads the facts the project's reader cache keeps, before the session holds it.
+        const [request] = full.requests;
+        expect(yield* Ref.get(caches)).toEqual(
+          request === undefined ? [] : [readerCacheDirectory(state, request.input.project)],
+        );
         // The page's file works as well, and so does a page the reader cannot load yet.
         expect((yield* serve(join(source, "knowledge", "hello.md"))).requests).toMatchObject([
           { openPath: route },

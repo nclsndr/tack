@@ -10,6 +10,7 @@
     "./commands": "./src/commands.ts",
     "./docs": "./src/docs.ts",
     "./docs-error": "./src/docs-error.ts",
+    "./docs-reader-cache": "./src/docs-reader-cache.ts",
     "./failure": "./src/failure.ts",
     "./platform": "./src/platform/reader-layers.ts",
     "./reader/icon-lookup": "./src/reader/icon-lookup.ts",

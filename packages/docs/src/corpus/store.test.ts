@@ -3,7 +3,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DocumentFacts } from "./facts.ts";
-import { claimBuildCache, fileCorpusStore, type StoredEntry } from "./store.ts";
+import {
+  readOnlyCorpusStore,
+  claimBuildCache,
+  fileCorpusStore,
+  type StoredEntry,
+} from "./store.ts";
 
 let directory: string;
 let build: string;
@@ -101,7 +106,7 @@ describe("fileCorpusStore", () => {
   });
 
   it("gives back what it wrote, one file per key, in a new session", async () => {
-    const store = fileCorpusStore(folder());
+    const store = fileCorpusStore(directory);
     const entries = entriesOf([
       ["resource-a", "/docs/a.mdx", "A"],
       ["resource-b", "/docs/b.mdx", "B"],
@@ -109,7 +114,7 @@ describe("fileCorpusStore", () => {
     store.write(entries, new Set(["resource-a", "resource-b"]));
     await store.flush();
 
-    const next = fileCorpusStore(folder());
+    const next = fileCorpusStore(directory);
 
     expect(await next.read("resource-a")).toEqual(entries.get("resource-a"));
     expect(await next.read("resource-b")).toEqual(entries.get("resource-b"));
@@ -117,7 +122,7 @@ describe("fileCorpusStore", () => {
   });
 
   it("writes the last entries once for every key changed since the last write", async () => {
-    const store = fileCorpusStore(folder());
+    const store = fileCorpusStore(directory);
     store.write(entriesOf([["resource-a", "/docs/a.mdx", "First"]]), new Set(["resource-a"]));
     const last = entriesOf([
       ["resource-a", "/docs/a.mdx", "Second"],
@@ -131,7 +136,7 @@ describe("fileCorpusStore", () => {
   });
 
   it("removes the file of a changed key that has no entry left", async () => {
-    const store = fileCorpusStore(folder());
+    const store = fileCorpusStore(directory);
     store.write(entriesOf([["resource-a", "/docs/a.mdx", "A"]]), new Set(["resource-a"]));
     await store.flush();
     store.write(new Map(), new Set(["resource-a"]));
@@ -147,7 +152,7 @@ describe("fileCorpusStore", () => {
     ["a file another key wrote", (text: string) => text.replace('"resource-a"', '"resource-b"')],
     ["facts of another outline", (text: string) => text.replaceAll('"blocks":[]', '"blocks":7')],
   ])("reads nothing from %s", async (_, damage) => {
-    const store = fileCorpusStore(folder());
+    const store = fileCorpusStore(directory);
     store.write(entriesOf([["resource-a", "/docs/a.mdx", "A"]]), new Set(["resource-a"]));
     await store.flush();
     const [file = ""] = await readdir(folder());
@@ -160,7 +165,7 @@ describe("fileCorpusStore", () => {
 
   it("writes on its own once loads have been quiet for its delay", async () => {
     vi.useFakeTimers();
-    const store = fileCorpusStore(folder(), { delay: 500 });
+    const store = fileCorpusStore(directory, { delay: 500 });
     store.write(entriesOf([["resource-a", "/docs/a.mdx", "A"]]), new Set(["resource-a"]));
 
     vi.advanceTimersByTime(500);
@@ -174,7 +179,7 @@ describe("fileCorpusStore", () => {
   it("stays ready after a quiet write that failed", async () => {
     vi.useFakeTimers();
     await writeFile(folder(), "a file where the folder goes");
-    const store = fileCorpusStore(folder(), { delay: 500 });
+    const store = fileCorpusStore(directory, { delay: 500 });
     store.write(entriesOf([["resource-a", "/docs/a.mdx", "A"]]), new Set(["resource-a"]));
     vi.advanceTimersByTime(500);
     await expect(store.flush()).rejects.toThrow();
@@ -187,7 +192,7 @@ describe("fileCorpusStore", () => {
   });
 
   it("drops on its first write the file of every key the session never read", async () => {
-    const earlier = fileCorpusStore(folder());
+    const earlier = fileCorpusStore(directory);
     earlier.write(
       entriesOf([
         ["detached", "/docs/old.mdx", "Old"],
@@ -196,7 +201,7 @@ describe("fileCorpusStore", () => {
       new Set(["detached", "resource-a"]),
     );
     await earlier.flush();
-    const store = fileCorpusStore(folder());
+    const store = fileCorpusStore(directory);
     const kept = await store.read("resource-a");
 
     store.write(entriesOf([["resource-b", "/docs/b.mdx", "B"]]), new Set(["resource-b"]));
@@ -210,7 +215,7 @@ describe("fileCorpusStore", () => {
   it("removes what a stopped session's write left half done", async () => {
     await mkdir(folder(), { recursive: true });
     await writeFile(join(folder(), "resource-a.json.0000.partial"), '{"key":');
-    const store = fileCorpusStore(folder());
+    const store = fileCorpusStore(directory);
 
     store.write(entriesOf([["resource-a", "/docs/a.mdx", "A"]]), new Set(["resource-a"]));
     await store.flush();
@@ -220,7 +225,7 @@ describe("fileCorpusStore", () => {
 
   it("writes again after a write that failed", async () => {
     await writeFile(folder(), "a file where the folder goes");
-    const store = fileCorpusStore(folder());
+    const store = fileCorpusStore(directory);
     store.write(entriesOf([["resource-a", "/docs/a.mdx", "A"]]), new Set(["resource-a"]));
     await expect(store.flush()).rejects.toThrow();
     await rm(folder());
@@ -229,5 +234,55 @@ describe("fileCorpusStore", () => {
     await store.flush();
 
     expect((await store.read("resource-a")).size).toBe(1);
+  });
+});
+
+describe("readOnlyCorpusStore", () => {
+  /** A build cache claimed under `key`, whose store kept one entry under `resource-a`. */
+  const kept = async (key: string) => {
+    await claimBuildCache(build, key);
+    const store = fileCorpusStore(build);
+    store.write(entriesOf([["resource-a", "/docs/a.mdx", "A"]]), new Set(["resource-a"]));
+    await store.flush();
+  };
+
+  it("reads what the session kept under the same key", async () => {
+    await kept("key-1");
+
+    const read = await readOnlyCorpusStore(build, () => "key-1").read("resource-a");
+
+    expect(read).toEqual(entriesOf([["resource-a", "/docs/a.mdx", "A"]]).get("resource-a"));
+  });
+
+  it("reads nothing from a folder another reader code wrote", async () => {
+    await kept("key-1");
+
+    expect(await readOnlyCorpusStore(build, () => "key-2").read("resource-a")).toEqual(new Map());
+  });
+
+  it("reads nothing, and asks no key, from a project never served", async () => {
+    const key = vi.fn(() => "key-1");
+
+    expect(await readOnlyCorpusStore(build, key).read("resource-a")).toEqual(new Map());
+    expect(key).not.toHaveBeenCalled();
+  });
+
+  it("reads nothing when the key cannot be computed", async () => {
+    await kept("key-1");
+    const store = readOnlyCorpusStore(build, () => {
+      throw new Error("No checkout to digest.");
+    });
+
+    expect(await store.read("resource-a")).toEqual(new Map());
+  });
+
+  it("asks the key once for every analysis key it reads", async () => {
+    await kept("key-1");
+    const key = vi.fn(() => "key-1");
+    const store = readOnlyCorpusStore(build, key);
+
+    await Promise.all([store.read("resource-a"), store.read("resource-b")]);
+
+    expect(key).toHaveBeenCalledTimes(1);
   });
 });

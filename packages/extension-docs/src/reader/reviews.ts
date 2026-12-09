@@ -171,7 +171,7 @@ export const waitForReview = Effect.fn("docs.waitForReview")(
                 ...(yield* Effect.forEach(yield* pendingNames, read)).flatMap((batch) =>
                   Option.isSome(batch) === true ? [batch.value.page.path] : [],
                 ),
-                ...(yield* pagesOf(input)).map(({ path }) => path),
+                ...(yield* pagesOf(state, input)).map(({ path }) => path),
               ]),
             ].map((path) => ({ path })),
           )).path;

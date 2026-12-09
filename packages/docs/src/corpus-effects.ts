@@ -1,5 +1,8 @@
 import { Effect } from "effect";
 import { ReaderConfigurationError } from "./config.ts";
+import { readerCacheKey } from "./corpus/cache-key.ts";
+import { createCorpusLoader } from "./corpus/loader.ts";
+import { buildCacheOf, readOnlyCorpusStore } from "./corpus/store.ts";
 import { FigureCheckError, ReaderSearchError } from "./corpus-errors.ts";
 import { checkFigures, type FigureCheckReport } from "./figures/check.ts";
 import { loadProjectCorpus } from "./project-corpus.ts";
@@ -9,12 +12,27 @@ import type { ReaderProjectCorpus, ReaderProjectInput } from "./types.ts";
  * Loads a project's saved docs for search. Search reads plain Markdown, so a broken render module
  * must not hide a hit. Invalid reader settings, or another fault the project must fix, fail as
  * `configuration`, any other failure as `read`.
+ *
+ * @param cacheDirectory - The project's reader cache, which a reader session wrote: each page whose
+ *   files did not change since is rebuilt from the facts kept there instead of analyzed. The load
+ *   reads it without holding it and never writes it.
  */
 export const loadProjectForSearch = (
   input: ReaderProjectInput,
+  cacheDirectory?: string,
 ): Effect.Effect<ReaderProjectCorpus, ReaderSearchError> =>
   Effect.tryPromise({
-    try: () => loadProjectCorpus(input, { renderModules: "skip" }),
+    try: () =>
+      loadProjectCorpus(input, {
+        renderModules: "skip",
+        ...(cacheDirectory === undefined
+          ? {}
+          : {
+              loader: createCorpusLoader({
+                store: readOnlyCorpusStore(buildCacheOf(cacheDirectory), readerCacheKey),
+              }),
+            }),
+      }),
     // Coverage skip: the load reports each resource's failure as an issue; only an internal fault rejects.
     /* v8 ignore next -- @preserve */
     catch: (error) =>

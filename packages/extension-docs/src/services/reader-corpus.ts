@@ -11,8 +11,13 @@ type ReaderProjectCorpus = Awaited<
 >;
 
 export type ReaderCorpusService = {
+  /**
+   * Loads a project's saved docs. With the project's reader cache, each page whose files did not
+   * change since a reader session kept its facts there is rebuilt from them; the cache is only read.
+   */
   readonly loadProject: (
     input: ReaderProjectInput,
+    cacheDirectory?: string,
   ) => Effect.Effect<ReaderProjectCorpus, ReaderSearchError>;
   /** Checks the figures of documents and folders of documents, without a browser. */
   readonly checkFigures: (
