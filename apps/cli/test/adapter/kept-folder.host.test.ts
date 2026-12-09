@@ -1,0 +1,71 @@
+import { expect, it } from "@effect/vitest";
+import { Effect, FileSystem, Path, Schema } from "effect";
+import { ReconciliationPlanSchema } from "../../src/domain/reconciliation/reconciliation-schema.ts";
+import { SyncPlanSchema } from "../../src/domain/reconciliation/sync-schema.ts";
+import { StatusPayloadSchema } from "../../src/domain/status/status-schema.ts";
+import { expectSuccess } from "#test/support/envelope.ts";
+import { seedSource, skillText } from "#test/support/source-tree.ts";
+import { hostTack, withTackWorld } from "#test/support/tack-world.ts";
+import { LiveTestLayer } from "#test/support/live-test-layer.ts";
+import { enableAdapters } from "../../src/features/reconciliation/adapter.test-support.ts";
+
+const reconciliationPlan = (payload: unknown) => {
+  const combined = Schema.decodeUnknownSync(SyncPlanSchema)(payload);
+  if (combined.resources === null) throw new Error("Expected resource plan.");
+  return Schema.decodeUnknownSync(ReconciliationPlanSchema)(combined.resources);
+};
+
+it.layer(LiveTestLayer)("a folder an enabled adapter's harness keeps", (keptIt) => {
+  keptIt.effect(
+    "is maintained by sync after its adapter is disabled, and never opened by another adapter",
+    () =>
+      withTackWorld((fixture) =>
+        Effect.gen(function* () {
+          const fileSystem = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          const project = ["--project", "workspace"];
+          const codexFolder = path.join(fixture.primaryRoot, ".agents", "skills");
+          yield* enableAdapters(fixture.options, ["codex", "cursor"]);
+          expectSuccess(yield* hostTack(fixture, ["sync", ...project, "--apply"]));
+          expectSuccess(yield* hostTack(fixture, ["adapter", "disable", "codex", "--apply"]));
+          expect(yield* fileSystem.exists(path.join(codexFolder, "valid"))).toBe(true);
+
+          // Cursor reads `.agents/skills`: a new pick reaches it, and an unpicked skill leaves it.
+          yield* seedSource(fixture.sourceDirectory, {
+            "skills/second/SKILL.md": skillText("second", { description: "Second", body: "" }),
+          });
+          expectSuccess(
+            yield* hostTack(fixture, ["pick", "include", "source:skill:second", ...project]),
+          );
+          expectSuccess(
+            yield* hostTack(fixture, ["pick", "exclude", "source:skill:valid", ...project]),
+          );
+          const synced = expectSuccess(yield* hostTack(fixture, ["sync", ...project, "--apply"]));
+          expect(
+            reconciliationPlan(synced.plan).units.map((unit) => [unit.adapter, unit.keptBy]),
+          ).toEqual([
+            ["codex", ["cursor"]],
+            ["cursor", undefined],
+          ]);
+          expect(yield* fileSystem.exists(path.join(codexFolder, "second"))).toBe(true);
+          expect(yield* fileSystem.exists(path.join(codexFolder, "valid"))).toBe(false);
+
+          const status = expectSuccess(yield* hostTack(fixture, ["status", ...project]));
+          expect(
+            Schema.decodeUnknownSync(StatusPayloadSchema)(status.result)
+              .destinations.filter((destination) => destination.adapter === "codex")
+              .map((destination) => [destination._tag, path.basename(destination.destinationPath)]),
+          ).toEqual([
+            ["matching", "second"],
+            ["matching", "tack-sources"],
+          ]);
+
+          // The user target holds no Codex link, so Cursor's sync opens no `.agents/skills` there.
+          expectSuccess(yield* hostTack(fixture, ["sync", "--user", "--apply"]));
+          expect(
+            yield* fileSystem.exists(path.join(fixture.homeDirectory, ".agents", "skills")),
+          ).toBe(false);
+        }),
+      ),
+  );
+});

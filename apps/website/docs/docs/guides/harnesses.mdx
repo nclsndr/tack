@@ -157,7 +157,8 @@ harness's folder, such as OpenCode reading `.claude/skills`.
 A link stays while another enabled adapter's agent harness reads its folder. Disabling Codex while
 Cursor is enabled keeps the links in `.agents/skills`, which Cursor reads: the preview lists them
 under `Kept` with the adapters that read them, and they go when you disable the last of those
-adapters. Tack adds no new link to a kept folder: it links each agent harness into its own folders.
+adapters. Until then `tack sync` keeps a kept folder in step with your picks, adding and removing
+links there. Tack never opens another adapter's folder: enabling Cursor alone links only its own.
 
 The folders Tack created for the agent harness stay too, empty, such as
 `~/.config/opencode/skills`. A later `tack init` finds `~/.config/opencode` and leaves OpenCode off:

@@ -404,8 +404,9 @@ destination. Removal requires agreement between that evidence and the observed t
 _Avoid_: copied resource, arbitrary symlink, ownership of source content
 
 **Reconciliation unit**:
-One project root or user-level target paired with one enabled adapter. Each unit is planned and
-applied independently.
+One project root or user-level target paired with one enabled adapter, or with a disabled adapter
+whose links there an enabled adapter's harness keeps. Each unit is planned and applied
+independently.
 _Avoid_: whole run, project, script run target
 
 **Source removal**:

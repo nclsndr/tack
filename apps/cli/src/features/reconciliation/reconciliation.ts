@@ -4,7 +4,9 @@ import { linkableKinds } from "../../domain/resources/kinds.ts";
 import type { AdapterDescriptor, AdapterId } from "../../domain/adapters/adapter-schema.ts";
 import { adapterDescriptor } from "../../domain/adapters/adapter.ts";
 import {
+  adaptersKeepingLink,
   deliversKind,
+  isKeptLink,
   managedLinkDestinationPath,
   managedLinkRelativeTarget,
   resourceDirectory as adapterResourceDirectory,
@@ -839,37 +841,42 @@ const kindDelivery = (
 ) => (deliversKind(descriptor, target, kind) ? ("delivered" as const) : ("unsupported" as const));
 
 const planUnit = Effect.fnUntraced(function* (
-  descriptor: AdapterDescriptor,
+  { descriptor, kept }: UnitAdapter,
   targetInput: TargetInput,
   input: PlanReconciliationInput,
 ) {
   const { target } = targetInput;
+  // A kept adapter delivers only the kinds whose folder an enabled adapter's harness reads.
+  const plans = (kind: LinkableAddress["kind"]) => kept === undefined || kept.kinds.includes(kind);
+  const delivery = (kind: LinkableAddress["kind"]) =>
+    plans(kind) ? kindDelivery(descriptor, target, kind) : ("unsupported" as const);
   const base = {
     adapter: descriptor.id,
     delivery: {
-      agent: kindDelivery(descriptor, target, "agent"),
-      skill: kindDelivery(descriptor, target, "skill"),
+      agent: delivery("agent"),
+      skill: delivery("skill"),
     } satisfies ReconciliationUnitDelivery,
+    ...(kept === undefined ? {} : { keptBy: kept.by }),
     target,
   };
-  const plans = yield* Effect.forEach(linkableKinds, (kind) =>
-    planKind(descriptor, targetInput, input, kind),
+  const kindPlans = yield* Effect.forEach(linkableKinds, (kind) =>
+    plans(kind) ? planKind(descriptor, targetInput, input, kind) : Effect.succeed(emptyKindPlan),
   );
   const work = {
     actions: sortAndDedupeBy(
-      plans.flatMap((plan) => plan.actions),
+      kindPlans.flatMap((plan) => plan.actions),
       actionIdentity,
     ),
-    collisions: plans.flatMap((plan) => plan.collisions),
+    collisions: kindPlans.flatMap((plan) => plan.collisions),
     conflicts: sortAndDedupeBy(
-      plans.flatMap((plan) => plan.conflicts),
+      kindPlans.flatMap((plan) => plan.conflicts),
       conflictIdentity,
     ),
   };
-  const directoryAliases = plans.flatMap((plan) => plan.directoryAliases);
-  const forUser = plans.flatMap((plan) => plan.linkedForUser);
+  const directoryAliases = kindPlans.flatMap((plan) => plan.directoryAliases);
+  const forUser = kindPlans.flatMap((plan) => plan.linkedForUser);
   return {
-    destinations: plans.flatMap((plan) => plan.destinations),
+    destinations: kindPlans.flatMap((plan) => plan.destinations),
     unit: {
       ...base,
       ...work,
@@ -877,11 +884,52 @@ const planUnit = Effect.fnUntraced(function* (
       ...(forUser.length === 0 ? {} : { linkedForUser: forUser }),
       summary: unitSummary(
         work,
-        plans.reduce((total, plan) => total + plan.blocked, 0),
+        kindPlans.reduce((total, plan) => total + plan.blocked, 0),
       ),
     },
   };
 });
+
+/**
+ * One adapter a target is planned for: an enabled one, or a disabled one whose links there an
+ * enabled adapter's harness keeps, limited to the kinds it keeps and naming the adapters keeping them.
+ */
+type UnitAdapter = {
+  readonly descriptor: AdapterDescriptor;
+  readonly kept?: {
+    readonly by: readonly [AdapterId, ...Array<AdapterId>];
+    readonly kinds: ReadonlyArray<LinkableAddress["kind"]>;
+  };
+};
+
+/**
+ * The disabled adapters whose links on one target an enabled adapter's harness keeps. Only a
+ * folder that already holds a kept link is maintained: an enabled adapter never opens another's.
+ */
+const keptAdapters = (
+  target: ManagedLinkTarget,
+  enabled: ReadonlyArray<AdapterId>,
+  managedLinks: ReadonlyArray<ManagedLinkEvidence>,
+): ReadonlyArray<UnitAdapter> => {
+  const kept = managedLinks.filter(
+    (link) => sameTarget(link.target, target) && isKeptLink(link, enabled),
+  );
+  return sortAndDedupeBy(kept, (link) => link.adapter).flatMap((first): Array<UnitAdapter> => {
+    const own = kept.filter((link) => link.adapter === first.adapter);
+    const [by, ...more] = sortAndDedupeBy(
+      own.flatMap((link) => adaptersKeepingLink(link, link.adapter, enabled) ?? []),
+      (adapter) => adapter,
+    );
+    return by === undefined
+      ? []
+      : [
+          {
+            descriptor: adapterDescriptor(first.adapter),
+            kept: { by: [by, ...more], kinds: [...new Set(own.map((link) => link.address.kind))] },
+          },
+        ];
+  });
+};
 
 const planUnits = Effect.fnUntraced(function* (input: PlanReconciliationInput) {
   const targets = sortAndDedupeBy(
@@ -892,8 +940,18 @@ const planUnits = Effect.fnUntraced(function* (input: PlanReconciliationInput) {
     ({ target }) => managedLinkTargetIdentity(target),
   );
   const normalizedAdapters = sortAndDedupeBy(input.adapters, (descriptor) => descriptor.id);
+  const enabled = normalizedAdapters.map((descriptor) => descriptor.id);
   const units = yield* Effect.forEach(targets, (targetInput) =>
-    Effect.forEach(normalizedAdapters, (descriptor) => planUnit(descriptor, targetInput, input)),
+    Effect.forEach(
+      sortAndDedupeBy(
+        [
+          ...normalizedAdapters.map((descriptor): UnitAdapter => ({ descriptor })),
+          ...keptAdapters(targetInput.target, enabled, input.managedLinks),
+        ],
+        ({ descriptor }) => descriptor.id,
+      ),
+      (unitAdapter) => planUnit(unitAdapter, targetInput, input),
+    ),
   );
   return units.flat();
 });
@@ -927,34 +985,17 @@ export const planDestinations = Effect.fnUntraced(function* (
 /**
  * Decides a retained destination that no planned unit covers, such as evidence for a disabled
  * adapter or a removing project, or a pending removal: the planner's decision with nothing desired.
- *
- * @param kept - Whether an enabled adapter's harness reads the folder of a disabled adapter's link,
- *   which keeps it: a kept link that still resolves to its source is wanted as it is.
  */
 export const planRetainedDestination = Effect.fnUntraced(function* (
   evidence: ManagedLinkEvidence,
-  kept: boolean,
 ): Effect.fn.Return<PlannedDestination, never, Destination | Path.Path> {
   const destinationPath = managedLinkDestinationPath(evidence);
   const observation = yield* observeDestination(destinationPath);
-  const retained = yield* retain(observation, evidence);
-  if (kept === true && retained.claim === "linked") {
-    return {
-      actions: [],
-      adapter: evidence.adapter,
-      conflicts: [],
-      desired: [evidence],
-      destinationPath,
-      evidence,
-      observation,
-      target: evidence.target,
-    };
-  }
   const planned = planDestination(
     observation,
     destinationPath,
     [],
-    retained,
+    yield* retain(observation, evidence),
     // No sync plans this destination, so nothing would release a changed link here.
     "drift",
   );

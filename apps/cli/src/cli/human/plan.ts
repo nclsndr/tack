@@ -285,6 +285,14 @@ const unitLines = (
       ...(outcome === undefined || outcome.status === "success"
         ? []
         : [cell("·", style.dim), cell(`unit ${outcome.status}`, style.red)]),
+      ...(unit.keptBy === undefined
+        ? []
+        : [
+            cell("·", style.dim),
+            ...`kept, read by ${unit.keptBy.join(", ")}`
+              .split(" ")
+              .map((word) => cell(word, style.dim)),
+          ]),
     ],
     { width: style.width, indent: 0, hang: 2 },
   );
@@ -381,7 +389,10 @@ export const reachLines = (
   );
   const adapters = (kind: LinkableKind, delivery: "delivered" | "unsupported") => [
     ...new Set(
-      plan.units.filter((unit) => unit.delivery[kind] === delivery).map((unit) => unit.adapter),
+      // A kept unit's adapter is off: it is maintained for its folder's readers, not reached.
+      plan.units
+        .filter((unit) => unit.keptBy === undefined && unit.delivery[kind] === delivery)
+        .map((unit) => unit.adapter),
     ),
   ];
   const notes = linkableKinds

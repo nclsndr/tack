@@ -223,6 +223,86 @@ it.layer(LiveTestLayer)("reconciliation planning", (planningIt) => {
       ),
   );
 
+  planningIt.effect(
+    "maintains a disabled adapter's folder only where an enabled adapter's harness keeps its links",
+    () =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const fileSystem = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          const temporaryRoot = yield* fileSystem.makeTempDirectoryScoped({
+            prefix: "tack-plan-test-",
+          });
+          const root = yield* fileSystem.realPath(temporaryRoot);
+          const kept = targetProject(path.join(root, "kept"), "kept");
+          const fresh = targetProject(path.join(root, "fresh"), "fresh");
+          const codexFolder = path.join(kept.canonicalPath, ".agents", "skills");
+          yield* fileSystem.makeDirectory(codexFolder, { recursive: true });
+          yield* fileSystem.makeDirectory(fresh.canonicalPath, { recursive: true });
+          const [still, gone, added] = yield* Effect.forEach(["still", "gone", "added"], (name) =>
+            Effect.gen(function* () {
+              const source = path.join(root, "source", name);
+              yield* fileSystem.makeDirectory(source, { recursive: true });
+              return catalogEntry(name, source);
+            }),
+          );
+          if (still === undefined || gone === undefined || added === undefined)
+            throw new Error("Expected three entries.");
+          for (const entry of [still, gone]) {
+            yield* fileSystem.symlink(
+              path.relative(codexFolder, entry.directoryPath),
+              path.join(codexFolder, entry.address.name),
+            );
+          }
+          const selected = [still.address, added.address];
+
+          const plan = yield* planReconciliation({
+            adapters: [adapterDescriptor("cursor")],
+            catalogEntries: [still, gone, added],
+            managedLinks: [evidence("codex", kept, still), evidence("codex", kept, gone)],
+            namespaces: [
+              ...reconciliationNamespaces(
+                [namespaceResolution({ _tag: "project", projectName: "kept" }, selected)],
+                [kept],
+              ),
+              ...reconciliationNamespaces(
+                [namespaceResolution({ _tag: "project", projectName: "fresh" }, selected)],
+                [fresh],
+              ),
+            ],
+          });
+
+          // Cursor reads `.agents/skills`: where it keeps Codex links, sync adds and prunes there.
+          expect(
+            plan.units.map((unit) => [path.basename(unit.target.canonicalPath), unit.adapter]),
+          ).toEqual([
+            ["fresh", "cursor"],
+            ["kept", "codex"],
+            ["kept", "cursor"],
+          ]);
+          const codex = plan.units[1];
+          expect(codex?.keptBy).toEqual(["cursor"]);
+          expect(codex?.delivery).toEqual({
+            agent: "unsupported",
+            command: "unsupported",
+            skill: "delivered",
+          });
+          expect(
+            codex?.actions.flatMap((action) =>
+              action._tag === "link-create" || action._tag === "link-remove"
+                ? [[action._tag, action.evidence.address.name]]
+                : [],
+            ),
+          ).toEqual([
+            ["link-remove", "gone"],
+            ["link-create", "added"],
+          ]);
+          expect(plan.units[0]?.keptBy).toBeUndefined();
+          expect(Schema.decodeUnknownSync(ReconciliationPlanSchema)(plan)).toEqual(plan);
+        }),
+      ),
+  );
+
   planningIt.effect("removes verified stale links and rewires a relocated selected source", () =>
     Effect.scoped(
       Effect.gen(function* () {
