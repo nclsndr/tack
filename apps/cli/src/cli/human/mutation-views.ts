@@ -6,7 +6,7 @@ import {
 } from "./source-authoring.ts";
 import type { Namespace } from "../../domain/choices/choice-schema.ts";
 import { ChoiceAddressCandidatesSchema } from "../../features/choices/choice.ts";
-import { pickReference } from "../../features/sources/resource-reference.ts";
+import { pickReference } from "../../domain/references/resource-reference.ts";
 import { ProjectRegistrationConflictDetailsSchema } from "../../features/projects/project.ts";
 import type { DeclaredPayload } from "../commands/declarations.ts";
 import type { Invocation } from "../commands/index.ts";

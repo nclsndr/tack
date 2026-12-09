@@ -91,7 +91,10 @@ declare it. That check reads no state, so add the folder of each companion sourc
 target, as in `tack profile check profiles/ci.yaml ../helpers`. The report gives structure,
 linkage, and the direct and required members apart, by file and line; errors exit `1`. No check
 fetches a source or runs authored code. A hand-written profile that names a built-in skill gives the
-warning `profile-builtin-omitted`. [tack source check](./source#tack-source-check) checks the
+warning `profile-builtin-omitted`. Two resources of one kind and name among the members and their
+required dependencies fail with `profile-inventory-collision`: no agent harness folder holds both.
+A required dependency that shares its name with a default-selected resource of another source the
+check sees warns `profile-dependency-twin`; list it as a member, which wins over a default twin. [tack source check](./source#tack-source-check) checks the
 profiles with the rest of their source.
 
 ## tack profile enable

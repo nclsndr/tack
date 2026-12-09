@@ -1027,10 +1027,51 @@ it.layer(LiveTestLayer)("profile layers", (test) => {
         "source/skills/style/SKILL.md",
         bareSkillText("style", { tack: ["activation: opt-in"] }),
       );
+      // The check sees the default twin of the required dependency before any sync.
+      expect((yield* f.json("profile", "check", "tools:ci")).result).toMatchObject({
+        findings: [
+          {
+            code: "profile-dependency-twin",
+            severity: "warning",
+            message: expect.stringContaining(
+              "Required tools:skill:style shares its name with ops:skill:style",
+            ),
+          },
+        ],
+      });
       const enabled = yield* f.json("profile", "enable", "tools:ci", "--project", "ci");
       expect(decodeChange(enabled.applied)).toMatchObject({
         members: [{ address: { name: "review" }, outcome: "added" }],
         collisions: [[{ name: "style" }, { name: "style" }]],
+      });
+      // Excluding the dependency would block review, so the fix names an include of it instead.
+      for (const command of ["sync", "status"]) {
+        const text = yield* f.tack(command, "--project", "ci");
+        expect(text).toContain("tack pick exclude ops:skill:style --project ci");
+        expect(text).toContain("tack pick include tools:skill:style --project ci");
+        expect(text).not.toContain("tack pick exclude tools:skill:style");
+      }
+      // Listing the dependency as a member settles it, as the check advises.
+      yield* f.write("source/ci.yaml", "version: 1\nname: ci\nmembers: [review, style]\n");
+      expect((yield* f.json("profile", "check", "tools:ci")).result).toMatchObject({
+        findings: [],
+      });
+      // A member of another source with the dependency's name can never be delivered with it.
+      yield* f.write(
+        "source/ci.yaml",
+        "version: 1\nname: ci\ndepends-on: [ops]\nmembers: [review, {name: style, source: ops}]\n",
+      );
+      expect((yield* f.json("profile", "check", "tools:ci")).result).toMatchObject({
+        findings: [
+          {
+            code: "profile-inventory-collision",
+            severity: "error",
+            line: 4,
+            message: expect.stringContaining(
+              "ops:skill:style and tools:skill:style share the name",
+            ),
+          },
+        ],
       });
     }),
   );

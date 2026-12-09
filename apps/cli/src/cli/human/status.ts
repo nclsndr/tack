@@ -13,7 +13,9 @@ import {
 import { destinationPlace } from "../../domain/status/destination-place.ts";
 import { projectIgnoreLines } from "../../domain/status/ignore-lines.ts";
 import { compareCodeUnits, selectorFlags } from "@tackup/definitions";
-import { collisionExcludeCommands, userExcludeCommands } from "../envelope/collision-hints.ts";
+import { collisionCommands, userExcludeCommands } from "../envelope/collision-hints.ts";
+import { collisionReasons } from "../../domain/choices/selection.ts";
+import { managedLinkTargetNamespace } from "../../domain/links/managed-link-schema.ts";
 import { commandLine } from "../envelope/command-line.ts";
 import type { HumanView } from "./human-view.ts";
 import type { Style } from "./style.ts";
@@ -459,16 +461,22 @@ const importSteps = (report: StatusPayload): ReadonlyArray<string> => {
   ];
 };
 
-/** The exclude commands that resolve each selection collision, as the sync preview names them. */
+/** The pick commands that resolve each selection collision, as the sync preview names them. */
 const collisionSteps = (report: StatusPayload, style: Style): ReadonlyArray<string> =>
-  report.destinations.flatMap((destination) =>
-    destination._tag === "selection-conflict"
-      ? collisionExcludeCommands(
-          { addresses: destination.candidates ?? [], target: destination.target },
-          style.source,
-        )
-      : [],
-  );
+  report.destinations.flatMap((destination) => {
+    if (destination._tag !== "selection-conflict") return [];
+    const collision = { addresses: destination.candidates ?? [], target: destination.target };
+    return collisionCommands(
+      {
+        ...collision,
+        ...collisionReasons(report.namespaces, {
+          namespace: managedLinkTargetNamespace(collision.target),
+          addresses: collision.addresses,
+        }),
+      },
+      style.source,
+    );
+  });
 
 /**
  * The exclude that keeps each hand-made entry on purpose, naming the resource by its source as
@@ -477,7 +485,7 @@ const collisionSteps = (report: StatusPayload, style: Style): ReadonlyArray<stri
 const handMadeSteps = (report: StatusPayload, style: Style): ReadonlyArray<string> =>
   report.destinations.flatMap((destination) =>
     destination._tag === "hand-made" && destination.address !== undefined
-      ? collisionExcludeCommands(
+      ? collisionCommands(
           { addresses: [destination.address], target: destination.target },
           style.source,
         )

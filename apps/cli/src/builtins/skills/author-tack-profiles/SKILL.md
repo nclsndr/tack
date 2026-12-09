@@ -43,6 +43,8 @@ members:
 
 A bare member always belongs to the profile's own source. An external member needs `source`, a label listed in the profile's `depends-on`; add `kind` when several kinds share a name there. Missing members never retarget. Registration IDs and commit pins never belong in a profile. Required dependencies follow each resource's metadata; optional edges are not expanded. A built-in skill as a member warns `profile-builtin-omitted` and is skipped.
 
+Everything a profile brings, members and their required dependencies, must hold one resource per kind and name: two, such as `team:skill:review` and `personal:skill:review`, fail with `profile-inventory-collision`, since no agent harness folder holds both. Keep one. A required dependency that shares its name with a default-selected resource of another source the check sees warns `profile-dependency-twin`: where that twin is selected, sync links neither. List the dependency as a member, which wins over a default twin.
+
 4. Run `tack profile check SOURCE:PROFILE` until clean. By `SOURCE:PROFILE` it reads the registrations, read-only, so companion sources resolve as they do for apply. Before registration, check by path with each companion source's folder: `tack profile check /absolute/path/to/source /absolute/path/to/companion-source`. `tack source check` checks the whole source, profiles included. Errors exit 1, warnings exit 0; no authored code runs.
 
 ## Use a profile day to day

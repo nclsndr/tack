@@ -13,7 +13,7 @@ import {
 } from "../../domain/sources/catalog-schema.ts";
 import { allProfileLayers } from "../../domain/state/state-intent.ts";
 import type { State } from "../../domain/state/state-schema.ts";
-import { sourceQualifier } from "../../features/sources/resource-reference.ts";
+import { sourceQualifier } from "../../domain/references/resource-reference.ts";
 
 /** Why a resource is or is not delivered to one destination. */
 const activityReasons = [

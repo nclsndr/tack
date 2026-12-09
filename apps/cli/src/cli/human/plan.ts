@@ -19,7 +19,7 @@ import {
 } from "../../domain/sources/catalog-schema.ts";
 import type { ManagedLinkTarget } from "../../domain/links/managed-link-schema.ts";
 import { selectedDependencyAddresses } from "../../domain/choices/dependency-resolution.ts";
-import { collisionExcludeCommands, userExcludeCommands } from "../envelope/collision-hints.ts";
+import { collisionCommands, userExcludeCommands } from "../envelope/collision-hints.ts";
 import { commandLine } from "../envelope/command-line.ts";
 import type { PublicEnvelope } from "../envelope/public-outcome.ts";
 import type { Style } from "./style.ts";
@@ -485,10 +485,7 @@ export const renderPlan = (
             ...new Set([
               ...plan.units.flatMap((unit) =>
                 unit.collisions.flatMap((collision) =>
-                  collisionExcludeCommands(
-                    { target: unit.target, addresses: collision.addresses },
-                    style.source,
-                  ),
+                  collisionCommands({ ...collision, target: unit.target }, style.source),
                 ),
               ),
               ...userExcludeCommands(envelope.diagnostics, style.source),

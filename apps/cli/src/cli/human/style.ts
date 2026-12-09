@@ -1,8 +1,5 @@
-import {
-  referenceFor,
-  sourceQualifier,
-  type ReferenceIndex,
-} from "../../features/sources/resource-reference.ts";
+import { referenceFor, type ReferenceIndex } from "../../features/sources/resource-reference.ts";
+import { sourceQualifier } from "../../domain/references/resource-reference.ts";
 
 type Paint = (text: string) => string;
 

@@ -19,6 +19,7 @@ import type { PageRule } from "../extensions/slot-contract.ts";
 import { declarationFileName } from "../sources/declaration-file.ts";
 import { unresolvedDependencyEdges } from "../../domain/choices/dependency-resolution.ts";
 import { dependencyEdgeFindings } from "./dependency-edges.ts";
+import { pickReferenceFor } from "../../domain/references/resource-reference.ts";
 
 /** The report entry each input becomes: the profiles of a source report as that source. */
 const checkKindOf = {
@@ -131,17 +132,15 @@ export const runChecks = Effect.fn("check.runChecks")(function* (
       },
       profileDeclaration.name,
     );
-    const addressLine = (address: (typeof report.direct)[number]) =>
-      `${address.kind} ${catalog.sources?.find((owner) => owner.registration.id === address.sourceRegistrationId)?.label ?? address.sourceRegistrationId}:${address.name}`;
     checks.push({
       kind: "profile",
       path: file,
       details: [
         `Structure: ${report.structural} · Source linkage: ${report.linkage}`,
         `Direct members (${report.direct.length})`,
-        ...report.direct.map(addressLine),
+        ...report.direct.map((address) => pickReferenceFor(catalog, address)),
         `Required dependencies (${report.required.length})`,
-        ...report.required.map(addressLine),
+        ...report.required.map((address) => pickReferenceFor(catalog, address)),
       ],
     });
     yield* addFindings(
@@ -231,7 +230,7 @@ export const runChecks = Effect.fn("check.runChecks")(function* (
             ...archive.manifest.sources.flatMap((source) =>
               source.resources.map(
                 (resource) =>
-                  `${resource.direct === true ? "direct" : "required"} ${resource.kind} ${source.name ?? source.key}:${resource.name}`,
+                  `${resource.direct === true ? "direct" : "required"} ${source.name ?? source.key}:${resource.kind}:${resource.name}`,
               ),
             ),
             `Exact payload (${archive.manifest.files.length} files/directories)`,

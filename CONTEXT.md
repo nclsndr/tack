@@ -172,6 +172,13 @@ Two healthy resources of one kind with the same name in different sources. A col
 separate delivery case where two selected resources need one destination name.
 _Avoid_: duplicate, collision
 
+**Twin**:
+One side of a name clash, seen from the other: the resource of the same kind and name in another
+source. A default twin is one its metadata selects by default. An include or a profile member wins
+over a default twin; a required dependency does not, so it collides with one, which `profile check`
+warns as `profile-dependency-twin`.
+_Avoid_: duplicate, copy
+
 **Catalog**:
 The validated view of resources from registered and built-in sources, including quarantine
 reasons and source health.

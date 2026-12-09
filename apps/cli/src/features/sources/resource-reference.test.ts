@@ -3,16 +3,15 @@ import { expect, it } from "vitest";
 import {
   listedReference,
   parsePickReference,
-  pickReferenceFor,
   readPickReference,
   referenceFor,
   resolvePickReference,
   resolveResourceReference,
   sourceIdOf,
-  sourceQualifier,
   withNamedSources,
   type ReferenceIndex,
 } from "./resource-reference.ts";
+import { pickReferenceFor, sourceQualifier } from "../../domain/references/resource-reference.ts";
 import { generatedSkillRegistrationId } from "../../domain/generated/sources-skill.ts";
 
 const team = "11111111-1111-4111-8111-111111111111";

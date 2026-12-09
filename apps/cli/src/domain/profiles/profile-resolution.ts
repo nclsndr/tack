@@ -4,10 +4,15 @@ import {
   profileHasErrors,
 } from "./profile-policy.ts";
 import {
+  catalogSelectableEntries,
   resourceAddressIdentity,
   type Catalog,
   type ResourceAddress,
 } from "../sources/catalog-schema.ts";
+import { activationIn } from "../choices/selection.ts";
+import { kindAndNameKey } from "../choices/choice-schema.ts";
+import { pickReferenceFor } from "../references/resource-reference.ts";
+import { profileDeliveryCollisions } from "./inventory-collisions.ts";
 import { profileDependencyClosure } from "./profile-closure.ts";
 import type { Profile, ProfileFinding, ProfileCheckReport } from "./profile-schema.ts";
 
@@ -58,6 +63,8 @@ export const resolveProfileMembers = (
   file: string,
 ): Pick<ProfileCheckReport, "direct" | "findings"> & {
   readonly builtins: ReadonlyArray<ResourceAddress>;
+  /** The field of the first member that names each direct resource, by its address identity. */
+  readonly fields: ReadonlyMap<string, string>;
 } => {
   const { findings, issue, warnBuiltin } = collectFindings(file);
   const builtins: ResourceAddress[] = [];
@@ -95,7 +102,7 @@ export const resolveProfileMembers = (
   const requirements = new Map(
     (profile["depends-on"] ?? []).map((name) => [name, sourceId(name, "depends-on")]),
   );
-  const direct = profile.members.flatMap((value, index) => {
+  const resolved = profile.members.flatMap((value, index) => {
     const member = typeof value === "string" ? { name: value } : value;
     const field = `members[${index}]`;
     if (member.source !== undefined && requirements.has(member.source) === false) {
@@ -142,15 +149,104 @@ export const resolveProfileMembers = (
       );
       return [];
     }
-    return matches.map((entry) => entry.address);
+    return matches.map((entry) => ({ address: entry.address, field }));
   });
+  // The first member that names each resource, which a finding about that resource points at.
+  const fields = new Map(
+    resolved.toReversed().map(({ address, field }) => [resourceAddressIdentity(address), field]),
+  );
   return {
     direct: [
-      ...new Map(direct.map((address) => [resourceAddressIdentity(address), address])).values(),
+      ...new Map(
+        resolved.map(({ address }) => [resourceAddressIdentity(address), address]),
+      ).values(),
     ],
     builtins,
+    fields,
     findings,
   };
+};
+
+/**
+ * The findings of a profile's whole inventory: two resources it brings that share one linked kind
+ * and name, and a required resource that a default-selected resource of another source shares its
+ * name with. Each points at the member that brings it.
+ */
+const inventoryFindings = (
+  catalog: Catalog,
+  direct: ReadonlyArray<ResourceAddress>,
+  required: ReadonlyArray<ResourceAddress>,
+  fields: ReadonlyMap<string, string>,
+  file: string,
+): ReadonlyArray<ProfileFinding> => {
+  const reference = (address: ResourceAddress) => pickReferenceFor(catalog, address);
+  // A required resource points at the first member whose closure brings it.
+  const fieldOf = (address: ResourceAddress) =>
+    fields.get(resourceAddressIdentity(address)) ??
+    direct
+      .filter((member) =>
+        profileDependencyClosure(catalog, [member]).groups.some((group) =>
+          group.members.some(
+            (brought) => resourceAddressIdentity(brought) === resourceAddressIdentity(address),
+          ),
+        ),
+      )
+      .map((member) => fields.get(resourceAddressIdentity(member)))[0];
+  const finding = (
+    code: string,
+    severity: ProfileFinding["severity"],
+    field: string | undefined,
+    message: string,
+    remedy: string,
+    candidates: ReadonlyArray<ResourceAddress>,
+  ): ProfileFinding => ({
+    code,
+    category: "linkage",
+    severity,
+    file,
+    message,
+    remedy,
+    ...(field === undefined ? {} : { field }),
+    candidates,
+  });
+  const inventory = [...direct, ...required];
+  const inventoryKeys = new Set(inventory.map(resourceAddressIdentity));
+  const collisions = profileDeliveryCollisions(inventory).map(({ name, addresses }) =>
+    finding(
+      "profile-inventory-collision",
+      "error",
+      // The member that brings the last of them, where the clash appears.
+      addresses.map(fieldOf).at(-1),
+      `${addresses.map(reference).join(" and ")} share the name ${name}: no harness folder can hold both, so sync would link neither.`,
+      "Keep one of them in this profile: remove the member, or the dependency that requires it.",
+      addresses,
+    ),
+  );
+  const selectable = catalogSelectableEntries(catalog);
+  const twins = required.flatMap((address) => {
+    // Another source's resource of the same kind and name that its metadata selects by default. One
+    // the inventory holds, the required resource itself included, is a collision instead.
+    const defaults = selectable.filter(
+      (entry) =>
+        kindAndNameKey(entry.address) === kindAndNameKey(address) &&
+        inventoryKeys.has(resourceAddressIdentity(entry.address)) === false &&
+        entry.origin === undefined &&
+        (activationIn(entry, "project") === "default" || activationIn(entry, "user") === "default"),
+    );
+    return defaults.length === 0
+      ? []
+      : [
+          finding(
+            "profile-dependency-twin",
+            "warning",
+            fieldOf(address),
+            `Required ${reference(address)} shares its name with ${defaults.map((entry) => reference(entry.address)).join(" and ")}, selected by default: where that twin is selected, sync links neither.`,
+            `List ${reference(address)} as a member: a member wins over a default twin.`,
+            [address, ...defaults.map((entry) => entry.address)],
+          ),
+        ];
+  });
+  return [...collisions, ...twins];
 };
 
 /** Resolves a fixed positive inventory: the members a profile names and what they require. */
@@ -185,7 +281,11 @@ export const resolveProfile = (
   const controlledKeys = new Set(controlledRequired.map(resourceAddressIdentity));
   for (const address of required)
     if (controlledKeys.has(resourceAddressIdentity(address)) === false) warnBuiltin(address.name);
-  const findings = [...members.findings, ...closureFindings];
+  const findings = [
+    ...members.findings,
+    ...closureFindings,
+    ...inventoryFindings(catalog, direct, controlledRequired, members.fields, file),
+  ];
   return {
     direct,
     required: controlledRequired,

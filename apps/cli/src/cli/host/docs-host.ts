@@ -35,7 +35,8 @@ import {
   makeCommandSnapshot,
   readInvocationSnapshot,
 } from "../../features/snapshot/command-snapshot.ts";
-import { referenceFor, sourceQualifier } from "../../features/sources/resource-reference.ts";
+import { referenceFor } from "../../features/sources/resource-reference.ts";
+import { sourceQualifier } from "../../domain/references/resource-reference.ts";
 
 /** The state options the core handed the docs extension as an opaque handle. */
 const optionsOf = (handle: StateHandle): StateOptions => handle;

@@ -172,12 +172,8 @@ export const planProfileApply = Effect.fnUntraced(function* (
     },
     staged,
   );
-  if (sync.resources?.plan.units.some((unit) => unit.summary.collision > 0))
-    findings.push({
-      code: "profile-delivery-collision",
-      message:
-        "Several profile members need the same delivery name. Edit the manifest to choose one before applying; no winner is selected.",
-    });
+  // A fixed application selects exactly its inventory, so a name collision in its sync plan is the
+  // `profile-inventory-collision` its resolution already refused.
   const effects = [
     ...(sync.resources?.plan.units ?? []).flatMap((unit) => [
       ...unit.actions.map(

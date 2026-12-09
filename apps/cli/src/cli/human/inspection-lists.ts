@@ -4,7 +4,7 @@ import { cell, paragraph, table } from "./text.ts";
 import { factRows, headingLines, namespaceText, plural, profileText } from "./view.ts";
 import { entryLines, indented, resultView } from "./inspection-support.ts";
 import { commandLine } from "../envelope/command-line.ts";
-import { pickReference } from "../../features/sources/resource-reference.ts";
+import { pickReference } from "../../domain/references/resource-reference.ts";
 
 const namespaceTitle = (namespace: Choice["namespace"]) =>
   namespace._tag === "project" ? `Project ${namespace.projectName}` : "User";

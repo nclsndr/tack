@@ -102,7 +102,7 @@ it.layer(LiveTestLayer)("release-owned profile members", (test) => {
         const report = yield* f.withBuiltins(checkPaths([f.path.join(f.source, "ci.yaml")]));
         expect(report.summary.errors).toBe(0);
         expect(report.checks.flatMap((item) => item.details)).toEqual(
-          expect.arrayContaining(["Direct members (1)", "skill tools:review"]),
+          expect.arrayContaining(["Direct members (1)", "tools:skill:review"]),
         );
         expect(report.findings).toHaveLength(2);
         expect(

@@ -5,7 +5,7 @@ import { resolveEffectiveAdapters } from "./adapter.ts";
 import { choiceNamespaceIdentity } from "../../domain/choices/choice-schema.ts";
 import { layersIn } from "../../domain/choices/profile-layer.ts";
 import {
-  collisionLayers,
+  collisionReasons,
   layerOverrides,
   type InitialSelection,
   type LayerOverride,
@@ -82,27 +82,25 @@ export type PreparedReconciliation = {
   readonly warnings: ReadonlyArray<SetupWarning>;
 };
 
-/** Names the enabled profile layers behind the candidates of each collision a plan reports. */
-const withCollisionLayers = (
+/**
+ * Names the enabled profile layers behind the candidates of each collision a plan reports, and the
+ * candidates that a selected resource requires.
+ */
+const withCollisionReasons = (
   plan: ReconciliationPlan,
   selections: ReadonlyArray<{ readonly selection: InitialSelection }>,
 ): ReconciliationPlan => ({
   ...plan,
-  units: plan.units.map((unit) => {
-    const namespace = choiceNamespaceIdentity(managedLinkTargetNamespace(unit.target));
-    const decided = selections.filter(
-      ({ selection }) => choiceNamespaceIdentity(selection.namespace) === namespace,
-    );
-    return {
-      ...unit,
-      collisions: unit.collisions.map((collision) => {
-        const layers = decided.flatMap(({ selection }) =>
-          collisionLayers(selection, collision.addresses),
-        );
-        return layers.length === 0 ? collision : { ...collision, layers };
+  units: plan.units.map((unit) => ({
+    ...unit,
+    collisions: unit.collisions.map((collision) => ({
+      ...collision,
+      ...collisionReasons(selections, {
+        namespace: managedLinkTargetNamespace(unit.target),
+        addresses: collision.addresses,
       }),
-    };
-  }),
+    })),
+  })),
 });
 
 export const prepareReconciliation = Effect.fnUntraced(function* (
@@ -221,7 +219,7 @@ export const prepareReconciliation = Effect.fnUntraced(function* (
     userLinks,
     ...(sourceRegistrationId === undefined ? {} : { sourceRegistrationId }),
   });
-  const plan = withCollisionLayers(planned, selectedNamespaces);
+  const plan = withCollisionReasons(planned, selectedNamespaces);
   // Without an explicit `--adapter` or `--no-adapters`, an empty enabled list delivers nothing
   // that the selection asks for, or that it asks for of the one source a sync names.
   const deliversNothing =

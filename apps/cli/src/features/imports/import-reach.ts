@@ -12,7 +12,7 @@ import {
   type Catalog,
   type SkillCatalogEntry,
 } from "../../domain/sources/catalog-schema.ts";
-import { sourceQualifier } from "../sources/resource-reference.ts";
+import { sourceQualifier } from "../../domain/references/resource-reference.ts";
 import type { State } from "../../domain/state/state-schema.ts";
 import { compareCodeUnits } from "@tackup/definitions";
 import { skillFolderPath, type ImportDestination } from "./import-destination.ts";

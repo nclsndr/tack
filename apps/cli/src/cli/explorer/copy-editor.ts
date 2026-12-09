@@ -85,7 +85,7 @@ export const openSelectionCopy = Effect.fnUntraced(function* (
       });
     findings.push(
       ...profileDeliveryCollisions([...members.values()].map((member) => member.address)).map(
-        (name) => ({
+        ({ name }) => ({
           code: "profile-copy-collision",
           message: `${name} has several owning sources. Narrow membership explicitly before saving.`,
         }),

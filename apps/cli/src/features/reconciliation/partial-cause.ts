@@ -146,6 +146,8 @@ export type PartialCause =
         readonly name: string;
         /** The enabled profile layers that bring the candidates. */
         readonly layers?: CollisionLayers;
+        /** The candidates only a selected resource's requirement brings. */
+        readonly required?: ReadonlyArray<ResourceAddress>;
       };
     }
   | {

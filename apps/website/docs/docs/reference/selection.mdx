@@ -48,7 +48,10 @@ selection decides a resource in this order:
 
 Required dependencies of a member follow the ordinary rules: an exclude of one blocks the member, and
 one that shares its name with a default-selected resource collides with it, until you exclude that
-resource or include the dependency. Two profiles that name the same resource select it once. Two
+resource or include the dependency. `tack status` and `tack sync` name those two picks, never an
+exclude of the dependency, which would block the member. `tack profile check` warns about such a
+dependency as `profile-dependency-twin`, and listing it as a member settles it wherever the profile
+is enabled. Two profiles that name the same resource select it once. Two
 that bring different resources of one name collide: `selection-collision` names both profiles,
 neither resource is linked, and an include or an exclude of one settles it. Layers have no order.
 [tack profile enable](./commands/profile#tack-profile-enable) turns a profile on.
@@ -68,7 +71,8 @@ member of an enabled profile wins over a default-activated twin, and your includ
 member. Two enabled profiles with different resources of one name collide, and the diagnostic and the
 sync preview name both profiles. `tack status` and `tack sync` report a collision as the same
 `selection-collision` diagnostic, and name the exclude command for each candidate, with the namespace
-flag of the colliding target.
+flag of the colliding target. A candidate that a selected resource requires gets the include command
+instead.
 
 ## How links are written
 
