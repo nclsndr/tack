@@ -14,9 +14,24 @@ applies profiles, and [tack bundle](./commands/bundle) exports, checks and appli
 ## The profile file
 
 A `tack.yaml` declares each profile with a `{ name, path }` entry in `profiles`. Each profile file
-has its own version-1 schema: a `name`, optional `depends-on` source labels and at least one entry in
-`members`. A bare member resolves only in the owning source; a member of another source is written
-`{ name, source, kind? }`. The dependencies of members are added; defaults and picks are not.
+has its own schema: `version: 1`, a `name` and a list of `members`. Each member is one
+`source:kind:name` reference, as `tack catalog` prints it:
+
+```yaml
+# profiles/ci.yaml
+version: 1
+name: ci
+members:
+  - tools:skill:review
+  - team:agent:audit
+```
+
+The source part is a source label. The profile's own label names its own source, even when another
+source shares that label; any other label names that source, which must be registered where the
+profile is used. Registration IDs never appear in a profile. A member of another form is refused
+with `profile-member-reference-invalid`, which names the references it most likely meant, and a
+line that still names the source's old label after a rename gets `profile-member-source-renamed`
+with its replacement. The dependencies of members are added; defaults and picks are not.
 
 `SOURCE:PROFILE` is the reference `tack profile` lists: the source's label and the profile's name,
 such as `tools:ci`.

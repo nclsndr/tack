@@ -78,7 +78,7 @@ export const profileSourceFiles = (
 ): Readonly<Record<string, string>> => ({
   "tack.yaml":
     "version: 1\nname: tools\nskills: [{path: skills}]\nprofiles: [{name: ci, path: ci.yaml}]\n",
-  "ci.yaml": "version: 1\nname: ci\nmembers: [review]\n",
+  "ci.yaml": "version: 1\nname: ci\nmembers: [tools:skill:review]\n",
   "skills/review/SKILL.md": bareSkillText("review", { description: "Review" }),
   ...overrides,
 });

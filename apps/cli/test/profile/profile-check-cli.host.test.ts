@@ -26,7 +26,7 @@ it.layer(LiveTestLayer)("profile files through profile check", (test) => {
         );
         yield* fs.writeFileString(
           path.join(root, "ci.yaml"),
-          "version: 1\nname: ci\nmembers: [run]\n",
+          "version: 1\nname: ci\nmembers: [tools:agent:run]\n",
         );
         const state = path.join(root, "state");
         const run = (args: ReadonlyArray<string>) =>
@@ -43,11 +43,11 @@ it.layer(LiveTestLayer)("profile files through profile check", (test) => {
         expect(valid.result).toMatchObject({ kind: "check-report", summary: { errors: 0 } });
         yield* fs.writeFileString(
           path.join(root, "ci.yaml"),
-          "version: 1\nname: ci\nmembers: [missing]\n",
+          "version: 1\nname: ci\nmembers: [tools:skill:missing]\n",
         );
         const invalidText = yield* run(command);
         expect(invalidText).toContain(
-          `${path.join(root, "ci.yaml")}:3\n  Member missing is missing in its owning source.\n  error profile-member-missing\n`,
+          `${path.join(root, "ci.yaml")}:3\n  Member tools:skill:missing is missing in its owning source.\n  error profile-member-missing\n`,
         );
         const invalid = decodeEnvelope(yield* run(["--json", ...command]));
         expect(exitCodeForEnvelope(invalid)).toBe(1);

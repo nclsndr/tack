@@ -43,7 +43,7 @@ it.layer(LiveTestLayer)("bundle export completeness", (test) => {
       );
       yield* f.write(
         "source/ci.yaml",
-        "version: 1\nname: ci\ndepends-on: [team]\nmembers: [style, {kind: skill, name: lint, source: team}]\n",
+        "version: 1\nname: ci\nmembers: [tools:skill:style, team:skill:lint]\n",
       );
       yield* mutateStateFixture(f.options, (state) => ({
         ...state,
@@ -139,7 +139,7 @@ it.layer(LiveTestLayer)("bundle export completeness", (test) => {
           "source/tack.yaml",
           "version: 1\nname: tools\nscripts: [{name: pack, path: pack.ts, description: Pack}]\nprofiles: [{name: ci, path: ci.yaml}]\nbundle-support: [{kind: script, name: pack, complete: true, files: [package.json, bun.lock], prerequisites: [Install fixture-tool 1.0.0 explicitly]}]\n",
         );
-        yield* write("source/ci.yaml", "version: 1\nname: ci\nmembers: [pack]\n");
+        yield* write("source/ci.yaml", "version: 1\nname: ci\nmembers: [tools:script:pack]\n");
         yield* write("source/pack.ts", "import 'fixture-tool'; throw new Error('never import');");
         yield* write(
           "source/package.json",
@@ -265,31 +265,31 @@ it.layer(LiveTestLayer)("bundle export completeness", (test) => {
           {
             file: "source/report.ts",
             content: "const name = 'helper'; await import('./' + name);",
-            member: "report",
+            member: "tools:script:report",
             valid: false,
           },
           {
             file: "source/report.ts",
             content: "const name = 'helper'; require('./' + name);",
-            member: "report",
+            member: "tools:script:report",
             valid: false,
           },
           {
             file: "source/docs/guide.mdx",
             content: 'import "./missing.ts";\n\n# Guide\n',
-            member: "guide",
+            member: "tools:docs:guide",
             valid: false,
           },
           {
             file: "source/docs/guide.mdx",
             content: "![Diagram][diagram]\n\n[diagram]: ./missing.svg\n",
-            member: "guide",
+            member: "tools:docs:guide",
             valid: false,
           },
           {
             file: "source/docs/guide.mdx",
             content: "Use `import(moduleName)` as an API.\n\n~~~~ts\nimport(name)\n~~~~\n",
-            member: "guide",
+            member: "tools:docs:guide",
             valid: true,
           },
         ];
@@ -333,7 +333,7 @@ it.layer(LiveTestLayer)("bundle export completeness", (test) => {
           "source/tack.yaml",
           "version: 1\nname: tools\nskills: []\ndocs: [{name: guide, path: docs}]\nprofiles: [{name: ci, path: ci.yaml}]\nbundle-support: [{kind: docs, name: guide, complete: true, files: [], prerequisites: []}]\n",
         );
-        yield* f.write("source/ci.yaml", "version: 1\nname: ci\nmembers: [guide]\n");
+        yield* f.write("source/ci.yaml", "version: 1\nname: ci\nmembers: [tools:docs:guide]\n");
         yield* f.write("source/docs/guide.mdx", "# Guide\n");
         const original = f.path.join(f.root, "original.tar.gz");
         expect(

@@ -153,7 +153,8 @@ The text an operator or agent types to name one resource. `tack pick` reads only
 label or a source registration ID, and the kind is `skill` or `agent`. Every pick
 command Tack prints, each row of `tack pick` and the reference column of `tack catalog` use that
 form, and an unhealthy source keeps the name the views show for it. A built-in skill's reference is
-printed too, but the skill stays locked. `tack script run`
+printed too, but the skill stays locked. A profile member is the same form with a label for its
+source, never a registration ID, and any kind, scripts and docs included. `tack script run`
 and the docs commands, whose kind is fixed, read `name` or `source:name`. A reference resolves to
 exactly one resource address or fails.
 _Avoid_: qualified name, path
@@ -731,8 +732,9 @@ _Avoid_: catalog, general application logs, proof that an interrupted run comple
 **Profile**:
 A profile a source declares under `profiles:` in its `tack.yaml`, with a `{ name, path }` entry: a
 separately versioned, fixed list of resources to include. It references source-owned resources and
-adds no resource kind. A bare member name stays within the declaring source, an external member
-keeps a portable source qualifier, and required closure follows resource dependency rules.
+adds no resource kind. Each member is a resource reference, `source:kind:name`, whose source part is
+a label: the profile's own label names the declaring source. Required closure follows resource
+dependency rules.
 Authoring or checking a profile changes no state or delivery; where a profile is enabled, the next
 sync follows its file. `author-tack-profiles` teaches the file and the checker.
 _Avoid_: preset, pack, resource kind, published profile

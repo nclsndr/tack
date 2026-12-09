@@ -177,7 +177,10 @@ it.layer(LiveTestLayer)("an extension a source needs while it is off", (test) =>
         "tack.yaml",
         "version: 1\nname: team\nskills:\n  - path: skills\ndocs:\n  - name: handbook\n    path: notes\nprofiles:\n  - name: ci\n    path: ci.yaml\nbundle-support:\n  - {kind: docs, name: handbook, complete: true, files: [], prerequisites: []}\n",
       );
-      yield* writeTeam("ci.yaml", "version: 1\nname: ci\nmembers: [review, handbook]\n");
+      yield* writeTeam(
+        "ci.yaml",
+        "version: 1\nname: ci\nmembers: [team:skill:review, team:docs:handbook]\n",
+      );
       const target = ["--project", "app", "--target-root", projectRoot];
       const text = (arguments_: ReadonlyArray<string>, state: string) =>
         runHost({

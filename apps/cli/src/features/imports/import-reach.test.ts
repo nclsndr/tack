@@ -128,7 +128,7 @@ it.layer(LiveTestLayer)("import reach", (test) => {
         ),
         files: {
           "skills/a/SKILL.md": skillText("a"),
-          "dev.yaml": "version: 1\nname: dev\nmembers: [pdf]\n",
+          "dev.yaml": "version: 1\nname: dev\nmembers: [personal-brain:skill:pdf]\n",
         },
         commits: [
           {
@@ -182,7 +182,7 @@ it.layer(LiveTestLayer)("import reach", (test) => {
             ),
             {
               "skills/pdf/SKILL.md": skillText("pdf", { tack: ["activation: opt-in"] }),
-              "dev.yaml": "version: 1\nname: dev\nmembers: [pdf]\n",
+              "dev.yaml": "version: 1\nname: dev\nmembers: [other:skill:pdf]\n",
             },
           );
           const sources = (yield* readState(world.options)).data.sources;

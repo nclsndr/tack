@@ -56,7 +56,7 @@ it.layer(LiveTestLayer)("bundle export findings", (test) => {
           "source/tack.yaml",
           "version: 1\nname: tools\nscripts: [{name: pack, path: pack.ts, description: Pack}]\nprofiles: [{name: ci, path: ci.yaml}]\nbundle-support: [{kind: script, name: pack, complete: true, files: [], prerequisites: ['token: abc']}]\n",
         );
-        yield* f.write("source/ci.yaml", "version: 1\nname: ci\nmembers: [pack]\n");
+        yield* f.write("source/ci.yaml", "version: 1\nname: ci\nmembers: [tools:script:pack]\n");
         yield* f.write("source/pack.ts", "console.log('never run');\n");
         expect(yield* exportCi(f, "script")).toMatchObject({
           exported: false,
@@ -106,7 +106,10 @@ it.layer(LiveTestLayer)("bundle export findings", (test) => {
           "source/tack.yaml",
           "version: 1\nname: tools\nagents: [{path: agents}]\ndocs: [{name: guide, path: docs, reader: guide.reader.yaml}]\nprofiles: [{name: ci, path: ci.yaml}]\nbundle-support: [{kind: docs, name: guide, complete: true, files: [], prerequisites: []}]\n",
         );
-        yield* f.write("source/ci.yaml", "version: 1\nname: ci\nmembers: [lint, guide]\n");
+        yield* f.write(
+          "source/ci.yaml",
+          "version: 1\nname: ci\nmembers: [tools:agent:lint, tools:docs:guide]\n",
+        );
         yield* f.write(
           "source/agents/lint.md",
           "---\nname: lint\ndescription: Lint\n---\nLint it.\n",
@@ -152,10 +155,7 @@ it.layer(LiveTestLayer)("bundle export findings", (test) => {
         "source/tack.yaml",
         "version: 1\nname: tools\nagents: [{path: agents}]\nprofiles: [{name: ci, path: ci.yaml}]\n",
       );
-      yield* f.write(
-        "source/ci.yaml",
-        "version: 1\nname: ci\nmembers: [{kind: agent, name: reviewer}]\n",
-      );
+      yield* f.write("source/ci.yaml", "version: 1\nname: ci\nmembers: [tools:agent:reviewer]\n");
       yield* f.write("source/agents/reviewer.md", agentText("reviewer"));
       const exported = yield* exportCi(f, "agent");
       expect(exported).toMatchObject({ exported: true, written: true, findings: [] });
@@ -196,7 +196,7 @@ it.layer(LiveTestLayer)("bundle export findings", (test) => {
         );
         yield* f.write(
           "source/ci.yaml",
-          "version: 1\nname: ci\ndepends-on: [notes]\nmembers: [style, {kind: docs, name: notes, source: notes}]\n",
+          "version: 1\nname: ci\nmembers: [tools:skill:style, notes:docs:notes]\n",
         );
         yield* f.write(
           "notes/tack.yaml",
@@ -247,6 +247,7 @@ it.layer(LiveTestLayer)("bundle export findings", (test) => {
         "source/tack.yaml",
         "version: 1\nname: source\nskills: [{path: skills}]\nprofiles: [{name: ci, path: ci.yaml}]\n",
       );
+      yield* f.write("source/ci.yaml", "version: 1\nname: ci\nmembers: [source:skill:review]\n");
       const output = f.path.join(f.root, "named.tar.gz");
       const result = yield* runBundleExport(f.options, {
         reference: "source:ci",

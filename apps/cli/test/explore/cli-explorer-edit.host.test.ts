@@ -81,7 +81,7 @@ it.layer(LiveTestLayer)("browse destinations", (test) => {
         );
         yield* fs.writeFileString(
           path.join(sourcePath, "ci.yaml"),
-          "version: 1\nname: ci\nmembers: [review]\n",
+          "version: 1\nname: ci\nmembers: [tools:skill:review]\n",
         );
         yield* fs.writeFileString(
           path.join(sourcePath, "lint.md"),
@@ -120,7 +120,7 @@ it.layer(LiveTestLayer)("browse destinations", (test) => {
             "--- before",
             "version: 1",
             "name: ci",
-            "members: [review]",
+            "members: [tools:skill:review]",
             "+++ after",
           ]),
         );
@@ -153,7 +153,7 @@ it.layer(LiveTestLayer)("browse destinations", (test) => {
         expect(destinations.options.map((entry) => entry.label)).toContain("tools/ci");
         yield* fs.writeFileString(
           path.join(sourcePath, "ci.yaml"),
-          "version: 1\nname: ci\nmembers: [review]\n",
+          "version: 1\nname: ci\nmembers: [tools:skill:review]\n",
         );
         expect((yield* opened.editor.apply([])).entries).toBeUndefined();
         yield* fs.writeFileString(
@@ -236,7 +236,7 @@ it.layer(LiveTestLayer)("browse destinations", (test) => {
         if (editor === undefined) throw new Error("Expected repaired profile editor.");
         expect((yield* editor.apply(pending)).entries).toBeDefined();
         expect(yield* fs.readFileString(path.join(sourcePath, "profiles/ci.yaml"))).toMatch(
-          /source: (one|two)/,
+          /(one|two):agent:audit/,
         );
       }).pipe(Effect.provideService(Git, fakeGit("/tmp", []))),
   );

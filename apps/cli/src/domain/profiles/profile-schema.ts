@@ -1,25 +1,19 @@
 import { Schema } from "effect";
 import { PortableNameSchema } from "@tackup/definitions";
-import { ResourceKindSchema } from "../resources/kinds.ts";
 import { ResourceAddressSchema } from "../sources/catalog-schema.ts";
-import { SourceLabelSchema } from "../sources/source-schema.ts";
 
-/** A portable source-owned member; a bare name always means the profile's own source. */
-const ProfileMemberSchema = Schema.Union([
-  Schema.String.check(Schema.isMinLength(1)),
-  Schema.Struct({
-    name: Schema.String.check(Schema.isMinLength(1)),
-    kind: Schema.optionalKey(ResourceKindSchema),
-    source: Schema.optionalKey(SourceLabelSchema),
-  }),
-]);
+/**
+ * One member: the `source:kind:name` reference of a resource, as `tack catalog` prints it. Its
+ * source part is a label, and the profile's own label names its own source. Resolution reads each
+ * part, so a member of another form is a finding at its line rather than an unreadable file.
+ */
+const ProfileMemberSchema = Schema.String.check(Schema.isMinLength(1));
 export type ProfileMember = typeof ProfileMemberSchema.Type;
 
 /** The independently versioned positive manifest, with no activation or selection rules. */
 export const ProfileSchema = Schema.Struct({
   version: Schema.Literal(1),
   name: PortableNameSchema,
-  "depends-on": Schema.optionalKey(Schema.Array(SourceLabelSchema)),
   members: Schema.Array(ProfileMemberSchema),
 });
 export type Profile = typeof ProfileSchema.Type;

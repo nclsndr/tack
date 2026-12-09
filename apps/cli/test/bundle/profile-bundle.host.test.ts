@@ -23,7 +23,10 @@ it.layer(LiveTestLayer)("content-only profile bundles", (test) => {
         "source/tack.yaml",
         "version: 1\nname: tools\nagents: [{path: agents}]\nprofiles: [{name: ci, path: ci.yaml}]\nbundle-support: [{kind: agent, name: guide, complete: true, files: [agents/nested/support.md], prerequisites: []}]\n",
       );
-      yield* write("source/ci.yaml", "version: 1\nname: ci\nmembers: [guide, other]\n");
+      yield* write(
+        "source/ci.yaml",
+        "version: 1\nname: ci\nmembers: [tools:agent:guide, tools:agent:other]\n",
+      );
       yield* write("source/agents/nested/guide.md", agentText("guide"));
       yield* write("source/agents/nested/other.md", agentText("other"));
       yield* write("source/agents/nested/support.md", "Supporting content");
@@ -204,7 +207,7 @@ it.layer(LiveTestLayer)("content-only profile bundles", (test) => {
         );
         yield* write(
           "source/ci.yaml",
-          "version: 1\nname: ci\ndepends-on: [team]\nmembers: [review, {kind: skill, name: lint, source: team}]\n",
+          "version: 1\nname: ci\nmembers: [tools:skill:review, team:skill:lint]\n",
         );
         const file = path.join(root, "cross.tar.gz");
         const exported = yield* runBundleExport(options, {
@@ -260,7 +263,10 @@ it.layer(LiveTestLayer)("content-only profile bundles", (test) => {
         "source/tack.yaml",
         "version: 1\nname: tools\nscripts: [{name: danger, path: danger.ts, description: Never run}]\ndocs: [{name: guide, path: docs, reader: {components: {module: component.tsx}}}]\nprofiles: [{name: ci, path: ci.yaml}]\n",
       );
-      yield* write("source/ci.yaml", "version: 1\nname: ci\nmembers: [danger, guide]\n");
+      yield* write(
+        "source/ci.yaml",
+        "version: 1\nname: ci\nmembers: [tools:script:danger, tools:docs:guide]\n",
+      );
       yield* write("source/danger.ts", "import './helper.ts'; throw new Error('never run');");
       yield* write("source/helper.ts", "throw new Error('never run helper');");
       yield* write("source/docs/guide.md", "# Guide\n![Diagram](../diagram.svg)\n");

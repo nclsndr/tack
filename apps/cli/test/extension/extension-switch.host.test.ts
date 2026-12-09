@@ -209,7 +209,10 @@ const profiledHome = async (
     runIn({ home, state: join(home, "state") }, args, exitCode);
   const source = addSkill(member);
   appendFileSync(join(source, "tack.yaml"), "profiles:\n  - name: team\n    path: team.yaml\n");
-  writeFileSync(join(source, "team.yaml"), `version: 1\nname: team\nmembers: [${member}]\n`);
+  writeFileSync(
+    join(source, "team.yaml"),
+    `version: 1\nname: team\nmembers: [source:skill:${member}]\n`,
+  );
   await run(["state", "init"]);
   await run(["adapter", "enable", "claude", "--apply"]);
   await run(["source", "add", source, "--apply"]);

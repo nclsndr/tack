@@ -111,7 +111,10 @@ it.layer(LiveTestLayer)("profile routes", (test) => {
         "source/agents/ship.md",
         "---\nname: ship\ndescription: Ship it\n---\nShip.\n",
       );
-      yield* world.write("source/ci.yaml", "version: 1\nname: ci\nmembers: [notes, ship]\n");
+      yield* world.write(
+        "source/ci.yaml",
+        "version: 1\nname: ci\nmembers: [tools:skill:notes, tools:agent:ship]\n",
+      );
       yield* mutateStateFixture(world.options, (state) => ({
         ...state,
         data: { ...state.data, enabledAdapters: ["claude", "codex"] },
@@ -150,7 +153,10 @@ it.layer(LiveTestLayer)("profile routes", (test) => {
         "version: 1\nname: tools\nskills: [{path: skills}]\ndocs: [{name: handbook, path: docs}]\nprofiles: [{name: ci, path: ci.yaml}]\n",
       );
       yield* world.write("source/docs/index.md", "# Guide");
-      yield* world.write("source/ci.yaml", "version: 1\nname: ci\nmembers: [review, handbook]\n");
+      yield* world.write(
+        "source/ci.yaml",
+        "version: 1\nname: ci\nmembers: [tools:skill:review, tools:docs:handbook]\n",
+      );
       const outcome = yield* world.run(
         outcomeOf(
           routes["profile-apply"].run(applyInvocation(world, { apply: true }), world.options),
