@@ -23,6 +23,10 @@ const ErrorLocationSchema = Schema.Struct({
 });
 export type ErrorLocation = typeof ErrorLocationSchema.Type;
 
+/** A location as `scripts/lib/manifest.ts:10:20`, its column left out when unknown. */
+export const locationText = (location: ErrorLocation): string =>
+  `${location.file}:${location.line}${location.column === undefined ? "" : `:${location.column}`}`;
+
 /** The fields every error in a report has: its name, message, code and where it was thrown. */
 const errorFields = {
   name: Schema.String,

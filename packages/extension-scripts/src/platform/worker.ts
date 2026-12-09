@@ -17,6 +17,7 @@ import {
 import { makeLiveShell } from "./shell.ts";
 import { publishedPackageName } from "@tackup/definitions";
 import { declarationsOf, prepareScript } from "./script-api-adapter.ts";
+import { describeLoadFailure } from "./load-failure.ts";
 import { runProgram } from "./script-run.ts";
 import { installScriptApi, scriptApiUrl } from "./script-api-hooks.ts";
 import { currentRuntime } from "./worker-invocation.ts";
@@ -90,17 +91,20 @@ const execute = async (frame: Frame) => {
       await failure("load", "invalid_definition", error.message);
       return;
     }
-    const dependency =
-      error instanceof Error &&
-      /Cannot find (?:module|package)|ModuleNotFound|ResolveMessage/.test(error.message);
-    await failure(
-      "load",
-      dependency === true ? "dependency_unavailable" : "module_load_failed",
-      dependency === true
-        ? "A source dependency is unavailable. Install the source dependencies before running it."
-        : "The script module could not be loaded.",
-      diagnostic(error),
-    );
+    // No secret is supplied before the script loads, so there is none to scrub yet.
+    const loadFailure = describeLoadFailure(error, {
+      sourcePath: start.sourcePath,
+      scrub: (text) => text,
+    });
+    await terminal({
+      failure: {
+        stage: "load",
+        code: loadFailure.code,
+        message: loadFailure.message,
+        error: Schema.decodeUnknownSync(Schema.Json)(loadFailure.report),
+      },
+      diagnostics: diagnostic(error),
+    });
     return;
   }
   const exported =

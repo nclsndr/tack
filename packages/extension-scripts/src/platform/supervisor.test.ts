@@ -542,27 +542,57 @@ describe("supervised core projection", () => {
 });
 
 describe("worker-reported failures", () => {
-  it("distinguishes a missing dependency, a failing module and a value that is no definition", () =>
+  it.each([
+    [
+      "a package the source has not installed",
+      'import "tack-missing-dependency";',
+      "load",
+      "dependency_unavailable",
+      "case.ts:1:8: The package 'tack-missing-dependency' is not installed in the source. Install the source's dependencies before running it.",
+    ],
+    [
+      "a missing file the script imports",
+      'import "./lib/missing-helper";',
+      "load",
+      "module_load_failed",
+      "case.ts:1:8: Cannot find './lib/missing-helper', which this file imports. Check the path, or add the file.",
+    ],
+    [
+      "a throw at the module's top level",
+      'throw new Error("load-canary");',
+      "load",
+      "module_load_failed",
+      /^case\.ts:1:\d+: load-canary$/,
+    ],
+    [
+      "a value that is no definition",
+      "export default 42;",
+      "preflight",
+      "invalid_definition",
+      undefined,
+    ],
+  ])("names %s and where it failed", (_case, source, stage, code, message) =>
     fixture(async (directory) => {
-      const cases = [
-        ["dependency", 'import "tack-missing-dependency";', "load", "dependency_unavailable"],
-        ["throwing", 'throw new Error("load-private-canary");', "load", "module_load_failed"],
-        ["plain", "export default 42;", "preflight", "invalid_definition"],
-      ] as const;
-      for (const [name, source, stage, code] of cases) {
-        const entrypoint = join(directory, `${name}.ts`);
-        await writeFile(entrypoint, source);
-        const result = await superviseWorker({
-          ...baseOptions(directory),
-          entrypoint,
-          signal: unused,
-        });
-        expect(result.result.outcome).toMatchObject({ stage, code });
-        expect(result.result.finalization).toBe("not-started");
-        if (name === "throwing") {
-          expect(JSON.stringify(result.result)).not.toContain("load-private-canary");
-          expect(JSON.stringify(result.diagnostics)).toContain("load-private-canary");
-        }
-      }
-    }));
+      const entrypoint = join(directory, "case.ts");
+      await writeFile(entrypoint, source);
+      const result = await superviseWorker({
+        ...baseOptions(directory),
+        entrypoint,
+        signal: unused,
+      });
+      expect(result.result.outcome).toMatchObject({
+        stage,
+        code,
+        ...(message === undefined
+          ? {}
+          : {
+              message: typeof message === "string" ? message : expect.stringMatching(message),
+              details: {
+                error: { location: expect.objectContaining({ file: "case.ts", line: 1 }), source },
+              },
+            }),
+      });
+      expect(result.result.finalization).toBe("not-started");
+    }),
+  );
 });

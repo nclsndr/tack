@@ -10,7 +10,7 @@ import {
 import { pathInside } from "./source-path.ts";
 
 /** What a report is built against: the script's source folder and the secret scrubber. */
-type ReportContext = {
+export type ReportContext = {
   /** The absolute source folder: only frames under it, outside `node_modules`, are the script's. */
   readonly sourcePath: string;
   /** Replaces the declared secret values in a text. */
@@ -51,7 +51,7 @@ const ownFrames = (
  * The line of a source file at a location, scrubbed, then cut to its limit, so a cut never leaves
  * part of a secret; undefined when the file cannot be read.
  */
-const sourceLine = (location: ErrorLocation, { sourcePath, scrub }: ReportContext) => {
+export const sourceLine = (location: ErrorLocation, { sourcePath, scrub }: ReportContext) => {
   try {
     const line = readFileSync(join(sourcePath, location.file), "utf8").split("\n")[
       location.line - 1
