@@ -68,6 +68,10 @@ const planAll = (stateOptions: StateOptions, cwd: string, snapshot: CommandSnaps
     ),
   });
 
+/** The skills each of some targets' syncs generates, with the folders they are written to. */
+const generatedOf = (plans: ReadonlyArray<SyncPlan>) =>
+  plans.flatMap(linksOf).map((links) => links.sourcesSkills);
+
 /** Whether a generated skill is the guidance skill of one of some built-in sources. */
 const guidesOneOf = (sources: BuiltinSources) => (skill: SourcesSkill) =>
   skill.guidanceOf !== undefined && sources.has(skill.guidanceOf);
@@ -75,9 +79,8 @@ const guidesOneOf = (sources: BuiltinSources) => (skill: SourcesSkill) =>
 /** The names of the guidance skills of some built-in sources, which a switch links or unlinks. */
 const guidanceNamesOf = (plans: TargetPlans, sources: BuiltinSources): ReadonlySet<string> =>
   new Set(
-    [plans.user, ...plans.projects]
-      .flatMap(linksOf)
-      .flatMap((links) => links.sourcesSkills.skills)
+    generatedOf([plans.user, ...plans.projects])
+      .flatMap(({ skills }) => skills)
       .filter(guidesOneOf(sources))
       .map((skill) => skill.entry.address.name),
   );
@@ -87,13 +90,23 @@ const writeGuidanceSkills = Effect.fnUntraced(function* (
   plans: TargetPlans,
   sources: BuiltinSources,
 ) {
-  for (const { skills, ...folders } of [plans.user, ...plans.projects]
-    .flatMap(linksOf)
-    .map((links) => links.sourcesSkills)) {
+  for (const { skills, ...folders } of generatedOf([plans.user, ...plans.projects])) {
     const guidance = skills.filter(guidesOneOf(sources));
     if (guidance.length > 0) yield* writeSourcesSkills({ ...folders, skills: guidance }, []);
   }
 });
+
+/**
+ * Whether a switch of some built-in sources links or unlinks a resource: one of theirs, or one of
+ * their guidance skills, named in `guidance`.
+ */
+const switches = (
+  address: LinkableAddress,
+  sources: BuiltinSources,
+  guidance: ReadonlySet<string>,
+) =>
+  sources.has(address.sourceRegistrationId) ||
+  (address.sourceRegistrationId === generatedSkillRegistrationId && guidance.has(address.name));
 
 /**
  * Only what a plan does to the links of some built-in sources and of their guidance skills, named in
@@ -106,10 +119,7 @@ const onlySources = (
   guidance: ReadonlySet<string>,
 ): ReconciliationPlan => {
   const isOwn = (action: ReconciliationAction) =>
-    action._tag !== "directory-create" &&
-    (sources.has(action.evidence.address.sourceRegistrationId) ||
-      (action.evidence.address.sourceRegistrationId === generatedSkillRegistrationId &&
-        guidance.has(action.evidence.address.name)));
+    action._tag !== "directory-create" && switches(action.evidence.address, sources, guidance);
   const created = plan.units
     .flatMap((unit) => unit.actions)
     .flatMap((action) =>
@@ -207,7 +217,11 @@ const failureOf = (outcome: ReconciliationActionOutcome) => {
 };
 
 /** Why a plan links no skill of some built-in sources where it should: what is in the way. */
-const obstaclesOf = (plan: ReconciliationPlan, sources: BuiltinSources) =>
+const obstaclesOf = (
+  plan: ReconciliationPlan,
+  sources: BuiltinSources,
+  guidance: ReadonlySet<string>,
+) =>
   plan.units
     .flatMap((unit) => unit.conflicts)
     .flatMap((conflict) => {
@@ -218,7 +232,7 @@ const obstaclesOf = (plan: ReconciliationPlan, sources: BuiltinSources) =>
             message: "An entry Tack cannot use is where the folder of an agent harness belongs.",
           },
         ];
-      return addressesOf(conflict).some((address) => sources.has(address.sourceRegistrationId))
+      return addressesOf(conflict).some((address) => switches(address, sources, guidance))
         ? [
             {
               path: conflict.destinationPath,
@@ -288,7 +302,7 @@ const settleTargets = Effect.fnUntraced(function* (
       .flatMap((plan) => plan.sourcesSkills)
       .flatMap((report) => (report.state === "current" ? [report.path] : [])),
   );
-  const planned = after.flatMap(linksOf).map((links) => links.sourcesSkills);
+  const planned = generatedOf(after);
   for (const { skills, ...folders } of planned) {
     const refreshed = skills.filter((skill) => current.has(skill.entry.skillFilePath));
     if (refreshed.length > 0) yield* writeSourcesSkills({ ...folders, skills: refreshed }, []);
@@ -296,9 +310,8 @@ const settleTargets = Effect.fnUntraced(function* (
   const listed = new Set(
     planned.flatMap(({ skills }) => skills.map((skill) => skill.entry.skillFilePath)),
   );
-  const left = before
-    .flatMap(linksOf)
-    .flatMap((links) => links.sourcesSkills.skills)
+  const left = generatedOf(before)
+    .flatMap(({ skills }) => skills)
     .filter((skill) => listed.has(skill.entry.skillFilePath) === false);
   return [
     ...new Set([
@@ -339,13 +352,12 @@ export const switchExtensionsOn = Effect.fn("switches.switchExtensionsOn")(funct
         const projects = change.changed.length > 0 ? yield* settleTargets(before, after) : [];
         yield* writeGuidanceSkills(after, sources);
         const plans = yield* planSwitch(stateOptions, cwd, onSnapshot, after.user, sources);
-        const { linked, failures } = yield* applySources(
-          writer,
-          plans,
-          sources,
-          guidanceNamesOf(after, sources),
-        );
-        const missing = [...plans.flatMap((plan) => obstaclesOf(plan, sources)), ...failures];
+        const guidance = guidanceNamesOf(after, sources);
+        const { linked, failures } = yield* applySources(writer, plans, sources, guidance);
+        const missing = [
+          ...plans.flatMap((plan) => obstaclesOf(plan, sources, guidance)),
+          ...failures,
+        ];
         return {
           ...change,
           ...(linked.length === 0 ? {} : { linked }),

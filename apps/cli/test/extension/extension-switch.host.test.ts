@@ -126,6 +126,8 @@ it("names what is in the way of a skill, and leaves it", async () => {
   const { home, run, link } = await builtinWorld("in-process");
   // Claude Code's link is a folder of the operator's, and Cursor's folder of skills a file.
   mkdirSync(link("write-reader-figures", ".claude"), { recursive: true });
+  // The guidance skill of the extension's source is the switch's too.
+  mkdirSync(link("tack-docs-guidance", ".claude"));
   // A core skill is not the switch's to report.
   mkdirSync(link("use-tack", ".claude"));
   mkdirSync(join(home, ".cursor"));
@@ -135,6 +137,7 @@ it("names what is in the way of a skill, and leaves it", async () => {
     enabled.diagnostics.find(({ details }) => JSON.stringify(details) === JSON.stringify({ path }))
       ?.message;
   expect(message(link("write-reader-figures", ".claude"))).toContain("is in the way");
+  expect(message(link("tack-docs-guidance", ".claude"))).toContain("is in the way");
   expect(message(join(home, ".cursor", "skills"))).toContain("the folder of an agent harness");
   expect(message(link("use-tack", ".claude"))).toBeUndefined();
   expect(existsSync(link("write-reader-figures"))).toBe(true);

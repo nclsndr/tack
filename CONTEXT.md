@@ -107,6 +107,12 @@ guidance applies; its body is that source's section of the sources skill and a p
 sources skill. Like the sources skill, it is not a resource, and its name is reserved.
 _Avoid_: source skill, per-source map
 
+**Generated skill**:
+A skill Tack writes itself rather than links from a source: a sources skill or a guidance skill. Its
+links carry Tack's generated registration in place of a source's. `sync` and `status` report every
+generated skill under `sourcesSkills`, and the text view under "Sources skills".
+_Avoid_: built-in skill, which a built-in source ships
+
 **Source dependency**:
 A source's declaration that its resources may depend on resources from another named source.
 _Avoid_: package dependency, source import
