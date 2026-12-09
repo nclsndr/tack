@@ -19,7 +19,9 @@ import { allFlag, cwdFlag, projectFlag, selectorFrom, userFlag } from "./target-
 
 /** Flags for one sync of every kind of link. */
 const planningFlags = {
-  adapters: repeatableAdapterFlag("Limit planning to this enabled adapter; repeatable"),
+  adapters: repeatableAdapterFlag(
+    "Limit planning to this enabled adapter and the kept folders it reads; repeatable",
+  ),
   cwd: cwdFlag,
   all: allFlag,
   noAdapters: booleanFlag("no-adapters", "Plan without any adapter; not with --adapter"),

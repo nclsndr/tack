@@ -50,6 +50,9 @@ export const profileText = (
 export const plural = (count: number, singular: string, pluralForm = `${singular}s`) =>
   `${count} ${count === 1 ? singular : pluralForm}`;
 
+/** `kept, read by cursor, opencode`: the enabled adapters whose harness keeps a disabled adapter's folder. */
+export const keptByText = (keptBy: ReadonlyArray<string>) => `kept, read by ${keptBy.join(", ")}`;
+
 /** `1 needs attention`, `2 items need attention`: a count, optionally of a noun, with its verb agreed. */
 export const needAttention = (count: number, noun?: string) =>
   `${noun === undefined ? count : plural(count, noun)} ${count === 1 ? "needs" : "need"} attention`;

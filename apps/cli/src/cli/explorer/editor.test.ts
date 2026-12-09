@@ -5,6 +5,7 @@ import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { mutateStateFixture, stateOptionsAt } from "#test/support/state-fixture.ts";
 import type { Namespace } from "../../domain/choices/choice-schema.ts";
 import { enableAdapters } from "../../features/reconciliation/adapter.test-support.ts";
+import { disableAdapter } from "../../features/removal/adapter-disablement.ts";
 import { registerSource } from "../../features/sources/source.ts";
 import { SourceLive } from "../../features/sources/source-live.ts";
 import { InvocationSnapshot, makeSnapshotCell } from "../../features/snapshot/command-snapshot.ts";
@@ -375,6 +376,19 @@ it.layer(LiveTestLayer)("explorer editor", (test) => {
       expect((yield* readState(options)).data.projects[0]?.choices).toEqual([
         { address: review, decision: "include" },
       ]);
+    }).pipe(Effect.provideService(Git, fakeGit("/tmp", []))),
+  );
+
+  test.effect("marks a disabled adapter's folder that an enabled adapter's harness keeps", () =>
+    Effect.gen(function* () {
+      const { options, editorFor } = yield* workspace();
+      yield* enableAdapters(options, ["cursor"]);
+      const { editor, review } = yield* editorFor({ _tag: "user" });
+      yield* editor.apply([{ kind: "choice", address: review, decision: "include" }]);
+      // Cursor reads `~/.claude/skills`, so Claude Code's links there stay and stay maintained.
+      yield* disableAdapter(options, "claude", { apply: true });
+      const preview = yield* editor.preview([]);
+      expect(preview.join("\n")).toMatch(/claude → user: .* · kept, read by cursor/);
     }).pipe(Effect.provideService(Git, fakeGit("/tmp", []))),
   );
 

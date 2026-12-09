@@ -1,5 +1,6 @@
 import { adapterDescriptor } from "../../domain/adapters/adapter.ts";
-import { deliversKind } from "../../domain/adapters/adapter-layout.ts";
+import { deliversKind, keptAdapters } from "../../domain/adapters/adapter-layout.ts";
+import { managedLinksOf } from "../../domain/links/link-record-schema.ts";
 import type { Choice, UserLinkedExclude } from "../../domain/choices/choice-schema.ts";
 import { selectedDependencyAddresses } from "../../domain/choices/dependency-resolution.ts";
 import type { AdapterId } from "../../domain/adapters/adapter-schema.ts";
@@ -22,9 +23,10 @@ export type UserLink = {
 
 /**
  * What a user sync links: each skill or agent the user namespace selects, for every enabled
- * adapter that delivers its kind into the user's folders. It is decided from the selection, not
- * from the links on disk, so a removed user pick gives a project its own link back on the next
- * sync.
+ * adapter that delivers its kind into the user's folders, and for every disabled adapter whose user
+ * folder of that kind an enabled adapter's harness keeps. It is decided from the selection and the
+ * enabled adapters, not from the adapters one sync names, so a removed user pick gives a project its
+ * own link back on the next sync.
  */
 export const userLinksOf = (
   state: State,
@@ -34,11 +36,25 @@ export const userLinksOf = (
   const addresses = selectedDependencyAddresses(
     resolveContextSelection(state, catalog, layers, { _tag: "user" }).resolution,
   ).filter(isLinkableAddress);
-  return state.data.enabledAdapters.flatMap((adapter) =>
-    addresses
-      .filter((address) => deliversKind(adapterDescriptor(adapter), { _tag: "user" }, address.kind))
-      .map((address) => ({ adapter, address })),
+  const enabled = state.data.enabledAdapters;
+  const kept = keptAdapters(
+    managedLinksOf(state.data.links).filter((link) => link.target._tag === "user"),
+    enabled,
   );
+  return [
+    ...enabled.flatMap((adapter) =>
+      addresses
+        .filter((address) =>
+          deliversKind(adapterDescriptor(adapter), { _tag: "user" }, address.kind),
+        )
+        .map((address) => ({ adapter, address })),
+    ),
+    ...kept.flatMap(({ adapter, kinds }) =>
+      addresses
+        .filter((address) => kinds.includes(address.kind))
+        .map((address) => ({ adapter, address })),
+    ),
+  ];
 };
 
 /** Whether two resources are different ones of one kind and name, which one folder cannot hold. */

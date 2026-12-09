@@ -110,7 +110,7 @@ in those harnesses. An open agent session can need a restart, or `/reload` in Pi
 | Feature                  | What it does                                                                                                                 | Command                                      |
 | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
 | Add an agent harness     | Previews enabling an adapter and linking every skill you already use into its folder.                                        | `tack adapter enable opencode pi`            |
-| Turn an adapter off      | Previews removing the adapter's links. Tack removes only the links it made.                                                  | `tack adapter disable cursor`                |
+| Turn an adapter off      | Previews removing the adapter's links, except those another enabled harness reads.                                           | `tack adapter disable cursor`                |
 | For you or for a project | A pick with `--user` reaches every project through your home folders; a pick with `--project` reaches one project.           | `tack pick include team:skill:review --user` |
 | Your agent runs Tack     | Every enabled adapter links the built-in skills, `use-tack` among them. The onboarding guide gives an agent the setup steps. | `tack guide onboarding`                      |
 

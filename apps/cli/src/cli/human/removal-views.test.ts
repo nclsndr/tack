@@ -841,6 +841,25 @@ describe("adapter disable", () => {
     version: 1,
   });
 
+  it("says why the last reader's disable removes another adapter's links", () => {
+    const codexLink = evidence("review", demoRoot, "codex");
+    const plan = adapterPlan(
+      removalPlan(
+        { _tag: "adapter", adapter: "cursor" },
+        [removeOf(codexLink), removeOf(cursorLink)].sort((left, right) =>
+          compareCodeUnits(left.destinationPath, right.destinationPath),
+        ),
+        { cause: "adapter-disable" },
+      ),
+      ["claude", "cursor"],
+    );
+    const output = render(adapterEnvelope(plan));
+    expect(flat(output)).toContain(
+      "The links of codex go too: no other enabled adapter's agent harness reads their folder.",
+    );
+    expect(flat(render(adapterEnvelope(adapterPlan(removal))))).not.toContain("go too");
+  });
+
   it.effect("names the links a disable keeps and the adapters whose harness reads them", () =>
     Effect.gen(function* () {
       const output = render(adapterEnvelope(codexKeeps));

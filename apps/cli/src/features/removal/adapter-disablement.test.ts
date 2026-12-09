@@ -299,6 +299,66 @@ it.layer(LiveTestLayer)("adapter disablement", (adapterIt) => {
       ),
   );
 
+  adapterIt.effect(
+    "removes a home link that another harness reads only in a project, and a link owing its removal",
+    () =>
+      withStateFixture(({ options, root }) =>
+        Effect.gen(function* () {
+          const fileSystem = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          const userRootPath = path.join(root, "user");
+          const projectRootPath = path.join(root, "project");
+          const sourcePath = path.join(root, "source");
+          for (const directory of [userRootPath, projectRootPath, sourcePath])
+            yield* fileSystem.makeDirectory(directory, { recursive: true });
+          const source = yield* fileSystem.realPath(sourcePath);
+          const userTarget = {
+            _tag: "user" as const,
+            canonicalPath: yield* fileSystem.realPath(userRootPath),
+          };
+          const projectTarget = {
+            _tag: "project-root" as const,
+            canonicalPath: yield* fileSystem.realPath(projectRootPath),
+            projectName: "project",
+          };
+          // Cline and Copilot CLI read `.claude/skills` in a project, never `~/.claude/skills`.
+          const home = evidenceFor("claude", userTarget, source, "alpha");
+          const kept = evidenceFor("claude", projectTarget, source, "alpha");
+          const owed = evidenceFor("claude", projectTarget, source, "beta");
+          const homeDestination = yield* setupLink(home);
+          const keptDestination = yield* setupLink(kept);
+          const owedDestination = yield* setupLink(owed);
+          yield* mutateStateFixture(options, (state) => ({
+            ...state,
+            data: {
+              ...state.data,
+              enabledAdapters: ["claude", "cline", "copilot"],
+              harnessLinks: [home, kept, owed],
+              pendingRemovals: [{ cause: "root-removal" as const, evidence: owed }],
+              projects: [project(projectTarget.canonicalPath)],
+            },
+          }));
+
+          const disabled = yield* disableAdapter(options, "claude", { apply: true });
+          expect(disabled.plan.removal.actions.map((action) => action.destinationPath)).toEqual(
+            [owedDestination, homeDestination].sort((left, right) =>
+              left < right ? -1 : left > right ? 1 : 0,
+            ),
+          );
+          // A link the plan removes is never also listed as kept.
+          expect(disabled.plan.kept).toEqual([{ evidence: kept, keptBy: ["cline", "copilot"] }]);
+          expect(yield* fileSystem.exists(homeDestination)).toBe(false);
+          expect(yield* fileSystem.exists(owedDestination)).toBe(false);
+          expect(yield* fileSystem.exists(keptDestination)).toBe(true);
+          expect(managedLinksOf((yield* readState(options)).data.links)).toEqual([kept]);
+
+          // The adapter is off now: disabling it again keeps nothing it did not keep before.
+          const again = yield* disableAdapter(options, "claude", { apply: false });
+          expect(again.plan.kept).toBeUndefined();
+        }),
+      ),
+  );
+
   adapterIt.effect("keeps an already-disabled adapter retryable and idempotent", () =>
     withStateFixture(({ options, root, statePath }) =>
       Effect.gen(function* () {

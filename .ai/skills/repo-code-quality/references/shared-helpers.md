@@ -67,6 +67,7 @@ package. Read it before writing a helper.
 - `headingLines` in `apps/cli/src/cli/human/view.ts`: A section title with a dim summary beside it; the summary wraps instead of overflowing.
 - `hintLines` in `apps/cli/src/cli/human/view.ts`: Next-step hints, one command per line, last in the view.
 - `issueLines` in `apps/cli/src/cli/human/view.ts`: One issue in the layout of the diagnostics block: its message at `indent`, then its severity and code on a dim line below.
+- `keptByText` in `apps/cli/src/cli/human/view.ts`: `kept, read by cursor, opencode`: the enabled adapters whose harness keeps a disabled adapter's folder.
 - `kindHeading` in `apps/cli/src/cli/human/view.ts`: The heading of a section that lists resources of one kind: `Skills`, `Docs`.
 - `linkAddressText` in `apps/cli/src/cli/human/view.ts`: Names the resource of a link row with its source, always, as `skill team-handbook:deploy-service`: a link row says where the link comes from, so the bare name does not do even when it is unique.
 - `namespaceText` in `apps/cli/src/cli/human/view.ts`: Names a namespace of picks.

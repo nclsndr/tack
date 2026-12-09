@@ -303,6 +303,49 @@ it.layer(LiveTestLayer)("reconciliation planning", (planningIt) => {
       ),
   );
 
+  planningIt.effect("plans a kept unit for its kept kinds only, never the agents it removed", () =>
+    Effect.gen(function* () {
+      const target = targetProject("/work/agents");
+      const skill = catalogEntry("still", "/sources/still");
+      const agent = {
+        activation: "default",
+        address: { kind: "agent", name: "reviewer", sourceRegistrationId: registrationId },
+        dependencies: [],
+        description: "Reviews a change.",
+        directoryPath: "/sources/agents",
+        filePath: "/sources/agents/reviewer.md",
+        frontmatter: {},
+        projects: [],
+        sourcePath: "/sources/shared",
+        sourceRegistrationId: registrationId,
+      } satisfies CatalogEntryOf<"agent">;
+      // Cursor reads `.claude/skills` but not `.claude/agents`: only the skill link was kept.
+      const plan = yield* planReconciliation({
+        adapters: [adapterDescriptor("cursor")],
+        catalogEntries: [skill, agent],
+        managedLinks: [evidence("claude", target, skill)],
+        namespaces: [
+          {
+            namespace: { _tag: "project", projectName: "project" },
+            resolution: {
+              groups: [{ _tag: "selected", members: [skill.address, agent.address] }],
+              requestBlockers: [],
+            },
+            targets: [target],
+          },
+        ],
+      });
+      const claude = plan.units.find((unit) => unit.adapter === "claude");
+      expect(claude?.keptBy).toEqual(["cursor"]);
+      expect(claude?.delivery.agent).toBe("unsupported");
+      expect(
+        claude?.actions.flatMap((action) =>
+          "evidence" in action ? [action.evidence.address.kind] : [],
+        ),
+      ).not.toContain("agent");
+    }),
+  );
+
   planningIt.effect.each([
     {
       case: "Codex is enabled and the sync names only cursor",

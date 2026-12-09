@@ -4,9 +4,9 @@ import { linkableKinds } from "../../domain/resources/kinds.ts";
 import type { AdapterDescriptor, AdapterId } from "../../domain/adapters/adapter-schema.ts";
 import { adapterDescriptor } from "../../domain/adapters/adapter.ts";
 import {
-  adaptersKeepingLink,
   deliversKind,
-  isKeptLink,
+  keptAdapters,
+  type KeptAdapter,
   managedLinkDestinationPath,
   managedLinkRelativeTarget,
   resourceDirectory as adapterResourceDirectory,
@@ -908,42 +908,27 @@ const planUnit = Effect.fnUntraced(function* (
  */
 type UnitAdapter = {
   readonly descriptor: AdapterDescriptor;
-  readonly kept?: {
-    readonly by: readonly [AdapterId, ...Array<AdapterId>];
-    readonly kinds: ReadonlyArray<LinkableAddress["kind"]>;
-  };
+  readonly kept?: Pick<KeptAdapter, "by" | "kinds">;
 };
 
 /**
- * The disabled adapters whose links on one target an enabled adapter's harness keeps, when one of
- * the keepers is planned. Only a folder that already holds a kept link is maintained: an enabled
- * adapter never opens another's.
+ * The kept adapters a sync plans on one target: those one of its planned adapters keeps, so a sync
+ * narrowed with `--adapter` maintains only the folders its adapters read.
  */
-const keptAdapters = (
+const plannedKeptAdapters = (
   target: ManagedLinkTarget,
   enabled: ReadonlyArray<AdapterId>,
   planned: ReadonlyArray<AdapterId>,
   managedLinks: ReadonlyArray<ManagedLinkEvidence>,
-): ReadonlyArray<UnitAdapter> => {
-  const kept = managedLinks.filter(
-    (link) => sameTarget(link.target, target) && isKeptLink(link, enabled),
+): ReadonlyArray<UnitAdapter> =>
+  keptAdapters(
+    managedLinks.filter((link) => sameTarget(link.target, target)),
+    enabled,
+  ).flatMap(({ adapter, ...kept }) =>
+    kept.by.some((keeper) => planned.includes(keeper))
+      ? [{ descriptor: adapterDescriptor(adapter), kept }]
+      : [],
   );
-  return sortAndDedupeBy(kept, (link) => link.adapter).flatMap((first): Array<UnitAdapter> => {
-    const own = kept.filter((link) => link.adapter === first.adapter);
-    const [by, ...more] = sortAndDedupeBy(
-      own.flatMap((link) => adaptersKeepingLink(link, link.adapter, enabled) ?? []),
-      (adapter) => adapter,
-    );
-    return by === undefined || [by, ...more].some((keeper) => planned.includes(keeper)) === false
-      ? []
-      : [
-          {
-            descriptor: adapterDescriptor(first.adapter),
-            kept: { by: [by, ...more], kinds: [...new Set(own.map((link) => link.address.kind))] },
-          },
-        ];
-  });
-};
 
 const planUnits = Effect.fnUntraced(function* (input: PlanReconciliationInput) {
   const targets = sortAndDedupeBy(
@@ -961,7 +946,7 @@ const planUnits = Effect.fnUntraced(function* (input: PlanReconciliationInput) {
       sortAndDedupeBy(
         [
           ...normalizedAdapters.map((descriptor): UnitAdapter => ({ descriptor })),
-          ...keptAdapters(targetInput.target, enabled, planned, input.managedLinks),
+          ...plannedKeptAdapters(targetInput.target, enabled, planned, input.managedLinks),
         ],
         ({ descriptor }) => descriptor.id,
       ),

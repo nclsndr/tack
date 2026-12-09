@@ -2,7 +2,7 @@ import { Effect, FileSystem, Path } from "effect";
 import type { AdapterId } from "../../domain/adapters/adapter-schema.ts";
 import { adapterDescriptors } from "../../domain/adapters/adapter.ts";
 import {
-  adaptersKeepingLink,
+  disableEffect,
   managedLinkDestinationPath,
   resourceDirectory,
 } from "../../domain/adapters/adapter-layout.ts";
@@ -90,7 +90,7 @@ const targetInRemovalScope = (
   if (scope._tag === "reset") return true;
   if (scope._tag === "adapter") {
     // A link goes once no enabled adapter's harness reads its folder any more.
-    return adaptersKeepingLink(evidence, scope.adapter, state.data.enabledAdapters)?.length === 0;
+    return disableEffect(evidence, scope.adapter, state.data.enabledAdapters)._tag === "removed";
   }
   if (scope._tag === "source") {
     return evidence.address.sourceRegistrationId === scope.sourceRegistrationId;

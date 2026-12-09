@@ -20,7 +20,7 @@ import type {
 import type { ReportedPendingRemoval as PendingRemoval } from "../../domain/links/pending-removal-schema.ts";
 import type { Style } from "./style.ts";
 import { cell, flow, paragraph, table, tableRows, type Cell, type Paint } from "./text.ts";
-import { addressText, capRows, issueLines, plural, type Issue } from "./view.ts";
+import { addressText, capRows, issueLines, keptByText, plural, type Issue } from "./view.ts";
 
 /**
  * One row of a removal block: its cells (what happens, to which path, about which resource), the
@@ -320,7 +320,7 @@ export const keptSummaryLines = (
     kept,
     (item) => item.evidence,
     (evidence, item) => `${tallyKey(evidence)}\u0000${item.keptBy.join(",")}`,
-    (members, one) => `${members.length} kept, read by ${one.keptBy.join(", ")}`,
+    (members, one) => `${members.length} ${keptByText(one.keptBy)}`,
     style,
   );
 

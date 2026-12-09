@@ -5,7 +5,7 @@ import {
   EnabledAdaptersSchema,
   type AdapterId,
 } from "../../domain/adapters/adapter-schema.ts";
-import { adaptersKeepingLink } from "../../domain/adapters/adapter-layout.ts";
+import { disableEffect, managedLinkDestinationPath } from "../../domain/adapters/adapter-layout.ts";
 import { managedLinksOf } from "../../domain/links/link-record-schema.ts";
 import { ManagedLinkEvidenceSchema } from "../../domain/links/managed-link-schema.ts";
 import { applyRemovalWithWriter } from "./removal-apply.ts";
@@ -69,11 +69,18 @@ const planFromState = Effect.fnUntraced(function* (state: State, adapter: Adapte
     cause: "adapter-disable",
     scope: { _tag: "adapter", adapter },
   });
-  const [first, ...rest] = managedLinksOf(state.data.links).flatMap((evidence) => {
-    const [keeper, ...keepers] =
-      adaptersKeepingLink(evidence, adapter, expectedEnabledAdapters) ?? [];
-    return keeper === undefined ? [] : [{ evidence, keptBy: [keeper, ...keepers] as const }];
-  });
+  // The links the disable leaves because another enabled harness reads their folder. A link the
+  // removal still takes, such as one that owes its removal, is not kept; an adapter already off
+  // changes nothing, so it keeps nothing it did not keep before.
+  const removed = new Set(removal.actions.map((action) => action.destinationPath));
+  const [first, ...rest] = expectedEnabledAdapters.includes(adapter)
+    ? managedLinksOf(state.data.links).flatMap((evidence) => {
+        const effect = disableEffect(evidence, adapter, expectedEnabledAdapters);
+        return effect._tag === "kept" && removed.has(managedLinkDestinationPath(evidence)) === false
+          ? [{ evidence, keptBy: effect.by }]
+          : [];
+      })
+    : [];
   return {
     adapter,
     enabledAdapters: expectedEnabledAdapters.filter((candidate) => candidate !== adapter),

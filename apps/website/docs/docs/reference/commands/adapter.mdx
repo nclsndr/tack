@@ -8,7 +8,8 @@ description: The tack adapter command group - list the enabled adapters of the a
 An adapter links into one agent harness's folders: `claude`, `cline`, `codex`, `copilot`, `cursor`,
 `gemini`, `opencode` and `pi`. Turn adapters on and off independently. Each half does its whole job,
 so both preview: `tack adapter enable` plans the setting and the links of the named adapters on
-every target, and `tack adapter disable` plans the removal of the adapter's links.
+every target, and `tack adapter disable` plans the removal of the adapter's links, except those in a
+folder another enabled adapter's agent harness reads.
 [Agent harness support](../../harness-support) lists the folders each adapter links into, and
 [Add or turn off an agent harness](../../guides/harnesses) is the step-by-step version.
 
@@ -85,14 +86,15 @@ links per adapter and target, as `tack sync --all` does; a hand-made entry in th
 never removes an adapter. On a machine without state, `tack adapter enable --apply` enables only the
 adapters it names.
 
-`tack sync --adapter claude --user --apply` limits one sync to an enabled adapter; sync refuses an
-adapter that is not enabled and names `tack adapter enable`.
+`tack sync --adapter claude --user --apply` limits one sync to an enabled adapter and the kept
+folders its agent harness reads; sync refuses an adapter that is not enabled and names
+`tack adapter enable`.
 
 ## tack adapter disable
 
 {/* Generated from the CLI grammar: run `bun run commands:reference` after changing tack adapter disable. */}
 
-Remove an adapter's managed links on every target; `--apply` cleans up, then disables it.
+Remove an adapter's managed links on every target, except those in a folder another enabled adapter's harness reads; `--apply` cleans up, then disables it.
 
 ```text
 tack adapter disable [flags] <adapter>
@@ -127,6 +129,11 @@ Like every cleanup view (`tack state clean`, `tack state reset`, `tack source re
 and target, such as `cursor → user · 5 to remove` and `cursor → app (3 roots) · 36 to remove`, then
 lists the first 10 actions; `--details` lists them all. After a settled `--apply`, its `Next` is
 `tack status --all`.
+
+A link in a folder that another enabled adapter's agent harness reads stays. The preview lists it
+under `Kept`, such as `codex → app · 2 kept, read by cursor`, and the plan's `kept` names each link
+with the adapters keeping it. `tack sync` keeps that folder in step with your picks until you
+disable the last of those adapters, whose preview then removes those links too and says why.
 
 Cleanup removes a link only with a record. When several adapters reach one physical directory, the
 removal preview names the other adapters that reach it in `alsoReachedBy`, and the next sync

@@ -29,6 +29,7 @@ import {
   headerLines,
   issueLines,
   hintLines,
+  keptByText,
   kindHeading,
   kindPlurals,
   linkAddressText,
@@ -289,7 +290,7 @@ const unitLines = (
         ? []
         : [
             cell("·", style.dim),
-            ...`kept, read by ${unit.keptBy.join(", ")}`
+            ...keptByText(unit.keptBy)
               .split(" ")
               .map((word) => cell(word, style.dim)),
           ]),
