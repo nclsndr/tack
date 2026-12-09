@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { unified } from "unified";
 import { readerBoot } from "./boot.ts";
 import { createCorpusLoader, type CorpusLoader } from "./corpus/loader.ts";
+import { fileCorpusStore } from "./corpus/store.ts";
 import { writeStamps } from "./engine-stamps.ts";
 import { corpusIconNames } from "./icons/collect.ts";
 import { loadProjectCorpus } from "./project-corpus.ts";
@@ -754,6 +755,23 @@ describe("parsing a project corpus", () => {
 
     expect(corpus.documents).toHaveLength(3);
     expect(parses()).toEqual({ "guide.md": 1, "icons.mdx": 0, "shared.mdx": 0 });
+  });
+
+  it("starts a new session from the stored facts and serves it without parsing", async () => {
+    const { docs, input, parse, parses } = await parsedCorpus();
+    const folder = join(docs.sourcePath, ".store");
+    const first = fileCorpusStore(folder);
+    await loadProjectCorpus(input, { loader: createCorpusLoader({ store: first }) });
+    await first.flush();
+    parse.mockClear();
+
+    const loader = createCorpusLoader({ store: fileCorpusStore(folder) });
+    const corpus = await loadProjectCorpus(input, { loader });
+    const { names } = await serve(corpus, loader, input);
+
+    expect(corpus.documents).toHaveLength(3);
+    expect(names).toEqual(["house", "rocket"]);
+    expect(parses()).toEqual({ "guide.md": 0, "icons.mdx": 0, "shared.mdx": 0 });
   });
 
   it("parses every document on each load without a loader", async () => {

@@ -6,7 +6,7 @@ import { parse as parseYaml } from "yaml";
 import { Result, Schema } from "effect";
 import { checkDocumentComponents } from "./authoring/check.ts";
 import { outsideSource, ReaderConfigurationError } from "./config.ts";
-import { factsOf, rebuildDocument, type ServedFacts } from "./corpus/facts.ts";
+import { factsOf, rebuildDocument, type DocumentPlace, type ServedFacts } from "./corpus/facts.ts";
 import {
   createCorpusLoader,
   directReads,
@@ -779,11 +779,11 @@ export async function analyzeCorpusDocument(
     reads,
     trees,
   });
-  const relativePath = relative(options.relativeRoot, path).split(sep).join("/");
+  const place = placeOf(options, path);
   const document: ReaderDocument = {
     ...analyzed,
-    relativePath,
-    route: documentRoute(options.resource, relativePath),
+    relativePath: place.relativePath,
+    route: documentRoute(options.resource, place.relativePath),
     blocks: [...contributions.blocks, ...contributions.fragments],
     searchText: [analyzed.searchText, contributions.readable].join("\n"),
     resource: options.resource,
@@ -797,9 +797,16 @@ export async function analyzeCorpusDocument(
     ),
     source,
     texts: contributions.texts,
-    place: { path: document.path, relativePath, resource: options.resource },
+    place,
   };
 }
+
+/** Where the selected document at the resolved `path` sits, in its resource. */
+const placeOf = (options: CorpusLoadOptions, path: string): DocumentPlace => ({
+  path,
+  relativePath: relative(options.relativeRoot, path).split(sep).join("/"),
+  resource: options.resource,
+});
 
 /**
  * What serving a document needs from its parse: its authored links, its icon names and the
@@ -838,16 +845,22 @@ function loadDocument(
   path: string,
   load: CorpusLoad,
 ): Promise<ReaderDocument> {
-  return load.document(analysisKey(settings, options), resolve(path), async (reads, trees) => {
-    const { facts, texts, place, source } = await analyzeCorpusDocument(
-      settings,
-      options,
-      path,
-      reads,
-      trees,
-    );
-    return { document: rebuildDocument(facts, texts, place), facts, source };
-  });
+  const resolved = resolve(path);
+  return load.document(
+    analysisKey(settings, options),
+    resolved,
+    async (reads, trees) => {
+      const { facts, texts, place, source } = await analyzeCorpusDocument(
+        settings,
+        options,
+        path,
+        reads,
+        trees,
+      );
+      return { document: rebuildDocument(facts, texts, place), facts, source };
+    },
+    (facts, texts) => rebuildDocument(facts, texts, placeOf(options, resolved)),
+  );
 }
 
 /**

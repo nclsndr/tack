@@ -44,7 +44,7 @@ and logs any difference: a missed dependency shows there. Each load then costs a
 | `src/review*.ts(x)`                             | Review mode: comments, answers, drafts and sent reviews                                                    |
 | `src/engine.ts`, `src/routes.ts`                | The engine process, and its live routes, such as `/__tack/status`, `/__tack/corpus` and `/__tack/review`   |
 | `src/engine-*.ts`                               | The engine's page map, page stamps and process helpers                                                     |
-| `src/corpus/`                                   | A session's analysed corpus: each document's facts, the loader reusing them, the cache key                 |
+| `src/corpus/`                                   | A session's analysed corpus: document facts, the loader and file store keeping them, the cache key         |
 | `src/model/`                                    | The route rule: `documentRoute` gives a page's route and `documentAt` finds the page at one                |
 | `src/protocol/`                                 | The engine-browser wire format: every `/__tack/` path, the payload Schemas, the slim corpus and deltas     |
 | `src/app/`                                      | The browser app: shell, History API router and page registry                                               |

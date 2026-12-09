@@ -27,6 +27,15 @@ it("replaces a file instead of writing into it, private to this user", async () 
   expect(await readdir(join(directory, "drafts"))).toEqual(["page.json"]);
 });
 
+it.each([
+  { compact: false, text: '{\n  "note": "first"\n}\n' },
+  { compact: true, text: '{"note":"first"}\n' },
+])("writes JSON on one line only when asked (compact $compact)", async ({ compact, text }) => {
+  const path = join(directory, "page.json");
+  await writeWhole(path, { note: "first" }, { compact });
+  expect(await readFile(path, "utf8")).toBe(text);
+});
+
 it("leaves nothing beside a path it cannot write", async () => {
   await mkdir(join(directory, "page.json", "full"), { recursive: true });
   await expect(writeWhole(join(directory, "page.json"), {})).rejects.toThrow("page.json");
