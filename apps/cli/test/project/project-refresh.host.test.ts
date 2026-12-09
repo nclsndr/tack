@@ -628,7 +628,7 @@ it.layer(LiveTestLayer)("project refresh against real Git", (refreshIt) => {
             fixture.worktreeRoot,
           ]);
           const canonicalWorktree = yield* fileSystem.realPath(fixture.worktreeRoot);
-          const mount = path.join(canonicalWorktree, ".tack/docs", sourceId, "handbook");
+          const mount = path.join(canonicalWorktree, ".tack/docs", "source", "handbook");
 
           const preview = expectSuccess(
             yield* hostTack(fixture, ["project", "refresh", "--project", "workspace"]),

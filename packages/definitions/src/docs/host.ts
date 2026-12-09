@@ -2,7 +2,12 @@ import { Context, type Effect } from "effect";
 import type { DocsProjectSlice } from "./slice.ts";
 import type { HostError, StateHandle } from "../extension/host.ts";
 import type { PayloadRefusal } from "../extension/manifests.ts";
-import type { KindEntry, MountRequests, MountScope, SlotProject } from "../extension/slots.ts";
+import type {
+  MountRequestInput,
+  MountRequests,
+  SlotProject,
+  LabelledSource,
+} from "../extension/slots.ts";
 import type { SourceResource } from "../sources/resource.ts";
 
 /** One project as docs reads it: its slot view, and whether it is active or being removed. */
@@ -38,7 +43,7 @@ export type DocsCatalogView = {
   /** The registrations whose source could not be read. */
   readonly unhealthySourceIds: ReadonlyArray<string>;
   /** The sources that have a label, by label. */
-  readonly labels: ReadonlyArray<{ readonly label: string; readonly sourceRegistrationId: string }>;
+  readonly labels: ReadonlyArray<LabelledSource>;
   /** The shortest unambiguous reference to a docs resource: `guide`, or `tools:guide`. */
   reference(this: void, resource: SourceResource): string;
   /** The label that names a source unambiguously, otherwise its registration ID. */
@@ -81,11 +86,7 @@ export type DocsStateReader = {
   mountStatus(
     this: void,
     projectName: string,
-    requestsOf: (input: {
-      readonly projects: ReadonlyArray<SlotProject<"docs">>;
-      readonly entries: ReadonlyArray<KindEntry>;
-      readonly scope: MountScope;
-    }) => MountRequests,
+    requestsOf: (input: MountRequestInput<"docs">) => MountRequests,
   ): Effect.Effect<ReadonlyArray<MountStatus>, HostError>;
   /** Fails with the reason when a recorded mount's root or parents can no longer hold it safely. */
   mountParents(this: void, mount: RecordedMount): Effect.Effect<void, { readonly message: string }>;

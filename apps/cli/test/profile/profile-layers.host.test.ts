@@ -281,7 +281,7 @@ it.layer(LiveTestLayer)("profile layers", (test) => {
       ]);
       const sync = yield* f.json("sync", "--project", "ci", "--apply");
       expect(sync.plan).toMatchObject({ mounts: [{ actions: [{ action: "create" }] }] });
-      const mounted = f.path.join(f.project, ".tack/docs", f.sourceId, "guide");
+      const mounted = f.path.join(f.project, ".tack/docs", "tools", "guide");
       expect(yield* fs.exists(mounted)).toBe(true);
       expect((yield* f.json("docs", "--project", "ci")).result).toMatchObject({
         resources: [{ name: "guide" }],

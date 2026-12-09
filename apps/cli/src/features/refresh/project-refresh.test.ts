@@ -1217,7 +1217,7 @@ it.layer(LiveTestLayer)("project worktree refresh planning", (refreshIt) => {
   refreshIt.effect(
     "refreshes worktrees and source relocation while another project shares the checkout",
     () =>
-      withDocsWorld(({ options, sourceId, source, roots, root }) =>
+      withDocsWorld(({ options, sourceId, sourceLabel, source, roots, root }) =>
         Effect.gen(function* () {
           const fs = yield* FileSystem.FileSystem;
           const path = yield* Path.Path;
@@ -1261,7 +1261,7 @@ it.layer(LiveTestLayer)("project worktree refresh planning", (refreshIt) => {
               ?.roots,
           ).toEqual([roots[0], newRoot]);
           expect(docsEvidence(yield* readState(options))).toHaveLength(3);
-          const retired = path.join(roots[1] ?? "", ".tack/docs", sourceId, "handbook");
+          const retired = path.join(roots[1] ?? "", ".tack/docs", sourceLabel, "handbook");
           expect(yield* fs.exists(retired)).toBe(false);
           const moved = path.join(root, "moved-source");
           yield* fs.rename(source, moved);
@@ -1274,12 +1274,12 @@ it.layer(LiveTestLayer)("project worktree refresh planning", (refreshIt) => {
           for (const link of mounts)
             expect(yield* fs.realPath(link.destinationPath)).toBe(path.join(moved, "knowledge"));
           yield* fs.writeFileString(
-            path.join(otherRoot, ".tack/docs", sourceId, "handbook/from-other.md"),
+            path.join(otherRoot, ".tack/docs", sourceLabel, "handbook/from-other.md"),
             "# Shared\n",
           );
           expect(
             yield* fs.readFileString(
-              path.join(newRoot, ".tack/docs", sourceId, "handbook/from-other.md"),
+              path.join(newRoot, ".tack/docs", sourceLabel, "handbook/from-other.md"),
             ),
           ).toBe("# Shared\n");
         }),
@@ -1287,7 +1287,7 @@ it.layer(LiveTestLayer)("project worktree refresh planning", (refreshIt) => {
   );
 
   refreshIt.effect("previews and reports the docs mounts a project refresh applies", () =>
-    withDocsWorld(({ options, sourceId, roots, root }) =>
+    withDocsWorld(({ options, sourceId, sourceLabel, roots, root }) =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
@@ -1308,7 +1308,7 @@ it.layer(LiveTestLayer)("project worktree refresh planning", (refreshIt) => {
           path.join(root, "git"),
           [...roots, newRoot].map((worktree) => ({ path: worktree })),
         );
-        const mount = path.join(newRoot, ".tack/docs", sourceId, "handbook");
+        const mount = path.join(newRoot, ".tack/docs", sourceLabel, "handbook");
         const scope = { _tag: "project" as const, projectName: "demo" };
 
         const preview = yield* runProjectRefreshCommand(options, { apply: false, scope }).pipe(
@@ -1346,7 +1346,7 @@ it.layer(LiveTestLayer)("project worktree refresh planning", (refreshIt) => {
   refreshIt.effect(
     "keeps a committed refresh and its agent cleanup when docs conflict afterwards",
     () =>
-      withDocsWorld(({ options, sourceId, roots, root }) =>
+      withDocsWorld(({ options, sourceId, sourceLabel, roots, root }) =>
         Effect.gen(function* () {
           const fs = yield* FileSystem.FileSystem;
           const path = yield* Path.Path;
@@ -1377,7 +1377,7 @@ it.layer(LiveTestLayer)("project worktree refresh planning", (refreshIt) => {
             data: { ...state.data, links: [...state.data.links, harnessLink(evidence)] },
           }));
           const newRoot = path.join(root, "project-c");
-          const conflict = path.join(newRoot, ".tack/docs", sourceId, "handbook");
+          const conflict = path.join(newRoot, ".tack/docs", sourceLabel, "handbook");
           yield* fs.makeDirectory(conflict, { recursive: true });
           yield* fs.makeDirectory(path.join(root, "git"), { recursive: true });
           const git = fakeGit(path.join(root, "git"), [{ path: kept }, { path: newRoot }]);
@@ -1420,7 +1420,7 @@ it.layer(LiveTestLayer)("project worktree refresh planning", (refreshIt) => {
   refreshIt.effect(
     "reports blocked docs cleanup of a handed-off root without failing refresh",
     () =>
-      withDocsWorld(({ options, sourceId, roots, root }) =>
+      withDocsWorld(({ options, sourceId, sourceLabel, roots, root }) =>
         Effect.gen(function* () {
           const fs = yield* FileSystem.FileSystem;
           const path = yield* Path.Path;
@@ -1435,7 +1435,7 @@ it.layer(LiveTestLayer)("project worktree refresh planning", (refreshIt) => {
           );
           yield* syncDocsReport(options, { projectName: "demo", apply: true });
           const [kept = "", handedOff = ""] = roots;
-          const replaced = path.join(handedOff, ".tack/docs", sourceId, "handbook");
+          const replaced = path.join(handedOff, ".tack/docs", sourceLabel, "handbook");
           yield* fs.remove(replaced);
           yield* fs.makeDirectory(replaced);
           yield* fs.makeDirectory(path.join(root, "git"), { recursive: true });

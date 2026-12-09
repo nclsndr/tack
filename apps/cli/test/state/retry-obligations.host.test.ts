@@ -28,7 +28,7 @@ const mountDocs = Effect.fnUntraced(function* (fixture: TackWorld) {
   );
   expectSuccess(yield* hostTack(fixture, ["sync", "--project", "workspace", "--apply"]));
   return {
-    mountFor: (root: string) => path.join(root, ".tack/docs", sourceId, "handbook"),
+    mountFor: (root: string) => path.join(root, ".tack/docs", "source", "handbook"),
     skillFor: (root: string) => path.join(root, ".agents", "skills", "valid"),
   };
 });

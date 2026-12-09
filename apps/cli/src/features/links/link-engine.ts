@@ -362,7 +362,10 @@ export const removeLink = Effect.fnUntraced(function* (
     Effect.catch((error) => Effect.succeed(error)),
   );
   const after = yield* observeDestination(link.destinationPath);
-  if (after._tag === "absent") return { _tag: "removed" };
+  if (after._tag === "absent") {
+    yield* kind.prune(link);
+    return { _tag: "removed" };
+  }
   return failure === undefined
     ? { _tag: "still-present", observation: after }
     : { _tag: "filesystem-failure", error: failure, observation: after };

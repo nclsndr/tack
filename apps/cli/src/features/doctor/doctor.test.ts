@@ -78,7 +78,7 @@ const docsWorld = Effect.gen(function* () {
     sourceId,
     stateDirectory,
     declare,
-    mount: path.join(root, ".tack", "docs", sourceId, "handbook"),
+    mount: path.join(root, ".tack", "docs", "source", "handbook"),
   };
 });
 

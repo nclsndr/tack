@@ -9,6 +9,7 @@ import {
 } from "../../domain/links/mount-schema.ts";
 import { Destination, observeDestination } from "../../services/destination.ts";
 import { type DestinationObservation } from "../../domain/reconciliation/destination-observation-schema.ts";
+import { removeEmptyFolders } from "../empty-folders.ts";
 import { linkResolvesToEvidence, ownsObservedLink } from "./managed-link-ownership.ts";
 
 /**
@@ -132,6 +133,10 @@ export type LinkDeliveryKind = {
     observation: DestinationObservation,
     link: LinkEvidence,
   ) => Effect.Effect<boolean, never, Destination | Path.Path>;
+  /** After the link is removed, removes the folders above it that it alone kept, while empty. */
+  readonly prune: (
+    link: LinkEvidence,
+  ) => Effect.Effect<void, never, FileSystem.FileSystem | Path.Path>;
 };
 
 /** Derives the ownership proof of a kind from its classification, so the two cannot disagree. */
@@ -173,7 +178,20 @@ const harnessKind: LinkDeliveryKind = {
   },
   classify: classifyHarnessLink,
   owns: ownsBy(classifyHarnessLink),
+  // An agent's folder holds the user's own files too, so it stays.
+  prune: () => Effect.void,
 };
+
+/**
+ * A mount sits at `<base>/<label folder>/<name>`, as `MountRequest` requires, so its label folder
+ * (a registration ID folder for a mount an earlier release made) holds only mounts: once the last
+ * one is gone, the empty folder goes too. The base above it stays.
+ */
+const pruneMountFolder = Effect.fnUntraced(function* (link: LinkEvidence) {
+  const path = yield* Path.Path;
+  const labelFolder = path.dirname(link.destinationPath);
+  yield* removeEmptyFolders(path.dirname(labelFolder), [path.basename(labelFolder)]);
+});
 
 /**
  * Mounts sit under a canonical root through ordinary, unredirected directories, so the link
@@ -185,6 +203,7 @@ const mountKind: LinkDeliveryKind = {
   created: matchesMountLink,
   classify: classifyMount,
   owns: ownsBy(classifyMount),
+  prune: pruneMountFolder,
 };
 
 /** The delivery kind that decides the parent policy and the proofs for one link. */

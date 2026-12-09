@@ -1,6 +1,7 @@
 import { Effect, FileSystem, Option, Path, Result, Schema } from "effect";
 import { Installation } from "../../services/installation.ts";
 import { importStagingFolderName } from "../sources/resource-declarations.ts";
+import { removeEmptyFolders } from "../empty-folders.ts";
 import { ImportError } from "./import-error.ts";
 import { writeSkillFiles, type SkillFile } from "./import-files.ts";
 import { ImportRecordSchema, type ImportRecord } from "../../domain/imports/import-record.ts";
@@ -62,27 +63,6 @@ export const stagingPathOf = (root: string) => `${root}/${importStagingFolderNam
 export const hasLeftoverStaging = Effect.fnUntraced(function* (root: string) {
   const fileSystem = yield* FileSystem.FileSystem;
   return yield* fileSystem.exists(stagingPathOf(root)).pipe(Effect.orElseSucceed(() => false));
-});
-
-/** Removes each folder, deepest first, only while it is empty, as `rmdir` does; failures are ignored. */
-const removeEmptyFolders = Effect.fnUntraced(function* (
-  root: string,
-  folders: ReadonlyArray<string>,
-) {
-  const fileSystem = yield* FileSystem.FileSystem;
-  yield* Effect.forEach(
-    [...folders].reverse(),
-    (folder) =>
-      fileSystem.readDirectory(`${root}/${folder}`).pipe(
-        Effect.flatMap((entries) =>
-          entries.length === 0
-            ? fileSystem.remove(`${root}/${folder}`, { recursive: true })
-            : Effect.void,
-        ),
-        Effect.ignore,
-      ),
-    { discard: true },
-  );
 });
 
 const removeTree = Effect.fnUntraced(function* (target: string) {

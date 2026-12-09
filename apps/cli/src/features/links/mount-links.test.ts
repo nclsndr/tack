@@ -184,9 +184,14 @@ it.layer(LiveTestLayer)("docs outcomes of the one link engine", (docs) => {
         expect(gone.changes).toMatchObject([{ _tag: "settle" }]);
         yield* fileSystem.symlink(text, mount.destinationPath);
         expect(yield* removeAll(ledger())).toMatchObject([{ _tag: "applied" }]);
+        // The source folder the removed mount alone kept goes too, and nothing above it.
+        expect(yield* fileSystem.exists(path.dirname(mount.destinationPath))).toBe(false);
+        expect(yield* fileSystem.exists(path.dirname(path.dirname(mount.destinationPath)))).toBe(
+          true,
+        );
 
         // Replaced by a directory: blocked with the observation as the reason.
-        yield* fileSystem.makeDirectory(mount.destinationPath);
+        yield* fileSystem.makeDirectory(mount.destinationPath, { recursive: true });
         const blocked = ledger();
         expect(yield* removeAll(blocked)).toMatchObject([
           {

@@ -813,7 +813,7 @@ it("round-trips normalized ownership across CLI restarts, roots, adapters, docs,
           join(f.source, "skills", "review"),
         );
       }
-      expect(await realpath(join(root, ".tack", "docs", source.id, "handbook"))).toBe(
+      expect(await realpath(join(root, ".tack", "docs", "source", "handbook"))).toBe(
         join(f.source, "knowledge"),
       );
     }
@@ -849,9 +849,9 @@ it("round-trips normalized ownership across CLI restarts, roots, adapters, docs,
     ).toBe(0);
     expect((await f.run(["sync", "--no-adapters", "--project", "demo", "--apply"])).code).toBe(0);
     for (const root of roots) {
-      await expect(lstat(join(root, ".tack", "docs", source.id, "handbook"))).rejects.toMatchObject(
-        { code: "ENOENT" },
-      );
+      await expect(lstat(join(root, ".tack", "docs", "source", "handbook"))).rejects.toMatchObject({
+        code: "ENOENT",
+      });
     }
     const cleaned = await readDisk();
     expect(cleaned.data.links).toEqual([]);

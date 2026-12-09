@@ -397,7 +397,7 @@ it.layer(LiveTestLayer)("CLI host dispatch", (hostIt) => {
       const resource = { name: "handbook", sourceRegistrationId: sourceId };
       const selectResource = [`${sourceId}:handbook`, "--project", "workspace"];
 
-      const docsTarget = path.join(canonicalProjectRoot, ".tack", "docs", sourceId, "handbook");
+      const docsTarget = path.join(canonicalProjectRoot, ".tack", "docs", "source", "handbook");
 
       expect(yield* invoke(["docs", "attach", "handbook", "--project", "workspace"])).toMatchObject(
         {

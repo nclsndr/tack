@@ -30,6 +30,9 @@ export type KindEntry = SourceResource & {
   readonly directoryPath: string;
 };
 
+/** A registered source with its label, which names the source's folder in a project's mounts. */
+export type LabelledSource = { readonly label: string; readonly sourceRegistrationId: string };
+
 /** Limits planned mounts to one project, one source, or both; omitted, every one is planned. */
 export type MountScope = {
   readonly projectName?: string;
@@ -37,12 +40,25 @@ export type MountScope = {
   readonly sourceRegistrationId?: string;
 };
 
+/** What an extension plans its mounts from: its active projects, its catalog entries and labels. */
+export type MountRequestInput<Id extends ExtensionId> = {
+  readonly projects: ReadonlyArray<SlotProject<Id>>;
+  readonly entries: ReadonlyArray<KindEntry>;
+  /** The labels of the healthy sources that have one. */
+  readonly labels: ReadonlyArray<LabelledSource>;
+  readonly scope: MountScope;
+};
+
 /** One mount an extension asks for: a folder of a source, linked under one project root. */
 export type MountRequest = {
   readonly projectName: string;
   readonly root: string;
   readonly resource: SourceResource;
-  /** Where the mount goes under the root, as path segments. */
+  /**
+   * Where the mount goes under the root, as path segments: the extension's base folder, then a
+   * folder that holds only mounts, then the mount. Removing the last mount of that folder removes
+   * it too, so it must never be the base itself.
+   */
   readonly destination: ReadonlyArray<string>;
   readonly sourceDirectoryPath: string;
 };
@@ -159,16 +175,16 @@ export type ExtensionSlots<Id extends ExtensionId = ExtensionId, R = never> = {
    * core plans them against the mounts it recorded for the extension, writes them and journals
    * them with the extension as owner.
    */
-  mountRequests?(
+  mountRequests?(this: void, input: MountRequestInput<Id>): MountRequests;
+  /**
+   * The sources skill: the folders a project mounts, which its section of each source lists. A
+   * folder whose path the labels cannot settle is left out, as no mount of it is planned.
+   */
+  sourceMounts?(
     this: void,
-    input: {
-      readonly projects: ReadonlyArray<SlotProject<Id>>;
-      readonly entries: ReadonlyArray<KindEntry>;
-      readonly scope: MountScope;
-    },
-  ): MountRequests;
-  /** The sources skill: the folders a project mounts, which its section of each source lists. */
-  sourceMounts?(this: void, project: SlotProject<Id>): ReadonlyArray<SourceMount>;
+    project: SlotProject<Id>,
+    labels: ReadonlyArray<LabelledSource>,
+  ): ReadonlyArray<SourceMount>;
   /** Status: the fields the extension adds to one project of the report. */
   statusProject?(this: void, project: SlotProject<Id>): { readonly docsDestination?: string };
   /** `tack source check`: the rules the extension runs on each Markdown page the check finds. */

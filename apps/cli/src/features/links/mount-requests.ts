@@ -1,9 +1,8 @@
 import type {
   ExtensionId,
+  MountRequestInput,
   MountRequests,
   MountScope,
-  SlotProject,
-  KindEntry,
   SourceResource,
 } from "@tackup/definitions";
 import { Effect, Path } from "effect";
@@ -11,6 +10,7 @@ import { managedMountsOf, ownerOf, type MountLink } from "../../domain/links/mou
 import { mountedKinds, resourceKinds } from "../../domain/resources/kinds.ts";
 import type { ResolvedProfileLayer } from "../../domain/choices/profile-layer.ts";
 import type { Catalog } from "../../domain/sources/catalog-schema.ts";
+import { sourceLabelsOf } from "../../domain/sources/source-inspection.ts";
 import type { State } from "../../domain/state/state-schema.ts";
 import { projectLifecycle } from "../../domain/projects/project-schema.ts";
 import { kindEntriesOf, slotProjectOf } from "../extensions/slot-input.ts";
@@ -26,11 +26,7 @@ const inScope = (scope: MountScope, mount: MountLink) =>
     scope.sourceRegistrationId === mount.resource.sourceRegistrationId);
 
 /** The question an extension's mounts slot answers: which mounts its projects want. */
-type MountRequestsOf<Id extends ExtensionId> = (input: {
-  readonly projects: ReadonlyArray<SlotProject<Id>>;
-  readonly entries: ReadonlyArray<KindEntry>;
-  readonly scope: MountScope;
-}) => MountRequests;
+type MountRequestsOf<Id extends ExtensionId> = (input: MountRequestInput<Id>) => MountRequests;
 
 /**
  * Plans the mounts one extension asks for against the mounts recorded for it within the scope:
@@ -51,6 +47,7 @@ export const planRequestedMounts = Effect.fnUntraced(function* <Id extends Exten
       .filter((project) => projectLifecycle(project) === "active")
       .map((project) => slotProjectOf(state, layers, owner, project)),
     entries: kindEntriesOf(catalog, owner),
+    labels: sourceLabelsOf(catalog.sources ?? []),
     scope,
   });
   const kind = mountedKinds.find((candidate) => resourceKinds[candidate].owner === owner);

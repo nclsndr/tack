@@ -18,7 +18,7 @@ import {
   type SourcesSkillSource,
 } from "../../domain/generated/sources-skill.ts";
 import type { SourcesSkillReport } from "../../domain/generated/sources-skill-schema.ts";
-import type { SourceInspection } from "../../domain/sources/source-inspection.ts";
+import { sourceLabelsOf, type SourceInspection } from "../../domain/sources/source-inspection.ts";
 import type { State } from "../../domain/state/state-schema.ts";
 import { compareCodeUnits } from "@tackup/definitions";
 import type { AdapterId } from "../../domain/adapters/adapter-schema.ts";
@@ -237,7 +237,10 @@ export const sourcesSkillsFor = Effect.fnUntraced(function* (input: {
           (state: State, projectName: string) =>
             state.data.projects.flatMap((project) =>
               project.name === projectName
-                ? fill(slotProjectOf(state, input.layers, owner, project))
+                ? fill(
+                    slotProjectOf(state, input.layers, owner, project),
+                    sourceLabelsOf(input.sources),
+                  )
                 : [],
             ),
       ),

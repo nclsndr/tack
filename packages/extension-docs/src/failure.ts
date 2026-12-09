@@ -26,6 +26,7 @@ const docsClassifications: { readonly [code: string]: ExtensionFailure["classifi
   "docs-default-unset": "invalid-configuration",
   "docs-destination-escape": "invalid-configuration",
   "docs-destination-invalid": "invalid-configuration",
+  "docs-mount-path-clash": "invalid-configuration",
   "docs-resource-ambiguous": "invalid-configuration",
   "docs-resource-invalid": "invalid-configuration",
   "docs-resource-not-attached": "invalid-configuration",
@@ -39,6 +40,7 @@ const docsClassifications: { readonly [code: string]: ExtensionFailure["classifi
   "docs-review-page": "invalid-configuration",
   "docs-root-moved": "domain",
   "docs-source-not-registered": "invalid-configuration",
+  "docs-source-unlabeled": "invalid-configuration",
   "docs-source-changed": "domain",
   "docs-verification-failed": "domain",
 };

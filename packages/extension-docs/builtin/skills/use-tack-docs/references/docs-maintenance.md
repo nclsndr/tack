@@ -24,7 +24,7 @@ Apply a preview with the flags that made it: `--apply` alone widens a `--no-adap
 
 ## Removal and cleanup
 
-The `source remove` and `project remove` previews list the docs mounts and attachments that go. After `source relocate`, sync docs mounts too. `project rename` keeps the project's attachments, mounts and reviews. `state clean` removes docs mounts with the agent links; a mount whose removal could not be made safely stays as a pending removal for `state clean --pending`.
+The `source remove` and `project remove` previews list the docs mounts and attachments that go. Removing a source's last mount also removes its emptied folder under the docs destination. After `source relocate`, sync docs mounts too. A changed source label moves its mounts: the next sync previews the old link to remove and the new one to create, as do mounts an earlier release placed under a registration ID. `project rename` keeps the project's attachments, mounts and reviews. `state clean` removes docs mounts with the agent links; a mount whose removal could not be made safely stays as a pending removal for `state clean --pending`.
 
 A partial result names a `docs-*` code for a docs link that cannot proceed. After a docs change, check the mount with `tack docs target` when it is meant for writing.
 

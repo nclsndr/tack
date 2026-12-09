@@ -10,6 +10,7 @@ import { requireDefaultSelection } from "../../domain/profiles/profile-applicati
 import { layersIn, type ResolvedProfileLayer } from "../../domain/choices/profile-layer.ts";
 import { projectLifecycle } from "../../domain/projects/project-schema.ts";
 import type { Catalog, DocsCatalogEntry } from "../../domain/sources/catalog-schema.ts";
+import { sourceLabelsOf } from "../../domain/sources/source-inspection.ts";
 import { withProjectSlice } from "../../domain/state/state-intent.ts";
 import type { State } from "../../domain/state/state-schema.ts";
 import { observeDestination } from "../../services/destination.ts";
@@ -63,11 +64,7 @@ const docsCatalogView = (catalog: Catalog): DocsCatalogView => ({
       : [],
   ),
   unhealthySourceIds: catalog.unhealthySources.map((item) => item.registration.id),
-  labels: (catalog.sources ?? []).flatMap((source) =>
-    source.label === undefined
-      ? []
-      : [{ label: source.label, sourceRegistrationId: source.registration.id }],
-  ),
+  labels: sourceLabelsOf(catalog.sources ?? []),
   reference: (resource) => referenceFor(catalog, { kind: "docs", ...resource }),
   qualifier: (sourceRegistrationId) => sourceQualifier(catalog, sourceRegistrationId),
 });

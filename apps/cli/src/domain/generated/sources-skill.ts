@@ -182,7 +182,7 @@ const projectIntro = [
   "",
   ...steps,
   "",
-  "Each docs mount is a symbolic link to a folder of its source, in a folder named after the source's registration ID: `find -type f`, `grep -r` and `git ls-files` do not enter it. Each source below names its mounts. List one with `find -L MOUNT -type f`, and search the real folder that `realpath MOUNT` prints.",
+  "Each docs mount is a symbolic link to a folder of its source, in a folder named after the source's label: `find -type f`, `grep -r` and `git ls-files` do not enter it. Each source below names its mounts. List one with `find -L MOUNT -type f`, and search the real folder that `realpath MOUNT` prints.",
   "",
   "The skills, commands and agents linked for the user come from the sources of the `tack-user-sources` skill.",
 ];

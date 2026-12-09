@@ -30,8 +30,18 @@ name, so the same name in two sources stays distinct. [Reader settings](#reader-
 
 [tack docs attach](./commands/docs#tack-docs-attach) and the next `tack sync` mount a resource in
 every active worktree of the project: each gets its own relative symbolic link at
-`.tack/docs/SOURCE_ID/NAME`, and all of them point at the same registered source folder.
-`tack docs configure --destination` changes the relative base; sync afterwards to move the links.
+`.tack/docs/SOURCE_LABEL/NAME`, and all of them point at the same registered source folder. The
+label is the `name` in the source's `tack.yaml`, so the path is the same on every machine while the
+project keeps the default destination. `tack docs configure --destination` changes the relative
+base; sync afterwards to move the links. A changed label moves them the same way: the next sync
+previews the old link to remove and the new one to create. Removing a source's last mount also
+removes its folder once it is empty; the destination itself stays.
+
+Two attached resources whose source labels and names match, such as two checkouts of one source,
+would share a path. `tack docs attach` refuses the second with `docs-mount-path-clash`, and a sync
+that meets such a pair mounts neither and keeps their existing links. Remove the duplicate source
+with `tack source remove`, or give one source another `name`. A source whose label is reserved has
+no path, and attaching its docs fails with `docs-source-unlabeled`.
 Existing directories and links Tack has no record of are conflicts and are never adopted or
 overwritten.
 
