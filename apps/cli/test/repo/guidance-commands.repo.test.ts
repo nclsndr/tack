@@ -2,6 +2,7 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { expect, it } from "vitest";
 import { describeDrift, scanCodes, scanCommands } from "../../../../scripts/guidance/drift.ts";
+import { setupWarningCodes } from "../../src/domain/hints/setup-warnings.ts";
 import { adapterDescriptors } from "../../src/domain/adapters/adapter.ts";
 import { CatalogQuarantineReasonSchema } from "../../src/domain/sources/catalog-schema.ts";
 import {
@@ -111,6 +112,13 @@ it("keeps every diagnostic code a skill, reference page or golden path names def
     { file: "skill.md", line: 1, text: "agent-name-gone", rule: "code-unknown" },
   ]);
   expect(scanCodes("skill.md", "Use `opt-in` and `user-activation`.", known)).toEqual([]);
+  // Every setup warning's family is checked: a misspelled one is caught.
+  const misspelled = [...setupWarningCodes, "nested-source-not-read"].map((code) => `${code}x`);
+  expect(
+    scanCodes("skill.md", misspelled.map((code) => `\`${code}\``).join(" "), known).map(
+      ({ text }) => text,
+    ),
+  ).toEqual(misspelled);
 });
 
 it("keeps the stable JSON paragraph in step with the commands that publish payload schemas", () => {

@@ -121,13 +121,13 @@ export const makeGitService = (
       return yield* parseGitWorktreeList(output.stdout);
     }),
   // `check-ignore --no-index` asks the ignore rules alone, also for a path not on disk yet; it
-  // exits 1 when it matches none, and prints each path as given, which it would quote only for
-  // characters a harness folder or a portable resource name never holds. `ls-files` names what
-  // Git tracks: the path itself, or for a folder path ending in `/`, anything below it.
+  // exits 1 when it matches none. `core.quotePath=false` has it print a non-ASCII path as given;
+  // `-z` would need `--stdin`. `ls-files` names what Git tracks: the path itself, or for a
+  // folder path ending in `/`, anything below it.
   ignoredOrTracked: (cwd, paths) =>
     Effect.all({
       ignored: runGitCommand(spawner, {
-        args: ["check-ignore", "--no-index", "--", ...paths],
+        args: ["-c", "core.quotePath=false", "check-ignore", "--no-index", "--", ...paths],
         cwd,
       }).pipe(
         Effect.map(({ stdout }) => stdout.split(/\r?\n/)),

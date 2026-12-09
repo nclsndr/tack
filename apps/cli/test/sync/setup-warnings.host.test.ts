@@ -118,6 +118,27 @@ it.layer(LiveTestLayer)("the setup warnings of a sync", (syncIt) => {
       ),
   );
 
+  syncIt.effect("reports no shadow for a project resource that collides with another", () =>
+    withTackWorld((fixture) =>
+      Effect.gen(function* () {
+        const path = yield* Path.Path;
+        yield* addShadowingSources(fixture);
+        // carol's review is on by default too, so the project selects two and links neither.
+        const carol = yield* seedSource(path.join(path.dirname(fixture.sourceDirectory), "carol"), {
+          "tack.yaml": declare("carol", "skills: [{path: skills}]"),
+          "skills/review/SKILL.md": skillText("review"),
+        });
+        yield* hostTack(fixture, ["source", "add", carol, "--apply"]);
+        const project = expectPartial(yield* hostTack(fixture, ["sync", "--project", "workspace"]));
+        expect(
+          project.diagnostics
+            .filter(({ code }) => code === "resource-shadowed")
+            .map(({ message }) => message.split(":")[0]),
+        ).toEqual(["Two different agents named reviewer reach the folders of claude"]);
+      }),
+    ),
+  );
+
   syncIt.effect("warns nothing when no two resources share a name and every project matches", () =>
     withTackWorld((fixture) =>
       Effect.gen(function* () {

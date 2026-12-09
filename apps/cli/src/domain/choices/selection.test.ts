@@ -1,6 +1,10 @@
 import { expect, it } from "@effect/vitest";
 import { Schema } from "effect";
-import { InitialSelectionSchema, resolveInitialSelection } from "./selection.ts";
+import {
+  InitialSelectionSchema,
+  resolveInitialSelection,
+  unmatchedProjectEntries,
+} from "./selection.ts";
 import type { ChoiceDecision, Namespace, Choice } from "./choice-schema.ts";
 import type { SkillCatalogEntry } from "../sources/catalog-schema.ts";
 
@@ -387,4 +391,13 @@ it.each([
   ],
 ] as const)("with one name from two sources, %s", (_rule, choices, layers, expected) => {
   expect(decidedTwins(choices, layers)).toEqual(expected);
+});
+
+it("names a registered source's resource whose projects match none, and never a bundle's", () => {
+  const scoped = entry("default", false, "shared", "scoped");
+  const bundled = { ...entry("default", false, "private", "scoped"), origin: "bundle" as const };
+  const matched = entry("default", true, "shared", "matched");
+  expect(
+    unmatchedProjectEntries({ entries: [scoped, bundled, matched] }, new Set(["project"])),
+  ).toEqual([{ address: scoped.address, projects: ["another-project"] }]);
 });

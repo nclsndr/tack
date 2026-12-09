@@ -190,7 +190,7 @@ it.effect(
           }
           commands.push(command.args);
           return Effect.succeed(
-            command.args[0] === "check-ignore"
+            command.args.includes("check-ignore")
               ? fakeHandle(ignored, "", exitCode)
               : fakeHandle(".tack/docs/guide.md\0.claude/skills/committed\0", "", 0),
           );
@@ -212,7 +212,7 @@ it.effect(
       expect(kept).toEqual([".claude/skills/ignored", ".claude/skills/committed", ".tack/"]);
       expect(tracked).toEqual([".claude/skills/committed", ".tack/"]);
       expect(commands.slice(0, 2)).toEqual([
-        ["check-ignore", "--no-index", "--", ...paths],
+        ["-c", "core.quotePath=false", "check-ignore", "--no-index", "--", ...paths],
         ["--literal-pathspecs", "ls-files", "-z", "--", ...paths],
       ]);
     }),

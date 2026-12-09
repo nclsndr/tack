@@ -4,7 +4,8 @@ import { decodeEnvelope, expectSuccess } from "#test/support/envelope.ts";
 import { fakeGit, notARepositoryError } from "#test/support/fake-git.ts";
 import { runHost } from "#test/support/host-runner.ts";
 import { runGit } from "#test/support/git.ts";
-import type { GitService } from "../../src/services/git.ts";
+import { Git, type GitService } from "../../src/services/git.ts";
+import { GitLive } from "../../src/platform/git/git.ts";
 import { LiveTestLayer } from "#test/support/live-test-layer.ts";
 import { addShadowingSources, hostTack, withTackWorld } from "#test/support/tack-world.ts";
 
@@ -17,15 +18,21 @@ const statusWarnings = (fixture: Parameters<typeof hostTack>[0]) =>
   );
 
 it.layer(LiveTestLayer)("the setup warnings of status", (statusIt) => {
-  statusIt.effect("warns about no link when Git cannot read the root's ignore rules", () =>
+  statusIt.effect("asks path by path when Git refuses a root's question, and never guesses", () =>
     withTackWorld((fixture) =>
       Effect.gen(function* () {
         expectSuccess(yield* hostTack(fixture, ["adapter", "enable", "claude", "--apply"]));
         expectSuccess(yield* hostTack(fixture, ["sync", "--all", "--apply"]));
+        // Git refuses the question as a whole, as for a path beyond a folder link, and then
+        // answers `valid` alone, ignoring nothing, and refuses `tack-sources` again.
         const git = {
           ...fakeGit(`${fixture.primaryRoot}/.git`, [{ path: fixture.primaryRoot }]),
           ignoredOrTracked: (cwd: string, paths: ReadonlyArray<string>) =>
-            Effect.fail(notARepositoryError(cwd, ["check-ignore", "--no-index", "--", ...paths])),
+            paths.length === 1 && paths[0] === ".claude/skills/valid"
+              ? Effect.succeed([])
+              : Effect.fail(
+                  notARepositoryError(cwd, ["check-ignore", "--no-index", "--", ...paths]),
+                ),
         } satisfies GitService;
         const { stdout } = yield* runHost({
           args: [
@@ -41,9 +48,32 @@ it.layer(LiveTestLayer)("the setup warnings of status", (statusIt) => {
         });
         const envelope = decodeEnvelope(stdout);
         expect(envelope.classification).toBe("success");
-        expect(envelope.diagnostics.map(({ code }) => code)).not.toContain("link-not-ignored");
+        expect(
+          envelope.diagnostics
+            .filter(({ code }) => code === "link-not-ignored")
+            .map(({ details }) => details),
+        ).toEqual([
+          expect.objectContaining({
+            subject: { lines: ["/.claude/skills/valid"], projectName: "workspace" },
+          }),
+        ]);
       }),
     ),
+  );
+
+  statusIt.effect("reads a non-ASCII path Git ignores as the path asked", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const root = yield* fileSystem.realPath(
+        yield* fileSystem.makeTempDirectoryScoped({ prefix: "tack-ignore-" }),
+      );
+      yield* runGit(root, ["init", "-q"]);
+      yield* fileSystem.writeFileString(`${root}/.gitignore`, "/documentación/\n");
+      const git = yield* Git;
+      expect(yield* git.ignoredOrTracked(root, ["documentación/", "notes/"])).toEqual([
+        "documentación/",
+      ]);
+    }).pipe(Effect.provide(GitLive)),
   );
 
   statusIt.effect(

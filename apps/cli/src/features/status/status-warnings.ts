@@ -11,23 +11,32 @@ import type { CommandSnapshot } from "../snapshot/command-snapshot.ts";
 
 /**
  * Per project, the `.gitignore` lines `status --details` lists, harness links, docs mounts and kept
- * mounts alike, that Git neither ignores nor tracks in the root holding them: a committed link is
- * the project's choice. A root Git cannot read warns nothing: the warning never guesses.
+ * mounts alike, whose path Git neither ignores nor tracks in the root holding it: a committed link
+ * is the project's choice. When Git refuses the question for a root, such as for a path beyond a
+ * folder link, each path is asked alone, and a path Git cannot answer warns nothing: the warning
+ * never guesses.
  */
 const unignoredLinkWarnings = Effect.fnUntraced(function* (report: StatusReport) {
   const git = yield* Git;
+  const keptIn = (
+    root: string,
+    paths: ReadonlyArray<string>,
+  ): Effect.Effect<ReadonlyArray<string>> =>
+    git
+      .ignoredOrTracked(root, paths)
+      .pipe(
+        Effect.catch(() =>
+          Effect.forEach(paths, (path) =>
+            git.ignoredOrTracked(root, [path]).pipe(Effect.orElseSucceed(() => [path])),
+          ).pipe(Effect.map((answers) => answers.flat())),
+        ),
+      );
   const missing = yield* Effect.forEach(
     Map.groupBy(projectIgnoreLines(report), ({ root }) => root),
     ([root, held]) =>
-      git
-        .ignoredOrTracked(
-          root,
-          held.map(({ line }) => line.slice(1)),
-        )
-        .pipe(
-          Effect.map((kept) => held.filter(({ line }) => kept.includes(line.slice(1)) === false)),
-          Effect.orElseSucceed(() => []),
-        ),
+      keptIn(root, [...new Set(held.map(({ path }) => path))]).pipe(
+        Effect.map((kept) => held.filter(({ path }) => kept.includes(path) === false)),
+      ),
     // Each root is its own question; the answers are regrouped by project below.
     { concurrency: 8 },
   );
@@ -64,6 +73,7 @@ export const statusWarnings = Effect.fnUntraced(function* (
           ? [{ projectName: namespace.projectName, selected: desired.filter(isLinkableAddress) }]
           : [],
       ),
+      report.scope._tag === "user",
     ),
     ...(yield* unignoredLinkWarnings(report)),
   ];

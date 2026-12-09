@@ -130,6 +130,18 @@ it.layer(LiveTestLayer)("the setup checks of doctor", (doctorIt) => {
       ),
   );
 
+  doctorIt.effect("warns about a scoped resource before any project is registered", () =>
+    withTackWorld((fixture) =>
+      Effect.gen(function* () {
+        yield* addShadowingSources(fixture);
+        expectSuccess(yield* hostTack(fixture, ["project", "remove", "workspace", "--apply"]));
+        const checks = yield* doctorChecks(fixture);
+        // The source came before the project: this is the case the warning is for.
+        expect(checks["projects-unmatched"]).toMatchObject({ outcome: "warning" });
+      }),
+    ),
+  );
+
   doctorIt.effect(
     "names every clash in one check, leaves out a bundle's sources, and in a fixed project names the user's exclude",
     () =>
@@ -141,6 +153,10 @@ it.layer(LiveTestLayer)("the setup checks of doctor", (doctorIt) => {
           const clashes = yield* doctorChecks(fixture);
           expect(clashes["resource-name-clash"]?.message).toMatch(
             /the agent reviewer: .*the skill review: /u,
+          );
+          // Two shadows: doctor shows the first and names the command that lists both.
+          expect(clashes["resource-shadowed"]?.message).toContain(
+            "And 1 more warning of this kind, which tack status --all lists.",
           );
 
           // A fixed profile in the project, applied from a bundle of team's review.

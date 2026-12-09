@@ -273,10 +273,9 @@ report it, and [tack state clean](./state#tack-state-clean) `--pending` retries 
 
 A setup warning is a diagnostic of severity `warning` about how sources, projects and links are set
 up, where a teammate would otherwise lose resources or get someone else's without a word. It never
-changes the classification or the exit code, and never refuses. Its message names the command or the
-lines that settle it, and in JSON its `details` hold the `subject` and, when there is one, that
-command as the argv `next`. In `tack doctor`, each code is a check of the same ID, `ok` when nothing
-is found.
+changes the classification or the exit code, and never refuses. Its message names the command that
+settles it, and in JSON its `details` hold the `subject` and that command as the argv `next`. In
+`tack doctor`, each code is a check of the same ID, `ok` when nothing is found.
 
 | Code                       | Reported by                                                   | When                                                                                                                                                                 | Fix it names                                                                 |
 | -------------------------- | ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |

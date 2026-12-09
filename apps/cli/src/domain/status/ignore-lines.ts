@@ -22,29 +22,32 @@ type IgnoreLineSource = {
 };
 
 /**
- * One `.gitignore` line a project needs, with the root Git answers for it. A line is a path from
- * the root: a link is a file to Git, so its line ends without `/`, and a folder of mounts ends
- * with `/`. `docs` marks the line of the project's docs mounts.
+ * One `.gitignore` line a project needs, with the root and the path Git is asked about for it. A
+ * line is a path from the root: a link is a file to Git, so its line ends without `/`, and a folder
+ * of mounts ends with `/`. Git is asked about what Tack keeps there, the link or the docs folder
+ * itself, rather than the whole `.tack/` folder, so a narrower rule or a committed file beside it
+ * does not decide. `docs` marks the line of the project's docs mounts.
  */
 export type IgnoreLine = {
   readonly projectName: string;
   readonly root: string;
   readonly line: string;
+  /** The path from the root that Git is asked about, without the leading `/`. */
+  readonly path: string;
   readonly docs: boolean;
 };
 
 /**
- * The `.gitignore` line for a project's docs mounts: the whole `.tack/` folder for a destination
- * inside it, which Tack owns, or the configured folder itself.
+ * The `.gitignore` line for a path from the root: the whole `.tack/` folder for one inside it,
+ * which Tack owns, or the path itself.
  */
-const docsLine = (docsDestination: string) =>
-  `/${docsDestination.split("/")[0] === ".tack" ? ".tack" : docsDestination}/`;
+const lineOf = (path: string) => (path.startsWith(".tack/") ? "/.tack/" : `/${path}`);
 
 /**
  * Every `.gitignore` line the reported projects need, once per root that holds it: one per
  * harness link Tack keeps there, the docs mounts' folder in each root of a project with docs
  * attached, and the mounts an extension that is off keeps, the `.tack/` folder for those inside it.
- * `status --details` prints them, and `link-not-ignored` asks Git about the same lines.
+ * `status --details` prints the lines, and `link-not-ignored` asks Git about their paths.
  */
 export const projectIgnoreLines = (report: IgnoreLineSource): ReadonlyArray<IgnoreLine> => [
   ...report.projects.flatMap(({ docsDestination, name, roots }) =>
@@ -53,7 +56,8 @@ export const projectIgnoreLines = (report: IgnoreLineSource): ReadonlyArray<Igno
       : roots.map(({ path }) => ({
           projectName: name,
           root: path,
-          line: docsLine(docsDestination),
+          line: lineOf(`${docsDestination}/`),
+          path: `${docsDestination}/`,
           docs: true,
         })),
   ),
@@ -66,6 +70,7 @@ export const projectIgnoreLines = (report: IgnoreLineSource): ReadonlyArray<Igno
             projectName: target.projectName,
             root: target.canonicalPath,
             line: destinationPath.slice(target.canonicalPath.length),
+            path: destinationPath.slice(target.canonicalPath.length + 1),
             docs: false,
           },
         ]
@@ -76,14 +81,7 @@ export const projectIgnoreLines = (report: IgnoreLineSource): ReadonlyArray<Igno
       .find(({ name }) => name === projectName)
       ?.roots.find(({ path }) => destinationPath.startsWith(`${path}/`));
     if (root === undefined) return [];
-    const line = destinationPath.slice(root.path.length);
-    return [
-      {
-        projectName,
-        root: root.path,
-        line: line.startsWith("/.tack/") ? "/.tack/" : line,
-        docs: false,
-      },
-    ];
+    const path = destinationPath.slice(root.path.length + 1);
+    return [{ projectName, root: root.path, line: lineOf(path), path, docs: false }];
   }),
 ];

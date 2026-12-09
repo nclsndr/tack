@@ -21,6 +21,8 @@ import { shadowedResources, type UserLink } from "./linked-for-user.ts";
  * profile application, which refuses picks, a shadow names the exclude for the user's side.
  *
  * @param projects - The projects the command reports, each with the linkable resources it selects.
+ * @param userOnly - Whether the command is about the user alone, which reports no
+ *   `projects-unmatched`: a project the user never registers is no fault of the user's.
  * @param sourceRegistrationId - The one source a sync names, whose resources alone it reports, as
  *   it reports only that source's partial causes; every source when absent.
  */
@@ -32,6 +34,7 @@ export const selectionWarnings = (
     readonly projectName: string;
     readonly selected: ReadonlyArray<LinkableAddress>;
   }>,
+  userOnly: boolean,
   sourceRegistrationId?: string,
 ): ReadonlyArray<SetupWarning> => {
   const reference = (address: SelectableAddress) => pickReferenceFor(catalog, address);
@@ -51,7 +54,7 @@ export const selectionWarnings = (
       concerns(shadow.user, shadow.project) ? [shadowedWarning(shadow, reference)] : [],
     ),
     // A command about the user alone has no project to compare the names with.
-    ...(projects.length === 0
+    ...(userOnly
       ? []
       : unmatchedProjectEntries(catalog, new Set(state.data.projects.map(({ name }) => name)))
     ).flatMap(({ address, projects: names }) =>

@@ -292,6 +292,7 @@ export const prepareReconciliation = Effect.fnUntraced(function* (
             ]
           : [],
       ),
+      options.selector._tag === "user",
       sourceRegistrationId,
     ),
   } satisfies PreparedReconciliation;
