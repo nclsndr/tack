@@ -509,8 +509,41 @@ it.each([
     },
     "      3 | short();\n\nLogs",
   ],
+  [
+    "a location without frames or a column, and its line without a caret",
+    {
+      name: "SyntaxError",
+      message: "Unexpected ;",
+      location: { file: "scripts/syntax.ts", line: 5 },
+      source: "  const value = { name: ; };",
+    },
+    "Error\n  SyntaxError: Unexpected ;\n    at scripts/syntax.ts:5\n      5 | const value = { name: ; };\n\nLogs",
+  ],
 ])("shows %s", (_case, error, expected) => {
   expect(render(runEnvelope(defectResult(error)), 100)).toContain(expected);
+});
+
+it.each([
+  [
+    "details beside the report",
+    { error: { name: "Error", message: "x" }, exitCode: 4 },
+    { exitCode: 4 },
+  ],
+  ["details that are no object", "kept", "kept"],
+])("keeps the outcome's %s in the run's diagnostic, without the report", (_case, details, kept) => {
+  const envelope = runEnvelope(
+    runResult({
+      outcome: {
+        stage: "execution",
+        code: "executed_defect",
+        message: "Failed.",
+        classification: "domain",
+        details,
+      },
+    }),
+  );
+
+  expect(envelope.diagnostics[0]?.details).toEqual({ stage: "execution", outcome: kept });
 });
 
 it("states when the history write failed and shows the run outcome before it", () => {
