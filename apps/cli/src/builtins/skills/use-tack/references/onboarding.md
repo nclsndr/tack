@@ -29,7 +29,7 @@ Depth, chosen after step 1:
 
 ## Always
 
-- Never move, copy, rename or delete a skill, a source file or a hand-made entry. During setup, never run `tack state reset`, `--force`, `rm` or `mv` on the person's folders. Never edit `.gitignore` unless the person asks you to in step 6.
+- Never move, copy, rename or delete a skill, a source file or a hand-made entry. During setup, never run `tack state reset`, `--force`, `rm` or `mv` on the person's folders. Edit `.gitignore` only to add the lines of step 6.
 - A hand-made entry (a file or folder in an agent harness's folder that Tack did not make) never stops setup: report it, leave it, continue.
 - A `! partial` result means the command ran and one item needs attention: report the item and go on.
 
