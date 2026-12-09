@@ -103,6 +103,11 @@ export const reconciliationNamespaces = (
  */
 export type PlanReconciliationInput = {
   readonly adapters: ReadonlyArray<AdapterDescriptor>;
+  /**
+   * The machine's enabled adapters, which decide whose links an enabled adapter's harness keeps
+   * when `adapters` is narrowed to some of them. Absent, `adapters` are the enabled ones.
+   */
+  readonly enabledAdapters?: ReadonlyArray<AdapterId>;
   readonly catalogEntries: ReadonlyArray<LinkableCatalogEntry>;
   readonly managedLinks: ReadonlyArray<ManagedLinkEvidence>;
   readonly namespaces: ReadonlyArray<ReconciliationNamespace>;
@@ -140,13 +145,20 @@ export type PlanReconciliationInput = {
 export const plannerInputCore = (input: {
   readonly adapters: ReadonlyArray<AdapterId>;
   readonly catalog: Pick<Catalog, "entries" | "quarantined" | "unhealthySources">;
+  readonly enabledAdapters: ReadonlyArray<AdapterId>;
   readonly resolutions: ReadonlyArray<NamespacePlanInput>;
   readonly targets: ReadonlyArray<ManagedLinkTarget>;
 }): Pick<
   PlanReconciliationInput,
-  "adapters" | "catalogEntries" | "namespaces" | "quarantinedAddresses" | "unhealthySourceIds"
+  | "adapters"
+  | "catalogEntries"
+  | "enabledAdapters"
+  | "namespaces"
+  | "quarantinedAddresses"
+  | "unhealthySourceIds"
 > => ({
   adapters: input.adapters.map(adapterDescriptor),
+  enabledAdapters: input.enabledAdapters,
   catalogEntries: catalogLinkableEntries(input.catalog),
   namespaces: reconciliationNamespaces(input.resolutions, input.targets),
   quarantinedAddresses: input.catalog.quarantined.flatMap((item) =>
@@ -903,12 +915,14 @@ type UnitAdapter = {
 };
 
 /**
- * The disabled adapters whose links on one target an enabled adapter's harness keeps. Only a
- * folder that already holds a kept link is maintained: an enabled adapter never opens another's.
+ * The disabled adapters whose links on one target an enabled adapter's harness keeps, when one of
+ * the keepers is planned. Only a folder that already holds a kept link is maintained: an enabled
+ * adapter never opens another's.
  */
 const keptAdapters = (
   target: ManagedLinkTarget,
   enabled: ReadonlyArray<AdapterId>,
+  planned: ReadonlyArray<AdapterId>,
   managedLinks: ReadonlyArray<ManagedLinkEvidence>,
 ): ReadonlyArray<UnitAdapter> => {
   const kept = managedLinks.filter(
@@ -920,7 +934,7 @@ const keptAdapters = (
       own.flatMap((link) => adaptersKeepingLink(link, link.adapter, enabled) ?? []),
       (adapter) => adapter,
     );
-    return by === undefined
+    return by === undefined || [by, ...more].some((keeper) => planned.includes(keeper)) === false
       ? []
       : [
           {
@@ -940,13 +954,14 @@ const planUnits = Effect.fnUntraced(function* (input: PlanReconciliationInput) {
     ({ target }) => managedLinkTargetIdentity(target),
   );
   const normalizedAdapters = sortAndDedupeBy(input.adapters, (descriptor) => descriptor.id);
-  const enabled = normalizedAdapters.map((descriptor) => descriptor.id);
+  const planned = normalizedAdapters.map((descriptor) => descriptor.id);
+  const enabled = input.enabledAdapters ?? planned;
   const units = yield* Effect.forEach(targets, (targetInput) =>
     Effect.forEach(
       sortAndDedupeBy(
         [
           ...normalizedAdapters.map((descriptor): UnitAdapter => ({ descriptor })),
-          ...keptAdapters(targetInput.target, enabled, input.managedLinks),
+          ...keptAdapters(targetInput.target, enabled, planned, input.managedLinks),
         ],
         ({ descriptor }) => descriptor.id,
       ),

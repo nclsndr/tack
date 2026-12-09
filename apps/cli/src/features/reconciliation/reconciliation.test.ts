@@ -303,6 +303,35 @@ it.layer(LiveTestLayer)("reconciliation planning", (planningIt) => {
       ),
   );
 
+  planningIt.effect.each([
+    {
+      case: "Codex is enabled and the sync names only cursor",
+      enabled: ["codex", "cursor"],
+      only: "cursor",
+    },
+    {
+      case: "Cursor keeps Codex links and the sync names only claude",
+      enabled: ["claude", "cursor"],
+      only: "claude",
+    },
+  ] as const)("plans no Codex unit when $case", ({ enabled, only }) =>
+    Effect.gen(function* () {
+      const target = targetProject("/work/narrowed");
+      const entry = catalogEntry("still", "/sources/still");
+      const plan = yield* planReconciliation({
+        adapters: [adapterDescriptor(only)],
+        catalogEntries: [entry],
+        enabledAdapters: enabled,
+        managedLinks: [evidence("codex", target, entry)],
+        namespaces: reconciliationNamespaces(
+          [namespaceResolution({ _tag: "project", projectName: "project" }, [entry.address])],
+          [target],
+        ),
+      });
+      expect(plan.units.map((unit) => unit.adapter)).not.toContain("codex");
+    }),
+  );
+
   planningIt.effect("removes verified stale links and rewires a relocated selected source", () =>
     Effect.scoped(
       Effect.gen(function* () {

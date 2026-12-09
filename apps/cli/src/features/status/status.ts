@@ -394,6 +394,7 @@ const statusDestinations = Effect.fnUntraced(function* (
     ...plannerInputCore({
       adapters: state.data.enabledAdapters,
       catalog,
+      enabledAdapters: state.data.enabledAdapters,
       resolutions: withGeneratedSkills(
         namespaces.map(({ namespace, resolution }) => ({ namespace, resolution })),
         sourcesSkills,
