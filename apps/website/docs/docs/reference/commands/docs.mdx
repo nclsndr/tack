@@ -213,7 +213,7 @@ tack docs target --name handbook
 {/* End of the generated part. */}
 
 The default writing resource belongs to the project. `tack docs target` returns its physical source
-folder and its verified mount. Choose another attached resource with `--name REFERENCE`, using
+folder and its verified mount, both as an absolute path and as `mountPath`, the mount from the project root (`.tack/docs/LABEL/NAME`), which the text view shows. Choose another attached resource with `--name REFERENCE`, using
 `source:name` when the name is ambiguous. The command refuses an absent, redirected or unmanaged
 mount. Agents and editors create and edit documents through that mount. Tack does not create
 documents, change their lifecycle or manage their Git history.
@@ -272,7 +272,7 @@ The result has `kind: "reader-search"` with `project`, `complete`, `issues`, `qu
 is `false` and a `setup` object names the `no-docs-attached` gap and the command that closes it:
 `tack docs attach`, or the `tack profile check` of an enabled profile that does not fully resolve.
 Each hit names its source registration, source path, docs name, file, path inside the resource,
-title, route and metadata. Matching blocks carry the saved-file version, the source line range,
+title, route and metadata, and `mountPath`: the file through the project's mount, such as `.tack/docs/agent-setup/handbook/release.md`, the same on every machine. The text view cites a hit by that path and names its source file beside it. Matching blocks carry the saved-file version, the source line range,
 contributors and an excerpt. A hit has at most three blocks and each excerpt at most 400 characters;
 full files are not returned, so read the cited files before editing.
 

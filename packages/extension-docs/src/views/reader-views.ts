@@ -115,12 +115,28 @@ export const readerViews = (kit: ViewKit) => {
         page.metadata.status === undefined ? undefined : `status ${page.metadata.status}`,
         page.metadata.tags.length === 0 ? undefined : `tags ${page.metadata.tags.join(", ")}`,
       ].filter((part): part is string => part !== undefined);
+      // A file of the page itself is cited through the mount, which every teammate shares.
+      const cited = (reference: {
+        readonly path: string;
+        readonly startLine: number;
+        readonly endLine: number;
+      }) =>
+        page.mountPath !== undefined && reference.path === page.path
+          ? { ...reference, path: page.mountPath }
+          : reference;
       return [
         `  ${String(index + 1).padStart(digits)}. ${style.bold(truncate(oneLine(page.title), Math.max(10, style.width - digits - 4)))}`,
         ...wrapText(
-          `${page.relativePath}${page.resource === undefined ? "" : ` · ${resourceText(page.resource, style)}`}`,
+          `${page.mountPath ?? page.relativePath}${page.resource === undefined ? "" : ` · ${resourceText(page.resource, style)}`}`,
           lineRoom,
         ).map((line) => `${bullet}${line}`),
+        ...(page.mountPath === undefined
+          ? []
+          : paragraph(`source ${style.path(page.path)}`, {
+              width: style.width,
+              indent: bullet.length,
+              paint: style.dim,
+            })),
         ...(metadata.length === 0
           ? []
           : paragraph(metadata.join(" · "), {
@@ -131,7 +147,7 @@ export const readerViews = (kit: ViewKit) => {
         ...(hit.matches.length === 0
           ? [`${bullet}${style.dim(`no matching text; whole file ${style.path(page.path)}`)}`]
           : hit.matches.flatMap((match) => [
-              ...paragraph(referenceText(match.source, style), {
+              ...paragraph(referenceText(cited(match.source), style), {
                 width: style.width,
                 indent: bullet.length,
               }),

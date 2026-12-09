@@ -10,7 +10,7 @@ export const targetOutput = [
   "tack docs target · project app · ✓ success",
   "",
   "Verified writing target",
-  "  mount           ~/code/app/.tack/docs/agent-setup/handbook",
+  "  mount           .tack/docs/agent-setup/handbook",
   "  resource        handbook",
   "  source          agent-setup",
   "  docs directory  ~/agent-setup/handbook",
@@ -58,9 +58,10 @@ export const searchOutput = [
   "",
   "Hits",
   "  1. On-call",
-  "     on-call.md · handbook",
+  "     .tack/docs/agent-setup/handbook/on-call.md · handbook",
+  "     source ~/agent-setup/handbook/on-call.md",
   "     type guide · status active · tags operations",
-  "     ~/agent-setup/handbook/on-call.md:13",
+  "     .tack/docs/agent-setup/handbook/on-call.md:13",
   "       Handover",
 ].join("\n");
 

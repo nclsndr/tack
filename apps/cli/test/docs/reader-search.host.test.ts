@@ -233,7 +233,8 @@ it.effect("searches only configured saved documents and reloads imported contrib
           total: 1,
           hits: [
             {
-              document: { relativePath: "page.mdx" },
+              // The source label `demo` and the resource `docs` name the mount in every root.
+              document: { relativePath: "page.mdx", mountPath: ".tack/docs/demo/docs/page.mdx" },
               matches: [
                 {
                   excerpt: expect.stringContaining("ownership alpha"),

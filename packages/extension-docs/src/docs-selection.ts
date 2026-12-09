@@ -220,7 +220,7 @@ export const resolveProjectDocsContextFrom = Effect.fnUntraced(function* (
 });
 
 /** Resolves one registered reader input and its setup gap without changing state or links. */
-export const resolveProjectDocsContext = Effect.fnUntraced(function* (
+const resolveProjectDocsContext = Effect.fnUntraced(function* (
   state: StateHandle,
   selector: DocsSelector,
 ) {

@@ -24,6 +24,11 @@ const ReaderSearchHitSchema = Schema.Struct({
   document: Schema.Struct({
     path: Schema.String,
     relativePath: Schema.String,
+    /**
+     * The document's path from the project root through its resource's docs mount, the same on
+     * every machine; absent when the resource has no mount path.
+     */
+    mountPath: Schema.optionalKey(Schema.String),
     title: Schema.String,
     route: Schema.String,
     metadata: Schema.Struct({

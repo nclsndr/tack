@@ -70,13 +70,17 @@ export const docsMountPathOf = (
     : { _tag: "clash", resource, segments, others };
 };
 
+/** A mount's path from the project root, as one `/`-separated string. */
+export const mountPathOf = (mount: { readonly segments: ReadonlyArray<string> }) =>
+  mount.segments.join("/");
+
 /** Why one attached docs resource has no mount path, as the docs error that refuses it. */
 export const unmountableDocs = (mount: Exclude<DocsMountPath, { readonly _tag: "mount" }>) =>
   mount._tag === "clash"
     ? new DocsError({
         code: "docs-mount-path-clash",
-        message: `Docs resource ${mount.resource.name} of the sources ${[mount.resource, ...mount.others].map((resource) => resource.sourceRegistrationId).join(" and ")} would mount at the same path, ${mount.segments.join("/")}, as their sources share a label. Remove a duplicate source with tack source remove, or give one source another name in its tack.yaml.`,
-        details: { resource: mount.resource, others: mount.others, path: mount.segments.join("/") },
+        message: `Docs resource ${mount.resource.name} of the sources ${[mount.resource, ...mount.others].map((resource) => resource.sourceRegistrationId).join(" and ")} would mount at the same path, ${mountPathOf(mount)}, as their sources share a label. Remove a duplicate source with tack source remove, or give one source another name in its tack.yaml.`,
+        details: { resource: mount.resource, others: mount.others, path: mountPathOf(mount) },
         next: [["tack", "source"]],
       })
     : new DocsError({
