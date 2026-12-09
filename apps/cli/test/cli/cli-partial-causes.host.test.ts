@@ -311,7 +311,7 @@ it.layer(LiveTestLayer)("structured partial causes", (causesIt) => {
       yield* fileSystem.writeFileString(
         path.join(requester, "SKILL.md"),
         skillText("requester", {
-          tack: ["activation: default", "dependencies:", "  - kind: skill", "    name: helper"],
+          tack: ["activation: default", "dependencies:", "  - source:skill:helper"],
           body: "",
         }),
       );
@@ -325,7 +325,7 @@ it.layer(LiveTestLayer)("structured partial causes", (causesIt) => {
       const requesterAddress = { kind: "skill", name: "requester" };
       const blocker = {
         _tag: "required-missing",
-        dependency: helperAddress,
+        dependency: { ...helperAddress, source: "source" },
         requester: expect.objectContaining(requesterAddress),
       };
       expect(blocked).toMatchObject({

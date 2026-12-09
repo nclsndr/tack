@@ -18,6 +18,7 @@ import {
 } from "../../domain/sources/catalog-schema.ts";
 import type { ManagedLinkTarget } from "../../domain/links/managed-link-schema.ts";
 import { selectedDependencyAddresses } from "../../domain/choices/dependency-resolution.ts";
+import { referenceOfParts } from "../../domain/references/resource-reference.ts";
 import { collisionCommands, userExcludeCommands } from "../envelope/collision-hints.ts";
 import { commandLine } from "../envelope/command-line.ts";
 import type { PublicEnvelope } from "../envelope/public-outcome.ts";
@@ -73,14 +74,16 @@ const projectsWithSeveralRoots = (units: ReadonlyArray<ReconciliationUnitPlan>) 
 
 const blockerText = (
   blockers: NonNullable<Extract<ReconciliationAction, { _tag: "link-remove" }>["blockers"]>,
-  style: Style,
 ) =>
-  blockers
-    .map(
-      (blocker) =>
-        `${addressText(blocker.dependency, style)} (${blocker._tag.replace("required-", "")})`,
-    )
-    .join(", ");
+  // A requester blocked directly and through a dependency names one blocker once.
+  [
+    ...new Set(
+      blockers.map(
+        (blocker) =>
+          `${referenceOfParts(blocker.dependency)} (${blocker._tag.replace("required-", "")})`,
+      ),
+    ),
+  ].join(", ");
 
 /** The action word, destination and detail of one action. */
 const actionCells = (
@@ -118,7 +121,7 @@ const actionCells = (
       cell(pathFrom(target.canonicalPath, action.destinationPath, style)),
       cell(
         `${linkAddressText(action.evidence.address, style)} · ${action.reason}${
-          action.blockers === undefined ? "" : `: needs ${blockerText(action.blockers, style)}`
+          action.blockers === undefined ? "" : `: needs ${blockerText(action.blockers)}`
         }`,
         style.dim,
       ),

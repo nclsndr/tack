@@ -201,7 +201,7 @@ it.layer(LiveTestLayer)("content-only profile bundles", (test) => {
           "source/skills/review/SKILL.md",
           skillText("review", {
             description: "Review",
-            tack: ["dependencies:", "  - kind: skill", "    name: lint", "    source: team"],
+            tack: ["dependencies:", "  - team:skill:lint"],
             body: "Frozen review",
           }),
         );

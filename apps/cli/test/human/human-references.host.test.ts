@@ -41,13 +41,7 @@ const fixture = Effect.gen(function* () {
   yield* write(
     path.join(team, "skills", "lint", "SKILL.md"),
     skillText("lint", {
-      tack: [
-        "activation: default",
-        "dependencies:",
-        "  - kind: skill",
-        "    name: notes",
-        "    source: me",
-      ],
+      tack: ["activation: default", "dependencies:", "  - me:skill:notes"],
       body: "",
     }),
   );
@@ -157,7 +151,7 @@ it.layer(LiveTestLayer)("shortest references in human output", (referencesIt) =>
       const output = yield* tack(["sync", "--project", "workspace"]);
       const flat = output.replace(/\n {4}/g, " ");
       expect(flat).toContain(
-        "lint needs skill me:notes, from a source that team does not declare. Add me to depends-on in the tack.yaml of team.",
+        "lint needs me:skill:notes, from a source that team does not declare. Add me to depends-on in the tack.yaml of team.",
       );
     }),
   );

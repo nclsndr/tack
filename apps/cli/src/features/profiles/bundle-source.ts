@@ -185,17 +185,6 @@ export const collectBundleSource = Effect.fnUntraced(function* (request: {
           message: `${entry.address.name}: include package.json and lock information, or explicitly declare package: none for a self-contained script.`,
         });
     }
-    if (
-      "dependencies" in entry &&
-      entry.dependencies.some(
-        (dependency) =>
-          dependency.source !== undefined && /^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(dependency.source),
-      )
-    )
-      findings.push({
-        code: "profile-bundle-incomplete",
-        message: `${entry.address.name}: replace machine-local dependency UUIDs with portable source names before export.`,
-      });
     if (entry.declaredPath !== undefined) yield* checkDeclaredPath(entry.declaredPath);
     if (wholeSource === false) yield* include(relative);
     else yield* includeSourceFolder();

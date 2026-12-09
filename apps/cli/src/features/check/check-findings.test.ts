@@ -106,22 +106,16 @@ it.layer(LiveTestLayer)("check findings", (test) => {
           skillText("release", {
             tack: [
               "dependencies:",
-              "  - kind: skill",
-              "    name: git",
-              "    source: kit",
-              "  - kind: skill",
-              "    name: git",
-              "  - kind: skill",
-              "    name: changelog",
-              "  - kind: agent",
-              "    name: audit",
-              "    source: elsewhere",
+              "  - kit:skill:git",
+              "  - base:skill:git",
+              "  - kit:skill:changelog",
+              "  - elsewhere:agent:audit",
             ],
           }),
         );
         const ship = yield* write(
           "kit/ship.md",
-          `---\nname: ship\ndescription: Ships it\n${tackMetadata("projects: [app]", "dependencies:", "- {kind: skill, name: deploy}")}---\nShip it\n`,
+          `---\nname: ship\ndescription: Ships it\n${tackMetadata("projects: [app]", "dependencies:", "- kit:skill:deploy")}---\nShip it\n`,
         );
         yield* write("base/tack.yaml", "version: 1\nname: base\nskills: [{path: skills}]\n");
         yield* write("base/skills/git/SKILL.md", skillText("git"));
@@ -143,31 +137,29 @@ it.layer(LiveTestLayer)("check findings", (test) => {
             severity: "error",
             file: ship,
             line: 9,
-            message:
-              "agent ship needs skill deploy, which neither kit nor a source it declares provides.",
+            message: "agent ship needs kit:skill:deploy, which kit does not provide.",
           },
           {
             code: "dependency-missing",
             severity: "error",
             file: release,
             line: 8,
-            message: "skill release needs skill kit:git, which kit does not provide.",
+            message: "skill release needs kit:skill:git, which kit does not provide.",
           },
           {
             code: "dependency-missing",
             severity: "error",
             file: release,
-            line: 13,
-            message:
-              "skill release needs skill changelog, which neither kit nor a source it declares provides.",
+            line: 10,
+            message: "skill release needs kit:skill:changelog, which kit does not provide.",
           },
           {
             code: "dependency-source-undeclared",
             severity: "error",
             file: release,
-            line: 15,
+            line: 11,
             message:
-              "skill release needs agent elsewhere:audit, from elsewhere, which kit does not declare.",
+              "skill release needs elsewhere:agent:audit, from elsewhere, which kit does not declare.",
           },
         ]);
         expect(report.summary).toMatchObject({ errors: 4, warnings: 0 });
@@ -178,21 +170,14 @@ it.layer(LiveTestLayer)("check findings", (test) => {
             code: "dependency-source-unchecked",
             severity: "warning",
             file: release,
-            line: 11,
+            line: 9,
           }),
         );
       }),
   );
 
-  const gitEdge = (source?: string) =>
-    skillText("release", {
-      tack: [
-        "dependencies:",
-        "  - kind: skill",
-        "    name: git",
-        ...(source === undefined ? [] : [`    source: ${source}`]),
-      ],
-    });
+  const gitEdge = (source: string) =>
+    skillText("release", { tack: ["dependencies:", `  - ${source}:skill:git`] });
   const skills = (name: string) => `version: 1\nname: ${name}\nskills: [{path: skills}]\n` as const;
 
   test.effect.each([
@@ -200,45 +185,43 @@ it.layer(LiveTestLayer)("check findings", (test) => {
       reason: "a quarantined resource",
       files: {
         "kit/tack.yaml": skills("kit"),
-        "kit/skills/release/SKILL.md": gitEdge(),
+        "kit/skills/release/SKILL.md": gitEdge("kit"),
         "kit/skills/git/SKILL.md": skillText("other"),
       },
       checked: ["kit"],
       code: "dependency-quarantined",
       severity: "error",
-      message: "skill release needs skill git, which is quarantined in kit.",
+      message: "skill release needs kit:skill:git, which is quarantined in kit.",
       remedy: "Run tack source check kit to see why, then fix it.",
     },
     {
-      reason: "a resource only an undeclared source provides",
+      reason: "a source its requester does not declare",
       files: {
         "kit/tack.yaml": skills("kit"),
-        "kit/skills/release/SKILL.md": gitEdge(),
+        "kit/skills/release/SKILL.md": gitEdge("base"),
         "base/tack.yaml": skills("base"),
         "base/skills/git/SKILL.md": skillText("git"),
       },
       checked: ["kit", "base"],
       code: "dependency-source-undeclared",
       severity: "error",
-      message:
-        "skill release needs skill git, which only a source that kit does not declare provides: base.",
+      message: "skill release needs base:skill:git, from base, which kit does not declare.",
       remedy: "Add base to depends-on in the tack.yaml of kit.",
     },
     {
-      reason: "a resource two declared sources provide",
+      reason: "the old label of its own source, which still holds the resource",
       files: {
-        "kit/tack.yaml": `${skills("kit")}depends-on: [left, right]\n`,
-        "kit/skills/release/SKILL.md": gitEdge(),
-        "left/tack.yaml": skills("left"),
-        "left/skills/git/SKILL.md": skillText("git"),
-        "right/tack.yaml": skills("right"),
-        "right/skills/git/SKILL.md": skillText("git"),
+        "kit/tack.yaml": skills("kit"),
+        "kit/skills/release/SKILL.md": gitEdge("old"),
+        "kit/skills/git/SKILL.md": skillText("git"),
       },
-      checked: ["kit", "left", "right"],
-      code: "dependency-ambiguous",
+      checked: ["kit"],
+      code: "dependency-source-undeclared",
       severity: "error",
-      message: "skill release needs skill git, which several sources provide: left and right.",
-      remedy: "Name one in the dependency, as source: left or source: right.",
+      message:
+        "skill release needs old:skill:git, from old, a label no checked source carries, while kit holds a skill named git.",
+      remedy:
+        "If kit was named old before, write kit:skill:git; otherwise add old to depends-on in the tack.yaml of kit.",
     },
     {
       reason: "a resource two sources sharing the declared label provide",
@@ -253,7 +236,7 @@ it.layer(LiveTestLayer)("check findings", (test) => {
       checked: ["kit", "base1", "base2"],
       code: "dependency-ambiguous",
       severity: "error",
-      message: "skill release needs skill base:git, which several sources named base provide.",
+      message: "skill release needs base:skill:git, which several sources named base provide.",
       remedy: "Give each source named base its own name in its tack.yaml.",
     },
     {
@@ -266,38 +249,7 @@ it.layer(LiveTestLayer)("check findings", (test) => {
       code: "dependency-source-unchecked",
       severity: "warning",
       message:
-        "skill release needs skill base:git, from base, which is not among the checked sources.",
-      remedy:
-        "Add the folder of base as another target of the same source check, or register it and check this source by its label, to verify the dependency.",
-    },
-    {
-      reason: "a resource no checked source provides, while declared sources are not checked",
-      files: {
-        "kit/tack.yaml": `${skills("kit")}depends-on: [base, extra]\n`,
-        "kit/skills/release/SKILL.md": gitEdge(),
-      },
-      checked: ["kit"],
-      code: "dependency-source-unchecked",
-      severity: "warning",
-      message:
-        "skill release needs skill git, which neither kit nor a checked source it declares provides, while kit also declares base and extra, not among the checked sources.",
-      remedy:
-        "Add the folder of base and extra as another target of the same source check, or register it and check this source by its label, to verify the dependency.",
-    },
-    {
-      reason:
-        "a resource only an undeclared checked source provides, while a declared one is not checked",
-      files: {
-        "kit/tack.yaml": `${skills("kit")}depends-on: [base]\n`,
-        "kit/skills/release/SKILL.md": gitEdge(),
-        "elsewhere/tack.yaml": skills("elsewhere"),
-        "elsewhere/skills/git/SKILL.md": skillText("git"),
-      },
-      checked: ["kit", "elsewhere"],
-      code: "dependency-source-unchecked",
-      severity: "warning",
-      message:
-        "skill release needs skill git, which neither kit nor a checked source it declares provides, while kit also declares base, not among the checked sources.",
+        "skill release needs base:skill:git, from base, which is not among the checked sources.",
       remedy:
         "Add the folder of base as another target of the same source check, or register it and check this source by its label, to verify the dependency.",
     },
@@ -312,38 +264,21 @@ it.layer(LiveTestLayer)("check findings", (test) => {
       code: "dependency-source-unhealthy",
       severity: "warning",
       message:
-        "skill release needs skill base:git, from base, which may be a source Tack cannot read.",
+        "skill release needs base:skill:git, from base, which may be a source Tack cannot read.",
       remedy:
         "Fix the findings of BASE, or add the folder of base as another target of the same source check.",
     },
     {
-      reason: "a resource no checked source provides, while a declared source may be unreadable",
-      files: {
-        "kit/tack.yaml": `${skills("kit")}depends-on: [base]\n`,
-        "kit/skills/release/SKILL.md": gitEdge(),
-        "base/tack.yaml": "version: 9\n",
-      },
-      checked: ["kit", "base"],
-      code: "dependency-source-unhealthy",
-      severity: "warning",
-      message:
-        "skill release needs skill git, which neither kit nor a checked source it declares provides, while base may be a source Tack cannot read.",
-      remedy:
-        "Fix the findings of BASE, or add the folder of base as another target of the same source check.",
-    },
-    {
-      reason: "a missing resource, from a source whose reserved name gives it no label",
+      reason: "a source, from a requester whose reserved name gives it no label",
       files: {
         "Kit Tools/tack.yaml": "version: 1\nname: tack\nskills: [{path: skills}]\n",
-        "Kit Tools/skills/release/SKILL.md": gitEdge(),
+        "Kit Tools/skills/release/SKILL.md": gitEdge("kit"),
       },
       checked: ["Kit Tools"],
-      code: "dependency-missing",
+      code: "dependency-source-undeclared",
       severity: "error",
-      message:
-        "skill release needs skill git, which neither KIT nor a source it declares provides.",
-      remedy:
-        "Correct the name, declare the source that provides it in depends-on, or remove the dependency.",
+      message: "skill release needs kit:skill:git, from kit, which KIT does not declare.",
+      remedy: "Add kit to depends-on in the tack.yaml of KIT.",
     },
   ] as const)(
     "reports a dependency edge to $reason",
@@ -363,7 +298,7 @@ it.layer(LiveTestLayer)("check findings", (test) => {
               file: path.join(requester, "skills/release/SKILL.md"),
               line: 8,
               message: message.replace("KIT", requester),
-              remedy: remedy.replace("BASE", path.join(root, "base")),
+              remedy: remedy.replace("BASE", path.join(root, "base")).replace("KIT", requester),
             },
           ],
         );
@@ -512,45 +447,45 @@ it.layer(LiveTestLayer)("check findings", (test) => {
 
 it.each([
   [
-    "a block list, past a nested list and a comment",
-    "---\nmetadata:\n  tack: |\n    dependencies:\n      - kind: skill\n        tags:\n          - nested\n      # note\n      - kind: agent\n    projects: [app]\n---\n",
+    "a block list, past a comment",
+    "---\nmetadata:\n  tack: |\n    dependencies:\n      - kit:skill:git\n      # note\n      - kit:agent:audit\n    projects: [app]\n---\n",
     1,
-    9,
+    7,
   ],
   [
     "an inline list, at its key",
-    "---\nmetadata:\n  tack: |\n    dependencies: [{kind: skill, name: git}]\n---\n",
+    "---\nmetadata:\n  tack: |\n    dependencies: [kit:skill:git]\n---\n",
     0,
     4,
   ],
   [
     "a quoted key",
-    '---\nmetadata:\n  tack: |\n    "dependencies":\n      - kind: skill\n---\n',
+    '---\nmetadata:\n  tack: |\n    "dependencies":\n      - kit:skill:git\n---\n',
     0,
     5,
   ],
   [
     "metadata.tack only, past an agent's own dependencies keys",
-    "---\ndependencies: [agent-specific]\nmetadata:\n  other:\n    dependencies: [x]\n  tack: |\n    dependencies:\n      - kind: skill\n  dependencies: [y]\n---\n",
+    "---\ndependencies: [agent-specific]\nmetadata:\n  other:\n    dependencies: [x]\n  tack: |\n    dependencies:\n      - kit:skill:git\n  dependencies: [y]\n---\n",
     0,
     8,
   ],
   [
     "a quoted metadata.tack string, at its tack key, never in the body",
-    '---\nmetadata:\n  tack: "version: 1\\ndependencies: [{kind: skill, name: git}]"\n---\ndependencies:\n  - kind: skill\n',
+    '---\nmetadata:\n  tack: "version: 1\\ndependencies: [kit:skill:git]"\n---\ndependencies:\n  - kit:skill:git\n',
     0,
     3,
   ],
   [
     "inline metadata, at its metadata key",
-    '---\nname: x\nmetadata: {tack: "version: 1"}\n---\ndependencies:\n  - kind: skill\n',
+    '---\nname: x\nmetadata: {tack: "version: 1"}\n---\ndependencies:\n  - kit:skill:git\n',
     0,
     3,
   ],
-  ["a file with no frontmatter, at line 1", "dependencies:\n  - kind: skill\n", 0, 1],
+  ["a file with no frontmatter, at line 1", "dependencies:\n  - kit:skill:git\n", 0, 1],
   [
     "metadata.tack, past a tack line inside another metadata value",
-    "---\nmetadata:\n  notes: |\n    tack: see below\n    dependencies: none\n  tack: |\n    version: 1\n    dependencies:\n      - kind: skill\n---\n",
+    "---\nmetadata:\n  notes: |\n    tack: see below\n    dependencies: none\n  tack: |\n    version: 1\n    dependencies:\n      - kit:skill:git\n---\n",
     0,
     9,
   ],

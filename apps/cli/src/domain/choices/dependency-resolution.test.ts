@@ -27,9 +27,11 @@ const address = (name: string, owner: "shared" | "private" = "shared") =>
         : "00000000-0000-4000-8000-000000000002",
   }) satisfies SkillAddress;
 
-const dependency = (name: string, _owner: "shared" | "private" = "shared") => ({
+/** An edge to a skill of the source labelled `owner`, as metadata writes `owner:skill:name`. */
+const dependency = (name: string, owner: "shared" | "private" = "shared") => ({
   kind: "skill" as const,
   name,
+  source: owner,
 });
 
 const entry = (
@@ -83,7 +85,7 @@ const resolve = ({
   entries,
   namespace = userNamespace,
   quarantined = [],
-  sources = [],
+  sources = [source("shared"), source("private")],
 }: {
   readonly choices?: ReadonlyArray<Choice>;
   readonly entries: ReadonlyArray<SkillCatalogEntry>;
@@ -137,16 +139,17 @@ it("recursively acquires exact required opt-in and project-incompatible entries"
   expect(selectedNames(result)).toEqual(["shared/incompatible", "shared/opted", "shared/root"]);
 });
 
-it("prefers a dependency in the requester's own source", () => {
-  const root = entry("root", {
-    dependencies: [dependency("same", "private")],
+it("looks only in the source the edge names, even when its own source has the name", () => {
+  const root = entry("root", { dependencies: [dependency("same", "private")] });
+  const shared = entry("same", { activation: "opt-in" });
+  const named = entry("same", { activation: "opt-in", owner: "private" });
+
+  const result = resolve({
+    entries: [shared, root, named],
+    sources: [source("shared", ["private"]), source("private")],
   });
-  const shared = entry("same");
-  const owned = entry("same", { activation: "opt-in", owner: "private" });
 
-  const result = resolve({ entries: [shared, root, owned] });
-
-  expect(selectedNames(result)).toEqual(["shared/root", "shared/same"]);
+  expect(selectedNames(result)).toEqual(["shared/root", "private/same"]);
 });
 
 it.each([
@@ -179,6 +182,7 @@ it("distinguishes quarantined dependencies from missing ones only by exact addre
       quarantine(address("target", "shared")),
       quarantine(address("target", "private")),
     ],
+    sources: [source("shared", ["private"]), source("private")],
   });
 
   expect(groupFor(result, "root")).toMatchObject({
@@ -215,7 +219,7 @@ it.each([
 });
 
 it("blocks missing required agents", () => {
-  const agent = { kind: "agent", name: "review" } as const;
+  const agent = { kind: "agent", name: "review", source: "shared" } as const;
   const required = entry("root", { dependencies: [agent] });
   const independent = entry("independent");
   const blocked = resolve({ entries: [required, independent] });
@@ -399,7 +403,6 @@ const bundleIdentity = "a".repeat(64);
 
 it.each([
   ["its own label", "shared", {}],
-  ["its own registration ID", sharedId, {}],
   ["a bundle binding that points back at itself", "alias", { bindings: { alias: sharedId } }],
 ] as const)(
   "resolves a dependency that names %s as its source to the requester's own source",
@@ -459,11 +462,11 @@ it("lists every edge that names no single resource, with its position", () => {
     "root",
     sharedId,
     [
-      { kind: "skill", name: "target" },
-      { kind: "skill", name: "absent" },
+      { kind: "skill", name: "target", source: "shared" },
+      { kind: "skill", name: "absent", source: "shared" },
       { kind: "skill", name: "target", source: "elsewhere" },
-      { kind: "agent", name: "broken" },
-      { kind: "skill", name: "twin" },
+      { kind: "skill", name: "broken", source: "shared" },
+      { kind: "skill", name: "twin", source: "left" },
     ],
     "default",
   );
@@ -475,21 +478,11 @@ it("lists every edge that names no single resource, with its position", () => {
       entryIn("twin", thirdId),
       entryIn("twin", fourthId),
     ],
-    quarantined: [
-      {
-        address: { kind: "agent", name: "broken", sourceRegistrationId: sharedId },
-        code: "agent-metadata-invalid",
-        directoryPath: "/sources/shared",
-        filePath: "/sources/shared/broken.md",
-        message: "invalid",
-        sourcePath: "/sources/shared",
-        sourceRegistrationId: sharedId,
-      },
-    ],
+    quarantined: [quarantine(address("broken"))],
     sources: [
-      sourceAt(sharedId, "shared", { dependsOn: ["left", "right"] }),
+      sourceAt(sharedId, "shared", { dependsOn: ["left"] }),
       sourceAt(thirdId, "left"),
-      sourceAt(fourthId, "right"),
+      sourceAt(fourthId, "left"),
     ],
   });
 
@@ -507,59 +500,63 @@ it("lists every edge that names no single resource, with its position", () => {
   ]);
 });
 
-it("names the declared labels no source carries, and the sources an undeclared edge would need", () => {
-  const { label: _label, ...noLabel } = sourceAt(fourthId, "unused");
-  const unlistedId = "00000000-0000-4000-8000-000000000005";
-
+it("names the declared label no source carries, and refuses a source the requester never declared", () => {
   const edges = unresolvedDependencyEdges({
     entries: [
+      entryIn("root", sharedId, [{ kind: "skill", name: "target", source: "ghost" }], "default"),
       entryIn(
-        "root",
-        sharedId,
-        [
-          { kind: "skill", name: "target" },
-          { kind: "skill", name: "target", source: "ghost" },
-        ],
+        "lone",
+        privateId,
+        [{ kind: "skill", name: "audit", source: "elsewhere" }],
         "default",
       ),
-      entryIn("lone", privateId, [{ kind: "skill", name: "audit" }], "default"),
       entryIn("audit", thirdId),
-      entryIn("audit", fourthId),
-      entryIn("audit", unlistedId),
     ],
     quarantined: [],
     sources: [
       sourceAt(sharedId, "shared", { dependsOn: ["ghost", "phantom"] }),
       sourceAt(privateId, "private"),
       sourceAt(thirdId, "elsewhere"),
-      noLabel,
     ],
   });
 
   expect(edges.map(({ failure }) => failure)).toEqual([
-    { reason: "source-unregistered", labels: ["ghost", "phantom"] },
     { reason: "source-unregistered", labels: ["ghost"] },
-    {
-      reason: "source-undeclared",
-      providers: [`/sources/${fourthId}`, unlistedId, "elsewhere"],
-    },
+    { reason: "source-undeclared" },
   ]);
 });
 
-it("names the sources an ambiguous edge matches, once per source", () => {
+it.each([
+  ["no source carries the label, and its own source holds the name", [], { ownMatch: true }],
+  ["another source carries the label", [sourceAt(thirdId, "old")], {}],
+] as const)("refuses an undeclared label, naming a rename when %s", (_case, others, rename) => {
+  const edges = unresolvedDependencyEdges({
+    entries: [
+      entryIn("root", sharedId, [{ kind: "skill", name: "target", source: "old" }], "default"),
+      entryIn("target", sharedId),
+    ],
+    quarantined: [],
+    sources: [sourceAt(sharedId, "shared"), ...others],
+  });
+
+  expect(edges.map(({ failure }) => failure)).toEqual([{ reason: "source-undeclared", ...rename }]);
+});
+
+it("reports each edge to a label two sources carry as ambiguous", () => {
   const edges = unresolvedDependencyEdges({
     entries: [
       entryIn(
         "root",
         sharedId,
         [
-          { kind: "skill", name: "target" },
           { kind: "skill", name: "target", source: "twin" },
+          { kind: "skill", name: "other", source: "twin" },
         ],
         "default",
       ),
       entryIn("target", thirdId),
       entryIn("target", fourthId),
+      entryIn("other", thirdId),
     ],
     quarantined: [],
     sources: [
@@ -570,15 +567,15 @@ it("names the sources an ambiguous edge matches, once per source", () => {
   });
 
   expect(edges.map(({ failure }) => failure)).toEqual([
-    { reason: "ambiguous", providers: ["twin", "twin"] },
-    { reason: "ambiguous", providers: ["twin", "twin"] },
+    { reason: "ambiguous" },
+    { reason: "ambiguous" },
   ]);
 });
 
 it("names the source that quarantines a dependency and the labels an unreadable source may carry", () => {
   const edges = unresolvedDependencyEdges({
     entries: [
-      entryIn("root", sharedId, [{ kind: "skill", name: "broken" }], "default"),
+      entryIn("root", sharedId, [{ kind: "skill", name: "broken", source: "shared" }], "default"),
       entryIn("needy", thirdId, [{ kind: "skill", name: "x", source: "mystery" }], "default"),
     ],
     quarantined: [quarantine(address("broken"))],
@@ -606,7 +603,7 @@ it("lists an unresolved edge of a catalog that reports no sources", () => {
   });
 
   expect(edges.map(({ position, failure }) => [position, failure.reason])).toEqual([
-    [0, "missing"],
+    [0, "source-undeclared"],
   ]);
 });
 
@@ -654,38 +651,6 @@ it("blocks a dependency on a declared source label that two registered sources c
   });
 });
 
-it("blocks an unqualified dependency that two declared sources both provide", () => {
-  const root = entryIn("root", sharedId, [{ kind: "skill", name: "target" }], "default");
-
-  const result = resolve({
-    entries: [root, entryIn("target", thirdId), entryIn("target", fourthId)],
-    sources: [
-      sourceAt(sharedId, "shared", { dependsOn: ["left", "right"] }),
-      sourceAt(thirdId, "left"),
-      sourceAt(fourthId, "right"),
-    ],
-  });
-
-  expect(groupFor(result, "root")).toMatchObject({
-    _tag: "blocked",
-    blockers: [{ _tag: "required-ambiguous", requester: root.address }],
-  });
-});
-
-it("reports an unqualified missing dependency as unregistered when a declared source is absent", () => {
-  const root = entryIn("root", sharedId, [{ kind: "skill", name: "target" }], "default");
-
-  const result = resolve({
-    entries: [root],
-    sources: [sourceAt(sharedId, "shared", { dependsOn: ["absent"] })],
-  });
-
-  expect(groupFor(result, "root")).toMatchObject({
-    _tag: "blocked",
-    blockers: [{ _tag: "required-source-unregistered", requester: root.address }],
-  });
-});
-
 /** A registered source whose declaration Tack cannot read, so its label is unknown. */
 const unhealthySourceAt = (registrationId: string): NonNullable<Catalog["sources"]>[number] => ({
   issue: { code: "declaration-schema-invalid", message: "invalid" },
@@ -693,35 +658,34 @@ const unhealthySourceAt = (registrationId: string): NonNullable<Catalog["sources
   status: "unhealthy",
 });
 
-it.each([
-  ["names the source", [{ kind: "skill", name: "target", source: "helpers" }]],
-  ["leaves the source unnamed", [{ kind: "skill", name: "target" }]],
-] as const)(
-  "reports a dependency that %s as from an unhealthy source when a registered source cannot be read",
-  (_case, dependencies) => {
-    const root = entryIn("root", sharedId, dependencies, "default");
+it("reports a dependency as from an unhealthy source when a registered source cannot be read", () => {
+  const root = entryIn(
+    "root",
+    sharedId,
+    [{ kind: "skill", name: "target", source: "helpers" }],
+    "default",
+  );
 
-    const result = resolve({
-      entries: [root],
-      sources: [
-        sourceAt(sharedId, "shared", { dependsOn: ["helpers"] }),
-        unhealthySourceAt(fourthId),
-        unhealthySourceAt(thirdId),
-      ],
-    });
+  const result = resolve({
+    entries: [root],
+    sources: [
+      sourceAt(sharedId, "shared", { dependsOn: ["helpers"] }),
+      unhealthySourceAt(fourthId),
+      unhealthySourceAt(thirdId),
+    ],
+  });
 
-    expect(groupFor(result, "root")).toMatchObject({
-      _tag: "blocked",
-      blockers: [
-        {
-          _tag: "required-source-unhealthy",
-          requester: root.address,
-          unhealthySources: [`/sources/${thirdId}`, `/sources/${fourthId}`],
-        },
-      ],
-    });
-  },
-);
+  expect(groupFor(result, "root")).toMatchObject({
+    _tag: "blocked",
+    blockers: [
+      {
+        _tag: "required-source-unhealthy",
+        requester: root.address,
+        unhealthySources: [`/sources/${thirdId}`, `/sources/${fourthId}`],
+      },
+    ],
+  });
+});
 
 it("resolves a bundled source's declared label through its bundle bindings", () => {
   const otherBundle = "b".repeat(64);

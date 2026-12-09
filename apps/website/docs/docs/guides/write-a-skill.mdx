@@ -146,8 +146,8 @@ Search for a duplicate first. Then label the issue and ask for what is missing t
 | `projects`        | Limits `activation: default` to the named projects | every project |
 | `dependencies`    | Skills or agents it needs, selected with it        | none          |
 
-A dependency names a `kind` and a `name`. Here `triage-issue` needs `pr-review` from the same
-source, so including `triage-issue` in a project selects `pr-review` too:
+A dependency is one `source:kind:name` reference. Here `triage-issue` needs `pr-review` from the
+same source, `agent-setup`, so including `triage-issue` in a project selects `pr-review` too:
 
 ```yaml
 metadata:
@@ -155,11 +155,10 @@ metadata:
     version: 1
     activation: opt-in
     dependencies:
-      - kind: skill
-        name: pr-review
+      - agent-setup:skill:pr-review
 ```
 
-A dependency in another source also names its `source`, and that source must be listed in your
+A dependency in another source names that source's label, and that source must be listed in your
 `tack.yaml` under `depends-on`. If a project excludes `pr-review`, the sync preview reports
 `triage-issue` as blocked and names the pick that lifts it.
 

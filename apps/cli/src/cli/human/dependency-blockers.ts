@@ -2,15 +2,16 @@ import { Match, Option, Schema } from "effect";
 import type { Namespace } from "../../domain/choices/choice-schema.ts";
 import type { RequiredDependencyBlocker } from "../../domain/choices/dependency-resolution.ts";
 import { DependencyBlockedSubjectSchema } from "../../features/reconciliation/partial-cause.ts";
-import { pickReference } from "../../domain/references/resource-reference.ts";
+import {
+  pickReference,
+  referenceOfParts,
+  renamedEdgeRepair,
+} from "../../domain/references/resource-reference.ts";
 import { commandLine } from "../envelope/command-line.ts";
 import type { Style } from "./style.ts";
 import { selectorFlags } from "@tackup/definitions";
 
 const decodeSubject = Schema.decodeUnknownOption(DependencyBlockedSubjectSchema);
-
-const referenceOf = (dependency: RequiredDependencyBlocker["dependency"]) =>
-  `${dependency.source === undefined ? "" : `${dependency.source}:`}${dependency.name}`;
 
 /** What stops one requirement and the step that lifts it. */
 const sentence = (
@@ -21,10 +22,10 @@ const sentence = (
   const { dependency, requester } = blocker;
   const requesterSource = style.source(requester.sourceRegistrationId);
   const lift = Match.value(blocker).pipe(
-    Match.tag("required-missing", () =>
-      dependency.source === undefined
-        ? "which no registered source provides. Register a source that provides it, or remove the dependency."
-        : `which ${dependency.source} does not provide. Correct the name or the source of the dependency.`,
+    Match.tag(
+      "required-missing",
+      () =>
+        `which ${dependency.source} does not provide. Correct the name or the source of the dependency.`,
     ),
     Match.tag(
       "required-quarantined",
@@ -35,10 +36,10 @@ const sentence = (
       ({ excluded }) =>
         `which is excluded. Run ${commandLine("pick-include", pickReference(style.source, excluded), ...selectorFlags(namespace))}.`,
     ),
-    Match.tag(
-      "required-source-undeclared",
-      () =>
-        `from a source that ${requesterSource} does not declare. Add ${dependency.source ?? "that source"} to depends-on in the tack.yaml of ${requesterSource}.`,
+    Match.tag("required-source-undeclared", ({ ownMatch }) =>
+      ownMatch === true
+        ? `from ${dependency.source}, a label no registered source carries, while ${requesterSource} holds a ${dependency.kind} named ${dependency.name}. ${renamedEdgeRepair(requesterSource, dependency)}`
+        : `from a source that ${requesterSource} does not declare. Add ${dependency.source} to depends-on in the tack.yaml of ${requesterSource}.`,
     ),
     Match.tag(
       "required-source-unregistered",
@@ -52,11 +53,11 @@ const sentence = (
     Match.tag(
       "required-ambiguous",
       () =>
-        "which several resources match. Name the source in the dependency, as source: <label>, in the requester's tack.yaml.",
+        `which several sources named ${dependency.source} provide. Give each source named ${dependency.source} its own name in its tack.yaml.`,
     ),
     Match.exhaustive,
   );
-  return `${style.reference(requester)} needs ${dependency.kind} ${referenceOf(dependency)}, ${lift}`;
+  return `${style.reference(requester)} needs ${referenceOfParts(dependency)}, ${lift}`;
 };
 
 /**

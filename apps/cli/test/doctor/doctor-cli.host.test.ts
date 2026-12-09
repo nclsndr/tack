@@ -217,7 +217,7 @@ it.layer(LiveTestLayer)("doctor", (doctorIt) => {
             path.join(fixture.sourceDirectory, "skills", "needs-lint", "SKILL.md"),
             skillText("needs-lint", {
               description: "Needs lint",
-              tack: ["dependencies:", "  - kind: skill", "    name: lint", "    source: missing"],
+              tack: ["dependencies:", "  - missing:skill:lint"],
               body: "",
             }),
           );

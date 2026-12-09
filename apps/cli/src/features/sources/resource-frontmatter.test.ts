@@ -8,11 +8,11 @@ it.effect("reads an agent's name, description, other keys and Tack metadata", ()
     const agent = yield* parseAgentDocument({
       fileStem: "reviewer",
       encoded:
-        "---\nname: reviewer\ndescription: Reviews a diff\ntools: Read, Grep\nmodel: inherit\nmetadata:\n  tack: |\n    version: 1\n    activation: opt-in\n    dependencies:\n      - kind: skill\n        name: review\n---\nYou review diffs.\n",
+        "---\nname: reviewer\ndescription: Reviews a diff\ntools: Read, Grep\nmodel: inherit\nmetadata:\n  tack: |\n    version: 1\n    activation: opt-in\n    dependencies:\n      - team:skill:review\n---\nYou review diffs.\n",
     });
     expect(agent).toEqual({
       activation: "opt-in",
-      dependencies: [{ kind: "skill", name: "review" }],
+      dependencies: [{ kind: "skill", name: "review", source: "team" }],
       projects: [],
       description: "Reviews a diff",
       name: "reviewer",
@@ -22,7 +22,7 @@ it.effect("reads an agent's name, description, other keys and Tack metadata", ()
         tools: "Read, Grep",
         model: "inherit",
         metadata: {
-          tack: "version: 1\nactivation: opt-in\ndependencies:\n  - kind: skill\n    name: review\n",
+          tack: "version: 1\nactivation: opt-in\ndependencies:\n  - team:skill:review\n",
         },
       },
     });
@@ -152,44 +152,80 @@ it.effect("rejects an invalid global activation policy", () =>
   }),
 );
 
-it.effect("refuses a dependency with an unknown key", () =>
+/** Parses a skill whose Tack metadata lists `dependencies`, one YAML line each. */
+const parseDependencies = (...dependencies: ReadonlyArray<string>) =>
+  parseSkillDocument({
+    directoryName: "example",
+    encoded: skillText("example", {
+      description: "Example",
+      tack: ["dependencies:", ...dependencies.map((dependency) => `  - ${dependency}`)],
+      body: "",
+    }),
+  });
+
+it.effect("reads each dependency as the source, kind and name of its reference", () =>
   Effect.gen(function* () {
-    const error = yield* Effect.flip(
-      parseAgentDocument({
-        fileStem: "reviewer",
-        encoded:
-          "---\nname: reviewer\ndescription: Reviews\nmetadata:\n  tack: |\n    version: 1\n    dependencies:\n      - kind: skill\n        name: review\n        extra: true\n---\n",
-      }),
-    );
-    expect(error).toMatchObject({ code: "agent-metadata-invalid" });
+    expect(
+      (yield* parseDependencies("team:skill:review", "tools:agent:reviewer")).dependencies,
+    ).toEqual([
+      { kind: "skill", name: "review", source: "team" },
+      { kind: "agent", name: "reviewer", source: "tools" },
+    ]);
   }),
 );
 
-it.effect.each(["true", "false", "yes"])(
-  "refuses a dependency edge that still carries optional: %s",
-  (value) =>
-    Effect.gen(function* () {
-      const error = yield* Effect.flip(
-        parseSkillDocument({
-          directoryName: "example",
-          encoded: skillText("example", {
-            description: "Example",
-            tack: [
-              "dependencies:",
-              "  - kind: skill",
-              "    name: review",
-              `    optional: ${value}`,
-            ],
-            body: "",
-          }),
-        }),
-      );
-      expect(error).toMatchObject({
-        code: "skill-metadata-dependency-invalid",
-        field: "dependencies.optional",
-        message: "Dependency edges no longer take `optional`: remove it, or remove the edge.",
-      });
-    }),
+it.effect.each([
+  [
+    "a mapping",
+    "{kind: skill, name: review, source: team}",
+    '{"kind":"skill","name":"review","source":"team"}',
+  ],
+  ["a bare name", "review", "review"],
+  ["no source", "skill:review", "skill:review"],
+  ["a fourth part", "team:skill:review:extra", "team:skill:review:extra"],
+  ["an unknown kind", "team:widget:review", "team:widget:review"],
+  ["a kind Tack does not deliver", "team:command:review", "team:command:review"],
+  ["a name that is not portable", "team:skill:Review", "team:skill:Review"],
+  [
+    "a registration ID for its source",
+    "00000000-0000-4000-8000-000000000001:skill:review",
+    "00000000-0000-4000-8000-000000000001:skill:review",
+  ],
+] as const)("refuses a dependency with %s", ([_case, dependency, shown]) =>
+  Effect.gen(function* () {
+    expect(yield* Effect.flip(parseDependencies(dependency))).toMatchObject({
+      code: "skill-metadata-dependency-invalid",
+      field: "dependencies",
+      message: `Dependency ${shown} is not a source:kind:name reference with a source label, such as team:skill:git.`,
+    });
+  }),
+);
+
+it.effect.each(["docs", "script"])("refuses a dependency on a %s, which no edge can name", (kind) =>
+  Effect.gen(function* () {
+    expect(yield* Effect.flip(parseDependencies(`team:${kind}:review`))).toMatchObject({
+      code: "skill-metadata-dependency-kind-unsupported",
+      message: "Only skill and agent dependency kinds are supported.",
+    });
+  }),
+);
+
+it.effect("refuses a dependency listed twice, and a list that is not a list", () =>
+  Effect.gen(function* () {
+    expect(
+      yield* Effect.flip(parseDependencies("team:skill:review", "team:skill:review")),
+    ).toMatchObject({ code: "skill-metadata-dependency-duplicate" });
+    const scalar = yield* Effect.flip(
+      parseSkillDocument({
+        directoryName: "example",
+        encoded: skillText("example", { tack: ["dependencies: team:skill:review"], body: "" }),
+      }),
+    );
+    expect(scalar).toMatchObject({
+      code: "skill-metadata-dependency-invalid",
+      message: "Tack metadata dependencies must be a list.",
+    });
+  }),
 );
 
 it.effect("refuses a key repeated in SKILL.md frontmatter, at both of its lines in the file", () =>

@@ -11,7 +11,12 @@ import {
   resourceMetadataVersion,
   type SkillCatalogEntry,
 } from "../../domain/sources/catalog-schema.ts";
-import { dependencyTargetKinds } from "../../domain/resources/kinds.ts";
+import { dependencyTargetKinds, ResourceKindSchema } from "../../domain/resources/kinds.ts";
+import { resourceReferenceParts } from "../../domain/references/resource-reference.ts";
+import { SourceLabelSchema } from "../../domain/sources/source-schema.ts";
+
+/** Whether a reference's source part is a label, never a registration ID. */
+const isSourceLabel = Schema.is(SourceLabelSchema);
 
 /** The kinds a dependency can name, as a sentence lists them: `skill and agent`. */
 const dependencyTargetKindList = andList(dependencyTargetKinds);
@@ -176,78 +181,56 @@ const validateMetadataProjects = (metadata: Record<string, unknown>) => {
   return Effect.succeed(undefined);
 };
 
-const validateMetadataDependencies = (metadata: Record<string, unknown>) => {
-  if (
-    Predicate.hasProperty(metadata, "dependencies") === true &&
-    Array.isArray(metadata["dependencies"]) === false
-  ) {
+const dependencyInvalid = (message: string) =>
+  candidateError("skill-metadata-dependency-invalid", message, "dependencies");
+
+/**
+ * Reads Tack metadata `dependencies`: a list of `source:kind:name` references, each to a skill or
+ * an agent of the source its label names, and each listed once.
+ */
+const readMetadataDependencies = (
+  metadata: Record<string, unknown>,
+): Effect.Effect<SkillCatalogEntry["dependencies"], CatalogCandidateError> => {
+  const listed = metadata["dependencies"];
+  if (listed === undefined) return Effect.succeed([]);
+  if (Array.isArray(listed) === false)
+    return Effect.fail(dependencyInvalid("Tack metadata dependencies must be a list."));
+  const references: ReadonlyArray<unknown> = listed;
+  const dependencies = references.map((reference) =>
+    typeof reference === "string"
+      ? { reference, parts: resourceReferenceParts(reference, ResourceKindSchema.literals) }
+      : { reference, parts: undefined },
+  );
+  const invalid = dependencies.find(
+    ({ parts }) => parts === undefined || isSourceLabel(parts.source) === false,
+  );
+  if (invalid !== undefined)
+    return Effect.fail(
+      dependencyInvalid(
+        `Dependency ${typeof invalid.reference === "string" ? invalid.reference : JSON.stringify(invalid.reference)} is not a source:kind:name reference with a source label, such as team:skill:git.`,
+      ),
+    );
+  const targets = dependencies.flatMap(({ parts }) => {
+    const kind = dependencyTargetKinds.find((candidate) => candidate === parts?.kind);
+    return parts === undefined || kind === undefined ? [] : [{ ...parts, kind }];
+  });
+  if (targets.length < dependencies.length)
     return Effect.fail(
       candidateError(
-        "skill-metadata-dependency-invalid",
-        "Tack metadata dependencies must be an array.",
+        "skill-metadata-dependency-kind-unsupported",
+        `Only ${dependencyTargetKindList} dependency kinds are supported.`,
         "dependencies",
       ),
     );
-  }
-
-  if (Array.isArray(metadata["dependencies"])) {
-    for (const dependency of metadata["dependencies"]) {
-      if (Predicate.isObject(dependency) === false) {
-        return Effect.fail(
-          candidateError(
-            "skill-metadata-dependency-invalid",
-            "Each Tack dependency must be a mapping.",
-            "dependencies",
-          ),
-        );
-      }
-
-      if (Predicate.hasProperty(dependency, "optional") === true) {
-        return Effect.fail(
-          candidateError(
-            "skill-metadata-dependency-invalid",
-            "Dependency edges no longer take `optional`: remove it, or remove the edge.",
-            "dependencies.optional",
-          ),
-        );
-      }
-
-      if (
-        Predicate.hasProperty(dependency, "kind") === true &&
-        dependencyTargetKinds.some((kind) => kind === dependency.kind) === false
-      ) {
-        return Effect.fail(
-          candidateError(
-            "skill-metadata-dependency-kind-unsupported",
-            `Only ${dependencyTargetKindList} dependency kinds are supported.`,
-            "dependencies.kind",
-          ),
-        );
-      }
-    }
-  }
-
-  return Effect.succeed(undefined);
-};
-
-const duplicateDependency = (
-  dependencies: ReadonlyArray<{
-    readonly source?: string;
-    readonly kind: string;
-    readonly name: string;
-  }>,
-) => {
-  const addresses = new Set<string>();
-
-  for (const dependency of dependencies) {
-    const address = `${dependency.source ?? ""}\u0000${dependency.kind}\u0000${dependency.name}`;
-    if (addresses.has(address)) {
-      return true;
-    }
-    addresses.add(address);
-  }
-
-  return false;
+  if (new Set(references).size < references.length)
+    return Effect.fail(
+      candidateError(
+        "skill-metadata-dependency-duplicate",
+        "Tack metadata lists the same dependency more than once.",
+        "dependencies",
+      ),
+    );
+  return Effect.succeed(targets);
 };
 
 /** Parses one skill's frontmatter and nested Tack metadata without reading any other files. */
@@ -291,6 +274,7 @@ export const parseResourceMetadata = Effect.fnUntraced(function* (
   frontmatter: Record<string, unknown>,
 ) {
   let tackMetadata: typeof TackMetadataSchema.Type | undefined;
+  let dependencies: SkillCatalogEntry["dependencies"] = [];
   if (Predicate.hasProperty(frontmatter, "metadata") === true) {
     const rawMetadata = frontmatter.metadata;
     if (Predicate.isObject(rawMetadata) === false) {
@@ -326,7 +310,7 @@ export const parseResourceMetadata = Effect.fnUntraced(function* (
 
       yield* validateMetadataActivation(parsedTackMetadata);
       yield* validateMetadataProjects(parsedTackMetadata);
-      yield* validateMetadataDependencies(parsedTackMetadata);
+      dependencies = yield* readMetadataDependencies(parsedTackMetadata);
 
       if (checkDeclarationVersion(parsedTackMetadata, [resourceMetadataVersion]) === false) {
         return yield* candidateError(
@@ -339,14 +323,6 @@ export const parseResourceMetadata = Effect.fnUntraced(function* (
       tackMetadata = yield* decodeTackMetadata(parsedTackMetadata).pipe(
         Effect.mapError((cause) => candidateError("skill-metadata-schema-invalid", cause.message)),
       );
-
-      if (duplicateDependency(tackMetadata.dependencies ?? [])) {
-        return yield* candidateError(
-          "skill-metadata-dependency-duplicate",
-          "Tack metadata declares the same dependency address more than once.",
-          "dependencies",
-        );
-      }
     }
   }
 
@@ -355,7 +331,7 @@ export const parseResourceMetadata = Effect.fnUntraced(function* (
     ...(tackMetadata?.["user-activation"] === undefined
       ? {}
       : { userActivation: tackMetadata["user-activation"] }),
-    dependencies: tackMetadata?.dependencies ?? [],
+    dependencies,
     projects: tackMetadata?.projects ?? [],
   };
 });

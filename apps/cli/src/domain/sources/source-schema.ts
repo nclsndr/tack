@@ -32,14 +32,14 @@ export const suggestedSourceName = (folderName: string): string | undefined => {
 
 /**
  * Why a `tack.yaml` without `name` is refused, and the line to add, suggested from the folder. The
- * name never falls back to the folder itself: `depends-on` and `source:` references name the source
- * the same way on every machine, whatever its folder is called there.
+ * name never falls back to the folder itself: `depends-on` and `source:kind:name`
+ * references name the source the same way on every machine, whatever its folder is called there.
  */
 export const missingSourceNameMessage = (folderName: string) => {
   const suggested = suggestedSourceName(folderName);
   return suggested === undefined
-    ? `tack.yaml has no name. Add a name: line with lowercase letters, digits and hyphens: the name is the source label that depends-on and source: references use on every machine.`
-    : `tack.yaml has no name. Add "name: ${suggested}" to it: the name is the source label that depends-on and source: references use on every machine.`;
+    ? `tack.yaml has no name. Add a name: line with lowercase letters, digits and hyphens: the name is the source label that depends-on and source:kind:name references use on every machine.`
+    : `tack.yaml has no name. Add "name: ${suggested}" to it: the name is the source label that depends-on and source:kind:name references use on every machine.`;
 };
 
 /** A person or team named by a source author, without access-control meaning. */

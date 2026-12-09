@@ -279,7 +279,7 @@ it.layer(LiveTestLayer)("independent profile copies", (test) => {
       expect(unresolved?.code).toBe("profile-copy-input-unresolved");
       // The refusal names what it would otherwise omit.
       expect(unresolved?.message).toContain(
-        "user has missing or blocked identities: agent ghost (missing), skill phantom (excluded but missing), skill review needs skill style (excluded).",
+        "user has missing or blocked identities: agent ghost (missing), skill phantom (excluded but missing), skill review needs tools:skill:style (excluded).",
       );
       yield* write("other/tack.yaml", "version: 1\nname: other\nskills: [{path: skills}]\n");
       yield* write(

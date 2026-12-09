@@ -48,56 +48,46 @@ const sentences = (reason: string, dependency: object) =>
 it.each([
   [
     "required-missing",
-    {},
-    "lint needs skill notes, which no registered source provides. Register a source that provides it, or remove the dependency.",
-  ],
-  [
-    "required-missing",
-    { source: "team" },
-    "lint needs skill team:notes, which team does not provide. Correct the name or the source of the dependency.",
+    "team",
+    "lint needs team:skill:notes, which team does not provide. Correct the name or the source of the dependency.",
   ],
   [
     "required-quarantined",
-    {},
-    "lint needs skill notes, which is quarantined. Run tack catalog to see why, then fix it.",
+    "me",
+    "lint needs me:skill:notes, which is quarantined. Run tack catalog to see why, then fix it.",
   ],
   [
     "required-excluded",
-    { source: "me" },
-    "lint needs skill me:notes, which is excluded. Run tack pick include me:skill:notes --project demo.",
+    "me",
+    "lint needs me:skill:notes, which is excluded. Run tack pick include me:skill:notes --project demo.",
   ],
   [
     "required-source-undeclared",
-    { source: "me" },
-    "lint needs skill me:notes, from a source that team does not declare. Add me to depends-on in the tack.yaml of team.",
-  ],
-  [
-    "required-source-undeclared",
-    {},
-    "lint needs skill notes, from a source that team does not declare. Add that source to depends-on in the tack.yaml of team.",
+    "me",
+    "lint needs me:skill:notes, from a source that team does not declare. Add me to depends-on in the tack.yaml of team.",
   ],
   [
     "required-source-unregistered",
-    { source: "base" },
-    "lint needs skill base:notes, from a source that is not registered. Run tack source add with its path.",
+    "base",
+    "lint needs base:skill:notes, from a source that is not registered. Run tack source add with its path.",
   ],
   [
     "required-ambiguous",
-    {},
-    "lint needs skill notes, which several resources match. Name the source in the dependency, as source: <label>, in the requester's tack.yaml.",
+    "base",
+    "lint needs base:skill:notes, which several sources named base provide. Give each source named base its own name in its tack.yaml.",
   ],
-] as const)("says why %s blocks and how to lift it", (reason, dependency, expected) => {
-  expect(sentences(reason, dependency)).toEqual([expected]);
+] as const)("says why %s blocks and how to lift it", (reason, source, expected) => {
+  expect(sentences(reason, { source })).toEqual([expected]);
 });
 
 it.each([
   [
     ["/sources/base"],
-    "lint needs skill base:notes, from a source Tack cannot read. A registered source is unhealthy, so its label is unknown. Run tack source check /sources/base to see what to fix in it.",
+    "lint needs base:skill:notes, from a source Tack cannot read. A registered source is unhealthy, so its label is unknown. Run tack source check /sources/base to see what to fix in it.",
   ],
   [
     ["/sources/base", "/sources/other"],
-    "lint needs skill base:notes, from a source Tack cannot read. Registered sources are unhealthy, so their labels are unknown. Run tack source check /sources/base and tack source check /sources/other to see what to fix in them.",
+    "lint needs base:skill:notes, from a source Tack cannot read. Registered sources are unhealthy, so their labels are unknown. Run tack source check /sources/base and tack source check /sources/other to see what to fix in them.",
   ],
 ] as const)(
   "points a dependency on an unreadable source at tack source check of %j",
@@ -122,6 +112,28 @@ it.each([
   },
 );
 
+it("names the rename that may explain an edge to a label no source carries", () => {
+  expect(
+    dependencyBlockerSentences(
+      {
+        blockers: [
+          {
+            _tag: "required-source-undeclared",
+            dependency: { kind: "skill", name: "notes", source: "old" },
+            requester: lint,
+            ownMatch: true,
+          },
+        ],
+        members: [lint],
+        namespace,
+      },
+      labelled,
+    ),
+  ).toEqual([
+    "lint needs old:skill:notes, from old, a label no registered source carries, while team holds a skill named notes. If team was named old before, write team:skill:notes; otherwise add old to depends-on in the tack.yaml of team.",
+  ]);
+});
+
 it("names the user namespace and the requester's source, and ignores a subject without blockers", () => {
   expect(
     dependencyBlockerSentences(
@@ -129,7 +141,7 @@ it("names the user namespace and the requester's source, and ignores a subject w
         blockers: [
           {
             _tag: "required-excluded",
-            dependency: { kind: "skill", name: "notes" },
+            dependency: { kind: "skill", name: "notes", source: "me" },
             requester: lint,
             excluded: notes,
           },
@@ -140,7 +152,7 @@ it("names the user namespace and the requester's source, and ignores a subject w
       labelled,
     ),
   ).toEqual([
-    "lint needs skill notes, which is excluded. Run tack pick include me:skill:notes --user.",
+    "lint needs me:skill:notes, which is excluded. Run tack pick include me:skill:notes --user.",
   ]);
   expect(
     dependencyBlockerSentences(
@@ -148,7 +160,7 @@ it("names the user namespace and the requester's source, and ignores a subject w
         blockers: [
           {
             _tag: "required-source-undeclared",
-            dependency: { kind: "skill", name: "notes" },
+            dependency: { kind: "skill", name: "notes", source: "me" },
             requester: lint,
           },
         ],

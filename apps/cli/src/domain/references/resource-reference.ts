@@ -18,6 +18,17 @@ export type ResourceReferenceParts<Kind extends string> = {
   readonly name: string;
 };
 
+/** Writes the parts of a reference back as one `source:kind:name`, as a dependency edge reads. */
+export const referenceOfParts = ({ source, kind, name }: ResourceReferenceParts<string>) =>
+  `${source}:${kind}:${name}`;
+
+/**
+ * The repair of an edge whose label no source carries while `own`, the label of the requester's
+ * source, holds its kind and name: the edge may still name the source's old label.
+ */
+export const renamedEdgeRepair = (own: string, edge: ResourceReferenceParts<string>) =>
+  `If ${own} was named ${edge.source} before, write ${referenceOfParts({ ...edge, source: own })}; otherwise add ${edge.source} to depends-on in the tack.yaml of ${own}.`;
+
 /**
  * Splits `source:kind:name` into exactly three parts: the source is a label or a registration ID,
  * the kind one of `kinds`, and the name a portable name. Neither a label nor a name may hold a `:`,
@@ -73,7 +84,7 @@ export const sourceQualifier = (
 export const pickReference = (
   qualifier: (sourceRegistrationId: string) => string,
   address: AddressFacts,
-): string => `${qualifier(address.sourceRegistrationId)}:${address.kind}:${address.name}`;
+): string => referenceOfParts({ ...address, source: qualifier(address.sourceRegistrationId) });
 
 /**
  * The resources among `known` that a reference Tack cannot read most likely meant: each named by

@@ -224,8 +224,8 @@ export const identityChecks = (
       : {
           id: "unregistered-dependency-source",
           outcome: "warning",
-          message: `Dependency source ${firstUnregistered?.dependency.source ?? "unknown"} is not registered. Run tack source add <path-to-source>, then tack sync.`,
-          subjects: unregistered.map((blocker) => blocker.dependency.source ?? "unknown"),
+          message: `Dependency source ${firstUnregistered?.dependency.source} is not registered. Run tack source add <path-to-source>, then tack sync.`,
+          subjects: unregistered.map((blocker) => blocker.dependency.source),
           next: next(["tack", "source"]),
         },
   ];

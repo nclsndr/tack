@@ -152,8 +152,8 @@ it.layer(LiveTestLayer)("release-owned profile members", (test) => {
         yield* f.write(
           "source/skills/review/SKILL.md",
           skill.replace(
-            "      - kind: skill",
-            "      - {kind: skill, name: always-help, source: tack}\n      - kind: skill",
+            "      - tools:skill:style",
+            "      - tack:skill:always-help\n      - tools:skill:style",
           ),
         );
         const result = yield* f.withBuiltins(f.run(runProfileApply(f.options, f.request)));
@@ -193,8 +193,8 @@ it.layer(LiveTestLayer)("release-owned profile members", (test) => {
         yield* f.write(
           "source/skills/review/SKILL.md",
           skill.replace(
-            "      - kind: skill",
-            "      - {kind: skill, name: always-help, source: tack}\n      - kind: skill",
+            "      - tools:skill:style",
+            "      - tack:skill:always-help\n      - tools:skill:style",
           ),
         );
         const file = f.path.join(f.root, "legacy.tar.gz");
@@ -226,8 +226,8 @@ it.layer(LiveTestLayer)("release-owned profile members", (test) => {
         yield* f.write(
           "source/skills/review/SKILL.md",
           skill.replace(
-            "      - kind: skill",
-            "      - {kind: skill, name: always-help, source: tack}\n      - kind: skill",
+            "      - tools:skill:style",
+            "      - tack:skill:always-help\n      - tools:skill:style",
           ),
         );
         yield* mutateStateFixture(f.options, (state) => ({

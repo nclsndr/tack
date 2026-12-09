@@ -223,16 +223,12 @@ it("reports registered dependency sources as ok", () => {
   ]);
 });
 
-it("names an unregistered dependency source, or unknown when the dependency names none", () => {
+it("names each unregistered dependency source", () => {
   const [requester] = firstNamespace.desired;
   if (requester === undefined) throw new Error("The fixture namespace lost its desired resources.");
-  const blocked = (source: string | undefined) => ({
+  const blocked = (source: string) => ({
     _tag: "required-source-unregistered" as const,
-    dependency: {
-      kind: "skill" as const,
-      name: "helper",
-      ...(source === undefined ? {} : { source }),
-    },
+    dependency: { kind: "skill" as const, name: "helper", source },
     requester,
   });
   const namespace: StatusNamespace = {
@@ -245,8 +241,8 @@ it("names an unregistered dependency source, or unknown when the dependency name
           _tag: "blocked",
           blockers: [
             blocked("toolbox"),
-            blocked(undefined),
-            { ...blocked(undefined), _tag: "required-missing" },
+            blocked("helpers"),
+            { ...blocked("toolbox"), _tag: "required-missing" },
           ],
           members: [requester],
         },
@@ -259,19 +255,9 @@ it("names an unregistered dependency source, or unknown when the dependency name
     outcome: "warning",
     message:
       "Dependency source toolbox is not registered. Run tack source add <path-to-source>, then tack sync.",
-    subjects: ["toolbox", "unknown"],
+    subjects: ["toolbox", "helpers"],
     next: ["tack", "source"],
   });
-  const unnamed: StatusNamespace = {
-    ...namespace,
-    resolution: {
-      ...namespace.resolution,
-      groups: [{ _tag: "blocked", blockers: [blocked(undefined)], members: [requester] }],
-    },
-  };
-  expect(identityChecks(report({ namespaces: [unnamed] }), next)[0]?.message).toContain(
-    "Dependency source unknown is not registered.",
-  );
 });
 
 it("skips without projects, fails on a damaged one and warns about one being removed", () => {

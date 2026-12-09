@@ -380,6 +380,27 @@ const releaseEnvelopes = () => {
   };
 };
 
+it("names the dependency a blocked removal waits for once, by its source:kind:name", () => {
+  const original = fixture("plan-remove");
+  const [unit] = Schema.decodeUnknownSync(ReconciliationPlanSchema)(original.plan).units;
+  const removal = unit?.actions[0];
+  if (unit === undefined || removal?._tag !== "link-remove") throw new Error("Expected a removal.");
+  const blocker = {
+    _tag: "required-missing" as const,
+    dependency: { kind: "skill" as const, name: "lint", source: "team" },
+    requester: removal.evidence.address,
+  };
+  // The requester is blocked directly and through a dependency: one blocker, reported twice.
+  const blocked = { ...removal, reason: "blocked" as const, blockers: [blocker, blocker] };
+  const plan = Object.assign({}, original.plan, { units: [{ ...unit, actions: [blocked] }] });
+  const rendered = renderHuman(decodeEnvelope({ ...original, plan }), plainStyle(120)).replaceAll(
+    /\s+/g,
+    " ",
+  );
+  expect(rendered).toContain(": needs team:skill:lint (missing)");
+  expect(rendered.match(/team:skill:lint/g)).toHaveLength(1);
+});
+
 it("notes each released link once, apart from the records it only forgets", () => {
   const { applied, preview } = releaseEnvelopes();
   const flat = (text: string) => text.replaceAll(/\s+/g, " ");

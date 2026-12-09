@@ -241,7 +241,7 @@ it.layer(LiveTestLayer)("exact profile application", (test) => {
         "source/skills/style/SKILL.md",
         skillText("style", {
           description: "Style",
-          tack: ["dependencies:", "  - kind: skill", "    name: new-required"],
+          tack: ["dependencies:", "  - tools:skill:new-required"],
           body: "",
         }),
       );

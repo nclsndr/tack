@@ -19,13 +19,7 @@ export const profileFixture = Effect.gen(function* () {
     profileSourceFiles({
       "skills/review/SKILL.md": bareSkillText("review", {
         description: "Review",
-        tack: [
-          "activation: opt-in",
-          "projects: [other]",
-          "dependencies:",
-          "  - kind: skill",
-          "    name: style",
-        ],
+        tack: ["activation: opt-in", "projects: [other]", "dependencies:", "  - tools:skill:style"],
       }),
       "skills/style/SKILL.md": bareSkillText("style"),
       "skills/notes/SKILL.md": bareSkillText("notes"),

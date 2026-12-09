@@ -204,6 +204,16 @@ const bannedPatterns: ReadonlyArray<BannedPattern> = [
       "Use `andList` or `orList` of `apps/cli/src/domain/word-lists.ts`, which every layer of " +
       "the CLI may import.",
   },
+  {
+    writes: "a dependency edge as its kind and name (`${dependency.kind} ${dependency.name}`)",
+    pattern: /dependency\.kind\}\s*\$\{(?:\w+\.)?dependency\.name\}/g,
+    files: production,
+    home: "apps/cli/src/domain/references/resource-reference.ts",
+    allowed: {},
+    useInstead:
+      "Print the edge as its metadata writes it, `source:kind:name`, with `referenceOfParts` of " +
+      "`apps/cli/src/domain/references/resource-reference.ts`.",
+  },
 ];
 
 const isProduction = (path: string) => /\.(?:test|test-support|d)\.tsx?$/.test(path) === false;

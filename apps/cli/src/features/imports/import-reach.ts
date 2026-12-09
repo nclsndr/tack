@@ -12,7 +12,7 @@ import {
   type Catalog,
   type SkillCatalogEntry,
 } from "../../domain/sources/catalog-schema.ts";
-import { sourceQualifier } from "../../domain/references/resource-reference.ts";
+import { referenceOfParts, sourceQualifier } from "../../domain/references/resource-reference.ts";
 import type { State } from "../../domain/state/state-schema.ts";
 import { compareCodeUnits } from "@tackup/definitions";
 import { skillFolderPath, type ImportDestination } from "./import-destination.ts";
@@ -198,11 +198,8 @@ export const computeReach = (input: {
     undeclaredDependencies: (candidate.upstreamTack?.dependencies ?? [])
       .filter(
         (dependency) =>
-          dependency.source !== undefined &&
-          dependency.source !== destination.name &&
-          dependency.source !== destination.inspection.registration.id &&
-          declared.includes(dependency.source) === false,
+          dependency.source !== destination.name && declared.includes(dependency.source) === false,
       )
-      .map((dependency) => `${dependency.source ?? ""}:${dependency.name}`),
+      .map(referenceOfParts),
   };
 };
